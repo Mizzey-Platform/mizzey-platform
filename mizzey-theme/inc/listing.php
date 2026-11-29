@@ -18,7 +18,10 @@
  * the store's own, per language. The look is in assets/css/listing.css; the drawer, the sheet and the sort list are
  * slice 1's components, driven by assets/js/ui.js.
  *
- * Register ids: PLP-06 to PLP-10, PLP-12 to PLP-22, SSC-04. See specs/066-stage-2-shop-front, slice 6.
+ * A brand page and a collection page are this listing too (slice 7): their top and their empty state are
+ * inc/term-pages.php's, everything else is the same.
+ *
+ * Register ids: PLP-06 to PLP-10, PLP-12 to PLP-22, SSC-04. See specs/066-stage-2-shop-front, slices 6 and 7.
  *
  * @package MizzeySite
  */
@@ -121,12 +124,12 @@ function render(array $attributes = [], string $content = '', $block = null): st
         return '';
     }
 
-    $html = element('div', ['class' => 'mizzey-listing__crumbs'], crumbs())
-        . banner($view)
-        . chips($view);
+    $category = 'product_cat' === $view['term']->taxonomy;
+    $html     = element('div', ['class' => 'mizzey-listing__crumbs'], crumbs())
+        . ($category ? banner($view) . chips($view) : \MizzeySite\Theme\TermPages\top($view));
 
     if (0 === $view['found'] && ! $view['filtered']) {
-        $html .= emptyCategory($view);
+        $html .= $category ? emptyCategory($view) : \MizzeySite\Theme\TermPages\empty_page($view);
     } else {
         $html .= element('div', ['class' => 'mizzey-listing__layout'], filters($view) . main($view))
             . drawer($view) . sheet($view)
@@ -134,7 +137,7 @@ function render(array $attributes = [], string $content = '', $block = null): st
     }
 
     return element('div', [
-        'class'               => 'mizzey-listing alignfull',
+        'class'               => 'mizzey-listing alignfull' . ($category ? '' : ' mizzey-listing--' . ('product_brand' === $view['term']->taxonomy ? 'brand' : 'collection')),
         'data-wp-interactive' => STORE,
         'data-wp-init'        => 'callbacks.init',
         'data-count-url'      => esc_url((string) $view['countUrl']),

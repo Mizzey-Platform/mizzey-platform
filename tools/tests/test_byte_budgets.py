@@ -25,6 +25,9 @@ sends; KB is 1024 bytes):
   library section's stylesheet and storefront module, the
   styles they share, the product card's and rail's stylesheets and script (slice 4), and the artwork the theme ships
   for them, as if every section were placed at once (slice 5).
+- **Term pages** (slice 7): the listing, plus the collection and brand pages' stylesheet, the home page's collection
+  tiles an empty collection offers (their section stylesheet and the library's shared one), and the brands index's
+  script and its stylesheet, and the "Read more" script, as if one page carried all of them.
 - **Mini cart**: its own stylesheet and script (slice 12, 20 KB and 25 KB), with the Interactivity runtime it imports.
   Its stylesheet comes with the header on every page that has one (counted on home, product and listing); its script
   is imported by header.js on the first press of the cart control, so no page carries it up front and it is counted
@@ -60,6 +63,8 @@ BUDGETS = {
     # Owner ruling 26 Nov 2026 (D-21): the product page alone may load 50 KB of scripts; the speed targets still gate it.
     "product": {"styles": 60 * KB, "scripts": 50 * KB, "images": 0},
     "listing": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
+    # Slice 7: a collection or brand page, and the brands index, are a listing with their own top (the listing's budget).
+    "term pages": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 12: the mini cart's own files, loaded only where the header renders the cart control.
     "mini cart": {"styles": 20 * KB, "scripts": 25 * KB, "images": 0},
 }
@@ -135,9 +140,18 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         + [cards / "product-card" / "view.js"],
         "images": [],
     }
+    # Slice 7: a collection or brand page is the listing with its own top and empty states (an empty collection
+    # offers the home page's collection tiles); the brands index carries the listing's ground and its own script.
+    # Counted as if one page carried all of them.
+    terms = {
+        "styles": listing["styles"] + [THEME / "assets" / "css" / name for name in ("term-pages.css", "brands-index.css")]
+        + [blocks / "library.css", blocks / "featured-collections" / "style.css"],
+        "scripts": listing["scripts"] + [THEME / "assets" / "js" / name for name in ("term-pages.js", "brands.js")],
+        "images": [],
+    }
     # The mini cart (slice 12): its stylesheet and script, on their own budget; the runtime they share is counted too.
     mini = {"styles": [THEME / "assets" / "css" / "mini-cart.css"], "scripts": [THEME / "assets" / "js" / "mini-cart.js"], "images": []}
-    return {"every page": every, "home": home, "product": product, "listing": listing, "mini cart": mini}
+    return {"every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini}
 
 
 def totals() -> dict[str, dict[str, int]]:

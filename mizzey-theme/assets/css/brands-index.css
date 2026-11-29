@@ -1,0 +1,259 @@
+/* The brands index (spec 066, slice 7), as C1-Brand-Desktop frame 5 and C1-Brand-Phone frame 5 draw it. Loaded on the
+   index only, after the listing's stylesheet (its page ground and breadcrumb). Kept apart with the index's other files
+   so it can be taken out in one step (DECISIONS D-20 B8). Every value is a theme token, every side logical.
+
+   The numbers in the comments are the boards': phone first, then from 1024 wide. */
+
+.mizzey-brands-index {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: none;
+	margin: 0;
+	padding-block-end: var(--mizzey-space-9);
+	padding-inline: var(--mizzey-layout-margin-phone);
+}
+
+.mizzey-brands-index > * {
+	max-inline-size: var(--mizzey-layout-content-width);
+	margin-inline: auto;
+}
+
+/* Phone: no breadcrumb; the heading 16 under the header, the field 12 under it, the letters 12 under the field. */
+.mizzey-brands-index__crumbs {
+	display: none;
+}
+
+.mizzey-brands-index__title {
+	margin-block: var(--mizzey-space-4) 0;
+	font: var(--mizzey-type-h1);
+	letter-spacing: var(--mizzey-type-h1-letter-spacing);
+}
+
+.mizzey-brands-index__search {
+	position: relative;
+	display: flex;
+	align-items: center;
+	margin-block-start: var(--mizzey-space-3);
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-brands-index__search .mizzey-icon {
+	position: absolute;
+	inset-inline-start: var(--mizzey-space-4);
+	pointer-events: none;
+}
+
+.mizzey-brands-index__find {
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-search-phone);
+	padding-block: 0;
+	padding-inline: calc(var(--mizzey-space-6) + var(--mizzey-space-4)) var(--mizzey-space-4);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-brand-white);
+	color: var(--mizzey-color-role-text);
+	box-shadow: var(--mizzey-elevation-1-soft), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	font: var(--mizzey-type-input);
+}
+
+.mizzey-brands-index__find::placeholder {
+	color: var(--mizzey-color-neutral-muted);
+	opacity: 1;
+}
+
+.mizzey-brands-index__find:focus {
+	outline: none;
+}
+
+.mizzey-brands-index__find:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+/* The letters: 44 squares, corners 12, 4 apart in a row that scrolls sideways on a phone; one with no brand is dimmed
+   and not a link; the letter in view sits on the tint. */
+.mizzey-brands-index__letters {
+	display: flex;
+	gap: var(--mizzey-space-1);
+	margin-block-start: var(--mizzey-space-3);
+	margin-inline: calc(var(--mizzey-layout-margin-phone) * -1);
+	padding-inline: var(--mizzey-layout-margin-phone);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.mizzey-brands-index__letters::-webkit-scrollbar {
+	display: none;
+}
+
+.mizzey-brands-index__letter {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	border-radius: var(--mizzey-radius-sm);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-body-strong);
+	text-decoration: none;
+}
+
+.mizzey-brands-index__letter.is-empty,
+.mizzey-brands-index__letter:not([href]) {
+	color: var(--mizzey-color-indigo-200);
+}
+
+.mizzey-brands-index__letter[aria-current="true"] {
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-brands-index__letter:focus {
+	outline: none;
+}
+
+.mizzey-brands-index__letter:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: calc(var(--mizzey-focus-offset) * -1);
+}
+
+@media (hover: hover) {
+	a.mizzey-brands-index__letter:hover {
+		background-color: var(--mizzey-color-indigo-50);
+	}
+
+	.mizzey-brands-index__group a:hover {
+		color: var(--mizzey-color-role-primary);
+	}
+}
+
+/* Each letter: a hairline above, 16 in; the letter in a 40 column, 16 from the brands, two to a row 8 apart. */
+.mizzey-brands-index__list {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-brands-index__group {
+	display: grid;
+	grid-template-columns: var(--mizzey-space-7) minmax(0, 1fr);
+	column-gap: var(--mizzey-space-4);
+	align-items: start;
+	padding-block: var(--mizzey-space-4);
+	border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-hairline);
+	scroll-margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-brands-index__group[hidden] {
+	display: none;
+}
+
+.mizzey-brands-index__initial {
+	margin: 0;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-h3);
+	font-weight: var(--mizzey-font-weight-black);
+}
+
+.mizzey-brands-index__group ul {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--mizzey-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mizzey-brands-index__group li[hidden] {
+	display: none;
+}
+
+.mizzey-brands-index__group a {
+	display: block;
+	overflow: hidden;
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-body);
+	line-height: var(--mizzey-control-target-min);
+	text-decoration: none;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mizzey-brands-index__group a:focus {
+	outline: none;
+}
+
+.mizzey-brands-index__group a:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: calc(var(--mizzey-focus-offset) * -1);
+}
+
+@media (min-width: 600px) {
+	.mizzey-brands-index {
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+
+	.mizzey-brands-index__letters {
+		margin-inline: calc(var(--mizzey-layout-margin-tablet) * -1);
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+}
+
+/* Said when the search leaves nothing; it takes no room otherwise. */
+.mizzey-brands-index__none {
+	margin: var(--mizzey-space-5) 0 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-body);
+}
+
+/* Kept in the page when empty, so a screen reader hears it when it fills. */
+.mizzey-brands-index__none:empty {
+	margin: 0;
+}
+
+/* ---- Desktop -------------------------------------------------------------------------------------------------------- */
+
+@media (min-width: 1024px) {
+	/* The index: the breadcrumb, the heading under it, the field 480 wide 24 under the heading, the letters 2 apart 24
+	   under the field, the list 24 under them; the letter in a 64 column, the brands in four 292 columns, 8 apart. */
+	.mizzey-brands-index {
+		padding-inline: var(--mizzey-layout-margin-desktop);
+	}
+
+	.mizzey-brands-index__crumbs {
+		display: flex;
+	}
+
+	.mizzey-brands-index__title {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-brands-index__search {
+		max-inline-size: none;
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-brands-index__find {
+		inline-size: calc(var(--mizzey-space-4) * 30);
+	}
+
+	.mizzey-brands-index__letters {
+		gap: calc(var(--mizzey-space-1) / 2);
+		margin-block-start: var(--mizzey-space-5);
+		margin-inline: auto;
+		padding-inline: 0;
+		overflow: visible;
+	}
+
+	.mizzey-brands-index__list {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-brands-index__group {
+		grid-template-columns: calc(var(--mizzey-space-4) * 4) minmax(0, 1fr);
+	}
+
+	.mizzey-brands-index__group ul {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
