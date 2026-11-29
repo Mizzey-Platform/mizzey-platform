@@ -3188,3 +3188,89 @@ msgstr "تسمية بجانب العنوان"
 #: src/Blocks/deals/edit.js
 msgid "Optional. A short tag next to the heading, for example: This week."
 msgstr "اختياري. وسم قصير بجانب العنوان، مثل: هذا الأسبوع."
+
+#: mizzey-site/src/Storefront/TermPages.php
+msgid "All brands"
+msgstr "كل العلامات التجارية"
+
+#: mizzey-site/src/Storefront/TermPages.php
+msgid "Brands"
+msgstr "العلامات التجارية"
+
+#: mizzey-site/src/Storefront/TermPages.php
+msgid "Collections"
+msgstr "المجموعات"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Every brand, A to Z, with a search field."
+msgstr "كل العلامات التجارية من A إلى Z، مع حقل للبحث."
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Picked by the Mizzey team, in their order"
+msgstr "اختارها فريق ميزي، بترتيبه"
+
+#. translators: %s: the name of a brand that has no products now.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "No %s products right now"
+msgstr "لا توجد منتجات %s حاليًا"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "They sell out often. These brands make similar products."
+msgstr "تنفد منتجاتها كثيرًا. هذه العلامات التجارية تصنع منتجات مشابهة."
+
+#: mizzey-theme/inc/term-pages.php
+msgid "These brands make similar products."
+msgstr "هذه العلامات التجارية تصنع منتجات مشابهة."
+
+#: mizzey-theme/inc/term-pages.php
+msgid "See all brands"
+msgstr "عرض كل العلامات التجارية"
+
+#. translators: %s: the name of a collection that has no products now.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "Nothing in %s right now"
+msgstr "لا شيء في %s حاليًا"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Nothing here right now"
+msgstr "لا شيء هنا حاليًا"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "The team is restocking this collection. Until it is back, these collections are full."
+msgstr "يعيد الفريق تجهيز هذه المجموعة. وإلى أن تعود، هذه المجموعات مليئة بالمنتجات."
+
+#: mizzey-theme/inc/term-pages.php
+msgid "The team is restocking this collection."
+msgstr "يعيد الفريق تجهيز هذه المجموعة."
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Similar brands"
+msgstr "علامات تجارية مشابهة"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "More collections"
+msgstr "مجموعات أخرى"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Brands that start with another character"
+msgstr "علامات تجارية تبدأ بحرف آخر"
+
+#. translators: %s: a letter of the alphabet.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "Brands under %s"
+msgstr "العلامات التجارية تحت %s"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Brands by letter"
+msgstr "العلامات التجارية حسب الحرف"
+
+#: mizzey-theme/inc/term-pages.php
+msgid "No brand matches your search."
+msgstr "لا توجد علامة تجارية تطابق بحثك."
+
+#: mizzey-theme/inc/term-pages.php
+msgid "They sell out often."
+msgstr "تنفد منتجاتها كثيرًا."

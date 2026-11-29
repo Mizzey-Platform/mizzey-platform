@@ -1,0 +1,349 @@
+/* The collection page and the brand page (spec 066, slice 7), as C1-Collection-Desktop,
+   C1-Collection-Phone, C1-Brand-Desktop and C1-Brand-Phone draw them. Loaded on those pages only, after the category
+   listing's stylesheet (slice 6), whose filters, toolbar, grid, paging and states these pages reuse unchanged. Every
+   value is a theme token (K-3), every side logical, so one stylesheet serves both reading directions.
+
+   The numbers in the comments are the boards': phone first, then from 1024 wide. */
+
+/* ---- The top of a collection: the image, then the tag, the name and the text --------------------------------------- */
+
+/* Phone: the image 358 by 200, corners 24; the tag 18 under it, the name 12 under the tag, the text 8 under the name. */
+.mizzey-term--collection {
+	display: flex;
+	flex-direction: column;
+}
+
+.mizzey-term__media {
+	display: block;
+	overflow: hidden;
+	block-size: calc(var(--mizzey-space-4) * 12.5);
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-term__media img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+a.mizzey-term__media:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-term__words {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	min-inline-size: 0;
+}
+
+.mizzey-term--collection .mizzey-term__words {
+	margin-block-start: calc(var(--mizzey-space-3) * 1.5);
+}
+
+.mizzey-term--collection.is-plain .mizzey-term__words {
+	margin-block-start: 0;
+}
+
+.mizzey-term__tag {
+	flex-shrink: 0;
+	max-inline-size: 100%;
+	margin-block-end: var(--mizzey-space-3);
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-primary);
+	/* The page boards set this tag without the badge's tracking. */
+	letter-spacing: normal;
+}
+
+/* The name: the page's heading, two lines at most. */
+.mizzey-term__title {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-h1);
+	letter-spacing: var(--mizzey-type-h1-letter-spacing);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.mizzey-term__text {
+	margin: var(--mizzey-space-2) 0 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-body);
+	overflow-wrap: anywhere;
+}
+
+/* A text that runs over two lines at this width: clamped by assets/js/term-pages.js, which then shows "Read more".
+   Without the script the text stays whole. The text takes the focus when it opens, with no ring after a press. */
+.mizzey-term__text.is-clamped {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.mizzey-term__text:focus {
+	outline: none;
+}
+
+.mizzey-term__text:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-term__more {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--mizzey-color-role-link);
+	font: var(--mizzey-type-label);
+	text-decoration: underline;
+	text-underline-offset: var(--mizzey-motion-distance-nudge);
+	cursor: pointer;
+}
+
+.mizzey-term__more[hidden] {
+	display: none;
+}
+
+.mizzey-term__more:focus {
+	outline: none;
+}
+
+.mizzey-term__more:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+/* ---- The top of a brand: the tinted panel, the logo's white tile or the initials, the name, the text --------------- */
+
+/* Phone: padding 16, corners 24; the tile 112 by 72, corners 20, the logo inside it 16 in; the name 12 under the tile,
+   the text in 13 8 under the name. */
+.mizzey-term--brand {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-term__logo {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: calc(var(--mizzey-space-4) * 7);
+	block-size: calc(var(--mizzey-space-4) * 4.5);
+	margin-block-end: var(--mizzey-space-3);
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+.mizzey-term__logo img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: contain;
+}
+
+/* No logo: the initials on the tint, in Indigo, never a made-up mark. */
+.mizzey-term__initials {
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-h1);
+	font-size: calc(var(--mizzey-type-h1-font-size) * 25 / 28);
+	line-height: calc(var(--mizzey-type-h1-line-height) * 29 / 34);
+	letter-spacing: var(--mizzey-type-h1-letter-spacing);
+	white-space: nowrap;
+}
+
+.mizzey-term--brand .mizzey-term__text {
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/* The toolbar 16 under the top on a phone (the listing's own space). */
+.mizzey-listing--brand .mizzey-listing__layout,
+.mizzey-listing--collection .mizzey-listing__layout {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+/* ---- An empty collection or brand ----------------------------------------------------------------------------------- */
+
+/* The empty card 24 under the top; its words as each board words them (the phone's are shorter). */
+.mizzey-listing__empty--term {
+	margin-block-start: var(--mizzey-space-5);
+}
+
+/* The boards set these headings without tracking on a phone, and tracked as an h2 on a desktop; the line icon is 1.5. */
+.mizzey-listing__empty--term .mizzey-empty__title,
+.mizzey-term__others-title {
+	letter-spacing: normal;
+}
+
+.mizzey-listing__empty--term .mizzey-empty__disc .mizzey-icon {
+	stroke-width: 1.5;
+}
+
+.mizzey-term__wide {
+	display: none;
+}
+
+.mizzey-term__empty-words {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+}
+
+/* The similar brands, chips 16 under the card. */
+.mizzey-term__others--brands {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-term__others--brands ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--mizzey-space-2);
+}
+
+/* Other collections, the home page's collection tiles as they are: "More collections" 24 under the card, the tiles 16
+   under it. */
+.mizzey-term__others--collections {
+	margin-block-start: var(--mizzey-space-5);
+}
+
+.mizzey-term__others-title {
+	margin: 0 0 var(--mizzey-space-4);
+	font: var(--mizzey-type-h3);
+}
+
+/* Three similar brands on a phone, four on a desktop, as drawn. */
+@media (max-width: 1023px) {
+	.mizzey-term__others--brands li:nth-child(n + 4) {
+		display: none;
+	}
+}
+
+/* ---- Desktop -------------------------------------------------------------------------------------------------------- */
+
+@media (min-width: 1024px) {
+	/* The top 8 under the breadcrumb's row. */
+	.mizzey-term {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	/* A collection: the image 732 by 320 at the start, the words 40 beside it, in the middle of its height. */
+	.mizzey-term--collection {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--mizzey-space-4) * 31.25));
+		column-gap: var(--mizzey-space-7);
+		align-items: center;
+	}
+
+	.mizzey-term--collection.is-plain {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mizzey-term__media {
+		block-size: calc(var(--mizzey-space-4) * 20);
+	}
+
+	.mizzey-term--collection .mizzey-term__words {
+		margin-block-start: 0;
+	}
+
+	.mizzey-term__tag {
+		margin-block-end: var(--mizzey-space-4);
+	}
+
+	.mizzey-term__text {
+		margin-block-start: var(--mizzey-space-3);
+	}
+
+	/* A brand: the panel 32 in; the tile 256 by 128 at the start, the words 32 beside it; the text 760 wide at most. */
+	.mizzey-term--brand {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--mizzey-space-6);
+		padding: var(--mizzey-space-6);
+	}
+
+	.mizzey-term__logo {
+		inline-size: calc(var(--mizzey-space-4) * 16);
+		block-size: calc(var(--mizzey-space-4) * 8);
+		margin-block-end: 0;
+	}
+
+	.mizzey-term__initials {
+		font-size: var(--mizzey-type-h1-font-size);
+		line-height: var(--mizzey-type-h1-line-height);
+	}
+
+	.mizzey-term--brand .mizzey-term__text {
+		max-inline-size: calc(var(--mizzey-space-4) * 47.5);
+		font: var(--mizzey-type-body);
+	}
+
+	.mizzey-term--brand .mizzey-term__title {
+		max-inline-size: calc(var(--mizzey-space-4) * 57);
+	}
+
+	.mizzey-listing--brand .mizzey-listing__layout,
+	.mizzey-listing--collection .mizzey-listing__layout {
+		margin-block-start: var(--mizzey-space-7);
+	}
+
+	.mizzey-listing__empty--term .mizzey-empty__title,
+	.mizzey-term__others-title {
+		letter-spacing: var(--mizzey-type-h2-letter-spacing);
+	}
+
+	/* An empty page: the card 40 under the top; the desktop's words and "See all brands". */
+	.mizzey-listing__empty--term {
+		margin-block-start: var(--mizzey-space-7);
+	}
+
+	.mizzey-term__wide {
+		display: inline;
+	}
+
+	.mizzey-term__narrow {
+		display: none;
+	}
+
+	/* The words beside the disc, in the middle of its height. */
+	.mizzey-listing__empty--term .mizzey-empty__disc {
+		grid-row: auto;
+	}
+
+	.mizzey-term__empty-words {
+		align-items: flex-start;
+	}
+
+	.mizzey-term__others--brands {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	/* Other collections: the heading 40 under the card, three 408 squares 24 apart, 24 under the heading. */
+	.mizzey-term__others--collections {
+		margin-block-start: var(--mizzey-space-7);
+	}
+
+	.mizzey-term__others-title {
+		margin-block-end: var(--mizzey-space-5);
+	}
+
+	.mizzey-term__others--collections .mizzey-collections__list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}

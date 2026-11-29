@@ -50,6 +50,9 @@ require_once __DIR__ . '/src/Storefront/ProductReviews.php';
 require_once __DIR__ . '/src/Storefront/ProductDetails.php';
 require_once __DIR__ . '/src/Catalogue/AttributeSwatch.php';
 require_once __DIR__ . '/src/Storefront/Listing.php';
+require_once __DIR__ . '/src/Storefront/TermPages.php';
+// The brands index (slice 7), a recorded gift, not a register row (D-20 B8, D-40).
+require_once __DIR__ . '/src/Storefront/BrandsIndex.php';
 require_once __DIR__ . '/src/Shipping/DeliveryDates.php';
 require_once __DIR__ . '/src/Search/Normalise.php';
 require_once __DIR__ . '/src/Search/Synonyms.php';
@@ -269,6 +272,8 @@ MizzeySite\Catalogue\AttributeSwatch::register();
 // The category listing's data over WooCommerce's product query, its drawer count and its filters without JavaScript:
 // specs/066, slice 6 (PLP-06 to PLP-22, SSC-04).
 MizzeySite\Storefront\Listing::register();
+MizzeySite\Storefront\TermPages::register();
+MizzeySite\Storefront\BrandsIndex::register();
 // The delivery estimate as dates on the product page, counted in Cairo time (PDP-14): specs/066, slice 9.
 MizzeySite\Shipping\DeliveryDates::register();
 

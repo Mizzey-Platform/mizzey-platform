@@ -11,6 +11,7 @@ namespace MizzeySite\Storefront;
 use Automattic\WooCommerce\Internal\ProductFilters\FilterData;
 use Automattic\WooCommerce\Internal\ProductFilters\FilterDataProvider;
 use Automattic\WooCommerce\Internal\ProductFilters\QueryClauses;
+use MizzeySite\Catalogue\Collections;
 
 defined('ABSPATH') || exit;
 
@@ -39,8 +40,11 @@ defined('ABSPATH') || exit;
  * WooCommerce's filter data is an internal class of WooCommerce (`Internal\ProductFilters`); it is the one its own
  * filter blocks use, and an upgrade that changes it is caught by t111 (M-8, docs/stack-and-upgrades.md).
  *
- * Register ids: PLP-06 to PLP-10, PLP-12 to PLP-22, SSC-04. See specs/066-stage-2-shop-front, slice 6, over
- * specs/057-listing-filters.
+ * A collection page and a brand page are the same listing (spec 066, slice 7): their own content is TermPages', a
+ * brand's page leaves the Brand filter out, and their Category filter lists the categories their products are in.
+ *
+ * Register ids: PLP-06 to PLP-10, PLP-12 to PLP-22, SSC-04; IA-04, IA-05, SSC-05, SSC-06 (slice 7). See
+ * specs/066-stage-2-shop-front, slices 6 and 7, over specs/057-listing-filters.
  */
 final class Listing
 {
@@ -59,6 +63,8 @@ final class Listing
     public const BARS = 24;
     /** A group shows this many options before "Show more". */
     public const SHOWN = 4;
+    /** The terms whose page is this listing: a category, a brand (slice 7), a collection (slice 7). */
+    public const TERMS = ['product_cat', 'product_brand', Collections::TAXONOMY];
 
     /** @var array<string,mixed>|null */
     private static ?array $view = null;
@@ -84,10 +90,10 @@ final class Listing
         $query->set('post__in', array_merge([0], array_map('intval', wc_get_product_ids_on_sale())));
     }
 
-    /** Whether the main query is a category listing. */
+    /** Whether the main query is a category, brand or collection listing. */
     public static function isListing(): bool
     {
-        return function_exists('is_product_category') && is_product_category();
+        return function_exists('is_product_category') && (is_product_category() || is_tax(['product_brand', Collections::TAXONOMY]));
     }
 
     /** @param mixed $perPage */
@@ -268,7 +274,7 @@ final class Listing
     }
 
     /**
-     * The listing of the current category page, or null when the page is not one.
+     * The listing of the current category, brand or collection page, or null when the page is not one.
      *
      * @return array<string,mixed>|null
      */
@@ -279,7 +285,7 @@ final class Listing
         }
         global $wp_query;
         $term = get_queried_object();
-        if (! $term instanceof \WP_Term || 'product_cat' !== $term->taxonomy || ! $wp_query instanceof \WP_Query) {
+        if (! $term instanceof \WP_Term || ! in_array($term->taxonomy, self::TERMS, true) || ! $wp_query instanceof \WP_Query) {
             return null;
         }
         $chosen = self::chosen();
@@ -294,8 +300,11 @@ final class Listing
 
         $groups = [];
         if (null !== $data) {
-            $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'categories', 'product_cat', __('Category', 'mizzey-site'), (int) $term->term_id);
-            if (taxonomy_exists('product_brand')) {
+            $category = 'product_cat' === $term->taxonomy;
+            // A brand's or a collection's Category filter lists the categories its products are in (slice 7).
+            $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'categories', 'product_cat', __('Category', 'mizzey-site'), $category ? (int) $term->term_id : -1);
+            // A brand's page leaves Brand out (C1-Brand-Desktop).
+            if (taxonomy_exists('product_brand') && 'product_brand' !== $term->taxonomy) {
                 $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'brands', 'product_brand', __('Brand', 'mizzey-site'), 0);
             }
             $groups[] = self::priceGroup($data, $vars, $chosen);
@@ -308,12 +317,19 @@ final class Listing
         $page  = max(1, (int) get_query_var('paged'));
         $pages = max(1, (int) $wp_query->max_num_pages);
 
+        $description = trim(wp_strip_all_tags((string) $term->description));
+        $isCategory  = 'product_cat' === $term->taxonomy;
+        $empty       = 0 === $found && ! $any;
+
         self::$view = [
             'term'        => $term,
             'name'        => html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            'description' => trim(wp_strip_all_tags((string) $term->description)),
-            'image'       => self::image($term),
-            'cats'        => null !== $data ? self::categoryChips($data, $plain, $term) : [],
+            'description' => $description,
+            'image'       => $isCategory ? self::image($term) : null,
+            // A brand's or a collection's own top, and what an empty one offers instead (slice 7).
+            'intro'       => $isCategory ? null : TermPages::intro($term),
+            'others'      => $isCategory || ! $empty ? [] : ('product_brand' === $term->taxonomy ? TermPages::similarBrands($term) : TermPages::otherCollections($term)),
+            'cats'        => null !== $data && $isCategory ? self::categoryChips($data, $plain, $term) : [],
             'base'        => $base,
             'chosen'      => $chosen,
             'filtered'    => $any,
@@ -331,7 +347,7 @@ final class Listing
             'pages'       => $pages,
             'from'        => $found > 0 ? ($page - 1) * self::PER_PAGE + 1 : 0,
             'to'          => min($found, $page * self::PER_PAGE),
-            'suggestions' => 0 === $found && ! $any ? self::suggestions() : [],
+            'suggestions' => $empty && $isCategory ? self::suggestions() : [],
             'shop'        => function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('shop') : home_url('/'),
             'countUrl'    => add_query_arg(self::COUNT, '1', $base),
         ];
@@ -399,12 +415,23 @@ final class Listing
         $all  = str_starts_with($taxonomy, 'pa_') ? (array) $data->get_attribute_counts($plain, $taxonomy) : (array) $data->get_taxonomy_counts($plain, $taxonomy);
         $ids  = array_map('intval', array_keys(array_filter($all)));
         $args = ['taxonomy' => $taxonomy, 'hide_empty' => false, 'include' => [] === $ids ? [0] : $ids];
-        if ('product_cat' === $taxonomy) {
+        if ('product_cat' === $taxonomy && $parent >= 0) {
             $args['parent'] = $parent;
         }
         $terms = get_terms($args);
         if (is_wp_error($terms)) {
             return null;
+        }
+        if ('product_cat' === $taxonomy && $parent < 0) {
+            // No parent to list the children of (a brand or a collection): the most precise categories, a category
+            // that is the parent of another listed one left out.
+            $parents = [];
+            foreach ($terms as $t) {
+                if ($t instanceof \WP_Term) {
+                    $parents = array_merge($parents, get_ancestors((int) $t->term_id, 'product_cat', 'taxonomy'));
+                }
+            }
+            $terms = array_values(array_filter($terms, static fn ($t): bool => $t instanceof \WP_Term && ! in_array((int) $t->term_id, $parents, true)));
         }
         $options = [];
         foreach ($terms as $t) {

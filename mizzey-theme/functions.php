@@ -52,6 +52,10 @@ require_once __DIR__ . '/inc/consent.php';
 require_once __DIR__ . '/inc/performance.php';
 // The category listing (spec 066, slice 6).
 require_once __DIR__ . '/inc/listing.php';
+// The collection and brand pages on that listing (spec 066, slice 7).
+require_once __DIR__ . '/inc/term-pages.php';
+// The brands index (slice 7), a recorded gift, not a register row (D-20 B8, D-40).
+require_once __DIR__ . '/inc/brands-index.php';
 // The mini cart, opened from the header's cart control (spec 066, slice 12).
 require_once __DIR__ . '/inc/mini-cart.php';
 

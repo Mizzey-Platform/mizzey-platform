@@ -2839,3 +2839,85 @@ msgstr ""
 #: src/Blocks/deals/edit.js
 msgid "Optional. A short tag next to the heading, for example: This week."
 msgstr ""
+
+#: mizzey-site/src/Storefront/TermPages.php
+msgid "All brands"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermPages.php
+msgid "Brands"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Every brand, A to Z, with a search field."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Picked by the Mizzey team, in their order"
+msgstr ""
+
+#. translators: %s: the name of a brand that has no products now.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "No %s products right now"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "They sell out often. These brands make similar products."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "These brands make similar products."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "See all brands"
+msgstr ""
+
+#. translators: %s: the name of a collection that has no products now.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "Nothing in %s right now"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Nothing here right now"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "The team is restocking this collection. Until it is back, these collections are full."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "The team is restocking this collection."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Similar brands"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "More collections"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Brands that start with another character"
+msgstr ""
+
+#. translators: %s: a letter of the alphabet.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "Brands under %s"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Brands by letter"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "No brand matches your search."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "They sell out often."
+msgstr ""

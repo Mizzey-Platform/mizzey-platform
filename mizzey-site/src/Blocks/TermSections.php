@@ -80,9 +80,7 @@ final class TermSections
         }
         $tiles = '';
         foreach ($terms as $term) {
-            $tiles .= Section::el('li', ['class' => 'mizzey-collections__item'], Section::el('a', ['class' => 'mizzey-collections__link', 'href' => esc_url((string) $term['url'])],
-                self::image((string) $term['image'])
-                . Section::el('span', ['class' => 'mizzey-collections__name'], Section::el('span', ['class' => 'mizzey-collections__text'], esc_html((string) $term['name'])) . self::icon('fwd', 20))));
+            $tiles .= self::collectionTile($term);
         }
         $heading = Section::plain($attributes['heading'] ?? '');
         $id      = wp_unique_id('mizzey-collections-');
@@ -92,6 +90,19 @@ final class TermSections
             Section::head($heading, '', '', $id),
             $tiles
         );
+    }
+
+    /**
+     * One collection tile: the square image, the name on its pill with the chevron. Also offered by an empty collection
+     * page (spec 066, slice 7).
+     *
+     * @param array<string,mixed> $term The collection's name, address and image address.
+     */
+    public static function collectionTile(array $term): string
+    {
+        return Section::el('li', ['class' => 'mizzey-collections__item'], Section::el('a', ['class' => 'mizzey-collections__link', 'href' => esc_url((string) $term['url'])],
+            self::image((string) $term['image'])
+            . Section::el('span', ['class' => 'mizzey-collections__name'], Section::el('span', ['class' => 'mizzey-collections__text'], esc_html((string) $term['name'])) . self::icon('fwd', 20))));
     }
 
     /** @param array<string,mixed> $attributes */
