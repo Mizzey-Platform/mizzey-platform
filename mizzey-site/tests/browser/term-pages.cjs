@@ -329,6 +329,14 @@ async function phone( browser, l, engine ) {
 	await open( page, plan.url.restock[ l ] );
 	const tiles = await page.$$eval( '.mizzey-term__others .mizzey-collections__link', ( a ) => a.map( ( x ) => Math.round( x.getBoundingClientRect().width ) ) );
 	check( tiles.length > 0 && tiles.every( ( w ) => Math.abs( w - 173 ) <= 1.5 ), `${ L }: other collections two to a row, 173 squares (${ tiles.join( ', ' ) })` );
+	const pill = await page.$eval( '.mizzey-term__others .mizzey-collections__name', ( n ) => {
+		const b = n.getBoundingClientRect();
+		const t = n.closest( 'a' ).getBoundingClientRect();
+		const icon = n.querySelector( '.mizzey-icon' );
+		const rtl = 'rtl' === getComputedStyle( n ).direction;
+		return { h: b.height, end: t.bottom - b.bottom, start: rtl ? t.right - b.right : b.left - t.left, icon: icon.getBoundingClientRect().width, color: getComputedStyle( icon ).color };
+	} );
+	check( near( pill.h, 44 ) && near( pill.end, 12 ) && near( pill.start, 12 ) && near( pill.icon, 20 ) && 'rgb(30, 30, 30)' === pill.color, `${ L }: a tile's pill 44 high, 12 from the corner, its chevron 20 in the text colour (${ JSON.stringify( pill ) })` );
 	await shot( page, `collection-empty-${ l }-390` );
 
 	await open( page, plan.url.index[ l ] );

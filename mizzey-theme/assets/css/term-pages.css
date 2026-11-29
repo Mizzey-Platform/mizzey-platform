@@ -216,10 +216,26 @@ a.mizzey-term__media:focus-visible {
 	gap: var(--mizzey-space-2);
 }
 
-/* Other collections, the home page's collection tiles as they are: "More collections" 24 under the card, the tiles 16
-   under it. */
+/* Other collections, the home page's collection tiles: "More collections" 24 under the card, the tiles 16 under it. */
 .mizzey-term__others--collections {
 	margin-block-start: var(--mizzey-space-5);
+}
+
+/* The tile's pill on this page, the same at every width: 44 high in body strong, 12 from the corner, its chevron 20 in
+   the text colour (C1-Collection-Phone and C1-Collection-Desktop, frame 2). The home page's own pill is smaller on a
+   phone. */
+.mizzey-term__others.mizzey-term__others--collections .mizzey-collections__name {
+	inset-block-end: var(--mizzey-space-3);
+	inset-inline-start: var(--mizzey-space-3);
+	block-size: var(--mizzey-control-target-min);
+	padding-inline: var(--mizzey-space-4) var(--mizzey-space-2);
+	font: var(--mizzey-type-body-strong);
+}
+
+.mizzey-term__others.mizzey-term__others--collections .mizzey-collections__name .mizzey-icon {
+	inline-size: var(--mizzey-control-icon-dense);
+	block-size: var(--mizzey-control-icon-dense);
+	color: var(--mizzey-color-role-text);
 }
 
 .mizzey-term__others-title {
