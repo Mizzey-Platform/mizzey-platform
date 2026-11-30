@@ -228,6 +228,8 @@ later slice follows it:
   one value for both languages, read by the White header, the White footer and the phone menu; with none, the
   store's name), and the approved colour tokens, in the theme's global settings.
 
+- **A menu's unsaved links** show in the editor's header and footer while it is edited, and in no shopper's page
+  (SSC-13). Help may lead Arabic to an address of its own (SSC-12).
 - **One language never overwrites the other.** A page built from sections opens in the page editor in both
   languages, whatever editor WPML is set to for the rest of the store. A WPML translation job on such a page leaves
   its sections as they are (a page with no translation yet may still be made by a job), and a copy WPML keeps in step

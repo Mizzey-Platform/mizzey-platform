@@ -90,9 +90,13 @@ function register(): void
             'style'    => ['type' => 'string', 'enum' => STYLES, 'default' => 'white'],
             'menu'     => ['type' => 'integer', 'default' => 0],
             'helpUrl'  => ['type' => 'string', 'default' => ''],
+            // Arabic's own address, when it is not the translation of the other (SSC-12).
+            'helpUrlAr' => ['type' => 'string', 'default' => ''],
             'darkLogo' => ['type' => 'integer', 'default' => 0],
             // The editor's preview of a site logo chosen and not yet saved (never stored): -1 is none chosen.
             'previewLogo' => ['type' => 'integer', 'default' => 0],
+            // The same of menus not yet saved (read by canvas.php only).
+            'previewMenus' => ['type' => 'string', 'default' => ''],
         ],
         'supports'        => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'editor_script'   => 'mizzey-site-header-editor',
@@ -126,7 +130,7 @@ function data(array $attributes): array
         'wishlist' => (array) ($header['wishlist'] ?? ['count' => 0, 'url' => '']),
         'account'  => ['url' => (string) ($header['account']['url'] ?? ''), 'name' => $name],
         'language' => language(),
-        'help'     => help((string) ($attributes['helpUrl'] ?? '')),
+        'help'     => help((string) ('ar' === \MizzeySite\Theme\Footer\language() && '' !== trim((string) ($attributes['helpUrlAr'] ?? '')) ? $attributes['helpUrlAr'] : ($attributes['helpUrl'] ?? ''))),
         'links'    => $links,
         'tree'     => $tree,
     ];

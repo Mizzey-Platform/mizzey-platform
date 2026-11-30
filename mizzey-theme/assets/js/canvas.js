@@ -52,9 +52,27 @@
 		}, [] );
 	}
 
+	/** The menus edited and not yet saved, by id, as JSON; '' when there are none. */
+	function useMenuDrafts() {
+		return useSelect( ( select ) => {
+			const core = select( 'core' );
+			const drafts = {};
+			( core.getEntityRecords( 'postType', 'wp_navigation', { per_page: -1, status: 'publish' } ) || [] ).forEach( ( { id } ) => {
+				if ( core.hasEditsForEntityRecord( 'postType', 'wp_navigation', id ) ) {
+					const record = core.getEditedEntityRecord( 'postType', 'wp_navigation', id );
+					const { blocks, content } = record;
+					drafts[ id ] = blocks ? wp.blocks.serialize( blocks ) : String( typeof content === 'function' ? content( record ) : ( content && content.raw ) || content || '' );
+				}
+			} );
+			return Object.keys( drafts ).length ? JSON.stringify( drafts ) : '';
+		}, [] );
+	}
+
 	/** One of the parts as the store shows it. */
 	function Part( { block, attributes } ) {
 		const form = useForm();
+		const drafts = useMenuDrafts();
+		const shown = drafts && 'mizzey/announcement-strip' !== block ? { ...attributes, previewMenus: drafts } : attributes;
 		const ref = useRefEffect( ( node ) => {
 			const canvas = node.ownerDocument;
 			if ( canvas !== window.document ) {
@@ -77,7 +95,7 @@
 		return el(
 			'div',
 			useBlockProps( { ref, lang: page.lang, dir: page.dir } ),
-			el( Disabled, null, el( ServerSideRender, { block, attributes, urlQueryArgs: { mizzey_language: page.language, mizzey_form: form } } ) )
+			el( Disabled, null, el( ServerSideRender, { block, attributes: shown, httpMethod: drafts ? 'POST' : 'GET', urlQueryArgs: { mizzey_language: page.language, mizzey_form: form } } ) )
 		);
 	}
 

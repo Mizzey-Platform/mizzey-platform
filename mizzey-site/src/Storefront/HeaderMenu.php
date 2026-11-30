@@ -61,7 +61,8 @@ final class HeaderMenu
             return self::categoryLinks();
         }
         $links = [];
-        self::collect(parse_blocks((string) $post->post_content), $links);
+        // The editor's canvas draws a menu with its unsaved links (SSC-13).
+        self::collect(parse_blocks((string) apply_filters('mizzey_navigation_content', $post->post_content, $post->ID)), $links);
 
         return $links;
     }

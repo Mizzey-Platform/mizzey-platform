@@ -4583,3 +4583,19 @@ msgstr ""
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Nothing is saved yet. Press the heart on a product to keep it here."
 msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Facebook"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "WhatsApp"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "X"
+msgstr ""
+
+#: mizzey-site/src/Blocks/Banners.php
+msgid "name@example.com"
+msgstr ""
