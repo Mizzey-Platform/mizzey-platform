@@ -82,6 +82,7 @@ class Fixture(unittest.TestCase):
             "wp-content/plugins/mizzey-site/mizzey-site.php": "<?php // site",
             "wp-content/plugins/mizzey-site/dropins/object-cache.php": "<?php // object cache",
             "wp-content/plugins/mizzey-site/dropins/advanced-cache.php": "<?php // page cache",
+            "wp-content/plugins/mizzey-site/dropins/php-error.php": "<?php // error page",
             **{f"wp-content/plugins/{name}/{name}.php": "<?php // corex" for name in corex},
             "wp-content/plugins/corex-bookings/src/Booking.php": "<?php // a booking",
             "wp-content/themes/mizzey-theme/style.css": "/* theme */",
@@ -289,20 +290,22 @@ class TheCoreXPluginsTheStoreDoesNotRun(Fixture):
 
 
 class TheCacheDropIns(Fixture):
-    """NFR-02: WordPress loads its object cache and page cache only from wp-content itself, so the release puts the
-    plugin's two drop-ins there."""
+    """NFR-02: WordPress loads its object cache, its page cache and its error page only from wp-content itself, so the
+    release puts the plugin's three drop-ins there."""
 
     def test_the_plugin_drop_ins_are_placed_in_wp_content(self):
         self.pack()
         with zipfile.ZipFile(self.out / "mizzey-v0.1.0.zip") as archive:
             self.assertEqual(archive.read("wp-content/object-cache.php"), b"<?php // object cache")
             self.assertEqual(archive.read("wp-content/advanced-cache.php"), b"<?php // page cache")
+            self.assertEqual(archive.read("wp-content/php-error.php"), b"<?php // error page")
             self.assertIn("wp-content/plugins/mizzey-site/dropins/object-cache.php", archive.namelist())
 
     def test_the_manifest_names_them(self):
         self.assertEqual(self.pack()["manifest"]["dropins"], {
             "wp-content/advanced-cache.php": "wp-content/plugins/mizzey-site/dropins/advanced-cache.php",
             "wp-content/object-cache.php": "wp-content/plugins/mizzey-site/dropins/object-cache.php",
+            "wp-content/php-error.php": "wp-content/plugins/mizzey-site/dropins/php-error.php",
         })
 
     def test_a_tree_without_them_is_refused(self):

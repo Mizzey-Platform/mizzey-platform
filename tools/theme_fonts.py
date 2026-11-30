@@ -23,8 +23,8 @@ It writes, under `<theme>/assets/`:
 - `fonts/fonts.json`: the faces (read by `tools/theme_tokens.py` into `theme.json`), the files each kind of page
   loads, the faces preloaded per language, and any source that was not found;
 - `css/fonts.css`: the fallback faces, a system font resized to the web font so the swap moves nothing
-  (`size-adjust` and the three metric overrides, measured from the files), and "Inter Ar", Inter again at 94% for
-  Latin runs inside Arabic text.
+  (`size-adjust` and the three metric overrides, measured from the files), the figures and the Arabic Medium among
+  them, and "Inter Ar", Inter again at 94% for Latin runs inside Arabic text.
 
 Then run `python tools/theme_tokens.py`. A missing source is reported, listed in `missing_sources`, and exits 1.
 """
@@ -68,8 +68,16 @@ INTER_AR_SIZE = "94%"
 # FOUNDATIONS A.7, because fontTools cannot shape Arabic. Vertical overrides are always measured from the files.
 LATIN_FALLBACKS = (("Inter Fallback", "300 500", "Arial", "arial.ttf", 400),
                    ("Inter Fallback", "600 900", "Arial Bold", "arialbd.ttf", 900))
-ARABIC_FALLBACKS = (("Tajawal Fallback", "300 500", "Tahoma", 400, 0.991),
+ARABIC_FALLBACKS = (("Tajawal Fallback", "300 400", "Tahoma", 400, 0.991), ("Tajawal Fallback", "500", "Tahoma", 500, 0.991),
                     ("Tajawal Fallback", "600 900", "Tahoma Bold", 900, 0.9942))
+# Prices and counters are tabular figures in Inter, which an Arabic page does not preload (two files, 50 KB): the
+# fallback's own figures take their exact advance (0.6484 and 0.6465 em on Arial's 0.5562; the comma and the stop 0.2686
+# on 0.2778), so a price is as wide before Inter arrives as after. `local` falls to Arial where the Bold has no name.
+FIGURES = (("300 500", ("Arial",), 400, 1.1658, 0.967), ("600 900", ("Arial Bold", "Arial-BoldMT", "Arial"), 700, 1.1624, 0.967))
+FIGURES_RANGE, STOPS_RANGE = "U+0030-0039", "U+002C, U+002E"
+# Tajawal Medium is not preloaded either: until it arrives its words are the Regular's, which is, at the Medium's width
+# (joined forms, measured in a browser). Both faces say the weight alone, so WebKit too reads them as one.
+MEDIUM_FROM_REGULAR = 1.025
 SAMPLE = ("Originals, well chosen. Vital Proteins Collagen Peptides, pasture raised, 20 oz. Free delivery in Cairo on "
           "orders over 1,500 EGP. Add to cart, then check out in two steps. Only 3 left in stock.")
 
@@ -200,12 +208,18 @@ def pct(value: float) -> str:
     return f"{value * 100:.2f}".rstrip("0").rstrip(".") + "%"
 
 
-def face_rule(name: str, weights: str, local: str, adjust: float, metrics: tuple[float, float, float]) -> str:
+def local_src(*names: str) -> str:
+    return ", ".join(f'local("{name}")' for name in names)
+
+
+def face_rule(name: str, weights: str, source: str, adjust: float, metrics: tuple[float, float, float],
+              unicode_range: str = "") -> str:
     ascent, descent, gap = (m / adjust for m in metrics)
-    return "\n".join(["@font-face {", f'\tfont-family: "{name}";', f'\tsrc: local("{local}");',
+    return "\n".join(["@font-face {", f'\tfont-family: "{name}";', f"\tsrc: {source};",
                       f"\tfont-weight: {weights};", f"\tsize-adjust: {pct(adjust)};",
                       f"\tascent-override: {pct(ascent)};", f"\tdescent-override: {pct(descent)};",
-                      f"\tline-gap-override: {pct(gap)};", "}", ""])
+                      f"\tline-gap-override: {pct(gap)};",
+                      *([f"\tunicode-range: {unicode_range};"] if unicode_range else []), "}", ""])
 
 
 def fallback_css(brand: Path, built: dict[Face, str], system_fonts: Path) -> str:
@@ -221,11 +235,21 @@ def fallback_css(brand: Path, built: dict[Face, str], system_fonts: Path) -> str
         if face and (system_fonts / system_file).is_file():
             font = metric_font(face, brand, weight)
             adjust = average_advance(font, SAMPLE) / average_advance(open_font(system_fonts / system_file), SAMPLE)
-            out.append(face_rule(name, weights, local, adjust, vertical(font)))
+            out.append(face_rule(name, weights, local_src(local), adjust, vertical(font)))
     for name, weights, local, weight, adjust in ARABIC_FALLBACKS:
         face = web("Tajawal", weight)
         if face:
-            out.append(face_rule(name, weights, local, adjust, vertical(metric_font(face, brand, weight))))
+            out.append(face_rule(name, weights, local_src(local), adjust, vertical(metric_font(face, brand, weight))))
+    for weights, names, weight, figures, stops in FIGURES:
+        face = web("Inter", weight)
+        if face:
+            metrics = vertical(metric_font(face, brand, weight))
+            out.append(face_rule("Inter Fallback", weights, local_src(*names), figures, metrics, FIGURES_RANGE))
+            out.append(face_rule("Inter Fallback", weights, local_src(*names), stops, metrics, STOPS_RANGE))
+    regular, medium = web("Tajawal", 400), web("Tajawal", 500)
+    if regular and medium and regular != medium:
+        out.append(face_rule("Tajawal Fallback", "500", f'url("../fonts/{built[regular]}") format("woff2")',
+                             MEDIUM_FROM_REGULAR, vertical(metric_font(medium, brand, 500)), ARABIC))
     for face, file in built.items():
         if face.family == "Inter":
             out.append("\n".join([

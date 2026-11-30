@@ -17,8 +17,8 @@ What it trims. The storefront's own stylesheets and scripts (`TRIMMED`) are ship
 on lines of their own, which are about a third of their bytes (D-21's byte budgets count what is sent). A comment
 after code on the same line, and a `/*!` comment, stay. The repository keeps every comment.
 
-What it places. The site plugin's two cache drop-ins (`DROPINS`): WordPress loads its object cache and its page cache
-only from wp-content itself, so each is copied there from `mizzey-site/dropins/`, and the manifest names them.
+What it places. The site plugin's drop-ins (`DROPINS`): WordPress loads its object cache, its page cache and its error
+page only from wp-content itself, so each is copied there from `mizzey-site/dropins/`, and the manifest names them.
 
 What it leaves out of the built tree. The CoreX plugins and add-ons the store does not run (`COREX_CARRIED` names
 the ones it does), so a site running the release cannot activate them. The manifest names them under
@@ -99,6 +99,8 @@ _OWN_LINE_SLASHES = re.compile(r"^[ \t]*//[^\n]*\n", re.M)
 DROPINS = {
     "wp-content/advanced-cache.php": "wp-content/plugins/mizzey-site/dropins/advanced-cache.php",
     "wp-content/object-cache.php": "wp-content/plugins/mizzey-site/dropins/object-cache.php",
+    # The page a shopper reads when PHP fails (spec 066).
+    "wp-content/php-error.php": "wp-content/plugins/mizzey-site/dropins/php-error.php",
 }
 # Written at runtime, so absent from the archive and linked to a writable place by the deploy.
 RUNTIME_WRITABLE = ("wp-content/uploads", "wp-content/languages/wpml")
@@ -394,7 +396,7 @@ def trim_assets(contents: Contents) -> None:
 
 
 def add_dropins(contents: Contents) -> None:
-    """The cache drop-ins, copied from the site plugin to where WordPress loads them."""
+    """The cache and error page drop-ins, copied from the site plugin to where WordPress loads them."""
     for target, source in DROPINS.items():
         if source not in contents.on_disk:
             raise Refused(f"the built tree lacks {source}, the site plugin's {target.rsplit('/', 1)[1]} drop-in")
