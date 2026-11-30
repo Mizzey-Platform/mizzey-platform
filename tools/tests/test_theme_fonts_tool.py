@@ -148,6 +148,10 @@ class StaticInter(Fixture):
         self.assertIn("size-adjust: 100%;", css, "the fixture font measures the same as its own fallback")
         self.assertIn("ascent-override: 80%;\n\tdescent-override: 20%;\n\tline-gap-override: 0%;", css)
         self.assertEqual(5, css.count('font-family: "Inter Ar"'))
+        # A price is as wide before Inter arrives as after, and Tajawal Medium's words before it arrives.
+        for size, characters in (("116.58%", "U+0030-0039"), ("116.24%", "U+0030-0039"), ("96.7%", "U+002C, U+002E")):
+            self.assertRegex(css, rf'font-family: "Inter Fallback";[^}}]*size-adjust: {re.escape(size)};[^}}]*unicode-range: {re.escape(characters)};')
+        self.assertRegex(css, r'"Tajawal Fallback";\n\tsrc: url\("../fonts/tajawal-400-[^}]*font-weight: 500;\n\tsize-adjust: 102.5%;')
         self.assertIn("size-adjust: 94%;", css)
 
     def test_the_licences_travel_with_the_files(self) -> None:
