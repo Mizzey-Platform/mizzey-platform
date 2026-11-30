@@ -41,13 +41,16 @@ add_action( 'wp_body_open', 'mizzey_staging_banner' );
 add_action( 'wp_footer', 'mizzey_staging_banner' );
 add_action( 'login_header', 'mizzey_staging_banner' );
 
-/** The marker's styles, and a different admin bar colour so staging is not mistaken for anything else. */
+/**
+ * The marker's styles, and a different admin bar colour so staging is not mistaken for anything else. The strip scrolls
+ * away with the page: stuck to the top it covered the store's own sticky header.
+ */
 function mizzey_staging_styles(): void {
 	wp_register_style( 'mizzey-staging', false, array(), '1' );
 	wp_enqueue_style( 'mizzey-staging' );
 	wp_add_inline_style(
 		'mizzey-staging',
-		'#mizzey-staging-banner{position:sticky;top:0;z-index:100000;background:#b45309;color:#fff;'
+		'#mizzey-staging-banner{position:relative;background:#b45309;color:#fff;'
 		. 'font:600 13px/1.4 system-ui,sans-serif;text-align:center;padding:6px 12px}'
 		. '#wpadminbar{background:#7c2d12}'
 		. '#wp-admin-bar-mizzey-staging>.ab-item{background:#b45309;color:#fff;font-weight:700}'
