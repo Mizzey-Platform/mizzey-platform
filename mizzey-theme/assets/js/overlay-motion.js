@@ -5,8 +5,13 @@
  *
  * - Drag to close by touch, drawers and sheets: 1:1 toward the edge (a sheet resists 4:1 up), the scrim fading;
  *   past 35% (drawer) or 30% (sheet), or a flick over 0.5 px/ms, it leaves in 240 ms and closes through ui.js's
- *   animated close; else springs back, 320 soft. Sheets: handle, header, or the body at its top. Reduced motion:
+ *   animated close; else springs back, 320 soft. Sheets: anywhere, once what scrolls is at its top. Never from a
+ *   slider's handle or track, a field, a row that scrolls sideways or selected text (28 November). Reduced motion:
  *   no follow, a release past the threshold still closes.
+ * - The browser's Back, on a phone (and on any screen for a window that asks, data-back: Quick Look), closes what is
+ *   open instead of leaving the page: what opens puts an entry in the
+ *   history, what closes takes it away, and a page opened from inside (a link, or a script that asks with
+ *   "mizzey-leave") is opened once the entry is gone, so Back from there is this page, closed.
  * - The phone menu's level push: old level 30% to the start and fading, new one from the end, 320 soft; Back
  *   reverses; reduced motion: a 120 cross-fade. The leaving level is inert and aria-hidden at once.
  */
@@ -30,8 +35,10 @@ export function init( close ) {
 	closeWith = close;
 }
 
+/** A bottom sheet is an overlay showing its handle: the share and the cookie preferences show none on a desktop. */
 function dragKind( dialog ) {
-	if ( dialog.classList.contains( 'mizzey-overlay--sheet' ) ) {
+	const handle = dialog.querySelector( '.mizzey-overlay__panel > [class*="__handle"]' );
+	if ( handle && handle.getClientRects().length ) {
 		return { axis: 'y', sign: 1, share: 0.3 };
 	}
 	if ( dialog.classList.contains( 'mizzey-overlay--drawer-start' ) || dialog.classList.contains( 'mizzey-overlay--drawer-end' ) ) {
@@ -39,6 +46,29 @@ function dragKind( dialog ) {
 		return { axis: 'x', sign: toStart === isRtl( dialog ) ? 1 : -1, share: 0.35 };
 	}
 	return null;
+}
+
+const selecting = ( dialog ) => {
+	const text = window.getSelection();
+	return !! text && ! text.isCollapsed && dialog.contains( text.anchorNode );
+};
+
+/** Whether what the finger is on keeps the gesture: a control that is dragged, or content that scrolls. */
+function keeps( target, panel, axis ) {
+	if ( target.closest( 'input:not(.mizzey-touch-switch), textarea, select, [contenteditable], [role="slider"]' ) ) {
+		return true;
+	}
+	for ( let el = target; el && el !== panel; el = el.parentElement ) {
+		// A slider's track: its handles are small, and a finger beside one means the slider.
+		if ( el.querySelector( ':scope > input[type="range"]' ) ) {
+			return true;
+		}
+		const sideways = el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test( getComputedStyle( el ).overflowX );
+		if ( sideways || ( 'y' === axis && el.scrollTop > 0 ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Opened again: the panel comes in whole, not from where a finger left it. */
@@ -66,12 +96,9 @@ export function start( event ) {
 	if ( ! kind ) {
 		return;
 	}
-	const grip = 'y' === kind.axis && !! event.target.closest( '.mizzey-overlay__handle, .mizzey-overlay__header' );
-	if ( 'y' === kind.axis && ! grip ) {
-		const body = event.target.closest( '.mizzey-overlay__body' );
-		if ( ! body || body.scrollTop > 0 ) {
-			return;
-		}
+	const grip = 'y' === kind.axis && !! event.target.closest( '[class*="__handle"], .mizzey-overlay__header, [class$="__head"]' );
+	if ( keeps( event.target, panel, kind.axis ) || ( ! grip && selecting( dialog ) ) ) {
+		return;
 	}
 	release( dialog );
 	drag = { dialog, panel, kind, grip, id: event.pointerId, x0: event.clientX, y0: event.clientY, offset: 0, live: false, anim: null, veil: null, samples: [ [ performance.now(), 0 ] ] };
@@ -88,8 +115,8 @@ document.addEventListener( 'pointermove', ( event ) => {
 		if ( Math.abs( along ) < DRAG_SLOP && Math.abs( across ) < DRAG_SLOP ) {
 			return;
 		}
-		// Mostly across a drawer, or up in a sheet's body: a scroll.
-		if ( Math.abs( across ) >= Math.abs( along ) || ( 'y' === kind.axis && along < 0 && ! drag.grip ) ) {
+		// Mostly across a drawer, or up in a sheet's body: a scroll. Text the finger is now selecting keeps it too.
+		if ( ( ! drag.grip && selecting( dialog ) ) || Math.abs( across ) >= Math.abs( along ) || ( 'y' === kind.axis && along < 0 && ! drag.grip ) ) {
 			drag = null;
 			return;
 		}
@@ -185,6 +212,108 @@ document.addEventListener( 'click', ( event ) => {
 		swallowClick = false;
 	}
 }, true );
+
+/* ---- The browser's Back ---------------------------------------------------------------------------------------- */
+
+const MARK = 'mizzeyOverlay';
+const layers = [];
+// Our own step back is on its way; a page to open once it has landed; a page on its way in.
+let stepping = false;
+let leaving = '';
+let gone = false;
+
+const depth = () => Number( ( history.state || {} )[ MARK ] ) || 0;
+const phone = () => ! window.matchMedia( '(min-width: 1024px)' ).matches && ( navigator.maxTouchPoints > 0 || window.matchMedia( '(any-pointer: coarse)' ).matches );
+
+// Reloaded while something was open: that entry is the page now.
+if ( depth() ) {
+	history.replaceState( { ...history.state, [ MARK ]: 0 }, '' );
+}
+
+/** The history holds one entry for each thing open, no more and no less. */
+function balance() {
+	const extra = layers.length - depth();
+	if ( stepping || gone || ! extra ) {
+		return;
+	}
+	if ( extra < 0 ) {
+		stepping = true;
+		history.go( extra );
+		return;
+	}
+	// Going back to the page moves nothing: it has not scrolled meanwhile.
+	history.scrollRestoration = 'manual';
+	history.pushState( { ...history.state, [ MARK ]: depth() + 1 }, '' );
+	balance();
+}
+
+export function shown( dialog ) {
+	if ( dialog.open && ( phone() || 'back' in dialog.dataset ) && ! layers.includes( dialog ) ) {
+		layers.push( dialog );
+		balance();
+	}
+}
+
+export function hidden( dialog ) {
+	const at = layers.indexOf( dialog );
+	if ( at >= 0 && ! dialog.open ) {
+		layers.splice( at, 1 );
+		balance();
+	}
+}
+
+addEventListener( 'popstate', () => {
+	stepping = false;
+	if ( ! depth() ) {
+		history.scrollRestoration = 'auto';
+	}
+	if ( leaving ) {
+		const to = leaving;
+		leaving = '';
+		gone = true;
+		location.assign( to );
+		return;
+	}
+	layers.splice( depth() ).reverse().forEach( ( dialog ) => closeWith( dialog ) );
+	balance();
+} );
+
+function leave( to ) {
+	leaving = to;
+	if ( ! stepping ) {
+		stepping = true;
+		history.go( -depth() );
+	}
+}
+
+document.addEventListener( 'mizzey-leave', ( event ) => {
+	if ( depth() && ! gone ) {
+		event.preventDefault();
+		leave( event.detail );
+	}
+} );
+
+window.addEventListener( 'click', ( event ) => {
+	const a = event.target.closest?.( 'dialog[open] a[href]' );
+	if ( ! a || ! depth() || gone || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || a.hasAttribute( 'download' ) || ( a.target && '_self' !== a.target ) || ! /^https?:$/.test( a.protocol ) ) {
+		return;
+	}
+	if ( a.hash && a.pathname + a.search === location.pathname + location.search && a.host === location.host ) {
+		return;
+	}
+	event.preventDefault();
+	leave( a.href );
+	setTimeout( () => document.documentElement.classList.add( 'mizzey-nav' ), 150 );
+} );
+
+// Kept whole by the browser and shown again: the page as it was before anything opened.
+addEventListener( 'pageshow', ( event ) => {
+	if ( event.persisted ) {
+		gone = false;
+		stepping = false;
+		layers.splice( depth() ).forEach( ( dialog ) => dialog.close() );
+	}
+} );
 
 /* ---- The phone menu's level push ------------------------------------------------------------------------------ */
 

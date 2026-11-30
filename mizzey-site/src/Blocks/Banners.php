@@ -13,6 +13,7 @@ defined('ABSPATH') || exit;
 use MizzeySite\Security\SignupCheck;
 use MizzeySite\Signups\SignupRoutes;
 use MizzeySite\Signups\SignupService;
+use MizzeySite\Storefront\AssetVersions;
 
 /**
  * Two sections of words and a button, as C1-Home-Phone, C1-Home-Phone-Arabic and C1-Home-Desktop draw them:
@@ -24,8 +25,9 @@ use MizzeySite\Signups\SignupService;
  *   field, the optional box for news and offers and the Sign up button, with its invalid, busy and success states
  *   (C1-Home-Phone, C1-Home-Desktop and C1-Home-Phone-Arabic, frames A2 and C2). The sign-up is one small record with
  *   its consent, no account (DECISIONS A10, ruled by the owner on 25 November 2026; MizzeySite\Signups). The success
- *   replaces the form in the same grid cell, so the panel keeps its height and nothing below moves. Without
- *   JavaScript the form posts to its page, which answers in the same states (SignupRoutes::result()).
+ *   is a sealed letter (SignupLetter) and its words over the form's place, so the panel keeps its height and nothing
+ *   below moves; while the welcome email is switched off it claims none. Without JavaScript the form posts to its
+ *   page, which answers in the same states (SignupRoutes::result()).
  *
  * The heading, line, button label and image are the editor's, per language; the field's words are translated.
  *
@@ -46,7 +48,7 @@ final class Banners
         return sprintf(
             '<section %s><div class="mizzey-offer__card">%s<div class="mizzey-offer__body">%s%s%s%s</div></div></section>',
             Section::wrapper('offer-banner', ['mizzey-offer', '' === $image ? 'mizzey-offer--no-image' : '']),
-            '' !== $image ? Section::el('div', ['class' => 'mizzey-offer__media'], Section::well() . $image) : '',
+            '' !== $image ? Section::el('div', ['class' => 'mizzey-offer__media', 'style' => Section::focus($attributes['focus'] ?? null)], Section::well() . $image) : '',
             '' !== $tag ? Section::el('span', ['class' => ['mizzey-badge', 'mizzey-badge--tint', 'mizzey-offer__tag']], esc_html($tag)) : '',
             Section::el('h2', ['class' => 'mizzey-offer__heading'], esc_html($heading)),
             '' !== $text ? Section::el('p', ['class' => 'mizzey-offer__text'], $text) : '',
@@ -124,6 +126,8 @@ final class Banners
                 'data-failed'   => SignupService::message('failed'),
                 'data-offline'  => SignupService::message('offline'),
                 'data-unavailable' => SignupService::message('unavailable'),
+                // The letter's motion, loaded when the field first gets the focus, with its own version.
+                'data-letter'   => esc_url_raw((string) AssetVersions::source(plugins_url('mizzey-site/assets/signup-letter.js'))),
             ],
             Section::el('label', ['class' => 'mizzey-signup__label', 'for' => $id . '-email'], esc_html__('Email address', 'mizzey-site'))
             . Section::el('span', ['class' => 'mizzey-signup__box'], $input . Section::el('span', ['class' => 'mizzey-signup__line', 'aria-hidden' => 'true']))
@@ -144,20 +148,28 @@ final class Banners
         );
 
         $address = Section::el('bdi', ['class' => 'mizzey-signup__address', 'dir' => 'ltr'], esc_html($sent ? $result['email'] : ''));
-        $done    = Section::el(
+        $noted   = sprintf(
+            /* translators: %s: the email address that signed up. */
+            esc_html__('A short welcome note is on its way to %s. You can leave any time from the link in every email.', 'mizzey-site'),
+            $address
+        );
+        // While the welcome is switched off none is sent, so the message claims none.
+        $quiet = sprintf(
+            /* translators: %s: the email address that signed up. */
+            esc_html__('We saved %s. You can leave any time from the link in every email.', 'mizzey-site'),
+            $address
+        );
+        $done  = Section::el(
             'div',
             ['class' => 'mizzey-signup__done', 'id' => $id . '-done', 'tabindex' => '-1', 'hidden' => ! $sent, 'autofocus' => $sent],
-            Section::el('span', ['class' => 'mizzey-signup__disc', 'aria-hidden' => 'true'], self::icon('tick', 24))
+            SignupLetter::render($id)
             . Section::el(
                 'div',
                 ['class' => 'mizzey-signup__done-words'],
                 Section::el('h2', ['class' => 'mizzey-signup__done-title'], esc_html__('You are on the list', 'mizzey-site'))
-                . Section::el('p', ['class' => 'mizzey-signup__done-text'], sprintf(
-                    /* translators: %s: the email address that signed up. */
-                    esc_html__('We sent a short welcome note to %s. You can leave any time from the link in every email.', 'mizzey-site'),
-                    $address
-                ))
+                . Section::el('p', ['class' => 'mizzey-signup__done-text'], $sent && ! $result['welcome'] ? $quiet : $noted)
             )
+            . Section::el('template', ['class' => 'mizzey-signup__quiet'], $quiet)
         );
 
         return sprintf(

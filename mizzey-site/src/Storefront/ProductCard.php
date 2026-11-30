@@ -10,6 +10,7 @@ namespace MizzeySite\Storefront;
 
 use MizzeySite\Catalogue\CanonicalProduct;
 use MizzeySite\Catalogue\ProductFields;
+use MizzeySite\Catalogue\ProductOriginals;
 use MizzeySite\Stock\CardStock;
 use MizzeySite\Wishlist\Wishlist;
 use MizzeySite\Wishlist\WishlistRoutes;
@@ -24,15 +25,16 @@ defined('ABSPATH') || exit;
  *
  * - **The image**, any shape, shown whole in its well (WooCommerce's uncropped size, never the square crop); with no
  *   image, the image glyph. While the photo loads, the well holds the tint and the breathing ZZ (slice 1).
- * - **One merchandising tag** at most (MER-01), in the top start corner: the first of the product's badges in D-19's
- *   precedence (Limited, New, Best Seller, Trending; `ProductFields::badgesOf()`). The wishlist heart keeps the top end
- *   corner (PLP-05).
- * - **The name**, clamped to two lines, linking to the product; **the rating** (REV-04), WooCommerce's average and
- *   review count, with the number of options of a variable product after it. No rating leaves the line empty.
+ * - **One merchandising tag** at most (MER-01), a pill inside the photo's top start corner: the first of the product's
+ *   badges in D-19's precedence (Limited, New, Best Seller, Trending; `ProductFields::badgesOf()`); a product that is
+ *   out of stock shows "Out of stock" there instead, on Ink. The wishlist heart keeps the top end corner (PLP-05).
+ * - **The name**, clamped to two lines, linking to the product; **the rating** (REV-04), the product page's figure,
+ *   with the number of options of a variable product after it. No rating leaves the line empty.
  * - **The price line** (PLP-02, MER-07): the price, the struck regular price and the orange "-N%" tag; under 260 wide
- *   the struck price is line 2 and the tag line 3. A variable product shows its lowest price.
+ *   the struck price is line 2 and the tag line 3. A variable product shows its lowest price, with "From" over it.
  * - **Line 2**: the stock state (PLP-03) from `CardStock`: "Only N left", or "Out of stock", which also dims the
- *   image to 60%, hides the sale and the add button; after an add, "Added".
+ *   image to 60%, hides the sale and the add button; after an add, "Added". A product in stock that is not for sale
+ *   online (no price is set) has no price and no add button: their place says what its page says.
  * - **Quick add** (PLP-04): the "+" adds one through WooCommerce's Store API (`cart/add-item`), which asks the stock
  *   source (specs/062); a product with options opens its options as a sheet on a phone and a popover on a desktop.
  *   Nothing claims success before the server answers.
@@ -110,9 +112,11 @@ final class ProductCard
         $name     = $product->get_name();
         $stock    = CardStock::of($product);
         $out      = CardStock::OUT === $stock['state'];
-        $variable = $product instanceof \WC_Product_Variable && ! $out;
+        $closed   = ! $out && self::closed($product);
+        $variable = $product instanceof \WC_Product_Variable && ! $out && ! $closed;
         $prices   = self::prices($product);
-        $sale     = ! $out && null !== $prices['regular'];
+        $priced   = '' !== $product->get_price();
+        $sale     = ! $out && $priced && null !== $prices['regular'];
         $wished   = in_array(self::canonical($id), self::wished(), true);
 
         $line = '';
@@ -150,7 +154,8 @@ final class ProductCard
             'qty'       => 0,
             'qtyText'   => '',
             'qtyLine'   => '',
-            'cartIds'   => $out ? [] : self::cartIds($product),
+            'bump'      => false,
+            'cartIds'   => $out || $closed ? [] : self::cartIds($product),
         ];
         $picker = $product instanceof \WC_Product_Variable && $variable ? self::picker($product, $context) : '';
 
@@ -165,14 +170,16 @@ final class ProductCard
             'data-wp-bind--aria-label'   => 'context.wishLabel',
         ], self::icon('heart', 20, 'mizzey-card__heart-line') . self::icon('heart-filled', 20, 'mizzey-card__heart-fill'));
 
-        $prices_html = self::el('span', ['class' => 'mizzey-card__price'], self::money($prices['price']));
+        /* translators: over the price of a product with options, which is its lowest, for example "From" above "EGP 2,450". */
+        $prices_html  = $variable ? self::el('span', ['class' => 'mizzey-card__from'], esc_html__('From', 'mizzey-site')) : '';
+        $prices_html .= $priced ? self::el('span', ['class' => 'mizzey-card__price'], self::money($prices['price'])) : '';
         if ($sale) {
             $prices_html .= self::el('s', ['class' => 'mizzey-card__old'], self::el('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Was', 'mizzey-site')) . ' ' . self::money((float) $prices['regular']));
         }
         if ('' !== $line) {
             $prices_html .= self::el('span', ['class' => 'mizzey-card__line'], esc_html($line));
         }
-        if (! $out) {
+        if (! $out && ! $closed) {
             $prices_html .= self::el('span', ['class' => 'mizzey-card__added', 'aria-hidden' => 'true'], self::icon('tick', 14, 'mizzey-card__added-tick') . esc_html__('Added', 'mizzey-site'));
             // After the add, line 2 keeps how many are in the cart ("2 in your cart"; the owner's ruling, 25 Nov 2026).
             $prices_html .= self::el('span', ['class' => 'mizzey-card__qty', 'data-wp-text' => 'context.qtyLine']);
@@ -180,8 +187,11 @@ final class ProductCard
         if ($sale) {
             $prices_html .= self::saleTag((int) $prices['percent']);
         }
-        $foot = self::el('span', ['class' => 'mizzey-card__prices'], $prices_html);
-        if (! $out) {
+        $foot = $priced || ! $closed ? self::el('span', ['class' => 'mizzey-card__prices'], $prices_html) : '';
+        if ($closed) {
+            $foot .= self::el('span', ['class' => 'mizzey-card__closed'], esc_html(self::closedWords()));
+        }
+        if (! $out && ! $closed) {
             // The "+" and, beside it in the same place, the count bubble: outside the button, so the button's name is
             // its label alone (the number is in that label's words and on line 2).
             $foot .= self::el('span', ['class' => 'mizzey-card__action'], self::el('button', [
@@ -194,15 +204,14 @@ final class ProductCard
                 'data-wp-on--pointerdown'  => 'actions.warm',
                 'data-wp-bind--aria-label' => 'context.addLabel',
                 'data-wp-bind--aria-busy'  => 'context.busy',
-            ], self::el('span', ['class' => 'mizzey-card__disc', 'aria-hidden' => 'true'], self::icon('plus', 20, 'mizzey-card__plus') . self::loader() . self::icon('tick', 20, 'mizzey-card__tick')))
-                // The count bubble: the header's count badge, on the disc's top end corner.
-                . self::el('span', ['class' => ['mizzey-count', 'mizzey-card__bubble'], 'aria-hidden' => 'true', 'hidden' => true, 'data-wp-bind--hidden' => '!context.qty', 'data-wp-text' => 'context.qtyText']));
+            ], self::el('span', ['class' => 'mizzey-card__disc', 'aria-hidden' => 'true'], self::icon('plus', 24, 'mizzey-card__plus') . self::loader() . self::icon('tick', 24, 'mizzey-card__tick')))
+                // The count: the header's count badge, over the disc's top end corner.
+                . self::el('span', ['class' => ['mizzey-count', 'mizzey-card__bubble'], 'aria-hidden' => 'true', 'hidden' => true, 'data-wp-bind--hidden' => '!context.qty', 'data-wp-class--is-bumping' => 'context.bump', 'data-wp-text' => 'context.qtyText']));
         }
 
-        $inner = self::tag($product)
-            . self::el('div', ['class' => 'mizzey-card__well', 'data-wp-init' => 'callbacks.image', 'data-wp-class--is-loaded' => 'context.loaded'], self::image($product) . $heart)
-            . self::el('h3', ['class' => 'mizzey-card__name'], self::el('a', ['href' => esc_url((string) $product->get_permalink())], esc_html($name)))
-            . self::meta($product, $variable)
+        $inner = self::el('div', ['class' => 'mizzey-card__well', 'data-wp-init' => 'callbacks.image', 'data-wp-class--is-loaded' => 'context.loaded'], self::image($product) . self::tag($product, $out) . $heart)
+            . self::el('h3', ['class' => 'mizzey-card__name', 'dir' => self::direction($name)], self::el('a', ['href' => esc_url((string) $product->get_permalink())], esc_html($name)))
+            . self::meta($product, $product instanceof \WC_Product_Variable && ! $out)
             . self::el('div', ['class' => 'mizzey-card__foot'], $foot)
             . $picker;
 
@@ -216,7 +225,7 @@ final class ProductCard
             'data-wp-class--is-loading' => 'context.loading',
             'data-wp-class--has-qty'    => 'context.qty',
             'data-wp-class--is-wished'  => 'context.wished',
-            'data-wp-init'              => $out ? null : 'callbacks.quantity',
+            'data-wp-init'              => $out || $closed ? null : 'callbacks.quantity',
         ], $inner);
     }
 
@@ -269,16 +278,50 @@ final class ProductCard
             : ['price' => $now, 'regular' => null, 'percent' => null];
     }
 
-    /** The one tag: the first of the product's badges in D-19's precedence, or nothing. */
-    private static function tag(\WC_Product $product): string
+    /**
+     * The direction a product's name is cut in: left to right for a name with no Arabic letter on a right to left page,
+     * so the two lines kept are its first two; any other name follows the page.
+     */
+    public static function direction(string $name): ?string
     {
+        return is_rtl() && ! preg_match('/\p{Arabic}/u', $name) ? 'ltr' : null;
+    }
+
+    /** In stock, and not for sale online: no price is set (on a product with options, on none of them). */
+    public static function closed(\WC_Product $product): bool
+    {
+        return $product->is_in_stock() && ! $product->is_purchasable();
+    }
+
+    /** What a product that is not for sale online says in place of the way to buy it, wherever it stands. */
+    public static function closedWords(): string
+    {
+        return __('This product cannot be bought online right now.', 'mizzey-site');
+    }
+
+    /**
+     * A name or an option with no Arabic letter in it ("24 oz"), kept in its own direction inside a line of an Arabic
+     * page (Unicode's isolates, for text a tag cannot be in); anything else as it is.
+     */
+    public static function isolate(string $text): string
+    {
+        return null !== self::direction($text) && '' !== trim($text) ? "\u{2066}" . $text . "\u{2069}" : $text;
+    }
+
+    /** The one tag: "Out of stock", or the first of the product's badges in D-19's precedence, or nothing. */
+    private static function tag(\WC_Product $product, bool $out): string
+    {
+        if ($out) {
+            // Said in words on the card's second line too, so it is read once.
+            return self::el('span', ['class' => ['mizzey-badge', 'mizzey-badge--ink', 'mizzey-card__tag'], 'aria-hidden' => 'true'], esc_html__('Out of stock', 'mizzey-site'));
+        }
         $badges = ProductFields::badgesOf($product);
         $names  = ProductFields::badges();
         if ([] === $badges || ! isset($names[$badges[0]])) {
             return '';
         }
 
-        return self::el('span', ['class' => 'mizzey-corner-tag'], esc_html($names[$badges[0]]));
+        return self::el('span', ['class' => ['mizzey-badge', 'mizzey-badge--tint', 'mizzey-card__tag']], esc_html($names[$badges[0]]));
     }
 
     /** The photo, lazy, at WordPress's automatic sizes; the loading well under it; or the image glyph. */
@@ -304,10 +347,11 @@ final class ProductCard
     /** The rating line: star, average, review count, and a variable product's number of options. */
     private static function meta(\WC_Product $product, bool $variable): string
     {
-        $count = (int) $product->get_review_count();
-        $parts = '';
+        $rating = ProductReviews::rating($product);
+        $count  = $rating['count'];
+        $parts  = '';
         if ($count > 0) {
-            $average = number_format((float) $product->get_average_rating(), 1);
+            $average = number_format($rating['average'], 1);
             $parts  .= self::el('span', ['class' => 'mizzey-card__rating', 'aria-hidden' => 'true'],
                 self::icon('star', 14, 'mizzey-card__star')
                 . self::el('span', ['class' => 'mizzey-card__average'], esc_html($average))
@@ -439,16 +483,18 @@ final class ProductCard
             $attributes[] = ['key' => $key, 'name' => (string) $name, 'label' => wc_attribute_label((string) $name, $product), 'options' => $list];
         }
         $variations = [];
-        foreach ($product->get_children() as $childId) {
+        foreach (ProductOriginals::variations($product) as $childId) {
             $variation = wc_get_product($childId);
             if (! $variation instanceof \WC_Product_Variation || ! $variation->variation_is_visible()) {
                 continue;
             }
+            $stock        = ProductBuy::stock($variation);
             $variations[] = [
                 'id'    => $variation->get_id(),
                 'attrs' => $variation->get_variation_attributes(),
-                'in'    => $variation->is_in_stock() && $variation->is_purchasable(),
-                'price' => wp_strip_all_tags(wc_price((float) wc_get_price_to_display($variation))),
+                'in'    => 'out' !== $stock['state'] && $variation->is_purchasable(),
+                'max'   => $stock['max'],
+                'price' => self::money((float) wc_get_price_to_display($variation)),
             ];
         }
         // The first variation that can be bought is chosen to start with.
@@ -501,7 +547,8 @@ final class ProductCard
             ? wp_get_attachment_image((int) $product->get_image_id(), 'woocommerce_gallery_thumbnail', false, ['alt' => '', 'loading' => 'lazy', 'class' => 'mizzey-card-picker__image'])
             : self::icon('image', 24);
         $step  = static fn (int $by, string $label, string $icon): string => self::el('button', ['type' => 'button', 'class' => 'mizzey-stepper__button', 'aria-label' => $label, 'data-step' => (string) $by, 'data-wp-on--click' => 'actions.step'], self::icon($icon, 22));
-        $stepper = self::el('div', ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site')],
+        /* translators: %s: the most that can be ordered, under the quantity at its limit. */
+        $stepper = self::el('div', ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('Maximum %s', 'mizzey-site')],
             $step(-1, __('Decrease quantity', 'mizzey-site'), 'minus')
             . self::el('span', ['class' => 'mizzey-stepper__value', 'aria-live' => 'polite'], '1')
             . $step(1, __('Increase quantity', 'mizzey-site'), 'plus'));
@@ -520,7 +567,7 @@ final class ProductCard
         $body = self::el('div', ['class' => 'mizzey-card-picker__content', 'data-wp-interactive' => self::STORE],
             self::el('div', ['class' => 'mizzey-card-picker__product'],
                 self::el('span', ['class' => 'mizzey-card-picker__thumb'], $thumb)
-                . self::el('span', ['class' => 'mizzey-card-picker__summary'], self::el('span', ['class' => 'mizzey-card-picker__title'], esc_html($product->get_name())) . self::el('span', ['class' => 'mizzey-card-picker__price'], esc_html($price))))
+                . self::el('span', ['class' => 'mizzey-card-picker__summary'], self::el('span', ['class' => 'mizzey-card-picker__title'], esc_html($product->get_name())) . self::el('span', ['class' => 'mizzey-card-picker__price'], $price)))
             . $groups);
         // A refusal keeps the sheet open and says why here (the page's notices would sit under the modal sheet).
         $footer = self::el('p', ['class' => 'mizzey-card-picker__error', 'role' => 'alert', 'hidden' => true])
@@ -633,6 +680,16 @@ final class ProductCard
         }
 
         return self::$wished;
+    }
+
+    /** For a row of other tiles: the card's script, which moves every row, on a page that may show no card. */
+    public static function prepare(): void
+    {
+        self::state();
+        $type = \WP_Block_Type_Registry::get_instance()->get_registered(self::BLOCK);
+        foreach ($type instanceof \WP_Block_Type ? (array) $type->view_script_module_ids : [] as $module) {
+            wp_enqueue_script_module((string) $module);
+        }
     }
 
     /** What every card on the page shares: the addresses, the nonces and the words the script shows. */

@@ -36,6 +36,47 @@ body {
 	unicode-bidi: isolate;
 }
 
+/* WooCommerce's own cart and checkout templates take the store's margins too, so their blocks stand on the same edge. */
+.wp-site-blocks > main.has-global-padding {
+	box-sizing: border-box;
+	padding-inline: var(--mizzey-layout-margin-phone);
+}
+
+/* A page with no design of its own yet (templates/index.html: the account pages, a page of text): its blocks keep the
+   header's and the footer's edge (the owner, 29 November 2026). A library section keeps its own. */
+.mizzey-page > :not(.mizzey-section, .alignfull) {
+	box-sizing: border-box;
+	inline-size: calc(100% - var(--mizzey-layout-margin-phone) * 2);
+	max-inline-size: var(--mizzey-layout-content-width);
+	margin-inline: auto;
+}
+
+@media (min-width: 600px) {
+	.wp-site-blocks > main.has-global-padding {
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+
+	.mizzey-page > :not(.mizzey-section, .alignfull) {
+		inline-size: calc(100% - var(--mizzey-layout-margin-tablet) * 2);
+	}
+}
+
+@media (min-width: 1024px) {
+	.wp-site-blocks > main.has-global-padding {
+		padding-inline: var(--mizzey-layout-margin-desktop);
+	}
+
+	.mizzey-page > :not(.mizzey-section, .alignfull) {
+		inline-size: calc(100% - var(--mizzey-layout-margin-desktop) * 2);
+	}
+}
+
+/* WooCommerce draws a line round the stand-in of a product with no photo: inside its width, so it keeps the page's edge
+   (it stood 2 past it on the cart, the checkout and a page of products). */
+img.woocommerce-placeholder {
+	box-sizing: border-box;
+}
+
 /* In Arabic the space before the pound and the pound itself ("ج.م") are Tajawal, as the Arabic boards draw them;
    the amount stays Inter (the price formatter wraps both in .mizzey-price-unit, MizzeySite\I18n\CurrencyFormat). */
 .mizzey-price-unit:lang(ar) {
@@ -55,12 +96,73 @@ body {
 	outline-color: var(--mizzey-color-role-focus-inverse);
 }
 
+/* A region that takes the focus only so that it is read out (a heading, a text, a message, a panel) never shows a ring,
+   whatever the input (the owner, 29 November 2026). What moves with the arrow keys (a tab, an option) keeps its own. */
+:is(h1, h2, h3, p, div, section, dialog, [role="status"], [role="alert"])[tabindex="-1"]:not([role="tab"], [role="radio"], [role="option"], [role="listbox"], [role="menuitem"]):focus-visible {
+	outline: none;
+}
+
+/* The browser's own highlight (a light blue rectangle over a tapped control on a phone) shows nowhere: every control
+   answers a press with its own look (the owner, 29 November 2026). A double tap on a control never zooms the page. */
+:root {
+	-webkit-tap-highlight-color: transparent;
+	/* The two bars at a phone's foot (the tab bar and the product page's buy bar): their top corners 20, the bottom ones
+	   square (the owner, 29 November 2026). The one place to change them. */
+	--mizzey-bar-corner: var(--mizzey-radius-card);
+}
+
+:where(a, button, input, select, textarea, label, summary, [role="button"]) {
+	touch-action: manipulation;
+}
+
+/* The page reaches the edges of a phone's screen (C1-System, "viewport-fit=cover"): turned on its side, it keeps clear of
+   the notch, as the bars and the sheets do (header.css, components.css, the product page's). */
+:root {
+	--mizzey-safe-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+
+body {
+	padding-inline: var(--mizzey-safe-inline);
+}
+
+/* A finger that presses or holds a control selects none of its words and calls up no menu; a link keeps the phone's own
+   (the owner, 30 November 2026). */
+@media (any-pointer: coarse) {
+	:where(button, summary, [role="button"], [role="option"], [role="radio"], [role="tab"], label:has(input:is([type="checkbox"], [type="radio"])), .mizzey-button, .mizzey-chip, .mizzey-tabbar__item, .mizzey-buy__stepper, .mizzey-stepper) {
+		-webkit-user-select: none;
+		user-select: none;
+	}
+
+	:where(button, summary, [role="button"], [role="option"], [role="radio"], [role="tab"]) {
+		-webkit-touch-callout: none;
+	}
+}
+
+/* The press of every control that draws none of its own (the list in :not() does): it gives a little, as the boards'
+   .pr, a row the width of the page a little less; a link of words, which a line of text cannot scale, dims. Nothing
+   stays after the tap (header.js sets is-pressed where a phone's own press state comes late). Last in weight, so a component's own rule wins. */
+:where(a[href], button, summary, [role="button"], [role="option"], label:has(input:is([type="checkbox"], [type="radio"]))):where(:not(.mizzey-button, .mizzey-chip, .mizzey-card a, .mizzey-card button, .mizzey-menu__tile, .mizzey-tabbar__item, .mizzey-listing__tool, .mizzey-brands__link, .mizzey-shortcuts__link, .mizzey-collections__link, .mizzey-hero__pause, .mizzey-minicart .mizzey-stepper__button, :disabled, [aria-disabled="true"])):where(:active, .is-pressed) {
+	scale: var(--mizzey-motion-scale-press-button);
+}
+
+:where(summary, [role="option"], label:has(input:is([type="checkbox"], [type="radio"])), .mizzey-menu__row, .mizzey-select__button):where(:not([aria-disabled="true"])):where(:active, .is-pressed) {
+	scale: var(--mizzey-motion-scale-press-card);
+}
+
+:where(a[href]):where(:not(.mizzey-button, .mizzey-chip, .mizzey-card a, .mizzey-card button, .mizzey-menu__tile, .mizzey-tabbar__item, .mizzey-listing__tool, .mizzey-brands__link, .mizzey-shortcuts__link, .mizzey-collections__link, .mizzey-hero__pause, .mizzey-minicart .mizzey-stepper__button, :has(img, svg, picture))):where(:active, .is-pressed) {
+	opacity: 0.6;
+}
+
 /* The page change (C1-Motion-Playground, page transition): a cross-document view transition. The old page stays
    until the new one can show, then fades out in 120 ms while the new one fades in over 320 ms with an 8 px rise,
    after 80 ms. The strip, the header and the tab bar hold still: they are their own groups, shown at once. A browser
-   without view transitions changes page as before. */
-@view-transition {
-	navigation: auto;
+   without view transitions changes page as before. WebKit (Safari, and every browser on an iPhone) is left out: going
+   back across a transition closes its page (seen 30 November 2026, every time), which skipping it on that navigation
+   does not prevent. */
+@supports not (background: -webkit-named-image(i)) {
+	@view-transition {
+		navigation: auto;
+	}
 }
 
 .mizzey-announcement {
@@ -160,6 +262,10 @@ body {
 /* Reduced motion: durations over 120 ms drop to the reduced token in tokens.css, so movement, springs and
    stagger go while short fades stay (C1-System 11). Keyframe loops stop here. */
 @media (prefers-reduced-motion: reduce) {
+	:where(a, button, summary, label, [role="button"], [role="option"]):where(:active, .is-pressed) {
+		scale: none;
+	}
+
 	*,
 	::before,
 	::after {

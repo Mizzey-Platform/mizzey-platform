@@ -57,7 +57,8 @@ MER-03 is owned by #282; ADM-55 and ADM-57 by #277.
 
 ### Edge Cases
 
-- A product without a position keeps the store's own order after the positioned ones.
+- A product without a position comes after the positioned ones: the featured first, then the rest, in the store's own
+  order, newest first (specs/066, "Merchandising by staff").
 - A query for several categories at once has no single manual order: the store's order applies.
 
 ## Native coverage
@@ -87,7 +88,7 @@ MER-03 is owned by #282; ADM-55 and ADM-57 by #277.
 
 ## Future or Option C items (not built)
 
-- Drag-and-drop ordering (a designed admin control); rule-based collections (ADM-58, P2).
+- Rule-based collections (ADM-58, P2).
 
 ## Success Criteria
 
@@ -99,4 +100,4 @@ Contractual stage: S1, with #282 and #277. Engineering timing: 4 November 2026, 
 
 ## Assumptions
 
-- The screen lists up to 200 of the term's products; a larger category is ordered by its leading products.
+- None: the screen reaches every product, by name or page by page (specs/066, "Merchandising by staff").

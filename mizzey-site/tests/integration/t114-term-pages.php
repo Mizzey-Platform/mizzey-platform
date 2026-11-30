@@ -155,7 +155,7 @@ run(
 		$collections = \MizzeySite\Catalogue\Collections::TAXONOMY;
 		$minerals    = $make_term( 'product_cat', "{$tag} Minerals", "{$tag} معادن" );
 		$omega       = $make_term( 'product_cat', "{$tag} Omega", "{$tag} أوميغا" );
-		$morning     = $make_term( $collections, "{$tag} Morning routine", "{$tag} روتين الصباح", "{$tag} A calm start: the supplements, drinks and care the team reaches for before work.", "{$tag} بداية هادئة: المكملات والمشروبات والعناية التي يختارها الفريق قبل العمل." );
+		$morning     = $make_term( $collections, "{$tag} Morning routine", "{$tag} روتين الصباح", "{$tag} A calm start: the supplements, drinks and care the team picks.", "{$tag} بداية هادئة: المكملات والمشروبات والعناية التي يختارها الفريق قبل العمل." );
 		$gym         = $make_term( $collections, "{$tag} Gym bag", "{$tag} حقيبة الرياضة", "{$tag} For the gym." );
 		$restock     = $make_term( $collections, "{$tag} Sun ritual", "{$tag} طقوس الشمس", "{$tag} Back soon." );
 		$calmora     = $make_term( 'product_brand', "{$tag} Calmora", "{$tag} كالمورا", "{$tag} Calmora makes simple daily supplements for balance and gut health.", "{$tag} كالمورا تصنع مكملات يومية بسيطة للتوازن وصحة الأمعاء." );
@@ -232,8 +232,8 @@ run(
 		}
 		wp_cache_flush();
 
-		// The staff's order, then the store's own (title, as WooCommerce's default sorting with no menu order set).
-		$order = array_merge( array( 'Hotel', 'Charlie', 'Echo' ), array( 'Alpha', 'Bravo', 'Delta', 'Foxtrot', 'Golf' ) );
+		// The staff's order, then the rest, the newest first (spec 066, Merchandising by staff).
+		$order = array_merge( array( 'Hotel', 'Charlie', 'Echo' ), array( 'Golf', 'Foxtrot', 'Delta', 'Bravo', 'Alpha' ) );
 		$order = array_map( static fn ( string $w ): string => "{$tag} {$w}", $order );
 
 		// Each address in its own language: WPML gives a term's link in the current language.
@@ -332,9 +332,9 @@ run(
 		}
 		$view  = static fn ( array $t, string $tx ): array => array( 'term' => get_term( $t['en'], $tx ), 'name' => $t['name']['en'], 'others' => array() );
 		$alone = \MizzeySite\Theme\TermPages\empty_page( $view( $verda, 'product_brand' ) );
-		$check( ! str_contains( $alone, 'similar products' ) && str_contains( $alone, 'They sell out often.' ) && ! str_contains( $alone, 'mizzey-term__others' ) && 1 === substr_count( $alone, 'href="' . $url['index']['en'] . '"' ) && ! str_contains( $alone, 'mizzey-term__wide' ), 'an empty brand with no similar brand: the card without that line, and only "See all brands", at every width' );
+		$check( ! str_contains( $alone, 'similar products' ) && str_contains( $alone, 'Please look again later.' ) && ! str_contains( $alone, 'sell out' ) && ! str_contains( $alone, 'mizzey-term__others' ) && 1 === substr_count( $alone, 'href="' . $url['index']['en'] . '"' ) && ! str_contains( $alone, 'mizzey-term__wide' ), 'an empty brand with no similar brand: the card without that line, and only "See all brands", at every width' );
 		$alone = \MizzeySite\Theme\TermPages\empty_page( $view( $restock, $collections ) );
-		$check( ! str_contains( $alone, 'collections are full' ) && str_contains( $alone, 'The team is restocking this collection.' ) && ! str_contains( $alone, 'mizzey-term__others' ), 'an empty collection with no other collection: the card without that line' );
+		$check( ! str_contains( $alone, 'collections are full' ) && str_contains( $alone, 'Please look again later.' ) && ! str_contains( $alone, 'restocking' ) && ! str_contains( $alone, 'mizzey-term__others' ), 'an empty collection with no other collection: the card without that line' );
 
 		// ---- The index is matched from its address only ----------------------------------------------------------------
 		foreach ( array( 'mizzey_brands', \MizzeySite\Storefront\BrandsIndex::VAR ) as $var ) {

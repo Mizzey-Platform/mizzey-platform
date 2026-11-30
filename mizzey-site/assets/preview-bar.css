@@ -1,0 +1,114 @@
+/* The bar over a page that is a preview (MizzeySite\Storefront\Preview::bar): the first thing of the page, in its flow, so
+   it covers nothing. One line on a desktop, two on a phone, whose second line scrolls when the links do not fit. No board
+   draws it: the store's tokens only. Printed only for the person whose preview it is. */
+
+.mizzey-preview-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--mizzey-space-4);
+	box-sizing: border-box;
+	padding-inline: max(var(--mizzey-layout-margin-phone), calc((100% - var(--mizzey-layout-content-width)) / 2));
+	background-color: var(--mizzey-color-indigo-700);
+	color: var(--mizzey-color-role-text-on-brand);
+	font: var(--mizzey-type-latin-label);
+	white-space: nowrap;
+}
+
+.mizzey-preview-bar__words {
+	flex: 1 1 100%;
+	min-inline-size: 0;
+	margin: 0;
+	padding-block-start: var(--mizzey-space-2);
+	overflow: hidden;
+	font: var(--mizzey-type-latin-caption);
+	text-overflow: ellipsis;
+}
+
+.mizzey-preview-bar__title {
+	margin-inline-end: var(--mizzey-space-2);
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+.mizzey-preview-bar__pages {
+	display: flex;
+	flex: 1 1 0;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	min-inline-size: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.mizzey-preview-bar__pages::-webkit-scrollbar {
+	display: none;
+}
+
+.mizzey-preview-bar__group {
+	color: var(--mizzey-color-indigo-200);
+}
+
+.mizzey-preview-bar__group:not(:first-child) {
+	margin-inline-start: var(--mizzey-space-2);
+}
+
+/* A 28 pill in a 44 target. */
+.mizzey-preview-bar__page,
+.mizzey-preview-bar__back {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	box-sizing: border-box;
+	min-block-size: var(--mizzey-control-target-min);
+	color: inherit;
+}
+
+.mizzey-preview-bar__page {
+	text-decoration: none;
+}
+
+.mizzey-preview-bar__pill {
+	padding: var(--mizzey-space-1) var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-neutral-on-brand-hover);
+}
+
+.mizzey-preview-bar__page[aria-current] .mizzey-preview-bar__pill {
+	background-color: var(--mizzey-color-brand-white);
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-preview-bar__page:focus-visible,
+.mizzey-preview-bar__back:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus-inverse);
+	outline-offset: calc(var(--mizzey-focus-width) * -1);
+}
+
+@media (hover: hover) {
+	.mizzey-preview-bar__page:not([aria-current]):hover .mizzey-preview-bar__pill {
+		background-color: var(--mizzey-color-neutral-on-brand-hairline);
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-preview-bar {
+		flex-wrap: nowrap;
+		padding-inline: max(var(--mizzey-layout-margin-desktop), calc((100% - var(--mizzey-layout-content-width)) / 2));
+	}
+
+	.mizzey-preview-bar__words {
+		flex: 1 1 auto;
+		padding-block-start: 0;
+		font: inherit;
+	}
+
+	.mizzey-preview-bar__pages {
+		flex: 0 0 auto;
+	}
+}
+
+@media print {
+	.mizzey-preview-bar {
+		display: none;
+	}
+}

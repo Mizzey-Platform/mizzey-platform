@@ -12,8 +12,8 @@
 .mizzey-consent {
 	position: fixed;
 	z-index: 20;
-	inset-inline: var(--mizzey-space-3);
-	inset-block-end: var(--mizzey-space-3);
+	inset-inline: calc(var(--mizzey-space-3) + var(--mizzey-safe-inline));
+	inset-block-end: calc(var(--mizzey-space-3) + env(safe-area-inset-bottom));
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -252,8 +252,8 @@
 	}
 
 	.mizzey-consent-preferences .mizzey-overlay__title {
-		font-size: var(--mizzey-type-title-font-size);
-		line-height: var(--mizzey-type-title-line-height);
+		font-size: var(--mizzey-type-h3-compact-font-size);
+		line-height: var(--mizzey-type-h3-compact-line-height);
 	}
 
 	.mizzey-consent-preferences .mizzey-overlay__body {

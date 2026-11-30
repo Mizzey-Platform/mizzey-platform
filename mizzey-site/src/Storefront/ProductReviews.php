@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Storefront;
 
+use MizzeySite\Reviews\RatingFigures;
 use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Reviews\ReviewPhotos;
 
@@ -87,6 +88,13 @@ final class ProductReviews
     public static function forget(): void
     {
         self::$cache = [];
+        RatingFigures::forget();
+    }
+
+    /** @param list<int> $ids The products a list is about to show: their ratings are read together. */
+    public static function expect(array $ids): void
+    {
+        RatingFigures::expect($ids);
     }
 
     /**
@@ -150,9 +158,8 @@ final class ProductReviews
             $parent  = wc_get_product($product->get_parent_id());
             $product = $parent instanceof \WC_Product ? $parent : $product;
         }
-        $summary = self::summary($product);
 
-        return ['average' => $summary['average'], 'count' => $summary['count']];
+        return RatingFigures::of($product->get_id());
     }
 
     /** The filter asked for in the address, or none. */

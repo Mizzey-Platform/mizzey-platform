@@ -141,7 +141,8 @@ final class LanguagePreference
 
         return in_array($method, ['GET', 'HEAD'], true) && ! is_admin() && ! wp_doing_ajax() && ! wp_doing_cron()
             && ! (defined('REST_REQUEST') && REST_REQUEST) && ! (defined('WP_CLI') && WP_CLI)
-            && ! is_feed() && ! is_robots() && ! is_preview() && ! is_customize_preview() && ! is_trackback();
+            && ! is_feed() && ! is_robots() && ! is_preview() && ! is_customize_preview() && ! is_trackback()
+            && ! \MizzeySite\Storefront\Preview::active();
     }
 
     /** The address of this request, in full. */
@@ -167,7 +168,8 @@ final class LanguagePreference
         parse_str((string) wp_parse_url(self::requestUrl(), PHP_URL_QUERY), $query);
         unset($query[self::CHOICE], $query[self::NONCE], $query['lang']);
 
-        return $query === [] ? $url : add_query_arg(array_map('rawurlencode', $query), $url);
+        // A value may be a list (a filter's, or a block's settings in the editor).
+        return $query === [] ? $url : $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     }
 
     /**

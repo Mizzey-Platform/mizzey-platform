@@ -185,7 +185,7 @@ function gallery_counter(int $current, int $total): string
 {
     /* translators: 1: the photo shown, 2: the number of photos. */
     $text = sprintf(__('%1$d / %2$d', 'mizzey-site'), $current, $total);
-    return element('span', ['class' => 'mizzey-gallery-counter'], esc_html($text));
+    return element('span', ['class' => 'mizzey-gallery-counter'], element('span', [], element('bdi', ['dir' => 'ltr'], esc_html($text))));
 }
 
 /**
@@ -485,7 +485,7 @@ function notice(array $args): string
         );
     }
     if (! empty($args['life'])) {
-        $inner .= element('span', ['class' => 'mizzey-notice__life', 'aria-hidden' => 'true']);
+        $inner .= element('span', ['class' => 'mizzey-notice__edge', 'aria-hidden' => 'true'], element('span', ['class' => 'mizzey-notice__life']));
     }
     return element(
         'div',

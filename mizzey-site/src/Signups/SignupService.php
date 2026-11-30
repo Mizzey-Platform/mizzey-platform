@@ -28,7 +28,8 @@ use Throwable;
  *
  * - **Nothing tells whether an address is already on the list.** A first sign-up, a repeat, a filled trap and an
  *   address past its own limit all get the same answer. Only a refusal the visitor can act on is different: an address
- *   that is not one, a form that expired, and too many sign-ups from one network address.
+ *   that is not one, a form that expired, and too many sign-ups from one network address. `welcome` is the site's
+ *   setting, the same for every address: it never depends on what became of one address's welcome.
  * - **Consent only when the box is ticked.** It is recorded with the version of its words (CONSENT_VERSION) and when;
  *   a later sign-up with the box ticked adds it, one without it never takes it away. Leaving does.
  * - **No WordPress account** is made or looked up.
@@ -87,7 +88,8 @@ final class SignupService
 
     /**
      * @param array{email?:mixed,consent?:mixed,lang?:mixed,token?:mixed,trap?:mixed} $input
-     * @return array{state:string,email:string} state: ok, invalid, expired, limited or failed
+     * @return array{state:string,email:string,welcome?:bool} state: ok, invalid, expired, limited or failed; with ok,
+     *         whether the site sends the welcome
      */
     public static function submit(array $input, ?string $address = null): array
     {
@@ -101,7 +103,7 @@ final class SignupService
         if ($token === null || SignupCheck::spent($token)) {
             return ['state' => 'expired', 'email' => ''];
         }
-        $done = ['state' => 'ok', 'email' => $email];
+        $done = ['state' => 'ok', 'email' => $email, 'welcome' => Welcome::on()];
         if (trim(is_string($input['trap'] ?? null) ? (string) $input['trap'] : '') !== '') {
             return $done;
         }
@@ -156,13 +158,16 @@ final class SignupService
         if ($record === null) {
             return null;
         }
-        if ($record['status'] !== SignupStore::LEFT) {
-            $now = current_time('mysql', true);
-            SignupStore::update((int) $record['id'], ['status' => SignupStore::LEFT, 'left_at' => $now, 'consent' => 0, 'consent_version' => '', 'consent_at' => null]);
-            $record = SignupStore::byId((int) $record['id']) ?? $record;
-        }
+        $id = (int) $record['id'];
 
-        return $record;
+        return Welcome::changing($id, static function () use ($id, $record): array {
+            if ((SignupStore::byId($id)['status'] ?? SignupStore::LEFT) !== SignupStore::LEFT) {
+                SignupStore::update($id, ['status' => SignupStore::LEFT, 'left_at' => current_time('mysql', true), 'consent' => 0, 'consent_version' => '', 'consent_at' => null, 'welcome_due' => null]);
+                Welcome::drop($id);
+            }
+
+            return SignupStore::byId($id) ?? $record;
+        });
     }
 
     /** The leave link of a record, on the home page in the record's language. @param array<string,mixed> $record */
@@ -195,8 +200,14 @@ final class SignupService
     {
         WindowCounter::forget(self::key('address', self::network($address)));
         foreach ($emails as $email) {
-            WindowCounter::forget(self::key('email', self::normalise($email)));
+            self::forgetEmail($email);
         }
+    }
+
+    /** Removes the counter kept for an email; its key is a hash of the address. */
+    public static function forgetEmail(string $email): void
+    {
+        WindowCounter::forget(self::key('email', self::normalise($email)));
     }
 
     /**
@@ -208,7 +219,6 @@ final class SignupService
     private static function record(string $email, string $language, bool $consent): void
     {
         $existing = SignupStore::find($email);
-        $now      = current_time('mysql', true);
         if ($existing === null) {
             $id = SignupStore::insert(['email' => $email, 'language' => $language, 'consent' => $consent, 'consent_version' => self::CONSENT_VERSION]);
             if ($id > 0) {
@@ -222,7 +232,19 @@ final class SignupService
                 throw new SignupStoreError('the address was neither inserted nor found');
             }
         }
+        // As it is once no other request changes it: an address that leaves meanwhile has left whole, its queue too.
         $id = (int) $existing['id'];
+        Welcome::changing($id, static fn () => self::again($id, $language, $consent));
+    }
+
+    /** A sign-up of an address already on the list, with its record's changes held. @throws SignupStoreError */
+    private static function again(int $id, string $language, bool $consent): void
+    {
+        $now      = current_time('mysql', true);
+        $existing = SignupStore::byId($id);
+        if ($existing === null) {
+            throw new SignupStoreError('the record was erased meanwhile');
+        }
         if ($existing['status'] === SignupStore::LEFT) {
             // Back after leaving: subscribed again, in the language and with the box as answered now, and welcomed again.
             SignupStore::update($id, [
@@ -230,11 +252,12 @@ final class SignupService
                 'language'        => $language,
                 'left_at'         => null,
                 'welcomed_at'     => null,
+                'welcome_owed_at' => $now,
                 'consent'         => $consent ? 1 : 0,
                 'consent_version' => $consent ? self::CONSENT_VERSION : '',
                 'consent_at'      => $consent ? $now : null,
             ]);
-            Welcome::queue($id);
+            Welcome::requeue($id);
 
             return;
         }

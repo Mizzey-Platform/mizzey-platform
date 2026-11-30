@@ -1,7 +1,8 @@
 /**
  * The product photo zoom's photo and gestures (spec 066, slice 9), loaded by view.js the first time the zoom opens
  * (the product page's script budget, D-21): a drag 1:1 with a glide, two fingers pinching, a double tap or click, the
- * wheel and the arrow keys, the photo always held so its edge never comes inside the frame.
+ * wheel and the arrow keys, the photo always held so its edge never comes inside the frame. At 100% the whole photo
+ * shows, and a finger's sideways drag changes it (the next to the left, in Arabic to the right).
  */
 const q = ( root, sel ) => root.querySelector( sel );
 
@@ -13,12 +14,34 @@ export function zoomImage( root, ctx, key ) {
 	const slide = q( root, `.mizzey-gallery__slide[data-index="${ key }"]` );
 	const img = q( dialog, '.mizzey-zoom__image' );
 	if ( slide && slide.dataset.full && img.getAttribute( 'src' ) !== slide.dataset.full ) {
+		// Unseen until it has come, so the photo before it is never shown in its place; each opens whole.
+		img.style.visibility = 'hidden';
+		const come = () => ( img.style.visibility = '' );
+		img.addEventListener( 'load', come, { once: true } );
+		img.addEventListener( 'error', come, { once: true } );
 		img.src = slide.dataset.full;
 		img.alt = ( q( slide, 'img' ) || {} ).alt || '';
 		ctx.panX = 0;
 		ctx.panY = 0;
+		if ( ctx.enter ) {
+			slideIn( img, ctx.enter );
+		}
 	}
+	ctx.enter = 0;
 	place( dialog, ctx );
+}
+
+const still = () => window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+
+/** The photo comes to its place from this many pixels to its side; under reduced motion it is simply there. */
+function slideIn( img, from ) {
+	if ( still() ) {
+		return;
+	}
+	const root = getComputedStyle( document.documentElement );
+	const raw = root.getPropertyValue( '--mizzey-motion-duration-6' ).trim();
+	const ms = raw.endsWith( 'ms' ) ? parseFloat( raw ) : parseFloat( raw ) * 1000;
+	img.animate( [ { transform: `translateX(${ from }px)` }, { transform: 'none' } ], { duration: ms || 0, easing: root.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out' } );
 }
 
 /** The zoomed photo, scaled and moved, held so its edge never comes inside the frame. */
@@ -50,8 +73,11 @@ export function zoomAt( dialog, ctx, level, px = 0, py = 0 ) {
 	place( dialog, ctx );
 }
 
-/** Drag 1:1 with a glide, pinch, double tap or click, wheel and arrow keys move the zoomed photo. */
-export function pan( root, ctx ) {
+/**
+ * Drag 1:1 with a glide, pinch, double tap or click, wheel and arrow keys move the zoomed photo; at 100% a finger's
+ * sideways drag asks `turn` for another (1 the next, -1 the one before), which says whether there is one.
+ */
+export function pan( root, ctx, turn ) {
 	const dialog = q( root, 'dialog.mizzey-zoom' );
 	if ( ! dialog ) {
 		return;
@@ -59,7 +85,30 @@ export function pan( root, ctx ) {
 	const view = q( dialog, '.mizzey-zoom__view' );
 	const img = q( dialog, '.mizzey-zoom__image' );
 	img.addEventListener( 'load', () => place( dialog, ctx ) );
-	const still = () => window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	// One finger's sideways drag at 100%: where it began, and whether it has shown its direction.
+	let swipe = null;
+	// The photos either side are fetched as a finger comes down, so a swipe finds them there.
+	const ready = () => {
+		const thumbs = [ ...dialog.querySelectorAll( '.mizzey-zoom__thumb:not([hidden])' ) ];
+		const at = thumbs.findIndex( ( t ) => t.getAttribute( 'aria-current' ) === 'true' );
+		[ thumbs[ at - 1 ], thumbs[ at + 1 ] ].filter( Boolean ).forEach( ( t ) => ( new Image().src = q( root, `.mizzey-gallery__slide[data-index="${ t.dataset.index }"]` ).dataset.full ) );
+	};
+	const settle = ( event ) => {
+		const dx = swipe.sideways ? event.clientX - swipe.x : 0;
+		const fast = performance.now() - last.t < 80 && Math.abs( speed.x ) > 0.4 && speed.x * dx > 0;
+		swipe = null;
+		ctx.enter = dx < 0 ? view.clientWidth : -view.clientWidth;
+		const next = getComputedStyle( view ).direction === 'rtl' ? dx > 0 : dx < 0;
+		if ( event.type === 'pointerup' && Math.abs( dx ) > ( fast ? 24 : 48 ) && turn( next ? 1 : -1 ) ) {
+			return true;
+		}
+		ctx.enter = 0;
+		place( dialog, ctx );
+		if ( dx ) {
+			slideIn( img, dx );
+		}
+		return dx !== 0;
+	};
 	const pointers = new Map();
 	let pinch = null;
 	let last = { x: 0, y: 0, t: 0 };
@@ -83,6 +132,10 @@ export function pan( root, ctx ) {
 		pointers.set( event.pointerId, { x: event.clientX, y: event.clientY } );
 		last = { x: event.clientX, y: event.clientY, t: performance.now() };
 		speed = { x: 0, y: 0 };
+		swipe = pointers.size === 1 && event.pointerType !== 'mouse' && ctx.zoom <= 100 ? { x: event.clientX, y: event.clientY, sideways: false } : null;
+		if ( swipe ) {
+			ready();
+		}
 		if ( pointers.size === 2 ) {
 			const [ a, b ] = [ ...pointers.values() ];
 			pinch = { d: Math.hypot( a.x - b.x, a.y - b.y ) || 1, z: ctx.zoom };
@@ -109,6 +162,12 @@ export function pan( root, ctx ) {
 			ctx.panX += dx;
 			ctx.panY += dy;
 			place( dialog, ctx );
+		} else if ( swipe ) {
+			const sx = event.clientX - swipe.x;
+			swipe.sideways = swipe.sideways || ( Math.abs( sx ) > 8 && Math.abs( sx ) > Math.abs( event.clientY - swipe.y ) );
+			if ( swipe.sideways ) {
+				img.style.transform = `translateX(${ sx }px)`;
+			}
 		}
 	} );
 	const end = ( event ) => {
@@ -120,6 +179,10 @@ export function pan( root, ctx ) {
 			pinch = null;
 		}
 		if ( pointers.size ) {
+			return;
+		}
+		if ( swipe && settle( event ) ) {
+			tap = { at: 0, x: 0, y: 0 };
 			return;
 		}
 		// A double tap: in to 200% at that point, or back out.

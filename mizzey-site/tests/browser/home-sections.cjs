@@ -155,10 +155,10 @@ const BOARD = {
 		'gap brand-highlights>signup': 72,
 		'heading row height': 48, 'head>tile category-shortcuts': 24, 'head>card products': 24, 'head>tile featured-collections': 24,
 		'category tile width': 138, 'category tile corner': 24, 'category gap': 24,
-		'collection tile width': 300, 'collection pill height': 44, 'collection pill from the corner': 12,
+		'collection tile width': 300, 'collection pill height, one line': 44, 'collection pill height, two lines': 56, 'collection pill from the corner': 12,
 		'deals width': 1272, 'deals inner space': 40, 'deals corner': 24, 'deals head>card': 24,
 		'offer height': 320, 'offer words from the start': 56, 'offer width': 1272,
-		'brand chip height': 36, 'brand chip gap': 8,
+		'brand tile height': 80, 'brand tile width': 192, 'brand tile gap': 24, 'brand tile corner': 20, 'head>tile brand-highlights': 24,
 		'signup inner space': 56, 'signup corner': 24, 'signup width': 1272,
 	},
 	390: {
@@ -168,12 +168,11 @@ const BOARD = {
 		'gap category-shortcuts>featured-collections': 40, 'gap featured-collections>deals': 40, 'gap deals>brand-highlights': 40,
 		'gap brand-highlights>signup': 40,
 		'heading row height': 48, 'head>tile category-shortcuts': 16, 'head>card products': 16, 'head>tile featured-collections': 16,
-		'head>chip brand-highlights': 16,
 		'category tile width': 80.5, 'category tile corner': 20, 'category gap': 12,
-		'collection tile width': 173, 'collection pill height': 36, 'collection pill from the corner': 8,
+		'collection tile width': 173, 'collection pill height, one line': 36, 'collection pill height, two lines': 48, 'collection pill from the corner': 8,
 		'deals width': 390, 'deals inner space': 24, 'deals corner': 24,
 		'offer image height': 200, 'offer width': 358,
-		'brand chip height': 36, 'brand chip gap': 8,
+		'brand tile height': 56, 'brand tile width': 173, 'brand tile gap': 12, 'brand tile corner': 20, 'head>tile brand-highlights': 16,
 		'signup inner space': 24, 'signup width': 358, 'signup button height': 52,
 	},
 };
@@ -203,7 +202,7 @@ function measure() {
 		out[ 'hero top under the header' ] = r( slide ).top - r( header ).bottom;
 		out[ 'hero width' ] = r( slide ).width;
 		out[ 'hero height' ] = r( slide ).height;
-		out[ 'hero corner' ] = px( slide, 'borderTopLeftRadius' );
+		out[ 'hero corner' ] = px( hero.querySelector( '.mizzey-hero__viewport' ), 'borderTopLeftRadius' );
 		out[ 'hero words from the start' ] = r( panel ).left - r( slide ).left;
 		out[ 'hero words from the top' ] = r( panel ).top - r( slide ).top;
 		out[ 'hero controls under the banner' ] = controls ? r( controls ).top - r( slide ).bottom : null;
@@ -234,8 +233,20 @@ function measure() {
 		const pill = colls.querySelector( '.mizzey-collections__name' );
 		out[ 'head>tile featured-collections' ] = r( tile ).top - r( headRow( colls ) ).bottom;
 		out[ 'collection tile width' ] = Math.round( r( tile ).width );
-		out[ 'collection pill height' ] = r( pill ).height;
 		out[ 'collection pill from the corner' ] = r( tile ).bottom - r( pill ).bottom;
+		// The pill as drawn holds one line; a longer name goes on to a second, whole (the owner, 29 November 2026). Each is
+		// measured on the first tile, with a name of one line and one of two, whatever the run's own name needs.
+		const words = pill.querySelector( '.mizzey-collections__text' );
+		const own = words.textContent;
+		const lines = () => Math.round( r( words ).height / parseFloat( getComputedStyle( words ).lineHeight ) );
+		words.textContent = 'Gym bag';
+		out[ 'collection pill height, one line' ] = lines() === 1 ? r( pill ).height : null;
+		for ( words.textContent = 'Gym bag and'; lines() < 2 && words.textContent.length < 90; ) {
+			words.textContent += ' more';
+		}
+		out[ 'collection pill height, two lines' ] = lines() === 2 ? r( pill ).height : null;
+		words.textContent = own;
+		out[ 'collection pill' ] = { name: own.trim(), lines: lines(), height: r( pill ).height };
 	}
 	const deals = of( 'deals' );
 	if ( deals ) {
@@ -254,10 +265,13 @@ function measure() {
 	}
 	const brands = of( 'brand-highlights' );
 	if ( brands ) {
-		const chips = [ ...brands.querySelectorAll( '.mizzey-brands__chip' ) ];
-		out[ 'brand chip height' ] = r( chips[ 0 ] ).height;
-		out[ 'brand chip gap' ] = chips[ 1 ] ? Math.abs( r( chips[ 1 ] ).left - r( chips[ 0 ] ).right ) : null;
-		out[ 'head>chip brand-highlights' ] = r( chips[ 0 ] ).top - r( headRow( brands ) ).bottom;
+		// The concept's tiles (the owner, 29 November 2026: C1-Home-Desktop and C1-Home-Phone the client chose).
+		const tiles = [ ...brands.querySelectorAll( '.mizzey-brands__link' ) ];
+		out[ 'brand tile height' ] = r( tiles[ 0 ] ).height;
+		out[ 'brand tile width' ] = Math.round( r( tiles[ 0 ] ).width );
+		out[ 'brand tile corner' ] = px( tiles[ 0 ], 'borderTopLeftRadius' );
+		out[ 'brand tile gap' ] = tiles[ 1 ] ? Math.round( Math.abs( r( tiles[ 1 ] ).left - r( tiles[ 0 ] ).right ) ) : null;
+		out[ 'head>tile brand-highlights' ] = r( tiles[ 0 ] ).top - r( headRow( brands ) ).bottom;
 	}
 	const signup = of( 'signup' );
 	if ( signup ) {
@@ -270,7 +284,7 @@ function measure() {
 }
 
 /**
- * The slider's controls on a phone (C1-Home-Phone): the row sits 12 under the button, as drawn; the pause button's
+ * The slider's controls on a phone (C1-Home-Phone): the row sits 16 under the button, as the concept draws; the pause button's
  * 44 target reaches 16 above the 12 high row, so it overlaps the button's last 4 px. That strip stays the button's
  * (a touch there follows the link), and nothing the controls draw touches the button: no grey tap highlight, the
  * board's press (a scale), and a keyboard ring kept clear of it. A tap leaves no focus ring.
@@ -314,7 +328,7 @@ async function heroControls( view, where ) {
 	if ( ! m ) {
 		return check( false, `[${ where }] the hero has its button and its controls` );
 	}
-	check( Math.abs( m.gap - 12 ) <= 1, `K-1 [${ where }] the controls row sits 12 under the button, as C1-Home-Phone draws (${ m.gap }: button bottom ${ m.ctaBottom }, row top ${ m.rowTop }, pause target top ${ m.pauseTop })` );
+	check( Math.abs( m.gap - 16 ) <= 1, `K-1 [${ where }] the controls row sits 16 under the button, as the concept's C1-Home-Phone draws (${ m.gap }: button bottom ${ m.ctaBottom }, row top ${ m.rowTop }, pause target top ${ m.pauseTop })` );
 	check( ! m.overlap || m.hits.every( Boolean ), `HOME-01 [${ where }] the button's bottom strip under the pause target stays the button's (${ JSON.stringify( m.hits ) })` );
 	if ( m.highlight !== '' ) {
 		// A WebKit build without the property (it is iOS Safari's) leaves it to the Chromium run.
@@ -478,6 +492,8 @@ const find = ( view, type ) => view.sections.find( ( s ) => s.type === type ) ||
 				const value = got[ key ];
 				check( typeof value === 'number' && Math.abs( value - want ) <= 1, `K-1 [en ${ width }] ${ key }: ${ value } against the board's ${ want }` );
 			}
+			const pill = got[ 'collection pill' ] || {};
+			check( pill.height === BOARD[ width ][ `collection pill height, ${ pill.lines === 1 ? 'one line' : 'two lines' }` ], `K-1 [en ${ width }] the run's own collection, "${ pill.name }", takes ${ pill.lines } line(s) and its pill is as high as they need: ${ pill.height }` );
 			await view.screenshot( { path: path.join( plan.shots, `t110-all-${ width }.png` ), fullPage: true } ).catch( () => {} );
 			await ctx.close();
 		}
@@ -586,12 +602,27 @@ const find = ( view, type ) => view.sections.find( ( s ) => s.type === type ) ||
 		const slide = await moving.newPage();
 		await slide.goto( plan.en.view, { waitUntil: 'load', timeout: TIMEOUT } );
 		await slide.mouse.move( 5, 890 );
-		const at0 = await active( slide );
-		await slide.waitForTimeout( 4000 );
-		const at4 = await active( slide );
-		await slide.waitForTimeout( 3500 );
-		const at7 = await active( slide );
-		check( at0 === 0 && at4 === 0 && at7 === 1, `HOME-01 a slide stays at least six seconds, then the next comes in (${ at0 }, ${ at4 }, ${ at7 })` );
+		// From one change to the next, timed in the page: the first slide's six seconds start with the script, which on a
+		// loaded machine is well before the page has finished loading.
+		const stay = await slide.evaluate( () => new Promise( ( resolve ) => {
+			const hero = document.querySelector( '.mizzey-hero__track' );
+			const at = () => ( hero.querySelector( '.mizzey-hero__slide.is-active' ) || {} ).dataset?.index;
+			const changes = [];
+			let last = at();
+			const watch = new MutationObserver( () => {
+				if ( at() !== last ) {
+					last = at();
+					changes.push( performance.now() );
+					if ( changes.length === 2 ) {
+						watch.disconnect();
+						resolve( Math.round( changes[ 1 ] - changes[ 0 ] ) );
+					}
+				}
+			} );
+			watch.observe( hero, { subtree: true, attributes: true, attributeFilter: [ 'class' ] } );
+			setTimeout( () => resolve( -1 ), 20000 );
+		} ) );
+		check( stay >= 5950 && stay < 8000, `HOME-01 a slide stays at least six seconds, then the next comes in (${ stay } ms)` );
 		await slide.locator( '.mizzey-hero__viewport' ).hover();
 		const held = await active( slide );
 		await slide.waitForTimeout( 7000 );

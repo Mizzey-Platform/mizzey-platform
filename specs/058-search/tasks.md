@@ -14,3 +14,4 @@ Each task names its test. `t98` is `mizzey-site/tests/integration/t98-search.php
 | T006 | The term log | t98 AC-6 |
 | T007 | Full gates; mutation checks; self-review (Codex paused) | `evidence/` |
 | T008 | Staging: t98 on the release: done, v0.1.21 (`evidence/staging-2026-11-05.txt`) | PR |
+| T009 | `SearchText`, the index's translated text and its background rebuild | t98 AC-8, `tools/tests/test_search_index.py` |

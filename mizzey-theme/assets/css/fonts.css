@@ -24,7 +24,17 @@
 @font-face {
 	font-family: "Tajawal Fallback";
 	src: local("Tahoma");
-	font-weight: 300 500;
+	font-weight: 300 400;
+	size-adjust: 99.1%;
+	ascent-override: 64.88%;
+	descent-override: 36.02%;
+	line-gap-override: 20.18%;
+}
+
+@font-face {
+	font-family: "Tajawal Fallback";
+	src: local("Tahoma");
+	font-weight: 500;
 	size-adjust: 99.1%;
 	ascent-override: 64.88%;
 	descent-override: 36.02%;
@@ -39,6 +49,61 @@
 	ascent-override: 64.68%;
 	descent-override: 35.91%;
 	line-gap-override: 20.12%;
+}
+
+@font-face {
+	font-family: "Inter Fallback";
+	src: local("Arial");
+	font-weight: 300 500;
+	size-adjust: 116.58%;
+	ascent-override: 83.1%;
+	descent-override: 20.69%;
+	line-gap-override: 0%;
+	unicode-range: U+0030-0039;
+}
+
+@font-face {
+	font-family: "Inter Fallback";
+	src: local("Arial");
+	font-weight: 300 500;
+	size-adjust: 96.7%;
+	ascent-override: 100.18%;
+	descent-override: 24.94%;
+	line-gap-override: 0%;
+	unicode-range: U+002C, U+002E;
+}
+
+@font-face {
+	font-family: "Inter Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+	font-weight: 600 900;
+	size-adjust: 116.24%;
+	ascent-override: 83.34%;
+	descent-override: 20.75%;
+	line-gap-override: 0%;
+	unicode-range: U+0030-0039;
+}
+
+@font-face {
+	font-family: "Inter Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+	font-weight: 600 900;
+	size-adjust: 96.7%;
+	ascent-override: 100.18%;
+	descent-override: 24.94%;
+	line-gap-override: 0%;
+	unicode-range: U+002C, U+002E;
+}
+
+@font-face {
+	font-family: "Tajawal Fallback";
+	src: url("../fonts/tajawal-400-arabic-2beba403.woff2") format("woff2");
+	font-weight: 500;
+	size-adjust: 102.5%;
+	ascent-override: 62.73%;
+	descent-override: 34.83%;
+	line-gap-override: 19.51%;
+	unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC, U+200C-200F, U+2010-2011, U+0020-0029, U+002C-002E, U+0030-003A, U+00A0, U+00AB, U+00BB;
 }
 
 @font-face {

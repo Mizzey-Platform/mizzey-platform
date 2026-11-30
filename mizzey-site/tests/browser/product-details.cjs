@@ -128,9 +128,23 @@ const ringAfterTap = ( page ) => page.evaluate( () => {
 	return el ? ( el.className || el.tagName ).toString().slice( 0, 60 ) : '';
 } );
 
-async function open( page, url ) {
+async function open( page, url, rails = 0 ) {
+	// A guest's view is recorded after the load: until it is answered the next page does not know it. The wait for it
+	// counts from the load (a test server answers one request at a time: counted from before it, a slow page used the
+	// wait up and the next page came without its "Recently viewed"). A customer's view needs no request.
+	let answered;
+	const viewed = new Promise( ( done ) => ( answered = done ) );
+	const heard = ( r ) => r.url().includes( '/recently-viewed' ) && r.request().method() === 'POST' && answered();
+	page.on( 'response', heard );
 	await page.goto( url, { waitUntil: 'load', timeout: TIMEOUT } );
+	if ( await page.evaluate( () => !! document.getElementById( 'mizzey-recently-viewed' ) ) ) {
+		await Promise.race( [ viewed, page.waitForTimeout( TIMEOUT ) ] );
+	}
+	page.off( 'response', heard );
 	await page.waitForSelector( '.mizzey-details', { timeout: TIMEOUT } );
+	if ( rails ) {
+		await page.waitForFunction( ( n ) => [ ...document.querySelectorAll( '.mizzey-details__rail' ) ].filter( ( r ) => r.getClientRects().length > 0 ).length >= n, rails, { timeout: 15000 } ).catch( () => {} );
+	}
 	await page.evaluate( () => document.fonts.ready );
 	await page.waitForTimeout( 300 );
 	return measure( page );
@@ -143,7 +157,7 @@ async function consent( context, url ) {
 
 /** The checks on the full product at one width and language. */
 async function full( page, label, wide, rtl ) {
-	const m = await open( page, rtl ? plan.urls.full_ar : plan.urls.full );
+	const m = await open( page, rtl ? plan.urls.full_ar : plan.urls.full, 2 );
 	const tag = `[${ label }]`;
 	check( !! m.nav && !! m.reviews, `${ tag } the lower page renders under the buying area: the jump-to bar and the reviews` );
 	check( m.links.length === 3, `${ tag } the jump-to bar has a link for each part: Details, Specifications, Reviews (${ m.links.map( ( l ) => l && l.text ).join( ', ' ) })` );
@@ -158,7 +172,7 @@ async function full( page, label, wide, rtl ) {
 		check( ! m.more, `${ tag } on a desktop the description is whole, with no "Read more"` );
 		check( m.reviews && m.about && near( m.reviews.y - m.about.b, 72 ), `${ tag } Reviews start 72 under the details (${ m.reviews && m.about ? Math.round( m.reviews.y - m.about.b ) : 'none' })` );
 		check( m.side && m.mainCol && near( m.side.w, 408 ) && near( m.mainCol.w, 840 ), `${ tag } the summary column 408 and the reviews 840 (${ m.side && m.side.w }, ${ m.mainCol && m.mainCol.w })` );
-		check( m.number && m.number.font === '39/47 900', `${ tag } the average is 39 on 47 Black (${ m.number && m.number.font })` );
+		check( m.number && m.number.font === '39/48 900', `${ tag } the average is 39 on 48 Black (${ m.number && m.number.font })` );
 		check( m.select && near( m.select.h, 48 ) && m.select.radius === '16px', `${ tag } the order box is 48 high, radius 16 (${ m.select && m.select.h }, ${ m.select && m.select.radius })` );
 		check( m.select && m.select.font === '16/24 400' && near( m.select.w, 146 ) && m.chevron && near( m.chevron.y - m.select.y, 12 ), `${ tag } the order box reads 16 on 24 Regular, 146 wide for "Most recent", the chevron 12 from its top (${ m.select && [ m.select.font, m.select.w ] })` );
 		check( m.footer && m.rails[ 1 ] && near( m.footer.y - m.rails[ 1 ].b, 72 ), `${ tag } the footer is 72 under the last rail (${ m.footer && m.rails[ 1 ] ? Math.round( m.footer.y - m.rails[ 1 ].b ) : 'none' })` );
@@ -169,17 +183,17 @@ async function full( page, label, wide, rtl ) {
 		check( m.nav && m.features && near( m.nav.y - m.features.b, 32 ), `${ tag } the bar sits 32 under the key features (${ m.nav && m.features ? Math.round( m.nav.y - m.features.b ) : 'none' })` );
 		check( m.nav && near( m.nav.h, 49 ) && near( m.nav.w, 390 ) && m.links.every( ( l ) => near( l.h, 48 ) ), `${ tag } the bar is 49 high across the screen with 48 links (${ m.nav && m.nav.h }, ${ m.nav && m.nav.w })` );
 		check( m.about && m.nav && near( m.about.y - m.nav.b, 24 ), `${ tag } Details start 24 under the bar (${ m.about && m.nav ? Math.round( m.about.y - m.nav.b ) : 'none' })` );
-		check( m.titles.length > 0 && m.titles.every( ( t ) => near( parseFloat( t.font ), rtl ? 19 : 19, rtl ? 2 : 0 ) ), `${ tag } the part titles are 19 on 25 Black (${ m.titles.map( ( t ) => t.font ) })` );
+		check( m.titles.length > 0 && m.titles.every( ( t ) => near( parseFloat( t.font ), rtl ? 21 : 20, rtl ? 2 : 0 ) ), `${ tag } the part titles are 20 on 28 Black (${ m.titles.map( ( t ) => t.font ) })` );
 		check( m.body && near( m.body.h, 144 ) && m.more && near( m.more.h, 44 ), `${ tag } the description shows six lines (144) and "Read more" 44 high (${ m.body && m.body.h }, ${ m.more && m.more.h })` );
 		check( m.specs && m.text && near( m.specs.y - m.text.b, 40 ), `${ tag } Specifications 40 under Details (${ m.specs && m.text ? Math.round( m.specs.y - m.text.b ) : 'none' })` );
 		check( m.dts.length > 0 && m.dts.every( ( d ) => near( d.w, 136 ) ), `${ tag } a specification's name is 136 of 358 (${ m.dts.map( ( d ) => Math.round( d.w ) ) })` );
 		check( m.reviews && m.about && near( m.reviews.y - m.about.b, 40 ), `${ tag } Reviews 40 under the specifications (${ m.reviews && m.about ? Math.round( m.reviews.y - m.about.b ) : 'none' })` );
-		check( m.number && near( parseFloat( m.number.font ), 28 ), `${ tag } the average is 28 on 34 Black (${ m.number && m.number.font })` );
+		check( m.number && near( parseFloat( m.number.font ), 39 ), `${ tag } the average is 39 on 48 Black (${ m.number && m.number.font })` );
 		check( m.tools && m.summary && near( m.tools.y - m.summary.b, 16 ) && near( m.tools.h, 48 ), `${ tag } the toolbar is 48 high, 16 under the summary (${ m.tools && m.summary ? Math.round( m.tools.y - m.summary.b ) : 'none' })` );
 		check( m.showAll && near( m.showAll.w, 358 ) && m.write && near( m.write.w, 358 ) && m.write.y > m.showAll.b, `${ tag } "Show all" and then "Write a review" span the 358 column (${ m.showAll && m.showAll.w }, ${ m.write && m.write.w })` );
 		check( m.rails[ 0 ] && m.reviews && near( m.rails[ 0 ].y - m.reviews.b, 40 ), `${ tag } "You may also like" is 40 under the reviews (${ m.rails[ 0 ] && m.reviews ? Math.round( m.rails[ 0 ].y - m.reviews.b ) : 'none' })` );
 		check( m.rails.length === 2 && near( m.rails[ 1 ].y - m.rails[ 0 ].b, 32 ), `${ tag } the two rails are 32 apart (${ m.rails.length === 2 ? Math.round( m.rails[ 1 ].y - m.rails[ 0 ].b ) : m.rails.length })` );
-		check( m.railHeadRows.every( ( h ) => near( h.h, 48 ) ) && m.railHeads.every( ( h ) => h.font.startsWith( '19/25' ) || rtl ), `${ tag } each rail's heading is 19 on 25 in a 48 row (${ m.railHeads.map( ( h ) => h.font ) })` );
+		check( m.railHeadRows.every( ( h ) => near( h.h, 48 ) ) && m.railHeads.every( ( h ) => h.font.startsWith( '20/28' ) || rtl ), `${ tag } each rail's heading is 20 on 28 in a 48 row (${ m.railHeads.map( ( h ) => h.font ) })` );
 	}
 	// The same on every width.
 	check( m.specs && plan.specs.every( ( name ) => m.specs.text.includes( name ) || rtl ) && ! m.html.includes( plan.hidden ), `${ tag } PDP-13 the specifications list the brand, the visible attributes, weight and SKU, and not the hidden attribute` );
@@ -237,9 +251,9 @@ async function full( page, label, wide, rtl ) {
 			const r = nav.getBoundingClientRect();
 			const reviews = document.getElementById( 'reviews' ).getBoundingClientRect();
 			const current = [ ...nav.querySelectorAll( 'a' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'true' );
-			return { top: r.top, stuck: nav.classList.contains( 'is-stuck' ), current, gap: reviews.top - r.bottom, shadow: getComputedStyle( nav, '::before' ).opacity };
+			return { top: r.top, header: Math.max( 0, ...[ ...document.querySelectorAll( '.mizzey-header__bar, .mizzey-header__row, .mizzey-header__chips' ) ].filter( ( e ) => e.getClientRects().length && getComputedStyle( e ).visibility !== 'hidden' ).map( ( e ) => e.getBoundingClientRect().bottom ) ), stuck: nav.classList.contains( 'is-stuck' ), current, gap: reviews.top - r.bottom, shadow: getComputedStyle( nav, '::before' ).opacity };
 		} );
-		check( near( stuck.top, 0 ) && stuck.stuck && stuck.current === 2 && stuck.gap >= 0 && stuck.gap < 60 && stuck.shadow === '1', `[en 1440] the bar sticks to the top, white with its shadow, and "Reviews" is underlined with the reviews just under it (${ JSON.stringify( stuck ) })` );
+		check( near( stuck.top, stuck.header ) && stuck.stuck && stuck.current === 2 && stuck.gap >= 0 && stuck.gap < 60 && stuck.shadow === '1', `[en 1440] the bar sticks under the header, white with its shadow, and "Reviews" is underlined with the reviews just under it (${ JSON.stringify( stuck ) })` );
 		await shot( page, 'en-1440-stuck' );
 
 		// The photo viewer, from "+2": the fourth of five, by its reviewer; the arrows step; Escape closes and returns focus.
@@ -312,9 +326,9 @@ async function full( page, label, wide, rtl ) {
 			await phone.waitForTimeout( 1200 );
 			const bar = await phone.evaluate( () => {
 				const nav = document.querySelector( '.mizzey-details__jump' ).getBoundingClientRect();
-				return { top: nav.top, reviews: document.getElementById( 'reviews' ).getBoundingClientRect().top - nav.bottom, current: [ ...document.querySelectorAll( '.mizzey-details__jump-link' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'true' ) };
+				return { top: nav.top, header: Math.max( 0, ...[ ...document.querySelectorAll( '.mizzey-header__bar, .mizzey-header__row, .mizzey-header__chips' ) ].filter( ( e ) => e.getClientRects().length && getComputedStyle( e ).visibility !== 'hidden' ).map( ( e ) => e.getBoundingClientRect().bottom ) ), reviews: document.getElementById( 'reviews' ).getBoundingClientRect().top - nav.bottom, current: [ ...document.querySelectorAll( '.mizzey-details__jump-link' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'true' ) };
 			} );
-			check( near( bar.top, 0 ) && bar.current === 2 && bar.reviews >= 0 && bar.reviews < 60, `[${ label }] one tap on "Reviews" lands the reviews under the stuck bar (${ JSON.stringify( bar ) })` );
+			check( near( bar.top, bar.header ) && bar.current === 2 && bar.reviews >= 0 && bar.reviews < 60, `[${ label }] one tap on "Reviews" lands the reviews under the stuck bar (${ JSON.stringify( bar ) })` );
 			ring = await ringAfterTap( phone );
 			check( ring === '', `[${ label }] no focus ring after tapping a jump-to link (${ ring })` );
 			await shot( phone, `${ label.replace( / /g, '-' ) }-stuck` );
@@ -416,7 +430,12 @@ async function full( page, label, wide, rtl ) {
 			await bp.waitForSelector( '.mizzey-review-entry__note', { timeout: TIMEOUT } ).catch( () => {} );
 			const thanks = await bp.evaluate( () => ( document.querySelector( '.mizzey-review-entry__note' ) || {} ).textContent || '' );
 			const error = await bp.evaluate( () => ( document.querySelector( '.mizzey-review-entry__error' ) || {} ).textContent || '' );
-			check( thanks === 'Thanks, your review is waiting for approval.' && error === '', `[en 390 webkit] after the answer, the form gives way to "${ thanks }" (${ error })` );
+			if ( plan.photos ) {
+				check( thanks === 'Thanks, your review is waiting for approval.' && error === '', `[en 390 webkit] after the answer, the form gives way to "${ thanks }" (${ error })` );
+			} else {
+				// The server hands out what is in the photos' folder, so the store keeps none: the review is sent and says so.
+				check( thanks === 'Thanks, your review is waiting for approval.' && error === 'Photos cannot be added right now. Please try again later.', `[en 390 webkit] where the photos' folder is not closed, the review is sent and the page says its photos were not ("${ thanks }", "${ error }")` );
+			}
 			await shot( bp, 'en-390-write-sent' );
 			await wk.close();
 		}

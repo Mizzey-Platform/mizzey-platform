@@ -77,9 +77,14 @@ function storefront_shows( string $body, string $text ): bool {
 /**
  * Whether a fetched body is the given page record: it shows the record's title, or the opening of the text
  * stored in it. A page that renders a component instead of text shows neither, and its scenario names the
- * component.
+ * component. The shop page does too: while its title is the one WooCommerce gave it, the designed listing is named
+ * "All products" (spec 066), so the listing itself is what it must show; its title may stand in a menu of any page.
  */
 function storefront_shows_page( string $body, \WP_Post $page ): bool {
+	$shop = (int) apply_filters( 'wpml_object_id', (int) wc_get_page_id( 'shop' ), 'page', true, apply_filters( 'wpml_element_language_code', null, array( 'element_id' => $page->ID, 'element_type' => 'page' ) ) );
+	if ( $shop === (int) $page->ID ) {
+		return str_contains( $body, 'mizzey-listing__banner' ) && str_contains( $body, 'woocommerce-shop' );
+	}
 	$opening = mb_substr( trim( wp_strip_all_tags( strip_shortcodes( excerpt_remove_blocks( $page->post_content ) ) ) ), 0, 60 );
 	return storefront_shows( $body, $page->post_title ) || storefront_shows( $body, $opening );
 }

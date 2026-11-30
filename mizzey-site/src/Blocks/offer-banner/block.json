@@ -21,6 +21,21 @@
 			"type": "integer",
 			"default": 0
 		},
+		"focus": {
+			"type": "object",
+			"properties": {
+				"x": {
+					"type": "number"
+				},
+				"y": {
+					"type": "number"
+				}
+			},
+			"default": {
+				"x": 0.5,
+				"y": 0.5
+			}
+		},
 		"imageAlt": {
 			"type": "string",
 			"default": ""

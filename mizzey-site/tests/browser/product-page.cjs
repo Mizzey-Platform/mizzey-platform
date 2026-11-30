@@ -261,8 +261,8 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			const lcp = await page.evaluate( () => window.__lcp );
 			check( lcp === 'gallery-first', `K-6 [en 1440] the largest contentful paint is the gallery's first photo (${ lcp })` );
 			check( d.slides.length === 1 && d.slides.every( ( s ) => s.fit === 'contain' && s.x >= d.stage.x - 0.5 && s.r <= d.stage.r + 0.5 && s.y >= d.stage.y - 0.5 && s.b <= d.stage.b + 0.5 ), `K-2 [en 1440] the photo, 2.27 wide, is shown whole inside the stage (${ JSON.stringify( d.slides ) })` );
-			// The name: 20/28 Medium, three lines at most until "Show full name".
-			check( d.name && d.name.font === '20px/28px 500' && d.name.h <= 84 + 1 && d.nameClipped, `PDP-03 [en 1440] the 200 character name: 20/28 Medium, three lines (${ d.name && [ d.name.font, d.name.h, d.nameClipped ] })` );
+			// The name: 25/32 Medium, three lines at most until "Show full name".
+			check( d.name && d.name.font === '25px/32px 500' && d.name.h <= 96 + 1 && d.nameClipped, `PDP-03 [en 1440] the 200 character name: 25/32 Medium, three lines (${ d.name && [ d.name.font, d.name.h, d.nameClipped ] })` );
 			check( d.brand && d.brand.text.includes( `${ plan.tag } Vital` ) && near( d.name.y - d.brand.b, 0 ) && d.brand.font.startsWith( '13px/20px 500' ), `PDP-03 [en 1440] the brand above the name, 13/20 Medium (${ d.brand && [ d.brand.text, d.brand.font, Math.round( d.name.y - d.brand.b ) ] })` );
 			check( d.rating && /4\.8/.test( d.rating.text ) && /5 reviews/.test( d.rating.text ) && near( d.rating.y - d.more.b, 6 ), `REV-04 [en 1440] the rating line: 4.8 and 5 reviews, 6 under "Show full name" (${ d.rating && [ d.rating.text, Math.round( d.rating.y - d.more.b ) ] })` );
 			check( d.price && d.price.font === '31px/40px 700' && d.price.color === INDIGO && near( d.prices.y - d.rating.b, 16 ), `PDP-04 [en 1440] the price: 31/40 Bold, Indigo, 16 under the rating (${ d.price && [ d.price.font, d.price.color, Math.round( d.prices.y - d.rating.b ) ] })` );
@@ -274,7 +274,7 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			check( d.nowHref && d.nowHref.includes( `add-to-cart=${ plan.ids.simple }` ) && d.nowHref.includes( 'mizzey_buy_now=1' ), `PDP-09 [en 1440] Buy Now carries the product and the Buy Now flag of specs/055 (${ d.nowHref })` );
 			check( d.links && near( d.links.h, 44 ) && near( d.links.y - d.now.b, 8 ) && d.wish && d.share && near( d.wish.w, d.share.w, 1 ), `PDP-10, PDP-21 [en 1440] wishlist and share, 44 high, two halves, 8 under Buy Now (${ d.links && [ d.links.h, Math.round( d.links.y - d.now.b ), d.wish.w, d.share.w ] })` );
 			check( d.delivery && near( d.delivery.y - d.links.b, 24 ) && d.delivery.radius === '20px' && d.delivery.pad === '16px 16px 16px 16px', `PDP-14 [en 1440] the delivery box: 24 under, radius 20, padding 16 (${ d.delivery && [ Math.round( d.delivery.y - d.links.b ), d.delivery.radius, d.delivery.pad ] })` );
-			check( d.delivery && /Order now, get it (by|between) [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/.test( d.delivery.text ) && /Easy returns within 14 days/.test( d.delivery.text ) && d.returnsLink === plan.returns, `PDP-14, PDP-15 [en 1440] the estimate of specs/055 as dates ("Order now, get it ...") and the returns summary with its page (${ d.delivery && d.delivery.text }; ${ d.returnsLink })` );
+			check( d.delivery && d.delivery.text.includes( plan.egypt ? 'Delivery across Egypt.' : 'Delivery options are shown at checkout.' ) && /Estimated delivery(:| by) [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/.test( d.delivery.text ) && /Easy returns within 14 days/.test( d.delivery.text ) && d.returnsLink === plan.returns, `PDP-14, PDP-15 [en 1440] the estimate of specs/055 as dates ("Estimated delivery ...") and the returns summary with its page (${ d.delivery && d.delivery.text }; ${ d.returnsLink })` );
 			check( d.features && near( d.features.y - d.delivery.b, 32 ) && d.featureItems === 3 && d.featuresTitle && d.featuresTitle.font === '20px/28px 900', `PDP-11 [en 1440] key features: 32 under, the title 20/28 Black, three points (${ d.features && [ Math.round( d.features.y - d.delivery.b ), d.featuresTitle && d.featuresTitle.font, d.featureItems ] })` );
 
 			// "Show full name" opens the whole name in place.
@@ -406,7 +406,7 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			check( legends.length === 2 && legends[ 0 ] === 'Pack: 1 tub' && legends[ 1 ] === 'Flavour: Vanilla', `PDP-05 [en 1440] the groups are the product's own (Pack, Flavour), the default chosen (${ JSON.stringify( legends ) })` );
 			check( ! /\b(Size|Colour|Color)\b/.test( v.summary.text ), 'PDP-05 [en 1440] no group is assumed to be size or colour' );
 			check( /2,600/.test( v.price.text ) && v.stock.text === 'In stock in 1 tub, Vanilla' && v.stockState === 'in', `PDP-04, PDP-06 [en 1440] the chosen variant's price and stock (${ v.price.text }, ${ v.stock.text })` );
-			check( v.showing && /Vanilla/.test( v.showing.text ) && v.slides[ 0 ] && v.slides[ 0 ].alt.includes( '-vanilla' ), `PDP-01 [en 1440] the gallery follows the option: the Vanilla photo, "Showing Vanilla" (${ v.showing && v.showing.text }, ${ v.slides[ 0 ] && v.slides[ 0 ].alt })` );
+			check( ! v.showing && v.slides[ 0 ] && v.slides[ 0 ].alt.includes( '-vanilla' ), `PDP-01 [en 1440] the gallery follows the option: the Vanilla photo, with no "Showing" label as the page opens (the owner, 29 November 2026) (${ v.showing && v.showing.text }, ${ v.slides[ 0 ] && v.slides[ 0 ].alt })` );
 			const choc = v.options.find( ( o ) => /Chocolate/.test( o.text ) );
 			check( choc && choc.out && choc.struck === 'line-through' && /Sold out/.test( choc.text ), `PDP-22 [en 1440] Chocolate, sold out in every pack, is struck with "Sold out" (${ JSON.stringify( choc && { out: choc.out, struck: choc.struck, text: choc.text } ) })` );
 			check( v.options.every( ( o ) => near( o.h, 44 ) && o.radius === '999px' ) && near( v.options[ 1 ].x - v.options[ 0 ].r, 8 ) && near( v.legends[ 0 ].font.split( ' ' )[ 0 ].split( '/' )[ 0 ] === '16px' ? 16 : 0, 16 ), `PDP-05 [en 1440] the options: pills 44 high, 8 apart, the legend 16 (${ JSON.stringify( v.options.map( ( o ) => [ o.h, o.radius ] ) ) })` );
@@ -423,6 +423,10 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			check( /2,200/.test( u.price.text ) && u.old && /2,450/.test( u.old.text ) && u.save && /10%/.test( u.save.text ), `PDP-04 [en 1440] 1 tub Unflavoured: its sale price, old price and saving (${ [ u.price.text, u.old && u.old.text, u.save && u.save.text ] })` );
 			check( u.stock.text === 'Only 3 left in 1 tub, Unflavoured' && u.stockState === 'low', `PDP-06 [en 1440] the stock follows the variant: "${ u.stock.text }"` );
 			check( ! u.showing && u.slides[ 0 ] && ! u.slides[ 0 ].alt.includes( '-vanilla' ), `PDP-01 [en 1440] a variant with no photo of its own shows the product's photos again (${ u.slides[ 0 ] && u.slides[ 0 ].alt })` );
+			await choose( vpage, 'Vanilla' );
+			await vpage.waitForTimeout( 500 );
+			const back = await measure( vpage );
+			check( back.showing && /Vanilla/.test( back.showing.text ), `PDP-01 [en 1440] after a change of option the label says whose photos show, "Showing Vanilla" (the owner, 29 November 2026) (${ back.showing && back.showing.text })` );
 			await choose( vpage, 'Chocolate' );
 			await vpage.waitForTimeout( 500 );
 			const c = await measure( vpage );
@@ -518,12 +522,12 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			check( p.stage && near( p.stage.w, 358 ) && near( p.stage.h, 358 ) && near( p.stage.x, 16 ) && p.stage.radius === '24px' && near( p.stage.y - p.back.b, 0 ), `PDP-01 [en 390] the stage 358 square at 16, radius 24, right under the back link (${ p.stage && [ p.stage.w, p.stage.h, p.stage.x, p.stage.radius, Math.round( p.stage.y - p.back.b ) ] })` );
 			check( p.thumbs.length === 3 && p.thumbs.every( ( t ) => near( t.w, 64 ) && near( t.h, 64 ) ) && near( p.thumbs[ 0 ].y - p.stage.b, 8 ) && p.arrows.length === 0, `PDP-01 [en 390] thumbnails 64, 8 under the stage, no arrows on a phone (${ JSON.stringify( p.thumbs.map( ( t ) => t.w ) ) })` );
 			check( p.brand && near( p.brand.y - p.thumbs[ 0 ].b, 8 ) && near( p.brand.h, 44 ), `[en 390] the brand link, 44 high, 8 under the thumbnails (${ p.brand && [ Math.round( p.brand.y - p.thumbs[ 0 ].b ), p.brand.h ] })` );
-			check( p.name && p.name.font === '19px/27px 500', `PDP-03 [en 390] the name 19/27 Medium (${ p.name && p.name.font })` );
-			check( p.price && p.price.font === '28px/35px 700', `PDP-04 [en 390] the price 28/35 Bold (${ p.price && p.price.font })` );
+			check( p.name && p.name.font === '20px/28px 500', `PDP-03 [en 390] the name 20/28 Medium (${ p.name && p.name.font })` );
+			check( p.price && p.price.font === '31px/40px 700', `PDP-04 [en 390] the price 31/40 Bold (${ p.price && p.price.font })` );
 			check( p.qty && p.qtyLabel && /Quantity/.test( p.qtyLabel.text ) && p.stepper && near( p.stepper.w, 140 ) && near( p.stepper.h, 52 ) && near( p.stepper.r, 374 ) && near( p.qty.y - p.groups[ 1 ].b, 16 ), `PDP-07 [en 390] the quantity row: "Quantity" and the 140 by 52 stepper at the end, 16 under the options (${ p.stepper && [ p.stepper.w, p.stepper.h, p.stepper.r, Math.round( p.qty.y - p.groups[ 1 ].b ) ] })` );
 			check( p.add && near( p.add.h, 52 ) && near( p.add.w, 358 ) && near( p.add.y - p.qty.b, 16 ), `PDP-08 [en 390] Add to Cart 52 high, full width, 16 under the quantity (${ p.add && [ p.add.h, p.add.w, Math.round( p.add.y - p.qty.b ) ] })` );
 			check( p.now && near( p.now.h, 52 ) && near( p.now.y - p.add.b, 12 ) && near( p.links.y - p.now.b, 8 ) && near( p.links.h, 44 ), `PDP-09 [en 390] Buy Now 52 high 12 under, the links 44 high 8 under (${ p.now && [ p.now.h, Math.round( p.now.y - p.add.b ), Math.round( p.links.y - p.now.b ) ] })` );
-			check( p.delivery && near( p.delivery.y - p.links.b, 24 ) && p.features && near( p.features.y - p.delivery.b, 32 ) && p.featuresTitle.font === '19px/25px 900', `[en 390] delivery 24 under, key features 32 under, its title 19/25 Black (${ p.delivery && [ Math.round( p.delivery.y - p.links.b ), Math.round( p.features.y - p.delivery.b ), p.featuresTitle && p.featuresTitle.font ] })` );
+			check( p.delivery && near( p.delivery.y - p.links.b, 24 ) && p.features && near( p.features.y - p.delivery.b, 32 ) && p.featuresTitle.font === '20px/28px 900', `[en 390] delivery 24 under, key features 32 under, its title 20/28 Black (${ p.delivery && [ Math.round( p.delivery.y - p.links.b ), Math.round( p.features.y - p.delivery.b ), p.featuresTitle && p.featuresTitle.font ] })` );
 			check( p.options.every( ( o ) => near( o.h, 44 ) ) && near( p.groups[ 0 ].y - p.stock.b, 16 ), `PDP-05 [en 390] options 44 high, the first group 16 under the stock line (${ Math.round( p.groups[ 0 ].y - p.stock.b ) })` );
 
 			// The buy bar: away while Add to Cart is on screen, there once it scrolls away.
@@ -548,7 +552,7 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			await phone.evaluate( () => window.scrollTo( 0, document.querySelector( '.mizzey-buy__features' ).getBoundingClientRect().top + window.scrollY - 200 ) );
 			await phone.waitForTimeout( 700 );
 			const up = await bar();
-			check( up && up.shown && up.h === 80 && up.bottom === 0 && up.pad === '14px 16px' && up.button === 52 && up.price && up.price.font === '16px/24px 700' && /2,600/.test( up.price.text ) && /1 tub, Vanilla/.test( up.note ), `[en 390] the buy bar once Add to Cart scrolls away: 80 high at the foot, padding 14 16, the button 52, the price 16/24 Bold and the option (${ JSON.stringify( up ) })` );
+			check( up && up.shown && up.h === 80 && up.bottom === 0 && up.pad === '14px 16px' && up.button === 52 && up.price && up.price.font === '20px/24px 700' && /2,600/.test( up.price.text ) && /1 tub, Vanilla/.test( up.note ), `[en 390] the buy bar once Add to Cart scrolls away: 80 high at the foot, padding 14 16, the button 52, the price 20/24 Bold and the option (${ JSON.stringify( up ) })` );
 			await shot( phone, 'en-390-bar' );
 			const barAdd = await heldAdd( phone, '.mizzey-buy-bar__add', 'en-390-bar' );
 			check( barAdd.busy && barAdd.busy.busy === 'true' && near( barAdd.busy.dot, 12, 1 ) && barAdd.busy.inside && near( barAdd.busyWidth, barAdd.width, 0.5 ) && barAdd.earlyEvents.length === 0, `[en 390] the bar busy: the loader inside its button, the width kept, no count claimed (${ JSON.stringify( barAdd.busy ) })` );

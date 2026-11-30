@@ -48,6 +48,10 @@ require_once __DIR__ . '/inc/header.php';
 require_once __DIR__ . '/inc/footer.php';
 require_once __DIR__ . '/inc/strip.php';
 require_once __DIR__ . '/inc/consent.php';
+// Those parts in the editor's canvas, as the store shows them (SSC-13).
+require_once __DIR__ . '/inc/canvas.php';
+// The blocks the templates are made of, named and locked in the editor (SSC-13).
+require_once __DIR__ . '/inc/structure.php';
 // What a page loads before it can be used on a phone, and the first tap (spec 066, K-6).
 require_once __DIR__ . '/inc/performance.php';
 // The category listing (spec 066, slice 6).
@@ -56,6 +60,12 @@ require_once __DIR__ . '/inc/listing.php';
 require_once __DIR__ . '/inc/term-pages.php';
 // The brands index (slice 7), a recorded gift, not a register row (D-20 B8, D-40).
 require_once __DIR__ . '/inc/brands-index.php';
+// The page-not-found page (spec 066).
+require_once __DIR__ . '/inc/not-found.php';
+// A page's title and breadcrumb, until its stage draws it (spec 066).
+require_once __DIR__ . '/inc/page-title.php';
+// Search: the suggestion panel's hook, the results page and the zero-result page (spec 066, slice 8).
+require_once __DIR__ . '/inc/search.php';
 // The mini cart, opened from the header's cart control (spec 066, slice 12).
 require_once __DIR__ . '/inc/mini-cart.php';
 
@@ -67,6 +77,8 @@ require_once __DIR__ . '/inc/mini-cart.php';
  * inline in the head.
  */
 const MIZZEY_THEME_STYLES = ['tokens', 'fonts', 'base', 'components', 'header'];
+/* What the store loads for the footer and the strip, and what the canvas's own wrappers change (inc/canvas.php). */
+const MIZZEY_CANVAS_STYLES = ['footer', 'strip', 'canvas'];
 
 /*
  * The components' behaviour: one script module on the Interactivity API WordPress ships. It and the Interactivity
@@ -88,11 +100,17 @@ add_action(
             is_file($motion) ? (string) filemtime($motion) : false
         );
         $lazy = ['id' => 'mizzey-theme/overlay-motion', 'import' => 'dynamic'];
+        // The steppers' feel, and the phone's (haptics, on a touch screen only): imported by ui.js once the page has
+        // loaded, and by what shows a stepper; the toasts', by what shows one (D-21).
+        foreach (['stepper', 'haptics', 'toast'] as $name) {
+            $feel = get_theme_file_path('assets/js/' . $name . '.js');
+            wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), [], is_file($feel) ? (string) filemtime($feel) : false);
+        }
         $file = get_theme_file_path('assets/js/ui.js');
         wp_register_script_module(
             'mizzey-theme/ui',
             get_theme_file_uri('assets/js/ui.js'),
-            [['id' => '@wordpress/interactivity', 'import' => 'static'], $lazy],
+            [['id' => '@wordpress/interactivity', 'import' => 'static'], $lazy, ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'], ['id' => 'mizzey-theme/haptics', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']],
             is_file($file) ? (string) filemtime($file) : false
         );
         // The scroll reveal (the owner's ruling of 25 November 2026): library sections below the first screen fade in
@@ -148,7 +166,7 @@ add_action(
 add_action(
     'after_setup_theme',
     static function (): void {
-        add_editor_style(array_map(static fn (string $name): string => 'assets/css/' . $name . '.css', MIZZEY_THEME_STYLES));
+        add_editor_style(array_map(static fn (string $name): string => 'assets/css/' . $name . '.css', [...MIZZEY_THEME_STYLES, ...MIZZEY_CANVAS_STYLES]));
     }
 );
 

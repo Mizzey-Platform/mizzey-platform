@@ -109,7 +109,10 @@ board before it merges.
 | SSC-09 | P1-L | S1 | Promotional banners: create, schedule, target to a page, and remove |
 | SSC-12 | P1 | S1 | All of the above editable independently in English and Arabic |
 | SSC-13 | P1 | S1 | Preview any change before it goes live |
+| SSC-23 | P1 | S1 | Per-product featured flag controlling home page and collection prominence |
 | MER-01 | P1 | S1 | Product badges, New, Trending, Limited, Best Seller |
+| MER-02 | P1 | S1 | Featured product flagging |
+| MER-03 | P1 | S1 | Manual product ordering within categories and collections |
 | MER-06 | P1 | S1 | Premium visual treatment: imagery, typography, spacing consistent with brand |
 | MER-07 | P1 | S1 | Discount presentation consistent with premium positioning, not discount-store styling |
 | REV-04 | P1 | S1 | Average rating on product page and listing |
@@ -131,7 +134,7 @@ the register's release value (S1, the first release); the Project Plan's Stage 2
 | ID | Scope | Why it matters here |
 |---|---|---|
 | PRE-03b | DLV | The interface design, owned by #250. The slices are built from its Stage 2 boards; its acceptance is #250's, not this spec's |
-| SRCH-01, SRCH-02, SRCH-07, SRCH-08 | P1 | What the search finds, the staff's synonym list and the term log: specs/058, unchanged |
+| SRCH-01, SRCH-02, SRCH-07, SRCH-08 | P1 | What the search finds, the staff's synonym list and the term log: specs/058 (AC-8 there widens what it finds to the words of either language) |
 | PDP-24 | P1 | Structured data: specs/038, unchanged; the designed page keeps it |
 | PDP-20, PDP-23 | P2 | Frequently bought together, back-in-stock signup: not built |
 | PLP-11 | P1-L (S2) | Filter by rating: the second release |
@@ -175,6 +178,7 @@ the register's release value (S1, the first release); the Project Plan's Stage 2
 | AC-13 | The header's cart control opens the mini cart, which shows the items in the cart | CART-12 | final |
 | AC-14 | Every screen here works in English, left to right, as the default, and in Arabic, right to left, with no text hard-coded; it is usable by keyboard, with labels, contrast, alternative text and semantic structure | FIX-04a, NFR-04, NFR-04a, NFR-11 | final |
 | AC-15 | Imagery, typography and spacing follow the brand on every screen here, and a discount is presented as the boards draw it, not in discount-store styling | MER-06, MER-07 | final |
+| AC-16 | A product flagged featured is offered to the home product sections and comes first in a category, collection or brand after the positions staff set by hand; a home row fed by a collection or category follows its staff order; staff order a list of any size | MER-02, MER-03, SSC-06, SSC-23 | final |
 
 ## What is already built, and is not rebuilt
 
@@ -220,7 +224,24 @@ later slice follows it:
   The editor is not pixel-identical for every interactive state, as the register says.
 - **Fixed templates, edited content.** Category, collection, brand, search and product pages are templates, not
   section pages: staff change their content in the admin screens already built, not their layout.
-- **Global brand controls**: the site logo and the approved colour tokens, in the theme's global settings.
+- **Global brand controls**: the site logo, in the header's settings in the Site Editor (WordPress's own site logo,
+  one value for both languages, read by the White header, the White footer and the phone menu; with none, the
+  store's name), and the approved colour tokens, in the theme's global settings.
+
+- **One language never overwrites the other.** A page built from sections opens in the page editor in both
+  languages, whatever editor WPML is set to for the rest of the store. A WPML translation job on such a page leaves
+  its sections as they are (a page with no translation yet may still be made by a job), and a copy WPML keeps in step
+  becomes a page of its own when staff edit it (t131).
+- **What one language lacks is reported.** WooCommerce > Languages check lists what English or Arabic has and the
+  other does not: menus and their links, the header, strip and footer settings, the home page's sections word by
+  word, categories, brands and collections, promotional banners, and the settings written in both. It changes
+  nothing; each row leads to the screen that edits it, and that screen says how many are missing, only when some
+  are (t132).
+- **A field is saved or it is not shown.** A picture on a category, brand or collection is chosen in the media
+  library; a wrong or empty value keeps the saved one and says so, and only Remove takes it away. A role that may
+  open one of these screens but not save the store's fields is told so instead of being shown them (specs/064). When
+  more categories are ticked for the home page than its seven shortcuts, the category list says which show and which
+  do not (t130).
 
 The section list and the fields each exposes are confirmed by the boards, slice by slice. The working map is
 `docs/2026-10-29-storefront-composition-and-ownership.md`, sections 3 to 5.
@@ -253,13 +274,35 @@ it. The owner's design rulings that change what the slices build:
   a line icon in a disc. The page-not-found boards are approved as drawn.
 - **Motion never claims success early.** A count, a total or a confirmation changes only after the server answers;
   the waiting state shows the i-dot loader. Every motion has its reduced-motion form, as C1-Motion-Playground draws.
+- **The small motions (owner, 30 November 2026; t135).** A quantity's changed digits roll, a held button counts, and a
+  limit nudges and says "Maximum N"; the cart asks the server once, when a hold ends, and the totals wait. The reviews'
+  score fills once as it comes into view, over the server's own words. Giving stars pops them in turn with their word.
+- **The phone's feel (owner, 30 November 2026; t135).** Small ticks where the browser offers vibration, and on an iPhone
+  through an unseen native switch over the controls (one line of `haptics.js`, off by itself if anything fails). Every
+  sheet and drawer follows the finger through one helper; the browser's Back closes what is open; the page carries
+  `viewport-fit=cover`, and its bars and sheets keep clear of the screen's edges. None of it loads on a desktop.
+- **Toasts (owner, 30 November 2026, replacing "from the top on a phone").** On a phone at the foot, 12 over the tab
+  bar, the buy bar, the cookie bar or an open sheet's foot; they leave downward, and are swiped down or sideways.
 
 Two rules settle drawing slips found in the final check (C1-Category-Phone, frame 2): the filters drawer's "Show N
 products" button is always pinned to the bottom of the drawer above the safe area, with the content scrolling under
 it; and the drawer shows one count, the server's answer for every chosen filter together, on that button only.
 
-The cart, checkout, order confirmed, email and error-page boards are drawn too. They are built in their own stage
+The cart, checkout, order confirmed and email boards are drawn too. They are built in their own stage
 (D-36) and are not part of these slices.
+
+The page-not-found and error pages, the shop page and the plain pages (30 November 2026; standard platform screens, D-14
+item 8, no new row):
+
+- **Not found** (C1-404, F1): `templates/404.html`, status 404, not indexed, one play of 1.8 s; a page of a page that does
+  not exist (`/about/page/7/`) is a 404 too. The top categories are the header menu's.
+- **Error** (C1-404, F2): the drop-in `wp-content/php-error.php`, placed by the release; PHP alone, 500, in the language of
+  the address. Maintenance (F3) is CoreX's page (D-18), which CoreX 0.47.0 gives no way to replace: not built.
+- **The shop page** is the category listing over every product, named by its own page's title, or "All products" while that
+  is WooCommerce's "Shop"; its chips are the top categories.
+- **A page of text** has its title as its one h1, the breadcrumb, and text no wider than 720, until its stage draws it.
+- Type follows the concept (29 November 2026): the headings of C1-404 are in the display and h2 roles. Checked by t134,
+  `tools/tests/test_error_page.py` and `tools/tests/test_release_pack.py`.
 
 ## Slices
 
@@ -352,6 +395,9 @@ listing). Slice 11 needs slice 9 (the buying area it reuses).
   sold-out state each render as the board's states; an add confirms in place with the notice and the count.
 - **Test first**: a browser test over a fixture of the edge products above, failing until each state renders and
   quick add reaches the cart through the stock source.
+- **As built** (30 November 2026): the rating is the product page's, both languages' reviews, read once for a list
+  (`RatingFigures`), and so is the structured data's. A product with no price has no price and no "+" anywhere; the
+  card, the product page and Quick Look say it cannot be bought online.
 
 ### Slice 5: home page sections
 
@@ -401,6 +447,32 @@ listing). Slice 11 needs slice 9 (the buying area it reuses).
 - **Acceptance**: K-1 to K-8; AC-8, AC-9.
 - **Test first**: a browser test that fails until a collection lists its products in the staff's order with its
   content in each language, and a scheduled banner shows on its target only inside its dates.
+- **The promotional banner, as built** (the owner's choice of 30 November 2026, direction A): one Indigo strip with a
+  title, a line, one button and a picture that fades in at its end. It stands between the title card and the list on
+  the shop and on a category; at the top of an ordinary page, after its title; on the home page under the hero, a
+  fixed place, unless staff put the block "Promotional banners" among the sections themselves. It does not stand on a
+  search, a product, the cart, the checkout, the account or a page that is not there. A collection and a brand are no
+  target (the row says a page): they show only a banner set for every page, in the same place.
+- One strip a page: of several live banners, the first in the staff's order shows and the others wait. The first version
+  stacks none; the owner may rule otherwise.
+- A banner's content is one block, the promotional strip, locked in a new banner. One written in other blocks shows
+  them in the strip's frame. Its Preview opens a page of its place with the banner in it, for staff only (t136).
+- **The brand's picture** (direction 2, SSC-05): the Banner picture of a brand fades in at the end of its card, and is
+  the link when the brand has a Banner link. A long name or a text takes more of the card, and the picture gives way.
+- **Alternative text per language**: each term picture has a field beside it on the term of each language, used before
+  the media library's, so a picture both languages share is described in both (SSC-12, t136).
+
+### Merchandising by staff
+
+- **Rows**: MER-02, MER-03, SSC-06, SSC-09, SSC-23, PLP-06.
+- **The order rule** of a category, collection or brand under the store's own sorting, and of a home row fed by one:
+  the positions set by hand, then the featured products, then the rest; the last two in the store's order, newest first.
+- A sort the shopper chose and a search keep their own order. Both languages share the flag and the positions.
+- **Builds**: the home source "Featured products"; the order box (drag, Move up and Move down, search, pages); the
+  banners' pickers, order, states in Cairo time, history and block, and `Promotions::live()` for the designed place;
+  "Show as a filter" on each attribute.
+- **Acceptance**: AC-9 (the staff side), AC-16.
+- **Test**: t125, failing first.
 
 ### Slice 8: search
 
@@ -408,9 +480,12 @@ listing). Slice 11 needs slice 9 (the buying area it reuses).
 - **Builds**: the search field's suggestion panel on desktop and phone, the results page on the listing of slice 6
   with the full filter set, the zero-result page with its alternatives; over specs/058.
 - **Acceptance**: K-1 to K-8; AC-10; the panel is a labelled combobox usable by keyboard; an exact SKU leads; a
-  term on the staff's list (an Arabic variant and a Franco-Arabic spelling from the fixture) reaches its products.
+  term on the staff's list (an Arabic variant and a Franco-Arabic spelling from the fixture) reaches its products. A
+  word in either language finds the product, shown in the language of the store (specs/058, AC-8).
 - **Test first**: a browser test in both languages, failing on the native search form: suggestions while typing,
   the results with a filter applied, the zero-result alternatives, and the listed spellings.
+- **Follow-up**: frame 5's "Showing results for" line is not built, because the staff's list does not mark which of
+  its forms are corrections and this slice does not change its data model.
 
 ### Slice 9: product page, gallery and buying area
 
@@ -449,6 +524,18 @@ listing). Slice 11 needs slice 9 (the buying area it reuses).
   data loads only when it is opened; no layout shift.
 - **Test first**: a browser test that fails until the preview opens from a card by mouse and by keyboard, adds a
   chosen variant to the cart, and returns focus on close.
+- **As built** (30 November 2026; t138, `tools/tests/test_quick_look.py`): the window is the concept's and
+  C1-Category-Desktop's, 920 wide; its name keeps three lines (C1-Components). The control comes from 1024 wide, with
+  the mouse on a card or the keyboard in it, never with a touch. Only the script that offers it is in a page's load.
+- **The product** is `GET mizzey/v1/quick-look/{id}`: the product page's own parts, in the product's language, the same
+  for every visitor. A browser asks again at each opening, so a price or a stock change shows there. It is fetched
+  when the mouse has rested 150 ms on the control, at most once a product, and at the opening otherwise.
+- **The buying** is the product page's script: the options and the choice it opens on, the price, the photos, the
+  quantity, and the add through the store's own cart route. What an add says is said in the window, or by the page's
+  toast when the window was closed before the server answered. The heart is the card's. The browser's Back closes it.
+- **Contract first**: out of stock, the window does not promise a message when it is back, as the board's line does
+  (back-in-stock signup is P2); it says to keep it in the wishlist, as the product page does.
+- **Taken away in one step**: the line in `mizzey-site.php` that registers it.
 
 ### Slice 12: mini cart
 
@@ -463,6 +550,36 @@ listing). Slice 11 needs slice 9 (the buying area it reuses).
 - **Contract-first resolution, follow-up** (26 November 2026): where specs/018's free-delivery rule counts items, the
   progress line stays hidden, because the board draws only the money form. Which rule is right is the owner's
   question (the strip's sample text says EGP 1,000).
+
+### The words of the shop (SSC-01)
+
+- Who owns which text: the store's own sentences, in English and Arabic, belong to WooCommerce, Store words; pages, products, menus, settings and every other plugin's text belong to WPML, or to the screen where they are written.
+- How a sentence is changed: staff type their own words under the shipped ones, one language at a time, and an empty box goes back to the shipped words; no code changes.
+- What happens with WPML: it holds none of the store's sentences; if it ever does, Store words offers one button that keeps the Arabic written there and unregisters them in WPML.
+
+### Preview, "View all" and the settings document
+
+- **Preview (SSC-13, US-22-10).** Pages, the home page and promotional banners use WordPress's preview. Categories,
+  brands, collections, the product page's settings, the store contact and Store words have a Preview button beside the
+  save button (`MizzeySite\Storefront\Preview`): the page opens with what is in the form, in both languages, for that
+  person only, for one hour. Nothing is saved, no cache keeps it, and what the screen refuses is refused in its words.
+  A bar over the page, drawn by no board, leads to its other language and back to the form. A cut-off time or a
+  canonical address that is none is said on the save and on the preview; so are each wrong line of the holidays (the
+  right ones are kept) and a product's video address that is none (the old one is kept).
+- **The editor's canvas (SSC-13, US-22-10).** The header, the strip and the footer look there as in the store, in the
+  language edited, with the store's own stylesheets as editor styles and no script (`mizzey-theme/inc/canvas.php`).
+  The blocks the other templates are made of are named there, with no settings, and locked (`inc/structure.php`).
+- **Default product sorting (PLP-12 to PLP-15)**, WooCommerce's own option, is in WooCommerce, Settings, Products: the
+  Customizer, its only place in WooCommerce, is in no menu of a block theme (`DefaultSorting`). The lists have no order
+  by rating, so it is not a choice; saved before, it reads as the first one.
+- **A wrong canonical address** (product, category, page) changes nothing, and the screen says so, as a wrong video
+  address does.
+- **"View all" (HOME-02, HOME-03, HOME-07).** Left empty, it leads where the products come from: the shop sorted by
+  newest, filtered on sale or by badge (`?badge=`), in its own order for featured, or the category's or collection's page.
+- **The error page's logo** is a copy of the store's own, kept under uploads. No brand file is in this repository.
+- **The shop page's card** has no picture tile when the Shop page has no featured image.
+- **Settings needed for operation (DOD-08)**: `docs/settings-needed-for-operation.md`, kept complete by
+  `tools/tests/test_settings_document.py`. Scenario: t137-previews.
 
 ### Closing Stage 2
 

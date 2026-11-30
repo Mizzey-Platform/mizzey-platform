@@ -16,15 +16,17 @@ defined('ABSPATH') || exit;
  *
  * One row per address: the address in lower case (unique), the language it signed up in, the source ("home"), the
  * status (subscribed or left), the marketing consent with the version of the words it was given to and when, a random
- * token for leaving, and the dates. No network address and no account is kept. Nothing here sends anything: there is
- * no campaign engine (DECISIONS A10).
+ * token for leaving, the dates, and the welcome's own: when it was sent (welcomed_at), since when it is owed
+ * (welcome_owed_at), how many tries failed (welcome_tries) and when its queued action is due (welcome_due, null when
+ * none is queued). No network address and no account is kept. Nothing here sends anything: there is no campaign engine
+ * (DECISIONS A10).
  *
  * Register id: HOME-09. See specs/066-stage-2-shop-front, slice 5.
  */
 final class SignupStore
 {
     public const SCHEMA  = 'mizzey_signups_schema';
-    public const VERSION = '1';
+    public const VERSION = '2';
 
     public const SUBSCRIBED = 'subscribed';
     public const LEFT       = 'left';
@@ -78,12 +80,17 @@ final class SignupStore
   updated_at datetime NOT NULL,
   left_at datetime NULL DEFAULT NULL,
   welcomed_at datetime NULL DEFAULT NULL,
+  welcome_owed_at datetime NULL DEFAULT NULL,
+  welcome_tries tinyint(3) unsigned NOT NULL DEFAULT 0,
+  welcome_due datetime NULL DEFAULT NULL,
   PRIMARY KEY  (id),
   UNIQUE KEY email (email),
   UNIQUE KEY token (token),
   KEY status (status)
 ) " . $wpdb->get_charset_collate() . ';');
-            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $made = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table; // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            // Version 2 adds the welcome's columns to a table version 1 made; it counts only once they are there.
+            if ($made && $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", 'welcome_due')) !== null) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
                 update_option(self::SCHEMA, self::VERSION, true);
             }
         } finally {
@@ -126,7 +133,7 @@ final class SignupStore
         $given = $data['consent'];
         // INSERT IGNORE: the unique address decides between two parallel first sign-ups, without a database error.
         $ok = self::quiet(static fn () => $wpdb->query($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            'INSERT IGNORE INTO ' . self::table() . ' (email, language, source, status, consent, consent_version, consent_at, token, created_at, updated_at) VALUES (%s, %s, %s, %s, %d, %s, IF(%d = 1, %s, NULL), %s, %s, %s)', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            'INSERT IGNORE INTO ' . self::table() . ' (email, language, source, status, consent, consent_version, consent_at, token, created_at, updated_at, welcome_owed_at) VALUES (%s, %s, %s, %s, %d, %s, IF(%d = 1, %s, NULL), %s, %s, %s, %s)', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
             $data['email'],
             $data['language'],
             'home',
@@ -136,6 +143,7 @@ final class SignupStore
             $given ? 1 : 0,
             $now,
             self::newToken(),
+            $now,
             $now,
             $now
         )));
@@ -158,6 +166,28 @@ final class SignupStore
         if (self::quiet(static fn () => $wpdb->update(self::table(), $fields, ['id' => $id])) === false) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             throw new SignupStoreError((string) $wpdb->last_error);
         }
+    }
+
+    /** @throws SignupStoreError When the database refuses it. */
+    public static function delete(int $id): void
+    {
+        global $wpdb;
+        if (self::quiet(static fn () => $wpdb->delete(self::table(), ['id' => $id])) === false) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            throw new SignupStoreError((string) $wpdb->last_error);
+        }
+    }
+
+    /**
+     * Subscribed records whose welcome was never sent and is owed since a time (a Unix timestamp) or later, by id: those
+     * after one, so many at most.
+     *
+     * @return list<int>
+     */
+    public static function owedSince(int $since, int $after, int $limit): array
+    {
+        global $wpdb;
+
+        return array_map('intval', (array) self::quiet(static fn () => $wpdb->get_col($wpdb->prepare('SELECT id FROM ' . self::table() . ' WHERE status = %s AND welcomed_at IS NULL AND COALESCE(welcome_owed_at, created_at) >= %s AND id > %d ORDER BY id LIMIT %d', self::SUBSCRIBED, gmdate('Y-m-d H:i:s', $since), $after, $limit)))); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
     }
 
     /**
@@ -189,6 +219,70 @@ final class SignupStore
         $row   = self::quiet(static fn () => $wpdb->get_row($wpdb->prepare('SELECT COUNT(*) AS n, COALESCE(SUM(status = %s), 0) AS s FROM ' . self::table() . " {$where}", self::SUBSCRIBED), ARRAY_A)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return ['all' => (int) ($row['n'] ?? 0), 'subscribed' => (int) ($row['s'] ?? 0)];
+    }
+
+    /** A Unix timestamp as the store keeps it. */
+    public static function time(int $when): string
+    {
+        return gmdate(implode(' ', ['Y-m-d', 'H:i:s']), $when);
+    }
+
+    /**
+     * Rows for a screen that searches, filters and sorts by the columns it names; the columns are code, never request
+     * data, and only they are read.
+     *
+     * @param list<string> $columns
+     * @param array<string,string> $filters
+     * @return list<array<string,mixed>>
+     */
+    public static function browse(array $columns, string $search, array $filters, string $sort, string $direction, int $page, int $perPage): array
+    {
+        global $wpdb;
+        [$where, $values] = self::matching($columns, $search, $filters);
+        $select = ['id', ...$columns];
+        $order  = in_array($sort, $columns, true) ? $sort : 'id';
+        $way    = $direction === 'asc' ? 'ASC' : 'DESC';
+        $list   = implode(', ', array_fill(0, count($select), '%i'));
+
+        return (array) self::quiet(static fn () => $wpdb->get_results($wpdb->prepare("SELECT {$list} FROM %i{$where} ORDER BY %i {$way}, id {$way} LIMIT %d OFFSET %d", ...[...$select, self::table(), ...$values, $order, $perPage, max(0, ($page - 1) * $perPage)]), ARRAY_A)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+    }
+
+    /**
+     * @param list<string> $columns
+     * @param array<string,string> $filters
+     */
+    public static function browseCount(array $columns, string $search, array $filters): int
+    {
+        global $wpdb;
+        [$where, $values] = self::matching($columns, $search, $filters);
+
+        return (int) self::quiet(static fn () => $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i{$where}", ...[self::table(), ...$values]))); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    }
+
+    /**
+     * The address searched for and the columns filtered by, as a WHERE clause with its values.
+     *
+     * @param list<string> $columns
+     * @param array<string,string> $filters
+     * @return array{string,list<string>}
+     */
+    private static function matching(array $columns, string $search, array $filters): array
+    {
+        global $wpdb;
+        $parts  = [];
+        $values = [];
+        if (trim($search) !== '') {
+            $parts[]  = implode(' ', ['email', 'LIKE', '%s']);
+            $values[] = '%' . $wpdb->esc_like(strtolower(trim($search))) . '%';
+        }
+        foreach ($filters as $column => $value) {
+            if ($value !== '' && in_array($column, $columns, true)) {
+                $parts[]  = '%i = %s';
+                array_push($values, $column, $value);
+            }
+        }
+
+        return [$parts === [] ? '' : ' WHERE ' . implode(' AND ', $parts), $values];
     }
 
     /** The search as a prepared WHERE clause, or nothing. */

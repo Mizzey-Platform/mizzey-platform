@@ -44,11 +44,25 @@
 		<custom-type translate="1">mizzey_promo</custom-type>
 	</custom-types>
 	<!--
-		The section library's words are each language's own (G11, specs/066): an editor either edits the Arabic
-		front page in the block editor, or translates these attributes in WPML's translation editor. The mark and
-		"Show on the site" are settings, not words, and are not listed.
+		The section library's words are each language's own (G11, specs/066): staff write each language's page
+		in the page editor, and WPML's translation editor never replaces a page that has its own sections
+		(MizzeySite\I18n\SectionPages, which holds the same list). These are the words, links and alternative texts
+		a first translation made by WPML carries; settings (a mark, a tone, a source) are not listed. The header, the
+		footer and the strip hold both languages in their own settings.
 	-->
 	<gutenberg-blocks>
+		<gutenberg-block type="mizzey/hero" translate="1">
+			<key name="label" />
+			<key name="slides">
+				<key name="*">
+					<key name="title" />
+					<key name="line" />
+					<key name="ctaLabel" />
+					<key name="ctaUrl" />
+					<key name="imageAlt" />
+				</key>
+			</key>
+		</gutenberg-block>
 		<gutenberg-block type="mizzey/trust-signals" translate="1">
 			<key name="label" />
 			<key name="items">
@@ -59,5 +73,51 @@
 				</key>
 			</key>
 		</gutenberg-block>
+		<gutenberg-block type="mizzey/category-shortcuts" translate="1">
+			<key name="heading" />
+			<key name="allLabel" />
+			<key name="allUrl" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/products" translate="1">
+			<key name="heading" />
+			<key name="link" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/featured-collections" translate="1">
+			<key name="heading" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/deals" translate="1">
+			<key name="heading" />
+			<key name="line" />
+			<key name="link" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/offer-banner" translate="1">
+			<key name="imageAlt" />
+			<key name="tag" />
+			<key name="heading" />
+			<key name="text" />
+			<key name="ctaLabel" />
+			<key name="ctaUrl" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/brand-highlights" translate="1">
+			<key name="heading" />
+			<key name="allLabel" />
+			<key name="allUrl" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/signup" translate="1">
+			<key name="heading" />
+			<key name="text" />
+			<key name="ctaLabel" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/site-header" translate="0" />
+		<gutenberg-block type="mizzey/site-footer" translate="0" />
+		<gutenberg-block type="mizzey/announcement-strip" translate="0" />
+		<gutenberg-block type="mizzey/promo-strip" translate="1">
+			<key name="imageAlt" />
+			<key name="title" />
+			<key name="text" />
+			<key name="ctaLabel" />
+			<key name="ctaUrl" />
+		</gutenberg-block>
+		<gutenberg-block type="mizzey/promo-banners" translate="0" />
 	</gutenberg-blocks>
 </wpml-config>

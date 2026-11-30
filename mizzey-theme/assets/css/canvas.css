@@ -1,0 +1,26 @@
+/* The editor's canvas (inc/canvas.php): the header, the strip and the footer as the store shows them. The stylesheets
+   before this one are the store's own; only what the canvas's own wrappers change is here. */
+
+/* The parts follow one another as in the store: the canvas's gap between blocks is not theirs. */
+.wp-block-template-part:has(.mizzey-header),
+.block-editor-block-list__layout > :is(.wp-block-mizzey-site-header, .wp-block-mizzey-announcement-strip, .wp-block-mizzey-site-footer) {
+	margin-block: 0;
+}
+
+/* The strip above the Indigo header, with the header part alone in the canvas (strip.css). */
+.block-editor-block-list__layout:has(> .wp-block-mizzey-site-header .mizzey-header--indigo) .mizzey-announcement {
+	background-color: var(--mizzey-color-indigo-700);
+}
+
+/* The space above the footer and its glow (footer.css), through the canvas's wrappers. */
+.wp-block-template-part:has(.mizzey-footer) {
+	margin-block: 0;
+	padding-block-start: var(--mizzey-space-7);
+	background-image: linear-gradient(180deg, transparent, var(--mizzey-color-glow-lower));
+}
+
+@media (min-width: 1024px) {
+	.wp-block-template-part:has(.mizzey-footer) {
+		padding-block-start: var(--mizzey-space-9);
+	}
+}

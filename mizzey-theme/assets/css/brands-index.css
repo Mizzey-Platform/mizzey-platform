@@ -229,7 +229,6 @@
 	}
 
 	.mizzey-brands-index__search {
-		max-inline-size: none;
 		margin-block-start: var(--mizzey-space-5);
 	}
 
@@ -237,7 +236,9 @@
 		inline-size: calc(var(--mizzey-space-4) * 30);
 	}
 
+	/* One row from 1300 wide; a narrower window puts the last letters on a second one, inside the page's edge. */
 	.mizzey-brands-index__letters {
+		flex-wrap: wrap;
 		gap: calc(var(--mizzey-space-1) / 2);
 		margin-block-start: var(--mizzey-space-5);
 		margin-inline: auto;

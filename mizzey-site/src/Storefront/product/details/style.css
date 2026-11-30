@@ -13,7 +13,6 @@
 .mizzey-details__title {
 	margin: 0;
 	font: var(--mizzey-type-h3-compact);
-	line-height: calc(var(--mizzey-space-5) + var(--mizzey-border-hairline));
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -32,7 +31,8 @@
 	margin-inline: calc(var(--mizzey-layout-margin-phone) * -1);
 	padding-inline: var(--mizzey-layout-margin-phone);
 	background-color: var(--mizzey-color-role-surface);
-	transition: box-shadow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+	/* It moves with the header above it, which tucks in the same time. */
+	transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out), box-shadow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 }
 
 .mizzey-details__jump.is-stuck {
@@ -96,7 +96,7 @@
 
 /* A link lands its part under the stuck bar. */
 .mizzey-details :is(#details, #specifications, #reviews) {
-	scroll-margin-block-start: calc(var(--mizzey-details-top, 0px) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
+	scroll-margin-block-start: calc(var(--mizzey-details-land, var(--mizzey-details-top, 0px)) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -258,8 +258,24 @@
 
 .mizzey-reviews__number {
 	color: var(--mizzey-color-role-primary);
-	font: var(--mizzey-type-latin-h1);
-	font-family: var(--mizzey-font-family-numeric);
+	font: var(--mizzey-type-figure);
+}
+
+.mizzey-reviews__average {
+	position: relative;
+}
+
+/* While it counts (score.js), the number is drawn over the server's own, which stays in its place. */
+.mizzey-reviews__number.is-counting {
+	color: transparent;
+}
+
+.mizzey-reviews__counting {
+	position: absolute;
+	inset-inline-start: 0;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-figure);
+	font-variant-numeric: tabular-nums;
 }
 
 .mizzey-reviews__of {
@@ -286,6 +302,12 @@
 
 .mizzey-stars__star.is-empty {
 	color: var(--mizzey-color-indigo-200);
+}
+
+/* A star filling (score.js): drawn over the star it ends as. */
+.mizzey-stars__over {
+	position: absolute;
+	inset: 0;
 }
 
 /* A half star: the outline in Indigo, its start half filled (4.6 on the board). */
@@ -350,6 +372,11 @@
 	block-size: 100%;
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-role-primary);
+	transform-origin: left;
+}
+
+[dir="rtl"] .mizzey-reviews__bar-track > span {
+	transform-origin: right;
 }
 
 .mizzey-reviews__bar-count {
@@ -363,6 +390,7 @@
 .mizzey-reviews__tools {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	gap: var(--mizzey-space-3);
 	min-block-size: var(--mizzey-control-target-preferred);
@@ -441,7 +469,7 @@
 	border-radius: var(--mizzey-radius-card);
 	background-color: var(--mizzey-color-role-surface-raised);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
-	scroll-margin-block-start: calc(var(--mizzey-details-top, 0px) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
+	scroll-margin-block-start: calc(var(--mizzey-details-land, var(--mizzey-details-top, 0px)) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
 }
 
 .mizzey-review__head {
@@ -466,6 +494,19 @@
 }
 
 .mizzey-review__stars {
+	margin-block-start: var(--mizzey-space-1);
+}
+
+/* The title 16 on 24 Black, 12 under the stars; the text 4 under it. Named by its part too: WooCommerce's own rule for
+   a heading in the reviews (".woocommerce #reviews h3") would take its margin. */
+#reviews.mizzey-reviews .mizzey-review__title {
+	margin: var(--mizzey-space-3) 0 0;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-black);
+}
+
+.mizzey-review__title + .mizzey-review__text {
 	margin-block-start: var(--mizzey-space-1);
 }
 
@@ -631,6 +672,31 @@
 .mizzey-review-entry__stars:has(input:checked) .mizzey-review-entry__star:has(input:checked) ~ .mizzey-review-entry__star,
 .mizzey-review-entry__stars:not(:has(input:checked)) .mizzey-review-entry__star {
 	color: var(--mizzey-color-indigo-200);
+}
+
+/* The word for the stars given (stars.js), its line kept from the start, and five stars' dots. */
+.mizzey-review-entry__word {
+	position: relative;
+	block-size: 1lh;
+	margin: calc(var(--mizzey-space-1) * -1) 0 0;
+	overflow: hidden;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-h3-compact);
+}
+
+.mizzey-review-entry__word > span {
+	position: absolute;
+	inset: 0;
+}
+
+.mizzey-review-entry__dot {
+	position: absolute;
+	inset-block-start: calc(50% - var(--mizzey-space-1));
+	inset-inline-start: calc(50% - var(--mizzey-space-1));
+	inline-size: var(--mizzey-space-2);
+	block-size: var(--mizzey-space-2);
+	fill: var(--mizzey-color-role-accent);
+	pointer-events: none;
 }
 
 .mizzey-review-entry__star:has(input:focus-visible) {
@@ -867,7 +933,6 @@
 
 .mizzey-details__rail .mizzey-products__heading {
 	font: var(--mizzey-type-h3-compact);
-	line-height: calc(var(--mizzey-space-5) + var(--mizzey-border-hairline));
 	letter-spacing: var(--mizzey-type-h1-letter-spacing);
 }
 
@@ -933,11 +998,6 @@
    Details 7 columns and Specifications 5; Reviews 4 and 8; the rails 72 apart. */
 
 @media (min-width: 1024px) {
-	.mizzey-details__title {
-		font: var(--mizzey-type-title);
-		font-weight: var(--mizzey-font-weight-black);
-	}
-
 	.mizzey-details__jump {
 		margin-block-start: var(--mizzey-space-9);
 		margin-inline: 0;
@@ -976,7 +1036,7 @@
 
 	.mizzey-details :is(#details, #specifications, #reviews),
 	.mizzey-review {
-		scroll-margin-block-start: calc(var(--mizzey-details-top, 0px) + var(--mizzey-control-button-large) + var(--mizzey-space-6));
+		scroll-margin-block-start: calc(var(--mizzey-details-land, var(--mizzey-details-top, 0px)) + var(--mizzey-control-button-large) + var(--mizzey-space-6));
 	}
 
 	.mizzey-details__about {

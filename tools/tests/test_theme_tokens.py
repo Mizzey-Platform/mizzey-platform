@@ -86,7 +86,8 @@ PHYSICAL = (
 
 def physical_sides(text: str) -> list[tuple[int, str]]:
     """(line, finding) for each physical left or right in a style, a block attribute or a class."""
-    clean = _blank_comments(text)
+    # The screen's own insets have no logical name.
+    clean = re.sub(r"safe-area-inset-(?:left|right)", "safe-area-inset", _blank_comments(text))
     return sorted((_line(clean, hit.start()), hit.group(0).strip())
                   for pattern in PHYSICAL for hit in pattern.finditer(clean))
 

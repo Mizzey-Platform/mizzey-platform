@@ -20,9 +20,10 @@ defined('ABSPATH') || exit;
  * or in white over an Indigo one, under the logo (C1-Hero-Banners). The logo is the site logo on a light slide and
  * the logo file chosen for Indigo grounds on an Indigo one, never recoloured.
  *
- * The slider moves as C1-Hero-Banners draws it: six seconds a slide at least, the next slide sliding in from the end
- * side with its words, the active dot the only orange, the Indigo line filling over the slide's time; arrows on a
- * desktop, a swipe on a phone, a pause button always. It pauses while it is touched, hovered or focused, and stays
+ * The slider moves as C1-Motion-Playground draws it: six seconds a slide at least, a cross-fade whose image settles and
+ * whose words arrive in turn, the active dot the only orange, the Indigo line filling over the slide's time; arrows on a
+ * desktop, a swipe on a phone, a pause button always. One slide is seen at any moment, at any width, and "Previous" is
+ * dimmed on the first (the owner, 29 November 2026). It pauses while it is touched, hovered or focused, and stays
  * still when the visitor asks for reduced motion. How it moves is kept in one place, the `MOTION` setting of view.js
  * and its `data-motion` class in style.css, so another of the options of C1-Slider-Options is a small change.
  *
@@ -82,7 +83,7 @@ final class Hero
      * The slides that can be shown: those with a headline or an image.
      *
      * @param array<string,mixed> $attributes
-     * @return list<array{imageId:int,imageAlt:string,tone:string,title:string,line:string,ctaLabel:string,ctaUrl:string}>
+     * @return list<array{imageId:int,imageAlt:string,tone:string,title:string,line:string,ctaLabel:string,ctaUrl:string,focus:string|null}>
      */
     public static function slides(array $attributes): array
     {
@@ -97,6 +98,7 @@ final class Hero
                 'line'     => Section::rich($slide['line'] ?? ''),
                 'ctaLabel' => Section::text($slide['ctaLabel'] ?? ''),
                 'ctaUrl'   => trim((string) ($slide['ctaUrl'] ?? '')),
+                'focus'    => Section::focus($slide['focus'] ?? null),
             ];
             $hasImage = $row['imageId'] > 0 && wp_attachment_is_image($row['imageId']);
             if ('' !== $row['title'] || $hasImage) {
@@ -108,7 +110,7 @@ final class Hero
     }
 
     /**
-     * @param array{imageId:int,imageAlt:string,tone:string,title:string,line:string,ctaLabel:string,ctaUrl:string} $slide
+     * @param array{imageId:int,imageAlt:string,tone:string,title:string,line:string,ctaLabel:string,ctaUrl:string,focus:string|null} $slide
      * @param array{light:string,dark:string} $logos
      */
     private static function slide(array $slide, int $index, int $total, bool $slider, array $logos): string
@@ -134,7 +136,7 @@ final class Hero
             /* translators: 1: the slide's number; 2: how many slides there are. */
             'aria-label'           => $slider ? sprintf(__('%1$d of %2$d', 'mizzey-site'), $index + 1, $total) : null,
             'data-index'           => (string) $index,
-        ], Section::el('div', ['class' => 'mizzey-hero__media'], Section::well() . $image)
+        ], Section::el('div', ['class' => 'mizzey-hero__media', 'style' => $slide['focus']], Section::well() . $image)
             . Section::el('div', ['class' => 'mizzey-hero__panel'], $words));
     }
 
@@ -153,6 +155,7 @@ final class Hero
         }
         $arrow = static fn (string $name, string $label, int $step): string => Section::el('button', [
             'type' => 'button', 'class' => 'mizzey-hero__arrow', 'aria-label' => $label, 'aria-controls' => $track, 'data-step' => (string) $step,
+            'aria-disabled' => $step < 0 ? 'true' : null,
         ], $icon($name, 24));
 
         return Section::el('div', ['class' => 'mizzey-hero__controls'],

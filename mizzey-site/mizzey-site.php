@@ -21,8 +21,17 @@ defined('ABSPATH') || exit;
 // Corex framework. Register the service provider with Corex's container on boot.
 
 require_once __DIR__ . '/src/I18n/Localisation.php';
+require_once __DIR__ . '/src/StoreWords/StringScanner.php';
+require_once __DIR__ . '/src/StoreWords/WordsList.php';
+require_once __DIR__ . '/src/StoreWords/WordsRules.php';
+require_once __DIR__ . '/src/StoreWords/StoreWords.php';
+require_once __DIR__ . '/src/StoreWords/WpmlOverlap.php';
+require_once __DIR__ . '/src/StoreWords/StoreWordsScreen.php';
 require_once __DIR__ . '/src/I18n/AdminEnglish.php';
 require_once __DIR__ . '/src/I18n/WpmlConfigSync.php';
+require_once __DIR__ . '/src/I18n/SectionPages.php';
+require_once __DIR__ . '/src/I18n/LanguagesCheck.php';
+require_once __DIR__ . '/src/I18n/LanguagesCheckScreen.php';
 require_once __DIR__ . '/src/I18n/WcmlSettingsDefaults.php';
 require_once __DIR__ . '/src/I18n/ProductTranslationJob.php';
 require_once __DIR__ . '/src/I18n/WpmlProductSaveHook.php';
@@ -33,6 +42,8 @@ require_once __DIR__ . '/src/I18n/LanguagePreference.php';
 require_once __DIR__ . '/src/Storefront/CategoryImage.php';
 require_once __DIR__ . '/src/Storefront/HeaderData.php';
 require_once __DIR__ . '/src/Storefront/HeaderMenu.php';
+require_once __DIR__ . '/src/Storefront/SiteLogo.php';
+require_once __DIR__ . '/src/Storefront/TermAccess.php';
 require_once __DIR__ . '/src/Storefront/ProductPage.php';
 require_once __DIR__ . '/src/Storefront/HomeSections.php';
 require_once __DIR__ . '/src/Blocks/TrustSignals.php';
@@ -40,6 +51,7 @@ require_once __DIR__ . '/src/Blocks/Section.php';
 require_once __DIR__ . '/src/Blocks/Hero.php';
 require_once __DIR__ . '/src/Blocks/ProductSections.php';
 require_once __DIR__ . '/src/Blocks/TermSections.php';
+require_once __DIR__ . '/src/Blocks/SignupLetter.php';
 require_once __DIR__ . '/src/Blocks/Banners.php';
 require_once __DIR__ . '/src/Blocks/SectionLibrary.php';
 require_once __DIR__ . '/src/Stock/CardStock.php';
@@ -47,21 +59,35 @@ require_once __DIR__ . '/src/Storefront/ProductCard.php';
 require_once __DIR__ . '/src/Storefront/ProductRail.php';
 require_once __DIR__ . '/src/Storefront/ProductBuy.php';
 require_once __DIR__ . '/src/Storefront/ProductReviews.php';
+require_once __DIR__ . '/src/Storefront/ProductQuickLook.php';
 require_once __DIR__ . '/src/Storefront/ProductDetails.php';
 require_once __DIR__ . '/src/Catalogue/AttributeSwatch.php';
 require_once __DIR__ . '/src/Storefront/Listing.php';
 require_once __DIR__ . '/src/Storefront/TermPages.php';
+require_once __DIR__ . '/src/Storefront/NotFound.php';
 // The brands index (slice 7), a recorded gift, not a register row (D-20 B8, D-40).
 require_once __DIR__ . '/src/Storefront/BrandsIndex.php';
 require_once __DIR__ . '/src/Shipping/DeliveryDates.php';
+require_once __DIR__ . '/src/Storefront/DefaultSorting.php';
 require_once __DIR__ . '/src/Search/Normalise.php';
 require_once __DIR__ . '/src/Search/Synonyms.php';
+require_once __DIR__ . '/src/Search/SearchText.php';
 require_once __DIR__ . '/src/Search/SearchIndex.php';
 require_once __DIR__ . '/src/Search/ProductSearch.php';
+require_once __DIR__ . '/src/Search/SynonymAdditions.php';
+require_once __DIR__ . '/src/Search/Completions.php';
+require_once __DIR__ . '/src/Search/PopularSearches.php';
+require_once __DIR__ . '/src/Storefront/SearchSuggestions.php';
 require_once __DIR__ . '/src/Storefront/ContactLinks.php';
 require_once __DIR__ . '/src/Storefront/Promotions.php';
+require_once __DIR__ . '/src/Storefront/PromoStrip.php';
+require_once __DIR__ . '/src/Storefront/PromoPlaces.php';
 require_once __DIR__ . '/src/Storefront/TermContent.php';
+require_once __DIR__ . '/src/Storefront/Preview.php';
 require_once __DIR__ . '/src/Storefront/ManualOrder.php';
+require_once __DIR__ . '/src/Storefront/ProductOrderBox.php';
+require_once __DIR__ . '/src/Storefront/PromotionList.php';
+require_once __DIR__ . '/src/Catalogue/AttributeFilter.php';
 require_once __DIR__ . '/src/I18n/LanguageSetup.php';
 require_once __DIR__ . '/src/I18n/Cli/LanguagesCommand.php';
 require_once __DIR__ . '/src/Catalogue/Collections.php';
@@ -86,6 +112,8 @@ require_once __DIR__ . '/src/Signups/SignupRoutes.php';
 require_once __DIR__ . '/src/Signups/LeavePage.php';
 require_once __DIR__ . '/src/Signups/Welcome.php';
 require_once __DIR__ . '/src/Signups/SignupScreen.php';
+require_once __DIR__ . '/src/Signups/SignupPrivacy.php';
+require_once __DIR__ . '/src/Signups/SignupData.php';
 require_once __DIR__ . '/src/Reporting/PhysicalItems.php';
 require_once __DIR__ . '/src/Reporting/StockReport.php';
 require_once __DIR__ . '/src/Reporting/SalesReport.php';
@@ -153,6 +181,7 @@ require_once __DIR__ . '/src/Accounts/PhoneSignIn.php';
 require_once __DIR__ . '/src/Accounts/SignInLink.php';
 require_once __DIR__ . '/src/Accounts/GoogleSignIn.php';
 require_once __DIR__ . '/src/Catalogue/CanonicalProduct.php';
+require_once __DIR__ . '/src/Catalogue/ProductOriginals.php';
 require_once __DIR__ . '/src/Catalogue/ProductFields.php';
 require_once __DIR__ . '/src/Catalogue/PriceHistory.php';
 require_once __DIR__ . '/src/Catalogue/ImageHandling.php';
@@ -164,6 +193,7 @@ require_once __DIR__ . '/src/Stock/StockSource.php';
 require_once __DIR__ . '/src/Stock/UnconfiguredStockSource.php';
 require_once __DIR__ . '/src/Stock/StockIdentity.php';
 require_once __DIR__ . '/src/Stock/StockGateway.php';
+require_once __DIR__ . '/src/Reviews/RatingFigures.php';
 require_once __DIR__ . '/src/Reviews/ReviewEligibility.php';
 require_once __DIR__ . '/src/Reviews/ReviewModeration.php';
 require_once __DIR__ . '/src/Reviews/StoredOrderMeta.php';
@@ -184,6 +214,8 @@ require_once __DIR__ . '/src/Stock/LocalStockWriters.php';
 require_once __DIR__ . '/src/Stock/StockWriteGuard.php';
 require_once __DIR__ . '/src/Cart/CartStock.php';
 require_once __DIR__ . '/src/Cart/AddToCartStock.php';
+require_once __DIR__ . '/src/Cart/CartLines.php';
+require_once __DIR__ . '/src/Cart/BuyNow.php';
 require_once __DIR__ . '/src/Cart/CartMerge.php';
 require_once __DIR__ . '/src/Cart/GuestCartRetention.php';
 require_once __DIR__ . '/src/Cart/FreeShippingProgress.php';
@@ -195,6 +227,7 @@ require_once __DIR__ . '/src/Wishlist/GuestCookie.php';
 require_once __DIR__ . '/src/Wishlist/Wishlist.php';
 require_once __DIR__ . '/src/Wishlist/RecentlyViewed.php';
 require_once __DIR__ . '/src/Wishlist/WishlistRoutes.php';
+require_once __DIR__ . '/src/Wishlist/WishlistPage.php';
 require_once __DIR__ . '/src/Performance/RedisFailure.php';
 require_once __DIR__ . '/src/Performance/RedisSettings.php';
 require_once __DIR__ . '/src/Performance/RedisLink.php';
@@ -202,6 +235,7 @@ require_once __DIR__ . '/src/Performance/PageCacheRequest.php';
 require_once __DIR__ . '/src/Performance/PageCache.php';
 require_once __DIR__ . '/src/Performance/PageCachePurge.php';
 require_once __DIR__ . '/src/Emails/OrderLanguage.php';
+require_once __DIR__ . '/src/Emails/LanguageWords.php';
 require_once __DIR__ . '/src/Emails/EmailAdditions.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
 require_once __DIR__ . '/src/Emails/Transport.php';
@@ -229,10 +263,17 @@ require_once __DIR__ . '/src/Payments/PaymentGate.php';
 // The site text domain, for this plugin and for the theme. Nothing else loads it: Corex loads only its own
 // `corex` domain. See specs/002-bilingual-platform-baseline (NFR-04a).
 MizzeySite\I18n\Localisation::register();
+// Before any other part translates anything: the staff's own words (SSC-01).
+MizzeySite\StoreWords\StoreWords::register();
+MizzeySite\StoreWords\StoreWordsScreen::register();
 // The administration in English for every staff member: ADM-159, specs/037-everyday-admin.
 MizzeySite\I18n\AdminEnglish::register();
 // The site's wpml-config.xml applied as soon as it changes: specs/036-product-management.
 MizzeySite\I18n\WpmlConfigSync::register();
+// A page built from sections is edited in each language, and neither writes over the other: specs/066.
+MizzeySite\I18n\SectionPages::register();
+// What is missing in one of the two languages, on one staff screen: specs/066.
+MizzeySite\I18n\LanguagesCheckScreen::register();
 // WooCommerce Multilingual's own setting defaults where the stored settings lack them: specs/048-clean-log.
 MizzeySite\I18n\WcmlSettingsDefaults::register();
 // WPML 4.9.7's product-save handler logs deprecations and does nothing: specs/048-clean-log.
@@ -249,6 +290,8 @@ MizzeySite\I18n\LanguagePreference::register();
 MizzeySite\Storefront\HeaderData::register();
 // The header's menu links from the Site Editor's navigation menu, and its "Offer" link style: specs/066, slice 2.
 MizzeySite\Storefront\HeaderMenu::register();
+// The site logo set from the header's settings: specs/066, slice 2.
+MizzeySite\Storefront\SiteLogo::register();
 
 // What the product page states beside the product (saving, Buy Now, delivery, returns, authenticity, share): specs/055.
 MizzeySite\Storefront\ProductPage::register();
@@ -261,12 +304,16 @@ MizzeySite\Blocks\SectionLibrary::register();
 
 // The product card and the rail that carries cards (PLP-01 to PLP-05, MER-01, MER-07, REV-04): specs/066, slice 4.
 MizzeySite\Storefront\ProductCard::register();
+MizzeySite\Reviews\RatingFigures::register();
+MizzeySite\Catalogue\ProductOriginals::register();
 
 // The product page's gallery and buying area (PDP-01 to PDP-11, PDP-14 to PDP-16, PDP-21, PDP-22): specs/066, slice 9.
 MizzeySite\Storefront\ProductBuy::register();
 // The lower product page: details, specifications, reviews with their photos, related and recently viewed (PDP-12, PDP-13,
 // PDP-17 to PDP-19, REV-04): specs/066, slice 10.
 MizzeySite\Storefront\ProductDetails::register();
+// Quick Look on the product cards: D-26, a recorded gift, not a register row. This line is all that turns it on.
+MizzeySite\Storefront\ProductQuickLook::register();
 // The swatch colour staff give an attribute's value, which the product page shows (PDP-05): specs/066, slice 9.
 MizzeySite\Catalogue\AttributeSwatch::register();
 // The category listing's data over WooCommerce's product query, its drawer count and its filters without JavaScript:
@@ -276,21 +323,36 @@ MizzeySite\Storefront\TermPages::register();
 MizzeySite\Storefront\BrandsIndex::register();
 // The delivery estimate as dates on the product page, counted in Cairo time (PDP-14): specs/066, slice 9.
 MizzeySite\Shipping\DeliveryDates::register();
+// The order of the lists before the shopper sorts, in WooCommerce > Settings > Products (specs/066).
+MizzeySite\Storefront\DefaultSorting::register();
 
 // The store's own product search, its index, its synonym list and its term log: specs/058-search.
 MizzeySite\Search\Synonyms::register();
+MizzeySite\Search\SynonymAdditions::register();
 MizzeySite\Search\SearchIndex::register();
 MizzeySite\Search\ProductSearch::register();
+// The suggestion panel's prices as the store prints them, beside specs/058's suggestions: specs/066, slice 8 (SRCH-03).
+MizzeySite\Storefront\SearchSuggestions::register();
+
+// What an address with nothing behind it answers: specs/066. The page itself is the theme's.
+MizzeySite\Storefront\NotFound::register();
 
 // The WhatsApp click-to-chat link from the store's number: specs/059-whatsapp-contact.
 MizzeySite\Storefront\ContactLinks::register();
 
 // Promotional banners and each category's, brand's and collection's page content: specs/060-store-content.
 MizzeySite\Storefront\Promotions::register();
+// Their strip and where it stands: specs/066, slice 7 (SSC-09).
+MizzeySite\Storefront\PromoPlaces::register();
 MizzeySite\Storefront\TermContent::register();
+// Preview on the screens WordPress has none for (SSC-13): specs/066.
+MizzeySite\Storefront\Preview::register();
 
 // Manual product ordering within each category and collection: specs/061-manual-order.
 MizzeySite\Storefront\ManualOrder::register();
+MizzeySite\Storefront\ProductOrderBox::register();
+MizzeySite\Storefront\PromotionList::register();
+MizzeySite\Catalogue\AttributeFilter::register();
 
 // Every store attribute translatable, so the Arabic store shows each value's Arabic term: specs/053.
 MizzeySite\Catalogue\StoreAttributes::register();
@@ -331,6 +393,8 @@ MizzeySite\Signups\SignupStore::register();
 MizzeySite\Signups\SignupRoutes::register();
 MizzeySite\Signups\Welcome::register();
 MizzeySite\Signups\SignupScreen::register();
+MizzeySite\Signups\SignupPrivacy::register();
+MizzeySite\Signups\SignupData::register();
 
 // RPT-10: the standard stock report lists one line per physical item, whichever language its records are in and
 // whichever language the operator's session is in. Confined to that report's own query.
@@ -375,6 +439,8 @@ MizzeySite\Stock\LocalStockWriters::register();
 MizzeySite\Stock\StockWriteGuard::register();
 MizzeySite\Cart\CartStock::register();
 MizzeySite\Cart\AddToCartStock::register();
+MizzeySite\Cart\CartLines::register();
+MizzeySite\Cart\BuyNow::register();
 MizzeySite\Cart\CartMerge::register();
 MizzeySite\Cart\GuestCartRetention::register();
 MizzeySite\Cart\FreeShippingProgress::register();
@@ -388,6 +454,7 @@ MizzeySite\Checkout\CheckoutOnce::register();
 MizzeySite\Wishlist\Wishlist::register();
 MizzeySite\Wishlist\RecentlyViewed::register();
 MizzeySite\Wishlist\WishlistRoutes::register();
+MizzeySite\Wishlist\WishlistPage::register();
 // The page cache's checks before a page is kept, and its purge on every change a page shows (NFR-02). The cache
 // itself answers from wp-content/advanced-cache.php, before WordPress; see mizzey-site/dropins/README.md.
 MizzeySite\Performance\PageCache::register();
@@ -427,6 +494,10 @@ if (defined('WP_CLI') && WP_CLI) {
     WP_CLI::add_command('mizzey catalogue', MizzeySite\Catalogue\Import\Cli\CatalogueCommand::class);
     // The Arabic storefront's records and settings, run at release: specs/003-information-architecture-urls.
     WP_CLI::add_command('mizzey languages', MizzeySite\I18n\Cli\LanguagesCommand::class);
+    // `wp mizzey error-page logo`: the error page's copy of the store's logo, made again.
+    WP_CLI::add_command('mizzey error-page logo', static function (): void {
+        MizzeySite\Storefront\SiteLogo::copy() ? WP_CLI::success(__('The error page has the logo of the store.', 'mizzey-site')) : WP_CLI::warning(__('The store has no logo the error page can use: its name stands there.', 'mizzey-site'));
+    });
     // `wp mizzey search reindex`: the product search's index rebuilt whole (specs/058).
     WP_CLI::add_command('mizzey search reindex', static function (): void {
         MizzeySite\Search\SearchIndex::install();

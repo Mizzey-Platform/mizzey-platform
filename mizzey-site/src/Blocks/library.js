@@ -19,6 +19,7 @@
 	const { __ } = wp.i18n;
 
 	const sections = ( window.mizzeySections && window.mizzeySections.blocks ) || [];
+	const placed = ( window.mizzeySections && window.mizzeySections.placed ) || [];
 	const isSection = ( name ) => sections.indexOf( name ) !== -1;
 	const isHidden = ( attributes ) => attributes && attributes.visible === false;
 
@@ -74,7 +75,7 @@
 	// post editor it agrees with the server, which has already narrowed the front page's settings.
 	addFilter( 'blockEditor.__unstableCanInsertBlockType', 'mizzey/front-page-sections', ( canInsert, blockType ) => {
 		const name = blockType && ( typeof blockType === 'string' ? blockType : blockType.name );
-		return canInsert && ( ! editingFrontPage() || isSection( name ) );
+		return canInsert && ( ! editingFrontPage() || isSection( name ) || placed.indexOf( name ) !== -1 );
 	} );
 
 	addFilter( 'editor.BlockEdit', 'mizzey/section-show-setting', withShowSetting );
@@ -83,7 +84,7 @@
 	/* ---- Parts the home sections' editor scripts share (spec 066, slice 5), as window.mizzeyLibrary ---------------- */
 
 	const { MediaUpload, MediaUploadCheck } = wp.blockEditor;
-	const { Button, SelectControl, TextControl, RangeControl, FormTokenField, Placeholder } = wp.components;
+	const { Button, SelectControl, TextControl, RangeControl, FocalPointPicker, FormTokenField, Placeholder } = wp.components;
 	const { useSelect } = wp.data;
 	const { useState } = wp.element;
 	const data = window.mizzeySections || {};
@@ -111,7 +112,7 @@
 		return useSelect( ( select ) => ( enabled ? select( 'core' ).getEntityRecords( 'taxonomy', taxonomy, { per_page: 100, hide_empty: false, _fields: 'id,name' } ) : null ), [ taxonomy, enabled ] ) || [];
 	}
 
-	/** Where a product section's products come from: a badge, a category, a collection, the newest, on sale, or picked. */
+	/** Where a product section's products come from: a badge, a category, a collection, the newest, on sale, featured, or picked. */
 	function SourceControls( { attributes, setAttributes } ) {
 		const source = attributes.source || 'badge';
 		const categories = useTerms( 'product_cat', source === 'category' );
@@ -156,6 +157,7 @@
 					{ value: 'collection', label: __( 'A collection', 'mizzey-site' ) },
 					{ value: 'newest', label: __( 'The newest', 'mizzey-site' ) },
 					{ value: 'sale', label: __( 'On sale', 'mizzey-site' ) },
+					{ value: 'featured', label: __( 'Featured products', 'mizzey-site' ) },
 					{ value: 'products', label: __( 'Picked by hand', 'mizzey-site' ) },
 				],
 				onChange: ( value ) => setAttributes( { source: value } ),
@@ -207,11 +209,24 @@
 				__nextHasNoMarginBottom: true,
 				type: 'url',
 				label: __( 'View all link', 'mizzey-site' ),
-				help: __( 'Optional. Without one, a section by category or collection links to its page.', 'mizzey-site' ),
+				help: __( 'Optional. Left empty, it leads where these products come from: the category, the collection, or the shop filtered or sorted the same way.', 'mizzey-site' ),
 				value: attributes.link || '',
 				onChange: ( value ) => setAttributes( { link: value } ),
 			} )
 		);
+	}
+
+	/** Which part of a photo stays in view where its box crops it (WordPress's own focal point control). */
+	function PhotoFocus( { label, imageId, focus, onChange } ) {
+		const media = useSelect( ( select ) => ( imageId ? select( 'core' ).getMedia( imageId, { context: 'view' } ) : null ), [ imageId ] );
+		return media && media.source_url ? el( FocalPointPicker, {
+			__nextHasNoMarginBottom: true,
+			label,
+			help: __( 'The part of the picture that stays in view on every screen.', 'mizzey-site' ),
+			url: media.source_url,
+			value: focus,
+			onChange,
+		} ) : null;
 	}
 
 	/** The section as the storefront renders it, with a note when it has nothing to show. */
@@ -225,5 +240,5 @@
 		} );
 	}
 
-	window.mizzeyLibrary = { ImageChooser, SourceControls, ServerPreview, TextControl };
+	window.mizzeyLibrary = { ImageChooser, PhotoFocus, SourceControls, ServerPreview, TextControl };
 } )( window.wp );

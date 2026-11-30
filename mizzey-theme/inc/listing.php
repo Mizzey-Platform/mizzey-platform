@@ -19,7 +19,8 @@
  * slice 1's components, driven by assets/js/ui.js.
  *
  * A brand page and a collection page are this listing too (slice 7): their top and their empty state are
- * inc/term-pages.php's, everything else is the same.
+ * inc/term-pages.php's, everything else is the same. So is the shop page (templates/archive-product.html), with the
+ * category page's top and the top categories as its chips.
  *
  * Register ids: PLP-06 to PLP-10, PLP-12 to PLP-22, SSC-04. See specs/066-stage-2-shop-front, slices 6 and 7.
  *
@@ -124,12 +125,14 @@ function render(array $attributes = [], string $content = '', $block = null): st
         return '';
     }
 
-    $category = 'product_cat' === $view['term']->taxonomy;
-    $html     = element('div', ['class' => 'mizzey-listing__crumbs'], crumbs())
-        . ($category ? banner($view) . chips($view) : \MizzeySite\Theme\TermPages\top($view));
+    // A brand and a collection have a top of their own (slice 7); every other list has the category page's.
+    $own  = null !== $view['intro'];
+    $html = element('div', ['class' => 'mizzey-listing__crumbs'], crumbs())
+        . ($own ? \MizzeySite\Theme\TermPages\top($view) : banner($view) . chips($view));
 
+    $html = (string) apply_filters('mizzey_listing_top', $html); // The promotional strip, after the title card (PromoPlaces).
     if (0 === $view['found'] && ! $view['filtered']) {
-        $html .= $category ? emptyCategory($view) : \MizzeySite\Theme\TermPages\empty_page($view);
+        $html .= $own ? \MizzeySite\Theme\TermPages\empty_page($view) : emptyCategory($view);
     } else {
         $html .= element('div', ['class' => 'mizzey-listing__layout'], filters($view) . main($view))
             . drawer($view) . sheet($view)
@@ -137,7 +140,7 @@ function render(array $attributes = [], string $content = '', $block = null): st
     }
 
     return element('div', [
-        'class'               => 'mizzey-listing alignfull' . ($category ? '' : ' mizzey-listing--' . ('product_brand' === $view['term']->taxonomy ? 'brand' : 'collection')),
+        'class'               => 'mizzey-listing alignfull' . ($own ? ' mizzey-listing--' . ('product_brand' === $view['term']->taxonomy ? 'brand' : 'collection') : ''),
         'data-wp-interactive' => STORE,
         'data-wp-init'        => 'callbacks.init',
         'data-count-url'      => esc_url((string) $view['countUrl']),
@@ -175,7 +178,8 @@ function banner(array $view): string
             ? element('a', ['class' => 'mizzey-listing__tile', 'href' => esc_url((string) $view['image']['link'])], $img)
             : element('span', ['class' => 'mizzey-listing__tile'], $img);
     } elseif ($view['term'] instanceof \WP_Term && 'product_cat' === $view['term']->taxonomy) {
-        // A category with no picture keeps its tile: the placeholder (the owner's ruling of 26 November 2026).
+        // A category with no picture keeps its tile: the placeholder (the owner's ruling of 26 November 2026). The shop
+        // page's card closes up instead, as the search's does.
         $tile = element('span', ['class' => 'mizzey-listing__tile'], category_image(0, 'listing'));
     }
 
@@ -215,7 +219,15 @@ function filters(array $view): string
     if (isset($view['chosen']['orderby'])) {
         $hidden .= sprintf('<input%s>', attributes(['type' => 'hidden', 'name' => 'orderby', 'value' => (string) $view['chosen']['orderby']]));
     }
+    if (isset($view['chosen'][Listing::BADGE])) {
+        $hidden .= sprintf('<input%s>', attributes(['type' => 'hidden', 'name' => Listing::BADGE, 'value' => (string) $view['chosen'][Listing::BADGE]]));
+    }
     $hidden .= sprintf('<input%s>', attributes(['type' => 'hidden', 'name' => Listing::FORM, 'value' => '1']));
+    // A form's own address loses its query when it is sent: what the base address carries (a search's query) goes in.
+    parse_str((string) wp_parse_url((string) $view['base'], PHP_URL_QUERY), $kept);
+    foreach ($kept as $name => $value) {
+        $hidden .= is_string($value) ? sprintf('<input%s>', attributes(['type' => 'hidden', 'name' => (string) $name, 'value' => $value])) : '';
+    }
 
     $head = element('div', ['class' => 'mizzey-filters__head'],
         element('h2', ['class' => 'mizzey-filters__title', 'id' => 'mizzey-filters-title'], esc_html__('Filters', 'mizzey-site'))
@@ -270,7 +282,7 @@ function terms(array $group, bool $open): string
         ? element('button', ['type' => 'button', 'class' => 'mizzey-filter__more', 'aria-expanded' => 'false', 'data-more' => __('Show more', 'mizzey-site'), 'data-fewer' => __('Show fewer', 'mizzey-site')], esc_html__('Show more', 'mizzey-site'))
         : '';
 
-    return element('details', ['class' => 'mizzey-filter', 'data-group' => (string) $group['param'], 'open' => $open],
+    return element('details', ['class' => 'mizzey-filter' . ($more ? ' is-collapsed' : ''), 'data-group' => (string) $group['param'], 'open' => $open],
         summary((string) $group['label'], $status)
         . element('div', ['class' => 'mizzey-filter__body'], $search . element('ul', ['class' => 'mizzey-filter__options', 'role' => 'list'], $rows) . $toggle));
 }
@@ -488,7 +500,8 @@ function paging(array $view): string
 {
     $total   = (int) $view['pages'];
     $current = (int) $view['page'];
-    if ($view['found'] <= 0) {
+    // One page needs neither: the boards draw nothing under its grid.
+    if ($view['found'] <= 0 || $total <= 1) {
         return '';
     }
     $showing = element('p', ['class' => 'mizzey-listing__showing'], sprintf(
@@ -498,9 +511,6 @@ function paging(array $view): string
         strong((int) $view['to']),
         strong((int) $view['found'])
     ));
-    if ($total <= 1) {
-        return element('div', ['class' => 'mizzey-listing__paging'], $showing);
-    }
     if ($total <= 7) {
         $pages = range(1, $total);
     } elseif ($current <= 3) {
@@ -601,6 +611,15 @@ function sheet(array $view): string
 /** @param array<string,mixed> $view */
 function emptyCategory(array $view): string
 {
+    if ($view['is_shop']) {
+        // The whole store with nothing to show: the same card, with the way to the home page.
+        return element('div', ['class' => classes('mizzey-listing__empty', 'mizzey-listing__empty--category')], empty_state([
+            'icon'   => 'grid-empty',
+            'title'  => __('Nothing here right now', 'mizzey-site'),
+            'text'   => __('New products land here soon.', 'mizzey-site'),
+            'action' => ['label' => __('Back to the home page', 'mizzey-site'), 'variant' => 'secondary', 'url' => (string) apply_filters('wpml_home_url', home_url('/'))],
+        ]));
+    }
     $empty = element('div', ['class' => classes('mizzey-listing__empty', 'mizzey-listing__empty--category')], empty_state([
         'icon'   => 'grid-empty',
         /* translators: %s: the name of a category that has no products. */
