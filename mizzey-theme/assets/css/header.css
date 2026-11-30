@@ -908,6 +908,11 @@
 		color: var(--mizzey-color-role-primary);
 	}
 
+	/* Every arrow of the panel points the way the page reads (the owner, 30 November 2026). */
+	.mizzey-mega .mizzey-icon--fwd {
+		transform: scaleX(var(--mizzey-dir));
+	}
+
 	.mizzey-mega__icon,
 	.mizzey-menu__icon {
 		flex-shrink: 0;
@@ -1284,6 +1289,11 @@
 	transform: scaleX(var(--mizzey-dir));
 }
 
+.mizzey-menu__back .mizzey-icon,
+.mizzey-menu__banner-pill .mizzey-icon {
+	transform: scaleX(var(--mizzey-dir));
+}
+
 .mizzey-menu__row .mizzey-icon {
 	color: var(--mizzey-color-role-primary);
 }
@@ -1634,6 +1644,11 @@
 /* While the Categories view is open, the page's own tab is not the place shown. */
 .mizzey-categories-open .mizzey-tabbar__item[aria-current]:not([aria-expanded="true"]) {
 	color: var(--mizzey-color-neutral-muted);
+}
+
+/* On the wishlist its heart is filled, as the other marked tabs are. */
+.mizzey-tabbar__wishlist[aria-current] .mizzey-icon {
+	fill: currentColor;
 }
 
 .mizzey-tabbar__icon {
