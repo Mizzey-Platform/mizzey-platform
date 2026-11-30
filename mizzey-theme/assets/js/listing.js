@@ -28,11 +28,13 @@ let leaving = false;
 /** The clean address of the form's choices. */
 function addressOf( root, form ) {
 	const base = root.dataset.base;
+	// What the base address already carries (a search's query) is not added twice.
+	const kept = new URL( base, location.href ).searchParams;
 	const groups = new Map();
 	for ( const [ rawKey, rawValue ] of new FormData( form ) ) {
 		const key = rawKey.replace( /\[\]$/, '' );
 		const value = String( rawValue ).trim();
-		if ( [ 'mizzey_filters', 'mizzey_price_low', 'mizzey_price_high' ].includes( key ) || '' === value ) {
+		if ( [ 'mizzey_filters', 'mizzey_price_low', 'mizzey_price_high' ].includes( key ) || kept.has( key ) || '' === value ) {
 			continue;
 		}
 		if ( ! groups.has( key ) ) {
@@ -102,7 +104,10 @@ function go( root, url ) {
 		sessionStorage.setItem( SCROLL, JSON.stringify( { to: new URL( url, location.href ).href, y: window.scrollY } ) );
 	} catch ( e ) {}
 	showLoading( root );
-	window.location.assign( url );
+	// From a drawer or a sheet, its entry in the history goes first (overlay-motion.js).
+	if ( document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: url } ) ) ) {
+		window.location.assign( url );
+	}
 }
 
 /** Ask the server how many products a set of choices finds; one question at a time, the last one wins. */
@@ -331,7 +336,6 @@ store( 'mizzey/listing', {
 				const more = filter.querySelector( '.mizzey-filter__more' );
 				const options = [ ...filter.querySelectorAll( '.mizzey-filter__option' ) ];
 				if ( more ) {
-					filter.classList.add( 'is-collapsed' );
 					more.addEventListener( 'click', () => {
 						const open = filter.classList.toggle( 'is-collapsed' );
 						more.setAttribute( 'aria-expanded', open ? 'false' : 'true' );

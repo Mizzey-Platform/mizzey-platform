@@ -8,23 +8,44 @@
 }
 
 /* The space above the footer (40 on a phone, 72 from 1024 wide) carries the page's lower glow, so the footer's rounded
-   top shows against it (C1-Home-Phone, C1-Home-Desktop). */
+   top shows against it (C1-Home-Phone, C1-Home-Desktop). It starts clear, over the page's own background, so on a
+   short page, where the body's lower glow still tints the content's end, the two meet with no edge (owner comment 12). */
 .wp-block-template-part:has(> .mizzey-footer) {
 	margin-block-start: 0;
 	padding-block-start: var(--mizzey-space-7);
-	background-image: linear-gradient(180deg, var(--mizzey-color-role-page), var(--mizzey-color-glow-lower));
+	background-image: linear-gradient(180deg, transparent, var(--mizzey-color-glow-lower));
+}
+
+/* The page is one column at least as high as the screen, and the footer ends it at its own height: on a page shorter
+   than the screen (a short page of text, an empty cart) the content takes what is left, never the footer (the owner's
+   ruling of 30 November 2026, in place of the footer's own ground filling it, 28 November). */
+.wp-site-blocks:has(> .wp-block-template-part > .mizzey-footer) {
+	display: flex;
+	flex-direction: column;
+	/* The screen's whole height, from the token that is 90% of it (a bottom sheet's maximum, 90dvh). */
+	min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100);
+}
+
+/* A column's margins do not collapse: WooCommerce's cart and checkout open with an empty notices area, whose following
+   heading's margin took in the page's own. With nothing in that area the page's own goes, so nothing moves. */
+.wp-site-blocks:has(> .wp-block-template-part > .mizzey-footer) > main:has(> .wc-block-store-notices:first-child > :only-child:empty) {
+	margin-block-start: 0;
+}
+
+.wp-site-blocks > :has(+ .wp-block-template-part > .mizzey-footer) {
+	flex-grow: 1;
 }
 
 /* What is fixed at the screen's foot (the phone's tab bar, the cookie bar while it asks) never leaves an empty band
    under the page (the owner's report, 26 November 2026): the footer, painted, takes their room at its own foot, so
-   its last line scrolls clear above them and nothing shows under it; the room is gone with the bar. site-parts.js
+   its last line scrolls clear above them and nothing shows under it; the room is gone with the bar. consent.js
    measures the cookie bar's reach (--mizzey-consent-space, the tab bar under it included). */
 .mizzey-footer {
 	--mizzey-footer-room: max(var(--mizzey-bottom-bar, 0px), var(--mizzey-consent-space, 0px));
 	position: relative;
 	isolation: isolate;
 	overflow: hidden;
-	padding-block: var(--mizzey-space-5) calc(var(--mizzey-space-4) + var(--mizzey-footer-room));
+	padding-block: var(--mizzey-space-5) calc(var(--mizzey-space-1) + var(--mizzey-footer-room));
 	padding-inline: var(--mizzey-layout-margin-phone);
 	border-start-start-radius: var(--mizzey-radius-tile);
 	border-start-end-radius: var(--mizzey-radius-tile);
@@ -77,11 +98,14 @@
 .mizzey-footer .mizzey-footer__logo-image {
 	display: block;
 	inline-size: auto;
-	block-size: var(--mizzey-control-logo-desktop);
+	block-size: var(--mizzey-control-logo-footer-phone);
+	/* A lazy image sized "auto" that fails to load has the placeholder size WordPress and the browser give one (3000
+	   wide in the store, 300 in the editor), and its link would be as wide: its own width and height say it instead. */
+	contain-intrinsic-size: none;
 }
 
 .mizzey-footer__logo-text {
-	font: var(--mizzey-type-title);
+	font: var(--mizzey-type-h3-compact);
 }
 
 .mizzey-footer__language {
@@ -101,6 +125,7 @@
 
 .mizzey-footer__language:lang(en) {
 	font: var(--mizzey-type-latin-body-strong);
+	line-height: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
 }
 
 .mizzey-footer--white .mizzey-footer__language {
@@ -118,15 +143,29 @@
 	min-inline-size: 0;
 }
 
+/* On a phone, as the concept draws it (C1-Home-Phone; the owner, 29 November 2026): a column that sits under another on
+   a desktop (Legal under About) stands beside it, and Customer care keeps 48 under it. */
+@media not (min-width: 1024px) {
+	.mizzey-footer__group:has(> .mizzey-footer__column + .mizzey-footer__column) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: var(--mizzey-layout-gutter-phone);
+	}
+
+	.mizzey-footer__group--care {
+		margin-block-end: var(--mizzey-space-5);
+	}
+}
+
 .mizzey-footer__heading {
-	/* A 32 row in both scripts (13/20 Latin, 14/22 Arabic), the words at its top. */
+	/* A 32 row in both scripts (13/20 Latin, 14/24 Arabic), the words at its top. */
 	box-sizing: border-box;
 	block-size: var(--mizzey-space-6);
 	margin: 0;
 	overflow: hidden;
 	color: var(--mizzey-footer-heading);
-	font: var(--mizzey-type-label);
-	letter-spacing: 0;
+	font: var(--mizzey-type-label-wide);
+	letter-spacing: var(--mizzey-type-label-wide-letter-spacing);
 }
 
 .mizzey-footer__links {
@@ -177,6 +216,11 @@
 .mizzey-footer__foot .mizzey-footer__button {
 	inline-size: auto;
 	font: var(--mizzey-type-label);
+}
+
+.mizzey-footer__link:lang(ar),
+.mizzey-footer__button:lang(ar) {
+	line-height: var(--mizzey-control-footer-line-arabic);
 }
 
 @media (hover: hover) {
@@ -277,8 +321,8 @@
 }
 
 /* The ZZ mark in the end corner: still, never mirrored; White at 6% on Indigo, the mark's own colours at 5% on White. */
-/* The ZZ as the client was shown it (the concept page; owner, 26 November 2026): on the phone 360 in the top end
-   corner, behind the language link; on desktop 570 in the foot end corner. Mirrored in Arabic by its logical inset. */
+/* The ZZ as the client was shown it (the concept page; owner, 26 November 2026): on the phone 380 in the top end
+   corner, behind the language link; on desktop 600 in the foot end corner. Mirrored in Arabic by its logical inset. */
 .mizzey-footer__zz {
 	position: absolute;
 	z-index: -1;
@@ -327,7 +371,8 @@
 	}
 
 	.mizzey-footer__grid {
-		grid-template-columns: repeat(6, minmax(0, 1fr));
+		/* Customer care is never narrower than its number, which stays on one line (148 in a 140 column at 1024). */
+		grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(min-content, 1fr);
 		column-gap: var(--mizzey-layout-gutter-desktop);
 		row-gap: var(--mizzey-space-6);
 		max-inline-size: var(--mizzey-layout-content-width);
@@ -356,6 +401,10 @@
 	.mizzey-footer__group--care {
 		grid-column: -2 / -1;
 		grid-row: 1;
+	}
+
+	.mizzey-footer__group--care .mizzey-footer__links {
+		grid-template-columns: minmax(min-content, 1fr);
 	}
 
 	.mizzey-footer__group--wide {

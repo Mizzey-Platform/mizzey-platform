@@ -95,12 +95,16 @@ function t109_menu( string $lang, string $column, string $title, array $links ):
 
 /**
  * The blocks with their settings, as the Site Editor stores them; the strip followed by the site header, as the
- * theme's header part places them (checked below), so the browser can see the strip above the header.
+ * theme's header part places them (checked below), so the browser can see the strip above the header. They stand in a
+ * full-width group: in the store they are template parts across the whole window, and a page's own content keeps the
+ * page's edges (base.css, .mizzey-page), which would give the footer's columns 164 of their 192.
  */
 function t109_blocks( array $footer, array $strip ): string {
-	return '<!-- wp:mizzey/announcement-strip ' . serialize_block_attributes( $strip ) . ' /-->'
+	return '<!-- wp:group {"align":"full"} --><div class="wp-block-group alignfull">'
+		. '<!-- wp:mizzey/announcement-strip ' . serialize_block_attributes( $strip ) . ' /-->'
 		. '<!-- wp:mizzey/site-header /-->'
-		. '<!-- wp:mizzey/site-footer ' . serialize_block_attributes( $footer ) . ' /-->';
+		. '<!-- wp:mizzey/site-footer ' . serialize_block_attributes( $footer ) . ' /-->'
+		. '</div><!-- /wp:group -->';
 }
 
 run(

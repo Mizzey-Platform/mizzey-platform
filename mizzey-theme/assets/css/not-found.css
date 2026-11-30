@@ -1,0 +1,349 @@
+/* The page-not-found page (spec 066), as C1-404-Phone and C1-404-Desktop draw it (frames F1). Loaded on a 404 only. Every
+   value is a theme token (K-3), every side logical. The numbers in the comments are the boards'; the heading is in the
+   display role, the concept's size for the board's largest step (the owner, 29 November 2026).
+
+   Phone and tablet: the drawing over the words, 326 by 180. From 1024 wide: the words beside the drawing, which takes its
+   440 by 312 form from 1280. */
+
+.mizzey-not-found-page {
+	margin-block: 0;
+}
+
+/* 24 under the header (40 on a desktop). */
+.mizzey-not-found {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: none;
+	margin: 0;
+	padding-block-start: var(--mizzey-space-5);
+}
+
+.mizzey-not-found__band {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	inline-size: calc(100% - var(--mizzey-layout-margin-phone) * 2);
+	max-inline-size: var(--mizzey-layout-content-width);
+	margin-inline: auto;
+	padding-block: var(--mizzey-space-5);
+	padding-inline: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+/* ---- The words, 16 under the drawing ----------------------------------------------------------------------------- */
+
+.mizzey-not-found__words {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	order: 1;
+	inline-size: 100%;
+	min-inline-size: 0;
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-not-found__code {
+	margin: 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-latin-label);
+}
+
+.mizzey-not-found__title {
+	margin-block: var(--mizzey-space-1) 0;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-display);
+	letter-spacing: var(--mizzey-type-display-letter-spacing);
+	text-wrap: balance;
+}
+
+.mizzey-not-found__line {
+	max-inline-size: var(--mizzey-layout-measure-body);
+	margin-block: var(--mizzey-space-3) 0;
+	font: var(--mizzey-type-body);
+	text-wrap: pretty;
+}
+
+.mizzey-not-found__search {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-2);
+	inline-size: 100%;
+	margin-block: var(--mizzey-space-5) 0;
+}
+
+.mizzey-not-found__field {
+	position: relative;
+	display: block;
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-not-found__field .mizzey-icon {
+	position: absolute;
+	inset-block-start: calc((var(--mizzey-control-search-band) - var(--mizzey-control-icon-dense)) / 2);
+	inset-inline-start: var(--mizzey-space-4);
+	pointer-events: none;
+}
+
+.mizzey-not-found__input {
+	box-sizing: border-box;
+	display: block;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-search-band);
+	margin: 0;
+	padding-block: 0;
+	padding-inline: calc(var(--mizzey-space-6) + var(--mizzey-space-4)) var(--mizzey-space-4);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-brand-white);
+	color: var(--mizzey-color-role-text);
+	box-shadow: var(--mizzey-elevation-field);
+	font: var(--mizzey-type-input);
+	appearance: none;
+}
+
+.mizzey-not-found__input::placeholder {
+	color: var(--mizzey-color-neutral-muted);
+	opacity: 1;
+}
+
+.mizzey-not-found__input::-webkit-search-cancel-button,
+.mizzey-not-found__input::-webkit-search-decoration {
+	appearance: none;
+}
+
+.mizzey-not-found__search .mizzey-button {
+	inline-size: 100%;
+	min-inline-size: 0;
+}
+
+.mizzey-not-found__home {
+	inline-size: 100%;
+	margin-block: var(--mizzey-space-2) 0;
+}
+
+.mizzey-not-found__home .mizzey-button {
+	inline-size: 100%;
+}
+
+/* ---- The drawing: the dotted route, the spot with the pin, the van on the road; as it ends, and still ------------- */
+
+.mizzey-not-found__picture {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.mizzey-not-found__picture svg {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	overflow: visible;
+	fill: none;
+	stroke: var(--mizzey-color-role-primary);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+[dir="rtl"] .mizzey-not-found__picture svg {
+	transform: scaleX(-1);
+}
+
+.mizzey-not-found__route {
+	stroke-dasharray: 0 10;
+}
+
+.mizzey-not-found__spot {
+	fill: var(--mizzey-color-brand-white);
+	stroke: var(--mizzey-color-indigo-300);
+	stroke-dasharray: 6 6;
+	stroke-linecap: butt;
+}
+
+.mizzey-not-found__pin {
+	transform-box: fill-box;
+	transform-origin: 50% 50%;
+}
+
+.mizzey-not-found__van {
+	position: absolute;
+	display: block;
+}
+
+.mizzey-not-found__van img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: contain;
+	transform-origin: 0 100%;
+}
+
+[dir="rtl"] .mizzey-not-found__van img {
+	transform-origin: 100% 100%;
+}
+
+.mizzey-not-found__picture--narrow {
+	inline-size: calc(var(--mizzey-space-1) * 81.5);
+	max-inline-size: 100%;
+	block-size: calc(var(--mizzey-space-1) * 45);
+}
+
+.mizzey-not-found__picture--narrow .mizzey-not-found__van {
+	inset-block-start: calc(var(--mizzey-space-1) * 13.75);
+	inset-inline-start: calc(var(--mizzey-space-1) * 27.5);
+	inline-size: calc(var(--mizzey-space-1) * 28);
+	block-size: calc(var(--mizzey-space-1) * 13.5);
+}
+
+.mizzey-not-found__picture--wide {
+	display: none;
+	inline-size: calc(var(--mizzey-space-1) * 110);
+	block-size: calc(var(--mizzey-space-1) * 78);
+}
+
+.mizzey-not-found__picture--wide .mizzey-not-found__van {
+	inset-block-start: calc(var(--mizzey-space-1) * 29.75);
+	inset-inline-start: calc(var(--mizzey-space-1) * 39);
+	inline-size: calc(var(--mizzey-space-1) * 42);
+	block-size: calc(var(--mizzey-space-1) * 20.25);
+}
+
+/* ---- The motion: once, 1.8 s. The dots draw and the van drives in (1.2 s), brakes with a dip of its nose (0.6 s), and
+   the pin pulses twice, ending with it. Only for who has not asked for less motion: the rules above are its end. ---- */
+
+@media (prefers-reduced-motion: no-preference) {
+	.mizzey-not-found__route {
+		animation: mizzey-not-found-route calc(var(--mizzey-motion-duration-8) * 2) var(--mizzey-motion-easing-out) both;
+	}
+
+	.mizzey-not-found__van {
+		animation: mizzey-not-found-van calc(var(--mizzey-motion-duration-8) * 2) var(--mizzey-motion-easing-out) both;
+	}
+
+	.mizzey-not-found__van img {
+		animation: mizzey-not-found-dip var(--mizzey-motion-duration-8) var(--mizzey-motion-easing-loop) calc(var(--mizzey-motion-duration-8) * 2) both;
+	}
+
+	.mizzey-not-found__pin {
+		animation: mizzey-not-found-pin calc(var(--mizzey-motion-duration-8) / 4) ease-in-out calc(var(--mizzey-motion-duration-8) * 2) 4 alternate both;
+	}
+
+	[dir="rtl"] .mizzey-not-found__van {
+		animation-name: mizzey-not-found-van-rtl;
+	}
+
+	[dir="rtl"] .mizzey-not-found__van img {
+		animation-name: mizzey-not-found-dip-rtl;
+	}
+}
+
+@keyframes mizzey-not-found-route {
+	from {
+		clip-path: inset(calc(var(--mizzey-space-2) * -1) 100% calc(var(--mizzey-space-2) * -1) calc(var(--mizzey-space-2) * -1));
+	}
+
+	to {
+		clip-path: inset(calc(var(--mizzey-space-2) * -1));
+	}
+}
+
+@keyframes mizzey-not-found-van {
+	from {
+		transform: translateX(calc(var(--mizzey-space-1) * -50));
+	}
+}
+
+@keyframes mizzey-not-found-van-rtl {
+	from {
+		transform: translateX(calc(var(--mizzey-space-1) * 50));
+	}
+}
+
+@keyframes mizzey-not-found-dip {
+	40% {
+		transform: rotate(1.4deg);
+	}
+}
+
+@keyframes mizzey-not-found-dip-rtl {
+	40% {
+		transform: rotate(-1.4deg);
+	}
+}
+
+@keyframes mizzey-not-found-pin {
+	from {
+		transform: scale(1);
+	}
+
+	to {
+		transform: scale(1.15);
+	}
+}
+
+/* ---- Top categories: the home page's tiles; 40 under the band (72 on a desktop), the footer carries its own space --- */
+
+.mizzey-section.mizzey-shortcuts.mizzey-not-found__categories {
+	margin-block-end: 0;
+}
+
+@media (min-width: 600px) {
+	.mizzey-not-found__band {
+		inline-size: calc(100% - var(--mizzey-layout-margin-tablet) * 2);
+	}
+
+	.mizzey-not-found__search {
+		flex-direction: row;
+	}
+
+	.mizzey-not-found__search .mizzey-button,
+	.mizzey-not-found__home .mizzey-button {
+		inline-size: auto;
+	}
+
+	.mizzey-not-found__home {
+		margin-block-start: var(--mizzey-space-4);
+	}
+}
+
+/* On a wider screen the field and its button are as the desktop board: 450, 8 between. */
+@media (min-width: 768px) {
+	.mizzey-not-found__field {
+		flex: 0 1 calc(var(--mizzey-space-1) * 112.5);
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-not-found {
+		padding-block-start: var(--mizzey-space-7);
+	}
+
+	.mizzey-not-found__band {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--mizzey-space-8);
+		inline-size: calc(100% - var(--mizzey-layout-margin-desktop) * 2);
+		min-block-size: calc(var(--mizzey-space-1) * 106);
+		padding: var(--mizzey-space-8);
+	}
+
+	.mizzey-not-found__words {
+		flex: 0 1 calc(var(--mizzey-space-1) * 155);
+		order: 0;
+		margin-block-start: 0;
+	}
+}
+
+@media (min-width: 1280px) {
+	.mizzey-not-found__picture--wide {
+		display: block;
+	}
+
+	.mizzey-not-found__picture--narrow {
+		display: none;
+	}
+}

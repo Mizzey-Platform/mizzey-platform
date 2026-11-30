@@ -42,7 +42,7 @@ between the two design widths, and `keepWhenReduced` marks the durations that st
 | `color` | The brand five; the Indigo family (50, 100, 200, 300, 500, 700); the page glows; muted text, hairline and scrim; the status colours and their tints; the roles |
 | `gradient` | Deep (Indigo 700, Royal Indigo, Indigo 500 at 135 degrees) and Air (the two glows) |
 | `font` | The three stacks and the weights 300, 400, 500, 700 (prices only) and 900 |
-| `type` | Every role of the System board, in Latin and Arabic: display, h1, h2, h3, title, lead, body, body-strong, button, input, label, caption, badge; and price, price-lg and old-price, which are Inter in both languages |
+| `type` | Every role of the System board, in Latin and Arabic: display, h1, h2, h3, title, lead, body, body-strong, button, input, label, label-wide, caption, badge, brand-name; and price, price-md, price-lg, figure and old-price, which are Inter in both languages |
 | `space` | The 8-point scale, 4 to 72, and the fluid section space, 40 at 390 to 72 at 1440 |
 | `radius` | xs 8, sm 12, field 16, card 20, tile 24, sheet 28, drawer 28, pill |
 | `elevation` | L1 to L4, Indigo tinted, and the primary button glow |
@@ -89,9 +89,10 @@ Rules that follow from the brand colours:
 
 ## Typography
 
-One fluid scale on a base of 16: a minor third (1.2) at 390 and a major third (1.25) at 1440, each heading one step
-lower on the phone. Every Arabic role is larger and taller than its English one, with letter spacing 0 on every
-Arabic role. Prices, quantities and order numbers use Inter with tabular figures in both languages (Western digits,
+The sizes are the chosen concept's, by the owner's ruling of 29 November 2026 (the closed boards had reduced them):
+12, 13, 16, 20, 25, 31, 39 and 56, with the phone's hero at 31, its headings at 25 and its sub-headings at 20. An
+Arabic role is one step over its English one (13, 14, 17, 21, 26, 40, 57), except the phone's hero, which the concept
+draws at 28; letter spacing is 0 on every Arabic role. Prices, quantities and order numbers use Inter with tabular figures in both languages (Western digits,
 DQ-01, provisional). The full rules are on the System board and in the design foundations.
 
 Body text is Regular (400), not the brand's Light (D-34): Light reads poorly at 16px on a phone, Tajawal Light most

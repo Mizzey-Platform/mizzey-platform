@@ -14,6 +14,8 @@
  *   `mizzey-header`). MizzeySite\Storefront\HeaderMenu reads it, per language;
  * - **helpUrl**: where Help leads; with none, Help is not shown;
  * - **darkLogo**: the logo file for the Indigo header (the brand's Royal BG artwork); the site logo serves the others.
+ * - the **site logo** (White header, White footer, phone drawer) is WordPress's own, set in the same panel through
+ *   MizzeySite\Storefront\SiteLogo and never kept in the block: one value, both languages.
  *
  * Everything it shows comes from data that already exists: the header data and the category tree of specs/054
  * (MizzeySite\Storefront\HeaderData), the switcher link of specs/052 (MizzeySite\I18n\LanguagePreference, whose
@@ -72,7 +74,7 @@ function register(): void
     wp_register_script(
         'mizzey-site-header-editor',
         get_theme_file_uri('assets/js/header-editor.js'),
-        ['wp-blocks', 'wp-block-editor', 'wp-components', 'wp-core-data', 'wp-data', 'wp-element', 'wp-i18n', 'wp-server-side-render'],
+        ['wp-blocks', 'wp-block-editor', 'wp-components', 'wp-core-data', 'wp-data', 'wp-element', 'wp-i18n', \MizzeySite\Theme\Canvas\SCRIPT],
         is_file($editor) ? (string) filemtime($editor) : false,
         true
     );
@@ -89,6 +91,8 @@ function register(): void
             'menu'     => ['type' => 'integer', 'default' => 0],
             'helpUrl'  => ['type' => 'string', 'default' => ''],
             'darkLogo' => ['type' => 'integer', 'default' => 0],
+            // The editor's preview of a site logo chosen and not yet saved (never stored): -1 is none chosen.
+            'previewLogo' => ['type' => 'integer', 'default' => 0],
         ],
         'supports'        => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'editor_script'   => 'mizzey-site-header-editor',
@@ -116,7 +120,7 @@ function data(array $attributes): array
         'style'    => $style,
         'form'     => form(),
         'home'     => (string) apply_filters('wpml_home_url', home_url('/')),
-        'logo'     => logo('indigo' === $style ? (int) ($attributes['darkLogo'] ?? 0) : 0),
+        'logo'     => logo('indigo' === $style ? (int) ($attributes['darkLogo'] ?? 0) : 0, (int) ($attributes['previewLogo'] ?? 0)),
         'search'   => (array) ($header['search'] ?? ['url' => home_url('/'), 'parameter' => 's', 'post_type' => 'product']),
         'cart'     => (array) ($header['cart'] ?? ['count' => 0, 'url' => '']),
         'wishlist' => (array) ($header['wishlist'] ?? ['count' => 0, 'url' => '']),
@@ -131,6 +135,10 @@ function data(array $attributes): array
 /** The phone header's form for this page (C1-Header-Footer-Styles, H1 phone). */
 function form(): string
 {
+    $canvas = \MizzeySite\Theme\Canvas\form();
+    if ('' !== $canvas) {
+        return $canvas;
+    }
     if (is_front_page() || is_404()) {
         return 'home';
     }
@@ -147,11 +155,15 @@ function form(): string
  *
  * @return array{id:int,alt:string}
  */
-function logo(int $dark): array
+function logo(int $dark, int $preview = 0): array
 {
     $site = (int) get_theme_mod('custom_logo');
     if ($site <= 0) {
         $site = (int) get_option('site_logo');
+    }
+
+    if (0 !== $preview && defined('REST_REQUEST') && REST_REQUEST) {
+        $site = max(0, $preview);
     }
 
     return ['id' => $dark > 0 ? $dark : $site, 'alt' => (string) get_bloginfo('name')];
@@ -288,6 +300,8 @@ function bar(array $d): string
     );
 
     $field = 'mizzey-header-search';
+    // On the results page the field holds the search, with its clear control (C1-Search-Phone 1; spec 066 slice 8).
+    $query  = function_exists('is_search') && is_search() ? (string) get_search_query(false) : '';
     $search = element(
         'form',
         ['class' => 'mizzey-header__search', 'role' => 'search', 'method' => 'get', 'action' => esc_url((string) $d['search']['url'])],
@@ -303,8 +317,10 @@ function bar(array $d): string
                 'placeholder'  => __('Search products and brands', 'mizzey-site'),
                 'autocomplete' => 'off',
                 'enterkeyhint' => 'search',
+                'value'        => '' !== $query ? $query : null,
             ])
         )
+        . element('button', ['type' => 'button', 'class' => 'mizzey-header__search-clear', 'aria-label' => __('Clear search', 'mizzey-site'), 'hidden' => '' === $query], icon('close', ['size' => 18]))
         . sprintf('<input type="hidden" name="post_type" value="%s">', esc_attr((string) $d['search']['post_type']))
     );
 
@@ -319,8 +335,7 @@ function bar(array $d): string
     $actions .= account_link($d);
     $actions .= tooltip(
         element('a', ['class' => classes('mizzey-button', 'mizzey-button--icon', 'mizzey-header__wishlist'), 'href' => esc_url((string) $d['wishlist']['url']), 'aria-label' => __('Wishlist', 'mizzey-site')], icon('heart')),
-        __('Wishlist', 'mizzey-site'),
-        'top'
+        __('Wishlist', 'mizzey-site')
     );
     if ('compact' === $d['form']) {
         $actions .= element(
@@ -340,8 +355,7 @@ function bar(array $d): string
             // An empty cart shows no count (C1-Global B2); the element stays for the live count to fill.
             . ($count > 0 ? counter($count) : element('span', ['class' => 'mizzey-count', 'aria-hidden' => 'true', 'hidden' => true], '0'))
         ),
-        __('Cart', 'mizzey-site'),
-        'top'
+        __('Cart', 'mizzey-site')
     );
 
     return element(
@@ -359,8 +373,7 @@ function account_link(array $d): string
     if ('' === $d['account']['name']) {
         return tooltip(
             element('a', ['class' => classes('mizzey-button', 'mizzey-button--icon', 'mizzey-header__account'), 'href' => $url, 'aria-label' => __('Account', 'mizzey-site')], icon('user')),
-            __('Account', 'mizzey-site'),
-            'top'
+            __('Account', 'mizzey-site')
         );
     }
 
@@ -372,8 +385,7 @@ function account_link(array $d): string
             . element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Account', 'mizzey-site') . ': ')
             . element('span', ['class' => 'mizzey-header__account-name'], esc_html($d['account']['name']))
         ),
-        __('Account', 'mizzey-site'),
-        'top'
+        __('Account', 'mizzey-site')
     );
 }
 
@@ -389,7 +401,7 @@ function nav(array $d): string
             'aria-controls'     => MEGA,
             'data-wp-on--click' => 'actions.megaToggle',
         ],
-        icon('grid', ['class' => 'mizzey-header__all-rest']) . icon('gridf', ['class' => 'mizzey-header__all-open']) . esc_html__('All categories', 'mizzey-site')
+        icon('gridf') . esc_html__('All categories', 'mizzey-site')
     );
 
     $items   = '';
@@ -471,18 +483,14 @@ function address(string $url): string
     return '' === $path . $query ? '' : $path . ('' === $query ? '' : '?' . $query);
 }
 
-/** The phone's chips on the home page: the offer links first, then the menu's other links. */
+/** The phone's chips on the home page: the menu's links, in the menu's own order (the owner, 28 November 2026). */
 function chips(array $d): string
 {
     if ('home' !== $d['form'] || [] === $d['links']) {
         return '';
     }
-    $ordered = array_merge(
-        array_filter($d['links'], static fn (array $l): bool => $l['offer']),
-        array_filter($d['links'], static fn (array $l): bool => ! $l['offer'])
-    );
     $items = '';
-    foreach ($ordered as $link) {
+    foreach ($d['links'] as $link) {
         $args = ['label' => $link['label'], 'url' => $link['url']];
         if ($link['offer']) {
             $args['icon'] = 'tag';
@@ -630,7 +638,7 @@ function drawer(array $d): string
             $top .= element(
                 'a',
                 ['class' => 'mizzey-menu__offer', 'href' => esc_url($link['url']), 'data-mizzey-step' => (string) min($step++, 5)],
-                icon('tag', ['size' => 22]) . element('span', ['class' => 'mizzey-menu__offer-name'], esc_html($link['label'])) . icon('fwd', ['size' => 20])
+                icon('tag', ['size' => 22]) . element('span', ['class' => 'mizzey-menu__offer-name'], esc_html('' !== (string) ($link['description'] ?? '') ? $link['description'] : $link['label'])) . icon('fwd', ['size' => 20])
             );
         }
     }
@@ -736,7 +744,7 @@ function drawer_level(array $node, string $id, string $parent, array &$levels): 
         'a',
         ['class' => classes('mizzey-menu__all', 'mizzey-menu__banner'), 'href' => esc_url($url)],
         category_image((int) $node['image_id'], 'banner')
-        . element('span', ['class' => 'mizzey-menu__banner-pill'], esc_html($all) . icon('fwd', ['size' => 20]))
+        . element('span', ['class' => 'mizzey-menu__banner-pill'], element('span', ['class' => 'mizzey-menu__banner-name'], esc_html($all)) . icon('fwd', ['size' => 20]))
     );
     $head = element(
         'div',
@@ -798,7 +806,9 @@ function tabbar(array $d): string
     $named = '' !== $d['account']['name'];
     // On a category, a brand or a collection, the Categories tab is the place shown (C1-Category-Phone, C1-Brand-Phone,
     // C1-Collection-Phone); search and not-found mark no tab (C1-Search-Phone, C1-404-Phone).
-    $browsing = (function_exists('is_product_category') && is_product_category()) || is_tax(['product_brand', \MizzeySite\Catalogue\Collections::TAXONOMY]);
+    // The shop page lists every category's products, so it is the same place.
+    $browsing = (function_exists('is_product_category') && is_product_category()) || is_tax(['product_brand', \MizzeySite\Catalogue\Collections::TAXONOMY])
+        || (class_exists('MizzeySite\\Storefront\\Listing') && \MizzeySite\Storefront\Listing::isShop());
     $tab   = static fn (string $class, string $icon, string $label, array $attrs, string $tag = 'a'): string => element(
         $tag,
         ['class' => 'mizzey-tabbar__item ' . $class] + $attrs,

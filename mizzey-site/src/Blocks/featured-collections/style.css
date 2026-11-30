@@ -3,7 +3,8 @@
 
    Square images with corners 24, the collection's name on a white pill at the bottom start corner with a chevron that
    points the way the page reads. Phone: two to a row, 12 apart, the pill 36 high in label type, 8 from the corner.
-   From 1024 wide: four to a row, 24 apart, the pill 44 high in body strong, 12 from the corner. */
+   From 1024 wide: four to a row, 24 apart, the pill 44 high in body strong, 12 from the corner. Past four collections
+   the tiles are the product rail's row (ProductRail). */
 
 .mizzey-section.mizzey-collections {
 	box-sizing: border-box;
@@ -29,6 +30,7 @@
 	position: relative;
 	display: block;
 	aspect-ratio: 1;
+	inline-size: 100%;
 	overflow: hidden;
 	border-radius: var(--mizzey-radius-tile);
 	background-color: var(--mizzey-color-indigo-50);
@@ -56,24 +58,29 @@
 	gap: var(--mizzey-space-1);
 	box-sizing: border-box;
 	max-inline-size: calc(100% - var(--mizzey-space-5));
-	block-size: var(--mizzey-control-chip);
+	min-block-size: var(--mizzey-control-chip);
+	padding-block: var(--mizzey-space-1);
 	padding-inline: var(--mizzey-space-3) var(--mizzey-space-1);
-	border-radius: var(--mizzey-radius-pill);
+	/* On one line it is the boards' pill; on two, the same corners hold the words. */
+	border-radius: var(--mizzey-radius-card);
 	background-color: var(--mizzey-color-role-surface);
 	font: var(--mizzey-type-label);
-	white-space: nowrap;
 }
 
+/* A name too long for its tile goes on to a second line, whole (the owner, 29 November 2026: a name is whole
+   on its tile); past two lines it is cut. */
 .mizzey-collections__text {
+	display: -webkit-box;
 	min-inline-size: 0;
 	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 }
 
-/* Arabic: 8 before the words and Tajawal on an 18 line (C1-Home-Phone-Arabic). */
+/* Arabic: 8 before the words (C1-Home-Phone-Arabic). */
 .mizzey-collections__name:lang(ar) {
 	padding-inline-start: var(--mizzey-space-2);
-	line-height: calc(var(--mizzey-space-4) + var(--mizzey-space-1) / 2);
 }
 
 /* The chevron: 16 on a phone, 20 from 1024 wide, Royal Indigo (C1-Home-Phone, C1-Home-Desktop). */
@@ -89,6 +96,17 @@
 	.mizzey-collections__name .mizzey-icon {
 		inline-size: var(--mizzey-control-icon-dense);
 		block-size: var(--mizzey-control-icon-dense);
+	}
+}
+
+/* In the sliding row on a phone a tile is 168, so "Morning routine" is whole on its pill and the next tile peeks. */
+@media (max-width: 1023px) {
+	.mizzey-collections--slides .mizzey-products--rail .mizzey-collections__item {
+		flex-basis: var(--mizzey-control-collection-rail-phone);
+	}
+
+	.mizzey-collections--slides .mizzey-collections__name {
+		max-inline-size: calc(100% - var(--mizzey-space-4));
 	}
 }
 
@@ -111,8 +129,9 @@
 	.mizzey-collections__name {
 		inset-block-end: var(--mizzey-space-3);
 		inset-inline-start: var(--mizzey-space-3);
-		block-size: var(--mizzey-control-target-min);
+		min-block-size: var(--mizzey-control-target-min);
 		padding-inline: var(--mizzey-space-4) var(--mizzey-space-2);
+		border-radius: var(--mizzey-radius-tile);
 		font: var(--mizzey-type-body-strong);
 	}
 }

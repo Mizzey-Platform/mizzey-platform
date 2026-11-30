@@ -113,8 +113,7 @@
 	white-space: nowrap;
 }
 
-.mizzey-header__language:lang(ar),
-.mizzey-menu__language:lang(ar) .mizzey-menu__tile-mark {
+.mizzey-header__language:lang(ar) {
 	font: var(--mizzey-type-arabic-body-strong);
 }
 
@@ -155,6 +154,8 @@
 	max-inline-size: calc(var(--mizzey-control-button-min) - var(--mizzey-space-6));
 	overflow: hidden;
 	text-overflow: ellipsis;
+	/* A Latin name on an Arabic page is cut at its own end. */
+	unicode-bidi: plaintext;
 }
 
 .mizzey-header__cart .mizzey-count[hidden] {
@@ -278,6 +279,50 @@
 
 .mizzey-header__search-input::-webkit-search-cancel-button {
 	appearance: none;
+	display: none;
+}
+
+/* The clear control (spec 066 slice 8): on a phone's results page a 28 Indigo 50 disc with the cross, 8 from the field's
+   end (C1-Search-Phone 1); on a desktop only while the suggestion panel is open, a plain cross (C1-Menus-Desktop 3). */
+.mizzey-header__search-clear {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	padding: 0;
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: transparent;
+	color: var(--mizzey-color-neutral-muted);
+	cursor: pointer;
+}
+
+.mizzey-header__search-clear[hidden] {
+	display: none;
+}
+
+.mizzey-header__search-clear svg {
+	box-sizing: content-box;
+	padding: calc((var(--mizzey-control-step) - var(--mizzey-control-icon-small)) / 2);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-header__search:has(.mizzey-header__search-clear:not([hidden])) {
+	padding-inline-end: 0;
+}
+
+.mizzey-header__search.is-suggesting .mizzey-header__search-clear svg {
+	padding: 0;
+	background-color: transparent;
+}
+
+.mizzey-header__search-clear:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: calc(var(--mizzey-focus-offset) * -1);
 }
 
 /* Without chips (the listing form: category, shop, search, account, pages), the header keeps 24 under the field, as
@@ -301,17 +346,36 @@
 	display: none;
 }
 
-/* The chips (home and not found): the offers first, then the menu's links; they scroll, fading at the end. */
+/* The chips (home and not found): the menu's links in the menu's order; they scroll, fading at the end. They sit 12
+   under the field and 12 over the row's foot, with no line between, and their row starts 4 up in the bar's space, so a
+   chip's edge, its shadow and its ring are never cut. */
 .mizzey-header__chips {
+	margin-block-start: calc(var(--mizzey-space-1) * -1);
 	background-color: var(--mizzey-color-role-surface);
 	box-shadow: 0 var(--mizzey-border-hairline) 0 0 var(--mizzey-color-role-border);
+}
+
+@media not (min-width: 1024px) {
+	.mizzey-header--form-home:has(.mizzey-header__chips) .mizzey-header__bar {
+		background-image: linear-gradient(var(--mizzey-header-bar, var(--mizzey-color-role-surface)), var(--mizzey-header-bar, var(--mizzey-color-role-surface)));
+		background-repeat: no-repeat;
+		background-size: 100% calc(100% - var(--mizzey-space-1));
+		background-color: transparent;
+		box-shadow: none;
+	}
+
+	.is-tucked .mizzey-header--form-home:has(.mizzey-header__chips) .mizzey-header__bar,
+	.mizzey-categories-open .mizzey-header--form-home:has(.mizzey-header__chips) .mizzey-header__bar {
+		background-size: 100%;
+		box-shadow: 0 var(--mizzey-border-hairline) 0 0 var(--mizzey-color-role-border);
+	}
 }
 
 .mizzey-header__chips ul {
 	display: flex;
 	gap: var(--mizzey-space-2);
 	margin: 0;
-	padding-block: 0 var(--mizzey-space-3);
+	padding-block: var(--mizzey-space-1) var(--mizzey-space-3);
 	padding-inline: var(--mizzey-space-4);
 	overflow-x: auto;
 	scrollbar-width: none;
@@ -418,12 +482,26 @@
 	padding-block-start: var(--mizzey-space-3);
 }
 
+/* From 600 the page's edge is 24: the search field and the first chip stand on it, the controls keep their 12 to it. */
+@media (min-width: 600px) and (max-width: 1023px) {
+	.mizzey-header__top {
+		padding-inline: calc(var(--mizzey-layout-margin-tablet) - var(--mizzey-space-3));
+	}
+
+	.mizzey-header__chips ul {
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+}
+
 /* ---------------------------------------------------------------------------------------------------------------
    Desktop: the 72 bar and the 56 category row on the 12-column grid. */
 
 @media (min-width: 1024px) {
+	/* Two columns of the twelve for the logo, up to six for the search, the rest for the controls, which keep their own
+	   width whatever the words and the account's name: the search gives way first, and nothing overlaps. */
 	.mizzey-header__top {
-		grid-template-columns: repeat(var(--mizzey-layout-columns-desktop), minmax(0, 1fr));
+		--mizzey-header-column: calc((100% - (var(--mizzey-layout-columns-desktop) - 1) * var(--mizzey-layout-gutter-desktop)) / var(--mizzey-layout-columns-desktop));
+		grid-template-columns: calc(2 * var(--mizzey-header-column) + var(--mizzey-layout-gutter-desktop)) minmax(0, calc(6 * var(--mizzey-header-column) + 5 * var(--mizzey-layout-gutter-desktop))) minmax(max-content, 1fr);
 		grid-template-areas: none;
 		column-gap: var(--mizzey-layout-gutter-desktop);
 		box-sizing: content-box;
@@ -438,7 +516,7 @@
 	}
 
 	.mizzey-header__logo {
-		grid-column: 1 / 3;
+		grid-column: 1;
 		grid-row: 1;
 		justify-self: start;
 		margin-inline-start: 0;
@@ -448,12 +526,25 @@
 		block-size: var(--mizzey-control-logo-desktop);
 	}
 
+	/* The clear control shows on a desktop only while the suggestion panel is open, 4 from the field's end. */
+	.mizzey-header__search:not(.is-suggesting) .mizzey-header__search-clear {
+		display: none;
+	}
+
+	.mizzey-header__search:not(.is-suggesting):has(.mizzey-header__search-clear) {
+		padding-inline-end: var(--mizzey-space-4);
+	}
+
+	.mizzey-header__search.is-suggesting:has(.mizzey-header__search-clear:not([hidden])) {
+		padding-inline-end: var(--mizzey-space-1);
+	}
+
 	/* 48 high, 12 under the bar's top and 12 over its foot on every page form, the home page's included. */
 	.mizzey-header__search,
 	.mizzey-header--form-home .mizzey-header__search,
 	.mizzey-header--form-compact:not(.is-search-open) .mizzey-header__search {
 		display: flex;
-		grid-column: 3 / 9;
+		grid-column: 2;
 		grid-row: 1;
 		block-size: var(--mizzey-control-search-desktop);
 		margin: 0;
@@ -465,7 +556,7 @@
 	}
 
 	.mizzey-header__actions {
-		grid-column: 9 / -1;
+		grid-column: 3;
 		grid-row: 1;
 		block-size: auto;
 	}
@@ -504,6 +595,12 @@
 
 	.mizzey-header--centred .mizzey-header__actions {
 		grid-column: 8 / -1;
+	}
+
+	/* The logo keeps the middle of the page, so here the account's name gives way. */
+	.mizzey-header--centred .mizzey-header__actions .mizzey-tooltip-host:has(.mizzey-header__account--named),
+	.mizzey-header--centred .mizzey-header__account--named {
+		min-inline-size: 0;
 	}
 
 	/* The category row. */
@@ -575,15 +672,6 @@
 		background-color: var(--mizzey-color-role-primary);
 		box-shadow: none;
 		color: var(--mizzey-color-role-on-primary);
-	}
-
-	.mizzey-header__all .mizzey-header__all-open,
-	.mizzey-header__all[aria-expanded="true"] .mizzey-header__all-rest {
-		display: none;
-	}
-
-	.mizzey-header__all[aria-expanded="true"] .mizzey-header__all-open {
-		display: inline-block;
 	}
 
 	.mizzey-header__divider {
@@ -762,6 +850,11 @@
 		background-color: var(--mizzey-color-role-scrim);
 	}
 
+	/* The announcement strip stays Indigo over the dimmed page (C1-Menus-Desktop). */
+	.wp-block-template-part:has(.mizzey-mega__scrim:not([hidden])) > .mizzey-announcement {
+		z-index: 21;
+	}
+
 	.mizzey-mega__inner {
 		display: grid;
 		grid-template-columns: repeat(var(--mizzey-layout-columns-desktop), minmax(0, 1fr));
@@ -916,12 +1009,12 @@
 		align-items: center;
 		justify-content: space-between;
 		min-block-size: var(--mizzey-control-target-preferred);
-		padding-inline: var(--mizzey-space-4);
+		padding-inline: var(--mizzey-space-4) var(--mizzey-space-3);
 		border-radius: var(--mizzey-radius-pill);
 		background-color: var(--mizzey-color-brand-white);
 		box-shadow: var(--mizzey-elevation-1);
 		color: var(--mizzey-color-role-primary);
-		font: var(--mizzey-type-body);
+		font: var(--mizzey-type-body-strong);
 	}
 
 	/* A category with no children: its name, one line and one way in, never an empty column. */
@@ -1023,9 +1116,15 @@
 	transition: transform var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 }
 
-/* Tucked, the chips' place lets the page through: only the bar takes a press. */
+/* Tucked, the chips' place lets the page through: only the bar takes a press, and only the bar is painted. */
 .is-tucked > .mizzey-header {
 	pointer-events: none;
+}
+
+@media not (min-width: 1024px) {
+	.is-tucked > .mizzey-header--form-home {
+		background-color: transparent;
+	}
 }
 
 .is-tucked > .mizzey-header > :not(.mizzey-header__chips) {
@@ -1131,7 +1230,7 @@
 	min-block-size: var(--mizzey-control-button-regular);
 	margin-block-end: var(--mizzey-space-2);
 	margin-inline: var(--mizzey-space-2);
-	padding-inline: var(--mizzey-space-4);
+	padding-inline: var(--mizzey-space-4) var(--mizzey-space-3);
 	border-radius: var(--mizzey-radius-field);
 	background-color: var(--mizzey-color-role-primary);
 	color: var(--mizzey-color-role-on-primary);
@@ -1227,6 +1326,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: var(--mizzey-space-1);
+	box-sizing: border-box;
+	max-inline-size: calc(100% - var(--mizzey-space-3) * 2);
 	block-size: var(--mizzey-control-target-min);
 	padding-inline: var(--mizzey-space-4) var(--mizzey-space-3);
 	border-radius: var(--mizzey-radius-pill);
@@ -1234,6 +1335,14 @@
 	box-shadow: var(--mizzey-elevation-1);
 	color: var(--mizzey-color-role-primary);
 	font: var(--mizzey-type-body-strong);
+}
+
+/* A long category keeps the pill on one line, its name cut with an ellipsis (the owner, 28 November 2026). */
+.mizzey-menu__banner-name {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -1369,11 +1478,27 @@
 	gap: var(--mizzey-space-1);
 	min-block-size: calc(var(--mizzey-control-target-preferred) + var(--mizzey-space-4));
 	padding-inline: var(--mizzey-space-1);
-	border-radius: var(--mizzey-radius-sm);
+	border-radius: var(--mizzey-radius-field);
 	background-color: var(--mizzey-color-glow-lower);
 	color: var(--mizzey-color-role-primary);
 	font: var(--mizzey-type-caption);
 	text-align: center;
+	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy),
+		background-color var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
+}
+
+@media (hover: hover) {
+	.mizzey-menu__tile:hover {
+		background-color: var(--mizzey-color-indigo-50);
+	}
+}
+
+/* A press answers at once: the tile deepens and gives a little; nothing stays after it (the owner, 28 November). */
+.mizzey-menu__tile:active,
+.mizzey-menu__tile.is-pressed {
+	background-color: var(--mizzey-color-indigo-100);
+	transform: scale(var(--mizzey-motion-scale-press-button));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
 
 .mizzey-menu__tile > span:last-child {
@@ -1385,8 +1510,14 @@
 
 .mizzey-menu__tile-mark {
 	block-size: var(--mizzey-control-icon);
-	font: var(--mizzey-type-latin-h3-compact);
+	font: var(--mizzey-type-latin-body-strong);
+	font-weight: var(--mizzey-font-weight-bold);
 	line-height: var(--mizzey-control-icon);
+}
+
+.mizzey-menu__language:lang(ar) .mizzey-menu__tile-mark {
+	font-family: var(--mizzey-font-family-arabic);
+	font-weight: var(--mizzey-font-weight-medium);
 }
 
 .mizzey-menu__language:lang(en) > span:last-child {
@@ -1398,8 +1529,8 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   The tab bar (phone): four targets in a 56 row over the safe area; the active one Royal Indigo with the orange
-   i-dot. Only one bottom bar shows at a time: product, cart and checkout pages carry none. */
+   The tab bar (phone): four targets in a 72 row over the safe area (the chosen concept; the owner, 29 November 2026),
+   its top corners rounded; the active one Royal Indigo with the orange i-dot. Only one bottom bar shows at a time: product, cart and checkout pages carry none. */
 
 .mizzey-tabbar {
 	position: fixed;
@@ -1411,8 +1542,10 @@
 	align-items: start;
 	box-sizing: border-box;
 	block-size: var(--mizzey-layout-tab-bar-height);
-	padding-block: 0 max(var(--mizzey-space-2), env(safe-area-inset-bottom));
-	padding-inline: var(--mizzey-space-2);
+	padding-block: 0 env(safe-area-inset-bottom);
+	padding-inline: calc(var(--mizzey-space-2) + var(--mizzey-safe-inline));
+	border-start-start-radius: var(--mizzey-bar-corner);
+	border-start-end-radius: var(--mizzey-bar-corner);
 	background-color: var(--mizzey-color-role-surface);
 	/* Level 2 cast upward, over the page (C1-Home-Phone). */
 	box-shadow: var(--mizzey-elevation-bar-up);
@@ -1425,30 +1558,52 @@
 	body:has(.mizzey-tabbar) {
 		--mizzey-bottom-bar: var(--mizzey-layout-tab-bar-height);
 	}
-
-	body:has(.mizzey-tabbar) .mizzey-card-toasts {
-		margin-block-end: var(--mizzey-bottom-bar);
-	}
 }
 
-/* Each target 56 high: the 24 icon 4 from its top, the 8 row of the active mark, the 16 label (C1-Home-Phone). */
+/* Each target 72 high, its content centred (C1-Home-Phone of the concept): the 24 icon, the 8 row of the active mark and
+   the label, 10 over and 10 under them (8 and 8 in Arabic, whose label line is 24). */
 .mizzey-tabbar__item {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	block-size: calc(var(--mizzey-control-target-preferred) + var(--mizzey-space-2));
+	box-sizing: border-box;
+	block-size: calc(var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
 	min-inline-size: 0;
 	padding: 0;
 	border: 0;
+	border-radius: var(--mizzey-radius-field);
 	background: none;
 	color: var(--mizzey-color-neutral-muted);
-	font: var(--mizzey-type-badge);
-	letter-spacing: var(--mizzey-type-badge-letter-spacing);
+	font: var(--mizzey-type-label);
+	letter-spacing: var(--mizzey-type-label-letter-spacing);
 	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+/* Hover and press show a soft ground behind the tab, 4 inside its target, and the press gives a little; nothing stays
+   after a tap (the owner, 28 November 2026). */
+.mizzey-tabbar__item::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset: var(--mizzey-space-1);
+	border-radius: inherit;
+	background-color: transparent;
+	transition: background-color var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
+}
+
+@media (hover: hover) {
+	.mizzey-tabbar__item:hover::before {
+		background-color: var(--mizzey-color-glow-lower);
+	}
+}
+
+.mizzey-tabbar__item:active::before,
+.mizzey-tabbar__item.is-pressed::before {
+	background-color: var(--mizzey-color-indigo-50);
+	transition: none;
 }
 
 .mizzey-tabbar__item:active,
@@ -1457,15 +1612,18 @@
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
 
-.mizzey-tabbar__label:lang(ar) {
-	line-height: calc(var(--mizzey-space-4) + var(--mizzey-space-1) / 2);
-}
-
 .mizzey-tabbar__label {
 	max-inline-size: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* Under 360 wide the longest Arabic label keeps its words one step smaller. */
+@media (max-width: 359px) {
+	.mizzey-tabbar__label:lang(ar) {
+		font-size: var(--mizzey-type-arabic-caption-font-size);
+	}
 }
 
 .mizzey-tabbar__item[aria-current],
@@ -1533,9 +1691,10 @@
 .mizzey-categories {
 	position: fixed;
 	z-index: 18;
-	inset-block: var(--mizzey-categories-top, 0) var(--mizzey-layout-tab-bar-height);
+	/* It runs under the tab bar's corners, so the page behind never shows there. */
+	inset-block: var(--mizzey-categories-top, 0) calc(var(--mizzey-layout-tab-bar-height) - var(--mizzey-bar-corner));
 	inset-inline: 0;
-	padding: var(--mizzey-space-4) var(--mizzey-space-3);
+	padding: var(--mizzey-space-4) var(--mizzey-space-3) calc(var(--mizzey-space-4) + var(--mizzey-bar-corner));
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	background-color: var(--mizzey-color-role-surface);
@@ -1567,7 +1726,7 @@
 	margin-block: 0 var(--mizzey-space-2);
 	padding-inline: var(--mizzey-space-1);
 	font: var(--mizzey-type-h2);
-	letter-spacing: var(--mizzey-type-h2-letter-spacing);
+	letter-spacing: normal;
 }
 
 .mizzey-categories__title:focus {
@@ -1632,13 +1791,17 @@
 	.mizzey-mega__row,
 	.mizzey-header__all,
 	.mizzey-tabbar__item,
+	.mizzey-tabbar__item::before,
+	.mizzey-menu__tile,
 	.wp-block-template-part:has(> .mizzey-header),
 	.mizzey-header__chips {
 		transition: none;
 	}
 
 	.mizzey-tabbar__item:active,
-	.mizzey-tabbar__item.is-pressed {
+	.mizzey-tabbar__item.is-pressed,
+	.mizzey-menu__tile:active,
+	.mizzey-menu__tile.is-pressed {
 		transform: none;
 	}
 }

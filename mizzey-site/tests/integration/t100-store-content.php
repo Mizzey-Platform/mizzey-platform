@@ -55,7 +55,7 @@ run(
 			wp_set_current_user( 0 );
 			return $id;
 		};
-		$fmt     = static fn ( int $t ): string => wp_date( 'Y-m-d\TH:i', $t );
+		$fmt     = static fn ( int $t ): string => wp_date( 'Y-m-d\TH:i', $t, Promotions::zone() );
 		$now_on  = $promo( "{$tag} Now", $fmt( time() - HOUR_IN_SECONDS ), $fmt( time() + DAY_IN_SECONDS ), array(), (string) $page );
 		$later   = $promo( "{$tag} Later", $fmt( time() + DAY_IN_SECONDS ), '', array(), (string) $page );
 		$ended   = $promo( "{$tag} Ended", '', $fmt( time() - HOUR_IN_SECONDS ), array( 'all' ) );
@@ -70,12 +70,13 @@ run(
 			storefront_refuse_shell( $url, (int) wp_remote_retrieve_response_code( $r ), $b );
 			return $b;
 		};
+		wp_update_post( array( 'ID' => $now_on, 'menu_order' => -1 ) ); // First in the staff's order: one strip a page (spec 066).
 		$on   = $fetch( $page );
 		$off  = $fetch( $other );
-		$check( storefront_shows( $on, "{$tag} Now banner" ) && storefront_shows( $on, "{$tag} Everywhere banner" ) && ! storefront_shows( $on, "{$tag} Later banner" ) && ! storefront_shows( $on, "{$tag} Ended banner" ) && storefront_shows( $on, "{$tag} page body" ), 'AC-1 SSC-09 the targeted page shows the banner in its dates and the one for every page; not the one not yet started, nor the one ended' );
+		$check( storefront_shows( $on, "{$tag} Now banner" ) && ! storefront_shows( $on, "{$tag} Everywhere banner" ) && ! storefront_shows( $on, "{$tag} Later banner" ) && ! storefront_shows( $on, "{$tag} Ended banner" ) && storefront_shows( $on, "{$tag} page body" ), 'AC-1 SSC-09 the targeted page shows the banner in its dates, first in the staff\'s order, alone; not the one not yet started, nor the one ended' );
 		$check( ! storefront_shows( $off, "{$tag} Now banner" ) && storefront_shows( $off, "{$tag} Everywhere banner" ), 'AC-1 another page shows only the banner for every page' );
 		$rest = sign_in_json( 'GET', rest_url( 'mizzey/v1/promos' ) . '?context=page:' . $page, null );
-		$check( array( "{$tag} Everywhere", "{$tag} Now" ) === array_values( array_filter( array_map( static fn ( $p ) => (string) $p['title'], (array) ( $rest['data']['promos'] ?? array() ) ), static fn ( $t ) => str_contains( $t, $tag ) ) ), 'AC-1 the REST route answers the same for that page' );
+		$check( array( "{$tag} Now", "{$tag} Everywhere" ) === array_values( array_filter( array_map( static fn ( $p ) => (string) $p['title'], (array) ( $rest['data']['promos'] ?? array() ) ), static fn ( $t ) => str_contains( $t, $tag ) ) ), 'AC-1 the REST route answers every banner of that page, in the order' );
 		wp_trash_post( $every );
 		$gone = $fetch( $other );
 		$check( ! storefront_shows( $gone, "{$tag} Everywhere banner" ), 'AC-1 a banner moved to the bin is gone' );

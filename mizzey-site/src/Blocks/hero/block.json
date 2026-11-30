@@ -52,7 +52,11 @@
 					"title": "",
 					"line": "",
 					"ctaLabel": "",
-					"ctaUrl": ""
+					"ctaUrl": "",
+					"focus": {
+						"x": 0.5,
+						"y": 0.5
+					}
 				}
 			],
 			"items": {
@@ -63,6 +67,17 @@
 					},
 					"imageAlt": {
 						"type": "string"
+					},
+					"focus": {
+						"type": "object",
+						"properties": {
+							"x": {
+								"type": "number"
+							},
+							"y": {
+								"type": "number"
+							}
+						}
 					},
 					"tone": {
 						"type": "string",

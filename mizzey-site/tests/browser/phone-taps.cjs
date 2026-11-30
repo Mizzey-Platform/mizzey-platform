@@ -227,7 +227,8 @@ async function touches( browser ) {
 	await ready( page );
 	const picker = await pickerOf( page, plan.var );
 	await touchOnly( page, card( plan.var ) );
-	await sleep( 700 );
+	// The options' script comes on this first touch, and the test server answers one request at a time.
+	await page.waitForFunction( ( id ) => { const d = document.getElementById( id ); return !! d && d.open; }, picker, { timeout: 10000 } ).catch( () => null );
 	check( await isOpen( page, picker ), 'a card\'s options open on a touch the browser sends no click for' );
 	await page.keyboard.press( 'Escape' );
 	await sleep( 700 );
@@ -308,7 +309,9 @@ async function motion( browser, lang ) {
 	await page.locator( MENU ).tap();
 	await sleep( 600 );
 	list = ( await samples( page ) ).filter( ( s ) => s.open );
-	check( list.length && between01( list ) >= 1 && list.every( ( s ) => Math.abs( s.x - home ) <= 1 ), `under reduced motion the menu fades in, in place (${ between01( list ) } steps of opacity)` );
+	// WebKit paints too few frames on a test machine to fall inside 120 ms: there the panel's own animation events tell.
+	const faded = between01( list ) >= 1 || ( engine === 'webkit' && ( await ran( page ) ).some( ( name ) => name.startsWith( 'mizzey-overlay-fade-in' ) ) );
+	check( list.length && faded && list.every( ( s ) => Math.abs( s.x - home ) <= 1 ), `under reduced motion the menu fades in, in place (${ between01( list ) } steps of opacity)` );
 	await startSampling( page, 500 );
 	await page.locator( CLOSE ).first().tap();
 	await sleep( 600 );
@@ -363,6 +366,102 @@ async function sliders( browser ) {
 	} );
 	seen = await watch( 7000 );
 	check( still( seen, 'strip' ) && still( seen, 'hero' ), `while the page is hidden neither the strip nor the hero changes (${ JSON.stringify( seen[ 0 ] ) } to ${ JSON.stringify( seen[ seen.length - 1 ] ) })` );
+	await context.close();
+}
+
+/*
+ * The hero goes on again after everything that holds it: a swipe, the page hidden, the focus in it, its pause button.
+ * The slide that comes is the slide that stays (on a phone the row once snapped back to the first one as the outgoing
+ * slide finished fading, so it never reached the second). Under reduced motion it never moves by itself.
+ */
+async function resumes( browser ) {
+	let { context, page } = await phone( browser );
+	await page.goto( plan.en, { waitUntil: 'load' } );
+	await ready( page );
+	// The slide shown, and how far it stands from the row's own edge: 0 when it is the one really seen.
+	const at = () => page.evaluate( () => {
+		const track = document.querySelector( '.mizzey-hero__track' );
+		const slides = [ ...track.querySelectorAll( '.mizzey-hero__slide' ) ];
+		const index = slides.findIndex( ( s ) => s.classList.contains( 'is-active' ) );
+		return { index, off: Math.round( Math.abs( slides[ index ].getBoundingClientRect().x - track.getBoundingClientRect().x ) ) };
+	} );
+	/** Within a slide's six seconds (and one to spare) another slide comes; a second later it is still there, in place. */
+	const goesOn = async ( what ) => {
+		const from = await at();
+		let to = from;
+		for ( let t = 0; t < 7000 && to.index === from.index; t += 250 ) {
+			await sleep( 250 );
+			to = await at();
+		}
+		await sleep( 1000 );
+		const kept = await at();
+		check( to.index !== from.index && kept.index === to.index && kept.off <= 1, `${ what } the hero moves on again, and the slide that came stays in place (${ JSON.stringify( [ from, to, kept ] ) })` );
+	};
+	await goesOn( 'on a fresh page' );
+
+	// A swipe: Chromium moves a real finger; WebKit, which cannot, is given the finger's events and the row's scroll.
+	const before = await at();
+	const box = await page.locator( '.mizzey-hero__track' ).boundingBox();
+	const way = before.index === 0 ? -1 : 1;
+	const [ x, y ] = [ box.x + box.width / 2 - way * 110, box.y + 100 ];
+	if ( engine === 'chromium' ) {
+		const cdp = await context.newCDPSession( page );
+		await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ { x, y } ] } );
+		for ( let i = 1; i <= 10; i++ ) {
+			await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [ { x: x + way * 22 * i, y } ] } );
+		}
+		await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } );
+		await cdp.detach();
+	} else {
+		await page.evaluate( ( back ) => {
+			const track = document.querySelector( '.mizzey-hero__track' );
+			const finger = { bubbles: true, cancelable: true, pointerId: 53, pointerType: 'touch', isPrimary: true };
+			track.dispatchEvent( new PointerEvent( 'pointerdown', finger ) );
+			track.dispatchEvent( new Event( 'touchstart', { bubbles: false } ) );
+			track.parentElement.dispatchEvent( new Event( 'touchstart' ) );
+			track.dispatchEvent( new PointerEvent( 'pointercancel', finger ) );
+			track.scrollBy( { left: back * track.clientWidth, behavior: 'smooth' } );
+			track.parentElement.dispatchEvent( new Event( 'touchend' ) );
+		}, -way );
+	}
+	await sleep( 1200 );
+	const swiped = await at();
+	check( swiped.index !== before.index && swiped.off <= 1, `a swipe shows the slide beside (${ JSON.stringify( [ before, swiped ] ) })` );
+	await goesOn( 'after a swipe' );
+
+	const hidden = ( is ) => page.evaluate( ( value ) => {
+		Object.defineProperty( document, 'hidden', { configurable: true, get: () => value } );
+		Object.defineProperty( document, 'visibilityState', { configurable: true, get: () => ( value ? 'hidden' : 'visible' ) } );
+		document.dispatchEvent( new Event( 'visibilitychange' ) );
+	}, is );
+	await hidden( true );
+	await sleep( 500 );
+	await hidden( false );
+	await goesOn( 'the page seen again,' );
+
+	await page.evaluate( () => document.querySelector( '.mizzey-hero__pause' ).focus() );
+	const focused = await at();
+	await sleep( 7000 );
+	check( ( await at() ).index === focused.index, 'the focus in the hero holds it' );
+	await page.evaluate( () => document.activeElement.blur() );
+	await goesOn( 'the focus gone,' );
+
+	await page.locator( '.mizzey-hero__pause' ).tap();
+	const paused = await at();
+	await sleep( 7000 );
+	check( ( await at() ).index === paused.index && /play/i.test( await page.locator( '.mizzey-hero__pause' ).getAttribute( 'aria-label' ) ), 'its pause button stops it, and then offers to play' );
+	await page.locator( '.mizzey-hero__pause' ).tap();
+	await sleep( 600 );
+	check( ( await at() ).index !== paused.index, 'play moves it on at once' );
+	await goesOn( 'after play' );
+	await context.close();
+
+	( { context, page } = await phone( browser, { reduced: true } ) );
+	await page.goto( plan.en, { waitUntil: 'load' } );
+	await ready( page );
+	const calm = await at();
+	await sleep( 8000 );
+	check( ( await at() ).index === calm.index, 'under reduced motion the hero never moves by itself' );
 	await context.close();
 }
 
@@ -441,7 +540,10 @@ async function navigation( browser ) {
 		await sleep( 800 );
 		const seen = await pg.evaluate( () => ( { vt: window.__vt, times: window.__vtTimes || [] } ) );
 		const root = seen.times.find( ( t ) => t.startsWith( '::view-transition-new(root)' ) ) || '';
-		if ( ! supported.vt ) {
+		if ( engine === 'webkit' ) {
+			// Left out of it: going back across a transition closes the page in WebKit (base.css).
+			check( ! seen.vt, `WebKit changes page without the transition (${ seen.vt })` );
+		} else if ( ! supported.vt ) {
 			check( true, `${ engine } has no cross-document view transitions: the page changes as before` );
 		} else if ( reduced ) {
 			check( seen.vt && root.endsWith( ':120+0' ), `under reduced motion the page change is the 120 ms fade (${ root || 'no animation' })` );
@@ -651,7 +753,7 @@ async function progress( browser ) {
 	const { pw, launch } = found;
 	const browser = await pw[ engine ].launch( launch );
 	try {
-		const steps = { early: () => earlyTaps( browser ), touches: () => touches( browser ), motionEn: () => motion( browser, 'en' ), motionAr: () => motion( browser, 'ar' ), sliders: () => sliders( browser ), navigation: () => navigation( browser ), consent: () => consent( browser ), failOpen: () => failOpen( browser ), progress: () => progress( browser ) };
+		const steps = { early: () => earlyTaps( browser ), touches: () => touches( browser ), motionEn: () => motion( browser, 'en' ), motionAr: () => motion( browser, 'ar' ), sliders: () => sliders( browser ), resumes: () => resumes( browser ), navigation: () => navigation( browser ), consent: () => consent( browser ), failOpen: () => failOpen( browser ), progress: () => progress( browser ) };
 		// T118_ONLY=sliders (or a comma-separated list) runs some of the steps, when one is being worked on.
 		const only = ( process.env.T118_ONLY || '' ).split( ',' ).filter( Boolean );
 		for ( const [ name, step ] of Object.entries( steps ) ) {

@@ -120,6 +120,23 @@ final class Section
         return (string) wp_get_attachment_image($id, 'full', false, ['class' => $class, 'alt' => $alt, 'sizes' => $sizes, 'decoding' => 'async'] + $attributes);
     }
 
+    /**
+     * The part of a photo that stays in view when its box crops it, as the editor set it (WordPress's focal point: 0 to
+     * 1 across and down): a style for the photo's box, or null for the middle.
+     *
+     * @param mixed $point
+     */
+    public static function focus($point): ?string
+    {
+        if (! is_array($point) || ! is_numeric($point['x'] ?? null) || ! is_numeric($point['y'] ?? null)) {
+            return null;
+        }
+        $percent = static fn ($value): string => (string) (int) round(max(0.0, min(1.0, (float) $value)) * 100);
+        [$x, $y] = [$percent($point['x']), $percent($point['y'])];
+
+        return '50' === $x && '50' === $y ? null : implode(':', ['--mizzey-photo-focus', implode(' ', [$x . '%', $y . '%'])]);
+    }
+
     /** The ZZ mark breathing in an image well while the photo loads, from the theme's components. */
     public static function well(): string
     {

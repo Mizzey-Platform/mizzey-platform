@@ -99,19 +99,27 @@ run(
 		// ---- The fixture --------------------------------------------------------------------------------------------
 		$make = function ( string $name, string $price, array $set = array() ) use ( $s ): \WC_Product_Simple {
 			$p = $s->simple_product( $name, $price, null );
-			foreach ( $set as $method => $value ) {
+			foreach ( array_diff_key( $set, array( 'set_average_rating' => 1, 'set_review_count' => 1 ) ) as $method => $value ) {
 				$p->{$method}( $value );
 			}
 			$p->save();
-			// WooCommerce keeps the average and the count in post meta, recalculated from approved reviews; the fixture
-			// stands in for reviews by writing them where they are read.
+			// The card counts the approved reviews themselves: as many fives and fours as give the average.
 			if ( isset( $set['set_average_rating'] ) ) {
-				update_post_meta( $p->get_id(), '_wc_average_rating', $set['set_average_rating'] );
-				update_post_meta( $p->get_id(), '_wc_review_count', $set['set_review_count'] ?? 1 );
-				// WooCommerce Multilingual answers both with its own totals across the languages.
-				update_post_meta( $p->get_id(), '_wcml_average_rating', $set['set_average_rating'] );
-				update_post_meta( $p->get_id(), '_wcml_review_count', $set['set_review_count'] ?? 1 );
-				wc_delete_product_transients( $p->get_id() );
+				global $wpdb;
+				$many  = (int) $set['set_review_count'];
+				$fives = (int) round( ( (float) $set['set_average_rating'] - 4 ) * $many );
+				$rows  = implode( ',', array_fill( 0, $many, $wpdb->prepare( "(%d, 's4', 'Good.', 'review', '1', NOW(), NOW())", $p->get_id() ) ) );
+				$wpdb->query( "INSERT INTO {$wpdb->comments} (comment_post_ID, comment_author, comment_content, comment_type, comment_approved, comment_date, comment_date_gmt) VALUES {$rows}" ); // phpcs:ignore WordPress.DB
+				$wpdb->query( 'SET @t107 := 0' ); // phpcs:ignore WordPress.DB
+				$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->commentmeta} (comment_id, meta_key, meta_value) SELECT comment_ID, 'rating', IF((@t107 := @t107 + 1) <= %d, 5, 4) FROM {$wpdb->comments} WHERE comment_post_ID = %d", $fives, $p->get_id() ) ); // phpcs:ignore WordPress.DB
+				$of = $p->get_id();
+				$s->on_finish(
+					static function () use ( $of ): void {
+						global $wpdb;
+						$wpdb->query( $wpdb->prepare( "DELETE m FROM {$wpdb->commentmeta} m JOIN {$wpdb->comments} c ON c.comment_ID = m.comment_id WHERE c.comment_post_ID = %d", $of ) ); // phpcs:ignore WordPress.DB
+						$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->comments} WHERE comment_post_ID = %d", $of ) ); // phpcs:ignore WordPress.DB
+					}
+				);
 			}
 			t107_english( $p->get_id(), 'product' );
 			return $p;
@@ -280,6 +288,115 @@ run(
 		foreach ( (array) ( $motion['shots'] ?? array() ) as $shot ) {
 			$s->note( '      screenshot: ' . $shot );
 		}
+
+		// ---- Not for sale online: no price and no "+", wherever it stands -------------------------------------------
+		$card   = static fn ( int $id ): string => \MizzeySite\Storefront\ProductCard::render( wc_get_product( $id ) );
+		$closed = $make( $tag . ' closed simple', '' );
+		$option = new \WC_Product_Attribute();
+		$option->set_name( 'Size' );
+		$option->set_options( array( '10 oz', '24 oz' ) );
+		$option->set_visible( true );
+		$option->set_variation( true );
+		$none = new \WC_Product_Variable();
+		$none->set_name( $tag . ' closed variable' );
+		$none->set_status( 'publish' );
+		$none->set_attributes( array( $option ) );
+		$none->save();
+		$s->track_post( $none->get_id() );
+		t107_english( $none->get_id(), 'product' );
+		$size = new \WC_Product_Variation();
+		$size->set_parent_id( $none->get_id() );
+		$size->set_attributes( array( 'size' => '10 oz' ) );
+		$size->save();
+		$s->track_post( $size->get_id() );
+		\WC_Product_Variable::sync( $none->get_id() );
+		$free = $make( $tag . ' free', '0' );
+		foreach ( array( 'a product' => $closed->get_id(), 'one with options' => $none->get_id() ) as $what => $id ) {
+			$html = $card( $id );
+			$check( ! str_contains( $html, 'Price-amount' ) && ! str_contains( $html, 'mizzey-card__add"' ) && str_contains( $html, '<span class="mizzey-card__closed">This product cannot be bought online right now.</span>' ), "PLP-02, PLP-04 {$what} with no price: no price, no \"+\", and what its page says" );
+			$data = (array) rest_do_request( new \WP_REST_Request( 'GET', "/mizzey/v1/quick-look/{$id}" ) )->get_data();
+			$check( str_contains( (string) ( $data['html'] ?? '' ), 'This product cannot be bought online right now.' ) && ! str_contains( (string) ( $data['html'] ?? '' ), 'Out of stock' ), "PLP-02 {$what}: Quick Look says the same" );
+		}
+		$html = $card( $free->get_id() );
+		$check( str_contains( $html, 'Price-amount' ) && str_contains( $html, 'mizzey-card__add"' ), 'PLP-02 a price of nothing is a price' );
+		$sold->set_sale_price( '' );
+		$sold->set_regular_price( '' );
+		$sold->save();
+		$html = $card( $sold->get_id() );
+		$check( ! str_contains( $html, 'Price-amount' ) && str_contains( $html, 'Out of stock' ) && ! str_contains( $html, 'mizzey-card__closed' ), 'PLP-03 sold out with no price: it says so, with no price' );
+		$ask = new \WP_REST_Request( 'GET', '/mizzey/v1/search/suggest' );
+		$ask->set_param( 'q', "{$tag} closed" );
+		$suggest = static function () use ( $ask ): array {
+			$answer = rest_do_request( $ask );
+			return (array) ( \MizzeySite\Storefront\SearchSuggestions::prices( $answer, null, $ask )->get_data()['products'] ?? array() );
+		};
+		$found = $suggest();
+		$check( 2 === count( $found ) && array( '', '' ) === array_column( $found, 'priceText' ) && array( '', '' ) === array_column( $found, 'price' ), 'SRCH-01 and a suggestion has no price (' . wp_json_encode( array_column( $found, 'priceText' ) ) . ')' );
+		$data = new \WC_Structured_Data();
+		$data->generate_product_data( wc_get_product( $closed->get_id() ) );
+		$check( array() === $data->get_data(), 'NFR-03 and its structured data names no price' );
+
+		// ---- The rating is one figure: the product's reviews in both languages, with no question per card ------------
+		$review = static function ( int $post, int $stars, string $approved = '1' ) use ( $s ): void {
+			$id = (int) wp_insert_comment( array( 'comment_post_ID' => $post, 'comment_author' => 's4', 'comment_content' => 'Good.', 'comment_type' => 'review', 'comment_approved' => $approved ) );
+			update_comment_meta( $id, 'rating', $stars );
+			$s->on_finish( static fn () => wp_delete_comment( $id, true ) );
+		};
+		$review( $sale->get_id(), 5 );
+		$review( $sale->get_id(), 1, '0' );
+		$review( $sale_ar, 4 );
+		\MizzeySite\Storefront\ProductReviews::forget();
+		foreach ( array( 'the English card' => $sale->get_id(), 'the Arabic card' => $sale_ar ) as $what => $id ) {
+			preg_match( '#mizzey-card__average">([^<]*)<.*?mizzey-card__count">([^<]*)<#s', $card( $id ), $said );
+			$page = \MizzeySite\Storefront\ProductReviews::summary( wc_get_product( $id ) );
+			$check( '4.5' === ( $said[1] ?? '' ) && '(14)' === ( $said[2] ?? '' ) && 4.5 === $page['average'] && 14 === $page['count'], "REV-04 {$what}: the product page's figure, both languages' reviews (" . wp_json_encode( array_slice( $said, 1 ) ) . ')' );
+			$data = new \WC_Structured_Data();
+			$data->generate_product_data( wc_get_product( $id ) );
+			$rated = $data->get_data()[0]['aggregateRating'] ?? array();
+			$check( '4.5' === ( $rated['ratingValue'] ?? '' ) && 14 === ( $rated['reviewCount'] ?? 0 ), "NFR-03 and {$what}'s structured data (" . wp_json_encode( $rated ) . ')' );
+		}
+		$ids = get_posts( array( 'post_type' => 'product', 'post_status' => 'publish', 'numberposts' => 24, 'fields' => 'ids', 'post__not_in' => array( $closed->get_id() ) ) );
+		foreach ( $ids as $id ) {
+			wc_get_product( $id );
+		}
+		foreach ( array( 'a list\'s cards' => static fn () => array_map( $card, $ids ), 'a rail' => static fn () => \MizzeySite\Storefront\ProductRail::render( $ids ) ) as $what => $show ) {
+			\MizzeySite\Storefront\ProductReviews::forget();
+			\MizzeySite\Reviews\RatingFigures::loaded( array_map( 'get_post', $ids ) );
+			$asked = 0;
+			$count = static function ( $sql ) use ( &$asked ) {
+				$asked += str_contains( (string) $sql, 'commentmeta' ) ? 1 : 0;
+				return $sql;
+			};
+			add_filter( 'query', $count );
+			$show();
+			remove_filter( 'query', $count );
+			$check( 24 === count( $ids ) && 1 === $asked, "REV-04 {$what} of 24: the ratings are one question ({$asked})" );
+		}
+
+		// ---- A translation's card says its original's stock, with no question per card -------------------------------
+		$sale->set_manage_stock( true );
+		$sale->set_stock_quantity( 3 );
+		$sale->set_low_stock_amount( 5 );
+		$sale->save();
+		update_post_meta( $sale_ar, '_manage_stock', 'no' );
+		update_post_meta( $sale_ar, '_stock', '' );
+		clean_post_cache( $sale_ar );
+		do_action( 'wpml_switch_language', 'ar' );
+		$left = \MizzeySite\Stock\CardStock::of( wc_get_product( $sale_ar ) );
+		$check( 'low' === $left['state'] && 3 === $left['left'], 'PLP-03 an Arabic card without a stock of its own says its original\'s, 3 left (' . wp_json_encode( $left ) . ')' );
+		$asked = 0;
+		$count = static function ( $sql ) use ( &$asked ) {
+			$asked += str_contains( (string) $sql, 'source.source_language_code' ) ? 1 : 0;
+			return $sql;
+		};
+		$arabic = new \WP_Query( array( 'post_type' => 'product', 'post_status' => 'publish', 'posts_per_page' => 24, 'post__not_in' => array( $sale_ar ) ) );
+		add_filter( 'query', $count );
+		foreach ( $arabic->posts as $post ) {
+			\MizzeySite\Stock\CardStock::of( wc_get_product( $post ) );
+		}
+		remove_filter( 'query', $count );
+		$check( 24 === count( $arabic->posts ) && 1 === $asked, 'PLP-03 a list of 24 in Arabic: the originals are one question (' . $asked . ')' );
+		do_action( 'wpml_switch_language', 'en' );
 
 		// ---- What the server holds ----------------------------------------------------------------------------------
 		$cart = (array) ( $result['cart'] ?? array() );

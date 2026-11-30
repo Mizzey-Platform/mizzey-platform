@@ -4,13 +4,10 @@
 
    Phone and tablet: one column; the filters open in a drawer from the start edge. From 1024 wide: the 300 filter
    column beside the results, 24 apart (three cards in a row up to 1279, four from 1280). The numbers in the comments
-   are the boards'. The lower glow fades out by the listing's end, so the page meets the footer with no edge
-   (C1-Category-Desktop centres it well above the footer). */
+   are the boards'. The page's two glows are the body's (base.css), painted once. */
 
 .mizzey-listing-page {
 	margin-block: 0;
-	background-image: radial-gradient(70% calc(var(--mizzey-layout-reading-width) * 0.62) at 50% 0%, var(--mizzey-color-glow-top) 0%, transparent 100%),
-		radial-gradient(70% calc(var(--mizzey-layout-reading-width) * 0.9) at 10% calc(100% - var(--mizzey-layout-reading-width) * 0.9), var(--mizzey-color-glow-lower) 0%, transparent 100%);
 }
 
 .mizzey-listing {
@@ -23,7 +20,10 @@
 	padding-inline: var(--mizzey-layout-margin-phone);
 }
 
+/* Every block of the page shares the header's and the footer's edge on a wide screen: a block's own padding is inside
+   the 1272 (the owner, 29 November 2026). */
 .mizzey-listing > :not(dialog, template) {
+	box-sizing: border-box;
 	max-inline-size: var(--mizzey-layout-content-width);
 	margin-inline: auto;
 }
@@ -34,50 +34,7 @@
 	list-style: none;
 }
 
-/* ---- The breadcrumb: a 44 row, 13 Medium; the separator 8 from each side ---------------------------------------- */
-
-.mizzey-listing__crumbs {
-	display: flex;
-	align-items: center;
-	min-block-size: var(--mizzey-control-target-min);
-}
-
-.mizzey-listing__crumbs .wc-block-breadcrumbs {
-	margin: 0;
-}
-
-.mizzey-listing__crumbs .woocommerce-breadcrumb {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	margin: 0;
-	color: var(--mizzey-color-neutral-muted);
-	font: var(--mizzey-type-label);
-	line-height: var(--mizzey-control-icon);
-}
-
-.mizzey-listing__crumbs .woocommerce-breadcrumb a {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-inline-size: var(--mizzey-control-target-min);
-	min-block-size: var(--mizzey-control-target-min);
-	color: var(--mizzey-color-role-link);
-	text-decoration: underline;
-	text-underline-offset: var(--mizzey-motion-distance-nudge);
-}
-
-.mizzey-listing__crumbs .woocommerce-breadcrumb a:focus-visible {
-	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
-	outline-offset: var(--mizzey-focus-offset);
-}
-
-.mizzey-listing__crumb-sep {
-	margin-inline: var(--mizzey-space-2);
-	font-weight: var(--mizzey-font-weight-regular);
-}
-
-/* ---- The banner card: Indigo 50, radius 24; the name in the h2 role, two lines at most; the image tile at the end - */
+/* ---- The banner card: the concept's ground (#F1F4FB), radius 24; the name in the h2 role, two lines at most; the image tile at the end - */
 
 .mizzey-listing__banner {
 	display: flex;
@@ -86,7 +43,7 @@
 	gap: var(--mizzey-space-3);
 	padding: var(--mizzey-space-4);
 	border-radius: var(--mizzey-radius-tile);
-	background-color: var(--mizzey-color-indigo-50);
+	background-color: var(--mizzey-color-indigo-25);
 }
 
 .mizzey-listing__intro {
@@ -150,8 +107,10 @@ a.mizzey-listing__tile:focus-visible {
 .mizzey-listing__cats ul {
 	display: flex;
 	gap: var(--mizzey-space-2);
+	/* 4 over and under the chips for their edge and shadow, which the sideways scroll would cut. */
+	margin-block: calc(var(--mizzey-space-1) * -1);
 	margin-inline: calc(var(--mizzey-layout-margin-phone) * -1);
-	padding-block: 0;
+	padding-block: var(--mizzey-space-1);
 	padding-inline: var(--mizzey-layout-margin-phone);
 	overflow-x: auto;
 	scrollbar-width: none;
@@ -294,14 +253,27 @@ a.mizzey-listing__tile:focus-visible {
 	display: none;
 }
 
-/* Without JavaScript: the sorts are links, the Sort sheet is not offered. */
-.mizzey-listing:not(.is-enhanced) .mizzey-listing__sort-links {
-	display: block;
-}
+/* Without JavaScript: the sorts are links, the Sort sheet is not offered. Only there: while the script was still on its
+   way they showed on a phone and widened the page to 603. */
+@media (scripting: none) {
+	.mizzey-listing .mizzey-listing__sort-links {
+		display: block;
+	}
 
-.mizzey-listing:not(.is-enhanced) .mizzey-listing__sort-open,
-.mizzey-listing:not(.is-enhanced) .mizzey-listing__sort {
-	display: none;
+	.mizzey-listing .mizzey-listing__toolbar .mizzey-listing__sort-open,
+	.mizzey-listing .mizzey-listing__toolbar .mizzey-listing__sort {
+		display: none;
+	}
+
+	/* And on a phone they take their own lines under the count, within the page. */
+	.mizzey-listing__toolbar,
+	.mizzey-listing__tools {
+		flex-wrap: wrap;
+	}
+
+	.mizzey-listing__tools {
+		flex-shrink: 1;
+	}
 }
 
 .mizzey-listing__sort-links ul {
@@ -454,13 +426,27 @@ a.mizzey-listing__tile:focus-visible {
 
 /* ---- The empty states: a line icon in a disc, never the ZZ ------------------------------------------------------- */
 
+/* The disc 32 under the chips on a phone (16 of it the results' own), 48 from 1024, as drawn. */
 .mizzey-listing__empty {
-	padding-block: var(--mizzey-space-5);
+	padding-block: 0 var(--mizzey-space-2);
+}
+
+.mizzey-listing__empty .mizzey-empty {
+	padding-block-start: var(--mizzey-space-4);
+}
+
+@media (min-width: 1024px) {
+	.mizzey-listing__empty .mizzey-empty {
+		padding-block-start: var(--mizzey-space-6);
+	}
 }
 
 .mizzey-listing__empty .mizzey-empty__title {
-	font: var(--mizzey-type-title);
-	font-weight: var(--mizzey-font-weight-black);
+	font: var(--mizzey-type-h3-compact);
+}
+
+.mizzey-listing__empty .mizzey-empty__text {
+	margin-block-end: var(--mizzey-space-2);
 }
 
 /* An empty category: the tinted card 24 under the banner, padding 24 16; the disc, the words and the way out 12 apart. */
@@ -479,8 +465,8 @@ a.mizzey-listing__tile:focus-visible {
 
 .mizzey-listing__empty--category .mizzey-empty__title {
 	margin: 0;
-	font: var(--mizzey-type-h3);
-	letter-spacing: var(--mizzey-type-h3-letter-spacing);
+	font: var(--mizzey-type-h3-compact);
+	letter-spacing: var(--mizzey-type-h3-compact-letter-spacing);
 }
 
 .mizzey-listing__empty--category .mizzey-empty__text {
@@ -519,8 +505,7 @@ a.mizzey-listing__tile:focus-visible {
 
 .mizzey-filters__title {
 	margin: 0;
-	font: var(--mizzey-type-title);
-	font-weight: var(--mizzey-font-weight-black);
+	font: var(--mizzey-type-h3-compact);
 }
 
 .mizzey-filters__close {
@@ -588,6 +573,14 @@ details.mizzey-filter:not([open]) {
 	display: none;
 }
 
+/* Without JavaScript every choice is shown. Only there: while the script was on its way, hundreds of brands showed and
+   the page jumped when they closed. */
+@media (scripting: none) {
+	.mizzey-filter.is-collapsed:not(.is-searching) .mizzey-filter__option.is-extra {
+		display: list-item;
+	}
+}
+
 .mizzey-listing label {
 	margin: 0;
 }
@@ -605,9 +598,11 @@ details.mizzey-filter:not([open]) {
 	color: var(--mizzey-color-role-primary);
 }
 
-.mizzey-listing:not(.is-enhanced) .mizzey-filter__search,
-.mizzey-listing:not(.is-enhanced) .mizzey-filter__more {
-	display: none;
+@media (scripting: none) {
+	.mizzey-listing .mizzey-filter__search,
+	.mizzey-listing .mizzey-filter__more {
+		display: none;
+	}
 }
 
 .mizzey-filter__search .mizzey-icon {
@@ -626,7 +621,7 @@ details.mizzey-filter:not([open]) {
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-brand-white);
 	color: var(--mizzey-color-role-text);
-	box-shadow: var(--mizzey-elevation-1);
+	box-shadow: var(--mizzey-elevation-field);
 	font: var(--mizzey-type-input);
 }
 
@@ -814,6 +809,7 @@ details.mizzey-filter:not([open]) {
 	color: var(--mizzey-color-role-on-primary);
 	font: var(--mizzey-type-badge);
 	font-family: var(--mizzey-font-family-numeric);
+	line-height: var(--mizzey-space-4);
 	white-space: nowrap;
 	transform: translateX(calc(-50% * var(--mizzey-dir)));
 	pointer-events: none;
@@ -1098,7 +1094,7 @@ details.mizzey-filter:not([open]) {
 
 	.mizzey-listing__cats ul {
 		flex-wrap: wrap;
-		margin-inline: calc(var(--mizzey-space-1) * -1) 0;
+		margin-inline: 0;
 		padding-inline: 0;
 		overflow: visible;
 	}
@@ -1127,9 +1123,11 @@ details.mizzey-filter:not([open]) {
 	}
 
 	/* Without JavaScript the column carries its own button. */
-	.mizzey-listing:not(.is-enhanced) .mizzey-filters__foot {
-		display: block;
-		padding-block: var(--mizzey-space-3);
+	@media (scripting: none) {
+		.mizzey-listing .mizzey-filters__foot {
+			display: block;
+			padding-block: var(--mizzey-space-3);
+		}
 	}
 
 	.mizzey-listing .mizzey-listing__count {

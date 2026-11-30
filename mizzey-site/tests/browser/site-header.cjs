@@ -476,6 +476,61 @@ async function overflow( browser ) {
 	}
 }
 
+/**
+ * The bar holds its controls whatever the name (NAV-01 to NAV-06, NFR-08): from 1024 to 1920, in both languages, in the
+ * three styles, for a guest, a short name and a name of forty letters in either script, with a cart of two digits, no
+ * part of the bar covers another or leaves the page, the controls keep their size, and a long name ends in an ellipsis.
+ * The search field gives way first; with room, it has its six columns.
+ */
+async function crowded( browser, engine ) {
+	const names = { guest: null, short: 'Mo', latin: 'Bartholomew Alexander Montgomery-Fitzwil', arabic: 'عبد الرحمن محمد عبد العزيز عبد المنعم السيد' };
+	for ( const lang of [ 'en', 'ar' ] ) {
+		const { context, page } = await open( browser, plan[ lang ].category, 1440, plan.customer.cookies );
+		const bad = [];
+		const given = {};
+		for ( const style of [ 'white', 'indigo', 'centred' ] ) {
+			for ( const [ who, name ] of Object.entries( names ) ) {
+				for ( const width of [ 1024, 1100, 1152, 1280, 1366, 1440, 1920 ] ) {
+					await page.setViewportSize( { width, height: 800 } );
+					const r = await page.evaluate( ( { style, name } ) => {
+						const header = document.querySelector( '.mizzey-header' );
+						header.className = header.className.replace( /mizzey-header--(white|indigo|centred)/, `mizzey-header--${ style }` );
+						const host = header.querySelector( '.mizzey-header__account' ).closest( '.mizzey-tooltip-host' );
+						window.__account = window.__account || host.innerHTML;
+						host.innerHTML = window.__account;
+						const account = host.querySelector( '.mizzey-header__account' );
+						const label = host.querySelector( '.mizzey-header__account-name' );
+						if ( name === null ) {
+							account.className = 'mizzey-button mizzey-button--icon mizzey-header__account';
+							label.remove();
+						} else {
+							label.textContent = name;
+						}
+						const count = header.querySelector( '.mizzey-header__cart .mizzey-count' );
+						count.hidden = false;
+						count.textContent = '88';
+						const parts = [ 'logo', 'search', 'language', 'help', 'account', 'wishlist', 'cart' ]
+							.map( ( part ) => [ part, header.querySelector( `.mizzey-header__${ part }` ) ] ).filter( ( [ , el ] ) => el && el.getClientRects().length )
+							.map( ( [ part, el ] ) => [ part, el.getBoundingClientRect(), el.scrollWidth > el.clientWidth + 1 && part === 'language' ] ).sort( ( a, b ) => a[ 1 ].left - b[ 1 ].left );
+						const over = parts.slice( 1 ).filter( ( p, i ) => p[ 1 ].left < parts[ i ][ 1 ].right - 0.5 ).map( ( p ) => p[ 0 ] );
+						const out = parts.filter( ( p ) => p[ 1 ].left < -0.5 || p[ 1 ].right > innerWidth + 0.5 || p[ 2 ] ).map( ( p ) => p[ 0 ] );
+						const cut = name !== null && label.scrollWidth > label.clientWidth;
+						return { over, out, search: Math.round( parts.find( ( p ) => p[ 0 ] === 'search' )[ 1 ].width ), cut, name: name === null ? 0 : label.getBoundingClientRect().width, ellipsis: name === null || getComputedStyle( label ).textOverflow === 'ellipsis' };
+					}, { style, name } );
+					const long = name !== null && name.length > 20;
+					if ( r.over.length || r.out.length || ! r.ellipsis || r.name > 88.5 || ( long && ! r.cut ) || ( ! long && name !== null && style !== 'centred' && r.cut ) ) {
+						bad.push( [ style, who, width, r ] );
+					}
+					given[ `${ style } ${ who } ${ width }` ] = r.search;
+				}
+			}
+		}
+		check( ! bad.length, `NAV-01 [${ engine } ${ lang }] nothing in the bar covers another part, whatever the name, 1024 to 1920 (${ JSON.stringify( bad.slice( 0, 4 ) ) })` );
+		check( given[ 'white guest 1440' ] === 624 && given[ 'white latin 1024' ] < given[ 'white guest 1024' ], `NAV-01 [${ engine } ${ lang }] the search has its six columns at 1440 (${ given[ 'white guest 1440' ] }) and gives way first at 1024 (${ given[ 'white guest 1024' ] }, then ${ given[ 'white latin 1024' ] })` );
+		await context.close();
+	}
+}
+
 ( async () => {
 	const found = loadPlaywright();
 	if ( ! found ) {
@@ -487,6 +542,10 @@ async function overflow( browser ) {
 			await after( browser );
 		} else if ( plan.part === 'overflow' ) {
 			await overflow( browser );
+			await crowded( browser, 'chromium' );
+			const webkit = await found.pw.webkit.launch( { headless: true } );
+			await crowded( webkit, 'webkit' );
+			await webkit.close();
 		} else {
 			await main( browser );
 		}

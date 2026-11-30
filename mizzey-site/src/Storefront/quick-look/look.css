@@ -1,0 +1,551 @@
+/* Quick Look (spec 066, slice 11; D-26, a recorded gift): the control on a card and the window, as the concept and
+   C1-Category-Desktop draw them. Fetched by open.js when a mouse or the keyboard first comes to a card, so no page
+   loads it. Every value is a token; logical properties only. What the product page draws is its own stylesheet's
+   (product/buy/style.css): here is only what the window draws otherwise. The numbers are the boards'. */
+
+:where(.mizzey-look-open, .mizzey-look *) {
+	box-sizing: border-box;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The control: over the photo's foot, 8 from the well's sides, 44 high, White, level 2, 13 on 20 Medium. The heart
+   and the pill keep the photo's top. */
+
+.mizzey-look-open {
+	position: absolute;
+	z-index: 1;
+	inset-block-end: var(--mizzey-space-2);
+	inset-inline: var(--mizzey-space-2);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--mizzey-space-2);
+	block-size: var(--mizzey-control-target-min);
+	padding: 0;
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-surface);
+	color: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-2);
+	font: var(--mizzey-type-label);
+	white-space: nowrap;
+	cursor: pointer;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out),
+		transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+.mizzey-look-open svg {
+	flex-shrink: 0;
+}
+
+.mizzey-look-open.is-shown {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.mizzey-look-open:active {
+	transform: scale(var(--mizzey-motion-scale-press-button));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
+}
+
+/* The card gives to a press on itself, not on its control; as its "+" and its heart. */
+.mizzey-card:has(.mizzey-look-open:active) {
+	scale: none !important;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The window: 920, radius 24, 32 inside, level 4. */
+
+.mizzey-overlay.mizzey-look .mizzey-look__panel {
+	inline-size: var(--mizzey-overlay-quick-look);
+	padding: 0;
+}
+
+/* Held where it opened (look.js). */
+.mizzey-look.is-held {
+	align-items: flex-start;
+}
+
+.mizzey-overlay.mizzey-look.is-held .mizzey-look__panel {
+	max-block-size: calc(100% - var(--mizzey-look-top));
+	margin-block-start: var(--mizzey-look-top);
+}
+
+.mizzey-look:focus,
+.mizzey-look:focus-visible {
+	outline: 0;
+}
+
+.mizzey-look__body {
+	min-block-size: 0;
+	padding: var(--mizzey-space-6);
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+}
+
+.mizzey-look__close {
+	position: absolute;
+	z-index: 2;
+	inset-block-start: var(--mizzey-space-2);
+	inset-inline-end: var(--mizzey-space-2);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	padding: 0;
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-surface);
+	color: var(--mizzey-color-role-primary);
+	cursor: pointer;
+	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):active {
+	transform: scale(var(--mizzey-motion-scale-press-icon));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
+}
+
+/* Loading (D9): the photo's well with the mark, the lines 16 apart, the dots and their words. */
+.mizzey-look__wait {
+	display: grid;
+	grid-template-columns: var(--mizzey-overlay-quick-look-photo) minmax(0, 1fr);
+	gap: var(--mizzey-space-6);
+	min-block-size: var(--mizzey-overlay-quick-look-photo);
+}
+
+.mizzey-look__well {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	block-size: var(--mizzey-overlay-quick-look-photo);
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-look__well .mizzey-zz {
+	inline-size: calc(var(--mizzey-control-disc) + var(--mizzey-space-1));
+	block-size: calc(var(--mizzey-control-disc) + var(--mizzey-space-1));
+}
+
+.mizzey-look__lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-4);
+	padding-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-look__line {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-3) + var(--mizzey-border-control));
+	border-radius: var(--mizzey-radius-xs);
+}
+
+.mizzey-look__line--brand {
+	--mizzey-skeleton-inline: 30%;
+}
+
+.mizzey-look__line--name {
+	--mizzey-skeleton-inline: 90%;
+	--mizzey-skeleton-block: var(--mizzey-control-icon-dense);
+}
+
+.mizzey-look__line--name-end {
+	--mizzey-skeleton-inline: 70%;
+	--mizzey-skeleton-block: var(--mizzey-control-icon-dense);
+}
+
+.mizzey-look__line--rating {
+	--mizzey-skeleton-inline: 40%;
+}
+
+.mizzey-look__line--price {
+	--mizzey-skeleton-inline: 36%;
+	--mizzey-skeleton-block: var(--mizzey-space-6);
+}
+
+.mizzey-look__line--stock {
+	--mizzey-skeleton-inline: 50%;
+}
+
+.mizzey-look__loading {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	margin: var(--mizzey-space-5) 0 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look__dots .mizzey-loader {
+	--mizzey-control-loader-dot: var(--mizzey-control-loader-dot-button);
+}
+
+/* It did not come. */
+.mizzey-look__failed {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--mizzey-space-4);
+	min-block-size: var(--mizzey-overlay-quick-look-photo);
+}
+
+.mizzey-look__failed-words {
+	margin: 0;
+	font: var(--mizzey-type-body-strong);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The product: the photos 400, 32, the column; 12 between its parts. */
+
+.mizzey-look .mizzey-look__product {
+	grid-template-columns: var(--mizzey-overlay-quick-look-photo) minmax(0, 1fr);
+	column-gap: var(--mizzey-space-6);
+	animation: mizzey-look-in var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out);
+}
+
+@keyframes mizzey-look-in {
+	from {
+		opacity: 0;
+	}
+}
+
+.mizzey-look .mizzey-gallery {
+	position: sticky;
+	inset-block-start: 0;
+}
+
+.mizzey-look .mizzey-gallery__stage {
+	block-size: var(--mizzey-overlay-quick-look-photo);
+}
+
+.mizzey-look .mizzey-gallery__slides {
+	cursor: default;
+}
+
+/* 320 of the 400. Named by its gallery too: WooCommerce's rule for every image of a store page is stronger than one
+   class. */
+.mizzey-look .mizzey-gallery .mizzey-gallery__image {
+	inline-size: auto;
+	block-size: auto;
+	max-inline-size: 80%;
+	max-block-size: 80%;
+	margin: 0;
+}
+
+.mizzey-look .mizzey-gallery .mizzey-gallery__thumb {
+	inline-size: var(--mizzey-control-product-thumb-phone);
+	block-size: var(--mizzey-control-product-thumb-phone);
+}
+
+.mizzey-look .mizzey-gallery .mizzey-gallery__thumb img {
+	inline-size: calc(100% - var(--mizzey-space-4));
+	block-size: calc(100% - var(--mizzey-space-4));
+	margin: 0;
+}
+
+.mizzey-look .is-out .mizzey-gallery__image {
+	opacity: 0.6;
+}
+
+.mizzey-look__column {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+/* The first line keeps clear of the close control, whatever stands first. */
+.mizzey-look__column > :first-child {
+	max-inline-size: calc(100% - var(--mizzey-space-4));
+}
+
+.mizzey-look .mizzey-look__name {
+	margin-block-start: var(--mizzey-space-1);
+	font: var(--mizzey-type-h3-compact);
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-look__name:first-child {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-look__rating {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	margin: var(--mizzey-space-3) 0 0;
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look :is(.mizzey-look__average, .mizzey-look__count) {
+	font-family: var(--mizzey-font-family-numeric);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-look__count {
+	color: var(--mizzey-color-role-text-muted);
+}
+
+/* The price and the struck price on one line; under it the orange pill and what is saved. */
+.mizzey-look__prices {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--mizzey-space-2);
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-look__prices[hidden] {
+	display: none;
+}
+
+.mizzey-look .mizzey-buy__prices {
+	display: contents;
+}
+
+.mizzey-look__prices::after {
+	content: "";
+	order: 1;
+	flex-basis: 100%;
+}
+
+.mizzey-look .mizzey-buy__price {
+	white-space: nowrap;
+}
+
+.mizzey-look .mizzey-buy__old {
+	font: var(--mizzey-type-label);
+	font-family: var(--mizzey-font-family-numeric);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-look .mizzey-buy__save {
+	order: 2;
+	margin-block-start: var(--mizzey-space-1);
+}
+
+.mizzey-look .mizzey-buy__saving {
+	order: 3;
+	min-block-size: var(--mizzey-control-badge);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-look .mizzey-buy__saving-amount {
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-look .mizzey-buy__stock,
+.mizzey-look__out {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-look__out {
+	display: flex;
+	gap: var(--mizzey-space-1);
+	margin-block-end: 0;
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look__out svg {
+	flex-shrink: 0;
+	block-size: var(--mizzey-control-icon-dense);
+	color: var(--mizzey-color-role-primary);
+}
+
+/* Out of stock (D9): one line says it, the price is greyed, and no sale is shown. */
+.mizzey-look .is-out :is(.mizzey-buy__stock, .mizzey-buy__old, .mizzey-buy__save, .mizzey-buy__saving) {
+	display: none;
+}
+
+.mizzey-look__features {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-1);
+	margin: var(--mizzey-space-3) 0 0;
+	padding: 0;
+	list-style: none;
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-look__features li {
+	display: flex;
+	gap: var(--mizzey-space-2);
+	margin: 0;
+}
+
+.mizzey-look__dot {
+	flex-shrink: 0;
+	inline-size: calc(var(--mizzey-space-3) / 2);
+	block-size: calc(var(--mizzey-space-3) / 2);
+	margin-block-start: var(--mizzey-space-2);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-primary);
+}
+
+/* A point is the staff's text, often a sentence or two: the window keeps two lines of it. */
+.mizzey-look__feature {
+	display: -webkit-box;
+	min-inline-size: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* Words with no Arabic in them keep their own direction on an Arabic page, as on the cards: the cut takes their end, and
+   "24 oz" reads so. Chromium sets the cut's dots past the end of a line set to the end side: the room is theirs. */
+[dir="rtl"] .mizzey-look :is(.mizzey-look__name, .mizzey-look__feature)[dir="ltr"] {
+	margin-inline-end: calc(var(--mizzey-space-3) * -1);
+	padding-inline-end: var(--mizzey-space-3);
+	text-align: end;
+}
+
+.mizzey-look .mizzey-buy__group {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-look .mizzey-buy__legend {
+	display: flex;
+	gap: var(--mizzey-space-1);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look .mizzey-buy__clear {
+	margin-block: calc((var(--mizzey-control-target-min) - var(--mizzey-control-icon-dense)) / -2);
+}
+
+.mizzey-look .mizzey-buy__option:not(.mizzey-buy__option--swatch) {
+	min-inline-size: var(--mizzey-space-9);
+}
+
+.mizzey-look .mizzey-buy__message {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-look .mizzey-buy__form .mizzey-buy__actions {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-look .mizzey-buy__form:has(> .mizzey-buy__message:not([hidden])) .mizzey-buy__actions {
+	margin-block-start: var(--mizzey-space-2);
+}
+
+.mizzey-look .mizzey-buy__stepper {
+	block-size: var(--mizzey-control-stepper-block);
+	padding: var(--mizzey-space-1);
+}
+
+.mizzey-look .mizzey-buy .mizzey-buy__add,
+.mizzey-look .mizzey-buy__form .mizzey-buy__add {
+	flex: 1;
+	inline-size: auto;
+	min-inline-size: 0;
+	block-size: var(--mizzey-control-button-regular);
+}
+
+.mizzey-look__heart {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-button-regular);
+	block-size: var(--mizzey-control-button-regular);
+	padding: 0;
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-surface);
+	color: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-1);
+	cursor: pointer;
+	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+/* Its tooltip ends inside the window, whatever its words; its point is on the heart. */
+.mizzey-look .mizzey-tooltip-host > .mizzey-tooltip {
+	inset-inline: auto calc(var(--mizzey-space-5) * -1);
+	translate: none;
+}
+
+.mizzey-look .mizzey-tooltip-host > .mizzey-tooltip::before {
+	inset-inline: auto calc(var(--mizzey-space-5) + (var(--mizzey-control-button-regular) - var(--mizzey-control-tooltip-arrow)) / 2);
+}
+
+.mizzey-look__heart[aria-pressed="true"] .mizzey-look__heart-line,
+.mizzey-look__heart:not([aria-pressed="true"]) .mizzey-look__heart-fill {
+	display: none;
+}
+
+/* The card's heart, larger: the pop and the one ring, only when it is pressed. */
+.mizzey-look__heart::after {
+	content: "";
+	position: absolute;
+	inset: var(--mizzey-space-1);
+	border-radius: var(--mizzey-radius-pill);
+	box-shadow: 0 0 0 var(--mizzey-border-indicator) var(--mizzey-color-role-primary);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.mizzey-look__heart.is-popping .mizzey-look__heart-fill {
+	animation: mizzey-card-pop var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+.mizzey-look__heart.is-popping::after {
+	animation: mizzey-card-ring var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-look__closed {
+	margin: var(--mizzey-space-3) 0 0;
+	font: var(--mizzey-type-label);
+}
+
+/* What an add says: the words and "View cart", 44 high, 12 under the buttons; nothing while there is nothing to say. */
+.mizzey-look__said:not(:empty) {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-control-target-min);
+	margin-block-start: var(--mizzey-space-3);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look__link {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-link);
+	font: var(--mizzey-type-label);
+	text-decoration: underline;
+	text-underline-offset: var(--mizzey-border-indicator);
+	white-space: nowrap;
+}
+
+.mizzey-look__said .mizzey-look__link,
+.mizzey-look__failed .mizzey-look__link {
+	align-self: center;
+}
+
+.mizzey-look__details {
+	font: var(--mizzey-type-body-strong);
+}
+
+.mizzey-look__column .mizzey-look__details {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+/* Rings for the keyboard only. */
+.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):focus-visible,
+.mizzey-look-open:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}

@@ -73,8 +73,15 @@ class TheScriptsShowOnlyTheServersWords(unittest.TestCase):
     def setUp(self) -> None:
         self.scripts = {p.name: p.read_text(encoding="utf-8") for p in BLOCK.glob("*.js")}
 
-    def test_three_scripts_the_page_view_the_photo_viewer_and_the_review_entry(self) -> None:
-        self.assertEqual({"view.js", "viewer.js", "entry.js"}, set(self.scripts))
+    def test_the_scripts_are_the_page_view_the_photo_viewer_the_review_entry_and_their_motion(self) -> None:
+        self.assertEqual({"view.js", "viewer.js", "entry.js", "score.js", "stars.js"}, set(self.scripts))
+
+    def test_the_scores_motion_changes_none_of_the_servers_words(self) -> None:
+        # What it counts is drawn in a span of its own, hidden from assistive technology.
+        js = self.scripts["score.js"]
+        self.assertEqual(["drawn.textContent ="], re.findall(r"\w+\.textContent =", js))
+        self.assertIn("drawn.setAttribute( 'aria-hidden', 'true' )", js)
+        self.assertNotIn("innerHTML", js)
 
     def test_no_sentence_of_their_own_no_import_no_build(self) -> None:
         for name, js in self.scripts.items():
@@ -82,7 +89,7 @@ class TheScriptsShowOnlyTheServersWords(unittest.TestCase):
             self.assertEqual([], re.findall(r"^\s*import ", js, re.M), name)
 
     def test_the_page_and_the_viewer_send_nothing(self) -> None:
-        for name in ("view.js", "viewer.js"):
+        for name in ("view.js", "viewer.js", "score.js", "stars.js"):
             for call in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage", "document.cookie"):
                 self.assertNotIn(call, self.scripts[name], name)
 

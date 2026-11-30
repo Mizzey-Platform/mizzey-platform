@@ -41,6 +41,7 @@
 	inline-size: 100%;
 	block-size: 100%;
 	object-fit: cover;
+	object-position: var(--mizzey-photo-focus, 50% 50%);
 }
 
 .mizzey-offer__body {
@@ -60,13 +61,9 @@
 	overflow-wrap: anywhere;
 }
 
-.mizzey-offer__tag {
-	letter-spacing: var(--mizzey-type-caption-letter-spacing);
-}
-
-.mizzey-offer__tag:lang(ar) {
-	font-size: var(--mizzey-type-arabic-label-font-size);
-	line-height: calc(var(--mizzey-space-4) + var(--mizzey-space-1) / 2);
+.mizzey-offer .mizzey-offer__tag {
+	font: var(--mizzey-type-label);
+	letter-spacing: var(--mizzey-type-label-letter-spacing);
 }
 
 /* On a phone the banner's heading carries no tracking (C1-Home-Phone); from 1024 wide it keeps the heading's -0.02em

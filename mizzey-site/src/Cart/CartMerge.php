@@ -26,10 +26,11 @@ defined('ABSPATH') || exit;
  *   in (the account page, registration, a sign-in link, a social sign-in plugin); a sign-in with no guest session
  *   (another device) restores the account's cart as WooCommerce does and adds nothing;
  * - it runs before WooCommerce's own merge (`woocommerce_load_cart_from_session`), combines quantities of the same
- *   line, keeps every other line of both carts, and caps them at what can be bought: one for an item sold one at a
- *   time, and the stock the stock source confirms, shared by every line of one stock item (an unanswered question caps
- *   nothing here; the cart check then says so, CartStock). WooCommerce's own stock field is not a limit (D-19). Prices
- *   are WooCommerce's own: each line is priced from its product as the cart loads;
+ *   line (CartLines: the same item, whatever path and language added it), keeps every other line of both carts, and
+ *   caps them at what can be bought: one for an item sold one at a time, and the stock the stock source confirms,
+ *   shared by every line of one stock item (an unanswered question caps nothing here; the cart check then says so,
+ *   CartStock). WooCommerce's own stock field is not a limit (D-19). Prices are WooCommerce's own: each line is priced
+ *   from its product as the cart loads;
  * - it clears WooCommerce's merge mark, saves the result as the account's cart and says when a quantity was lowered.
  *
  * Every sign-in still marks the saved cart for WooCommerce's own restore (`set_logged_in_cookie`), as `wp_login` would.
@@ -107,8 +108,8 @@ final class CartMerge
      */
     public static function combine(array $saved, array $guest, StockGateway $gateway): array
     {
-        $cart = $saved;
-        foreach ($guest as $key => $line) {
+        $cart = CartLines::combine($saved);
+        foreach (CartLines::combine($guest) as $key => $line) {
             if (isset($cart[$key])) {
                 $cart[$key]['quantity'] = (int) $cart[$key]['quantity'] + (int) ($line['quantity'] ?? 0);
             } else {

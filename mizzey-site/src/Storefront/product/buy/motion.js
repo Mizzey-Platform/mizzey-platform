@@ -1,14 +1,19 @@
 /**
  * Motion after a press on the product page (spec 066, slice 9), loaded by view.js on the first press (the page's script
- * budget, D-21): the photo's thumbnail flying to the header's cart after an add, and the share popover's place.
+ * budget, D-21): the photo's thumbnail flying to the header's cart after an add, the share popover's place, and the
+ * page's toasts (mizzey-theme/toast).
  */
+const toasts = import( 'mizzey-theme/toast' ).catch( () => null );
+
+export const toast = ( kind, text, undo ) => toasts.then( ( m ) => m && m.show( 'buy', kind, text, undo ) );
+
 const q = ( root, sel ) => root.querySelector( sel );
 
 /** After the answer, on a desktop: the photo's thumbnail flies to the header's cart (C1-Product-Desktop). */
 export function fly( root ) {
 	const img = q( root, '.mizzey-gallery__slide.is-current img' );
 	const cart = document.querySelector( '.mizzey-header__cart' );
-	if ( ! img || ! cart || window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches || ! img.animate ) {
+	if ( ! img || ! cart || ! img.getClientRects().length || window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches || ! img.animate ) {
 		return;
 	}
 	const from = img.getBoundingClientRect();
@@ -17,7 +22,8 @@ export function fly( root ) {
 	ghost.removeAttribute( 'srcset' );
 	ghost.className = 'mizzey-buy-fly';
 	ghost.alt = '';
-	document.body.appendChild( ghost );
+	// Over an open window (Quick Look), it must be in it.
+	( root.closest( 'dialog[open]' ) || document.body ).appendChild( ghost );
 	const size = ghost.getBoundingClientRect();
 	const at = ( x, y ) => `translate(${ x - size.width / 2 }px, ${ y - size.height / 2 }px)`;
 	const css = getComputedStyle( ghost );

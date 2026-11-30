@@ -29,7 +29,7 @@ msgstr ""
 msgid "Collections"
 msgstr ""
 
-#: mizzey-site/src/Catalogue/Collections.php:90
+#: src/Blocks/library.js mizzey-site/src/Catalogue/Collections.php:90
 msgid "Collection"
 msgstr ""
 
@@ -573,6 +573,7 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
+#: mizzey-site/src/Storefront/Promotions.php
 #: mizzey-theme/inc/components.php:606
 msgid "Pages"
 msgstr ""
@@ -1090,10 +1091,14 @@ msgstr ""
 msgid "Messages in %s"
 msgstr ""
 
+#: mizzey-site/src/Storefront/PromotionList.php
+#: mizzey-site/src/Storefront/ProductOrderBox.php
 #: assets/js/site-parts-editor.js
 msgid "Move down"
 msgstr ""
 
+#: mizzey-site/src/Storefront/PromotionList.php
+#: mizzey-site/src/Storefront/ProductOrderBox.php
 #: assets/js/site-parts-editor.js
 msgid "Move up"
 msgstr ""
@@ -1218,7 +1223,7 @@ msgstr ""
 
 #: src/Blocks/brand-highlights/block.json
 msgctxt "block description"
-msgid "The brands marked to show on the home page, as chips, with a link to all brands."
+msgid "The brands marked to show on the home page, as tiles with their names or their logos, with a link to all brands."
 msgstr ""
 
 #: src/Blocks/category-shortcuts/block.json
@@ -1241,6 +1246,7 @@ msgctxt "block keyword"
 msgid "account"
 msgstr ""
 
+#: mizzey-site/src/Storefront/promo-banners/block.json
 #: src/Blocks/hero/block.json src/Blocks/offer-banner/block.json
 msgctxt "block keyword"
 msgid "banner"
@@ -1291,6 +1297,7 @@ msgctxt "block keyword"
 msgid "newsletter"
 msgstr ""
 
+#: mizzey-site/src/Storefront/promo-banners/block.json
 #: src/Blocks/offer-banner/block.json
 msgctxt "block keyword"
 msgid "offer"
@@ -1306,6 +1313,7 @@ msgctxt "block keyword"
 msgid "products"
 msgstr ""
 
+#: mizzey-site/src/Storefront/promo-banners/block.json
 #: src/Blocks/offer-banner/block.json
 msgctxt "block keyword"
 msgid "promotion"
@@ -1516,7 +1524,7 @@ msgstr ""
 msgid "Banner text"
 msgstr ""
 
-#: src/Blocks/offer-banner/edit.js
+#: src/Storefront/promo-banners/edit.js src/Blocks/offer-banner/edit.js
 msgid "Banner"
 msgstr ""
 
@@ -1790,7 +1798,7 @@ msgid "The categories marked \"Show on the home page\" appear here, in their pos
 msgstr ""
 
 #: src/Blocks/featured-collections/edit.js
-msgid "The collections marked \"Show on the home page\" appear here, in their position, up to four."
+msgid "The collections marked \"Show on the home page\" appear here, in their position."
 msgstr ""
 
 #: src/Blocks/hero/edit.js
@@ -2018,10 +2026,12 @@ msgstr ""
 msgid "Sort:"
 msgstr ""
 
+#: mizzey-site/src/Storefront/ProductOrderBox.php
 #: mizzey-theme/inc/listing.php:515
 msgid "Previous"
 msgstr ""
 
+#: mizzey-site/src/Storefront/ProductOrderBox.php
 #: mizzey-theme/inc/listing.php:530
 msgid "Next"
 msgstr ""
@@ -2063,7 +2073,11 @@ msgid "You are on the list"
 msgstr ""
 
 #: mizzey-site/src/Blocks/Banners.php
-msgid "We sent a short welcome note to %s. You can leave any time from the link in every email."
+msgid "A short welcome note is on its way to %s. You can leave any time from the link in every email."
+msgstr ""
+
+#: mizzey-site/src/Blocks/Banners.php
+msgid "We saved %s. You can leave any time from the link in every email."
 msgstr ""
 
 #: mizzey-site/src/Signups/SignupService.php
@@ -2567,6 +2581,11 @@ msgstr ""
 msgid "You have free delivery"
 msgstr ""
 
+#. The mark at the end of the mini cart's free-delivery track.
+#: mizzey-theme/inc/mini-cart.php
+msgid "Free"
+msgstr ""
+
 #: mizzey-theme/inc/mini-cart.php
 msgid "Free delivery reached"
 msgstr ""
@@ -2790,7 +2809,7 @@ msgstr ""
 msgid "(optional, up to %d)"
 msgstr ""
 
-#: mizzey-site/src/Storefront/ProductDetails.php
+#: assets/product-order.js mizzey-site/src/Storefront/ProductDetails.php
 msgid "Add"
 msgstr ""
 
@@ -2920,4 +2939,1647 @@ msgstr ""
 
 #: mizzey-theme/inc/term-pages.php
 msgid "They sell out often."
+msgstr ""
+
+#: mizzey-site/src/Blocks/TermSections.php
+msgid "Previous collections"
+msgstr ""
+
+#: mizzey-site/src/Blocks/TermSections.php
+msgid "Next collections"
+msgstr ""
+
+#: mizzey-site/src/Blocks/TermSections.php
+msgid "Previous brands"
+msgstr ""
+
+#: mizzey-site/src/Blocks/TermSections.php
+msgid "Next brands"
+msgstr ""
+
+#: src/Blocks/brand-highlights/edit.js
+msgid "Show"
+msgstr ""
+
+#: src/Blocks/brand-highlights/edit.js
+msgid "Names"
+msgstr ""
+
+#: src/Blocks/brand-highlights/edit.js
+msgid "Logos"
+msgstr ""
+
+#: src/Blocks/brand-highlights/edit.js
+msgid "Logos: a brand with a picture shows it, a brand without one shows its name. The picture is set on each brand."
+msgstr ""
+
+#: src/Blocks/featured-collections/edit.js
+msgid "How many collections"
+msgstr ""
+
+#: src/Blocks/featured-collections/edit.js
+msgid "More than four slide in one row."
+msgstr ""
+
+#: src/Blocks/hero/edit.js
+#, php-format
+msgid "Slide %d picture focus"
+msgstr ""
+
+#: src/Blocks/offer-banner/edit.js
+msgid "Banner picture focus"
+msgstr ""
+
+#: src/Blocks/library.js
+msgid "The part of the picture that stays in view on every screen."
+msgstr ""
+
+#: src/Blocks/brand-highlights/block.json
+msgctxt "block description"
+msgid "The brands marked to show on the home page, as chips, with a link to all brands."
+msgstr ""
+
+#: src/Blocks/featured-collections/edit.js
+msgid "The collections marked \"Show on the home page\" appear here, in their position, up to four."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid " · %s"
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+#, php-format
+msgid "Get it by %s"
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+#, php-format
+msgid "Get it between %1$s and %2$s"
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+msgid "A range: \"Get it between Mon 30 Nov and Thu 3 Dec\""
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+msgid "One date, the latest: \"Get it by Thu 3 Dec\""
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Fast delivery across Egypt."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid "Free delivery on orders over %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Delivery estimate shown at checkout"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Easy returns."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid "Clear %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Clear"
+msgstr ""
+
+# Spec 066, slice 8: search (K-4).
+#: search.php:62
+msgid "Search results"
+msgstr ""
+
+#: search.php:65
+msgid "The search results page: the query, filters, sort, products and paging."
+msgstr ""
+
+#: search.php:108 search.php:113
+msgid "Finding suggestions"
+msgstr ""
+
+#: search.php:111
+msgid "Suggestions"
+msgstr ""
+
+#. translators: %s: what the visitor typed in the search field.
+#: search.php:115
+#, php-format
+msgid "No suggestions for “%s”"
+msgstr ""
+
+#: search.php:116
+msgid "Press Enter to search anyway, or try one of these."
+msgstr ""
+
+#: search.php:117
+msgid "Tap Search on the keyboard to look anyway, or try one of these."
+msgstr ""
+
+#: search.php:118
+msgid "Clear search"
+msgstr ""
+
+#: search.php:119
+msgid "Cancel"
+msgstr ""
+
+#. translators: %d: how many suggestions the panel shows.
+#: search.php:122
+#, php-format
+msgid "Suggestions shown: %d"
+msgstr ""
+
+#: search.php:123
+msgid "Suggestions are not available right now. Press Enter to search."
+msgstr ""
+
+#. translators: %s: the words a visitor searched for, between quotation marks.
+#: search.php:132
+#, php-format
+msgid "“%s”"
+msgstr ""
+
+#. translators: %s: the search, between quotation marks.
+#: search.php:167
+#, php-format
+msgid "Results for %s"
+msgstr ""
+
+#. translators: 1: the forms of a search the staff's list adds, separated by commas, 2: the last of them.
+#: search.php:196
+#, php-format
+msgid "%1$s and %2$s"
+msgstr ""
+
+#. translators: %s: the forms of the search the staff's list added, for example "cream and كريم".
+#: search.php:200
+#, php-format
+msgid "Including results for %s."
+msgstr ""
+
+#: search.php:202
+msgid "Mizzey reads Franco-Arabic and Arabic as well as English."
+msgstr ""
+
+#. translators: %s: the search, between quotation marks.
+#: search.php:212
+#, php-format
+msgid "No results for %s"
+msgstr ""
+
+#: search.php:214
+msgid "Check the spelling, try fewer or more general words, or start from a category."
+msgstr ""
+
+#: search.php:215
+msgid "Check the spelling or try fewer words."
+msgstr ""
+
+#: search.php:230
+msgid "Top categories"
+msgstr ""
+
+#: mizzey-theme/inc/search.php
+msgid "Close searches"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "Product order"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "Put the products you want first in your order: drag them, or use the buttons. After them come the featured products (the star in the products list), then the rest, the newest first. A product added later joins after the ones you placed."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "The order applies in both languages, and when the shopper has not chosen another sort. Press Update to save it."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "Your order"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "No product placed yet. Add products from the list below."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "All products here"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "Find a product by name"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+#, php-format
+msgid "Move %s to the top"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "To top"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+#, php-format
+msgid "Move %s up"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+#, php-format
+msgid "Move %s down"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+#, php-format
+msgid "Take %s out of your order"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "Take out"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductOrderBox.php
+msgid "Featured"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+#: src/Storefront/promo-banners/edit.js
+msgid "Promotional banners"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Promotional banner"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Add promotional banner"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Edit promotional banner"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Schedule and places"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "The dates, the places and the order are set on the main-language banner and serve this one too."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Open the main-language banner"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Now:"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Shown from"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Shown until"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Cairo time. Leave either empty for no limit."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Where it is shown"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Every page"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "The home page"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "The shop"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Product categories"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "Choose by name"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Promotions.php
+msgid "History of the dates, places and words"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "State"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Shown (Cairo time)"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Where"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Order"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "No place chosen"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Not published"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Always"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+#, php-format
+msgid "From %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+#, php-format
+msgid "Until %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Scheduled"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Live"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Ended"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PromotionList.php
+msgid "Off"
+msgstr ""
+
+#: mizzey-site/src/Catalogue/AttributeFilter.php
+msgid "Shoppers can filter categories, collections, brands and search results by it. Turn it off for an attribute that should not be in the filters."
+msgstr ""
+
+#: mizzey-site/src/Catalogue/AttributeFilter.php
+msgid "Show as a filter"
+msgstr ""
+
+#: assets/product-order.js
+msgid "In your order"
+msgstr ""
+
+#: assets/product-order.js
+#, php-format
+msgid "%1$s is now %2$d of %3$d."
+msgstr ""
+
+#: assets/product-order.js
+#, php-format
+msgid "%s is out of your order."
+msgstr ""
+
+#: assets/product-order.js
+#, php-format
+msgid "Page %1$d of %2$d, %3$d products"
+msgstr ""
+
+#: assets/product-order.js
+msgid "The products could not be read. Reload the page and try again."
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "The banners set for this page"
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "What to show"
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "A banner shows only within its dates, which are set on the banner."
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "This banner is not live now, so visitors do not see it."
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "The live banners set for this page are shown here."
+msgstr ""
+
+#: mizzey-site/src/Storefront/promo-banners/block.json
+msgctxt "block title"
+msgid "Promotional banners"
+msgstr ""
+
+#: mizzey-site/src/Storefront/promo-banners/block.json
+msgctxt "block description"
+msgid "The promotional banners of this page, or one banner you choose, within their dates."
+msgstr ""
+
+#: src/Blocks/library.js
+msgid "Featured products"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupScreen.php
+msgid "Welcome email"
+msgstr ""
+
+#. translators: %s: the date and time the welcome email was sent.
+#: mizzey-site/src/Signups/SignupScreen.php
+#, php-format
+msgid "Sent %s"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupScreen.php
+msgid "No longer sent (left)"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupScreen.php
+msgid "Switched off"
+msgstr ""
+
+#. translators: %s: the date and time of the next try.
+#: mizzey-site/src/Signups/SignupScreen.php
+#, php-format
+msgid "Will be tried again at %s"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupScreen.php
+msgid "Waiting"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupScreen.php
+msgid "Not sent"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Home page sign-up"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Where it signed up"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Left the list"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Yes"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Version of the words agreed to"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Agreed"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "Welcome email sent"
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupPrivacy.php
+msgid "The welcome email of this sign-up is being sent just now. Please run the erasure again in a minute."
+msgstr ""
+
+#: mizzey-site/src/Signups/SignupData.php
+msgid "The sign-up list is not exported."
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermAccess.php
+msgid "The pictures, the home page settings, the search engine settings and the product order are set by the store managers. Your role can edit the name, the address and the description."
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Banner picture"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Collection picture"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "A picture set on the English term shows in both languages. A picture set on the Arabic term shows on the Arabic page only, with its own alternative text. Write the alternative text in the media library."
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Choose a picture"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Replace the picture"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Remove the picture"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Address or id of the picture in the media library"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+#, php-format
+msgid "%1$s: \"%2$s\" is not a picture in the media library, so the saved picture is kept."
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+#, php-format
+msgid "%1$s: \"%2$s\" is not a picture in the media library, so no picture was set."
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+#, php-format
+msgid "%s: the field was empty, so the saved picture is kept. Use Remove the picture to take it away."
+msgstr ""
+
+#: mizzey-site/src/Storefront/SiteLogo.php
+msgid "The logo is a picture from the media library."
+msgstr ""
+
+#: mizzey-site/src/Storefront/HomeSections.php
+msgid "Home page"
+msgstr ""
+
+#: mizzey-site/src/Storefront/HomeSections.php
+#, php-format
+msgid "Shown, %d"
+msgstr ""
+
+#: mizzey-site/src/Storefront/HomeSections.php
+msgid "Ticked, not shown"
+msgstr ""
+
+#: mizzey-site/src/Storefront/HomeSections.php
+#, php-format
+msgid "The home page shows %1$d categories: %2$s."
+msgstr ""
+
+#: mizzey-site/src/Storefront/HomeSections.php
+#, php-format
+msgid "Ticked but not shown: %s. Change \"Position on the home page\" to choose which show first."
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "label"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "heading"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "title"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "line"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "button words"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "button address"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "picture description"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "link address"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "link words"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "text"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "tag"
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "This page is built from sections. Open each language in the page editor."
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "The sections of this page were not changed: a page built from sections is edited in the page editor, in each language."
+msgstr ""
+
+#: mizzey-site/src/I18n/SectionPages.php
+msgid "Open the page"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Header, strip and footer"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Store settings"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Header menu"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Header"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the page Help leads to"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "words"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "Strip, message %d"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the message"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "Footer, column %d"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Footer, customer care"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the legal line"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "the menu: \"%s\" has no version in this language, so the links do not show"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the words of a link"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "the address of the link \"%s\""
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "the link \"%s\" leads to the page in the other language"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "the link \"%s\""
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the page: it is not published"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the page"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the section"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+#, php-format
+msgid "number %1$d: %2$s"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the name and everything on its page"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the description"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the banner picture's alternative text"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the collection picture's alternative text"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the banner"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the banner: it is not published"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "what the banner says"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Store contact"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "Product page"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the WhatsApp greeting"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the returns summary"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the authenticity statement"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the return policy page"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the authenticity page"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the delivery estimate"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "Languages check"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "Arabic"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "English"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "What one language has and the other does not. Words left empty in both are not listed. Products and ordinary pages are in WPML."
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "Nothing is missing: English and Arabic are complete."
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "Missing in"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "What"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "Edit"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+msgid "Open the languages check"
+msgstr ""
+
+#: mizzey-theme/assets/js/header-editor.js
+msgid "Site logo"
+msgstr ""
+
+#: mizzey-theme/assets/js/header-editor.js
+msgid "The White header, the White footer and the phone menu, in both languages. With none, the name of the store shows."
+msgstr ""
+
+#: mizzey-theme/assets/js/header-editor.js
+msgid "Replace the site logo"
+msgstr ""
+
+#: mizzey-theme/assets/js/header-editor.js
+msgid "Choose the site logo"
+msgstr ""
+
+#: mizzey-theme/assets/js/header-editor.js
+msgid "Remove the site logo"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+#, php-format
+msgid "%s thing is missing."
+msgid_plural "%s things are missing."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/I18n/LanguagesCheckScreen.php
+#, php-format
+msgid "%s thing here is missing in English or in Arabic."
+msgid_plural "%s things here are missing in English or in Arabic."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Not saved: the list was changed in another window after you opened it. This is the list as it is now. Use your browser's Back button to copy your changes."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Write the correct form first in each language: it is the one suggested to shoppers."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Groups"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Find a group"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Groups found: %d"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "The list, one group per line"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Some lines need a look:"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Line %1$d has one form only (%2$s), so it does nothing. Add another form, or delete the line."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Line %1$d: \"%2$s\" is already in line %3$d. A form belongs in one group."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "And more: %d."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Added to the list: %s"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Ignored, and not shown again: %s"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "No longer suggested, so nothing was changed: %s"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Suggested additions"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Nothing to suggest now. The store looks once a day for searched words that found nothing and are close to a word it knows."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Searched words that found nothing and are close to a word the store knows. Nothing is added until you press Add. Save your changes to the list first."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Searched word"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Close to"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Your answer"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "the group of \"%s\""
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Add %1$s to %2$s"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Ignore %s"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Ignore"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Search synonyms"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Save synonyms"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "One group per line: every way a shopper may write one thing, separated by commas, in English, Arabic and Franco-Arabic, misspellings included. A search for any of them finds what the others find. Example: lipstick, lip stick, روج, احمر شفاه, ahmar shafayef"
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "Searches already treat the forms of alef, taa marbuta and alef maqsura as the same, and ignore short vowels, so they need not be listed. Only what is listed here is corrected: there is no automatic typo correction."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+msgid "You are not allowed to change the search synonyms."
+msgstr ""
+
+#: mizzey-site/src/Search/Synonyms.php
+#, php-format
+msgid "Saved: %d group."
+msgid_plural "Saved: %d groups."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: the most that can be ordered, under the quantity at its limit.
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid "Maximum %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "Poor"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "Fair"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "Good"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "Very good"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "Excellent"
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "These collections have products now."
+msgstr ""
+
+#: mizzey-theme/inc/term-pages.php
+msgid "Please look again later."
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+#, php-format
+msgid "Estimated delivery by %s"
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+#, php-format
+msgid "Estimated delivery: %1$s to %2$s"
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+msgid "A range: \"Estimated delivery: Mon 30 Nov to Thu 3 Dec\""
+msgstr ""
+
+#: mizzey-site/src/Shipping/DeliveryDates.php
+msgid "One date, the latest: \"Estimated delivery by Thu 3 Dec\""
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Delivery across Egypt."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Delivery options are shown at checkout."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Store words"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "You are not allowed to change the store words."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Nothing was changed."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Some words were not saved. The reason is under each."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Save the words"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Search in either language"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Where it shows"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Everywhere"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Only what was changed"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "The codes: %s"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "Also in: %s"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For one"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For any other number"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For none"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For two"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For 3 to 10"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For 11 to 99"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "For 100 and more"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "Your words in %1$s for: %2$s"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "A removed account"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "Back to the shipped words: %1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "Changed by %1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Back to the shipped words"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Pages of sentences"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Header and menu"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Cookies"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Emails"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Sign-up"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Product cards"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Lists and search"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Cart drawer and notices"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Account and checkout"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Invoices and packing slips"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsList.php
+msgid "Other places"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+#, php-format
+msgid "Use at most %d characters."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+#, php-format
+msgid "Remove the codes such as %s: these words have none, so nothing would fill them."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+#, php-format
+msgid "Keep these codes exactly as they are: %s. The store puts a number, a name or a date in their place."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+msgid "Write a percent sign as %% in these words."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+msgid "Write one percent sign, not two, in these words."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+msgid "Use plain words: tags such as <b> are not allowed here."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/WordsRules.php
+msgid "Use plain words: codes such as &amp; are not allowed here. Type the sign itself."
+msgstr ""
+
+#: mizzey-site/src/Emails/LanguageWords.php
+msgid "Subject (English)"
+msgstr ""
+
+#: mizzey-site/src/Emails/LanguageWords.php
+msgid "Heading (English)"
+msgstr ""
+
+#: mizzey-site/src/Emails/LanguageWords.php
+msgid "Subject (Arabic)"
+msgstr ""
+
+#: mizzey-site/src/Emails/LanguageWords.php
+msgid "Heading (Arabic)"
+msgstr ""
+
+#: mizzey-site/src/Emails/LanguageWords.php
+msgid "For the customers who read the shop in Arabic. Empty: the shipped Arabic words."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutOnce.php
+msgid "Your order is already being placed."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "%s change saved."
+msgid_plural "%s changes saved."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "%s sentence"
+msgid_plural "%s sentences"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Change the shop's own sentences here, in each language: an empty box means the shipped words. Pages, products, menus and settings are changed where they are written, and translated in WPML, as is all that other plugins say."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "WPML String Translation"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Those still counted here have codes or tags Store words refuses: correct them in WPML, then press again."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Leave these to Store words"
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "%s sentence written in WPML was kept as your words."
+msgid_plural "%s sentences written in WPML were kept as your words."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+#, php-format
+msgid "WPML String Translation also holds %s of these sentences."
+msgid_plural "WPML String Translation also holds %s of these sentences."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/not-found.php
+msgid "Page not found"
+msgstr ""
+
+#: mizzey-theme/inc/not-found.php
+msgid "The page an address with nothing behind it answers: the search, the way home and the top categories."
+msgstr ""
+
+#: mizzey-theme/inc/not-found.php
+msgid "This address isn’t on our route"
+msgstr ""
+
+#: mizzey-theme/inc/not-found.php
+msgid "The link may be old, or the page has moved. Search for what you need, or start again from the home page."
+msgstr ""
+
+#: mizzey-theme/inc/page-title.php
+msgid "Page title and breadcrumb"
+msgstr ""
+
+#: mizzey-theme/inc/page-title.php
+msgid "The page’s title, with the way back above it."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Listing.php
+msgid "All products"
+msgstr ""
+
+#: mizzey-theme/inc/listing.php
+msgid "New products land here soon."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Something went wrong on our side"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Your cart is safe. Please try again in a moment."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Try again"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Still stuck?"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Privacy policy"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Terms & conditions"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Shipping policy"
+msgstr ""
+
+#. translators: %d: the year.
+#: mizzey-site/src/Storefront/ErrorPage.php
+#, php-format
+msgid "© %d Mizzey. Mizzey is a registered trademark."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ErrorPage.php
+msgid "Mizzey home"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Quick look"
+msgstr ""
+
+#. translators: %s: the product's name. The name of the control on a product's card, read aloud.
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+#, php-format
+msgid "Quick look: %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Loading the product"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "This product could not be loaded."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "View full details"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Out of stock. Add it to your wishlist to find it again."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Added to your cart."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductCard.php
+msgid "This product cannot be bought online right now."
+msgstr ""
+
+#: src/Blocks/library.js
+msgid "Optional. Left empty, it leads where these products come from: the category, the collection, or the shop filtered or sorted the same way."
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "The banner set for this page"
+msgstr ""
+
+#: src/Storefront/promo-banners/edit.js
+msgid "The live banner set for this page is shown here. Of several, the first in your order."
+msgstr ""
+
+#: mizzey-site/src/Storefront/promo-banners/block.json
+msgctxt "block description"
+msgid "The promotional banner of this page, or one banner you choose, within its dates."
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "A picture set on the English term shows in both languages; a picture set on the Arabic term shows on the Arabic page only. Write each alternative text in the language of this term: it is what a person who cannot see the picture is told. Left empty, the one in the media library is used."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Every sentence of the shop, in English and in Arabic. Write your own words under the shipped ones; they show everywhere the sentence is used, in that language only. An empty box means the shipped words."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "Your words here win over a translation made in WPML String Translation. Words of pages, products, sections, menus and settings are changed where they are written."
+msgstr ""
+
+#: mizzey-site/src/StoreWords/StoreWordsScreen.php
+msgid "In WPML String Translation:"
+msgstr ""
+
+#. translators: %s: the name of a brand. The words of the link on the brand's picture, for people who cannot see it.
+#: mizzey-theme/inc/term-pages.php
+#, php-format
+msgid "More from %s"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the title"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the line"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the button words"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the button address"
+msgstr ""
+
+#: mizzey-site/src/I18n/LanguagesCheck.php
+msgid "the picture's alternative text"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Banner picture, alternative text"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Collection picture, alternative text"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Logo, alternative text"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Category picture, alternative text"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Promotional strip"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Choose the banner picture"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Optional. It fades in at the end of the strip, beside the words."
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Banner picture description"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "For people who cannot see the picture. Leave empty when it only decorates."
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "The button shows when it has both its words and its link."
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Banner title"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Wellness week: up to 25% off"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "Banner line"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "On vitamins and home care, until Friday"
+msgstr ""
+
+#: src/Storefront/promo-strip/edit.js
+msgid "See the offers"
+msgstr ""
+
+#: mizzey-site/src/Storefront/promo-strip/block.json
+msgctxt "block title"
+msgid "Promotional strip"
+msgstr ""
+
+#: mizzey-site/src/Storefront/promo-strip/block.json
+msgctxt "block description"
+msgid "A promotional banner: a picture, a title, a line and one button."
+msgstr ""
+
+#: mizzey-site/src/Storefront/promo-strip/block.json
+msgctxt "block keyword"
+msgid "strip"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "Preview"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "Preview the store contact"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "You cannot preview this. Reload the screen and try again."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "There is no preview yet"
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "Nothing was saved. Correct it in the other tab and press Preview again."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "This preview has ended. Open the screen again and press Preview."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "Only you see this, for one hour. Nothing is saved."
+msgstr ""
+
+#: mizzey-site/mizzey-site.php
+msgid "The error page has the logo of the store."
+msgstr ""
+
+#: mizzey-site/mizzey-site.php
+msgid "The store has no logo the error page can use: its name stands there."
+msgstr ""
+
+#: mizzey-site/src/Storefront/Preview.php
+msgid "Back to editing"
+msgstr ""
+
+#. translators: 1: what was typed, 2: the time that stays, for example 14:00.
+#: mizzey-site/src/Shipping/DeliveryDates.php
+#, php-format
+msgid "Order cut-off time: \"%1$s\" is not a time, so %2$s is kept. Write it as 14:00."
+msgstr ""
+
+#. translators: %s: what was typed.
+#: mizzey-site/src/Seo/SeoFields.php
+#, php-format
+msgid "Canonical address: \"%s\" is not a web address, so nothing is changed. Write a whole address, with https://."
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "Default product sorting"
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "The order of the shop, category, brand and collection pages before the shopper sorts them."
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "Your product order, then featured products, then the newest"
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "Best selling first"
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "Newest first"
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "Lowest price first"
+msgstr ""
+
+#: mizzey-site/src/Storefront/DefaultSorting.php
+msgid "Highest price first"
+msgstr ""
+
+#. translators: %s: the line that was typed.
+#: mizzey-site/src/Shipping/DeliveryDates.php
+#, php-format
+msgid "Holidays: the line \"%s\" is not a date, so it is left out. Write one date a line, as 2026-12-25."
+msgstr ""
+
+#. translators: %s: what was typed.
+#: mizzey-site/src/Catalogue/ProductFields.php
+#, php-format
+msgid "Video address: \"%s\" is not a web address, so nothing is changed. Write a whole address, with https://."
+msgstr ""
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Nothing is saved yet. Press the heart on a product to keep it here."
 msgstr ""

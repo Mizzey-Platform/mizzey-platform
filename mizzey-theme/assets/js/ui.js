@@ -101,6 +101,21 @@ document.addEventListener( 'keydown', () => {
 	byPointer = false;
 }, true );
 
+/* The phone's feel (haptics.js, touch only) and the steppers' (stepper.js, on a page that has one), once the page has
+   loaded, with the toasts of a page that adds to the cart: none is in the page's script budget (D-21). */
+function loadFeel() {
+	if ( window.matchMedia( '(any-pointer: coarse)' ).matches || navigator.maxTouchPoints > 0 ) {
+		import( 'mizzey-theme/haptics' ).catch( () => {} );
+		// There before the first sheet opens: the browser's Back must close it.
+		loadMotion().catch( () => {} );
+	}
+	if ( document.querySelector( '.mizzey-buy__stepper, .wp-block-woocommerce-cart' ) ) {
+		import( 'mizzey-theme/stepper' ).catch( () => {} );
+		// A refusal is said at once, whatever the network.
+		import( 'mizzey-theme/toast' ).catch( () => {} );
+	}
+}
+
 const openers = new WeakMap();
 
 // The mousedown sent after a touch (which already acted) does not move focus in an overlay.
@@ -121,7 +136,16 @@ const quietFocus = ( el ) => el.focus( { preventScroll: true, focusVisible: fals
 
 new MutationObserver( ( records ) => {
 	for ( const { target: dialog } of records ) {
-		if ( ! ( dialog instanceof HTMLDialogElement ) || ! dialog.classList.contains( 'mizzey-overlay' ) ) {
+		if ( ! ( dialog instanceof HTMLDialogElement ) ) {
+			continue;
+		}
+		// The browser's Back closes it, on a phone (overlay-motion.js).
+		if ( dialog.open ) {
+			loadMotion().then( ( m ) => m.shown( dialog ) );
+		} else if ( motion ) {
+			motion.hidden( dialog );
+		}
+		if ( ! dialog.classList.contains( 'mizzey-overlay' ) ) {
 			continue;
 		}
 		if ( dialog.open ) {
@@ -364,6 +388,11 @@ store( 'mizzey/ui', {
 		ready() {
 			document.documentElement.setAttribute( 'data-mizzey-ready', '' );
 			document.dispatchEvent( new Event( 'mizzey:ready' ) );
+			if ( 'complete' === document.readyState ) {
+				setTimeout( loadFeel );
+			} else {
+				addEventListener( 'load', () => setTimeout( loadFeel ), { once: true } );
+			}
 		},
 	},
 } );

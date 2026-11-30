@@ -11,8 +11,8 @@
  * remove; the free-delivery line from what specs/018 puts on the Store API cart (`extensions.mizzey.free_shipping`,
  * CART-07), in the board's two forms only ("Add EGP 530 more for free delivery" and "You have free delivery"); the
  * subtotal; the cart and checkout buttons. Every word and price format is the board's. While the cart loads it shows the loading rows; an empty
- * cart shows the line icon in a disc. A quantity change or a removal shows the i-dot loader and changes nothing until
- * the server answers.
+ * cart shows the line icon in a disc. A quantity pressed shows at once and the totals wait, dimmed, for the server's
+ * answer; from 400 ms, and for a removal at once, the line shows the i-dot loader.
  *
  * Native first (M-4): WooCommerce 11.1's own Mini-Cart block was weighed and not used. Its drawer is its own overlay
  * (not a modal dialog), has no bottom sheet, no free-delivery line and no loading rows, and its cart store changes
@@ -57,7 +57,7 @@ function register(): void
     wp_register_script_module(
         MODULE,
         get_theme_file_uri('assets/js/mini-cart.js'),
-        [['id' => '@wordpress/interactivity', 'import' => 'static']],
+        [['id' => '@wordpress/interactivity', 'import' => 'static'], ['id' => 'mizzey-theme/stepper', 'import' => 'static']],
         is_file($script) ? (string) filemtime($script) : false
     );
     $style = get_theme_file_path('assets/css/mini-cart.css');
@@ -108,6 +108,26 @@ function plural_forms(callable $form): array
     return $out;
 }
 
+/**
+ * Whether the store's own country has free delivery from an amount, the one rule the box's far and close forms draw:
+ * the box's space is held while the first cart loads. The same for every visitor, so a stored page may carry it; the
+ * cart's answer is what decides whether the box shows.
+ */
+function free_rule(): bool
+{
+    if (! class_exists('WC_Shipping_Zones')) {
+        return false;
+    }
+    $zone = \WC_Shipping_Zones::get_zone_matching_package(['destination' => ['country' => WC()->countries->get_base_country(), 'state' => '', 'postcode' => '']]);
+    foreach ($zone->get_shipping_methods(true) as $method) {
+        if ('free_shipping' === $method->id && in_array($method->get_option('requires'), ['', 'min_amount', 'either'], true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /** The words and addresses the script needs, in the page's language. */
 function state(): array
 {
@@ -115,6 +135,7 @@ function state(): array
         'rest'     => esc_url_raw(rest_url('wc/store/v1/')),
         'incTax'   => 'incl' === get_option('woocommerce_tax_display_cart'),
         'status'   => 'idle',
+        'freeRule' => free_rule(),
         'lines'    => [],
         'busyKey'  => '',
         'error'    => '',
@@ -195,22 +216,23 @@ function line_template(): string
         ],
         icon('close', ['size' => 18])
     );
-    $step = static fn (string $class, string $label, string $icon, string $action, string $disabled): string => element(
+    $step = static fn (string $class, string $label, string $icon, string $action, array $off): string => element(
         'button',
-        ['type' => 'button', 'class' => 'mizzey-stepper__button ' . $class, 'aria-label' => $label, 'data-wp-on--click' => $action, 'data-wp-bind--disabled' => $disabled, 'data-wp-bind--aria-disabled' => 'state.lockedAttr'],
+        ['type' => 'button', 'class' => 'mizzey-stepper__button ' . $class, 'aria-label' => $label, 'data-wp-on--click' => $action] + $off,
         icon($icon, ['size' => 22])
     );
     $stepper = element(
         'span',
-        ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site')],
-        $step('mizzey-minicart__less', __('Decrease quantity', 'mizzey-site'), 'minus', 'actions.less', 'state.lessOff')
+        /* translators: %s: the most that can be ordered, under the quantity at its limit. */
+        ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('Maximum %s', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
+        $step('mizzey-minicart__less', __('Decrease quantity', 'mizzey-site'), 'minus', 'actions.less', ['data-wp-bind--disabled' => 'state.lessOff', 'data-wp-bind--aria-disabled' => 'state.lockedAttr'])
         . element(
             'span',
             ['class' => 'mizzey-stepper__value', 'aria-live' => 'polite'],
-            element('span', ['class' => 'mizzey-minicart__qty', 'data-wp-text' => 'context.line.quantity', 'data-wp-bind--hidden' => 'state.lineBusy'])
-            . element('span', ['class' => 'mizzey-minicart__updating', 'data-wp-bind--hidden' => '!state.lineBusy'], loader(['label' => __('Updating', 'mizzey-site')]))
+            element('span', ['class' => 'mizzey-minicart__qty', 'data-wp-text' => 'context.line.shown', 'data-wp-bind--hidden' => 'state.lineWaiting'])
+            . element('span', ['class' => 'mizzey-minicart__updating', 'data-wp-bind--hidden' => '!state.lineWaiting'], loader(['label' => __('Updating', 'mizzey-site')]))
         )
-        . $step('mizzey-minicart__more', __('Increase quantity', 'mizzey-site'), 'plus', 'actions.more', 'state.moreOff')
+        . $step('mizzey-minicart__more', __('Increase quantity', 'mizzey-site'), 'plus', 'actions.more', ['data-wp-class--is-limit' => 'state.moreOff', 'data-wp-bind--data-limit' => 'state.moreLimit', 'data-wp-bind--aria-disabled' => 'state.moreAttr'])
     );
 
     $line = element(
@@ -229,7 +251,11 @@ function line_template(): string
     return '<template data-wp-each--line="state.lines" data-wp-each-key="context.line.key">' . $line . '</template>';
 }
 
-/** The free-delivery line: the message, the track, the van on the end of its filled part, the tick when reached. */
+/**
+ * The free-delivery box between the header and the lines (owner, 29 November), as the concept page the client chose
+ * draws it: the message, the track, the van on the end of its filled part, and at the track's end "Free", or the tick
+ * when reached. While the cart loads, the box is its own skeleton, so nothing moves when its content arrives.
+ */
 function delivery(): string
 {
     $van = static fn (string $file, string $class): string => sprintf(
@@ -240,11 +266,12 @@ function delivery(): string
 
     return element(
         'div',
-        ['class' => 'mizzey-minicart__delivery', 'hidden' => true, 'data-wp-bind--hidden' => '!state.deliveryShown', 'data-wp-class--is-reached' => 'state.deliveryReached'],
+        ['class' => 'mizzey-minicart__delivery', 'hidden' => true, 'data-wp-bind--hidden' => '!state.deliveryOn', 'data-wp-class--is-reached' => 'state.deliveryReached', 'data-wp-class--is-held' => 'state.loading', 'data-wp-class--is-enter' => 'state.deliveryEnter', 'data-wp-class--is-enter-reached' => 'state.deliveryEnterReached'],
         element(
             'span',
             ['class' => 'mizzey-minicart__delivery-text'],
-            element('span', ['data-wp-text' => 'state.deliveryBefore'])
+            element('span', ['class' => 'mizzey-minicart__delivery-tick'], icon('tick', ['size' => 18]))
+            . element('span', ['data-wp-text' => 'state.deliveryBefore'])
             . money('strong', 'mizzey-minicart__delivery-amount', 'state.deliveryAmount')
             . element('span', ['data-wp-text' => 'state.deliveryAfter'])
         )
@@ -253,8 +280,10 @@ function delivery(): string
             ['class' => 'mizzey-minicart__track', 'role' => 'img', 'data-wp-bind--aria-label' => 'state.deliveryLabel'],
             element('span', ['class' => 'mizzey-minicart__rail']) . element('span', ['class' => 'mizzey-minicart__fill'])
             . $van('van.webp', 'mizzey-minicart__van--ltr') . $van('van-rtl.webp', 'mizzey-minicart__van--rtl')
+            . element('span', ['class' => 'mizzey-minicart__free'], esc_html__('Free', 'mizzey-site'))
             . element('span', ['class' => 'mizzey-minicart__tick'], icon('tick', ['size' => 12]))
         )
+        . element('span', ['class' => classes('mizzey-skeleton', 'mizzey-minicart__delivery-skeleton'), 'aria-hidden' => 'true'])
     );
 }
 
@@ -311,7 +340,7 @@ function render(): string
             'div',
             ['class' => 'mizzey-minicart__total'],
             element('span', ['class' => 'mizzey-minicart__total-label'], esc_html__('Subtotal', 'mizzey-site'))
-            . money('span', 'mizzey-minicart__subtotal', 'state.subtotal', ['data-wp-bind--hidden' => '!state.hasLines', 'hidden' => true])
+            . money('span', 'mizzey-minicart__subtotal', 'state.subtotal', ['data-wp-bind--hidden' => '!state.hasLines', 'data-wp-bind--aria-busy' => 'state.lockedAttr', 'hidden' => true])
             . element('span', ['class' => classes('mizzey-skeleton', 'mizzey-minicart__subtotal-skeleton'), 'aria-hidden' => 'true', 'data-wp-bind--hidden' => 'state.hasLines'])
         )
         . element('p', ['class' => 'mizzey-minicart__note'], esc_html__('Delivery and any code are worked out in the cart.', 'mizzey-site'))
@@ -325,14 +354,16 @@ function render(): string
 
     $panel = element('span', ['class' => classes('mizzey-overlay__handle', 'mizzey-minicart__handle'), 'aria-hidden' => 'true'])
         . element('div', ['class' => 'mizzey-minicart__head'], $title . $close)
-        . element('div', ['class' => 'mizzey-minicart__body', 'data-wp-bind--aria-busy' => 'state.busy'], $loading . $empty . $error . $list . delivery())
+        . delivery()
+        . element('div', ['class' => 'mizzey-minicart__body', 'data-wp-bind--aria-busy' => 'state.busy'], $loading . $empty . $error . $list)
         . $foot;
 
     return element(
         'dialog',
         [
             'id'                      => ID,
-            'class' => classes('mizzey-overlay', 'mizzey-minicart'),
+            // The bottom sheet; from 1024 wide mini-cart.js makes it the end drawer as it opens.
+            'class' => classes('mizzey-overlay', 'mizzey-overlay--sheet', 'mizzey-minicart'),
             'aria-labelledby'         => ID . '-title',
             'data-state'              => 'idle',
             'data-wp-interactive'     => STORE,

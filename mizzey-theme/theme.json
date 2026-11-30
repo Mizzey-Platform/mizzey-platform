@@ -39,6 +39,11 @@
 					"color": "#FFFFFF"
 				},
 				{
+					"slug": "color-indigo-25",
+					"name": "Indigo 25",
+					"color": "#F1F4FB"
+				},
+				{
 					"slug": "color-indigo-50",
 					"name": "Indigo 50",
 					"color": "#EEF1FA"
@@ -383,6 +388,11 @@
 					"size": "var(--mizzey-type-body-strong-font-size)"
 				},
 				{
+					"slug": "type-brand-name",
+					"name": "Brand Name",
+					"size": "var(--mizzey-type-brand-name-font-size)"
+				},
+				{
 					"slug": "type-button",
 					"name": "Button",
 					"size": "var(--mizzey-type-button-font-size)"
@@ -398,6 +408,11 @@
 					"size": "var(--mizzey-type-label-font-size)"
 				},
 				{
+					"slug": "type-label-wide",
+					"name": "Label Wide",
+					"size": "var(--mizzey-type-label-wide-font-size)"
+				},
+				{
 					"slug": "type-notice",
 					"name": "Notice",
 					"size": "var(--mizzey-type-notice-font-size)"
@@ -408,9 +423,19 @@
 					"size": "var(--mizzey-type-price-font-size)"
 				},
 				{
+					"slug": "type-price-md",
+					"name": "Price Md",
+					"size": "var(--mizzey-type-price-md-font-size)"
+				},
+				{
 					"slug": "type-price-lg",
 					"name": "Price Lg",
 					"size": "var(--mizzey-type-price-lg-font-size)"
+				},
+				{
+					"slug": "type-figure",
+					"name": "Figure",
+					"size": "var(--mizzey-type-figure-font-size)"
 				},
 				{
 					"slug": "type-old-price",

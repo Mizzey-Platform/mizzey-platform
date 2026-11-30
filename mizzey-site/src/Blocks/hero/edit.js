@@ -19,13 +19,14 @@
 	const data = window.mizzeySections || {};
 	const MIN = data.minSeconds || 6;
 	const MAX = data.maxSlides || 8;
-	const EMPTY = { imageId: 0, imageAlt: '', tone: 'light', title: '', line: '', ctaLabel: '', ctaUrl: '' };
+	const EMPTY = { imageId: 0, imageAlt: '', tone: 'light', title: '', line: '', ctaLabel: '', ctaUrl: '', focus: { x: 0.5, y: 0.5 } };
 
 	const slidesOf = ( attributes ) => ( Array.isArray( attributes.slides ) && attributes.slides.length ? attributes.slides : [ EMPTY ] ).map( ( s ) => Object.assign( {}, EMPTY, s ) );
 
-	function SlideMedia( { imageId } ) {
+	function SlideMedia( { imageId, focus } ) {
 		const media = useSelect( ( select ) => ( imageId ? select( 'core' ).getMedia( imageId, { context: 'view' } ) : null ), [ imageId ] );
-		return el( 'div', { className: 'mizzey-hero__media' }, media && media.source_url ? el( 'img', { className: 'mizzey-hero__image', src: media.source_url, alt: '' } ) : null );
+		const style = { '--mizzey-photo-focus': `${ Math.round( focus.x * 100 ) }% ${ Math.round( focus.y * 100 ) }%` };
+		return el( 'div', { className: 'mizzey-hero__media', style }, media && media.source_url ? el( 'img', { className: 'mizzey-hero__image', src: media.source_url, alt: '' } ) : null );
 	}
 
 	function Edit( { attributes, setAttributes } ) {
@@ -55,7 +56,7 @@
 			shown.map( ( slide, i ) => el(
 				'div',
 				{ key: i, className: `mizzey-hero__slide mizzey-hero__slide--${ slide.tone === 'dark' ? 'dark' : 'light' } is-active` },
-				el( SlideMedia, { imageId: slide.imageId } ),
+				el( SlideMedia, { imageId: slide.imageId, focus: slide.focus } ),
 				el(
 					'div',
 					{ className: 'mizzey-hero__panel' },
@@ -74,6 +75,12 @@
 				imageId: slide.imageId,
 				onChange: ( id ) => setSlide( i, { imageId: id } ),
 				help: __( 'A wide image whose calm side sits under the words. The first slide\'s image loads first.', 'mizzey-site' ),
+			} ),
+			el( lib.PhotoFocus, {
+				label: sprintf( __( 'Slide %d picture focus', 'mizzey-site' ), i + 1 ),
+				imageId: slide.imageId,
+				focus: slide.focus,
+				onChange: ( value ) => setSlide( i, { focus: value } ),
 			} ),
 			el( TextControl, {
 				__next40pxDefaultSize: true,

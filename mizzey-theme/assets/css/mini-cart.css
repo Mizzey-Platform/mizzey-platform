@@ -5,60 +5,25 @@
 
 /* ---- The sheet (phone) and the drawer (desktop) ------------------------------------------------------------------ */
 
-.mizzey-minicart {
-	align-items: flex-end;
-}
+/* Slice 1's sheet or end drawer (mini-cart.js names which as it opens), with their motion in, out and under a finger. */
 
 .mizzey-minicart .mizzey-minicart__panel {
-	inline-size: 100%;
 	block-size: calc(100% - var(--mizzey-overlay-sheet-top));
-	border-radius: 0;
-	border-start-start-radius: var(--mizzey-radius-sheet);
-	border-start-end-radius: var(--mizzey-radius-sheet);
-}
-
-.mizzey-minicart:not([open]) .mizzey-minicart__panel {
-	transform: translateY(100%);
-}
-
-.mizzey-minicart[open] .mizzey-minicart__panel {
-	transition: transform var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-spring-soft);
-}
-
-@starting-style {
-	.mizzey-minicart[open] .mizzey-minicart__panel {
-		transform: translateY(100%);
-	}
+	max-block-size: none;
+	padding-block-end: 0;
 }
 
 @media (min-width: 1024px) {
-	.mizzey-minicart {
-		align-items: stretch;
-		justify-content: flex-end;
-	}
-
 	/* The drawer: level 3 and the hairline ring (C1-Mini-Cart measurements: "level 3 + hairline"). */
 	.mizzey-minicart .mizzey-minicart__panel {
 		box-shadow: var(--mizzey-elevation-3), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
-		inline-size: var(--mizzey-overlay-drawer);
 		block-size: 100%;
-		border-radius: 0;
-		border-start-start-radius: var(--mizzey-radius-drawer);
-		border-end-start-radius: var(--mizzey-radius-drawer);
 	}
 
-	.mizzey-minicart:not([open]) .mizzey-minicart__panel {
-		transform: translateX(calc(100% * var(--mizzey-dir)));
-	}
-
-	.mizzey-minicart[open] .mizzey-minicart__panel {
-		transition: transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-spring-soft);
-	}
-
-	@starting-style {
-		.mizzey-minicart[open] .mizzey-minicart__panel {
-			transform: translateX(calc(100% * var(--mizzey-dir)));
-		}
+	/* Then the header and the footer rise 12, as the drawer comes to rest (C1-Motion-Playground). */
+	.mizzey-minicart[open] .mizzey-minicart__head,
+	.mizzey-minicart[open] .mizzey-minicart__foot {
+		animation: mizzey-minicart-rise var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-7) - var(--mizzey-motion-stagger-list)) both;
 	}
 
 	.mizzey-minicart__handle {
@@ -84,7 +49,7 @@
 
 .mizzey-minicart__count {
 	color: var(--mizzey-color-neutral-muted);
-	font: var(--mizzey-type-caption);
+	font: var(--mizzey-type-label);
 }
 
 /* ---- The list: padded 16 24 (16 on the phone), scrolling under a fixed header and footer ------------------------- */
@@ -103,6 +68,38 @@
 	margin: 0;
 	padding: 0;
 	list-style: none;
+}
+
+/* The lines rise 12 when the server answers: 40 ms apart, the first six only. */
+.mizzey-minicart__list > .mizzey-minicart__line {
+	animation: mizzey-minicart-rise var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) both;
+}
+
+.mizzey-minicart__list > :nth-of-type(2) {
+	animation-delay: var(--mizzey-motion-stagger-list);
+}
+
+.mizzey-minicart__list > :nth-of-type(3) {
+	animation-delay: calc(var(--mizzey-motion-stagger-list) * 2);
+}
+
+.mizzey-minicart__list > :nth-of-type(4) {
+	animation-delay: calc(var(--mizzey-motion-stagger-list) * 3);
+}
+
+.mizzey-minicart__list > :nth-of-type(5) {
+	animation-delay: calc(var(--mizzey-motion-stagger-list) * 4);
+}
+
+.mizzey-minicart__list > :nth-of-type(n + 6) {
+	animation-delay: var(--mizzey-motion-stagger-max);
+}
+
+@keyframes mizzey-minicart-rise {
+	from {
+		opacity: 0;
+		transform: translateY(var(--mizzey-motion-distance-3));
+	}
 }
 
 .mizzey-minicart__line {
@@ -200,8 +197,9 @@
 	margin-block-start: var(--mizzey-space-1);
 	overflow: hidden;
 	color: var(--mizzey-color-neutral-muted);
-	font: var(--mizzey-type-caption);
-	letter-spacing: var(--mizzey-type-caption-letter-spacing);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+	letter-spacing: var(--mizzey-type-label-letter-spacing);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -257,12 +255,13 @@
 	color: var(--mizzey-color-role-on-primary);
 }
 
-.mizzey-minicart .mizzey-stepper__button:active:not(:disabled) {
+.mizzey-minicart .mizzey-stepper__button:active:not(:disabled, .is-limit) {
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
 
-.mizzey-minicart .mizzey-stepper__button:disabled {
+.mizzey-minicart .mizzey-stepper__button:disabled,
+.mizzey-minicart .mizzey-stepper__button.is-limit {
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-indigo-300);
 	cursor: default;
@@ -275,6 +274,15 @@
 	flex: 1;
 	font: var(--mizzey-type-body-strong);
 	font-variant-numeric: tabular-nums;
+}
+
+/* The totals wait for the server on their old value, dimmed (C1-Motion-Playground, the quantity stepper). */
+.mizzey-minicart__subtotal {
+	transition: opacity var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-minicart__subtotal[aria-busy="true"] {
+	opacity: 0.6;
 }
 
 /* Updating: the i-dot loader in the quantity's place, 6 px dots 2 apart (the stepper's "Updating" state). */
@@ -376,19 +384,102 @@
 	font: var(--mizzey-type-notice);
 }
 
-/* ---- Free delivery: the message (13/20, the amount bold Indigo), 12 below it the 6 high track, the van 56 wide on
-   the end of the filled part; when reached the bar is full and the 20 tick disc stands after it. ------------------- */
+/* ---- Free delivery: a box between the header and the lines, 16 from each, which scroll under it (owner, 29 November;
+   the box is the concept page's the client chose): padded 16 16 12, corners 20, the message 13/20; 4 under it the
+   track's room, 37 high, the 6 high track 4 from its foot with the van on the end of the filled part, and after it the
+   36 by 24 "Free" mark; when reached the bar is full and the 20 tick disc stands after it.
+
+   In time: the skeleton holds the box's place while the cart loads; the lines rise; the content fades in (200 ms);
+   then the track fills (900) and the van drives (1100), and the mark pops in at 850 (C1-Mini-Cart's fdf, fdv, fdm). */
 
 .mizzey-minicart__delivery {
 	--mizzey-minicart-fill: 0;
-	margin-block-start: var(--mizzey-space-4);
+	--mizzey-minicart-lines-in: calc(var(--mizzey-motion-duration-6) + var(--mizzey-motion-stagger-list) * var(--mizzey-minicart-steps, 0));
+	--mizzey-minicart-drive: calc(var(--mizzey-minicart-lines-in) + var(--mizzey-motion-duration-4));
+	--mizzey-minicart-pop: calc(var(--mizzey-motion-duration-4) * 2);
+	--mizzey-minicart-pop-at: calc(var(--mizzey-motion-duration-7) + var(--mizzey-motion-duration-4) * 2);
+	position: relative;
+	flex-shrink: 0;
+	margin: var(--mizzey-space-4) var(--mizzey-space-4) 0;
+	padding: var(--mizzey-space-4) var(--mizzey-space-4) var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-neutral-delivery-box);
+}
+
+.mizzey-minicart .mizzey-minicart__delivery-skeleton {
+	position: absolute;
+	inset: 0;
+	block-size: auto;
+	border-radius: inherit;
+	visibility: hidden;
+}
+
+.mizzey-minicart__delivery.is-held .mizzey-minicart__delivery-skeleton {
+	visibility: visible;
+}
+
+.mizzey-minicart__delivery.is-held :is(.mizzey-minicart__delivery-text, .mizzey-minicart__track) {
+	visibility: hidden;
+}
+
+.mizzey-minicart__delivery.is-enter .mizzey-minicart__delivery-skeleton {
+	animation: mizzey-minicart-let-go var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) var(--mizzey-minicart-lines-in) backwards;
+}
+
+.mizzey-minicart__delivery.is-enter :is(.mizzey-minicart__delivery-text, .mizzey-minicart__track) {
+	animation: mizzey-minicart-fade var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) var(--mizzey-minicart-lines-in) backwards;
+}
+
+@keyframes mizzey-minicart-let-go {
+	from {
+		opacity: 1;
+		visibility: visible;
+	}
+
+	to {
+		opacity: 0;
+		visibility: visible;
+	}
+}
+
+@keyframes mizzey-minicart-fade {
+	from {
+		opacity: 0;
+	}
 }
 
 .mizzey-minicart__delivery-text {
 	display: block;
+	/* Its row stands whether or not its words have come. */
+	block-size: 1lh;
+	white-space: nowrap;
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-label);
 	letter-spacing: var(--mizzey-type-label-letter-spacing);
+}
+
+.mizzey-minicart__delivery-tick {
+	display: none;
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-minicart__delivery-tick svg,
+.mizzey-minicart__delivery-tick path {
+	stroke-width: 3;
+}
+
+.mizzey-minicart__delivery.is-reached .mizzey-minicart__delivery-text {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-1);
+}
+
+.mizzey-minicart__delivery.is-reached .mizzey-minicart__delivery-tick {
+	display: flex;
+}
+
+.mizzey-minicart__delivery.is-reached .mizzey-minicart__delivery-amount {
+	display: none;
 }
 
 .mizzey-minicart__delivery-amount {
@@ -399,16 +490,19 @@
 }
 
 .mizzey-minicart__track {
+	--mizzey-minicart-mid: calc(var(--mizzey-space-1) + var(--mizzey-control-minicart-track) / 2);
 	position: relative;
 	display: block;
-	margin-block-start: var(--mizzey-space-3);
-	padding-block-end: var(--mizzey-control-minicart-track);
+	block-size: calc(var(--mizzey-control-minicart-van-block) + var(--mizzey-control-minicart-track) + var(--mizzey-space-1));
+	margin-block-start: var(--mizzey-space-1);
+	margin-inline-end: var(--mizzey-space-7);
+	transition: margin-inline-end var(--mizzey-motion-duration-9) var(--mizzey-motion-easing-travel);
 }
 
 .mizzey-minicart__rail,
 .mizzey-minicart__fill {
 	position: absolute;
-	inset-block-end: 0;
+	inset-block-end: var(--mizzey-space-1);
 	inset-inline-start: 0;
 	block-size: var(--mizzey-control-minicart-track);
 	border-radius: var(--mizzey-radius-pill);
@@ -422,16 +516,74 @@
 .mizzey-minicart__fill {
 	inline-size: calc(var(--mizzey-minicart-fill) * 100%);
 	background-color: var(--mizzey-color-role-primary);
-	transition: inline-size var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out);
+	transition: inline-size var(--mizzey-motion-duration-9) var(--mizzey-motion-easing-travel);
 }
 
 .mizzey-minicart__van {
+	/* The end of the filled part 6 under the van's front, its wheels 1 into the track. */
+	--mizzey-minicart-van-at: max(0px, calc(var(--mizzey-minicart-fill) * 100% - var(--mizzey-control-minicart-van) + var(--mizzey-control-minicart-track)));
+	position: absolute;
+	inset-block-end: calc(var(--mizzey-control-minicart-track) + var(--mizzey-border-indicator));
+	inset-inline-start: var(--mizzey-minicart-van-at);
 	display: block;
 	inline-size: var(--mizzey-control-minicart-van);
 	block-size: var(--mizzey-control-minicart-van-block);
 	object-fit: contain;
-	margin-inline-start: max(0px, calc(var(--mizzey-minicart-fill) * 100% - var(--mizzey-control-minicart-van)));
-	transition: margin-inline-start var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out);
+	transition: inset-inline-start var(--mizzey-motion-duration-10) var(--mizzey-motion-easing-travel);
+}
+
+/* A change: the fill and the van move to the server's figure. The box coming in: the bar fills from empty and the van
+   drives with it; already reached, the bar fills from 88% and the van settles with a small overshoot. */
+.mizzey-minicart__delivery.is-enter .mizzey-minicart__fill {
+	animation: mizzey-minicart-fill var(--mizzey-motion-duration-9) var(--mizzey-motion-easing-travel) var(--mizzey-minicart-drive) backwards;
+}
+
+.mizzey-minicart__delivery.is-enter .mizzey-minicart__van {
+	animation: mizzey-minicart-van var(--mizzey-motion-duration-10) var(--mizzey-motion-easing-travel) var(--mizzey-minicart-drive) backwards;
+}
+
+.mizzey-minicart__delivery.is-enter .mizzey-minicart__free {
+	animation: mizzey-minicart-pop var(--mizzey-minicart-pop) var(--mizzey-motion-easing-pop) calc(var(--mizzey-minicart-drive) + var(--mizzey-minicart-pop-at)) backwards;
+}
+
+.mizzey-minicart__delivery.is-enter-reached .mizzey-minicart__fill {
+	animation-name: mizzey-minicart-fill-reached;
+}
+
+.mizzey-minicart__delivery.is-enter-reached .mizzey-minicart__van {
+	animation-name: mizzey-minicart-van-reached;
+}
+
+@keyframes mizzey-minicart-fill {
+	from {
+		inline-size: 0;
+	}
+}
+
+@keyframes mizzey-minicart-van {
+	from {
+		inset-inline-start: 0;
+	}
+}
+
+@keyframes mizzey-minicart-fill-reached {
+	from {
+		inline-size: 88%;
+	}
+}
+
+@keyframes mizzey-minicart-van-reached {
+	from {
+		transform: translateX(calc((var(--mizzey-space-5) + var(--mizzey-space-1)) * -1 * var(--mizzey-dir)));
+	}
+
+	70% {
+		transform: translateX(calc(var(--mizzey-border-indicator) * var(--mizzey-dir)));
+	}
+
+	85% {
+		transform: translateX(calc(var(--mizzey-motion-distance-1) * -1 * var(--mizzey-dir)));
+	}
 }
 
 .mizzey-minicart__van--rtl,
@@ -443,9 +595,30 @@
 	display: block;
 }
 
+.mizzey-minicart__free {
+	position: absolute;
+	inset-block-end: calc(var(--mizzey-minicart-mid) - var(--mizzey-space-5) / 2);
+	inset-inline-end: calc(var(--mizzey-space-7) * -1);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: calc(var(--mizzey-space-6) + var(--mizzey-space-1));
+	block-size: var(--mizzey-space-5);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: inset 0 0 0 calc(var(--mizzey-border-indicator) / 2) var(--mizzey-color-indigo-300);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-badge);
+	line-height: 1;
+}
+
+.mizzey-minicart__delivery.is-reached .mizzey-minicart__free {
+	display: none;
+}
+
 .mizzey-minicart__tick {
 	position: absolute;
-	inset-block-end: calc((var(--mizzey-control-minicart-track) - var(--mizzey-control-minicart-tick)) / 2);
+	inset-block-end: calc(var(--mizzey-minicart-mid) - var(--mizzey-control-minicart-tick) / 2);
 	inset-inline-end: calc((var(--mizzey-control-minicart-tick) + var(--mizzey-space-2)) * -1);
 	display: none;
 	align-items: center;
@@ -458,12 +631,21 @@
 }
 
 .mizzey-minicart__delivery.is-reached .mizzey-minicart__track {
-	margin-inline-end: calc(var(--mizzey-control-minicart-tick) + var(--mizzey-space-2));
+	margin-inline-end: var(--mizzey-space-5);
 }
 
 .mizzey-minicart__delivery.is-reached .mizzey-minicart__tick {
 	display: flex;
-	animation: mizzey-minicart-pop var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-pop) var(--mizzey-motion-duration-9) both;
+	animation: mizzey-minicart-pop var(--mizzey-minicart-pop) var(--mizzey-motion-easing-pop) var(--mizzey-minicart-tick-at, var(--mizzey-minicart-pop-at)) both;
+}
+
+/* Under the skeleton it is not laid out, so it pops when its turn comes. */
+.mizzey-minicart__delivery.is-held .mizzey-minicart__track .mizzey-minicart__tick {
+	display: none;
+}
+
+.mizzey-minicart__delivery.is-enter-reached {
+	--mizzey-minicart-tick-at: calc(var(--mizzey-minicart-drive) + var(--mizzey-minicart-pop-at));
 }
 
 .mizzey-minicart__tick path {
@@ -472,13 +654,11 @@
 
 .mizzey-minicart__delivery.is-reached .mizzey-minicart__tick path {
 	stroke-dashoffset: 24;
-	animation: mizzey-draw var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-10) forwards;
+	animation: mizzey-draw var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-minicart-tick-at, var(--mizzey-minicart-pop-at)) + var(--mizzey-motion-duration-4)) forwards;
 }
 
-/* Reaching it: the bar fills over 900 ms on the travel curve, then the tick pops in and draws (C1-Mini-Cart C). */
-.mizzey-minicart__delivery.is-reached .mizzey-minicart__fill {
-	transition-duration: var(--mizzey-motion-duration-9);
-	transition-timing-function: var(--mizzey-motion-easing-travel);
+.mizzey-minicart__delivery.is-reached .mizzey-minicart__van {
+	inset-inline-start: calc(100% - var(--mizzey-control-minicart-van) + var(--mizzey-space-1));
 }
 
 @keyframes mizzey-minicart-pop {
@@ -489,9 +669,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.mizzey-minicart[open] .mizzey-minicart__head,
+	.mizzey-minicart[open] .mizzey-minicart__foot,
+	.mizzey-minicart__list > .mizzey-minicart__line,
+	.mizzey-minicart__delivery.is-enter *,
+	.mizzey-minicart__delivery .mizzey-minicart__fill,
+	.mizzey-minicart__delivery .mizzey-minicart__van,
+	.mizzey-minicart__delivery .mizzey-minicart__track,
 	.mizzey-minicart__delivery.is-reached .mizzey-minicart__tick,
 	.mizzey-minicart__delivery.is-reached .mizzey-minicart__tick path {
 		animation: none;
+		transition: none;
 		stroke-dashoffset: 0;
 	}
 }
@@ -519,9 +707,9 @@
 
 .mizzey-minicart__subtotal {
 	color: var(--mizzey-color-role-primary);
-	font: var(--mizzey-type-price);
-	letter-spacing: var(--mizzey-type-price-letter-spacing);
-	font-feature-settings: var(--mizzey-type-price-font-feature-settings);
+	font: var(--mizzey-type-price-md);
+	letter-spacing: var(--mizzey-type-price-md-letter-spacing);
+	font-feature-settings: var(--mizzey-type-price-md-font-feature-settings);
 	white-space: nowrap;
 }
 
@@ -561,6 +749,10 @@
 }
 
 @media (min-width: 1024px) {
+	.mizzey-minicart__delivery {
+		margin-inline: var(--mizzey-space-5);
+	}
+
 	.mizzey-minicart__body {
 		padding: var(--mizzey-space-4) var(--mizzey-space-5);
 	}
@@ -571,12 +763,17 @@
 }
 
 /* ---- Money and figures as the board sets them, in both languages: the digits in Inter, left to right, at the Latin
-   price and quantity sizes (16/24); an Arabic currency symbol in Tajawal ("5,200 ج.م"). Fixed rows hold the footer at
-   160 in either script (subtotal row 24, note 20). ------------------------------------------------------------------ */
+   price and quantity sizes (16/24, the subtotal 20/28); an Arabic currency symbol in Tajawal ("5,200 ج.م"). The subtotal's
+   row is 28, the note one line of its own script (20, 24 in Arabic). ------------------------------------------------------------------ */
 
 .mizzey-minicart__price,
 .mizzey-minicart__subtotal {
 	font: var(--mizzey-type-latin-price);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-minicart__subtotal {
+	font: var(--mizzey-type-latin-price-md);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -595,28 +792,21 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* The empty state's cart icon is drawn at 1.5 in its disc; the reached tick is 12 at 2.5 (C1-Mini-Cart C). */
+/* The empty state's cart icon is drawn at 1.5 in its disc; the reached tick is 12 at 3.5. */
 .mizzey-minicart__empty .mizzey-empty__disc svg {
 	stroke-width: 1.5;
 }
 
 .mizzey-minicart__tick svg {
-	stroke-width: 2.5;
+	stroke-width: 3.5;
 }
 
 .mizzey-minicart__total {
-	block-size: var(--mizzey-space-5);
+	block-size: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
 }
 
 .mizzey-minicart__note {
-	block-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-	line-height: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-}
-
-/* The Arabic option line: Tajawal 13/20, regular (C1-Mini-Cart B and E, Arabic). */
-:root:lang(ar) .mizzey-minicart__option {
-	font-weight: var(--mizzey-font-weight-regular);
-	line-height: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	block-size: 1lh;
 }
 
 /* Loading bars at the board's widths: 240 and 160 for the name, 80 for the price; 12 and 16 high. */

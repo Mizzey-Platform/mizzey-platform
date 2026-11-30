@@ -1,26 +1,21 @@
 /**
  * The product card's motion, loaded on first use by view.js (spec 066, slice 4; D-21 byte budgets): the flight to the
- * cart, the toast with its life and its swipe, the options sheet's look (sheet or popover) and way out, the rail's
+ * cart, the toast, the options sheet's look (sheet or popover) and way out, the rail's
  * arrows.
  *
  * The add, as C1-Motion-Playground plays it once the server has answered: a small copy of the product's image (the
  * disc when it has none; from the card's "+" after the options sheet, which closes first through ui.js) flies along
  * a curve to the header's cart, the header's count bumps and rolls as it lands, the White tick draws and "Added"
- * holds 1500 ms, then the count bubble. Under reduced motion nothing flies. The toast can be swiped away sideways on a
- * touch screen (past 35% of its width or a flick of 0.5 px per ms; it springs back otherwise; its life pauses while
- * held); under reduced motion it fades.
+ * holds 1500 ms, then the count bubble. Under reduced motion nothing flies.
  *
  * Every word shown comes from the server, translated (NFR-04a). No value here is a style.
  */
 import { store } from '@wordpress/interactivity';
 
+const toasts = import( 'mizzey-theme/toast' ).catch( () => null );
+
 const DESKTOP = '(min-width: 1024px)';
 const REDUCE = '(prefers-reduced-motion: reduce)';
-/* The swipe on a toast (the brief of 25 November; the flick speed is the sheet's, C1-Motion-Playground), and the 20 px
-   at each screen edge where no custom gesture starts (C1-System 06, edge swipes). */
-const SWIPE_PAST = 0.35;
-const FLICK = 0.5;
-const EDGE = 20;
 /* The flight shrinks to 30% as it lands (C1-Motion-Playground, the "fly" keyframes). */
 const LANDING_SCALE = 0.3;
 
@@ -48,138 +43,9 @@ function matches( variation, chosen ) {
 	} );
 }
 
-/**
- * A toast's life: it leaves after the token's time (5000ms), counting only while nothing holds it (the pointer over
- * it, the focus in it, a finger on it). The life line pauses with it.
- */
-function lifeOf( notice ) {
-	let left = ms( '--mizzey-motion-life-toast', 5000 );
-	let since = 0;
-	let timer = 0;
-	const holds = new Set();
-	const run = () => {
-		if ( holds.size || ! notice.isConnected ) {
-			return;
-		}
-		since = performance.now();
-		timer = setTimeout( () => notice.remove(), left );
-	};
-	const hold = ( why, on ) => {
-		const was = holds.size;
-		if ( on ) {
-			holds.add( why );
-		} else {
-			holds.delete( why );
-		}
-		notice.classList.toggle( 'is-held', holds.has( 'touch' ) );
-		if ( ! was && holds.size ) {
-			clearTimeout( timer );
-			left -= performance.now() - since;
-		} else if ( was && ! holds.size ) {
-			run();
-		}
-	};
-	return { run, hold };
-}
-
-/** Swiping a toast away sideways, on a touch screen. */
-function swipeable( notice, life ) {
-	let start = null;
-	let moves = [];
-	const width = () => notice.getBoundingClientRect().width;
-	const place = ( x ) => notice.style.setProperty( '--mizzey-notice-drag', `${ x }px` );
-	const leave = ( direction ) => {
-		const done = () => notice.remove();
-		if ( reduced() ) {
-			notice.classList.add( 'is-fading' );
-			setTimeout( done, ms( '--mizzey-motion-duration-2', 120 ) );
-			return;
-		}
-		notice.classList.remove( 'is-dragging' );
-		notice.classList.add( 'is-leaving' );
-		place( direction * ( width() + EDGE ) );
-		setTimeout( done, ms( '--mizzey-motion-duration-5', 240 ) );
-	};
-	notice.addEventListener( 'pointerdown', ( e ) => {
-		if ( e.pointerType !== 'touch' || e.clientX < EDGE || e.clientX > window.innerWidth - EDGE ) {
-			return;
-		}
-		start = { x: e.clientX, id: e.pointerId, t: e.timeStamp };
-		moves = [ { x: e.clientX, t: e.timeStamp } ];
-		notice.classList.remove( 'is-returning' );
-		notice.classList.add( 'is-dragging' );
-		life.hold( 'touch', true );
-		try {
-			notice.setPointerCapture( e.pointerId );
-		} catch ( error ) {
-			// A pointer the page did not see begin cannot be captured; the moves still reach the toast.
-		}
-	} );
-	notice.addEventListener( 'pointermove', ( e ) => {
-		if ( ! start || e.pointerId !== start.id ) {
-			return;
-		}
-		// Every sample the browser has, the coalesced ones too, each at its own time.
-		const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
-		( all.length ? all : [ e ] ).forEach( ( c ) => moves.push( { x: c.clientX, t: c.timeStamp } ) );
-		if ( ! reduced() ) {
-			place( e.clientX - start.x );
-		}
-	} );
-	const end = ( e ) => {
-		if ( ! start || e.pointerId !== start.id ) {
-			return;
-		}
-		const dx = e.clientX - start.x;
-		/* The flick: the speed over the last 80 ms, the lift included; when those samples span less than 16 ms (few
-		   or coalesced events, a coarse clock), the whole gesture's distance over its time from the press, at least
-		   16 ms. A slow drag that rests before the lift reads slow either way. */
-		moves.push( { x: e.clientX, t: e.timeStamp } );
-		const recent = moves.filter( ( m ) => e.timeStamp - m.t <= 80 );
-		const first = recent[ 0 ];
-		const span = first ? e.timeStamp - first.t : 0;
-		const whole = dx / Math.max( e.timeStamp - start.t, 16 );
-		const late = span >= 16 ? ( e.clientX - first.x ) / span : whole;
-		// Either reading fast enough is a flick: the end of the gesture, or the whole of it (a quick short swipe).
-		const speed = Math.abs( late ) > Math.abs( whole ) ? late : whole;
-		start = null;
-		notice.classList.remove( 'is-dragging' );
-		life.hold( 'touch', false );
-		if ( e.type === 'pointerup' && ( Math.abs( dx ) > width() * SWIPE_PAST || ( Math.abs( speed ) > FLICK && Math.sign( speed ) === Math.sign( dx ) ) ) ) {
-			leave( Math.sign( dx ) || 1 );
-			return;
-		}
-		notice.classList.add( 'is-returning' );
-		place( 0 );
-	};
-	notice.addEventListener( 'pointerup', end );
-	notice.addEventListener( 'pointercancel', end );
-}
-
+/** A toast (mizzey-theme/toast), in the card's own words. */
 export function toast( kind, text ) {
-	const region = document.querySelector( '.mizzey-card-toasts' );
-	const template = document.getElementById( `mizzey-card-toast-${ kind }` );
-	if ( ! region || ! template ) {
-		return;
-	}
-	region.querySelectorAll( '.mizzey-notice' ).forEach( ( n ) => n.remove() );
-	const notice = template.content.firstElementChild.cloneNode( true );
-	if ( text ) {
-		notice.querySelector( '.mizzey-notice__text' ).textContent = text;
-	}
-	const close = notice.querySelector( '.mizzey-notice__close' );
-	if ( close ) {
-		close.addEventListener( 'click', () => notice.remove() );
-	}
-	notice.classList.add( 'is-swipeable' );
-	region.appendChild( notice );
-	const life = lifeOf( notice );
-	notice.addEventListener( 'mouseenter', () => life.hold( 'hover', true ) );
-	notice.addEventListener( 'mouseleave', () => life.hold( 'hover', false ) );
-	notice.addEventListener( 'focusin', () => life.hold( 'focus', true ) );
-	notice.addEventListener( 'focusout', ( e ) => ! notice.contains( e.relatedTarget ) && life.hold( 'focus', false ) );
-	swipeable( notice, life );
-	life.run();
+	toasts.then( ( m ) => m && m.show( 'card', kind, text ) );
 }
 
 /**
@@ -282,8 +148,9 @@ export function refresh( dialog, picker ) {
 	const variation = picker.variations.find( ( v ) => matches( v, picker.chosen ) );
 	const price = dialog.querySelector( '.mizzey-card-picker__price' );
 	if ( price && variation ) {
-		price.textContent = variation.price;
+		price.innerHTML = variation.price;
 	}
+	count( dialog, picker );
 	const add = dialog.querySelector( '.mizzey-card-picker__add' );
 	if ( add ) {
 		add.disabled = ! picker.variations.some( ( v ) => v.in && matches( v, picker.chosen ) );
@@ -348,11 +215,13 @@ const openers = new WeakMap();
  * The options open: a sheet on a phone, a popover by the card from 1024 wide. From the keyboard the focus goes to the
  * chosen option; after a touch or a click to the sheet itself, so Safari draws no ring. Focus returns to the "+".
  */
-export function openSheet( dialog, ref, card, byKey ) {
+export function openSheet( dialog, ref, card, byKey, picker ) {
+	count( dialog, picker );
 	openers.set( dialog, ref );
 	mode( dialog );
 	dialog.showModal();
 	place( dialog, card );
+	import( 'mizzey-theme/stepper' ).catch( () => {} );
 	if ( byKey ) {
 		const first = dialog.querySelector( '[role="radio"][aria-checked="true"]' ) || dialog.querySelector( 'button' );
 		if ( first ) {
@@ -396,11 +265,26 @@ export function chooseOption( event, context ) {
 	refresh( button.closest( 'dialog' ), context.picker );
 }
 
-/** The sheet's quantity: one more or one less, never under one. */
+/** The sheet's quantity: one more or one less, never under one nor over what the chosen variation has. */
 export function stepQty( event, context ) {
-	const next = Math.max( 1, context.picker.qty + Number( event.currentTarget.dataset.step ) );
-	context.picker.qty = next;
-	event.currentTarget.closest( '.mizzey-stepper' ).querySelector( '.mizzey-stepper__value' ).textContent = String( next );
+	context.picker.qty += Number( event.currentTarget.dataset.step );
+	count( event.currentTarget.closest( 'dialog' ), context.picker );
+}
+
+/** The quantity as it may be, in the sheet; at its limit the "+" says so when pressed (mizzey-theme/stepper). */
+function count( dialog, picker ) {
+	const value = dialog.querySelector( '.mizzey-stepper__value' );
+	if ( ! value ) {
+		return;
+	}
+	const variation = picker.variations.find( ( v ) => v.in && matches( v, picker.chosen ) );
+	const max = variation ? variation.max || 1 : 99;
+	picker.qty = Math.max( 1, Math.min( max, picker.qty ) );
+	value.textContent = String( picker.qty );
+	const [ less, more ] = dialog.querySelectorAll( '.mizzey-stepper__button' );
+	less.disabled = picker.qty <= 1;
+	more.setAttribute( 'aria-disabled', picker.qty >= max );
+	more.dataset.limit = picker.qty >= max ? max : '';
 }
 
 /** The server's refusal in plain words (its message may carry markup), or the card's own. */

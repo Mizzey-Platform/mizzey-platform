@@ -24,7 +24,7 @@ require_once __DIR__ . '/_storefront.php';
 run(
 	new Scenario( 't101-manual-order', 'MER-03, ADM-55, ADM-57: manual product ordering within categories and collections' ),
 	function ( Scenario $s ): bool {
-		global $sitepress;
+		global $sitepress, $wpdb;
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
 			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
@@ -127,6 +127,24 @@ run(
 		do_action( 'wpml_switch_language', 'en' );
 		$ar_list = $listed( $page( $ar_url ) );
 		$check( array( 'Charlie', 'Alpha' ) === array_slice( $ar_list, 0, 2 ), 'AC-1 SSC-12 the Arabic category page is in the same order (' . implode( ', ', $ar_list ) . ')' );
+
+		// ---- A translation linked to another product ------------------------------------------------------------------
+		$ar_of = static fn ( string $word ): int => (int) apply_filters( 'wpml_object_id', $ids[ $word ], 'product', false, 'ar' );
+		$moved = $ar_of( 'Charlie' );
+		$key   = ManualOrder::PREFIX . (int) $cat['term_id'];
+		$icl   = $wpdb->prefix . 'icl_translations';
+		$link  = static function ( int $trid ) use ( $wpdb, $icl, $moved ): void {
+			$wpdb->update( $icl, array( 'trid' => $trid ), array( 'element_id' => $moved, 'element_type' => 'post_product' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			do_action( 'wpml_translation_update', array( 'type' => 'update', 'trid' => $trid, 'element_id' => $moved, 'element_type' => 'post_product', 'context' => 'post' ) );
+		};
+		$trid_of = static fn ( string $word ): int => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT trid FROM %i WHERE element_id = %d AND element_type = %s', $icl, $ids[ $word ], 'post_product' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$had     = (string) get_post_meta( $moved, $key, true );
+		// Bravo has no position in this category.
+		$wpdb->update( $icl, array( 'trid' => 999000000 + $moved ), array( 'element_id' => $ar_of( 'Bravo' ), 'element_type' => 'post_product' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$link( $trid_of( 'Bravo' ) );
+		$bare = array_filter( array_keys( get_post_meta( $moved ) ), static fn ( $k ): bool => str_starts_with( (string) $k, ManualOrder::PREFIX ) && '' === (string) get_post_meta( $ids['Bravo'], (string) $k, true ) );
+		$link( $trid_of( 'Charlie' ) );
+		$check( '1' === $had && array() === $bare && '1' === (string) get_post_meta( $moved, $key, true ), 'AC-1 a translation linked to another product has that product\'s positions and no other, and its own again once linked back (' . wp_json_encode( array( $had, $bare ) ) . ')' );
 
 		return $ok;
 	}

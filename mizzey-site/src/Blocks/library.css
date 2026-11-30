@@ -52,6 +52,21 @@
 	outline-color: var(--mizzey-color-role-focus-inverse);
 }
 
+/* A section of tiles that slides (collections past four, brands past six): the product rail's own row, which carries
+   the page margin, its heading row and its arrows; the section keeps the rhythm and ends at its tiles (the row keeps 8
+   under them). */
+.mizzey-section.mizzey-home-row.alignfull {
+	padding-inline: 0;
+}
+
+.mizzey-home-row .mizzey-products {
+	margin-block: 0;
+}
+
+.mizzey-home-row .mizzey-products__list {
+	margin-block-end: calc(var(--mizzey-space-2) * -1);
+}
+
 /* A photo fills its tile; the tile keeps its square, tinted, before the photo arrives or without one. */
 .mizzey-home__tile-image {
 	display: block;

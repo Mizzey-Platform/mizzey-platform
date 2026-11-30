@@ -9,7 +9,9 @@
  * - An address that is not one is refused before anything is sent; the server's answer decides the rest.
  * - Busy: from 400 ms after the press the button's label gives way to the i-dot loader, its width locked, shown for at
  *   least 500 ms. Nothing claims success before the server answers.
- * - Success replaces the form in the same place at the same height, and the focus moves to the message.
+ * - Success replaces the form in the same place at the same height, and the focus moves to the message. The sealed
+ *   letter's motion (assets/signup-letter.js, fetched when the field first gets the focus) is laid over it and never
+ *   waited for. When the server answers that no welcome is sent, the message claims none.
  * - A refusal shows its words under the field (they come from the server, translated, on the form's data attributes),
  *   the field turns red, and the focus goes back to the field. No shake. A request that never reaches the site, a
  *   site closed for maintenance (503 without our answer) and a record that could not be written each have their own
@@ -25,6 +27,18 @@ const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
 
+let letter = null;
+let asked = false;
+
+/** The letter's motion, fetched once for the page; without it the sealed letter is simply there. */
+function loadLetter( source ) {
+	if ( asked || ! source ) {
+		return;
+	}
+	asked = true;
+	import( source ).then( ( module ) => ( letter = module ) ).catch( () => {} );
+}
+
 function setup( section ) {
 	const form = section.querySelector( '.mizzey-signup__form' );
 	const input = section.querySelector( '.mizzey-signup__input' );
@@ -34,7 +48,8 @@ function setup( section ) {
 	const button = section.querySelector( '.mizzey-signup__button' );
 	const busy = section.querySelector( '.mizzey-signup__busy' );
 	const done = section.querySelector( '.mizzey-signup__done' );
-	const address = section.querySelector( '.mizzey-signup__address' );
+	const words = section.querySelector( '.mizzey-signup__done-text' );
+	const quiet = section.querySelector( '.mizzey-signup__quiet' );
 	if ( ! form || ! input || ! button || ! done || ! form.dataset.endpoint ) {
 		return;
 	}
@@ -101,6 +116,7 @@ function setup( section ) {
 	}
 
 	input.addEventListener( 'focus', () => {
+		loadLetter( form.dataset.letter );
 		if ( ! held ) {
 			askToken();
 		}
@@ -143,12 +159,18 @@ function setup( section ) {
 		};
 	}
 
-	function showDone( email ) {
-		address.textContent = email;
+	function showDone( email, welcome ) {
+		if ( ! welcome && quiet ) {
+			words.replaceChildren( quiet.content.cloneNode( true ) );
+		}
+		words.querySelector( '.mizzey-signup__address' ).textContent = email;
 		form.inert = true;
 		done.hidden = false;
 		section.classList.add( 'is-sent' );
-		done.focus();
+		done.focus( { focusVisible: false } );
+		if ( letter ) {
+			letter.play( section, email );
+		}
 	}
 
 	input.addEventListener( 'input', clearError );
@@ -179,7 +201,7 @@ function setup( section ) {
 		await stopBusy();
 		sending = false;
 		if ( answer.state === 'ok' ) {
-			showDone( answer.email || typed );
+			showDone( answer.email || typed, answer.welcome );
 			return;
 		}
 		showError( form.dataset[ answer.state ] ? answer.state : 'failed' );

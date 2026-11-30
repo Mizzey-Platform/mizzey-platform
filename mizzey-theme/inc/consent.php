@@ -16,7 +16,7 @@
  * choice. Any link to `#cookie-preferences` (the footer's, the banner's) opens the preferences.
  *
  * The banner covers no content: while it shows, the footer gains room at its own foot as tall as the banner reaches
- * (`--mizzey-consent-space`, measured by assets/js/site-parts.js), so the end of the page scrolls clear above it and
+ * (`--mizzey-consent-space`, measured by the banner's own consent.js as it shows), so the end of the page scrolls clear above it and
  * no empty band shows under the footer.
  *
  * Register ids: MKT-10, NFR-11. See specs/066-stage-2-shop-front, slice 3, and specs/043-measurement-tools.
@@ -65,7 +65,7 @@ function register(): void
     wp_register_script(
         \MizzeySite\Theme\Footer\EDITOR_SCRIPT,
         get_theme_file_uri('assets/js/site-parts-editor.js'),
-        ['wp-blocks', 'wp-block-editor', 'wp-components', 'wp-core-data', 'wp-data', 'wp-element', 'wp-i18n', 'wp-server-side-render'],
+        ['wp-blocks', 'wp-block-editor', 'wp-components', 'wp-core-data', 'wp-data', 'wp-element', 'wp-i18n', \MizzeySite\Theme\Canvas\SCRIPT],
         is_file($editor) ? (string) filemtime($editor) : false,
         true
     );

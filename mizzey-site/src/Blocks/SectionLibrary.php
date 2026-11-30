@@ -39,6 +39,8 @@ final class SectionLibrary
 {
     /** The section directories beside this class; each holds a block.json. */
     public const SECTIONS = ['hero', 'category-shortcuts', 'products', 'featured-collections', 'deals', 'offer-banner', 'brand-highlights', 'trust-signals', 'signup'];
+    /** What the front page takes beside the sections: the promotional banner, where staff want it (SSC-09). */
+    public const PLACED   = ['mizzey/promo-banners'];
     public const CATEGORY = 'mizzey-sections';
     public const VISIBLE  = 'visible';
     public const EDITOR_SCRIPT = 'mizzey-section-library';
@@ -109,6 +111,7 @@ final class SectionLibrary
         $logo = $logo > 0 ? $logo : (int) get_option('site_logo');
         return [
             'blocks'     => self::names(),
+            'placed'     => self::PLACED,
             'frontPages' => self::frontPageIds(),
             'trustMarks' => $marks,
             'siteLogo'   => $logo > 0 ? (string) wp_get_attachment_image_url($logo, 'medium') : '',
@@ -146,7 +149,8 @@ final class SectionLibrary
     }
 
     /**
-     * On the front page and its translations, the library's sections and nothing else; elsewhere, unchanged.
+     * On the front page and its translations, the library's sections and what may stand among them, and nothing else;
+     * elsewhere, unchanged.
      *
      * @param bool|array<int,string> $allowed
      * @param mixed                  $context A WP_Block_Editor_Context.
@@ -162,7 +166,7 @@ final class SectionLibrary
         if (! $post instanceof \WP_Post) {
             return $allowed;
         }
-        return self::isFrontPage((int) $post->ID) || self::isNewFrontPageTranslation($post) ? self::names() : $allowed;
+        return self::isFrontPage((int) $post->ID) || self::isNewFrontPageTranslation($post) ? [...self::names(), ...self::PLACED] : $allowed;
     }
 
     /**
