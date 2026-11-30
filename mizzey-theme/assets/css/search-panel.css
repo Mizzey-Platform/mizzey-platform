@@ -1,0 +1,475 @@
+/* The search field's suggestion panel (spec 066, slice 8), as C1-Menus-Desktop (3, 4, D2) and C1-Menus-Phone (4, 7,
+   10, 11) draw it. Loaded by assets/js/search-panel.js on the first focus of the header's field, never with a page.
+   It styles the parts the panel adds (.mizzey-suggest*) and the open state of slice 2's field
+   (.mizzey-header__search, .mizzey-header__search-icon, .mizzey-header__search-input), which the panel marks with
+   .is-suggesting and, on a phone, :root.mizzey-search-open. Every value is a theme token (K-3), every side logical.
+   The numbers in the comments are the boards'. */
+
+.mizzey-suggest,
+.mizzey-suggest *,
+.mizzey-suggest__cancel {
+	box-sizing: border-box;
+}
+
+/* ---- The field while the panel is open: the 2 Indigo ring and its 6 halo; the clear control at its end ----------- */
+
+.mizzey-header__search.is-suggesting {
+	box-shadow: 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary),
+		0 0 0 calc(var(--mizzey-space-1) + var(--mizzey-border-control)) color-mix(in srgb, var(--mizzey-color-role-primary) 14%, transparent);
+}
+
+.mizzey-suggest__cancel {
+	display: none;
+}
+
+.mizzey-suggest__cancel:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: calc(var(--mizzey-focus-offset) * -1);
+}
+
+/* ---- The panel: 8 under the field, as wide, White, radius 20, padding 8, level 3 --------------------------------- */
+
+.mizzey-suggest {
+	position: absolute;
+	inset-block-start: calc(100% + var(--mizzey-space-2));
+	inset-inline: 0;
+	z-index: 30;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-body);
+	text-align: start;
+}
+
+.mizzey-suggest[hidden] {
+	display: none;
+}
+
+.mizzey-suggest__panel {
+	/* The window less the header, so the panel never runs off the screen. */
+	--mizzey-suggest-room: calc(100vh - var(--mizzey-control-header-desktop) * 2);
+	max-block-size: var(--mizzey-suggest-room);
+	overflow-y: auto;
+	padding: var(--mizzey-space-2);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-3);
+	overscroll-behavior: contain;
+}
+
+.mizzey-suggest__state:empty,
+.mizzey-suggest__list:empty {
+	display: none;
+}
+
+/* A suggestion: 44 high, padding 12, the icon 20 and the words 12 apart, radius 12; the typed part plain. */
+.mizzey-suggest__option {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-control-option);
+	padding-inline: var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-sm);
+	cursor: pointer;
+}
+
+.mizzey-suggest__text {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	font-weight: var(--mizzey-font-weight-regular);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mizzey-suggest__text b {
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+.mizzey-suggest__icon,
+.mizzey-suggest__fill {
+	display: flex;
+	flex-shrink: 0;
+	color: var(--mizzey-color-neutral-muted);
+}
+
+/* The phone's "use this" corner arrow: the back chevron turned to point at the field. */
+.mizzey-suggest__fill {
+	display: none;
+	transform: rotate(-45deg);
+}
+
+[dir="rtl"] .mizzey-suggest__fill {
+	transform: scaleX(-1) rotate(-45deg);
+}
+
+/* The row under the keyboard: the Indigo 50 tint and the 2 Indigo ring inside it. */
+.mizzey-suggest__option[aria-selected="true"],
+.mizzey-suggest__product[aria-selected="true"] .mizzey-suggest__link {
+	background-color: var(--mizzey-color-indigo-50);
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-primary);
+}
+
+@media (hover: hover) {
+	.mizzey-suggest__option:hover,
+	.mizzey-suggest__link:hover {
+		background-color: var(--mizzey-color-indigo-50);
+	}
+}
+
+/* The products: a hairline 8 under the suggestions, inset 12; "Products" 13 Medium muted; rows of 56. */
+.mizzey-suggest__group--terms + .mizzey-suggest__group--products,
+.mizzey-suggest__skeletons + .mizzey-suggest__skeletons.is-products {
+	margin-block-start: var(--mizzey-space-2);
+	padding-block-start: var(--mizzey-space-2);
+	background-image: linear-gradient(var(--mizzey-color-role-border), var(--mizzey-color-role-border));
+	background-position: top center;
+	background-repeat: no-repeat;
+	background-size: calc(100% - var(--mizzey-space-3) * 2) var(--mizzey-border-hairline);
+}
+
+.mizzey-suggest__label {
+	display: block;
+	padding-block: var(--mizzey-space-1);
+	padding-inline: var(--mizzey-space-3);
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-suggest__link {
+	display: flex;
+	cursor: pointer;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-control-button-large);
+	padding-block: var(--mizzey-space-1);
+	padding-inline: var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-sm);
+	color: var(--mizzey-color-role-text);
+	text-decoration: none;
+}
+
+.mizzey-suggest__thumb {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-target-preferred);
+	block-size: var(--mizzey-control-target-preferred);
+	border-radius: var(--mizzey-radius-sm);
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+}
+
+.mizzey-suggest__thumb img {
+	inline-size: calc(var(--mizzey-control-target-preferred) - var(--mizzey-space-3));
+	block-size: calc(var(--mizzey-control-target-preferred) - var(--mizzey-space-3));
+	object-fit: contain;
+}
+
+.mizzey-suggest__name {
+	display: -webkit-box;
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-label);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.mizzey-suggest__price {
+	flex-shrink: 0;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-bold);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* ---- Waiting: the i-dot loader and "Finding suggestions" in a 44 row, then skeleton rows in the answer's places --- */
+
+.mizzey-suggest__loading {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-control-option);
+	margin: 0;
+	padding-inline: var(--mizzey-space-3);
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-suggest__loading .mizzey-loader {
+	gap: var(--mizzey-control-loader-gap-small);
+	color: inherit;
+}
+
+/* Three skeleton rows on a desktop (C1-Menus-Desktop D2), four on a phone (C1-Menus-Phone 10). */
+.mizzey-suggest__skeleton:nth-child(4) {
+	display: none;
+}
+
+.mizzey-suggest__loading .mizzey-loader__dot {
+	inline-size: var(--mizzey-control-loader-dot-button);
+}
+
+.mizzey-suggest__skeleton {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: calc(var(--mizzey-space-4) * 3);
+	padding-inline: var(--mizzey-space-3);
+}
+
+.mizzey-suggest__skeleton-mark {
+	--mizzey-skeleton-inline: var(--mizzey-control-icon-dense);
+	--mizzey-skeleton-block: var(--mizzey-control-icon-dense);
+	flex-shrink: 0;
+}
+
+.mizzey-suggest__skeleton-line {
+	--mizzey-skeleton-inline: var(--mizzey-suggest-skeleton);
+	--mizzey-skeleton-block: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-xs);
+}
+
+.mizzey-suggest__skeleton.is-product {
+	display: grid;
+	grid-template-columns: var(--mizzey-control-target-preferred) minmax(0, 1fr) calc(var(--mizzey-space-4) * 4);
+	grid-template-rows: auto auto;
+	column-gap: var(--mizzey-space-3);
+	row-gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-control-button-large);
+	padding-block: var(--mizzey-space-1);
+}
+
+.mizzey-suggest__skeleton.is-product .mizzey-suggest__skeleton-mark {
+	--mizzey-skeleton-inline: var(--mizzey-control-target-preferred);
+	--mizzey-skeleton-block: var(--mizzey-control-target-preferred);
+	grid-row: 1 / 3;
+	border-radius: var(--mizzey-radius-sm);
+}
+
+.mizzey-suggest__skeleton.is-product .mizzey-suggest__skeleton-line {
+	--mizzey-skeleton-inline: 100%;
+	--mizzey-skeleton-block: var(--mizzey-space-3);
+	align-self: end;
+}
+
+.mizzey-suggest__skeleton.is-product .mizzey-suggest__skeleton-line.is-short {
+	--mizzey-skeleton-inline: 66%;
+	grid-column: 2;
+	align-self: start;
+}
+
+.mizzey-suggest__skeleton-price {
+	--mizzey-skeleton-inline: 100%;
+	--mizzey-skeleton-block: calc(var(--mizzey-space-3) + var(--mizzey-border-control));
+	grid-column: 3;
+	grid-row: 1 / 3;
+	align-self: center;
+	border-radius: var(--mizzey-radius-xs);
+}
+
+/* ---- No suggestions: the line (16 Medium), the help (13 muted), up to four chips --------------------------------- */
+
+.mizzey-suggest__none {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-1);
+	padding: var(--mizzey-space-2) var(--mizzey-space-3);
+}
+
+.mizzey-suggest__none-title {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-body-strong);
+}
+
+.mizzey-suggest__none-text,
+.mizzey-suggest__failed {
+	margin: 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-suggest__failed {
+	padding: var(--mizzey-space-3);
+}
+
+.mizzey-suggest__phone {
+	display: none;
+}
+
+.mizzey-suggest__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--mizzey-space-2);
+	margin: var(--mizzey-space-2) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* ---- Phone: the field opens a full-screen overlay (C1-Menus-Phone 4). Slice 2's form becomes the sheet: the bar 60
+   high with a hairline, the field 44 high 8 from the top between 16 and Cancel, the list under it ---------------- */
+
+@media (max-width: 1023px) {
+	:root.mizzey-search-open {
+		overflow: hidden;
+	}
+
+	:root.mizzey-search-open .mizzey-header .mizzey-header__search {
+		position: fixed;
+		inset: 0;
+		z-index: 30;
+		display: grid;
+		grid-template-columns: var(--mizzey-space-4) var(--mizzey-space-4) auto var(--mizzey-space-2) minmax(0, 1fr) auto var(--mizzey-space-1) auto var(--mizzey-space-1);
+		grid-template-rows: var(--mizzey-space-2) var(--mizzey-control-search-phone) var(--mizzey-space-2) minmax(0, 1fr);
+		gap: 0;
+		block-size: auto;
+		margin: 0;
+		padding: 0;
+		border-radius: 0;
+		background-color: var(--mizzey-color-brand-white);
+		box-shadow: none;
+	}
+
+	/* The pill, drawn behind the icon, the words and the clear control, with the open field's ring and halo. */
+	:root.mizzey-search-open .mizzey-header .mizzey-header__search::before {
+		content: "";
+		z-index: 0;
+		grid-column: 2 / 7;
+		grid-row: 2;
+		align-self: stretch;
+		border-radius: var(--mizzey-radius-pill);
+		background-color: var(--mizzey-color-brand-white);
+		box-shadow: 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary),
+			0 0 0 calc(var(--mizzey-space-1) + var(--mizzey-border-control)) color-mix(in srgb, var(--mizzey-color-role-primary) 14%, transparent);
+	}
+
+	/* The bar's hairline. */
+	:root.mizzey-search-open .mizzey-header .mizzey-header__search::after {
+		content: "";
+		grid-column: 1 / -1;
+		grid-row: 1 / 4;
+		box-shadow: 0 var(--mizzey-border-hairline) 0 0 var(--mizzey-color-role-border);
+		pointer-events: none;
+	}
+
+	:root.mizzey-search-open .mizzey-header__search > :not(.mizzey-visually-hidden) {
+		position: relative;
+		z-index: 1;
+	}
+
+	:root.mizzey-search-open .mizzey-header__search .mizzey-header__search-icon {
+		grid-column: 3;
+		grid-row: 2;
+	}
+
+	:root.mizzey-search-open .mizzey-header__search .mizzey-header__search-input {
+		grid-column: 5;
+		grid-row: 2;
+	}
+
+	:root.mizzey-search-open .mizzey-header__search .mizzey-header__search-clear {
+		grid-column: 6;
+		grid-row: 2;
+	}
+
+	:root.mizzey-search-open .mizzey-header__search .mizzey-suggest__cancel {
+		display: inline-flex;
+		grid-column: 8;
+		grid-row: 2;
+		align-items: center;
+		block-size: var(--mizzey-control-target-min);
+		padding-block: 0;
+		padding-inline: var(--mizzey-space-3);
+		border: 0;
+		background: transparent;
+		color: var(--mizzey-color-role-primary);
+		font: var(--mizzey-type-button);
+		cursor: pointer;
+	}
+
+	:root.mizzey-search-open .mizzey-header__search .mizzey-suggest {
+		position: relative;
+		inset: auto;
+		grid-column: 1 / -1;
+		grid-row: 4;
+		align-self: stretch;
+		min-block-size: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	/* The list: padding 4 16, rows of 52 divided by hairlines, the corner arrow at the end. */
+	:root.mizzey-search-open .mizzey-suggest__panel {
+		max-block-size: none;
+		overflow: visible;
+		padding-block: var(--mizzey-space-1);
+		padding-inline: var(--mizzey-space-4);
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__option {
+		min-block-size: var(--mizzey-control-button-regular);
+		padding-inline: 0;
+		border-radius: 0;
+		box-shadow: inset 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-role-border);
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__option[aria-selected="true"] {
+		box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__fill {
+		display: flex;
+	}
+
+	/* A phone shows the completions only (C1-Menus-Phone 4). */
+	:root.mizzey-search-open .mizzey-suggest__group--products {
+		display: none;
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__loading,
+	:root.mizzey-search-open .mizzey-suggest__skeleton,
+	:root.mizzey-search-open .mizzey-suggest__label,
+	:root.mizzey-search-open .mizzey-suggest__link,
+	:root.mizzey-search-open .mizzey-suggest__none {
+		padding-inline: 0;
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__loading {
+		min-block-size: var(--mizzey-control-button-regular);
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__skeleton {
+		display: flex;
+		min-block-size: var(--mizzey-control-button-regular);
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__skeletons.is-products {
+		display: none;
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__none {
+		padding-block: var(--mizzey-space-4);
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__desktop {
+		display: none;
+	}
+
+	:root.mizzey-search-open .mizzey-suggest__phone {
+		display: inline;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-suggest__option,
+	.mizzey-suggest__link {
+		transition: none;
+	}
+}

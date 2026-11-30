@@ -59,7 +59,7 @@ function matches( p, f ) {
 }
 const expected = ( f ) => P.filter( ( p ) => matches( p, f ) );
 const ORDERS = {
-	menu_order: [ ...P ].sort( ( a, b ) => a.name.localeCompare( b.name ) ),
+	menu_order: [ ...P ].sort( ( a, b ) => b.order - a.order ), // No position and no star: the newest first (spec 066, Merchandising by staff).
 	date: [ ...P ].sort( ( a, b ) => b.order - a.order ),
 	price: [ ...P ].sort( ( a, b ) => a.price - b.price ),
 	'price-desc': [ ...P ].sort( ( a, b ) => b.price - a.price ),
@@ -216,9 +216,11 @@ async function desktop( browser, l ) {
 	m.showing = await box( page, '.mizzey-listing__showing' );
 	const step = ( a ) => ( a && a.length > 1 ? Math.round( a[ 1 ] - a[ 0 ] ) : 0 );
 	check( m.crumbs && near( m.crumbs.h, 44 ), `${ L } K-1: the breadcrumb row is 44 high (board 44; built ${ m.crumbs && m.crumbs.h })` );
-	check( m.banner && near( m.banner.h, 176 ) && near( m.banner.w, 1272 ) && '24px' === m.banner.radius && 'rgb(238, 241, 250)' === m.banner.bg && near( m.banner.y, m.crumbs.bottom ), `${ L } K-1: the banner card is 1272 by 176, radius 24, Indigo 50, right under the breadcrumb (board; built ${ m.banner && [ m.banner.w, m.banner.h, m.banner.radius, m.banner.bg, m.banner.y - m.crumbs.bottom ].join( ' ' ) })` );
-	check( m.title && near( m.title.fs, 'ar' === l ? 34 : 31 ) && '900' === m.title.fw, `${ L } K-1: the category name is the h2 role in Black, 31 (34 in the Arabic scale) (board 31/900; built ${ m.title && m.title.fs }/${ m.title && m.title.fw })` );
+	check( m.banner && near( m.banner.h, 176 ) && near( m.banner.w, 1272 ) && '24px' === m.banner.radius && 'rgb(241, 244, 251)' === m.banner.bg && near( m.banner.y, m.crumbs.bottom ), `${ L } K-1: the banner card is 1272 by 176, radius 24, #F1F4FB (the concept; the owner, 29 November 2026), right under the breadcrumb ( built ${ m.banner && [ m.banner.w, m.banner.h, m.banner.radius, m.banner.bg, m.banner.y - m.crumbs.bottom ].join( ' ' ) })` );
+	check( m.title && near( m.title.fs, 'ar' === l ? 40 : 39 ) && '900' === m.title.fw, `${ L } K-1: the category name is the h2 role in Black, 39 (40 in the Arabic scale) (concept 39/900; built ${ m.title && m.title.fs }/${ m.title && m.title.fw })` );
 	check( m.tile && near( m.tile.w, 128 ) && near( m.tile.h, 128 ) && '20px' === m.tile.radius, `${ L } K-1: the image tile is 128 square, radius 20 (built ${ m.tile && [ m.tile.w, m.tile.h, m.tile.radius ].join( ' ' ) })` );
+	check( m.cats && ( 'ar' === l ? near( m.cats.x + m.cats.w, m.banner.x + m.banner.w ) : near( m.cats.x, m.banner.x ) ), `${ L } owner 29 Nov: the chips start at the content edge, as the card (${ m.cats && m.cats.x } against ${ m.banner && m.banner.x })` );
+	check( 'none' === ( await page.$eval( '.mizzey-listing-page', ( e ) => getComputedStyle( e ).backgroundImage ) ), `${ L } owner 29 Nov: the page's ground is painted once, by the body` );
 	check( m.cats && near( m.cats.y - m.banner.bottom, 24 ) && near( m.cats.h, 36 ), `${ L } K-1: the chips row is 24 under the banner, chips 36 high (built ${ m.cats && Math.round( m.cats.y - m.banner.bottom ) }, ${ m.cats && m.cats.h })` );
 	check( m.aside && near( m.aside.w, 300 ) && near( m.aside.y - ( m.cats.y + m.cats.h ), 24 ) && '20px' === m.aside.radius, `${ L } K-1: the filter column is 300 wide, 24 under the chips, radius 20 (built ${ m.aside && [ m.aside.w, Math.round( m.aside.y - m.cats.y - m.cats.h ), m.aside.radius ].join( ' ' ) })` );
 	const startEdge = ( b ) => ( 'ar' === l ? 1440 - b.right : b.x );
@@ -337,6 +339,9 @@ async function desktop( browser, l ) {
 	const kept = `${ base }?brands=${ encodeURIComponent( slug( 'lumen', l ) ) }&orderby=price-desc`;
 	await page.goto( kept, { waitUntil: 'domcontentloaded', timeout: T } );
 	await settle( page );
+	// One page draws neither the paging nor the "Showing" line; "Search brands" has the field's own edge.
+	const one = await page.evaluate( () => [ document.querySelectorAll( '.mizzey-listing__results .mizzey-card' ).length, document.querySelectorAll( '.mizzey-pagination' ).length, document.querySelectorAll( '.mizzey-listing__showing' ).length, document.querySelector( '.mizzey-filter__find' ) ? getComputedStyle( document.querySelector( '.mizzey-filter__find' ) ).boxShadow : '' ] );
+	check( one[ 0 ] > 0 && one[ 1 ] === one[ 2 ] && ( '' === one[ 3 ] || one[ 3 ].includes( 'rgb(123, 132, 160) 0px 0px 0px 1px' ) ), `${ L } PLP-16: a list of one page prints no "Showing" line; the brand search has a 1px #7B84A0 edge (${ one })` );
 	const firstName = ( await cardNames( page ) )[ 0 ];
 	await page.click( '.mizzey-listing__results .mizzey-card__name a' );
 	await page.waitForLoadState( 'domcontentloaded', { timeout: T } );
@@ -381,6 +386,12 @@ async function desktop( browser, l ) {
 		return e ? { disc: !! e.querySelector( '.mizzey-empty__disc svg' ), zz: !! e.querySelector( '.mizzey-zz' ), clear: ( e.querySelector( 'a' ) || {} ).href || '', filters: !! document.querySelector( '.mizzey-filters__panel' ) } : null;
 	} );
 	check( empty && empty.disc && ! empty.zz && empty.filters && empty.clear.split( '?' )[ 0 ] === base && ! empty.clear.includes( 'brands' ), `${ L } PLP-19: no match shows a line icon in a disc (no ZZ), the filters stay, and "Clear filters" leads to the bare category` );
+	// The disc 144 under the toolbar's top, its chips between, the button 16 under the words (C1-Category-Desktop).
+	const drawn = await page.evaluate( () => {
+		const r = ( s ) => document.querySelector( s ).getBoundingClientRect();
+		return [ r( '.mizzey-listing__empty .mizzey-empty__disc' ).top - r( '.mizzey-listing__toolbar' ).top, r( '.mizzey-listing__empty .mizzey-button' ).top - r( '.mizzey-listing__empty .mizzey-empty__text' ).bottom, getComputedStyle( document.querySelector( '.mizzey-listing__empty .mizzey-empty__title' ) ).letterSpacing, document.querySelectorAll( '.mizzey-listing__showing, .mizzey-listing__paging' ).length ];
+	} );
+	check( near( drawn[ 0 ], 144 ) && near( drawn[ 1 ], 16 ) && 'normal' === drawn[ 2 ] && 0 === drawn[ 3 ], `${ L } PLP-19: the disc 144 under the toolbar, the button 16 under the words, the title without tracking, no line under it (${ drawn })` );
 	await shot( page, `${ l }-1440-empty` );
 	await page.goto( plan.url.empty[ l ], { waitUntil: 'domcontentloaded', timeout: T } );
 	await settle( page );
@@ -419,7 +430,7 @@ async function phone( browser, l ) {
 	};
 	check( m.crumbs && near( m.crumbs.h, 44 ), `${ L } K-1: the breadcrumb row is 44 high (built ${ m.crumbs && m.crumbs.h })` );
 	check( m.banner && near( m.banner.w, 358 ) && near( m.banner.y, m.crumbs.bottom ) && '24px' === m.banner.radius && '16px' === m.banner.pad, `${ L } K-1: the banner card is 358 wide, padding 16, radius 24, under the breadcrumb (built ${ m.banner && [ m.banner.w, m.banner.pad, m.banner.radius ].join( ' ' ) })` );
-	check( m.title && near( m.title.fs, 'ar' === l ? 25 : 23 ) && '900' === m.title.fw, `${ L } K-1: the category name is the h2 role in Black, 23 (25 in the Arabic scale) (board 23/900; built ${ m.title && m.title.fs })` );
+	check( m.title && near( m.title.fs, 'ar' === l ? 26 : 25 ) && '900' === m.title.fw, `${ L } K-1: the category name is the h2 role in Black, 25 (26 in the Arabic scale) (concept 25/900; built ${ m.title && m.title.fs })` );
 	check( m.tile && near( m.tile.w, 88 ) && near( m.tile.h, 88 ), `${ L } K-1: the image tile is 88 square (built ${ m.tile ? m.tile.w : await page.$eval( '.mizzey-listing__banner', ( b ) => b.outerHTML.slice( 0, 160 ) ).catch( ( e ) => String( e ).slice( 0, 160 ) ) })` );
 	check( m.cats && near( m.cats.y - m.banner.bottom, 16 ), `${ L } K-1: the chips row is 16 under the banner (built ${ m.cats && Math.round( m.cats.y - m.banner.bottom ) })` );
 	check( m.toolbar && near( m.toolbar.y - ( m.cats.y + m.cats.h ), 16 ) && near( m.toolbar.h, 44 ), `${ L } K-1: the toolbar is 16 under the chips and 44 high (built ${ m.toolbar && Math.round( m.toolbar.y - m.cats.y - m.cats.h ) }, ${ m.toolbar && m.toolbar.h })` );
@@ -616,6 +627,15 @@ async function noScript( browser ) {
 	const shown = await p.$eval( '.mizzey-filters__panel', ( el ) => el.getBoundingClientRect().width > 300 ).catch( () => false );
 	check( shown, 'no JavaScript on a phone: Filters opens the filter form' );
 	await phoneCtx.close();
+	// While the scripts are still on their way: the sort links are for a page with no JavaScript only.
+	const slowCtx = await context( browser, { viewport: { width: 390, height: 760 }, isMobile: true } );
+	const slow = await slowCtx.newPage();
+	await slow.route( '**/*.js*', ( route ) => route.abort() );
+	await slow.goto( plan.url.en, { waitUntil: 'load', timeout: T } );
+	const links = await slow.$( '.mizzey-listing__sort-links' );
+	const wide = await slow.evaluate( () => document.documentElement.scrollWidth );
+	check( links && ! ( await links.isVisible() ) && wide === 390, `on a phone before its script runs the listing shows no sort links and is no wider than the phone (${ wide })` );
+	await slowCtx.close();
 }
 
 /**
@@ -640,8 +660,9 @@ async function footerClear( engine, name ) {
 			const end = m.panel && m.listing ? Math.round( m.listing.bottom - m.panel.bottom ) : null;
 			check( null !== gap && gap >= 136 && end >= 64, `${ name } ${ width } ${ what } (${ m.cards } cards), owner comment 12: the filter column ends 64 or more above the listing's end and never reaches the footer (to the listing's end ${ end }, to the footer ${ gap }; board 64 and 136)` );
 			// The background at the listing's last rows and in the space above the footer: the same colour, no edge.
+			// Each side is the mean of 40 x 4 pixels: a browser dithers stacked gradients, so one pixel says nothing.
 			const y = Math.round( m.listing.bottom );
-			const png = await page.screenshot( { clip: { x: 4, y: y - 3, width: 2, height: 6 }, fullPage: true } );
+			const png = await page.screenshot( { clip: { x: 4, y: y - 4, width: 40, height: 8 }, fullPage: true } );
 			const shade = await page.evaluate( async ( data ) => {
 				const img = new Image();
 				img.src = `data:image/png;base64,${ data }`;
@@ -651,8 +672,12 @@ async function footerClear( engine, name ) {
 				c.height = img.height;
 				const x = c.getContext( '2d' );
 				x.drawImage( img, 0, 0 );
-				const px = ( r ) => [ ...x.getImageData( 0, r, 1, 1 ).data ].slice( 0, 3 );
-				return [ px( 0 ), px( img.height - 1 ) ];
+				const half = img.height / 2;
+				const mean = ( from ) => {
+					const { data: d } = x.getImageData( 0, from, img.width, half );
+					return [ 0, 1, 2 ].map( ( c ) => Math.round( d.filter( ( v, i ) => i % 4 === c ).reduce( ( a, v ) => a + v, 0 ) / ( d.length / 4 ) * 10 ) / 10 );
+				};
+				return [ mean( 0 ), mean( half ) ];
 			}, png.toString( 'base64' ) );
 			const diff = Math.max( ...shade[ 0 ].map( ( v, i ) => Math.abs( v - shade[ 1 ][ i ] ) ) );
 			check( diff <= 2, `${ name } ${ width } ${ what }, owner comment 12: the background runs on into the space above the footer with no edge (above ${ shade[ 0 ].join( ',' ) }, below ${ shade[ 1 ].join( ',' ) })` );

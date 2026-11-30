@@ -4,8 +4,8 @@
  * the fixture products and the page that carries them, and passes a JSON plan as the only argument; prints one JSON
  * object: { checks: [{ ok, what }], cart, shots }.
  *
- * The states are measured against C1-Components 06 and C1-Options (g, chosen): one corner tag flush with the card's
- * corner; the sale in the price line, its tag on a third line under 260 wide and 8 clear of the add button; the stock
+ * The states are measured against C1-Components 06 and C1-Options (g, chosen): one pill inside the photo's top
+ * start corner; the sale in the price line, its tag on a third line under 260 wide and 8 clear of the add button; the stock
  * on line 2, an out-of-stock card dimmed with no add button and no sale; a long name clamped to two lines; images of
  * any shape shown whole; no image and no rating keeping the card's height. Quick add goes through the Store API and
  * claims nothing before the server answers; a product the stock source refuses comes back to "+" with a notice; the
@@ -50,7 +50,7 @@ function measure( page, list, id ) {
 		const style = ( el ) => ( el ? getComputedStyle( el ) : null );
 		const name = q( '.mizzey-card__name' );
 		const img = q( 'img.mizzey-card__image' );
-		const tag = q( '.mizzey-corner-tag' );
+		const tag = q( '.mizzey-card__tag' );
 		const line = q( '.mizzey-card__line' );
 		const lineVisible = line && line.getClientRects().length && line.textContent.trim();
 		return {
@@ -63,14 +63,15 @@ function measure( page, list, id ) {
 			img: box( img ),
 			imgNatural: img ? { w: img.naturalWidth, h: img.naturalHeight, fit: style( img ).objectFit, opacity: style( img ).opacity } : null,
 			noImage: !! q( '.mizzey-card__noimage svg' ),
-			tags: card.querySelectorAll( '.mizzey-corner-tag' ).length,
-			tag: tag ? { text: tag.textContent.trim(), box: box( tag ), bg: style( tag ).backgroundColor, color: style( tag ).color, ss: style( tag ).borderStartStartRadius, ee: style( tag ).borderEndEndRadius, h: tag.getBoundingClientRect().height } : null,
+			tags: card.querySelectorAll( '.mizzey-card__tag' ).length,
+			tag: tag ? { text: tag.textContent.trim(), box: box( tag ), bg: style( tag ).backgroundColor, color: style( tag ).color, ss: style( tag ).borderStartStartRadius, ee: style( tag ).borderEndEndRadius, fs: style( tag ).fontSize, h: tag.getBoundingClientRect().height } : null,
 			heart: box( q( '.mizzey-card__heart' ) ),
 			heartPressed: q( '.mizzey-card__heart' ) ? q( '.mizzey-card__heart' ).getAttribute( 'aria-pressed' ) : null,
 			meta: box( q( '.mizzey-card__meta' ) ),
 			metaText: q( '.mizzey-card__meta' ) ? q( '.mizzey-card__meta' ).textContent.replace( /\s+/g, ' ' ).trim() : '',
 			price: box( q( '.mizzey-card__price' ) ),
 			priceColor: style( q( '.mizzey-card__price' ) ) ? style( q( '.mizzey-card__price' ) ).color : null,
+			from: q( '.mizzey-card__from' ) ? box( q( '.mizzey-card__from' ) ) : null,
 			priceText: q( '.mizzey-card__price' ) ? q( '.mizzey-card__price' ).textContent.trim() : '',
 			old: box( q( '.mizzey-card__old' ) ),
 			oldDecoration: style( q( '.mizzey-card__old' ) ) ? style( q( '.mizzey-card__old' ) ).textDecorationLine : null,
@@ -116,8 +117,8 @@ async function noPriceClipped( page, where ) {
 
 /**
  * No word or price in the foot reaches the "+"'s 44 target: wherever the price, the struck price, the sale tag or
- * line 2 sit beside the target, they keep at least the foot's gap of 8 from it (the boards draw 24 to 32 from the 36
- * disc for four-digit prices; a five-digit price with decimals needs the price's own line). Every card on the page.
+ * line 2 sit beside the target, they keep at least the foot's gap of 4 from it (the owner's 44 disc of 29 November
+ * 2026; the concept's deals card leaves 5). Every card on the page.
  */
 async function clearOfAdd( page, where ) {
 	const found = await page.evaluate( () => {
@@ -145,14 +146,14 @@ async function clearOfAdd( page, where ) {
 				}
 				const gap = Math.max( a.left - r.right, r.left - a.right );
 				least = Math.min( least, gap );
-				const row = `${ card.dataset.productId } ${ el.className.split( ' ' )[ 0 ] } "${ el.textContent.trim() }" ${ Math.round( gap * 10 ) / 10 }${ card.classList.contains( 'is-price-step' ) ? ' (stepped to 13)' : '' }`;
+				const row = `${ card.dataset.productId } ${ el.className.split( ' ' )[ 0 ] } "${ el.textContent.trim() }" ${ Math.round( gap * 10 ) / 10 }${ card.classList.contains( 'is-price-step' ) ? ' (stepped)' : '' }`;
 				if ( gap <= 0.5 ) {
 					touch.push( row );
 				}
-				if ( gap < 8 - 0.5 ) {
+				if ( gap < 4 - 0.5 ) {
 					// The board's step is one step: a price still too wide at 13 is listed, not hidden.
 					// On a card whose price already took the board's one step, the price and the struck price under it
-					// can still be under 8 (a five-digit price with piasters, on the narrowest card): listed, not hidden.
+					// can still be under 4 (a five-digit price with piasters, on the narrowest card): listed, not hidden.
 					( card.classList.contains( 'is-price-step' ) && ( el.classList.contains( 'mizzey-card__price' ) || el.classList.contains( 'mizzey-card__old' ) ) ? still : out ).push( row );
 				}
 				if ( el.classList.contains( 'mizzey-card__price' ) && card.classList.contains( 'is-price-step' ) ) {
@@ -163,7 +164,7 @@ async function clearOfAdd( page, where ) {
 		return { out, touch, still, stepped, least: Math.round( least * 10 ) / 10 };
 	} );
 	check( found.touch.length === 0, `PLP-02 [${ where }] no price or word reaches the "+" target (least gap ${ found.least }): ${ JSON.stringify( found.touch.slice( 0, 4 ) ) }` );
-	check( found.out.length === 0, `C1-Components 06 [${ where }] at least 8 between every price or word and the "+", a long price stepped 16 to 13 (stepped: ${ JSON.stringify( found.stepped ) }; still under 8 at 13, the board's one step: ${ JSON.stringify( found.still ) }): ${ JSON.stringify( found.out.slice( 0, 4 ) ) }` );
+	check( found.out.length === 0, `C1-Components 06 [${ where }] at least 4 between every price or word and the 44 "+", a long price stepped 16 to 13, or 20 to 16 (stepped: ${ JSON.stringify( found.stepped ) }; still under 4 after the one step: ${ JSON.stringify( found.still ) }): ${ JSON.stringify( found.out.slice( 0, 4 ) ) }` );
 }
 
 /** The five-digit sale: on one line when price, struck price and tag fit; otherwise struck on line 2, tag on line 3. */
@@ -218,13 +219,15 @@ async function states( page, where, width, list ) {
 	check( /4\.7/.test( m.long.metaText ) && /305/.test( m.long.metaText ), `REV-04 [${ where }] the average rating and the review count: "${ m.long.metaText }"` );
 	check( m.long.priceColor === INDIGO && m.long.priceText !== '', `PLP-01 [${ where }] the price in Royal Indigo (${ m.long.priceText })` );
 
-	// MER-01: one label at most, the precedence New before Trending, flush with the card's top start corner.
+	// MER-01: one label at most, the precedence New before Trending: the concept's pill inside the photo, 8 from the
+	// well's top start corner (the owner, 29 November 2026).
 	const t = m.two.tag;
 	const startX = rtl ? m.two.card.r - ( t ? t.box.r : 0 ) : ( t ? t.box.x : 0 ) - m.two.card.x;
 	check( m.two.tags === 1 && t && t.text === ( rtl ? t.text : 'New' ), `MER-01 [${ where }] two labels show one tag, by precedence: "${ t ? t.text : '-' }"` );
-	check( t && near( t.box.y, m.two.card.y ) && near( startX, 0 ), `MER-01 [${ where }] the tag is flush with the card's top start corner (${ t ? Math.round( startX ) + ',' + Math.round( t.box.y - m.two.card.y ) : '-' })` );
-	check( t && t.bg === TINT && t.color === INDIGO && near( t.h, 24 ) && t.ss === '20px' && t.ee === '12px', `MER-01 [${ where }] the tag is 24 high on #EEF1FA with Indigo text, corners 20 and 12 (${ t ? [ t.bg, t.color, t.h, t.ss, t.ee ].join( ' ' ) : '-' })` );
-	check( all.filter( ( c ) => c !== m.two ).every( ( c ) => c.tags === 0 ), `MER-01 [${ where }] a product with no label shows no tag` );
+	const wellX = rtl ? m.two.card.r - m.two.well.r : m.two.well.x - m.two.card.x;
+	check( t && near( t.box.y - m.two.well.y, 8 ) && near( startX - wellX, 8 ), `MER-01 [${ where }] the pill is 8 inside the photo's top start corner (${ t ? Math.round( startX ) + ',' + Math.round( t.box.y - m.two.card.y ) : '-' })` );
+	check( t && t.bg === TINT && t.color === INDIGO && near( t.h, 24 ) && t.ss === '999px' && t.ee === '999px' && t.fs === ( rtl ? '13px' : '12px' ), `MER-01 [${ where }] the pill is 24 high, round, on #EEF1FA with Indigo text of ${ rtl ? 13 : 12 } (${ t ? [ t.bg, t.color, t.h, t.ss, t.ee, t.fs ].join( ' ' ) : '-' })` );
+	check( all.filter( ( c ) => c !== m.two && c !== m.sold ).every( ( c ) => c.tags === 0 ), `MER-01 [${ where }] a product with no label shows no tag` );
 	const heartEnd = rtl ? m.long.heart.x - m.long.card.x : m.long.card.r - m.long.heart.r;
 	check( heartEnd < 16 && m.long.heart.y - m.long.card.y < 16, `PLP-05 [${ where }] the wishlist heart keeps the top end corner (${ Math.round( heartEnd ) })` );
 
@@ -241,13 +244,18 @@ async function states( page, where, width, list ) {
 	}
 	const discLine = s.disc.y + s.disc.h / 2;
 	check( discLine >= s.price.y && discLine <= s.price.b + 8, `PLP-04 [${ where }] the add button lines up with the first price line` );
-	check( ! /save/i.test( await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-card__well' ) ].map( ( w ) => w.textContent ).join( ' ' ) ) ), `MER-07 [${ where }] no "Save" or "Out of stock" badge on any image` );
+	check( near( s.disc.w, 44 ) && near( s.disc.h, 44 ) && near( rtl ? s.disc.x - s.card.x : s.card.r - s.disc.r, parseFloat( narrow && s.card.w < 180 ? 8 : s.card.r - s.well.r ) ), `owner 29 Nov [${ where }] the "+" is a 44 disc on the card's padding (${ [ s.disc.w, s.disc.h, s.card.r - s.disc.r ].join( ' ' ) })` );
+	const discs = new Set( all.filter( ( c ) => c.disc ).map( ( c ) => Math.round( c.disc.y - c.card.y ) ) );
+	check( discs.size === 1, `owner 29 Nov [${ where }] every card keeps its disc on the same line (${ [ ...discs ].join( ', ' ) })` );
+	check( m.var.from && m.pair.from && m.var.from.b <= m.var.price.y + 1 && ! s.from, `owner 29 Nov [${ where }] "From" sits over the price of a product with options, and over no other`  );
+	check( ! /save/i.test( await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-card__well' ) ].map( ( w ) => w.textContent ).join( ' ' ) ) ), `MER-07 [${ where }] no "Save" badge on any image` );
 
 	// PLP-03, AC-6: stock on line 2.
 	check( m.low.lineText !== '' && /3/.test( m.low.lineText ), `PLP-03 [${ where }] three left under the low-stock amount reads "${ m.low.lineText }"` );
 	const o = m.sold;
 	check( o.lineText !== '' && o.lineColor === MUTED, `PLP-03 [${ where }] sold out reads "${ o.lineText }" in #5B6480` );
-	check( o.imgNatural && near( parseFloat( o.imgNatural.opacity ), 0.6, 0.01 ), `PLP-03 [${ where }] sold out shows the image at 60% (${ o.imgNatural ? o.imgNatural.opacity : '-' })` );
+	check( o.imgNatural && near( parseFloat( o.imgNatural.opacity ), 0.4, 0.01 ), `PLP-03 [${ where }] sold out shows the image at 40%, as the concept draws it (${ o.imgNatural ? o.imgNatural.opacity : '-' })` );
+	check( o.tags === 1 && o.tag.bg === 'rgb(30, 30, 30)' && o.tag.color === 'rgb(255, 255, 255)' && near( o.tag.h, 24 ) && near( o.tag.box.y - o.well.y, 8 ), `owner 29 Nov [${ where }] sold out carries the black "Out of stock" pill in the photo (${ o.tag ? [ o.tag.text, o.tag.bg, o.tag.color, o.tag.h ].join( ' ' ) : '-' })` );
 	check( ! o.add && ! o.old && o.saleText === '', `PLP-03 [${ where }] sold out has no add button and no sale` );
 	check( m.var.addLabel && m.var.add, `PLP-04 [${ where }] a product with options has its add button ("${ m.var.addLabel }")` );
 	// One option: its values and its own name ("3 flavours"); two options: "2 options". Never the variations.
@@ -383,7 +391,7 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 			const n = getComputedStyle( c.querySelector( '.mizzey-card__name' ) );
 			const well = c.querySelector( '.mizzey-card__well' ).getBoundingClientRect();
 			const img = c.querySelector( 'img.mizzey-card__image' ).getBoundingClientRect();
-			const tag = c.querySelector( '.mizzey-corner-tag' ).getBoundingClientRect();
+			const tag = c.querySelector( '.mizzey-card__tag' ).getBoundingClientRect();
 			const long = document.querySelector( `.mizzey-products--rail .mizzey-card[data-product-id="${ ids.long }"]` );
 			return {
 				width: Math.round( cr.width ), padding: getComputedStyle( c ).paddingInlineStart, font: `${ n.fontSize }/${ n.lineHeight }`,
@@ -395,8 +403,8 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 				price: text( c.querySelector( '.mizzey-card__price' ) ),
 			};
 		}, ID );
-		check( deskCard.font === '16px/24px' && deskCard.padding === '12px' && deskCard.well.join() === '12,12,168,168' && deskCard.tag.join() === '0,0',
-			`K-1 [en 1440] the desktop card as the page boards draw it: 192 wide, padding 12, the name 16/24, the well at 12,12 168 x 168, the tag at 0,0 (${ JSON.stringify( deskCard ) })` );
+		check( deskCard.font === '16px/24px' && deskCard.padding === '12px' && deskCard.well.join() === '12,12,168,168' && deskCard.tag.join() === '20,20',
+			`K-1 [en 1440] the desktop card as the page boards draw it: 192 wide, padding 12, the name 16/24, the well at 12,12 168 x 168, the pill at 20,20 (${ JSON.stringify( deskCard ) })` );
 		check( Math.abs( deskCard.img[ 1 ] - 136 ) <= 1 && Math.abs( deskCard.img[ 2 ] ) <= 0.5, `K-1 [en 1440] the photo is a centred 136 square in the well (${ deskCard.img.join( ' x ' ) }, ${ deskCard.img[ 2 ] } off centre)` );
 		check( deskCard.name === 16 && deskCard.price === 16 && Math.abs( deskCard.star - 16 ) <= 0.5, `K-1 [en 1440] the name, the rating's star and the price start 16 from the card's edge (${ deskCard.name }, ${ deskCard.star }, ${ deskCard.price })` );
 
@@ -416,7 +424,7 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 		check( add.early && add.early.classes.includes( 'is-busy' ) && ! add.early.classes.includes( 'is-added' ) && add.early.added === '' && add.earlyEvents.length === 0,
 			`PLP-04 while the server has not answered, the + shows the loader and nothing claims success (no "Added", no count): ${ JSON.stringify( add.early && { classes: add.early.classes, added: add.early.added, events: add.earlyEvents } ) }` );
 		check( add.early && add.early.fit && add.early.fit.inside && near( add.early.fit.dot, 6 ) && near( add.early.fit.width, 22 ),
-			`card state 7: the three i-dots (6 wide, 22 together) sit inside the 36 disc (${ JSON.stringify( add.early && add.early.fit ) })` );
+			`card state 7: the three i-dots (6 wide, 22 together) sit inside the 44 disc (${ JSON.stringify( add.early && add.early.fit ) })` );
 		check( add.status === 201 || add.status === 200, `PLP-04 the add went to WooCommerce's Store API (HTTP ${ add.status })` );
 		check( add.after.classes.includes( 'is-added' ) && /added/i.test( add.after.added ) && add.after.addLabel && /in your cart/i.test( add.after.addLabel ), `PLP-04 after the answer: the White tick, line 2 "${ add.after.added }", the button "${ add.after.addLabel }" (${ add.after.classes })` );
 		check( near( add.after.card.h, add.before.card.h ) && near( add.after.price.y - add.after.card.y, add.before.price.y - add.before.card.y ), `PLP-04 nothing else moves when the add confirms (${ [ add.before.card.h, add.after.card.h, add.before.price.y - add.before.card.y, add.after.price.y - add.after.card.y ].map( Math.round ).join( ', ' ) })` );
@@ -521,7 +529,9 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 			const rail = [ ...document.querySelectorAll( '.mizzey-products--rail .mizzey-card' ) ].map( ( c ) => c.getBoundingClientRect() );
 			return { perRow: cards.filter( ( c ) => Math.round( c.top ) === Math.round( cards[ 0 ].top ) ).length, width: Math.round( cards[ 0 ].width ), height: Math.round( cards[ 0 ].height ), railWidth: Math.round( rail[ 0 ].width ), arrows: [ ...document.querySelectorAll( '.mizzey-products__arrow' ) ].filter( ( a ) => a.getClientRects().length ).length };
 		} );
-		check( phoneGrid.perRow === 2 && near( phoneGrid.width, 173, 1 ) && near( phoneGrid.height, 298, 1 ), `PLP-01 [en 390] the grid: two in a row, 173 by 298 (${ JSON.stringify( phoneGrid ) })` );
+		// 298 as drawn, and the 14 the "From" line adds over the price in a list that holds a product with options: every
+		// card keeps its room (the owner, 29 November 2026).
+		check( phoneGrid.perRow === 2 && near( phoneGrid.width, 173, 1 ) && near( phoneGrid.height, 312, 1 ), `PLP-01 [en 390] the grid: two in a row, 173 by 298 and the 14 of "From" (${ JSON.stringify( phoneGrid ) })` );
 		check( near( phoneGrid.railWidth, 156, 1 ) && phoneGrid.arrows === 0, `[en 390] the rail: cards 156 wide that scroll by touch, no arrows (${ phoneGrid.railWidth }, ${ phoneGrid.arrows })` );
 		await states( phone, 'en 390 grid', 390, 'grid' );
 		await bigSale( phone, 'en 390 grid', 'grid' );

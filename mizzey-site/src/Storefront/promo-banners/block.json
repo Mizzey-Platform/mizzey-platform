@@ -1,0 +1,32 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "mizzey/promo-banners",
+	"title": "Promotional banners",
+	"category": "mizzey-sections",
+	"icon": "megaphone",
+	"description": "The promotional banner of this page, or one banner you choose, within its dates.",
+	"keywords": [
+		"promotion",
+		"banner",
+		"offer"
+	],
+	"textdomain": "mizzey-site",
+	"attributes": {
+		"context": {
+			"type": "string",
+			"default": ""
+		},
+		"banner": {
+			"type": "integer",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"className": false
+	},
+	"editorScript": "file:./edit.js",
+	"style": "mizzey-promo-strip-style"
+}

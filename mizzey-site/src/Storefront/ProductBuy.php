@@ -10,6 +10,7 @@ namespace MizzeySite\Storefront;
 
 use MizzeySite\Catalogue\CanonicalProduct;
 use MizzeySite\Catalogue\ProductFields;
+use MizzeySite\Catalogue\ProductOriginals;
 use MizzeySite\Wishlist\Wishlist;
 use MizzeySite\Wishlist\WishlistRoutes;
 
@@ -23,22 +24,28 @@ defined('ABSPATH') || exit;
  *
  * - **The gallery** (PDP-01, PDP-02): WooCommerce's product image and gallery, any shape shown whole; the first photo
  *   loads first (not lazy, fetchpriority high, its size written), the others when they are shown, over the breathing
- *   ZZ; a variant with its own photo leads its own set ("Showing Vanilla"). Zoom opens the photos in a dialog with a
+ *   ZZ; a variant with its own photo leads its own set ("Showing Vanilla"), and one with more photos of its own
+ *   (WooCommerce's variation images, 11.1) shows those and no others. Zoom opens the photos in a dialog with a
  *   level control. The video of specs/036 plays in the gallery when pressed, muted, with its controls; never by itself.
  *   No photo: the image glyph and "No photo yet".
  * - **Name and brand** (PDP-03), the name clamped to three lines with "Show full name"; **the rating** (REV-04).
  * - **Price, sale price and saving** (PDP-04): the price, the struck regular price, "Save N%" and "You save" (the
  *   saving of specs/055, here for the variant chosen).
- * - **The options** (PDP-05): the product's own attributes, whatever they are; a value no variant in stock has with the
+ * - **The options** (PDP-05): one variation is chosen when the page opens (the owner's ruling, 28 November 2026): the
+ *   address's attributes, else the store's default, else the first in stock in the store's order (both the original's, in
+ *   every language); with none in stock,
+ *   nothing. The choice is read from the catalogue alone, so one stored page serves every guest. The options are
+ *   the product's own attributes, whatever they are; a value no variant in stock has with the
  *   other choices is struck "Sold out"; a combination that is not made, or sold out, says so in a plain line and Add
  *   to Cart waits. A value with a colour of its own (`SWATCH` on the attribute term) shows as a swatch.
  * - **Stock per variant** (PDP-06, PDP-22): WooCommerce's figure, which the stock source keeps (D-28, D-29): "In stock
  *   in ...", "Only N left in ...", "Out of stock", or, on backorder, "Availability is being confirmed". Read only.
+ * - **Not for sale online** (no price is set): no price, no stock line and nothing to press; it says so.
  * - **Quantity, Add to Cart, Buy Now** (PDP-07 to PDP-09): Add to Cart posts to WooCommerce's Store API, which asks the
  *   stock source (specs/062); Buy Now is the address of specs/055. Without a script the form is WooCommerce's own.
  * - **The wishlist heart** (PDP-10, specs/015), **share** (PDP-21, the addresses of specs/055), **key features**
- *   (PDP-11, the short description), **the delivery estimate, returns summary and authenticity statement** (PDP-14 to
- *   PDP-16, the texts of specs/055).
+ *   (PDP-11, the short description), **the delivery box** (PDP-14, PDP-15: the free-delivery amount of the store's own
+ *   rule, the estimate, the returns summary) **and the authenticity statement** (PDP-16, the texts of specs/055).
  *
  * The block `mizzey/product-buy` carries it, so its stylesheet and script load only on a product page. Markup is built
  * element by element (`ProductCard::el()`), every attribute escaped where it is written.
@@ -59,6 +66,24 @@ final class ProductBuy
     {
         add_action('init', [self::class, 'registerBlock']);
         add_filter('woocommerce_breadcrumb_defaults', [self::class, 'crumbs']);
+        add_filter('woocommerce_store_api_product_quantity_limit', [self::class, 'cartLimit'], 10, 2);
+    }
+
+    /**
+     * The most of a translation the cart takes is its original's too (see stock()).
+     *
+     * @param mixed $limit
+     * @param mixed $product
+     * @return mixed
+     */
+    public static function cartLimit($limit, $product)
+    {
+        $original = $product instanceof \WC_Product ? CanonicalProduct::of($product->get_id()) : null;
+        if (! $original instanceof \WC_Product || $original->get_id() === $product->get_id() || ! $original->managing_stock() || $original->backorders_allowed()) {
+            return $limit;
+        }
+
+        return min($limit, max(0, (int) $original->get_stock_quantity()));
     }
 
     /**
@@ -86,6 +111,15 @@ final class ProductBuy
         return ProductCard::el($tag, $attributes, $inner);
     }
 
+    /** Whether the name is cut, asked as the page is laid out (product/buy/name.js, which says why). */
+    private static function nameScript(): string
+    {
+        $file   = __DIR__ . '/product/buy/name.js';
+        $source = is_readable($file) ? (string) file_get_contents($file) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
+
+        return '' === $source ? '' : wp_get_inline_script_tag($source);
+    }
+
     private static function icon(string $name, int $size = 24, string $class = ''): string
     {
         return function_exists('MizzeySite\Theme\Icons\icon') ? \MizzeySite\Theme\Icons\icon($name, ['size' => $size, 'class' => $class]) : '';
@@ -103,10 +137,21 @@ final class ProductBuy
         return self::el('span', ['class' => 'mizzey-buy__loader'], $dots);
     }
 
-    /** The stock state of one sellable record, read from WooCommerce's figure. @return array{state:string,left:int|null,max:int} */
+    /**
+     * The stock state of one sellable record, read from WooCommerce's figure. A translation is sold as its original (one
+     * stock identity, StockIdentity), and its own copy of the stock can be missing: StockWriteGuard refuses the stock
+     * WooCommerce Multilingual would copy to a translation made later. So the count is the original's.
+     *
+     * @return array{state:string,left:int|null,max:int}
+     */
     public static function stock(\WC_Product $product): array
     {
-        if (! $product->is_in_stock()) {
+        $shown    = $product;
+        $language = (string) apply_filters('wpml_default_language', '');
+        if ($language !== '' && (string) apply_filters('wpml_current_language', '') !== $language) {
+            $product = CanonicalProduct::of($product->get_id()) ?? $product;
+        }
+        if (! $shown->is_in_stock() || ! $product->is_in_stock()) {
             return ['state' => 'out', 'left' => null, 'max' => 0];
         }
         if ($product->get_stock_status() === 'onbackorder') {
@@ -129,6 +174,9 @@ final class ProductBuy
      */
     private static function priceOf(\WC_Product $product): array
     {
+        if ($product->get_price() === '') {
+            return ['price' => '', 'old' => '', 'save' => '', 'saving' => ''];
+        }
         $now     = (float) wc_get_price_to_display($product);
         $regular = (float) wc_get_price_to_display($product, ['price' => $product->get_regular_price()]);
         if (! $product->is_on_sale() || $regular <= $now || $regular <= 0) {
@@ -211,6 +259,34 @@ final class ProductBuy
             WC()->structured_data->generate_product_data($product);
         }
 
+        $id      = $product->get_id();
+        $view    = self::view($product);
+        $video   = self::video($product);
+        $page    = ProductPage::data($product);
+        $context = ['wished' => in_array(self::canonical($id), Wishlist::ids(), true), 'buyNow' => (string) $page['buy_now']] + $view['context'];
+        $gallery = self::gallery($product, $view['images'], $view['first'], $video);
+        $summary = self::summary($product, $page, $view, (bool) $context['wished']);
+        $bar     = $view['closed'] ? '' : self::bar($product, $view['out']);
+        $back    = self::back($product);
+
+        return self::el('section', [
+            'class'               => ['mizzey-buy', $view['out'] ? 'is-out' : '', $view['variable'] ? 'is-variable' : ''],
+            'aria-label'          => $product->get_name(),
+            'data-product-id'     => (string) $id,
+            'data-wp-interactive' => self::STORE,
+            'data-wp-context'     => (string) wp_json_encode($context),
+            'data-wp-init'        => 'callbacks.init',
+        ], $back . $gallery . $summary . $bar . self::zoom($view['images']) . self::share($product, $page));
+    }
+
+    /**
+     * What a product shows, whoever looks at it (Quick Look shows the same): its photos and their sets, its options, its
+     * variations, what is chosen to start with, and the script's data. Nothing in it is one visitor's.
+     *
+     * @return array{context:array<string,mixed>,images:list<int>,first:list<int>,attributes:list<array<string,mixed>>,chosen:array<string,string>,match:array<string,mixed>|null,variable:bool,out:bool,closed:bool,stock:array{state:string,left:int|null,max:int}}
+     */
+    public static function view(\WC_Product $product): array
+    {
         $id       = $product->get_id();
         $variable = $product instanceof \WC_Product_Variable;
         $photos   = self::photos($product);
@@ -225,14 +301,26 @@ final class ProductBuy
         $variations = [];
         if ($variable) {
             $rest = array_slice($sets[''], 1);
-            foreach ($product->get_children() as $childId) {
+            foreach (ProductOriginals::variations($product) as $childId) {
                 $variation = wc_get_product($childId);
                 if (! $variation instanceof \WC_Product_Variation || ! $variation->variation_is_visible()) {
                     continue;
                 }
                 $set   = '';
                 $photo = (int) $variation->get_image_id();
-                if ($photo > 0 && $photo !== ($photos[0] ?? 0) && wp_attachment_is_image($photo)) {
+                $more  = self::ownPhotos($variation);
+                if ($more !== []) {
+                    // Photos of its own: they are the gallery, its main photo first.
+                    $own = array_values(array_unique(array_merge($photo > 0 && wp_attachment_is_image($photo) ? [$photo] : [], $more)));
+                    $set = 'g' . implode('-', $own);
+                    $sets[$set] = [];
+                    foreach ($own as $image) {
+                        if (! in_array($image, $images, true)) {
+                            $images[] = $image;
+                        }
+                        $sets[$set][] = (int) array_search($image, $images, true);
+                    }
+                } elseif ($photo > 0 && $photo !== ($photos[0] ?? 0) && wp_attachment_is_image($photo)) {
                     $set = 'p' . $photo;
                     if (! isset($sets[$set])) {
                         $at = array_search($photo, $images, true);
@@ -250,7 +338,7 @@ final class ProductBuy
         }
         $chosen = [];
         if ($variable) {
-            $defaults = $product->get_default_attributes();
+            $defaults = ProductOriginals::defaults($product);
             foreach ($attributes as $attribute) {
                 $want  = (string) ($defaults[sanitize_title($attribute['name'])] ?? '');
                 $known = array_column($attribute['options'], 'value');
@@ -259,11 +347,11 @@ final class ProductBuy
                 }
                 $chosen[$attribute['key']] = in_array($want, $known, true) ? $want : '';
             }
+            $chosen = self::opening($attributes, $variations, $chosen);
         }
-        $video = self::video($product);
-        $page  = ProductPage::data($product);
         $stock = self::stock($product);
-        $out   = ! $variable ? $stock['state'] === 'out' : ! array_filter($variations, static fn (array $v): bool => $v['state'] !== 'out');
+        $closed = ProductCard::closed($product) && ($variable || $stock['state'] !== 'out');
+        $out   = ! $variable ? $stock['state'] === 'out' : ! $closed && ! array_filter($variations, static fn (array $v): bool => $v['state'] !== 'out');
 
         $context = [
             'id'         => $id,
@@ -277,11 +365,9 @@ final class ProductBuy
             'qty'        => 1,
             'max'        => $variable ? 99 : $stock['max'],
             'busy'       => false,
-            'wished'     => in_array(self::canonical($id), Wishlist::ids(), true),
-            'buyNow'     => (string) $page['buy_now'],
             'simple'     => self::priceOf($product) + $stock,
             // The lowest price, shown after "From" while no variant is chosen or the combination is not made.
-            'from'       => $variable ? self::money(ProductCard::prices($product)['price']) : '',
+            'from'       => $variable && $product->get_price() !== '' ? self::money(ProductCard::prices($product)['price']) : '',
             'zoom'       => 100,
         ];
 
@@ -290,20 +376,8 @@ final class ProductBuy
         if ($chosenVariation !== null && $chosenVariation['set'] !== '') {
             $context['set'] = $chosenVariation['set'];
         }
-        $gallery = self::gallery($product, $images, $sets[$context['set']], $video);
-        $summary = self::summary($product, $page, $attributes, $chosen, $variable, $out, $stock, $context);
-        $bar     = self::bar($product, $out);
-        $back    = self::back($product);
 
-
-        return self::el('section', [
-            'class'               => ['mizzey-buy', $out ? 'is-out' : '', $variable ? 'is-variable' : ''],
-            'aria-label'          => $product->get_name(),
-            'data-product-id'     => (string) $id,
-            'data-wp-interactive' => self::STORE,
-            'data-wp-context'     => (string) wp_json_encode($context),
-            'data-wp-init'        => 'callbacks.init',
-        ], $back . $gallery . $summary . $bar . self::zoom($images) . self::share($product, $page));
+        return ['context' => $context, 'images' => $images, 'first' => $sets[$context['set']], 'attributes' => $attributes, 'chosen' => $chosen, 'match' => $chosenVariation, 'variable' => $variable, 'out' => $out, 'closed' => $closed, 'stock' => $stock];
     }
 
     /** @param list<array<string,mixed>> $variations @param array<string,string> $chosen @return array<string,mixed>|null */
@@ -328,6 +402,87 @@ final class ProductBuy
         return null;
     }
 
+    /**
+     * What is chosen when the page opens: the attributes of the address, then the store's default, each completed with
+     * the first variation in stock, in the store's order, that has them; else the first in stock. With none in stock,
+     * or no variation that can be bought, what was given is left as it is.
+     *
+     * @param list<array<string,mixed>> $attributes
+     * @param list<array<string,mixed>> $variations
+     * @param array<string,string> $default
+     * @return array<string,string>
+     */
+    private static function opening(array $attributes, array $variations, array $default): array
+    {
+        $asked = array_fill_keys(array_keys($default), '');
+        foreach ($attributes as $attribute) {
+            $value = $_GET[$attribute['key']] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- only a value the product has is taken.
+            $value = is_string($value) ? wp_unslash($value) : '';
+            if (in_array($value, array_column($attribute['options'], 'value'), true)) {
+                $asked[$attribute['key']] = $value;
+            }
+        }
+        // A choice named by the address is kept, whole or completed; one that cannot be completed is said by the page.
+        if (array_filter($asked, 'strlen') !== []) {
+            return self::matching($variations, $asked) !== null ? $asked : (self::firstInStock($attributes, $variations, $asked) ?? $asked);
+        }
+        if (self::matching($variations, $default) !== null) {
+            return $default;
+        }
+        if (array_filter($default, 'strlen') !== []) {
+            $filled = self::firstInStock($attributes, $variations, $default);
+            if ($filled !== null) {
+                return $filled;
+            }
+        }
+
+        return self::firstInStock($attributes, $variations, array_fill_keys(array_keys($default), '')) ?? $default;
+    }
+
+    /**
+     * The first variation in stock, in the store's order, that has the values already given; an option it leaves open
+     * takes the value given, or its first.
+     *
+     * @param list<array<string,mixed>> $attributes
+     * @param list<array<string,mixed>> $variations
+     * @param array<string,string> $given
+     * @return array<string,string>|null
+     */
+    private static function firstInStock(array $attributes, array $variations, array $given): ?array
+    {
+        foreach ($variations as $variation) {
+            if ($variation['state'] === 'out' || ! $variation['buyable'] || ! self::available([$variation], $given)) {
+                continue;
+            }
+            $out = [];
+            foreach ($attributes as $attribute) {
+                $key       = $attribute['key'];
+                $out[$key] = (string) ($variation['attrs'][$key] ?? '') ?: ($given[$key] ?: (string) ($attribute['options'][0]['value'] ?? ''));
+            }
+
+            return $out;
+        }
+
+        return null;
+    }
+
+    /**
+     * The photos a variation has beside its main one (WooCommerce's own, set on its edit panel); a translation without
+     * them shows its canonical record's.
+     *
+     * @return list<int>
+     */
+    private static function ownPhotos(\WC_Product_Variation $variation): array
+    {
+        $ids = $variation->get_gallery_image_ids();
+        if ($ids === []) {
+            $canonical = CanonicalProduct::of($variation->get_id());
+            $ids       = $canonical instanceof \WC_Product ? $canonical->get_gallery_image_ids() : [];
+        }
+
+        return array_values(array_filter(array_map('intval', $ids), static fn (int $id): bool => wp_attachment_is_image($id)));
+    }
+
     /** The way back on a phone: the product's first category, or the shop. */
     private static function back(\WC_Product $product): string
     {
@@ -336,7 +491,7 @@ final class ProductBuy
         $url   = $term instanceof \WP_Term ? get_term_link($term) : (function_exists('wc_get_page_permalink') ? wc_get_page_permalink('shop') : home_url('/'));
         $name  = $term instanceof \WP_Term ? $term->name : __('Shop', 'mizzey-site');
 
-        return self::el('a', ['class' => 'mizzey-buy__back', 'href' => esc_url(is_string($url) ? $url : home_url('/'))], self::icon('back', 20) . self::el('span', [], esc_html($name)));
+        return self::el('a', ['class' => 'mizzey-buy__back', 'href' => esc_url(is_string($url) ? $url : home_url('/'))], self::icon('back', 20) . self::el('span', ['dir' => ProductCard::direction($name)], esc_html($name)));
     }
 
     /**
@@ -346,7 +501,7 @@ final class ProductBuy
      * @param list<int> $first The indices of the photos shown first: the product's own, or the default variant's.
      * @param array{kind:string,src:string}|null $video
      */
-    private static function gallery(\WC_Product $product, array $images, array $first, ?array $video): string
+    public static function gallery(\WC_Product $product, array $images, array $first, ?array $video, bool $zoom = true): string
     {
         $zz     = function_exists('MizzeySite\Theme\Components\zz') ? \MizzeySite\Theme\Components\zz() : '';
         $total  = count($first);
@@ -379,7 +534,7 @@ final class ProductBuy
         if ($images === []) {
             $stage .= self::el('div', ['class' => 'mizzey-gallery__none'], self::icon('image', 32) . self::el('span', ['class' => 'mizzey-gallery__none-label'], esc_html__('No photo yet', 'mizzey-site')));
         } else {
-            $stage .= self::el('ul', ['class' => 'mizzey-gallery__slides', 'data-wp-on--click' => 'actions.zoomOpen'], $slides);
+            $stage .= self::el('ul', ['class' => 'mizzey-gallery__slides', 'data-wp-on--click' => $zoom ? 'actions.zoomOpen' : null], $slides);
             $stage .= self::el('span', ['class' => 'mizzey-gallery__showing', 'hidden' => true], '');
             if ($total > 1 || $video !== null) {
                 $stage .= function_exists('MizzeySite\Theme\Components\gallery_counter') ? \MizzeySite\Theme\Components\gallery_counter(1, $total + ($video !== null ? 1 : 0)) : '';
@@ -388,7 +543,7 @@ final class ProductBuy
                 $stage .= self::el('button', ['type' => 'button', 'class' => ['mizzey-gallery__arrow', 'mizzey-gallery__arrow--prev'], 'aria-label' => __('Previous photo', 'mizzey-site'), 'data-step' => '-1', 'data-wp-on--click' => 'actions.step'], self::icon('back'))
                     . self::el('button', ['type' => 'button', 'class' => ['mizzey-gallery__arrow', 'mizzey-gallery__arrow--next'], 'aria-label' => __('Next photo', 'mizzey-site'), 'data-step' => '1', 'data-wp-on--click' => 'actions.step'], self::icon('fwd'));
             }
-            $stage .= self::el('button', ['type' => 'button', 'class' => 'mizzey-gallery__zoom', 'aria-label' => __('Zoom image', 'mizzey-site'), 'aria-haspopup' => 'dialog', 'data-wp-on--click' => 'actions.zoomOpen'], self::icon('search'));
+            $stage .= ! $zoom ? '' : self::el('button', ['type' => 'button', 'class' => 'mizzey-gallery__zoom', 'aria-label' => __('Zoom image', 'mizzey-site'), 'aria-haspopup' => 'dialog', 'data-wp-on--click' => 'actions.zoomOpen'], self::icon('search'));
         }
 
         $thumbs = '';
@@ -423,21 +578,15 @@ final class ProductBuy
      * The buying area.
      *
      * @param array<string,mixed> $page specs/055's data.
-     * @param list<array<string,mixed>> $attributes
-     * @param array<string,string> $chosen
-     * @param array{state:string,left:int|null,max:int} $stock
-     * @param array<string,mixed> $context
+     * @param array<string,mixed> $view
      */
-    private static function summary(\WC_Product $product, array $page, array $attributes, array $chosen, bool $variable, bool $out, array $stock, array $context): string
+    private static function summary(\WC_Product $product, array $page, array $view, bool $wished): string
     {
-        $html = '';
-        $brands = taxonomy_exists('product_brand') ? get_the_terms($product->get_id(), 'product_brand') : false;
-        if (is_array($brands) && $brands !== []) {
-            $link  = get_term_link($brands[0]);
-            $html .= self::el('a', ['class' => 'mizzey-buy__brand', 'href' => esc_url(is_string($link) ? $link : '')], esc_html($brands[0]->name));
-        }
-        $html .= self::el('h1', ['class' => 'mizzey-buy__name', 'id' => 'mizzey-buy-name-' . $product->get_id()], esc_html($product->get_name()));
-        $html .= self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__more', 'aria-expanded' => 'false', 'aria-controls' => 'mizzey-buy-name-' . $product->get_id(), 'data-wp-on--click' => 'actions.more'], esc_html__('Show full name', 'mizzey-site'));
+        [$variable, $out, $closed, $match, $chosen] = [$view['variable'], $view['out'], $view['closed'], $view['match'], $view['chosen']];
+        $html = self::brand($product);
+        $html .= self::el('h1', ['class' => 'mizzey-buy__name', 'id' => 'mizzey-buy-name-' . $product->get_id(), 'dir' => ProductCard::direction($product->get_name())], esc_html($product->get_name()));
+        $html .= self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__more', 'aria-expanded' => 'false', 'aria-controls' => 'mizzey-buy-name-' . $product->get_id(), 'data-wp-on--click' => 'actions.more', 'hidden' => true], esc_html__('Show full name', 'mizzey-site'))
+            . self::nameScript();
 
         // One figure in every language: the approved reviews of the product and its translations (ProductReviews).
         $rating = ProductReviews::rating($product);
@@ -456,88 +605,36 @@ final class ProductBuy
                 . self::el('a', ['class' => 'mizzey-buy__reviews', 'href' => '#reviews'], esc_html(sprintf(_n('%d review', '%d reviews', $count, 'mizzey-site'), $count))));
         }
 
-        // The price: the chosen variant's, "From" the lowest while nothing is chosen.
-        $prices = self::priceOf($product);
-        $from   = '';
-        if ($variable) {
-            $lowest = ProductCard::prices($product);
-            $prices = ['price' => self::money($lowest['price']), 'old' => '', 'save' => '', 'saving' => ''];
-            $from   = self::el('span', ['class' => 'mizzey-buy__from', 'hidden' => true], esc_html__('From', 'mizzey-site'));
-            $match  = self::matching($context['variations'], $chosen);
-            if ($match !== null) {
-                $prices = array_intersect_key($match, $prices);
-            } elseif ($from !== '') {
-                $from = self::el('span', ['class' => 'mizzey-buy__from'], esc_html__('From', 'mizzey-site'));
-            }
-        }
-        $html .= self::el('div', ['class' => 'mizzey-buy__prices'],
-            $from
-            . self::el('span', ['class' => 'mizzey-buy__price'], $prices['price'])
-            . self::el('s', ['class' => 'mizzey-buy__old', 'hidden' => $prices['old'] === ''], $prices['old'])
-            . self::el('span', ['class' => 'mizzey-buy__save', 'hidden' => $prices['save'] === ''], esc_html($prices['save'])));
-        // A variable product with a sale anywhere keeps the saving's line, so a choice moves nothing below it.
-        $keep  = $variable && array_filter(array_column($context['variations'], 'saving')) !== [];
-        $html .= self::el('p', ['class' => ['mizzey-buy__saving', $prices['saving'] === '' ? 'is-blank' : ''], 'hidden' => $prices['saving'] === '' && ! $keep],
-            /* translators: %s: the amount saved, with its currency. */
-            sprintf(esc_html__('You save %s', 'mizzey-site'), self::el('strong', ['class' => 'mizzey-buy__saving-amount'], $prices['saving'])));
+        // Kept in the page where it is not shown: the script writes in it.
+        $html .= $product->get_price() === '' ? self::el('div', ['hidden' => true], self::prices($product, $view)) : self::prices($product, $view);
 
         $authentic = (array) $page['authenticity'];
         if ((string) ($authentic['statement'] ?? '') !== '') {
             $text  = esc_html((string) $authentic['statement']);
             $html .= self::el('p', ['class' => 'mizzey-buy__authentic'], self::icon('shield', 20) . ((string) ($authentic['url'] ?? '') !== '' ? self::el('a', ['href' => esc_url((string) $authentic['url'])], $text) : self::el('span', [], $text)));
         }
-        // The state is the one the line states: the chosen variant's, none while an option is missing.
-        $shown = $stock['state'];
-        if ($variable) {
-            $match = self::matching($context['variations'], $chosen);
-            $shown = $match !== null ? (string) $match['state'] : '';
-        }
-        // No line while an option is missing, as E4 draws.
-        $html .= self::el('p', ['class' => 'mizzey-buy__stock', 'data-state' => $shown, 'aria-live' => 'polite', 'hidden' => $variable && $shown === ''], self::stockLine($variable, $stock, $context));
+        $html .= $closed ? self::el('div', ['hidden' => true], self::stockPart($view)) : self::stockPart($view);
 
-        // The form: WooCommerce's own add-to-cart post, so it works without a script.
-        $form = self::el('input', ['type' => 'hidden', 'name' => 'add-to-cart', 'value' => (string) $product->get_id()]);
-        if ($variable) {
-            $form .= self::el('input', ['type' => 'hidden', 'name' => 'product_id', 'value' => (string) $product->get_id()])
-                . self::el('input', ['type' => 'hidden', 'name' => 'variation_id', 'value' => '0', 'class' => 'mizzey-buy__variation']);
-            foreach ($attributes as $attribute) {
-                $form .= self::group($attribute, (string) ($chosen[$attribute['key']] ?? ''), $context['variations'], $chosen);
-            }
-        }
-        $form .= self::el('p', ['class' => 'mizzey-buy__message', 'hidden' => true, 'aria-live' => 'polite'], self::icon('info', 20) . self::el('span', ['class' => 'mizzey-buy__message-text'], ''));
-        $label  = $out ? __('Out of stock', 'mizzey-site') : __('Add to cart', 'mizzey-site');
-        $add    = self::el('button', [
-            'type'              => 'submit',
-            'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-buy__add'],
-            'disabled'          => $out,
-        ], self::el('span', ['class' => 'mizzey-buy__label'], esc_html($label)) . self::loader() . self::el('span', ['class' => 'mizzey-buy__done'], self::icon('tick', 20, 'mizzey-buy__tick') . self::el('span', [], esc_html__('Added', 'mizzey-site'))));
-        $actions = '';
-        if (! $out) {
-            $step     = static fn (int $by, string $text, string $icon, bool $off): string => self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__step', 'aria-label' => $text, 'data-step' => (string) $by, 'disabled' => $off, 'data-wp-on--click' => 'actions.qty'], self::icon($icon, 22));
-            $stepper  = self::el('span', ['class' => 'mizzey-buy__stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site')],
-                $step(-1, __('Decrease quantity', 'mizzey-site'), 'minus', true)
-                . self::el('output', ['class' => 'mizzey-buy__count', 'aria-live' => 'polite'], '1')
-                . $step(1, __('Increase quantity', 'mizzey-site'), 'plus', ! $variable && $stock['max'] <= 1))
-                . self::el('input', ['type' => 'hidden', 'name' => 'quantity', 'value' => '1', 'class' => 'mizzey-buy__quantity']);
-            $actions .= self::el('div', ['class' => 'mizzey-buy__qty'], self::el('span', ['class' => 'mizzey-buy__qty-label', 'aria-hidden' => 'true'], esc_html__('Quantity', 'mizzey-site')) . $stepper);
-        }
-        $form .= self::el('div', ['class' => 'mizzey-buy__actions'], $actions . $add);
-        if (! $out) {
-            // While an option is missing the boards draw no Buy Now (E4): it comes once a variant is chosen.
-            $form .= self::el('a', [
-                'class' => ['mizzey-button', 'mizzey-button--secondary', 'mizzey-buy__now'],
-                'hidden'            => $variable && self::matching($context['variations'], $chosen) === null,
-                'href'              => esc_url((string) $page['buy_now']),
-                'data-wp-on--click' => 'actions.buyNow',
-            ], self::el('span', ['class' => 'mizzey-buy__label'], esc_html__('Buy now', 'mizzey-site')) . self::loader());
-        }
-        $html .= self::el('form', ['class' => 'mizzey-buy__form', 'method' => 'post', 'action' => esc_url((string) $product->get_permalink()), 'enctype' => 'multipart/form-data', 'data-wp-on--submit' => 'actions.submit'], $form);
-        if ($out) {
+        if ($closed) {
+            $html .= self::el('p', ['class' => ['mizzey-buy__out', 'mizzey-buy__closed']], self::icon('unavailable', 20) . self::el('span', [], esc_html(ProductCard::closedWords())));
+        } elseif ($out) {
             $html .= self::el('p', ['class' => 'mizzey-buy__out'], self::icon('unavailable', 20) . self::el('span', [], esc_html__('Out of stock in every option. Add it to your wishlist to find it again.', 'mizzey-site')));
         }
 
-        $wished = (bool) $context['wished'];
-        $html  .= self::el('div', ['class' => 'mizzey-buy__links'],
+        $form = self::fields($product, $view);
+        $form .= self::el('div', ['class' => 'mizzey-buy__actions'], self::actions($view));
+        if (! $out && ! $closed) {
+            // While an option is missing the boards draw no Buy Now (E4): it comes once a variant is chosen.
+            $form .= self::el('a', [
+                'class' => ['mizzey-button', 'mizzey-button--secondary', 'mizzey-buy__now'],
+                'hidden'            => $variable && $match === null,
+                'href'              => esc_url($match === null ? (string) $page['buy_now'] : add_query_arg(['variation_id' => $match['id']] + array_combine(array_map('rawurlencode', array_keys($chosen)), array_map('rawurlencode', $chosen)), (string) $page['buy_now'])),
+                'data-wp-on--click' => 'actions.buyNow',
+            ], self::el('span', ['class' => 'mizzey-buy__label'], esc_html__('Buy now', 'mizzey-site')) . self::loader());
+        }
+        $html .= $closed ? '' : self::el('form', ['class' => 'mizzey-buy__form', 'method' => 'post', 'action' => esc_url((string) $product->get_permalink()), 'enctype' => 'multipart/form-data', 'data-wp-on--submit' => 'actions.submit'], $form);
+
+        $html .= self::el('div', ['class' => 'mizzey-buy__links'],
             self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__wish', 'aria-pressed' => $wished ? 'true' : 'false', 'data-wp-on--click' => 'actions.wish'],
                 self::el('span', ['class' => 'mizzey-buy__heart', 'aria-hidden' => 'true'], self::icon('heart', 20, 'mizzey-buy__heart-line') . self::icon('heart-filled', 20, 'mizzey-buy__heart-fill'))
                 . self::el('span', ['class' => 'mizzey-buy__wish-label'], esc_html($wished ? __('In your wishlist', 'mizzey-site') : __('Add to wishlist', 'mizzey-site'))))
@@ -549,22 +646,137 @@ final class ProductBuy
             $html .= self::el('section', ['class' => 'mizzey-buy__features', 'aria-labelledby' => 'mizzey-buy-features-' . $product->get_id()],
                 self::el('h2', ['id' => 'mizzey-buy-features-' . $product->get_id()], esc_html__('Key features', 'mizzey-site'))
                 // Each point carries its Indigo dot, as drawn.
-                . self::el('div', ['class' => 'mizzey-buy__features-text'], (string) preg_replace('/<li(\s[^>]*)?>/i', '$0<span class="mizzey-buy__dot" aria-hidden="true"></span>', wp_kses_post(wpautop($features)))));
+                . self::el('div', ['class' => 'mizzey-buy__features-text'], (string) preg_replace('/<li(\s[^>]*)?>/i', '$0<span class="mizzey-buy__dot" aria-hidden="true"></span>', self::directed(wp_kses_post(wpautop($features))))));
         }
 
         return self::el('div', ['class' => 'mizzey-buy__summary'], $html);
     }
 
-    /** @param array<string,mixed> $context */
-    private static function stockLine(bool $variable, array $stock, array $context): string
+    /** On an Arabic page, each point and paragraph with no Arabic letter in it takes its own direction. */
+    private static function directed(string $html): string
+    {
+        return (string) preg_replace_callback('~<(li|p)(\s[^>]*)?>((?:(?!<(?:li|p|ul|ol)\b).)*?)(?=</\1>)~is', static function (array $m): string {
+            return ProductCard::direction(wp_strip_all_tags($m[3])) === null ? $m[0] : '<' . $m[1] . ($m[2] ?? '') . '>' . self::el('span', ['class' => 'mizzey-buy__feature', 'dir' => 'ltr'], $m[3]);
+        }, $html);
+    }
+
+    /** The brand and the way to its page, or nothing. */
+    public static function brand(\WC_Product $product): string
+    {
+        $brands = taxonomy_exists('product_brand') ? get_the_terms($product->get_id(), 'product_brand') : false;
+        if (! is_array($brands) || $brands === []) {
+            return '';
+        }
+        $link = get_term_link($brands[0]);
+
+        return self::el('a', ['class' => 'mizzey-buy__brand', 'href' => esc_url(is_string($link) ? $link : ''), 'dir' => ProductCard::direction($brands[0]->name)], esc_html($brands[0]->name));
+    }
+
+    /**
+     * The price, the struck price, the saving: the chosen variant's, "From" the lowest while none is.
+     *
+     * @param array<string,mixed> $view
+     */
+    public static function prices(\WC_Product $product, array $view): string
+    {
+        // The price: the chosen variant's, "From" the lowest while nothing is chosen.
+        $prices = self::priceOf($product);
+        $from   = '';
+        [$variable, $match] = [$view['variable'], $view['match']];
+        if ($variable) {
+            $lowest = ProductCard::prices($product);
+            $prices = ['price' => self::money($lowest['price']), 'old' => '', 'save' => '', 'saving' => ''];
+            $from   = self::el('span', ['class' => 'mizzey-buy__from', 'hidden' => true], esc_html__('From', 'mizzey-site'));
+            if ($match !== null) {
+                $prices = array_intersect_key($match, $prices);
+            } elseif ($from !== '') {
+                $from = self::el('span', ['class' => 'mizzey-buy__from'], esc_html__('From', 'mizzey-site'));
+            }
+        }
+        $html = self::el('div', ['class' => 'mizzey-buy__prices'],
+            $from
+            . self::el('span', ['class' => 'mizzey-buy__price'], $prices['price'])
+            . self::el('s', ['class' => 'mizzey-buy__old', 'hidden' => $prices['old'] === ''], $prices['old'])
+            . self::el('span', ['class' => 'mizzey-buy__save', 'hidden' => $prices['save'] === ''], esc_html($prices['save'])));
+        // A variable product with a sale anywhere keeps the saving's line, so a choice moves nothing below it.
+        $keep  = $variable && array_filter(array_column($view['context']['variations'], 'saving')) !== [];
+        $html .= self::el('p', ['class' => ['mizzey-buy__saving', $prices['saving'] === '' ? 'is-blank' : ''], 'hidden' => $prices['saving'] === '' && ! $keep],
+            /* translators: %s: the amount saved, with its currency. */
+            sprintf(esc_html__('You save %s', 'mizzey-site'), self::el('strong', ['class' => 'mizzey-buy__saving-amount'], $prices['saving'])));
+
+        return $html;
+    }
+
+    /** @param array<string,mixed> $view The stock line. */
+    public static function stockPart(array $view): string
+    {
+        // The state is the one the line states: the chosen variant's, none while an option is missing.
+        [$variable, $match, $stock] = [$view['variable'], $view['match'], $view['stock']];
+        $shown = $stock['state'];
+        if ($variable) {
+            $shown = $match !== null ? (string) $match['state'] : '';
+        }
+        // No line while an option is missing, as E4 draws.
+        return self::el('p', ['class' => 'mizzey-buy__stock', 'data-state' => $shown, 'aria-live' => 'polite', 'hidden' => $variable && $shown === ''], self::stockLine($variable, $stock, $view));
+    }
+
+    /**
+     * What the form sends and shows over its buttons: the options, and the line that says what to do.
+     *
+     * @param array<string,mixed> $view
+     * @param string              $scope Before the options' ids, where two products may show on one page.
+     */
+    public static function fields(\WC_Product $product, array $view, string $scope = 'mizzey-buy'): string
+    {
+        // The form: WooCommerce's own add-to-cart post, so it works without a script.
+        $form = self::el('input', ['type' => 'hidden', 'name' => 'add-to-cart', 'value' => (string) $product->get_id()]);
+        if ($view['variable']) {
+            $form .= self::el('input', ['type' => 'hidden', 'name' => 'product_id', 'value' => (string) $product->get_id()])
+                . self::el('input', ['type' => 'hidden', 'name' => 'variation_id', 'value' => (string) ($view['match']['id'] ?? 0), 'class' => 'mizzey-buy__variation']);
+            foreach ($view['attributes'] as $attribute) {
+                $form .= self::group($attribute, (string) ($view['chosen'][$attribute['key']] ?? ''), $view['context']['variations'], $view['chosen'], $scope);
+            }
+        }
+        $form .= self::el('p', ['class' => 'mizzey-buy__message', 'hidden' => true, 'aria-live' => 'polite'], self::icon('info', 20) . self::el('span', ['class' => 'mizzey-buy__message-text'], ''));
+
+        return $form;
+    }
+
+    /** @param array<string,mixed> $view The quantity (none when it is sold out) and Add to Cart. */
+    public static function actions(array $view): string
+    {
+        [$variable, $out, $stock] = [$view['variable'], $view['out'], $view['stock']];
+        $label  = $out ? __('Out of stock', 'mizzey-site') : __('Add to cart', 'mizzey-site');
+        $add    = self::el('button', [
+            'type'              => 'submit',
+            'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-buy__add'],
+            'disabled'          => $out,
+        ], self::el('span', ['class' => 'mizzey-buy__label'], esc_html($label)) . self::loader() . self::el('span', ['class' => 'mizzey-buy__done'], self::icon('tick', 20, 'mizzey-buy__tick') . self::el('span', [], esc_html__('Added', 'mizzey-site'))));
+        $actions = '';
+        if (! $out) {
+            $step     = static fn (int $by, string $text, string $icon, bool $off): string => self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__step', 'aria-label' => $text, 'data-step' => (string) $by, 'disabled' => $off, 'data-wp-on--click' => 'actions.qty'], self::icon($icon, 22));
+            /* translators: %s: the most that can be ordered, under the quantity at its limit. */
+            $stepper  = self::el('span', ['class' => 'mizzey-buy__stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('Maximum %s', 'mizzey-site')],
+                $step(-1, __('Decrease quantity', 'mizzey-site'), 'minus', true)
+                . self::el('output', ['class' => 'mizzey-buy__count', 'aria-live' => 'polite'], '1')
+                . $step(1, __('Increase quantity', 'mizzey-site'), 'plus', ! $variable && $stock['max'] <= 1))
+                . self::el('input', ['type' => 'hidden', 'name' => 'quantity', 'value' => '1', 'class' => 'mizzey-buy__quantity']);
+            $actions .= self::el('div', ['class' => 'mizzey-buy__qty'], self::el('span', ['class' => 'mizzey-buy__qty-label', 'aria-hidden' => 'true'], esc_html__('Quantity', 'mizzey-site')) . $stepper);
+        }
+
+        return $actions . $add;
+    }
+
+    /** @param array<string,mixed> $view */
+    private static function stockLine(bool $variable, array $stock, array $view): string
     {
         if ($variable) {
-            $match = self::matching($context['variations'], (array) $context['chosen']);
+            $match = $view['match'];
             if ($match === null) {
                 return self::el('span', ['class' => 'mizzey-buy__stock-text'], '');
             }
             $stock = ['state' => $match['state'], 'left' => $match['left']];
-            $which = self::chosenLabel($context['attributes'], (array) $context['chosen']);
+            $which = self::chosenLabel($view['attributes'], $view['chosen']);
         }
         $icons = '';
         foreach (['in' => 'check', 'low' => 'warning', 'out' => 'unavailable', 'unknown' => 'info'] as $state => $icon) {
@@ -581,7 +793,7 @@ final class ProductBuy
         foreach ($attributes as $attribute) {
             foreach ($attribute['options'] as $option) {
                 if ($option['value'] === ($chosen[$attribute['key']] ?? null)) {
-                    $parts[] = $option['label'];
+                    $parts[] = ProductCard::isolate($option['label']);
                 }
             }
         }
@@ -618,7 +830,7 @@ final class ProductBuy
      * @param list<array<string,mixed>> $variations
      * @param array<string,string> $chosen
      */
-    private static function group(array $attribute, string $current, array $variations, array $chosen): string
+    private static function group(array $attribute, string $current, array $variations, array $chosen, string $scope): string
     {
         $buttons = '';
         $value   = '';
@@ -652,11 +864,22 @@ final class ProductBuy
             /* translators: %s: the name of a product option, for example "Flavour", followed by the chosen value. */
             __('%s:', 'mizzey-site'),
             $attribute['label']
-        ))) . self::el('span', ['class' => 'mizzey-buy__legend-value', 'data-key' => $attribute['key']], esc_html(' ' . $value));
-        $id = 'mizzey-buy-group-' . sanitize_html_class($attribute['key']);
+        ))) . self::el('span', ['class' => 'mizzey-buy__legend-value', 'data-key' => $attribute['key']], esc_html($value === '' ? '' : ' ' . $value));
+        $id = $scope . '-group-' . sanitize_html_class($attribute['key']);
+
+        // Beside the label, once something is chosen and there is another to choose. Shown by the script, which clears.
+        $clear = count($attribute['options']) < 2 ? '' : self::el('button', [
+            'type'              => 'button',
+            'class'             => 'mizzey-buy__clear',
+            'data-key'          => $attribute['key'],
+            /* translators: %s: the name of a product option, for example "Flavour". */
+            'aria-label'        => sprintf(__('Clear %s', 'mizzey-site'), $attribute['label']),
+            'hidden'            => true,
+            'data-wp-on--click' => 'actions.clear',
+        ], esc_html__('Clear', 'mizzey-site'));
 
         return self::el('div', ['class' => 'mizzey-buy__group', 'role' => 'radiogroup', 'aria-labelledby' => $id, 'data-key' => $attribute['key'], 'data-label' => $attribute['label']],
-            self::el('p', ['class' => 'mizzey-buy__legend', 'id' => $id], $legend)
+            self::el('div', ['class' => 'mizzey-buy__legend-row'], self::el('p', ['class' => 'mizzey-buy__legend', 'id' => $id], $legend) . $clear)
             . self::el('div', ['class' => 'mizzey-buy__options'], $buttons)
             . self::el('input', ['type' => 'hidden', 'name' => $attribute['key'], 'value' => $current]));
     }
@@ -683,27 +906,120 @@ final class ProductBuy
         return false;
     }
 
-    /** The delivery box: the estimate of specs/055 beside the van, then the returns summary and its page. */
+    /**
+     * The delivery box (the owner's ruling of 29 November 2026, the concept's box): the van with the fast delivery line
+     * and, when the store has one, its free-delivery amount; the estimate; the line between; the returns and their page.
+     *
+     * @param array<string,mixed> $page specs/055's data.
+     */
     private static function delivery(array $page): string
     {
-        $estimate = (array) ($page['delivery'] ?? []);
+        $estimate = $page['delivery'] ?? null;
         $returns  = (array) ($page['returns'] ?? []);
-        if ((string) ($estimate['text'] ?? '') === '' && (string) ($returns['summary'] ?? '') === '') {
-            return '';
+        $van      = function_exists('get_theme_file_uri') ? get_theme_file_uri(is_rtl() ? 'assets/images/van-rtl.webp' : 'assets/images/van.webp') : '';
+        $says     = self::deliverySays();
+        // What the store's own shipping settings back, and nothing more: no speed, and the whole country only when covered.
+        $promise  = $says['egypt'] ? esc_html__('Delivery across Egypt.', 'mizzey-site') : esc_html__('Delivery options are shown at checkout.', 'mizzey-site');
+        $from     = self::freeDeliveryFrom();
+        if ($from !== null) {
+            /* translators: %s: the order amount delivery is free from, with its currency. */
+            $promise .= ' ' . sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), self::el('span', ['class' => 'mizzey-buy__free'], self::money($from)));
         }
-        $van  = function_exists('get_theme_file_uri') ? get_theme_file_uri(is_rtl() ? 'assets/images/van-rtl.webp' : 'assets/images/van.webp') : '';
-        $html = '';
-        if ((string) ($estimate['text'] ?? '') !== '') {
-            $html .= self::el('p', ['class' => 'mizzey-buy__estimate'], self::el('img', ['class' => 'mizzey-buy__van', 'src' => esc_url($van), 'alt' => '', 'width' => '64', 'height' => '31', 'loading' => 'lazy', 'decoding' => 'async'], '') . self::el('span', ['class' => 'mizzey-buy__when'], \MizzeySite\Shipping\DeliveryDates::sentence(['min' => (int) ($estimate['min'] ?? 0), 'max' => (int) ($estimate['max'] ?? 0)])));
+        $when = is_array($estimate)
+            ? \MizzeySite\Shipping\DeliveryDates::sentence(['min' => (int) ($estimate['min'] ?? 0), 'max' => (int) ($estimate['max'] ?? 0)])
+            : ($says['estimate'] ? esc_html__('Delivery estimate shown at checkout', 'mizzey-site') : '');
+        // The staff's own summary, with the days they give; none of ours: with none, the policy's page alone, or nothing.
+        $summary = trim((string) ($returns['summary'] ?? ''));
+        $url     = (string) ($returns['url'] ?? '') !== '' ? (string) $returns['url'] : self::refundPage();
+        $link    = $url !== '' ? self::el('a', ['href' => esc_url($url)], esc_html__('Return & refund policy', 'mizzey-site')) : '';
+
+        return self::el('div', ['class' => 'mizzey-buy__delivery'],
+            self::el('p', ['class' => 'mizzey-buy__promise'], self::el('img', ['class' => 'mizzey-buy__van', 'src' => esc_url($van), 'alt' => '', 'width' => '64', 'height' => '31', 'loading' => 'lazy', 'decoding' => 'async'], '') . self::el('span', [], $promise))
+            . ($when !== '' ? self::el('p', ['class' => 'mizzey-buy__when'], $when) : '')
+            . ($summary === '' && $link === '' ? '' : self::el('span', ['class' => 'mizzey-buy__rule', 'aria-hidden' => 'true'], '')
+            . self::el('p', ['class' => 'mizzey-buy__returns'], self::icon('returns', 20) . self::el('span', ['class' => 'mizzey-buy__policy'], ($summary !== '' ? self::el('span', ['dir' => ProductCard::direction($summary)], esc_html($summary)) : '') . $link))));
+    }
+
+    /**
+     * What the shipping settings back: that the store delivers to every governorate of Egypt, and that a delivery
+     * method says its estimate at the checkout in the page's language.
+     *
+     * @return array{egypt:bool,estimate:bool}
+     */
+    public static function deliverySays(): array
+    {
+        $says = ['egypt' => false, 'estimate' => false];
+        if (! class_exists(\WC_Shipping_Zones::class)) {
+            return $says;
         }
-        if ((string) ($returns['summary'] ?? '') !== '') {
-            // As drawn: the line between, then the arrow, the summary and its page's link, 8 apart.
-            $link  = (string) ($returns['url'] ?? '') !== '' ? self::el('a', ['href' => esc_url((string) $returns['url'])], esc_html__('Return & refund policy', 'mizzey-site')) : '';
-            $html .= ($html !== '' ? self::el('span', ['class' => 'mizzey-buy__rule', 'aria-hidden' => 'true'], '') : '')
-                . self::el('p', ['class' => 'mizzey-buy__returns'], self::icon('returns', 20) . self::el('span', [], esc_html((string) $returns['summary'])) . $link);
+        $field  = 'mizzey_estimate_' . (is_rtl() ? 'ar' : 'en');
+        $states = array_keys((array) WC()->countries->get_states('EG'));
+        $uncovered   = $states;
+        $rest   = false;
+        foreach (array_merge(array_map('intval', array_column(\WC_Shipping_Zones::get_zones(), 'zone_id')), [0]) as $id) {
+            $zone    = new \WC_Shipping_Zone($id);
+            $methods = array_filter($zone->get_shipping_methods(true), static fn (\WC_Shipping_Method $m): bool => $m->id !== 'local_pickup');
+            foreach ($methods as $method) {
+                $says['estimate'] = $says['estimate'] || trim((string) $method->get_option($field, '')) !== '';
+            }
+            $places = array_map(static fn (object $l): string => "{$l->type}:{$l->code}", $zone->get_zone_locations());
+            // A zone of some postcodes is part of a place, not all of it.
+            if (array_filter($places, static fn (string $p): bool => str_starts_with($p, 'postcode')) !== []) {
+                continue;
+            }
+            $whole = $places === [] || array_intersect(['country:EG', 'continent:AF'], $places) !== [];
+            $here  = $whole ? $uncovered : array_filter($uncovered, static fn (string $s): bool => in_array("state:EG:{$s}", $places, true));
+            // The first zone that fits an address is the one it gets, so a zone with no delivery leaves its places without.
+            $uncovered  = array_diff($uncovered, $here);
+            $rest  = $rest || ($here !== [] && $methods === []);
+        }
+        $says['egypt'] = $states !== [] && $uncovered === [] && ! $rest;
+
+        return $says;
+    }
+
+    /** WooCommerce's own refund and returns page, in the page's language, when it is published. */
+    private static function refundPage(): string
+    {
+        $id = function_exists('wc_get_page_id') ? wc_get_page_id('refund_returns') : 0;
+        $id = $id > 0 ? (int) apply_filters('wpml_object_id', $id, 'page', true) : 0;
+
+        return $id > 0 && get_post_status($id) === 'publish' ? (string) get_permalink($id) : '';
+    }
+
+    /**
+     * The amount an order must reach for free delivery: the minimum of the store's free shipping methods, or null with
+     * none. The page is one for every guest, so it holds for every address: each zone that delivers has such a minimum,
+     * and the highest of them is the one said. A rule that counts items (specs/016, specs/018) has no amount.
+     */
+    public static function freeDeliveryFrom(): ?float
+    {
+        if (! class_exists(\WC_Shipping_Zones::class)) {
+            return null;
+        }
+        $from  = 0.0;
+        $zones = array_map('intval', array_column(\WC_Shipping_Zones::get_zones(), 'zone_id'));
+        foreach (array_merge($zones, [0]) as $zone) {
+            $methods = array_filter((new \WC_Shipping_Zone($zone))->get_shipping_methods(true), static fn (\WC_Shipping_Method $m): bool => $m->id !== 'local_pickup');
+            if ($methods === []) {
+                continue;
+            }
+            $least = null;
+            foreach ($methods as $method) {
+                $requires = (string) $method->get_option('requires');
+                if ($method->id !== 'free_shipping' || ! in_array($requires, ['', 'min_amount', 'either'], true)) {
+                    continue;
+                }
+                $minimum = $requires === '' ? 0.0 : (float) wc_format_decimal($method->get_option('min_amount'));
+                $least   = $least === null ? $minimum : min($least, $minimum);
+            }
+            if ($least === null) {
+                return null;
+            }
+            $from = max($from, $least);
         }
 
-        return self::el('div', ['class' => 'mizzey-buy__delivery'], $html);
+        return $from > 0 ? $from : null;
     }
 
     /** The phone's buy bar: the price and the chosen options, and the same Add to Cart. */
@@ -767,13 +1083,13 @@ final class ProductBuy
         }
         $thumb = (int) $product->get_image_id() > 0 ? wp_get_attachment_image((int) $product->get_image_id(), self::THUMB_SIZE, false, ['alt' => '', 'loading' => 'lazy', 'class' => 'mizzey-share__thumb']) : '';
 
-        return self::el('dialog', ['class' => 'mizzey-share', 'aria-labelledby' => 'mizzey-share-title-' . $product->get_id(), 'data-wp-on--close' => 'actions.shareClosed', 'data-wp-on--click' => 'actions.shareBackdrop'],
-            self::el('div', ['class' => 'mizzey-share__panel'],
+        return self::el('dialog', ['class' => ['mizzey-share', 'mizzey-overlay', 'mizzey-overlay--sheet'], 'aria-labelledby' => 'mizzey-share-title-' . $product->get_id(), 'data-wp-on--close' => 'actions.shareClosed', 'data-wp-on--pointerdown' => 'mizzey/ui::actions.scrimDown', 'data-wp-on--click' => 'mizzey/ui::actions.backdrop'],
+            self::el('div', ['class' => ['mizzey-share__panel', 'mizzey-overlay__panel']],
                 self::el('span', ['class' => 'mizzey-share__handle', 'aria-hidden' => 'true'], '')
                 . self::el('div', ['class' => 'mizzey-share__head'],
                     self::el('h2', ['class' => 'mizzey-share__title', 'id' => 'mizzey-share-title-' . $product->get_id()], esc_html__('Share', 'mizzey-site'))
-                    . self::el('button', ['type' => 'button', 'class' => 'mizzey-share__close', 'aria-label' => __('Close', 'mizzey-site'), 'data-wp-on--click' => 'actions.shareClose'], self::icon('close')))
-                . self::el('p', ['class' => 'mizzey-share__product'], $thumb . self::el('span', [], esc_html($product->get_name())))
+                    . self::el('button', ['type' => 'button', 'class' => 'mizzey-share__close', 'aria-label' => __('Close', 'mizzey-site'), 'data-wp-on--click' => 'mizzey/ui::actions.close'], self::icon('close')))
+                . self::el('p', ['class' => 'mizzey-share__product'], $thumb . self::el('span', ['dir' => ProductCard::direction($product->get_name())], esc_html($product->get_name())))
                 . self::el('div', ['class' => 'mizzey-share__list'], $items)));
     }
 
@@ -793,15 +1109,24 @@ final class ProductBuy
             return;
         }
         self::$stated = true;
-        wp_interactivity_state(self::STORE, [
+        wp_interactivity_state(self::STORE, self::script() + ['storeNonce' => wp_create_nonce('wc_store_api'), 'restNonce' => wp_create_nonce('wp_rest')]);
+        add_action('wp_footer', [self::class, 'toasts']);
+    }
+
+    /**
+     * The addresses and the words, the same for every visitor of a language.
+     *
+     * @return array<string,mixed>
+     */
+    public static function script(): array
+    {
+        return [
             'cartApi'     => esc_url_raw(rest_url('wc/store/v1/cart/add-item')),
             // The zoom's gestures, a module of their own fetched on the first zoom, versioned by its change time.
             'zoomModule'  => esc_url_raw(add_query_arg('ver', (string) filemtime(__DIR__ . '/product/buy/zoom.js'), plugins_url('product/buy/zoom.js', __FILE__))),
             // The flight to the cart and the share popover's place, fetched on the first press.
             'motionModule' => esc_url_raw(add_query_arg('ver', (string) filemtime(__DIR__ . '/product/buy/motion.js'), plugins_url('product/buy/motion.js', __FILE__))),
-            'storeNonce'  => wp_create_nonce('wc_store_api'),
             'wishlistApi' => esc_url_raw(rest_url(WishlistRoutes::NS . '/wishlist/items')),
-            'restNonce'   => wp_create_nonce('wp_rest'),
             'words'       => [
                 'in'         => __('In stock', 'mizzey-site'),
                 /* translators: %s: the chosen options, for example "24 oz, Vanilla". */
@@ -830,8 +1155,8 @@ final class ProductBuy
                 'sep'        => __(', ', 'mizzey-site'),
                 /* translators: 1: the photo shown, 2: the number of photos. */
                 'counter'    => __('%1$d / %2$d', 'mizzey-site'),
-                /* translators: 1: the photo shown, 2: the number of photos, 3: the option whose photos they are. */
-                'counterOf'  => __('%1$d / %2$d · %3$s', 'mizzey-site'),
+                /* translators: %s: the option whose photos the gallery shows, after the photo's number, as in "1 / 5 · Vanilla". */
+                'counterOf'  => __(' · %s', 'mizzey-site'),
                 /* translators: %s: the option whose photos the gallery shows, for example "Vanilla". */
                 'showing'    => __('Showing %s', 'mizzey-site'),
                 /* translators: %d: a photo's place in the product's gallery. */
@@ -847,8 +1172,7 @@ final class ProductBuy
                 'failed'     => __('This could not be added. Please try again.', 'mizzey-site'),
                 'wishFailed' => __('Your wishlist could not be changed. Please try again.', 'mizzey-site'),
             ],
-        ]);
-        add_action('wp_footer', [self::class, 'toasts']);
+        ];
     }
 
     /** Where the page's notices appear, and the three it clones: added to the cart, removed from the wishlist, an error. */

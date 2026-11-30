@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Stock;
 
+use MizzeySite\Catalogue\ProductOriginals;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -17,6 +19,8 @@ defined('ABSPATH') || exit;
  * current (the ERP's projection, or the store's own stock, D-28 and D-29), so a card shows the state of whichever source
  * the product is set to without choosing one. Adding to the cart is what asks the source (AddToCartStock, specs/062):
  * a card may still say "Only 3 left" while the source refuses, and the add then fails closed.
+ *
+ * A translation shows its original's figure, as the product page does: its own copy can be missing (ProductOriginals).
  *
  * - `out`: WooCommerce says the product cannot be bought from stock (out of stock, or a variable product with no
  *   variation in stock).
@@ -35,7 +39,9 @@ final class CardStock
     /** @return array{state:string,left:int|null} */
     public static function of(\WC_Product $product): array
     {
-        if (! $product->is_in_stock()) {
+        $shown   = $product;
+        $product = ProductOriginals::of($product);
+        if (! $shown->is_in_stock() || ! $product->is_in_stock()) {
             return ['state' => self::OUT, 'left' => null];
         }
         if ($product->is_type('variable') || ! $product->managing_stock()) {

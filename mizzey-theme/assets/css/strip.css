@@ -64,6 +64,8 @@
 
 .mizzey-announcement__figure:lang(ar) {
 	font-variant-numeric: tabular-nums;
+	/* Inter on a Tajawal line: with no line of its own it cannot grow the 24 line, which made the strip 37. */
+	line-height: 1;
 }
 
 .mizzey-announcement__text:lang(ar),

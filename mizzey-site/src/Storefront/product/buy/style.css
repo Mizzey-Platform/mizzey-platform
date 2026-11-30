@@ -12,7 +12,13 @@
 
 /* The page: the phone's 16 margin, the 1272 grid from 1024 wide. */
 .mizzey-product-page {
+	margin-block: 0;
 	padding-inline: var(--mizzey-layout-margin-phone);
+}
+
+/* WooCommerce's wrapper around the page: the page starts under the header, with no block gap. */
+.woocommerce.product:has(> .mizzey-product-page) {
+	margin-block: 0;
 }
 
 /* The page's parts touch: the spaces between them are the boards', not the block layout's. */
@@ -470,7 +476,7 @@
 	text-underline-offset: var(--mizzey-border-indicator);
 }
 
-/* The name: 19 on 27 (20 on 28 at 1440), three lines until "Show full name". */
+/* The name: 20 on 28 (25 on 32 at 1440), three lines until "Show full name". */
 .mizzey-buy__name {
 	display: -webkit-box;
 	margin: 0;
@@ -486,7 +492,8 @@
 	-webkit-line-clamp: none;
 }
 
-.mizzey-buy__more {
+.mizzey-buy__more,
+.mizzey-buy__clear {
 	align-self: flex-start;
 	min-block-size: var(--mizzey-control-target-min);
 	margin-block: calc(var(--mizzey-space-3) / -2);
@@ -526,7 +533,7 @@
 	text-underline-offset: var(--mizzey-border-indicator);
 }
 
-/* The price: 28 on 35 Bold Indigo (31 at 1440); the struck price and "Save N%" beside it; "You save" under. */
+/* The price: 31 on 40 Bold Indigo; the struck price and "Save N%" beside it; "You save" under. */
 .mizzey-buy__prices {
 	display: flex;
 	flex-wrap: wrap;
@@ -550,6 +557,7 @@
 	color: var(--mizzey-color-role-text-muted);
 	font: var(--mizzey-type-body);
 	font-family: var(--mizzey-font-family-numeric);
+	font-variant-numeric: tabular-nums;
 	text-decoration: line-through;
 }
 
@@ -567,6 +575,8 @@
 .mizzey-buy__old[hidden],
 .mizzey-buy__save[hidden],
 .mizzey-buy__from[hidden],
+.mizzey-buy__clear[hidden],
+.mizzey-buy__more[hidden],
 .mizzey-buy__saving[hidden],
 .mizzey-buy__message[hidden],
 .mizzey-buy__stock[hidden],
@@ -644,6 +654,21 @@
 	margin-block-start: var(--mizzey-space-4);
 }
 
+.mizzey-buy__legend-row {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+}
+
+/* Clear, beside the label: the store's text link, its 44 target over the 24 line. */
+.mizzey-buy__clear {
+	flex-shrink: 0;
+	align-self: center;
+	min-inline-size: var(--mizzey-control-target-min);
+	margin-block: calc((var(--mizzey-control-target-min) - var(--mizzey-space-5)) / -2);
+	text-align: start;
+}
+
 .mizzey-buy__legend {
 	margin: 0;
 	font: var(--mizzey-type-body-strong);
@@ -694,13 +719,11 @@
 	display: none;
 	color: var(--mizzey-color-role-text-muted);
 	font: var(--mizzey-type-caption);
-	line-height: calc(var(--mizzey-space-3) + var(--mizzey-border-control));
 }
 
 /* Sold out with the other choices: on the tint, struck, "Sold out" under; chosen, an Indigo ring. */
 .mizzey-buy__option.is-out {
-	padding-block: calc(var(--mizzey-space-3) / 2);
-	line-height: calc(var(--mizzey-control-icon-dense) - var(--mizzey-border-control));
+	padding-block: calc(var(--mizzey-space-1) / 2);
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-role-text-muted);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-indigo-200);
@@ -761,6 +784,7 @@
 .mizzey-buy__wish:focus-visible,
 .mizzey-buy__share:focus-visible,
 .mizzey-buy__more:focus-visible,
+.mizzey-buy__clear:focus-visible,
 .mizzey-gallery__thumb:focus-visible,
 .mizzey-gallery__zoom:focus-visible,
 .mizzey-gallery__arrow:focus-visible {
@@ -882,10 +906,26 @@
 	cursor: pointer;
 }
 
-.mizzey-buy__step:disabled {
+.mizzey-buy__step:is(:disabled, [aria-disabled="true"]) {
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-indigo-300);
 	cursor: not-allowed;
+}
+
+/* The presses give as every icon button's do (0.92) and come back on the spring. */
+.mizzey-buy__step {
+	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+.mizzey-buy__step:is(:active, .is-pressed):not(:disabled, [aria-disabled="true"]) {
+	scale: none;
+	transform: scale(var(--mizzey-motion-scale-press-icon));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
+}
+
+/* "Maximum 5" stands in the 16 (12 from 1024 wide) between the stepper and the button under it. */
+.mizzey-buy__stepper .mizzey-limit {
+	line-height: var(--mizzey-space-4);
 }
 
 .mizzey-buy__count {
@@ -959,14 +999,18 @@
 	}
 }
 
+/* Out of stock, the whole product (E2): the price muted, the box 16 under the stock line. */
+.mizzey-buy.is-out .mizzey-buy__price {
+	color: var(--mizzey-color-role-text-muted);
+}
+
 .mizzey-buy__out {
 	display: flex;
 	align-items: flex-start;
 	gap: var(--mizzey-space-2);
-	order: -1;
 	margin: var(--mizzey-space-4) 0 0;
-	padding: var(--mizzey-space-3);
-	border-radius: var(--mizzey-radius-sm);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
 	background-color: var(--mizzey-color-indigo-50);
 	font: var(--mizzey-type-label);
 }
@@ -1036,11 +1080,11 @@
 	}
 }
 
-/* The delivery box: 24 under, radius 20, padding 16; the van, then the returns line. */
+/* The delivery box (the concept's): 24 under, radius 20, padding 16; the van 8 from its line, 8 under it the estimate
+   (13 on 20 Regular), 12 either side of the line between, the returns and their page's link 8 apart. */
 .mizzey-buy__delivery {
 	display: flex;
 	flex-direction: column;
-	gap: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
 	margin-block-start: var(--mizzey-space-5);
 	padding: var(--mizzey-space-4);
 	border-radius: var(--mizzey-radius-card);
@@ -1049,7 +1093,7 @@
 	font: var(--mizzey-type-label);
 }
 
-.mizzey-buy__estimate,
+.mizzey-buy__promise,
 .mizzey-buy__returns {
 	display: flex;
 	align-items: center;
@@ -1059,9 +1103,18 @@
 
 .mizzey-buy__rule {
 	display: block;
-	margin-block-end: var(--mizzey-border-control);
+	margin-block: var(--mizzey-space-3);
 	block-size: var(--mizzey-border-hairline);
 	background-color: var(--mizzey-color-role-border);
+}
+
+/* The summary and the link on one line; where they do not fit, the link goes under the summary whole. */
+.mizzey-buy__policy {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--mizzey-space-2);
+	min-inline-size: 0;
 }
 
 .mizzey-buy__returns svg {
@@ -1079,10 +1132,22 @@
 	text-underline-offset: var(--mizzey-border-indicator);
 }
 
-/* The dates stand out in the line: Ink, Bold (the board's type scale has no semibold). */
-.mizzey-buy__date {
-	color: var(--mizzey-color-role-text);
+/* The free-delivery amount, Bold, never broken. */
+.mizzey-buy__free {
 	font-weight: var(--mizzey-font-weight-bold);
+	font-feature-settings: "tnum" 1;
+	white-space: nowrap;
+}
+
+.mizzey-buy__when {
+	margin: var(--mizzey-space-2) 0 0;
+	color: var(--mizzey-color-role-text-muted);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/* The dates in Medium, in the line's own colour. */
+.mizzey-buy__date {
+	font-weight: var(--mizzey-font-weight-medium);
 	white-space: nowrap;
 }
 
@@ -1102,7 +1167,6 @@
 .mizzey-buy__features h2 {
 	margin: 0;
 	font: var(--mizzey-type-h3-compact);
-	line-height: calc(var(--mizzey-space-5) + var(--mizzey-border-hairline));
 }
 
 /* A feature is the staff's text, often pasted: a list run together with commas and no spaces ("Hydrating,Shine,...")
@@ -1169,20 +1233,10 @@
 	.mizzey-buy__add {
 		flex: 1;
 	}
-
-	.mizzey-buy__features h2 {
-		font: var(--mizzey-type-title);
-		font-weight: var(--mizzey-font-weight-black);
-	}
-
-	/* 31 on 40, as drawn (the price-lg token gives 39 at 1440). */
-	.mizzey-buy__price {
-		line-height: var(--mizzey-space-7);
-	}
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   The phone's buy bar: 80 high at the foot, padding 14 16, the price 16 on 24 Bold, the button 52; it comes up once
+   The phone's buy bar: 80 high at the foot, padding 14 16, the price 20 on 24 Bold, the button 52; it comes up once
    Add to Cart has scrolled away; the consent banner and the notices sit above it. */
 
 .mizzey-buy-bar {
@@ -1194,15 +1248,24 @@
 	align-items: flex-start;
 	gap: var(--mizzey-space-4);
 	min-block-size: var(--mizzey-layout-action-bar-height);
-	padding: calc(var(--mizzey-space-3) + var(--mizzey-border-control)) var(--mizzey-space-4) env(safe-area-inset-bottom);
+	padding: calc(var(--mizzey-space-3) + var(--mizzey-border-control)) calc(var(--mizzey-space-4) + var(--mizzey-safe-inline, 0px)) env(safe-area-inset-bottom);
+	border-start-start-radius: var(--mizzey-bar-corner);
+	border-start-end-radius: var(--mizzey-bar-corner);
 	background-color: var(--mizzey-color-role-surface);
-	box-shadow: 0 calc(var(--mizzey-border-control) * -1) var(--mizzey-space-2) var(--mizzey-border-control) color-mix(in srgb, var(--mizzey-color-role-primary) 6%, transparent);
+	box-shadow: var(--mizzey-elevation-bar-up);
 	translate: 0 100%;
 	transition: translate var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out);
 }
 
 .mizzey-buy-bar.is-shown {
 	translate: none;
+}
+
+/* The page's end keeps clear of the bar: the footer takes its room at its own foot (footer.css). */
+@media not (min-width: 1024px) {
+	body:has(.mizzey-buy-bar):not(:has(.mizzey-details--all)) {
+		--mizzey-bottom-bar: var(--mizzey-layout-action-bar-height);
+	}
 }
 
 /* The consent banner (slice 3) rises above the bar: the bar never covers it. */
@@ -1220,7 +1283,8 @@ body.has-buy-bar .mizzey-consent {
 
 .mizzey-buy-bar__price {
 	color: var(--mizzey-color-role-primary);
-	font: var(--mizzey-type-price);
+	font: var(--mizzey-type-price-md);
+	line-height: var(--mizzey-space-5);
 	white-space: nowrap;
 }
 
@@ -1246,42 +1310,13 @@ body.has-buy-bar .mizzey-consent {
 
 .mizzey-buy-bar__add {
 	flex: 1;
+	min-inline-size: 0;
 	box-shadow: var(--mizzey-elevation-glow-primary);
 }
 
 @media (min-width: 1024px) {
 	.mizzey-buy-bar {
 		display: none;
-	}
-}
-
-/* The page's notices: from the top end corner on a desktop, above the bottom edge on a phone, above the buy bar. */
-.mizzey-buy-toasts {
-	position: fixed;
-	z-index: 100;
-	inset-block-end: max(var(--mizzey-space-4), env(safe-area-inset-bottom));
-	inset-inline: var(--mizzey-layout-margin-phone);
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	pointer-events: none;
-}
-
-body.has-buy-bar .mizzey-buy-toasts {
-	inset-block-end: calc(var(--mizzey-layout-action-bar-height) + var(--mizzey-space-2));
-}
-
-.mizzey-buy-toasts .mizzey-notice {
-	inline-size: 100%;
-	max-inline-size: var(--mizzey-control-notice-inline);
-	pointer-events: auto;
-}
-
-@media (min-width: 1024px) {
-	.mizzey-buy-toasts {
-		inset-block: calc(var(--mizzey-control-header-desktop) + var(--mizzey-space-4)) auto;
-		inset-inline: auto var(--mizzey-layout-margin-desktop);
-		align-items: flex-end;
 	}
 }
 
@@ -1356,9 +1391,14 @@ body.has-buy-bar .mizzey-buy-toasts {
 	cursor: grabbing;
 }
 
-.mizzey-zoom__image {
+/* The whole photo in the frame, any shape. Named by its dialog too: WooCommerce's own rule for every image of a store
+   page (".woocommerce-page img", height auto) is stronger than one class, and cut the tall ones. */
+.mizzey-zoom .mizzey-zoom__image {
+	position: absolute;
+	inset: 0;
 	display: block;
 	inline-size: 100%;
+	max-inline-size: none;
 	block-size: 100%;
 	object-fit: contain;
 	transform-origin: center;
@@ -1445,33 +1485,17 @@ body.has-buy-bar .mizzey-buy-toasts {
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Share: a bottom sheet on a phone (its two top corners round), a popover under Share from 1024. */
-
-.mizzey-share {
-	inline-size: 100%;
-	max-inline-size: none;
-	margin: auto 0 0;
-	padding: 0;
-	border: 0;
-	background: none;
-}
-
-.mizzey-share::backdrop {
-	background-color: var(--mizzey-color-role-scrim);
-}
+   Share: slice 1's bottom sheet on a phone (it rises, drags down and closes as the others do), a popover under Share
+   from 1024. */
 
 /* Unseen for the moment its place under Share is measured. */
 .mizzey-share.is-placing {
 	visibility: hidden;
 }
 
-.mizzey-share__panel {
-	display: flex;
-	flex-direction: column;
+.mizzey-share .mizzey-share__panel {
 	gap: var(--mizzey-space-3);
 	padding: var(--mizzey-space-2) var(--mizzey-space-4) max(var(--mizzey-space-4), env(safe-area-inset-bottom));
-	border-start-start-radius: var(--mizzey-radius-sheet);
-	border-start-end-radius: var(--mizzey-radius-sheet);
 	background-color: var(--mizzey-color-role-surface);
 	box-shadow: var(--mizzey-elevation-4);
 }
@@ -1530,6 +1554,9 @@ body.has-buy-bar .mizzey-buy-toasts {
 .mizzey-share__list {
 	display: flex;
 	flex-direction: column;
+	min-block-size: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .mizzey-share__item {
@@ -1580,20 +1607,24 @@ body.has-buy-bar .mizzey-buy-toasts {
 }
 
 @media (min-width: 1024px) {
-	.mizzey-share {
-		position: fixed;
-		inset-block-start: calc(var(--mizzey-pop-block, 0px) + var(--mizzey-space-2));
-		inset-inline-end: var(--mizzey-pop-inline, 0px);
-		inset-inline-start: auto;
+	.mizzey-share.mizzey-overlay--sheet {
+		inset-block: calc(var(--mizzey-pop-block, 0px) + var(--mizzey-space-2)) auto;
+		inset-inline: auto var(--mizzey-pop-inline, 0px);
 		inline-size: auto;
-		margin: 0;
+		block-size: auto;
+		overflow: visible;
 	}
 
-	.mizzey-share::backdrop {
+	.mizzey-share.mizzey-overlay--sheet::backdrop {
 		background: none;
 	}
 
-	.mizzey-share__panel {
+	.mizzey-share.mizzey-overlay--sheet[open] .mizzey-share__panel {
+		max-block-size: none;
+		animation: none;
+	}
+
+	.mizzey-share .mizzey-share__panel {
 		min-inline-size: calc(var(--mizzey-control-zoom-inline) / 3);
 		padding: var(--mizzey-space-2);
 		border-radius: var(--mizzey-radius-card);
@@ -1644,7 +1675,18 @@ body.has-buy-bar .mizzey-buy-toasts {
 	}
 }
 
+/* Words with no Arabic in them keep their own direction on an Arabic page ("24 oz"), and sit on the page's side. */
+[dir="rtl"] :is(.mizzey-buy__name, .mizzey-buy__feature, .mizzey-buy__policy span, .mizzey-share__product span)[dir="ltr"] {
+	text-align: end;
+}
+
+[dir="rtl"] .mizzey-buy__feature {
+	display: block;
+}
+
 /* Option names are the staff's, in either script: each line orders itself by its own first strong letter. */
+.mizzey-buy__option-label,
+.mizzey-buy__legend-value,
 .mizzey-buy-bar__note,
 .mizzey-buy__stock-text,
 .mizzey-buy__message-text,

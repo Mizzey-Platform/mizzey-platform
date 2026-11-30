@@ -20,7 +20,9 @@ defined('ABSPATH') || exit;
  */
 final class WelcomeEmail extends \WC_Email
 {
-    public const ID = 'mizzey_signup_welcome';
+    use \MizzeySite\Emails\LanguageWords;
+
+    public const ID = Welcome::ID;
 
     /** @var array<string,mixed> */
     private array $record = [];
@@ -47,8 +49,9 @@ final class WelcomeEmail extends \WC_Email
     /** A subject staff set goes through WooCommerce's own path; the default follows the language of the moment. */
     public function get_subject()
     {
-        if (trim((string) ($this->settings['subject'] ?? '')) !== '') {
-            return parent::get_subject();
+        $own = $this->ownWords('subject');
+        if ($own !== null) {
+            return $own;
         }
 
         return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string($this->get_default_subject()), $this->object, $this);
@@ -56,8 +59,9 @@ final class WelcomeEmail extends \WC_Email
 
     public function get_heading()
     {
-        if (trim((string) ($this->settings['heading'] ?? '')) !== '') {
-            return parent::get_heading();
+        $own = $this->ownWords('heading');
+        if ($own !== null) {
+            return $own;
         }
 
         return apply_filters('woocommerce_email_heading_' . $this->id, $this->format_string($this->get_default_heading()), $this->object, $this);

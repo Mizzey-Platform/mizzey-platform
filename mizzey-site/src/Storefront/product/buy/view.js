@@ -26,6 +26,7 @@ const zoomModule = () => ( zoomer = zoomer || import( state.zoomModule ) );
 // The thumbnail's flight to the cart and the share popover's place: after a press, so fetched on the first one.
 let mover = null;
 const motionModule = () => ( mover = mover || import( state.motionModule ) );
+const feel = ( detail ) => document.dispatchEvent( new CustomEvent( 'mizzey-feel', { detail } ) );
 const states = new WeakMap();
 
 /** The product's data, copied once from the server's context: the script changes this copy, never a reactive one. */
@@ -66,41 +67,23 @@ function current( ctx ) {
 	return { done: true, variation: ctx.variations.find( ( v ) => fits( v, chosen ) ) || null };
 }
 
+/** A value with no Arabic letter in it ("24 oz") keeps its own direction inside a line of an Arabic page. */
+const own = ( text ) => ( document.documentElement.dir === 'rtl' && text && ! /\p{Script=Arabic}/u.test( text ) ? `\u2066${ text }\u2069` : text );
+
+/** The values chosen, in words. */
+const chosenValues = ( ctx ) => ctx.attributes.map( ( a ) => own( ( a.options.find( ( o ) => o.value === ctx.chosen[ a.key ] ) || {} ).label ) ).filter( Boolean );
+
 function chosenLabel( ctx ) {
-	return ctx.attributes.map( ( a ) => ( a.options.find( ( o ) => o.value === ctx.chosen[ a.key ] ) || {} ).label ).filter( Boolean ).join( state.words.sep );
+	return chosenValues( ctx ).join( state.words.sep );
 }
 
+/** A toast (mizzey-theme/toast, with the motion module), in the page's own words. */
 function toast( kind, text, undo ) {
-	const region = document.querySelector( '.mizzey-buy-toasts' );
-	const template = document.getElementById( `mizzey-buy-toast-${ kind }` );
-	if ( ! region || ! template ) {
-		return;
-	}
-	region.querySelectorAll( '.mizzey-notice' ).forEach( ( n ) => n.remove() );
-	const notice = template.content.firstElementChild.cloneNode( true );
-	if ( text ) {
-		notice.querySelector( '.mizzey-notice__text' ).textContent = text;
-	}
-	const close = notice.querySelector( '.mizzey-notice__close' );
-	if ( close ) {
-		close.addEventListener( 'click', () => notice.remove() );
-	}
-	const action = notice.querySelector( '.mizzey-notice__action' );
-	if ( action && undo ) {
-		action.addEventListener( 'click', ( e ) => {
-			e.preventDefault();
-			notice.remove();
-			undo();
-		} );
-	}
-	region.appendChild( notice );
-	const raw = getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-life-toast' ).trim();
-	const life = ( raw.endsWith( 'ms' ) ? parseFloat( raw ) : parseFloat( raw ) * 1000 ) || 5000;
-	let timer = setTimeout( () => notice.remove(), life );
-	notice.addEventListener( 'mouseenter', () => clearTimeout( timer ) );
-	notice.addEventListener( 'focusin', () => clearTimeout( timer ) );
-	notice.addEventListener( 'mouseleave', () => ( timer = setTimeout( () => notice.remove(), life ) ) );
+	motionModule().then( ( m ) => m.toast( kind, text, undo ) );
 }
+
+/** What an add says: Quick Look says it in its own window ("mizzey-said"), the page in a toast. */
+const teller = ( root ) => ( kind, text = '' ) => root.dispatchEvent( new CustomEvent( 'mizzey-said', { detail: { kind, text }, cancelable: true } ) ) && toast( kind, text );
 
 function message( body, fallback ) {
 	const text = body && typeof body.message === 'string' ? body.message : '';
@@ -130,6 +113,10 @@ function refresh( root, ctx ) {
 		const option = attribute && attribute.options.find( ( o ) => o.value === ctx.chosen[ key ] );
 		q( group, '.mizzey-buy__legend-value' ).textContent = option ? ` ${ option.label }` : '';
 		q( group, 'input' ).value = ctx.chosen[ key ] || '';
+		const clear = q( group, '.mizzey-buy__clear' );
+		if ( clear ) {
+			clear.hidden = ! option;
+		}
 	} );
 	const which = chosenLabel( ctx );
 	// Price.
@@ -167,7 +154,7 @@ function refresh( root, ctx ) {
 	} else if ( missing ) {
 		text = fill( words.choose, missing.label.toLowerCase() );
 	} else if ( ctx.variable && ( ! variation || out ) ) {
-		const values = ctx.attributes.map( ( a ) => ( a.options.find( ( o ) => o.value === ctx.chosen[ a.key ] ) || {} ).label ).filter( Boolean );
+		const values = chosenValues( ctx );
 		const combo = values.length > 1 ? fill( words.combo, values[ 0 ], values.slice( 1 ).join( words.sep ) ) : values.join( '' );
 		const names = ctx.attributes.map( ( a ) => a.label.toLowerCase() ).reverse();
 		const others = names.length > 1 ? fill( words.or, names.slice( 0, -1 ).join( words.sep ), names[ names.length - 1 ] ) : names.join( '' );
@@ -223,7 +210,8 @@ function refresh( root, ctx ) {
 	}
 	const chip = q( root, '.mizzey-gallery__showing' );
 	if ( chip ) {
-		chip.hidden = ! set;
+		// The photos' label answers a change of option; a page that opens on an option shows none (the owner, 29 Nov).
+		chip.hidden = ! set || ! ctx.changed;
 		chip.textContent = set ? fill( words.showing, setName( ctx, set ) ) : '';
 	}
 	counter( root, ctx );
@@ -237,7 +225,7 @@ function setName( ctx, set ) {
 		if ( values.size === 1 ) {
 			const option = a.options.find( ( o ) => o.value === [ ...values ][ 0 ] );
 			if ( option ) {
-				return option.label;
+				return own( option.label );
 			}
 		}
 	}
@@ -254,7 +242,11 @@ function quantity( root, ctx ) {
 	q( root, '.mizzey-buy__quantity' ).value = ctx.qty;
 	const steps = qa( root, '.mizzey-buy__step' );
 	steps[ 0 ].disabled = ctx.qty <= 1;
-	steps[ 1 ].disabled = ctx.qty >= ctx.max;
+	// At the limit it can be pressed, to say so (mizzey-theme/stepper).
+	const limit = ctx.qty >= ctx.max;
+	steps[ 1 ].disabled = false;
+	steps[ 1 ].setAttribute( 'aria-disabled', limit );
+	steps[ 1 ].dataset.limit = limit ? ctx.max : '';
 	buyNow( root, ctx );
 }
 
@@ -282,6 +274,19 @@ function buyNow( root, ctx ) {
 	}
 }
 
+/** The page's address follows the variation chosen (Quick Look's page is not its product's); an add-to-cart address left in it goes. */
+function address( ctx ) {
+	if ( ctx.quick ) {
+		return;
+	}
+	const url = new URL( window.location.href );
+	[ ...url.searchParams.keys() ].filter( ( k ) => /^(attribute_.*|add-to-cart|variation_id|quantity|mizzey_buy_now)$/.test( k ) ).forEach( ( k ) => url.searchParams.delete( k ) );
+	if ( current( ctx ).variation ) {
+		Object.entries( ctx.chosen ).forEach( ( [ key, value ] ) => url.searchParams.set( key, value ) );
+	}
+	window.history.replaceState( window.history.state, '', url );
+}
+
 /** The list of what the gallery shows now: the set's photos, then the video. */
 function list( root, ctx ) {
 	const items = [ ...( ctx.sets[ ctx.set ] || ctx.sets[ '' ] || [] ) ].map( String );
@@ -295,15 +300,15 @@ function counter( root, ctx ) {
 	const items = list( root, ctx );
 	// The board counts the video with the photos ("1 / 4": three photos and the video).
 	const at = Math.min( ctx.index + 1, items.length );
-	const text = ctx.set ? fill( state.words.counterOf, at, items.length, setName( ctx, ctx.set ) ) : fill( state.words.counter, at, items.length );
-	const el = q( root, '.mizzey-gallery-counter' );
-	if ( el ) {
-		el.textContent = text;
-	}
-	const zoomCounter = q( root, '.mizzey-zoom__counter' );
-	if ( zoomCounter ) {
-		zoomCounter.textContent = text;
-	}
+	qa( root, '.mizzey-gallery-counter, .mizzey-zoom__counter' ).forEach( ( el ) => {
+		// The numbers read "1 / 5" in Arabic too.
+		const number = document.createElement( 'bdi' );
+		number.dir = 'ltr';
+		number.textContent = fill( state.words.counter, at, items.length );
+		const line = document.createElement( 'span' );
+		line.append( number, ctx.set ? fill( state.words.counterOf, setName( ctx, ctx.set ) ) : '' );
+		el.replaceChildren( line );
+	} );
 }
 
 /** A slide's photo, fetched now if it waited (a lazy image sized by the stylesheet may never be seen as on screen). */
@@ -388,6 +393,11 @@ function show( root, ctx, from = '' ) {
 	}
 	ctx.index = ( ctx.index + items.length ) % items.length;
 	const key = items[ ctx.index ];
+	// Another photo opens whole. Set here, at once: a zoom press made while its module is fetched is kept.
+	if ( ctx.shown !== key ) {
+		ctx.shown = key;
+		ctx.zoom = 100;
+	}
 	const regrouped = items.join() !== ctx.row;
 	ctx.row = items.join();
 	qa( root, '.mizzey-gallery__slide' ).forEach( ( slide ) => {
@@ -453,6 +463,18 @@ function show( root, ctx, from = '' ) {
 	}
 }
 
+/** Another photo in the zoom, which holds photos only (no video): round by the arrows, stopping at the ends by a swipe. */
+function turn( root, ctx, by, round ) {
+	const count = list( root, ctx ).filter( ( key ) => key !== 'video' ).length;
+	const at = ctx.index + by;
+	if ( ! round && ( at < 0 || at >= count ) ) {
+		return false;
+	}
+	ctx.index = ( at + count ) % count;
+	show( root, ctx );
+	return true;
+}
+
 function watch( img, slide ) {
 	if ( img.complete && img.naturalWidth ) {
 		slide.classList.add( 'is-loaded' );
@@ -461,6 +483,24 @@ function watch( img, slide ) {
 	const done = () => slide.classList.add( 'is-loaded' );
 	img.addEventListener( 'load', done, { once: true } );
 	img.addEventListener( 'error', done, { once: true } );
+}
+
+/** "Show full name" only while three lines cut the name: asked again when the fonts arrive and the name's box changes. */
+function named( root ) {
+	const name = q( root, '.mizzey-buy__name' );
+	const more = q( root, '.mizzey-buy__more' );
+	const fit = () => {
+		const open = name.classList.contains( 'is-open' );
+		const room = open ? 3 * parseFloat( getComputedStyle( name ).lineHeight ) : name.clientHeight;
+		more.hidden = name.scrollHeight <= room + 1;
+		if ( open && more.hidden ) {
+			name.classList.remove( 'is-open' );
+			more.setAttribute( 'aria-expanded', 'false' );
+			more.textContent = state.words.more;
+		}
+	};
+	new ResizeObserver( fit ).observe( name );
+	document.fonts.ready.then( fit );
 }
 
 /** The phone's row of photos: the set's photos only, the shown one in the frame, and the finger's scroll followed. */
@@ -482,9 +522,30 @@ function gallery( root, ctx ) {
 		row.classList.remove( 'is-moving' );
 		swiped( root, ctx );
 	};
+	// One swipe, one photo. The stylesheet's scroll-snap-stop says so, but Chromium sometimes lets a flick past it (2 to 4
+	// in 100 flicks from a fresh page, with or without this script): past the next photo, the row is put back on it. A row
+	// that cannot be scrolled for a moment ends the flick, which would run on over any other scroll.
+	let first = null;
+	let quiet = 0;
+	const step = () => row.clientWidth + ( parseFloat( getComputedStyle( row ).columnGap ) || 0 );
+	row.addEventListener( 'touchstart', () => ( first = Math.round( Math.abs( row.scrollLeft ) / step() ) ), { passive: true } );
 	row.addEventListener( 'scroll', () => {
 		clearTimeout( timer );
 		timer = setTimeout( settle, 120 );
+		clearTimeout( quiet );
+		quiet = setTimeout( () => ( first = null ), 300 );
+		if ( first === null || row.classList.contains( 'is-moving' ) ) {
+			return;
+		}
+		const gone = Math.abs( row.scrollLeft ) / step() - first;
+		if ( Math.abs( gone ) > 1.05 && list( root, ctx )[ first + 2 * Math.sign( gone ) ] !== undefined ) {
+			const to = ( first + Math.sign( gone ) ) * step();
+			row.style.overflowX = 'hidden';
+			setTimeout( () => ( row.style.overflowX = '' ), 150 );
+			row.classList.add( 'is-jumping' );
+			row.scrollTo( getComputedStyle( row ).direction === 'rtl' ? -to : to, 0 );
+			row.classList.remove( 'is-jumping' );
+		}
 	}, { passive: true } );
 	row.addEventListener( 'scrollend', settle );
 	// The next photo is fetched once the page has loaded (after its largest paint), or at the first touch.
@@ -562,6 +623,7 @@ function bar( root ) {
 /** Post one add to the Store API from a button; the button shows the loader, then the tick, only after the answer. */
 async function send( root, ctx, button ) {
 	const { done, variation } = current( ctx );
+	const toast = teller( root );
 	if ( ctx.busy || ! button || button.disabled ) {
 		return;
 	}
@@ -591,24 +653,30 @@ async function send( root, ctx, button ) {
 		button.removeAttribute( 'aria-busy' );
 	};
 	try {
-		const response = await fetch( state.cartApi, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', Nonce: state.storeNonce },
-			body: JSON.stringify( body ),
-		} );
-		const nonce = response.headers.get( 'Nonce' );
-		if ( nonce ) {
-			state.storeNonce = nonce;
+		const post = async () => {
+			const response = await fetch( state.cartApi, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', Nonce: state.storeNonce },
+				body: JSON.stringify( body ),
+			} );
+			state.storeNonce = response.headers.get( 'Nonce' ) || state.storeNonce;
+			return [ response, await response.json().catch( () => ( {} ) ) ];
+		};
+		let [ response, answer ] = await post();
+		// A page open longer than its nonce lives: nothing was added, and the answer brought a new one.
+		if ( /_nonce$/.test( answer.code ) ) {
+			[ response, answer ] = await post();
 		}
-		const answer = await response.json().catch( () => ( {} ) );
 		finish();
 		if ( ! response.ok ) {
 			button.style.minInlineSize = '';
 			toast( 'error', message( answer, state.words.failed ) );
+			feel( 'no' );
 			return;
 		}
 		button.classList.add( 'is-done' );
+		feel( 'done' );
 		const cartLink = q( root, '.mizzey-buy-bar__cart' );
 		if ( cartLink ) {
 			cartLink.hidden = false;
@@ -627,8 +695,12 @@ async function send( root, ctx, button ) {
 		finish();
 		button.style.minInlineSize = '';
 		toast( 'error', state.words.failed );
+		feel( 'no' );
 	}
 }
+
+/* One save at a time on the page: each reads the list the one before it wrote (a guest's list is a cookie). */
+const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
 
 async function wishlist( ctx, root, on ) {
 	const button = q( root, '.mizzey-buy__wish' );
@@ -639,12 +711,13 @@ async function wishlist( ctx, root, on ) {
 	};
 	set( on );
 	try {
-		const response = await fetch( on ? state.wishlistApi : `${ state.wishlistApi }/${ ctx.id }`, {
+		const response = await inTurn( () => fetch( on ? state.wishlistApi : `${ state.wishlistApi }/${ ctx.id }`, {
 			method: on ? 'POST' : 'DELETE',
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce },
 			body: on ? JSON.stringify( { id: ctx.id } ) : undefined,
-		} );
+			keepalive: true,
+		} ) );
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
@@ -654,6 +727,16 @@ async function wishlist( ctx, root, on ) {
 	} catch ( e ) {
 		set( ! on );
 		toast( 'error', state.words.wishFailed );
+		feel( 'no' );
+	}
+}
+
+/** The gallery and the buying area as they open, on the product page and in Quick Look. */
+export function start( root, ctx = data( root ) ) {
+	qa( root, '.mizzey-gallery__slide.is-current img' ).forEach( ( img ) => watch( img, img.closest( '.mizzey-gallery__slide' ) ) );
+	refresh( root, ctx );
+	if ( ctx.set ) {
+		show( root, ctx );
 	}
 }
 
@@ -667,8 +750,22 @@ const { state } = store( 'mizzey/buy', {
 		choose: withSyncEvent( ( event ) => {
 			const button = event.currentTarget;
 			const ctx = data( button.closest( '.mizzey-buy' ) );
-			ctx.chosen = { ...ctx.chosen, [ button.dataset.key ]: button.dataset.value };
+			const { key, value } = button.dataset;
+			// The chosen value pressed again stays chosen: "Clear" clears it.
+			ctx.changed = ctx.changed || ctx.chosen[ key ] !== value;
+			ctx.chosen = { ...ctx.chosen, [ key ]: value };
 			refresh( button.closest( '.mizzey-buy' ), ctx );
+			address( ctx );
+		} ),
+		clear: withSyncEvent( ( event ) => {
+			const button = event.currentTarget;
+			const root = button.closest( '.mizzey-buy' );
+			const ctx = data( root );
+			ctx.chosen = { ...ctx.chosen, [ button.dataset.key ]: '' };
+			refresh( root, ctx );
+			address( ctx );
+			// The button has gone: the keyboard goes on from the option's first value.
+			q( button.closest( '.mizzey-buy__group' ), '.mizzey-buy__option' ).focus( { preventScroll: true } );
 		} ),
 		arrows: withSyncEvent( ( event ) => {
 			const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -680,6 +777,9 @@ const { state } = store( 'mizzey/buy', {
 			const rtl = getComputedStyle( button ).direction === 'rtl' && event.key.startsWith( 'Arrow' ) && ! /Up|Down/.test( event.key );
 			const buttons = qa( button.parentElement, '.mizzey-buy__option' );
 			const next = buttons[ ( buttons.indexOf( button ) + keys[ event.key ] * ( rtl ? -1 : 1 ) + buttons.length ) % buttons.length ];
+			if ( next === button ) {
+				return;
+			}
 			next.focus();
 			next.click();
 		} ),
@@ -721,8 +821,14 @@ const { state } = store( 'mizzey/buy', {
 		step: withSyncEvent( ( event ) => {
 			event.stopPropagation();
 			const ctx = data( event.currentTarget.closest( '.mizzey-buy' ) );
-			ctx.index += Number( event.currentTarget.dataset.step );
-			show( event.currentTarget.closest( '.mizzey-buy' ), ctx );
+			const root = event.currentTarget.closest( '.mizzey-buy' );
+			const by = Number( event.currentTarget.dataset.step );
+			if ( event.currentTarget.closest( 'dialog' ) ) {
+				turn( root, ctx, by, true );
+				return;
+			}
+			ctx.index += by;
+			show( root, ctx );
 		} ),
 		show: withSyncEvent( ( event ) => {
 			const root = event.currentTarget.closest( '.mizzey-buy' );
@@ -745,7 +851,7 @@ const { state } = store( 'mizzey/buy', {
 			zoomModule().then( ( z ) => {
 				if ( ! ctx.panning ) {
 					ctx.panning = true;
-					z.pan( root, ctx );
+					z.pan( root, ctx, ( by ) => turn( root, ctx, by, false ) );
 				}
 				show( root, ctx );
 			} );
@@ -818,13 +924,10 @@ const { state } = store( 'mizzey/buy', {
 		init() {
 			const root = getElement().ref;
 			const ctx = data( root );
-			qa( root, '.mizzey-gallery__slide.is-current img' ).forEach( ( img ) => watch( img, img.closest( '.mizzey-gallery__slide' ) ) );
-			refresh( root, ctx );
-			if ( ctx.set ) {
-				show( root, ctx );
-			}
+			start( root, ctx );
 			bar( root );
 			gallery( root, ctx );
+			named( root );
 			qa( root, '.mizzey-gallery__zoom, .mizzey-gallery__slides' ).forEach( ( el ) => el.addEventListener( 'pointerdown', () => zoomModule(), { once: true } ) );
 			root.addEventListener( 'pointerdown', () => motionModule(), { once: true } );
 			root.addEventListener( 'keydown', () => motionModule(), { once: true } );

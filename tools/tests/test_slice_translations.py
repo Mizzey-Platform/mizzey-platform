@@ -30,8 +30,10 @@ POT = LANG / "mizzey-site.pot"
 COMPILED = LANG / "mizzey-site-ar.l10n.php"
 SOURCES = [ROOT / "mizzey-theme" / "functions.php", *sorted((ROOT / "mizzey-theme" / "inc").glob("*.php")),
            *sorted((ROOT / "mizzey-site" / "src" / "Blocks").rglob("*.php")),
-           *sorted((ROOT / "mizzey-site" / "src" / "Blocks").rglob("*.js"))]
-BLOCK_JSON = sorted((ROOT / "mizzey-site" / "src" / "Blocks").glob("*/block.json"))
+           *sorted((ROOT / "mizzey-site" / "src" / "Blocks").rglob("*.js")),
+           *sorted((ROOT / "mizzey-site" / "src" / "Storefront").glob("promo-*/edit.js"))]
+BLOCK_JSON = [*sorted((ROOT / "mizzey-site" / "src" / "Blocks").glob("*/block.json")),
+              *sorted((ROOT / "mizzey-site" / "src" / "Storefront").glob("promo-*/block.json"))]
 
 Q = r"""(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")"""
 SINGLE = re.compile(r"\b(?:__|_e|esc_html__|esc_attr__|esc_html_e|esc_attr_e)\(\s*" + Q + r"\s*,\s*'mizzey-site'")

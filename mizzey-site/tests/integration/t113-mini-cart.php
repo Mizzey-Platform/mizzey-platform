@@ -14,6 +14,10 @@
  * The browser checks, in English and in Arabic, at 1440 and at 390: the drawer and the sheet out of the header's cart
  * control, the empty and loading states, each line with its option and price, a quantity change and a removal that
  * show the server's answer only, focus kept inside and returned, and the subtotal against the cart page's.
+ * Then cart-sheets-toasts.cjs (the owner's comments 12, 19, 20 and 21 of 28 November), in Chromium and WebKit: the
+ * opening frame by frame, the price handles, every bottom sheet's drag and the toasts' place, on the category the
+ * products are put in and on the simple product's page.
+ *
  * Everything made here is prefixed "s12-" and removed; the options it sets are restored.
  *
  * @package MizzeySite\Tests\Integration
@@ -71,16 +75,16 @@ function t113_image( Scenario $s, string $name ): int {
 }
 
 /**
- * Run the browser script on a plan.
+ * Run a browser script on a plan.
  *
  * @return array<string,mixed>
  */
-function t113_browser( array $plan ): array {
+function t113_browser( array $plan, string $script = 'mini-cart.cjs' ): array {
 	$file = wp_tempnam( 't113-plan' );
 	file_put_contents( $file, wp_json_encode( $plan ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	$out  = array();
 	$code = 0;
-	exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/mini-cart.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
+	exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/' . $script ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
 	wp_delete_file( $file );
 	$json = json_decode( (string) end( $out ), true );
 	return is_array( $json ) ? $json : array( 'error' => implode( "\n", array_slice( $out, -20 ) ) );
@@ -124,7 +128,19 @@ run(
 		\WC_Cache_Helper::get_transient_version( 'shipping', true );
 
 		// ---- A simple product and a variable product, each in both languages ------------------------------------------
+		$term = wp_insert_term( "{$tag} category", 'product_cat' );
+		$cat  = is_array( $term ) ? (int) $term['term_id'] : 0;
+		$s->on_finish(
+			static function () use ( $cat ): void {
+				$copy = (int) apply_filters( 'wpml_object_id', $cat, 'product_cat', false, 'ar' );
+				if ( $copy > 0 && $copy !== $cat ) {
+					wp_delete_term( $copy, 'product_cat' );
+				}
+				wp_delete_term( $cat, 'product_cat' );
+			}
+		);
 		$simple = $s->simple_product( "{$tag} Serum", '300.00', null );
+		$simple->set_category_ids( array( $cat ) );
 		// A photo on the simple product; the variable product has none, the tile's no-photo case.
 		$simple->set_image_id( t113_image( $s, "{$tag}-photo" ) );
 		$simple->save();
@@ -136,6 +152,15 @@ run(
 			wp_update_post( array( 'ID' => $simple_ar, 'post_title' => "{$tag} سيروم" ) );
 		}
 
+		// A second price, so the category's price filter has a range to drag.
+		$dear = $s->simple_product( "{$tag} Device", '900.00', null );
+		$dear->set_category_ids( array( $cat ) );
+		$dear->save();
+		t113_english( $dear->get_id(), 'product' );
+		$sitepress->make_duplicate( $dear->get_id(), 'ar' );
+		$s->track_post( (int) apply_filters( 'wpml_object_id', $dear->get_id(), 'product', false, 'ar' ) );
+		$cat_ar = (int) apply_filters( 'wpml_object_id', $cat, 'product_cat', false, 'ar' );
+
 		$attr = new \WC_Product_Attribute();
 		$attr->set_name( 'Flavour' );
 		$attr->set_options( array( 'Vanilla', 'Chocolate' ) );
@@ -144,6 +169,7 @@ run(
 		$var = new \WC_Product_Variable();
 		$var->set_name( "{$tag} Protein" );
 		$var->set_status( 'publish' );
+		$var->set_category_ids( array( $cat ) );
 		$var->set_attributes( array( $attr ) );
 		$var->save();
 		t113_english( $var->get_id(), 'product' );
@@ -176,6 +202,7 @@ run(
 		$product_ar = new \WC_Product_Variable();
 		$product_ar->set_name( "{$tag} بروتين" );
 		$product_ar->set_status( 'publish' );
+		$product_ar->set_category_ids( array_filter( array( $cat_ar ) ) );
 		$product_ar->set_attributes( array( $attr_ar ) );
 		$product_ar->save();
 		$var_ar = $product_ar->get_id();
@@ -203,12 +230,15 @@ run(
 		$vanilla_product = $vanilla_ar > 0 ? wc_get_product( $vanilla_ar ) : null;
 		$check( $vanilla_product instanceof \WC_Product_Variation && 'فانيليا' === (string) $vanilla_product->get_attribute( 'flavour' ), 'the fixture: the Arabic variation carries its Arabic option (' . ( $vanilla_ar > 0 ? get_post_type( $vanilla_ar ) . ' ' . get_post_status( $vanilla_ar ) : 'none' ) . ')' );
 
-		$language = static function ( string $lang ) use ( $simple, $simple_ar, $var, $var_ar, $variations, $vanilla_ar, $tag ): array {
+		$language = static function ( string $lang ) use ( $simple, $simple_ar, $var, $var_ar, $variations, $vanilla_ar, $tag, $cat, $cat_ar ): array {
 			$ar = 'ar' === $lang;
 			return array(
 				'home'      => (string) t113_in( $lang, static fn () => apply_filters( 'wpml_home_url', home_url( '/' ) ) ),
 				'cart'      => (string) t113_in( $lang, static fn () => wc_get_cart_url() ),
 				'rest'      => (string) t113_in( $lang, static fn () => rest_url( 'wc/store/v1/' ) ),
+				'category'  => (string) t113_in( $lang, static fn () => get_term_link( $ar ? $cat_ar : $cat, 'product_cat' ) ),
+				'product'   => (string) t113_in( $lang, static fn () => get_permalink( $ar ? $simple_ar : $simple->get_id() ) ),
+				'variable'  => $ar ? $var_ar : $var->get_id(),
 				'simple'    => array( 'id' => $ar ? $simple_ar : $simple->get_id(), 'name' => $ar ? "{$tag} سيروم" : "{$tag} Serum", 'minor' => 30000 ),
 				'variation' => array(
 					'id'         => $ar ? $vanilla_ar : $variations['Vanilla'],
@@ -234,6 +264,16 @@ run(
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
 		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 50, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+		if ( ! empty( $result['measured'] ) ) {
+			$s->note( '      measured: ' . wp_json_encode( $result['measured'] ) );
+		}
+
+		$result = t113_browser( $plan, 'cart-sheets-toasts.cjs' );
+		$check( empty( $result['error'] ), 'the sheets and toasts ran' . ( empty( $result['error'] ) ? '' : ': ' . substr( (string) $result['error'], 0, 1500 ) ) );
+		foreach ( (array) ( $result['checks'] ?? array() ) as $row ) {
+			$check( true === $row['ok'], (string) $row['what'] );
+		}
+		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 400, 'the sheets and toasts made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
 		if ( ! empty( $result['measured'] ) ) {
 			$s->note( '      measured: ' . wp_json_encode( $result['measured'] ) );
 		}

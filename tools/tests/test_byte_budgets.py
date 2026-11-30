@@ -28,7 +28,17 @@ sends; KB is 1024 bytes):
 - **Term pages** (slice 7): the listing, plus the collection and brand pages' stylesheet, the home page's collection
   tiles an empty collection offers (their section stylesheet and the library's shared one), and the brands index's
   script and its stylesheet, and the "Read more" script, as if one page carried all of them.
-- **Mini cart**: its own stylesheet and script (slice 12, 20 KB and 25 KB), with the Interactivity runtime it imports.
+- **Search** (slice 8): the field's hook (`search.js`) is on every page; the suggestion panel's script and stylesheet
+  (`search-panel.js`, `search-panel.css`) are imported on the first focus of the field, so no page carries them up
+  front and they are counted on their own budget; the results page is the listing plus its own stylesheet.
+- **Not found** and **text page**: every page, plus the header and the mini cart's stylesheet, and their own; the first
+  also carries the home page's category tiles and the van.
+- **Quick Look** (slice 11, a recorded gift): `open.js`, counted on home, product, listing, term pages and search, is
+  all a page loads; the window's script and stylesheet with the product page's, the stepper's and the runtime are on
+  their own budget: the first two are fetched as a mouse or the keyboard first comes to a card, the rest when the mouse
+  rests on a card's control or it is pressed.
+- **Mini cart**: its own stylesheet and script (slice 12, 20 KB and 25 KB), with the steppers' script and the
+  Interactivity runtime it imports.
   Its stylesheet comes with the header on every page that has one (counted on home, product and listing); its script
   is imported by header.js on the first press of the cart control, so no page carries it up front and it is counted
   on its own budget only.
@@ -67,6 +77,17 @@ BUDGETS = {
     "term pages": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 12: the mini cart's own files, loaded only where the header renders the cart control.
     "mini cart": {"styles": 20 * KB, "scripts": 25 * KB, "images": 0},
+    # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
+    "search panel": {"styles": 10 * KB, "scripts": 25 * KB, "images": 0},
+    "search": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
+    # 30 November 2026: the small motions, the phone's feel and the toasts, each imported after the page has loaded or
+    # when it is first needed, so in no page's load (the runtime is counted too, though none of them uses it).
+    "phone feel": {"styles": 0, "scripts": 32 * KB, "images": 0},
+    # The page-not-found page and the pages of text: every page's budget with the header (spec 066).
+    "not found": {"styles": 60 * KB, "scripts": 45 * KB, "images": 6 * KB},
+    "text page": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
+    # Slice 11, D-26's gift: what its window needs, fetched when it is wanted, in no page's load but open.js.
+    "quick look": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},
 }
 
 
@@ -108,15 +129,17 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     # slider and the cookie preferences.
     every = {
         "styles": [THEME / "assets" / "css" / f"{name}.css" for name in ("tokens", "fonts", "base", "components", "consent", "footer", "strip")],
-        "scripts": [THEME / "assets" / "js" / name for name in ("early-taps.js", "ui.js", "site-parts.js")]
+        "scripts": [THEME / "assets" / "js" / name for name in ("early-taps.js", "ui.js", "site-parts.js", "search.js")]
         + [SITE / "assets" / name for name in ("consent-default.js", "consent.js", "gtm.js", "events.js", "language-cache.js")],
         "images": [],
     }
     blocks = SITE / "src" / "Blocks"
     cards = SITE / "src" / "Storefront" / "blocks"
+    # The promotional strip (SSC-09), on the home page, a list or a page of text that a live banner is set for.
+    strip = [SITE / "src" / "Storefront" / "promo-strip" / "style.css"]
     home = {
         "styles": every["styles"] + [THEME / "assets" / "css" / name for name in ("header.css", "mini-cart.css")] + [blocks / "library.css"]
-        + sorted(blocks.glob("*/style.css")) + sorted(cards.glob("*/style.css")),
+        + sorted(blocks.glob("*/style.css")) + sorted(cards.glob("*/style.css")) + strip,
         "scripts": list(every["scripts"]) + [THEME / "assets" / "js" / name for name in ("header.js", "after-load.js", "reveal.js")]
         + sorted(blocks.glob("*/view.js")) + sorted(cards.glob("*/view.js")),
         "images": sorted((THEME / "assets" / "images").glob("*")),
@@ -135,7 +158,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     # card and the grid it carries (the rail's stylesheet, in its grid layout).
     listing = {
         "styles": every["styles"] + [THEME / "assets" / "css" / name for name in ("header.css", "mini-cart.css", "listing.css")]
-        + [cards / "product-card" / "style.css", cards / "product-rail" / "style.css"],
+        + [cards / "product-card" / "style.css", cards / "product-rail" / "style.css"] + strip,
         "scripts": list(every["scripts"]) + [THEME / "assets" / "js" / name for name in ("header.js", "listing.js")]
         + [cards / "product-card" / "view.js"],
         "images": [],
@@ -150,8 +173,32 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         "images": [],
     }
     # The mini cart (slice 12): its stylesheet and script, on their own budget; the runtime they share is counted too.
-    mini = {"styles": [THEME / "assets" / "css" / "mini-cart.css"], "scripts": [THEME / "assets" / "js" / "mini-cart.js"], "images": []}
-    return {"every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini}
+    mini = {"styles": [THEME / "assets" / "css" / "mini-cart.css"], "scripts": [THEME / "assets" / "js" / "mini-cart.js", THEME / "assets" / "js" / "stepper.js"], "images": []}
+    # Slice 8: the panel on its own budget (the runtime is counted too, though the panel does not use it); the results
+    # page is the listing and its own stylesheet.
+    panel = {"styles": [THEME / "assets" / "css" / "search-panel.css"], "scripts": [THEME / "assets" / "js" / "search-panel.js"], "images": []}
+    search = {"styles": listing["styles"] + [THEME / "assets" / "css" / "search.css"], "scripts": list(listing["scripts"]), "images": []}
+    feel = {
+        "styles": [],
+        "scripts": [THEME / "assets" / "js" / f"{name}.js" for name in ("stepper", "haptics", "toast", "overlay-motion")]
+        + [buy / "details" / f"{name}.js" for name in ("score", "stars")],
+        "images": [],
+    }
+    # The page-not-found page carries the home page's category tiles and the van; the page of text its own stylesheet.
+    plain = every["styles"] + [THEME / "assets" / "css" / name for name in ("header.css", "mini-cart.css")]
+    scripts = list(every["scripts"]) + [THEME / "assets" / "js" / name for name in ("header.js", "after-load.js", "reveal.js")]
+    lost = {
+        "styles": plain + [THEME / "assets" / "css" / "not-found.css", blocks / "library.css", blocks / "category-shortcuts" / "style.css"],
+        "scripts": scripts,
+        "images": [THEME / "assets" / "images" / name for name in ("van.webp", "van-rtl.webp")],
+    }
+    text = {"styles": plain + [THEME / "assets" / "css" / "page.css"], "scripts": scripts, "images": []}
+    quick = SITE / "src" / "Storefront" / "quick-look"
+    for template in (home, product, listing, terms, search):
+        template["scripts"] = template["scripts"] + [quick / "open.js"]
+    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
+    return {"quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+            "not found": lost, "text page": text}
 
 
 def totals() -> dict[str, dict[str, int]]:

@@ -1,15 +1,18 @@
-# The cache drop-ins (NFR-02)
+# The drop-ins: the two caches (NFR-02) and the error page
 
-WordPress loads two files from `wp-content/`, before any plugin, when they exist. The release places the two files of
-this folder there (`tools/release_pack.py`); they load everything else from this plugin.
+WordPress loads these files from `wp-content/` when they exist: the two caches before any plugin, the error page when PHP
+fails. The release places the three files of this folder there (`tools/release_pack.py`); they load everything else from
+this plugin.
 
 | In this folder | In the release | What it is |
 |---|---|---|
 | `object-cache.php` | `wp-content/object-cache.php` | The persistent object cache: sets up and loads the Redis Object Cache drop-in below |
 | `advanced-cache.php` | `wp-content/advanced-cache.php` | The storefront's page cache: `MizzeySite\Performance\PageCache` |
+| `php-error.php` | `wp-content/php-error.php` | The page a shopper reads when PHP fails: `MizzeySite\Storefront\ErrorPage` |
+| `error-page/` | stays here | The van that page prints inside itself |
 | `redis-cache/object-cache.php` | stays here | The Redis Object Cache drop-in, unchanged (see below) |
 
-Both do nothing, and WordPress answers every request as before, when no Redis host is configured, when the cache is
+The caches do nothing, and WordPress answers every request as before, when no Redis host is configured, when the cache is
 switched off, or when this plugin's files are missing. Neither ever stops a request: with Redis unreachable or slow,
 the request is answered without the cache, and that is logged once a minute at most, naming no address. The object
 cache asks Redis for a connection first (50 ms); when none comes it does not load the drop-in at all, so WordPress
@@ -30,6 +33,18 @@ security counters (password recovery, home sign-up) are kept in the database wha
   `wp-settings.php`.
 - **Switches.** `MIZZEY_OBJECT_CACHE=off` or `MIZZEY_PAGE_CACHE=off` (environment or constant) turns either off.
 - **The object cache needs the PhpRedis extension.** Without it the drop-in is not loaded.
+
+## The error page in short
+
+WordPress's fatal error handler loads `wp-content/php-error.php` when a request dies. On a storefront page it answers 500
+with the designed page (board C1-404, "Something went wrong"), in the language of the address, from PHP alone: no
+database, no theme, no script, and no word of the error. The administration, the sign-in page, REST, Ajax and cron keep
+WordPress's own answer. On the server nothing is set up: a release that holds the file is enough. The logo is the store's own: a copy of it is kept in
+`wp-content/uploads/mizzey-error-page/`, made when the logo is saved, once after an update (the first time the
+administration is opened) and by `wp mizzey error-page logo`; without it the store's name stands there. Where WordPress runs
+from a folder the release does not fill (a local runtime), copy `php-error.php` to that `wp-content/`. Two things are not
+WordPress's to answer and stay the web server's: a PHP-FPM that does not answer at all (502, 504), and a page whose
+first bytes had already been sent. `tools/tests/test_error_page.py` is the proof.
 
 ## The page cache in short
 

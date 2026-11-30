@@ -275,7 +275,7 @@ function pushLevel( from, to, forward ) {
 	loadMotion();
 }
 
-const PRESSABLE = '.mizzey-button, .mizzey-chip, .mizzey-tabbar__item, .mizzey-shortcuts__link, .mizzey-collections__link, .mizzey-brands__link, .mizzey-card';
+const PRESSABLE = '.mizzey-button, .mizzey-chip, .mizzey-tabbar__item, .mizzey-menu__tile, .mizzey-shortcuts__link, .mizzey-collections__link, .mizzey-brands__link, .mizzey-card';
 
 function pressFeedback() {
 	let pressed = null;
@@ -287,7 +287,7 @@ function pressFeedback() {
 	};
 	document.addEventListener( 'pointerdown', ( event ) => {
 		release();
-		const el = event.button ? null : event.target.closest?.( PRESSABLE );
+		const el = event.button ? null : event.target.closest?.( PRESSABLE ) || event.target.closest?.( 'a[href], button, summary, label, [role="option"]' );
 		if ( ! el || el.matches( ':disabled, [aria-disabled="true"]' ) ) {
 			return;
 		}

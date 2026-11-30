@@ -11,8 +11,9 @@ namespace MizzeySite\Shipping;
 defined('ABSPATH') || exit;
 
 /**
- * The delivery estimate as dates on the product page (PDP-14; the owner's design ruling of 26 November 2026): "Order
- * now, get it by Thu 3 Dec", or "Order now, get it between Mon 30 Nov and Thu 3 Dec".
+ * The delivery estimate as dates on the product page (PDP-14; the owner's design rulings of 26 and 29 November 2026):
+ * "Estimated delivery by Thu 3 Dec", or "Estimated delivery: Mon 30 Nov to Thu 3 Dec". PDP-14 asks that it is presented
+ * as an estimate, and never as a guaranteed date, so both sentences say so.
  *
  * The working days come from the estimate of specs/055 (the customer's zone, or the default; 2 to 5 today). They are
  * counted in Cairo time whatever the server's or the site's time zone, on the working days of the week staff set
@@ -34,9 +35,14 @@ final class DeliveryDates
     /** Saturday to Thursday, as PHP numbers the days (0 is Sunday). */
     public const DEFAULT_DAYS = ['6', '0', '1', '2', '3', '4'];
 
+    /** @var list<string> What a save of the screen refused. */
+    private static array $refused = [];
+
     public static function register(): void
     {
         add_filter('woocommerce_get_settings_products', [self::class, 'settings'], 30, 2);
+        add_filter('woocommerce_admin_settings_sanitize_option_' . self::CUTOFF, [self::class, 'checkCutoff']);
+        add_filter('woocommerce_admin_settings_sanitize_option_' . self::HOLIDAYS, [self::class, 'checkHolidays'], 10, 3);
     }
 
     /**
@@ -62,8 +68,8 @@ final class DeliveryDates
         ];
         $fields = [
             ['type' => 'select', 'id' => self::MODE, 'title' => __('Delivery date shown', 'mizzey-site'), 'default' => 'range', 'options' => [
-                'range' => __('A range: "get it between Mon 30 Nov and Thu 3 Dec"', 'mizzey-site'),
-                'exact' => __('One date, the latest: "get it by Thu 3 Dec"', 'mizzey-site'),
+                'range' => __('A range: "Estimated delivery: Mon 30 Nov to Thu 3 Dec"', 'mizzey-site'),
+                'exact' => __('One date, the latest: "Estimated delivery by Thu 3 Dec"', 'mizzey-site'),
             ], 'desc_tip' => __('The dates come from the delivery estimate above, in working days.', 'mizzey-site')],
             ['type' => 'multiselect', 'id' => self::DAYS, 'title' => __('Delivery working days', 'mizzey-site'), 'class' => 'wc-enhanced-select', 'default' => self::DEFAULT_DAYS, 'options' => $days],
             ['type' => 'text', 'id' => self::CUTOFF, 'title' => __('Order cut-off time (Cairo)', 'mizzey-site'), 'default' => '14:00', 'placeholder' => '14:00', 'desc_tip' => __('An order after this time, 24-hour clock, counts from the next working day.', 'mizzey-site')],
@@ -97,7 +103,85 @@ final class DeliveryDates
     /** @return array{0:int,1:int} The cut-off time, hours and minutes; 14:00 when what is set is not a time. */
     public static function cutoff(): array
     {
-        return preg_match('/^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/', (string) get_option(self::CUTOFF, '14:00'), $m) === 1 ? [(int) $m[1], (int) $m[2]] : [14, 0];
+        return self::time((string) get_option(self::CUTOFF, '14:00')) ?? [14, 0];
+    }
+
+    /** @return array{0:int,1:int}|null Hours and minutes of what was typed; null when it is not a time. */
+    private static function time(string $typed): ?array
+    {
+        return preg_match('/^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/', $typed, $m) === 1 ? [(int) $m[1], (int) $m[2]] : null;
+    }
+
+    /**
+     * What is typed in the cut-off's field: a time or nothing (14:00). Anything else is not saved, and the screen says so.
+     *
+     * @param mixed $value
+     * @return string|null Null keeps what is saved.
+     */
+    public static function checkCutoff($value): ?string
+    {
+        $typed = is_string($value) ? trim($value) : '';
+        if ($typed === '' || self::time($typed) !== null) {
+            return $typed;
+        }
+        /* translators: 1: what was typed, 2: the time that stays, for example 14:00. */
+        self::$refused[] = sprintf(__('Order cut-off time: "%1$s" is not a time, so %2$s is kept. Write it as 14:00.', 'mizzey-site'), $typed, vsprintf('%02d:%02d', self::cutoff()));
+        \WC_Admin_Settings::add_error((string) end(self::$refused));
+
+        return null;
+    }
+
+    /**
+     * What is typed in the holidays' field: the lines that name a date are kept as they are. Each other line is left out,
+     * and the screen names it.
+     *
+     * @param mixed $value  As WooCommerce cleaned it.
+     * @param mixed $option
+     * @param mixed $typed  As it was typed.
+     */
+    public static function checkHolidays($value, $option = null, $typed = null): string
+    {
+        $kept = [];
+        foreach (preg_split('/\r\n|\r|\n/', is_string($typed) ? $typed : (string) $value) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            if (self::isHoliday($line)) {
+                $kept[] = wp_kses_post($line);
+                continue;
+            }
+            /* translators: %s: the line that was typed. */
+            self::$refused[] = sprintf(__('Holidays: the line "%s" is not a date, so it is left out. Write one date a line, as 2026-12-25.', 'mizzey-site'), $line);
+            \WC_Admin_Settings::add_error((string) end(self::$refused));
+        }
+
+        return implode("\n", $kept);
+    }
+
+    /** Whether a line is a date of the calendar, with a note after it or not, or several dates apart by commas or spaces. */
+    private static function isHoliday(string $line): bool
+    {
+        $words = preg_split('/[\s,;]+/', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $date  = static fn (string $d): bool => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+        if ($words === []) {
+            return false;
+        }
+        if (array_filter($words, $date) === $words) {
+            return true;
+        }
+
+        // A date and a note. A second date beside words would count as one holiday more, although the line may say a range.
+        return $date($words[0]) && preg_match_all('/\d{4}-\d{2}-\d{2}/', $line) === 1;
+    }
+
+    /** @return list<string> What the last save refused, for the preview of the screen. */
+    public static function takeRefused(): array
+    {
+        $refused       = self::$refused;
+        self::$refused = [];
+
+        return $refused;
     }
 
     /** @return list<string> The holidays, as Y-m-d. */
@@ -161,10 +245,10 @@ final class DeliveryDates
         $mark  = static fn (\DateTimeImmutable $d): string => '<strong class="mizzey-buy__date">' . esc_html(self::format($d)) . '</strong>';
         if (self::mode() === 'exact' || $dates['from'] == $dates['to']) {
             /* translators: %s: the latest delivery date, as in "Thu 3 Dec". */
-            return sprintf(esc_html__('Order now, get it by %s', 'mizzey-site'), $mark($dates['to']));
+            return sprintf(esc_html__('Estimated delivery by %s', 'mizzey-site'), $mark($dates['to']));
         }
 
         /* translators: 1: the first delivery date, 2: the last, as in "Mon 30 Nov" and "Thu 3 Dec". */
-        return sprintf(esc_html__('Order now, get it between %1$s and %2$s', 'mizzey-site'), $mark($dates['from']), $mark($dates['to']));
+        return sprintf(esc_html__('Estimated delivery: %1$s to %2$s', 'mizzey-site'), $mark($dates['from']), $mark($dates['to']));
     }
 }

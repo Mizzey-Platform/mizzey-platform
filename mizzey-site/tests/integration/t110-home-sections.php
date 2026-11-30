@@ -205,6 +205,43 @@ run(
 		$colls = TermSections::renderCollections( array( 'heading' => "{$tag} Featured" ) );
 		$check( str_contains( $colls, "{$tag} Gym bag" ), 'HOME-04 the featured collections show the collection marked for the home page' );
 		$check( 0 === $brand || str_contains( TermSections::renderBrands( array( 'heading' => 'Brands' ) ), "{$tag} Lumen" ), 'HOME-06 the brand highlights show the brand marked for the home page' );
+		// The owner, 29 November 2026: names or logos by the editor's choice, a brand with no picture always by its name;
+		// more collections than four, and more brands than six, slide in the product rail's own row, and none is dropped.
+		if ( $brand ) {
+			update_term_meta( $brand, 'thumbnail_id', t110_image( $s, "{$tag}-logo", 300, 120 ) );
+			$logos = TermSections::renderBrands( array( 'heading' => 'Brands', 'show' => 'logos' ) );
+			$check( 1 === preg_match( '/<img[^>]*mizzey-brands__logo[^>]*alt="' . preg_quote( "{$tag} Lumen", '/' ) . '"|<img[^>]*alt="' . preg_quote( "{$tag} Lumen", '/' ) . '"[^>]*mizzey-brands__logo/', $logos ) && str_contains( $logos, '<span class="mizzey-brands__name">' . "{$tag} Mira" ), 'HOME-06 by logos, a brand with a picture shows it with its name as its alternative text, and one without shows its name' );
+			$check( ! str_contains( TermSections::renderBrands( array( 'heading' => 'Brands' ) ), 'mizzey-brands__logo' ), 'HOME-06 by names (the default), no picture shows' );
+			delete_term_meta( $brand, 'thumbnail_id' );
+		}
+		$extra = array();
+		for ( $i = 1; $i <= 7; $i++ ) {
+			foreach ( $brand ? array( 'product_collection', 'product_brand' ) : array( 'product_collection' ) as $taxonomy ) {
+				$made = wp_insert_term( "{$tag} More {$i}", $taxonomy );
+				if ( ! is_wp_error( $made ) ) {
+					update_term_meta( (int) $made['term_id'], HomeSections::ON_HOME, 'yes' );
+					$extra[] = array( (int) $made['term_id'], $taxonomy );
+					$terms[] = end( $extra );
+				}
+			}
+		}
+		$many = TermSections::renderCollections( array( 'heading' => "{$tag} Featured" ) );
+		$check( str_contains( $many, 'mizzey-products--rail' ) && str_contains( $many, 'mizzey-products__arrow' ) && str_contains( $many, "{$tag} More 7" ), 'HOME-04 more than four collections slide in the product rail\'s row, and the fifth and after are not dropped' );
+		$check( 2 === substr_count( TermSections::renderCollections( array( 'heading' => 'x', 'count' => 2 ) ), 'mizzey-collections__item' ), 'HOME-10 the editor sets how many collections show' );
+		$brands_many = $brand ? TermSections::renderBrands( array( 'heading' => 'Brands', 'allLabel' => 'All brands' ) ) : '';
+		$check( ! $brand || ( str_contains( $brands_many, 'mizzey-products--rail' ) && str_contains( $brands_many, 'All brands' ) && str_contains( $brands_many, "{$tag} More 7" ) ), 'HOME-06 more than six brands slide in the same row, "All brands" kept' );
+		foreach ( $extra as $made ) {
+			wp_delete_term( $made[0], $made[1] );
+		}
+		// The boards draw "All brands" on every brand row: with its label written and no address set, it leads to the
+		// brands index (the owner kept it, 29 November 2026), or the shop while none is offered; a placeholder address
+		// ("#") is no address.
+		$index    = \MizzeySite\Storefront\TermPages::indexUrl();
+		$shop_url = esc_url( '' !== $index ? $index : (string) wc_get_page_permalink( 'shop' ) );
+		foreach ( array( '', '#' ) as $no_url ) {
+			$all = TermSections::renderBrands( array( 'heading' => 'Brands', 'allLabel' => 'All brands', 'allUrl' => $no_url ) );
+			$check( 0 === $brand || str_contains( $all, 'class="mizzey-home__all" href="' . $shop_url . '">All brands</a>' ), 'HOME-06 the brand highlights\' "All brands" leads to the brands index (the shop while none is offered) when its address is ' . ( '' === $no_url ? 'empty' : 'a placeholder' ) );
+		}
 
 		// ---- HOME-01: the hero, single and slider; its first image is the page's LCP --------------------------------
 		$wide  = t110_image( $s, "{$tag}-hero-1", 1600, 560 );
@@ -322,7 +359,7 @@ run(
 			'tag'      => $tag,
 			'base'     => home_url( '/' ),
 			'cookies'  => $cookies,
-			'library'  => \MizzeySite\Blocks\SectionLibrary::names(),
+			'library'  => array_merge( \MizzeySite\Blocks\SectionLibrary::names(), \MizzeySite\Blocks\SectionLibrary::PLACED ),
 			'link'     => home_url( '/shop/' ),
 			'image'    => "{$tag}-hero-1",
 			'products' => array( "{$tag} Trend Lamp", "{$tag} Trend Mug" ),

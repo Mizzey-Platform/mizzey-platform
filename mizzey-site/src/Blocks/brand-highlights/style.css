@@ -1,9 +1,11 @@
-/* The brand highlights (spec 066, slice 5: HOME-06), as C1-Home-Phone, C1-Home-Phone-Arabic and C1-Home-Desktop
-   draw them. Loaded only on a page that shows them, and in the editor. Tokens only, logical sides only.
+/* The brand highlights (spec 066, slice 5: HOME-06), as the concept draws them (C1-Home-Desktop and C1-Home-Phone of
+   the version the client chose; the owner's ruling, 29 November 2026). Loaded only on a page that shows them, and in
+   the editor. Tokens only, logical sides only.
 
-   Each brand is a white chip 36 high (its target 44), with a hairline edge and its name in label type, cut with an
-   ellipsis past 220 wide. Phone: one row that scrolls sideways past the page margin. From 1024 wide: the chips wrap,
-   8 apart. "All brands" sits at the heading's end. */
+   Each brand is a White tile with corners 20 and a hairline edge, its name centred in it, or its picture shown whole
+   and centred when the section shows logos. Phone: two to a row, 56 high, 12 apart. From 1024 wide: six to a row, 80
+   high, 24 apart. Past six brands the tiles are the product rail's row (ProductRail). "All brands" sits at the
+   heading's end. */
 
 .mizzey-section.mizzey-brands {
 	box-sizing: border-box;
@@ -15,82 +17,74 @@
 }
 
 .mizzey-brands__list {
-	display: flex;
-	gap: var(--mizzey-space-2);
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--mizzey-layout-gutter-phone);
 	max-inline-size: var(--mizzey-layout-content-width);
 	margin-block: 0;
-	margin-inline: calc(var(--mizzey-layout-margin-phone) * -1);
-	padding-block: 0;
-	/* On a phone the row bleeds from the screen's start edge, as C1-Home-Phone and C1-Home-Phone-Arabic draw it (the
-	   owner's ruling, 25 November 2026); it keeps the margin at its end. */
-	padding-inline: 0 var(--mizzey-layout-margin-phone);
-	overflow-x: auto;
-	scrollbar-width: none;
+	margin-inline: auto;
+	padding: 0;
 	list-style: none;
-}
-
-.mizzey-brands__list::-webkit-scrollbar {
-	display: none;
-}
-
-.mizzey-brands .mizzey-home__head {
-	margin-block-end: var(--mizzey-space-3);
 }
 
 .mizzey-brands__item {
 	display: flex;
-	flex-shrink: 0;
+	min-inline-size: 0;
 }
 
 .mizzey-brands__link {
-	display: inline-flex;
+	display: flex;
+	flex: 1;
 	align-items: center;
-	min-block-size: var(--mizzey-control-target-min);
+	justify-content: center;
+	box-sizing: border-box;
+	min-inline-size: 0;
+	block-size: var(--mizzey-control-brand-tile-phone);
+	padding-block: var(--mizzey-space-2);
+	padding-inline: var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-role-surface);
 	color: var(--mizzey-color-role-text);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
 	text-decoration: none;
+	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
 .mizzey-brands__link:focus-visible {
-	outline: none;
-}
-
-.mizzey-brands__link:focus-visible .mizzey-brands__chip {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 }
 
-.mizzey-brands__chip {
-	display: block;
-	box-sizing: border-box;
-	max-inline-size: var(--mizzey-control-brand-chip-max);
-	block-size: var(--mizzey-control-chip);
-	padding-inline: var(--mizzey-space-4);
+.mizzey-brands__name {
+	min-inline-size: 0;
 	overflow: hidden;
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-role-surface);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
-	font: var(--mizzey-type-label);
-	line-height: var(--mizzey-control-chip);
+	font: var(--mizzey-type-brand-name);
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-brands__chip:lang(ar) {
-	font: var(--mizzey-type-latin-label);
+/* A brand's name is Inter in both languages (C1-Home-Phone-Arabic), its Arabic letters Tajawal. */
+.mizzey-brands__name:lang(ar) {
+	font: var(--mizzey-type-latin-brand-name);
 	font-family: var(--mizzey-font-family-latin), var(--mizzey-font-family-arabic);
-	line-height: var(--mizzey-control-chip);
+}
+
+.mizzey-brands__logo {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: contain;
 }
 
 @media (hover: hover) {
-	.mizzey-brands__link:hover .mizzey-brands__chip {
+	.mizzey-brands__link:hover {
 		background-color: var(--mizzey-color-indigo-50);
 	}
 }
 
-/* A press shows within 100 ms, as a chip's does (C1-Home-Phone, the boards' press class). */
-.mizzey-brands__link:active .mizzey-brands__chip,
-.mizzey-brands__link.is-pressed .mizzey-brands__chip {
+/* A press shows within 100 ms, as the concept's tiles do. */
+.mizzey-brands__link:active,
+.mizzey-brands__link.is-pressed {
 	transform: scale(var(--mizzey-motion-scale-press-button));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -101,8 +95,8 @@
 	}
 
 	.mizzey-brands__list {
-		margin-inline: calc(var(--mizzey-layout-margin-tablet) * -1);
-		padding-inline: var(--mizzey-layout-margin-tablet);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--mizzey-layout-gutter-tablet);
 	}
 }
 
@@ -111,21 +105,21 @@
 		padding-inline: var(--mizzey-layout-margin-desktop);
 	}
 
-	.mizzey-brands .mizzey-home__head {
-		margin-block-end: var(--mizzey-space-5);
+	.mizzey-brands__list {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: var(--mizzey-layout-gutter-desktop);
 	}
 
-	.mizzey-brands__list {
-		flex-wrap: wrap;
-		margin-inline: auto;
-		padding-inline: 0;
-		overflow: visible;
+	.mizzey-brands__link {
+		block-size: var(--mizzey-control-brand-tile-desktop);
+		padding-block: var(--mizzey-space-3);
+		padding-inline: var(--mizzey-space-4);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.mizzey-brands__link:active .mizzey-brands__chip,
-	.mizzey-brands__link.is-pressed .mizzey-brands__chip {
+	.mizzey-brands__link:active,
+	.mizzey-brands__link.is-pressed {
 		transform: none;
 	}
 }

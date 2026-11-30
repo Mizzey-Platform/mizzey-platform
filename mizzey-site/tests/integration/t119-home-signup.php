@@ -19,6 +19,12 @@
  * - with the table missing the answer is "failed" with its own words, logged without the address;
  * - a welcome the mail server refuses fails its action and is queued again by a repeat sign-up; past the hourly
  *   ceiling it waits an hour; IPv6 addresses are counted per /64;
+ * - while staff have the welcome switched off, the sign-up's answer says none is sent, the same for a new address, one
+ *   already on the list and a filled trap, and the page's answer without JavaScript claims no email; switched on, it
+ *   says the welcome is sent;
+ * - the whole cycle (_signup-cycle.php): in both languages, queue run, message, record, staff column, one-click leave
+ *   and back; refused, tried again by itself after 10 minutes, 1, 6 and 24 hours, then one log line; switched off and
+ *   on; exported and erased by the personal data tools;
  * - leaving marks the record "left" and keeps it; signing up again after leaving makes it subscribed again;
  * - over HTTP: the leave page, asked and confirmed, loads no Tag Manager container or data layer and sends no
  *   referrer; a mail program's one-click POST leaves; an unknown token answers 404; past the limit the storefront's
@@ -48,6 +54,7 @@ use MizzeySite\Signups\Welcome;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_storefront.php';
+require_once __DIR__ . '/_signup-cycle.php';
 
 /** Run the browser script on a plan. @return array<string,mixed> */
 function t119_browser( array $plan ): array {
@@ -67,6 +74,13 @@ function t119_queued( int $id ): int {
 		return -1;
 	}
 	return count( as_get_scheduled_actions( array( 'hook' => Welcome::HOOK, 'args' => array( $id ), 'status' => \ActionScheduler_Store::STATUS_PENDING, 'per_page' => 10 ), 'ids' ) );
+}
+
+/** The database's address, for a second connection: a lock is a connection's own. @return array{0:string,1:string,2:string,3:string,4?:int} */
+function t119_host(): array {
+	global $wpdb;
+	$host = (array) $wpdb->parse_db_host( DB_HOST );
+	return array( (string) $host[0], DB_USER, DB_PASSWORD, DB_NAME, $host[1] ? (int) $host[1] : 3306 );
 }
 
 run(
@@ -175,6 +189,43 @@ run(
 		$check( str_contains( $headers, 'List-Unsubscribe: <' . $leave . '>' ) && str_contains( $headers, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click' ), 'the welcome names its leave link for mail programs (List-Unsubscribe, one click)' );
 		$check( null !== SignupStore::find( $mail( 'one' ) )['welcomed_at'], 'the record notes the welcome was sent' );
 
+		// ---- Switched off by staff: the answer claims no welcome, the same for every address ----------------------
+		$check( true === $one['welcome'], 'with the welcome switched on the answer says it is sent' );
+		add_filter( 'woocommerce_email_enabled_mizzey_signup_welcome', '__return_false' );
+		$off = array_map(
+			static fn ( array $in ): array => array_diff_key( $submit( $in ), array( 'email' => 1 ) ),
+			array( array( 'email' => $mail( 'off' ) ), array( 'email' => $mail( 'off' ) ), array( 'email' => $mail( 'one' ) ), array( 'email' => $mail( 'offtrap' ), 'trap' => 'http://spam.example' ) )
+		);
+		$posted = static function ( string $email, string $form_token ): string {
+			$was = $_SERVER['REQUEST_METHOD'] ?? null;
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+			$_POST = array( SignupService::FIELD_FORM => '1', SignupService::FIELD_EMAIL => $email, SignupService::FIELD_TOKEN => $form_token, SignupService::FIELD_TRAP => '' ); // phpcs:ignore WordPress.Security.NonceVerification
+			SignupRoutes::posted();
+			$_POST = array(); // phpcs:ignore WordPress.Security.NonceVerification
+			if ( null === $was ) {
+				unset( $_SERVER['REQUEST_METHOD'] );
+			} else {
+				$_SERVER['REQUEST_METHOD'] = $was;
+			}
+			$html = Banners::renderSignup( array( 'heading' => 'Stay in touch', 'ctaLabel' => 'Sign up' ) );
+			// What the visitor reads: the template the script would take the other words from is not shown.
+			return html_entity_decode( trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) strstr( (string) preg_replace( '/<template.*?<\/template>/s', '', $html ), 'mizzey-signup__done-title' ) ) ) ) );
+		};
+		$quiet = $posted( $mail( 'offpage' ), $token() );
+		remove_filter( 'woocommerce_email_enabled_mizzey_signup_welcome', '__return_false' );
+		$noted = $posted( $mail( 'onpage' ), $token() );
+		$check( array( array( 'state' => 'ok', 'welcome' => false ) ) === array_values( array_unique( $off, SORT_REGULAR ) ), 'with the welcome switched off the answer says none is sent, the same for a new address, a repeat, one welcomed before and a filled trap: ' . wp_json_encode( $off ) );
+		$check( null !== SignupStore::find( $mail( 'off' ) ) && null === SignupStore::find( $mail( 'off' ) )['welcomed_at'], 'the sign-up is stored all the same, its welcome owed' );
+		$check( str_contains( $quiet, 'We saved ' . $mail( 'offpage' ) . '. You can leave any time from the link in every email.' ) && ! str_contains( $quiet, 'welcome note' ), 'without JavaScript the page then claims no email: ' . $quiet );
+		$check( str_contains( $noted, 'A short welcome note is on its way to ' . $mail( 'onpage' ) . '.' ) && ! str_contains( $noted, 'We saved' ), 'and with it switched on it says the note is on its way: ' . $noted );
+		SignupService::forget( $address, $mail( 'one' ), $mail( 'off' ) );
+
+		// ---- Two sections on one page share no id --------------------------------------------------------------
+		$named = static fn ( string $markup ): array => preg_match_all( '/\sid="([^"]+)"/', $markup, $found ) ? $found[1] : array();
+		$first = $named( Banners::renderSignup( array( 'heading' => 'Stay in touch' ) ) );
+		$next  = $named( Banners::renderSignup( array( 'heading' => 'Stay in touch' ) ) );
+		$check( count( $first ) > 8 && count( $first ) === count( array_unique( $first ) ) && array() === array_intersect( $first, $next ), 'two sign-up sections share no id (' . count( $first ) . ' each), so no drawing takes another\'s tones' );
+
 		// ---- Refused without storing: a filled trap, no nonce, and too many from one address -------------------
 		$trapped = $submit( array( 'email' => $mail( 'trap' ), 'trap' => 'http://spam.example' ) );
 		$check( 'ok' === $trapped['state'] && null === SignupStore::find( $mail( 'trap' ) ), 'a filled trap field is answered as a sign-up and nothing is stored' );
@@ -282,7 +333,67 @@ run(
 		$rec4 = SignupStore::find( $mail( 'one' ) );
 		$check( $one['state'] === $back['state'] && is_array( $rec4 ) && 'subscribed' === $rec4['status'] && 0 === (int) $rec4['consent'] && 'en' === $rec4['language'] && 1 === t119_queued( (int) $rec4['id'] ), 'signing up again after leaving subscribes again, in the new language, with the box as now answered, and queues a welcome' );
 
-		// ---- The list screen ----------------------------------------------------------------------------------------
+		// ---- One change of a record at a time ----------------------------------------------------------------------
+		$other = new \mysqli( ...t119_host() );
+		$ask   = static fn ( string $sql ) => $other->query( $sql )->fetch_row()[0];
+		$submit( array( 'email' => $mail( 'turn' ) ) );
+		$turn   = SignupStore::find( $mail( 'turn' ) );
+		$id     = (int) $turn['id'];
+		$change = 'mz_' . $wpdb->prefix . 'signup_change_' . $id;
+		$send   = 'mz_' . $wpdb->prefix . 'signup_welcome_' . $id;
+		$free   = array();
+		$watch  = static function ( $sql ) use ( &$free, $ask, $change ) {
+			if ( preg_match( '/UPDATE.+mizzey_signups.+left_at|UPDATE.+actionscheduler_actions.+canceled/is', (string) $sql ) ) {
+				$free[] = (int) $ask( "SELECT IS_FREE_LOCK('{$change}')" );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $watch );
+		SignupService::leave( (string) $turn['token'] );
+		$check( count( $free ) >= 2 && array( 0 ) === array_values( array_unique( $free ) ), 'leaving holds the record, its state and its queue, until it has left whole: a sign-up meanwhile waits its turn (' . implode( ',', $free ) . ')' );
+		$free = array();
+		// While a send that found it left still runs (its lock held), the address comes back.
+		$ask( "SELECT GET_LOCK('{$send}', 0)" );
+		$at   = microtime( true );
+		$back = $submit( array( 'email' => $mail( 'turn' ) ) );
+		$took = microtime( true ) - $at;
+		$check( $one['state'] === $back['state'] && 1 === t119_queued( $id ) && 'subscribed' === SignupStore::find( $mail( 'turn' ) )['status'] && $free !== array() && array( 0 ) === array_values( array_unique( $free ) ), 'back while a send of it runs: subscribed, with its welcome queued, under the same lock' );
+		$check( $took < 3, 'and without waiting for that send (' . round( $took, 2 ) . ' s)' );
+		$ask( "SELECT RELEASE_LOCK('{$send}')" );
+		remove_filter( 'query', $watch );
+		$ask( "SELECT GET_LOCK('{$change}', 0)" );
+		$held = '';
+		try {
+			SignupService::leave( (string) $turn['token'] );
+		} catch ( \MizzeySite\Signups\SignupStoreError $e ) {
+			$held = $e->getMessage();
+		}
+		$ask( "SELECT RELEASE_LOCK('{$change}')" );
+		$check( '' !== $held && 'subscribed' === SignupStore::find( $mail( 'turn' ) )['status'] && 1 === t119_queued( $id ), 'a leave whose turn does not come changes nothing, and says so (' . $held . ')' );
+
+		// ---- What is owed, a part at a time --------------------------------------------------------------------------
+		$owed = array();
+		for ( $i = 0; $i < 2 * Welcome::OWED_BATCH + 5; $i++ ) {
+			$owed[] = SignupStore::insert( array( 'email' => $mail( "owed{$i}" ), 'language' => 'en', 'consent' => false, 'consent_version' => '' ) );
+		}
+		$after = $owed[0] - 1;
+		$parts = array();
+		while ( null !== $after && count( $parts ) < 5 ) {
+			$before = array_sum( array_map( static fn ( $id ): int => t119_queued( (int) $id ), $owed ) );
+			do_action( Welcome::OWED, $after );
+			$parts[] = array_sum( array_map( static fn ( $id ): int => t119_queued( (int) $id ), $owed ) ) - $before;
+			$next    = array_filter( as_get_scheduled_actions( array( 'hook' => Welcome::OWED, 'group' => Welcome::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING, 'per_page' => 50 ) ), static fn ( $a ): bool => (int) ( $a->get_args()[0] ?? 0 ) >= $owed[0] );
+			$after   = array() === $next ? null : (int) reset( $next )->get_args()[0];
+			if ( null !== $after ) {
+				as_unschedule_all_actions( Welcome::OWED, array( $after ), Welcome::GROUP );
+			}
+		}
+		$check( array( 100, 100, 5 ) === $parts, 'the welcomes owed are queued 100 at a time, each part with the next as its own action, until none is left (' . implode( ', ', $parts ) . ')' );
+
+		// ---- The whole cycle (_signup-cycle.php) --------------------------------------------------------------------
+			t119_cycle( $check, $tag, $address );
+
+			// ---- The list screen ----------------------------------------------------------------------------------------
 		$roles = array();
 		foreach ( array( 'administrator', 'shop_manager', 'mizzey_marketing', 'editor' ) as $role ) {
 			$id = wp_insert_user( array( 'user_login' => "{$tag}-{$role}", 'user_email' => "{$tag}-{$role}@staff.example", 'user_pass' => wp_generate_password( 24 ), 'role' => $role ) );
@@ -312,7 +423,8 @@ run(
 		$ar = $make_page( 'ar', "{$tag} الاشتراك", array( 'heading' => 'ابقَ على تواصل', 'text' => 'رسالة قصيرة واحدة عندما يصل ما يستحق أن تعرفه.', 'ctaLabel' => 'اشترك' ) );
 		$trid = (int) apply_filters( 'wpml_element_trid', null, $en, 'post_page' );
 		do_action( 'wpml_set_element_language_details', array( 'element_id' => $ar, 'element_type' => 'post_page', 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
-		$s->on_finish( static function () use ( $en, $ar ): void { wp_delete_post( $ar, true ); wp_delete_post( $en, true ); } );
+		$two_blocks = (int) wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => "{$tag} two", 'post_name' => "{$tag}-two", 'post_content' => wp_slash( str_repeat( (string) get_post( $en )->post_content, 2 ) ) ) );
+		$s->on_finish( static function () use ( $en, $ar, $two_blocks ): void { wp_delete_post( $ar, true ); wp_delete_post( $en, true ); wp_delete_post( $two_blocks, true ); } );
 
 		wp_set_current_user( 0 );
 
@@ -384,6 +496,7 @@ run(
 			'tag'   => $tag,
 			'en'    => (string) get_permalink( $en ),
 			'ar'    => (string) apply_filters( 'wpml_permalink', get_permalink( $ar ), 'ar' ),
+			'two'   => (string) get_permalink( $two_blocks ),
 			'leave' => 'ok' === $leaver['state'] && is_array( $lrec ) ? SignupService::leaveUrl( $lrec ) : '',
 			'leaveEmail' => $mail( 'leaver' ),
 			'shots' => get_temp_dir(),
@@ -393,7 +506,7 @@ run(
 		foreach ( (array) ( $result['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
-		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 120, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 200, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
 		foreach ( (array) ( $result['shots'] ?? array() ) as $shot ) {
 			$s->note( '      shot: ' . $shot );
 		}

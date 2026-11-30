@@ -3,7 +3,7 @@
  * Two states of the product page on a phone, in Chromium and WebKit at 390 with touch (spec 066, slice 9): the
  * owner's iPhone check on staging v0.1.37.
  *
- * 1. Nothing chosen (C1-Product-Phone E4, C1-Product-Desktop E4): the board draws no Buy Now while an option is
+ * 1. Nothing chosen, once the choice is cleared (C1-Product-Phone E4, C1-Product-Desktop E4): the board draws no Buy Now while an option is
  *    missing, only "Choose options"; pressing it, or the buy bar's, names the missing group once and moves focus to
  *    the group's first option. Nothing on the page is pressable without an effect.
  * 2. A return through the browser's back-forward cache after a busy press: the page comes back as it truly is, no
@@ -12,7 +12,8 @@
  *    is checked on the same events while it waits for the server.
  *
  * 3. No ring and no stuck highlight after a touch; 4. zoom gestures; 5. the gallery swiped sideways and dragged
- *    up, in English and Arabic, and no part of the page wider than the phone.
+ *    up, in English and Arabic, and no part of the page wider than the phone; 6. "Show full name" only on a name its
+ *    three lines cut (the owner's preview, 30 November 2026).
  *
  * Plan (JSON, first argument): { urls: { nodefault, simple, var, gallery, gallery_ar }, checkout, shots, tag }.
  * Prints { checks, shots }.
@@ -72,6 +73,9 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 
 			// ---- 1. Nothing chosen ---------------------------------------------------------------------------------
 			const page = await open( ctx, plan.urls.nodefault );
+			// The page opens with the first variation in stock (the owner's ruling, 28 November); "Clear" clears it.
+			await page.locator( '.mizzey-buy__clear' ).tap();
+			await page.waitForTimeout( 500 );
 			const state = await page.evaluate( () => ( {
 				add: ( document.querySelector( '.mizzey-buy__add .mizzey-buy__label' ) || {} ).textContent || '',
 				disabled: ( document.querySelector( '.mizzey-buy__add' ) || {} ).disabled,
@@ -129,8 +133,6 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 					return [ c.backgroundColor, c.textDecorationLine ].join( ' | ' );
 				} );
 				const controls = [
-					[ '.mizzey-buy__more', 'Show full name' ],
-					[ '.mizzey-buy__more', 'Show less' ],
 					[ '.mizzey-gallery__thumb:not([hidden]) >> nth=1', 'a thumbnail' ],
 					[ '.mizzey-buy__option[aria-checked="false"]:not(.is-out) >> nth=0', 'an option' ],
 					[ '.mizzey-buy__step >> nth=1', 'quantity plus' ],
@@ -332,6 +334,44 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 				await drag( -next, 0 );
 				const g2 = await at();
 				check( g2.counter.startsWith( '1' ) && g2.index === g0.index && g2.thumb === g0.index && g2.framed, `PDP-01 [${ here }] a swipe the other way goes back to the first photo (${ JSON.stringify( g2 ) })` );
+				// However hard the flick, one photo: the browser's own stop taken away, as Chromium sometimes does by itself.
+				if ( engine === 'chromium' ) {
+					await gp.evaluate( () => {
+						const style = document.createElement( 'style' );
+						style.id = 'no-stop';
+						style.textContent = '.mizzey-gallery__slides .mizzey-gallery__slide{scroll-snap-stop:normal !important}';
+						document.head.append( style );
+					} );
+					// 300 in six steps, let go at full speed: near half of them pass the next photo without the store's own hold.
+					const flick = async ( way ) => {
+						const box = await gp.locator( '.mizzey-gallery__stage' ).boundingBox();
+						const y = box.y + box.height / 2;
+						const x = box.x + box.width / 2 - way * ( box.width / 2 - 14 );
+						const cdp = await ctx.newCDPSession( gp );
+						await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ { x, y } ] } );
+						for ( let k = 1; k <= 6; k++ ) {
+							await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [ { x: x + way * 50 * k, y } ] } );
+						}
+						await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } );
+						await cdp.detach();
+						await gp.waitForTimeout( 1500 );
+						return at();
+					};
+					const flicked = [];
+					for ( const [ from, way ] of [ [ 0, 1 ], [ 2, -1 ], [ 0, 1 ], [ 2, -1 ], [ 0, 1 ], [ 2, -1 ] ] ) {
+						await gp.locator( `.mizzey-gallery__thumb:not([hidden]) >> nth=${ from }` ).tap();
+						await gp.waitForTimeout( 900 );
+						await gp.evaluate( () => window.scrollTo( 0, 0 ) );
+						await gp.waitForTimeout( 200 );
+						flicked.push( await flick( Math.sign( next ) * way ) );
+					}
+					check( flicked.every( ( f ) => f.counter.startsWith( '2' ) && f.framed ), `PDP-01 [${ here }] a hard flick stops at the next photo, both ways (${ JSON.stringify( flicked.map( ( f ) => `${ f.counter } ${ f.framed }` ) ) })` );
+					await gp.evaluate( () => document.getElementById( 'no-stop' ).remove() );
+					await gp.locator( '.mizzey-gallery__thumb:not([hidden]) >> nth=0' ).tap();
+					await gp.waitForTimeout( 900 );
+					await gp.evaluate( () => window.scrollTo( 0, 0 ) );
+					await gp.waitForTimeout( 300 );
+				}
 				// Before the first photo there is nothing: no wrap to the last (C1-Motion-Playground: native scroll).
 				await drag( -next, 0 );
 				const g3 = await at();
@@ -360,6 +400,82 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 				shots.push( path.join( plan.shots, `${ plan.tag }-${ engine }-390-${ lang }-swiped.png` ) );
 				check( gp.errors.length === 0, `[${ here }] no script error in the gallery (${ JSON.stringify( gp.errors.slice( 0, 2 ) ) })` );
 				await gp.close();
+			}
+			// ---- 6. "Show full name" -------------------------------------------------------------------------------
+			// On a name its three lines cut, there from the first paint: nothing under it moves as the page settles. One tap
+			// shows the whole name and leaves no ring or colour. On a name that fits (exactly three lines too), not there,
+			// in either language; and it comes and goes as the name's room does.
+			for ( const [ lang, url ] of [ [ 'en', plan.urls.gallery ], [ 'ar', plan.urls.gallery_ar ] ] ) {
+				if ( ! url ) {
+					continue;
+				}
+				const np = await ctx.newPage();
+				await np.addInitScript( () => {
+					// What moved up or down: the button coming or going would move what is under it.
+					window.__shifts = [];
+					try {
+						new PerformanceObserver( ( list ) => list.getEntries().forEach( ( e ) => window.__shifts.push( ...( e.sources || [] ).filter( ( s ) => Math.abs( s.currentRect.top - s.previousRect.top ) > 1 ).map( ( s ) => s.node && s.node.className ) ) ) ).observe( { type: 'layout-shift', buffered: true } );
+					} catch ( e ) {
+						// WebKit reports no layout shifts.
+					}
+					window.__more = [];
+					new MutationObserver( () => {
+						const more = document.querySelector( '.mizzey-buy__more' );
+						if ( more && document.querySelector( '.mizzey-buy__rating, .mizzey-buy__price' ) && window.__more[ window.__more.length - 1 ] !== more.hidden ) {
+							window.__more.push( more.hidden );
+						}
+					} ).observe( document, { subtree: true, childList: true, attributes: true, attributeFilter: [ 'hidden' ] } );
+				} );
+				await np.goto( url, { waitUntil: 'load', timeout: TIMEOUT } );
+				await np.evaluate( () => document.fonts.ready );
+				await np.waitForTimeout( 600 );
+				const read = () => np.evaluate( () => {
+					const name = document.querySelector( '.mizzey-buy__name' );
+					const more = document.querySelector( '.mizzey-buy__more' );
+					const style = getComputedStyle( more );
+					return { cut: name.scrollHeight > name.clientHeight + 1, lines: Math.round( name.clientHeight / parseFloat( getComputedStyle( name ).lineHeight ) ), shown: more.getClientRects().length > 0, text: more.textContent, open: more.getAttribute( 'aria-expanded' ), look: `${ style.backgroundColor } ${ style.color } ${ style.textDecorationLine }` };
+				} );
+				const say = JSON.stringify;
+				const name = ( words ) => np.evaluate( ( text ) => ( document.querySelector( '.mizzey-buy__name' ).textContent = text ), words );
+				const long = await np.locator( '.mizzey-buy__name' ).textContent();
+				const n0 = await read();
+				const settled = await np.evaluate( () => ( { more: window.__more, shifts: window.__shifts.filter( ( c ) => /mizzey-buy/.test( String( c ) ) ) } ) );
+				check( n0.cut && n0.lines === 3 && n0.shown && n0.open === 'false', `PDP-03 [${ where } ${ lang }] a name its three lines cut offers the whole of it (${ say( n0 ) })` );
+				check( settled.more.join() === 'false' && settled.shifts.length === 0, `PDP-03 [${ where } ${ lang }] the button is there from the first and nothing moves as the page settles (${ say( settled ) })` );
+				await np.locator( '.mizzey-buy__more' ).tap();
+				await np.waitForTimeout( 500 );
+				const n1 = await read();
+				const ringed = await np.evaluate( () => document.querySelectorAll( ':focus-visible' ).length );
+				check( ! n1.cut && n1.lines > 3 && n1.shown && n1.open === 'true' && ringed === 0 && n1.look === n0.look, `PDP-03 [${ where } ${ lang }] one tap shows the whole name, with no ring and no colour left (${ say( n1 ) }, ${ ringed })` );
+				await np.locator( '.mizzey-buy__more' ).tap();
+				await np.waitForTimeout( 500 );
+				const n2 = await read();
+				check( n2.cut && n2.lines === 3 && n2.open === 'false', `PDP-03 [${ where } ${ lang }] the next tap closes it (${ say( n2 ) })` );
+				// Cut word by word until three lines hold it, as a name that fits is.
+				let words = long.split( ' ' );
+				while ( words.length > 1 && ( await read() ).cut ) {
+					words = words.slice( 0, -1 );
+					await name( words.join( ' ' ) );
+				}
+				await np.waitForTimeout( 200 );
+				const n3 = await read();
+				// Wider, more of the words fit; narrower, they are cut again.
+				await np.setViewportSize( { width: 320, height: 844 } );
+				await np.waitForTimeout( 300 );
+				const n4 = await read();
+				await np.setViewportSize( { width: 390, height: 844 } );
+				await np.waitForTimeout( 300 );
+				const n5 = await read();
+				check( n3.lines === 3 && ! n3.cut && n4.cut && n4.shown && ! n5.cut && ! n5.shown, `PDP-03 [${ where } ${ lang }] a name that fills three lines and fits offers nothing; on a narrower screen, where it is cut, it does; and back (${ say( [ n3, n4, n5 ] ) })` );
+				await np.close();
+			}
+			for ( const [ lang, url ] of [ [ 'en', plan.urls.var ], [ 'ar', plan.urls.var_ar ] ] ) {
+				if ( ! url ) {
+					continue;
+				}
+				const sp = await open( ctx, url );
+				check( ! await shown( sp, '.mizzey-buy__more' ), `PDP-03 [${ where } ${ lang }] a short name offers no "Show full name"` );
+				await sp.close();
 			}
 			// A product with options and a video: the row holds the shown set only, the video last; swiping to the end
 			// reaches the video and loads it then; a variant with its own photo regroups the row, back at its first.

@@ -19,7 +19,7 @@ const BOARD = {
 	header: {
 		390: {
 			'search height': 44, 'search words from the field edge': 44, 'search icon': 20,
-			'tab item width': 93.5, 'tab item height': 56,
+			'tab item width': 93.5, 'tab item height': 72, 'tab bar height': 72, 'tab bar corner': 20,
 			'tab mark width': 6.4, 'tab mark height': 5.5,
 		},
 		1440: {
@@ -27,16 +27,16 @@ const BOARD = {
 			'search under the bar top': 12, 'search over the bar foot': 12,
 		},
 		type: {
-			en: { 'tab label size': 12, 'tab label line': 16, 'tab label tracking': 0.12, 'tab icon from the item top': 4, 'chip line': 20 },
-			ar: { 'tab label size': 13, 'tab label line': 18, 'tab label tracking': 0, 'tab icon from the item top': 3, 'chip line': 24 },
+			en: { 'tab label size': 13, 'tab label line': 20, 'tab label tracking': 0, 'tab icon from the item top': 10, 'tab label from the item foot': 10, 'chip line': 20 },
+			ar: { 'tab label size': 14, 'tab label line': 24, 'tab label tracking': 0, 'tab icon from the item top': 8, 'tab label from the item foot': 8, 'chip line': 24 },
 		},
 	},
 	footer: {
-		390: { 'gap above the footer': 40, 'tagged row height': 48, 'tag height': 18 },
-		1440: { 'gap above the footer': 72, 'tagged row height': 48, 'tag height': 18 },
+		390: { 'gap above the footer': 40, 'tag height': 18 },
+		1440: { 'gap above the footer': 72, 'tag height': 18 },
 		type: {
-			en: { 'language link size': 17, 'language link font': 'Tajawal', 'strip line': 20 },
-			ar: { 'language link size': 16, 'language link font': 'Inter', 'strip line': 24 },
+			en: { 'language link size': 17, 'language link font': 'Tajawal', 'strip line': 20, 'tagged row height': 48 },
+			ar: { 'language link size': 16, 'language link font': 'Inter', 'strip line': 24, 'tagged row height': 50 },
 		},
 	},
 	home: {
@@ -52,6 +52,8 @@ const BOARD = {
 			en: { 'h2 tracking em': -0.02 },
 			ar: { 'h2 tracking em': 0 },
 		},
+		// The Arabic section heading on a desktop is 40/52, so its row is 52 (the concept, C1-Menus-Desktop).
+		wide: { en: {}, ar: { 'rail heading row': 52 } },
 		// The deals heading row (48) and its line under it on a phone: 24 in English, Tajawal's 28 in Arabic.
 		deals: {
 			en: { 'deals heading row and line': 72 },
@@ -79,7 +81,9 @@ function measureHeader( width ) {
 		out[ 'search over the bar foot' ] = r( bar ).bottom - r( field ).bottom;
 		const tip = document.querySelector( '.mizzey-header__actions .mizzey-tooltip-host .mizzey-tooltip' );
 		const control = tip && tip.parentElement.firstElementChild;
-		out[ 'tooltip above its control' ] = !! tip && r( tip ).bottom <= r( control ).top;
+		out[ 'tooltip under its control' ] = !! tip && r( tip ).top >= r( control ).bottom;
+		const all = document.querySelector( '.mizzey-header__all .mizzey-icon' );
+		out[ 'all categories icon' ] = all ? `${ all.classList.contains( 'mizzey-icon--gridf' ) ? 'filled' : all.getAttribute( 'class' ) } ${ getComputedStyle( all ).color }` : null;
 		const more = document.querySelector( '.mizzey-header__more' );
 		out[ 'row shows every link' ] = !! more && more.hidden && document.querySelectorAll( '.mizzey-header__links > .mizzey-header__item' ).length > 0;
 	} else {
@@ -91,6 +95,10 @@ function measureHeader( width ) {
 		out[ 'tab item width' ] = r( item ).width;
 		out[ 'tab item height' ] = r( item ).height;
 		out[ 'tab icon from the item top' ] = r( svg ).top - r( item ).top;
+		out[ 'tab label from the item foot' ] = r( item ).bottom - r( label ).bottom;
+		const tabs = document.querySelector( '.mizzey-tabbar' );
+		out[ 'tab bar height' ] = r( tabs ).height;
+		out[ 'tab bar corner' ] = parseFloat( getComputedStyle( tabs ).borderTopLeftRadius );
 		out[ 'tab label size' ] = parseFloat( cs.fontSize );
 		out[ 'tab label line' ] = Math.round( parseFloat( cs.lineHeight ) );
 		out[ 'tab label tracking' ] = cs.letterSpacing === 'normal' ? 0 : Math.round( parseFloat( cs.letterSpacing ) * 100 ) / 100;
@@ -156,14 +164,14 @@ function measureHome( width ) {
 	}
 	const brands = of( 'brand-highlights' );
 	if ( brands ) {
-		out[ 'all brands height' ] = r( brands.querySelector( '.mizzey-home__all' ) ).height;
+		out[ 'all brands height' ] = r( brands.querySelector( '.mizzey-home__all, .mizzey-products__all' ) ).height;
 	}
 	const deals = of( 'deals' );
 	if ( deals ) {
 		const strong = deals.querySelector( '.mizzey-deals__line strong' );
 		out[ 'deals figure bold' ] = strong ? `${ strong.textContent } ${ getComputedStyle( strong ).fontWeight }` : null;
 		out[ 'deals heading row and line' ] = r( deals.querySelector( '.mizzey-deals__head' ) ).height;
-		out[ 'deals corner tags' ] = deals.querySelectorAll( '.mizzey-corner-tag, .mizzey-card__tag' ).length;
+		out[ 'deals corner tags' ] = deals.querySelectorAll( '.mizzey-card__tag' ).length;
 	}
 	const colls = of( 'featured-collections' );
 	if ( colls ) {
@@ -228,7 +236,7 @@ async function board( part, urls ) {
 					}
 					const page = await ctx.newPage();
 					await load( page, urls[ lang ] );
-					const want = { ...BOARD[ part ][ width ], ...( width > 1000 && part === 'header' ? {} : BOARD[ part ].type[ lang ] ), ...( part === 'home' && width < 600 ? BOARD.home.deals[ lang ] : {} ) };
+					const want = { ...BOARD[ part ][ width ], ...( width > 1000 && part === 'header' ? {} : BOARD[ part ].type[ lang ] ), ...( part === 'home' ? ( width < 600 ? BOARD.home.deals : BOARD.home.wide )[ lang ] : {} ) };
 					if ( part === 'header' && width > 1000 ) {
 						delete want[ 'tab label size' ];
 					}
@@ -261,10 +269,16 @@ async function board( part, urls ) {
 		await moreList( pw, urls, check );
 		if ( urls.pages ) {
 			await sharedParts( pw, urls, check );
+			await pageEdges( pw, urls, check );
+			await pressed( pw, urls, check );
+			await bottomBars( pw, urls, check );
 		}
 	}
 	if ( part === 'home' ) {
 		await revealChecks( pw, urls, check );
+		await railEdges( pw, urls, check );
+		await oneSlide( pw, urls, check );
+		await rowNumbers( pw, urls, check );
 	}
 	if ( part === 'footer' ) {
 		await consentChecks( pw, urls, check );
@@ -571,7 +585,8 @@ async function noBandUnderFooter( pw, urls, check ) {
 					await page.locator( '#mizzey-consent .mizzey-consent__choice' ).last().click();
 					await page.waitForTimeout( 500 );
 					const after = await bottom();
-					const drawn = phone ? 16 : 0;
+					// The concept's phone footer ends 24 under the legal line's words: 4 under its row (the owner, 29 November 2026).
+					const drawn = phone ? 4 : 0;
 					check( ! after.bar && 0 === after.under && 0 === after.bodyPad && after.clear >= 0 && Math.abs( after.clear - drawn ) <= 1, `K-1 ${ tag } after the choice, the bar's room is gone: the footer ends the page (${ after.under }), its last row ${ drawn } above ${ phone ? 'the tab bar' : "the window's foot" } as drawn (${ after.clear })` );
 				} catch ( error ) {
 					check( false, `K-1 ${ tag } no band under the footer: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
@@ -616,8 +631,8 @@ async function consentChecks( pw, urls, check ) {
 					const even = bar.buttons.length === 2 && bar.buttons.every( ( x ) => x[ 1 ] === 44 ) && ( ! phone || Math.abs( bar.buttons[ 0 ][ 0 ] - bar.buttons[ 1 ][ 0 ] ) <= 1 );
 					check( bar.pad === '16px' && bar.radius === '20px' && even && bar.link[ 0 ] === 44 && bar.link[ 1 ] === '500', `K-1 ${ tag } the consent bar as drawn: 16 inside, corners 20, choices 44 high${ phone ? ' in equal halves' : '' }, its link a 44 target in medium (${ JSON.stringify( bar ) })` );
 					if ( phone ) {
-						// Two lines of words over the two choices: 129.5 in English, 132 in Arabic (C1-Global B3).
-						const tall = lang === 'ar' ? 132 : 129.5;
+						// Two lines of words over the two choices: 129.5 in English (C1-Global B3), 136 in Arabic (14/24, the concept).
+						const tall = lang === 'ar' ? 136 : 129.5;
 						check( Math.abs( bar.height - tall ) <= 1, `K-1 ${ tag } the bar is ${ tall } high, as drawn (${ bar.height })` );
 					}
 					if ( ! phone && lang === 'en' ) {
@@ -730,6 +745,11 @@ async function sharedParts( pw, urls, check ) {
 		const head = document.querySelector( '.mizzey-header' );
 		const foot = document.querySelector( '.wp-block-template-part > .mizzey-footer' );
 		const grid = foot && foot.querySelector( '.mizzey-footer__grid' );
+		// On a page shorter than the screen the footer's ground fills what is left under it (site-footer.cjs checks it):
+		// the footer is measured as it is drawn, without that fill.
+		if ( foot ) {
+			foot.style.flexGrow = '0';
+		}
 		return {
 			form: head ? ( [ ...head.classList ].find( ( c ) => c.startsWith( 'mizzey-header--form-' ) ) || '' ).replace( 'mizzey-header--form-', '' ) : null,
 			bar: r( head && head.querySelector( '.mizzey-header__bar' ) ),
@@ -740,11 +760,14 @@ async function sharedParts( pw, urls, check ) {
 				return box && logo.scrollWidth > logo.clientWidth + 1 ? [ 'cut', box[ 1 ] ] : box;
 			} )(),
 			strip: r( document.querySelector( '.mizzey-announcement' ) ),
-			// The footer less the room it keeps for what is fixed at the screen's foot (the tab bar is on some pages only).
+			// The footer less the room it keeps for what is fixed at the screen's foot (the tab bar is on some pages only; the
+			// product page's buy bar takes its place there, 80).
+			buyBar: ! matchMedia( '(min-width: 1024px)' ).matches && !! document.querySelector( '.mizzey-buy-bar' ),
 			footer: ( () => {
 				const box = r( foot );
 				const tabs = [ ...document.querySelectorAll( '.mizzey-tabbar' ) ].find( ( t ) => t.getBoundingClientRect().height > 0 );
-				const room = Math.max( tabs ? tabs.getBoundingClientRect().height : 0, parseFloat( getComputedStyle( document.body ).getPropertyValue( '--mizzey-consent-space' ) ) || 0 );
+				const bar = ! matchMedia( '(min-width: 1024px)' ).matches && document.querySelector( '.mizzey-buy-bar' ) ? 80 : 0;
+				const room = Math.max( bar, tabs ? tabs.getBoundingClientRect().height : 0, parseFloat( getComputedStyle( document.body ).getPropertyValue( '--mizzey-consent-space' ) ) || 0 );
 				return box && [ box[ 0 ], Math.round( box[ 1 ] - room ) ];
 			} )(),
 			footerLogo: r( foot && foot.querySelector( '.mizzey-footer__logo img, .mizzey-footer__logo-text' ) ),
@@ -802,6 +825,11 @@ async function sharedParts( pw, urls, check ) {
 							const bar = phone ? { home: home.bar[ 1 ], compact: 52, listing: 128 }[ form ] : 72;
 							const diffs = [ 'logo', 'strip', 'footer', 'footerLogo', 'zz', 'columns' ].filter( ( k ) => ! same( home[ k ], got[ k ] ) ).map( ( k ) => `${ k } ${ JSON.stringify( home[ k ] ) } -> ${ JSON.stringify( got[ k ] ) }` );
 							check( got.form === form && Math.abs( got.bar[ 1 ] - bar ) <= 1 && diffs.length === 0, `SSC-07 SSC-08 ${ tag }: the shared header (${ got.form }, ${ got.bar[ 1 ] } against the board's ${ form } ${ bar }) and footer, logos and watermark as on the home page${ diffs.length ? ': ' + diffs.join( '; ' ) : '' }` );
+							// The buy bar's room (owner's ruling): exactly its 80, and on the phone's product page only.
+							if ( phone ) {
+								const bars = 'product' === type;
+								check( got.buyBar === bars && ( ! bars || got.footer[ 1 ] === home.footer[ 1 ] ), `SSC-08 ${ tag }: the footer keeps ${ bars ? 'exactly 80 for the buy bar' : 'no room for a buy bar' } (${ got.buyBar }, ${ got.footer[ 1 ] } without it against ${ home.footer[ 1 ] })` );
+							}
 							// Desktop: the row marks the section the page sits under, bold Royal Indigo over a 3 bar 4 above the
 							// link's foot, on a category (its own link) and a product (its category's); nowhere else.
 							if ( ! phone ) {
@@ -810,9 +838,10 @@ async function sharedParts( pw, urls, check ) {
 								const right = got.marked.length === want && got.marked.every( ( m ) => m.look === look ) && ( type !== 'category' || got.marked[ 0 ].path === got.path );
 								check( right, `K-1 ${ tag }: the row marks ${ want ? 'the section the page sits under' : 'nothing' } (C1-Category-Desktop, C1-Product-Desktop): ${ JSON.stringify( got.marked ) }` );
 							} else {
-								// Phone: the Categories tab is the place shown on a category (C1-Category-Phone), Royal Indigo, filled,
-								// its i-dot under it; on every other inner page no tab is marked (C1-Search-Phone, C1-404-Phone).
-								const want = 'category' === type ? `mizzey-tabbar__categories ${ INDIGO } dot visible filled true` : null;
+								// Phone: the Categories tab is the place shown on a category (C1-Category-Phone) and on the shop, every
+								// product (spec 066, the pages slice), Royal Indigo, filled, its i-dot under it; on every other inner page
+								// no tab is marked (C1-Search-Phone, C1-404-Phone).
+								const want = [ 'category', 'shop' ].includes( type ) ? `mizzey-tabbar__categories ${ INDIGO } dot visible filled true` : null;
 								check( got.tab === want, `K-1 ${ tag }: the tab bar marks ${ want ? 'Categories' : 'no tab' }: ${ got.tab }` );
 							}
 						} catch ( error ) {
@@ -879,7 +908,8 @@ async function headerMore( page, { width, tag, check, engine } ) {
 	const got = await page.evaluate( measureHeader, width );
 	check( got[ 'search ring' ].includes( RING ), `K-1 ${ tag } the search field's ring is Indigo 300 (#7B84A0): ${ got[ 'search ring' ] }` );
 	if ( width > 1000 ) {
-		check( got[ 'tooltip above its control' ], `K-1 ${ tag } the header's tooltips sit above their controls` );
+		check( got[ 'tooltip under its control' ], `owner 29 Nov ${ tag } the header's tooltips sit under their controls, never on the strip` );
+		check( got[ 'all categories icon' ] === `filled ${ INDIGO }`, `K-1 ${ tag } "All categories" carries the four filled Indigo squares: ${ got[ 'all categories icon' ] }` );
 		check( got[ 'row shows every link' ], `K-1 ${ tag } the category row shows every link of the menu, no "More"` );
 		// The mega menu: rows 48, 4 apart; it drops 8 px and fades in 320 ms; its columns follow 30 ms apart.
 		await page.locator( '.mizzey-header__all' ).click();
@@ -903,11 +933,42 @@ async function headerMore( page, { width, tag, check, engine } ) {
 		check( Math.abs( mega.height - 48 ) <= 1 && Math.abs( mega.pitch - 52 ) <= 1 && Math.abs( mega.top - 24 ) <= 1, `K-1 ${ tag } mega menu rows ${ mega.height } high, ${ mega.pitch } apart, ${ mega.top } under its top (board 48, 52, 24)` );
 		check( mega.duration === 320 && /0 .*translateY\(-8px\)|0 .*matrix\(1, 0, 0, 1, 0, -8\)/.test( mega.from ), `K-1 ${ tag } the mega menu opens with an 8 px drop and a fade in 320 ms: ${ mega.duration } ${ mega.from }` );
 		check( mega.delays.length > 0 && mega.delays[ 0 ] === 30 && ( mega.delays.length < 2 || mega.delays[ 1 ] === 60 ), `K-1 ${ tag } the mega menu's columns follow 30 ms apart: ${ JSON.stringify( mega.delays ) }` );
+		// The page is dimmed under the mega menu; the announcement strip stays Indigo.
+		const dimmed = await page.evaluate( () => {
+			const strip = document.querySelector( '.mizzey-announcement' );
+			const s = strip ? strip.getBoundingClientRect() : null;
+			const hit = s && document.elementFromPoint( s.left + 8, s.top + s.height / 2 );
+			const pill = [ ...document.querySelectorAll( '.mizzey-mega__photo-pill' ) ].find( ( e ) => e.getClientRects().length );
+			return { strip: ! s || ( !! hit && !! hit.closest( '.mizzey-announcement' ) ), pill: pill ? getComputedStyle( pill ).fontWeight : '500' };
+		} );
+		check( dimmed.strip, `K-1 ${ tag } the mega menu's scrim leaves the announcement strip Indigo` );
+		check( dimmed.pill === '500', `K-1 ${ tag } the mega menu's "New in" pill is medium (${ dimmed.pill })` );
 		await page.keyboard.press( 'Escape' );
 		await underlineSlides( page, { tag, check } );
 	} else {
 		check( got[ 'tab shadow' ].includes( '-2px 6px 2px' ) && got[ 'tab shadow' ].includes( '-1px 2px' ), `K-1 ${ tag } the tab bar casts level 2 upward: ${ got[ 'tab shadow' ] }` );
 		check( got[ 'tab mark shown' ], `K-1 ${ tag } the active tab carries the orange i-dot` );
+		// The chips: the menu's own order, 12 under the field and 12 over the row's foot, none cut at its top; the Arabic
+		// strip 36 high (the owner, 28 and 29 November 2026).
+		const chips = await page.evaluate( () => {
+			const r = ( s ) => document.querySelector( s ).getBoundingClientRect();
+			const row = document.querySelector( '.mizzey-header__chips' );
+			if ( ! row ) {
+				return null;
+			}
+			const chip = row.querySelector( '.mizzey-chip' ).getBoundingClientRect();
+			const list = row.querySelector( 'ul' ).getBoundingClientRect();
+			const strip = document.querySelector( '.mizzey-announcement' );
+			return {
+				over: Math.round( ( chip.top - r( '.mizzey-header__search' ).bottom ) * 2 ) / 2, under: Math.round( ( row.getBoundingClientRect().bottom - chip.bottom ) * 2 ) / 2,
+				room: chip.top - list.top, hit: !! document.elementFromPoint( chip.left + chip.width / 2, chip.top + 1 ).closest( '.mizzey-chip' ), strip: strip ? strip.getBoundingClientRect().height : 36,
+				words: [ ...row.querySelectorAll( '.mizzey-chip' ) ].map( ( c ) => c.textContent.trim() ),
+				menu: [ ...document.querySelectorAll( '.mizzey-header__links > .mizzey-header__item, .mizzey-header__more-list > .mizzey-header__item' ) ].map( ( c ) => c.textContent.trim() ),
+			};
+		} );
+		check( ! chips || ( chips.over === 12 && chips.under === 12 && chips.room >= 4 && chips.hit ), `owner 28 Nov ${ tag } the chips sit 12 under the field and 12 over the foot, none cut at its top: ${ JSON.stringify( chips && [ chips.over, chips.under, chips.room, chips.hit ] ) }` );
+		check( ! chips || chips.words.join() === chips.menu.join(), `owner 28 Nov ${ tag } the chips are in the menu's own order, no link pulled first: ${ chips && chips.words.join( ', ' ) }` );
+		check( ! chips || Math.abs( chips.strip - 36 ) <= 0.5, `K-1 ${ tag } the strip is 36 high: ${ chips && chips.strip }` );
 		// A press shows on pointerdown, within 100 ms, before the finger lifts.
 		const pressed = await page.evaluate( async () => {
 			const scale = ( el ) => {
@@ -974,7 +1035,7 @@ async function headerMore( page, { width, tag, check, engine } ) {
 		return { strip: strip ? Math.round( strip.getBoundingClientRect().top ) : 0, part: Math.round( document.querySelector( '.mizzey-header' ).closest( '.wp-block-template-part' ).getBoundingClientRect().top ) };
 	} );
 	check( up.strip === 0 && up.part === 0, `K-1 ${ tag } scrolling up, the strip comes back above the header row: ${ JSON.stringify( up ) }` );
-	// The page change: a cross-document view transition (Chromium; WebKit where it supports one).
+	// The page change: a cross-document view transition (not in WebKit: base.css).
 	if ( width > 1000 ) {
 		await page.evaluate( () => window.scrollTo( 0, 0 ) );
 		const reveal = await page.context().newPage();
@@ -988,7 +1049,7 @@ async function headerMore( page, { width, tag, check, engine } ) {
 		await reveal.waitForLoadState( 'load' );
 		await reveal.waitForTimeout( 600 );
 		const moved = await reveal.evaluate( () => window.__mizzeyTransition );
-		check( moved === true || ( engine === 'webkit' && moved === undefined ), `K-1 ${ tag } changing pages runs the view transition (${ moved === undefined ? 'this engine has no pagereveal event' : moved })` );
+		check( engine === 'webkit' ? ! moved : moved === true, `K-1 ${ tag } changing pages runs the view transition, in every engine but WebKit (${ moved })` );
 		await reveal.close();
 	}
 }
@@ -1013,6 +1074,14 @@ async function heroMotion( page, { width, tag, check } ) {
 	}
 	await page.evaluate( () => window.scrollTo( 0, 0 ) );
 	if ( width > 1000 ) {
+		const prev = await page.evaluate( () => {
+			const arrow = document.querySelector( '.mizzey-hero__arrow' );
+			return {
+				first: document.querySelector( '.mizzey-hero__slide.is-active' ).dataset.index === '0',
+				look: [ arrow.getAttribute( 'aria-disabled' ), getComputedStyle( arrow ).backgroundColor, getComputedStyle( arrow ).boxShadow ].join( ' ' ),
+			};
+		} );
+		check( ! prev.first || prev.look === 'true rgb(238, 241, 250) none', `owner 29 Nov ${ tag } "Previous" is dimmed on the first slide: ${ prev.look }` );
 		await page.mouse.move( 2, 890 );
 		await page.locator( '.mizzey-hero__arrow' ).last().click();
 		await page.mouse.move( 2, 890 );
@@ -1022,7 +1091,7 @@ async function heroMotion( page, { width, tag, check } ) {
 	await page.waitForTimeout( 30 );
 	const seen = await page.evaluate( () => {
 		const hero = document.querySelector( '.mizzey-hero' );
-		const ghost = hero.querySelector( '.mizzey-hero__ghost' );
+		const ghost = hero.querySelector( '.mizzey-hero__slide.is-leaving' );
 		const active = hero.querySelector( '.mizzey-hero__slide.is-active' );
 		const image = active.querySelector( '.mizzey-hero__image' );
 		const words = [ ...active.querySelectorAll( '.mizzey-hero__panel > *' ) ];
@@ -1033,18 +1102,506 @@ async function heroMotion( page, { width, tag, check } ) {
 			ghost: ghost ? timing( ghost ).duration : null,
 			ghostTo: ghost ? String( frames( ghost ).pop().opacity ) : null,
 			image: timing( image ) ? timing( image ).duration : null,
-			imageFrom: frames( image )[ 0 ] ? frames( image )[ 0 ].transform : '',
+			// The photo arrives by the translate property, so the Arabic mirror (its transform) holds meanwhile.
+			imageFrom: frames( image )[ 0 ] ? String( frames( image )[ 0 ].translate ) : '',
+			imageMirror: new DOMMatrixReadOnly( getComputedStyle( image ).transform ).a,
+			rtl: 'rtl' === getComputedStyle( hero ).direction,
 			delays: words.map( ( w ) => ( timing( w ) ? timing( w ).delay : null ) ),
 			atSlide: Math.round( Math.abs( track.scrollLeft ) / track.clientWidth * 100 ) / 100,
+			previous: hero.querySelector( '.mizzey-hero__arrow' ).getAttribute( 'aria-disabled' ),
 		};
 	} );
 	check( seen.ghost === 320 && seen.ghostTo === '0', `K-1 ${ tag } the hero cross-fades: the outgoing slide fades out over 320 ms (${ seen.ghost }, to ${ seen.ghostTo })` );
-	check( seen.image === 450 && /24px|-24px|matrix\(1, 0, 0, 1, -?24, 0\)/.test( seen.imageFrom ), `K-1 ${ tag } the incoming image moves 24 px to rest in 450 ms: ${ seen.image } ${ seen.imageFrom }` );
-	check( seen.delays.includes( 60 ) && seen.delays.includes( 120 ), `K-1 ${ tag } the slide's words arrive 60 ms apart: ${ JSON.stringify( seen.delays ) }` );
+	check( seen.image === 450 && ( seen.rtl ? /^-24px( 0px)?$/ : /^24px( 0px)?$/ ).test( seen.imageFrom ), `K-1 ${ tag } the incoming image moves 24 px to rest in 450 ms: ${ seen.image } ${ seen.imageFrom }` );
+	check( seen.imageMirror === ( seen.rtl ? -1 : 1 ), `K-1 ${ tag } the hero's photo is ${ seen.rtl ? 'mirrored, as C1-Home-Phone-Arabic draws it' : 'as uploaded' }, while it arrives too: ${ seen.imageMirror }` );
+	check( [ 100, 160, 220 ].every( ( delay ) => seen.delays.includes( delay ) ), `K-1 ${ tag } the slide's words arrive 100 ms after its image, 60 ms apart (C1-Motion-Playground): ${ JSON.stringify( seen.delays ) }` );
+	check( seen.previous === 'false', `owner 29 Nov ${ tag } "Previous" is live past the first slide: ${ seen.previous }` );
 	check( Number.isInteger( seen.atSlide ), `K-1 ${ tag } the row stands at the incoming slide at once, nothing travels: ${ seen.atSlide }` );
 }
 
-module.exports = { board, BOARD };
+/**
+ * One slide of the hero is seen at any moment, at any width (the owner, 29 November 2026, evening): at rest and while it
+ * changes no painted slide stands anywhere but in the hero's own window, which keeps the content edge; the outgoing
+ * words are gone before any incoming word shows; the incoming photo covers its window while it settles; a title of one
+ * line is one line high and its line follows it; the button stands in one place on every slide. Reduced motion: instant.
+ */
+async function oneSlide( pw, urls, check ) {
+	for ( const [ engine, width ] of [ [ 'chromium', 390 ], [ 'chromium', 1024 ], [ 'chromium', 1440 ], [ 'chromium', 1920 ], [ 'chromium', 2560 ], [ 'webkit', 390 ], [ 'webkit', 1920 ] ] ) {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			const tag = `[${ engine } ${ lang } ${ width }]`;
+			const { browser, ctx } = await contexts( pw, engine, width );
+			try {
+				if ( urls.consent ) {
+					await ctx.addCookies( [ { name: urls.consent.name, value: urls.consent.value, url: new URL( urls[ lang ] ).origin } ] );
+				}
+				const page = await ctx.newPage();
+				await page.setViewportSize( { width, height: width < 600 ? 844 : 900 } );
+				await load( page, urls[ lang ] );
+				await page.evaluate( () => {
+					window.scrollTo( 0, 0 );
+					if ( ! document.querySelector( '.mizzey-hero' ).classList.contains( 'is-paused' ) ) {
+						document.querySelector( '.mizzey-hero__pause' ).click();
+					}
+				} );
+				const rest = await page.evaluate( oneSlideSeen );
+				const edge = width < 1024 ? 0 : Math.max( 32, Math.min( 84, ( width - 1272 ) / 2 ) );
+				const side = width < 1024 ? 0 : Math.max( edge, ( width - 1272 ) / 2 );
+				check( rest.beside.length === 0 && rest.clips === 'hidden' && Math.abs( rest.start - side ) <= 1 && Math.abs( rest.end - side ) <= 1, `owner 29 Nov ${ tag } at rest one slide is seen, on the content edge (${ side }): ${ JSON.stringify( rest ) }` );
+				const copy = await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-hero__slide' ) ].map( ( slide ) => {
+					const title = slide.querySelector( '.mizzey-hero__title' );
+					const line = slide.querySelector( '.mizzey-hero__line' );
+					const button = slide.querySelector( '.mizzey-hero__button' );
+					const range = document.createRange();
+					range.selectNodeContents( title );
+					const lines = new Set( [ ...range.getClientRects() ].map( ( r ) => Math.round( r.top ) ) ).size;
+					return {
+						empty: Math.round( title.getBoundingClientRect().height / parseFloat( getComputedStyle( title ).lineHeight ) ) - Math.min( 2, lines ),
+						gap: line ? Math.round( line.getBoundingClientRect().top - title.getBoundingClientRect().bottom ) : null,
+						foot: button ? Math.round( slide.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom ) : null,
+					};
+				} ) );
+				const gap = width < 1024 ? 8 : 16;
+				check( copy.every( ( s ) => s.empty <= 0 && ( s.gap === null || s.gap === gap ) ), `owner 29 Nov ${ tag } no empty line under a headline, its line ${ gap } under it: ${ JSON.stringify( copy ) }` );
+				check( copy.every( ( s ) => s.foot === null || s.foot === ( width < 1024 ? 44 : 48 ) ), `owner 29 Nov ${ tag } the button stands at the board's place on every slide: ${ copy.map( ( s ) => s.foot ) }` );
+				for ( const t of [ 0, 60, 99, 120, 200, 300 ] ) {
+					const seen = await page.evaluate( ( at ) => {
+						document.querySelector( '.mizzey-hero__arrow[data-step="1"]' ).click();
+						document.querySelector( '.mizzey-hero' ).getAnimations( { subtree: true } ).forEach( ( a ) => {
+							a.pause();
+							a.currentTime = at;
+						} );
+					}, t ).then( () => page.evaluate( oneSlideSeen ) );
+					check( seen.beside.length === 0 && seen.leaving, `owner 29 Nov ${ tag } ${ t } ms into the change one slide is seen, the outgoing one over it: ${ JSON.stringify( seen ) }` );
+					check( seen.out < 0.02 || seen.in < 0.02, `owner 29 Nov ${ tag } ${ t } ms into the change two slides' words are never read together: outgoing ${ seen.out }, incoming ${ seen.in }` );
+					check( seen.covered, `owner 29 Nov ${ tag } ${ t } ms into the change the incoming photo covers its window` );
+					await page.evaluate( () => document.querySelector( '.mizzey-hero' ).getAnimations( { subtree: true } ).forEach( ( a ) => Number.isFinite( a.effect.getComputedTiming().endTime ) && a.finish() ) );
+					await page.waitForTimeout( 350 );
+				}
+				check( ! await page.locator( '.mizzey-hero__slide.is-leaving' ).count(), `owner 29 Nov ${ tag } after the change the outgoing slide is back in its place` );
+				const still = await ctx.newPage();
+				await still.setViewportSize( { width, height: width < 600 ? 844 : 900 } );
+				await still.emulateMedia( { reducedMotion: 'reduce' } );
+				await load( still, urls[ lang ], { reveal: false } );
+				await still.evaluate( () => document.querySelector( '.mizzey-hero__arrow[data-step="1"]' ).click() );
+				const calm = await still.evaluate( oneSlideSeen );
+				check( calm.beside.length === 0 && ! calm.leaving && calm.in === 1, `owner 29 Nov ${ tag } under reduced motion the next slide is there at once: ${ JSON.stringify( calm ) }` );
+			} catch ( error ) {
+				check( false, `owner 29 Nov ${ tag } the hero: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
+			} finally {
+				await browser.close();
+			}
+		}
+	}
+}
+
+/** A page with the cookie question answered, or not. */
+async function visit( pw, urls, engine, width, lang, { asked = false } = {} ) {
+	const { browser, ctx } = await contexts( pw, engine, width );
+	if ( urls.consent && ! asked ) {
+		await ctx.addCookies( [ { name: urls.consent.name, value: urls.consent.value, url: new URL( urls[ lang ] ).origin } ] );
+	}
+	const page = await ctx.newPage();
+	await page.setViewportSize( { width, height: width < 600 ? 844 : 900 } );
+	return { browser, page };
+}
+
+/**
+ * Every block of every page shares one content edge (the owner, 29 November 2026, at a screen 2000 wide): at 1280, 1440,
+ * 1920, 2000 and 2560, in both languages, against the header's inner edge. A block is the first thing on the way into
+ * the page that is narrower than the screen (a ground that runs to the screen's edges is looked into): it starts on the
+ * edge, or stands centred between the two, and nothing in it reaches past either. A row's scroller keeps 8 of room for
+ * its cards' shadow, and WooCommerce's own grid pads its cells 8. The footer keeps the same edge (its drawn ZZ aside).
+ */
+async function pageEdges( pw, urls, check ) {
+	for ( const lang of [ 'en', 'ar' ] ) {
+		const { browser, page } = await visit( pw, urls, 'chromium', 1440, lang );
+		try {
+			for ( const [ name, url ] of Object.entries( { home: urls[ lang ], ...( urls.edges || urls.pages )[ lang ] } ) ) {
+				await load( page, url, { reveal: false } );
+				for ( const width of [ 1280, 1440, 1920, 2000, 2560 ] ) {
+					await page.setViewportSize( { width, height: 900 } );
+					await page.waitForTimeout( 150 );
+					const seen = await page.evaluate( () => {
+						const screen = document.documentElement.clientWidth;
+						const rtl = getComputedStyle( document.documentElement ).direction === 'rtl';
+						const top = document.querySelector( '.mizzey-header__top' );
+						const box = top.getBoundingClientRect();
+						const pad = getComputedStyle( top );
+						const left = box.left + parseFloat( pad.paddingLeft );
+						const right = box.right - parseFloat( pad.paddingRight );
+						const out = new Set();
+						let blocks = 0;
+						const say = ( el, r, what ) => out.add( `${ what } ${ el.tagName.toLowerCase() }.${ String( el.className ).split( ' ' ).slice( 0, 2 ).join( '.' ) } ${ Math.round( r.left ) }..${ Math.round( screen - r.right ) }` );
+						const walk = ( list, inside ) => list.forEach( ( el ) => {
+							const cs = getComputedStyle( el );
+							const r = el.getBoundingClientRect();
+							if ( cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed' || el.matches( 'script, style, template, dialog, [popover], .screen-reader-text, .mizzey-visually-hidden' ) || ( cs.position === 'absolute' && el.getAttribute( 'aria-hidden' ) === 'true' ) || r.width < 2 || r.height < 4 ) {
+								return;
+							}
+							if ( ! inside && r.left <= 1 && r.right >= screen - 1 ) {
+								// A ground across the screen: what stands in it is what keeps the edge.
+								walk( [ ...el.children ], false );
+								return;
+							}
+							const room = el.matches( '.mizzey-products__list, .wc-block-grid__products, .wc-block-grid__product' ) ? 9 : 1;
+							if ( r.left < left - room || r.right > right + room ) {
+								say( el, r, 'outside' );
+								return;
+							}
+							if ( ! inside && ! [ 'absolute' ].includes( cs.position ) ) {
+								blocks++;
+								const start = rtl ? right - r.right : r.left - left;
+								if ( Math.abs( start ) > room && Math.abs( ( r.left - left ) - ( right - r.right ) ) > 2 ) {
+									say( el, r, 'starts inside' );
+								}
+							}
+							// What scrolls sideways, or clips, shows only what its own box holds.
+							if ( cs.overflowX === 'visible' ) {
+								walk( [ ...el.children ], true );
+							}
+						} );
+						const root = document.querySelector( '.wp-site-blocks' ) || document.body;
+						walk( [ ...root.children ].filter( ( el ) => ! el.matches( 'header.wp-block-template-part' ) ), false );
+						return { left: Math.round( left ), right: Math.round( screen - right ), blocks, out: [ ...out ].slice( 0, 6 ) };
+					} );
+					const want = Math.max( ( width - 1272 ) / 2, Math.min( 84, Math.max( 32, ( width - 1272 ) / 2 ) ) );
+					check( seen.left === want && seen.right === want && seen.blocks > 1 && seen.out.length === 0, `owner 29 Nov [${ lang } ${ width }] ${ name }: every block on the one content edge, ${ want } from the screen's (${ JSON.stringify( seen ) })` );
+				}
+			}
+			// Between the phone and the desktop the header's field stands on the content's edge too, and at the narrowest
+			// desktop the footer's number, which never breaks, stays inside it.
+			await load( page, urls[ lang ], { reveal: false } );
+			for ( const [ width, edge ] of [ [ 390, 16 ], [ 600, 24 ], [ 1023, 24 ], [ 1024, 32 ] ] ) {
+				await page.setViewportSize( { width, height: 900 } );
+				await page.waitForTimeout( 150 );
+				const seen = await page.evaluate( () => {
+					const screen = document.documentElement.clientWidth;
+					const gaps = ( el ) => {
+						const r = el.getBoundingClientRect();
+						return [ Math.round( r.left ), Math.round( screen - r.right ) ];
+					};
+					return { field: screen < 1024 ? gaps( document.querySelector( '.mizzey-header__search' ) ) : null, numbers: [ ...document.querySelectorAll( '.mizzey-footer__ltr' ) ].map( gaps ) };
+				} );
+				check( ( ! seen.field || seen.field.every( ( gap ) => gap === edge ) ) && seen.numbers.every( ( gaps ) => Math.min( ...gaps ) >= edge ), `one content edge [${ lang } ${ width }]: the header's field on it and the footer's number inside it, ${ edge } from the screen's (${ JSON.stringify( seen ) })` );
+			}
+		} catch ( error ) {
+			check( false, `owner 29 Nov [${ lang }] the content edge: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
+		} finally {
+			await browser.close();
+		}
+	}
+}
+
+/**
+ * No browser highlight over a tapped control, and a pressed look of its own on every one (the owner, 29 November 2026):
+ * at 390 every link, button, label of a choice and option of the home page and the pages given (their drawers, menus
+ * and panels included) has a transparent tap highlight, and is drawn differently while it is pressed; nothing stays
+ * after. What draws its press by :active alone is named here.
+ */
+async function pressed( pw, urls, check ) {
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			const { browser, page } = await visit( pw, urls, engine, 390, lang );
+			try {
+				const pages = Object.entries( { home: urls[ lang ], ...urls.pages[ lang ] } ).filter( ( [ name ] ) => [ 'home', 'category', 'product', 'search' ].includes( name ) );
+				for ( const [ name, url ] of pages ) {
+					await load( page, url, { reveal: false } );
+					const got = await page.evaluate( () => {
+						const own = '.mizzey-card a, .mizzey-card button, .mizzey-hero__pause, .mizzey-listing__tool, .mizzey-minicart .mizzey-stepper__button';
+						const look = ( el ) => [ null, '::before', '::after' ].map( ( part ) => {
+							const cs = getComputedStyle( el, part );
+							return [ cs.scale, cs.transform, cs.opacity, cs.backgroundColor, cs.boxShadow, cs.filter ].join( '|' );
+						} ).join( '/' );
+						const style = document.createElement( 'style' );
+						style.textContent = '*, ::before, ::after { transition: none !important; animation: none !important; }';
+						document.head.append( style );
+						const [ lit, plain, left ] = [ new Set(), new Set(), new Set() ];
+						let seen = 0;
+						document.querySelectorAll( 'a[href], button, input, select, textarea, label, summary, [role="button"], [role="option"], [role="tab"]' ).forEach( ( el ) => {
+							seen++;
+							const what = `${ el.tagName.toLowerCase() }.${ String( el.className ).split( ' ' ).slice( 0, 2 ).join( '.' ) }`;
+							const highlight = getComputedStyle( el ).getPropertyValue( '-webkit-tap-highlight-color' );
+							if ( highlight && ! /transparent|rgba\(0, 0, 0, 0\)/.test( highlight ) ) {
+								lit.add( `${ what } ${ highlight }` );
+							}
+							const choice = el.matches( 'label' ) && el.querySelector( 'input[type="checkbox"], input[type="radio"]' );
+							if ( ! ( choice || el.matches( 'a[href], button, summary, [role="option"]' ) ) || el.matches( own ) || el.matches( ':disabled, [aria-disabled="true"], #wpadminbar *' ) ) {
+								return;
+							}
+							const before = look( el );
+							el.classList.add( 'is-pressed' );
+							const during = look( el );
+							el.classList.remove( 'is-pressed' );
+							if ( before === during ) {
+								plain.add( what );
+							} else if ( look( el ) !== before ) {
+								left.add( what );
+							}
+						} );
+						// A region that takes the focus only to be read out shows no ring, even for the keyboard.
+						const ringed = [ ...document.querySelectorAll( ':is(h1, h2, h3, p, div, section, dialog)[tabindex="-1"]' ) ].filter( ( el ) => {
+							el.focus( { focusVisible: true, preventScroll: true } );
+							return document.activeElement === el && getComputedStyle( el ).outlineStyle !== 'none';
+						} ).map( ( el ) => String( el.className ).slice( 0, 40 ) );
+						style.remove();
+						return { ringed, seen, lit: [ ...lit ].slice( 0, 5 ), plain: [ ...plain ].slice( 0, 8 ), left: [ ...left ].slice( 0, 5 ) };
+					} );
+					check( got.seen > 40 && got.lit.length === 0, `owner 29 Nov [${ engine } ${ lang } 390] ${ name }: no browser tap highlight on any of ${ got.seen } controls (${ got.lit })` );
+					check( got.plain.length === 0, `owner 29 Nov [${ engine } ${ lang } 390] ${ name }: every control answers a press with its own look (${ got.plain })` );
+					check( got.left.length === 0, `owner 29 Nov [${ engine } ${ lang } 390] ${ name }: nothing stays after the press (${ got.left })` );
+					check( got.ringed.length === 0, `owner 29 Nov [${ engine } ${ lang } 390] ${ name }: no ring around a region focused to be read out (${ got.ringed })` );
+				}
+			} catch ( error ) {
+				check( false, `owner 29 Nov [${ engine } ${ lang } 390] presses: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
+			} finally {
+				await browser.close();
+			}
+		}
+	}
+}
+
+/**
+ * The bars at a phone's foot (the owner, 29 November 2026): the tab bar 72 and the product page's buy bar 80, their top
+ * corners 20 and the bottom ones square, at 320, 360, 390 and 430; behind the corners the page or the footer, never a
+ * white square; the cookie bar above them, and the page's last line clear of both.
+ */
+async function bottomBars( pw, urls, check ) {
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			for ( const asked of [ false, true ] ) {
+				const { browser, page } = await visit( pw, urls, engine, 390, lang, { asked } );
+				try {
+					if ( asked ) {
+						// The footer's room is there with the bar, before any of the page's modules has come.
+						await page.setViewportSize( { width: 360, height: 844 } );
+						const slow = async ( route ) => {
+							await new Promise( ( r ) => setTimeout( r, 3000 ) );
+							await route.continue().catch( () => {} );
+						};
+						await page.route( /(site-parts|interactivity)[^/]*\.js/, slow );
+						await page.goto( urls[ lang ], { waitUntil: 'commit', timeout: TIMEOUT } );
+						await page.waitForFunction( () => document.querySelector( '.mizzey-consent:not([hidden])' ) && document.querySelector( '.mizzey-footer' ), null, { timeout: TIMEOUT } );
+						const early = await page.evaluate( () => {
+							const reach = innerHeight - document.querySelector( '.mizzey-consent' ).getBoundingClientRect().top;
+							return [ Math.round( reach ), Math.round( parseFloat( getComputedStyle( document.body ).getPropertyValue( '--mizzey-consent-space' ) ) || 0 ) ];
+						} );
+						check( Math.abs( early[ 0 ] - early[ 1 ] ) <= 1, `owner 29 Nov [${ engine } ${ lang } 360] the footer's room under the cookie bar is there as the bar shows (${ early })` );
+						await page.unroute( /(site-parts|interactivity)[^/]*\.js/ );
+					}
+					for ( const [ what, url, sel, height ] of [ [ 'tab bar', urls[ lang ], '.mizzey-tabbar', 72 ], [ 'buy bar', urls.pages[ lang ].product, '.mizzey-buy-bar', 80 ] ] ) {
+						await load( page, url, { reveal: false } );
+						for ( const width of asked ? [ 360, 390 ] : [ 320, 360, 390, 430 ] ) {
+							await page.setViewportSize( { width, height: 844 } );
+							// To the page's end, which moves away while photos come in.
+							for ( let i = 0, end = false; i < 12 && ! ( end && i > 2 ); i++ ) {
+								await page.evaluate( () => window.scrollTo( 0, document.documentElement.scrollHeight ) );
+								await page.waitForTimeout( 400 );
+								end = await page.evaluate( () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1 );
+							}
+							const got = await page.evaluate( ( s ) => {
+								const bar = document.querySelector( s );
+								const r = bar.getBoundingClientRect();
+								const cs = getComputedStyle( bar );
+								const consent = document.querySelector( '.mizzey-consent:not([hidden])' );
+								const c = consent ? consent.getBoundingClientRect() : null;
+								const last = [ ...document.querySelectorAll( '.mizzey-footer__foot p' ) ].pop().getBoundingClientRect();
+								// What the screen's corner points show behind the bar.
+								const under = [ 1, window.innerWidth - 2 ].map( ( x ) => document.elementsFromPoint( x, r.top + 1 ).find( ( el ) => ! bar.contains( el ) && ! el.closest( '.mizzey-consent' ) ) );
+								return { height: Math.round( r.height ), foot: Math.round( window.innerHeight - r.bottom ), corners: [ cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomLeftRadius, cs.borderBottomRightRadius ].join( ' ' ), shadow: cs.boxShadow.includes( '-2px 6px 2px' ), over: c ? Math.round( r.top - c.bottom ) : null, clear: Math.round( ( c ? c.top : r.top ) - last.bottom ), under: under.map( ( el ) => !! el && !! el.closest( '.mizzey-footer' ) ) };
+							}, sel );
+							const tag = `[${ engine } ${ lang } ${ width }${ asked ? ', the cookie bar open' : '' }]`;
+							check( got.height === height && got.foot === 0 && got.corners === '20px 20px 0px 0px' && got.shadow, `owner 29 Nov ${ tag } the ${ what }: ${ height } high at the screen's foot, its top corners 20, the bottom square, its shadow upward (${ JSON.stringify( got ) })` );
+							check( got.under.every( Boolean ), `owner 29 Nov ${ tag } the ${ what }: the footer shows behind its corners` );
+							check( got.clear >= 0 && ( ! asked || got.over >= 8 ), `owner 29 Nov ${ tag } the ${ what }: the page's last line scrolls clear of it${ asked ? ', the cookie bar stands over it' : '' } (${ got.clear }, ${ got.over })` );
+						}
+					}
+				} catch ( error ) {
+					check( false, `owner 29 Nov [${ engine } ${ lang }] the bottom bars: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
+				} finally {
+					await browser.close();
+				}
+			}
+		}
+	}
+}
+
+/**
+ * The home page's rows (the owner, 29 November 2026): a price and the "+" beside it keep 5 or more from each other on
+ * every width from 1024, 4 on a phone, no four-digit price stepped down (one with piasters may be); a collection's name
+ * is whole on its tile in the phone's row, and the next tile peeks.
+ */
+async function rowNumbers( pw, urls, check ) {
+	for ( const lang of [ 'en', 'ar' ] ) {
+		const { browser, page } = await visit( pw, urls, 'chromium', 1440, lang );
+		try {
+			await load( page, urls[ lang ] );
+			for ( const width of [ 1920, 1440, 1280, 1024, 390 ] ) {
+				await page.setViewportSize( { width, height: 900 } );
+				await page.waitForTimeout( 500 );
+				const bad = await page.evaluate( ( least ) => [ ...document.querySelectorAll( '.mizzey-products--rail .mizzey-card:not(.mizzey-card--skeleton)' ) ].map( ( card ) => {
+					const price = card.querySelector( '.mizzey-card__price' );
+					const action = card.querySelector( '.mizzey-card__action' );
+					if ( ! price || ! action ) {
+						return '';
+					}
+					const range = document.createRange();
+					range.selectNodeContents( price );
+					const p = range.getBoundingClientRect();
+					const a = action.getBoundingClientRect();
+					const gap = Math.max( a.left - p.right, p.left - a.right );
+					const long = /\.\d/.test( price.textContent ) || price.textContent.replace( /\D/g, '' ).length > 4;
+					const step = card.classList.contains( 'is-price-step' );
+					return gap < ( long ? 3.5 : least ) || ( step && ! long ) ? `${ price.textContent.trim() } ${ Math.round( gap * 10 ) / 10 }${ step ? ' stepped' : '' } in ${ card.offsetWidth }` : '';
+				} ).filter( Boolean ), width < 1024 ? 4 : 5 );
+				check( bad.length === 0, `owner 29 Nov [${ lang } ${ width }] every price ${ width < 1024 ? 4 : 5 } or more from the "+", none of four digits stepped down (${ bad.slice( 0, 3 ) })` );
+			}
+			const tiles = await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-collections--slides .mizzey-collections__link' ) ].map( ( link ) => {
+				const text = link.querySelector( '.mizzey-collections__text' );
+				const r = link.getBoundingClientRect();
+				const pill = link.querySelector( '.mizzey-collections__name' ).getBoundingClientRect();
+				const lines = Math.round( text.clientHeight / parseFloat( getComputedStyle( text ).lineHeight ) );
+				return { name: text.textContent.trim(), cut: text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight + 1, lines, pill: pill.height, inside: pill.left >= r.left + 7.5 && pill.right <= r.right - 7.5, width: Math.round( r.width ), peeks: ( r.left < window.innerWidth && r.right > window.innerWidth ) || ( r.left < 0 && r.right > 0 ) };
+			} ) );
+			// A name longer than the pill of a 168 tile holds (120) goes on to a second line: none is shortened.
+			check( ! tiles.length || ( tiles.every( ( t ) => ! t.cut && t.inside && ( t.lines === 1 ? t.pill === 36 : t.lines === 2 ) ) && tiles.some( ( t ) => t.peeks ) && tiles[ 0 ].width === 168 ), `owner 29 Nov [${ lang } 390] a collection's name is whole on its tile, and the next tile peeks (${ JSON.stringify( tiles.slice( 0, 4 ) ) })` );
+		} catch ( error ) {
+			check( false, `owner 29 Nov [${ lang }] the rows: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
+		} finally {
+			await browser.close();
+		}
+	}
+}
+
+/** What of the hero is painted, and where (run in the page). */
+function oneSlideSeen() {
+	const box = ( el ) => el.getBoundingClientRect();
+	const view = box( document.querySelector( '.mizzey-hero__viewport' ) );
+	const slides = [ ...document.querySelectorAll( '.mizzey-hero__slide' ) ];
+	const words = ( slide ) => ( slide ? Math.max( ...[ ...slide.querySelectorAll( '.mizzey-hero__panel > *' ) ].filter( ( el ) => el.offsetWidth ).map( ( el ) => Number( getComputedStyle( el ).opacity ) ) ) : 0 );
+	const active = slides.find( ( slide ) => slide.classList.contains( 'is-active' ) );
+	const leaving = slides.find( ( slide ) => slide.classList.contains( 'is-leaving' ) );
+	const image = active.querySelector( '.mizzey-hero__image' );
+	// A painted slide inside the window, or anywhere on the screen past it, that is not the window's own.
+	const beside = slides.filter( ( slide ) => {
+		const r = box( slide );
+		const shown = getComputedStyle( slide ).visibility !== 'hidden';
+		return shown && slide !== active && slide !== leaving && Math.min( r.right, view.right ) - Math.max( r.left, view.left ) > 0.01;
+	} ).concat( [ active, leaving ].filter( ( slide ) => slide && ( Math.abs( box( slide ).left - view.left ) > 1 || Math.abs( box( slide ).right - view.right ) > 1 ) ) );
+	return {
+		beside: beside.map( ( slide ) => slide.dataset.index ),
+		start: Math.round( view.left ), end: Math.round( document.documentElement.clientWidth - view.right ),
+		clips: getComputedStyle( document.querySelector( '.mizzey-hero__viewport' ) ).overflowX,
+		leaving: !! leaving, out: words( leaving ), in: words( active ),
+		covered: ! image || ( box( image ).left <= view.left + 0.6 && box( image ).right >= view.right - 0.6 ),
+	};
+}
+
+/**
+ * No card of a row is cut (the owner, 28 November 2026): at the start, in the middle and at the end of the scroll, the
+ * first and the last card wholly in view keep room for their line, their shadow and the focus ring inside the row's own
+ * box on every side, the first card stays on the content edge, and the pixels of both edge columns are painted.
+ */
+async function railEdges( pw, urls, check ) {
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		for ( const width of [ 390, 1024, 1440 ] ) {
+			for ( const lang of [ 'en', 'ar' ] ) {
+				const tag = `[${ engine } ${ lang } ${ width }]`;
+				const { browser, ctx } = await contexts( pw, engine, width );
+				try {
+					if ( urls.consent ) {
+						await ctx.addCookies( [ { name: urls.consent.name, value: urls.consent.value, url: new URL( urls[ lang ] ).origin } ] );
+					}
+					const page = await ctx.newPage();
+					await page.setViewportSize( { width, height: width < 600 ? 844 : 900 } );
+					await page.emulateMedia( { reducedMotion: 'reduce' } );
+					await load( page, urls[ lang ] );
+					const rails = await page.locator( '.mizzey-products--rail .mizzey-products__list' ).count();
+					for ( let i = 0; i < rails; i++ ) {
+						for ( const where of [ 'start', 'middle', 'end' ] ) {
+							const m = await page.evaluate( async ( [ n, place ] ) => {
+								const list = document.querySelectorAll( '.mizzey-products--rail .mizzey-products__list' )[ n ];
+								const rtl = getComputedStyle( list ).direction === 'rtl';
+								const max = list.scrollWidth - list.clientWidth;
+								list.scrollTo( { left: ( rtl ? -1 : 1 ) * ( place === 'start' ? 0 : place === 'end' ? max : max / 2 ), behavior: 'instant' } );
+								list.scrollIntoView( { block: 'center' } );
+								await new Promise( ( resolve ) => setTimeout( resolve, 450 ) );
+								const box = list.getBoundingClientRect();
+								const cards = [ ...list.children ].map( ( li ) => li.firstElementChild.getBoundingClientRect() );
+								const whole = cards.filter( ( c ) => c.left >= box.left - 0.5 && c.right <= box.right + 0.5 );
+								if ( ! whole.length ) {
+									return null;
+								}
+								const one = whole[ 0 ];
+								const last = whole[ whole.length - 1 ];
+								const pad = parseFloat( getComputedStyle( list.closest( '.mizzey-products' ) ).paddingInlineStart );
+								const own = list.closest( '.mizzey-products' ).getBoundingClientRect();
+								return {
+									scrolls: max > 1, name: ( list.closest( '[data-mizzey-section]' ) || list.closest( '.mizzey-products' ) ).className.split( ' ' ).slice( 0, 3 ).join( ' ' ),
+									room: [ one.top - box.top, box.bottom - one.bottom, Math.min( one.left, last.left ) - box.left, box.right - Math.max( one.right, last.right ) ].map( ( v ) => Math.round( v * 10 ) / 10 ),
+									edge: Math.round( ( rtl ? own.right - pad - cards[ 0 ].right : cards[ 0 ].left - own.left - pad ) * 10 ) / 10,
+									tops: [ one, last ].map( ( c ) => ( { left: c.left, right: c.right, y: c.top + c.height / 2 } ) ),
+									line: getComputedStyle( list.querySelector( '.mizzey-card' ) || list ).boxShadow !== 'none' && !! list.querySelector( '.mizzey-card' ) && ! list.closest( '.mizzey-on-brand' ),
+								};
+							}, [ i, where ] );
+							if ( ! m ) {
+								check( false, `owner 28 Nov ${ tag } row ${ i + 1 }, ${ where }: no whole card in view` );
+								continue;
+							}
+							// 8 over and under a card, and at least 8 at its sides, less what a fractional scroll rounds (a phone's row runs
+							// to the screen's edge).
+							check( Math.min( ...m.room ) >= 7, `owner 28 Nov ${ tag } ${ m.name }, ${ where }: every card has its line, shadow and ring inside the row (${ m.room.join( ', ' ) })` );
+							if ( where === 'start' ) {
+								check( Math.abs( m.edge ) <= 1, `owner 28 Nov ${ tag } ${ m.name }: the first card stays on the content edge (${ m.edge })` );
+							}
+							if ( m.line ) {
+								// The card's 1 px line, outside its box: each edge column differs from the page 6 px further out.
+								const painted = await edgePixels( page, m.tops );
+								check( painted.every( Boolean ), `owner 28 Nov ${ tag } ${ m.name }, ${ where }: the first and the last card's edge lines are painted (${ painted.join( ', ' ) })` );
+							}
+							if ( ! m.scrolls ) {
+								break;
+							}
+						}
+					}
+				} catch ( error ) {
+					check( false, `owner 28 Nov ${ tag } rows: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
+				} finally {
+					await browser.close();
+				}
+			}
+		}
+	}
+}
+
+/** Whether the line just outside each card's start and end edge is painted: darker than the ground 6 px further out. */
+async function edgePixels( page, cards ) {
+	const png = ( await page.screenshot() ).toString( 'base64' );
+	return page.evaluate( async ( [ data, list ] ) => {
+		const image = await createImageBitmap( await ( await fetch( `data:image/png;base64,${ data }` ) ).blob() );
+		const canvas = Object.assign( document.createElement( 'canvas' ), { width: image.width, height: image.height } );
+		const paint = canvas.getContext( '2d' );
+		paint.drawImage( image, 0, 0 );
+		const scale = image.width / window.innerWidth;
+		const light = ( x, y ) => {
+			const from = Math.max( 0, Math.floor( x * scale ) );
+			const d = paint.getImageData( from, Math.round( y * scale ) - 4, 1, 8 ).data;
+			let sum = 0;
+			for ( let k = 0; k < d.length; k += 4 ) {
+				sum += d[ k ] + d[ k + 1 ] + d[ k + 2 ];
+			}
+			return sum / ( d.length / 4 );
+		};
+		const out = [];
+		for ( const c of list ) {
+			for ( const [ at, away ] of [ [ c.left - 0.5, c.left - 6.5 ], [ c.right + 0.5, c.right + 6.5 ] ] ) {
+				out.push( light( at, c.y ) < light( away, c.y ) - 4 );
+			}
+		}
+		return out;
+	}, [ png, cards ] );
+}
+
+module.exports = { board, BOARD, railEdges, oneSlide, pageEdges, pressed, bottomBars, rowNumbers };
 
 // Run by a scenario: `node _board.cjs <plan.json>` with { part, urls }; prints one JSON line, { checks }.
 if ( require.main === module ) {

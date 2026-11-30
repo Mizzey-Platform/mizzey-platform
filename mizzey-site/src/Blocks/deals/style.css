@@ -26,8 +26,8 @@
 .mizzey-deals__head {
 	flex-wrap: wrap;
 	row-gap: 0;
-	margin-block-end: 0;
-	padding-inline: var(--mizzey-layout-margin-phone);
+	max-inline-size: none;
+	margin-block-end: var(--mizzey-space-3);
 }
 
 /* On a phone the heading keeps the 48 row ("View all" a 44 target in it); the line follows under it (72 in all,
@@ -67,13 +67,16 @@
 }
 
 .mizzey-deals .mizzey-products {
-	margin-block: var(--mizzey-space-3) 0;
+	margin-block: 0;
 }
 
-@media (min-width: 600px) {
-	.mizzey-deals__head {
-		padding-inline: var(--mizzey-layout-margin-tablet);
-	}
+.mizzey-deals__head .mizzey-products__arrows {
+	flex-shrink: 0;
+}
+
+/* With no "View all" before them, the arrows keep the row's end. */
+.mizzey-deals__head > :not(.mizzey-home__all) + .mizzey-products__arrows {
+	margin-inline-start: auto;
 }
 
 @media (min-width: 1024px) {
@@ -86,7 +89,8 @@
 
 	.mizzey-deals__head {
 		flex-wrap: nowrap;
-		padding-inline: 0;
+		/* The cards 24 under the heading row (the rail keeps 4 above them for their shadow). */
+		margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
 	}
 
 	.mizzey-deals__line {
@@ -98,10 +102,8 @@
 		min-block-size: 0;
 	}
 
-	/* The cards 24 under the heading row and 40 above the panel's edge, as the board draws (the rail keeps 4 above
-	   and 8 under its cards for their shadow). */
+	/* 40 above the panel's edge, as the board draws (the rail keeps 8 under its cards for their shadow). */
 	.mizzey-deals .mizzey-products {
-		margin-block-start: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
 		padding-inline: 0;
 	}
 

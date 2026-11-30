@@ -13,8 +13,9 @@
  * card's add tapped the moment each is visible, before the page's scripts have started, act once; the same controls
  * act on a touch the browser sends no click for, and once on a full tap; the phone menu slides in and out over
  * several frames in English and in Arabic (from the right), by Escape too, and fades under reduced motion; the hero
- * and the strip do not move while a finger is down or the page is hidden. Everything made here is prefixed "tap-" and
- * removed; the options it sets are restored.
+ * and the strip do not move while a finger is down or the page is hidden; the hero goes on again after a swipe, the
+ * page seen again, the focus gone and play, each slide staying once it has come, and never moves by itself under reduced
+ * motion. Everything made here is prefixed "tap-" and removed; the options it sets are restored.
  *
  * @package MizzeySite\Tests\Integration
  */

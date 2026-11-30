@@ -15,7 +15,8 @@
  *   on hover and on focus, and stands still under reduced motion;
  * - on a first visit the consent banner is the first thing the keyboard reaches, in the page's language, and covers
  *   nothing: the foot of the page scrolls clear above it. The footer's cookie preferences link opens the preferences,
- *   and a choice made there is recorded by the banner of specs/043.
+ *   and a choice made there is recorded by the banner of specs/043;
+ * - on a short page the footer follows the content on one continuous ground and ends the page (Chromium, WebKit).
  *
  * Playwright is test tooling on the developer's machine, not a dependency of the site: PLAYWRIGHT_DIR, or the copy
  * `npx playwright` has cached; when it has no Chromium of its own, the installed Chrome is used.
@@ -180,9 +181,9 @@ async function footerChecks( browser, lang, width ) {
 	check( ( 'ar' === lang ) === ( 'rtl' === f.dir ), `NFR-04 ${ where } the page reads ${ f.dir }` );
 	check( f.overflow <= 0, `K-2 ${ where } nothing in the page runs wider than the screen (${ f.overflow })` );
 	if ( f.zz ) {
-		// As the client was shown it (the concept page; owner, 26 November 2026): desktop 570, its box 100 past the end
-		// edge and 216 past the foot; the phone 360, 142 past the end edge and 48 above the top.
-		const want = width < 1024 ? { size: 360, end: -142, top: -48 } : { size: 570, end: -100, bottom: -216 };
+		// As the client was shown it (the concept page; the owner, 29 November 2026, its exact size): desktop 600, its box
+		// 120 past the end edge and 220 past the foot; the phone 380, 150 past the end edge and 56 above the top.
+		const want = width < 1024 ? { size: 380, end: -150, top: -56 } : { size: 600, end: -120, bottom: -220 };
 		const end = 'ar' === lang ? f.zz.box.x - f.box.x : f.box.x + f.box.w - f.zz.box.right;
 		const near = ( a, b ) => Math.abs( a - b ) <= 1;
 		const place = near( f.zz.box.w, want.size ) && near( end, want.end ) && ( undefined === want.top ? near( f.box.bottom - f.zz.box.bottom, want.bottom ) : near( f.zz.box.y - f.box.y, want.top ) );
@@ -234,22 +235,26 @@ async function footerChecks( browser, lang, width ) {
 			linkLine: getComputedStyle( links[ 0 ] ).lineHeight, linkSize: getComputedStyle( links[ 0 ] ).fontSize,
 			stackGap: stacked.length > 1 ? Math.round( stacked[ 1 ].top - stacked[ 0 ].bottom ) : null,
 			sectionGaps: [ ...new Set( columns.slice( 1 ).map( ( c, i ) => Math.round( c.top - columns[ i ].bottom ) ).filter( ( g ) => g > 0 ) ) ],
+			side: stacked.map( ( c ) => ( { top: Math.round( c.top - F.top ), left: Math.round( c.left ) } ) ),
 			brandHeight: Math.round( brand.height ), languageFromLogo: Math.round( language.top - logo.top ),
 			footHeight: Math.round( foot.height ), footGap: Math.round( foot.top - grid.bottom ), footToBottom: Math.round( F.bottom - foot.bottom - room ),
 		};
 	}, SCOPE );
 	const near = ( a, b ) => Math.abs( a - b ) <= 1;
 	const board = small
-		? { padTop: 24, padInline: 16, padBottom: 16, firstHeading: 104, stackGap: 24, brandHeight: 56, footBottom: 16 }
-		: { padTop: 56, padInline: 84, padBottom: 0, firstHeading: 56, stackGap: 12, languageFromLogo: 64, footBottom: 0 };
+		? { padTop: 24, padInline: 16, padBottom: 4, firstHeading: 104, brandHeight: 56, footBottom: 4 }
+		: { padTop: 56, padInline: 84, padBottom: 0, firstHeading: 56, stackGap: 12, languageFromLogo: 78, footBottom: 0 };
 	check( near( m.padTop, board.padTop ) && near( m.padInline, board.padInline ) && near( m.padBottom, board.padBottom ) && 24 === m.radius && 24 === m.radiusEnd, `K-1 ${ where } footer padding ${ board.padTop } ${ board.padInline } ${ board.padBottom } and top corners 24 (${ m.padTop } ${ m.padInline } ${ m.padBottom }, ${ m.radius })` );
 	check( near( m.firstHeading, board.firstHeading ) && 32 === m.headingHeight, `K-1 ${ where } the first heading ${ board.firstHeading } from the footer's top, 32 high (${ m.firstHeading }, ${ m.headingHeight })` );
-	check( 1 === m.linkHeights.length && 44 === m.linkHeights[ 0 ] && '20px' === m.linkLine, `K-1 ${ where } one-line links are rows of 44, text 16/20 (${ m.linkHeights } ${ m.linkSize }/${ m.linkLine })` );
-	check( near( m.stackGap, board.stackGap ), `K-1 ${ where } a stacked column starts ${ board.stackGap } under the one above (${ m.stackGap })` );
+	check( 1 === m.linkHeights.length && 44 === m.linkHeights[ 0 ] && ( 'ar' === lang ? '22px' : '20px' ) === m.linkLine, `K-1 ${ where } one-line links are rows of 44, text ${ 'ar' === lang ? '17/22' : '16/20' } (${ m.linkHeights } ${ m.linkSize }/${ m.linkLine })` );
 	if ( small ) {
-		check( near( m.brandHeight, 56 ) && m.sectionGaps.every( ( g ) => near( g, 24 ) ), `K-1 ${ where } the logo row is 56 and the sections 24 apart (${ m.brandHeight }, ${ m.sectionGaps })` );
+		// The concept's phone footer (the owner, 29 November 2026): the sections 24 apart, 48 under Customer care, and the
+		// two columns of a group (About and Legal) side by side.
+		check( near( m.brandHeight, 56 ) && m.sectionGaps.every( ( g ) => near( g, 24 ) || near( g, 48 ) ), `K-1 ${ where } the logo row is 56, the sections 24 apart and 48 under Customer care (${ m.brandHeight }, ${ m.sectionGaps })` );
+		check( m.side.length < 2 || ( m.side[ 0 ].top === m.side[ 1 ].top && m.side[ 0 ].left !== m.side[ 1 ].left ), `owner 29 Nov ${ where } two columns of one group stand side by side on a phone (${ JSON.stringify( m.side ) })` );
 	} else {
-		check( near( m.languageFromLogo, 64 ), `K-1 ${ where } the language link 64 under the logo's top (48 logo, 16 gap) (${ m.languageFromLogo })` );
+		check( near( m.stackGap, board.stackGap ), `K-1 ${ where } a stacked column starts ${ board.stackGap } under the one above (${ m.stackGap })` );
+		check( near( m.languageFromLogo, 78 ), `K-1 ${ where } the language link 78 under the logo's top (62 logo, 16 gap, the concept) (${ m.languageFromLogo })` );
 	}
 	check( near( m.footHeight, 56 ) && near( m.footGap, 24 ) && near( m.footToBottom, board.footBottom ), `K-1 ${ where } the legal row is 56 high, 24 under the columns, ${ board.footBottom } from the foot (${ m.footHeight }, ${ m.footGap }, ${ m.footToBottom })` );
 	const footer = page.locator( `${ SCOPE } .mizzey-footer` );
@@ -392,8 +397,9 @@ async function consentChecks( browser, lang, width ) {
 			tabTop: tabs ? Math.round( tabs.getBoundingClientRect().top ) : null,
 			fromFoot: Math.round( window.innerHeight - bar.bottom ),
 			padding: Math.round( parseFloat( style.paddingBottom ) ),
-			// The footer's room under its last row: what it keeps for the bar, besides its own drawn padding.
-			footerRoom: Math.round( footer.getBoundingClientRect().bottom - legal.getBoundingClientRect().bottom - ( window.innerWidth < 1024 ? 16 : 0 ) ),
+			// The footer's room under its last row: what it keeps for the bar, besides its own drawn padding (4 under the 56
+			// legal row on a phone: the owner's ruling of 29 November, the phone footer as the concept).
+			footerRoom: Math.round( footer.getBoundingClientRect().bottom - legal.getBoundingClientRect().bottom - ( window.innerWidth < 1024 ? 4 : 0 ) ),
 			pageEnd: Math.round( document.documentElement.scrollHeight - ( window.scrollY + footer.getBoundingClientRect().bottom ) ),
 			room: Math.round( parseFloat( style.getPropertyValue( '--mizzey-consent-space' ) ) ),
 			reach: Math.round( window.innerHeight - bar.top ),
@@ -450,6 +456,61 @@ async function consentChecks( browser, lang, width ) {
 	await context.close();
 }
 
+/**
+ * The site's own page shell (the owner's reports of 26 and 28 November 2026), on an address with no page (a 404) and
+ * on the empty cart: the footer follows the content by the drawn space (40 on a phone, 72 from 1024 wide), the
+ * background runs into that space with no edge, and a page shorter than the screen ends with the footer, never with a
+ * white band under it.
+ */
+async function shellChecks( browser, engine, lang, width ) {
+	for ( const [ what, where ] of [ [ 'a 404', 's3-no-such-page/' ], [ 'the empty cart', 'cart/' ] ] ) {
+		const url = new URL( `/${ 'ar' === lang ? 'ar/' : '' }${ where }`, plan.en ).href;
+		const tag = `K-1 ${ engine } ${ lang } ${ width }, ${ what }:`;
+		const { context, page } = await open( browser, url, { width, reduced: true } );
+		await page.waitForTimeout( 500 );
+		const m = await page.evaluate( () => {
+			const footer = document.querySelector( '.wp-block-template-part > .mizzey-footer' );
+			const part = footer.parentElement;
+			const y = ( el, side ) => el.getBoundingClientRect()[ side ] + scrollY;
+			const tall = footer.getBoundingClientRect().height;
+			document.querySelector( '.wp-site-blocks' ).style.minBlockSize = '0px';
+			const own = footer.getBoundingClientRect().height;
+			document.querySelector( '.wp-site-blocks' ).style.minBlockSize = '';
+			return { tall, own, content: y( part.previousElementSibling, 'bottom' ), part: y( part, 'top' ), top: y( footer, 'top' ), bottom: y( footer, 'bottom' ), page: document.documentElement.scrollHeight, screen: window.innerHeight };
+		} );
+		const space = width >= 1024 ? 72 : 40;
+		check( Math.abs( m.top - m.content - space ) <= 1, `${ tag } the footer follows the content, ${ space } below it (${ m.top - m.content })` );
+		check( m.bottom >= m.screen - 1 && m.page - m.bottom <= 1, `${ tag } nothing shows under the footer (it ends at ${ m.bottom } of ${ m.page }, the screen ${ m.screen })` );
+		check( Math.abs( m.tall - m.own ) <= 1, `${ tag } the footer keeps its own height, the page grows (${ m.tall } of ${ m.own })` );
+		if ( 'the empty cart' === what ) {
+			const steps = [];
+			// The mean of 14 x 4 pixels on each side: a browser dithers stacked gradients, so one pixel says nothing.
+			for ( const x of [ 1, width - 16 ] ) {
+				const png = await page.screenshot( { clip: { x, y: Math.round( m.part ) - 4, width: 14, height: 8 }, fullPage: true } );
+				steps.push( await page.evaluate( async ( data ) => {
+					const img = new Image();
+					img.src = `data:image/png;base64,${ data }`;
+					await img.decode();
+					const canvas = document.createElement( 'canvas' );
+					canvas.width = img.width;
+					canvas.height = img.height;
+					const c = canvas.getContext( '2d' );
+					c.drawImage( img, 0, 0 );
+					const half = img.height / 2;
+					const mean = ( from ) => {
+						const { data: d } = c.getImageData( 0, from, img.width, half );
+						return [ 0, 1, 2 ].map( ( n ) => d.filter( ( v, i ) => i % 4 === n ).reduce( ( a, v ) => a + v, 0 ) / ( d.length / 4 ) );
+					};
+					const below = mean( half );
+					return Math.round( Math.max( ...mean( 0 ).map( ( v, i ) => Math.abs( v - below[ i ] ) ) ) * 10 ) / 10;
+				}, png.toString( 'base64' ) ) );
+			}
+			check( Math.max( ...steps ) <= 2, `${ tag } the background runs into the space above the footer with no edge (steps ${ steps })` );
+		}
+		await context.close();
+	}
+}
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -461,13 +522,27 @@ async function consentChecks( browser, lang, width ) {
 			for ( const width of [ 1440, 390, 360 ] ) {
 				await footerChecks( browser, lang, width );
 				await stripChecks( browser, lang, width );
-				if ( 1 === plan.run && 360 !== width ) {
+				if ( 1 === plan.run ) {
 					await consentChecks( browser, lang, width );
 				}
 			}
 		}
 	} finally {
 		await browser.close();
+	}
+	if ( 1 === plan.run ) {
+		for ( const [ engine, launch ] of [ [ 'chromium', loaded.launch ], [ 'webkit', { headless: true } ] ] ) {
+			const other = await loaded.pw[ engine ].launch( launch );
+			try {
+				for ( const lang of [ 'en', 'ar' ] ) {
+					for ( const width of [ 390, 1280, 1440 ] ) {
+						await shellChecks( other, engine, lang, width );
+					}
+				}
+			} finally {
+				await other.close();
+			}
+		}
 	}
 	process.stdout.write( JSON.stringify( { checks } ) + '\n' );
 } )().catch( ( error ) => {

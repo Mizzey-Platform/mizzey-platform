@@ -43,8 +43,20 @@
 	outline-offset: var(--mizzey-focus-offset);
 }
 
-.mizzey-card .mizzey-corner-tag {
+/* A product with options says "From" over its price (the owner, 29 November 2026). Every card of its list keeps the
+   room of that line, so the prices and the discs of a row stay on one line whatever a card lacks. */
+.mizzey-card.is-variable,
+.mizzey-products__list:has(.mizzey-card.is-variable) .mizzey-card {
+	--mizzey-card-from: calc(var(--mizzey-type-caption-font-size) * var(--mizzey-type-caption-line-height) + var(--mizzey-space-1));
+}
+
+/* The one tag: the concept's pill inside the photo, 8 from the well's top start corner; the black "Out of stock" pill
+   takes its place (the owner, 29 November 2026, C1-Home-Desktop and C1-Components 06 of the concept). */
+.mizzey-card .mizzey-card__tag {
+	position: absolute;
 	z-index: 1;
+	inset-block-start: var(--mizzey-space-2);
+	inset-inline-start: var(--mizzey-space-2);
 }
 
 /* The image well: the photo whole, at most 80% of the well, on White; the tint and the breathing ZZ under it until
@@ -106,13 +118,12 @@
 }
 
 .mizzey-card.is-out .mizzey-card__image {
-	opacity: 0.6;
+	opacity: 0.4;
 }
 
 /* The heart keeps the top end corner: a 44 target, 4 outside the well. */
 .mizzey-card__heart {
 	position: absolute;
-	-webkit-tap-highlight-color: transparent;
 	z-index: 1;
 	inset-block-start: calc(var(--mizzey-space-1) * -1);
 	inset-inline-end: calc(var(--mizzey-space-1) * -1);
@@ -175,6 +186,19 @@
 	line-clamp: 2;
 	font: var(--mizzey-type-label);
 	overflow-wrap: anywhere;
+	/* A heading that may wrap is balanced (C1-System); the clamp keeps the first two of the balanced lines, as the
+	   boards draw them. */
+	text-wrap: balance;
+}
+
+/* A name with no Arabic in it keeps its own direction on an Arabic page, so the cut takes its end and never its start;
+   it still sits on the page's side. */
+[dir="rtl"] .mizzey-card__name[dir="ltr"] {
+	/* Chromium adds the ellipsis past the end of a line set to the end side: the room for it is the card's own padding,
+	   so it is never clipped and the lines keep the card's column. */
+	margin-inline-end: calc(var(--mizzey-space-2) * -1);
+	padding-inline-end: var(--mizzey-space-3);
+	text-align: end;
 }
 
 .mizzey-card__name a {
@@ -191,12 +215,6 @@
 
 .mizzey-card__name a:focus-visible {
 	outline: 0;
-}
-
-/* In Arabic the name is 14/24, as C1-Home-Phone-Arabic and C1-Arabic-Stage-2 draw it (the label role is 14/22
-   elsewhere): the Arabic notice role's line height, which is that 24 at 14. */
-.mizzey-card__name:lang(ar) {
-	line-height: var(--mizzey-type-arabic-notice-line-height);
 }
 
 /* The rating line: one line kept even when empty. */
@@ -239,14 +257,20 @@
 	display: flex;
 	align-items: flex-start;
 	justify-content: space-between;
-	gap: var(--mizzey-space-2);
+	gap: var(--mizzey-space-1);
 	flex-shrink: 0;
 	block-size: var(--mizzey-control-card-foot);
-	margin-block-start: var(--mizzey-space-2);
+	margin-block-start: max(var(--mizzey-space-2), var(--mizzey-card-from, 0px));
 	padding-inline-start: var(--mizzey-space-1);
 }
 
+/* Arabic line 2 is 13/20 (C1-Home-Phone-Arabic), 2 over the English one, and the foot with it. */
+.mizzey-card__foot:lang(ar) {
+	block-size: calc(var(--mizzey-control-card-foot) + var(--mizzey-space-1));
+}
+
 .mizzey-card__prices {
+	position: relative;
 	align-self: flex-start;
 	display: grid;
 	grid-template-columns: max-content minmax(0, max-content) max-content;
@@ -254,6 +278,15 @@
 	align-content: start;
 	justify-items: start;
 	min-inline-size: 0;
+}
+
+.mizzey-card__from {
+	position: absolute;
+	inset-block-end: 100%;
+	inset-inline-start: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-caption);
+	white-space: nowrap;
 }
 
 .mizzey-card__price {
@@ -264,6 +297,21 @@
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	unicode-bidi: isolate;
+}
+
+/* The price row is one 24 line, as drawn. In Arabic the unit (ج.م) is Tajawal on an Inter line, and their two
+   baselines would make the line box 25: held to its line, the struck price and the tag sit where the board draws. */
+.mizzey-card__price:lang(ar) {
+	block-size: 1lh;
+}
+
+/* Not for sale online: the words take the place of the price and the "+". */
+.mizzey-card__closed {
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-caption);
+	text-wrap: balance;
 }
 
 .mizzey-card.is-out .mizzey-card__price {
@@ -281,14 +329,13 @@
 	white-space: nowrap;
 }
 
-/* In Arabic, the rating line and line 2 (the struck price, the stock, "Added", the number in the cart) are 13/18,
-   as the Arabic page boards draw them (the caption role elsewhere stays 13/20). */
-.mizzey-card__meta:lang(ar),
-.mizzey-card__old:lang(ar),
-.mizzey-card__line:lang(ar),
-.mizzey-card__added:lang(ar),
-.mizzey-card__qty:lang(ar) {
-	line-height: var(--mizzey-type-arabic-badge-line-height);
+/* In Arabic the rating line is the English one's 18 line, its figures Inter 12 (C1-Home-Phone-Arabic). */
+.mizzey-card__meta:lang(ar) {
+	line-height: calc(var(--mizzey-space-4) + var(--mizzey-space-1) / 2);
+}
+
+.mizzey-card__rating:lang(ar) {
+	font-size: var(--mizzey-type-latin-caption-font-size);
 }
 
 /* Words on line 2 may be shortened; a price never is. */
@@ -301,7 +348,7 @@
 }
 
 .mizzey-card__old {
-	font-family: var(--mizzey-font-family-numeric);
+	font: var(--mizzey-type-old-price);
 	font-variant-numeric: tabular-nums;
 	text-decoration: line-through;
 	unicode-bidi: isolate;
@@ -359,15 +406,14 @@
 	color: var(--mizzey-color-role-primary);
 }
 
-/* The add button: a 44 target, its 36 disc centred on the first price line, 4 past the padding; the count bubble
-   shares its place. */
+/* The add button: a 44 disc with its 24 icon (the owner, 29 November 2026), centred on the first price line, its edge
+   on the card's padding; the count circle sits over its top end corner. */
 .mizzey-card__action {
 	position: relative;
 	z-index: 1;
 	display: flex;
 	flex-shrink: 0;
 	margin-block-start: calc((1lh - var(--mizzey-control-target-min)) / 2);
-	margin-inline-end: calc(var(--mizzey-space-1) * -1);
 	/* The price's line height, so 1lh above is the first price line. */
 	font: var(--mizzey-type-price);
 }
@@ -384,7 +430,6 @@
 	background-color: transparent;
 	font: inherit;
 	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
@@ -396,16 +441,14 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	inline-size: var(--mizzey-control-card-add);
-	block-size: var(--mizzey-control-card-add);
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-role-primary);
 	color: var(--mizzey-color-role-on-primary);
-	/* The disc's own soft shadow, 0 1px 2px at 12% Indigo (C1-Components 06), not the card's level 1. */
-	box-shadow: 0 var(--mizzey-border-hairline) calc(var(--mizzey-border-hairline) * 2) var(--mizzey-color-neutral-hairline-strong);
 }
 
-/* Adding: three small i-dots (6, gap 2, 22 wide) sit inside the 36 disc, as card state 7 draws. */
+/* Adding: three small i-dots (6, gap 2, 22 wide) sit inside the 44 disc, as card state 7 draws. */
 .mizzey-card__disc .mizzey-loader {
 	gap: var(--mizzey-control-loader-gap-small);
 	color: var(--mizzey-color-role-on-primary);
@@ -438,12 +481,18 @@
 	animation: mizzey-card-draw var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-8) / 4) both;
 }
 
-/* The count bubble: the header's count badge (C1-Components 05), on the top end corner of the 44 target. */
+/* The count: the header cart's own small orange circle, over the disc's top end corner and mostly outside it, so the
+   "+" is never covered (the owner's picture, 29 November 2026). A wider "99+" grows away from the card's edge. */
 .mizzey-card__bubble {
 	position: absolute;
-	inset-block-start: 0;
-	inset-inline-end: 0;
+	inset-block-start: calc(var(--mizzey-space-3) / -2);
+	inset-inline-end: calc(var(--mizzey-space-3) / -2);
 	pointer-events: none;
+}
+
+/* A number that grows bumps as the header's does. */
+.mizzey-card__bubble.is-bumping {
+	animation: mizzey-card-count-bump var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-spring-bouncy);
 }
 
 .mizzey-card__bubble[hidden],
@@ -497,16 +546,22 @@
 	outline-offset: calc(var(--mizzey-focus-offset) * -1);
 }
 
-/* At least 8 between the price and the "+": a price that does not fit drops one step on the scale, 16 to 13, and
-   never wraps or truncates (C1-Components 06). The script measures it; the line keeps its height. */
+/* At least 4 between the price and the 44 "+" (the concept's deals card leaves 5): a price that does not fit drops one
+   step on the scale, 16 to 13 (20 to 16 from 1024 wide), and never wraps or truncates (C1-Components 06). The script
+   measures it; the line keeps its height. */
 .mizzey-card.is-price-step .mizzey-card__price {
-	font-size: var(--mizzey-type-latin-label-font-size);
+	font-size: calc(var(--mizzey-type-latin-label-font-size) * var(--mizzey-card-fit, 1));
+}
+
+.mizzey-card.is-price-step .mizzey-card__old {
+	font-size: calc(var(--mizzey-type-old-price-font-size) * var(--mizzey-card-fit, 1));
 }
 
 /* Room for the longest sale on one line (price 117, struck price 95, tag 48, two gaps of 6, the add button and its
    gap 52: about 324 of content, 21em with the margin): price, struck price and tag on one line; the stock under it. */
 @container (min-width: 21em) {
-	.mizzey-card__foot {
+	.mizzey-card__foot,
+	.mizzey-card__foot:lang(ar) {
 		align-items: center;
 		block-size: var(--mizzey-control-card-foot-wide);
 	}
@@ -559,6 +614,44 @@
 	.mizzey-card__name {
 		font: var(--mizzey-type-body-strong);
 	}
+
+	/* The price is 20/28 (C1-Home-Desktop) and the foot 4 taller for it, where 20 leaves 8 to the "+" for a four-digit
+	   price (152 of content: a deals card at 1440); a narrower card keeps 16/24. A stepped price keeps its 28 line. */
+	@container (min-width: 9.5em) {
+		.mizzey-card__price,
+		.mizzey-card__action {
+			font: var(--mizzey-type-price-md);
+			font-variant-numeric: tabular-nums;
+		}
+
+		.mizzey-card.is-price-step .mizzey-card__price {
+			font-size: calc(var(--mizzey-type-price-font-size) * var(--mizzey-card-fit, 1));
+			line-height: calc(var(--mizzey-type-price-md-font-size) * var(--mizzey-type-price-md-line-height));
+		}
+
+		.mizzey-card__foot {
+			block-size: var(--mizzey-control-card-foot-desktop);
+		}
+
+		.mizzey-card__foot:lang(ar) {
+			block-size: calc(var(--mizzey-control-card-foot-desktop) + var(--mizzey-space-1));
+		}
+	}
+
+	/* 5 to the "+" from a four-digit price in a deals card at 1440 (154 of content), as the concept's picture leaves:
+	   the space after EGP gives the 1 the card has not (the owner, 29 November 2026). */
+	@container (min-width: 9.5em) and (max-width: 10.25em) {
+		.mizzey-card__price:not(:lang(ar)) {
+			word-spacing: calc(var(--mizzey-border-hairline) * -1);
+		}
+	}
+
+	@container (min-width: 21em) {
+		.mizzey-card__foot,
+		.mizzey-card__foot:lang(ar) {
+			block-size: var(--mizzey-control-card-foot-wide-desktop);
+		}
+	}
 }
 
 /* The loading card: the same box; the well's ZZ breathes and the bars pulse three times, then rest. */
@@ -592,8 +685,8 @@
 }
 
 .mizzey-card__bar-add {
-	inline-size: var(--mizzey-control-card-add);
-	block-size: var(--mizzey-control-card-add);
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
 }
 
 /* The options: a bottom sheet on a phone (slice 1's sheet), a popover by the card from 1024 wide.
@@ -638,10 +731,6 @@
 
 .mizzey-option,
 .mizzey-stepper__button,
-.mizzey-card-picker__add {
-	-webkit-tap-highlight-color: transparent;
-}
-
 .mizzey-card-picker.is-popover::backdrop {
 	background-color: transparent;
 }
@@ -789,6 +878,11 @@
 	cursor: not-allowed;
 }
 
+/* An option is the staff's word, in either script: it orders itself by its own first strong letter. */
+.mizzey-card-picker :is(.mizzey-option__label, .mizzey-card-picker__chosen) {
+	unicode-bidi: plaintext;
+}
+
 .mizzey-option[aria-disabled="true"] .mizzey-option__label {
 	text-decoration: line-through;
 }
@@ -866,36 +960,17 @@
 	color: var(--mizzey-color-role-on-primary);
 }
 
+.mizzey-card-picker .mizzey-stepper__button:is(:disabled, [aria-disabled="true"]) {
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-indigo-300);
+}
+
 .mizzey-stepper__value {
+	flex: 1;
+	text-align: center;
 	font: var(--mizzey-type-price);
 	font-weight: var(--mizzey-font-weight-medium);
 	font-variant-numeric: tabular-nums;
-}
-
-/* The card's notices: from the top end corner on a desktop, above the bottom edge on a phone. */
-.mizzey-card-toasts {
-	position: fixed;
-	z-index: 100;
-	inset-block-end: max(var(--mizzey-space-4), env(safe-area-inset-bottom));
-	inset-inline: var(--mizzey-layout-margin-phone);
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	pointer-events: none;
-}
-
-.mizzey-card-toasts .mizzey-notice {
-	inline-size: 100%;
-	max-inline-size: var(--mizzey-control-notice-inline);
-	pointer-events: auto;
-}
-
-@media (min-width: 1024px) {
-	.mizzey-card-toasts {
-		inset-block: calc(var(--mizzey-control-header-desktop) + var(--mizzey-space-4)) auto;
-		inset-inline: auto var(--mizzey-layout-margin-desktop);
-		align-items: flex-end;
-	}
 }
 
 @keyframes mizzey-card-pop {
@@ -913,6 +988,12 @@
 	to {
 		opacity: 0;
 		transform: scale(1.6);
+	}
+}
+
+@keyframes mizzey-card-count-bump {
+	40% {
+		transform: scale(var(--mizzey-motion-scale-pop));
 	}
 }
 
@@ -945,6 +1026,7 @@
 
 	.mizzey-card__heart.is-popping .mizzey-card__heart-fill,
 	.mizzey-card__heart.is-popping::after,
+	.mizzey-card__bubble.is-bumping,
 	.mizzey-card.is-added:not(.is-busy) .mizzey-card__tick path,
 	.mizzey-card-picker.is-popover .mizzey-overlay__panel,
 	.mizzey-card--skeleton .mizzey-zz,

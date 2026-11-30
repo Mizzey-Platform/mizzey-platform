@@ -3,7 +3,7 @@
  *
  * A plain script on WordPress's globals: there is no build step in this repository. The canvas shows the banner with
  * the storefront's own classes and stylesheet; its tag, heading, line and button words are typed in place. The
- * sidebar holds the image, its description and the button's link. The layout is fixed in style.css (G11).
+ * sidebar holds the image, its focus, its description and the button's link. The layout is fixed in style.css (G11).
  */
 ( function ( wp ) {
 	const { registerBlockType } = wp.blocks;
@@ -14,6 +14,7 @@
 	const { __ } = wp.i18n;
 	const lib = window.mizzeyLibrary;
 
+	const focus = ( attributes ) => attributes.focus || { x: 0.5, y: 0.5 };
 	const plain = { allowedFormats: [], disableLineBreaks: true, withoutInteractiveFormatting: true };
 
 	function Edit( { attributes, setAttributes } ) {
@@ -43,6 +44,12 @@
 						onChange: ( id ) => setAttributes( { imageId: id } ),
 						help: __( 'A wide image; its calm side sits under the words.', 'mizzey-site' ),
 					} ),
+					el( lib.PhotoFocus, {
+						label: __( 'Banner picture focus', 'mizzey-site' ),
+						imageId: attributes.imageId,
+						focus: focus( attributes ),
+						onChange: ( value ) => setAttributes( { focus: value } ),
+					} ),
 					el( TextControl, {
 						__next40pxDefaultSize: true,
 						__nextHasNoMarginBottom: true,
@@ -67,7 +74,7 @@
 				el(
 					'div',
 					{ className: 'mizzey-offer__card' },
-					media && media.source_url ? el( 'div', { className: 'mizzey-offer__media' }, el( 'img', { className: 'mizzey-offer__image', src: media.source_url, alt: '' } ) ) : null,
+					media && media.source_url ? el( 'div', { className: 'mizzey-offer__media', style: { '--mizzey-photo-focus': `${ Math.round( focus( attributes ).x * 100 ) }% ${ Math.round( focus( attributes ).y * 100 ) }%` } }, el( 'img', { className: 'mizzey-offer__image', src: media.source_url, alt: '' } ) ) : null,
 					el(
 						'div',
 						{ className: 'mizzey-offer__body' },

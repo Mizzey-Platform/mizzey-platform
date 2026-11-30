@@ -30,6 +30,59 @@
 	overflow: hidden;
 }
 
+/* The quantity's digits, drawn over the number while they roll (stepper.js), left to right in every language. */
+:is(.mizzey-buy__stepper, .mizzey-stepper, .wc-block-components-quantity-selector) {
+	position: relative;
+}
+
+.is-rolling.is-rolling.is-rolling {
+	color: transparent;
+}
+
+.mizzey-digits {
+	position: absolute;
+	display: flex;
+	justify-content: center;
+	overflow: hidden;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+	-webkit-mask-image: linear-gradient(transparent, currentcolor 22%, currentcolor 78%, transparent);
+	mask-image: linear-gradient(transparent, currentcolor 22%, currentcolor 78%, transparent);
+}
+
+.mizzey-digits__place {
+	position: relative;
+}
+
+.mizzey-digits__place > i {
+	font-style: normal;
+	visibility: hidden;
+}
+
+.mizzey-digits__place > span {
+	position: absolute;
+	inset: 0;
+	text-align: center;
+}
+
+/* "Maximum 5", under the stepper at its limit (C1-Components, the stepper), over the page: nothing moves for it. */
+.mizzey-limit {
+	position: absolute;
+	inset-block-start: 100%;
+	inset-inline: 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-caption);
+	text-align: center;
+	white-space: nowrap;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-limit.is-shown {
+	opacity: 1;
+}
+
 /* Text for assistive technology only. */
 /* Doubled, so no page's stylesheet (a form label's margin on shop pages) moves it. */
 .mizzey-visually-hidden.mizzey-visually-hidden {
@@ -908,7 +961,7 @@ span.mizzey-catimg.is-empty {
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-role-accent);
 	color: var(--mizzey-color-role-on-accent);
-	font: var(--mizzey-font-weight-bold) var(--mizzey-type-latin-badge-font-size)/var(--mizzey-type-latin-badge-line-height) var(--mizzey-font-family-numeric);
+	font: var(--mizzey-font-weight-medium) var(--mizzey-type-latin-badge-font-size)/var(--mizzey-type-latin-badge-line-height) var(--mizzey-font-family-numeric);
 	font-variant-numeric: tabular-nums;
 	unicode-bidi: isolate;
 }
@@ -923,6 +976,15 @@ span.mizzey-catimg.is-empty {
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-font-weight-medium) var(--mizzey-type-latin-label-font-size)/var(--mizzey-type-latin-label-line-height) var(--mizzey-font-family-numeric);
 	font-variant-numeric: tabular-nums;
+}
+
+/* The numbers stay Inter; the option beside them is words. */
+.mizzey-gallery-counter:lang(ar) {
+	font-family: var(--mizzey-font-family-arabic);
+}
+
+.mizzey-gallery-counter:lang(ar) > span > bdi {
+	font-family: var(--mizzey-font-family-numeric);
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -995,6 +1057,7 @@ span.mizzey-catimg.is-empty {
 	margin-block: calc(var(--mizzey-space-2) * -1);
 	color: var(--mizzey-color-role-link);
 	font: inherit;
+	font-weight: var(--mizzey-font-weight-bold);
 	text-underline-offset: var(--mizzey-border-indicator);
 	white-space: nowrap;
 }
@@ -1027,6 +1090,15 @@ span.mizzey-catimg.is-empty {
 	outline-offset: var(--mizzey-focus-offset);
 }
 
+/* The life line's own layer, which takes the toast's corners: what moves in it never leaves them, whichever engine
+   draws it (the toast's own overflow lost them in Safari while the line moved). */
+.mizzey-notice__edge {
+	position: absolute;
+	inset: 0;
+	clip-path: inset(0 round var(--mizzey-radius-field));
+	pointer-events: none;
+}
+
 /* The life line runs down over the toast's life and pauses while the toast is hovered or focused. */
 .mizzey-notice__life {
 	position: absolute;
@@ -1044,12 +1116,72 @@ span.mizzey-catimg.is-empty {
 	animation-play-state: paused;
 }
 
-/* A toast that can be swiped away sideways on a touch screen: it follows the finger (the script sets the drag), then
-   springs back on the soft spring, or slides out on the ease-in; under reduced motion it fades. The page still
-   scrolls up and down through it. */
+/* Where a toast stands (toast.js; the owner's ruling of 30 November 2026): on a phone at the foot, 16 from the sides and
+   12 over whatever bar is there, the tab bar, the buy bar, the cookie bar, or the foot of an open sheet it then stands
+   in, a bar coming or going moving it in 200 ms; from 1024 wide at the bottom end, 24 from both edges and above the
+   cookie bar, and not shown under an open overlay. 16 of travel up in 500 ms, and out downward. */
+.mizzey-card-toasts,
+.mizzey-buy-toasts {
+	--mizzey-toast-from: var(--mizzey-space-4);
+	position: fixed;
+	z-index: 100;
+	inset-block-end: calc(var(--mizzey-toast-foot, max(var(--mizzey-bottom-bar, 0px), var(--mizzey-consent-space, 0px), env(safe-area-inset-bottom, 0px))) + var(--mizzey-space-3));
+	inset-inline: calc(var(--mizzey-layout-margin-phone) + var(--mizzey-safe-inline, 0px));
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	pointer-events: none;
+	transition: inset-block-end var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+/* The product page keeps its buy bar's room from the start (product/buy/style.css): until the bar is up, the toast does
+   not. */
+body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy-toasts) {
+	--mizzey-bottom-bar: 0px;
+}
+
+:is(.mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice {
+	overflow: visible;
+	pointer-events: auto;
+	animation: mizzey-toast-arrive calc(var(--mizzey-motion-duration-4) * 2.5) var(--mizzey-motion-easing-out) both;
+}
+
+/* Stood in another place, or on its way out: it does not arrive again. */
+:is(.mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice:is(.is-settled, .is-leaving) {
+	animation: none;
+}
+
+.is-under-keyboard {
+	visibility: hidden;
+}
+
+@media (min-width: 1024px) {
+	.mizzey-card-toasts,
+	.mizzey-buy-toasts {
+		inset-block-end: calc(var(--mizzey-consent-space, 0px) + var(--mizzey-space-5));
+		inset-inline: auto var(--mizzey-space-5);
+		inline-size: var(--mizzey-control-notice-inline);
+		align-items: flex-end;
+	}
+
+	:root:has(dialog[open]) :is(.mizzey-card-toasts, .mizzey-buy-toasts) {
+		display: none;
+	}
+}
+
+@keyframes mizzey-toast-arrive {
+	from {
+		opacity: 0;
+		transform: translateY(var(--mizzey-toast-from));
+	}
+}
+
+/* A toast that can be flicked away on a touch screen, back the way it came or sideways: it follows the finger (the
+   script sets the drag), then springs back on the soft spring, or slides out on the ease-in; under reduced motion it
+   fades. */
 .mizzey-notice.is-swipeable {
-	touch-action: pan-y;
-	translate: var(--mizzey-notice-drag, 0) 0;
+	touch-action: none;
+	translate: var(--mizzey-notice-drag, 0) var(--mizzey-notice-drag-block, 0);
 }
 
 .mizzey-notice.is-returning {
@@ -1337,6 +1469,9 @@ span.mizzey-catimg.is-empty {
 	background-color: transparent;
 	color: var(--mizzey-color-role-text);
 	overflow: hidden;
+	/* Not a scroll container: the focus moving in while the panel is still off the edge scrolled it into view at once,
+	   so it never slid and shook at the edge (owner, 28 November). */
+	overflow: clip;
 }
 
 /* The way in and out are keyframes, which every engine starts when the dialog goes from display none to flex: Safari
@@ -1472,6 +1607,11 @@ span.mizzey-catimg.is-empty {
 	border-radius: 0;
 	border-start-start-radius: var(--mizzey-radius-sheet);
 	border-start-end-radius: var(--mizzey-radius-sheet);
+}
+
+/* Its sides keep clear of a phone's notch; least in weight, so a panel's own sides win. */
+:where(.mizzey-overlay:not(.mizzey-overlay--dialog) .mizzey-overlay__panel) {
+	padding-inline: var(--mizzey-safe-inline, 0px);
 }
 
 .mizzey-overlay--sheet-full .mizzey-overlay__panel {
@@ -2000,6 +2140,7 @@ span.mizzey-catimg.is-empty {
 	.mizzey-loader__dot,
 	.mizzey-skeleton,
 	.mizzey-notice,
+	:is(.mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice,
 	.mizzey-notice__life,
 	.mizzey-field.is-error .mizzey-field__box,
 	.mizzey-field.is-error .mizzey-field__message,
@@ -2043,4 +2184,48 @@ span.mizzey-catimg.is-empty {
 		animation: mizzey-overlay-fade-out var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out) both;
 		animation-duration: var(--mizzey-motion-duration-2) !important;
 	}
+}
+
+/* ---- The breadcrumb of a list and of a page of text: a 44 row, 13 Medium; the separator 8 from each side. Its
+   selectors outweigh the store engine's own, which come later on some pages. */
+
+.mizzey-listing__crumbs {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+}
+
+.mizzey-listing__crumbs .wc-block-breadcrumbs.wc-block-breadcrumbs {
+	margin: 0;
+}
+
+.mizzey-listing__crumbs.mizzey-listing__crumbs .wc-block-breadcrumbs nav.woocommerce-breadcrumb {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	margin: 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+	line-height: var(--mizzey-control-icon);
+}
+
+.mizzey-listing__crumbs nav.woocommerce-breadcrumb a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: var(--mizzey-control-target-min);
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-link);
+	text-decoration: underline;
+	text-underline-offset: var(--mizzey-motion-distance-nudge);
+}
+
+.mizzey-listing__crumbs nav.woocommerce-breadcrumb a:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-listing__crumb-sep {
+	margin-inline: var(--mizzey-space-2);
+	font-weight: var(--mizzey-font-weight-regular);
 }

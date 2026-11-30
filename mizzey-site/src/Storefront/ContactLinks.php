@@ -57,24 +57,34 @@ final class ContactLinks
     /** The number as WhatsApp takes it: digits only, without a leading 00 or +; empty when unusable. */
     public static function number(): string
     {
-        $digits = (string) preg_replace('/\D+/', '', (string) get_option(self::NUMBER, ''));
+        return self::digits((string) get_option(self::NUMBER, ''));
+    }
+
+    private static function digits(string $number): string
+    {
+        $digits = (string) preg_replace('/\D+/', '', $number);
         $digits = str_starts_with($digits, '00') ? substr($digits, 2) : $digits;
 
         return strlen($digits) >= 8 && strlen($digits) <= 15 ? $digits : '';
     }
 
+    /** The chat's address for a number and a greeting, with no WordPress (ErrorPage); empty when the number is unusable. */
+    public static function link(string $number, string $message): string
+    {
+        $digits  = self::digits($number);
+        $message = trim($message);
+
+        return '' === $digits ? '' : 'https://wa.me/' . $digits . ('' !== $message ? '?text=' . rawurlencode($message) : '');
+    }
+
     /** The click-to-chat address in the page's language, or an empty string when no number is set. */
     public static function whatsappUrl(?string $language = null): string
     {
-        $number = self::number();
-        if ($number === '') {
-            return '';
-        }
         $language ??= (string) apply_filters('wpml_current_language', null) === 'ar' ? 'ar' : 'en';
         $message    = trim((string) get_option(self::MESSAGE . $language, ''));
         $message    = $message !== '' ? $message : trim((string) get_option(self::MESSAGE . 'en', ''));
 
-        return 'https://wa.me/' . $number . ($message !== '' ? '?text=' . rawurlencode($message) : '');
+        return self::link((string) get_option(self::NUMBER, ''), $message);
     }
 
     public static function routes(): void

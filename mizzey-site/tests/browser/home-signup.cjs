@@ -13,7 +13,14 @@
  * - the busy button while the server has not answered (the answer is held back here): the i-dot loader inside the
  *   button, its width unchanged, and no success shown yet;
  * - the success (frame C2): it replaces the form at the same height, nothing below moves, the focus is on the message,
- *   which names the address;
+ *   which names the address, without a ring;
+ * - the letter's motion, frozen and moved to its moments: it starts as the field, with the address where the field
+ *   shows it; the open flap is under the letter and the closed flap over it; the seal is on top; the words above are
+ *   never covered on a phone; the height never changes; at the end nothing is left running and the state is the one
+ *   reduced motion shows; a hidden tab ends it at once; it counts as no layout shift; its script is asked for only when
+ *   the field gets the focus;
+ * - when the site sends no welcome, the message claims none;
+ * - two sections on one page share no id, and one's answer leaves the other alone;
  * - a second sign-up of the same address gets the same message;
  * - with JavaScript off, the same states come back from the server;
  * - the leave link opens the Arabic page, and its button leaves the list.
@@ -38,8 +45,8 @@ const INK = 'rgb(30, 30, 30)';
 
 /** The board's numbers (frame A2), per width; the Arabic type is Tajawal's larger sizes. */
 const BOARD = {
-	390: { padBlock: 24, padInline: 16, corner: 24, width: 358, field: 48, button: 52, box: 24, textToLabel: 16, labelToField: 8, fieldToBox: 8, boxToButton: 12, errorLine: { en: 28, ar: 30 }, h2: { en: 23, ar: 25 } },
-	1440: { padBlock: 56, padInline: 56, corner: 24, width: 1272, field: 56, button: 56, box: 24, labelToField: 8, fieldToBox: 8, fieldToButton: 12, errorLine: { en: 28, ar: 30 }, height: 248, h2: { en: 31, ar: 34 } },
+	390: { padBlock: 24, padInline: 16, corner: 24, width: 358, field: 48, button: 52, box: 24, textToLabel: 16, labelToField: 8, fieldToBox: 8, boxToButton: 12, errorLine: { en: 28, ar: 32 }, h2: { en: 25, ar: 26 } },
+	1440: { padBlock: 56, padInline: 56, corner: 24, width: 1272, field: 56, button: 56, box: 24, labelToField: 8, fieldToBox: 8, fieldToButton: 12, errorLine: { en: 28, ar: 32 }, height: { en: 248, ar: 250 }, h2: { en: 39, ar: 40 } },
 };
 
 async function measure( page ) {
@@ -76,7 +83,7 @@ async function measure( page ) {
 			errorAnimation: getComputedStyle( q( '.mizzey-signup__error' ) ).animationName,
 			invalid: q( '.mizzey-signup__input' ).getAttribute( 'aria-invalid' ),
 			done: q( '.mizzey-signup__done' ).hidden ? null : r( q( '.mizzey-signup__done' ) ),
-			doneText: q( '.mizzey-signup__done' ).textContent.replace( /\s+/g, ' ' ).trim(),
+			doneText: q( '.mizzey-signup__done-words' ).textContent.replace( /\s+/g, ' ' ).trim(),
 			formVisible: getComputedStyle( q( '.mizzey-signup__form' ) ).visibility,
 			formShowing: [ ...q( '.mizzey-signup__form' ).querySelectorAll( '*' ) ].filter( ( el ) => getComputedStyle( el ).visibility === 'visible' && r( el ).width > 0 ).length,
 			focus: document.activeElement === q( '.mizzey-signup__done' ) ? 'done' : document.activeElement === q( '.mizzey-signup__input' ) ? 'field' : ( document.activeElement && document.activeElement.className ) || '',
@@ -85,6 +92,59 @@ async function measure( page ) {
 			dir: getComputedStyle( s ).direction,
 		};
 	} );
+}
+
+const LETTER = [ 'letter', 'stage', 'ground', 'back', 'flap-open', 'sheet', 'paper', 'pocket', 'flap', 'seal', 'done-words', 'done-title', 'done-text' ];
+
+/** Holds every movement laid over a sign-up at its start, so a check can move it to a moment instead of waiting. */
+async function hold( context ) {
+	await context.addInitScript( () => {
+		window.mizzeyHeld = [];
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = function ( ...given ) {
+			const animation = animate.apply( this, given );
+			if ( this.closest( '.mizzey-signup' ) ) {
+				animation.pause();
+				window.mizzeyHeld.push( animation );
+			}
+			return animation;
+		};
+	} );
+}
+
+const seek = ( page, ms ) => page.evaluate( ( at ) => window.mizzeyHeld.forEach( ( animation ) => ( animation.currentTime = at ) ), ms );
+const finish = ( page ) => page.evaluate( async () => {
+	window.mizzeyHeld.forEach( ( animation ) => animation.finish() );
+	await new Promise( ( next ) => setTimeout( next ) );
+} );
+/** The script's movements still on the section (not the stylesheet's own animations). */
+const running = ( page ) => page.evaluate( () => document.querySelector( '.mizzey-signup' ).getAnimations( { subtree: true } ).filter( ( a ) => a.constructor === Animation ).length );
+
+/** The settled state: where every part is in the panel, and how it shows. */
+const settled = ( page ) => page.evaluate( ( parts ) => {
+	const s = document.querySelector( '.mizzey-signup' );
+	const panel = s.getBoundingClientRect();
+	return JSON.stringify( parts.map( ( name ) => {
+		const el = s.querySelector( `.mizzey-signup__${ name }` );
+		const r = el.getBoundingClientRect();
+		const cs = getComputedStyle( el );
+		return [ name, Math.round( ( r.left - panel.left ) * 2 ) / 2, Math.round( ( r.top - panel.top ) * 2 ) / 2, Math.round( r.width * 2 ) / 2, Math.round( r.height * 2 ) / 2, cs.visibility, cs.opacity, cs.transform, cs.translate, cs.rotate, cs.scale ];
+	} ) );
+}, LETTER );
+
+/** The letter's layers under a point given from its drawing (x, y of 172 by 116), from the nearest to the eye. */
+const layersAt = ( page, name, x, y ) => page.evaluate( ( [ part, dx, dy ] ) => {
+	const r = document.querySelector( `.mizzey-signup__${ part }` ).getBoundingClientRect();
+	const layers = [ 'paper', 'back', 'flap-open', 'pocket', 'flap', 'seal' ];
+	const hit = document.elementsFromPoint( r.left + r.width * dx, r.top + dy ).map( ( el ) => layers.find( ( layer ) => el.closest( `.mizzey-signup__${ layer }` ) ) ).filter( Boolean );
+	return [ ...new Set( hit ) ];
+}, [ name, x, y ] );
+const over = ( layers, a, b ) => layers.includes( a ) && layers.includes( b ) && layers.indexOf( a ) < layers.indexOf( b );
+
+/** Answers the form without the server, so a check of the page alone spends no sign-up. */
+async function answerWith( page, answer ) {
+	await page.route( '**/mizzey/v1/signup/token', ( route ) => route.fulfill( { json: { token: 'held' } } ) );
+	await page.route( /mizzey\/v1\/signup(\?|$)/, ( route ) => route.fulfill( { json: answer } ) );
 }
 
 /** The form's token is refused within its first seconds (Security\SignupCheck), as a script would send it: wait them out. */
@@ -110,13 +170,25 @@ async function shoot( page, name ) {
 
 async function run( engineName, engine ) {
 	const browser = await engine.launch( engineName === 'chromium' ? playwright.launch : { headless: true } );
+	const ends = {};
 	for ( const width of [ 390, 1440 ] ) {
 		for ( const lang of [ 'en', 'ar' ] ) {
 			const where = `${ engineName } ${ width } ${ lang }`;
 			const touch = width === 390;
 			const b = BOARD[ width ];
 			const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch && engineName === 'chromium' } );
+			await hold( context );
 			const page = await context.newPage();
+			const asked = [];
+			page.on( 'request', ( request ) => request.url().includes( '/assets/signup-letter.js' ) && asked.push( request.url() ) );
+			await page.addInitScript( () => {
+				window.mizzeyShift = 0;
+				try {
+					new PerformanceObserver( ( list ) => list.getEntries().forEach( ( entry ) => entry.sources.some( ( s ) => s.node && s.node.parentElement && s.node.parentElement.closest( '.mizzey-signup' ) ) && ( window.mizzeyShift += entry.value ) ) ).observe( { type: 'layout-shift', buffered: true } );
+				} catch ( error ) {
+					// WebKit reports no layout shifts.
+				}
+			} );
 			await page.goto( plan[ lang ], { waitUntil: 'load', timeout: TIMEOUT } );
 			await page.locator( '.mizzey-signup' ).scrollIntoViewIfNeeded();
 			await page.waitForTimeout( 300 );
@@ -135,13 +207,15 @@ async function run( engineName, engine ) {
 				check( near( a.label.top - a.text.bottom, b.textToLabel ) && near( a.button.top - a.consent.bottom, b.boxToButton ) && near( a.button.width, a.field.width ), `K-1 [${ where }] line to label ${ ( a.label.top - a.text.bottom ).toFixed( 1 ) } (16), box to button ${ ( a.button.top - a.consent.bottom ).toFixed( 1 ) } (12), the button as wide as the field` );
 			} else {
 				const gap = lang === 'ar' ? a.field.left - a.button.right : a.button.left - a.field.right;
-				check( near( gap, b.fieldToButton ) && near( a.button.top, a.field.top ) && near( a.height, b.height, 2 ), `K-1 [${ where }] the button beside the field, ${ gap.toFixed( 1 ) } apart (12), on its row; panel ${ a.height } high (board 248)` );
+				check( near( gap, b.fieldToButton ) && near( a.button.top, a.field.top ) && near( a.height, b.height[ lang ], 2 ), `K-1 [${ where }] the button beside the field, ${ gap.toFixed( 1 ) } apart (12), on its row; panel ${ a.height } high (${ b.height[ lang ] })` );
 			}
 			await shoot( page, `${ engineName }-${ width }-${ lang }-a2` );
 
 			// ---- Focus: the edge turns Indigo and the line draws ----------------------------------------------------
+			const askedBefore = asked.length;
 			await press( page, touch, '.mizzey-signup__input' );
 			await page.waitForTimeout( 600 );
+			check( askedBefore === 0 && asked.length === 1, `K-6 [${ where }] the letter's script is asked for once, when the field gets the focus (${ askedBefore } before, ${ asked.length } after)` );
 			const f = await measure( page );
 			check( f.fieldShadow.includes( INDIGO ) && /matrix\(1, 0, 0, 1/.test( f.line ) && f.lineColour === INDIGO && f.fieldOutline === 'none', `C1-Motion [${ where }] focus: the edge turns Indigo and the 2 px line draws, with no second ring (${ f.line }, outline ${ f.fieldOutline })` );
 
@@ -170,8 +244,14 @@ async function run( engineName, engine ) {
 				await press( page, touch, '.mizzey-signup__optin' );
 			}
 			const before = await measure( page );
+			const inset = await page.evaluate( () => parseFloat( getComputedStyle( document.querySelector( '.mizzey-signup__input' ) ).paddingInlineStart ) );
+			const keyboard = width === 1440 && lang === 'ar';
 			await ripe( page );
-			await press( page, touch, '.mizzey-signup__button' );
+			if ( keyboard ) {
+				await page.press( '.mizzey-signup__input', 'Enter' );
+			} else {
+				await press( page, touch, '.mizzey-signup__button' );
+			}
 			await page.waitForTimeout( 800 );
 			const busy = await page.evaluate( () => {
 				const button = document.querySelector( '.mizzey-signup__button' );
@@ -187,11 +267,70 @@ async function run( engineName, engine ) {
 			} );
 			check( busy.busy === 'true' && busy.dots === 3 && busy.inside && near( busy.width, before.button.width ) && ! busy.done, `C1-Motion [${ where }] busy: the i-dot loader inside the button (${ busy.dots } dots, inside ${ busy.inside }), width kept ${ busy.width } (${ before.button.width }), no success before the server answers` );
 			await shoot( page, `${ engineName }-${ width }-${ lang }-busy` );
+			await page.evaluate( () => ( window.mizzeyShift = 0 ) );
 			release();
 			await page.locator( '.mizzey-signup__done' ).waitFor( { state: 'visible', timeout: TIMEOUT } );
-			await page.waitForTimeout( 300 );
-			const d = await measure( page );
 			signedUp[ email ] = lang;
+
+			// ---- The letter's motion, moment by moment ---------------------------------------------------------------
+			await page.waitForTimeout( 700 );
+			const started = await page.evaluate( () => ( { movements: window.mizzeyHeld.length, focus: document.activeElement.className, words: document.querySelector( '.mizzey-signup__done-text' ).textContent } ) );
+			check( started.movements > 30 && started.focus === 'mizzey-signup__done' && started.words.includes( email ), `HOME-09 [${ where }] the message is written and has the focus before anything has moved (${ started.movements } movements held at their start)` );
+			const heights = [];
+			const at = async ( ms ) => {
+				await seek( page, ms );
+				const state = await measure( page );
+				heights.push( state.height );
+				return state;
+			};
+			const parts = () => page.evaluate( () => {
+				const r = ( name ) => document.querySelector( `.mizzey-signup__${ name }` ).getBoundingClientRect().toJSON();
+				const address = document.querySelector( '.mizzey-signup__paper-address' );
+				const text = document.createRange();
+				text.selectNodeContents( address );
+				return { paper: r( 'paper' ), words: r( 'words' ), field: r( 'input' ), text: text.getBoundingClientRect().left, size: parseFloat( getComputedStyle( address ).fontSize ), dir: getComputedStyle( address ).direction, radius: parseFloat( getComputedStyle( document.querySelector( '.mizzey-signup__paper' ) ).borderTopLeftRadius ) };
+			} );
+			await at( 0 );
+			const first = await parts();
+			check( [ 'left', 'top', 'width', 'height' ].every( ( side ) => near( first.paper[ side ], first.field[ side ] ) ) && near( first.radius, first.field.height / 2 ), `HOME-09 [${ where }] the letter starts as the field: ${ [ 'left', 'top', 'width', 'height' ].map( ( side ) => `${ side } ${ first.paper[ side ].toFixed( 1 ) } (${ first.field[ side ].toFixed( 1 ) })` ).join( ', ' ) }, radius ${ first.radius }` );
+			check( near( first.text, first.field.left + inset ) && near( first.size, before.fieldFont, 0.1 ) && first.dir === 'ltr', `HOME-09 [${ where }] its address starts where the field shows it, left to right (${ first.text.toFixed( 1 ) } of ${ ( first.field.left + inset ).toFixed( 1 ) }, ${ first.size } px)` );
+			if ( width === 390 ) {
+				const clear = [];
+				for ( const ms of [ 320, 480, 700, 900, 1060, 1330 ] ) {
+					await at( ms );
+					const now = await parts();
+					clear.push( now.paper.top - now.words.bottom );
+				}
+				check( Math.min( ...clear ) >= 4, `HOME-09 [${ where }] the letter never covers the words above it (clear by ${ Math.min( ...clear ).toFixed( 1 ) } or more)` );
+			}
+			await page.locator( '.mizzey-signup' ).scrollIntoViewIfNeeded();
+			await at( 1330 );
+			const open = await layersAt( page, 'paper', 0.5, 8 );
+			check( over( open, 'paper', 'flap-open' ) && ! open.includes( 'flap' ), `HOME-09 [${ where }] while the letter slips in, the open flap is under it (${ open.join( ' over ' ) })` );
+			await at( 1600 );
+			const inside = await layersAt( page, 'back', 0.5, 100 );
+			check( over( inside, 'pocket', 'paper' ) && over( inside, 'paper', 'back' ), `HOME-09 [${ where }] the letter is inside: the pocket over it, the back under it (${ inside.join( ' over ' ) })` );
+			await at( 1734 );
+			check( await page.evaluate( () => [ 'flap-open', 'flap' ].map( ( name ) => getComputedStyle( document.querySelector( `.mizzey-signup__${ name }` ) ).visibility ).join() ) === 'visible,hidden', `HOME-09 [${ where }] until it is upright the flap is the one behind the letter` );
+			await at( 1736 );
+			check( await page.evaluate( () => [ 'flap-open', 'flap' ].map( ( name ) => getComputedStyle( document.querySelector( `.mizzey-signup__${ name }` ) ).visibility ).join() ) === 'hidden,visible', `HOME-09 [${ where }] past upright it is the one in front` );
+			await at( 1922 );
+			const closed = await layersAt( page, 'back', 0.5, 40 );
+			check( over( closed, 'flap', 'paper' ) && ! closed.includes( 'flap-open' ), `HOME-09 [${ where }] the closed flap is over the letter (${ closed.join( ' over ' ) })` );
+			await at( 2500 );
+			const sealed = await layersAt( page, 'seal', 0.5, 20 );
+			check( over( sealed, 'seal', 'flap' ) && over( sealed, 'flap', 'pocket' ) && ! sealed.includes( 'paper' ), `HOME-09 [${ where }] the seal is on top of the flap (${ sealed.join( ' over ' ) })` );
+			await shoot( page, `${ engineName }-${ width }-${ lang }-sealed` );
+			await at( 2850 );
+			const shift = await page.evaluate( () => window.mizzeyShift );
+			check( heights.every( ( h ) => near( h, before.height, 0.5 ) ) && shift === 0, `HOME-09 [${ where }] the panel keeps its height at every moment (${ [ ...new Set( heights ) ].join( ', ' ) } of ${ before.height }) and nothing counts as a layout shift (${ shift })` );
+			await finish( page );
+			check( await running( page ) === 0, `HOME-09 [${ where }] at the end no movement is left on the section` );
+			ends[ `${ width } ${ lang }` ] = { state: await settled( page ), email };
+
+			const d = await measure( page );
+			const ring = await page.evaluate( () => getComputedStyle( document.querySelector( '.mizzey-signup__done' ) ).outlineStyle );
+			check( ring === 'none', `K-3 [${ where }] the message has the focus and no ring, after ${ keyboard ? 'the keyboard' : touch ? 'a tap' : 'a press' } (${ ring })` );
 			const success = lang === 'ar' ? 'أنت على القائمة' : 'You are on the list';
 			check( await page.evaluate( () => document.querySelector( '.mizzey-signup__done-title' ).tagName ) === 'H2', `C2 [${ where }] the success title is a heading, as the phone board draws it` );
 			check( d.doneText.includes( success ) && d.doneText.includes( email ) && d.focus === 'done' && d.formVisible === 'hidden' && d.formShowing === 0, `HOME-09 [${ where }] success: "${ d.doneText.slice( 0, 60 ) }..." names the address, has the focus, and replaces the form (${ d.formShowing } parts of it still showing)` );
@@ -316,6 +455,11 @@ async function run( engineName, engine ) {
 	const ns = await measure( page );
 	signedUp[ plainEmail ] = 'en';
 	check( ns.done && ns.doneText.includes( plainEmail ) && ns.formVisible === 'hidden', `HOME-09 [${ engineName } no script] the sign-up comes back as the success message with the address` );
+	const land = await page.evaluate( () => {
+		const header = document.querySelector( '.wp-block-template-part:has(> .mizzey-header)' );
+		return { top: document.querySelector( '.mizzey-signup' ).getBoundingClientRect().top, under: header ? header.getBoundingClientRect().bottom : 0 };
+	} );
+	check( land.top >= land.under && land.top < 900, `HOME-09 [${ engineName } no script] the answer lands with the panel's top under the sticky header, not behind it (${ Math.round( land.top ) } >= ${ Math.round( land.under ) })` );
 	await shoot( page, `${ engineName }-noscript-success` );
 	await context.close();
 
@@ -335,6 +479,98 @@ async function run( engineName, engine ) {
 		await lp.screenshot( { path: file, fullPage: true } );
 		shots.push( file );
 		await leave.close();
+	}
+
+	// ---- The same end with reduced motion, with nothing moved ------------------------------------------------------
+	for ( const [ key, end ] of Object.entries( ends ) ) {
+		const [ width, lang ] = key.split( ' ' );
+		const context = await browser.newContext( { viewport: { width: +width, height: 900 }, hasTouch: +width === 390, isMobile: +width === 390 && engineName === 'chromium', reducedMotion: 'reduce' } );
+		await hold( context );
+		const still = await context.newPage();
+		await answerWith( still, { state: 'ok', email: end.email, welcome: true } );
+		await still.goto( plan[ lang ], { waitUntil: 'load', timeout: TIMEOUT } );
+		await still.fill( '.mizzey-signup__input', end.email );
+		await press( still, +width === 390, '.mizzey-signup__button' );
+		await still.locator( '.mizzey-signup__done' ).waitFor( { state: 'visible', timeout: TIMEOUT } );
+		const moved = await still.evaluate( () => window.mizzeyHeld.length );
+		const state = await settled( still );
+		const apart = JSON.parse( state ).filter( ( row, i ) => JSON.stringify( row ) !== JSON.stringify( JSON.parse( end.state )[ i ] ) );
+		check( moved === 0 && apart.length === 0, `K-5 [${ engineName } ${ key }] with reduced motion the sealed letter and the words are simply there, in the state the motion ends in (${ moved } movements${ apart.length ? `, differs: ${ JSON.stringify( apart ) } against ${ end.state }` : '' })` );
+		await context.close();
+	}
+
+	// ---- A hidden tab, and a panel that changes width, end the motion at once ---------------------------------------
+	for ( const why of [ 'hidden', 'resized' ] ) {
+		const context = await browser.newContext( { viewport: { width: 390, height: 900 }, hasTouch: true } );
+		await hold( context );
+		const page = await context.newPage();
+		await answerWith( page, { state: 'ok', email: 'name@example.com', welcome: true } );
+		await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.fill( '.mizzey-signup__input', 'name@example.com' );
+		await page.locator( '.mizzey-signup__button' ).tap();
+		await page.waitForFunction( () => window.mizzeyHeld.length > 0, null, { timeout: TIMEOUT } );
+		await seek( page, 900 );
+		const during = await running( page );
+		if ( why === 'hidden' ) {
+			await page.evaluate( () => {
+				Object.defineProperty( document, 'hidden', { configurable: true, get: () => true } );
+				document.dispatchEvent( new Event( 'visibilitychange' ) );
+			} );
+		} else {
+			await page.setViewportSize( { width: 700, height: 900 } );
+			await page.waitForTimeout( 300 );
+		}
+		const state = JSON.parse( await settled( page ) );
+		const shown = Object.fromEntries( state.map( ( [ name, , , , , visibility, opacity ] ) => [ name, `${ visibility } ${ opacity }` ] ) );
+		check( during > 0 && await running( page ) === 0 && shown.flap === 'visible 1' && shown.seal === 'visible 1' && shown[ 'done-text' ] === 'visible 1' && shown.sheet === 'hidden 1' && shown[ 'flap-open' ] === 'hidden 1', `HOME-09 [${ engineName }] ${ why === 'hidden' ? 'a tab hidden half way' : 'a panel that changes width half way' } leaves the sealed letter and the words, nothing stuck (${ during } movements before)` );
+		await context.close();
+	}
+
+	// ---- No welcome is sent: the message claims none; a long address; a browser without the animations API ----------
+	for ( const [ width, lang ] of [ [ 390, 'en' ], [ 390, 'ar' ], [ 1024, 'en' ], [ 1024, 'ar' ] ] ) {
+		const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: width === 390 } );
+		await context.addInitScript( () => delete Element.prototype.animate );
+		const page = await context.newPage();
+		const long = 'a-very-long-address-for-the-letter-to-carry.abcd@example.com';
+		await answerWith( page, { state: 'ok', email: long, welcome: false } );
+		await page.goto( plan[ lang ], { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.fill( '.mizzey-signup__input', long );
+		const before = await measure( page );
+		await press( page, width === 390, '.mizzey-signup__button' );
+		await page.locator( '.mizzey-signup__done' ).waitFor( { state: 'visible', timeout: TIMEOUT } );
+		const d = await measure( page );
+		const words = lang === 'ar' ? `أنت على القائمة حفظنا ${ long }. يمكنك إلغاء الاشتراك في أي وقت من الرابط في كل رسالة.` : `You are on the list We saved ${ long }. You can leave any time from the link in every email.`;
+		const said = await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-signup__done-title, .mizzey-signup__done-text' ) ].map( ( el ) => el.textContent.trim() ).join( ' ' ) );
+		check( said === words && d.focus === 'done', `HOME-09 [${ engineName } ${ width } ${ lang }] when no welcome is sent the message says it is done and claims no email ("${ said }")` );
+		const box = await page.evaluate( () => {
+			const panel = document.querySelector( '.mizzey-signup' ).getBoundingClientRect();
+			const text = document.querySelector( '.mizzey-signup__done-text' ).getBoundingClientRect();
+			const letter = document.querySelector( '.mizzey-signup__letter' ).getBoundingClientRect();
+			return { top: letter.top - panel.top, bottom: panel.bottom - text.bottom, side: Math.min( text.left - panel.left, panel.right - text.right ) };
+		} );
+		check( near( d.height, before.height, 0.5 ) && near( d.below, before.below, 0.5 ) && box.top >= 12 && box.bottom >= 12 && box.side >= 15, `HOME-09 [${ engineName } ${ width } ${ lang }] a 60 character address wraps inside the panel, which keeps its height, with no animations in the browser (${ d.height } of ${ before.height }; ${ box.top.toFixed( 1 ) } above, ${ box.bottom.toFixed( 1 ) } below)` );
+		await context.close();
+	}
+
+	// ---- Two sections on one page ---------------------------------------------------------------------------------
+	if ( plan.two ) {
+		const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
+		await hold( context );
+		const page = await context.newPage();
+		await answerWith( page, { state: 'ok', email: 'name@example.com', welcome: true } );
+		await page.goto( plan.two, { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.locator( '.mizzey-signup__input' ).nth( 1 ).fill( 'name@example.com' );
+		await page.locator( '.mizzey-signup__button' ).nth( 1 ).click();
+		await page.waitForFunction( () => window.mizzeyHeld.length > 0, null, { timeout: TIMEOUT } );
+		const two = await page.evaluate( () => {
+			const sections = [ ...document.querySelectorAll( '.mizzey-signup' ) ];
+			const ids = sections.flatMap( ( s ) => [ s.id, ...[ ...s.querySelectorAll( '[id]' ) ].map( ( el ) => el.id ) ] );
+			const used = sections.map( ( s ) => [ ...s.querySelectorAll( '[fill^="url("]' ) ].every( ( el ) => s.querySelector( el.getAttribute( 'fill' ).slice( 4, -1 ) ) ) );
+			return { sections: sections.length, ids: ids.length, unique: new Set( ids ).size, used, sent: sections.map( ( s ) => s.classList.contains( 'is-sent' ) ), moved: window.mizzeyHeld.every( ( a ) => sections[ 1 ].contains( a.effect.target ) ) };
+		} );
+		check( two.sections === 2 && two.ids === two.unique && two.used.every( Boolean ), `HOME-09 [${ engineName }] two sections on a page share no id (${ two.ids }, ${ two.unique } different) and each drawing uses its own` );
+		check( two.sent.join() === 'false,true' && two.moved, `HOME-09 [${ engineName }] the second section's answer leaves the first alone` );
+		await context.close();
 	}
 
 	// ---- Reduced motion: the message appears without movement ----------------------------------------------------

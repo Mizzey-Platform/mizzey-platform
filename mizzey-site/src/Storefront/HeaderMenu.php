@@ -52,7 +52,7 @@ final class HeaderMenu
     /**
      * The links, in the menu's order, in the request's language.
      *
-     * @return list<array{label:string,url:string,offer:bool,image:string,category:bool,image_id:int}>
+     * @return list<array{label:string,description:string,url:string,offer:bool,image:string,category:bool,image_id:int}>
      */
     public static function links(int $menu = 0): array
     {
@@ -91,7 +91,7 @@ final class HeaderMenu
 
     /**
      * @param array<int,array<string,mixed>>                               $blocks
-     * @param list<array{label:string,url:string,offer:bool,image:string,category:bool,image_id:int}> $links
+     * @param list<array{label:string,description:string,url:string,offer:bool,image:string,category:bool,image_id:int}> $links
      */
     private static function collect(array $blocks, array &$links): void
     {
@@ -110,7 +110,7 @@ final class HeaderMenu
 
     /**
      * @param array<string,mixed> $attrs
-     * @return array{label:string,url:string,offer:bool,image:string,category:bool,image_id:int}|null
+     * @return array{label:string,description:string,url:string,offer:bool,image:string,category:bool,image_id:int}|null
      */
     private static function link(array $attrs): ?array
     {
@@ -132,6 +132,9 @@ final class HeaderMenu
 
         return [
             'label'    => $label,
+            // The link's own Description field: the longer words of an offer's row in the phone menu ("Deals of the
+            // week" for the link "Offers", as C1-Menus-Phone draws it). Empty, the row reads the label.
+            'description' => trim(wp_strip_all_tags(html_entity_decode((string) ($attrs['description'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'))),
             'url'      => $url,
             'offer'    => in_array('is-style-' . self::OFFER_STYLE, $classes, true),
             'image'    => $image,
@@ -158,12 +161,12 @@ final class HeaderMenu
     /**
      * With no menu, the top-level categories (specs/054) stand in.
      *
-     * @return list<array{label:string,url:string,offer:bool,image:string,category:bool,image_id:int}>
+     * @return list<array{label:string,description:string,url:string,offer:bool,image:string,category:bool,image_id:int}>
      */
     private static function categoryLinks(): array
     {
         return array_map(
-            static fn (array $node): array => ['label' => (string) $node['name'], 'url' => (string) $node['url'], 'offer' => false, 'image' => (string) $node['image'], 'category' => true, 'image_id' => (int) $node['image_id']],
+            static fn (array $node): array => ['label' => (string) $node['name'], 'description' => '', 'url' => (string) $node['url'], 'offer' => false, 'image' => (string) $node['image'], 'category' => true, 'image_id' => (int) $node['image_id']],
             HeaderData::categories()
         );
     }

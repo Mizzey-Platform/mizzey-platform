@@ -12,6 +12,7 @@
  * - It fails open: when the page's behaviour has not started 1.5 s after the load event (ui.js missing or stopped),
  *   it stops holding and acting for the page (the held tap is replayed once, to whatever did start), until ui.js
  *   reports ready after all.
+ * - The iPhone's unseen switch on a button (haptics.js) takes its own tap and passes it on.
  * - Only button elements of type "button": links stay links and navigate, a submit button keeps its form. Mouse and
  *   keyboard keep using the click, so keyboard and screen reader use is unchanged.
  * - The navigation line (the owner's design addition; its look and motion in base.css): a link or a form to another
@@ -57,7 +58,7 @@
 	}
 	function button( e ) {
 		var t = e.target && e.target.closest ? e.target.closest( 'button[data-wp-on--click]' ) : null;
-		return t && t.type === 'button' && ! t.disabled ? t : null;
+		return t && t.type === 'button' && ! t.disabled && e.target.type !== 'checkbox' ? t : null;
 	}
 	function act( t ) {
 		if ( ! ready() && ! off ) {

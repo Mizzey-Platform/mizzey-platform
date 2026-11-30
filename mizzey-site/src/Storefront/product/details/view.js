@@ -12,21 +12,32 @@ function jump( nav ) {
 		links.forEach( ( a, i ) => ( i === n ? a.setAttribute( 'aria-current', 'true' ) : a.removeAttribute( 'aria-current' ) ) );
 		nav.firstElementChild.style.setProperty( '--mizzey-details-current', n );
 	};
-	// Under whatever part of the header stays on screen (a sticky or fixed bar), or at the top.
+	// Right under what the sticky header shows: all of it, or, tucked (is-tucked, header.css), without its strip and its
+	// chips. Followed as it changes, so nothing of the page shows between the two (C1-Product-Phone, frame 2).
+	const header = document.querySelector( '.wp-block-template-part:has(> .mizzey-header)' );
+	const height = ( tucked ) => {
+		if ( ! header || ! /sticky|fixed/.test( getComputedStyle( header ).position ) ) {
+			return 0;
+		}
+		if ( ! tucked ) {
+			return header.offsetHeight;
+		}
+		// The foot of what stays, as it is drawn: the bar, and the category row where the page is wide enough for one.
+		const rest = [ ...header.querySelectorAll( '.mizzey-header__bar, .mizzey-header__row' ) ].map( ( el ) => el.getBoundingClientRect().bottom );
+		const strip = parseFloat( header.style.getPropertyValue( '--mizzey-tuck' ) ) || 0;
+		return Math.max( ...rest ) - header.getBoundingClientRect().top - strip;
+	};
 	let top = 0;
 	const under = () => {
-		top = 0;
-		document.querySelectorAll( 'header.wp-block-template-part, header.wp-block-template-part *' ).forEach( ( el ) => {
-			const s = getComputedStyle( el );
-			const r = el.getBoundingClientRect();
-			if ( /sticky|fixed/.test( s.position ) && r.height && r.width > innerWidth / 2 && r.height < innerHeight / 3 ) {
-				top = Math.max( top, ( parseFloat( s.top ) || 0 ) + r.height );
-			}
-		} );
+		top = height( header && header.classList.contains( 'is-tucked' ) );
 		root.style.setProperty( '--mizzey-details-top', `${ top }px` );
 	};
 	under();
 	addEventListener( 'resize', under, { passive: true } );
+	if ( header ) {
+		new MutationObserver( under ).observe( header, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
+		new ResizeObserver( under ).observe( header );
+	}
 	const stuck = () => nav.classList.toggle( 'is-stuck', $( '.mizzey-details__sentinel' ).getBoundingClientRect().top < top );
 	addEventListener( 'scroll', stuck, { passive: true } );
 	stuck();
@@ -40,6 +51,10 @@ function jump( nav ) {
 		e.preventDefault();
 		held = Date.now();
 		mark( i );
+		// Where the part lands: under the header as that scroll leaves it, tucked going down, whole going up.
+		const land = height( false );
+		const down = parts[ i ].getBoundingClientRect().top > land + nav.offsetHeight;
+		root.style.setProperty( '--mizzey-details-land', `${ down ? height( true ) : land }px` );
 		parts[ i ].scrollIntoView( { behavior: glide() } );
 		history.replaceState( null, '', a.hash );
 	} ) );
@@ -73,6 +88,16 @@ if ( root ) {
 	}
 	if ( body ) {
 		more( body, $( '.mizzey-details__more' ) );
+	}
+	// The score's motion is fetched a screen before it is reached, and plays when it is.
+	const score = $( '.mizzey-reviews__summary[data-score]' );
+	if ( score && 'smooth' === glide() ) {
+		new IntersectionObserver( ( seen, observer ) => {
+			if ( seen.some( ( entry ) => entry.isIntersecting ) ) {
+				observer.disconnect();
+				import( score.dataset.score ).then( ( m ) => m.ready( score ), () => {} );
+			}
+		}, { rootMargin: '100% 0px' } ).observe( score );
 	}
 	if ( sort ) {
 		sort.addEventListener( 'change', () => sort.form.requestSubmit() );

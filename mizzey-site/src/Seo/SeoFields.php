@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace MizzeySite\Seo;
 
 use MizzeySite\Catalogue\ProductFields;
+use MizzeySite\Storefront\TermAccess;
+use MizzeySite\Storefront\TermContent;
 
 defined('ABSPATH') || exit;
 
@@ -56,7 +58,10 @@ final class SeoFields
         $set = $kind === 'term' ? static fn (string $k, string $v) => update_term_meta($id, $k, $v) : static fn (string $k, string $v) => update_post_meta($id, $k, $v);
         $set(ProductFields::SEO_TITLE, mb_substr(sanitize_text_field($values['title'] ?? ''), 0, 120));
         $set(ProductFields::SEO_DESC, mb_substr(sanitize_textarea_field($values['description'] ?? ''), 0, 320));
-        $set(ProductFields::CANONICAL, ProductFields::webAddress($values['canonical'] ?? ''));
+        // What is not an address changes nothing, as a product's video address does: the screen says so.
+        if (self::refusedCanonical($values['canonical'] ?? '') === '') {
+            $set(ProductFields::CANONICAL, ProductFields::webAddress($values['canonical'] ?? ''));
+        }
         $robots = (string) ($values['robots'] ?? '');
         $set(ProductFields::ROBOTS, in_array($robots, ProductFields::ROBOT_CHOICES, true) ? $robots : '');
     }
@@ -99,6 +104,9 @@ final class SeoFields
     {
         add_meta_box('mizzey-seo', __('Search engines', 'mizzey-site'), static function ($post): void {
             self::form(self::of('post', (int) $post->ID), false);
+            // The editor sends this box on its own and shows no answer of it: what is wrong is said as it is typed.
+            $file = dirname(__DIR__, 2) . '/assets/admin-canonical.js';
+            wp_print_inline_script_tag((string) file_get_contents($file), ['data-notice' => self::canonicalNotice()]); // phpcs:ignore WordPress.WP.AlternativeFunctions -- the plugin's own file.
         }, 'page', 'normal', 'low');
     }
 
@@ -112,10 +120,27 @@ final class SeoFields
         self::store('post', (int) $postId, $values);
     }
 
+    /** What a screen says about a canonical address that is not used, or '' when it is an address or nothing. */
+    public static function refusedCanonical(string $typed): string
+    {
+        $typed = trim($typed);
+        if ($typed === '' || ProductFields::webAddress($typed) !== '') {
+            return '';
+        }
+
+        return sprintf(self::canonicalNotice(), sanitize_text_field($typed));
+    }
+
+    private static function canonicalNotice(): string
+    {
+        /* translators: %s: what was typed. */
+        return __('Canonical address: "%s" is not a web address, so nothing is changed. Write a whole address, with https://.', 'mizzey-site');
+    }
+
     /** @param mixed $term */
     public static function termFields($term): void
     {
-        if ($term instanceof \WP_Term) {
+        if ($term instanceof \WP_Term && TermAccess::open('edit')) {
             self::form(self::of('term', $term->term_id), true);
         }
     }
@@ -128,6 +153,7 @@ final class SeoFields
             return;
         }
         self::store('term', (int) $termId, $values);
+        TermContent::say(array_filter([self::refusedCanonical($values['canonical'] ?? '')]));
     }
 
     /** @return array{0:string,1:int}|null The current page or term this site has SEO fields for. */

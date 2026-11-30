@@ -20,9 +20,9 @@ use MizzeySite\Security\SignupCheck;
  * - `GET mizzey/v1/signup/token`: a fresh form token for the script, never cached, because the page may be served
  *   from a cache every visitor shares and a token there is single-use.
  * - `POST mizzey/v1/signup`: the storefront's script. It declares itself a public submission (CoreX), so whatever
- *   closes the public site's forms closes it too. Answers `{ state, email }`: 200 for a sign-up, 422 for an address
- *   that is not one, 403 for a form whose token does not check, 429 past the limit, 500 when the record could not be
- *   written.
+ *   closes the public site's forms closes it too. Answers `{ state, email }`, and `welcome` with a sign-up (whether
+ *   the site sends the welcome at all): 200 for a sign-up, 422 for an address that is not one, 403 for a form whose
+ *   token does not check, 429 past the limit, 500 when the record could not be written.
  * - The same form posted to its own page without JavaScript: handled before the page is drawn, and the page shows the
  *   answer in the section (Banners::renderSignup() reads result()).
  * - `?mizzey_leave=<token>` on the home page, in the subscriber's language: a small page asks for a press of a button
@@ -36,7 +36,7 @@ final class SignupRoutes
     public const NS    = 'mizzey/v1';
     public const LEAVE = 'mizzey_leave';
 
-    /** @var array{state:string,email:string,optin:bool,typed:string}|null The answer to a form posted without JavaScript. */
+    /** @var array{state:string,email:string,welcome?:bool,optin:bool,typed:string}|null The answer to a form posted without JavaScript. */
     private static ?array $result = null;
 
     public static function register(): void
@@ -127,7 +127,7 @@ final class SignupRoutes
         nocache_headers();
     }
 
-    /** @return array{state:string,email:string,optin:bool,typed:string}|null */
+    /** @return array{state:string,email:string,welcome?:bool,optin:bool,typed:string}|null */
     public static function result(): ?array
     {
         return self::$result;

@@ -1,22 +1,31 @@
 /**
  * The site header's settings in the Site Editor (spec 066, slice 2): its style (the three headers of
- * C1-Header-Footer-Styles), the navigation menu of its category row, where Help leads, and the logo file for the
- * Indigo header. The header itself is rendered by the server (inc/header.php) and previewed here as it renders.
+ * C1-Header-Footer-Styles), the navigation menu of its category row, where Help leads, the site logo and the logo file
+ * for the Indigo header. The header itself is rendered by the server (inc/header.php) and previewed here as it renders.
  * A plain script on WordPress's own globals: the theme has no build step.
  */
 ( function ( wp ) {
 	const { registerBlockType } = wp.blocks;
-	const { InspectorControls, MediaUpload, MediaUploadCheck, useBlockProps } = wp.blockEditor;
-	const { PanelBody, SelectControl, TextControl, Button } = wp.components;
+	const { InspectorControls, MediaUpload, MediaUploadCheck } = wp.blockEditor;
+	const { PanelBody, BaseControl, SelectControl, TextControl, Button } = wp.components;
 	const { useSelect } = wp.data;
 	const { createElement: el, Fragment } = wp.element;
 	const { __ } = wp.i18n;
-	const ServerSideRender = wp.serverSideRender;
+	const { Part } = window.mizzeyCanvas;
+
+	// The site logo, WordPress's own setting, through the store's route: saved by the Site Editor's Save with the header.
+	wp.data.dispatch( 'core' ).addEntities( [
+		{ kind: 'root', name: 'mizzeySiteLogo', key: 'id', baseURL: '/mizzey/v1/site-logo', label: __( 'Site logo', 'mizzey-site' ), getTitle: () => __( 'Site logo', 'mizzey-site' ) },
+	] );
 
 	registerBlockType( 'mizzey/site-header', {
 		edit( { attributes, setAttributes } ) {
 			const menus = useSelect( ( select ) => select( 'core' ).getEntityRecords( 'postType', 'wp_navigation', { per_page: -1, status: 'publish' } ) || [], [] );
-			const props = useBlockProps();
+			const [ siteLogo, setSiteLogo ] = wp.coreData.useEntityProp( 'root', 'mizzeySiteLogo', 'logo', 'site' );
+			const logoUrl = useSelect( ( select ) => {
+				const media = siteLogo ? select( 'core' ).getEntityRecord( 'postType', 'attachment', siteLogo ) : null;
+				return media ? media.source_url : '';
+			}, [ siteLogo ] );
 			return el(
 				Fragment,
 				null,
@@ -52,6 +61,24 @@
 							value: attributes.helpUrl,
 							onChange: ( helpUrl ) => setAttributes( { helpUrl } ),
 						} ),
+						el(
+							MediaUploadCheck,
+							null,
+							el( MediaUpload, {
+								allowedTypes: [ 'image' ],
+								value: siteLogo || 0,
+								onSelect: ( media ) => setSiteLogo( media.id ),
+								render: ( { open } ) =>
+									el(
+										BaseControl,
+										{ __nextHasNoMarginBottom: true, help: __( 'The White header, the White footer and the phone menu, in both languages. With none, the name of the store shows.', 'mizzey-site' ) },
+										el( BaseControl.VisualLabel, null, __( 'Site logo', 'mizzey-site' ) ),
+										logoUrl ? el( 'img', { src: logoUrl, alt: '', style: { display: 'block', maxWidth: '100%', maxHeight: '48px', marginBottom: '8px' } } ) : null,
+										el( Button, { variant: 'secondary', onClick: open }, siteLogo ? __( 'Replace the site logo', 'mizzey-site' ) : __( 'Choose the site logo', 'mizzey-site' ) ),
+										siteLogo ? el( Button, { variant: 'link', isDestructive: true, onClick: () => setSiteLogo( 0 ) }, __( 'Remove the site logo', 'mizzey-site' ) ) : null
+									),
+							} )
+						),
 						attributes.style === 'indigo' &&
 							el(
 								MediaUploadCheck,
@@ -71,7 +98,7 @@
 							)
 					)
 				),
-				el( 'div', props, el( ServerSideRender, { block: 'mizzey/site-header', attributes } ) )
+				el( Part, { block: 'mizzey/site-header', attributes: Object.assign( {}, attributes, siteLogo === undefined ? {} : { previewLogo: siteLogo || -1 } ) } )
 			);
 		},
 		save: () => null,

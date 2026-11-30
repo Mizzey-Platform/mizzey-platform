@@ -58,8 +58,7 @@ function register(): void
         ],
         'supports'             => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'editor_script'        => \MizzeySite\Theme\Footer\EDITOR_SCRIPT,
-        'style_handles'        => ['mizzey-announcement-strip'],
-        'editor_style_handles' => ['mizzey-announcement-strip'],
+        'style_handles'        => \MizzeySite\Theme\Canvas\store_styles('mizzey-announcement-strip'),
         'render_callback'      => __NAMESPACE__ . '\\render',
     ]);
 }

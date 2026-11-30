@@ -210,7 +210,10 @@ function sequence( where, rec, at, { reduce = false, hold = 0, wasCount = '' } =
 	if ( reduce ) {
 		check( flights.length === 0, `K-5 [${ where }] under reduced motion no product flies (${ flights.length } frames)` );
 		const changed = after( rec.answer ).find( ( x ) => x.badge && x.badge.text === count && ! x.badge.hidden );
-		check( changed && changed.t - rec.answer <= 250, `K-5 [${ where }] under reduced motion the count changes on the answer, to ${ count } (${ changed ? Math.round( changed.t - rec.answer ) : '-' } ms)` );
+		// "Adding" stays 500 ms once it shows, so an answer within them waits for its end.
+		const shown = rec.marks.find( ( m ) => m.classes && /\bis-loading\b/.test( m.classes ) );
+		const due = Math.max( rec.answer, shown ? shown.t + 500 : 0 );
+		check( changed && changed.t - due <= 250, `K-5 [${ where }] under reduced motion the count changes on the answer, to ${ count } (${ changed ? Math.round( changed.t - rec.answer ) : '-' } ms)` );
 		check( f.every( ( x ) => ! x.badge || x.badge.spans === 0 ), `K-5 [${ where }] under reduced motion the count does not roll` );
 		const dashes = f.filter( ( x ) => x.dash !== null ).map( ( x ) => x.dash );
 		check( dashes.length && dashes.every( ( d ) => d === 0 ), `K-5 [${ where }] under reduced motion the tick shows without drawing (${ JSON.stringify( [ ...new Set( dashes ) ].slice( 0, 4 ) ) })` );
@@ -408,7 +411,7 @@ async function tapChecks( page, where, sel ) {
 
 /**
  * The options sheet on a phone against C1-Category-Phone frame 5 (two options, Size and Flavour): 384 high; the
- * title 25.5 under the top; the name 68 and the price 108; the first option row 172 and the second 256; the Regular
+ * title 24 under the top (20/28, the concept); the name 68 and the price 108; the first option row 172 and the second 256; the Regular
  * 52 "Add to cart" 206 wide at 316 with its glow, 16 from the end edge and 16 above the bottom; no rule above the
  * foot; the stepper's number 500; the Close icon 20.
  */
@@ -465,7 +468,7 @@ async function sheetChecks( page, where, id ) {
 		return;
 	}
 	check( ok( m.height, 384 ), `C1-Category-Phone 5 [${ where }] the options sheet is 384 high (${ m.height })` );
-	check( ok( m.title, 25.5 ) && ok( m.name, 68 ) && ok( m.price, 108 ), `C1-Category-Phone 5 [${ where }] title 25.5, name 68, price 108 from the top (${ m.title }, ${ m.name }, ${ m.price })` );
+	check( ok( m.title, 24 ) && ok( m.name, 68 ) && ok( m.price, 108 ), `C1-Category-Phone 5 [${ where }] title 24, name 68, price 108 from the top (${ m.title }, ${ m.name }, ${ m.price })` );
 	check( ok( m.rows[ 0 ], 172 ) && ok( m.rows[ 1 ], 256 ), `C1-Category-Phone 5 [${ where }] the option rows at 172 and 256 (${ JSON.stringify( m.rows ) })` );
 	check( ok( m.add.w, 206 ) && ok( m.add.h, 52 ) && ok( m.add.y, 316 ) && ok( m.add.b, 16 ) && /rgba\(38, 59, 115, 0\.22\)/.test( m.glow ), `C1-Category-Phone 5 [${ where }] "Add to cart" 206 x 52 at 316, 16 above the bottom, with its glow (${ JSON.stringify( m.add ) } ${ m.glow })` );
 	check( m.rule === 'none' && m.weight === '500' && m.close === 20, `C1-Category-Phone 5 [${ where }] no rule above the foot, the number 500, the Close icon 20 (${ m.rule }, ${ m.weight }, ${ m.close })` );
@@ -733,19 +736,24 @@ async function engine( name, type ) {
 				};
 				const br = b.getBoundingClientRect();
 				const disc = c.querySelector( '.mizzey-card__disc' ).getBoundingClientRect();
+				const plus = c.querySelector( '.mizzey-card__plus' ).getBoundingClientRect();
+				const away = Math.hypot( br.left + br.width / 2 - disc.left - disc.width / 2, br.top + br.height / 2 - disc.top - disc.height / 2 );
 				const cr = c.getBoundingClientRect();
 				const rtl = getComputedStyle( c ).direction === 'rtl';
 				return {
 					same: pick( b ) === pick( h ), card: pick( b ), header: pick( h ),
 					onDisc: br.left < disc.right && br.right > disc.left && br.top < disc.bottom && br.bottom > disc.top,
 					endCorner: rtl ? br.left <= disc.left + 8 : br.right >= disc.right - 8,
-					top: br.top <= disc.top + 4,
+					top: br.top < disc.top,
+					// Mostly outside the disc (its centre past the disc's edge) and clear of the "+" (the owner, 29 November 2026).
+					outside: away > disc.width / 2,
+					plusClear: plus.width === 24 && ( br.bottom <= plus.top + 5.5 || br.left >= plus.right - 5.5 || br.right <= plus.left + 5.5 ),
 					inside: br.left >= cr.left && br.right <= cr.right,
 					h: br.height, w: br.width,
 				};
 			}, sel );
 			check( bubble.same, `owner 25 Nov [${ where }] the bubble is styled as the header's count (${ bubble.card } against ${ bubble.header })` );
-			check( bubble.onDisc && bubble.endCorner && bubble.top && bubble.inside && near( bubble.h, 20 ), `owner 25 Nov [${ where }] the bubble sits on the disc's top end corner, inside the card, 20 high (${ JSON.stringify( bubble ) })` );
+			check( bubble.onDisc && bubble.endCorner && bubble.top && bubble.outside && bubble.plusClear && bubble.inside && near( bubble.h, 20 ), `owner 29 Nov [${ where }] the count circle sits over the disc's top end corner, mostly outside it, clear of the "+", inside the card, 20 high (${ JSON.stringify( bubble ) })` );
 			if ( label === 'en 390' || label === 'ar 390' ) {
 				const file = path.join( plan.shots, `${ plan.tag }-${ label.replace( ' ', '-' ) }-${ name }-bubble.png` );
 				await page.locator( sel ).screenshot( { path: file } );
