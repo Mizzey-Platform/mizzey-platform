@@ -2516,3 +2516,30 @@ merged work they shaped is in `PROGRESS.md`.
 Staging only, not a ruling: the "Free delivery" method (free shipping, minimum 1,000, first in zone 1) was added by
 hand on staging on 26 November so the strip and the mini cart can be seen working. The real store's rule stays the
 client's setting.
+
+## 2026-11-30 - D-40: the owner's rulings of 29 and 30 November 2026 on the Stage 2 build
+
+**Status: the owner's rulings in chat, 29 and 30 November 2026. They are working defaults for the build; none of
+them is client-confirmed.** They add no register row, change no fee, stage or date, and are not Change Requests.
+
+| Question | Ruling (the owner's, with its date) |
+|---|---|
+| Where the concept page and a closed board differ (29 Nov) | Compared side by side and ruled part by part: brand tiles, card badges, category header, delivery box, "+" of 44, hero on one slide at every width and the sold-out pill follow the concept; the sign-up band, the saving label and the corner of the filters follow the board. Every look and check includes 1920 |
+| Type sizes (29 Nov) | The concept's: 12, 13, 16, 20, 25, 31, 39, 56, an Arabic role one step over its English one |
+| The card's in-cart count (29 Nov) | The "+" stays a "+"; the count is a small orange circle over its corner. Replaces D-39's row |
+| The brands index (30 Nov) | Built, as the boards draw it, as a recorded gift. It is not contracted (D-20 B8 stands for the other index pages) |
+| Featured products (30 Nov) | Amends D-20 C4: a product flagged featured comes first in a category, collection or brand list, after the positions staff set by hand; the rest are newest first. Still no ranking algorithm |
+| Promotional banners (30 Nov) | A strip on the home page, the shop, pages and categories, and a picture inside a brand's header card; chosen by place, scheduled, with their own Arabic image and alternative text |
+| Who owns which words (30 Nov) | One owner per kind of text. Store words owns our interface sentences in both languages; WPML owns content and everything that is not ours |
+| Claims (30 Nov) | "Fast" does not show without proof of it; "Delivery across Egypt" shows only while the zones cover it |
+| Search (30 Nov) | One index finds words of either language on both stores; misspellings come from the list staff edit, and a search with no result offers its correction in one click (SRCH-06's wording: no automatic correction) |
+| Sign-up's answer (29 Nov) | The sealed letter; the words say the welcome note is on its way, because it is queued. A welcome the mailer refuses is tried again; export and erasure know the record |
+| A missing design (29 Nov) | Designed first, then built; no stopgap look, emails included |
+| Phones (30 Nov) | Toasts rise from the bottom above the tab bar; a haptic tick on the few controls that earn it; holding the quantity repeats it; no flash and no ring after a tap |
+| Wishlist page (30 Nov) | Until the account screens are drawn, the saved products show with the store's own product cards, so the header's heart leads somewhere |
+| Safari and page transitions (30 Nov) | No cross-page transition in WebKit: going back crashed its page (proven, then proven gone) |
+| Delivery in the cart | The store hides paid rates while delivery is free (WooCommerce's own setting, listed in the settings document) |
+
+Known limits, recorded rather than built: two saves to the wishlist made within one slow request and followed at once
+by leaving the page may keep only the first; a listing whose script fails to load keeps its long filters closed; on
+Windows an Arabic line may move 2 to 3 px when its font arrives; the maintenance page waits for a filter in CoreX.

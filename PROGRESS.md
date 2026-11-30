@@ -2,7 +2,15 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (26 November 2026)
+## Now (30 November 2026)
+
+- **Stage 2 is built.** Every slice of specs/066 is merged (the last in #595), with its administration screens, search
+  in both languages, the sign-up letter, and the corrections of the owner's review of 26 to 30 November. The rulings
+  are D-40; none is client-confirmed.
+- **Left for Stage 2:** the release on staging with its measurements, the closing read of its rows there, then its
+  submission.
+
+## Now (26 November 2026): history
 
 - **Stage 2 is built up to slice 12 except slices 7, 8 and 11.** Merged and on staging since 25 November: the
   product page's gallery and buying area (slice 9, #571, then #580 and #585), the category listing (slice 6, #575),
@@ -30,7 +38,15 @@ Live status. First action each session: read this, then continue from **Next**.
   the home page (#566). Staging runs v0.1.31 with staging-only sample content (home page, menus, strip, logo); the
   logo files sit on the server, not in this repository.
 
-## Next (26 November 2026)
+## Next (30 November 2026)
+
+1. The Stage 2 release on staging: deploy, the page cache scenario with Redis, the D-21 measurements, the walk of
+   every link in both languages and both engines.
+2. The closing read of Stage 2's register rows on staging, then Stage 2's submission.
+3. The owner's later list (filters without page loads, load more, other Quick Look ideas, the content pages' design)
+   and the buying cycle (cart, checkout, thank-you, account), each drawn before it is built.
+
+## Next (26 November 2026): history
 
 1. Category imagery: sharper, correctly cropped category pictures (mega menu panel, banners, tiles) and the
    placeholder for a category without a picture, in the phone menu too.
