@@ -171,7 +171,7 @@ async function desktop( browser, l, engine ) {
 	const textStart = 'ar' === l ? media && title && media.x - title.right : media && title && title.x - media.right;
 	check( near( textStart, 40 ), `${ L }: the words start 40 from the image, on its ${ 'ar' === l ? 'left' : 'right' } (${ r( textStart ) })` );
 	check( tagBox && title && near( title.y - tagBox.bottom, 16 ) && near( tagBox.h, 24 ), `${ L }: the tag is 24 high, 16 above the name (${ tagBox && title && r( title.y - tagBox.bottom ) })` );
-	check( title && size( l, title.fs, 39 ) && size( l, title.lh, 47 ), `${ L }: the name in the 39/47 heading (${ title && `${ r( title.fs ) }/${ r( title.lh ) }` })` );
+	check( title && size( l, title.fs, 39 ) && size( l, title.lh, 48 ), `${ L }: the name in the 39/48 heading (${ title && `${ r( title.fs ) }/${ r( title.lh ) }` })` );
 	check( title && text && near( text.y - title.bottom, 12 ) && size( l, text.fs, 16, 0.2 ), `${ L }: the text 12 under the name, in body 16 (${ title && text && r( text.y - title.bottom ) })` );
 	check( media && tagBox && text && near( ( tagBox.y + text.bottom ) / 2, media.y + media.h / 2, 2 ), `${ L }: the words sit in the middle of the image's height` );
 	check( media && filters && near( filters.y - media.bottom, 40 ), `${ L }: the filters start 40 under the image (${ media && filters && r( filters.y - media.bottom ) })` );
@@ -291,7 +291,7 @@ async function phone( browser, l, engine ) {
 	const toolbar = await box( page, '.mizzey-listing__toolbar' );
 	check( media && near( media.w, 358 ) && near( media.h, 200 ), `${ L }: the image 358 by 200 (${ media && `${ r( media.w ) } by ${ r( media.h ) }` })` );
 	check( media && tagBox && near( tagBox.y - media.bottom, 18 ), `${ L }: the tag 18 under the image (${ media && tagBox && r( tagBox.y - media.bottom ) })` );
-	check( tagBox && title && near( title.y - tagBox.bottom, 12 ) && size( l, title.fs, 28 ), `${ L }: the name 12 under the tag, in the 28 heading (${ tagBox && title && r( title.y - tagBox.bottom ) })` );
+	check( tagBox && title && near( title.y - tagBox.bottom, 12 ) && size( l, title.fs, 25 ), `${ L }: the name 12 under the tag, in the 25 heading (${ tagBox && title && r( title.y - tagBox.bottom ) })` );
 	check( title && text && near( text.y - title.bottom, 8 ), `${ L }: the text 8 under the name (${ title && text && r( text.y - title.bottom ) })` );
 	check( text && toolbar && near( toolbar.y - text.bottom, 16 ), `${ L }: the toolbar 16 under the text (${ text && toolbar && r( toolbar.y - text.bottom ) })` );
 	await readMore( page, L, 'the collection\'s text' );
@@ -305,7 +305,7 @@ async function phone( browser, l, engine ) {
 	const bText = await box( page, '.mizzey-term__text' );
 	const bToolbar = await box( page, '.mizzey-listing__toolbar' );
 	check( panel && near( panel.pad, 16 ) && tile && near( tile.w, 112 ) && near( tile.h, 72 ), `${ L }: the brand panel, padding 16, the tile 112 by 72 (${ tile && `${ r( tile.w ) } by ${ r( tile.h ) }` })` );
-	check( tile && bTitle && near( bTitle.y - tile.bottom, 12 ) && size( l, bTitle.fs, 28 ), `${ L }: the name 12 under the tile (${ tile && bTitle && r( bTitle.y - tile.bottom ) })` );
+	check( tile && bTitle && near( bTitle.y - tile.bottom, 12 ) && size( l, bTitle.fs, 25 ), `${ L }: the name 12 under the tile (${ tile && bTitle && r( bTitle.y - tile.bottom ) })` );
 	check( bTitle && bText && near( bText.y - bTitle.bottom, 8 ) && size( l, bText.fs, 13, 0.2 ), `${ L }: the text 8 under the name, in 13 (${ bTitle && bText && r( bText.y - bTitle.bottom ) })` );
 	check( panel && bToolbar && near( bToolbar.y - panel.bottom, 16 ), `${ L }: the toolbar 16 under the panel (${ panel && bToolbar && r( bToolbar.y - panel.bottom ) })` );
 	await readMore( page, L, 'a two-line text' );

@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace MizzeySite\Storefront;
 
+use Automattic\WooCommerce\Internal\ProductFilters\CacheController;
 use Automattic\WooCommerce\Internal\ProductFilters\FilterData;
 use Automattic\WooCommerce\Internal\ProductFilters\FilterDataProvider;
 use Automattic\WooCommerce\Internal\ProductFilters\QueryClauses;
+use MizzeySite\Catalogue\AttributeFilter;
 use MizzeySite\Catalogue\Collections;
 
 defined('ABSPATH') || exit;
@@ -37,11 +39,21 @@ defined('ABSPATH') || exit;
  *   and `mizzey_filters=1`, and is answered with a redirect to the clean address WooCommerce reads (lists joined by
  *   commas, empty values dropped), so it never reaches the query in a shape WooCommerce does not take.
  *
+ * **Search results** (spec 066, slice 8, SRCH-04) are the same listing over WooCommerce's product search
+ * (`?s=...&post_type=product`, specs/058): the query stays in every address the listing builds, the sorts start at
+ * Relevance (WooCommerce's own order for a search, PLP-15), and the category group lists every category the results
+ * hold.
+ *
  * WooCommerce's filter data is an internal class of WooCommerce (`Internal\ProductFilters`); it is the one its own
  * filter blocks use, and an upgrade that changes it is caught by t111 (M-8, docs/stack-and-upgrades.md).
  *
  * A collection page and a brand page are the same listing (spec 066, slice 7): their own content is TermPages', a
  * brand's page leaves the Brand filter out, and their Category filter lists the categories their products are in.
+ *
+ * **The shop page** (`/shop/`, where "All categories" and "View all" lead) is the same listing over every product: its
+ * chips and its Category filter are the top categories, its name is the shop page's own title, or "All products" while
+ * that is still the one WooCommerce gave it, its line is the page's excerpt and its picture the page's, when they are
+ * set. A product tag's or an attribute's page, which WooCommerce serves with the shop's template, is it too.
  *
  * Register ids: PLP-06 to PLP-10, PLP-12 to PLP-22, SSC-04; IA-04, IA-05, SSC-05, SSC-06 (slice 7). See
  * specs/066-stage-2-shop-front, slices 6 and 7, over specs/057-listing-filters.
@@ -56,6 +68,8 @@ final class Listing
     public const HIGH     = 'mizzey_price_high';
     public const STOCK    = 'filter_stock_status';
     public const SALE     = 'on_sale';
+    /** The products that carry one of the store's badges (specs/056): where a badge's home section leads. */
+    public const BADGE    = 'badge';
     public const SORTS    = ['menu_order', 'date', 'price', 'price-desc', 'popularity'];
     /** The price slider moves by this much (C1-Options P1: the arrow keys move a handle by EGP 50). */
     public const PRICE_STEP = 50;
@@ -75,6 +89,21 @@ final class Listing
         add_action('parse_request', [self::class, 'cleanForm'], 1);
         add_action('template_redirect', [self::class, 'count'], 1);
         add_action('woocommerce_product_query', [self::class, 'onSale']);
+        add_action('woocommerce_product_query', [self::class, 'withBadge']);
+        add_filter('woocommerce_redirect_single_search_result', [self::class, 'singleResult']);
+        add_filter('document_title_parts', [self::class, 'shopTitle']);
+        add_filter('woocommerce_get_breadcrumb', [self::class, 'shopCrumb'], 20);
+    }
+
+    /**
+     * WooCommerce opens the product when a search finds one; a search the shopper has filtered down to one product
+     * stays on the results page, with its filters, so a filter never takes them away from the list (SRCH-04).
+     *
+     * @param mixed $redirect
+     */
+    public static function singleResult($redirect): bool
+    {
+        return (bool) $redirect && [] === array_diff_key(self::chosen(), ['orderby' => true]);
     }
 
     /**
@@ -90,10 +119,116 @@ final class Listing
         $query->set('post__in', array_merge([0], array_map('intval', wc_get_product_ids_on_sale())));
     }
 
-    /** Whether the main query is a category, brand or collection listing. */
+    /** A home section's badge: the products that carry it. */
+    public static function withBadge(\WP_Query $query): void
+    {
+        $badge = $query->is_main_query() ? self::badge() : '';
+        if ('' !== $badge) {
+            $query->set('tax_query', array_merge((array) $query->get('tax_query'), [['taxonomy' => HomeSections::BADGE_TAXONOMY, 'field' => 'slug', 'terms' => [$badge]]]));
+        }
+    }
+
+    /** The badge the address asks for, or ''. */
+    private static function badge(): string
+    {
+        $badge = isset($_GET[self::BADGE]) && is_string($_GET[self::BADGE]) ? sanitize_key(wp_unslash($_GET[self::BADGE])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        return isset(HomeSections::badgeNames()[$badge]) ? $badge : '';
+    }
+
+    /**
+     * The shop page in the request's language, with a filter or a sort.
+     *
+     * @param array<string,string> $chosen
+     */
+    public static function shopUrl(array $chosen = []): string
+    {
+        $shop = function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('shop') : '';
+
+        return '' === $shop ? '' : self::url($shop, $chosen);
+    }
+
+    /** The sorts of a search: Relevance first, then the listing's own. */
+    public const SEARCH_SORTS = ['relevance', 'date', 'price', 'price-desc', 'popularity'];
+
+    /** Whether the main query is the shop page, a category, brand, collection or other product listing, or a product search. */
     public static function isListing(): bool
     {
-        return function_exists('is_product_category') && (is_product_category() || is_tax(['product_brand', Collections::TAXONOMY]));
+        return (function_exists('is_product_taxonomy') && (is_product_taxonomy() || is_tax(self::TERMS))) || self::isSearch() || self::isShop();
+    }
+
+    /** Whether the main query is the shop page: every product, and no search. */
+    public static function isShop(): bool
+    {
+        return function_exists('is_shop') && is_shop() && ! is_search() && is_post_type_archive('product');
+    }
+
+    /** The shop page in the request's language. */
+    private static function shopPage(): ?\WP_Post
+    {
+        $id   = (int) wc_get_page_id('shop');
+        $page = $id > 0 ? get_post($id) : null;
+
+        return $page instanceof \WP_Post ? $page : null;
+    }
+
+    /** The shop page's name: its own title once staff change it, else "All products". */
+    public static function shopName(): string
+    {
+        $page  = self::shopPage();
+        $title = $page instanceof \WP_Post ? trim(html_entity_decode(wp_strip_all_tags(get_the_title($page)), ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+        // The title WooCommerce gives the page it makes, in English or in the site's language.
+        $given = ['', 'Shop', _x('Shop', 'Page title', 'woocommerce'), __('Shop', 'woocommerce')]; // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+
+        return in_array($title, $given, true) ? __('All products', 'mizzey-site') : $title;
+    }
+
+    /**
+     * @param mixed $parts
+     * @return mixed
+     */
+    public static function shopTitle($parts)
+    {
+        if (is_array($parts) && self::isShop() && ! is_front_page()) {
+            $parts['title'] = self::shopName();
+        }
+
+        return $parts;
+    }
+
+    /**
+     * The breadcrumb names the shop page as its title does.
+     *
+     * @param mixed $crumbs
+     * @return mixed
+     */
+    public static function shopCrumb($crumbs)
+    {
+        if (! is_array($crumbs) || ! self::isShop()) {
+            return $crumbs;
+        }
+        $shop = (string) get_post_type_archive_link('product');
+        foreach ($crumbs as $i => $crumb) {
+            if (is_array($crumb) && untrailingslashit((string) ($crumb[1] ?? '')) === untrailingslashit($shop)) {
+                $crumbs[$i][0] = self::shopName();
+            }
+        }
+
+        return $crumbs;
+    }
+
+    /** Whether the main query is the storefront's product search (specs/058). */
+    public static function isSearch(): bool
+    {
+        global $wp_query;
+
+        return $wp_query instanceof \WP_Query && $wp_query->is_main_query() && $wp_query->is_search() && in_array('product', (array) $wp_query->get('post_type'), true);
+    }
+
+    /** The sorts this listing offers. @return list<string> */
+    public static function sortList(): array
+    {
+        return self::isSearch() ? self::SEARCH_SORTS : self::SORTS;
     }
 
     /** @param mixed $perPage */
@@ -105,7 +240,7 @@ final class Listing
     /** The address parameters of the filters, as WooCommerce names them for this store. @return list<string> */
     public static function filterParams(): array
     {
-        $params = ['categories', 'brands', 'min_price', 'max_price', self::STOCK, self::SALE];
+        $params = ['categories', 'brands', 'min_price', 'max_price', self::STOCK, self::SALE, self::BADGE];
         foreach (self::attributes() as $name => $taxonomy) {
             $params[] = 'filter_' . $name;
         }
@@ -113,12 +248,20 @@ final class Listing
         return $params;
     }
 
-    /** @return array<string,string> Attribute name => taxonomy. */
+    /**
+     * The attributes shoppers filter by: those staff have not switched off (AttributeFilter). An address that already
+     * filters by one switched off still shows it, so the shopper can take it off.
+     *
+     * @return array<string,string> Attribute name => taxonomy.
+     */
     private static function attributes(): array
     {
         $out = [];
         foreach (wc_get_attribute_taxonomies() as $attribute) {
-            $out[(string) $attribute->attribute_name] = wc_attribute_taxonomy_name((string) $attribute->attribute_name);
+            $name = (string) $attribute->attribute_name;
+            if (AttributeFilter::shown((int) $attribute->attribute_id) || isset($_GET['filter_' . $name])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                $out[$name] = wc_attribute_taxonomy_name($name);
+            }
         }
 
         return $out;
@@ -210,6 +353,12 @@ final class Listing
                 continue;
             }
             $raw = sanitize_text_field(wp_unslash((string) $_GET[$param]));
+            if (self::BADGE === $param) {
+                if ('' !== self::badge()) {
+                    $out[$param] = self::badge();
+                }
+                continue;
+            }
             if (self::SALE === $param) {
                 if ('1' === $raw) {
                     $out[$param] = '1';
@@ -229,7 +378,7 @@ final class Listing
         }
         $orderby = isset($_GET['orderby']) && ! is_array($_GET['orderby']) ? sanitize_key(wp_unslash((string) $_GET['orderby'])) : '';
         // phpcs:enable
-        if (in_array($orderby, self::SORTS, true) && $orderby !== self::defaultSort()) {
+        if (in_array($orderby, self::sortList(), true) && $orderby !== self::defaultSort()) {
             $out['orderby'] = $orderby;
         }
 
@@ -238,6 +387,9 @@ final class Listing
 
     public static function defaultSort(): string
     {
+        if (self::isSearch()) {
+            return 'relevance';
+        }
         $default = (string) apply_filters('woocommerce_default_catalog_orderby', get_option('woocommerce_default_catalog_orderby', 'menu_order'));
 
         return in_array($default, self::SORTS, true) ? $default : 'menu_order';
@@ -265,6 +417,14 @@ final class Listing
         return [] === $query ? $base : $base . (str_contains($base, '?') ? '&' : '?') . http_build_query($query);
     }
 
+    /** A search's own address, in the current language: the query and the product search, nothing else. */
+    public static function searchBase(string $query): string
+    {
+        $home = (string) apply_filters('wpml_permalink', home_url('/'), apply_filters('wpml_current_language', null));
+
+        return add_query_arg(['s' => rawurlencode($query), 'post_type' => 'product'], '' !== $home ? $home : home_url('/'));
+    }
+
     /** The term's address in the current language. */
     private static function base(\WP_Term $term): string
     {
@@ -284,14 +444,19 @@ final class Listing
             return self::$view;
         }
         global $wp_query;
-        $term = get_queried_object();
-        if (! $term instanceof \WP_Term || ! in_array($term->taxonomy, self::TERMS, true) || ! $wp_query instanceof \WP_Query) {
+        $search = self::isSearch();
+        $shop   = self::isShop();
+        $term   = $search || $shop ? null : get_queried_object();
+        if ((! $search && ! $shop && ! $term instanceof \WP_Term) || ! self::isListing() || ! $wp_query instanceof \WP_Query) {
             return null;
         }
-        $chosen = self::chosen();
-        $base   = self::base($term);
+        $taxonomy = $term instanceof \WP_Term ? $term->taxonomy : '';
+        $query    = $search ? trim((string) get_search_query(false)) : '';
+        $chosen   = self::chosen();
+        $shopUrl  = function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('shop') : home_url('/');
+        $base     = $search ? self::searchBase($query) : ($shop ? $shopUrl : self::base($term));
         $vars   = array_filter((array) $wp_query->query_vars);
-        $plain  = self::without($vars, self::filterParams(), array_merge(['product_cat', 'product_brand'], array_values(self::attributes())), true);
+        $plain  = self::without($vars, self::filterParams(), array_merge(['product_cat', 'product_brand', HomeSections::BADGE_TAXONOMY], array_values(self::attributes())), true);
         $data   = self::filterData();
 
         $found = (int) $wp_query->found_posts;
@@ -300,16 +465,20 @@ final class Listing
 
         $groups = [];
         if (null !== $data) {
-            $category = 'product_cat' === $term->taxonomy;
-            // A brand's or a collection's Category filter lists the categories its products are in (slice 7).
-            $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'categories', 'product_cat', __('Category', 'mizzey-site'), $category ? (int) $term->term_id : -1);
+            // A category's own children, the top categories on the shop page; every category a search's results hold; a
+            // brand's or a collection's Category filter lists the categories its products are in (slice 7).
+            $parent   = 'product_cat' === $taxonomy ? (int) $term->term_id : ($shop ? 0 : -1);
+            $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'categories', 'product_cat', __('Category', 'mizzey-site'), $parent);
             // A brand's page leaves Brand out (C1-Brand-Desktop).
-            if (taxonomy_exists('product_brand') && 'product_brand' !== $term->taxonomy) {
+            if (taxonomy_exists('product_brand') && 'product_brand' !== $taxonomy) {
                 $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'brands', 'product_brand', __('Brand', 'mizzey-site'), 0);
             }
             $groups[] = self::priceGroup($data, $vars, $chosen);
-            foreach (self::attributes() as $name => $taxonomy) {
-                $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'filter_' . $name, $taxonomy, wc_attribute_label($taxonomy), 0);
+            foreach (self::attributes() as $name => $attribute) {
+                // An attribute's own page leaves that attribute out, as a brand's leaves Brand out.
+                if ($attribute !== $taxonomy) {
+                    $groups[] = self::termGroup($data, $vars, $plain, $chosen, 'filter_' . $name, $attribute, wc_attribute_label($attribute), 0);
+                }
             }
         }
         $groups = array_values(array_filter($groups));
@@ -317,19 +486,27 @@ final class Listing
         $page  = max(1, (int) get_query_var('paged'));
         $pages = max(1, (int) $wp_query->max_num_pages);
 
-        $description = trim(wp_strip_all_tags((string) $term->description));
-        $isCategory  = 'product_cat' === $term->taxonomy;
-        $empty       = 0 === $found && ! $any;
+        $isCategory = 'product_cat' === $taxonomy;
+        $ownTop     = in_array($taxonomy, ['product_brand', Collections::TAXONOMY], true);
+        $empty      = 0 === $found && ! $any;
+        $words      = $term instanceof \WP_Term ? (string) $term->description : ($shop ? (string) (self::shopPage()->post_excerpt ?? '') : '');
+        $name       = $search ? $query : ($shop ? self::shopName() : html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $cats       = [];
+        if (null !== $data && ($isCategory || $shop)) {
+            $cats = $shop ? self::shopChips($data, $plain, $base) : self::categoryChips($data, $plain, $term);
+        }
 
         self::$view = [
             'term'        => $term,
-            'name'        => html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            'description' => $description,
-            'image'       => $isCategory ? self::image($term) : null,
+            'search'      => $search ? $query : null,
+            'is_shop'     => $shop,
+            'name'        => $name,
+            'description' => trim(wp_strip_all_tags($words)),
+            'image'       => $isCategory ? self::image($term) : ($shop ? self::shopImage() : null),
             // A brand's or a collection's own top, and what an empty one offers instead (slice 7).
-            'intro'       => $isCategory ? null : TermPages::intro($term),
-            'others'      => $isCategory || ! $empty ? [] : ('product_brand' === $term->taxonomy ? TermPages::similarBrands($term) : TermPages::otherCollections($term)),
-            'cats'        => null !== $data && $isCategory ? self::categoryChips($data, $plain, $term) : [],
+            'intro'       => $ownTop ? TermPages::intro($term) : null,
+            'others'      => ! $ownTop || ! $empty ? [] : ('product_brand' === $taxonomy ? TermPages::similarBrands($term) : TermPages::otherCollections($term)),
+            'cats'        => $cats,
             'base'        => $base,
             'chosen'      => $chosen,
             'filtered'    => $any,
@@ -347,8 +524,8 @@ final class Listing
             'pages'       => $pages,
             'from'        => $found > 0 ? ($page - 1) * self::PER_PAGE + 1 : 0,
             'to'          => min($found, $page * self::PER_PAGE),
-            'suggestions' => $empty && $isCategory ? self::suggestions() : [],
-            'shop'        => function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('shop') : home_url('/'),
+            'suggestions' => $empty && ! $ownTop && ! $search && ! $shop ? self::suggestions() : [],
+            'shop'        => $shopUrl,
             'countUrl'    => add_query_arg(self::COUNT, '1', $base),
         ];
 
@@ -422,7 +599,7 @@ final class Listing
         if (is_wp_error($terms)) {
             return null;
         }
-        if ('product_cat' === $taxonomy && $parent < 0) {
+        if ('product_cat' === $taxonomy && $parent < 0 && ! self::isSearch()) {
             // No parent to list the children of (a brand or a collection): the most precise categories, a category
             // that is the parent of another listed one left out.
             $parents = [];
@@ -440,13 +617,17 @@ final class Listing
             }
             $count   = (int) ($now[$t->term_id] ?? 0);
             $checked = in_array($t->slug, $picked, true);
-            $options[] = ['value' => $t->slug, 'label' => html_entity_decode($t->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'count' => $count, 'checked' => $checked];
+            $options[] = ['value' => $t->slug, 'label' => html_entity_decode($t->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'count' => $count, 'checked' => $checked, 'size' => (int) ($all[$t->term_id] ?? 0)];
         }
         if ([] === $options) {
             return null;
         }
-        if ('product_cat' !== $taxonomy) {
-            usort($options, static fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
+        if ('product_cat' !== $taxonomy || $parent < 0) {
+            // Brands: the chosen ones, then those with the most products here, as the board draws them; a store may have
+            // hundreds. Every other group by its words.
+            usort($options, 'product_brand' === $taxonomy
+                ? static fn (array $a, array $b): int => [$b['checked'], $b['size']] <=> [$a['checked'], $a['size']] ?: strnatcasecmp($a['label'], $b['label'])
+                : static fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
         }
 
         return ['kind' => 'terms', 'param' => $param, 'label' => $label, 'options' => $options, 'picked' => count(array_filter(array_column($options, 'checked'))), 'any' => 'product_cat' === $taxonomy ? 'all' : 'any'];
@@ -476,12 +657,7 @@ final class Listing
         $from = isset($chosen['min_price']) ? max($low, min($high, (int) round((float) $chosen['min_price']))) : $low;
         $to   = isset($chosen['max_price']) ? max($from, min($high, (int) round((float) $chosen['max_price']))) : $high;
 
-        $bars  = array_fill(0, self::BARS, 0);
-        $width = ($high - $low) / self::BARS;
-        foreach (self::prices($mine) as $price) {
-            $bar = (int) floor(($price - $low) / $width);
-            ++$bars[max(0, min(self::BARS - 1, $bar))];
-        }
+        $bars = self::bars($mine, $low, $high);
 
         return [
             'kind'    => 'price',
@@ -498,13 +674,22 @@ final class Listing
     }
 
     /**
-     * The lowest price of each product the query finds, through WooCommerce's own filter clauses and price lookup.
+     * How many products the query finds at each price, by the lowest of each, in BARS bars: counted by the database,
+     * through WooCommerce's own filter clauses and price lookup. Kept by the filters, whatever their order and whatever
+     * the sort, until a product changes; a search's is not kept, its words being anyone's.
      *
      * @param array<string,mixed> $vars
-     * @return list<float>
+     * @return list<int>
      */
-    private static function prices(array $vars): array
+    private static function bars(array $vars, int $low, int $high): array
     {
+        $search  = '' !== trim((string) ($vars['s'] ?? ''));
+        $key     = 'mizzey_price_bars_' . md5((string) wp_json_encode([self::filters($vars), $low, $high, apply_filters('wpml_current_language', null)]));
+        $version = \WC_Cache_Helper::get_transient_version('product');
+        $kept    = $search ? false : get_transient($key);
+        if (is_array($kept) && ($kept['version'] ?? '') === $version && is_array($kept['bars'] ?? null)) {
+            return $kept['bars'];
+        }
         global $wpdb;
         $clauses = wc_get_container()->get(QueryClauses::class);
         add_filter('posts_clauses', [$clauses, 'add_query_clauses'], 10, 2);
@@ -513,13 +698,48 @@ final class Listing
         $query->query(array_merge($vars, ['no_found_rows' => true, 'posts_per_page' => -1, 'fields' => 'ids', 'paged' => 1]));
         remove_filter('posts_clauses', [$clauses, 'add_query_clauses'], 10);
         remove_filter('posts_pre_query', '__return_empty_array');
-        $ids = array_map('intval', array_column((array) $wpdb->get_results($query->request, ARRAY_A), 'ID')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared by WP_Query.
-        if ([] === $ids) {
-            return [];
+        // As a floating number, so a price on the edge of a bar is in the bar it would be in by PHP's own division.
+        $each = sprintf('%.17E', ($high - $low) / self::BARS);
+        $bar  = $wpdb->prepare("LEAST(%d, GREATEST(0, FLOOR((COALESCE(l.min_price, 0) + 0E0 - %d) / {$each})))", self::BARS - 1, $low); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $bars = array_fill(0, self::BARS, 0);
+        foreach ((array) $wpdb->get_results("SELECT {$bar} AS bar, COUNT(*) AS products FROM {$wpdb->wc_product_meta_lookup} l WHERE l.product_id IN (SELECT mzq.ID FROM ({$query->request}) mzq) GROUP BY bar") as $row) { // phpcs:ignore WordPress.DB -- prepared by WP_Query; numbers.
+            $bars[(int) $row->bar] = (int) $row->products;
         }
-        $in = implode(',', $ids);
+        // Never past WooCommerce's own cap on the filter combinations it keeps: an address can name any.
+        $most = (int) apply_filters('woocommerce_product_filter_cache_max_entries', 1000);
+        if (! $search && ($most < 1 || (int) get_transient(CacheController::CACHE_ENTRY_COUNT_TRANSIENT) < $most)) {
+            set_transient($key, ['version' => $version, 'bars' => $bars], HOUR_IN_SECONDS);
+        }
 
-        return array_map('floatval', (array) $wpdb->get_col("SELECT min_price FROM {$wpdb->wc_product_meta_lookup} WHERE product_id IN ({$in})")); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- integers only.
+        return $bars;
+    }
+
+    /**
+     * A query's filters in one order, so the same filters are one key: the sort and the page are no filter, and a list's
+     * order means nothing.
+     *
+     * @param array<int|string,mixed> $vars
+     * @return array<int|string,mixed>
+     */
+    private static function filters(array $vars): array
+    {
+        $vars = array_filter(array_diff_key($vars, array_flip(['orderby', 'order', 'meta_key', 'paged', 'page', 'offset', 'posts_per_page', 'posts_per_archive_page'])), static fn ($value): bool => ! in_array($value, ['', null, []], true));
+        foreach ($vars as $name => $value) {
+            if (is_array($value)) {
+                $vars[$name] = self::filters($value);
+            } elseif (is_string($value) && str_contains($value, ',') && in_array($name, self::filterParams(), true)) {
+                $parts = array_unique(explode(',', $value));
+                sort($parts);
+                $vars[$name] = implode(',', $parts);
+            }
+        }
+        if (array_is_list($vars) && array_filter($vars, 'is_scalar') === $vars) {
+            sort($vars);
+        } else {
+            ksort($vars);
+        }
+
+        return $vars;
     }
 
     /**
@@ -551,6 +771,9 @@ final class Listing
         }
         if (isset($chosen[self::SALE])) {
             $out[] = ['label' => __('On sale', 'mizzey-site'), 'url' => self::url($base, array_diff_key($chosen, [self::SALE => 1])), 'param' => self::SALE];
+        }
+        if (isset($chosen[self::BADGE])) {
+            $out[] = ['label' => HomeSections::badgeNames()[(string) $chosen[self::BADGE]], 'url' => self::url($base, array_diff_key($chosen, [self::BADGE => 1])), 'param' => self::BADGE];
         }
 
         return $out;
@@ -585,6 +808,7 @@ final class Listing
     private static function sorts(string $base, array $chosen): array
     {
         $labels = [
+            'relevance'  => __('Relevance', 'mizzey-site'),
             'menu_order' => __('Relevance', 'mizzey-site'),
             'date'       => __('Newest', 'mizzey-site'),
             'price'      => __('Price low to high', 'mizzey-site'),
@@ -592,7 +816,7 @@ final class Listing
             'popularity' => __('Best selling', 'mizzey-site'),
         ];
         $out = [];
-        foreach (self::SORTS as $value) {
+        foreach (self::sortList() as $value) {
             $next = $chosen;
             unset($next['orderby']);
             if ($value !== self::defaultSort()) {
@@ -631,6 +855,40 @@ final class Listing
     }
 
     /**
+     * The shop page's chips: "All", then the top categories the menu offers (specs/054), each with its products.
+     *
+     * @param array<string,mixed> $plain
+     * @return list<array{label:string,url:string,count:int,chosen:bool}>
+     */
+    private static function shopChips(FilterData $data, array $plain, string $base): array
+    {
+        $counts = (array) $data->get_taxonomy_counts($plain, 'product_cat');
+        $all    = array_sum(array_map('intval', (array) $data->get_stock_status_counts($plain, array_keys(wc_get_product_stock_status_options()))));
+        $chips  = [['label' => __('All', 'mizzey-site'), 'url' => $base, 'count' => $all, 'chosen' => true]];
+        foreach (HeaderData::categories() as $node) {
+            $count = (int) ($counts[$node['id']] ?? 0);
+            if ($count > 0) {
+                $chips[] = ['label' => (string) $node['name'], 'url' => (string) $node['url'], 'count' => $count, 'chosen' => false];
+            }
+        }
+
+        return count($chips) > 1 ? $chips : [];
+    }
+
+    /**
+     * The shop page's own picture, when staff give it one.
+     *
+     * @return array{id:int,url:string,alt:string,link:string}|null
+     */
+    private static function shopImage(): ?array
+    {
+        $page = self::shopPage();
+        $id   = $page instanceof \WP_Post ? (int) get_post_thumbnail_id($page) : 0;
+
+        return $id > 0 ? ['id' => $id, 'url' => (string) wp_get_attachment_url($id), 'alt' => '', 'link' => ''] : null;
+    }
+
+    /**
      * The banner card's image: the category's banner (specs/060), or its own image, with its attachment id for
      * CategoryImage.
      *
@@ -646,7 +904,7 @@ final class Listing
             return ['id' => (int) $content['banner']['id'], 'url' => (string) $content['banner']['url'], 'alt' => (string) $content['banner']['alt'], 'link' => (string) $content['banner']['link']];
         }
 
-        return '' !== (string) ($content['image'] ?? '') ? ['id' => (int) ($content['image_id'] ?? 0), 'url' => (string) $content['image'], 'alt' => '', 'link' => ''] : null;
+        return '' !== (string) ($content['image'] ?? '') ? ['id' => (int) ($content['image_id'] ?? 0), 'url' => (string) $content['image'], 'alt' => trim((string) get_term_meta($term->term_id, TermContent::IMAGE_ALT, true)), 'link' => ''] : null;
     }
 
     /**

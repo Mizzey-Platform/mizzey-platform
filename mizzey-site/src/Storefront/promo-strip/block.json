@@ -1,0 +1,72 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "mizzey/promo-strip",
+	"title": "Promotional strip",
+	"category": "mizzey-sections",
+	"icon": "megaphone",
+	"description": "A promotional banner: a picture, a title, a line and one button.",
+	"keywords": [
+		"promotion",
+		"banner",
+		"strip"
+	],
+	"textdomain": "mizzey-site",
+	"attributes": {
+		"imageId": {
+			"type": "integer",
+			"default": 0
+		},
+		"focus": {
+			"type": "object",
+			"properties": {
+				"x": {
+					"type": "number"
+				},
+				"y": {
+					"type": "number"
+				}
+			},
+			"default": {
+				"x": 0.5,
+				"y": 0.5
+			}
+		},
+		"imageAlt": {
+			"type": "string",
+			"default": ""
+		},
+		"title": {
+			"type": "string",
+			"default": ""
+		},
+		"text": {
+			"type": "string",
+			"default": ""
+		},
+		"ctaLabel": {
+			"type": "string",
+			"default": ""
+		},
+		"ctaUrl": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"inserter": false,
+		"multiple": false,
+		"customClassName": false,
+		"className": false,
+		"color": false,
+		"typography": false,
+		"spacing": false,
+		"align": false,
+		"reusable": false,
+		"lock": false
+	},
+	"editorScript": "file:./edit.js",
+	"editorStyle": "mizzey-section-library-editor",
+	"style": "file:./style.css"
+}

@@ -10,6 +10,7 @@ namespace MizzeySite\Storefront;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Blocks\TermSections;
 use MizzeySite\Catalogue\Collections;
 use MizzeySite\Catalogue\ProductFields;
 
@@ -41,6 +42,7 @@ final class HomeSections
     public const ON_HOME        = 'mizzey_on_home';
     public const POSITION       = 'mizzey_home_position';
     public const TAXONOMIES     = ['product_cat', 'product_brand', Collections::TAXONOMY];
+    public const COLUMN         = 'mizzey_home';
     private const NONCE         = 'mizzey_on_home';
 
     public static function register(): void
@@ -53,6 +55,14 @@ final class HomeSections
         }
         add_action('rest_api_init', [self::class, 'routes']);
         add_action('template_redirect', [self::class, 'noBadgeArchive'], 1);
+        add_filter('manage_edit-product_cat_columns', [self::class, 'columns'], 20);
+        add_filter('manage_product_cat_custom_column', [self::class, 'column'], 20, 3);
+        add_action('admin_notices', static function (): void {
+            $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+            if ($screen instanceof \WP_Screen && $screen->base === 'edit-tags' && $screen->id === 'edit-product_cat') {
+                self::listNotice();
+            }
+        });
         foreach (self::TAXONOMIES as $taxonomy) {
             add_action("{$taxonomy}_add_form_fields", [self::class, 'addFields']);
             add_action("{$taxonomy}_edit_form_fields", [self::class, 'editFields']);
@@ -97,7 +107,7 @@ final class HomeSections
     }
 
     /** @return array<string,string> */
-    private static function badgeNames(): array
+    public static function badgeNames(): array
     {
         return ['new' => __('New', 'mizzey-site'), 'trending' => __('Trending', 'mizzey-site'), 'limited' => __('Limited', 'mizzey-site'), 'best-seller' => __('Best Seller', 'mizzey-site')];
     }
@@ -197,6 +207,59 @@ final class HomeSections
         }, $shown);
     }
 
+    /**
+     * The category list's "Home page" column: the place a category has among the home page's shortcuts, or that it is
+     * ticked past their number and not shown (HOME-05).
+     *
+     * @param mixed $columns
+     * @return mixed
+     */
+    public static function columns($columns)
+    {
+        return is_array($columns) ? $columns + [self::COLUMN => __('Home page', 'mizzey-site')] : $columns;
+    }
+
+    /**
+     * @param mixed $html
+     * @param mixed $column
+     * @param mixed $termId
+     * @return mixed
+     */
+    public static function column($html, $column, $termId)
+    {
+        if ($column !== self::COLUMN) {
+            return $html;
+        }
+        static $all = [];
+        $key   = wp_cache_get_last_changed('terms') . (string) apply_filters('wpml_current_language', null);
+        $ids   = $all[$key] ??= array_column(self::onHome('product_cat'), 'id');
+        $place = array_search((int) $termId, $ids, true);
+        if ($place === false) {
+            return '';
+        }
+
+        /* translators: %d: the category's place among the home page's shortcuts. */
+        return $place < TermSections::CATEGORY_TILES ? esc_html(sprintf(__('Shown, %d', 'mizzey-site'), $place + 1)) : '<strong>' . esc_html__('Ticked, not shown', 'mizzey-site') . '</strong>';
+    }
+
+    /** Above the category list, when more categories are ticked than the home page shows: which show and which do not. */
+    public static function listNotice(): void
+    {
+        $names = array_column(self::onHome('product_cat'), 'name');
+        if (count($names) <= TermSections::CATEGORY_TILES) {
+            return;
+        }
+        $shown = array_slice($names, 0, TermSections::CATEGORY_TILES);
+        $rest  = array_slice($names, TermSections::CATEGORY_TILES);
+        printf(
+            '<div class="notice notice-warning"><p>%s</p><p>%s</p></div>',
+            /* translators: 1: how many categories show, 2: their names. */
+            esc_html(sprintf(__('The home page shows %1$d categories: %2$s.', 'mizzey-site'), count($shown), implode(', ', $shown))),
+            /* translators: %s: names of categories. */
+            esc_html(sprintf(__('Ticked but not shown: %s. Change "Position on the home page" to choose which show first.', 'mizzey-site'), implode(', ', $rest))),
+        );
+    }
+
     /** The term in the store's main language, where its home settings are kept. */
     private static function original(\WP_Term $term): int
     {
@@ -208,6 +271,9 @@ final class HomeSections
 
     public static function addFields(): void
     {
+        if (! TermAccess::open('add')) {
+            return;
+        }
         echo '<div class="form-field"><label><input type="checkbox" name="mizzey_on_home" value="1"> ' . esc_html__('Show on the home page', 'mizzey-site') . '</label></div>';
         echo '<div class="form-field"><label for="mizzey_home_position">' . esc_html__('Position on the home page', 'mizzey-site') . '</label><input type="number" min="0" step="1" name="mizzey_home_position" id="mizzey_home_position" value="0"></div>';
         wp_nonce_field(self::NONCE, 'mizzey_on_home_nonce');
@@ -216,7 +282,7 @@ final class HomeSections
     /** @param mixed $term */
     public static function editFields($term): void
     {
-        if (! $term instanceof \WP_Term) {
+        if (! $term instanceof \WP_Term || ! TermAccess::open('edit')) {
             return;
         }
         $original = self::original($term);

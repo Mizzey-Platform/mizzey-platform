@@ -90,3 +90,9 @@ Historical files are never re-judged. The house rules look only at added lines, 
 Enable once per clone with `git config core.hooksPath .githooks`. It blocks pushes to `main` and non-fast-forward
 pushes. An approved direct push sets `MIZZEY_ALLOW_MAIN_PUSH=1` for that one command, and is recorded in
 `DECISIONS.md`. It is a local safeguard, not branch protection.
+
+## Adding a sentence a customer reads
+
+Write it with a translation function in the `mizzey-site` domain, add its Arabic to `mizzey-site-ar.po` and to the
+`.pot`, then run `wp i18n make-php` (LF line ends). Store words lists it by itself; a staff-only one is named in
+`WordsList::STAFF`. `test_store_words.py`, `test_slice_translations.py` and `test_storefront_strings.py` guard this.

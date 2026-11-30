@@ -12,7 +12,7 @@
  * - after a simple and a variable item are added (through WooCommerce's Store API, as the store's own buttons add),
  *   opening it shows the loading rows until the server answers, then each line with its name, its option and its
  *   price, the free-delivery line and the subtotal;
- * - a quantity change shows the i-dot loader and leaves the quantity and the subtotal as they were until the server
+ * - a quantity change shows its number at once, then the i-dot loader, and leaves the subtotal as it was until the server
  *   answers, then shows the server's; the header's count follows; a removal does the same;
  * - focus stays inside while it is open, a press on the scrim closes it, and focus returns to the cart control;
  * - its subtotal is the cart page's subtotal.
@@ -440,7 +440,7 @@ async function language( browser, lang ) {
 	if ( lang === 'en' ) {
 		const e = await emptySizes( page );
 		measured[ 'en-1440-empty' ] = e;
-		check( e.disc.join() === '96,96' && e.icon === 40 && e.title.join() === '19,25' && e.text.join() === '16,24' && e.action === 52 && ! e.foot, `board ${ where( 1440 ) } empty: a 96 disc with the 40 icon, title 19/25, text 16/24, a 52 action and no footer (${ JSON.stringify( e ) })` );
+		check( e.disc.join() === '96,96' && e.icon === 40 && e.title.join() === '20,28' && e.text.join() === '16,24' && e.action === 52 && ! e.foot, `board ${ where( 1440 ) } empty: a 96 disc with the 40 icon, title 20/28, text 16/24, a 52 action and no footer (${ JSON.stringify( e ) })` );
 		await page.screenshot( { path: path.join( plan.shots, `t113-${ lang }-1440-empty.png` ) } );
 	}
 	const foundEmpty = await axe( page );
@@ -488,10 +488,10 @@ async function language( browser, lang ) {
 	check( errors.length === 0, `${ where( 1440 ) } no script error (${ errors.join( ' | ' ) })` );
 
 	// A line with no option has no option row; the price row sits where the board draws it: 12 + the 40 of the name's two
-	// lines + 8 (60), and 22 lower (4 + 18) under an option.
+	// lines + 8 (60), and 24 lower (4 + 20, the label role of the concept's type sizes, the owner, 29 November 2026) under an option.
 	// In Arabic the name's two lines are Tajawal's line height, so the same rule is measured from them.
 	const rowAt = ( l, withOption ) => 12 + l.nameH + ( withOption ? 4 + l.optionH : 0 ) + 8;
-	check( !! simple && ! simple.optionRow && simple.rowTop === rowAt( simple, false ) && ( rtl || simple.rowTop === 60 ) && !! variable && variable.optionRow && variable.rowTop === rowAt( variable, true ) && ( rtl || variable.rowTop === 82 ), `board ${ where( 1440 ) } no option row without an option; the price row 60 from the line's top, 82 under an option (${ JSON.stringify( { simple: simple && [ simple.optionRow, simple.rowTop, simple.nameH ], variable: variable && [ variable.optionRow, variable.rowTop, variable.nameH, variable.optionH ] } ) })` );
+	check( !! simple && ! simple.optionRow && simple.rowTop === rowAt( simple, false ) && ( rtl || simple.rowTop === 60 ) && !! variable && variable.optionRow && variable.rowTop === rowAt( variable, true ) && ( rtl || variable.rowTop === 84 ), `board ${ where( 1440 ) } no option row without an option; the price row 60 from the line's top, 84 under an option (${ JSON.stringify( { simple: simple && [ simple.optionRow, simple.rowTop, simple.nameH ], variable: variable && [ variable.optionRow, variable.rowTop, variable.nameH, variable.optionH ] } ) })` );
 	// Each remove button is named for its product (the board's word, then the name), so a screen reader tells them apart.
 	check( !! simple && simple.removeName.includes( L.simple.name ) && !! variable && variable.removeName.includes( L.variation.name ), `NFR-11 ${ where( 1440 ) } each remove button is named for its product (${ JSON.stringify( [ simple && simple.removeName, variable && variable.removeName ] ) })` );
 
@@ -531,13 +531,13 @@ async function language( browser, lang ) {
 	if ( lang === 'en' ) {
 		const m = await sizes( page );
 		measured[ 'en-1440' ] = m;
-		check( m.headHeight === 64 && m.type.title[ 0 ] === 19 && m.type.title[ 1 ] === 25, `board ${ where( 1440 ) } the header is 64 high, the title 19/25 (${ m.headHeight }, ${ m.type.title })` );
+		check( m.headHeight === 64 && m.type.title[ 0 ] === 20 && m.type.title[ 1 ] === 28, `board ${ where( 1440 ) } the header is 64 high, the title 20/28 (${ m.headHeight }, ${ m.type.title })` );
 		check( m.bodyPadding[ 0 ] === 16 && m.bodyPadding[ 1 ] === 24, `board ${ where( 1440 ) } the list is padded 16 24 (${ m.bodyPadding })` );
 		check( m.linePadding === 12 && m.lineGap === 12 && m.tile.join() === '64,64,16', `board ${ where( 1440 ) } a line: 12 above and below, the 64 by 64 tile with radius 16, 12 to the text (${ m.linePadding }, ${ m.lineGap }, ${ m.tile })` );
-		check( m.type.name.join() === '13,20,500' && m.type.option.join() === '12,18' && m.type.price.join() === '16,24,700', `board ${ where( 1440 ) } name 13/20 medium, option 12/18, price 16/24 bold (${ JSON.stringify( m.type ) })` );
+		check( m.type.name.join() === '13,20,500' && m.type.option.join() === '13,20' && m.type.price.join() === '16,24,700', `board ${ where( 1440 ) } name 13/20 medium, option 13/20, price 16/24 bold (${ JSON.stringify( m.type ) })` );
 		check( m.stepper.join() === '140,52' && m.stepButton.join() === '44,44' && m.remove.join() === '44,44', `board ${ where( 1440 ) } stepper 140 by 52 with 44 buttons, remove 44 by 44 (${ m.stepper }, ${ m.stepButton }, ${ m.remove })` );
 		check( m.track === 6 && m.van[ 0 ] === 56 && m.type.message.join() === '13,20', `board ${ where( 1440 ) } delivery: 13/20 message, a 6 high track, the van 56 wide (${ m.type.message }, ${ m.track }, ${ m.van })` );
-		check( m.footPadding.join() === '16,24,24' && m.buttons[ 0 ] === 52 && m.buttons[ 1 ] === 52 && m.buttons[ 2 ] === 8 && m.type.subtotal.join() === '16,24,700', `board ${ where( 1440 ) } footer padded 16 24 24, two 52 buttons 8 apart, subtotal 16/24 bold (${ m.footPadding }, ${ m.buttons }, ${ m.type.subtotal })` );
+		check( m.footPadding.join() === '16,24,24' && m.buttons[ 0 ] === 52 && m.buttons[ 1 ] === 52 && m.buttons[ 2 ] === 8 && m.type.subtotal.join() === '20,28,700', `board ${ where( 1440 ) } footer padded 16 24 24, two 52 buttons 8 apart, subtotal 20/28 bold (${ m.footPadding }, ${ m.buttons }, ${ m.type.subtotal })` );
 	}
 	await page.waitForTimeout( 700 );
 	await page.screenshot( { path: path.join( plan.shots, `t113-${ lang }-1440.png` ) } );
@@ -557,7 +557,12 @@ async function language( browser, lang ) {
 	} );
 	const before = await read( page );
 	await page.click( `${ DIALOG } .mizzey-minicart__line:has(.mizzey-minicart__name:text-is("${ L.simple.name.replace( /"/g, '\\"' ) }")) .mizzey-minicart__more` );
-	await page.waitForTimeout( 300 );
+	// The number at once, the loader from 400 ms (C1-Motion-Playground, the quantity stepper; 30 November 2026).
+	await page.waitForTimeout( 150 );
+	const early = await read( page );
+	const earlyLine = early.lines.find( ( l ) => l.name === L.simple.name ) || {};
+	check( early.subtotal === before.subtotal && earlyLine.qty === '2' && ! earlyLine.busy, `CART-12 ${ where( 1440 ) } the number pressed shows at once and the subtotal waits (${ JSON.stringify( { qty: earlyLine.qty, busy: earlyLine.busy, subtotal: early.subtotal } ) })` );
+	await page.waitForTimeout( 500 );
 	const waiting = await read( page );
 	const waitingLine = waiting.lines.find( ( l ) => l.name === L.simple.name ) || {};
 	check( waitingLine.busy && waiting.lines.filter( ( l ) => l.busy ).length === 1 && waiting.subtotal === before.subtotal && ( await headerCount( page ) ) === before.lines.length.toString(), `CART-12 ${ where( 1440 ) } while the change is with the server the line shows the i-dot loader and the subtotal and count stay as they were (${ JSON.stringify( { busy: waitingLine.busy, subtotal: waiting.subtotal } ) })` );

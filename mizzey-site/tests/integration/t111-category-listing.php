@@ -242,6 +242,53 @@ run(
 		$check( 200 === $code && str_contains( $body, 'mizzey-listing' ) && storefront_shows( $body, "{$tag} Daily essentials from brands you know." ), 'PLP-20 the category page is the designed listing with its description (status ' . $code . ')' );
 		$check( 1 === preg_match( '/woocommerce-breadcrumb/', $body ) && 1 === preg_match( '/woocommerce-result-count/', $body ), 'PLP-21, PLP-17 the designed page keeps the breadcrumb and the result count t97 reads' );
 		$lumen_slug = $lumen ? $lumen['slug']['en'] : '';
+
+		// The bars over the price slider: counted by the database, kept until a product changes.
+		global $wpdb;
+		$bars   = new \ReflectionMethod( \MizzeySite\Storefront\Listing::class, 'bars' );
+		$listen = array();
+		$watch  = static function ( $sql ) use ( &$listen ) {
+			$listen[] = (string) $sql;
+			return $sql;
+		};
+		$drawn = static function ( array $vars, int $low = 100, int $high = 1700 ) use ( $bars, &$listen, $watch ): array {
+			$listen = array();
+			add_filter( 'query', $watch );
+			$out = $bars->invoke( null, $vars, $low, $high );
+			remove_filter( 'query', $watch );
+			return $out;
+		};
+		$by_hand = static function ( array $prices, int $low, int $high ): array {
+			$out = array_fill( 0, 24, 0 );
+			foreach ( $prices as $price ) {
+				++$out[ max( 0, min( 23, (int) floor( ( $price - $low ) / ( ( $high - $low ) / 24 ) ) ) ) ];
+			}
+			return $out;
+		};
+		$counts = static function () use ( &$listen ): int {
+			return count( array_filter( $listen, static fn ( string $sql ): bool => str_contains( $sql, 'GROUP BY bar' ) ) );
+		};
+		$vars   = array( 'post_type' => 'product', 'post_status' => 'publish', 'wc_query' => 'product_query', 'orderby' => 'price', 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'field' => 'term_id', 'terms' => array( $cat['en'] ) ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$first  = $drawn( $vars );
+		$once   = $counts();
+		$check( $by_hand( array_column( $products, 'price' ), 100, 1700 ) === $first && 1 === $once && ! preg_grep( '/SELECT min_price/', $listen ), 'PLP-08 the bars are the products at each price, counted by the database in one query (' . implode( ',', $first ) . ')' );
+		$check( $by_hand( array_column( $products, 'price' ), 50, 1650 ) === $drawn( $vars, 50, 1650 ), 'PLP-08 a price on the edge of a bar, under the first or over the last is where it was' );
+		$same = $drawn( array( 'orderby' => 'date', 'order' => 'ASC', 'posts_per_page' => 12 ) + array_reverse( $vars, true ) );
+		$kept = $counts();
+		$one_of = $drawn( array( 'brands' => $lumen_slug ) + $vars );
+		$other  = $counts();
+		$india  = wc_get_product( url_to_postid( $products[8]['url'] ) );
+		$india->set_regular_price( '130.00' );
+		$india->save();
+		$moved = $drawn( $vars );
+		$fresh = $counts();
+		$india->set_regular_price( number_format( $products[8]['price'], 2, '.', '' ) );
+		$india->save();
+		$check( $first === $same && 0 === $kept && 1 === $other && 1 === $fresh && $first[0] + 1 === $moved[0], 'PLP-08 they are kept whatever the sort, apart for other filters, and counted again once a product changes (' . wp_json_encode( array( $kept, $other, $fresh, $moved[0] ) ) . ')' );
+		$searched = array( 's' => $tag ) + $vars;
+		$drawn( $searched );
+		$drawn( $searched );
+		$check( 1 === $counts(), 'PLP-08 a search\'s bars are not kept: its words are anyone\'s' );
 		list( $code, $json ) = t111_get( add_query_arg( array( 'brands' => $lumen_slug, 'categories' => $minerals['slug']['en'], 'filter_stock_status' => 'instock', 'mizzey_count' => '1' ), $url['en'] ) );
 		$count = json_decode( $json, true );
 		$check( 200 === $code && 3 === (int) ( $count['count'] ?? -1 ), 'PLP-22 the drawer\'s count is the server\'s answer for every chosen filter together: Lumen, Minerals, in stock = 3 (' . substr( $json, 0, 200 ) . ')' );

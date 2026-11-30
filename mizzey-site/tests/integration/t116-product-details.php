@@ -83,7 +83,7 @@ function t116_browser( array $plan ): array {
 
 run(
 	new Scenario( 't116-product-details', 'AC-12 (slice 10): the product page details, specifications, reviews with photos, related and recently viewed, in both languages, at 390 and 1440' ),
-	function ( Scenario $s ): bool {
+	function ( Scenario $s ): ?bool {
 		global $sitepress;
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
@@ -218,7 +218,21 @@ run(
 		} );
 		$expire = time() + 2 * HOUR_IN_SECONDS;
 
+		// The store takes photos only where the web server keeps their folder closed (specs/025): asked now, of the server
+		// this run is served by, never from an answer left by an earlier run. Asked from here, because a server that
+		// answers one request at a time cannot answer the question while it is answering the upload. PHP's own server
+		// hands the folder out unless its router refuses it: there the photos of the written review are not proved, and
+		// the scenario says so and gives no verdict (null) instead of a pass.
+		$storage_was = get_option( ReviewPhotos::STORAGE, null );
+		$s->on_finish( static function () use ( $storage_was ): void {
+			null === $storage_was ? delete_option( ReviewPhotos::STORAGE ) : update_option( ReviewPhotos::STORAGE, $storage_was, false );
+		} );
+		delete_option( ReviewPhotos::STORAGE );
+		$closed = ReviewPhotos::storageReady();
+		$s->note( $closed ? "      the photos' folder is closed on this server: the written review's photos are proved" : "      NOT PROVED HERE: this server hands out the photos' folder, so the store refuses photos; D-23's photos of the written review need a server that refuses /wp-content/uploads/mizzey-review-photos/" );
+
 		$plan   = array(
+			'photos'  => $closed,
 			'buyer'   => array(
 				array( 'name' => AUTH_COOKIE, 'value' => wp_generate_auth_cookie( $buyer, $expire, 'auth' ) ),
 				array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $buyer, $expire, 'logged_in' ) ),
@@ -259,10 +273,10 @@ run(
 		wp_cache_flush();
 		$written = get_comments( array( 'post_id' => $bare->get_id(), 'status' => 'hold', 'user_id' => $buyer ) );
 		$mine    = $written[0] ?? null;
-		$check( 1 === count( $written ) && '4' === (string) get_comment_meta( $mine->comment_ID, 'rating', true ) && 2 === count( ReviewPhotos::photos( (int) $mine->comment_ID ) ), 'PDP-17, D-23 the review written on the page is held for approval with its rating and its two photos (' . count( $written ) . ', ' . ( $mine ? count( ReviewPhotos::photos( (int) $mine->comment_ID ) ) : 0 ) . ' photos)' );
+		$check( 1 === count( $written ) && '4' === (string) get_comment_meta( $mine->comment_ID, 'rating', true ) && ( $closed ? 2 : 0 ) === count( ReviewPhotos::photos( (int) $mine->comment_ID ) ), ( $closed ? 'PDP-17, D-23 the review written on the page is held for approval with its rating and its two photos (' : 'PDP-17 the review written on the page is held for approval with its rating, and no photo was kept (' ) . count( $written ) . ', ' . ( $mine ? count( ReviewPhotos::photos( (int) $mine->comment_ID ) ) : 0 ) . ' photos)' );
 		$check( 0 === ProductReviews::rating( $bare->get_id() )['count'], 'a held review is not counted' );
 		// Nothing else the page did wrote a review, a rating or a photo.
 		$check( '0' === (string) get_comment( $hidden )->comment_approved && 'spam' === (string) get_comment( $spam )->comment_approved, 'the held and the spam review are as they were' );
-		return $ok;
+		return $ok && ! $closed ? null : $ok;
 	}
 );

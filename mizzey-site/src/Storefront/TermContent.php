@@ -23,6 +23,11 @@ use MizzeySite\Catalogue\Collections;
  * unless the Arabic term sets its own. `GET mizzey/v1/term-content?taxonomy=&id=` reads them in the request's
  * language, for the designed listing page (PRE-03b).
  *
+ * The pictures are chosen in WordPress's media library. A value that is not a picture there, or an empty one, keeps the
+ * saved picture and says so; only Remove takes it away. A picture's alternative text is written beside it on the term of
+ * each language, so a picture both share is described in both; left empty, it is the media library's own in the request's
+ * language (TermPages::alt).
+ *
  * Register ids: SSC-04, SSC-05, SSC-06, SSC-12. See specs/060-store-content.
  */
 final class TermContent
@@ -30,6 +35,9 @@ final class TermContent
     public const BANNER      = 'mizzey_banner_id';
     public const BANNER_LINK = 'mizzey_banner_link';
     public const IMAGE       = 'thumbnail_id';
+    /** Each picture's alternative text in the term's own language, before the media library's. */
+    public const BANNER_ALT  = 'mizzey_banner_alt';
+    public const IMAGE_ALT   = 'mizzey_image_alt';
     public const TAXONOMIES  = ['product_cat', 'product_brand', Collections::TAXONOMY];
     private const NONCE      = 'mizzey_term_content';
 
@@ -42,34 +50,121 @@ final class TermContent
             add_action("edited_{$taxonomy}", [self::class, 'save']);
         }
         add_action('rest_api_init', [self::class, 'routes']);
+        add_action('admin_enqueue_scripts', [self::class, 'assets']);
+        add_action('admin_notices', [self::class, 'notices']);
     }
 
-    public static function addFields(): void
+    /** @param mixed $taxonomy */
+    public static function addFields($taxonomy = ''): void
     {
+        if (! TermAccess::open('add')) {
+            return;
+        }
         wp_nonce_field(self::NONCE, 'mizzey_term_content_nonce');
-        echo '<div class="form-field"><label for="mizzey_banner">' . esc_html__('Banner image (media library address or id)', 'mizzey-site') . '</label><input type="text" name="mizzey_banner" id="mizzey_banner" value=""></div>';
+        echo '<div class="form-field">' . self::picture('mizzey_banner', __('Banner picture', 'mizzey-site'), 0) . self::altField(self::BANNER_ALT, __('Banner picture, alternative text', 'mizzey-site'), '') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
         echo '<div class="form-field"><label for="mizzey_banner_link">' . esc_html__('Banner link (optional)', 'mizzey-site') . '</label><input type="url" name="mizzey_banner_link" id="mizzey_banner_link" value=""></div>';
+        echo '<div class="form-field">' . ($taxonomy === Collections::TAXONOMY ? self::picture('mizzey_term_image', __('Collection picture', 'mizzey-site'), 0) : '') . self::altField(self::IMAGE_ALT, self::imageAltLabel((string) $taxonomy), '') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
     }
 
     /** @param mixed $term */
     public static function editFields($term): void
     {
-        if (! $term instanceof \WP_Term) {
+        if (! $term instanceof \WP_Term || ! TermAccess::open('edit')) {
             return;
         }
-        $banner = (int) get_term_meta($term->term_id, self::BANNER, true);
         echo '<tr class="form-field"><th scope="row">' . esc_html__('Banner', 'mizzey-site') . '</th><td>';
         wp_nonce_field(self::NONCE, 'mizzey_term_content_nonce');
-        printf('<p><label for="mizzey_banner">%s</label><br><input type="text" name="mizzey_banner" id="mizzey_banner" value="%s"></p>', esc_html__('Banner image (media library address or id)', 'mizzey-site'), esc_attr($banner > 0 ? (string) $banner : ''));
-        if ($banner > 0) {
-            echo wp_get_attachment_image($banner, 'medium');
-        }
+        echo self::picture('mizzey_banner', __('Banner picture', 'mizzey-site'), (int) get_term_meta($term->term_id, self::BANNER, true)) . self::altField(self::BANNER_ALT, __('Banner picture, alternative text', 'mizzey-site'), (string) get_term_meta($term->term_id, self::BANNER_ALT, true)); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
         printf('<p><label for="mizzey_banner_link">%s</label><br><input type="url" name="mizzey_banner_link" id="mizzey_banner_link" value="%s"></p>', esc_html__('Banner link (optional)', 'mizzey-site'), esc_attr((string) get_term_meta($term->term_id, self::BANNER_LINK, true)));
         if ($term->taxonomy === Collections::TAXONOMY) {
-            $image = (int) get_term_meta($term->term_id, self::IMAGE, true);
-            printf('<p><label for="mizzey_term_image">%s</label><br><input type="text" name="mizzey_term_image" id="mizzey_term_image" value="%s"></p>', esc_html__('Collection image (media library address or id)', 'mizzey-site'), esc_attr($image > 0 ? (string) $image : ''));
+            echo self::picture('mizzey_term_image', __('Collection picture', 'mizzey-site'), (int) get_term_meta($term->term_id, self::IMAGE, true)); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
         }
-        echo '<p class="description">' . esc_html__('Set on the main language, the banner shows in both; set on the Arabic term, the Arabic page shows its own.', 'mizzey-site') . '</p></td></tr>';
+        echo self::altField(self::IMAGE_ALT, self::imageAltLabel($term->taxonomy), (string) get_term_meta($term->term_id, self::IMAGE_ALT, true)); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
+        echo '<p class="description">' . esc_html__('A picture set on the English term shows in both languages; a picture set on the Arabic term shows on the Arabic page only. Write each alternative text in the language of this term: it is what a person who cannot see the picture is told. Left empty, the one in the media library is used.', 'mizzey-site') . '</p></td></tr>';
+    }
+
+    private static function imageAltLabel(string $taxonomy): string
+    {
+        return match ($taxonomy) {
+            Collections::TAXONOMY => __('Collection picture, alternative text', 'mizzey-site'),
+            'product_brand'       => __('Logo, alternative text', 'mizzey-site'),
+            default               => __('Category picture, alternative text', 'mizzey-site'),
+        };
+    }
+
+    /** A picture's alternative text, in the language of the term. */
+    private static function altField(string $field, string $label, string $value): string
+    {
+        return sprintf('<p><label for="%1$s">%2$s</label><br><input type="text" name="%1$s" id="%1$s" value="%3$s"></p>', esc_attr($field), esc_html($label), esc_attr($value));
+    }
+
+    /** One picture field: the media library's button, the preview, Remove; without JavaScript, a text field. */
+    private static function picture(string $field, string $label, int $id): string
+    {
+        $image = $id > 0 ? wp_get_attachment_image($id, 'medium', false, ['style' => 'max-width:240px;height:auto', 'alt' => '']) : '';
+        $set   = $id > 0 ? (string) $id : '';
+
+        return sprintf(
+            '<div class="mizzey-picture" role="group" aria-label="%1$s" data-title="%1$s"><p><strong>%2$s</strong></p>'
+            . '<div class="mizzey-picture__preview">%3$s</div>'
+            . '<p class="hide-if-no-js"><button type="button" class="button mizzey-picture__choose" data-choose="%4$s" data-replace="%5$s">%6$s</button>'
+            . '<button type="button" class="button-link button-link-delete mizzey-picture__remove"%7$s>%8$s</button></p>'
+            . '<p class="hide-if-js"><label for="%9$s">%10$s</label><input type="text" class="mizzey-picture__value" name="%9$s" id="%9$s" value="%11$s"></p>'
+            . '<p class="hide-if-js"><label><input type="checkbox" class="mizzey-picture__gone" name="%9$s_remove" value="1"> %8$s</label></p></div>',
+            esc_attr($label),
+            esc_html($label),
+            $image,
+            esc_attr__('Choose a picture', 'mizzey-site'),
+            esc_attr__('Replace the picture', 'mizzey-site'),
+            $id > 0 ? esc_html__('Replace the picture', 'mizzey-site') : esc_html__('Choose a picture', 'mizzey-site'),
+            $id > 0 ? '' : ' hidden',
+            esc_html__('Remove the picture', 'mizzey-site'),
+            esc_attr($field),
+            esc_html__('Address or id of the picture in the media library', 'mizzey-site'),
+            esc_attr($set),
+        );
+    }
+
+    /** The media library and the picture fields' script, on the screens that have them. */
+    public static function assets(): void
+    {
+        $screen = get_current_screen();
+        if (! $screen instanceof \WP_Screen || ! in_array($screen->base, ['edit-tags', 'term'], true) || ! in_array($screen->taxonomy, self::TAXONOMIES, true) || ! current_user_can(TermAccess::CAP)) {
+            return;
+        }
+        wp_enqueue_media();
+        $file = dirname(__DIR__, 2) . '/assets/admin-term-picture.js';
+        wp_enqueue_script('mizzey-term-picture', plugins_url('assets/admin-term-picture.js', dirname(__DIR__, 2) . '/mizzey-site.php'), ['jquery', 'media-editor'], is_file($file) ? (string) filemtime($file) : false, true);
+    }
+
+    /** What the last save kept and why, once, to the person who saved. */
+    public static function notices(): void
+    {
+        foreach (self::takeNotices() as $line) {
+            printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html($line));
+        }
+    }
+
+    /** @param list<string> $lines What a save of the term's form has to say, beside what it already has. */
+    public static function say(array $lines): void
+    {
+        if ($lines !== []) {
+            $key = 'mizzey_term_notice_' . get_current_user_id();
+            set_transient($key, array_values(array_unique([...(array) (get_transient($key) ?: []), ...$lines])), HOUR_IN_SECONDS);
+        }
+    }
+
+    /** @return list<string> What the last save kept, no longer waiting to be said. */
+    public static function takeNotices(): array
+    {
+        $key   = 'mizzey_term_notice_' . get_current_user_id();
+        $lines = get_transient($key);
+        if (! is_array($lines) || $lines === []) {
+            return [];
+        }
+        delete_transient($key);
+
+        return array_values(array_map('strval', $lines));
     }
 
     /** An attachment from an id or a media library address; 0 when it is neither. */
@@ -87,16 +182,47 @@ final class TermContent
     public static function save(int $termId): void
     {
         $nonce = isset($_POST['mizzey_term_content_nonce']) ? sanitize_text_field(wp_unslash($_POST['mizzey_term_content_nonce'])) : '';
-        if ($nonce === '' || wp_verify_nonce($nonce, self::NONCE) === false || ! current_user_can('manage_product_terms')) {
+        if ($nonce === '' || wp_verify_nonce($nonce, self::NONCE) === false || ! current_user_can(TermAccess::CAP)) {
+            return;
+        }
+        // Another term saved along the way (its translation, by WPML) is not the one the form is about.
+        if (isset($_POST['tag_ID']) && (int) $_POST['tag_ID'] !== $termId) {
             return;
         }
         $fields = [self::BANNER => 'mizzey_banner', self::IMAGE => 'mizzey_term_image'];
+        $kept   = [];
         foreach ($fields as $meta => $field) {
             if (! isset($_POST[$field])) {
                 continue;
             }
-            $id = self::attachment(sanitize_text_field(wp_unslash($_POST[$field])));
-            $id > 0 ? update_term_meta($termId, $meta, $id) : delete_term_meta($termId, $meta);
+            $value = trim(sanitize_text_field(wp_unslash($_POST[$field])));
+            $has   = (int) get_term_meta($termId, $meta, true) > 0;
+            if ($value === '' && ! empty($_POST[$field . '_remove'])) {
+                delete_term_meta($termId, $meta);
+                continue;
+            }
+            $id = self::attachment($value);
+            if ($id > 0) {
+                update_term_meta($termId, $meta, $id);
+                continue;
+            }
+            $name = $meta === self::BANNER ? __('Banner picture', 'mizzey-site') : __('Collection picture', 'mizzey-site');
+            if ($value !== '') {
+                /* translators: 1: which picture, 2: what was typed. */
+                $kept[] = $has ? sprintf(__('%1$s: "%2$s" is not a picture in the media library, so the saved picture is kept.', 'mizzey-site'), $name, $value)
+                    /* translators: 1: which picture, 2: what was typed. */
+                    : sprintf(__('%1$s: "%2$s" is not a picture in the media library, so no picture was set.', 'mizzey-site'), $name, $value);
+            } elseif ($has) {
+                /* translators: %s: which picture. */
+                $kept[] = sprintf(__('%s: the field was empty, so the saved picture is kept. Use Remove the picture to take it away.', 'mizzey-site'), $name);
+            }
+        }
+        self::say($kept);
+        foreach ([self::BANNER_ALT, self::IMAGE_ALT] as $meta) {
+            if (isset($_POST[$meta])) {
+                $text = sanitize_text_field(wp_unslash($_POST[$meta]));
+                $text !== '' ? update_term_meta($termId, $meta, $text) : delete_term_meta($termId, $meta);
+            }
         }
         if (isset($_POST['mizzey_banner_link'])) {
             $link = esc_url_raw(trim(wp_unslash((string) $_POST['mizzey_banner_link']))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
@@ -136,7 +262,7 @@ final class TermContent
             'banner'      => $banner > 0 ? [
                 'id'   => $banner,
                 'url'  => (string) wp_get_attachment_image_url($banner, 'full'),
-                'alt'  => (string) get_post_meta($banner, '_wp_attachment_image_alt', true),
+                'alt'  => TermPages::alt($banner, '', $term, self::BANNER_ALT),
                 'link' => self::meta($term, self::BANNER_LINK),
             ] : null,
         ];

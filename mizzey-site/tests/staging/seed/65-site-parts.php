@@ -31,6 +31,7 @@
 defined( 'ABSPATH' ) || exit;
 defined( 'MIZZEY_STAGING' ) && MIZZEY_STAGING || WP_CLI::error( 'staging only' );
 
+use MizzeySite\Storefront\BrandsIndex;
 use MizzeySite\Storefront\ContactLinks;
 use MizzeySite\Storefront\HeaderMenu;
 use MizzeySite\Storefront\HomeSections;
@@ -63,8 +64,8 @@ $policy = static function ( string $key, string $lang ): string {
 };
 
 /**
- * A navigation-link block. $item: [label, url] or [label, url, term id] for a category, or [label, url, 0, 'offer'],
- * or [label, url, 0, '', description] for a link with a tag under it.
+ * A navigation-link block. $item: [label, url] or [label, url, term id] for a category, or [label, url, 0, 'offer',
+ * words of its row in the phone menu], or [label, url, 0, '', description] for a link with a tag under it.
  */
 $link = static function ( array $item ): string {
 	$attrs = array( 'label' => $item[0], 'url' => $item[1], 'kind' => 'custom', 'isTopLevelLink' => true );
@@ -169,8 +170,8 @@ $cat_links = static function ( string $lang, int $limit = 0 ) use ( $cats, $cate
 $header = $nav(
 	HeaderMenu::SLUG,
 	array(
-		'en' => array( 'Mizzey header', array_merge( $cat_links( 'en', 6 ), array( array( 'Offers', $shop, 0, 'offer' ), array( 'Brands', '#' ) ) ) ),
-		'ar' => array( 'قائمة ميزي', array_merge( $cat_links( 'ar', 6 ), array( array( 'العروض', $shop, 0, 'offer' ), array( 'الماركات', '#' ) ) ) ),
+		'en' => array( 'Mizzey header', array_merge( $cat_links( 'en', 6 ), array( array( 'Offers', add_query_arg( 'on_sale', '1', $shop ), 0, 'offer', 'Deals of the week' ), array( 'Brands', BrandsIndex::address( 'en' ) ) ) ) ),
+		'ar' => array( 'قائمة ميزي', array_merge( $cat_links( 'ar', 6 ), array( array( 'العروض', add_query_arg( 'on_sale', '1', (string) apply_filters( 'wpml_permalink', $shop, 'ar', true ) ), 0, 'offer', 'عروض الأسبوع' ), array( 'الماركات', BrandsIndex::address( 'ar' ) ) ) ) ),
 	)
 );
 

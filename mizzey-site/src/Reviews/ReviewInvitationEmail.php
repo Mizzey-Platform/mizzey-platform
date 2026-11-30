@@ -20,6 +20,8 @@ defined('ABSPATH') || exit;
  */
 final class ReviewInvitationEmail extends \WC_Email
 {
+    use \MizzeySite\Emails\LanguageWords;
+
     public const ID = 'mizzey_review_invitation';
 
     public function __construct()
@@ -48,9 +50,9 @@ final class ReviewInvitationEmail extends \WC_Email
      */
     public function get_subject()
     {
-        // A subject staff set goes through WooCommerce's own path, where WooCommerce Multilingual translates it.
-        if (trim((string) ($this->settings['subject'] ?? '')) !== '') {
-            return parent::get_subject();
+        $own = $this->ownWords('subject');
+        if ($own !== null) {
+            return $own;
         }
 
         return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string($this->get_default_subject()), $this->object, $this);
@@ -58,8 +60,9 @@ final class ReviewInvitationEmail extends \WC_Email
 
     public function get_heading()
     {
-        if (trim((string) ($this->settings['heading'] ?? '')) !== '') {
-            return parent::get_heading();
+        $own = $this->ownWords('heading');
+        if ($own !== null) {
+            return $own;
         }
 
         return apply_filters('woocommerce_email_heading_' . $this->id, $this->format_string($this->get_default_heading()), $this->object, $this);

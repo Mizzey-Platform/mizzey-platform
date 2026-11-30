@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Catalogue;
 
 use Automattic\WooCommerce\StoreApi\Schemas\V1\ProductSchema;
+use MizzeySite\Seo\SeoFields;
 
 defined('ABSPATH') || exit;
 
@@ -47,6 +48,7 @@ final class ProductFields
     {
         add_action('woocommerce_product_options_general_product_data', [self::class, 'fields']);
         add_action('woocommerce_admin_process_product_object', [self::class, 'save']);
+        add_action('admin_action_editpost', [self::class, 'preview']);
         add_filter('gettext_woocommerce', [self::class, 'relabel'], 10, 2);
         add_filter('woocommerce_related_products', [self::class, 'noAutomaticRelated'], 10, 1);
         add_filter('pre_get_document_title', [self::class, 'title'], 20);
@@ -113,14 +115,50 @@ final class ProductFields
         }
         $text = static fn (string $key, int $max): string => isset($_POST[$key]) ? mb_substr(sanitize_text_field(wp_unslash((string) $_POST[$key])), 0, $max) : '';
         $url  = static fn (string $key): string => isset($_POST[$key]) ? self::webAddress(wp_unslash((string) $_POST[$key])) : '';
-        $product->update_meta_data(self::VIDEO, $url('mizzey_video'));
+        $refused = self::refusedVideo(isset($_POST['mizzey_video']) ? wp_unslash((string) $_POST['mizzey_video']) : ''); // phpcs:ignore WordPress.Security -- cleaned there.
+        if ($refused === '') {
+            $product->update_meta_data(self::VIDEO, $url('mizzey_video'));
+        } else {
+            \WC_Admin_Meta_Boxes::add_error($refused);
+        }
         $product->update_meta_data(self::SEO_TITLE, $text('mizzey_seo_title', 120));
         $product->update_meta_data(self::SEO_DESC, isset($_POST['mizzey_seo_description']) ? mb_substr(sanitize_textarea_field(wp_unslash((string) $_POST['mizzey_seo_description'])), 0, 320) : '');
-        $product->update_meta_data(self::CANONICAL, $url('mizzey_seo_canonical'));
+        $refused = SeoFields::refusedCanonical(isset($_POST['mizzey_seo_canonical']) ? wp_unslash((string) $_POST['mizzey_seo_canonical']) : ''); // phpcs:ignore WordPress.Security -- checked by WooCommerce before this; cleaned there.
+        if ($refused === '') {
+            $product->update_meta_data(self::CANONICAL, $url('mizzey_seo_canonical'));
+        } else {
+            \WC_Admin_Meta_Boxes::add_error($refused);
+        }
         $robots = $text('mizzey_seo_robots', 20);
         $product->update_meta_data(self::ROBOTS, in_array($robots, self::ROBOT_CHOICES, true) ? $robots : '');
         $badges = isset($_POST['mizzey_badges']) && is_array($_POST['mizzey_badges']) ? array_map('sanitize_key', wp_unslash($_POST['mizzey_badges'])) : [];
         $product->update_meta_data(self::BADGES, array_values(array_intersect(self::BADGE_ORDER, $badges)));
+    }
+
+    /** What the product's screen says about a video address that is none; '' when there is nothing to say. */
+    private static function refusedVideo(string $typed): string
+    {
+        $typed = trim($typed);
+        if ($typed === '' || self::webAddress($typed) !== '') {
+            return '';
+        }
+
+        /* translators: %s: what was typed. */
+        return sprintf(__('Video address: "%s" is not a web address, so nothing is changed. Write a whole address, with https://.', 'mizzey-site'), sanitize_text_field($typed));
+    }
+
+    /** The product's own Preview says it too, in place of a preview without what was typed. */
+    public static function preview(): void
+    {
+        $id = isset($_POST['post_ID']) ? absint($_POST['post_ID']) : 0;
+        if (! isset($_POST['mizzey_video'], $_POST['wp-preview']) || ! is_string($_POST['mizzey_video']) || $_POST['wp-preview'] !== 'dopreview' || ! current_user_can('edit_post', $id)) {
+            return;
+        }
+        check_admin_referer('update-post_' . $id);
+        $refused = self::refusedVideo(wp_unslash($_POST['mizzey_video'])); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- cleaned there.
+        if ($refused !== '') {
+            \MizzeySite\Storefront\Preview::refuse([$refused]);
+        }
     }
 
     /** A full http or https address with a host, or nothing. */

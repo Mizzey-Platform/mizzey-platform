@@ -153,13 +153,20 @@ $block = static fn ( string $name, array $attrs ): array => array( 'blockName' =
 $slides = static function ( array $words ) use ( $art ): array {
 	$images = array( 'hero-1-ribbon', 'hero-2-ribbon-indigo', 'hero-3-arches', 'hero-4-vitamins', 'hero-5-shelf', 'hero-6-boxes' );
 	$tones  = array( 'light', 'dark', 'light', 'dark', 'dark', 'dark' );
+	// How far down each picture the part that stays in view sits (C1-Home-Desktop).
+	$focus  = array( 0.55, 0.33, 0.6, 0.5, 0.33, 0.42 );
 	$out    = array();
 	foreach ( $words as $i => list( $title, $line, $cta, $url ) ) {
-		$out[] = array( 'imageId' => $art( $images[ $i ] ), 'imageAlt' => '', 'tone' => $tones[ $i ], 'title' => $title, 'line' => $line, 'ctaLabel' => $cta, 'ctaUrl' => $url );
+		$out[] = array( 'imageId' => $art( $images[ $i ] ), 'imageAlt' => '', 'tone' => $tones[ $i ], 'title' => $title, 'line' => $line, 'ctaLabel' => $cta, 'ctaUrl' => $url, 'focus' => array( 'x' => 0.5, 'y' => $focus[ $i ] ) );
 	}
 	return $out;
 };
-$shop = (string) wc_get_page_permalink( 'shop' );
+$shop   = (string) wc_get_page_permalink( 'shop' );
+$shops  = array( 'en' => $shop, 'ar' => (string) apply_filters( 'wpml_permalink', $shop, 'ar', true ) );
+$newest = array_map( static fn ( string $url ): string => add_query_arg( 'orderby', 'date', $url ), $shops );
+// The shop page itself, as an earlier run wrote it on this copy: without the host, which a copy of the database changes.
+$path     = static fn ( string $url ): string => untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) ) . ( wp_parse_url( $url, PHP_URL_QUERY ) ? '?' . wp_parse_url( $url, PHP_URL_QUERY ) : '' );
+$the_shop = static fn ( $url ): bool => is_string( $url ) && in_array( $path( $url ), array_map( $path, $shops ), true );
 
 // ---- The policy pages the trust strip, the strip and the footer lead to (owner, 26 November 2026) -------------------
 // The store's own pages at the inventory's routes (/authenticity-guarantee/, /shipping-policy/, /returns-and-refunds/,
@@ -248,18 +255,18 @@ if ( is_readable( rtrim( $sample_dir, '/' ) . '/catalog.json' ) ) {
 }
 $sample_word = static fn ( string $lang, string $key, string $fallback ): string => is_string( $sample_words[ $lang ][ $key ] ?? null ) && '' !== $sample_words[ $lang ][ $key ] ? (string) $sample_words[ $lang ][ $key ] : $fallback;
 
-$page = static function ( string $lang, array $w ) use ( $block, $slides, $art, $logo_indigo, $shop ): string {
+$page = static function ( string $lang, array $w ) use ( $block, $slides, $art, $logo_indigo, $newest ): string {
 	return serialize_blocks(
 		array(
 			$block( 'hero', array( 'variant' => 'slider', 'label' => $w['offers'], 'showLogo' => true, 'darkLogo' => $logo_indigo, 'slides' => $slides( $w['slides'] ) ) ),
 			$block( 'trust-signals', array( 'label' => $w['why'], 'items' => $w['trust'] ) ),
 			$block( 'category-shortcuts', array( 'heading' => $w['categories'], 'allLabel' => $w['all_categories'] ) ),
-			$block( 'products', array( 'heading' => $w['trending'], 'source' => 'badge', 'badge' => 'trending', 'link' => $shop ) ),
+			$block( 'products', array( 'heading' => $w['trending'], 'source' => 'badge', 'badge' => 'trending' ) ),
 			$block( 'featured-collections', array( 'heading' => $w['collections'] ) ),
-			$block( 'products', array( 'heading' => $w['new'], 'source' => 'badge', 'badge' => 'new', 'link' => $shop ) ),
-			$block( 'deals', array( 'heading' => $w['deals'], 'line' => $w['deals_line'], 'source' => 'badge', 'badge' => 'best-seller', 'link' => $shop ) ),
-			$block( 'offer-banner', array( 'imageId' => $art( 'offer-cream' ), 'tag' => $w['offer'][0], 'heading' => $w['offer'][1], 'text' => $w['offer'][2], 'ctaLabel' => $w['offer'][3], 'ctaUrl' => $shop ) ),
-			$block( 'brand-highlights', array( 'heading' => $w['brands'], 'allLabel' => $w['all_brands'], 'allUrl' => '#' ) ),
+			$block( 'products', array( 'heading' => $w['new'], 'source' => 'badge', 'badge' => 'new' ) ),
+			$block( 'deals', array( 'heading' => $w['deals'], 'line' => $w['deals_line'], 'source' => 'badge', 'badge' => 'best-seller' ) ),
+			$block( 'offer-banner', array( 'imageId' => $art( 'offer-cream' ), 'focus' => array( 'x' => 0.5, 'y' => 0.42 ), 'tag' => $w['offer'][0], 'heading' => $w['offer'][1], 'text' => $w['offer'][2], 'ctaLabel' => $w['offer'][3], 'ctaUrl' => $newest[ $lang ] ) ),
+			$block( 'brand-highlights', array( 'heading' => $w['brands'], 'allLabel' => $w['all_brands'], 'allUrl' => '' ) ),
 			$block( 'signup', array( 'heading' => $w['signup'][0], 'text' => $w['signup'][1], 'ctaLabel' => $w['signup'][2] ) ),
 		)
 	);
@@ -267,8 +274,8 @@ $page = static function ( string $lang, array $w ) use ( $block, $slides, $art, 
 $en_words = array(
 	'offers'         => 'Offers',
 	'slides'         => array(
-		array( 'The real thing,<br>delivered', 'Authentic products, guaranteed', 'Authenticity guarantee', $shop ),
-		array( 'Originals,<br>well chosen', 'Beauty, health, sport and vitamins from brands you know', 'Shop new arrivals', $shop ),
+		array( 'The real thing,<br>delivered', 'Authentic products, guaranteed', 'Authenticity guarantee', $policy['authenticity']['en'] ),
+		array( 'Originals,<br>well chosen', 'Beauty, health, sport and vitamins from brands you know', 'Shop new arrivals', $newest['en'] ),
 		array( 'New in<br>Beauty', 'Cushions, balms and oils from the brands you ask for', 'Shop Beauty', $shop ),
 		array( 'Vitamins week', 'Up to <strong>25%</strong> off selected supplements', 'Shop vitamins', $shop ),
 		array( 'Your wellness<br>shelf', 'Picked for quality, checked for authenticity', 'Explore', $shop ),
@@ -295,12 +302,12 @@ $en_words = array(
 $ar_words = array(
 	'offers'         => 'العروض',
 	'slides'         => array(
-		array( 'الأصلي،<br>حتى باب بيتك', 'منتجات أصلية بضمان ميزي', 'ضمان الأصالة', $shop ),
-		array( 'منتجات أصلية،<br>مختارة بعناية', 'جمال وصحة ورياضة وفيتامينات من ماركات تعرفها', 'تسوّق أحدث المنتجات', $shop ),
-		array( 'جديد<br>في الجمال', 'كوشن وبلسم وزيوت من الماركات التي تطلبها', 'تسوّق الجمال', $shop ),
-		array( 'أسبوع الفيتامينات', 'خصم حتى <strong>25%</strong> على مكملات مختارة', 'تسوّق الفيتامينات', $shop ),
-		array( 'عافيتك<br>على رفّ واحد', 'مختارة للجودة ومضمونة الأصالة', 'اكتشف', $shop ),
-		array( 'توصيل مجاني<br>فوق 1,000 ج.م', 'لكل أنحاء مصر', 'ابدأ التسوّق', $shop ),
+		array( 'الأصلي،<br>حتى باب بيتك', 'منتجات أصلية بضمان ميزي', 'ضمان الأصالة', $policy['authenticity']['ar'] ),
+		array( 'منتجات أصلية،<br>مختارة بعناية', 'جمال وصحة ورياضة وفيتامينات من ماركات تعرفها', 'تسوّق أحدث المنتجات', $newest['ar'] ),
+		array( 'جديد<br>في الجمال', 'كوشن وبلسم وزيوت من الماركات التي تطلبها', 'تسوّق الجمال', $shops['ar'] ),
+		array( 'أسبوع الفيتامينات', 'خصم حتى <strong>25%</strong> على مكملات مختارة', 'تسوّق الفيتامينات', $shops['ar'] ),
+		array( 'عافيتك<br>على رفّ واحد', 'مختارة للجودة ومضمونة الأصالة', 'اكتشف', $shops['ar'] ),
+		array( 'توصيل مجاني<br>فوق 1,000 ج.م', 'لكل أنحاء مصر', 'ابدأ التسوّق', $shops['ar'] ),
 	),
 	'why'            => 'لماذا ميزي',
 	'trust'          => array(
@@ -340,13 +347,46 @@ if ( ! $ar ) {
 	$sitepress->set_element_language_details( $ar, 'post_page', $trid, 'ar', 'en' );
 	update_post_meta( $ar, '_mizzey_seed_home', 'ar' );
 }
-// The home pages an earlier run made: trust-strip links that still lead nowhere now lead to the policy pages.
-$by_icon = static fn ( string $lang ): array => array( 'shield' => $policy['authenticity'][ $lang ], 'van' => $policy['shipping'][ $lang ], 'returns' => $policy['returns'][ $lang ] );
+// The home pages an earlier run made (staging's predates 26 November), brought to what this run writes, and only where
+// they still hold what an earlier run wrote: trust-strip links that lead nowhere now lead to the policy pages; the
+// brand row gets its "All brands" link (earlier runs wrote none); the offer line written before the sample catalogue's
+// words were read takes them; a section's link and a button an earlier run pointed at the bare shop lead where they say (the
+// categories' own buttons are step 70's, which makes the categories). A word staff changed is never touched.
+$by_icon    = static fn ( string $lang ): array => array( 'shield' => $policy['authenticity'][ $lang ], 'van' => $policy['shipping'][ $lang ], 'returns' => $policy['returns'][ $lang ] );
+$words      = array( 'en' => $en_words, 'ar' => $ar_words );
+$old_offer  = array( 'en' => 'This month’s arrivals, all original stock.', 'ar' => 'أحدث ما وصل هذا الشهر، كلها منتجات أصلية.' );
 foreach ( array( 'en' => $en, 'ar' => $ar ) as $lang => $id ) {
 	$blocks  = parse_blocks( (string) get_post_field( 'post_content', $id, 'raw' ) );
 	$changed = false;
 	foreach ( $blocks as &$b ) {
-		if ( 'mizzey/trust-signals' !== ( $b['blockName'] ?? '' ) ) {
+		$name = (string) ( $b['blockName'] ?? '' );
+		if ( 'mizzey/brand-highlights' === $name && '' === trim( (string) ( $b['attrs']['allLabel'] ?? '' ) ) ) {
+			$b['attrs']['allLabel'] = $words[ $lang ]['all_brands'];
+			$changed                = true;
+		}
+		if ( 'mizzey/offer-banner' === $name && $old_offer[ $lang ] === (string) ( $b['attrs']['text'] ?? '' ) && $words[ $lang ]['offer'][2] !== $old_offer[ $lang ] ) {
+			$b['attrs']['text'] = $words[ $lang ]['offer'][2];
+			$changed            = true;
+		}
+		if ( in_array( $name, array( 'mizzey/products', 'mizzey/deals' ), true ) && $the_shop( $b['attrs']['link'] ?? null ) ) {
+			unset( $b['attrs']['link'] );
+			$changed = true;
+		}
+		if ( 'mizzey/offer-banner' === $name && $the_shop( $b['attrs']['ctaUrl'] ?? null ) ) {
+			$b['attrs']['ctaUrl'] = $newest[ $lang ];
+			$changed              = true;
+		}
+		if ( 'mizzey/hero' === $name ) {
+			foreach ( (array) ( $b['attrs']['slides'] ?? array() ) as $i => $slide ) {
+				$now = (string) ( $words[ $lang ]['slides'][ $i ][3] ?? '' );
+				// Only a button whose words are still the sample's own.
+				if ( '' !== $now && $the_shop( $slide['ctaUrl'] ?? null ) && $now !== (string) $slide['ctaUrl'] && ( $slide['ctaLabel'] ?? '' ) === $words[ $lang ]['slides'][ $i ][2] ) {
+					$b['attrs']['slides'][ $i ]['ctaUrl'] = $now;
+					$changed                              = true;
+				}
+			}
+		}
+		if ( 'mizzey/trust-signals' !== $name ) {
 			continue;
 		}
 		foreach ( (array) ( $b['attrs']['items'] ?? array() ) as $i => $row ) {

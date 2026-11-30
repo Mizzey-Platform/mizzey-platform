@@ -4,7 +4,8 @@
    by itself.
 
    Rail: on a phone the cards are 156 wide, 12 apart, and run past the page margin to the screen's edge, snapping to
-   the margin; from 1024 wide six cards fill the 1272 grid, 24 apart, and the arrows sit beside "View all".
+   the margin; from 1024 wide six cards fill the 1272 grid, 24 apart, and the arrows sit beside "View all"; a narrower
+   window shows as many as keep 160 (a price and the "+" side by side) and slides to the rest.
    Grid: two in a row on a phone (12 apart), three on a tablet, four from 1024 wide (24 apart). */
 
 .mizzey-products {
@@ -84,9 +85,24 @@
 	cursor: default;
 }
 
+/* On the Indigo panel: the White disc with its Indigo icon (the concept's button on Indigo), no ring of its own; at an
+   end of the row, White at 16% with a pale icon. */
+.mizzey-on-brand .mizzey-products__arrow {
+	box-shadow: none;
+}
+
+.mizzey-on-brand .mizzey-products__arrow:disabled {
+	background-color: var(--mizzey-color-neutral-on-brand-hairline);
+	color: var(--mizzey-color-indigo-200);
+}
+
 .mizzey-products__arrow:focus-visible {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-on-brand .mizzey-products__arrow:focus-visible {
+	outline-color: var(--mizzey-color-role-focus-inverse);
 }
 
 /* The arrows point the way the rail reads. */
@@ -113,7 +129,10 @@
 	display: flex;
 	gap: var(--mizzey-layout-gutter-phone);
 	margin-inline: calc(var(--mizzey-layout-margin-phone) * -1);
-	padding-block: var(--mizzey-space-1) var(--mizzey-space-2);
+	/* 8 over and under the cards, 4 of them taken back above: the room of a card's line, its shadow at rest and on hover,
+	   and the focus ring, which the sideways scroll would cut (the owner, 28 November 2026). */
+	margin-block-start: calc(var(--mizzey-space-1) * -1);
+	padding-block: var(--mizzey-space-2);
 	padding-inline: var(--mizzey-layout-margin-phone);
 	overflow-x: auto;
 	overscroll-behavior-inline: contain;
@@ -172,17 +191,23 @@
 		gap: var(--mizzey-layout-gutter-desktop);
 	}
 
-	/* Six to the grid; the list keeps the grid's width, the shadows room above and below. */
+	/* Six to the grid; the cards keep the grid's width, and the list has room on every side for their edge and shadow,
+	   so the first and the last card are never cut, in either direction (the owner, 28 November 2026). */
 	.mizzey-products--rail .mizzey-products__list {
 		gap: var(--mizzey-layout-gutter-desktop);
-		margin-inline: auto;
-		padding-inline: 0;
-		scroll-padding-inline: 0;
+		max-inline-size: none;
+		margin-inline: max(var(--mizzey-space-2) * -1, (100% - var(--mizzey-layout-content-width)) / 2 - var(--mizzey-space-2));
+		padding-inline: var(--mizzey-space-2);
+		scroll-padding-inline: var(--mizzey-space-2);
 		scroll-behavior: smooth;
 	}
 
 	.mizzey-products--rail .mizzey-products__item {
-		flex-basis: calc((100% - 5 * var(--mizzey-layout-gutter-desktop)) / 6);
+		flex-basis: max((100% - 5 * var(--mizzey-layout-gutter-desktop)) / 6, var(--mizzey-control-card-rail-desktop));
+	}
+
+	.mizzey-products--rail.mizzey-products--fit-4 .mizzey-products__item {
+		flex-basis: calc((100% - 3 * var(--mizzey-layout-gutter-desktop)) / 4);
 	}
 }
 

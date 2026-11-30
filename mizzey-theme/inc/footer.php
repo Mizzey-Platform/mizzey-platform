@@ -68,8 +68,7 @@ function register(): void
         ],
         'supports'             => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'editor_script'        => EDITOR_SCRIPT,
-        'style_handles'        => ['mizzey-site-footer'],
-        'editor_style_handles' => ['mizzey-site-footer'],
+        'style_handles'        => \MizzeySite\Theme\Canvas\store_styles('mizzey-site-footer'),
         'render_callback'      => __NAMESPACE__ . '\\render',
     ]);
 }

@@ -78,21 +78,12 @@ a.mizzey-term__media:focus-visible {
 }
 
 /* A text that runs over two lines at this width: clamped by assets/js/term-pages.js, which then shows "Read more".
-   Without the script the text stays whole. The text takes the focus when it opens, with no ring after a press. */
+   Without the script the text stays whole. The text takes the focus when it opens, so it is read out, with no ring (base.css). */
 .mizzey-term__text.is-clamped {
 	display: -webkit-box;
 	overflow: hidden;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
-}
-
-.mizzey-term__text:focus {
-	outline: none;
-}
-
-.mizzey-term__text:focus-visible {
-	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
-	outline-offset: var(--mizzey-focus-offset);
 }
 
 .mizzey-term__more {
@@ -160,8 +151,6 @@ a.mizzey-term__media:focus-visible {
 .mizzey-term__initials {
 	color: var(--mizzey-color-role-primary);
 	font: var(--mizzey-type-h1);
-	font-size: calc(var(--mizzey-type-h1-font-size) * 25 / 28);
-	line-height: calc(var(--mizzey-type-h1-line-height) * 29 / 34);
 	letter-spacing: var(--mizzey-type-h1-letter-spacing);
 	white-space: nowrap;
 }
@@ -169,6 +158,80 @@ a.mizzey-term__media:focus-visible {
 .mizzey-term--brand .mizzey-term__text {
 	font: var(--mizzey-type-label);
 	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/* With the brand's Banner picture (the owner's choice of 30 November 2026, "inside"): the card keeps its height, and the
+   picture fills its end, 56 in 100, fading in from the words' side, so the logo and the name always stand on the plain
+   part. The picture is never mirrored. */
+.mizzey-term--brand.has-picture {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	background-color: var(--mizzey-color-glow-lower);
+}
+
+.mizzey-term__picture {
+	position: absolute;
+	z-index: -1;
+	inset-block: 0;
+	inset-inline-end: 0;
+	inline-size: 56%;
+}
+
+a.mizzey-term__picture {
+	z-index: auto;
+	scale: none;
+	border-start-end-radius: var(--mizzey-radius-tile);
+	border-end-end-radius: var(--mizzey-radius-tile);
+}
+
+.mizzey-term--brand .mizzey-term__picture img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	max-inline-size: none;
+	object-fit: cover;
+	object-position: 100% 50%;
+	-webkit-mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%);
+	mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%);
+}
+
+a.mizzey-term__picture:is(:active, .is-pressed) img {
+	opacity: 0.85;
+}
+
+a.mizzey-term__picture:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: calc(var(--mizzey-space-2) * -1);
+}
+
+.has-picture > .mizzey-term__words {
+	position: relative;
+	max-inline-size: 55%;
+}
+
+.has-picture > .mizzey-term__logo {
+	position: relative;
+}
+
+/* A long name or a text on a phone takes the card's whole width: the picture stays beside the logo and fades out over the
+   words. */
+@media (max-width: 1023px) {
+	.has-picture.is-long > .mizzey-term__words {
+		max-inline-size: 100%;
+	}
+
+	.has-picture.is-long > .mizzey-term__picture {
+		inset-block-end: auto;
+		block-size: calc(var(--mizzey-space-4) * 6.5);
+	}
+
+	.mizzey-term--brand.is-long > .mizzey-term__picture img {
+		-webkit-mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%), linear-gradient(var(--mizzey-color-brand-ink) 55%, transparent 96%);
+		-webkit-mask-composite: source-in;
+		mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%), linear-gradient(var(--mizzey-color-brand-ink) 55%, transparent 96%);
+		mask-composite: intersect;
+	}
 }
 
 /* The toolbar 16 under the top on a phone (the listing's own space). */
@@ -184,7 +247,7 @@ a.mizzey-term__media:focus-visible {
 	margin-block-start: var(--mizzey-space-5);
 }
 
-/* The boards set these headings without tracking on a phone, and tracked as an h2 on a desktop; the line icon is 1.5. */
+/* An empty title carries no tracking (C1-Components), the others' heading an h2's on a desktop; the line icon is 1.5. */
 .mizzey-listing__empty--term .mizzey-empty__title,
 .mizzey-term__others-title {
 	letter-spacing: normal;
@@ -300,11 +363,6 @@ a.mizzey-term__media:focus-visible {
 		margin-block-end: 0;
 	}
 
-	.mizzey-term__initials {
-		font-size: var(--mizzey-type-h1-font-size);
-		line-height: var(--mizzey-type-h1-line-height);
-	}
-
 	.mizzey-term--brand .mizzey-term__text {
 		max-inline-size: calc(var(--mizzey-space-4) * 47.5);
 		font: var(--mizzey-type-body);
@@ -314,12 +372,28 @@ a.mizzey-term__media:focus-visible {
 		max-inline-size: calc(var(--mizzey-space-4) * 57);
 	}
 
+	/* The picture starts at 44 in 100, but never over the logo and a short name; for a long name or a text, later. */
+	.has-picture > .mizzey-term__picture {
+		inline-size: calc(100% - max(44%, var(--mizzey-space-4) * 34));
+	}
+
+	.has-picture.is-long > .mizzey-term__picture {
+		inline-size: calc(100% - max(62%, var(--mizzey-space-4) * 44));
+	}
+
+	.mizzey-term--brand.has-picture .mizzey-term__words {
+		max-inline-size: calc(max(44%, var(--mizzey-space-4) * 34) - var(--mizzey-space-4) * 20);
+	}
+
+	.mizzey-term--brand.has-picture.is-long .mizzey-term__words {
+		max-inline-size: calc(max(62%, var(--mizzey-space-4) * 44) - var(--mizzey-space-4) * 20);
+	}
+
 	.mizzey-listing--brand .mizzey-listing__layout,
 	.mizzey-listing--collection .mizzey-listing__layout {
 		margin-block-start: var(--mizzey-space-7);
 	}
 
-	.mizzey-listing__empty--term .mizzey-empty__title,
 	.mizzey-term__others-title {
 		letter-spacing: var(--mizzey-type-h2-letter-spacing);
 	}

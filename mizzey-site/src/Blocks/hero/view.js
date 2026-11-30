@@ -17,10 +17,12 @@
  * - Only the slide shown can be reached by keyboard and read; the others are inert.
  *
  * - It holds while it is off screen, too (C1-Motion-Playground: "pauses on hover, focus, touch and off screen").
- * - The timer, the arrows and Play move to the next slide by a cross-fade (C1-Motion-Playground, hero slider): a copy
- *   of the outgoing slide is laid over the row and fades out while the row stands at the incoming slide, whose image
- *   and words arrive (style.css, .mizzey-hero__ghost and .is-arriving). Nothing travels across the screen; a finger's
- *   swipe still moves the row 1:1.
+ * - The timer, the arrows and Play move to the next slide by a cross-fade (C1-Motion-Playground, hero slider): the row
+ *   stands at the incoming slide at once, the outgoing one is laid over it and fades out, its words gone before the
+ *   incoming words arrive (style.css, .is-leaving and .is-arriving). Nothing travels across the screen; on a phone a
+ *   finger's swipe still moves the row 1:1. From 1024 wide there is no row: the slides share one place and a swipe
+ *   cross-fades too, so one slide is seen at any moment (the owner, 29 November 2026).
+ * - Once the page has loaded, the slides on either side of the one shown load their photos, so none arrives bare.
  *
  * How it moves is kept here, in MOTION, and in style.css: another way from C1-Slider-Options is a new name there and
  * its own rules, nothing else.
@@ -29,7 +31,8 @@
 const MOTION = {
 	name: 'fade',
 	minSeconds: 6,
-	fadeMs: 1000,
+	swipe: 48,
+	wide: '(min-width: 1024px)',
 };
 
 const calm = window.matchMedia( '(prefers-reduced-motion: reduce)' );
@@ -54,9 +57,20 @@ function setup( hero ) {
 	let stopped = calm.matches;
 	const holds = { hover: false, focus: false, touch: false, hidden: false, press: false, offscreen: false };
 	const viewport = hero.querySelector( '.mizzey-hero__viewport' ) || hero;
+	const wide = window.matchMedia( MOTION.wide );
 
 	const rtl = () => getComputedStyle( track ).direction === 'rtl';
 	const held = () => stopped || Object.values( holds ).some( Boolean );
+
+	/** The outgoing slide back in its own place in the row. */
+	function settled() {
+		slides.forEach( ( slide ) => slide.classList.remove( 'is-leaving' ) );
+	}
+
+	/** The photos of the slides either side of the one shown. */
+	function ready() {
+		[ index + 1, index - 1 ].forEach( ( i ) => slides[ ( i + slides.length ) % slides.length ].querySelectorAll( 'img[loading="lazy"]' ).forEach( ( img ) => ( img.loading = 'eager' ) ) );
+	}
 
 	function show( next ) {
 		index = next;
@@ -67,16 +81,24 @@ function setup( hero ) {
 			slide.setAttribute( 'aria-hidden', on ? 'false' : 'true' );
 		} );
 		dots.forEach( ( dot, i ) => dot.classList.toggle( 'is-active', i === index ) );
+		// "Previous" has nowhere to go on the first slide.
+		hero.querySelectorAll( '.mizzey-hero__arrow[data-step="-1"]' ).forEach( ( arrow ) => arrow.setAttribute( 'aria-disabled', index === 0 ? 'true' : 'false' ) );
 		if ( status && status.dataset.label ) {
 			status.setAttribute( 'aria-label', status.dataset.label.replace( '%1$d', String( index + 1 ) ).replace( '%2$d', String( slides.length ) ) );
+		}
+		if ( document.readyState === 'complete' ) {
+			ready();
 		}
 		restart();
 	}
 
 	function go( next ) {
 		const target = ( next + slides.length ) % slides.length;
+		settled();
+		const from = slides[ index ];
 		const box = track.getBoundingClientRect();
 		const at = slides[ target ].getBoundingClientRect();
+		const away = at.x - from.getBoundingClientRect().x;
 		// The slide's start edge against the row's: its far edge in Arabic.
 		const edge = ( r ) => ( rtl() ? r.x + r.width : r.x );
 		const left = track.scrollLeft + edge( at ) - edge( box );
@@ -85,19 +107,11 @@ function setup( hero ) {
 		window.clearTimeout( settle );
 		settle = window.setTimeout( () => ( moving = false ), 300 );
 		if ( ! calm.matches && target !== index ) {
-			// The outgoing slide, copied over the row, fades out; never read, focused or pressed.
-			const ghost = document.createElement( 'div' );
-			ghost.className = 'mizzey-hero__ghost';
-			ghost.setAttribute( 'aria-hidden', 'true' );
-			ghost.inert = true;
-			const copy = slides[ index ].cloneNode( true );
-			copy.querySelectorAll( '[id]' ).forEach( ( el ) => el.removeAttribute( 'id' ) );
-			copy.querySelectorAll( 'img' ).forEach( ( img ) => img.removeAttribute( 'loading' ) );
-			ghost.appendChild( copy );
-			viewport.querySelectorAll( '.mizzey-hero__ghost' ).forEach( ( old ) => old.remove() );
-			viewport.appendChild( ghost );
-			ghost.addEventListener( 'animationend', () => ghost.remove() );
-			window.setTimeout( () => ghost.remove(), MOTION.fadeMs );
+			// The outgoing slide itself over the incoming one, so its photo never loads or paints again. The arriving
+			// photo is larger by what it moves, so its well never shows at its edge.
+			from.style.setProperty( '--mizzey-hero-away', `${ away }px` );
+			hero.style.setProperty( '--mizzey-hero-cover', String( 1 + 48 / ( at.width || 1 ) ) );
+			from.classList.add( 'is-leaving' );
 		}
 		track.scrollTo( { left, behavior: 'auto' } );
 		hero.classList.remove( 'is-arriving' );
@@ -127,10 +141,12 @@ function setup( hero ) {
 		}
 	}
 
+	slides.forEach( ( slide ) => slide.addEventListener( 'animationend', ( e ) => e.target === slide && settled() ) );
+
 	let frame = 0;
 	track.addEventListener( 'scrollend', () => ( moving = false ) );
 	track.addEventListener( 'scroll', () => {
-		if ( moving ) {
+		if ( moving || wide.matches ) {
 			return;
 		}
 		window.cancelAnimationFrame( frame );
@@ -139,13 +155,14 @@ function setup( hero ) {
 			const seen = Math.round( Math.abs( track.scrollLeft ) / width );
 			if ( seen !== index && seen >= 0 && seen < slides.length ) {
 				// A swipe brought it: it is already in place, nothing arrives.
+				settled();
 				hero.classList.remove( 'is-arriving' );
 				show( seen );
 			}
 		} );
 	}, { passive: true } );
 
-	hero.querySelectorAll( '.mizzey-hero__arrow' ).forEach( ( arrow ) => arrow.addEventListener( 'click', () => go( index + Number( arrow.dataset.step || 1 ) ) ) );
+	hero.querySelectorAll( '.mizzey-hero__arrow' ).forEach( ( arrow ) => arrow.addEventListener( 'click', () => arrow.getAttribute( 'aria-disabled' ) !== 'true' && go( index + Number( arrow.dataset.step || 1 ) ) ) );
 	function name() {
 		if ( pause ) {
 			pause.setAttribute( 'aria-label', stopped ? pause.dataset.labelPlay : pause.dataset.labelPause );
@@ -176,6 +193,18 @@ function setup( hero ) {
 	viewport.addEventListener( 'touchstart', () => hold( 'touch', true ), { passive: true } );
 	viewport.addEventListener( 'touchend', () => hold( 'touch', false ), { passive: true } );
 	viewport.addEventListener( 'touchcancel', () => hold( 'touch', false ), { passive: true } );
+	// A swipe from 1024 wide: to the slide beside, as a phone's, never round the ends.
+	let down = null;
+	track.addEventListener( 'touchstart', ( e ) => ( down = e.touches.length === 1 ? e.touches[ 0 ] : null ), { passive: true } );
+	track.addEventListener( 'touchend', ( e ) => {
+		const up = e.changedTouches[ 0 ];
+		const x = down ? up.clientX - down.clientX : 0;
+		const next = index + ( x < 0 === rtl() ? -1 : 1 );
+		if ( wide.matches && Math.abs( x ) >= MOTION.swipe && Math.abs( x ) > Math.abs( up.clientY - down.clientY ) && slides[ next ] ) {
+			go( next );
+		}
+		down = null;
+	}, { passive: true } );
 	hero.addEventListener( 'focusin', () => hold( 'focus', true ) );
 	hero.addEventListener( 'focusout', ( e ) => ! hero.contains( e.relatedTarget ) && hold( 'focus', false ) );
 	document.addEventListener( 'visibilitychange', () => hold( 'hidden', document.hidden ) );
@@ -191,6 +220,9 @@ function setup( hero ) {
 		}
 	} );
 
+	// Back to the phone's row (a turned tablet): it stands at the slide shown.
+	wide.addEventListener( 'change', () => go( index ) );
+	window.addEventListener( 'load', ready );
 	show( 0 );
 }
 

@@ -5,8 +5,10 @@
  * - The header's cart control opens it, through header.js, which imports this module on its first press (a modal dialog: showModal() moves focus in, keeps the page behind inert,
  *   closes on Escape and returns focus; the scrim closes it through the base store mizzey/ui) and asks the server for
  *   the cart; the loading rows show until the answer.
- * - A quantity change or a removal is sent to the Store API; the line shows the i-dot loader and every control waits.
- *   Nothing on screen changes until the server answers: then the lines, the subtotal and the free-delivery line are
+ * - A quantity change or a removal is sent to the Store API and every control waits. The number pressed shows at once
+ *   (C1-Motion-Playground; stepper.js rolls it and counts while a button is held, one request at the hold's end); from
+ *   400 ms the line shows the i-dot loader, a removal's at once. The totals stay, dimmed, until the server answers, and
+ *   the number goes back when it refuses. Then the lines, the subtotal and the free-delivery line are
  *   the server's, and the header's count is told the server's count ("mizzey-cart-changed", as the product card does).
  * - Back from the back-forward cache, nothing stays busy and an open mini cart reads the cart again.
  * - Money is written as C1-Mini-Cart writes it ("EGP 5,200", "5,200 ج.م"): the Store API's amount in the store's
@@ -14,9 +16,13 @@
  * - The free-delivery line reads what specs/018 puts on the cart (extensions.mizzey.free_shipping), in the board's two
  *   forms: an amount still needed, or reached. The board draws no other form, so the line shows nothing else.
  */
-import { store, getContext } from '@wordpress/interactivity';
+import { store, getContext, getElement } from '@wordpress/interactivity';
+import 'mizzey-theme/stepper';
 
 let nonce = '';
+let waiting = 0;
+const feel = ( detail ) => document.dispatchEvent( new CustomEvent( 'mizzey-feel', { detail } ) );
+const busyAfter = () => parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-delay-busy' ) ) || 400;
 
 const decode = ( text ) => {
 	const area = document.createElement( 'textarea' );
@@ -54,9 +60,12 @@ function plural( forms, n ) {
 
 const { state } = store( 'mizzey/mini-cart', {
 	state: {
+		waiting: false,
 		fill: 0,
 		deliveryShown: false,
 		deliveryReached: false,
+		deliveryHeld: false,
+		deliveryWay: '',
 		deliveryBefore: '',
 		deliveryAmount: { pre: '', num: '', suf: '' },
 		deliveryAfter: '',
@@ -66,6 +75,17 @@ const { state } = store( 'mizzey/mini-cart', {
 		},
 		get hasLines() {
 			return state.status === 'ready' && state.lines.length > 0;
+		},
+		// The box: its skeleton while the cart loads, when there is a line to expect; then only with lines and a rule.
+		get deliveryOn() {
+			return state.loading ? state.deliveryHeld : state.deliveryShown && state.hasLines;
+		},
+		// Its way in, on a load's answer only: a later change moves the track, the van and the words alone.
+		get deliveryEnter() {
+			return state.hasLines && state.deliveryWay !== '';
+		},
+		get deliveryEnterReached() {
+			return state.hasLines && state.deliveryWay === 'reached';
 		},
 		get empty() {
 			return state.status === 'ready' && state.lines.length === 0 && ! state.error;
@@ -88,27 +108,39 @@ const { state } = store( 'mizzey/mini-cart', {
 		get lineBusy() {
 			return getContext().line.key === state.busyKey;
 		},
+		get lineWaiting() {
+			return state.lineBusy && state.waiting;
+		},
 		get lessOff() {
 			const { line } = getContext();
-			return ! line.editable || line.quantity <= line.min;
+			return ! line.editable || line.shown <= line.min;
 		},
 		get moreOff() {
 			const { line } = getContext();
-			return ! line.editable || ( line.max > 0 && line.quantity + line.step > line.max );
+			return ! line.editable || ( line.max > 0 && line.shown + line.step > line.max );
+		},
+		get moreLimit() {
+			const { line } = getContext();
+			return state.moreOff && ! state.locked ? String( line.max || line.shown ) : null;
+		},
+		get moreAttr() {
+			return state.moreOff || state.locked ? 'true' : null;
 		},
 	},
 	actions: {
 		less() {
-			const { line } = getContext();
-			send( 'cart/update-item', { key: line.key, quantity: line.quantity - line.step }, line.key );
+			change( -1 );
 		},
 		more() {
-			const { line } = getContext();
-			send( 'cart/update-item', { key: line.key, quantity: line.quantity + line.step }, line.key );
+			change( 1 );
+		},
+		/** A held button let go: the server is asked once, for the number it stopped on. */
+		held() {
+			settle( getContext().line );
 		},
 		remove() {
 			const { line } = getContext();
-			send( 'cart/remove-item', { key: line.key }, line.key ).then( () => {
+			send( 'cart/remove-item', { key: line.key }, line.key, true ).then( () => {
 				const title = document.getElementById( 'mizzey-mini-cart-title' );
 				if ( title && ! document.activeElement.closest( '#mizzey-mini-cart .mizzey-minicart__line' ) ) {
 					title.focus();
@@ -128,14 +160,47 @@ export function openMiniCart() {
 		return false;
 	}
 	if ( ! dialog.open ) {
+		form( dialog );
 		dialog.showModal();
 	}
 	load();
 	return true;
 }
 
-/** Show the server's cart. */
-function apply( cart ) {
+/** A bottom sheet, or from 1024 wide the end drawer: slice 1's overlay of that kind, its motion and its drag. */
+const DESKTOP = window.matchMedia( '(min-width: 1024px)' );
+function form( dialog ) {
+	dialog.classList.toggle( 'mizzey-overlay--sheet', ! DESKTOP.matches );
+	dialog.classList.toggle( 'mizzey-overlay--drawer-end', DESKTOP.matches );
+}
+DESKTOP.addEventListener( 'change', () => {
+	const dialog = document.getElementById( 'mizzey-mini-cart' );
+	if ( dialog ) {
+		form( dialog );
+	}
+} );
+
+/** Whether the last cart of this visit showed the box; before the first one, what the store's shipping says. */
+function boxExpected( seen ) {
+	try {
+		if ( undefined !== seen ) {
+			window.sessionStorage.setItem( 'mizzeyFreeBox', seen ? '1' : '0' );
+		}
+		const last = window.sessionStorage.getItem( 'mizzeyFreeBox' );
+		return null === last ? state.freeRule : '1' === last;
+	} catch ( e ) {
+		return state.freeRule;
+	}
+}
+
+/** Whether the header counts anything in the cart. */
+const anything = () => [ ...document.querySelectorAll( '.mizzey-header__cart .mizzey-count' ) ].some( ( badge ) => ! badge.hidden );
+
+/** Show the server's cart; "entering" when it answers a load, so the box comes in. */
+/** A value with no Arabic letter in it ("24 oz") keeps its own direction in an Arabic line. */
+const own = ( text ) => ( document.documentElement.dir === 'rtl' && text && ! /\p{Script=Arabic}/u.test( text ) ? `\u2066${ text }\u2069` : text );
+
+function apply( cart, entering = false ) {
 	const words = state.words;
 	state.error = '';
 	const items = Array.isArray( cart.items ) ? cart.items : [];
@@ -150,9 +215,10 @@ function apply( cart ) {
 			// square-cropped thumbnail.
 			image: item.images && item.images[ 0 ] ? item.images[ 0 ].src || item.images[ 0 ].thumbnail : '',
 			srcset: item.images && item.images[ 0 ] ? item.images[ 0 ].srcset || '' : '',
-			option: ( item.variation || [] ).map( ( v ) => decode( v.value ) ).join( words.listSep ),
+			option: ( item.variation || [] ).map( ( v ) => own( decode( v.value ) ) ).join( words.listSep ),
 			price: money( item.prices.price, item.prices ),
 			quantity: Number( item.quantity ),
+			shown: Number( item.quantity ),
 			min: Number( limits.minimum ) || 1,
 			max: Number( limits.maximum ) || 0,
 			step: Number( limits.multiple_of ) || 1,
@@ -194,6 +260,16 @@ function apply( cart ) {
 	const delivery = document.querySelector( '#mizzey-mini-cart .mizzey-minicart__delivery' );
 	if ( delivery ) {
 		delivery.style.setProperty( '--mizzey-minicart-fill', String( state.fill ) );
+		// The box's content waits for the lines' stagger (the first six).
+		delivery.style.setProperty( '--mizzey-minicart-steps', String( Math.min( 5, Math.max( 0, items.length - 1 ) ) ) );
+	}
+	// A change answered while the box is still coming in lets it finish: cut short, its words and its track would jump.
+	const coming = ! entering && state.deliveryShown && delivery && delivery.getAnimations( { subtree: true } ).some( ( a ) => /^mizzey-minicart-(fade|fill|van|pop)/.test( a.animationName ) && a.playState === 'running' );
+	if ( ! coming ) {
+		state.deliveryWay = ! entering || ! state.deliveryShown ? '' : state.deliveryReached ? 'reached' : 'part';
+	}
+	if ( items.length ) {
+		boxExpected( state.deliveryShown );
 	}
 	if ( ! state.deliveryReached ) {
 		state.deliveryLabel = words.percent.replace( '%d', String( Math.round( state.fill * 100 ) ) );
@@ -221,13 +297,15 @@ async function ask( path, options = {} ) {
 
 let loadingNow = null;
 function load() {
+	state.deliveryHeld = anything() && boxExpected();
+	state.deliveryWay = '';
 	state.status = 'loading';
 	state.error = '';
 	const mine = ( loadingNow = ask( 'cart' ) );
 	return mine
 		.then( ( cart ) => {
 			if ( mine === loadingNow ) {
-				apply( cart );
+				apply( cart, true );
 				// The header's count is told the server's count too: an add made elsewhere may not have reached it.
 				tell( cart );
 			}
@@ -246,19 +324,46 @@ function load() {
 		} );
 }
 
-async function send( path, body, key ) {
+/** One step on the number shown; sent at once, or when the hold that makes it ends. */
+function change( by ) {
+	const { line } = getContext();
+	const next = line.shown + by * line.step;
+	if ( state.busyKey || ! line.editable || next < line.min || ( line.max > 0 && next > line.max ) ) {
+		return;
+	}
+	line.shown = next;
+	if ( ! ( 'mizzeyHold' in getElement().ref.closest( '.mizzey-stepper' ).dataset ) ) {
+		settle( line );
+	}
+}
+
+function settle( line ) {
+	if ( line.shown !== line.quantity ) {
+		send( 'cart/update-item', { key: line.key, quantity: line.shown }, line.key );
+	}
+}
+
+async function send( path, body, key, atOnce = false ) {
 	if ( state.busyKey ) {
 		return;
 	}
 	state.busyKey = key;
 	state.error = '';
+	clearTimeout( waiting );
+	state.waiting = atOnce;
+	waiting = setTimeout( () => ( state.waiting = true ), busyAfter() );
 	try {
 		const cart = await ask( path, { method: 'POST', body: JSON.stringify( body ) } );
 		apply( cart );
 		tell( cart );
 	} catch ( error ) {
 		state.error = decode( error.message ) || state.words.error;
+		// Refused: the number is the server's again.
+		state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );
+		feel( 'no' );
 	} finally {
+		clearTimeout( waiting );
+		state.waiting = false;
 		state.busyKey = '';
 	}
 }
@@ -274,6 +379,7 @@ window.addEventListener( 'pageshow', ( event ) => {
 		return;
 	}
 	state.busyKey = '';
+	state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );
 	loadingNow = null;
 	const dialog = document.getElementById( 'mizzey-mini-cart' );
 	if ( dialog && dialog.open ) {

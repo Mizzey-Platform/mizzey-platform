@@ -146,7 +146,7 @@ run(
 		$names   = \MizzeySite\Blocks\SectionLibrary::names();
 		$get     = $_GET;
 		$_GET    = array( 'post_type' => 'page', 'trid' => (string) $trid, 'lang' => 'ar', 'source_lang' => 'en' );
-		$check( $names === apply_filters( 'allowed_block_types_all', true, $context ), 'G11 a translation of the front page started with WPML\'s "+" (an auto-draft) takes library sections only' );
+		$check( array_merge( $names, \MizzeySite\Blocks\SectionLibrary::PLACED ) === apply_filters( 'allowed_block_types_all', true, $context ), 'G11 a translation of the front page started with WPML\'s "+" (an auto-draft) takes library sections and the promotional banner only' );
 		$_GET = array( 'post_type' => 'page', 'lang' => 'ar' );
 		$check( true === apply_filters( 'allowed_block_types_all', true, $context ), 'G11 a new page that is not the front page keeps the ordinary inserter' );
 		$_GET = $get;
@@ -181,7 +181,7 @@ run(
 			'tag'     => $tag,
 			'base'    => home_url( '/' ),
 			'cookies' => $cookies,
-			'library' => \MizzeySite\Blocks\SectionLibrary::names(),
+			'library' => array_merge( \MizzeySite\Blocks\SectionLibrary::names(), \MizzeySite\Blocks\SectionLibrary::PLACED ),
 			'link'    => home_url( '/authenticity/' ),
 			'en'      => array( 'edit' => admin_url( "post.php?post={$en}&action=edit&lang=en" ), 'view' => t106_home( 'en' ) ),
 			'ar'      => array( 'edit' => admin_url( "post.php?post={$ar}&action=edit&lang=ar" ), 'view' => t106_home( 'ar' ) ),

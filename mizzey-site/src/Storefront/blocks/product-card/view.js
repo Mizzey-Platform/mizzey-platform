@@ -23,6 +23,10 @@ function extras() {
 }
 
 
+/* One save at a time on the page: each reads the list the one before it wrote (a guest's list is a cookie). */
+const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
+
+const feel = ( detail ) => document.dispatchEvent( new CustomEvent( 'mizzey-feel', { detail } ) );
 
 /* The last input: a sheet opened by a touch shows no focus ring; from the keyboard it focuses its option. */
 let lastInput = 'pointer';
@@ -94,8 +98,16 @@ function inCartWords( qty ) {
 	return ( labels[ category ] || labels.other || '%d' ).replace( '%d', String( qty ) );
 }
 
-/** Show a quantity on a card: the bubble, line 2 and the button's words. */
+/* The cards whose number has been shown once: only a later, larger number bumps, as the header's count does. */
+const known = new WeakSet();
+
+/** Show a quantity on a card: the count circle, line 2 and the button's words. */
 function showQty( context, qty ) {
+	if ( known.has( context ) && qty > context.qty ) {
+		context.bump = true;
+		setTimeout( () => ( context.bump = false ), ms( '--mizzey-motion-duration-7', 450 ) );
+	}
+	known.add( context );
 	context.qty = qty;
 	context.qtyText = qty > 99 ? state.words.over : String( qty );
 	context.qtyLine = qty > 0 ? inCartWords( qty ) : '';
@@ -146,9 +158,10 @@ document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 } );
 
 /**
- * C1-Components 06: at least 8 between the price and the "+"; a price that does not fit drops one step on the scale
- * (16 to 13), never wrapping or truncating. The room is the foot less its start padding, its gap (8) and the
- * button's own inline size within it; the price is measured at its full size.
+ * C1-Components 06: at least 4 between the price and the 44 "+"; a price that does not fit drops one step on the scale
+ * (16 to 13, 20 to 16 from 1024 wide), never wrapping or truncating. The room is the foot less its start padding, its gap (4) and the
+ * button's own inline size within it; the price is measured at its full size. A price longer than the step's room (five
+ * digits and piasters on a phone's card), or a struck price beside the "+", is set smaller by exactly what it lacks.
  */
 function fit( card ) {
 	const foot = card.querySelector( '.mizzey-card__foot' );
@@ -163,9 +176,22 @@ function fit( card ) {
 	card.classList.remove( 'is-price-step' );
 	// The words' own width: a grid item's box can be wider than its text.
 	const range = document.createRange();
-	range.selectNodeContents( price );
-	const wide = range.getBoundingClientRect().width > room + 0.5;
-	card.classList.toggle( 'is-price-step', wide );
+	const width = ( el ) => {
+		range.selectNodeContents( el );
+		return range.getBoundingClientRect().width;
+	};
+	const both = [ price, card.querySelector( '.mizzey-card__old' ) ].filter( Boolean );
+	both.forEach( ( el ) => el.style.removeProperty( '--mizzey-card-fit' ) );
+	if ( width( price ) <= room + 0.5 ) {
+		return;
+	}
+	card.classList.add( 'is-price-step' );
+	both.forEach( ( el ) => {
+		const wide = width( el );
+		if ( wide > room + 0.5 ) {
+			el.style.setProperty( '--mizzey-card-fit', String( room / wide ) );
+		}
+	} );
 }
 
 let fitting = null;
@@ -195,7 +221,7 @@ const { state } = store( 'mizzey/card', {
 				const dialog = document.getElementById( context.pickerId );
 				if ( dialog && ! dialog.open ) {
 					const M = yield extras();
-					M.openSheet( dialog, ref, ref.closest( '.mizzey-card' ), lastInput === 'key' );
+					M.openSheet( dialog, ref, ref.closest( '.mizzey-card' ), lastInput === 'key', context.picker );
 				}
 				return;
 			}
@@ -230,18 +256,20 @@ const { state } = store( 'mizzey/card', {
 			context.wishLabel = context.wished ? context.labels.wished : context.labels.wish;
 			const url = was ? `${ state.wishlistApi }/${ context.id }` : state.wishlistApi;
 			try {
-				const response = yield fetch( url, {
+				const response = yield inTurn( () => fetch( url, {
 					method: was ? 'DELETE' : 'POST',
 					credentials: 'same-origin',
 					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce },
 					body: was ? undefined : JSON.stringify( { id: context.id } ),
-				} );
+					keepalive: true,
+				} ) );
 				if ( ! response.ok ) {
 					throw new Error( String( response.status ) );
 				}
 			} catch ( e ) {
 				context.wished = was;
 				context.wishLabel = was ? context.labels.wished : context.labels.wish;
+				feel( 'no' );
 				extras().then( ( X ) => X.toast( 'error', state.words.wishFailed ) );
 			}
 		},
@@ -344,6 +372,7 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		said.hidden = true;
 	}
 	const refused = function* ( words ) {
+		feel( 'no' );
 		yield* settle();
 		context.addLabel = context.qty > 0 ? context.labels.added : context.labels.add;
 		if ( said && sheet.open ) {
@@ -374,6 +403,7 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 			const R = yield extras();
 			return yield* refused( R.message( answer, state.words.failed ) );
 		}
+		feel( 'done' );
 		yield* settle();
 		const X = yield extras();
 		// From the options sheet: it closes first, the card is in view again, and the product flies from its "+".

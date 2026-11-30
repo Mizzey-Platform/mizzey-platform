@@ -5,7 +5,7 @@
 	"title": "Brand highlights",
 	"category": "mizzey-sections",
 	"icon": "awards",
-	"description": "The brands marked to show on the home page, as chips, with a link to all brands.",
+	"description": "The brands marked to show on the home page, as tiles with their names or their logos, with a link to all brands.",
 	"keywords": [
 		"brands",
 		"shop by brand"
@@ -19,6 +19,14 @@
 		"heading": {
 			"type": "string",
 			"default": ""
+		},
+		"show": {
+			"type": "string",
+			"enum": [
+				"names",
+				"logos"
+			],
+			"default": "names"
 		},
 		"allLabel": {
 			"type": "string",
@@ -42,9 +50,13 @@
 	},
 	"example": {},
 	"editorScript": "file:./edit.js",
-	"editorStyle": "mizzey-section-library-editor",
+	"editorStyle": [
+		"mizzey-section-library-editor",
+		"mizzey-product-rail-style"
+	],
 	"style": [
 		"mizzey-home-sections",
+		"mizzey-product-rail-style",
 		"file:./style.css"
 	],
 	"render": "file:./render.php"

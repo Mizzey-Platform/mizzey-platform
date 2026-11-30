@@ -11,12 +11,12 @@
  */
 ( function ( wp ) {
 	const { registerBlockType } = wp.blocks;
-	const { InspectorControls, MediaUpload, MediaUploadCheck, useBlockProps } = wp.blockEditor;
+	const { InspectorControls, MediaUpload, MediaUploadCheck } = wp.blockEditor;
 	const { PanelBody, SelectControl, TextControl, ToggleControl, Button, Flex } = wp.components;
 	const { useSelect } = wp.data;
 	const { createElement: el, Fragment } = wp.element;
 	const { __, sprintf } = wp.i18n;
-	const ServerSideRender = wp.serverSideRender;
+	const { Part } = window.mizzeyCanvas;
 
 	const LANGUAGES = ( window.mizzeySiteParts && window.mizzeySiteParts.languages ) || [ { code: 'en', name: 'English' } ];
 	const MOST = 3;
@@ -56,7 +56,6 @@
 	registerBlockType( 'mizzey/site-footer', {
 		edit( { attributes, setAttributes } ) {
 			const menus = useMenus();
-			const props = useBlockProps();
 			const columns = Array.isArray( attributes.columns ) ? attributes.columns : [];
 			const setColumn = ( i, change ) => setAttributes( { columns: columns.map( ( c, j ) => ( j === i ? Object.assign( {}, c, change ) : c ) ) } );
 			const legal = attributes.legal || {};
@@ -151,7 +150,7 @@
 						)
 					)
 				),
-				el( 'div', props, el( ServerSideRender, { block: 'mizzey/site-footer', attributes } ) )
+				el( Part, { block: 'mizzey/site-footer', attributes } )
 			);
 		},
 		save: () => null,
@@ -159,7 +158,6 @@
 
 	registerBlockType( 'mizzey/announcement-strip', {
 		edit( { attributes, setAttributes } ) {
-			const props = useBlockProps();
 			const all = attributes.messages || {};
 			const listFor = ( code ) => ( Array.isArray( all[ code ] ) ? all[ code ] : [] );
 			const setList = ( code, list ) => setAttributes( { messages: Object.assign( {}, all, { [ code ]: list } ) } );
@@ -213,7 +211,7 @@
 					),
 					languagePanels
 				),
-				el( 'div', props, el( ServerSideRender, { block: 'mizzey/announcement-strip', attributes } ) )
+				el( Part, { block: 'mizzey/announcement-strip', attributes } )
 			);
 		},
 		save: () => null,

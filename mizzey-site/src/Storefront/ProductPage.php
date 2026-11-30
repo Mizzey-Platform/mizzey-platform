@@ -300,6 +300,7 @@ final class ProductPage
             return;
         }
         $image = (int) $product->get_image_id();
+        $price = $product->get_price() !== '' ? (string) wc_get_price_to_display($product) : '';
         $tags  = [
             'og:type'                => 'product',
             'og:title'               => wp_strip_all_tags($product->get_name()),
@@ -307,8 +308,8 @@ final class ProductPage
             'og:url'                 => (string) get_permalink($product->get_id()),
             'og:image'               => $image > 0 ? (string) wp_get_attachment_image_url($image, 'large') : '',
             'og:locale'              => self::language() === 'ar' ? 'ar_EG' : 'en_US',
-            'product:price:amount'   => (string) wc_get_price_to_display($product),
-            'product:price:currency' => get_woocommerce_currency(),
+            'product:price:amount'   => $price,
+            'product:price:currency' => $price !== '' ? get_woocommerce_currency() : '',
         ];
         foreach ($tags as $property => $content) {
             if ($content !== '') {

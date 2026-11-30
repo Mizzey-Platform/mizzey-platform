@@ -1,0 +1,221 @@
+/* The search results and the zero-result page (spec 066, slice 8), as C1-Search-Desktop and C1-Search-Phone draw
+   them, over slice 6's listing (listing.css). Loaded on a search only. Every value is a theme token (K-3), every side
+   logical. The numbers in the comments are the boards'. */
+
+/* ---- The title card: no breadcrumb on a search; the card 16 under the header (24 on a desktop), the title two
+   lines at most, the line naming the forms the staff's list read under it -------------------------------------- */
+
+.mizzey-search {
+	padding-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-search--none {
+	padding-block-start: var(--mizzey-space-5);
+}
+
+.mizzey-search .mizzey-listing__banner {
+	padding: var(--mizzey-space-4);
+}
+
+.mizzey-search .mizzey-listing__layout {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+/* The board sets the query's title tighter than the h2 role: the h1 role's letter spacing. */
+.mizzey-search .mizzey-listing__title,
+.mizzey-search__none-title {
+	letter-spacing: var(--mizzey-type-h1-letter-spacing);
+}
+
+.mizzey-search__also {
+	margin: 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-search__also strong {
+	color: var(--mizzey-color-role-text);
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+/* ---- No results: the card (a 96 disc with the search icon, the title, one line), the top categories, the way back */
+
+.mizzey-search__none {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	padding-block: var(--mizzey-space-5);
+	padding-inline: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-indigo-50);
+	text-align: center;
+}
+
+.mizzey-search__disc {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-disc);
+	block-size: var(--mizzey-control-disc);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-primary);
+}
+
+/* The board draws this icon's line at 1.5. */
+.mizzey-search__disc svg {
+	stroke-width: 1.5;
+}
+
+.mizzey-search__none-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-3);
+	min-inline-size: 0;
+}
+
+.mizzey-search__none-title {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-h2);
+}
+
+.mizzey-search__none-text {
+	margin: 0;
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-search__none-text .mizzey-search__desktop {
+	display: none;
+}
+
+/* Close searches: the chips in the card, three on a phone and no heading (C1-Search-Phone 7); on a desktop the heading
+   and four (C1-Search-Desktop 7). */
+.mizzey-search__close {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-3);
+	min-inline-size: 0;
+}
+
+.mizzey-search__close-title {
+	display: none;
+	margin: 0;
+	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-search__close-list {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--mizzey-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mizzey-search__close-list li {
+	display: flex;
+	max-inline-size: 100%;
+}
+
+.mizzey-search__top {
+	margin-block-start: var(--mizzey-space-7);
+}
+
+.mizzey-search__top-title {
+	display: flex;
+	align-items: center;
+	min-block-size: calc(var(--mizzey-space-7) + var(--mizzey-space-2));
+	margin-block: 0 var(--mizzey-space-4);
+	font: var(--mizzey-type-h2);
+	letter-spacing: var(--mizzey-type-h2-letter-spacing);
+}
+
+/* The category shortcuts are slice 5's section; on this page they sit in the listing's column with no section frame. */
+.mizzey-search__top .mizzey-shortcuts {
+	margin: 0;
+	padding: 0;
+}
+
+.mizzey-search__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--mizzey-space-2);
+}
+
+.mizzey-search__back {
+	margin-block: var(--mizzey-space-7) 0;
+	padding-block-end: var(--mizzey-space-8);
+}
+
+@media (max-width: 1023px) {
+	.mizzey-search__close-list li:nth-child(n + 4) {
+		display: none;
+	}
+}
+
+/* ---- Desktop -------------------------------------------------------------------------------------------------------- */
+
+@media (min-width: 1024px) {
+	.mizzey-search {
+		padding-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-search .mizzey-listing__banner {
+		padding-block: 0;
+		padding-inline: var(--mizzey-space-7) var(--mizzey-space-5);
+	}
+
+	.mizzey-search .mizzey-listing__layout {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-search--none {
+		padding-block-start: var(--mizzey-space-6);
+	}
+
+	.mizzey-search__top-title {
+		margin-block-end: var(--mizzey-space-5);
+	}
+
+	.mizzey-search__also {
+		font: var(--mizzey-type-body);
+	}
+
+	.mizzey-search__none {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--mizzey-space-6);
+		padding: var(--mizzey-space-7);
+		text-align: start;
+	}
+
+	.mizzey-search__none-body {
+		align-items: flex-start;
+	}
+
+	.mizzey-search__close-title {
+		display: block;
+	}
+
+	.mizzey-search__close-list {
+		justify-content: flex-start;
+	}
+
+	.mizzey-search__none-text .mizzey-search__desktop {
+		display: inline;
+	}
+
+	.mizzey-search__none-text .mizzey-search__phone {
+		display: none;
+	}
+
+	.mizzey-search__top {
+		margin-block-start: var(--mizzey-space-8);
+	}
+}

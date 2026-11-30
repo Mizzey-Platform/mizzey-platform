@@ -348,7 +348,7 @@ run(
 
 		// ---- Arabic: the simple and the variable product, with their own titles ----------------------------------
 		$arabic = array();
-		foreach ( array( 'simple' => array( $simple->get_id(), "{$tag} بلسم أكوافور الشافي، واقي للبشرة بزيت الأفوكادو وزبدة الشيا" ), 'var' => array( $var->get_id(), "{$tag} ببتيدات الكولاجين" ) ) as $key => list( $id, $title ) ) {
+		foreach ( array( 'simple' => array( $simple->get_id(), "{$tag} بلسم أكوافور الشافي، واقي للبشرة بزيت الأفوكادو وزبدة الشيا، باسم طويل يستمر ليختبر كيف تحمل صفحة المنتج اسما من مئتي حرف وهي على شاشة هاتف صغيرة" ), 'var' => array( $var->get_id(), "{$tag} ببتيدات الكولاجين" ) ) as $key => list( $id, $title ) ) {
 			$sitepress->make_duplicate( $id, 'ar' );
 			$ar = (int) apply_filters( 'wpml_object_id', $id, 'product', false, 'ar' );
 			if ( $ar > 0 ) {
@@ -388,6 +388,7 @@ run(
 			'variations' => $variations,
 			'name'       => $name,
 			'returns'    => get_permalink( $returns ),
+			'egypt'      => \MizzeySite\Storefront\ProductBuy::deliverySays()['egypt'],
 			'checkout'   => wc_get_checkout_url(),
 			'video'      => home_url( '/wp-content/uploads/' . $tag . '-sample.mp4' ),
 			'shots'      => get_temp_dir(),
@@ -403,6 +404,32 @@ run(
 		foreach ( (array) ( $result['shots'] ?? array() ) as $shot ) {
 			$s->note( '      screenshot: ' . $shot );
 		}
+
+		// ---- The Arabic page's letters, reading order and stillness: Chromium and WebKit ------------------------------
+		$sitepress->make_duplicate( $bare->get_id(), 'ar' );
+		$latin = (int) apply_filters( 'wpml_object_id', $bare->get_id(), 'product', false, 'ar' );
+		$s->track_post( $latin );
+		wp_update_post( array( 'ID' => $latin, 'post_title' => "24 oz {$tag} steel bottle" ) );
+		delete_post_meta( $latin, '_icl_lang_duplicate_of' );
+		update_option( ProductPage::RETURNS . 'ar', '14 days, easy returns' );
+		$letters = t112_browser( array( 'notMade' => 'Unflavoured', 'urls' => array( 'var' => $ar_url( $arabic['var'] ), 'simple' => $ar_url( $arabic['simple'] ), 'latin' => $ar_url( $latin ) ) ), 'product-page-arabic.cjs' );
+		update_option( ProductPage::RETURNS . 'ar', 'استرجاع سهل خلال 14 يوما.' );
+		$check( empty( $letters['error'] ), 'the Arabic run ran' . ( empty( $letters['error'] ) ? '' : ': ' . substr( (string) $letters['error'], 0, 1500 ) ) );
+		foreach ( (array) ( $letters['checks'] ?? array() ) as $row ) {
+			$check( true === $row['ok'], (string) $row['what'] );
+		}
+		$check( 44 === count( (array) ( $letters['checks'] ?? array() ) ), 'the Arabic run made every check (' . count( (array) ( $letters['checks'] ?? array() ) ) . ')' );
+
+		// ---- Not for sale online: no price set ------------------------------------------------------------------------
+		$closed = $s->simple_product( "{$tag} No price", '', null );
+		$closed->set_regular_price( '' );
+		$closed->save();
+		t112_english( $closed->get_id(), 'product' );
+		$html = (string) wp_remote_retrieve_body( wp_remote_get( get_permalink( $closed->get_id() ), array( 'timeout' => 60 ) ) ); // storefront-guard: exempt, the raw markup is what is read.
+		$page = (string) preg_replace( '#<div hidden>.*?</div></div>|<div hidden>.*?</div>#s', '', (string) strstr( strstr( $html, '<div class="mizzey-buy__summary">' ) ?: '', '<div class="mizzey-buy__delivery">', true ) );
+		$check( str_contains( $page, 'This product cannot be bought online right now.' ) && ! str_contains( $html, 'EGP</span>&nbsp;0<' ), 'PDP-04 a product with no price says it cannot be bought online, and shows no price' );
+		$check( ! str_contains( $html, 'mizzey-buy__add' ) && ! str_contains( $html, 'mizzey-buy__now' ) && ! str_contains( $html, 'class="mizzey-buy-bar"' ), 'PDP-07, PDP-08, PDP-09 and has nothing to buy it with' );
+		$check( ! preg_match( '#"offers"#', $html ) && ! str_contains( $html, 'product:price' ), 'NFR-03 and its structured data names no price' );
 
 		// ---- On a phone, Chromium and WebKit: nothing chosen, back through the back-forward cache, the gallery swiped, and
 		// no part of the page wider than the phone ---------------------------------------------------------------------
@@ -437,6 +464,7 @@ run(
 					'nodefault'  => get_permalink( $nodef->get_id() ),
 					'simple'     => get_permalink( $bare->get_id() ),
 					'var'        => get_permalink( $var->get_id() ),
+					'var_ar'     => $arabic['var'] > 0 ? $ar_url( $arabic['var'] ) : '',
 					'gallery'    => get_permalink( $simple->get_id() ),
 					'gallery_ar' => $arabic['simple'] > 0 ? $ar_url( $arabic['simple'] ) : '',
 				),
@@ -464,6 +492,43 @@ run(
 		$check( 2 === ( $lines[ $variations['1 tub/Unflavoured'] ] ?? 0 ), 'PDP-05, PDP-07, PDP-08 the chosen option, 1 tub Unflavoured, went in with its quantity, 2' );
 		$check( ! isset( $lines[ $variations['1 tub/Chocolate'] ] ) && ! isset( $lines[ $sold->get_id() ] ), 'PDP-22 nothing sold out reached the cart' );
 		$check( in_array( $simple->get_id(), (array) ( $result['wishlist'] ?? array() ), true ), 'PDP-10 the wishlist holds the product its heart saved (' . wp_json_encode( $result['wishlist'] ?? null ) . ')' );
+
+		// ---- What a product opens on is its original's, in both languages ---------------------------------------------
+		// The Arabic record in the worst state it may be in: its variations in another order, and no default of its own.
+		foreach ( array_reverse( wc_get_product( $arabic['var'] )->get_children() ) as $n => $child ) {
+			wp_update_post( array( 'ID' => $child, 'menu_order' => $n + 1 ) );
+		}
+		delete_post_meta( $arabic['var'], '_default_attributes' );
+		wp_cache_flush();
+		wc_delete_product_transients( $arabic['var'] );
+		$opens = static function ( int $id, string $language ): array {
+			do_action( 'wpml_switch_language', $language );
+			$product = wc_get_product( $id );
+			$page    = (array) \MizzeySite\Storefront\ProductBuy::view( $product )['chosen'];
+			$tags    = new \WP_HTML_Tag_Processor( \MizzeySite\Storefront\ProductCard::render( $product ) );
+			$tags->next_tag( 'article' );
+			$sheet = (array) ( json_decode( (string) $tags->get_attribute( 'data-wp-context' ), true )['picker']['chosen'] ?? array() );
+			$look  = new \WP_HTML_Tag_Processor( (string) ( (array) rest_do_request( new \WP_REST_Request( 'GET', "/mizzey/v1/quick-look/{$id}" ) )->get_data() )['html'] );
+			$quick = array();
+			while ( $look->next_tag( 'button' ) ) {
+				if ( 'true' === $look->get_attribute( 'aria-checked' ) ) {
+					$quick[ (string) $look->get_attribute( 'data-key' ) ] = (string) $look->get_attribute( 'data-value' );
+				}
+			}
+			do_action( 'wpml_switch_language', 'en' );
+			return array( 'page' => $page, 'sheet' => $sheet, 'quick' => $quick );
+		};
+		$original = wc_get_product( $var->get_id() );
+		foreach ( array( 'with a default' => array( 'pack' => '2 tubs', 'flavour' => 'Vanilla' ), 'with none' => array() ) as $what => $default ) {
+			$original->set_default_attributes( $default );
+			$original->save();
+			delete_post_meta( $arabic['var'], '_default_attributes' );
+			wp_cache_flush();
+			$en = $opens( $var->get_id(), 'en' );
+			$ar = $opens( $arabic['var'], 'ar' );
+			$check( '' !== implode( '', $en['page'] ) && $en === $ar, "PDP-05 {$what}: the page, the options sheet and Quick Look open on the same variation in both languages (" . wp_json_encode( $ar ) . ')' );
+			$check( array() === $default || array_values( $default ) === array_values( $ar['page'] ), "PDP-05 {$what}: the original's default decides" );
+		}
 
 		return $ok;
 	}

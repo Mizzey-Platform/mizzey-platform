@@ -71,7 +71,7 @@ run(
 		$d = DeliveryDates::dates( 2, 5, new \DateTimeImmutable( '2026-11-26 12:30', new \DateTimeZone( 'UTC' ) ) );
 		$check( 'Mon 2026-11-30 to Thu 2026-12-03' === $ymd( $d ), 'the cut-off is read in Cairo time, with the server in Kiritimati and the site in New York (' . $ymd( $d ) . ')' );
 		$en_range = DeliveryDates::sentence( array( 'min' => 2, 'max' => 5 ), $at( '2026-11-26 15:00' ) );
-		$check( 'Order now, get it between <strong class="mizzey-buy__date">Mon 30 Nov</strong> and <strong class="mizzey-buy__date">Thu 3 Dec</strong>' === $en_range, 'the dates are written in Cairo time whatever the site\'s zone: ' . wp_strip_all_tags( $en_range ) );
+		$check( 'Estimated delivery: <strong class="mizzey-buy__date">Mon 30 Nov</strong> to <strong class="mizzey-buy__date">Thu 3 Dec</strong>' === $en_range, 'the dates are written in Cairo time whatever the site\'s zone: ' . wp_strip_all_tags( $en_range ) );
 		date_default_timezone_set( $php_zone ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions
 		null === $kept['timezone_string'] ? delete_option( 'timezone_string' ) : update_option( 'timezone_string', $kept['timezone_string'] );
 
@@ -80,15 +80,15 @@ run(
 		$en_range = wp_strip_all_tags( DeliveryDates::sentence( array( 'min' => 2, 'max' => 5 ), $at( '2026-11-26 15:00' ) ) );
 		update_option( DeliveryDates::MODE, 'exact' );
 		$en_exact = wp_strip_all_tags( DeliveryDates::sentence( array( 'min' => 2, 'max' => 5 ), $at( '2026-11-26 15:00' ) ) );
-		$check( 'Order now, get it between Mon 30 Nov and Thu 3 Dec' === $en_range, "range, English: \"{$en_range}\"" );
-		$check( 'Order now, get it by Thu 3 Dec' === $en_exact, "exact, English, the estimate's last day: \"{$en_exact}\"" );
+		$check( 'Estimated delivery: Mon 30 Nov to Thu 3 Dec' === $en_range, "PDP-14 presented as an estimate: range, English: \"{$en_range}\"" );
+		$check( 'Estimated delivery by Thu 3 Dec' === $en_exact, "PDP-14 presented as an estimate: exact, English, the estimate's last day: \"{$en_exact}\"" );
 		switch_to_locale( 'ar' );
 		$ar_exact = wp_strip_all_tags( DeliveryDates::sentence( array( 'min' => 2, 'max' => 5 ), $at( '2026-11-26 15:00' ) ) );
 		update_option( DeliveryDates::MODE, 'range' );
 		$ar_range = wp_strip_all_tags( DeliveryDates::sentence( array( 'min' => 2, 'max' => 5 ), $at( '2026-11-26 15:00' ) ) );
 		restore_previous_locale();
-		$check( str_contains( $ar_exact, 'يصلك بحلول' ) && str_contains( $ar_exact, 'الخميس 3 ديسمبر' ), "exact, Arabic: \"{$ar_exact}\"" );
-		$check( str_contains( $ar_range, 'يصلك بين' ) && str_contains( $ar_range, '30 نوفمبر' ) && str_contains( $ar_range, 'الخميس 3 ديسمبر' ), "range, Arabic: \"{$ar_range}\"" );
+		$check( str_contains( $ar_exact, 'التوصيل المتوقع بحلول' ) && str_contains( $ar_exact, 'الخميس 3 ديسمبر' ), "exact, Arabic: \"{$ar_exact}\"" );
+		$check( str_contains( $ar_range, 'متوقع: ' ) && str_contains( $ar_range, '30 نوفمبر' ) && str_contains( $ar_range, 'الخميس 3 ديسمبر' ), "range, Arabic: \"{$ar_range}\"" );
 
 		// A setting that is not what it should be falls back: no working day, a cut-off that is not a time.
 		update_option( DeliveryDates::DAYS, array() );

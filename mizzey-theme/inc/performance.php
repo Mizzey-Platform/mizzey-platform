@@ -108,6 +108,21 @@ add_action(
     0
 );
 
+/*
+ * The page reaches the edges of a phone's screen and its bars keep clear of them (C1-System): the block theme's own
+ * viewport tag, with viewport-fit=cover.
+ */
+add_action(
+    'wp_head',
+    static function (): void {
+        if (false !== has_action('wp_head', '_block_template_viewport_meta_tag')) {
+            remove_action('wp_head', '_block_template_viewport_meta_tag', 0);
+            echo '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' . "\n";
+        }
+    },
+    -1
+);
+
 /* The page's last region: its init runs once every region before it has hydrated (ui.js, callbacks.ready). */
 add_action(
     'wp_footer',

@@ -37,6 +37,7 @@
 				"collection",
 				"newest",
 				"sale",
+				"featured",
 				"products"
 			],
 			"default": "badge"

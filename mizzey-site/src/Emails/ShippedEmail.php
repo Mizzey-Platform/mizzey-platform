@@ -21,6 +21,8 @@ defined('ABSPATH') || exit;
  */
 final class ShippedEmail extends \WC_Email
 {
+    use LanguageWords;
+
     public const ID = 'mizzey_customer_shipped';
 
     /** True while the email is the follow-up with the tracking details. */
@@ -52,8 +54,9 @@ final class ShippedEmail extends \WC_Email
         if ($this->followUp) {
             return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string(__('Tracking details for your order #{order_number}', 'mizzey-site')), $this->object, $this);
         }
-        if (trim((string) ($this->settings['subject'] ?? '')) !== '') {
-            return parent::get_subject();
+        $own = $this->ownWords('subject');
+        if ($own !== null) {
+            return $own;
         }
 
         return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string($this->get_default_subject()), $this->object, $this);
@@ -64,8 +67,9 @@ final class ShippedEmail extends \WC_Email
         if ($this->followUp) {
             return apply_filters('woocommerce_email_heading_' . $this->id, $this->format_string(__('Your tracking details', 'mizzey-site')), $this->object, $this);
         }
-        if (trim((string) ($this->settings['heading'] ?? '')) !== '') {
-            return parent::get_heading();
+        $own = $this->ownWords('heading');
+        if ($own !== null) {
+            return $own;
         }
 
         return apply_filters('woocommerce_email_heading_' . $this->id, $this->format_string($this->get_default_heading()), $this->object, $this);

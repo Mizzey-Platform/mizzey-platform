@@ -113,7 +113,7 @@ final class ProductDetails
             $parts['specifications'] = __('Specifications', 'mizzey-site');
             $rows                    = '';
             foreach ($specs as list($name, $value)) {
-                $rows .= self::el('div', ['class' => 'mizzey-details__row'], self::el('dt', [], esc_html($name)) . self::el('dd', [], esc_html($value)));
+                $rows .= self::el('div', ['class' => 'mizzey-details__row'], self::el('dt', [], esc_html(ProductCard::isolate($name))) . self::el('dd', [], esc_html(ProductCard::isolate($value))));
             }
             $about .= self::el('section', ['class' => 'mizzey-details__specs', 'id' => 'specifications', 'aria-labelledby' => 'mizzey-specs-title'],
                 self::el('h2', ['class' => 'mizzey-details__title', 'id' => 'mizzey-specs-title'], esc_html__('Specifications', 'mizzey-site'))
@@ -326,7 +326,10 @@ final class ProductDetails
         }
         $average = number_format_i18n($summary['average'], 1);
 
-        return self::el('div', ['class' => 'mizzey-reviews__summary'],
+        // The score's motion (score.js), fetched by view.js as the score comes near, so no page carries it up front.
+        $score = __DIR__ . '/product/details/score.js';
+
+        return self::el('div', ['class' => 'mizzey-reviews__summary', 'data-score' => esc_url_raw(add_query_arg('ver', (string) filemtime($score), plugins_url('product/details/score.js', __FILE__)))],
             self::el('div', ['class' => 'mizzey-reviews__score'],
                 self::el('p', ['class' => 'mizzey-reviews__average'],
                     self::el('span', ['class' => 'mizzey-reviews__number'], esc_html($average))
@@ -383,6 +386,7 @@ final class ProductDetails
                 /* translators: %s: how many more photos, shown as "+2". */
                 esc_html(sprintf(__('+%s', 'mizzey-site'), number_format_i18n($total - $show)))));
         }
+        [$title, $text] = self::opening((string) $review['text']);
         $data = wp_json_encode(array_map(static fn (array $p): array => ['src' => $p['url'], 'alt' => $p['alt']], $list));
         if ($total > 0 && function_exists('wp_enqueue_script_module')) {
             // The photo viewer's script, only where a review shows photos (D-23).
@@ -394,8 +398,26 @@ final class ProductDetails
                 self::el('p', ['class' => 'mizzey-review__name', 'dir' => 'auto'], esc_html((string) $review['name']))
                 . self::el('time', ['class' => 'mizzey-review__date', 'datetime' => gmdate('Y-m-d', (int) $review['time'])], esc_html((string) $review['date'])))
             . self::stars((float) $review['rating'], 16, ['mizzey-stars', 'mizzey-review__stars'])
-            . self::el('div', ['class' => 'mizzey-review__text', 'dir' => 'auto'], wpautop(esc_html((string) $review['text'])))
+            . ($title !== '' ? self::el('h3', ['class' => 'mizzey-review__title', 'dir' => 'auto'], esc_html($title)) : '')
+            . self::el('div', ['class' => 'mizzey-review__text', 'dir' => 'auto'], wpautop(esc_html($text)))
             . ($photos !== '' ? self::el('ul', ['class' => 'mizzey-review__photos', 'role' => 'list', 'aria-label' => __('Photos from this review', 'mizzey-site')], $photos) : ''));
+    }
+
+    /**
+     * A review's title, as drawn, and the rest of it. A review has one text (specs/020): its first line, or else its
+     * first short sentence, when more follows. The words are the customer's and all shown; a review of one sentence, or
+     * with a long first one, has no title.
+     *
+     * @return array{0:string,1:string}
+     */
+    public static function opening(string $text): array
+    {
+        $text = trim($text);
+        if (preg_match('/^([^\r\n]{1,60})\R\s*(\S.*)$/us', $text, $m) === 1 || preg_match('/^(?=\S+\s)([^\r\n]{7,59}?[.!?\x{061F}])\s+(\S.*)$/us', $text, $m) === 1) {
+            return [(string) preg_replace('/(?<!\.)\.$/', '', trim($m[1])), trim($m[2])];
+        }
+
+        return ['', $text];
     }
 
     /** The photo viewer: one photo at a time, its number and who took it (C1-Photo-Reviews). */
@@ -439,6 +461,7 @@ final class ProductDetails
             // Photos, as C1-Photo-Reviews draws them (D-23, a gift): added in the browser, sent after the review is made,
             // through specs/025's route. Its script loads only here, for a customer who may review (entry.js).
             if (function_exists('wp_enqueue_script_module')) {
+                wp_enqueue_script_module('mizzey-site/review-stars', plugins_url('product/details/stars.js', __FILE__), [], (string) filemtime(__DIR__ . '/product/details/stars.js'));
                 wp_enqueue_script_module('mizzey-site/review-entry', plugins_url('product/details/entry.js', __FILE__), [], (string) filemtime(__DIR__ . '/product/details/entry.js'));
             }
             $photos = self::el('div', ['class' => 'mizzey-review-entry__photos'],
@@ -463,7 +486,7 @@ final class ProductDetails
                 'data-max'    => ReviewPhotos::MAX,
             ],
                 self::el('p', ['class' => 'mizzey-review-entry__title', 'id' => 'mizzey-review-entry-title'], esc_html__('How was it?', 'mizzey-site'))
-                . self::el('fieldset', ['class' => 'mizzey-review-entry__stars'], self::el('legend', ['class' => 'mizzey-visually-hidden'], esc_html__('Your rating', 'mizzey-site')) . $stars)
+                . self::el('fieldset', ['class' => 'mizzey-review-entry__stars', 'data-words' => (string) wp_json_encode([__('Poor', 'mizzey-site'), __('Fair', 'mizzey-site'), __('Good', 'mizzey-site'), __('Very good', 'mizzey-site'), __('Excellent', 'mizzey-site')])], self::el('legend', ['class' => 'mizzey-visually-hidden'], esc_html__('Your rating', 'mizzey-site')) . $stars)
                 . self::el('label', ['class' => 'mizzey-review-entry__label', 'for' => 'mizzey-review-text'], esc_html__('Your review', 'mizzey-site'))
                 . self::el('textarea', ['id' => 'mizzey-review-text', 'name' => 'comment', 'rows' => '4', 'required' => true, 'placeholder' => __('What did you like, and what could be better?', 'mizzey-site')], '')
                 . $photos

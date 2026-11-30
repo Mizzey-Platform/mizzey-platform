@@ -12,7 +12,7 @@
  * #cookie-preferences. They record nothing themselves: each
  * choice presses the consent banner's own button (specs/043, consent.js), so the cookie, the consent mode update and
  * the data layer event stay the banner's. "Save choices" is "granted" only with Analytics and Marketing both on.
- * While the banner shows, the footer keeps room at its foot as tall as the banner reaches (--mizzey-consent-space).
+ * While the banner shows, consent.js keeps the room at the foot of the page.
  */
 import { store, getElement, withSyncEvent } from '@wordpress/interactivity';
 
@@ -106,17 +106,6 @@ function openPreferences() {
 	dialog.showModal();
 }
 
-function keepRoom( banner ) {
-	const measure = () => {
-		const room = banner.hidden ? 0 : Math.ceil( window.innerHeight - banner.getBoundingClientRect().top );
-		document.body.style.setProperty( '--mizzey-consent-space', `${ Math.max( 0, room ) }px` );
-	};
-	new window.ResizeObserver( measure ).observe( banner );
-	new window.MutationObserver( measure ).observe( banner, { attributes: true, attributeFilter: [ 'hidden' ] } );
-	window.addEventListener( 'resize', measure, { passive: true } );
-	measure();
-}
-
 store( 'mizzey/site', {
 	actions: {
 		stripToggle: withSyncEvent( ( event ) => {
@@ -195,10 +184,6 @@ store( 'mizzey/site', {
 					openPreferences();
 				}
 			} );
-			const banner = document.getElementById( 'mizzey-consent' );
-			if ( banner ) {
-				keepRoom( banner );
-			}
 		},
 	},
 } );

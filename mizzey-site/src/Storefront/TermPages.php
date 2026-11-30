@@ -20,8 +20,9 @@ use MizzeySite\Catalogue\Collections;
  * - **The top of each page** (SSC-05, SSC-06): a collection opens with its banner image (specs/060's banner, or its
  *   image), a brand with its logo (WooCommerce's brand image, never cropped) in a white tile, or its initials when it
  *   has none, never a made-up mark (C1-Brand-Desktop, frame 2). The name and the text are the term's own, in each
- *   language; an image's alternative text is its Arabic translation's on an Arabic page (WPML Media). A brand's
- *   specs/060 banner is not shown: no board draws one.
+ *   language; an image's alternative text is the term's own in its language (TermContent), or the media library's
+ *   there (WPML Media). A brand's specs/060 banner picture fades in at the end of its card, as the owner chose it on
+ *   30 November 2026, and is the Banner link's target when there is one.
  * - **When there is nothing to list**: an empty collection offers other collections that have products, an empty
  *   brand the brands whose products sit in the same categories (C1-Collection-Desktop frame 2, C1-Brand-Desktop
  *   frame 3), in the visitor's language.
@@ -77,37 +78,44 @@ final class TermPages
      * What opens a collection or a brand page: its image (a collection's banner or image, a brand's logo) or, for a
      * brand with none, its initials. A logo is never cropped: the uncropped sizes, at 1x and 2x, fitted in its tile.
      *
-     * @return array{image:array{url:string,srcset:string,alt:string,link:string}|null,initials:string}
+     * @return array{image:array{url:string,srcset:string,alt:string,link:string}|null,initials:string,picture:array{id:int,alt:string,link:string}|null}
      */
     public static function intro(\WP_Term $term): array
     {
         $name  = html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $image = null;
+        $cover = null;
         if ('product_brand' === $term->taxonomy) {
             $id = self::imageId($term, TermContent::IMAGE);
             if ($id > 0) {
-                $image = self::picture($id, 'medium', 'large', $name, '');
+                $image = self::picture($id, 'medium', 'large', self::alt($id, $name, $term, TermContent::IMAGE_ALT), '');
+            }
+            $banner = self::imageId($term, TermContent::BANNER);
+            if ($banner > 0 && wp_attachment_is_image($banner)) {
+                $cover = ['id' => $banner, 'alt' => self::alt($banner, '', $term, TermContent::BANNER_ALT), 'link' => self::meta($term, TermContent::BANNER_LINK)];
             }
         } else {
             $banner = self::imageId($term, TermContent::BANNER);
             $id     = $banner > 0 ? $banner : self::imageId($term, TermContent::IMAGE);
             if ($id > 0) {
-                $image = self::picture($id, 'large', 'full', '', $banner > 0 ? self::meta($term, TermContent::BANNER_LINK) : '');
+                $alt   = self::alt($id, '', $term, $banner > 0 ? TermContent::BANNER_ALT : TermContent::IMAGE_ALT);
+                $image = self::picture($id, 'large', 'full', $alt, $banner > 0 ? self::meta($term, TermContent::BANNER_LINK) : '');
             }
         }
 
         return [
             'image'    => null !== $image && '' !== $image['url'] ? $image : null,
             'initials' => self::initials($name),
+            'picture'  => $cover,
         ];
     }
 
     /**
-     * An image at two uncropped sizes (1x, 2x), with the alternative text of the request's language.
+     * An image at two uncropped sizes (1x, 2x).
      *
      * @return array{url:string,srcset:string,alt:string,link:string}
      */
-    private static function picture(int $id, string $one, string $two, string $fallback, string $link): array
+    private static function picture(int $id, string $one, string $two, string $alt, string $link): array
     {
         $url    = (string) wp_get_attachment_image_url($id, $one);
         $double = (string) wp_get_attachment_image_url($id, $two);
@@ -115,7 +123,7 @@ final class TermPages
         return [
             'url'    => $url,
             'srcset' => '' !== $double && $double !== $url ? $url . ' 1x, ' . $double . ' 2x' : '',
-            'alt'    => self::alt($id, $fallback),
+            'alt'    => $alt,
             'link'   => $link,
         ];
     }
@@ -144,9 +152,16 @@ final class TermPages
         return $original !== (int) $term->term_id ? (int) get_term_meta($original, $key, true) : 0;
     }
 
-    /** The image's alternative text in the request's language: its translation's (WPML Media) when it has one. */
-    private static function alt(int $id, string $fallback): string
+    /**
+     * A term's picture's alternative text in the request's language: what staff wrote beside it on this language's term,
+     * or the media library's, its translation's (WPML Media) when it has one.
+     */
+    public static function alt(int $id, string $fallback, ?\WP_Term $term = null, string $key = ''): string
     {
+        $own = $term instanceof \WP_Term && '' !== $key ? trim((string) get_term_meta($term->term_id, $key, true)) : '';
+        if ('' !== $own) {
+            return $own;
+        }
         $translated = (int) apply_filters('wpml_object_id', $id, 'attachment', true);
         $alt        = trim((string) get_post_meta($translated > 0 ? $translated : $id, '_wp_attachment_image_alt', true));
         if ('' === $alt && $translated > 0 && $translated !== $id) {

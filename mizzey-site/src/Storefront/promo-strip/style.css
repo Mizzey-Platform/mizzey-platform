@@ -1,0 +1,221 @@
+/* The promotional strip (spec 066; SSC-09), as the owner chose it on 30 November 2026 (A). Loaded on a page that shows a
+   banner, and in the editor. Tokens only, logical sides only: one stylesheet serves both reading directions, and the
+   picture itself is never mirrored.
+
+   Desktop: the content's width, 132 high at least, corners 24, Indigo; the words 32 in, the button beside them; the
+   picture fills the last 46 in 100 and has faded out by where the button can end, so nothing ever stands on it. With no
+   picture the button is at the strip's end. Phone: the words, then the button under them, 20 in. */
+
+.mizzey-promos.mizzey-promos {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: none;
+	margin-block: var(--mizzey-space-4);
+	margin-inline: 0;
+	padding-inline: var(--mizzey-layout-margin-phone);
+}
+
+.mizzey-promo {
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	overflow: hidden;
+	box-sizing: border-box;
+	max-inline-size: var(--mizzey-layout-content-width);
+	margin-inline: auto;
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-role-surface-brand);
+	background-image: linear-gradient(calc(120deg * var(--mizzey-dir)), var(--mizzey-color-indigo-700), var(--mizzey-color-role-surface-brand) 55%, var(--mizzey-color-indigo-500));
+	color: var(--mizzey-color-role-text-on-brand);
+}
+
+.mizzey-promo__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: var(--mizzey-space-3);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	padding: calc(var(--mizzey-space-4) * 1.25);
+}
+
+.mizzey-promo__words {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.mizzey-promo__title {
+	margin: 0;
+	color: inherit;
+	font: var(--mizzey-type-h3);
+	letter-spacing: var(--mizzey-type-h3-letter-spacing);
+	overflow-wrap: anywhere;
+}
+
+.mizzey-promo__text {
+	margin-block: var(--mizzey-space-1) 0;
+	margin-inline: 0;
+	color: var(--mizzey-color-glow-top);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+	overflow-wrap: anywhere;
+}
+
+.mizzey-promo__text:first-child {
+	margin-block-start: 0;
+}
+
+.mizzey-promo .mizzey-promo__button {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	block-size: calc(var(--mizzey-space-4) * 2.25);
+	padding-inline: calc(var(--mizzey-space-4) * 1.25);
+	font: var(--mizzey-type-label);
+}
+
+/* The button is 36 high on a phone; what a finger reaches is 44. */
+.mizzey-promo .mizzey-promo__button::before {
+	content: "";
+	position: absolute;
+	inset-block: calc(var(--mizzey-space-1) * -1);
+	inset-inline: 0;
+}
+
+/* The picture, 46 in 100 at the end, faded in from the words' side. Under the words, which reach 66 in 100 on a phone,
+   it is never more than a fifth there, so they read on any picture. */
+.mizzey-promo__art {
+	position: absolute;
+	z-index: -1;
+	inset-block: 0;
+	inset-inline-end: 0;
+	inline-size: 46%;
+	-webkit-mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 15%, var(--mizzey-color-brand-ink) 70%);
+	mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 15%, var(--mizzey-color-brand-ink) 70%);
+}
+
+.mizzey-promo__art .mizzey-promo__image {
+	position: absolute;
+	inset: 0;
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	max-inline-size: none;
+	object-fit: cover;
+	object-position: var(--mizzey-photo-focus, 50% 50%);
+}
+
+.has-picture > .mizzey-promo__body {
+	flex: 0 1 auto;
+	max-inline-size: 66%;
+	padding-inline-end: 0;
+}
+
+/* A banner written in blocks of the staff's own: the same frame around them. */
+.mizzey-promo__free {
+	flex: 1;
+	min-inline-size: 0;
+	padding: calc(var(--mizzey-space-4) * 1.25);
+	overflow-wrap: anywhere;
+}
+
+.mizzey-promo__free > :first-child {
+	margin-block-start: 0;
+}
+
+.mizzey-promo__free > :last-child {
+	margin-block-end: 0;
+}
+
+.mizzey-promo__free :is(h1, h2, h3, h4, h5, h6) {
+	color: inherit;
+	font: var(--mizzey-type-h3);
+	letter-spacing: var(--mizzey-type-h3-letter-spacing);
+}
+
+.mizzey-promo__free a:not(.wp-element-button) {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: var(--mizzey-motion-distance-nudge);
+}
+
+.mizzey-promo__free .wp-element-button {
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-brand-white);
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-promo__free img {
+	max-inline-size: 100%;
+	block-size: auto;
+	border-radius: var(--mizzey-radius-sm);
+}
+
+@media (min-width: 600px) {
+	.mizzey-promos.mizzey-promos {
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-promos.mizzey-promos {
+		margin-block: var(--mizzey-space-5);
+		padding-inline: var(--mizzey-layout-margin-desktop);
+	}
+
+	.mizzey-promo {
+		align-items: center;
+		min-block-size: calc(var(--mizzey-space-4) * 8.25);
+	}
+
+	.mizzey-promo__body {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		gap: var(--mizzey-space-6);
+		padding-block: var(--mizzey-space-4);
+		padding-inline: var(--mizzey-space-6);
+	}
+
+	.mizzey-promo__text {
+		font: var(--mizzey-type-body);
+	}
+
+	.mizzey-promo .mizzey-promo__button {
+		block-size: var(--mizzey-control-target-preferred);
+		max-inline-size: 50%;
+		margin-inline-start: auto;
+		padding-inline: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+		font: var(--mizzey-type-button);
+	}
+
+	.mizzey-promo .mizzey-promo__button::before {
+		content: none;
+	}
+
+	.has-picture > .mizzey-promo__body {
+		max-inline-size: 61.5%;
+		padding-inline-end: 0;
+	}
+
+	.has-picture > .mizzey-promo__body > .mizzey-promo__button {
+		margin-inline-start: 0;
+	}
+
+	.mizzey-promo__art {
+		-webkit-mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 17%, var(--mizzey-color-brand-ink) 50%);
+		mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 17%, var(--mizzey-color-brand-ink) 50%);
+	}
+
+	.mizzey-promo__free {
+		padding-block: var(--mizzey-space-5);
+		padding-inline: var(--mizzey-space-6);
+	}
+}
+
+/* In the listing, whose sides are the page's: the title card is above, and what follows brings its own space. */
+.mizzey-promos.mizzey-promos--inset.alignfull {
+	margin-block-end: 0;
+	padding-inline: 0;
+}

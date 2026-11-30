@@ -13,7 +13,8 @@ defined('ABSPATH') || exit;
 /**
  * WooCommerce, Sign-ups: the home page's sign-up list, read-only. Staff search it by address and see how many match
  * and how many of those are subscribed; each row shows the address, its language, when it signed up, whether it agreed
- * to news and offers (with the version of the words), and its status.
+ * to news and offers (with the version of the words), its status, and what became of its welcome email, all read from
+ * the row itself.
  *
  * Nothing here changes, exports or sends anything (the owner's ruling of 4 November 2026: no export features; DECISIONS
  * A10: no campaign engine). It is for the roles that manage the store's customers (`manage_woocommerce`: the owner,
@@ -68,27 +69,29 @@ final class SignupScreen
         );
 
         echo '<table class="widefat striped"><thead><tr>';
-        foreach ([__('Email address', 'mizzey-site'), __('Language', 'mizzey-site'), __('Signed up', 'mizzey-site'), __('News and offers', 'mizzey-site'), __('Status', 'mizzey-site')] as $heading) {
+        foreach ([__('Email address', 'mizzey-site'), __('Language', 'mizzey-site'), __('Signed up', 'mizzey-site'), __('News and offers', 'mizzey-site'), __('Status', 'mizzey-site'), __('Welcome email', 'mizzey-site')] as $heading) {
             printf('<th scope="col">%s</th>', esc_html($heading));
         }
         echo '</tr></thead><tbody>';
         $date = get_option('date_format') . ' ' . get_option('time_format');
+        $on   = Welcome::on();
         foreach ($rows as $row) {
             $agreed = (int) $row['consent'] === 1
                 /* translators: %s: the version of the box's words the address agreed to. */
                 ? sprintf(__('Yes (words of %s)', 'mizzey-site'), (string) $row['consent_version'])
                 : __('No', 'mizzey-site');
             printf(
-                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 esc_html((string) $row['email']),
                 esc_html(strtoupper((string) $row['language'])),
                 esc_html(wp_date($date, (int) strtotime($row['created_at'] . ' UTC'))),
                 esc_html($agreed),
-                esc_html($row['status'] === SignupStore::LEFT ? __('Left', 'mizzey-site') : __('Subscribed', 'mizzey-site'))
+                esc_html($row['status'] === SignupStore::LEFT ? __('Left', 'mizzey-site') : __('Subscribed', 'mizzey-site')),
+                esc_html(self::welcome($row, $on, $date))
             );
         }
         if ($rows === []) {
-            printf('<tr><td colspan="5">%s</td></tr>', esc_html__('No sign-ups match.', 'mizzey-site'));
+            printf('<tr><td colspan="6">%s</td></tr>', esc_html__('No sign-ups match.', 'mizzey-site'));
         }
         echo '</tbody></table>';
         $pages = (int) ceil($count['all'] / self::PER_PAGE);
@@ -103,5 +106,22 @@ final class SignupScreen
             echo '</p>';
         }
         echo '</div>';
+    }
+
+    /** What became of a row's welcome, in words. @param array<string,mixed> $row */
+    private static function welcome(array $row, bool $on, string $date): string
+    {
+        $when = static fn (string $column): string => (string) wp_date($date, (int) strtotime($row[$column] . ' UTC'));
+
+        return match (Welcome::state($row, $on)) {
+            /* translators: %s: the date and time the welcome email was sent. */
+            'sent'    => sprintf(__('Sent %s', 'mizzey-site'), $when('welcomed_at')),
+            'left'    => __('No longer sent (left)', 'mizzey-site'),
+            'off'     => __('Switched off', 'mizzey-site'),
+            /* translators: %s: the date and time of the next try. */
+            'again'   => sprintf(__('Will be tried again at %s', 'mizzey-site'), $when('welcome_due')),
+            'waiting' => __('Waiting', 'mizzey-site'),
+            default   => __('Not sent', 'mizzey-site'),
+        };
     }
 }

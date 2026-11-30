@@ -8,8 +8,11 @@
    large button sit at its start side, 56 in and 48 from the top and bottom, on a soft white veil over a light image
    or in white over an Indigo one; the arrows sit either side of the pause button, the dots and the line, 12 under it.
 
-   The motion (data-motion="fade", C1-Motion-Playground): the row of slides scrolls and snaps under a finger; the timer
-   and the arrows cross-fade to the next slide, its image settling 24 px and its words 60 ms apart; the active dot is
+   One slide is seen at any moment, at any width: no part of another shows beside it (the owner, 29 November 2026).
+
+   The motion (data-motion="fade", C1-Motion-Playground): on a phone the row of slides scrolls and snaps under a finger;
+   the timer, the arrows and a swipe from 1024 wide cross-fade to the next slide: the outgoing words go in 100 ms, then
+   the incoming ones arrive 60 ms apart while the outgoing slide fades and the image settles 24 px; the active dot is
    the only orange; the Indigo line fills over the slide's seconds. Under reduced motion nothing moves. */
 
 .mizzey-section.mizzey-hero {
@@ -68,6 +71,13 @@
 	inline-size: 100%;
 	block-size: 100%;
 	object-fit: cover;
+	object-position: var(--mizzey-photo-focus, 50% 50%);
+}
+
+/* In Arabic the photo is mirrored, as C1-Home-Phone-Arabic draws it (as the offer banner's). Its arrival moves it by
+   the translate property, so the mirror holds while it settles. */
+[dir="rtl"] .mizzey-hero__image {
+	transform: scaleX(-1);
 }
 
 .mizzey-hero__panel {
@@ -101,13 +111,6 @@
 	-webkit-line-clamp: 2;
 }
 
-/* On a phone every slide keeps two lines for its headline and its line, so the slides are one height and the
-   dots never move (C1-Home-Phone: 440 high in all). */
-.mizzey-hero--slider .mizzey-hero__title,
-.mizzey-hero--slider .mizzey-hero__line {
-	min-block-size: 2lh;
-}
-
 .mizzey-hero__line {
 	display: -webkit-box;
 	margin-block: var(--mizzey-space-2) 0;
@@ -121,14 +124,19 @@
 
 .mizzey-hero .mizzey-hero__button {
 	position: relative;
-	z-index: 1;
+	z-index: 2;
 	margin-block-start: var(--mizzey-space-4);
 	block-size: var(--mizzey-control-button-compact);
 }
 
+/* The Arabic button's words on a 28 line (C1-Home-Phone-Arabic), as the offer banner's. */
+.mizzey-hero .mizzey-hero__button:lang(ar) {
+	line-height: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+}
+
 /* ---- The slider's controls -------------------------------------------------------------------------------------- */
 
-/* On a phone the pause button, the dots and the line sit 16 from the slide's bottom, 12 under the button
+/* On a phone the pause button, the dots and the line sit 16 from the slide's bottom, 16 under the button
    (C1-Home-Phone). The pause button's 44 target reaches 16 above that 12 high row, so 4 px of it lie under the
    button's bottom edge: the button sits above the controls there (a touch on its edge follows its link), the pause
    button draws no tap highlight and presses by a scale as the board does, and its keyboard ring is drawn inside the
@@ -137,8 +145,27 @@
 	padding-block-end: calc(var(--mizzey-space-3) * 2 + var(--mizzey-space-4));
 }
 
+/* The card is 248 in both languages (C1-Home-Phone: 440 high in all), so the dots never move; the words start at its
+   top and take the lines they have, the button is 44 from its foot and at least 8 under the line (the concept). */
+@media (max-width: 1023px) {
+	.mizzey-hero--slider .mizzey-hero__panel {
+		box-sizing: border-box;
+		min-block-size: var(--mizzey-control-hero-card-phone);
+		padding-block-end: var(--mizzey-control-target-min);
+	}
+
+	.mizzey-hero--slider .mizzey-hero__line {
+		margin-block-end: var(--mizzey-space-2);
+	}
+
+	.mizzey-hero--slider .mizzey-hero__button {
+		margin-block-start: auto;
+	}
+}
+
 .mizzey-hero__controls {
 	position: absolute;
+	z-index: 1;
 	inset-inline: 0;
 	inset-block-end: var(--mizzey-space-4);
 	display: flex;
@@ -188,7 +215,6 @@
 	background-color: transparent;
 	color: var(--mizzey-color-role-primary);
 	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
@@ -217,8 +243,13 @@
 	outline-offset: calc(var(--mizzey-space-2) * -1);
 }
 
-.mizzey-hero__arrow {
-	-webkit-tap-highlight-color: transparent;
+/* "Previous" on the first slide: dimmed, as a row's arrow at its end. It stays focusable, so the keyboard keeps its
+   place when the first slide is reached. */
+.mizzey-hero__arrow[aria-disabled="true"] {
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-indigo-300);
+	box-shadow: none;
+	cursor: default;
 }
 
 .mizzey-hero__dots {
@@ -268,21 +299,22 @@
 }
 
 /* ---- The advance (C1-Motion-Playground, hero slider) ------------------------------------------------------------
-   The slides cross-fade: view.js lays a copy of the outgoing slide over the row and fades it out in 320 ms while the
-   row has already moved, without travelling, to the incoming slide; its image moves 24 px to rest in 450 ms and its
-   words (logo, headline, line, button) arrive 60 ms apart. A finger's swipe still moves the row 1:1. */
+   The slides cross-fade: view.js lays the outgoing slide over the incoming one, where the row already stands, and it
+   fades out in 320 ms. Its words are gone in the first 100 ms; the incoming words (logo and headline, line, button)
+   start then and arrive 60 ms apart, as the board's do after its image, so the two are never read together. The
+   incoming image moves 24 px to rest in 450 ms. A finger's swipe on a phone still moves the row 1:1. */
 
-.mizzey-hero__ghost {
-	position: absolute;
-	z-index: 0;
-	inset: 0;
-	display: flex;
+.mizzey-hero__slide.is-leaving {
+	z-index: 1;
+	/* Laid over another slide it is no place to snap to: the row would follow it back when it returns to its own. */
+	scroll-snap-align: none;
+	translate: var(--mizzey-hero-away, 0) 0;
 	pointer-events: none;
 	animation: mizzey-hero-out var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) forwards;
 }
 
-.mizzey-hero__ghost > .mizzey-hero__slide {
-	flex: 0 0 100%;
+.mizzey-hero__slide.is-leaving .mizzey-hero__panel > * {
+	animation: mizzey-hero-out calc(var(--mizzey-motion-duration-4) / 2) linear forwards;
 }
 
 .mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__image {
@@ -290,19 +322,15 @@
 }
 
 .mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > * {
-	animation: mizzey-hero-words var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) both;
+	animation: mizzey-hero-words var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-4) / 2) both;
 }
 
-.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > :nth-child(2) {
-	animation-delay: calc(var(--mizzey-motion-stagger-grid) * 2);
+.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > .mizzey-hero__line {
+	animation-delay: calc(var(--mizzey-motion-duration-4) / 2 + var(--mizzey-motion-stagger-grid) * 2);
 }
 
-.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > :nth-child(3) {
-	animation-delay: calc(var(--mizzey-motion-stagger-grid) * 4);
-}
-
-.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > :nth-child(4) {
-	animation-delay: calc(var(--mizzey-motion-stagger-grid) * 6);
+.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > .mizzey-hero__button {
+	animation-delay: calc(var(--mizzey-motion-duration-4) / 2 + var(--mizzey-motion-stagger-grid) * 4);
 }
 
 @keyframes mizzey-hero-out {
@@ -313,7 +341,8 @@
 
 @keyframes mizzey-hero-image {
 	from {
-		transform: translateX(calc(var(--mizzey-motion-distance-4) * var(--mizzey-dir)));
+		scale: var(--mizzey-hero-cover, 1);
+		translate: calc(var(--mizzey-motion-distance-4) * var(--mizzey-dir)) 0;
 	}
 }
 
@@ -340,6 +369,22 @@
 		border-radius: var(--mizzey-radius-tile);
 	}
 
+	/* The slides share one place: no row to move under a finger or a trackpad, and only the slide shown (or the one
+	   fading out over it) is painted, so nothing of another shows beside it at any scale. */
+	.mizzey-hero--slider .mizzey-hero__track {
+		display: grid;
+		overflow: hidden;
+		touch-action: pan-y;
+	}
+
+	.mizzey-hero--slider .mizzey-hero__slide {
+		grid-area: 1 / 1;
+	}
+
+	.mizzey-hero--slider .mizzey-hero__slide:not(.is-active, .is-leaving) {
+		visibility: hidden;
+	}
+
 	.mizzey-hero__slide {
 		block-size: var(--mizzey-control-hero-desktop);
 		overflow: hidden;
@@ -351,6 +396,11 @@
 		inset: 0;
 		block-size: auto;
 		border-radius: inherit;
+	}
+
+	/* The slider's corners are its window's alone: while one slide fades over another, no line of the one under shows. */
+	.mizzey-hero--slider .mizzey-hero__slide {
+		border-radius: 0;
 	}
 
 	/* The soft white veil over a light image, from the start side to 60% across. */
@@ -368,7 +418,7 @@
 		content: "";
 		position: absolute;
 		inset: 0;
-		border-radius: inherit;
+		border-radius: var(--mizzey-radius-tile);
 		box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
 		pointer-events: none;
 	}
@@ -402,6 +452,7 @@
 	}
 
 	.mizzey-hero__line {
+		max-inline-size: var(--mizzey-control-hero-line);
 		margin-block-start: var(--mizzey-space-4);
 		font: var(--mizzey-type-lead);
 		font-weight: var(--mizzey-font-weight-regular);
@@ -448,8 +499,10 @@
 
 	.mizzey-hero__controls {
 		position: static;
+		max-inline-size: var(--mizzey-layout-content-width);
 		block-size: var(--mizzey-control-target-min);
-		margin-block-start: var(--mizzey-space-3);
+		margin-block: var(--mizzey-space-3) 0;
+		margin-inline: auto;
 	}
 
 	.mizzey-hero__arrow {
@@ -467,7 +520,6 @@
 		transition: none;
 	}
 
-	.mizzey-hero__ghost,
 	.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__image,
 	.mizzey-hero.is-arriving .mizzey-hero__slide.is-active .mizzey-hero__panel > * {
 		animation: none;

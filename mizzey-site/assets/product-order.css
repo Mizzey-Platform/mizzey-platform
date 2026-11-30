@@ -1,0 +1,58 @@
+/* "Product order" on a category's and a collection's edit screen (ProductOrderBox), in the admin's own look. */
+.mizzey-order {
+	max-inline-size: 800px;
+}
+
+.mizzey-order__mine,
+.mizzey-order__all {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.mizzey-order__mine:empty,
+.mizzey-order__all:empty {
+	border: 0;
+}
+
+.mizzey-order__item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding-block: 6px;
+	padding-inline: 10px;
+	border-block-end: 1px solid #f0f0f1;
+	background: #fff;
+}
+
+.mizzey-order__handle {
+	color: #787c82;
+	cursor: move;
+}
+
+.mizzey-order__name {
+	flex: 1 1 220px;
+}
+
+.mizzey-order__note {
+	color: #646970;
+}
+
+.mizzey-order__moves {
+	display: flex;
+	gap: 4px;
+}
+
+.mizzey-order [aria-disabled="true"] {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.mizzey-order__gap {
+	border: 1px dashed #c3c4c7;
+	list-style: none;
+}

@@ -3,14 +3,16 @@
    Loaded only on a page that shows it, and in the editor. Tokens only, logical sides only.
 
    A soft Indigo panel with corners 24 and a hairline edge. Phone: inside the page margin, 24 above and below and 16
-   in; the heading in H2, the line, then 16 below it the label, the 48 high pill field, the optional box and the Sign up
-   button across the full width. From 1024 wide: inside the desktop margin, 56 in, the words on the start side and the
+   in; the heading in H2 (no tracking on a phone), the line, then 16 below it the label, the 48 high pill field, the
+   optional box and the Sign up button across the full width. From 1024 wide: inside the desktop margin, 56 in, the words on the start side and the
    form on the end side in the golden split the board draws, the field and the 56 high button on one row.
 
-   The success message sits in the same grid cell as what it replaces (the whole panel on a phone, the form on a
-   desktop), which is hidden but keeps its place: the panel keeps its height and nothing below it moves. */
+   The success message, the sealed letter beside its words, sits over the place of what it replaces (the whole panel on
+   a phone, the form on a desktop), which is hidden but keeps its place: the panel keeps its height and nothing below it
+   moves. */
 
 .mizzey-section.mizzey-signup {
+	position: relative;
 	box-sizing: border-box;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -21,9 +23,26 @@
 	padding-block: var(--mizzey-space-5);
 	padding-inline: var(--mizzey-space-4);
 	border-radius: var(--mizzey-radius-tile);
-	background-image: linear-gradient(135deg, var(--mizzey-color-glow-lower) 0%, var(--mizzey-color-glow-top) 60%, var(--mizzey-color-indigo-100) 100%);
+	/* 135deg in English, its mirror (225deg) in Arabic, as C1-Home-Phone-Arabic draws it. */
+	background-image: linear-gradient(calc(180deg - 45deg * var(--mizzey-dir, 1)), var(--mizzey-color-glow-lower) 0%, var(--mizzey-color-glow-top) 60%, var(--mizzey-color-indigo-100) 100%);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
 	color: var(--mizzey-color-role-text);
+}
+
+/* The form posted without JavaScript comes back at #mizzey-signup, and the sticky header, which nothing tucks then, must
+   not cover it. Its height there, on the home page: the strip, the bar, the search field and the chips with their
+   spaces (200 on a phone; from 1024 wide 168: the strip, the bar and the links), then 32 of air, which also takes a
+   second line of the strip on the narrowest phones. The message takes the focus, so it has the same margin. */
+.mizzey-section.mizzey-signup,
+.mizzey-signup__done {
+	scroll-margin-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-control-target-preferred) + var(--mizzey-control-chip) + 2 * var(--mizzey-space-3) + var(--mizzey-space-1) + var(--mizzey-space-6));
+}
+
+@media (min-width: 1024px) {
+	.mizzey-section.mizzey-signup,
+	.mizzey-signup__done {
+		scroll-margin-block-start: calc(var(--mizzey-control-strip-desktop) + var(--mizzey-control-header-desktop) + var(--mizzey-control-button-large) + var(--mizzey-space-6));
+	}
 }
 
 .mizzey-signup__words {
@@ -35,8 +54,15 @@
 .mizzey-signup__heading {
 	margin: 0;
 	font: var(--mizzey-type-h2);
-	letter-spacing: var(--mizzey-type-h2-letter-spacing);
+	letter-spacing: var(--mizzey-type-caption-letter-spacing);
 	overflow-wrap: anywhere;
+}
+
+/* On a phone the heading carries no tracking (C1-Home-Phone); from 1024 wide it keeps the heading's -0.02em. */
+@media (min-width: 1024px) {
+	.mizzey-signup__heading {
+		letter-spacing: var(--mizzey-type-h2-letter-spacing);
+	}
 }
 
 .mizzey-signup__text {
@@ -44,6 +70,7 @@
 	margin-inline: 0;
 	font: var(--mizzey-type-body);
 	overflow-wrap: anywhere;
+	text-wrap: pretty;
 }
 
 /* ---- The form ------------------------------------------------------------------------------------------------- */
@@ -61,6 +88,14 @@
 .mizzey-signup__label {
 	font: var(--mizzey-type-label);
 	color: var(--mizzey-color-role-text);
+}
+
+/* On a phone the Arabic label is 14/24 (C1-Home-Phone-Arabic): the Arabic notice role's line height. From 1024 wide it
+   keeps its own 22, so the panel keeps the height C1-Home-Desktop draws (248). */
+@media (max-width: 1023px) {
+	.mizzey-signup__label:lang(ar) {
+		line-height: var(--mizzey-type-arabic-notice-line-height);
+	}
 }
 
 .mizzey-signup__box {
@@ -83,9 +118,16 @@
 	background-color: var(--mizzey-color-brand-white);
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-input);
-	box-shadow: 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-indigo-300), var(--mizzey-elevation-1);
+	box-shadow: var(--mizzey-elevation-field);
 	outline: none;
 	transition: box-shadow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+/* An address is Latin and reads left to right (the field is dir="ltr"): in Arabic it keeps Inter at 16, on the page's
+   28 line, as C1-Home-Phone-Arabic draws it. */
+.mizzey-signup__input:lang(ar) {
+	font: var(--mizzey-type-latin-input);
+	line-height: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
 }
 
 .mizzey-signup__input::placeholder {
@@ -174,6 +216,10 @@
 	overflow: hidden;
 }
 
+.mizzey-signup .mizzey-signup__button:lang(ar) {
+	line-height: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+}
+
 /* The trap field: off the page, never focused, never read. */
 .mizzey-signup__trap {
 	position: absolute;
@@ -184,72 +230,227 @@
 	white-space: nowrap;
 }
 
-/* ---- Success ---------------------------------------------------------------------------------------------------- */
+/* ---- Success ----------------------------------------------------------------------------------------------------
+
+   The sealed letter and the words, over the place of what they replace: the whole panel on a phone, the form's cell
+   from 1024 wide. They are taken out of the flow (both lines of each
+   grid area are named: a missing one would mean the panel's edge), so no address or wording, however long, changes the panel's height.
+   The panel clips what rises from below its edge while the letter moves (assets/signup-letter.js). */
+
+.mizzey-section.mizzey-signup.is-sent {
+	overflow: hidden;
+	overflow: clip;
+	isolation: isolate;
+}
 
 .mizzey-signup__done {
-	grid-row: 1 / span 2;
-	grid-column: 1;
+	position: absolute;
+	inset: 0;
+	grid-row: 1 / 3;
+	grid-column: 1 / 2;
+	align-self: stretch;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	align-items: flex-start;
-	gap: var(--mizzey-space-3);
+	gap: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
 	min-inline-size: 0;
-	outline: none;
 }
 
 .mizzey-signup__done[hidden] {
 	display: none;
 }
 
-.mizzey-signup__done:focus-visible {
-	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
-	outline-offset: var(--mizzey-focus-offset);
+/* The message takes the focus so it is read out; it is not a control, so it never shows a ring. */
+.mizzey-signup .mizzey-signup__done:focus,
+.mizzey-signup .mizzey-signup__done:focus-visible {
+	outline: none;
 }
 
-/* Every part, so a part that sets its own visibility (the ticked box's tick) stays hidden too. */
+/* The ticked box's tick sets its own visibility, so it is named. */
 .mizzey-signup.is-sent .mizzey-signup__words,
-.mizzey-signup.is-sent .mizzey-signup__words *,
 .mizzey-signup.is-sent .mizzey-signup__form,
-.mizzey-signup.is-sent .mizzey-signup__form *,
 .mizzey-signup.is-sent .mizzey-signup__form .mizzey-check__box:checked ~ .mizzey-check__tick {
 	visibility: hidden;
 }
 
-.mizzey-signup__disc {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-	inline-size: var(--mizzey-control-target-preferred);
-	block-size: var(--mizzey-control-target-preferred);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-role-primary);
-	color: var(--mizzey-color-role-on-primary);
-}
-
-.mizzey-signup__disc .mizzey-icon {
-	stroke-width: var(--mizzey-border-indicator);
-}
-
 .mizzey-signup__done-words {
-	display: flex;
-	flex-direction: column;
-	gap: var(--mizzey-space-3);
 	min-inline-size: 0;
+	max-inline-size: 100%;
 }
 
 .mizzey-signup__done-title {
 	margin: 0;
-	margin-block-start: var(--mizzey-space-1);
-	font: var(--mizzey-type-h2);
-	letter-spacing: var(--mizzey-type-h2-letter-spacing);
+	font: var(--mizzey-type-h3);
+	letter-spacing: var(--mizzey-type-h3-letter-spacing);
 }
 
 .mizzey-signup__done-text {
 	margin: 0;
+	margin-block-start: var(--mizzey-space-1);
 	font: var(--mizzey-type-body);
 	overflow-wrap: anywhere;
+}
+
+.mizzey-signup__address {
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+/* The envelope, on its drawing's grid of 172 by 116 (Blocks\SignupLetter): the same in both reading directions. Every
+   measure is in the grid's own unit, and the tones are the drawing's own shading, named here once. */
+.mizzey-signup__letter {
+	--mizzey-letter-unit: 1px;
+	--mizzey-letter-width: calc(172 * var(--mizzey-letter-unit));
+	--mizzey-letter-height: calc(116 * var(--mizzey-letter-unit));
+	--mizzey-letter-shade: rgba(14, 22, 52, 0.42);
+	--mizzey-letter-shade-pocket: rgba(14, 22, 52, 0.32);
+	--mizzey-letter-shade-front: rgba(14, 22, 52, 0.4);
+	--mizzey-letter-shade-seal: rgba(14, 22, 52, 0.45);
+	--mizzey-letter-ground: radial-gradient(closest-side, rgba(20, 30, 66, 0.34), rgba(20, 30, 66, 0));
+	--mizzey-letter-paper: linear-gradient(180deg, var(--mizzey-color-brand-white), #FBFCFF 46%, #EEF2FB 50%, #FCFDFF 54%, #F7F9FE);
+	--mizzey-letter-paper-shadow: 0 1px 2px rgba(20, 30, 66, 0.18), 0 6px 14px rgba(20, 30, 66, 0.12);
+	--mizzey-letter-line: #D9E1F4;
+	position: relative;
+	flex: none;
+	inline-size: var(--mizzey-letter-width);
+	block-size: var(--mizzey-letter-height);
+	direction: ltr;
+}
+
+.mizzey-signup__stage {
+	position: absolute;
+	inset: 0;
+	perspective: calc(620 * var(--mizzey-letter-unit));
+	perspective-origin: 50% 40%;
+}
+
+.mizzey-signup__stage > * {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: var(--mizzey-letter-width);
+	block-size: var(--mizzey-letter-height);
+}
+
+.mizzey-signup__letter svg {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	overflow: visible;
+}
+
+.mizzey-signup__stage > .mizzey-signup__ground {
+	inset-block-start: calc(104 * var(--mizzey-letter-unit));
+	inset-inline-start: calc(14 * var(--mizzey-letter-unit));
+	inline-size: calc(144 * var(--mizzey-letter-unit));
+	block-size: calc(22 * var(--mizzey-letter-unit));
+	border-radius: 50%;
+	background-image: var(--mizzey-letter-ground);
+}
+
+.mizzey-signup__back {
+	z-index: 1;
+}
+
+.mizzey-signup__flap-open {
+	z-index: 2;
+	transform-origin: 50% var(--mizzey-letter-unit);
+	visibility: hidden;
+}
+
+.mizzey-signup__stage > .mizzey-signup__sheet {
+	z-index: 3;
+	inset-block-start: calc(8 * var(--mizzey-letter-unit));
+	inset-inline-start: calc(12 * var(--mizzey-letter-unit));
+	inline-size: calc(148 * var(--mizzey-letter-unit));
+	block-size: calc(98 * var(--mizzey-letter-unit));
+	visibility: hidden;
+}
+
+.mizzey-signup__paper {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	border-radius: calc(5 * var(--mizzey-letter-unit));
+	overflow: hidden;
+	background-image: var(--mizzey-letter-paper);
+	box-shadow: var(--mizzey-letter-paper-shadow);
+}
+
+.mizzey-signup__paper-address {
+	position: absolute;
+	inset-block-start: calc(12 * var(--mizzey-letter-unit));
+	inset-inline-start: calc(14 * var(--mizzey-letter-unit));
+	inline-size: calc(120 * var(--mizzey-letter-unit));
+	overflow: hidden;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-latin-input);
+	font-weight: var(--mizzey-font-weight-medium);
+	font-size: calc(10 * var(--mizzey-letter-unit));
+	line-height: calc(14 * var(--mizzey-letter-unit));
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mizzey-signup__paper-line {
+	position: absolute;
+	inset-inline-start: calc(14 * var(--mizzey-letter-unit));
+	block-size: calc(5 * var(--mizzey-letter-unit));
+	border-radius: calc(3 * var(--mizzey-letter-unit));
+	background-color: var(--mizzey-letter-line);
+	transform-origin: 0 50%;
+}
+
+.mizzey-signup__paper-line--1 {
+	inset-block-start: calc(36 * var(--mizzey-letter-unit));
+	inline-size: calc(112 * var(--mizzey-letter-unit));
+}
+
+.mizzey-signup__paper-line--2 {
+	inset-block-start: calc(60 * var(--mizzey-letter-unit));
+	inline-size: calc(118 * var(--mizzey-letter-unit));
+}
+
+.mizzey-signup__paper-line--3 {
+	inset-block-start: calc(74 * var(--mizzey-letter-unit));
+	inline-size: calc(72 * var(--mizzey-letter-unit));
+}
+
+.mizzey-signup__pocket {
+	z-index: 4;
+	filter: drop-shadow(0 calc(-1 * var(--mizzey-letter-unit)) calc(1.5 * var(--mizzey-letter-unit)) var(--mizzey-letter-shade-pocket));
+}
+
+.mizzey-signup__pocket-front {
+	filter: drop-shadow(0 calc(-1 * var(--mizzey-letter-unit)) var(--mizzey-letter-unit) var(--mizzey-letter-shade-front));
+}
+
+.mizzey-signup__flap {
+	z-index: 5;
+	transform-origin: 50% var(--mizzey-letter-unit);
+	filter: drop-shadow(0 calc(2 * var(--mizzey-letter-unit)) calc(2.5 * var(--mizzey-letter-unit)) var(--mizzey-letter-shade));
+}
+
+.mizzey-signup__stage > .mizzey-signup__seal {
+	z-index: 6;
+	inset-block-start: calc(52 * var(--mizzey-letter-unit));
+	inset-inline-start: calc(66 * var(--mizzey-letter-unit));
+	inline-size: calc(40 * var(--mizzey-letter-unit));
+	block-size: calc(40 * var(--mizzey-letter-unit));
+}
+
+.mizzey-signup__seal svg {
+	filter: drop-shadow(0 calc(2 * var(--mizzey-letter-unit)) calc(2 * var(--mizzey-letter-unit)) var(--mizzey-letter-shade-seal));
+}
+
+.mizzey-signup__tone-brand {
+	stop-color: var(--mizzey-color-brand-royal-indigo);
+}
+
+.mizzey-signup__wax {
+	fill: var(--mizzey-color-brand-persimmon);
 }
 
 @media (min-width: 600px) {
@@ -306,29 +507,17 @@
 	}
 
 	/* On a desktop the words stay and the message takes the form's place. */
-	.mizzey-signup.is-sent .mizzey-signup__words,
-	.mizzey-signup.is-sent .mizzey-signup__words * {
+	.mizzey-signup.is-sent .mizzey-signup__words {
 		visibility: visible;
 	}
 
 	.mizzey-signup__done {
-		grid-row: 1;
-		grid-column: 2;
+		grid-row: 1 / 2;
+		grid-column: 2 / 3;
 		flex-direction: row;
+		justify-content: flex-start;
 		align-items: center;
-		align-self: stretch;
-		gap: var(--mizzey-space-4);
-	}
-
-	.mizzey-signup__done-words {
-		gap: var(--mizzey-space-1);
-	}
-
-	.mizzey-signup__done-title {
-		margin-block-start: 0;
-		font: var(--mizzey-type-title);
-		font-weight: var(--mizzey-font-weight-black);
-		letter-spacing: normal;
+		gap: var(--mizzey-space-6);
 	}
 }
 

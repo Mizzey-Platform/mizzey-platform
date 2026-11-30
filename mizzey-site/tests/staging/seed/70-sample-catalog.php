@@ -19,8 +19,9 @@
  *  - the store attributes the products use (a global attribute per option, as the catalogue load makes them,
  *    specs/053), each value with its Arabic term;
  *  - simple and variable products, keyed by their SKU (`SAMPLE-` only), with price, sale price, stock, badges,
- *    attributes, key features (the short description), description, category, brand, collection, photo, gallery and
- *    video (an uploaded file with its poster); each file is added to the media library once and reused;
+ *    attributes, key features (the short description), description, category, brand, collection, photo, gallery (a
+ *    variation may have its own) and video (an uploaded file with its poster); each file is added to the media library
+ *    once and reused;
  *  - their Arabic records, through WooCommerce Multilingual's product editor as the catalogue load writes them, in a
  *    process of their own (finding A11: never created and translated in one process): the staging tool runs this file
  *    a second time with the argument `translate` (SEED_PASSES). A run that wrote no product translates in the same
@@ -467,6 +468,11 @@ if ( 'sources' === $phase ) {
 			$var->set_low_stock_amount( 3 );
 			$var->set_backorders( 'no' );
 			$var->set_status( 'publish' );
+			// Its own photos, when the manifest gives it any: the first is its photo, the others its gallery, as staff set
+			// them on the variation (WooCommerce 11.1's variation images). None listed: the product's photos show.
+			$own = array_values( array_filter( array_map( static fn ( $photo ): int => $media( (string) $photo, (string) $entry['name'] ), (array) ( $v['gallery'] ?? array() ) ) ) );
+			$var->set_image_id( $own[0] ?? 0 );
+			$var->set_gallery_image_ids( array_slice( $own, 1 ) );
 			$var->save();
 			if ( ! $vid ) {
 				$sitepress->set_element_language_details( $var->get_id(), 'post_product_variation', null, 'en' );
@@ -573,7 +579,37 @@ foreach ( array( 'en', 'ar' ) as $lang ) {
 	}
 	$blocks  = parse_blocks( (string) get_post_field( 'post_content', (int) $page[0] ) );
 	$changed = false;
+	// Where each list is found in the shop, for a section with no address of its own; and the sample buttons about a
+	// category, which step 60 could not point at it yet. An address staff typed is kept.
+	$sitepress->switch_lang( $lang, true );
+	$shop     = (string) wc_get_page_permalink( 'shop' );
+	$path     = static fn ( string $url ): string => untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+	$bare     = static fn ( $url ): bool => is_string( $url ) && $path( $url ) === $path( $shop ) && ! wp_parse_url( $url, PHP_URL_QUERY );
+	$list     = array( 'trending' => add_query_arg( 'orderby', 'popularity', $shop ), 'new' => add_query_arg( 'orderby', 'date', $shop ) );
+	$about    = array( 'Shop Beauty' => 'sample-beauty', 'تسوّق الجمال' => 'sample-beauty', 'Shop vitamins' => 'sample-vitamins-supplements', 'تسوّق الفيتامينات' => 'sample-vitamins-supplements', 'Explore' => 'sample-health-household', 'اكتشف' => 'sample-health-household' );
+	$category = static function ( string $slug ) use ( $lang ): string {
+		global $wpdb;
+		$id  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT t.term_id FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} x ON x.term_id = t.term_id AND x.taxonomy = 'product_cat' WHERE t.slug = %s", $slug ) );
+		$id  = $id ? (int) apply_filters( 'wpml_object_id', $id, 'product_cat', false, $lang ) : 0;
+		$url = $id ? get_term_link( $id, 'product_cat' ) : '';
+		return is_wp_error( $url ) ? '' : (string) $url;
+	};
 	foreach ( $blocks as &$block ) {
+		if ( 'mizzey/hero' === $block['blockName'] ) {
+			foreach ( (array) ( $block['attrs']['slides'] ?? array() ) as $i => $slide ) {
+				$to = isset( $about[ $slide['ctaLabel'] ?? '' ] ) && $bare( $slide['ctaUrl'] ?? null ) ? $category( $about[ $slide['ctaLabel'] ] ) : '';
+				if ( '' !== $to ) {
+					$block['attrs']['slides'][ $i ]['ctaUrl'] = $to;
+					$changed                                  = true;
+				}
+			}
+		}
+		$kind = 'mizzey/products' === $block['blockName'] ? (string) ( $block['attrs']['badge'] ?? '' ) : '';
+		$link = (string) ( $block['attrs']['link'] ?? '' );
+		if ( isset( $list[ $kind ], $picks[ $kind ] ) && ( '' === $link || $bare( $link ) ) ) {
+			$block['attrs']['link'] = $list[ $kind ];
+			$changed                = true;
+		}
 		$rail = null;
 		if ( 'mizzey/deals' === $block['blockName'] ) {
 			$rail = 'deals';
@@ -597,5 +633,6 @@ foreach ( array( 'en', 'ar' ) as $lang ) {
 		++$pages;
 	}
 }
+$sitepress->switch_lang( 'en', true );
 
 WP_CLI::success( ( isset( $line ) ? $line . '; ' : '' ) . sprintf( 'Arabic records: %d written, %d unchanged; home sections changed on %d pages', $arabic['translated'], $arabic['unchanged'], $pages ) );

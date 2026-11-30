@@ -1,0 +1,113 @@
+/* A page of text (About, Contact, Privacy and the rest; templates/page.html) until its stage draws it: the breadcrumb, the
+   title in the concept's page title style, and the content on the header's and the footer's edge, its text no wider than
+   720. Loaded on such a page only. Tokens only, logical sides only. The edge itself is base.css's (.mizzey-page). */
+
+.mizzey-text-page {
+	margin-block: 0;
+}
+
+.mizzey-page-title {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: none;
+	margin: 0;
+	padding-inline: var(--mizzey-layout-margin-phone);
+}
+
+.mizzey-page-title > * {
+	max-inline-size: var(--mizzey-layout-content-width);
+	margin-inline: auto;
+}
+
+.mizzey-page-title__text {
+	margin-block: 0;
+	overflow-wrap: anywhere;
+	font: var(--mizzey-type-h1);
+	letter-spacing: var(--mizzey-type-h1-letter-spacing);
+	text-wrap: balance;
+}
+
+/* The content 16 under the title (24 on a desktop); the footer carries its own space above it. */
+.mizzey-page--text {
+	--mizzey-page-edge: max(var(--mizzey-layout-margin-phone), (100% - var(--mizzey-layout-content-width)) / 2);
+	margin-block-start: var(--mizzey-space-4);
+	overflow-wrap: anywhere;
+}
+
+.mizzey-page--text > :first-child {
+	margin-block-start: 0;
+}
+
+.mizzey-page--text > :last-child {
+	margin-block-end: 0;
+}
+
+/* Text keeps a line that can be read: at most 720, from the page's start edge. What is not text keeps the page's width. */
+.mizzey-page--text > :is(p, h2, h3, h4, h5, h6, ul, ol, dl, blockquote, pre):not(.alignwide, .alignfull) {
+	inline-size: auto;
+	max-inline-size: calc(var(--mizzey-space-9) * 10);
+	margin-inline: var(--mizzey-page-edge);
+}
+
+.mizzey-page--text > :is(p, ul, ol, dl, blockquote) {
+	margin-block: var(--mizzey-space-4) 0;
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-page--text > h2 {
+	margin-block: var(--mizzey-space-6) 0;
+	font: var(--mizzey-type-h3);
+	letter-spacing: var(--mizzey-type-h3-letter-spacing);
+}
+
+.mizzey-page--text > :is(h3, h4, h5, h6) {
+	margin-block: var(--mizzey-space-5) 0;
+	font: var(--mizzey-type-h3-compact);
+	letter-spacing: var(--mizzey-type-h3-compact-letter-spacing);
+}
+
+.mizzey-page--text > :first-child:is(p, ul, ol, dl, blockquote, h2, h3, h4, h5, h6) {
+	margin-block-start: 0;
+}
+
+@media (min-width: 600px) {
+	.mizzey-page-title {
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+
+	.mizzey-page--text {
+		--mizzey-page-edge: max(var(--mizzey-layout-margin-tablet), (100% - var(--mizzey-layout-content-width)) / 2);
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-page-title {
+		padding-inline: var(--mizzey-layout-margin-desktop);
+	}
+
+	.mizzey-page-title__text {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-page--text {
+		--mizzey-page-edge: max(var(--mizzey-layout-margin-desktop), (100% - var(--mizzey-layout-content-width)) / 2);
+		margin-block-start: var(--mizzey-space-5);
+	}
+}
+
+/* The saved products on the Wishlist page: the cards, two to a row on a phone, five from 1024. */
+.mizzey-wishlist__list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--mizzey-space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 1024px) {
+	.mizzey-wishlist__list {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: var(--mizzey-space-4);
+	}
+}

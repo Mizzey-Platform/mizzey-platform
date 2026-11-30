@@ -19,6 +19,10 @@
 		"heading": {
 			"type": "string",
 			"default": ""
+		},
+		"count": {
+			"type": "integer",
+			"default": 12
 		}
 	},
 	"supports": {
@@ -34,9 +38,13 @@
 	},
 	"example": {},
 	"editorScript": "file:./edit.js",
-	"editorStyle": "mizzey-section-library-editor",
+	"editorStyle": [
+		"mizzey-section-library-editor",
+		"mizzey-product-rail-style"
+	],
 	"style": [
 		"mizzey-home-sections",
+		"mizzey-product-rail-style",
 		"file:./style.css"
 	],
 	"render": "file:./render.php"

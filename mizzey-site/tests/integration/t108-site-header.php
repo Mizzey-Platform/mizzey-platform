@@ -6,7 +6,8 @@
  * The runtime is prepared here and the browser part is mizzey-site/tests/browser/site-header.cjs:
  *
  * - categories in both languages, two levels and a third under one of them, each with a product so none is empty, and
- *   a photo on one (an image already in the media library; nothing is uploaded);
+ *   a photo on one (an image already in the media library; nothing is uploaded); a collection and a brand, for the
+ *   pages the header stands on;
  * - the header's navigation menu in each language, made as staff make it in the Site Editor: an offer link (the
  *   "Offer" style), a category link and a plain link;
  * - a page with WooCommerce's own add to cart button (the products shortcode) for the count after an add;
@@ -26,10 +27,10 @@ use MizzeySite\Storefront\HeaderData;
 
 require_once __DIR__ . '/_bootstrap.php';
 
-/** A category's own term_taxonomy_id (as t94: get_term() would give the term in the current language). */
-function t108_ttid( int $term_id ): int {
+/** A term's own term_taxonomy_id (as t94: get_term() would give the term in the current language). */
+function t108_ttid( int $term_id, string $taxonomy = 'product_cat' ): int {
 	global $wpdb;
-	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE term_id = %d AND taxonomy = 'product_cat'", $term_id ) );
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE term_id = %d AND taxonomy = %s", $term_id, $taxonomy ) );
 }
 
 /** Run something in a language and come back. */
@@ -108,23 +109,29 @@ run(
 		$terms = array();
 		$s->on_finish(
 			static function () use ( &$terms ): void {
-				foreach ( array_reverse( $terms ) as $term ) {
-					wp_delete_term( $term, 'product_cat' );
+				foreach ( array_reverse( $terms ) as list( $term, $taxonomy, $lang ) ) {
+					t108_in( $lang, static fn () => wp_delete_term( $term, $taxonomy ) );
 				}
 			}
 		);
-		$category = static function ( string $en, string $ar, int $parent = 0, int $ar_parent = 0 ) use ( &$terms ): array {
+		$category = static function ( string $en, string $ar, int $parent = 0, int $ar_parent = 0, string $taxonomy = 'product_cat' ) use ( &$terms ): array {
 			do_action( 'wpml_switch_language', 'en' );
-			$made = wp_insert_term( $en, 'product_cat', array( 'parent' => $parent ) );
-			$id   = is_wp_error( $made ) ? 0 : (int) $made['term_id'];
-			$trid = apply_filters( 'wpml_element_trid', null, t108_ttid( $id ), 'tax_product_cat' );
+			$made = wp_insert_term( $en, $taxonomy, array( 'parent' => $parent ) );
+			if ( is_wp_error( $made ) ) {
+				throw new \RuntimeException( "The {$taxonomy} {$en} could not be made: " . $made->get_error_message() );
+			}
+			$id      = (int) $made['term_id'];
+			$terms[] = array( $id, $taxonomy, 'en' );
+			$trid    = apply_filters( 'wpml_element_trid', null, t108_ttid( $id, $taxonomy ), 'tax_' . $taxonomy );
 			do_action( 'wpml_switch_language', 'ar' );
-			$arm = wp_insert_term( $ar, 'product_cat', array( 'parent' => $ar_parent ) );
+			$arm = wp_insert_term( $ar, $taxonomy, array( 'parent' => $ar_parent ) );
 			do_action( 'wpml_switch_language', 'en' );
-			$ar_id = is_wp_error( $arm ) ? 0 : (int) $arm['term_id'];
-			do_action( 'wpml_set_element_language_details', array( 'element_id' => t108_ttid( $ar_id ), 'element_type' => 'tax_product_cat', 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
-			$terms[] = $id;
-			$terms[] = $ar_id;
+			if ( is_wp_error( $arm ) ) {
+				throw new \RuntimeException( "The {$taxonomy} {$ar} could not be made: " . $arm->get_error_message() );
+			}
+			$ar_id   = (int) $arm['term_id'];
+			$terms[] = array( $ar_id, $taxonomy, 'ar' );
+			do_action( 'wpml_set_element_language_details', array( 'element_id' => t108_ttid( $ar_id, $taxonomy ), 'element_type' => 'tax_' . $taxonomy, 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
 			return array( $id, $ar_id );
 		};
 		list( $beauty, $beauty_ar ) = $category( "{$tag} Beauty", "{$tag} الجمال" );
@@ -133,6 +140,10 @@ run(
 		list( $home, $home_ar )     = $category( "{$tag} Home", "{$tag} المنزل" );
 		list( $lamps, $lamps_ar )   = $category( "{$tag} Lamps", "{$tag} مصابيح", $home, $home_ar );
 		list( $desk, $desk_ar )     = $category( "{$tag} Desk lamps", "{$tag} مصابيح مكتب", $lamps, $lamps_ar );
+		// The collection and the brand of the run, for the one content edge below: the runtime's own may be empty, or none.
+		$collections = \MizzeySite\Catalogue\Collections::TAXONOMY;
+		list( $gifts, $gifts_ar ) = $category( "{$tag} Gifts", "{$tag} هدايا", 0, 0, $collections );
+		list( $maker, $maker_ar ) = $category( "{$tag} Maker", "{$tag} الصانع", 0, 0, 'product_brand' );
 		update_term_meta( $beauty, 'order', 1 );
 		update_term_meta( $home, 'order', 2 );
 		update_term_meta( $skin, 'order', 1 );
@@ -146,10 +157,16 @@ run(
 		foreach ( array( array( "{$tag} Serum", $skin ), array( "{$tag} Shampoo", $hair ), array( "{$tag} Desk lamp", $desk ) ) as list( $name, $cat ) ) {
 			$product = $s->simple_product( $name, '120.00', null );
 			wp_set_object_terms( $product->get_id(), array( $cat ), 'product_cat' );
+			wp_set_object_terms( $product->get_id(), array( $gifts ), $collections );
+			wp_set_object_terms( $product->get_id(), array( $maker ), 'product_brand' );
 			$sitepress->make_duplicate( $product->get_id(), 'ar' );
 			$dup = (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', false, 'ar' );
 			if ( $dup > 0 ) {
 				$s->track_post( $dup );
+				t108_in( 'ar', static function () use ( $dup, $gifts_ar, $maker_ar, $collections ): void {
+					wp_set_object_terms( $dup, array( $gifts_ar ), $collections );
+					wp_set_object_terms( $dup, array( $maker_ar ), 'product_brand' );
+				} );
 			}
 			$products[] = $product;
 		}
@@ -319,7 +336,7 @@ run(
 		foreach ( (array) ( $wide['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
-		$check( 32 === count( (array) ( $wide['checks'] ?? array() ) ), 'the browser made every phone-width check (' . count( (array) ( $wide['checks'] ?? array() ) ) . ')' );
+		$check( 40 === count( (array) ( $wide['checks'] ?? array() ) ), 'the browser made every phone-width check (' . count( (array) ( $wide['checks'] ?? array() ) ) . ')' );
 
 		// ---- The boards' numbers (staging review, 25 November 2026) ---------------------------------------------------
 		// The header's menu as C1-Home-Desktop draws it: six categories, then Offers and Brands, which fit the row at
@@ -361,7 +378,28 @@ run(
 				return array_filter( $pages );
 			}
 		);
-		$numbers = t108_board( array( 'part' => 'header', 'urls' => array( 'en' => $en['home'], 'ar' => $ar['home'], 'consent' => array( 'name' => 'mizzey_consent', 'value' => 'denied' ), 'pages' => array( 'en' => $pages( 'en' ), 'ar' => $pages( 'ar' ) ) ) ) );
+		// Every page type of the shop front, for the one content edge (the owner, 29 November 2026): the pages above and one
+		// collection, one brand, the brands index and a search with no result. The collection and the brand are the run's:
+		// the first brand of a used runtime may have no product, and WordPress then starts its answer at another key.
+		$edges = static function ( string $lang ) use ( $pages, $collections, $gifts, $gifts_ar, $maker, $maker_ar ): array {
+			$more = (array) t108_in(
+				$lang,
+				static function () use ( $lang, $collections, $gifts, $gifts_ar, $maker, $maker_ar ): array {
+					$out = array( 'zero' => add_query_arg( array( 's' => 's2qqxzzq', 'post_type' => 'product' ), (string) apply_filters( 'wpml_home_url', home_url( '/' ) ) ) );
+					foreach ( array( 'collection' => array( 'ar' === $lang ? $gifts_ar : $gifts, $collections ), 'brand' => array( 'ar' === $lang ? $maker_ar : $maker, 'product_brand' ) ) as $name => list( $term, $taxonomy ) ) {
+						$url = get_term_link( $term, $taxonomy );
+						if ( is_wp_error( $url ) ) {
+							throw new \RuntimeException( "The {$lang} {$name} of the run has no address: " . $url->get_error_message() );
+						}
+						$out[ $name ] = $url;
+					}
+					$out['brands'] = \MizzeySite\Storefront\BrandsIndex::address( $lang );
+					return $out;
+				}
+			);
+			return array_filter( $pages( $lang ) + $more );
+		};
+		$numbers = t108_board( array( 'part' => 'header', 'urls' => array( 'en' => $en['home'], 'ar' => $ar['home'], 'consent' => array( 'name' => 'mizzey_consent', 'value' => 'denied' ), 'pages' => array( 'en' => $pages( 'en' ), 'ar' => $pages( 'ar' ) ), 'edges' => array( 'en' => $edges( 'en' ), 'ar' => $edges( 'ar' ) ) ) ) );
 		$check( empty( $numbers['error'] ), 'board: the browser ran' . ( empty( $numbers['error'] ) ? '' : ': ' . substr( (string) $numbers['error'], 0, 1500 ) ) );
 		foreach ( (array) ( $numbers['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], 'board: ' . (string) $row['what'] );
