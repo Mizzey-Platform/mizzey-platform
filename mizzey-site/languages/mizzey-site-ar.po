@@ -4964,3 +4964,19 @@ msgstr "عنوان الفيديو: \"%s\" ليس عنوان ويب، لذلك ل
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Nothing is saved yet. Press the heart on a product to keep it here."
 msgstr "لا توجد منتجات محفوظة بعد. اضغط القلب على أي منتج لتحفظه هنا."
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Facebook"
+msgstr "Facebook"
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: mizzey-site/src/Storefront/ProductBuy.php
+msgid "X"
+msgstr "X"
+
+#: mizzey-site/src/Blocks/Banners.php
+msgid "name@example.com"
+msgstr "name@example.com"

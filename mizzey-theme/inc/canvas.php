@@ -127,6 +127,7 @@ function language($response, $handler, \WP_REST_Request $request)
     $code = draws($request) && is_string($request[LANGUAGE]) ? $request[LANGUAGE] : '';
     if (isset(languages()[$code])) {
         do_action('wpml_switch_language', $code);
+        drafts($request);
         switch_to_locale((string) (languages()[$code]['default_locale'] ?? get_locale()));
     }
 
@@ -146,6 +147,16 @@ function restore($response, $handler, \WP_REST_Request $request)
     }
 
     return $response;
+}
+
+/** The menus edited and not yet saved, as the canvas sends them: this drawing's header and footer show them. */
+function drafts(\WP_REST_Request $request): void
+{
+    $sent  = is_array($request['attributes']) ? ($request['attributes']['previewMenus'] ?? '') : '';
+    $menus = is_string($sent) && '' !== $sent && current_user_can('edit_theme_options') ? json_decode($sent, true) : null;
+    if (is_array($menus)) {
+        add_filter('mizzey_navigation_content', static fn ($content, $id) => is_string($menus[(int) $id] ?? null) ? $menus[(int) $id] : $content, 10, 2);
+    }
 }
 
 /** The header's form the canvas asks for, or '' outside it. */

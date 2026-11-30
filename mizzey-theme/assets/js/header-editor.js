@@ -61,6 +61,13 @@
 							value: attributes.helpUrl,
 							onChange: ( helpUrl ) => setAttributes( { helpUrl } ),
 						} ),
+						el( TextControl, {
+							label: __( 'Help link in Arabic', 'mizzey-site' ),
+							help: __( 'Only when Arabic leads somewhere else. Leave empty to follow the one above.', 'mizzey-site' ),
+							type: 'url',
+							value: attributes.helpUrlAr,
+							onChange: ( helpUrlAr ) => setAttributes( { helpUrlAr } ),
+						} ),
 						el(
 							MediaUploadCheck,
 							null,

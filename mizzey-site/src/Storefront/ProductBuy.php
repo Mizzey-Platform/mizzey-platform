@@ -1072,7 +1072,7 @@ final class ProductBuy
     {
         $share = (array) ($page['share'] ?? []);
         $links = (array) ($share['links'] ?? []);
-        $names = ['whatsapp' => ['WhatsApp', 'whatsapp'], 'facebook' => ['Facebook', 'facebook'], 'x' => ['X', 'x'], 'email' => [__('Email', 'mizzey-site'), 'mail']];
+        $names = ['whatsapp' => [__('WhatsApp', 'mizzey-site'), 'whatsapp'], 'facebook' => [__('Facebook', 'mizzey-site'), 'facebook'], 'x' => [__('X', 'mizzey-site'), 'x'], 'email' => [__('Email', 'mizzey-site'), 'mail']];
         $items = self::el('button', ['type' => 'button', 'class' => ['mizzey-share__item', 'mizzey-share__copy'], 'data-url' => esc_url((string) ($share['url'] ?? '')), 'data-wp-on--click' => 'actions.copy'],
             self::el('span', ['class' => 'mizzey-share__icon'], self::icon('link', 20)) . self::el('span', ['class' => 'mizzey-share__copy-label'], esc_html__('Copy link', 'mizzey-site')));
         foreach ($names as $key => [$label, $icon]) {

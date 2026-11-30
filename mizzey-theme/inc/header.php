@@ -90,9 +90,13 @@ function register(): void
             'style'    => ['type' => 'string', 'enum' => STYLES, 'default' => 'white'],
             'menu'     => ['type' => 'integer', 'default' => 0],
             'helpUrl'  => ['type' => 'string', 'default' => ''],
+            // Arabic's own address, when it is not the translation of the other (SSC-12).
+            'helpUrlAr' => ['type' => 'string', 'default' => ''],
             'darkLogo' => ['type' => 'integer', 'default' => 0],
             // The editor's preview of a site logo chosen and not yet saved (never stored): -1 is none chosen.
             'previewLogo' => ['type' => 'integer', 'default' => 0],
+            // The same of menus not yet saved (read by canvas.php only).
+            'previewMenus' => ['type' => 'string', 'default' => ''],
         ],
         'supports'        => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'editor_script'   => 'mizzey-site-header-editor',
@@ -126,7 +130,7 @@ function data(array $attributes): array
         'wishlist' => (array) ($header['wishlist'] ?? ['count' => 0, 'url' => '']),
         'account'  => ['url' => (string) ($header['account']['url'] ?? ''), 'name' => $name],
         'language' => language(),
-        'help'     => help((string) ($attributes['helpUrl'] ?? '')),
+        'help'     => help((string) ('ar' === \MizzeySite\Theme\Footer\language() && '' !== trim((string) ($attributes['helpUrlAr'] ?? '')) ? $attributes['helpUrlAr'] : ($attributes['helpUrl'] ?? ''))),
         'links'    => $links,
         'tree'     => $tree,
     ];
@@ -809,6 +813,9 @@ function tabbar(array $d): string
     // The shop page lists every category's products, so it is the same place.
     $browsing = (function_exists('is_product_category') && is_product_category()) || is_tax(['product_brand', \MizzeySite\Catalogue\Collections::TAXONOMY])
         || (class_exists('MizzeySite\\Storefront\\Listing') && \MizzeySite\Storefront\Listing::isShop());
+    // The wishlist and every account screen mark their own tab (the owner, 30 November 2026).
+    $wished = '' !== (string) $d['wishlist']['url'] && is_page() && (string) get_permalink() === (string) $d['wishlist']['url'];
+    $mine   = function_exists('is_account_page') && is_account_page();
     $tab   = static fn (string $class, string $icon, string $label, array $attrs, string $tag = 'a'): string => element(
         $tag,
         ['class' => 'mizzey-tabbar__item ' . $class] + $attrs,
@@ -820,8 +827,8 @@ function tabbar(array $d): string
 
     $items = $tab('mizzey-tabbar__home', icon($front ? 'homef' : 'home'), __('Home', 'mizzey-site'), ['href' => esc_url($d['home']), 'aria-current' => $front ? 'page' : null])
         . $tab('mizzey-tabbar__categories', icon('grid', ['class' => 'mizzey-tabbar__rest']) . icon('gridf', ['class' => 'mizzey-tabbar__on']), __('Categories', 'mizzey-site'), ['type' => 'button', 'aria-expanded' => 'false', 'aria-controls' => PANEL, 'aria-current' => $browsing ? 'true' : null, 'data-wp-on--click' => 'actions.categoriesToggle'], 'button')
-        . $tab('mizzey-tabbar__wishlist', icon('heart'), __('Wishlist', 'mizzey-site'), ['href' => esc_url((string) $d['wishlist']['url'])])
-        . $tab('mizzey-tabbar__account', icon($named ? 'userf' : 'user'), $named ? (string) $d['account']['name'] : __('Account', 'mizzey-site'), ['href' => esc_url((string) $d['account']['url'])]);
+        . $tab('mizzey-tabbar__wishlist', icon('heart'), __('Wishlist', 'mizzey-site'), ['href' => esc_url((string) $d['wishlist']['url']), 'aria-current' => $wished ? 'page' : null])
+        . $tab('mizzey-tabbar__account', icon($named || $mine ? 'userf' : 'user'), $named ? (string) $d['account']['name'] : __('Account', 'mizzey-site'), ['href' => esc_url((string) $d['account']['url']), 'aria-current' => $mine ? 'page' : null]);
 
     return element('nav', ['class' => 'mizzey-tabbar', 'aria-label' => __('Shortcuts', 'mizzey-site'), 'data-wp-interactive' => STORE], $items);
 }

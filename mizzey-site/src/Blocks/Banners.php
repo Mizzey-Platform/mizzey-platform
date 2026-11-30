@@ -85,7 +85,7 @@ final class Banners
             'autocomplete'     => 'email',
             'inputmode'        => 'email',
             'dir'              => 'ltr',
-            'placeholder'      => 'name@example.com',
+            'placeholder'      => __('name@example.com', 'mizzey-site'),
             'required'         => true,
             'maxlength'        => '191',
             'value'            => null === $result || $sent ? null : $result['typed'],

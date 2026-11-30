@@ -65,6 +65,8 @@ function register(): void
             'care'     => ['type' => 'object', 'default' => []],
             'legal'    => ['type' => 'object', 'default' => []],
             'darkLogo' => ['type' => 'integer', 'default' => 0],
+            // The editor's preview of menus not yet saved (never stored, read by canvas.php only).
+            'previewMenus' => ['type' => 'string', 'default' => ''],
         ],
         'supports'             => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'editor_script'        => EDITOR_SCRIPT,
@@ -135,7 +137,7 @@ function collect(array $blocks, array &$links): void
 function menu_links(\WP_Post $menu): array
 {
     $links = [];
-    collect(parse_blocks((string) $menu->post_content), $links);
+    collect(parse_blocks((string) apply_filters('mizzey_navigation_content', $menu->post_content, $menu->ID)), $links);
 
     return $links;
 }

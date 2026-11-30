@@ -137,6 +137,23 @@ final class ErrorPage
     private static function __(string $words, string $domain): string
     {
         static $messages = null;
+        static $kept     = null;
+        // The staff's own words (Store words), from the options already in this request's memory, when they are there.
+        if (null === $kept) {
+            $kept = [];
+            try {
+                $options = function_exists('wp_cache_get') ? wp_cache_get('alloptions', 'options') : null;
+                $raw     = is_array($options) ? ($options['mizzey_store_words'] ?? '') : '';
+                $all     = is_string($raw) && str_starts_with($raw, 'a:') ? @unserialize($raw, ['allowed_classes' => false]) : []; // phpcs:ignore WordPress.PHP
+                $kept    = is_array($all) && is_array($all[self::arabic() ? 'ar' : 'en'] ?? null) ? $all[self::arabic() ? 'ar' : 'en'] : [];
+            } catch (\Throwable $e) {
+                $kept = [];
+            }
+        }
+        $own = $kept[$words] ?? null;
+        if (is_string($own) && '' !== $own) {
+            return $own;
+        }
         if (! self::arabic()) {
             return $words;
         }

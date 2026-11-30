@@ -36,6 +36,14 @@ body {
 	unicode-bidi: isolate;
 }
 
+/* The browser's scroll bar in the store's colours (the owner, 30 November 2026): the page's and every box's inside it.
+   A touch screen draws its own over the page and takes none of this. */
+@media (hover: hover) {
+	:root {
+		scrollbar-color: var(--mizzey-color-indigo-300) var(--mizzey-color-indigo-50);
+	}
+}
+
 /* WooCommerce's own cart and checkout templates take the store's margins too, so their blocks stand on the same edge. */
 .wp-site-blocks > main.has-global-padding {
 	box-sizing: border-box;
