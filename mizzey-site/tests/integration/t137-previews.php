@@ -395,7 +395,8 @@ run(
 		$check( 400 === $code && str_contains( $seen, 'Use plain words' ), 'D words the screen refuses are refused with its reason' );
 		wp_cache_flush();
 		foreach ( $kept as $option => $value ) {
-			$check( get_option( $option ) === $value, "C {$option} is as it was" );
+			// Saving the screen stores an empty field where there was no option yet: the same words.
+			$check( ( get_option( $option ) ?: '' ) === ( $value ?: '' ), "C {$option} is as it was" );
 		}
 
 		// ---- E. View all -------------------------------------------------------------------------------------------------
@@ -444,12 +445,13 @@ run(
 			foreach ( array( 'Header', 'Footer', 'Strip', 'Listing', 'BrandsIndex', 'NotFound', 'PageTitle', 'Search' ) as $part ) {
 				( 'MizzeySite\\Theme\\' . $part . '\\register' )();
 			}
-			foreach ( array( 'product-card', 'product-rail', 'product-buy', 'product-details' ) as $again ) {
+			foreach ( array( 'product-card', 'product-rail', 'product-buy', 'product-details', 'wishlist' ) as $again ) {
 				unregister_block_type( "mizzey/{$again}" );
 			}
 			\MizzeySite\Storefront\ProductCard::registerBlocks();
 			\MizzeySite\Storefront\ProductBuy::registerBlock();
 			\MizzeySite\Storefront\ProductDetails::registerBlock();
+			\MizzeySite\Wishlist\WishlistPage::registerBlock();
 		}
 		$known = array();
 		$files = '';
