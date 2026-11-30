@@ -841,8 +841,10 @@ async function sharedParts( pw, urls, check ) {
 								// Phone: the Categories tab is the place shown on a category (C1-Category-Phone) and on the shop, every
 								// product (spec 066, the pages slice), Royal Indigo, filled, its i-dot under it; on every other inner page
 								// no tab is marked (C1-Search-Phone, C1-404-Phone).
-								const want = [ 'category', 'shop' ].includes( type ) ? `mizzey-tabbar__categories ${ INDIGO } dot visible filled true` : null;
-								check( got.tab === want, `K-1 ${ tag }: the tab bar marks ${ want ? 'Categories' : 'no tab' }: ${ got.tab }` );
+								// The account's screens mark their own tab (the owner, 30 November 2026); the board drew none.
+								const own = { category: 'categories', shop: 'categories', account: 'account' }[ type ];
+								const want = own ? `mizzey-tabbar__${ own } ${ INDIGO } dot visible filled true` : null;
+								check( got.tab === want, `K-1 ${ tag }: the tab bar marks ${ own || 'no tab' }: ${ got.tab }` );
 							}
 						} catch ( error ) {
 							check( false, `SSC-07 ${ tag }: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
