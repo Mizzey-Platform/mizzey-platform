@@ -617,13 +617,17 @@ final class Listing
             }
             $count   = (int) ($now[$t->term_id] ?? 0);
             $checked = in_array($t->slug, $picked, true);
-            $options[] = ['value' => $t->slug, 'label' => html_entity_decode($t->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'count' => $count, 'checked' => $checked];
+            $options[] = ['value' => $t->slug, 'label' => html_entity_decode($t->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'count' => $count, 'checked' => $checked, 'size' => (int) ($all[$t->term_id] ?? 0)];
         }
         if ([] === $options) {
             return null;
         }
         if ('product_cat' !== $taxonomy || $parent < 0) {
-            usort($options, static fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
+            // Brands: the chosen ones, then those with the most products here, as the board draws them; a store may have
+            // hundreds. Every other group by its words.
+            usort($options, 'product_brand' === $taxonomy
+                ? static fn (array $a, array $b): int => [$b['checked'], $b['size']] <=> [$a['checked'], $a['size']] ?: strnatcasecmp($a['label'], $b['label'])
+                : static fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
         }
 
         return ['kind' => 'terms', 'param' => $param, 'label' => $label, 'options' => $options, 'picked' => count(array_filter(array_column($options, 'checked'))), 'any' => 'product_cat' === $taxonomy ? 'all' : 'any'];

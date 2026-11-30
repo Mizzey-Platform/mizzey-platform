@@ -590,6 +590,15 @@ details.mizzey-filter:not([open]) {
 	overflow-wrap: anywhere;
 }
 
+/* A long list scrolls in its own box, never down the page: seven choices and a half, so the half says there is more. */
+.mizzey-filter__body:has(.mizzey-filter__more) .mizzey-filter__options {
+	max-block-size: calc(var(--mizzey-control-target-min) * 7.5);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--mizzey-color-neutral-hairline) transparent;
+}
+
 .mizzey-filter__search {
 	position: relative;
 	display: flex;
