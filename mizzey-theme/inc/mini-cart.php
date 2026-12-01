@@ -223,8 +223,7 @@ function line_template(): string
     );
     $stepper = element(
         'span',
-        /* translators: %s: the most that can be ordered, under the quantity at its limit. */
-        ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('Maximum %s', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
+        ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('You have reached the limit for this item', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
         $step('mizzey-minicart__less', __('Decrease quantity', 'mizzey-site'), 'minus', 'actions.less', ['data-wp-bind--disabled' => 'state.lessOff', 'data-wp-bind--aria-disabled' => 'state.lockedAttr'])
         . element(
             'span',
@@ -245,6 +244,8 @@ function line_template(): string
             element('span', ['class' => 'mizzey-minicart__top'], element('a', ['class' => 'mizzey-minicart__name', 'data-wp-bind--href' => 'context.line.url', 'data-wp-text' => 'context.line.name']) . $remove)
             . element('span', ['class' => 'mizzey-minicart__option', 'data-wp-text' => 'context.line.option', 'data-wp-bind--hidden' => '!context.line.option'])
             . element('span', ['class' => 'mizzey-minicart__row'], money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper)
+            // Empty until a press at the limit (stepper.js).
+            . element('span', ['class' => 'mizzey-limit', 'role' => 'status'], element('span', ['class' => 'mizzey-limit__line'], icon('info', ['size' => 16]) . element('span', ['class' => 'mizzey-limit__text'])))
         )
     );
 

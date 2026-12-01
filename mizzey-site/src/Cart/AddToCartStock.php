@@ -94,17 +94,16 @@ final class AddToCartStock
         if ($answer->sellable($alreadyMine + $quantity)) {
             return null;
         }
-        $available = max(0, (int) $answer->quantity);
-        if ($available === 0) {
+        if ((int) $answer->quantity <= 0) {
             /* translators: %s: product name. */
             return sprintf(__('%s is out of stock.', 'mizzey-site'), $name);
         }
         if ($alreadyMine === 0) {
-            /* translators: 1: units available, 2: product name. */
-            return sprintf(_n('Only %1$d of %2$s is available.', 'Only %1$d of %2$s are available.', $available, 'mizzey-site'), $available, $name);
+            /* translators: %s: product name. */
+            return sprintf(__('We do not have that many of %s. Please choose a lower quantity.', 'mizzey-site'), $name);
         }
 
-        /* translators: 1: units available, 2: product name, 3: units already in the cart. */
-        return sprintf(_n('Only %1$d of %2$s is available, and your cart already holds %3$d.', 'Only %1$d of %2$s are available, and your cart already holds %3$d.', $available, 'mizzey-site'), $available, $name, $alreadyMine);
+        /* translators: 1: product name, 2: units already in the cart. */
+        return sprintf(__('Your cart already holds %2$d of %1$s, and we do not have enough to add that many more. Please choose a lower quantity.', 'mizzey-site'), $name, $alreadyMine);
     }
 }

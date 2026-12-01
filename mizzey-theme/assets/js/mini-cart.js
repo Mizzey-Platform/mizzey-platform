@@ -120,8 +120,7 @@ const { state } = store( 'mizzey/mini-cart', {
 			return ! line.editable || ( line.max > 0 && line.shown + line.step > line.max );
 		},
 		get moreLimit() {
-			const { line } = getContext();
-			return state.moreOff && ! state.locked ? String( line.max || line.shown ) : null;
+			return state.moreOff && ! state.locked ? '1' : null;
 		},
 		get moreAttr() {
 			return state.moreOff || state.locked ? 'true' : null;

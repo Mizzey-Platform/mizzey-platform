@@ -180,6 +180,9 @@ export function place( dialog, card ) {
 	const top = above >= gap ? above : Math.min( rect.bottom + gap, window.innerHeight - size.height - gap );
 	const inline = Math.max( gap, Math.min( start, window.innerWidth - size.width - gap ) );
 	dialog.classList.toggle( 'is-below', above < gap );
+	// Over the card, or near the window's foot, it grows upwards: what is pressed stays under the pointer.
+	dialog.classList.toggle( 'is-upward', above >= gap || Math.max( gap, top ) + size.height > window.innerHeight - gap * 3 );
+	dialog.style.setProperty( '--mizzey-pop-end', `${ Math.max( 0, window.innerHeight - Math.max( gap, top ) - size.height ) }px` );
 	dialog.style.setProperty( '--mizzey-pop-block', `${ Math.max( gap, top ) }px` );
 	dialog.style.setProperty( '--mizzey-pop-inline', `${ inline }px` );
 }
@@ -284,7 +287,7 @@ function count( dialog, picker ) {
 	const [ less, more ] = dialog.querySelectorAll( '.mizzey-stepper__button' );
 	less.disabled = picker.qty <= 1;
 	more.setAttribute( 'aria-disabled', picker.qty >= max );
-	more.dataset.limit = picker.qty >= max ? max : '';
+	more.dataset.limit = picker.qty >= max ? '1' : '';
 }
 
 /** The server's refusal in plain words (its message may carry markup), or the card's own. */

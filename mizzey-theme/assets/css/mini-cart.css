@@ -212,6 +212,11 @@
 	margin-block-start: var(--mizzey-space-2);
 }
 
+/* 8 under the row and 8 over the line's edge, whose own space is 12. */
+.mizzey-minicart__main > .mizzey-limit.is-shown {
+	margin-block: var(--mizzey-space-2) calc(var(--mizzey-space-1) * -1);
+}
+
 .mizzey-minicart__price {
 	color: var(--mizzey-color-role-primary);
 	font: var(--mizzey-type-price);

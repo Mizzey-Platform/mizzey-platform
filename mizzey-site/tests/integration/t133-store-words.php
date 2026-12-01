@@ -285,7 +285,7 @@ run(
 		$put( 'mizzey-site', 'Add to cart', "{$tag} غيره" );
 		$put( 'mizzey-site', '%d option [plural 4]', "{$tag} %d خيارا" );
 		$put( 'mizzey-site', "{$tag} not on the list", "{$tag} خارج القائمة" );
-		$put( 'mizzey-site', 'Only %d left', "{$tag} بلا رمز" );
+		$put( 'mizzey-site', 'Page %d', "{$tag} بلا رمز" );
 		$other = $put( 'woocommerce', "{$tag} Not ours", "{$tag} ليس لنا" );
 		ob_start();
 		t133_call( StoreWordsScreen::class, 'wpml', null );
@@ -296,7 +296,7 @@ run(
 		$check( "{$tag} أغلق" === ( $own['Close'] ?? '' ) && "{$tag} خارج القائمة" === ( $own[ "{$tag} not on the list" ] ?? '' ) && 3 === $done['kept'], 'AC-4 the Arabic written in WPML is kept as staff words, and the number is told (' . $done['kept'] . ')' );
 		$check( array( "{$tag} خياران", "{$tag} %d خيارات", "{$tag} %d خيارا" ) === array( $own['%d option|n|%d options'][2], $own['%d option|n|%d options'][3], $own['%d option|n|%d options'][4] ), 'AC-4 a plural\'s form too, beside the staff\'s own forms' );
 		$check( "{$tag} ضعه في السلة" === $own['Add to cart'] && ! isset( $own['Accept all'], $own['Decline'] ), 'AC-4 the staff\'s words stay; what is as shipped or empty is not kept' );
-		$check( array( 'Only %d left' ) === array_column( WpmlOverlap::strings(), 'text' ) && 1 === $done['left'], 'AC-4 all are unregistered but the one whose Arabic the rules refuse, which is not lost' );
+		$check( array( 'Page %d' ) === array_column( WpmlOverlap::strings(), 'text' ) && 1 === $done['left'], 'AC-4 all are unregistered but the one whose Arabic the rules refuse, which is not lost' );
 		$check( null !== $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}icl_strings WHERE id = %d", $other ) ), 'AC-4 another plugin\'s sentence stays WPML\'s' ); // phpcs:ignore
 
 		// ---- The screen ------------------------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
  * and the flavour "2 tubs" is not made in);
  * prints one JSON object: { checks: [{ ok, what }] }.
  *
- * - The gallery's counter, "Showing", and the stepper's "Maximum": Arabic words in the Arabic face, the numbers in Inter.
+ * - The gallery's counter, "Showing", and the line the limit opens: Arabic words in the Arabic face, the numbers in Inter.
  * - A value in Latin letters ("1 tub") reads left to right wherever it is printed: the options and their legends, the
  *   stock line, the line that says what to do, the buy bar, the delivery box, and a Latin name, which sits on the right.
  * - Nothing on the price's line moves sideways when the late fonts (Inter, Tajawal Medium) arrive.
@@ -100,16 +100,16 @@ async function faces( page, selector ) {
 					const chip = document.querySelector( '.mizzey-gallery__showing' );
 					chip.hidden = false;
 					chip.textContent = w;
-					const limit = document.createElement( 'span' );
-					limit.className = 'mizzey-limit is-shown';
-					limit.textContent = `${ w } 5`;
-					document.querySelector( '.mizzey-buy__stepper' ).append( limit );
+					// The line the store holds beside the controls, opened as the stepper opens it.
+					const line = document.querySelector( '.mizzey-limit' );
+					line.classList.add( 'is-shown' );
+					line.querySelector( '.mizzey-limit__text' ).textContent = `وصلت إلى الحد المتاح لهذا المنتج ${ w }`;
 				}, word );
 				await page.waitForTimeout( 400 );
 				const first = ( sel ) => page.evaluate( ( s ) => getComputedStyle( document.querySelector( s ) ).fontFamily.split( ',' )[ 0 ].replace( /"/g, '' ), sel );
 				check( await first( '.mizzey-gallery-counter > span' ) === 'Tajawal' && await first( '.mizzey-gallery-counter bdi' ) === 'Inter', `PDP-02 ${ at } the counter's words are Tajawal, its numbers Inter` );
 				if ( engine === 'chromium' ) {
-					for ( const sel of [ '.mizzey-gallery-counter > span', '.mizzey-gallery__showing', '.mizzey-buy__stepper .mizzey-limit' ] ) {
+					for ( const sel of [ '.mizzey-gallery-counter > span', '.mizzey-gallery__showing', '.mizzey-limit .mizzey-limit__text' ] ) {
 						const drawn = await faces( page, sel );
 						check( drawn.length > 0 && drawn.every( ( f ) => [ 'Tajawal', 'Inter' ].includes( f ) ), `PDP-02 ${ at } ${ sel } is drawn in the store's faces (${ drawn })` );
 					}

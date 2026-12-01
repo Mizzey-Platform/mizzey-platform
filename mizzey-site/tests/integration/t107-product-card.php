@@ -383,7 +383,7 @@ run(
 		clean_post_cache( $sale_ar );
 		do_action( 'wpml_switch_language', 'ar' );
 		$left = \MizzeySite\Stock\CardStock::of( wc_get_product( $sale_ar ) );
-		$check( 'low' === $left['state'] && 3 === $left['left'], 'PLP-03 an Arabic card without a stock of its own says its original\'s, 3 left (' . wp_json_encode( $left ) . ')' );
+		$check( 'low' === $left['state'] && ! array_key_exists( 'left', $left ) && 0 === preg_match( '~\d~', (string) wp_json_encode( array_diff_key( $left, array( 'state' => 1 ) ) ) ), 'PLP-03 an Arabic card without a stock of its own says its original\'s: low, with no figure (' . wp_json_encode( $left ) . ')' );
 		$asked = 0;
 		$count = static function ( $sql ) use ( &$asked ) {
 			$asked += str_contains( (string) $sql, 'source.source_language_code' ) ? 1 : 0;

@@ -251,7 +251,7 @@ async function states( page, where, width, list ) {
 	check( ! /save/i.test( await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-card__well' ) ].map( ( w ) => w.textContent ).join( ' ' ) ) ), `MER-07 [${ where }] no "Save" badge on any image` );
 
 	// PLP-03, AC-6: stock on line 2.
-	check( m.low.lineText !== '' && /3/.test( m.low.lineText ), `PLP-03 [${ where }] three left under the low-stock amount reads "${ m.low.lineText }"` );
+	check( m.low.lineText === ( rtl ? 'باقي كمية قليلة' : 'Only a few left' ) && ! /\d/.test( m.low.lineText ), `PLP-03 [${ where }] three left under the low-stock amount reads, in words and with no figure, "${ m.low.lineText }"` );
 	const o = m.sold;
 	check( o.lineText !== '' && o.lineColor === MUTED, `PLP-03 [${ where }] sold out reads "${ o.lineText }" in #5B6480` );
 	check( o.imgNatural && near( parseFloat( o.imgNatural.opacity ), 0.4, 0.01 ), `PLP-03 [${ where }] sold out shows the image at 40%, as the concept draws it (${ o.imgNatural ? o.imgNatural.opacity : '-' })` );

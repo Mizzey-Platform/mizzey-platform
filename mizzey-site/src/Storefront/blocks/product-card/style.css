@@ -928,6 +928,21 @@
 	font: var(--mizzey-type-label);
 }
 
+/* As much under the line as over it: the body's 16 in the sheet, the footer's 12 in the window by the card. */
+.mizzey-card-picker .mizzey-limit.is-shown {
+	margin-block-end: var(--mizzey-space-4);
+}
+
+.mizzey-card-picker.is-popover .mizzey-limit.is-shown {
+	margin-block-end: var(--mizzey-space-3);
+}
+
+/* Held by its foot, it grows upwards (card-extras.js): no higher than the window, then its options scroll. */
+.mizzey-card-picker.is-popover.is-upward .mizzey-overlay__panel {
+	inset-block: auto var(--mizzey-pop-end);
+	max-block-size: calc(100% - var(--mizzey-pop-end) - var(--mizzey-space-2));
+}
+
 /* The quantity: 140 by 52, minus on the tint, plus in Indigo. */
 .mizzey-stepper {
 	display: inline-flex;

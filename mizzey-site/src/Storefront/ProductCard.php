@@ -32,7 +32,7 @@ defined('ABSPATH') || exit;
  *   with the number of options of a variable product after it. No rating leaves the line empty.
  * - **The price line** (PLP-02, MER-07): the price, the struck regular price and the orange "-N%" tag; under 260 wide
  *   the struck price is line 2 and the tag line 3. A variable product shows its lowest price, with "From" over it.
- * - **Line 2**: the stock state (PLP-03) from `CardStock`: "Only N left", or "Out of stock", which also dims the
+ * - **Line 2**: the stock state (PLP-03) from `CardStock`: "Only a few left", or "Out of stock", which also dims the
  *   image to 60%, hides the sale and the add button; after an add, "Added". A product in stock that is not for sale
  *   online (no price is set) has no price and no add button: their place says what its page says.
  * - **Quick add** (PLP-04): the "+" adds one through WooCommerce's Store API (`cart/add-item`), which asks the stock
@@ -123,8 +123,7 @@ final class ProductCard
         if ($out) {
             $line = __('Out of stock', 'mizzey-site');
         } elseif (CardStock::LOW === $stock['state']) {
-            /* translators: %d: how many of the product are left, shown on a product card. */
-            $line = sprintf(__('Only %d left', 'mizzey-site'), (int) $stock['left']);
+            $line = __('Only a few left', 'mizzey-site');
         }
 
         $labels = [
@@ -291,6 +290,12 @@ final class ProductCard
     public static function closed(\WC_Product $product): bool
     {
         return $product->is_in_stock() && ! $product->is_purchasable();
+    }
+
+    /** The empty line by a quantity: at its limit the script (stepper.js) opens it and says so there. */
+    public static function limitLine(): string
+    {
+        return self::el('p', ['class' => 'mizzey-limit', 'role' => 'status'], self::el('span', ['class' => 'mizzey-limit__line'], self::icon('info', 16) . self::el('span', ['class' => 'mizzey-limit__text'])));
     }
 
     /** What a product that is not for sale online says in place of the way to buy it, wherever it stands. */
@@ -547,8 +552,7 @@ final class ProductCard
             ? wp_get_attachment_image((int) $product->get_image_id(), 'woocommerce_gallery_thumbnail', false, ['alt' => '', 'loading' => 'lazy', 'class' => 'mizzey-card-picker__image'])
             : self::icon('image', 24);
         $step  = static fn (int $by, string $label, string $icon): string => self::el('button', ['type' => 'button', 'class' => 'mizzey-stepper__button', 'aria-label' => $label, 'data-step' => (string) $by, 'data-wp-on--click' => 'actions.step'], self::icon($icon, 22));
-        /* translators: %s: the most that can be ordered, under the quantity at its limit. */
-        $stepper = self::el('div', ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('Maximum %s', 'mizzey-site')],
+        $stepper = self::el('div', ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('You have reached the limit for this item', 'mizzey-site')],
             $step(-1, __('Decrease quantity', 'mizzey-site'), 'minus')
             . self::el('span', ['class' => 'mizzey-stepper__value', 'aria-live' => 'polite'], '1')
             . $step(1, __('Increase quantity', 'mizzey-site'), 'plus'));
@@ -571,6 +575,7 @@ final class ProductCard
             . $groups);
         // A refusal keeps the sheet open and says why here (the page's notices would sit under the modal sheet).
         $footer = self::el('p', ['class' => 'mizzey-card-picker__error', 'role' => 'alert', 'hidden' => true])
+            . self::limitLine()
             . self::el('div', ['class' => 'mizzey-card-picker__actions', 'data-wp-interactive' => self::STORE], $stepper . $add);
         $title  = __('Choose options', 'mizzey-site');
 

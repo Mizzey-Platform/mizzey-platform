@@ -100,10 +100,10 @@ run(
 		$empty = t102_cart( array() );
 		$check( null === AddToCartStock::problem( $lamp->get_id(), 3, $empty, t102_gateway( array( $lamp->get_id() => 3 ) ) ), 'AC-1 ERP-03 adding 3 when the source holds 3 is let in' );
 		$four = (string) AddToCartStock::problem( $lamp->get_id(), 4, $empty, t102_gateway( array( $lamp->get_id() => 3 ) ) );
-		$check( 'Only 3 of t102 lamp are available.' === $four, 'AC-1 adding 4 when the source holds 3 is refused, saying how many there are (' . $four . ')' );
+		$check( 'We do not have that many of t102 lamp. Please choose a lower quantity.' === $four, 'AC-1 adding 4 when the source holds 3 is refused, asking for a lower quantity and giving no figure (' . $four . ')' );
 		$two_in = t102_cart( array( $lamp->get_id() => 2 ) );
 		$more   = (string) AddToCartStock::problem( $lamp->get_id(), 2, $two_in, t102_gateway( array( $lamp->get_id() => 3 ) ) );
-		$check( 'Only 3 of t102 lamp are available, and your cart already holds 2.' === $more, 'AC-1 with 2 in the cart, 2 more is refused against 3, naming what the cart holds (' . $more . ')' );
+		$check( 'Your cart already holds 2 of t102 lamp, and we do not have enough to add that many more. Please choose a lower quantity.' === $more, 'AC-1 with 2 in the cart, 2 more is refused against 3, naming what the cart holds (' . $more . ')' );
 		$check( null === AddToCartStock::problem( $lamp->get_id(), 1, $two_in, t102_gateway( array( $lamp->get_id() => 3 ) ) ), 'AC-1 with 2 in the cart, 1 more is let in against 3' );
 		$out = (string) AddToCartStock::problem( $soap->get_id(), 1, $empty, t102_gateway( array( $soap->get_id() => 0 ) ) );
 		$check( 't102 soap is out of stock.' === $out, 'AC-1 PDP-22 an item the source holds none of is refused as out of stock (' . $out . ')' );
@@ -111,7 +111,7 @@ run(
 		// ---- AC-2: one stock item, whatever line or language record holds it ------------------------------------------
 		$ar_in = t102_cart( array( $lamp_ar => 2 ) );
 		$both  = (string) AddToCartStock::problem( $lamp->get_id(), 2, $ar_in, t102_gateway( array( $lamp->get_id() => 3 ) ) );
-		$check( $lamp_ar > 0 && str_starts_with( $both, 'Only 3 of t102 lamp' ), 'AC-2 2 in the cart under the Arabic record count against adding 2 of the English record (' . $both . ')' );
+		$check( $lamp_ar > 0 && str_starts_with( $both, 'Your cart already holds 2 of t102 lamp' ), 'AC-2 2 in the cart under the Arabic record count against adding 2 of the English record (' . $both . ')' );
 		$check( $lamp_ar > 0 && null !== AddToCartStock::problem( $lamp_ar, 2, t102_cart( array( $lamp->get_id() => 2 ) ), t102_gateway( array( $lamp->get_id() => 3 ) ) ), 'AC-2 and the other way round: the Arabic record asks about the same stock item' );
 		$sizes_in = t102_cart( array( $small => 1 ) );
 		$check( null === AddToCartStock::problem( $medium, 1, $sizes_in, t102_gateway( array( $small => 1, $medium => 1 ) ) ), 'AC-2 a variation is its own stock item: one small in the cart does not count against one medium' );
@@ -146,7 +146,7 @@ run(
 		$var_ok  = apply_filters( 'woocommerce_add_to_cart_validation', true, $shirt_id, 1, $small );
 		wc_clear_notices();
 		remove_filter( StockGateway::SOURCE_FILTER, $bind, 50 );
-		$check( true === $pass && false === $refuse && 1 === count( $notes ) && str_contains( (string) ( $notes[0]['notice'] ?? '' ), 'Only 3 of t102 lamp' ), 'AC-5 woocommerce_add_to_cart_validation lets 2 in and refuses 5 with one error notice' );
+		$check( true === $pass && false === $refuse && 1 === count( $notes ) && str_contains( (string) ( $notes[0]['notice'] ?? '' ), 'We do not have that many of t102 lamp' ), 'AC-5 woocommerce_add_to_cart_validation lets 2 in and refuses 5 with one error notice' );
 		$check( false === $already && array() === $quiet, 'AC-5 an add another check already refused stays refused, and stock is not asked or reported again' );
 		$check( true === $var_ok, 'AC-5 a variation is asked about by its own record: the source knows the small shirt and not its parent, and it is let in' );
 
@@ -175,7 +175,7 @@ run(
 		$second = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $lamp->get_id(), 'quantity' => 2 ), $open['auth'], $first['cookies'] );
 		$third  = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $lamp->get_id(), 'quantity' => 1 ), $open['auth'], $second['cookies'] );
 		$check( in_array( $first['status'], array( 200, 201 ), true ) && array( array( $lamp->get_id(), 2 ) ) === t102_lines( $first ), '[HTTP] AC-1 the fixture holding 3: the Store API lets 2 in (' . $first['status'] . ')' );
-		$check( 400 === $second['status'] && str_contains( (string) ( $second['data']['message'] ?? '' ), 'your cart already holds 2' ), '[HTTP] AC-1 2 more is refused, naming what the cart holds (' . $second['status'] . ', ' . ( $second['data']['message'] ?? '' ) . ')' );
+		$check( 400 === $second['status'] && str_contains( (string) ( $second['data']['message'] ?? '' ), 'Your cart already holds 2' ), '[HTTP] AC-1 2 more is refused, naming what the cart holds (' . $second['status'] . ', ' . ( $second['data']['message'] ?? '' ) . ')' );
 		$check( in_array( $third['status'], array( 200, 201 ), true ) && array( array( $lamp->get_id(), 3 ) ) === t102_lines( $third ), '[HTTP] AC-1 1 more is let in, and the cart holds 3 (' . $third['status'] . ')' );
 		if ( $lamp_ar > 0 ) {
 			$ar = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $lamp_ar, 'quantity' => 1 ), $open['auth'], $third['cookies'] );

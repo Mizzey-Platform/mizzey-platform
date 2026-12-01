@@ -86,8 +86,8 @@ final class CartStock
                 $problems[] = sprintf(__('We could not confirm that %s is in stock. Please try again in a few minutes.', 'mizzey-site'), $name);
             } elseif (! $answer->sellable($quantity)) {
                 $problems[] = (int) $answer->quantity > 0
-                    /* translators: 1: units available, 2: product name. */
-                    ? sprintf(_n('Only %1$d of %2$s is available. Please change the quantity in your cart.', 'Only %1$d of %2$s are available. Please change the quantity in your cart.', (int) $answer->quantity, 'mizzey-site'), (int) $answer->quantity, $name)
+                    /* translators: %s: product name. */
+                    ? sprintf(__('We do not have that many of %s. Please lower the quantity in your cart.', 'mizzey-site'), $name)
                     /* translators: %s: product name. */
                     : sprintf(__('%s is out of stock. Please remove it from your cart.', 'mizzey-site'), $name);
             }

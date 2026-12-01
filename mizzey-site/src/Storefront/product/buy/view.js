@@ -143,7 +143,7 @@ function refresh( root, ctx ) {
 		const s = lead ? lead.state : '';
 		stock.dataset.state = s;
 		stock.hidden = ! lead;
-		line.textContent = ! lead ? '' : { out: words.out, unknown: words.unknown, low: which ? fill( words.lowWhich, lead.left, which ) : fill( words.low, lead.left ), in: which ? fill( words.inWhich, which ) : words.in }[ s ] || '';
+		line.textContent = ! lead ? '' : { out: words.out, unknown: words.unknown, low: which ? fill( words.lowWhich, which ) : words.low, in: which ? fill( words.inWhich, which ) : words.in }[ s ] || '';
 	}
 	// As the boards write it: "24 oz in Chocolate is sold out. Choose another flavour or size."
 	let text = '';
@@ -246,7 +246,7 @@ function quantity( root, ctx ) {
 	const limit = ctx.qty >= ctx.max;
 	steps[ 1 ].disabled = false;
 	steps[ 1 ].setAttribute( 'aria-disabled', limit );
-	steps[ 1 ].dataset.limit = limit ? ctx.max : '';
+	steps[ 1 ].dataset.limit = limit ? '1' : '';
 	buyNow( root, ctx );
 }
 

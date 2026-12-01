@@ -127,7 +127,7 @@ class TheStockStateOnlyReads(unittest.TestCase):
         code = re.sub(r"/\*.*?\*/|//.*$", "", STOCK.read_text(encoding="utf-8"), flags=re.S | re.M)
         for write in (r"->set_", r"->save\(", r"update_post_meta", r"wc_update_product_stock", r"->adjust\(", r"StockGateway"):
             self.assertIsNone(re.search(write, code), write)
-        self.assertIn("wc_get_low_stock_amount", code, "'Only N left' follows WooCommerce's low-stock amount")
+        self.assertIn("wc_get_low_stock_amount", code, "'Only a few left' follows WooCommerce's low-stock amount")
 
 
 if __name__ == "__main__":
