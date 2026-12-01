@@ -65,22 +65,36 @@
 	text-align: center;
 }
 
-/* "Maximum 5", under the stepper at its limit (C1-Components, the stepper), over the page: nothing moves for it. */
+/* What a stepper says at its limit: a line by the stepper, of no height until it is said (stepper.js). The place's own
+   stylesheet gives the space around it while it shows. */
 .mizzey-limit {
-	position: absolute;
-	inset-block-start: 100%;
-	inset-inline: 0;
-	color: var(--mizzey-color-neutral-muted);
+	display: grid;
+	grid-template-rows: 0fr;
+	margin: 0;
+	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-caption);
-	text-align: center;
-	white-space: nowrap;
-	pointer-events: none;
+	text-align: start;
 	opacity: 0;
-	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+	transition: var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+	transition-property: grid-template-rows, margin, opacity;
 }
 
 .mizzey-limit.is-shown {
+	grid-template-rows: 1fr;
 	opacity: 1;
+}
+
+.mizzey-limit__line {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--mizzey-space-3) / 2);
+	min-block-size: 0;
+	overflow: hidden;
+}
+
+.mizzey-limit__line > svg {
+	flex-shrink: 0;
+	color: var(--mizzey-color-role-primary);
 }
 
 /* Text for assistive technology only. */
@@ -2121,6 +2135,10 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
    Reduced motion: movement, scale, springs, loops and the life line go; short fades stay (C1-System 11). */
 
 @media (prefers-reduced-motion: reduce) {
+	.mizzey-limit {
+		transition: none;
+	}
+
 	.mizzey-button,
 	.mizzey-button:active:not(:disabled),
 	.mizzey-button.is-pressed:not(:disabled),

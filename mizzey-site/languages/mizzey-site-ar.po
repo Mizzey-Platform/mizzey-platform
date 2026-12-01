@@ -184,17 +184,11 @@ msgstr "تعذّر العثور على هذا المنتج."
 msgid "We could not confirm that %s is in stock. Please try again in a few minutes."
 msgstr "لم نتمكن من التأكد من توفر %s في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق."
 
-#. translators: 1: units available, 2: product name.
+#. translators: %s: product name.
 #: mizzey-site/src/Cart/CartStock.php
 #, php-format
-msgid "Only %1$d of %2$s is available. Please change the quantity in your cart."
-msgid_plural "Only %1$d of %2$s are available. Please change the quantity in your cart."
-msgstr[0] "لا تتوفر أي قطعة من %2$s. يرجى تعديل الكمية في سلتك."
-msgstr[1] "تتوفر قطعة واحدة فقط من %2$s. يرجى تعديل الكمية في سلتك."
-msgstr[2] "تتوفر قطعتان فقط من %2$s. يرجى تعديل الكمية في سلتك."
-msgstr[3] "تتوفر %1$d قطع فقط من %2$s. يرجى تعديل الكمية في سلتك."
-msgstr[4] "تتوفر %1$d قطعة فقط من %2$s. يرجى تعديل الكمية في سلتك."
-msgstr[5] "تتوفر %1$d قطعة فقط من %2$s. يرجى تعديل الكمية في سلتك."
+msgid "We do not have that many of %s. Please lower the quantity in your cart."
+msgstr "لا تتوفر لدينا هذه الكمية من %s. يرجى تقليل الكمية في سلتك."
 
 #. translators: %s: product name.
 #: mizzey-site/src/Cart/CartStock.php
@@ -208,29 +202,29 @@ msgstr "%s غير متوفر في المخزون. يرجى إزالته من س�
 msgid "%s is out of stock."
 msgstr "%s غير متوفر في المخزون."
 
-#. translators: 1: units available, 2: product name.
+#. translators: %s: product name.
 #: mizzey-site/src/Cart/AddToCartStock.php
 #, php-format
-msgid "Only %1$d of %2$s is available."
-msgid_plural "Only %1$d of %2$s are available."
-msgstr[0] "لا تتوفر أي قطعة من %2$s."
-msgstr[1] "تتوفر قطعة واحدة فقط من %2$s."
-msgstr[2] "تتوفر قطعتان فقط من %2$s."
-msgstr[3] "تتوفر %1$d قطع فقط من %2$s."
-msgstr[4] "تتوفر %1$d قطعة فقط من %2$s."
-msgstr[5] "تتوفر %1$d قطعة فقط من %2$s."
+msgid "We do not have that many of %s. Please choose a lower quantity."
+msgstr "لا تتوفر لدينا هذه الكمية من %s. يرجى اختيار كمية أقل."
 
-#. translators: 1: units available, 2: product name, 3: units already in the cart.
+#. translators: %s: product name.
+#: mizzey-site/src/Stock/StockFigures.php
+#, php-format
+msgid "You have reached the limit for %s. Please choose a lower quantity."
+msgstr "وصلت إلى الحد المتاح من %s. يرجى اختيار كمية أقل."
+
+#. translators: %2$s: how many the cart already holds.
+#: mizzey-site/src/Stock/StockFigures.php
+#, php-format
+msgid "Your cart already holds %2$s of this product, and we do not have enough to add that many more. Please choose a lower quantity."
+msgstr "سلتك تحتوي بالفعل على %2$s من هذا المنتج، ولا تتوفر لدينا كمية كافية لإضافة هذا العدد. يرجى اختيار كمية أقل."
+
+#. translators: 1: product name, 2: units already in the cart.
 #: mizzey-site/src/Cart/AddToCartStock.php
 #, php-format
-msgid "Only %1$d of %2$s is available, and your cart already holds %3$d."
-msgid_plural "Only %1$d of %2$s are available, and your cart already holds %3$d."
-msgstr[0] "لا تتوفر أي قطعة من %2$s، وسلتك تحتوي بالفعل على %3$d."
-msgstr[1] "تتوفر قطعة واحدة فقط من %2$s، وسلتك تحتوي بالفعل على %3$d."
-msgstr[2] "تتوفر قطعتان فقط من %2$s، وسلتك تحتوي بالفعل على %3$d."
-msgstr[3] "تتوفر %1$d قطع فقط من %2$s، وسلتك تحتوي بالفعل على %3$d."
-msgstr[4] "تتوفر %1$d قطعة فقط من %2$s، وسلتك تحتوي بالفعل على %3$d."
-msgstr[5] "تتوفر %1$d قطعة فقط من %2$s، وسلتك تحتوي بالفعل على %3$d."
+msgid "Your cart already holds %2$d of %1$s, and we do not have enough to add that many more. Please choose a lower quantity."
+msgstr "سلتك تحتوي بالفعل على %2$d من %1$s، ولا تتوفر لدينا كمية كافية لإضافة هذا العدد. يرجى اختيار كمية أقل."
 
 #. translators: %s: product names.
 #: mizzey-site/src/Cart/CartMerge.php
@@ -1034,9 +1028,8 @@ msgid "Out of stock"
 msgstr "نفدت الكمية"
 
 #: mizzey-site/src/Storefront/ProductCard.php
-#, php-format
-msgid "Only %d left"
-msgstr "بقي %d فقط"
+msgid "Only a few left"
+msgstr "باقي كمية قليلة"
 
 #: mizzey-site/src/Storefront/ProductCard.php
 msgid "Add to cart, choose options"
@@ -2650,10 +2643,11 @@ msgstr "الصورة التالية"
 msgid "No photo yet"
 msgstr "لا توجد صورة بعد"
 
+#. translators: %s: the chosen options, for example "24 oz, Vanilla".
 #: mizzey-site/src/Storefront/ProductBuy.php
 #, php-format
-msgid "Only %1$d left in %2$s"
-msgstr "بقي %1$d فقط: %2$s"
+msgid "Only a few left in %s"
+msgstr "باقي كمية قليلة: %s"
 
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Out of stock in every option. Add it to your wishlist to find it again."
@@ -4315,11 +4309,9 @@ msgstr[3] "حُفظت %d مجموعات."
 msgstr[4] "حُفظت %d مجموعة."
 msgstr[5] "حُفظت %d مجموعة."
 
-#. translators: %s: the most that can be ordered, under the quantity at its limit.
 #: mizzey-site/src/Storefront/ProductBuy.php
-#, php-format
-msgid "Maximum %s"
-msgstr "الحد الأقصى %s"
+msgid "You have reached the limit for this item"
+msgstr "وصلت إلى الحد المتاح لهذا المنتج"
 
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "Poor"

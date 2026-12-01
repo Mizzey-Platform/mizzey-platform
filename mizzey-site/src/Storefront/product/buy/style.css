@@ -827,6 +827,7 @@
 	margin-block-start: var(--mizzey-space-4);
 }
 
+/* The limit's line: on a phone under the quantity, 8 and 8; from 1024 under the row, 12 and 12. */
 /* On a phone the line that says what to do sits between the quantity and the button, 16 and 8 from them
    (C1-Product-Phone E4 and frame 6). */
 @media (max-width: 1023px) {
@@ -839,12 +840,20 @@
 		margin-block-start: var(--mizzey-space-4);
 	}
 
-	.mizzey-buy__message {
+	.mizzey-buy__form > .mizzey-limit {
 		order: 2;
 	}
 
-	.mizzey-buy .mizzey-buy__add {
+	.mizzey-buy__form > .mizzey-limit.is-shown {
+		margin-block: var(--mizzey-space-2) calc(var(--mizzey-space-2) * -1);
+	}
+
+	.mizzey-buy__message {
 		order: 3;
+	}
+
+	.mizzey-buy .mizzey-buy__add {
+		order: 4;
 		margin-block-start: var(--mizzey-space-4);
 	}
 
@@ -853,7 +862,7 @@
 	}
 
 	.mizzey-buy .mizzey-buy__now {
-		order: 4;
+		order: 5;
 	}
 }
 
@@ -865,6 +874,15 @@
 
 	.mizzey-buy__form:has(> .mizzey-buy__message:not([hidden])) .mizzey-buy__actions {
 		margin-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-buy__form > .mizzey-limit,
+	.mizzey-buy__form > .mizzey-buy__now {
+		order: 1;
+	}
+
+	.mizzey-buy__form > .mizzey-limit.is-shown {
+		margin-block-start: var(--mizzey-space-3);
 	}
 }
 
@@ -921,11 +939,6 @@
 	scale: none;
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
-}
-
-/* "Maximum 5" stands in the 16 (12 from 1024 wide) between the stepper and the button under it. */
-.mizzey-buy__stepper .mizzey-limit {
-	line-height: var(--mizzey-space-4);
 }
 
 .mizzey-buy__count {

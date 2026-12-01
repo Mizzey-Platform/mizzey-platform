@@ -421,7 +421,7 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			const u = await measure( vpage );
 			check( JSON.stringify( fixed( mid ) ) === JSON.stringify( fixed( v ) ) && JSON.stringify( fixed( u ) ) === JSON.stringify( fixed( v ) ), `PDP-05 [en 1440] choosing an option shifts nothing, during the switch or after (${ JSON.stringify( [ fixed( v ), fixed( mid ), fixed( u ) ] ) })` );
 			check( /2,200/.test( u.price.text ) && u.old && /2,450/.test( u.old.text ) && u.save && /10%/.test( u.save.text ), `PDP-04 [en 1440] 1 tub Unflavoured: its sale price, old price and saving (${ [ u.price.text, u.old && u.old.text, u.save && u.save.text ] })` );
-			check( u.stock.text === 'Only 3 left in 1 tub, Unflavoured' && u.stockState === 'low', `PDP-06 [en 1440] the stock follows the variant: "${ u.stock.text }"` );
+			check( u.stock.text === 'Only a few left in 1 tub, Unflavoured' && ! /\d+ left|Only \d/.test( u.stock.text ) && u.stockState === 'low', `PDP-06 [en 1440] the stock follows the variant: "${ u.stock.text }"` );
 			check( ! u.showing && u.slides[ 0 ] && ! u.slides[ 0 ].alt.includes( '-vanilla' ), `PDP-01 [en 1440] a variant with no photo of its own shows the product's photos again (${ u.slides[ 0 ] && u.slides[ 0 ].alt })` );
 			await choose( vpage, 'Vanilla' );
 			await vpage.waitForTimeout( 500 );
@@ -559,7 +559,7 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			const added = await phone.evaluate( () => ( { cart: !! document.querySelector( '.mizzey-buy-bar__cart' ) && document.querySelector( '.mizzey-buy-bar__cart' ).getClientRects().length > 0 } ) );
 			check( barAdd.status === 201 && barAdd.done.tick && /added/i.test( barAdd.done.text ) && added.cart && barAdd.events.length === 1, `[en 390] the bar added: the tick and "Added", "View cart" under the price (${ JSON.stringify( barAdd.done ) }, ${ JSON.stringify( added ) })` );
 			// The bar never covers a notice or the consent banner. A refused add brings a notice on a phone.
-			await phone.route( '**/wc/store/v1/cart/add-item**', ( r ) => r.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { code: 'x', message: 'Only 1 left in stock.' } ) } ) );
+			await phone.route( '**/wc/store/v1/cart/add-item**', ( r ) => r.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { code: 'x', message: 'We do not have that many of this item. Please choose a lower quantity.' } ) } ) );
 			await phone.locator( '.mizzey-buy-bar__add' ).click();
 			await phone.waitForTimeout( 800 );
 			await phone.unroute( '**/wc/store/v1/cart/add-item**' );

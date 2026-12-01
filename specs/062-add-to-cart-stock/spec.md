@@ -40,7 +40,7 @@ ERP-03 is owned by #314.
 
 | # | Criterion | Traces | Status |
 |---|---|---|---|
-| AC-1 | Adding an item asks the stock source for what the cart would then hold, and lets it in only when the source holds that many; otherwise the cart is unchanged and the shopper is told how many there are, or that the item is out of stock | ERP-03 | provisional |
+| AC-1 | Adding an item asks the stock source for what the cart would then hold, and lets it in only when the source holds that many; otherwise the cart is unchanged and the shopper is told that there are not that many and to choose a lower quantity, or that the item is out of stock | ERP-03 | provisional |
 | AC-2 | The quantity asked about counts every line and both language records of the same stock item; each variation is its own item | ERP-03 | provisional |
 | AC-3 | When the source does not answer (none bound, down, or the item unknown to it), nothing is added and the shopper is told stock could not be confirmed | ERP-03 | provisional |
 | AC-4 | What the shopper's own unpaid order already holds counts as theirs, as at the cart check | ERP-03 | provisional |

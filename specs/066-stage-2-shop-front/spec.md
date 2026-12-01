@@ -266,8 +266,9 @@ it. The owner's design rulings that change what the slices build:
   New, Best Seller, Trending, in that order of precedence: the owner's batch-02 ruling of 19 October 2026, which
   stands where a board lists another order), on the light Indigo tint, flush with the card's corner.
   The sale lives in the price line (price, struck old price, the orange "-20%" tag; on cards under 260 wide the tag
-  drops under the struck price, clear of the add button). Stock lives on the card's second line ("Only 3 left",
-  "Out of stock"). An out-of-stock card shows no sale and no add button.
+  drops under the struck price, clear of the add button). Stock lives on the card's second line ("Only a few left",
+  "Out of stock"). No stock figure is shown to a shopper or given by the shop's public data, except the limit the
+  quantity steppers need. An out-of-stock card shows no sale and no add button.
 - **Price filter.** The price group is a bar chart of how many products sit at each price, above a two-handle
   slider with a price bubble while dragging; the range line opens two fields for typing. Arabic puts the low end
   on the right.
@@ -277,8 +278,9 @@ it. The owner's design rulings that change what the slices build:
 - **Motion never claims success early.** A count, a total or a confirmation changes only after the server answers;
   the waiting state shows the i-dot loader. Every motion has its reduced-motion form, as C1-Motion-Playground draws.
 - **The small motions (owner, 30 November 2026; t135).** A quantity's changed digits roll, a held button counts, and a
-  limit nudges and says "Maximum N"; the cart asks the server once, when a hold ends, and the totals wait. The reviews'
-  score fills once as it comes into view, over the server's own words. Giving stars pops them in turn with their word.
+  limit nudges and says that it is reached, with no number; the cart asks the server once, when a hold ends, and the
+  totals wait. The reviews' score fills once as it comes into view, over the server's own words. Giving stars pops them
+  in turn with their word.
 - **The phone's feel (owner, 30 November 2026; t135).** Small ticks where the browser offers vibration, and on an iPhone
   through an unseen native switch over the controls (one line of `haptics.js`, off by itself if anything fails). Every
   sheet and drawer follows the finger through one helper; the browser's Back closes what is open; the page carries

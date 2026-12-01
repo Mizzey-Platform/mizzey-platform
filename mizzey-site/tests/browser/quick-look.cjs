@@ -396,7 +396,7 @@ const parts = {
 		};
 		let m = await measure( page );
 		const chosen = () => page.evaluate( ( s ) => [ ...document.querySelectorAll( `${ s } .mizzey-buy__option[aria-checked="true"]` ) ].map( ( o ) => o.dataset.value ).join( '/' ), LOOK );
-		check( await chosen() === '24 oz/Unflavoured' && m.price.text.includes( '5,200' ) && /3/.test( m.stock.text ), `${ at } it opens on the store's default, with its price and its stock (${ await chosen() }, ${ m.price.text }, ${ m.stock.text })` );
+		check( await chosen() === '24 oz/Unflavoured' && m.price.text.includes( '5,200' ) && /^(Only a few left in|باقي كمية قليلة)/.test( m.stock.text ) && ! /\d+ left|Only \d/.test( m.stock.text ), `${ at } it opens on the store's default, with its price and its stock (${ await chosen() }, ${ m.price.text }, ${ m.stock.text })` );
 		check( await page.locator( `${ LOOK } .mizzey-buy__option.is-out` ).count() === 1 && await page.locator( `${ LOOK } .mizzey-buy__option.is-out .mizzey-buy__option-note` ).isVisible(), `${ at } the value sold out with it is struck and says so` );
 		m = await pick( 'Vanilla' );
 		check( m.price.text.includes( '5,300' ) && m.thumbs.length === 2 && m.photo.w < 200, `${ at } another value: its price, and its own photo leads (${ m.price.text }, ${ m.photo.w })` );
@@ -465,7 +465,7 @@ const parts = {
 		await page.waitForTimeout( 300 );
 		// At its limit the button is pressed to say so, though it is not enabled.
 		await step.nth( 1 ).click( { force: true } );
-		check( await page.locator( `${ LOOK } .mizzey-limit.is-shown` ).textContent().catch( () => '' ) === words.limit, `${ at } at the limit a press says "${ words.limit }"` );
+		check( ( await page.locator( `${ LOOK } .mizzey-limit.is-shown .mizzey-limit__text` ).textContent().catch( () => '' ) ).trim() === words.limit && ! /\d/.test( words.limit ), `${ at } at the limit a press says "${ words.limit }"` );
 		for ( let i = 0; i < 3; i++ ) {
 			await step.nth( 0 ).click();
 		}

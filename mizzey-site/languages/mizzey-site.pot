@@ -729,8 +729,7 @@ msgid "Out of stock"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductCard.php
-#, php-format
-msgid "Only %d left"
+msgid "Only a few left"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductCard.php
@@ -2328,9 +2327,10 @@ msgstr ""
 msgid "No photo yet"
 msgstr ""
 
+#. translators: %s: the chosen options, for example "24 oz, Vanilla".
 #: mizzey-site/src/Storefront/ProductBuy.php
 #, php-format
-msgid "Only %1$d left in %2$s"
+msgid "Only a few left in %s"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductBuy.php
@@ -3950,10 +3950,8 @@ msgid_plural "Saved: %d groups."
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %s: the most that can be ordered, under the quantity at its limit.
 #: mizzey-site/src/Storefront/ProductBuy.php
-#, php-format
-msgid "Maximum %s"
+msgid "You have reached the limit for this item"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductDetails.php
@@ -4598,4 +4596,34 @@ msgstr ""
 
 #: mizzey-site/src/Blocks/Banners.php
 msgid "name@example.com"
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/AddToCartStock.php
+#, php-format
+msgid "We do not have that many of %s. Please choose a lower quantity."
+msgstr ""
+
+#. translators: 1: product name, 2: units already in the cart.
+#: mizzey-site/src/Cart/AddToCartStock.php
+#, php-format
+msgid "Your cart already holds %2$d of %1$s, and we do not have enough to add that many more. Please choose a lower quantity."
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/CartStock.php
+#, php-format
+msgid "We do not have that many of %s. Please lower the quantity in your cart."
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Stock/StockFigures.php
+#, php-format
+msgid "You have reached the limit for %s. Please choose a lower quantity."
+msgstr ""
+
+#. translators: %2$s: how many the cart already holds.
+#: mizzey-site/src/Stock/StockFigures.php
+#, php-format
+msgid "Your cart already holds %2$s of this product, and we do not have enough to add that many more. Please choose a lower quantity."
 msgstr ""

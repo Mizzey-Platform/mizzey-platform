@@ -236,7 +236,7 @@ run(
 		$sale->save();
 		$next = $ask( 'en', $ids['en']['sale'], array( 'If-None-Match' => $tags ) );
 		$html = (string) ( $body( $next )['html'] ?? '' );
-		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && str_contains( $html, 'Only 2 left' ), 'D-26 a price and a stock change are in the next answer' );
+		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && str_contains( $html, 'Only a few left' ) && 0 === preg_match( '~Only \d|\d+ left~', $html ), 'D-26 a price and a stock change are in the next answer, the stock as words with no figure' );
 		$sale->set_sale_price( '800' );
 		$sale->set_stock_quantity( 5 );
 		$sale->save();
@@ -252,8 +252,8 @@ run(
 			'tag'  => $tag,
 			'api'  => '/mizzey/v1/quick-look/',
 			'shots' => (string) getenv( 'MIZZEY_SHOTS' ),
-			'en'   => array( 'category' => (string) get_term_link( $cat, 'product_cat' ), 'product' => get_permalink( $var->get_id() ), 'ids' => $ids['en'], 'words' => array( 'open' => 'Quick look', 'loading' => 'Loading the product', 'failed' => 'This product could not be loaded.', 'again' => 'Try again', 'added' => 'Added to your cart.', 'details' => 'View full details', 'out' => 'Out of stock. Add it to your wishlist to find it again.', 'closed' => 'This product cannot be bought online right now.', 'limit' => 'Maximum 5' ) ),
-			'ar'   => array( 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'product' => get_permalink( $ids['ar']['var'] ), 'ids' => $ids['ar'], 'words' => array( 'open' => 'نظرة سريعة', 'loading' => 'جارٍ تحميل المنتج', 'failed' => 'تعذّر تحميل هذا المنتج.', 'again' => 'حاول مجددًا', 'added' => 'أُضيف إلى سلتك.', 'details' => 'عرض كل التفاصيل', 'out' => 'نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا.', 'closed' => 'لا يمكن شراء هذا المنتج عبر الإنترنت حاليًا.', 'limit' => 'الحد الأقصى 5' ) ),
+			'en'   => array( 'category' => (string) get_term_link( $cat, 'product_cat' ), 'product' => get_permalink( $var->get_id() ), 'ids' => $ids['en'], 'words' => array( 'open' => 'Quick look', 'loading' => 'Loading the product', 'failed' => 'This product could not be loaded.', 'again' => 'Try again', 'added' => 'Added to your cart.', 'details' => 'View full details', 'out' => 'Out of stock. Add it to your wishlist to find it again.', 'closed' => 'This product cannot be bought online right now.', 'limit' => 'You have reached the limit for this item' ) ),
+			'ar'   => array( 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'product' => get_permalink( $ids['ar']['var'] ), 'ids' => $ids['ar'], 'words' => array( 'open' => 'نظرة سريعة', 'loading' => 'جارٍ تحميل المنتج', 'failed' => 'تعذّر تحميل هذا المنتج.', 'again' => 'حاول مجددًا', 'added' => 'أُضيف إلى سلتك.', 'details' => 'عرض كل التفاصيل', 'out' => 'نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا.', 'closed' => 'لا يمكن شراء هذا المنتج عبر الإنترنت حاليًا.', 'limit' => 'وصلت إلى الحد المتاح لهذا المنتج' ) ),
 		);
 		$page = wp_remote_get( $plan['en']['category'], array( 'timeout' => 60 ) );
 		$html = (string) wp_remote_retrieve_body( $page );

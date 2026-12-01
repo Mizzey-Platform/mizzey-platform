@@ -11,14 +11,16 @@
  *   at the limits, when the finger or the pointer leaves, and when the page is left. While it counts the stepper
  *   carries data-mizzey-hold and the number is not announced; at its end it is announced once, and the stepper is told
  *   ("mizzey-hold-end"), which is when the cart asks the server. The keyboard has no hold.
- * - The limit: a button the store marks with data-limit does not step: the number nudges 3 px and "Maximum 5" shows
- *   under the stepper for a moment.
- * Reduced motion: the number changes, and the caption shows, without moving.
+ * - The limit: a button the store marks with data-limit does not step: the number nudges 3 px, and the line the page
+ *   holds by the stepper (empty, of no height) opens and says the stepper's data-limit-word. It stays until the
+ *   quantity goes down, an option changes, or its sheet or window closes. A stepper with no such line only nudges.
+ * Reduced motion: the number changes, and the line shows, without moving.
  */
 
 const BUTTON = '.mizzey-buy__step, .mizzey-stepper__button, .wc-block-components-quantity-selector__button';
 const ROOT = '.mizzey-buy__stepper, .mizzey-stepper, .wc-block-components-quantity-selector';
 const FRAME = '.mizzey-buy__count, .mizzey-stepper__value, .wc-block-components-quantity-selector__input';
+const HOLDER = '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main';
 const FIRST = 420;
 const FASTER = 0.78;
 const FASTEST = 60;
@@ -129,6 +131,9 @@ function watch( root ) {
 			clear( s );
 		} else if ( to !== s.text ) {
 			roll( s, s.text, to );
+			if ( Number( to ) < Number( s.text ) ) {
+				forget( root );
+			}
 		}
 		s.text = to;
 	};
@@ -141,30 +146,48 @@ function watch( root ) {
 
 /* ---- The limit ------------------------------------------------------------------------------------------------- */
 
+const lineOf = ( root ) => root.closest( HOLDER )?.querySelector( '.mizzey-limit' );
+
+function close( line ) {
+	line.classList.remove( 'is-shown' );
+	clearTimeout( Number( line.dataset.timer ) );
+	// The words stay until they have faded.
+	line.dataset.timer = String( setTimeout( () => line.querySelector( '.mizzey-limit__text' ).replaceChildren(), ms( '--mizzey-motion-duration-4' ) ) );
+}
+
 function forget( root ) {
-	const caption = root.querySelector( '.mizzey-limit.is-shown' );
-	if ( caption ) {
-		caption.classList.remove( 'is-shown' );
-		clearTimeout( Number( caption.dataset.timer ) );
-		// The words stay until they have faded, and go, so they are read out again when they come back.
-		caption.dataset.timer = String( setTimeout( () => ( caption.textContent = '' ), ms( '--mizzey-motion-duration-4' ) ) );
+	const line = lineOf( root );
+	if ( line?.classList.contains( 'is-shown' ) ) {
+		close( line );
 	}
+}
+
+const heeded = new WeakSet();
+
+/** Another option is another item: what was said of the last one goes. */
+function heed( holder, line ) {
+	if ( heeded.has( holder ) ) {
+		return;
+	}
+	heeded.add( holder );
+	new MutationObserver( ( changes ) => {
+		if ( line.classList.contains( 'is-shown' ) && changes.some( ( { target, oldValue } ) => target.getAttribute( 'aria-checked' ) !== oldValue ) ) {
+			close( line );
+		}
+	} ).observe( holder, { subtree: true, attributeFilter: [ 'aria-checked' ], attributeOldValue: true } );
 }
 
 function limit( button ) {
 	const root = button.closest( ROOT );
 	const s = watch( root );
-	let caption = root.querySelector( '.mizzey-limit' );
-	if ( ! caption ) {
-		caption = make( 'span', 'mizzey-limit' );
-		caption.setAttribute( 'role', 'status' );
-		root.append( caption );
-		void caption.offsetWidth;
+	const line = lineOf( root );
+	if ( line ) {
+		heed( root.closest( HOLDER ), line );
+		clearTimeout( Number( line.dataset.timer ) );
+		// A new element each time, so each press is announced.
+		line.querySelector( '.mizzey-limit__text' ).replaceChildren( make( 'span', '', root.dataset.limitWord ) );
+		line.classList.add( 'is-shown' );
 	}
-	caption.textContent = ( root.dataset.limitWord || '%s' ).replace( '%s', button.dataset.limit );
-	caption.classList.add( 'is-shown' );
-	clearTimeout( Number( caption.dataset.timer ) );
-	caption.dataset.timer = String( setTimeout( () => forget( root ), LIFE ) );
 	if ( s && ! calm() ) {
 		clear( s );
 		const side = 'rtl' === getComputedStyle( root ).direction ? -1 : 1;
@@ -172,6 +195,8 @@ function limit( button ) {
 	}
 	feel( 'no' );
 }
+
+window.addEventListener( 'close', ( event ) => event.target.querySelectorAll?.( '.mizzey-limit.is-shown' ).forEach( close ), true );
 
 /* ---- Press and hold -------------------------------------------------------------------------------------------- */
 

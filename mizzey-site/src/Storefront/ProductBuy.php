@@ -39,7 +39,7 @@ defined('ABSPATH') || exit;
  *   other choices is struck "Sold out"; a combination that is not made, or sold out, says so in a plain line and Add
  *   to Cart waits. A value with a colour of its own (`SWATCH` on the attribute term) shows as a swatch.
  * - **Stock per variant** (PDP-06, PDP-22): WooCommerce's figure, which the stock source keeps (D-28, D-29): "In stock
- *   in ...", "Only N left in ...", "Out of stock", or, on backorder, "Availability is being confirmed". Read only.
+ *   in ...", "Only a few left in ...", "Out of stock", or, on backorder, "Availability is being confirmed". Read only.
  * - **Not for sale online** (no price is set): no price, no stock line and nothing to press; it says so.
  * - **Quantity, Add to Cart, Buy Now** (PDP-07 to PDP-09): Add to Cart posts to WooCommerce's Store API, which asks the
  *   stock source (specs/062); Buy Now is the address of specs/055. Without a script the form is WooCommerce's own.
@@ -142,7 +142,7 @@ final class ProductBuy
      * stock identity, StockIdentity), and its own copy of the stock can be missing: StockWriteGuard refuses the stock
      * WooCommerce Multilingual would copy to a translation made later. So the count is the original's.
      *
-     * @return array{state:string,left:int|null,max:int}
+     * @return array{state:string,max:int}
      */
     public static function stock(\WC_Product $product): array
     {
@@ -152,19 +152,19 @@ final class ProductBuy
             $product = CanonicalProduct::of($product->get_id()) ?? $product;
         }
         if (! $shown->is_in_stock() || ! $product->is_in_stock()) {
-            return ['state' => 'out', 'left' => null, 'max' => 0];
+            return ['state' => 'out', 'max' => 0];
         }
         if ($product->get_stock_status() === 'onbackorder') {
-            return ['state' => 'unknown', 'left' => null, 'max' => 99];
+            return ['state' => 'unknown', 'max' => 99];
         }
         if ($product->managing_stock() && ! $product->backorders_allowed()) {
             $count = max(0, (int) $product->get_stock_quantity());
             $low   = $count > 0 && $count <= (int) wc_get_low_stock_amount($product);
 
-            return ['state' => $low ? 'low' : 'in', 'left' => $low ? $count : null, 'max' => min(99, $count)];
+            return ['state' => $low ? 'low' : 'in', 'max' => min(99, $count)];
         }
 
-        return ['state' => 'in', 'left' => null, 'max' => 99];
+        return ['state' => 'in', 'max' => 99];
     }
 
     /**
@@ -283,7 +283,7 @@ final class ProductBuy
      * What a product shows, whoever looks at it (Quick Look shows the same): its photos and their sets, its options, its
      * variations, what is chosen to start with, and the script's data. Nothing in it is one visitor's.
      *
-     * @return array{context:array<string,mixed>,images:list<int>,first:list<int>,attributes:list<array<string,mixed>>,chosen:array<string,string>,match:array<string,mixed>|null,variable:bool,out:bool,closed:bool,stock:array{state:string,left:int|null,max:int}}
+     * @return array{context:array<string,mixed>,images:list<int>,first:list<int>,attributes:list<array<string,mixed>>,chosen:array<string,string>,match:array<string,mixed>|null,variable:bool,out:bool,closed:bool,stock:array{state:string,max:int}}
      */
     public static function view(\WC_Product $product): array
     {
@@ -739,7 +739,8 @@ final class ProductBuy
         }
         $form .= self::el('p', ['class' => 'mizzey-buy__message', 'hidden' => true, 'aria-live' => 'polite'], self::icon('info', 20) . self::el('span', ['class' => 'mizzey-buy__message-text'], ''));
 
-        return $form;
+        // Its place, under the quantity, is the stylesheet's.
+        return $view['out'] ? $form : $form . ProductCard::limitLine();
     }
 
     /** @param array<string,mixed> $view The quantity (none when it is sold out) and Add to Cart. */
@@ -755,8 +756,7 @@ final class ProductBuy
         $actions = '';
         if (! $out) {
             $step     = static fn (int $by, string $text, string $icon, bool $off): string => self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__step', 'aria-label' => $text, 'data-step' => (string) $by, 'disabled' => $off, 'data-wp-on--click' => 'actions.qty'], self::icon($icon, 22));
-            /* translators: %s: the most that can be ordered, under the quantity at its limit. */
-            $stepper  = self::el('span', ['class' => 'mizzey-buy__stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('Maximum %s', 'mizzey-site')],
+            $stepper  = self::el('span', ['class' => 'mizzey-buy__stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('You have reached the limit for this item', 'mizzey-site')],
                 $step(-1, __('Decrease quantity', 'mizzey-site'), 'minus', true)
                 . self::el('output', ['class' => 'mizzey-buy__count', 'aria-live' => 'polite'], '1')
                 . $step(1, __('Increase quantity', 'mizzey-site'), 'plus', ! $variable && $stock['max'] <= 1))
@@ -775,7 +775,7 @@ final class ProductBuy
             if ($match === null) {
                 return self::el('span', ['class' => 'mizzey-buy__stock-text'], '');
             }
-            $stock = ['state' => $match['state'], 'left' => $match['left']];
+            $stock = ['state' => $match['state']];
             $which = self::chosenLabel($view['attributes'], $view['chosen']);
         }
         $icons = '';
@@ -783,7 +783,7 @@ final class ProductBuy
             $icons .= self::icon($icon, 16, implode(' ', ['mizzey-buy__stock-icon', 'mizzey-buy__stock-icon--' . $state]));
         }
 
-        return $icons . self::el('span', ['class' => 'mizzey-buy__stock-text'], esc_html(self::stockText($stock['state'], $stock['left'], $which ?? '')));
+        return $icons . self::el('span', ['class' => 'mizzey-buy__stock-text'], esc_html(self::stockText($stock['state'], $which ?? '')));
     }
 
     /** @param list<array<string,mixed>> $attributes @param array<string,string> $chosen */
@@ -802,7 +802,7 @@ final class ProductBuy
         return implode(__(', ', 'mizzey-site'), $parts);
     }
 
-    private static function stockText(string $state, ?int $left, string $which): string
+    private static function stockText(string $state, string $which): string
     {
         switch ($state) {
             case 'out':
@@ -811,10 +811,9 @@ final class ProductBuy
                 return __('Availability is being confirmed', 'mizzey-site');
             case 'low':
                 return $which === ''
-                    /* translators: %d: how many are left. */
-                    ? sprintf(__('Only %d left', 'mizzey-site'), (int) $left)
-                    /* translators: 1: how many are left, 2: the chosen options, for example "24 oz, Vanilla". */
-                    : sprintf(__('Only %1$d left in %2$s', 'mizzey-site'), (int) $left, $which);
+                    ? __('Only a few left', 'mizzey-site')
+                    /* translators: %s: the chosen options, for example "24 oz, Vanilla". */
+                    : sprintf(__('Only a few left in %s', 'mizzey-site'), $which);
             default:
                 return $which === ''
                     ? __('In stock', 'mizzey-site')
@@ -1131,10 +1130,9 @@ final class ProductBuy
                 'in'         => __('In stock', 'mizzey-site'),
                 /* translators: %s: the chosen options, for example "24 oz, Vanilla". */
                 'inWhich'    => __('In stock in %s', 'mizzey-site'),
-                /* translators: 1: how many are left, 2: the chosen options. */
-                'lowWhich'   => __('Only %1$d left in %2$s', 'mizzey-site'),
-                /* translators: %d: how many are left. */
-                'low'        => __('Only %d left', 'mizzey-site'),
+                /* translators: %s: the chosen options, for example "24 oz, Vanilla". */
+                'lowWhich'   => __('Only a few left in %s', 'mizzey-site'),
+                'low'        => __('Only a few left', 'mizzey-site'),
                 'out'        => __('Out of stock', 'mizzey-site'),
                 'unknown'    => __('Availability is being confirmed', 'mizzey-site'),
                 /* translators: 1: the first chosen option, 2: the others, as in "24 oz in Chocolate". */

@@ -213,7 +213,7 @@ const hold = ( page, button, value, ms, kind ) => page.evaluate( async ( [ b, v,
 	let cap = '';
 	for ( const until = performance.now() + span; performance.now() < until; ) {
 		await new Promise( ( done ) => setTimeout( done, 60 ) );
-		cap = ( el.parentElement.querySelector( '.mizzey-limit.is-shown' ) || {} ).textContent || cap;
+		cap = ( el.closest( '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main' )?.querySelector( '.mizzey-limit.is-shown' ) || {} ).textContent?.trim() || cap;
 	}
 	const during = window.__said.filter( ( t ) => /^\d+$/.test( t ) ).length;
 	window.__finger.up( pointer );
@@ -306,18 +306,25 @@ async function quantity( lang ) {
 			seen.push( Math.round( 10 * new DOMMatrix( getComputedStyle( el ).transform ).m41 ) / 10 );
 		}
 		await new Promise( ( done ) => setTimeout( done, 250 ) );
-		const cap = document.querySelector( r + ' .mizzey-limit' );
+		const cap = document.querySelector( r ).closest( '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main' ).querySelector( '.mizzey-limit' );
 		const box = cap && cap.getBoundingClientRect();
 		const root = document.querySelector( r ).getBoundingClientRect();
 		const next = document.querySelector( '.mizzey-buy__add' ).getBoundingClientRect();
-		return { seen, text: cap && cap.textContent, opacity: cap && getComputedStyle( cap ).opacity, role: cap && cap.getAttribute( 'role' ), between: box && box.top >= root.bottom - 1 && box.bottom <= next.top + 1, value: el.textContent };
+		return { seen, figure: document.querySelector( r + ' [data-step="1"]' ).dataset.limit, text: cap && cap.textContent.trim(), opacity: cap && getComputedStyle( cap ).opacity, role: cap && cap.getAttribute( 'role' ), between: box && box.top >= root.bottom - 1 && box.bottom <= next.top + 1, value: el.textContent };
 	}, [ COUNT, ROOT ] );
 	const far = Math.max( ...nudge.seen.map( Math.abs ) );
 	check( nudge.value === '12' && far > 1 && far <= 3.1, `1 ${ where } at the limit the number nudges 3 px (${ far }) and stays ${ nudge.value }` );
-	check( nudge.text === L.limit.replace( '%s', '12' ) && nudge.opacity === '1' && nudge.role === 'status' && nudge.between, `1 ${ where } and says "${ nudge.text }" under the stepper, over nothing (${ J( [ nudge.opacity, nudge.between ] ) })` );
-	check( still === await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-buy__actions, .mizzey-buy__add, .mizzey-buy__now' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().top ) ).join() ), `1 ${ where } nothing moves for it` );
+	check( nudge.text === L.limit && nudge.figure === '1' && nudge.opacity === '1' && nudge.role === 'status' && nudge.between, `1 ${ where } and says "${ nudge.text }" between the stepper and the button, with no number (${ J( [ nudge.opacity, nudge.between ] ) })` );
 	await page.waitForTimeout( 2200 );
-	check( await page.evaluate( ( r ) => { const c = document.querySelector( r + ' .mizzey-limit' ); return c.textContent === '' && getComputedStyle( c ).opacity === '0'; }, ROOT ), `1 ${ where } the caption leaves` );
+	const line = () => page.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-buy__form' ).querySelector( '.mizzey-limit' ); return [ c.textContent.trim(), Math.round( c.getBoundingClientRect().height ) ]; }, ROOT );
+	const stays = await line();
+	check( stays[ 0 ] === L.limit && stays[ 1 ] >= 18, `1 ${ where } the line stays (${ J( stays ) })` );
+	await page.tap( LESS );
+	await page.waitForTimeout( 600 );
+	const gone = await line();
+	check( gone[ 0 ] === '' && gone[ 1 ] === 0 && still === await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-buy__actions, .mizzey-buy__add, .mizzey-buy__now' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().top ) ).join() ), `1 ${ where } lowering removes it, and everything is back where it was (${ J( gone ) })` );
+	await page.tap( MORE );
+	await page.waitForTimeout( 600 );
 
 	// Hold.
 	await page.evaluate( ( q ) => { for ( let i = 0; i < 11; i++ ) { document.querySelector( q ).click(); } }, LESS );
@@ -329,7 +336,7 @@ async function quantity( lang ) {
 	check( held.during === 0 && held.said.length === 1 && held.said[ 0 ] === held.value, `1 ${ where } the number is announced once, at the end (${ J( held.said ) })` );
 	const top = await hold( page, MORE, COUNT, 3200 );
 	const capped = top.cap;
-	check( top.value === '12' && capped === L.limit.replace( '%s', '12' ), `1 ${ where } held to the limit it stops at 12 and says so (${ top.value }, ${ capped })` );
+	check( top.value === '12' && capped === L.limit, `1 ${ where } held to the limit it stops at 12 and says so (${ top.value }, ${ capped })` );
 	await page.waitForTimeout( 2200 );
 	const left = await page.evaluate( async ( [ b, c ] ) => {
 		window.__finger.down( document.querySelector( b ) );
@@ -366,6 +373,23 @@ async function quantity( lang ) {
 	await page.keyboard.press( 'Space' );
 	check( Number( await number( page, COUNT ) ) === from + 2, `1 ${ where } Enter and Space step once each (${ from } to ${ await number( page, COUNT ) })` );
 	check( page.errors.length === 0, `1 ${ where } no script error (${ page.errors.join( '; ' ) })` );
+
+	// On the product page of a product with options: choosing another option closes the line.
+	const opts = await open( ctx, L.options, 'stepper.js' );
+	await centre( opts, ROOT );
+	for ( let i = 0; i < 14 && ! ( await opts.evaluate( ( q ) => document.querySelector( q ).dataset.limit, MORE ) ); i++ ) {
+		await opts.evaluate( ( q ) => document.querySelector( q ).click(), MORE );
+		await opts.waitForTimeout( 150 );
+	}
+	await press( opts, MORE );
+	await opts.waitForTimeout( 500 );
+	const shownLine = () => opts.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-buy__form' ).querySelector( '.mizzey-limit' ); return [ c.classList.contains( 'is-shown' ), c.textContent.trim(), Math.round( c.getBoundingClientRect().height ) ]; }, ROOT );
+	const open1 = await shownLine();
+	await centre( opts, '.mizzey-buy__option[aria-checked="false"]' );
+	await opts.tap( '.mizzey-buy__option[aria-checked="false"]' );
+	await opts.waitForTimeout( 700 );
+	const shut = await shownLine();
+	check( open1[ 0 ] && open1[ 1 ] === L.limit && open1[ 2 ] >= 18 && ! shut[ 0 ] && shut[ 1 ] === '' && shut[ 2 ] === 0, `1 ${ where } product page: another option closes the line (${ J( [ open1, shut ] ) })` );
 	await ctx.close();
 
 	const calm = await context( { reducedMotion: 'reduce' } );
@@ -394,14 +418,79 @@ async function sheet( lang ) {
 	check( off && ( await number( page, `${ root } .mizzey-stepper__value` ) ) === '2' && seen.some( ( f ) => f.places ), `1 ${ where } options sheet: - is off at 1, and the number rolls to 2` );
 	const held = await hold( page, `${ root } [data-step="1"]`, `${ root } .mizzey-stepper__value`, 1500 );
 	const said = held.cap;
-	check( held.value === '3' && said === L.limit.replace( '%s', '3' ), `1 ${ where } options sheet: held, it stops at the variation's own stock and says so (${ held.value }, ${ said })` );
+	check( held.value === '3' && said === L.limit, `1 ${ where } options sheet: held, it stops at the variation's own stock and says so (${ held.value }, ${ said })` );
+	const shown = () => page.evaluate( ( q ) => [ document.querySelectorAll( 'dialog[open] .mizzey-limit.is-shown' ).length, document.querySelector( q ).dataset.limit ].join(), `${ root } [data-step="1"]` );
+	await page.waitForTimeout( 2200 );
+	const kept = await shown();
+	await page.tap( `${ root } [data-step="-1"]` );
+	await page.waitForTimeout( 500 );
+	const low = await shown();
+	await page.tap( `${ root } [data-step="1"]` );
+	await page.waitForTimeout( 500 );
+	await press( page, `${ root } [data-step="1"]` );
+	await page.waitForTimeout( 300 );
+	const again = await shown();
 	await page.tap( 'dialog[open] .mizzey-option:nth-of-type(2)' );
 	await page.waitForTimeout( 300 );
+	check( kept === '1,1' && low === '0,' && again === '1,1' && ( await shown() ) === '0,', `1 ${ where } options sheet: the line stays, goes when the number goes down, and when another option is chosen (${ J( [ kept, low, again, await shown() ] ) })` );
 	await page.tap( `${ root } [data-step="1"]` );
 	await page.waitForTimeout( 300 );
 	check( ( await number( page, `${ root } .mizzey-stepper__value` ) ) === '4', `1 ${ where } options sheet: another option has its own limit (${ await number( page, `${ root } .mizzey-stepper__value` ) })` );
+	// The sheet closes with the line shown: it is gone when the sheet opens again.
+	for ( let i = 0; i < 14 && ( await shown() ) === '0,'; i++ ) {
+		await page.evaluate( ( q ) => document.querySelector( q ).click(), `${ root } [data-step="1"]` );
+		await page.waitForTimeout( 150 );
+	}
+	await page.evaluate( ( q ) => document.querySelector( q ).click(), `${ root } [data-step="1"]` );
+	await page.waitForTimeout( 400 );
+	const last = await shown();
+	await page.keyboard.press( 'Escape' );
+	await page.waitForTimeout( 900 );
+	await page.tap( add );
+	await page.waitForSelector( 'dialog.mizzey-card-picker[open]' );
+	await page.waitForTimeout( 900 );
+	const fresh = await page.evaluate( () => document.querySelectorAll( '.mizzey-limit.is-shown' ).length );
+	check( last === '1,1' && 0 === fresh, `1 ${ where } options sheet: closed with the line shown, it opens again without it (${ J( [ last, fresh ] ) })` );
 	check( page.errors.length === 0, `1 ${ where } no script error in the sheet (${ page.errors.join( '; ' ) })` );
 	await ctx.close();
+	// Reduced motion: the line is there at once.
+	const calm = await context( { reducedMotion: 'reduce' } );
+	const quiet = await open( calm, L.product, 'stepper.js' );
+	for ( let i = 0; i < 13; i++ ) {
+		await quiet.evaluate( ( q ) => document.querySelector( q ).click(), MORE );
+	}
+	const still = await quiet.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-buy__form' ).querySelector( '.mizzey-limit' ); return [ c.textContent.trim(), Math.round( c.getBoundingClientRect().height ), c.getAnimations().length ]; }, ROOT );
+	check( still[ 0 ] === L.limit && still[ 1 ] >= 18 && 0 === still[ 2 ], `1 ${ where } reduced motion: the line shows at once, with no motion (${ J( still ) })` );
+	await calm.close();
+	// From 1024 wide, the window near the screen's foot: it grows upwards, so what is pressed stays where it is, on the
+	// way out too, and it stays inside the screen.
+	const desk = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
+	const wide = await open( desk, L.category );
+	await wide.evaluate( ( q ) => document.querySelector( q ).scrollIntoView( { block: 'end' } ), add );
+	await wide.waitForTimeout( 400 );
+	await wide.click( add );
+	await wide.waitForSelector( 'dialog.mizzey-card-picker.is-popover[open]' );
+	await wide.waitForTimeout( 900 );
+	const at = () => wide.evaluate( ( r ) => { const p = document.querySelector( 'dialog[open] .mizzey-overlay__panel' ).getBoundingClientRect(); return [ Math.round( document.querySelector( r ).getBoundingClientRect().top ), Math.round( p.top ), Math.round( p.height ), p.top >= 0 && p.bottom <= innerHeight ]; }, root );
+	const upward = await wide.evaluate( () => document.querySelector( 'dialog[open]' ).classList.contains( 'is-upward' ) );
+	const shut = await at();
+	for ( let i = 0; i < 4; i++ ) {
+		await wide.click( `${ root } [data-step="1"]`, { force: true } );
+		await wide.waitForTimeout( 150 );
+	}
+	await wide.waitForTimeout( 600 );
+	const opened = await at();
+	const tops = await wide.evaluate( async ( [ q, r ] ) => {
+		document.querySelector( q ).click();
+		const list = [];
+		for ( let i = 0; i < 40; i++ ) {
+			await new Promise( ( done ) => requestAnimationFrame( done ) );
+			list.push( Math.round( document.querySelector( r ).getBoundingClientRect().top ) );
+		}
+		return [ Math.min( ...list ), Math.max( ...list ) ];
+	}, [ `${ root } [data-step="-1"]`, root ] );
+	check( upward && opened[ 2 ] > shut[ 2 ] && opened[ 3 ] && Math.abs( opened[ 0 ] - shut[ 0 ] ) <= 1 && tops.every( ( t ) => Math.abs( t - shut[ 0 ] ) <= 1 ), `1 [${ engine } ${ lang } 1440] options window: it grows upwards for the line and back, and the stepper does not move (${ J( [ upward, shut, opened, tops ] ) })` );
+	await desk.close();
 }
 
 const addToCart = ( page, quantityOf ) => page.evaluate( async ( [ rest, id, n ] ) => {
@@ -509,10 +598,19 @@ async function cart( lang ) {
 	requests.length = 0;
 	await press( page, more );
 	await page.waitForTimeout( 200 );
-	const cap = await page.evaluate( ( r ) => ( document.querySelector( r + ' .mizzey-limit' ) || {} ).textContent, root );
-	check( cap === L.limit.replace( '%s', '12' ) && limit.value === '12' && ( await number( page, qty ) ) === '12', `1 ${ where } cart: held to the stock it stops at 12, and + pressed there says so (${ limit.value }, ${ cap })` );
+	const cap = await page.evaluate( ( r ) => ( document.querySelector( r ).closest( '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main' ).querySelector( '.mizzey-limit.is-shown' ) || {} ).textContent?.trim(), root );
+	check( cap === L.limit && limit.value === '12' && ( await number( page, qty ) ) === '12', `1 ${ where } cart: held to the stock it stops at 12, and + pressed there says so (${ limit.value }, ${ cap })` );
 	const look = await page.evaluate( ( b ) => { const s = getComputedStyle( document.querySelector( b ) ); return [ s.backgroundColor, document.querySelector( b ).getAttribute( 'aria-disabled' ), document.querySelector( b ).disabled ]; }, more );
 	check( requests.length === 0 && look[ 1 ] === 'true' && look[ 2 ] === false && look[ 0 ] === 'rgb(238, 241, 250)', `1 ${ where } cart: at the limit + is off to look at, asks nothing, and can be pressed (${ J( look ) })` );
+	const line = () => page.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-minicart__main' ).querySelector( '.mizzey-limit' ); return [ c.textContent.trim(), Math.round( c.getBoundingClientRect().height ) ]; }, root );
+	await page.waitForTimeout( 2200 );
+	const stays = await line();
+	const figure = await page.evaluate( ( b ) => document.querySelector( b ).dataset.limit, more );
+	await page.tap( `${ root } .mizzey-minicart__less` );
+	await page.waitForTimeout( 600 );
+	release();
+	const gone = await line();
+	check( stays[ 0 ] === L.limit && stays[ 1 ] >= 18 && figure === '1' && gone[ 0 ] === '' && gone[ 1 ] === 0, `1 ${ where } cart: the line stays, with no number, and goes when the number goes down (${ J( [ stays, figure, gone ] ) })` );
 	check( page.errors.length === 0, `1 ${ where } cart: no script error (${ page.errors.join( '; ' ) })` );
 	await ctx.close();
 }
@@ -1411,8 +1509,8 @@ async function desktop( lang ) {
 	await page.mouse.down();
 	await page.waitForTimeout( 3000 );
 	await page.mouse.up();
-	const cap = await page.evaluate( ( r ) => { const c = document.querySelector( r + ' .mizzey-limit' ); return [ c.textContent, getComputedStyle( c ).opacity ]; }, ROOT );
-	check( ( await number( page, COUNT ) ) === '12' && cap[ 0 ] === L.limit.replace( '%s', '12' ), `1 ${ where } held to the limit it stops and says so (${ J( cap ) })` );
+	const cap = await page.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main' ).querySelector( '.mizzey-limit' ); return [ c.textContent.trim(), getComputedStyle( c ).opacity ]; }, ROOT );
+	check( ( await number( page, COUNT ) ) === '12' && cap[ 0 ] === L.limit, `1 ${ where } held to the limit it stops and says so (${ J( cap ) })` );
 	await page.mouse.move( 10, 10 );
 	const look = await page.evaluate( ( q ) => { const s = getComputedStyle( document.querySelector( q ) ); return [ s.backgroundColor, s.color, s.width, s.height ]; }, MORE );
 	check( J( look ) === J( [ 'rgb(238, 241, 250)', 'rgb(147, 161, 200)', '44px', '44px' ] ) || look[ 0 ] === 'rgb(238, 241, 250)', `1 ${ where } + at the limit looks off (${ J( look ) })` );

@@ -122,7 +122,7 @@ run(
 		$none = CartStock::problems( $cart, StockGateway::make() );
 		$check( 2 === count( $none ) && false !== strpos( $none[0], 'could not confirm' ), 'CART-10 with no stock source bound, every line is one the cart cannot confirm, so checkout is refused (' . count( $none ) . ')' );
 		$short = CartStock::problems( $cart, new StockGateway( new T59Source( array( $five->get_id() => 1, $open->get_id() => 0 ) ), 1, null, 0 ) );
-		$check( 2 === count( $short ) && false !== strpos( $short[0], 'Only 1 of t59 cream' ) && false !== strpos( $short[1], 't59 soap is out of stock' ), 'CART-10 the source holding 1 of 2, and 0, says how many are left, and that one is out of stock (' . implode( ' | ', $short ) . ')' );
+		$check( 2 === count( $short ) && false !== strpos( $short[0], 'We do not have that many of t59 cream. Please lower the quantity in your cart.' ) && false !== strpos( $short[1], 't59 soap is out of stock' ), 'CART-10 the source holding 1 of 2, and 0, asks to lower the one, with no figure, and says the other is out of stock (' . implode( ' | ', $short ) . ')' );
 		$enough = CartStock::problems( $cart, new StockGateway( new T59Source( array( $five->get_id() => 2, $open->get_id() => 1 ) ), 1, null, 0 ) );
 		$check( array() === $enough, 'CART-10 a source holding what the cart asks for raises nothing' );
 		CartStock::check();

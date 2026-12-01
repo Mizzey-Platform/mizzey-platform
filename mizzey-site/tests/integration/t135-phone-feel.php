@@ -159,8 +159,8 @@ run(
 				array( 'name' => AUTH_COOKIE, 'value' => wp_generate_auth_cookie( $buyer, $expire, 'auth' ) ),
 				array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $buyer, $expire, 'logged_in' ) ),
 			),
-			'en'    => array( 'home' => home_url( '/' ), 'product' => get_permalink( $simple->get_id() ), 'options' => get_permalink( $var->get_id() ), 'category' => (string) get_term_link( $cat, 'product_cat' ), 'cart' => wc_get_cart_url(), 'limit' => 'Maximum %s', 'words' => array( 'Poor', 'Fair', 'Good', 'Very good', 'Excellent' ) ),
-			'ar'    => array( 'home' => $in_ar( home_url( '/' ) ), 'product' => $in_ar( get_permalink( $simple_ar ) ), 'options' => $in_ar( get_permalink( $var_ar ) ), 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'cart' => $in_ar( wc_get_cart_url() ), 'limit' => 'الحد الأقصى %s', 'words' => array( 'ضعيف', 'مقبول', 'جيد', 'جيد جدًا', 'ممتاز' ) ),
+			'en'    => array( 'home' => home_url( '/' ), 'product' => get_permalink( $simple->get_id() ), 'options' => get_permalink( $var->get_id() ), 'category' => (string) get_term_link( $cat, 'product_cat' ), 'cart' => wc_get_cart_url(), 'limit' => 'You have reached the limit for this item', 'words' => array( 'Poor', 'Fair', 'Good', 'Very good', 'Excellent' ) ),
+			'ar'    => array( 'home' => $in_ar( home_url( '/' ) ), 'product' => $in_ar( get_permalink( $simple_ar ) ), 'options' => $in_ar( get_permalink( $var_ar ) ), 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'cart' => $in_ar( wc_get_cart_url() ), 'limit' => 'وصلت إلى الحد المتاح لهذا المنتج', 'words' => array( 'ضعيف', 'مقبول', 'جيد', 'جيد جدًا', 'ممتاز' ) ),
 		);
 		$answer = wp_remote_get( $plan['en']['product'], array( 'timeout' => 60 ) );
 		$page   = (string) wp_remote_retrieve_body( $answer );

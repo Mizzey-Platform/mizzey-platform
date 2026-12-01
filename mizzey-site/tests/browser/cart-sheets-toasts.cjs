@@ -628,7 +628,7 @@ async function toasts( browser, engine, lang, width, reduced ) {
 		const { context, page, errors } = await open( browser, url, width, { finger: phone, reduced } );
 		if ( phone && 'product page' === name ) {
 			// On a phone the product page confirms an add in the button; its toast is the refusal's.
-			await page.route( '**/wc/store/v1/cart/add-item**', ( r ) => r.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { code: 'x', message: 'Only 1 left in stock.' } ) } ) );
+			await page.route( '**/wc/store/v1/cart/add-item**', ( r ) => r.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { code: 'x', message: 'We do not have that many of this item. Please choose a lower quantity.' } ) } ) );
 		}
 		const show = async () => {
 			await page.waitForFunction( () => ! document.querySelector( '.mizzey-card.is-busy' ) ).catch( () => {} );

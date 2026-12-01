@@ -86,6 +86,18 @@ IGNORE_PATTERNS = (
 )
 
 
+# Exact sentences allowed in exact files. WooCommerce's own English message ids, used as array keys to recognise the
+# messages it prints; they are matched and never shown, the shop's own translated words go in their place.
+KEYS_NEVER_PRINTED = {
+    "mizzey-site/src/Stock/StockFigures.php": frozenset({
+        'You cannot add that amount of &quot;%1$s&quot; to the cart because there is not enough stock (%2$s remaining).',
+        'The maximum quantity of &quot;%1$s&quot; allowed in the cart is %2$s',
+        'Sorry, we do not have enough "%1$s" in stock to fulfill your order (%2$s available). We apologize for any inconvenience caused.',
+        'You cannot add that amount to the cart &mdash; we have %1$s in stock and you already have %2$s in your cart.',
+    }),
+}
+
+
 def php_files(root: Path = ROOT) -> list[Path]:
     out: list[Path] = []
     for target in SCANNED:
@@ -192,6 +204,8 @@ def findings(root: Path = ROOT) -> list[str]:
                 if any(a <= m.start() <= b for a, b in spans):
                     continue
                 body = m.group("body")
+                if body in KEYS_NEVER_PRINTED.get(rel, ()):
+                    continue
                 if looks_user_facing(body):
                     out.append(f"{rel}:{n}: {body!r} is user-facing and not translatable")
     return out
@@ -311,6 +325,25 @@ class StorefrontStrings(unittest.TestCase):
                 found = self._scan_snippet(snippet)
                 self.assertEqual(len(found), 1, f"expected one finding, got {found}")
 
+    def test_woocommerce_message_keys_are_allowed_only_in_their_own_file(self):
+        """Four WooCommerce message ids are used as keys in StockFigures.php and never printed. The exemption is
+        those exact sentences in that exact file: the same sentence elsewhere, and any other sentence there, fail."""
+        key = 'The maximum quantity of &quot;%1$s&quot; allowed in the cart is %2$s'
+        with self.subTest("in its own file it passes"):
+            self.assertEqual(self._scan_file("mizzey-site/src/Stock/StockFigures.php", f"<?php\n$k = ['{key}' => 'a'];\n"), [])
+        with self.subTest("the same sentence in another file still fails"):
+            found = self._scan_file("mizzey-site/src/Stock/Other.php", f"<?php\n$k = ['{key}' => 'a'];\n")
+            self.assertEqual(len(found), 1, found)
+        with self.subTest("any other sentence in that file still fails"):
+            found = self._scan_file("mizzey-site/src/Stock/StockFigures.php",
+                                    f"<?php\n$k = ['{key}' => 'a'];\necho 'Only a few left in stock.';\n")
+            self.assertEqual(len(found), 1, found)
+            self.assertIn("Only a few left", found[0])
+        with self.subTest("a near copy of an allowed sentence in that file still fails"):
+            found = self._scan_file("mizzey-site/src/Stock/StockFigures.php",
+                                    f"<?php\n$k = ['{key} today' => 'a'];\n")
+            self.assertEqual(len(found), 1, found)
+
     def test_an_unreadable_file_fails_rather_than_being_skipped(self):
         """A check that silently skips is how the board-metadata check once exempted its five largest rows."""
         import tempfile
@@ -330,6 +363,16 @@ class StorefrontStrings(unittest.TestCase):
             root = Path(d)
             (root / "mizzey-site" / "src").mkdir(parents=True)
             (root / "mizzey-site" / "src" / "Snippet.php").write_text(php, encoding="utf-8")
+            return self._scan_in(root)
+
+    def _scan_file(self, rel: str, php: str) -> list[str]:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            target = root / rel
+            target.parent.mkdir(parents=True)
+            target.write_text(php, encoding="utf-8")
             return self._scan_in(root)
 
     def _scan_in(self, root: Path) -> list[str]:
