@@ -4627,3 +4627,11 @@ msgstr ""
 #, php-format
 msgid "Your cart already holds %2$s of this product, and we do not have enough to add that many more. Please choose a lower quantity."
 msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "Menu picture"
+msgstr ""
+
+#: mizzey-site/src/Storefront/TermContent.php
+msgid "For a top category, or one with sub-categories. Shows in the menu: the category panel on a computer and the banner on a phone. Make it 3 to 2 (for example 1536 x 1024) with what matters in the middle third of its height: the wide boxes keep that band, the computer panel keeps the middle. Left empty, the category picture shows there. It applies to both languages."
+msgstr ""

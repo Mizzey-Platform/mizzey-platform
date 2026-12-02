@@ -565,7 +565,7 @@ function mega_panel(array $node, string $id, bool $shown): string
         $body = element('h2', ['class' => 'mizzey-mega__title'], esc_html($name))
             . (has_description($node) ? element('p', ['class' => 'mizzey-mega__text'], esc_html(description($node))) : '')
             . element('a', ['class' => classes('mizzey-button', 'mizzey-button--primary', 'mizzey-button--compact', 'mizzey-mega__all'), 'href' => esc_url($url)], element('span', ['class' => 'mizzey-button__label'], esc_html($cta)))
-            . element('a', ['class' => classes('mizzey-mega__photo', 'mizzey-mega__photo--wide'), 'href' => esc_url($url), 'tabindex' => '-1', 'aria-hidden' => 'true'], category_image((int) $node['image_id'], 'mega-wide'));
+            . element('a', ['class' => classes('mizzey-mega__photo', 'mizzey-mega__photo--wide'), 'href' => esc_url($url), 'tabindex' => '-1', 'aria-hidden' => 'true'], category_image((int) ($node['menu_image_id'] ?? $node['image_id']), 'mega-wide'));
 
         return element('div', ['class' => classes('mizzey-mega__panel', 'mizzey-mega__panel--single'), 'id' => $id, 'hidden' => ! $shown], $body);
     }
@@ -586,11 +586,11 @@ function mega_panel(array $node, string $id, bool $shown): string
     $all = sprintf(__('Shop all %s', 'mizzey-site'), $name);
     /* translators: %s: a category name, on the link to its newest products. */
     $new   = sprintf(__('New in %s', 'mizzey-site'), $name);
-    // The photo tile: the category's picture, or the placeholder when it has none (never an empty column).
+    // The photo tile: the category's menu picture, else its picture, or the placeholder (never an empty column).
     $photo = element(
         'a',
         ['class' => 'mizzey-mega__photo', 'href' => esc_url(newest($url))],
-        category_image((int) $node['image_id'], 'mega')
+        category_image((int) ($node['menu_image_id'] ?? $node['image_id']), 'mega')
         . element('span', ['class' => 'mizzey-mega__photo-pill'], esc_html($new) . icon('fwd', ['size' => 20]))
     );
 
@@ -743,11 +743,11 @@ function drawer_level(array $node, string $id, string $parent, array &$levels): 
     $url  = (string) $node['url'];
     /* translators: %s: a category name, on the link to all of its products. */
     $all = sprintf(__('Shop all %s', 'mizzey-site'), $name);
-    // The photo banner with "Shop all" on it: the category's picture, or the placeholder when it has none.
+    // The photo banner with "Shop all" on it: the menu picture, else the category's picture, or the placeholder.
     $shop = element(
         'a',
         ['class' => classes('mizzey-menu__all', 'mizzey-menu__banner'), 'href' => esc_url($url)],
-        category_image((int) $node['image_id'], 'banner')
+        category_image((int) ($node['menu_image_id'] ?? $node['image_id']), 'banner')
         . element('span', ['class' => 'mizzey-menu__banner-pill'], element('span', ['class' => 'mizzey-menu__banner-name'], esc_html($all)) . icon('fwd', ['size' => 20]))
     );
     $head = element(

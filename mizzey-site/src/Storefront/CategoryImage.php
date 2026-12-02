@@ -35,7 +35,11 @@ defined('ABSPATH') || exit;
  * (C1-Components 10): the image glyph on the tint, in the same box, 32 in a large box and smaller in the 32 and 24
  * boxes so rows stay aligned. The look is in the theme's components.css and each place's own stylesheet.
  *
- * Register ids: NAV-07, NAV-08, NAV-10, HOME-05, PLP-06, MER-06. See specs/066-stage-2-shop-front.
+ * The menu's three wide boxes (`mega`, `mega-wide`, `banner`) show the category's menu picture instead when staff set
+ * one (menuId(), specs/067); every other place keeps the category's picture.
+ *
+ * Register ids: NAV-07, NAV-08, NAV-10, HOME-05, PLP-06, MER-06, SSC-04. See specs/066-stage-2-shop-front and
+ * specs/067-menu-pictures.
  */
 final class CategoryImage
 {
@@ -61,17 +65,44 @@ final class CategoryImage
     /** The screen densities offered. */
     private const DENSITIES = [1, 2, 3];
 
+    /**
+     * The term meta of a category's menu picture (specs/067): a picture made for the menu's wide boxes (`mega`,
+     * `mega-wide`, `banner`), kept on the category in the store's main language like its picture.
+     */
+    public const MENU = 'mizzey_menu_image_id';
+
     /** The picture of a category, kept on the category in the store's main language (specs/054); 0 when it has none. */
     public static function id(int $termId): int
     {
         if ($termId <= 0) {
             return 0;
         }
-        $default  = (string) apply_filters('wpml_default_language', null);
-        $original = '' !== $default ? (int) apply_filters('wpml_object_id', $termId, 'product_cat', true, $default) : 0;
-        $image    = (int) get_term_meta($original > 0 ? $original : $termId, 'thumbnail_id', true);
+        $image = (int) get_term_meta(self::original($termId), 'thumbnail_id', true);
 
         return $image > 0 && wp_attachment_is_image($image) ? $image : 0;
+    }
+
+    /**
+     * The picture of a category in the menu's wide boxes (specs/067): its menu picture when that is a picture in the
+     * media library, else its picture (id()); 0 when it has neither.
+     */
+    public static function menuId(int $termId): int
+    {
+        if ($termId <= 0) {
+            return 0;
+        }
+        $image = (int) get_term_meta(self::original($termId), self::MENU, true);
+
+        return $image > 0 && wp_attachment_is_image($image) ? $image : self::id($termId);
+    }
+
+    /** The category in the store's main language, where its pictures are kept; the category itself without WPML. */
+    public static function original(int $termId): int
+    {
+        $default  = (string) apply_filters('wpml_default_language', null);
+        $original = '' !== $default ? (int) apply_filters('wpml_object_id', $termId, 'product_cat', true, $default) : 0;
+
+        return $original > 0 ? $original : $termId;
     }
 
     /**
