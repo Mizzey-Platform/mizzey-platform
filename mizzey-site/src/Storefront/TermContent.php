@@ -220,6 +220,11 @@ final class TermContent
             }
             // The menu picture is kept on the category in the main language, so both languages show it (FR-002).
             $target = $meta === self::MENU_IMAGE ? CategoryImage::original($termId) : $termId;
+            // The add form makes a new term: a translation it makes never changes the category it translates (the
+            // form's reset ticks Remove after each add), and a new term has nothing to remove.
+            if ($meta === self::MENU_IMAGE && ! isset($_POST['tag_ID']) && ($target !== $termId || ! empty($_POST[$field . '_remove']))) {
+                continue;
+            }
             $value  = trim(sanitize_text_field(wp_unslash($_POST[$field])));
             $has    = (int) get_term_meta($target, $meta, true) > 0;
             if ($value === '' && ! empty($_POST[$field . '_remove'])) {

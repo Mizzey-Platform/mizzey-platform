@@ -78,8 +78,8 @@ function t140_srcs( string $html, string $place ): array {
 }
 
 /** A field save as the category screen posts it. */
-function t140_save( int $term_id, array $fields, string $nonce = '' ): void {
-	$_POST = array_merge( array( 'mizzey_term_content_nonce' => '' !== $nonce ? $nonce : wp_create_nonce( 'mizzey_term_content' ), 'tag_ID' => (string) $term_id ), $fields );
+function t140_save( int $term_id, array $fields, string $nonce = '', bool $add = false ): void {
+	$_POST = array_merge( array( 'mizzey_term_content_nonce' => '' !== $nonce ? $nonce : wp_create_nonce( 'mizzey_term_content' ) ), $add ? array() : array( 'tag_ID' => (string) $term_id ), $fields );
 	TermContent::save( $term_id );
 	$_POST = array();
 	wp_cache_flush();
@@ -273,6 +273,13 @@ run(
 			$html = null === $node ? '' : (string) t140_in( $lang, static fn () => \MizzeySite\Theme\Header\mega_panel( $node, 'p', true ) . \MizzeySite\Theme\Header\drawer_level( $node, 'd', 'd-0', $lv ) );
 			$check( $same( t140_src( $html, 'mega' ), $cat_a ) && $same( t140_src( $html, 'banner' ), $cat_a ), "AC-3 after Remove the menu boxes paint the category picture again, in {$lang}" );
 		}
+
+		// The add form (no tag_ID) of a translation never touches the category it translates: not its reset Remove box, not
+		// a picture chosen there (debate-review F1).
+		update_term_meta( $ids['beauty'][0], CategoryImage::MENU, $menu_a );
+		t140_save( $ids['beauty'][1], array( 'mizzey_menu_image' => '', 'mizzey_menu_image_remove' => '1' ), '', true );
+		t140_save( $ids['beauty'][1], array( 'mizzey_menu_image' => (string) $menu_b ), '', true );
+		$check( $menu_a === (int) get_term_meta( $ids['beauty'][0], CategoryImage::MENU, true ), 'AC-1 adding an Arabic translation through the add form, after its Remove box was ticked by the reset or with a picture chosen, keeps the English category menu picture' );
 
 		// A menu picture that is no longer a picture falls back as well (FR-003).
 		update_term_meta( $ids['gifts'][0], CategoryImage::MENU, 2147483000 );
