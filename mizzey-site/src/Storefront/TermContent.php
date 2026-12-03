@@ -28,13 +28,18 @@ use MizzeySite\Catalogue\Collections;
  * each language, so a picture both share is described in both; left empty, it is the media library's own in the request's
  * language (TermPages::alt).
  *
- * Register ids: SSC-04, SSC-05, SSC-06, SSC-12. See specs/060-store-content.
+ * A category also has a menu picture (specs/067): a wide picture for the menu's picture boxes, chosen with the same
+ * picker and saved by the same rules, kept on the category in the main language like its picture (CategoryImage).
+ *
+ * Register ids: SSC-04, SSC-05, SSC-06, SSC-12, NAV-07. See specs/060-store-content and specs/067-menu-pictures.
  */
 final class TermContent
 {
     public const BANNER      = 'mizzey_banner_id';
     public const BANNER_LINK = 'mizzey_banner_link';
     public const IMAGE       = 'thumbnail_id';
+    /** A category's menu picture (specs/067), kept on the main-language category. */
+    public const MENU_IMAGE  = CategoryImage::MENU;
     /** Each picture's alternative text in the term's own language, before the media library's. */
     public const BANNER_ALT  = 'mizzey_banner_alt';
     public const IMAGE_ALT   = 'mizzey_image_alt';
@@ -64,6 +69,9 @@ final class TermContent
         echo '<div class="form-field">' . self::picture('mizzey_banner', __('Banner picture', 'mizzey-site'), 0) . self::altField(self::BANNER_ALT, __('Banner picture, alternative text', 'mizzey-site'), '') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
         echo '<div class="form-field"><label for="mizzey_banner_link">' . esc_html__('Banner link (optional)', 'mizzey-site') . '</label><input type="url" name="mizzey_banner_link" id="mizzey_banner_link" value=""></div>';
         echo '<div class="form-field">' . ($taxonomy === Collections::TAXONOMY ? self::picture('mizzey_term_image', __('Collection picture', 'mizzey-site'), 0) : '') . self::altField(self::IMAGE_ALT, self::imageAltLabel((string) $taxonomy), '') . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
+        if ($taxonomy === 'product_cat') {
+            echo '<div class="form-field">' . self::picture('mizzey_menu_image', __('Menu picture', 'mizzey-site'), 0) . '<p>' . esc_html(self::menuHelp()) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
+        }
     }
 
     /** @param mixed $term */
@@ -81,6 +89,17 @@ final class TermContent
         }
         echo self::altField(self::IMAGE_ALT, self::imageAltLabel($term->taxonomy), (string) get_term_meta($term->term_id, self::IMAGE_ALT, true)); // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
         echo '<p class="description">' . esc_html__('A picture set on the English term shows in both languages; a picture set on the Arabic term shows on the Arabic page only. Write each alternative text in the language of this term: it is what a person who cannot see the picture is told. Left empty, the one in the media library is used.', 'mizzey-site') . '</p></td></tr>';
+        if ($term->taxonomy === 'product_cat') {
+            echo '<tr class="form-field"><th scope="row">' . esc_html__('Menu picture', 'mizzey-site') . '</th><td>'
+                . self::picture('mizzey_menu_image', __('Menu picture', 'mizzey-site'), (int) get_term_meta(CategoryImage::original((int) $term->term_id), self::MENU_IMAGE, true)) // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped.
+                . '<p class="description">' . esc_html(self::menuHelp()) . '</p></td></tr>';
+        }
+    }
+
+    /** Where the menu picture shows and the shape it is made for (specs/067). */
+    private static function menuHelp(): string
+    {
+        return __('For a top category, or one with sub-categories. Shows in the menu: the category panel on a computer and the banner on a phone. Make it 3 to 2 (for example 1536 x 1024) with what matters in the middle third of its height: the wide boxes keep that band, the computer panel keeps the middle. Left empty, the category picture shows there. It applies to both languages.', 'mizzey-site');
     }
 
     private static function imageAltLabel(string $taxonomy): string
@@ -190,23 +209,38 @@ final class TermContent
             return;
         }
         $fields = [self::BANNER => 'mizzey_banner', self::IMAGE => 'mizzey_term_image'];
-        $kept   = [];
+        $term   = get_term($termId);
+        if ($term instanceof \WP_Term && $term->taxonomy === 'product_cat') {
+            $fields[self::MENU_IMAGE] = 'mizzey_menu_image';
+        }
+        $kept = [];
         foreach ($fields as $meta => $field) {
             if (! isset($_POST[$field])) {
                 continue;
             }
-            $value = trim(sanitize_text_field(wp_unslash($_POST[$field])));
-            $has   = (int) get_term_meta($termId, $meta, true) > 0;
+            // The menu picture is kept on the category in the main language, so both languages show it (FR-002).
+            $target = $meta === self::MENU_IMAGE ? CategoryImage::original($termId) : $termId;
+            // The add form makes a new term: a translation it makes never changes the category it translates (the
+            // form's reset ticks Remove after each add), and a new term has nothing to remove.
+            if ($meta === self::MENU_IMAGE && ! isset($_POST['tag_ID']) && ($target !== $termId || ! empty($_POST[$field . '_remove']))) {
+                continue;
+            }
+            $value  = trim(sanitize_text_field(wp_unslash($_POST[$field])));
+            $has    = (int) get_term_meta($target, $meta, true) > 0;
             if ($value === '' && ! empty($_POST[$field . '_remove'])) {
-                delete_term_meta($termId, $meta);
+                delete_term_meta($target, $meta);
                 continue;
             }
             $id = self::attachment($value);
             if ($id > 0) {
-                update_term_meta($termId, $meta, $id);
+                update_term_meta($target, $meta, $id);
                 continue;
             }
-            $name = $meta === self::BANNER ? __('Banner picture', 'mizzey-site') : __('Collection picture', 'mizzey-site');
+            $name = match ($meta) {
+                self::BANNER     => __('Banner picture', 'mizzey-site'),
+                self::MENU_IMAGE => __('Menu picture', 'mizzey-site'),
+                default          => __('Collection picture', 'mizzey-site'),
+            };
             if ($value !== '') {
                 /* translators: 1: which picture, 2: what was typed. */
                 $kept[] = $has ? sprintf(__('%1$s: "%2$s" is not a picture in the media library, so the saved picture is kept.', 'mizzey-site'), $name, $value)

@@ -20,8 +20,8 @@ use MizzeySite\Wishlist\Wishlist;
  *   NAV-09). The cart count is WooCommerce's own (`get_cart_contents_count()`, what its mini cart shows), read from the
  *   visitor's session; nothing is cached.
  * - `GET mizzey/v1/navigation`: the category tree the mega menu and the mobile menu show (NAV-07, NAV-10), in the
- *   request's language: each category with its name, address, product count, image and children, three levels at
- *   most. It is driven by the admin, never by code: the categories themselves, WooCommerce's own drag-and-drop order
+ *   request's language: each category with its name, address, product count, image, menu picture (specs/067) and
+ *   children, three levels at most. It is driven by the admin, never by code: the categories themselves, WooCommerce's own drag-and-drop order
  *   in Products > Categories, and a "Show in the main menu" setting on each category, kept on the category in the
  *   store's main language so one setting governs both languages. Empty categories and WooCommerce's default category
  *   are left out.
@@ -108,13 +108,15 @@ final class HeaderData
             $image  = (int) get_term_meta(self::original($term), 'thumbnail_id', true);
             $url    = get_term_link($term);
             $tree[] = [
-                'id'       => (int) $term->term_id,
-                'name'     => html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-                'url'      => is_wp_error($url) ? '' : (string) $url,
-                'count'    => (int) $term->count,
-                'image'    => $image > 0 ? (string) wp_get_attachment_image_url($image, 'woocommerce_thumbnail') : '',
-                'image_id' => CategoryImage::id((int) $term->term_id),
-                'children' => self::categories((int) $term->term_id, $level + 1),
+                'id'            => (int) $term->term_id,
+                'name'          => html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'url'           => is_wp_error($url) ? '' : (string) $url,
+                'count'         => (int) $term->count,
+                'image'         => $image > 0 ? (string) wp_get_attachment_image_url($image, 'woocommerce_thumbnail') : '',
+                'image_id'      => CategoryImage::id((int) $term->term_id),
+                // The menu's wide boxes (mega, mega-wide, banner) paint this one: the menu picture, else the picture.
+                'menu_image_id' => CategoryImage::menuId((int) $term->term_id),
+                'children'      => self::categories((int) $term->term_id, $level + 1),
             ];
         }
 
