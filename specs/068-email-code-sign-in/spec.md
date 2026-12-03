@@ -142,7 +142,8 @@ with the welcome discount and any earlier guest orders under that address.
 
 - **FR-001**: The create-an-account tab MUST NOT create the customer when submitted. It MUST validate the form as
   WooCommerce does, hold a pending registration (email, the password already hashed, name, phone, consent choice,
-  language, return address), send a code and show the code step (AC-1, AC-3).
+  language, return address), send a code and show the code step (AC-1, AC-3). The plain password is never stored,
+  not even for the 10 minutes: the customer is created with the stored hash.
 - **FR-002**: Confirming the right code MUST create the customer through WooCommerce (so 017's hooks run: consent,
   phone claim, welcome discount), record the email as verified in WooCommerce's own place so its guest order linking
   runs as today, sign the customer in, and move the guest's cart, wishlist and recently viewed list as other sign-in
@@ -165,8 +166,9 @@ with the welcome discount and any earlier guest orders under that address.
   and sign-in-required screens MUST be built to C1-Sign-In-Phone in their drawn states, on the functions of 017 and
   024 unchanged. The provider row shows Google when its client is configured (the "google" case) and nothing when it
   is not (the "none" case).
-- **FR-009**: WooCommerce's verification link MUST no longer be sent at registration (`VerificationOnRegistration`
-  retires); an existing unconfirmed account confirms by the code (open item 3).
+- **FR-009**: WooCommerce's verification link MUST no longer be sent at registration: the `send` hook of
+  `VerificationOnRegistration` retires, while its `verified()` check and Google sign-in's use of it (024) stay. An
+  existing unconfirmed account confirms by the code (open item 3).
 - **FR-010**: Every customer-facing word MUST be translatable and translated (FIX-04).
 
 ### Key Entities
@@ -214,7 +216,7 @@ December 2026.
 | K-3 | Every colour, size, space, radius and font comes from a token |
 | K-4 | Every word is translatable and translated |
 | K-5 | Accessibility (D-21): no serious or critical axe-core finding; keyboard use with a visible focus; no focus ring or stuck highlight after a tap (tested in WebKit with touch); motion respects reduced motion |
-| K-6 | The tests of 017, 024 and 009 pass unchanged, and the full suite passes |
+| K-6 | The tests of 017, 024 and 009 pass unchanged, except the t58 checks of the verification link that FR-009 retires, which are rewritten to the code; the full suite passes |
 | K-7 | Checked in a real browser on staging through the requests a browser makes, both languages |
 
 ### The slices, in order
@@ -265,7 +267,7 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
   in only at the confirmed state, and "Use a different email" needs nothing to undo. Consent, the phone claim and the
   welcome discount are therefore recorded at confirmation.
 
-### Open items (items 1 to 4 have recommended defaults and block no slice; item 5 is settled)
+### Open items (settled: the owner left the review to the main session on 3 December 2026, "you review and continue", and items 1 to 4 take their recommended defaults; the owner may still change any of them)
 
 1. **Desktop**: C1-Sign-In-Phone is drawn at phone width only. Recommended: the same card column, centred, on wide
    screens. This is a look question: until the owner confirms it or a board is drawn, slice 3 is checked at phone
