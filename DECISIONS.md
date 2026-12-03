@@ -2476,6 +2476,20 @@ wrong entries end it; resend after 60 seconds and a cap per hour; rate limits pe
 stored hashed and compared in constant time; never written to logs. The code is visible on a lock screen, the usual
 trade-off for convenience, kept small by the expiry and single use. Built in the Stage 3 sign-in spec.
 
+**5. Amended on 3 December 2026 (the owner, in chat), to the round 8 boards** (C1-Sign-In-Phone, C1-Email,
+C1-Account-Phone). Where this differs from sections 1 and 3, this wins:
+
+- The code confirms an email address only: a new account (AUTH-05) and a changed address (ACCT-02). Its email
+  carries no link.
+- The passwordless sign-in (AUTH-12) stays a single-use link, as the register words it, with no code. The password
+  reset stays a link (AUTH-16).
+- The code is never in the subject. The subject names the purpose ("Confirm your email for Mizzey", Arabic as
+  drawn) and the code is in the body.
+- The site shows six boxes, one digit each, still one field to the browser (`autocomplete="one-time-code"`, numeric
+  keyboard, paste fills all six, submits when full).
+
+Section 4 stands. Built in specs/068 (#602).
+
 ## 2026-11-25 - D-38: the Stage 2 build starts
 
 **Status: the owner's instruction of 25 November 2026, in chat ("Start the build").** It adds no scope and changes
