@@ -2,7 +2,16 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (30 November 2026)
+## Now (3 December 2026)
+
+- **Staging runs v0.1.50** (3 December): the shop front never shows a stock number (#600) and each category has its
+  own menu picture (#601), both seen in English and Arabic. Backup `20261203-180255-before-v0.1.50`; check 6 of 6;
+  security check all pass.
+- **Stage 3 has started.** Its first spec, specs/068 (email code sign-in and account creation, #602), is written to
+  the round 8 boards and waits for the owner's review. D-37 is amended to those boards (code only to confirm an
+  address; the passwordless sign-in stays a link).
+
+## Now (30 November 2026): history
 
 - **Stage 2 is built.** Every slice of specs/066 is merged (the last in #595), with its administration screens, search
   in both languages, the sign-up letter, and the corrections of the owner's review of 26 to 30 November. The rulings
@@ -38,7 +47,13 @@ Live status. First action each session: read this, then continue from **Next**.
   the home page (#566). Staging runs v0.1.31 with staging-only sample content (home page, menus, strip, logo); the
   logo files sit on the server, not in this repository.
 
-## Next (30 November 2026)
+## Next (3 December 2026)
+
+1. The owner's review of #602 and its open items (the desktop sign-in layout, the order confirmation account, the
+   compact code step, signing in unconfirmed, when the account is created), then its slices, test first.
+2. My Account to its boards, then the cart, checkout and order screens (Stage 3), each drawn before it is built.
+
+## Next (30 November 2026): history
 
 1. The Stage 2 release on staging: deploy, the page cache scenario with Redis, the D-21 measurements, the walk of
    every link in both languages and both engines.
