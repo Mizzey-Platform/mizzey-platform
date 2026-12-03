@@ -63,7 +63,7 @@ criteria that trace to the rows above. PBIs: #308 (ACCT), #248 (ORD), #307 (trac
 | AC-2 | Profile details and the password can be changed; the current password is required to change it | ACCT-02, ACCT-03 | provisional |
 | AC-3 | Addresses can be added, edited, deleted and set as default | ACCT-04 | provisional |
 | AC-4 | The customer's orders are listed with number, date, status and total, and each opens a full breakdown | ACCT-05, ACCT-06 | provisional |
-| AC-5 | An order shows its status in the register's states, never shows a failed or returned order as delivered, and shows each refund and the net paid | ORD-01 to ORD-08, ORD-12, ORD-13 | provisional |
+| AC-5 | An order shows its status in the register's states, never shows a failed or returned order as delivered, and shows each refund and the net paid | ORD-01, ORD-02, ORD-03, ORD-04, ORD-05, ORD-06, ORD-07, ORD-08, ORD-12, ORD-13 | provisional |
 | AC-6 | An order can be tracked from the account, and without signing in by order number and email | ACCT-07 | provisional |
 | AC-7 | A paid order's invoice can be downloaded from the order | ACCT-12 | provisional |
 
