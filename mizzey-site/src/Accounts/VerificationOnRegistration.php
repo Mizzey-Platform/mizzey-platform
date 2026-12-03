@@ -11,44 +11,42 @@ namespace MizzeySite\Accounts;
 defined('ABSPATH') || exit;
 
 /**
- * Email verification is sent when a customer account is created (AUTH-05).
+ * Whether a customer's email is verified, as WooCommerce records it (AUTH-05, AUTH-08).
  *
- * WooCommerce 11 verifies customer emails itself (`Internal\CustomerEmailVerification`): a one-time key bound to the
- * account email, valid a day, a "verify your email" prompt on the account page with a rate-limited resend, the
- * verified state on the account (`_wc_email_verified`), and, once verified, the customer's earlier guest orders linked
- * to the account (`wc_update_new_customer_past_orders`, B14: only after the email is verified). It sends the email only
- * when the customer asks from the account page; this sends it once at registration as well, through WooCommerce's own
- * controller, when its verification email is enabled. An account made from a guest's order confirmation is verified
- * by WooCommerce when its set-password link is used, so it is sent nothing here.
+ * WooCommerce 11 keeps the verified state on the account (`_wc_email_verified`, the address that was verified, so it
+ * lapses when the email changes) and, once an account is verified, links the customer's earlier guest orders to it
+ * (`wc_update_new_customer_past_orders`, B14: only after the email is verified). Since specs/068 (FR-009) the address
+ * is confirmed by an email code before the account exists (PendingRegistration) or before its email changes
+ * (EmailChange), which then call markVerified(); no verification link is sent when an account is created any more. An
+ * account made from a guest's order confirmation is still verified by WooCommerce when its set-password link is used.
  *
- * Register ids: AUTH-05, AUTH-08. See specs/017-accounts.
+ * Register ids: AUTH-05, AUTH-08. See specs/017-accounts and specs/068-email-code-sign-in.
  */
 final class VerificationOnRegistration
 {
     public static function register(): void
     {
-        add_action('woocommerce_created_customer', [self::class, 'send'], 20, 1);
+        // FR-009: the link sent at registration is retired; the code confirms the address before the account exists.
     }
 
-    /** @param mixed $customerId */
+    /**
+     * Retired by specs/068 (FR-009): sends nothing. Kept because Google sign-in (specs/024) still takes it off and puts
+     * it back around the account it creates; that pair can go with it.
+     *
+     * @param mixed $customerId
+     */
     public static function send($customerId): void
     {
-        $id   = (int) $customerId;
-        $user = $id > 0 ? get_userdata($id) : false;
-        if (! $user instanceof \WP_User || ! in_array('customer', (array) $user->roles, true) || ! self::enabled()) {
-            return;
-        }
-        $controller = self::controller();
-        if ($controller !== null && ! get_user_option('default_password_nag', $id)) {
-            $controller->send_verification_email($id);
-        }
     }
 
-    public static function enabled(): bool
+    /** Records the account's current email as verified, which links its earlier guest orders (WooCommerce). */
+    public static function markVerified(int $userId): void
     {
-        $setting = get_option('woocommerce_customer_verify_email_settings', []);
-
-        return 'yes' === (is_array($setting) ? ($setting['enabled'] ?? 'yes') : 'yes');
+        $service = self::service();
+        if ($service !== null && $userId > 0) {
+            clean_user_cache($userId);
+            $service->mark_verified($userId);
+        }
     }
 
     /** Whether the account's email is verified, as WooCommerce records it. */
@@ -57,13 +55,6 @@ final class VerificationOnRegistration
         $service = self::service();
 
         return $service !== null && $service->is_verified($userId);
-    }
-
-    private static function controller(): ?object
-    {
-        $class = '\\Automattic\\WooCommerce\\Internal\\CustomerEmailVerification\\VerificationController';
-
-        return class_exists($class) && function_exists('wc_get_container') ? wc_get_container()->get($class) : null;
     }
 
     private static function service(): ?object

@@ -12,7 +12,10 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\CodeOutcome;
+use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\MarketingConsent;
+use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Accounts\PhoneSignIn;
 use MizzeySite\Accounts\SignInLink;
 use MizzeySite\Accounts\VerificationOnRegistration;
@@ -124,9 +127,10 @@ run(
 			}
 		}
 		$check( ! is_wp_error( $unasked ) && '' === get_user_meta( (int) $unasked, MarketingConsent::META, true ), 'AUTH-09 an account made where the box was not offered (Google, the checkout, the order confirmation) records no consent decision' );
-		$check( isset( $sent[ $quiet ] ) && false !== strpos( $sent[ $quiet ], 'wc_verify_email_key' ) && ! VerificationOnRegistration::verified( $quiet ), 'AUTH-05 the verification email is sent when the account is created, and the account is not verified yet' );
+		$check( ! isset( $sent[ $quiet ] ) && ! VerificationOnRegistration::verified( $quiet ), 'AUTH-05 no verification link is sent when an account is created (specs/068 FR-009): the address is confirmed by the email code first' );
 
-		// AUTH-08, B14: a guest's order is linked only once the email is verified.
+		// AUTH-05, AUTH-08, B14: the email code confirms the address before the account exists; a guest's order is linked
+		// only then (specs/068).
 		$guest_email = "{$tag}-g@example.invalid";
 		$guest_order = wc_create_order();
 		$guest_order->add_product( $product, 1 );
@@ -135,17 +139,29 @@ run(
 		$guest_order->set_status( 'processing' );
 		$guest_order->save();
 		$s->track_order( $guest_order->get_id() );
-		$joiner  = t58_register( $s, $guest_email, 'Pw-' . wp_generate_password( 18, false ) );
+		$codes  = array();
+		$listen = static function ( $email, $code ) use ( &$codes ) { $codes[ (string) $email ] = (string) $code; };
+		add_action( EmailCode::ACTION, $listen, 10, 2 );
+		$s->on_finish( static function () use ( $listen, $guest_email ) {
+			remove_action( EmailCode::ACTION, $listen, 10 );
+			PendingRegistration::forget( $guest_email );
+			EmailCode::forgetAddress( $guest_email );
+		} );
+		$held    = PendingRegistration::hold( array( 'email' => $guest_email, 'password' => 'Pw-' . wp_generate_password( 18, false ) ) );
 		$before  = (int) wc_get_order( $guest_order->get_id() )->get_customer_id();
-		$url     = $sent[ $joiner ] ?? '';
-		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
-		$class   = '\\Automattic\\WooCommerce\\Internal\\CustomerEmailVerification\\VerificationController';
-		wp_set_current_user( $joiner );
-		$verified = wc_get_container()->get( $class )->process_verification( $joiner, (string) ( $query['wc_verify_email_key'] ?? '' ) );
+		$outcome = PendingRegistration::confirm( $guest_email, (string) $held, $codes[ $guest_email ] ?? '' );
+		$joiner  = $outcome->userId;
+		if ( $joiner > 0 ) {
+			$s->track_user( $joiner );
+			$own_joiner = (int) get_user_meta( $joiner, WelcomeDiscount::USER_META, true );
+			if ( $own_joiner > 0 ) {
+				$s->on_finish( static function () use ( $own_joiner ) { wp_delete_post( $own_joiner, true ); } );
+			}
+		}
 		wp_set_current_user( 0 );
 		wp_cache_flush();
 		$after = (int) wc_get_order( $guest_order->get_id() )->get_customer_id();
-		$check( 0 === $before && $verified && VerificationOnRegistration::verified( $joiner ) && $joiner === $after, "AUTH-05, AUTH-08 the guest's earlier order stays unlinked until the emailed key verifies the account, then is linked to it ({$before} then {$after})" );
+		$check( is_string( $held ) && 0 === $before && CodeOutcome::CONFIRMED === $outcome->status && VerificationOnRegistration::verified( $joiner ) && $joiner > 0 && $joiner === $after, "AUTH-05, AUTH-08 the guest's earlier order stays unlinked until the emailed code confirms the address, then is linked to the account it creates ({$before} then {$after})" );
 
 		// AUTH-02: a mobile number at registration, one per account, and for signing in.
 		$password = 'Pw-' . wp_generate_password( 18, false );
