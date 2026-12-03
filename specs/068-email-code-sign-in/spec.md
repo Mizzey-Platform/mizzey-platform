@@ -43,13 +43,10 @@ verification of the new address"), the criteria that trace to the rows above. PB
 ## Open contract items
 
 - None in `docs/scope/open-items.json` touches these ids.
-- **Escalated, for the owner (open item 5)**: D-37 and the round 8 board differ. D-37 (24 November) sends the code
-  and the link in the same email, puts the code in the subject and uses one field, and uses the code for the
-  passwordless sign-in too. Round 8 (drawn later, C1-Email and C1-Sign-In-Phone) confirms the address "with a 6-digit
-  code sent by email, not with a link", keeps the passwordless sign-in a link, keeps the code out of the subject and
-  uses six boxes. The Stage 3 and 4 plan says the code "replaces the link". The contract holds either way: AUTH-05
-  names no mechanism and AUTH-12's link stays. This spec is written to the board; the owner's answer decides it, and
-  D-37 is amended in the next records PR to match.
+- **Settled by the owner on 3 December 2026 (was open item 5)**: the email code follows the round 8 board, and D-37
+  is amended to match in the next records PR. The code alone confirms an address (registration and email change),
+  with no link in that email; the passwordless sign-in stays a link (AUTH-12); the code is never in the subject; it is
+  typed into six boxes. The contract holds: AUTH-05 names no mechanism and AUTH-12's link stays.
 
 ## Contractual acceptance criteria [checked]
 
@@ -268,7 +265,7 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
   in only at the confirmed state, and "Use a different email" needs nothing to undo. Consent, the phone claim and the
   welcome discount are therefore recorded at confirmation.
 
-### Open items (each has a recommended default; only item 5 holds slices 2 and 4)
+### Open items (items 1 to 4 have recommended defaults and block no slice; item 5 is settled)
 
 1. **Desktop**: C1-Sign-In-Phone is drawn at phone width only. Recommended: the same card column, centred, on wide
    screens. This is a look question: until the owner confirms it or a board is drawn, slice 3 is checked at phone
@@ -282,6 +279,4 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
    owner's word that the compact layout serves here.
 4. **Signing in to an unconfirmed account**: not restricted, as the earlier boards said ("No restriction on an
    unverified account"); recommended unchanged.
-5. **D-37 or the board** (see Open contract items): does the confirmation email carry only the code, as round 8 draws
-   it, or the code and a link, as D-37 says? Recommended: the board (code only; the passwordless sign-in stays a link),
-   since it is the later ruling and the contract is met either way. Slices 2 and 4 wait for this answer.
+5. **D-37 or the board**: settled by the owner on 3 December 2026, the board (see Open contract items).
