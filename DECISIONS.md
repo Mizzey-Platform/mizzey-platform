@@ -2089,6 +2089,11 @@ the checks are built ahead of it against staging. A server or edge change still 
 **7. Not decided here.** The challenge service for forms (the owner asked for reCAPTCHA; Cloudflare Turnstile sets no
 Google cookies) is the owner's choice. The byte budgets wait for the approved design.
 
+**8. Item 7 settled on 3 December 2026 (the owner, in chat): the challenge service is Cloudflare Turnstile**, not
+reCAPTCHA. It sits on sign-in, account creation, lost password, the review form and guest order tracking, and in its
+invisible mode on guest checkout. It adds to the limits per account, phone, email and network address and never
+replaces them. Machine callbacks are never challenged. Built in specs/070.
+
 ## 2026-10-30 - D-22: Stage 3 is built now and delivered in contract order
 
 **Status: the owner's ruling of 30 October 2026 ("build Stage 3 now while the brand identity is pending, deliver in
