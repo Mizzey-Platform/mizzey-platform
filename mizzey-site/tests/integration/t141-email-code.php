@@ -376,6 +376,40 @@ run(
 		$taken_change = EmailChange::request( $owner, $e1 );
 		$check( is_wp_error( $taken_change ) && 'registration-error-email-exists' === $taken_change->get_error_code(), 'FR-007 a new email that another account uses is refused, and no code is sent' );
 
+		// FR-007: a move to an address the limits refuse still replaces the address waiting, so the one left behind keeps
+		// no live code.
+		$from( '198.51.100.152' );
+		$ma = $mail( 'ma' );
+		$mb = $mail( 'mb' );
+		$tb = (string) PendingRegistration::hold( array( 'email' => $mb, 'password' => 'Pw-' . wp_generate_password( 18, false ) ) );
+		$cb = $last()['code'];
+		for ( $i = 0; $i < 5; $i++ ) {
+			PendingRegistration::confirm( $mb, $tb, t141_other( $cb ) );
+		}
+		t141_track( $s, $mb );
+		EmailChange::request( $owner, $ma );
+		$ca     = $last()['code'];
+		$before = get_userdata( $owner )->user_email;
+		EmailChange::request( $owner, $mb );
+		$left = EmailChange::confirm( $owner, $ca );
+		clean_user_cache( $owner );
+		$check( EmailCode::lockedFor( $mb ) > 0 && $mb === EmailChange::pending( $owner ) && CodeOutcome::CONFIRMED !== $left->status && $before === get_userdata( $owner )->user_email, 'FR-007 a move to an address that is locked replaces the address waiting: the code sent to the address left behind changes nothing' );
+		EmailChange::cancel( $owner );
+
+		// FR-007: a check under the address lock reads the change from the database, not from the request's cache, so
+		// parallel checks cannot each start from the same tries.
+		$from( '198.51.100.153' );
+		$mc = $mail( 'mc' );
+		EmailChange::request( $owner, $mc );
+		$cm = $last()['code'];
+		get_user_meta( $owner, EmailChange::META, true );
+		global $wpdb;
+		$wpdb->update( $wpdb->usermeta, array( 'meta_value' => maybe_serialize( array( 'email' => $mc, 'code' => null ) ) ), array( 'user_id' => $owner, 'meta_key' => EmailChange::META ) );
+		$stale = EmailChange::confirm( $owner, $cm );
+		clean_user_cache( $owner );
+		$check( CodeOutcome::CONFIRMED !== $stale->status && $mc !== get_userdata( $owner )->user_email, 'FR-007 a code check reads the change as stored, not as cached earlier in the request: a code another request ended no longer works' );
+		EmailChange::cancel( $owner );
+
 		// FR-001: a held registration never confirmed is removed after 24 hours.
 		$from( '198.51.100.149' );
 		$e6 = $mail( 'f' );

@@ -48,9 +48,9 @@ final class EmailChange
             $last = self::read($userId);
             $same = is_array($last) && strtolower((string) $last['email']) === strtolower($email);
             if (! EmailCode::permits($email, $same ? ($last['code'] ?? null) : null)) {
-                if (! $same && EmailCode::lockedFor($email) === 0 && EmailCode::waiting($email)) {
-                    // Back to an address whose code went inside the wait: it is the one waiting again, with no code
-                    // until the wait ends and a resend sends one.
+                if (! $same) {
+                    // The newest address asked for is the one waiting, with no code until the limits allow a resend:
+                    // the address left behind keeps no live code, whatever refused the new one.
                     update_user_meta($userId, self::META, ['email' => $email, 'code' => null]);
                 }
 
@@ -134,6 +134,9 @@ final class EmailChange
     /** @return array{email:string,code:array<string,mixed>|null}|null */
     private static function read(int $userId): ?array
     {
+        // From the database, never the request's meta cache: a read under the address lock must see what another
+        // request wrote, or parallel requests would each start from the same tries.
+        wp_cache_delete($userId, 'user_meta');
         $change = get_user_meta($userId, self::META, true);
 
         return is_array($change) && is_string($change['email'] ?? null) ? ['email' => $change['email'], 'code' => is_array($change['code'] ?? null) ? $change['code'] : null] : null;
