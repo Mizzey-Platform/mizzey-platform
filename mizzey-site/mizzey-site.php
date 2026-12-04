@@ -180,6 +180,10 @@ require_once __DIR__ . '/src/Accounts/CustomerKey.php';
 require_once __DIR__ . '/src/Accounts/PhoneSignIn.php';
 require_once __DIR__ . '/src/Accounts/SignInLink.php';
 require_once __DIR__ . '/src/Accounts/GoogleSignIn.php';
+require_once __DIR__ . '/src/Accounts/CodeOutcome.php';
+require_once __DIR__ . '/src/Accounts/EmailCode.php';
+require_once __DIR__ . '/src/Accounts/PendingRegistration.php';
+require_once __DIR__ . '/src/Accounts/EmailChange.php';
 require_once __DIR__ . '/src/Catalogue/CanonicalProduct.php';
 require_once __DIR__ . '/src/Catalogue/ProductOriginals.php';
 require_once __DIR__ . '/src/Catalogue/ProductFields.php';
@@ -480,7 +484,7 @@ MizzeySite\Admin\PluginAdminStyles::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 
-// Accounts: verification sent at registration, marketing consent, phone sign-in, sign-in links (#305). See specs/017-accounts.
+// Accounts: email verification state, marketing consent, phone sign-in, sign-in links (#305). See specs/017-accounts.
 MizzeySite\Accounts\VerificationOnRegistration::register();
 MizzeySite\Accounts\MarketingConsent::register();
 MizzeySite\Accounts\PhoneSignIn::register();
@@ -489,6 +493,9 @@ MizzeySite\Accounts\CustomerKey::register();
 MizzeySite\Accounts\SignInLink::register();
 // Google sign-in, one account per email (AUTH-10, AUTH-13; D-24). See specs/024-google-sign-in.
 MizzeySite\Accounts\GoogleSignIn::register();
+// Email codes: a registration held until its address is confirmed, the email change, their limits (AUTH-05, AUTH-08,
+// ACCT-02; D-37). See specs/068-email-code-sign-in.
+MizzeySite\Accounts\PendingRegistration::register();
 
 // The catalogue import specification and validation pass, Developer-operated only: MIG-01, MIG-03, MIG-04,
 // MIG-06, MIG-19, specs/006-catalogue-import-spec. Nothing is hooked on a web request.
