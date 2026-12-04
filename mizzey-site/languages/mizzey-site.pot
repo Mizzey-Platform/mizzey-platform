@@ -641,6 +641,7 @@ msgid "Authenticity guarantee"
 msgstr ""
 
 #: src/Blocks/trust-signals/edit.js:30
+#: src/Emails/Layout.php
 msgid "Fast delivery"
 msgstr ""
 
@@ -4634,4 +4635,62 @@ msgstr ""
 
 #: mizzey-site/src/Storefront/TermContent.php
 msgid "For a top category, or one with sub-categories. Shows in the menu: the category panel on a computer and the banner on a phone. Make it 3 to 2 (for example 1536 x 1024) with what matters in the middle third of its height: the wide boxes keep that band, the computer panel keeps the middle. Left empty, the category picture shows there. It applies to both languages."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Email code"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Sent when a customer creates an account or changes their email: the six-digit code that confirms the address, in their language."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Confirm your email for Mizzey"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Your Mizzey code"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Enter this code to confirm your email address."
+msgstr ""
+
+#. translators: %d: how many minutes the code works.
+#: mizzey-site/src/Emails/CodeEmail.php
+#, php-format
+msgid "It works for %d minute."
+msgid_plural "It works for %d minutes."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "If you did not ask for this, you can ignore this email."
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Need help?"
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Help and FAQ"
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Returns"
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "You get this email because you have an account or an order at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "email promise"
+msgid "Authentic products, guaranteed"
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "email promise"
+msgid "Easy returns"
 msgstr ""

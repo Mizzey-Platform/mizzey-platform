@@ -1,0 +1,33 @@
+/*
+ * The style block of every Mizzey email (board C1-Email). Layout::style() prints it into the email's <style>, without
+ * comments or line breaks. Everything a mail program must show is inline; this only narrows the layout at 375 and
+ * turns the email dark in dark mode, so a program that drops it still shows the email whole.
+ * Colours are theme.json tokens: #1E1E1E color-brand-ink, #1A2850 color-indigo-700, #263B73 color-brand-royal-indigo,
+ * #EEF1FA color-indigo-50, #DCE0E9 color-indigo-100, #BAC0D2 color-indigo-200, #FFFFFF color-brand-white.
+ */
+@media (max-width:600px){
+.mz-page{padding:0 0 12px !important}
+.mz-band{height:160px !important;border-radius:0 !important}
+.mz-side{padding:0 12px !important}
+.mz-card{margin-top:-56px !important}
+.mz-in{padding:24px 24px 0 !important}
+.mz-foot{padding:32px 24px !important}
+.mz-h1{font-size:25px !important;line-height:32px !important}
+.mz-code{font-size:34px !important;line-height:42px !important}
+}
+/* Dark mode, as the board draws it: a dark page and card, the White logo straight on the band, the footer logo and the
+   promise pictures on a light chip, and every text lifted to read at 4.5:1 or better on its dark ground. */
+@media (prefers-color-scheme:dark){
+.mz-bg{background:#1E1E1E !important}
+.mz-card,.mz-foot{background:#1A2850 !important}
+.mz-foot{border-top-color:#263B73 !important}
+.mz-rule{background:#263B73 !important}
+.mz-ink,.mz-code{color:#EEF1FA !important}
+.mz-muted{color:#BAC0D2 !important}
+.mz-box{background:#263B73 !important}
+.mz-pill{background:#263B73 !important;color:#BAC0D2 !important}
+.mz-lift{color:#DCE0E9 !important}
+.mz-lt{display:none !important}
+.mz-dk{display:inline-block !important}
+.mz-chip{background:#FFFFFF !important;border-radius:16px !important;padding:4px !important}
+}

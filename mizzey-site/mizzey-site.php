@@ -244,6 +244,8 @@ require_once __DIR__ . '/src/Emails/LanguageWords.php';
 require_once __DIR__ . '/src/Emails/EmailAdditions.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
 require_once __DIR__ . '/src/Emails/Transport.php';
+require_once __DIR__ . '/src/Emails/Layout.php';
+require_once __DIR__ . '/src/Emails/CodeMail.php';
 require_once __DIR__ . '/src/Account/AddressBook.php';
 require_once __DIR__ . '/src/Account/AccountPages.php';
 require_once __DIR__ . '/src/Account/CustomerRecords.php';
@@ -539,6 +541,8 @@ MizzeySite\Reviews\ReviewPhotos::register();
 MizzeySite\Emails\EmailAdditions::register();
 MizzeySite\Emails\Shipped::register();
 MizzeySite\Emails\Transport::register();
+// The code that confirms an email address, in the shared email layout. AUTH-05, AUTH-08, ACCT-02, specs/068 slice 2.
+MizzeySite\Emails\CodeMail::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Account\AddressBook::register();
