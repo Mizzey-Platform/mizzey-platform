@@ -43,6 +43,7 @@ final class WordsList
         'src/Checkout/OrderStock.php::markUnreserved',
         'src/Checkout/OrderStock.php::retryRelease',
         'src/Checkout/OrderStock.php::settledForDeletion',
+        'src/Emails/CodeEmail.php::__construct',
         'src/Emails/LanguageWords.php',
         'src/Emails/ShippedEmail.php::__construct',
         'src/Emails/Transport.php',
