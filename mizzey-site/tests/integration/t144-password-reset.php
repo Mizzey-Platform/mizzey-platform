@@ -72,6 +72,12 @@ run(
 				&& '' !== two_factor_field( $panel, 'woocommerce-lost-password-nonce' ) && false !== strpos( $panel, 'name="wc_reset_password"' ) && false !== strpos( $panel, 'Send reset link' ),
 			'the lost password page is the card: Back to sign in, "Reset your password", the lead, an email field on WooCommerce\'s name and nonce, and Send reset link (' . $ask['status'] . ')'
 		);
+		// WooCommerce's lost-password script disabled Send reset link for good when account.js stopped a submit to draw
+		// the errors: it is not loaded on the card, and the form keeps the class other code looks for.
+		$check(
+			false === strpos( $ask['body'], 'frontend/lost-password' ) && 1 === preg_match( '/<form[^>]*class="[^"]*\blost_reset_password\b/', $ask['body'] ),
+			'the lost password page does not load WooCommerce\'s lost-password script (it left the button disabled after a drawn error); the form keeps lost_reset_password'
+		);
 
 		// The request, validation.
 		$nonce = two_factor_field( $panel, 'woocommerce-lost-password-nonce' );
@@ -189,6 +195,10 @@ run(
 				&& false !== strpos( $panel, 'data-mizzey-auth-show' ) && false !== strpos( $panel, 'Use a password you don' ) && false !== strpos( $panel, 'Save new password' )
 				&& two_factor_field( $panel, 'reset_key' ) === (string) $key && '' !== two_factor_field( $panel, 'woocommerce-reset-password-nonce' ),
 			'a valid link opens "Set a new password" for that account with one password field, its Show button, the helper and Save new password, on WooCommerce\'s key and nonce'
+		);
+		$check(
+			false === strpos( $form['body'], 'frontend/lost-password' ) && 1 === preg_match( '/<form[^>]*class="[^"]*\blost_reset_password\b/', $form['body'] ),
+			'Set a new password does not load WooCommerce\'s lost-password script either; the form keeps lost_reset_password'
 		);
 
 		// Set a new password, nothing entered.

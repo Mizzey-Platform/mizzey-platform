@@ -16,6 +16,7 @@
 	--mizzey-color-indigo-700: #1A2850;
 	--mizzey-color-glow-top: #E9EEF9;
 	--mizzey-color-glow-lower: #F4F6FC;
+	--mizzey-color-glow-panel: #DFE5F6;
 	--mizzey-color-neutral-muted: #5B6480;
 	--mizzey-color-neutral-hairline: rgba(38,59,115,.08);
 	--mizzey-color-neutral-scrim: rgba(16,24,48,.48);
@@ -55,6 +56,7 @@
 	--mizzey-color-role-scrim: var(--mizzey-color-neutral-scrim);
 	--mizzey-gradient-deep: linear-gradient(135deg, var(--mizzey-color-indigo-700) 0%, var(--mizzey-color-brand-royal-indigo) 55%, var(--mizzey-color-indigo-500) 100%);
 	--mizzey-gradient-air: linear-gradient(180deg, var(--mizzey-color-glow-top) 0%, var(--mizzey-color-glow-lower) 100%);
+	--mizzey-gradient-panel: linear-gradient(160deg, var(--mizzey-color-indigo-50) 0%, var(--mizzey-color-glow-panel) 100%);
 	--mizzey-font-family-latin: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", "Arial", sans-serif;
 	--mizzey-font-family-arabic: "Tajawal", "Inter Ar", "Tajawal Fallback", "Inter Fallback", "Tahoma", "Arial", sans-serif;
 	--mizzey-font-family-numeric: "Inter", "Inter Fallback", system-ui, "Arial", sans-serif;
@@ -81,6 +83,24 @@
 	--mizzey-type-latin-card-title-line-height: clamp(2.125rem, 2.0089rem + 0.4762vw, 2.4375rem);
 	--mizzey-type-latin-card-title-letter-spacing: -0.02em;
 	--mizzey-type-latin-card-title: var(--mizzey-type-latin-card-title-font-weight) var(--mizzey-type-latin-card-title-font-size)/var(--mizzey-type-latin-card-title-line-height) var(--mizzey-type-latin-card-title-font-family);
+	--mizzey-type-latin-member-label-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-member-label-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-member-label-font-size: clamp(0.75rem, 0.7268rem + 0.0952vw, 0.8125rem);
+	--mizzey-type-latin-member-label-line-height: clamp(1.125rem, 1.1204rem + 0.019vw, 1.1375rem);
+	--mizzey-type-latin-member-label-letter-spacing: 0.14em;
+	--mizzey-type-latin-member-label: var(--mizzey-type-latin-member-label-font-weight) var(--mizzey-type-latin-member-label-font-size)/var(--mizzey-type-latin-member-label-line-height) var(--mizzey-type-latin-member-label-font-family);
+	--mizzey-type-latin-member-name-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-member-name-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-member-name-font-size: clamp(1.125rem, 1.0089rem + 0.4762vw, 1.4375rem);
+	--mizzey-type-latin-member-name-line-height: clamp(1.5rem, 1.363rem + 0.5619vw, 1.8687rem);
+	--mizzey-type-latin-member-name-letter-spacing: 0;
+	--mizzey-type-latin-member-name: var(--mizzey-type-latin-member-name-font-weight) var(--mizzey-type-latin-member-name-font-size)/var(--mizzey-type-latin-member-name-line-height) var(--mizzey-type-latin-member-name-font-family);
+	--mizzey-type-latin-panel-title-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-panel-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-panel-title-font-size: 1.5625rem;
+	--mizzey-type-latin-panel-title-line-height: 1.32;
+	--mizzey-type-latin-panel-title-letter-spacing: -0.01em;
+	--mizzey-type-latin-panel-title: var(--mizzey-type-latin-panel-title-font-weight) var(--mizzey-type-latin-panel-title-font-size)/var(--mizzey-type-latin-panel-title-line-height) var(--mizzey-type-latin-panel-title-font-family);
 	--mizzey-type-latin-h2-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-h2-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-h2-font-size: clamp(1.5625rem, 1.2375rem + 1.3333vw, 2.4375rem);
@@ -224,6 +244,42 @@
 	--mizzey-type-arabic-card-title-line-height: clamp(2.375rem, 2.2821rem + 0.381vw, 2.625rem);
 	--mizzey-type-arabic-card-title-letter-spacing: 0;
 	--mizzey-type-arabic-card-title: var(--mizzey-type-arabic-card-title-font-weight) var(--mizzey-type-arabic-card-title-font-size)/var(--mizzey-type-arabic-card-title-line-height) var(--mizzey-type-arabic-card-title-font-family);
+	--mizzey-type-arabic-member-label-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-member-label-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-member-label-font-size: clamp(0.75rem, 0.7268rem + 0.0952vw, 0.8125rem);
+	--mizzey-type-arabic-member-label-line-height: clamp(1.125rem, 1.1204rem + 0.019vw, 1.1375rem);
+	--mizzey-type-arabic-member-label-letter-spacing: 0;
+	--mizzey-type-arabic-member-label: var(--mizzey-type-arabic-member-label-font-weight) var(--mizzey-type-arabic-member-label-font-size)/var(--mizzey-type-arabic-member-label-line-height) var(--mizzey-type-arabic-member-label-font-family);
+	--mizzey-type-arabic-member-name-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-member-name-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-member-name-font-size: clamp(1.125rem, 1.0089rem + 0.4762vw, 1.4375rem);
+	--mizzey-type-arabic-member-name-line-height: clamp(1.5rem, 1.363rem + 0.5619vw, 1.8687rem);
+	--mizzey-type-arabic-member-name-letter-spacing: 0;
+	--mizzey-type-arabic-member-name: var(--mizzey-type-arabic-member-name-font-weight) var(--mizzey-type-arabic-member-name-font-size)/var(--mizzey-type-arabic-member-name-line-height) var(--mizzey-type-arabic-member-name-font-family);
+	--mizzey-type-arabic-panel-title-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-panel-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-panel-title-font-size: 1.5625rem;
+	--mizzey-type-arabic-panel-title-line-height: 1.32;
+	--mizzey-type-arabic-panel-title-letter-spacing: -0.01em;
+	--mizzey-type-arabic-panel-title: var(--mizzey-type-arabic-panel-title-font-weight) var(--mizzey-type-arabic-panel-title-font-size)/var(--mizzey-type-arabic-panel-title-line-height) var(--mizzey-type-arabic-panel-title-font-family);
+	--mizzey-type-arabic-form-label-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-form-label-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-form-label-font-size: 0.875rem;
+	--mizzey-type-arabic-form-label-line-height: 1.5714;
+	--mizzey-type-arabic-form-label-letter-spacing: 0;
+	--mizzey-type-arabic-form-label: var(--mizzey-type-arabic-form-label-font-weight) var(--mizzey-type-arabic-form-label-font-size)/var(--mizzey-type-arabic-form-label-line-height) var(--mizzey-type-arabic-form-label-font-family);
+	--mizzey-type-arabic-form-action-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-form-action-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-form-action-font-size: 1.0625rem;
+	--mizzey-type-arabic-form-action-line-height: 1.5294;
+	--mizzey-type-arabic-form-action-letter-spacing: 0;
+	--mizzey-type-arabic-form-action: var(--mizzey-type-arabic-form-action-font-weight) var(--mizzey-type-arabic-form-action-font-size)/var(--mizzey-type-arabic-form-action-line-height) var(--mizzey-type-arabic-form-action-font-family);
+	--mizzey-type-arabic-form-input-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-form-input-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-form-input-font-size: 1.0625rem;
+	--mizzey-type-arabic-form-input-line-height: 1.4118;
+	--mizzey-type-arabic-form-input-letter-spacing: 0;
+	--mizzey-type-arabic-form-input: var(--mizzey-type-arabic-form-input-font-weight) var(--mizzey-type-arabic-form-input-font-size)/var(--mizzey-type-arabic-form-input-line-height) var(--mizzey-type-arabic-form-input-font-family);
 	--mizzey-type-arabic-h2-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-h2-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-h2-font-size: clamp(1.625rem, 1.3rem + 1.3333vw, 2.5rem);
@@ -330,6 +386,7 @@
 	--mizzey-radius-sm: 12px;
 	--mizzey-radius-field: 16px;
 	--mizzey-radius-card: 20px;
+	--mizzey-radius-member: 22px;
 	--mizzey-radius-tile: 24px;
 	--mizzey-radius-sheet: 28px;
 	--mizzey-radius-drawer: 28px;
@@ -342,6 +399,7 @@
 	--mizzey-elevation-1-soft: 0px 1px 2px 0px rgba(38,59,115,.06), 0px 1px 3px 1px rgba(38,59,115,.04);
 	--mizzey-elevation-field: 0px 1px 2px 0px rgba(38,59,115,.06), 0px 1px 3px 1px rgba(38,59,115,.04), 0px 0px 0px 1px #7B84A0;
 	--mizzey-elevation-bar-up: 0px -2px 6px 2px rgba(38,59,115,.06), 0px -1px 2px 0px rgba(38,59,115,.08);
+	--mizzey-elevation-member: 0px 22px 40px 0px rgba(38,59,115,.28), 0px 2px 6px 0px rgba(38,59,115,.2);
 	--mizzey-focus-width: 2px;
 	--mizzey-focus-offset: 2px;
 	--mizzey-border-hairline: 1px;
@@ -527,6 +585,11 @@
 	--mizzey-control-glow-top-y-desktop: 320px;
 	--mizzey-control-glow-lower-inline: 1000px;
 	--mizzey-control-glow-lower-block: 760px;
+	--mizzey-control-member-inline: 380px;
+	--mizzey-control-member-block: 239px;
+	--mizzey-control-member-dot-inline: 22px;
+	--mizzey-control-member-dot-block: 19px;
+	--mizzey-control-member-zz: 235px;
 	--mizzey-breakpoint-phone: 320px;
 	--mizzey-breakpoint-tablet: 600px;
 	--mizzey-breakpoint-desktop: 1024px;
@@ -559,6 +622,24 @@
 	--mizzey-type-card-title-line-height: var(--mizzey-type-latin-card-title-line-height);
 	--mizzey-type-card-title-letter-spacing: var(--mizzey-type-latin-card-title-letter-spacing);
 	--mizzey-type-card-title: var(--mizzey-type-latin-card-title);
+	--mizzey-type-member-label-font-family: var(--mizzey-type-latin-member-label-font-family);
+	--mizzey-type-member-label-font-weight: var(--mizzey-type-latin-member-label-font-weight);
+	--mizzey-type-member-label-font-size: var(--mizzey-type-latin-member-label-font-size);
+	--mizzey-type-member-label-line-height: var(--mizzey-type-latin-member-label-line-height);
+	--mizzey-type-member-label-letter-spacing: var(--mizzey-type-latin-member-label-letter-spacing);
+	--mizzey-type-member-label: var(--mizzey-type-latin-member-label);
+	--mizzey-type-member-name-font-family: var(--mizzey-type-latin-member-name-font-family);
+	--mizzey-type-member-name-font-weight: var(--mizzey-type-latin-member-name-font-weight);
+	--mizzey-type-member-name-font-size: var(--mizzey-type-latin-member-name-font-size);
+	--mizzey-type-member-name-line-height: var(--mizzey-type-latin-member-name-line-height);
+	--mizzey-type-member-name-letter-spacing: var(--mizzey-type-latin-member-name-letter-spacing);
+	--mizzey-type-member-name: var(--mizzey-type-latin-member-name);
+	--mizzey-type-panel-title-font-family: var(--mizzey-type-latin-panel-title-font-family);
+	--mizzey-type-panel-title-font-weight: var(--mizzey-type-latin-panel-title-font-weight);
+	--mizzey-type-panel-title-font-size: var(--mizzey-type-latin-panel-title-font-size);
+	--mizzey-type-panel-title-line-height: var(--mizzey-type-latin-panel-title-line-height);
+	--mizzey-type-panel-title-letter-spacing: var(--mizzey-type-latin-panel-title-letter-spacing);
+	--mizzey-type-panel-title: var(--mizzey-type-latin-panel-title);
 	--mizzey-type-h2-font-family: var(--mizzey-type-latin-h2-font-family);
 	--mizzey-type-h2-font-weight: var(--mizzey-type-latin-h2-font-weight);
 	--mizzey-type-h2-font-size: var(--mizzey-type-latin-h2-font-size);
@@ -705,6 +786,42 @@
 	--mizzey-type-card-title-line-height: var(--mizzey-type-arabic-card-title-line-height);
 	--mizzey-type-card-title-letter-spacing: var(--mizzey-type-arabic-card-title-letter-spacing);
 	--mizzey-type-card-title: var(--mizzey-type-arabic-card-title);
+	--mizzey-type-member-label-font-family: var(--mizzey-type-arabic-member-label-font-family);
+	--mizzey-type-member-label-font-weight: var(--mizzey-type-arabic-member-label-font-weight);
+	--mizzey-type-member-label-font-size: var(--mizzey-type-arabic-member-label-font-size);
+	--mizzey-type-member-label-line-height: var(--mizzey-type-arabic-member-label-line-height);
+	--mizzey-type-member-label-letter-spacing: var(--mizzey-type-arabic-member-label-letter-spacing);
+	--mizzey-type-member-label: var(--mizzey-type-arabic-member-label);
+	--mizzey-type-member-name-font-family: var(--mizzey-type-arabic-member-name-font-family);
+	--mizzey-type-member-name-font-weight: var(--mizzey-type-arabic-member-name-font-weight);
+	--mizzey-type-member-name-font-size: var(--mizzey-type-arabic-member-name-font-size);
+	--mizzey-type-member-name-line-height: var(--mizzey-type-arabic-member-name-line-height);
+	--mizzey-type-member-name-letter-spacing: var(--mizzey-type-arabic-member-name-letter-spacing);
+	--mizzey-type-member-name: var(--mizzey-type-arabic-member-name);
+	--mizzey-type-panel-title-font-family: var(--mizzey-type-arabic-panel-title-font-family);
+	--mizzey-type-panel-title-font-weight: var(--mizzey-type-arabic-panel-title-font-weight);
+	--mizzey-type-panel-title-font-size: var(--mizzey-type-arabic-panel-title-font-size);
+	--mizzey-type-panel-title-line-height: var(--mizzey-type-arabic-panel-title-line-height);
+	--mizzey-type-panel-title-letter-spacing: var(--mizzey-type-arabic-panel-title-letter-spacing);
+	--mizzey-type-panel-title: var(--mizzey-type-arabic-panel-title);
+	--mizzey-type-form-label-font-family: var(--mizzey-type-arabic-form-label-font-family);
+	--mizzey-type-form-label-font-weight: var(--mizzey-type-arabic-form-label-font-weight);
+	--mizzey-type-form-label-font-size: var(--mizzey-type-arabic-form-label-font-size);
+	--mizzey-type-form-label-line-height: var(--mizzey-type-arabic-form-label-line-height);
+	--mizzey-type-form-label-letter-spacing: var(--mizzey-type-arabic-form-label-letter-spacing);
+	--mizzey-type-form-label: var(--mizzey-type-arabic-form-label);
+	--mizzey-type-form-action-font-family: var(--mizzey-type-arabic-form-action-font-family);
+	--mizzey-type-form-action-font-weight: var(--mizzey-type-arabic-form-action-font-weight);
+	--mizzey-type-form-action-font-size: var(--mizzey-type-arabic-form-action-font-size);
+	--mizzey-type-form-action-line-height: var(--mizzey-type-arabic-form-action-line-height);
+	--mizzey-type-form-action-letter-spacing: var(--mizzey-type-arabic-form-action-letter-spacing);
+	--mizzey-type-form-action: var(--mizzey-type-arabic-form-action);
+	--mizzey-type-form-input-font-family: var(--mizzey-type-arabic-form-input-font-family);
+	--mizzey-type-form-input-font-weight: var(--mizzey-type-arabic-form-input-font-weight);
+	--mizzey-type-form-input-font-size: var(--mizzey-type-arabic-form-input-font-size);
+	--mizzey-type-form-input-line-height: var(--mizzey-type-arabic-form-input-line-height);
+	--mizzey-type-form-input-letter-spacing: var(--mizzey-type-arabic-form-input-letter-spacing);
+	--mizzey-type-form-input: var(--mizzey-type-arabic-form-input);
 	--mizzey-type-h2-font-family: var(--mizzey-type-arabic-h2-font-family);
 	--mizzey-type-h2-font-weight: var(--mizzey-type-arabic-h2-font-weight);
 	--mizzey-type-h2-font-size: var(--mizzey-type-arabic-h2-font-size);
@@ -812,6 +929,21 @@
 .mizzey-type--card-title {
 	font: var(--mizzey-type-card-title);
 	letter-spacing: var(--mizzey-type-card-title-letter-spacing);
+}
+
+.mizzey-type--member-label {
+	font: var(--mizzey-type-member-label);
+	letter-spacing: var(--mizzey-type-member-label-letter-spacing);
+}
+
+.mizzey-type--member-name {
+	font: var(--mizzey-type-member-name);
+	letter-spacing: var(--mizzey-type-member-name-letter-spacing);
+}
+
+.mizzey-type--panel-title {
+	font: var(--mizzey-type-panel-title);
+	letter-spacing: var(--mizzey-type-panel-title-letter-spacing);
 }
 
 .mizzey-type--h2 {

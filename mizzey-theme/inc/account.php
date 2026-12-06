@@ -381,10 +381,17 @@ function notices(string $hook = 'woocommerce_before_customer_login_form'): strin
             )
         );
     }
+    // The refused sign-in (SignInMessages, the same for a real and an unknown account) is drawn as a title and a line.
+    $refused = __('The email address or password is incorrect. Check them and try again, or reset your password.', 'mizzey-site');
     foreach (['error', 'notice', 'success'] as $kind) {
         foreach (wc_get_notices($kind) as $one) {
             $text  = is_array($one) ? (string) ($one['notice'] ?? '') : (string) $one;
-            $html .= notice('error' === $kind ? 'error' : ('success' === $kind ? 'success' : 'info'), wp_kses_post(wpautop($text)));
+            $body  = trim(wp_strip_all_tags($text)) === $refused
+                ? element('p', ['class' => 'mizzey-auth__notice-title'], esc_html__('The email address or password is incorrect.', 'mizzey-site'))
+                    . "
+" . element('p', [], esc_html__('Check them and try again, or reset your password.', 'mizzey-site'))
+                : wp_kses_post(wpautop($text));
+            $html .= notice('error' === $kind ? 'error' : ('success' === $kind ? 'success' : 'info'), $body);
         }
     }
     wc_clear_notices();
@@ -438,7 +445,9 @@ function summary_template(): string
 {
     return '<template data-mizzey-auth-summary>'
         . notice('error', element('p', ['class' => 'mizzey-auth__notice-title'], esc_html__('Please correct the following:', 'mizzey-site')) . '<ul class="mizzey-auth__summary"></ul>')
-        . '</template>';
+        . '</template>'
+        // The alert icon account.js puts inside a field it marks, the same as field() prints for a server error.
+        . '<template data-mizzey-auth-status>' . element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert')) . '</template>';
 }
 
 /** The words account.js shows for the drawn field errors. */
@@ -585,12 +594,22 @@ add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 /**
  * WooCommerce's password strength meter binds to the register form, draws a meter the board does not draw and disables
  * Create an account until the password is "strong". It is not loaded on the signed-out card (after WooCommerce's own
- * enqueue at the default priority).
+ * enqueue at the default priority), nor are WooCommerce's lost-password script and, after a refused sign-in, its
+ * account script (below).
  */
 function no_strength_meter(): void
 {
     if (function_exists('is_account_page') && is_account_page() && ! is_user_logged_in()) {
         wp_dequeue_script('wc-password-strength-meter');
+        // WooCommerce's lost-password script disables the submit button of every .lost_reset_password form on submit,
+        // also when account.js stops the submit to draw the errors, and the button then stays disabled. account.js
+        // disables it only when the form is really sent.
+        wp_dequeue_script('wc-lost-password');
+        // After a refused sign-in the password field has the focus, as the board notes (P9); WooCommerce's account
+        // script would move it to the notice, which is announced anyway (role alert).
+        if (isset($_POST['login'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- which script loads; nothing is changed.
+            wp_dequeue_script('wc-account-i18n');
+        }
     }
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\no_strength_meter', 20);

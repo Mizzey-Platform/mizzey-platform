@@ -91,12 +91,22 @@ if ( root ) {
 	}
 
 	// Field errors as drawn, in place of the browser's bubbles.
-	const mark = ( input, message ) => {
+	const statusIcon = root.querySelector( 'template[data-mizzey-auth-status]' );
+	const mark =( input, message ) => {
 		const field = input.closest( '.mizzey-field' );
 		const holder = field || input.closest( '.mizzey-auth__terms' );
 		const line = holder && holder.querySelector( '.mizzey-field__message, .mizzey-field__helper' );
 		if ( field ) {
 			field.classList.toggle( 'is-error', '' !== message );
+			// The alert icon inside the field, as the server draws it (field() in components.php).
+			let status = field.querySelector( '.mizzey-field__status' );
+			if ( message && ! status && statusIcon ) {
+				status = statusIcon.content.firstElementChild.cloneNode( true );
+				input.after( status );
+			} else if ( ! message && status ) {
+				status.remove();
+			}
+			field.classList.toggle( 'mizzey-field--status', '' !== message );
 		}
 		input.setAttribute( 'aria-invalid', '' !== message ? 'true' : 'false' );
 		if ( line ) {
@@ -152,8 +162,26 @@ if ( root ) {
 			if ( found.length ) {
 				event.preventDefault();
 				found[ 0 ].input.focus();
+				return;
+			}
+			// A reset request or a new password really sent: one press only, as WooCommerce's own script did (it is
+			// not loaded on the card). Disabled after the browser has read the form, so the button's value still goes.
+			const send = form.classList.contains( 'lost_reset_password' ) && ( event.submitter || form.querySelector( 'button[type="submit"]' ) );
+			if ( send && ! event.defaultPrevented ) {
+				window.setTimeout( () => {
+					send.disabled = true;
+				} );
 			}
 		} );
+	} );
+
+	// Back to a page the browser kept: the button pressed before leaving works again.
+	window.addEventListener( 'pageshow', ( event ) => {
+		if ( event.persisted ) {
+			root.querySelectorAll( 'form.lost_reset_password button[type="submit"]' ).forEach( ( send ) => {
+				send.disabled = false;
+			} );
+		}
 	} );
 
 	// The drawn summary: "Please correct the following:", each problem a link to its field, above the form.
@@ -174,7 +202,18 @@ if ( root ) {
 			const item = document.createElement( 'li' );
 			const link = document.createElement( 'a' );
 			link.href = '#' + input.id;
-			link.textContent = message;
+			// An address in the message ("name@example.com") stays on one line, left to right.
+			message.split( /([^\s@]+@[^\s@]+\.[a-z]+)/i ).forEach( ( part, index ) => {
+				if ( index % 2 ) {
+					const address = document.createElement( 'span' );
+					address.className = 'mizzey-auth__address';
+					address.dir = 'ltr';
+					address.textContent = part;
+					link.append( address );
+				} else if ( part ) {
+					link.append( part );
+				}
+			} );
 			link.addEventListener( 'click', ( event ) => {
 				event.preventDefault();
 				input.focus();

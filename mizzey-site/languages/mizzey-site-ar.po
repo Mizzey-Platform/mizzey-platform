@@ -36,6 +36,14 @@ msgstr "تواصل مع خدمة العملاء"
 msgid "The email address or password is incorrect. Check them and try again, or reset your password."
 msgstr "البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق منهما وحاول مرة أخرى، أو أعد تعيين كلمة المرور."
 
+#: mizzey-theme/inc/account.php
+msgid "The email address or password is incorrect."
+msgstr "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+
+#: mizzey-theme/inc/account.php
+msgid "Check them and try again, or reset your password."
+msgstr "تحقق منهما وحاول مرة أخرى، أو أعد تعيين كلمة المرور."
+
 #: mizzey-site/src/Security/SignupCheck.php
 msgid "We could not create your account. Please reload the page and try again."
 msgstr "تعذر إنشاء حسابك. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى."
@@ -5064,9 +5072,14 @@ msgstr "سجّل الدخول أو أنشئ حسابًا"
 msgid "Mizzey member"
 msgstr "عضوية ميزي"
 
-#: mizzey-theme/woocommerce/myaccount/form-login.php
+#: mizzey-theme/inc/account.php
 msgid "Your name"
 msgstr "اسمك"
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgctxt "register field label"
+msgid "Your name"
+msgstr "الاسم"
 
 #: mizzey-theme/inc/account.php
 msgid "or"
@@ -5176,7 +5189,7 @@ msgstr "إنشاء الحساب"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Email me a sign-in link instead"
-msgstr "أرسلوا لي رابط تسجيل الدخول بدلًا من ذلك"
+msgstr "أرسل لي رابط تسجيل الدخول بدلًا من ذلك"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Sign in with a password instead"
@@ -5184,11 +5197,11 @@ msgstr "تسجيل الدخول بكلمة المرور بدلًا من ذلك"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Sign in with an email link"
-msgstr "تسجيل الدخول برابط عبر البريد الإلكتروني"
+msgstr "تسجيل الدخول برابط عبر البريد"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "We’ll email you a link that signs you in, so you don’t need your password. The link works once."
-msgstr "سنرسل إلى بريدك الإلكتروني رابطًا يسجّل دخولك دون الحاجة إلى كلمة المرور. يعمل الرابط مرة واحدة فقط."
+msgstr "سنرسل إليك رابطًا يسجّل دخولك دون الحاجة إلى كلمة المرور. يعمل الرابط مرة واحدة."
 
 #. translators: %s: the email address the shopper typed.
 #: mizzey-theme/woocommerce/myaccount/form-login.php
@@ -5202,7 +5215,7 @@ msgstr "العودة إلى تسجيل الدخول"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Email me a link"
-msgstr "أرسلوا لي الرابط"
+msgstr "أرسل لي الرابط"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Check your email"

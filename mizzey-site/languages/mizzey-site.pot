@@ -4703,7 +4703,12 @@ msgstr ""
 msgid "Mizzey member"
 msgstr ""
 
+#: mizzey-theme/inc/account.php
+msgid "Your name"
+msgstr ""
+
 #: mizzey-theme/woocommerce/myaccount/form-login.php
+msgctxt "register field label"
 msgid "Your name"
 msgstr ""
 
@@ -4961,4 +4966,20 @@ msgstr ""
 
 #: mizzey-theme/inc/account.php
 msgid "Continue shopping"
+msgstr ""
+
+#: mizzey-site/src/Security/SignInMessages.php
+msgid "The email address or password is incorrect. Check them and try again, or reset your password."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "The email address or password is incorrect."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Check them and try again, or reset your password."
+msgstr ""
+
+#: mizzey-site/src/Accounts/SignInLink.php
+msgid "Sign in with the link from your email?"
 msgstr ""
