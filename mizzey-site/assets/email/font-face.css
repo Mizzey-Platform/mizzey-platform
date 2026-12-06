@@ -1,0 +1,5 @@
+/*
+ * One @font-face rule of the email's web fonts. Layout::fontFaces() fills it once per Inter and Tajawal face the theme
+ * ships (theme.json), with the theme's own file, so no third-party font host is ever named.
+ */
+@font-face{font-family:'{family}';font-style:normal;font-weight:{weight};font-display:swap;src:url({src}) format('woff2');unicode-range:{range}}

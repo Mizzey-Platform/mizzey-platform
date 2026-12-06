@@ -96,6 +96,8 @@ run(
 		$mails = array();
 		$trap  = static function ( $short, $atts ) use ( &$mails ) { $mails[] = $atts; return true; };
 		add_filter( 'pre_wp_mail', $trap, 10, 2 );
+		// The code email (slice 2, t142) is switched off here: this scenario proves the service sends no mail of its own.
+		add_filter( 'woocommerce_email_enabled_mizzey_email_code', '__return_false' );
 		// The account is created through the same permit a real request uses, not the trust given to a command.
 		add_filter( 'mizzey_signup_trust_cli', '__return_false' );
 		// The log this run writes to: a file of its own, proved live, so "no code in it" means something.
@@ -116,6 +118,7 @@ run(
 			remove_action( EmailCode::ACTION, $listen, 10 );
 			remove_action( 'woocommerce_customer_verify_email_notification', $link, 1 );
 			remove_filter( 'pre_wp_mail', $trap, 10 );
+			remove_filter( 'woocommerce_email_enabled_mizzey_email_code', '__return_false' );
 			foreach ( $emails as $email ) {
 				PendingRegistration::forget( $email );
 				EmailCode::forgetAddress( $email );

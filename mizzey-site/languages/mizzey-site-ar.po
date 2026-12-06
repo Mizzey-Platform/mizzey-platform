@@ -940,6 +940,7 @@ msgid "Authenticity guarantee"
 msgstr "ضمان الأصالة"
 
 #: src/Blocks/trust-signals/edit.js:30
+#: src/Emails/Layout.php
 msgid "Fast delivery"
 msgstr "توصيل سريع"
 
@@ -4980,3 +4981,69 @@ msgstr "صورة القائمة"
 #: mizzey-site/src/Storefront/TermContent.php
 msgid "For a top category, or one with sub-categories. Shows in the menu: the category panel on a computer and the banner on a phone. Make it 3 to 2 (for example 1536 x 1024) with what matters in the middle third of its height: the wide boxes keep that band, the computer panel keeps the middle. Left empty, the category picture shows there. It applies to both languages."
 msgstr "لقسم رئيسي أو لقسم له أقسام فرعية. تظهر في القائمة: في لوحة القسم على الكمبيوتر وفي البانر على الهاتف. اجعلها بنسبة 3 إلى 2 (مثلا 1536 x 1024) وضع المهم في الثلث الأوسط من ارتفاعها: المربعات العريضة تحتفظ بهذا الشريط، ولوحة الكمبيوتر تحتفظ بالمنتصف. إذا تركت فارغة تظهر صورة القسم مكانها. تنطبق على اللغتين."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Email code"
+msgstr "رمز البريد الإلكتروني"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Sent when a customer creates an account or changes their email: the six-digit code that confirms the address, in their language."
+msgstr "تُرسل عندما ينشئ العميل حسابًا أو يغيّر بريده الإلكتروني: الرمز المكوّن من ستة أرقام الذي يؤكد العنوان، بلغته."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Confirm your email for Mizzey"
+msgstr "تأكيد بريدك في ميزي"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Your Mizzey code"
+msgstr "رمز التأكيد من ميزي"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Enter this code to confirm your email address."
+msgstr "أدخل هذا الرمز لتأكيد بريدك الإلكتروني."
+
+#. translators: %d: how many minutes the code works.
+#: mizzey-site/src/Emails/CodeEmail.php
+#, php-format
+msgid "It works for %d minute."
+msgid_plural "It works for %d minutes."
+msgstr[0] "يعمل الرمز لمدة %d دقيقة."
+msgstr[1] "يعمل الرمز لمدة دقيقة واحدة."
+msgstr[2] "يعمل الرمز لمدة دقيقتين."
+msgstr[3] "يعمل الرمز لمدة %d دقائق."
+msgstr[4] "يعمل الرمز لمدة %d دقيقة."
+msgstr[5] "يعمل الرمز لمدة %d دقيقة."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "If you did not ask for this, you can ignore this email."
+msgstr "إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة."
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Need help?"
+msgstr "تحتاج مساعدة؟"
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Help and FAQ"
+msgstr "المساعدة والأسئلة"
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Returns"
+msgstr "الاسترجاع"
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "You get this email because you have an account or an order at Mizzey."
+msgstr "تصلك هذه الرسالة لأن لديك حسابًا أو طلبًا لدى ميزي."
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "Mizzey"
+msgstr "ميزي"
+
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "email promise"
+msgid "Authentic products, guaranteed"
+msgstr "منتجات أصلية، مضمونة"
+
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "email promise"
+msgid "Easy returns"
+msgstr "استرجاع سهل"
