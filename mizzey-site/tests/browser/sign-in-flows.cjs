@@ -289,7 +289,7 @@ async function signInFlows(browser, plan) {
 		rows.push({ flow: 'sign-out', lang, signedOut: (await page.locator('form.login').count()) > 0, htmlLang: await page.getAttribute('html', 'lang') });
 
 		await page.goto(plan.signIn[lang].lostPassword, { waitUntil: 'domcontentloaded' });
-		await page.fill('form.lost_reset_password input[name="user_login"]', who.login);
+		await page.fill('form.lost_reset_password input[name="user_login"]', who.email);
 		await clickAndLoad(page, page.locator('form.lost_reset_password [type="submit"]'));
 		rows.push({ flow: 'lost password', lang, landed: page.url(), confirmed: /reset-link-sent=true/.test(page.url()), htmlLang: await page.getAttribute('html', 'lang') });
 		await context.close();

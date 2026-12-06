@@ -64,7 +64,7 @@ else :
 	<p class="mizzey-auth__lead"><?php esc_html_e('Enter the email address of your account and we’ll send you a link to set a new password.', 'mizzey-site'); ?></p>
 	<div class="mizzey-auth__notices" aria-live="polite"><?php echo $mizzey_notices; // phpcs:ignore WordPress.Security.EscapeOutput -- notices escaped where they are built, or printed by their own hooks. ?></div><!-- /notices -->
 	<section class="mizzey-auth__panel" id="mizzey-auth-lost" aria-label="<?php esc_attr_e('Reset your password', 'mizzey-site'); ?>">
-		<form method="post" class="woocommerce-ResetPassword mizzey-auth__form" data-mizzey-auth-form="lost">
+		<form method="post" class="woocommerce-ResetPassword lost_reset_password mizzey-auth__form" data-mizzey-auth-form="lost">
 			<?php
 			echo field( // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
 				[

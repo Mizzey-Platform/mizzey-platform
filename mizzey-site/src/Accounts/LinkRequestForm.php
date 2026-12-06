@@ -131,5 +131,10 @@ final class LinkRequestForm
             WC()->session->set_customer_session_cookie(true);
         }
         WC()->session->set(self::SESSION, $email);
+        // Stored now, not at WooCommerce's shutdown save: a mail sent after the answer (fastcgi_finish_request)
+        // would otherwise let the redirected page load before the address is in the session.
+        if (method_exists(WC()->session, 'save_data')) {
+            WC()->session->save_data();
+        }
     }
 }
