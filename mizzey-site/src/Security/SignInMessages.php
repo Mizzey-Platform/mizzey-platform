@@ -75,7 +75,7 @@ final class SignInMessages
     /** A link inside the message, or nothing when there is no address. */
     private static function link(string $url, string $label): string
     {
-        return '' === $url ? '' : '<a href="' . esc_url($url) . '">' . esc_html($label) . '</a>';
+        return '' === $url ? '' : sprintf('<a href="%s">%s</a>', esc_url($url), esc_html($label));
     }
 
     /** The published Contact us page in the current language, or an empty string. */

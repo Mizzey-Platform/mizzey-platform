@@ -40,7 +40,7 @@ echo layout_open(); // phpcs:ignore WordPress.Security.EscapeOutput -- built fro
 ?>
 <h1 class="mizzey-auth__title"><?php esc_html_e('Set a new password', 'mizzey-site'); ?></h1>
 <?php if ('' !== $mizzey_email) : ?>
-<p class="mizzey-auth__lead mizzey-auth__lead--account">
+<p class="<?php echo esc_attr(implode(' ', ['mizzey-auth__lead', 'mizzey-auth__lead--account'])); ?>">
 	<?php
 	printf(
 		/* translators: %s: the email address of the account whose password is being set. */
@@ -52,7 +52,7 @@ echo layout_open(); // phpcs:ignore WordPress.Security.EscapeOutput -- built fro
 <?php endif; ?>
 <div class="mizzey-auth__notices" aria-live="polite"><?php echo $mizzey_notices; // phpcs:ignore WordPress.Security.EscapeOutput -- notices escaped where they are built, or printed by their own hooks. ?></div><!-- /notices -->
 <section class="mizzey-auth__panel" id="mizzey-auth-reset" aria-label="<?php esc_attr_e('Set a new password', 'mizzey-site'); ?>">
-	<form method="post" class="woocommerce-ResetPassword lost_reset_password mizzey-auth__form" data-mizzey-auth-form="reset">
+	<form method="post" class="<?php echo esc_attr(implode(' ', ['woocommerce-ResetPassword', 'lost_reset_password', 'mizzey-auth__form'])); ?>" data-mizzey-auth-form="reset">
 		<?php
 		echo password_field( // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
 			[

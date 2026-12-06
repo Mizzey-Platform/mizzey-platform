@@ -28,6 +28,7 @@ use MizzeySite\Accounts\PasswordResetForm;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Accounts\SignInLink;
 
+use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\field;
@@ -93,7 +94,8 @@ function correction(string $field, string $message): void
  */
 function layout_open(string $id = ''): string
 {
-    return '<div class="mizzey-auth"' . ('' !== $id ? ' id="' . esc_attr($id) . '"' : '') . ' data-mizzey-auth data-messages="' . esc_attr(messages()) . '">'
+    $frame = attributes(['class' => 'mizzey-auth', 'id' => '' !== $id ? $id : null, 'data-mizzey-auth' => true, 'data-messages' => messages()]);
+    return sprintf('<div%s>', $frame)
         . summary_template()
         . '<aside class="mizzey-auth__aside">' . member_card()
         . element('p', ['class' => 'mizzey-auth__aside-title'], esc_html__('Your Mizzey card', 'mizzey-site'))
@@ -492,13 +494,13 @@ function finished_card(string $state): string
     if ('reset' === $state) {
         return element('h1', ['class' => 'mizzey-auth__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('Your password has been changed', 'mizzey-site'))
             . element('p', ['class' => 'mizzey-auth__lead'], esc_html__('Sign in with your new password.', 'mizzey-site'))
-            . element('div', ['class' => 'mizzey-auth__panel mizzey-auth__actions'], button(['label' => __('Sign in', 'mizzey-site'), 'block' => true, 'url' => $sign_in]));
+            . element('div', ['class' => implode(' ', ['mizzey-auth__panel', 'mizzey-auth__actions'])], button(['label' => __('Sign in', 'mizzey-site'), 'block' => true, 'url' => $sign_in]));
     }
     return element('h1', ['class' => 'mizzey-auth__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('This sign-in link can’t be used', 'mizzey-site'))
         . element('p', ['class' => 'mizzey-auth__lead'], esc_html__('It has expired or has already been used. Ask for a new one, or sign in with your password.', 'mizzey-site'))
         . element(
             'div',
-            ['class' => 'mizzey-auth__panel mizzey-auth__actions'],
+            ['class' => implode(' ', ['mizzey-auth__panel', 'mizzey-auth__actions'])],
             button(['label' => __('Send a new link', 'mizzey-site'), 'block' => true, 'url' => add_query_arg('mode', 'link', $sign_in)])
             . button(['label' => __('Sign in with a password', 'mizzey-site'), 'variant' => 'secondary', 'block' => true, 'url' => $sign_in])
         );

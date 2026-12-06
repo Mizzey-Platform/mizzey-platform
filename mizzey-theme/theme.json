@@ -383,6 +383,21 @@
 					"size": "var(--mizzey-type-panel-title-font-size)"
 				},
 				{
+					"slug": "type-form-label",
+					"name": "Form Label",
+					"size": "var(--mizzey-type-form-label-font-size)"
+				},
+				{
+					"slug": "type-form-action",
+					"name": "Form Action",
+					"size": "var(--mizzey-type-form-action-font-size)"
+				},
+				{
+					"slug": "type-form-input",
+					"name": "Form Input",
+					"size": "var(--mizzey-type-form-input-font-size)"
+				},
+				{
 					"slug": "type-h2",
 					"name": "H2",
 					"size": "var(--mizzey-type-h2-font-size)"

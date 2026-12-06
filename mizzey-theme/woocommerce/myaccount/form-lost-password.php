@@ -48,7 +48,7 @@ if ($mizzey_from_link && 'valid' !== $mizzey_link['state']) :
     ?>
 	<h1 class="mizzey-auth__title"><?php $mizzey_expired ? esc_html_e('This link has expired', 'mizzey-site') : esc_html_e('This link has already been used', 'mizzey-site'); ?></h1>
 	<p class="mizzey-auth__lead"><?php $mizzey_expired ? esc_html_e('Reset links work for a limited time. Ask for a new one and use it soon.', 'mizzey-site') : esc_html_e('Each reset link works once. If you still need to change your password, ask for a new link.', 'mizzey-site'); ?></p>
-	<section class="mizzey-auth__panel mizzey-auth__actions" id="mizzey-auth-reset" aria-label="<?php esc_attr_e('Reset your password', 'mizzey-site'); ?>">
+	<section class="<?php echo esc_attr(implode(' ', ['mizzey-auth__panel', 'mizzey-auth__actions'])); ?>" id="mizzey-auth-reset" aria-label="<?php esc_attr_e('Reset your password', 'mizzey-site'); ?>">
 		<?php
 		echo button(['label' => __('Send a new link', 'mizzey-site'), 'block' => true, 'url' => $mizzey_lost]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
 		echo button(['label' => __('Sign in', 'mizzey-site'), 'variant' => 'secondary', 'block' => true, 'url' => $mizzey_account]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
@@ -64,7 +64,7 @@ else :
 	<p class="mizzey-auth__lead"><?php esc_html_e('Enter the email address of your account and we’ll send you a link to set a new password.', 'mizzey-site'); ?></p>
 	<div class="mizzey-auth__notices" aria-live="polite"><?php echo $mizzey_notices; // phpcs:ignore WordPress.Security.EscapeOutput -- notices escaped where they are built, or printed by their own hooks. ?></div><!-- /notices -->
 	<section class="mizzey-auth__panel" id="mizzey-auth-lost" aria-label="<?php esc_attr_e('Reset your password', 'mizzey-site'); ?>">
-		<form method="post" class="woocommerce-ResetPassword lost_reset_password mizzey-auth__form" data-mizzey-auth-form="lost">
+		<form method="post" class="<?php echo esc_attr(implode(' ', ['woocommerce-ResetPassword', 'lost_reset_password', 'mizzey-auth__form'])); ?>" data-mizzey-auth-form="lost">
 			<?php
 			echo field( // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
 				[

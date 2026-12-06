@@ -101,6 +101,24 @@
 	--mizzey-type-latin-panel-title-line-height: 1.32;
 	--mizzey-type-latin-panel-title-letter-spacing: -0.01em;
 	--mizzey-type-latin-panel-title: var(--mizzey-type-latin-panel-title-font-weight) var(--mizzey-type-latin-panel-title-font-size)/var(--mizzey-type-latin-panel-title-line-height) var(--mizzey-type-latin-panel-title-font-family);
+	--mizzey-type-latin-form-label-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-form-label-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-form-label-font-size: 0.8125rem;
+	--mizzey-type-latin-form-label-line-height: 1.5385;
+	--mizzey-type-latin-form-label-letter-spacing: 0;
+	--mizzey-type-latin-form-label: var(--mizzey-type-latin-form-label-font-weight) var(--mizzey-type-latin-form-label-font-size)/var(--mizzey-type-latin-form-label-line-height) var(--mizzey-type-latin-form-label-font-family);
+	--mizzey-type-latin-form-action-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-form-action-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-form-action-font-size: 1rem;
+	--mizzey-type-latin-form-action-line-height: 1.5;
+	--mizzey-type-latin-form-action-letter-spacing: 0;
+	--mizzey-type-latin-form-action: var(--mizzey-type-latin-form-action-font-weight) var(--mizzey-type-latin-form-action-font-size)/var(--mizzey-type-latin-form-action-line-height) var(--mizzey-type-latin-form-action-font-family);
+	--mizzey-type-latin-form-input-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-form-input-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-form-input-font-size: 1rem;
+	--mizzey-type-latin-form-input-line-height: 1.5;
+	--mizzey-type-latin-form-input-letter-spacing: 0;
+	--mizzey-type-latin-form-input: var(--mizzey-type-latin-form-input-font-weight) var(--mizzey-type-latin-form-input-font-size)/var(--mizzey-type-latin-form-input-line-height) var(--mizzey-type-latin-form-input-font-family);
 	--mizzey-type-latin-h2-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-h2-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-h2-font-size: clamp(1.5625rem, 1.2375rem + 1.3333vw, 2.4375rem);
@@ -640,6 +658,24 @@
 	--mizzey-type-panel-title-line-height: var(--mizzey-type-latin-panel-title-line-height);
 	--mizzey-type-panel-title-letter-spacing: var(--mizzey-type-latin-panel-title-letter-spacing);
 	--mizzey-type-panel-title: var(--mizzey-type-latin-panel-title);
+	--mizzey-type-form-label-font-family: var(--mizzey-type-latin-form-label-font-family);
+	--mizzey-type-form-label-font-weight: var(--mizzey-type-latin-form-label-font-weight);
+	--mizzey-type-form-label-font-size: var(--mizzey-type-latin-form-label-font-size);
+	--mizzey-type-form-label-line-height: var(--mizzey-type-latin-form-label-line-height);
+	--mizzey-type-form-label-letter-spacing: var(--mizzey-type-latin-form-label-letter-spacing);
+	--mizzey-type-form-label: var(--mizzey-type-latin-form-label);
+	--mizzey-type-form-action-font-family: var(--mizzey-type-latin-form-action-font-family);
+	--mizzey-type-form-action-font-weight: var(--mizzey-type-latin-form-action-font-weight);
+	--mizzey-type-form-action-font-size: var(--mizzey-type-latin-form-action-font-size);
+	--mizzey-type-form-action-line-height: var(--mizzey-type-latin-form-action-line-height);
+	--mizzey-type-form-action-letter-spacing: var(--mizzey-type-latin-form-action-letter-spacing);
+	--mizzey-type-form-action: var(--mizzey-type-latin-form-action);
+	--mizzey-type-form-input-font-family: var(--mizzey-type-latin-form-input-font-family);
+	--mizzey-type-form-input-font-weight: var(--mizzey-type-latin-form-input-font-weight);
+	--mizzey-type-form-input-font-size: var(--mizzey-type-latin-form-input-font-size);
+	--mizzey-type-form-input-line-height: var(--mizzey-type-latin-form-input-line-height);
+	--mizzey-type-form-input-letter-spacing: var(--mizzey-type-latin-form-input-letter-spacing);
+	--mizzey-type-form-input: var(--mizzey-type-latin-form-input);
 	--mizzey-type-h2-font-family: var(--mizzey-type-latin-h2-font-family);
 	--mizzey-type-h2-font-weight: var(--mizzey-type-latin-h2-font-weight);
 	--mizzey-type-h2-font-size: var(--mizzey-type-latin-h2-font-size);
@@ -944,6 +980,21 @@
 .mizzey-type--panel-title {
 	font: var(--mizzey-type-panel-title);
 	letter-spacing: var(--mizzey-type-panel-title-letter-spacing);
+}
+
+.mizzey-type--form-label {
+	font: var(--mizzey-type-form-label);
+	letter-spacing: var(--mizzey-type-form-label-letter-spacing);
+}
+
+.mizzey-type--form-action {
+	font: var(--mizzey-type-form-action);
+	letter-spacing: var(--mizzey-type-form-action-letter-spacing);
+}
+
+.mizzey-type--form-input {
+	font: var(--mizzey-type-form-input);
+	letter-spacing: var(--mizzey-type-form-input-letter-spacing);
 }
 
 .mizzey-type--h2 {
