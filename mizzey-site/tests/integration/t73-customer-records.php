@@ -178,9 +178,9 @@ run(
 		$check( 403 === $died && 0 === $after_login && 0 === get_current_user_id(), 'AC-3 a sign-in any other route completes (Google, a sign-in link) is undone before anything else acts on it' );
 		wp_set_current_user( 0 );
 		$http = sign_in_account( 'en', "{$tag}cust", $pass );
-		$check( ! sign_in_has_session( $http ) && str_contains( $http['body'], 'suspended' ), 'AC-3 over the real request, the account page refuses the sign-in and says why (' . $http['status'] . ')' );
+		$check( ! sign_in_has_session( $http ) && str_contains( $http['body'], 'signed in to at the moment' ) && str_contains( $http['body'], 'Contact customer care' ) && ! str_contains( $http['body'], 'Repeated refused deliveries' ), 'AC-3 over the real request, the account page refuses the sign-in, points to customer care and gives no reason (' . $http['status'] . ')' );
 		$http_ar = sign_in_account( 'ar', "{$tag}cust", $pass );
-		$check( ! sign_in_has_session( $http_ar ) && str_contains( $http_ar['body'], 'هذا الحساب موقوف' ), 'AC-3 on the Arabic account page the message is in Arabic' );
+		$check( ! sign_in_has_session( $http_ar ) && str_contains( $http_ar['body'], 'لا يمكن تسجيل الدخول إلى هذا الحساب' ), 'AC-3 on the Arabic account page the message is in Arabic' );
 		wp_set_current_user( $manager );
 		$post( array( 'mizzey_suspension_reason' => 'Agreed by phone' ) );
 		CustomerRecords::save( $customer );
