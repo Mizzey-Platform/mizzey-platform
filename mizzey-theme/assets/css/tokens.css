@@ -75,6 +75,12 @@
 	--mizzey-type-latin-h1-line-height: clamp(2rem, 1.6286rem + 1.5238vw, 3rem);
 	--mizzey-type-latin-h1-letter-spacing: -0.02em;
 	--mizzey-type-latin-h1: var(--mizzey-type-latin-h1-font-weight) var(--mizzey-type-latin-h1-font-size)/var(--mizzey-type-latin-h1-line-height) var(--mizzey-type-latin-h1-font-family);
+	--mizzey-type-latin-card-title-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-card-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-card-title-font-size: clamp(1.75rem, 1.6804rem + 0.2857vw, 1.9375rem);
+	--mizzey-type-latin-card-title-line-height: clamp(2.125rem, 2.0089rem + 0.4762vw, 2.4375rem);
+	--mizzey-type-latin-card-title-letter-spacing: -0.02em;
+	--mizzey-type-latin-card-title: var(--mizzey-type-latin-card-title-font-weight) var(--mizzey-type-latin-card-title-font-size)/var(--mizzey-type-latin-card-title-line-height) var(--mizzey-type-latin-card-title-font-family);
 	--mizzey-type-latin-h2-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-h2-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-h2-font-size: clamp(1.5625rem, 1.2375rem + 1.3333vw, 2.4375rem);
@@ -212,6 +218,12 @@
 	--mizzey-type-arabic-h1-line-height: clamp(2.25rem, 1.8786rem + 1.5238vw, 3.25rem);
 	--mizzey-type-arabic-h1-letter-spacing: 0;
 	--mizzey-type-arabic-h1: var(--mizzey-type-arabic-h1-font-weight) var(--mizzey-type-arabic-h1-font-size)/var(--mizzey-type-arabic-h1-line-height) var(--mizzey-type-arabic-h1-font-family);
+	--mizzey-type-arabic-card-title-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-card-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-card-title-font-size: clamp(1.875rem, 1.8054rem + 0.2857vw, 2.0625rem);
+	--mizzey-type-arabic-card-title-line-height: clamp(2.375rem, 2.2821rem + 0.381vw, 2.625rem);
+	--mizzey-type-arabic-card-title-letter-spacing: 0;
+	--mizzey-type-arabic-card-title: var(--mizzey-type-arabic-card-title-font-weight) var(--mizzey-type-arabic-card-title-font-size)/var(--mizzey-type-arabic-card-title-line-height) var(--mizzey-type-arabic-card-title-font-family);
 	--mizzey-type-arabic-h2-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-h2-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-h2-font-size: clamp(1.625rem, 1.3rem + 1.3333vw, 2.5rem);
@@ -541,6 +553,12 @@
 	--mizzey-type-h1-line-height: var(--mizzey-type-latin-h1-line-height);
 	--mizzey-type-h1-letter-spacing: var(--mizzey-type-latin-h1-letter-spacing);
 	--mizzey-type-h1: var(--mizzey-type-latin-h1);
+	--mizzey-type-card-title-font-family: var(--mizzey-type-latin-card-title-font-family);
+	--mizzey-type-card-title-font-weight: var(--mizzey-type-latin-card-title-font-weight);
+	--mizzey-type-card-title-font-size: var(--mizzey-type-latin-card-title-font-size);
+	--mizzey-type-card-title-line-height: var(--mizzey-type-latin-card-title-line-height);
+	--mizzey-type-card-title-letter-spacing: var(--mizzey-type-latin-card-title-letter-spacing);
+	--mizzey-type-card-title: var(--mizzey-type-latin-card-title);
 	--mizzey-type-h2-font-family: var(--mizzey-type-latin-h2-font-family);
 	--mizzey-type-h2-font-weight: var(--mizzey-type-latin-h2-font-weight);
 	--mizzey-type-h2-font-size: var(--mizzey-type-latin-h2-font-size);
@@ -681,6 +699,12 @@
 	--mizzey-type-h1-line-height: var(--mizzey-type-arabic-h1-line-height);
 	--mizzey-type-h1-letter-spacing: var(--mizzey-type-arabic-h1-letter-spacing);
 	--mizzey-type-h1: var(--mizzey-type-arabic-h1);
+	--mizzey-type-card-title-font-family: var(--mizzey-type-arabic-card-title-font-family);
+	--mizzey-type-card-title-font-weight: var(--mizzey-type-arabic-card-title-font-weight);
+	--mizzey-type-card-title-font-size: var(--mizzey-type-arabic-card-title-font-size);
+	--mizzey-type-card-title-line-height: var(--mizzey-type-arabic-card-title-line-height);
+	--mizzey-type-card-title-letter-spacing: var(--mizzey-type-arabic-card-title-letter-spacing);
+	--mizzey-type-card-title: var(--mizzey-type-arabic-card-title);
 	--mizzey-type-h2-font-family: var(--mizzey-type-arabic-h2-font-family);
 	--mizzey-type-h2-font-weight: var(--mizzey-type-arabic-h2-font-weight);
 	--mizzey-type-h2-font-size: var(--mizzey-type-arabic-h2-font-size);
@@ -783,6 +807,11 @@
 .mizzey-type--h1 {
 	font: var(--mizzey-type-h1);
 	letter-spacing: var(--mizzey-type-h1-letter-spacing);
+}
+
+.mizzey-type--card-title {
+	font: var(--mizzey-type-card-title);
+	letter-spacing: var(--mizzey-type-card-title-letter-spacing);
 }
 
 .mizzey-type--h2 {

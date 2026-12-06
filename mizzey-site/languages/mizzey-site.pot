@@ -4694,3 +4694,271 @@ msgstr ""
 msgctxt "email promise"
 msgid "Easy returns"
 msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Sign in or create an account"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Mizzey member"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Your name"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "or"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Optional"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "password"
+msgid "Show"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "password"
+msgid "Hide"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "An account already uses this email address."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Sign in to it, or reset the password if you don't remember it. If you created it with Google, continue with Google."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Reset your password"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Please correct the following:"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Enter a valid email address, for example name@example.com."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Enter your email address or mobile number."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Enter your password."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Choose a password."
+msgstr ""
+
+#: mizzey-site/src/Accounts/RegistrationForm.php
+msgid "To create an account, agree to the terms and conditions and the privacy policy."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "All fields are required unless marked optional."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Your Mizzey card"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Orders, addresses and your wishlist, in one place."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Create an account"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Password"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Forgot your password?"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "An email address and a password are all you need."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "This email address is already registered."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Use a password you don’t use on other sites."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "I agree to the terms and conditions and the privacy policy."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Read the terms and conditions"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Read the privacy policy"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Create account"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Email me a sign-in link instead"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Sign in with a password instead"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Sign in with an email link"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "We’ll email you a link that signs you in, so you don’t need your password. The link works once."
+msgstr ""
+
+#. translators: %s: the email address the shopper typed.
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+#, php-format
+msgid "If an account exists for %s, we’ve sent it a link that signs you in. It works once, for a limited time. Open it on this device or any other."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Back to sign in"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Email me a link"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Check your email"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "Enter the email address of your account and we’ll send you a link to set a new password."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "Send reset link"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "This link has expired"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "This link has already been used"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "Reset links work for a limited time. Ask for a new one and use it soon."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "Each reset link works once. If you still need to change your password, ask for a new link."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-lost-password.php
+msgid "Send a new link"
+msgstr ""
+
+#. translators: %s: the email address the reset link was asked for.
+#: mizzey-theme/woocommerce/myaccount/lost-password-confirmation.php
+#, php-format
+msgid "If an account exists for %s, we’ve sent it a link to set a new password. It can be used once, for a limited time. If nothing arrives, check your spam folder."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/lost-password-confirmation.php
+msgid "If an account exists for that address, we’ve sent it a link to set a new password. It can be used once, for a limited time. If nothing arrives, check your spam folder."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-reset-password.php
+msgid "Set a new password"
+msgstr ""
+
+#. translators: %s: the email address of the account whose password is being set.
+#: mizzey-theme/woocommerce/myaccount/form-reset-password.php
+#, php-format
+msgid "For the account %s"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-reset-password.php
+msgid "New password"
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-reset-password.php
+msgid "Save new password"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "This password can’t be used. Choose another one."
+msgstr ""
+
+#: mizzey-site/src/Accounts/MarketingConsent.php
+msgid "Email me news and offers. Optional, and separate from creating an account."
+msgstr ""
+
+#: mizzey-site/src/Accounts/PhoneSignIn.php
+msgid "Phone number"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Your password has been changed"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Sign in with your new password."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "This sign-in link can’t be used"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "It has expired or has already been used. Ask for a new one, or sign in with your password."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Sign in with a password"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "You’ll return to the page you asked for."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "This page isn’t available to your account"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "It may belong to another account. Check that you are signed in with the right one."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Go to my account"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Sign in to see this page"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "This page is part of your account."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Continue shopping"
+msgstr ""

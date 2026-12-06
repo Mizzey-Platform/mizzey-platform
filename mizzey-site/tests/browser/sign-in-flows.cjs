@@ -68,7 +68,9 @@ async function clickAndLoad(page, locator) {
 async function registerOnAccountPage(browser, plan, lang) {
 	const page = await (await browser.newContext()).newPage();
 	const row = { route: 'account', lang, email: plan.account[lang].email };
-	await page.goto(plan.account[lang].url, { waitUntil: 'domcontentloaded' });
+	const url = new URL(plan.account[lang].url);
+	url.searchParams.set('tab', 'register');
+	await page.goto(url.toString(), { waitUntil: 'domcontentloaded' });
 	row.tokenField = await page.locator('form.register input[name="mizzey_signup_token"]').count();
 	row.trapField = await page.locator('form.register input[name="mizzey_signup_extra"]').count();
 	row.trapVisible = row.trapField ? await page.locator('form.register input[name="mizzey_signup_extra"]').isVisible() : null;
@@ -76,6 +78,8 @@ async function registerOnAccountPage(browser, plan, lang) {
 	if (await page.locator('form.register input[name="password"]').count()) {
 		await page.fill('form.register input[name="password"]', plan.password);
 	}
+	// The Create an account tab asks for the terms box (specs/068 slice 3); the server refuses a registration without it.
+	await page.check('form.register input[name="mizzey_terms"]');
 	await wait(4000);
 	// Keyboard submission, with Enter in the password field. A pointer click on the button submitted nothing in the
 	// observed headless run; this case does not establish that pointer submission works.

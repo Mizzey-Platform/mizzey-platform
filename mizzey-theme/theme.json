@@ -353,6 +353,11 @@
 					"size": "var(--mizzey-type-h1-font-size)"
 				},
 				{
+					"slug": "type-card-title",
+					"name": "Card Title",
+					"size": "var(--mizzey-type-card-title-font-size)"
+				},
+				{
 					"slug": "type-h2",
 					"name": "H2",
 					"size": "var(--mizzey-type-h2-font-size)"

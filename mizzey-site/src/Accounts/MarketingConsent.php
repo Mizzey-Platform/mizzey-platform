@@ -36,7 +36,7 @@ final class MarketingConsent
         printf(
             '<p class="form-row mizzey-marketing-consent"><label class="woocommerce-form__label woocommerce-form__label-for-checkbox"><input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox" name="%1$s" value="yes" /> <span>%2$s</span></label></p>',
             esc_attr(self::FIELD),
-            esc_html__('Send me offers and news by email. You can stop at any time.', 'mizzey-site')
+            esc_html__('Email me news and offers. Optional, and separate from creating an account.', 'mizzey-site')
         );
     }
 

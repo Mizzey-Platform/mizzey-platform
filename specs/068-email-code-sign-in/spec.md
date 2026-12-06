@@ -19,9 +19,11 @@ confirm-by-code screens of round 8 (C1-Sign-In-Phone, C1-Email, C1-Account-Phone
 |---|---|---|---|
 | AUTH-01 | P1 | S1 | Register with email and password |
 | AUTH-03 | P1 | S1 | Login |
+| AUTH-04 | P1 | S1 | Forgot / reset password |
 | AUTH-05 | P1 | S1 | Email verification |
 | AUTH-08 | P1 | S1 | Guest order later linked to an account securely |
 | AUTH-14 | P1 | S1 | Account creation requires no more than email, password and consent, no unnecessary mandatory fields |
+| AUTH-16 | P1 | S1 | Password reset link is single-use and time-limited |
 | ACCT-02 | P1 | S1 | Profile details, editable |
 
 Stories: Functional Specification MS-SPC-2026-032 v1.4, US-06-01, US-06-02 and US-10-05 ("Changing the email requires
@@ -32,11 +34,10 @@ verification of the new address"), the criteria that trace to the rows above. PB
 | ID | Scope | Why it matters here |
 |---|---|---|
 | AUTH-02 | P1-L | Phone at registration and phone sign-in: built in 017, shown on the register form as drawn, unchanged here |
-| AUTH-04, AUTH-16 | P1 | Password reset: stays a single-use, time-limited link (the board says so); its screens are drawn on the same board and built in slice 3 without a code |
 | AUTH-06, AUTH-09 | P1 | Welcome discount and separate marketing consent: built in 017; with this spec they are applied when the account is confirmed, not before |
 | AUTH-10, AUTH-13 | P1 | Google sign-in, one account per email: 024, unchanged. Google proves the address, so no code is asked |
 | AUTH-11 | P1 | The order confirmation account (password only): unchanged, see open item 2 |
-| AUTH-12 | P1-L | The passwordless sign-in link: stays a link ("Email me a sign-in link instead" remains on the board), unchanged |
+| AUTH-12 | P1-L | The passwordless sign-in link: stays a link ("Email me a sign-in link instead" remains on the board); how links are issued, checked and spent is unchanged, and slice 3 draws its request, sent and "can't be used" screens |
 | AUTH-15 | P1 | Sessions, the check against scripted sign-up and the sign-in limit: done (009); the code adds its own limits below |
 | INT-07 | P2 | SMS and phone one-time codes: not built. The code here goes by email only |
 
@@ -57,6 +58,7 @@ verification of the new address"), the criteria that trace to the rows above. PB
 | AC-3 | The email address of a new account is verified, and the account records whether it is verified | AUTH-05 | provisional |
 | AC-4 | Earlier guest orders under an email are linked to the account only once that email is verified | AUTH-08 | provisional |
 | AC-5 | Profile details are editable; changing the email requires verification of the new address, and the current address stays in use until then | ACCT-02 | provisional |
+| AC-6 | A forgotten password is reset by a single-use, time-limited link; a used or expired link says so plainly, and the request does not reveal whether the address has an account | AUTH-04, AUTH-16 | provisional |
 
 Provisional: verified by automated tests; acceptance follows manual testing on staging and the client's approval. That
 the verification is a six-digit code rather than a link is the gift of D-37, not an obligation of AUTH-05 or ACCT-02.
@@ -102,6 +104,16 @@ with the welcome discount and any earlier guest orders under that address.
    wrong password and an unknown account get the same message (AC-2).
 2. **Given** the sign-in tab, **Then** Google, the password form, "Forgot your password?" and "Email me a sign-in link
    instead" are offered as drawn, each working as built in 017 and 024.
+3. **Given** a signed-out visitor at a page of the account, **Then** "Sign in to see this page" shows, and signing in
+   returns them to that page; a return address on another site is ignored.
+
+### User Story 5 - Reset a forgotten password (Priority: High)
+
+1. **Given** "Forgot your password?", **When** an email is sent, **Then** "Check your email" shows the address typed,
+   whether or not it has an account, and only a real account gets the link (AC-6).
+2. **Given** the link, **When** a new password is saved in the one drawn field, **Then** the shopper is not signed in
+   and sees "Your password has been changed" with Sign in (AC-6).
+3. **Given** a used, wrong or expired link, **Then** the drawn page says so, with Send a new link and Sign in (AC-6).
 
 ### User Story 4 - Change the email with a code (Priority: High)
 
@@ -162,10 +174,19 @@ with the welcome discount and any earlier guest orders under that address.
   when six digits are in. Without script, one plain six-digit field and a Confirm button still work.
 - **FR-007**: Saving a new email in Profile and password MUST NOT change the account's email. It MUST send a code to
   the new address and open ac-email-code; the right code changes the email and keeps it verified. The same limits as FR-003 and FR-004 apply (AC-5).
-- **FR-008**: The sign-in, create-an-account, lost-password, reset-password, sign-in link, Google entry, checkout entry
-  and sign-in-required screens MUST be built to C1-Sign-In-Phone in their drawn states, on the functions of 017 and
-  024 unchanged. The provider row shows Google when its client is configured (the "google" case) and nothing when it
-  is not (the "none" case).
+- **FR-008**: The sign-in, create-an-account, lost-password, reset-password, sign-in link and sign-in-required screens
+  MUST be built to C1-Sign-In-Phone and C1-Sign-In-Desktop in their drawn states, on the functions of 017 and 024. The
+  provider row shows Google when its client is configured (the "google" case) and nothing when it is not (the "none"
+  case). The checkout entry (au-checkout-entry and the guest strip) is built with the checkout screens, which own the
+  checkout templates.
+- **FR-011**: Where the drawn screens need more than presentation, the change MUST be the smallest that serves the
+  board and MUST NOT weaken 009's or 017's checks: the terms are required by the server at registration (AUTH-14,
+  "consent"); a password reset does not sign the shopper in (the board's signed-out success state); the reset form has
+  one password field; the lost-password request answers the same for every address, accepts an email only, and shows
+  only what was typed, except that a real account's request over 007's recovery limit is refused plainly, as 007's
+  final AC-6 requires (a recorded limit, the same one 007 accepts); a signed-out visitor at an account page gets sy-sign-in-required, and another customer's order
+  gets its not-permitted variant; a failed sign-in link lands on its drawn page. How sign-in links and reset keys are
+  issued, checked and spent does not change.
 - **FR-009**: WooCommerce's verification link MUST no longer be sent at registration: the `send` hook of
   `VerificationOnRegistration` retires, while its `verified()` check and Google sign-in's use of it (024) stay. An
   existing unconfirmed account confirms by the code (open item 3).
@@ -191,7 +212,7 @@ with the welcome discount and any earlier guest orders under that address.
 |---|---|
 | Sign in with Apple and the admin on/off switch for each provider (the "both" and "apple" cases) | Round 8, Part 5: the last item of the plan, waiting on A-20 |
 | SMS or phone codes | INT-07, P2 |
-| The desktop arrangement of these screens, if not drawn | Waits for design (open item 1) |
+| The checkout entry (au-checkout-entry, the guest strip) | Built with the checkout screens (FR-008) |
 
 ## Success Criteria
 
@@ -225,7 +246,7 @@ December 2026.
 |---|---|---|---|---|
 | 1 | Code service: issue, verify, limits, lock, the pending registration, the email change record; no screen | none | n/a | #305, #308 |
 | 2 | The code email, English and Arabic, 600 and 375 | C1-Email (Confirm your email, the code) | Drawn | #305 |
-| 3 | Sign-in and create-an-account screens: the Mizzey card, tabs, every drawn state except the code step | C1-Sign-In-Phone | Drawn (phone) | #305 |
+| 3 | Sign-in, create-an-account, sign-in link, password reset and sign-in-required screens: the Mizzey card, tabs, every drawn state except the code step and the checkout entry | C1-Sign-In-Phone, C1-Sign-In-Desktop | Drawn | #305 |
 | 4 | The code step at registration, every state, then the confirmed moment | C1-Sign-In-Phone (au-email-code) | Drawn | #305 |
 | 5 | Email change by code in Profile and password | C1-Account-Phone (ac-email-code) | Drawn | #308 |
 
@@ -246,8 +267,8 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
 
 ### Slice 3: the sign-in screens
 
-- **Rows**: AUTH-01, AUTH-03, AUTH-14. **FRs**: FR-008, FR-010. The functions behind the forms are 017's and 024's;
-  this slice only presents them as drawn.
+- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011. The functions behind the
+  forms are 017's and 024's; the slice presents them as drawn, and changes behaviour only as FR-011 lists.
 
 ### Slice 4: the code step at registration
 
@@ -269,9 +290,8 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
 
 ### Open items (settled: the owner left the review to the main session on 3 December 2026, "you review and continue", and items 1 to 4 take their recommended defaults; the owner may still change any of them)
 
-1. **Desktop**: C1-Sign-In-Phone is drawn at phone width only. Recommended: the same card column, centred, on wide
-   screens. This is a look question: until the owner confirms it or a board is drawn, slice 3 is checked at phone
-   widths only.
+1. **Desktop**: settled by the board. C1-Sign-In-Desktop is drawn (Stage 3 export of 3 December 2026), and slice 3
+   is built and checked against it.
 2. **The order confirmation account (AUTH-11)**: the board draws a password only and "Your account is ready", with no
    code step. Recommended: as drawn and as built; the address stays unconfirmed until the customer confirms it from
    the account (item 3). The order just placed is linked at once; earlier guest orders wait for confirmation (B14).

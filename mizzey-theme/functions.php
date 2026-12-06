@@ -58,6 +58,8 @@ require_once __DIR__ . '/inc/performance.php';
 require_once __DIR__ . '/inc/listing.php';
 // The collection and brand pages on that listing (spec 066, slice 7).
 require_once __DIR__ . '/inc/term-pages.php';
+// The sign-in card on the signed-out account page (specs/068, slice 3).
+require_once __DIR__ . '/inc/account.php';
 // The brands index (slice 7), a recorded gift, not a register row (D-20 B8, D-40).
 require_once __DIR__ . '/inc/brands-index.php';
 // The page-not-found page (spec 066).

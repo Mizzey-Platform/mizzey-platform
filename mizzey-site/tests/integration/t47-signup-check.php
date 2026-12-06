@@ -44,6 +44,7 @@ function t47_register( string $lang, string $email, array $extra, ?string $nonce
 		'woocommerce-register-nonce' => $nonce ?? two_factor_field( $form['body'], 'woocommerce-register-nonce' ),
 		'_wp_http_referer'           => wp_parse_url( $account, PHP_URL_PATH ),
 		'register'                   => 'Register',
+		'mizzey_terms'               => 'yes', // the terms box the card asks for (specs/068 slice 3)
 	);
 	return two_factor_http( 'POST', $account, array_merge( $fields, $extra ), $form['cookies'] );
 }
@@ -155,7 +156,7 @@ run(
 		$email   = $fresh( 'acct-fresh' );
 		$account = sign_in_account_url( 'en' );
 		$page    = two_factor_http( 'GET', $account );
-		$r       = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => sign_in_page_token( $page['body'] )['token'], 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		$r       = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => sign_in_page_token( $page['body'] )['token'], 'mizzey_signup_extra' => '' ), $page['cookies'] );
 		$check( ! sign_in_account_exists( $email ) && false !== strpos( $r['body'], $message_en ), 'AC-2 [account] a token used straight away (under 3 seconds) creates no account' );
 		$email = $fresh( 'acct-nonce' );
 		$r     = t47_register( 'en', $email, array( 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' ), 'bad-nonce' );
@@ -188,7 +189,7 @@ run(
 			$requests[] = array(
 				'url'     => $account,
 				'type'    => 'POST',
-				'data'    => array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ),
+				'data'    => array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ),
 				'cookies' => $jar,
 			);
 		}

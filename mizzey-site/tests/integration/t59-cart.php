@@ -221,7 +221,7 @@ run(
 		$added  = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $five->get_id(), 'quantity' => 1 ), $joiner['auth'], $joiner['cookies'] );
 		$page   = two_factor_http( 'GET', $account, array(), $added['cookies'] );
 		$email  = "{$tag}-new@example.invalid";
-		$made   = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		$made   = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $page['cookies'] );
 		two_factor_http( 'GET', $account, array(), $made['cookies'] );
 		wp_cache_flush();
 		$new_user = get_user_by( 'email', $email );

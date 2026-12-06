@@ -58,10 +58,13 @@ function t40_post( string $url, array $fields, array $cookies = array() ): strin
  * WooCommerce 11 prints), or its older error list.
  */
 function t40_error_text( string $body ): string {
+	// The sign-in card carries the validation summary for its script in a <template>: not a message on the page.
+	$body     = (string) preg_replace( '/<template\b.*?<\/template>/s', '', $body );
 	$patterns = array(
 		'/<div[^>]+id=["\']login_error["\'][^>]*>(.*?)<\/div>/s',
 		'/<div[^>]+class=["\'][^"\']*wc-block-components-notice-banner[^"\']*is-error[^"\']*["\'][^>]*>.*?<div[^>]+class=["\'][^"\']*notice-banner__content[^"\']*["\'][^>]*>(.*?)<\/div>/s',
 		'/<ul[^>]+class=["\'][^"\']*woocommerce-error[^"\']*["\'][^>]*>(.*?)<\/ul>/s',
+		'/<div class="mizzey-auth__notice-text">(.*?)<\/div>/s',
 	);
 	foreach ( $patterns as $pattern ) {
 		if ( 1 === preg_match( $pattern, $body, $m ) ) {
@@ -151,7 +154,7 @@ run(
 		$login_url = site_url( 'wp-login.php', 'login_post' );
 		$a = t40_error_text( t40_post( $login_url, array( 'log' => $customer->user_login, 'pwd' => 'not-the-password', 'testcookie' => 1 ), array( new \WP_Http_Cookie( array( 'name' => 'wordpress_test_cookie', 'value' => 'WP Cookie check' ) ) ) ) );
 		$b = t40_error_text( t40_post( $login_url, array( 'log' => 't40_nobody_' . wp_rand(), 'pwd' => 'not-the-password', 'testcookie' => 1 ), array( new \WP_Http_Cookie( array( 'name' => 'wordpress_test_cookie', 'value' => 'WP Cookie check' ) ) ) ) );
-		$check( false !== strpos( $a, 'Invalid username, email address or incorrect password' ) && $a === $b, "AC-5 [wp-login] the generic message for a real and an unknown account ('{$a}' / '{$b}')" );
+		$check( false !== strpos( $a, 'The email address or password is incorrect. Check them and try again, or reset your password.' ) && $a === $b, "AC-5 [wp-login] the generic message for a real and an unknown account ('{$a}' / '{$b}')" );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			$account = t40_in_language( $lang, fn () => wc_get_page_permalink( 'myaccount' ) );
 			$texts   = array();
@@ -159,7 +162,7 @@ run(
 				$form    = t40_form( $account, 'woocommerce-login-nonce' );
 				$texts[] = t40_error_text( t40_post( $account, array( 'username' => $who, 'password' => 'not-the-password', 'woocommerce-login-nonce' => $form['field'], '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'login' => 'Log in' ), $form['cookies'] ) );
 			}
-			$generic = 'ar' === $lang ? 'كلمة المرور غير صحيحة' : 'Invalid username, email address or incorrect password';
+			$generic = 'ar' === $lang ? 'كلمة المرور غير صحيحة' : 'The email address or password is incorrect. Check them and try again, or reset your password.';
 			$check( false !== strpos( $texts[0], $generic ) && $texts[0] === $texts[1], "AC-5 [account, $lang] the generic message for a real and an unknown account ('{$texts[0]}' / '{$texts[1]}')" );
 		}
 
@@ -251,7 +254,7 @@ run(
 			$last = '';
 			for ( $i = 1; $i <= 4; $i++ ) {
 				$form = t40_form( $lost, 'woocommerce-lost-password-nonce' );
-				$last = t40_error_text( t40_post( $lost, array( 'user_login' => $http_user->user_login, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $form['field'], '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $form['cookies'] ) );
+				$last = t40_error_text( t40_post( $lost, array( 'user_login' => $http_user->user_email, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $form['field'], '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $form['cookies'] ) );
 			}
 			$expected = 'ar' === $lang ? 'طلبات كثيرة' : 'Too many password reset requests';
 			$check( false !== strpos( $last, $expected ), "AC-6 [account, $lang] the fourth request reads the refusal in the visitor's language ('{$last}')" );

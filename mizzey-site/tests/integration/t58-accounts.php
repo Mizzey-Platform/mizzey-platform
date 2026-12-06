@@ -249,7 +249,7 @@ run(
 		$session  = sign_in_account( 'en', "{$tag}-m@example.invalid", $password );
 		$no_one   = sign_in_account( 'en', "{$tag}-nobody@example.invalid", 'Pw-whatever-1' );
 		$bad_pass = sign_in_account( 'en', "{$tag}-m@example.invalid", 'Pw-whatever-1' );
-		$generic  = 'Invalid username, email address or incorrect password';
+		$generic  = 'The email address or password is incorrect. Check them and try again, or reset your password.';
 		$check( sign_in_has_session( $session ) && ! sign_in_has_session( $no_one ) && ! sign_in_has_session( $bad_pass ) && false !== strpos( $no_one['body'], $generic ) && false !== strpos( $bad_pass['body'], $generic ), '[HTTP] AUTH-03 signing in on the account page starts a session; an unknown email and a wrong password both get the one generic message (as t40 checks in both languages; ' . $session['status'] . ' ' . $no_one['status'] . ' ' . $bad_pass['status'] . ' ' . substr( wp_strip_all_tags( $session['body'] ), 0, 200 ) . ')' );
 		sign_in_forget( array( "{$tag}-m@example.invalid", "{$tag}-nobody@example.invalid" ) );
 

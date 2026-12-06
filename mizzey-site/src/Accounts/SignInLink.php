@@ -48,6 +48,8 @@ final class SignInLink
     public const COOKIE  = 'mizzey_sign_in_link';
     /** The confirmation form's field. */
     public const CONFIRM = 'mizzey_sign_in_confirm';
+    /** On the account page after a confirmation that failed: the link was used or has expired. */
+    public const FAILED  = 'mizzey_link_failed';
 
     public static function register(): void
     {
@@ -177,7 +179,8 @@ final class SignInLink
             exit;
         }
         wc_add_notice(__('This sign-in link has expired or was already used. Ask for a new one.', 'mizzey-site'), 'error');
-        wp_safe_redirect($account);
+        // The flag shows the theme's drawn page for a link that can't be used; a template without it shows the notice.
+        wp_safe_redirect(add_query_arg(self::FAILED, '1', $account));
         exit;
     }
 

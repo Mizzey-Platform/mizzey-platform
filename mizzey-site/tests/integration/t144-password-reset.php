@@ -1,0 +1,272 @@
+<?php
+/**
+ * t144, the password reset screens in the Mizzey card (specs/068 slice 3b): the request (Reset your password), its
+ * drawn correction for an address that is not an email, the confirmation with the address asked for (Check your email),
+ * the new password form with one password field (Set a new password), its drawn correction when nothing is entered,
+ * and the drawn pages for an expired link and for a link already used. The reset stays WooCommerce's single-use,
+ * time-limited link (AUTH-04, AUTH-16): a link works once and an old one does not. Over HTTP. Every user it makes is
+ * removed when it finishes.
+ *
+ * @package MizzeySite\Tests\Integration
+ */
+
+namespace MizzeySite\Tests\Integration;
+
+use MizzeySite\Accounts\PasswordResetForm;
+use MizzeySite\Security\RecoveryLimiter;
+
+require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_sign_in.php';
+require_once __DIR__ . '/_two_factor.php';
+
+/** The HTML of the reset card's panel, or an empty string. */
+function t144_panel( string $body ): string {
+	return 1 === preg_match( '/<section[^>]*\bid="mizzey-auth-(?:lost|reset)"[^>]*>.*?<\/section>/s', $body, $m ) ? $m[0] : '';
+}
+
+/** The text of the card's notices, tags stripped and spaces collapsed. */
+function t144_notice( string $body ): string {
+	if ( 1 !== preg_match( '/<div class="mizzey-auth__notices"[^>]*>(.*?)<\/div><!-- \/notices -->/s', $body, $m ) ) {
+		return '';
+	}
+	return trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[1] ) ) );
+}
+
+/** The page a reset link opens: WooCommerce moves the key into its cookie, then shows the form. */
+function t144_open_link( \WP_User $user, string $key ): array {
+	$link = add_query_arg( array( 'key' => $key, 'id' => $user->ID ), wc_get_account_endpoint_url( 'lost-password' ) );
+	$hop  = two_factor_http( 'GET', $link );
+	if ( '' === $hop['location'] ) {
+		return $hop;
+	}
+	return two_factor_http( 'GET', $hop['location'], array(), $hop['cookies'] );
+}
+
+run(
+	new Scenario( 't144-password-reset', 'AUTH-04, AUTH-16 (specs/068 slice 3b): the password reset screens' ),
+	function ( Scenario $s ): bool {
+		$ok    = true;
+		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
+			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
+			$ok = $ok && $condition;
+		};
+		$tag      = 't144' . wp_rand( 1000, 9999 );
+		$email    = "{$tag}@example.invalid";
+		$password = 'Pw-' . wp_generate_password( 18, false );
+		$id       = wp_insert_user( array( 'user_login' => $tag, 'user_email' => $email, 'user_pass' => $password, 'role' => 'customer' ) );
+		if ( is_wp_error( $id ) ) {
+			$check( false, 'the test customer could be made (' . $id->get_error_message() . ')' );
+			return false;
+		}
+		$s->track_user( (int) $id );
+		$user = get_user_by( 'id', (int) $id );
+		$lost = wc_get_account_endpoint_url( 'lost-password' );
+
+		// The request, default.
+		$ask   = two_factor_http( 'GET', $lost );
+		$panel = t144_panel( $ask['body'] );
+		$check(
+			200 === $ask['status'] && false !== strpos( $ask['body'], 'class="mizzey-auth"' ) && 1 === preg_match( '/<a[^>]*class="mizzey-auth__back"[^>]*>.*?Back to sign in/s', $ask['body'] )
+				&& 1 === preg_match( '/<h1[^>]*>Reset your password<\/h1>/', $ask['body'] ) && false !== strpos( $ask['body'], 'Enter the email address of your account and we' )
+				&& 1 === preg_match( '/<input[^>]*type="email"[^>]*name="user_login"|<input[^>]*name="user_login"[^>]*type="email"/', $panel )
+				&& '' !== two_factor_field( $panel, 'woocommerce-lost-password-nonce' ) && false !== strpos( $panel, 'name="wc_reset_password"' ) && false !== strpos( $panel, 'Send reset link' ),
+			'the lost password page is the card: Back to sign in, "Reset your password", the lead, an email field on WooCommerce\'s name and nonce, and Send reset link (' . $ask['status'] . ')'
+		);
+
+		// The request, validation.
+		$nonce = two_factor_field( $panel, 'woocommerce-lost-password-nonce' );
+		$wrong = two_factor_http( 'POST', $lost, array( 'user_login' => 'not-an-email', 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
+		$text  = t144_notice( $wrong['body'] );
+		$check(
+			false !== strpos( $text, 'Please correct the following:' ) && false !== strpos( $text, 'Enter a valid email address, for example name@example.com.' ) && false === strpos( $text, 'Invalid username' )
+				&& 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="user_login"/', $wrong['body'] ),
+			'an address that is not an email gets the drawn correction notice and the field marked ("' . $text . '")'
+		);
+
+		// The request, sent: the confirmation names the address asked for.
+		$sent = two_factor_http( 'POST', $lost, array( 'user_login' => $email, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
+		$conf = '' !== $sent['location'] ? two_factor_http( 'GET', $sent['location'], array(), $sent['cookies'] ) : $sent;
+		$check(
+			302 === $sent['status'] && false !== strpos( $sent['location'], 'reset-link-sent' ) && false === strpos( $sent['location'], rawurlencode( $email ) ) && false === strpos( $sent['location'], $email )
+				&& false !== strpos( $conf['body'], 'mizzey-auth__envelope' ) && 1 === preg_match( '/<h1[^>]*>Check your email<\/h1>/', $conf['body'] )
+				&& false !== strpos( $conf['body'], esc_html( $email ) ) && false !== strpos( $conf['body'], 'It can be used once, for a limited time.' ),
+			'a known email is sent a link and the confirmation shows the envelope, "Check your email" and that address, which is not in the address bar (' . $sent['status'] . ')'
+		);
+		$check(
+			1 === preg_match( '/<h1(?=[^>]*tabindex="-1")(?=[^>]*data-mizzey-focus)[^>]*>Check your email<\/h1>/', $conf['body'] ) && 1 === preg_match( '/<p class="mizzey-auth__lead" role="status">/', $conf['body'] ),
+			'the confirmation heading takes the focus (data-mizzey-focus) and its lead is announced (role="status")'
+		);
+		$other = two_factor_http( 'GET', $sent['location'] ?: $lost );
+		$check( false === strpos( $other['body'], esc_html( $email ) ), 'another browser opening the confirmation address does not see the email asked for' );
+		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+
+		// The request, an address with no account: the same answer as for a known one, so the form never tells.
+		$ghost     = "{$tag}-nobody@example.invalid";
+		$none      = two_factor_http( 'POST', $lost, array( 'user_login' => $ghost, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
+		$none_conf = '' !== $none['location'] ? two_factor_http( 'GET', $none['location'], array(), $none['cookies'] ) : $none;
+		$check(
+			$none['status'] === $sent['status'] && $none['location'] === $sent['location'] && 1 === preg_match( '/<h1[^>]*>Check your email<\/h1>/', $none_conf['body'] )
+				&& false !== strpos( $none_conf['body'], 'If an account exists for' ) && false !== strpos( $none_conf['body'], esc_html( $ghost ) ) && false === strpos( $none_conf['body'], 'Invalid username' ),
+			'an address with no account gets the same redirect and the same "Check your email" confirmation as a known one, with no "Invalid username" (' . $none['status'] . ')'
+		);
+		$again = two_factor_http( 'GET', $none['location'] ?: $lost, array(), $none['cookies'] );
+		$check( false === strpos( $again['body'], esc_html( $ghost ) ) && 1 === preg_match( '/<h1[^>]*>Check your email<\/h1>/', $again['body'] ), 'the address asked for is shown once: opening the confirmation again in the same browser no longer names it' );
+		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+
+		// A username is refused like any other text that is not an email, whether or not an account has it.
+		clean_user_cache( (int) $id );
+		$stamp_before = (string) get_userdata( (int) $id )->user_activation_key;
+		$by_name      = array();
+		foreach ( array( $tag, "{$tag}zz" ) as $login ) {
+			$r                 = two_factor_http( 'POST', $lost, array( 'user_login' => $login, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
+			$by_name[ $login ] = $r['status'] . '|' . $r['location'] . '|' . str_replace( $login, '{typed}', t144_notice( $r['body'] ) );
+		}
+		clean_user_cache( (int) $id );
+		$check(
+			$by_name[ $tag ] === $by_name[ "{$tag}zz" ] && false !== strpos( $by_name[ $tag ], 'Enter a valid email address, for example name@example.com.' )
+				&& 0 === strpos( $by_name[ $tag ], '200|' ) && (string) get_userdata( (int) $id )->user_activation_key === $stamp_before,
+			'a username is refused with the drawn correction, the same whether an account has it or not, and no link is made (' . implode( ' / ', $by_name ) . ')'
+		);
+		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+
+		// Case does not tell: a mixed-case known address and a mixed-case unknown one read the same, once the typed address is set aside.
+		$leads = array();
+		foreach ( array( ucfirst( $tag ) . '@Example.Invalid', ucfirst( $tag ) . '-Nobody@Example.Invalid' ) as $typed ) {
+			$r       = two_factor_http( 'POST', $lost, array( 'user_login' => $typed, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
+			$page    = '' !== $r['location'] ? two_factor_http( 'GET', $r['location'], array(), $r['cookies'] ) : $r;
+			$leads[] = preg_match( '/<p class="mizzey-auth__lead"[^>]*>(.*?)<\/p>/s', $page['body'], $m ) ? trim( str_replace( esc_html( $typed ), '{typed}', $m[1] ) ) : 'no lead (' . $r['status'] . ')';
+		}
+		$check(
+			$leads[0] === $leads[1] && false !== strpos( $leads[0], '{typed}' ) && false === stripos( $leads[0], $email ),
+			'a mixed-case known address and a mixed-case unknown one get the same confirmation, naming only what was typed (' . implode( ' / ', $leads ) . ')'
+		);
+		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+
+		// Only the real account is sent a mail: WooCommerce's own sending, run in this process with the mail trapped.
+		$mails  = array();
+		$trap   = static function ( $short, $atts ) use ( &$mails ) { $mails[] = $atts; return true; };
+		$halt   = static function ( $location ) { throw new \RuntimeException( (string) $location ); };
+		$asked  = array();
+		$before = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+		WC()->mailer();
+		add_filter( 'pre_wp_mail', $trap, 10, 2 );
+		add_filter( 'wp_redirect', $halt, 999 );
+		foreach ( array( $email, $ghost ) as $who ) {
+			$_POST = array( 'user_login' => $who, 'wc_reset_password' => 'true' );
+			$count = count( $mails );
+			try {
+				$asked[ $who ] = array( 'sent' => \WC_Shortcode_My_Account::retrieve_password(), 'to' => '' );
+			} catch ( \RuntimeException $e ) {
+				$asked[ $who ] = array( 'sent' => false, 'to' => $e->getMessage() );
+			}
+			$asked[ $who ]['mails'] = array_slice( $mails, $count );
+			wc_clear_notices();
+		}
+		remove_filter( 'pre_wp_mail', $trap, 10 );
+		remove_filter( 'wp_redirect', $halt, 999 );
+		$_POST = array();
+		if ( null === $before ) {
+			unset( $_SERVER['REMOTE_ADDR'] );
+		} else {
+			$_SERVER['REMOTE_ADDR'] = $before;
+		}
+		$known_to = (array) ( $asked[ $email ]['mails'][0]['to'] ?? array() );
+		$check(
+			true === $asked[ $email ]['sent'] && 1 === count( $asked[ $email ]['mails'] ) && in_array( $email, $known_to, true )
+				&& array() === $asked[ $ghost ]['mails'] && false !== strpos( $asked[ $ghost ]['to'], 'reset-link-sent=true' ),
+			'WooCommerce still sends the real account its one mail; the address with no account gets none and is sent on to the same confirmation (' . count( $asked[ $email ]['mails'] ) . ' and ' . count( $asked[ $ghost ]['mails'] ) . ' mails)'
+		);
+		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+
+		// Set a new password, valid link: one password field.
+		$key   = get_password_reset_key( $user );
+		$form  = t144_open_link( $user, (string) $key );
+		$panel = t144_panel( $form['body'] );
+		$check(
+			1 === preg_match( '/<h1[^>]*>Set a new password<\/h1>/', $form['body'] ) && false !== strpos( $form['body'], 'For the account' ) && false !== strpos( $form['body'], esc_html( $email ) )
+				&& 1 === substr_count( $panel, 'type="password"' ) && false !== strpos( $panel, 'name="password_1"' ) && false === strpos( $panel, 'name="password_2"' )
+				&& false !== strpos( $panel, 'data-mizzey-auth-show' ) && false !== strpos( $panel, 'Use a password you don' ) && false !== strpos( $panel, 'Save new password' )
+				&& two_factor_field( $panel, 'reset_key' ) === (string) $key && '' !== two_factor_field( $panel, 'woocommerce-reset-password-nonce' ),
+			'a valid link opens "Set a new password" for that account with one password field, its Show button, the helper and Save new password, on WooCommerce\'s key and nonce'
+		);
+
+		// Set a new password, nothing entered.
+		$fields = array(
+			'password_1'                       => '',
+			PasswordResetForm::ONE             => '1',
+			'reset_key'                        => two_factor_field( $panel, 'reset_key' ),
+			'reset_login'                      => two_factor_field( $panel, 'reset_login' ),
+			'wc_reset_password'                => 'true',
+			'woocommerce-reset-password-nonce' => two_factor_field( $panel, 'woocommerce-reset-password-nonce' ),
+			'_wp_http_referer'                 => wp_parse_url( $lost, PHP_URL_PATH ),
+		);
+		$empty = two_factor_http( 'POST', add_query_arg( 'show-reset-form', 'true', $lost ), $fields, $form['cookies'] );
+		$text  = t144_notice( $empty['body'] );
+		$check(
+			false !== strpos( $text, 'Please correct the following:' ) && false !== strpos( $text, 'Choose a password.' ) && false === strpos( $text, 'Passwords do not match' )
+				&& 1 === preg_match( '/class="mizzey-field[^"]*\bis-error[^"]*"[^>]*>\s*<label[^>]*for="password_1"/', $empty['body'] ) && 1 === preg_match( '/<h1[^>]*>Set a new password<\/h1>/', $empty['body'] ),
+			'saving with no password gets the drawn "Choose a password." notice and the field marked, and the form stays ("' . $text . '")'
+		);
+
+		// The reset works once, with the one field.
+		$new   = 'Pw-' . wp_generate_password( 18, false );
+		$saved = two_factor_http( 'POST', add_query_arg( 'show-reset-form', 'true', $lost ), array( 'password_1' => $new ) + $fields, $form['cookies'] );
+		clean_user_cache( (int) $id );
+		$fresh = get_user_by( 'id', (int) $id );
+		$check(
+			302 === $saved['status'] && $fresh && wp_check_password( $new, $fresh->user_pass, (int) $id ),
+			'Save new password with the one field changes the password (' . $saved['status'] . ')'
+		);
+
+		// WooCommerce 11.1.0 signs the shopper in after a reset; PasswordResetForm::noSession() keeps them signed out. They
+		// land on the account page with password-reset=true, where the board's success card stands in place of its notice.
+		$landing = '' !== $saved['location'] ? two_factor_http( 'GET', $saved['location'], array(), $saved['cookies'] ) : $saved;
+		$check(
+			false !== strpos( $saved['location'], 'password-reset=true' ) && ! sign_in_has_session( $saved ) && ! sign_in_has_session( $landing )
+				&& 1 === preg_match( '/<h1[^>]*tabindex="-1"[^>]*>Your password has been changed<\/h1>/', $landing['body'] ) && false !== strpos( $landing['body'], 'Sign in with your new password.' )
+				&& 1 === preg_match( '/<a(?=[^>]*class="mizzey-button mizzey-button--primary)(?=[^>]*href="' . preg_quote( esc_url( add_query_arg( 'tab', 'sign-in', wc_get_page_permalink( 'myaccount' ) ) ), '/' ) . '")[^>]*>.*?Sign in</s', $landing['body'] )
+				&& false === strpos( $landing['body'], 'reset successfully' ) && false === strpos( $landing['body'], 'name="password"' ) && false === strpos( $landing['body'], 'mizzey-auth__back' ),
+			'after the reset the shopper is not signed in and lands on "Your password has been changed", "Sign in with your new password." and a Sign in button, with no WooCommerce notice and no form (' . $saved['location'] . ')'
+		);
+
+		// The same link again: already used.
+		$used = t144_open_link( $user, (string) $key );
+		$check(
+			1 === preg_match( '/<h1[^>]*>This link has already been used<\/h1>/', $used['body'] ) && false !== strpos( $used['body'], 'Each reset link works once.' )
+				&& 1 === preg_match( '/<a[^>]*href="' . preg_quote( esc_url( $lost ), '/' ) . '"[^>]*>.*?Send a new link/s', $used['body'] ) && false !== strpos( $used['body'], '>Sign in<' )
+				&& false === strpos( $used['body'], 'name="password_1"' ) && false === strpos( t144_notice( $used['body'] ), 'This key is invalid' ),
+			'opening a link that was used shows "This link has already been used" with Send a new link and Sign in, and no form'
+		);
+
+		// A tampered key reads as one that no longer works.
+		$bad = t144_open_link( $user, 'not-the-key' );
+		$check( 1 === preg_match( '/<h1[^>]*>This link has already been used<\/h1>/', $bad['body'] ) && false === strpos( $bad['body'], 'name="password_1"' ), 'a wrong key shows the same page and no form' );
+
+		// An expired link.
+		$key2  = get_password_reset_key( $user );
+		$stamp = (string) get_userdata( (int) $id )->user_activation_key;
+		global $wpdb;
+		$wpdb->update( $wpdb->users, array( 'user_activation_key' => ( time() - 2 * DAY_IN_SECONDS ) . substr( $stamp, (int) strpos( $stamp, ':' ) ) ), array( 'ID' => (int) $id ) );
+		clean_user_cache( (int) $id );
+		$old = t144_open_link( $user, (string) $key2 );
+		$check(
+			1 === preg_match( '/<h1[^>]*>This link has expired<\/h1>/', $old['body'] ) && false !== strpos( $old['body'], 'Reset links work for a limited time.' )
+				&& false !== strpos( $old['body'], 'Send a new link' ) && false === strpos( $old['body'], 'name="password_1"' ),
+			'opening a link after its time shows "This link has expired" with Send a new link and Sign in, and no form'
+		);
+
+		// Arabic: the words are translated.
+		$arabic_lost = (string) apply_filters( 'wpml_permalink', $lost, 'ar' );
+		$ar = two_factor_http( 'GET', $arabic_lost );
+		$check( 200 === $ar['status'] && 1 === preg_match( '/<h1[^>]*>[^<]*\p{Arabic}[^<]*<\/h1>/u', $ar['body'] ) && false === strpos( $ar['body'], 'Reset your password' ), 'the Arabic lost password page has an Arabic title and no English one (' . $arabic_lost . ')' );
+		$ar_done = two_factor_http( 'GET', add_query_arg( 'password-reset', 'true', (string) apply_filters( 'wpml_permalink', wc_get_page_permalink( 'myaccount' ), 'ar' ) ) );
+		$check(
+			1 === preg_match( '/<h1[^>]*>تم تغيير كلمة المرور<\/h1>/u', $ar_done['body'] ) && false !== strpos( $ar_done['body'], 'سجّل الدخول بكلمة المرور الجديدة.' ) && false === strpos( $ar_done['body'], 'Your password has been changed' ),
+			'in Arabic, the page after a reset reads "Your password has been changed" and "Sign in with your new password." in Arabic (' . $ar_done['status'] . ')'
+		);
+
+		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		return $ok;
+	}
+);
