@@ -170,8 +170,12 @@ run(
             $s->track_order($refund->get_id());
             $fresh = wc_get_order($paid->get_id());
             $partial = CustomerStatus::view($fresh);
-            $check('processing' === $fresh->get_status() && 'status-partly-refunded' === $partial['icon'] && 0 === $partial['step'], 'the real partial refund changes the customer label without claiming a current fulfilment step before delivery');
-            $check(str_contains(status_label($fresh), esc_html($partial['label'])) && '' === status_timeline($fresh) && '' === status_timeline($fresh, true), 'the real partial refund before delivery renders the label only through the shared map');
+            $check('processing' === $fresh->get_status() && 'status-partly-refunded' === $partial['icon'] && 1 === $partial['step'], 'the real partial refund changes the customer label and keeps the step of its own status');
+            $check(str_contains(status_label($fresh), esc_html($partial['label'])) && str_contains(status_timeline($fresh), 'aria-current="step"') && 1 === substr_count(status_timeline($fresh, true), 'is-done'), 'the real partial refund keeps the timeline of the status the order is in');
+            // In memory only: an order delivered before status dates were recorded, now partly refunded.
+            $delivered = wc_get_order($fresh->get_id());
+            $delivered->set_status('completed');
+            $check(null === StatusModel::deliveredAt($delivered) && 5 === CustomerStatus::view($delivered)['step'] && 5 === substr_count(status_timeline($delivered, true), 'is-done'), 'a delivered order with a partial refund and no recorded delivery date keeps its five steps');
         }
         return $ok;
     }
