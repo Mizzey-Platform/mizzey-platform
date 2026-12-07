@@ -43,6 +43,7 @@ add_action(
 
 require_once __DIR__ . '/inc/icons.php';
 require_once __DIR__ . '/inc/components.php';
+require_once __DIR__ . '/inc/order-status.php';
 require_once __DIR__ . '/inc/header.php';
 // The footer, the announcement strip and the consent banner's look (spec 066, slice 3).
 require_once __DIR__ . '/inc/footer.php';
