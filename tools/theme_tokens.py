@@ -165,7 +165,10 @@ def css_value(token: dict, literal: bool = False, tokens: dict[str, dict] | None
                 ref_or(stop["color"]) or stop["color"])
             stops.append(f"{colour} {_num(stop['position'] * 100, 2)}%")
         return f"linear-gradient({angle}, " + ", ".join(stops) + ")"
-    return str(value)
+    text = str(value)
+    if any(mark in text for mark in "{};"):
+        raise ValueError(f"token value would break the CSS block: {text[:80]}")
+    return text
 
 
 def typography_lines(path: str, token: dict) -> list[str]:

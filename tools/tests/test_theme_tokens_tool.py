@@ -110,6 +110,11 @@ class CustomProperties(Fixture):
         ):
             self.assertIn(line, self.css)
 
+    def test_a_value_that_would_close_the_block_is_refused(self) -> None:
+        for value in ("linear(0, 1)}\n.pr:active{transform:scale(.97)", "1px; color: red"):
+            with self.assertRaises(ValueError, msg=value):
+                tt.css_value(tok("easing", value))
+
     def test_fluid_values_are_the_foundations_clamps(self) -> None:
         self.assertEqual("clamp(1.4375rem, 1.2518rem + 0.7619vw, 1.9375rem)", tt.fluid_clamp("1.4375rem", "1.9375rem"))
         self.assertEqual("clamp(2.0625rem, 1.6911rem + 1.5238vw, 3.0625rem)", tt.fluid_clamp("2.0625rem", "3.0625rem"))
