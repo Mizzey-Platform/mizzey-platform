@@ -36,7 +36,7 @@ function page(): string
         'aria-atomic' => 'true', 'data-mizzey-tracking-announcement' => true], '');
     return element('div', ['class' => 'mizzey-tracking', 'data-mizzey-tracking' => true], breadcrumbs()
         . element('div', ['data-mizzey-tracking-result' => true], content($answer)) . $live
-        . element('template', ['data-mizzey-tracking-offline' => true], failure_notice())
+        . element('template', ['data-mizzey-tracking-offline' => true], failure_notice(true))
         . element('template', ['data-mizzey-tracking-empty' => true], lookup_form([
             'failed' => false, 'errors' => [], 'values' => ['orderid' => '', 'order_email' => '']])));
 }
@@ -77,14 +77,16 @@ function link_to_account(string $label): string
     return element('a', ['href' => esc_url(wc_get_page_permalink('myaccount'))], esc_html($label));
 }
 
-function failure_notice(): string
+/** No match, or (offline) the request never reached the store, so the visitor is not told their details were wrong. */
+function failure_notice(bool $offline = false): string
 {
+    $text = $offline ? element('strong', [], esc_html__('We could not reach Mizzey. Check your connection and try again.', 'mizzey-site'))
+        : element('strong', [], esc_html__('We couldn’t find an order with these details.', 'mizzey-site'))
+            . element('span', [], esc_html__('Check the order number and the email address, then try again.', 'mizzey-site'));
     return element('div', ['class' => implode(' ', ['mizzey-notice', 'mizzey-notice--error', 'mizzey-tracking__notice']),
         'tabindex' => '-1', 'data-mizzey-tracking-failure' => true, 'data-mizzey-tracking-focus' => true, 'autofocus' => true],
         element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 20]))
-        . element('span', ['class' => 'mizzey-notice__text'],
-            element('strong', [], esc_html__('We couldn’t find an order with these details.', 'mizzey-site'))
-            . element('span', [], esc_html__('Check the order number and the email address, then try again.', 'mizzey-site'))));
+        . element('span', ['class' => 'mizzey-notice__text'], $text));
 }
 
 function lookup_form(array $answer): string
@@ -112,6 +114,7 @@ function tracking_field(string $name, array $answer): string
     $html = field(['id' => $number ? 'mizzey-track-number' : 'mizzey-track-email', 'name' => $name,
         'label' => $number ? __('Order number', 'mizzey-site') : __('Email address', 'mizzey-site'),
         'type' => $number ? 'text' : 'email', 'autocomplete' => $number ? 'off' : 'email', 'dir' => 'ltr',
+        'inputmode' => $number ? 'numeric' : null,
         'autofocus' => array_key_first($answer['errors']) === $name,
         'required' => true, 'value' => $answer['values'][$name], 'error' => $answer['errors'][$name] ?? '',
         'helper' => $number ? __('It’s in your order confirmation email.', 'mizzey-site') : '']);

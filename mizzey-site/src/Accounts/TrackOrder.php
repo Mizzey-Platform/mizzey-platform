@@ -14,6 +14,7 @@ namespace MizzeySite\Accounts;
 use Corex\Boot;
 use Corex\Http\ClientAddress;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\WindowCounter;
 use MizzeySite\Signups\SignupService;
 use Throwable;
 
@@ -127,7 +128,8 @@ final class TrackOrder
 
     private static function match(string $number, string $email): ?\WC_Order
     {
-        $number = ltrim(wc_clean($number), '#');
+        // An Arabic keyboard types Arabic-Indic digits; the number is matched as ASCII, as the account forms do.
+        $number = ltrim(CustomerKey::digits(wc_clean($number)), '#');
         $id = apply_filters('woocommerce_shortcode_order_tracking_order_id', $number);
         // Malformed numbers still take the miss path; never let a numeric prefix resolve an unrelated order.
         $id = (is_int($id) || is_string($id)) && ctype_digit((string) $id) ? (int) $id : 0;
@@ -152,7 +154,10 @@ final class TrackOrder
         return 'mizzey_tracking_' . substr(wp_hash('address|' . SignupService::network(self::address())), 0, 32);
     }
 
-    /** A fixed window, not extended on refusal. Serialised so concurrent requests cannot bypass ten. */
+    /**
+     * A fixed window, not extended on refusal, kept in the shared database counter so no object cache can reset it
+     * (NFR-02). Serialised so concurrent requests cannot bypass ten.
+     */
     private static function allowed(): bool
     {
         global $wpdb;
@@ -162,16 +167,12 @@ final class TrackOrder
             return false;
         }
         try {
-            $now = time();
-            $window = get_transient($key);
-            if (! is_array($window) || ($window['until'] ?? 0) <= $now) {
-                $window = ['count' => 0, 'until' => $now + self::WINDOW];
-            }
+            $window = WindowCounter::read($key, time(), self::WINDOW);
             if ($window['count'] >= self::LIMIT) {
                 return false;
             }
-            ++$window['count'];
-            return set_transient($key, $window, max(1, $window['until'] - $now));
+            WindowCounter::write($key, $window['count'] + 1, $window['until']);
+            return true;
         } finally {
             $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }

@@ -11,6 +11,7 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Accounts\TrackOrder;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\WindowCounter;
 use MizzeySite\Shipping\BostaCarrier;
 use MizzeySite\Shipping\CarrierStatus;
 use function MizzeySite\Theme\AccountTracking\content;
@@ -20,6 +21,13 @@ use function MizzeySite\Theme\OrderStatus\status_label;
 use function MizzeySite\Theme\OrderStatus\status_timeline;
 
 require_once __DIR__ . '/_bootstrap.php';
+
+/** Removes this scenario's tracking counter row (reserved test addresses only). */
+function t154_clear(string $key): void
+{
+    global $wpdb;
+    $wpdb->delete($wpdb->options, ['option_name' => WindowCounter::PREFIX . $key]); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+}
 
 function t154_order(Scenario $s, \WC_Product $product, array $route): \WC_Order
 {
@@ -71,11 +79,11 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
         $_SERVER['REMOTE_ADDR'] = '198.51.100.154';
         $key = TrackOrder::counter();
         // This reserved test address is owned by this scenario; it never clears a real visitor's counter.
-        delete_transient($key);
+        t154_clear($key);
         $s->on_finish(static function () use ($previous, $address, $key): void {
             wp_set_current_user($previous);
             if (null === $address) { unset($_SERVER['REMOTE_ADDR']); } else { $_SERVER['REMOTE_ADDR'] = $address; }
-            delete_transient($key);
+            t154_clear($key);
         });
         wp_set_current_user(0);
         $product = $s->simple_product('PrivateItem154', '987.65', null);
@@ -138,7 +146,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                         'woocommerce-order-tracking-nonce' => $nonce ?? wp_create_nonce('woocommerce-order_tracking')]);
                 };
                 foreach ([$shipped->get_order_number(), '  #' . $shipped->get_order_number() . '  '] as $number) {
-                    delete_transient($key);
+                    t154_clear($key);
                     $answer = $ask($number, 'BUYER154@EXAMPLE.INVALID');
                     $html = content($answer);
                     $check($answer['order'] instanceof \WC_Order && str_contains($html, status_label($shipped, true))
@@ -150,7 +158,13 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                     }
                     $check(1 === substr_count($html, '<h1') && str_contains($html, 'tabindex="-1"'), "$locale: one focusable result heading");
                 }
-                delete_transient($key);
+                // An Arabic keyboard types Arabic-Indic (and Persian) digits; both find the same order.
+                foreach (['٠١٢٣٤٥٦٧٨٩', '۰۱۲۳۴۵۶۷۸۹'] as $set) {
+                    t154_clear($key);
+                    $typed = strtr($shipped->get_order_number(), array_combine(range('0', '9'), preg_split('//u', $set, -1, PREG_SPLIT_NO_EMPTY)));
+                    $check($ask($typed)['order'] instanceof \WC_Order, "$locale: an order number typed in Arabic digits finds the order");
+                }
+                t154_clear($key);
                 wp_set_current_user($customer);
                 $signed = content($ask($shipped->get_order_number()));
                 wp_set_current_user(0);
@@ -162,7 +176,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                     if (in_array($status, ['draft', 'checkout-draft'], true)) {
                         continue;
                     }
-                    delete_transient($key);
+                    t154_clear($key);
                     $html = content($ask($order->get_order_number()));
                     $check(str_contains($html, status_label($order, true)) && ('' === status_timeline($order)
                         ? ! str_contains($html, '<ol') : str_contains($html, status_timeline($order)))
@@ -171,7 +185,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 $check($orders['refunded']->has_status('refunded'), "$locale: full refund fixture reached Refunded");
                 $check(str_contains(content($ask($orders['preparing']->get_order_number())), esc_html__('A tracking number appears here once your order is handed to the carrier.', 'mizzey-site')),
                     "$locale: no tracking number shows the shared not-yet line");
-                delete_transient($key);
+                t154_clear($key);
                 $travelling = t154_order($s, $product, $routes['shipped']);
                 $travelling->update_meta_data(Shipped::TRACKING, '154-48213907');
                 $travelling->update_meta_data(Shipped::URL, 'https://example.invalid/parcel/154-48213907');
@@ -205,7 +219,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 } finally {
                     remove_filter('woocommerce_order_number', $hostileNumber);
                 }
-                delete_transient($key);
+                t154_clear($key);
                 $notices = [];
                 foreach ([['999999999', 'buyer154@example.invalid'], [$shipped->get_order_number(), 'wrong154@example.invalid'],
                     ['999999999', 'wrong154@example.invalid'], [$emptyEmail->get_order_number(), 'buyer154@example.invalid'],
@@ -220,15 +234,18 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 }
                 $check(count(array_unique($notices)) === 1 && $notices[0] === failure_notice(),
                     "$locale: wrong number/email/both, no billing email and both drafts have byte-identical rendered notices");
-                delete_transient($key);
+                t154_clear($key);
                 $invalid = content($ask('', ''));
+                $check(1 === preg_match('/<template data-mizzey-tracking-offline[^>]*>' . preg_quote(failure_notice(true), '/') . '<\/template>/', \MizzeySite\Theme\AccountTracking\page())
+                    && ! str_contains(failure_notice(true), esc_html__('We couldn’t find an order with these details.', 'mizzey-site')),
+                    "$locale: a lost connection says the store could not be reached, never that the details were wrong");
                 $check(str_contains($invalid, 'aria-invalid="true"') && str_contains($invalid, 'aria-describedby="mizzey-track-number-message"')
                     && ! str_contains($invalid, 'role="alert"') && ! str_contains($invalid, '<ul'), "$locale: field-only errors, no summary or competing announcements");
                 $hostile = '"><img src=x onerror=alert(154)>';
                 $html = content($ask($hostile));
                 $check(! str_contains($html, $hostile) && str_contains($html, esc_attr($hostile)), "$locale: hostile typed value is escaped");
                 $check(null === $ask($shipped->get_order_number(), 'buyer154@example.invalid', 'bad-nonce')['order'], "$locale: invalid nonce discloses nothing");
-                delete_transient($key);
+                t154_clear($key);
                 $lookups = 0;
                 $observe = static function ($id) use (&$lookups) { ++$lookups; return $id; };
                 add_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
@@ -236,17 +253,17 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                     for ($i = 0; $i < 10; ++$i) {
                         $check($ask($shipped->get_order_number())['order'] instanceof \WC_Order, "$locale: lookup within limit succeeds");
                     }
-                    $before = get_transient($key);
+                    $before = WindowCounter::read($key, time(), TrackOrder::WINDOW);
                     $refused = $ask($shipped->get_order_number());
                     $check(null === $refused['order'] && 10 === $lookups && 10 === $before['count']
                         && $before['until'] > time() && $before['until'] <= time() + 15 * MINUTE_IN_SECONDS
-                        && $before === get_transient($key)
+                        && $before === WindowCounter::read($key, time(), TrackOrder::WINDOW)
                         && str_contains(content($refused), failure_notice()), "$locale: eleventh lookup refused before resolution, fixed window unchanged");
                 } finally {
                     remove_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
                 }
             } finally {
-                delete_transient($key);
+                t154_clear($key);
                 remove_filter('wpml_current_language', $language, 999);
                 unload_textdomain('mizzey-site', true);
                 if ($switched) { restore_previous_locale(); }
@@ -258,6 +275,30 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
             'suppress_filters' => true, 'numberposts' => 1, 'fields' => 'ids']);
         $english = (string) get_permalink((int) ($tracking[0] ?? 0));
         $check('' !== $english, 'the tracking page exists');
+        // The POST guard: a cross-site fetch or a foreign Origin is refused before any lookup; the page's own origin passes.
+        global $wp_query;
+        $held = [$wp_query->queried_object, $wp_query->queried_object_id, $_SERVER['HTTP_ORIGIN'] ?? null, $_SERVER['HTTP_SEC_FETCH_SITE'] ?? null];
+        try {
+            $wp_query->queried_object = get_post((int) $tracking[0]);
+            $wp_query->queried_object_id = (int) $tracking[0];
+            $parts = wp_parse_url($english);
+            $own = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+            $guard = static function (?string $origin, ?string $site): bool {
+                if (null === $origin) { unset($_SERVER['HTTP_ORIGIN']); } else { $_SERVER['HTTP_ORIGIN'] = $origin; }
+                if (null === $site) { unset($_SERVER['HTTP_SEC_FETCH_SITE']); } else { $_SERVER['HTTP_SEC_FETCH_SITE'] = $site; }
+                return TrackOrder::sameOrigin();
+            };
+            $check($guard(null, null) && $guard($own, 'same-origin') && $guard(strtoupper($own), null),
+                'same-origin guard: no headers, and its own origin, pass');
+            $check(! $guard($own, 'cross-site') && ! $guard($own, 'same-site') && ! $guard('https://evil.example', null)
+                && ! $guard('null', null) && ! $guard($own . '1', null),
+                'same-origin guard: a cross-site or same-site fetch, a foreign, opaque or other-port Origin are refused');
+        } finally {
+            [$wp_query->queried_object, $wp_query->queried_object_id] = $held;
+            foreach (['HTTP_ORIGIN' => $held[2], 'HTTP_SEC_FETCH_SITE' => $held[3]] as $name => $value) {
+                if (null === $value) { unset($_SERVER[$name]); } else { $_SERVER[$name] = $value; }
+            }
+        }
         $plan = ['pages' => []];
         foreach (['en' => 'Shipped', 'ar' => 'تم الشحن'] as $lang => $status) {
             $plan['pages'][] = ['url' => (string) apply_filters('wpml_permalink', $english, $lang, true), 'orderNumber' => $shipped->get_order_number(),
@@ -269,8 +310,8 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
         $browserKey = TrackOrder::counter();
         if (null === $held) { unset($_SERVER['REMOTE_ADDR']); } else { $_SERVER['REMOTE_ADDR'] = $held; }
-        delete_transient($browserKey);
-        $s->on_finish(static fn () => delete_transient($browserKey));
+        t154_clear($browserKey);
+        $s->on_finish(static fn () => t154_clear($browserKey));
         $file = wp_tempnam('t154-plan');
         file_put_contents($file, wp_json_encode($plan)); // phpcs:ignore WordPress.WP.AlternativeFunctions
         $output = [];
