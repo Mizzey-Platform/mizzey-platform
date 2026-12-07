@@ -335,7 +335,6 @@
 	--mizzey-type-latin-account-inner-heading-line-height: 1.2580645161290323;
 	--mizzey-type-latin-account-inner-heading-letter-spacing: -0.02em;
 	--mizzey-type-latin-account-inner-heading: var(--mizzey-type-latin-account-inner-heading-font-weight) var(--mizzey-type-latin-account-inner-heading-font-size)/var(--mizzey-type-latin-account-inner-heading-line-height) var(--mizzey-type-latin-account-inner-heading-font-family);
-<<<<<<< HEAD
 	--mizzey-type-latin-account-orders-empty-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-account-orders-empty-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-account-orders-empty-font-size: 1.1875rem;
@@ -348,14 +347,12 @@
 	--mizzey-type-latin-account-page-button-line-height: 1.5;
 	--mizzey-type-latin-account-page-button-letter-spacing: 0;
 	--mizzey-type-latin-account-page-button: var(--mizzey-type-latin-account-page-button-font-weight) var(--mizzey-type-latin-account-page-button-font-size)/var(--mizzey-type-latin-account-page-button-line-height) var(--mizzey-type-latin-account-page-button-font-family);
-=======
 	--mizzey-type-latin-account-order-heading-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-account-order-heading-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-account-order-heading-font-size: 1.1875rem;
 	--mizzey-type-latin-account-order-heading-line-height: 1.3157894736842106;
 	--mizzey-type-latin-account-order-heading-letter-spacing: -0.01em;
 	--mizzey-type-latin-account-order-heading: var(--mizzey-type-latin-account-order-heading-font-weight) var(--mizzey-type-latin-account-order-heading-font-size)/var(--mizzey-type-latin-account-order-heading-line-height) var(--mizzey-type-latin-account-order-heading-font-family);
->>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 	--mizzey-type-arabic-display-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-display-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-display-font-size: clamp(1.75rem, 1.0768rem + 2.7619vw, 3.5625rem);
@@ -592,7 +589,6 @@
 	--mizzey-type-arabic-account-inner-heading-line-height: 1.2727272727272727;
 	--mizzey-type-arabic-account-inner-heading-letter-spacing: 0;
 	--mizzey-type-arabic-account-inner-heading: var(--mizzey-type-arabic-account-inner-heading-font-weight) var(--mizzey-type-arabic-account-inner-heading-font-size)/var(--mizzey-type-arabic-account-inner-heading-line-height) var(--mizzey-type-arabic-account-inner-heading-font-family);
-<<<<<<< HEAD
 	--mizzey-type-arabic-account-orders-empty-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-orders-empty-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-account-orders-empty-font-size: 1.1875rem;
@@ -605,14 +601,12 @@
 	--mizzey-type-arabic-account-page-button-line-height: 1.5294117647058822;
 	--mizzey-type-arabic-account-page-button-letter-spacing: 0;
 	--mizzey-type-arabic-account-page-button: var(--mizzey-type-arabic-account-page-button-font-weight) var(--mizzey-type-arabic-account-page-button-font-size)/var(--mizzey-type-arabic-account-page-button-line-height) var(--mizzey-type-arabic-account-page-button-font-family);
-=======
 	--mizzey-type-arabic-account-order-heading-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-order-heading-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-account-order-heading-font-size: 1.25rem;
 	--mizzey-type-arabic-account-order-heading-line-height: 1.4;
 	--mizzey-type-arabic-account-order-heading-letter-spacing: 0;
 	--mizzey-type-arabic-account-order-heading: var(--mizzey-type-arabic-account-order-heading-font-weight) var(--mizzey-type-arabic-account-order-heading-font-size)/var(--mizzey-type-arabic-account-order-heading-line-height) var(--mizzey-type-arabic-account-order-heading-font-family);
->>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 	--mizzey-space-1: 0.25rem;
 	--mizzey-space-2: 0.5rem;
 	--mizzey-space-3: 0.75rem;
@@ -1132,7 +1126,6 @@
 	--mizzey-type-account-inner-heading-line-height: var(--mizzey-type-latin-account-inner-heading-line-height);
 	--mizzey-type-account-inner-heading-letter-spacing: var(--mizzey-type-latin-account-inner-heading-letter-spacing);
 	--mizzey-type-account-inner-heading: var(--mizzey-type-latin-account-inner-heading);
-<<<<<<< HEAD
 	--mizzey-type-account-orders-empty-font-family: var(--mizzey-type-latin-account-orders-empty-font-family);
 	--mizzey-type-account-orders-empty-font-weight: var(--mizzey-type-latin-account-orders-empty-font-weight);
 	--mizzey-type-account-orders-empty-font-size: var(--mizzey-type-latin-account-orders-empty-font-size);
@@ -1145,14 +1138,12 @@
 	--mizzey-type-account-page-button-line-height: var(--mizzey-type-latin-account-page-button-line-height);
 	--mizzey-type-account-page-button-letter-spacing: var(--mizzey-type-latin-account-page-button-letter-spacing);
 	--mizzey-type-account-page-button: var(--mizzey-type-latin-account-page-button);
-=======
 	--mizzey-type-account-order-heading-font-family: var(--mizzey-type-latin-account-order-heading-font-family);
 	--mizzey-type-account-order-heading-font-weight: var(--mizzey-type-latin-account-order-heading-font-weight);
 	--mizzey-type-account-order-heading-font-size: var(--mizzey-type-latin-account-order-heading-font-size);
 	--mizzey-type-account-order-heading-line-height: var(--mizzey-type-latin-account-order-heading-line-height);
 	--mizzey-type-account-order-heading-letter-spacing: var(--mizzey-type-latin-account-order-heading-letter-spacing);
 	--mizzey-type-account-order-heading: var(--mizzey-type-latin-account-order-heading);
->>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 }
 
 :root:lang(ar) {
@@ -1392,7 +1383,6 @@
 	--mizzey-type-account-inner-heading-line-height: var(--mizzey-type-arabic-account-inner-heading-line-height);
 	--mizzey-type-account-inner-heading-letter-spacing: var(--mizzey-type-arabic-account-inner-heading-letter-spacing);
 	--mizzey-type-account-inner-heading: var(--mizzey-type-arabic-account-inner-heading);
-<<<<<<< HEAD
 	--mizzey-type-account-orders-empty-font-family: var(--mizzey-type-arabic-account-orders-empty-font-family);
 	--mizzey-type-account-orders-empty-font-weight: var(--mizzey-type-arabic-account-orders-empty-font-weight);
 	--mizzey-type-account-orders-empty-font-size: var(--mizzey-type-arabic-account-orders-empty-font-size);
@@ -1405,14 +1395,12 @@
 	--mizzey-type-account-page-button-line-height: var(--mizzey-type-arabic-account-page-button-line-height);
 	--mizzey-type-account-page-button-letter-spacing: var(--mizzey-type-arabic-account-page-button-letter-spacing);
 	--mizzey-type-account-page-button: var(--mizzey-type-arabic-account-page-button);
-=======
 	--mizzey-type-account-order-heading-font-family: var(--mizzey-type-arabic-account-order-heading-font-family);
 	--mizzey-type-account-order-heading-font-weight: var(--mizzey-type-arabic-account-order-heading-font-weight);
 	--mizzey-type-account-order-heading-font-size: var(--mizzey-type-arabic-account-order-heading-font-size);
 	--mizzey-type-account-order-heading-line-height: var(--mizzey-type-arabic-account-order-heading-line-height);
 	--mizzey-type-account-order-heading-letter-spacing: var(--mizzey-type-arabic-account-order-heading-letter-spacing);
 	--mizzey-type-account-order-heading: var(--mizzey-type-arabic-account-order-heading);
->>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 }
 
 .mizzey-type--display {
@@ -1640,7 +1628,6 @@
 	letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
 }
 
-<<<<<<< HEAD
 .mizzey-type--account-orders-empty {
 	font: var(--mizzey-type-account-orders-empty);
 	letter-spacing: var(--mizzey-type-account-orders-empty-letter-spacing);
@@ -1649,11 +1636,11 @@
 .mizzey-type--account-page-button {
 	font: var(--mizzey-type-account-page-button);
 	letter-spacing: var(--mizzey-type-account-page-button-letter-spacing);
-=======
+}
+
 .mizzey-type--account-order-heading {
 	font: var(--mizzey-type-account-order-heading);
 	letter-spacing: var(--mizzey-type-account-order-heading-letter-spacing);
->>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 }
 
 @media (prefers-reduced-motion: reduce) {

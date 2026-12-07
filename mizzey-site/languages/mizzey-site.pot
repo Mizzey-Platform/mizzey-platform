@@ -5408,10 +5408,6 @@ msgid "The invoice isn’t available yet."
 msgstr ""
 
 #: ../mizzey-theme/inc/account-order.php
-msgid "Total"
-msgstr ""
-
-#: ../mizzey-theme/inc/account-order.php
 msgid "Track your parcel, opens the carrier’s page"
 msgstr ""
 

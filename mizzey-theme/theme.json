@@ -578,7 +578,6 @@
 					"size": "var(--mizzey-type-account-inner-heading-font-size)"
 				},
 				{
-<<<<<<< HEAD
 					"slug": "type-account-orders-empty",
 					"name": "Account Orders Empty",
 					"size": "var(--mizzey-type-account-orders-empty-font-size)"
@@ -587,11 +586,11 @@
 					"slug": "type-account-page-button",
 					"name": "Account Page Button",
 					"size": "var(--mizzey-type-account-page-button-font-size)"
-=======
+				},
+				{
 					"slug": "type-account-order-heading",
 					"name": "Account Order Heading",
 					"size": "var(--mizzey-type-account-order-heading-font-size)"
->>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 				}
 			]
 		},
