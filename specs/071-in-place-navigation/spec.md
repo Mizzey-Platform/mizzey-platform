@@ -1,0 +1,157 @@
+# Feature Specification: in-place navigation, the store without page loads
+
+**Feature Branch**: `071-in-place-navigation`
+
+**Created**: 2026-12-07
+
+**Status**: Draft
+
+**Work type**: requirement (our addition, not owed; see Classification)
+
+**Input**: The owner's instruction of 7 December 2026: the whole store should feel like a single-page application,
+smooth, fast and light. Wherever it is applicable, moving between pages and acting on a page happen without a page
+reload. Security stays as strong as it is. Built after 068 closes and before 069, so the account, cart and checkout
+screens are built on it from the start.
+
+## Classification
+
+No register row asks for navigation without reloads. The nearest rows are context: the store is fast (NFR-02), works on
+current Safari and mobile browsers (NFR-14), is keyboard usable (NFR-11), secure (NFR-05) and found by search engines
+(NFR-03), and discovery and purchase meet the standard of leading regional stores (VIS-03). This spec is our addition,
+recorded as such (a gift, not a reduction of anything owed, and not a promised outcome: EX-31). It changes how pages are
+reached, never what a page contains or what any owed row does.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| NFR-02 | P1 | Performance: images, lazy loading, caching and CDN stay as built; in-place navigation must not make a page slower |
+| NFR-03 | P1 | SEO: every address still answers with the full page, so search engines see what they see today |
+| NFR-05 | P1 | Security: every request keeps its checks, nonces and limits |
+| NFR-11 | P1-L | Accessibility: focus, announcements and Back behave as a page load would |
+| NFR-14 | P1 | Current Chrome, Safari, Edge, Firefox and mobile browsers; Safari on iPhone included |
+| PLP-06 to PLP-09 | P1 | Filters: applied in place ("filters without reload", promised earlier and not yet built) |
+| VIS-03 | P1 | The standard of leading regional stores |
+| EX-31 | - | No performance or conversion outcome is promised |
+
+## Open contract items
+
+- None in `docs/scope/open-items.json` touches these ids.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Moving through the store (Priority: High)
+
+A shopper on an iPhone opens the home page, taps a category, a product, then goes Back twice. The header, the tab bar
+and the mini cart never redraw; only the content changes, with the drawn transition; Back returns to the same scroll
+position; the address bar shows each page's real address.
+
+**Acceptance**: 1. Given any link between storefront pages, when it is followed, then no top-level document load
+happens and the content changes in place. 2. Given Back or Forward, then the earlier page shows at its scroll position.
+3. Given the page is reloaded or the address is opened in a new tab, then the same page shows in full.
+
+### User Story 2 - Acting on a page (Priority: High)
+
+Filters, sorting and pages of a listing, a product's options, add to cart, quantities and the wishlist answer in place.
+
+**Acceptance**: 1. Given a filter is chosen, then the results change in place and the address carries the filter, so
+it can be shared and reloaded. 2. Given add to cart, then the mini cart updates without a load (as today).
+
+### User Story 3 - Nothing breaks when it cannot work (Priority: High)
+
+**Acceptance**: 1. Given script is off, or the in-place request fails or takes too long, then the shopper reaches the
+page by a normal load. 2. Given a page that must load in full (Classification of pages, FR-006), then it does.
+
+### Edge Cases
+
+- A link to another site, a file (the invoice PDF), a `#` on the same page, a new tab (Ctrl or Cmd click, middle
+  click), a download: the browser's normal behaviour.
+- The language switch: a full load (every word and the direction change).
+- Signing in or out, and the payment step: a full load (FR-006).
+- A page whose scripts or styles differ from the current one: its assets load before it shows, once.
+- A session that expired while browsing: the next request answers as a page load would (sign-in required).
+- The server answers an error or a redirect to another site: a normal load of that address.
+- Two quick taps: the last one wins; the first request is abandoned.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: Links between storefront pages MUST change the page in place: the content region is fetched and swapped,
+  the header, the announcement strip, the tab bar and the mini cart persist, and the address and title update.
+- **FR-002**: The drawn page transition MUST play on every supported browser, WebKit (every iPhone) included, and
+  nothing moves under reduced motion.
+- **FR-003**: Back and Forward MUST show the earlier page at its scroll position; a reload or a new tab MUST show the
+  same page in full (every address answers with the complete page, as today: NFR-03).
+- **FR-004**: After each change, focus and announcements MUST behave as a page load would: focus to the page's main
+  heading or start, the new title announced, the skip link working (NFR-11, D-21).
+- **FR-005**: Every script that acts on page content MUST start on swapped content and stop cleanly on the content it
+  leaves (no duplicate listeners, timers or observers; nothing left from the earlier page).
+- **FR-006**: These MUST load in full: the language switch, sign in and sign out completion, the payment step and any
+  page the payment provider controls, wp-admin and the staff sign-in, a link to another origin, and any page marked to
+  opt out. The list lives in one place.
+- **FR-007**: Actions on a page (filters, sorting, pagination, product options, add to cart, quantities, wishlist, the
+  sign-in card and its code step) MUST answer in place, through the same server handlers as the full request, with the
+  address updated where the page's state changes.
+- **FR-008**: Security MUST be unchanged: the same nonces, permissions, limits and answers; in-place requests refused
+  when cross-site (`Sec-Fetch-Site` or `Origin`); responses that carry anything private sent `Cache-Control: no-store`;
+  no CORS headers; nothing private placed in a URL.
+- **FR-009**: Analytics MUST count each in-place page change as one page view (the tag manager's history change, the
+  Meta pixel's PageView), and never twice for one change.
+- **FR-010**: A failed, refused or slow in-place request (about 15 seconds) MUST fall back to a normal load of the same
+  address, so the shopper is never stuck.
+- **FR-011**: Pages likely to be opened next MAY be fetched ahead on hover or touch start, within a small budget, never
+  for pages that change state or for signed-in private pages that must not be cached.
+- **FR-012**: No new plugin. The mechanism uses what the store already runs (the WordPress Interactivity API and its
+  router, already used by the header, the listing and the mini cart), or a small router of our own if slice 1 shows
+  the core router cannot meet FR-001 to FR-010.
+
+## Success Criteria
+
+- **SC-001**: Following any storefront link (home, category, collection, brand, brands index, search, product, content
+  pages, wishlist) causes no top-level document load, measured in Chromium and WebKit.
+- **SC-002**: Largest Contentful Paint of a full page load is not worse than on `main` (lab measure, 390 and 1440).
+- **SC-003**: The in-place change shows new content faster than a full load of the same page on staging (median of ten).
+- **SC-004**: No serious or critical axe-core finding after a change; focus lands as FR-004 says.
+- **SC-005**: The full suite passes; every page still answers in full for a direct request.
+
+## Delivery stage
+
+Built after 068 slice 5, before 069. Every later screen spec (069, cart, checkout, order confirmed) states that it is
+built on this layer and in place from the start.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | No top-level document load for the slice's links and actions (Chromium and WebKit with touch) |
+| K-2 | Back, Forward, reload and a new tab behave as FR-003 says |
+| K-3 | Focus and announcements as FR-004; no focus ring after a tap; reduced motion |
+| K-4 | Every script on the swapped pages starts and stops cleanly (FR-005): no console error, no duplicate handler after ten changes |
+| K-5 | Security as FR-008, with a test for a cross-site in-place request |
+| K-6 | The full suite passes |
+| K-7 | Checked on staging through the requests a browser makes, both languages |
+
+### The slices, in order
+
+| # | Slice | Covers |
+|---|---|---|
+| 1 | The navigation core: the router on the storefront, the persistent parts, the transition everywhere, history and scroll, focus, the full-load list, the fallback, analytics page views. Proven on home, category, product and Back | FR-001 to FR-006, FR-009, FR-010, FR-012 |
+| 2 | Every Stage 2 page through it, and each of its scripts starting and stopping cleanly; prefetch | FR-005, FR-011 |
+| 3 | Actions in place: filters, sorting, pagination with the address kept; product options; wishlist | FR-007 |
+
+The sign-in card and the code step are made in-place inside 068 slice 4 (run C), and joined to this layer in slice 1.
+
+## Assumptions
+
+- The WordPress Interactivity API router can swap the content region of the block templates and the classic
+  WooCommerce templates the theme overrides; slice 1 proves it first and records the choice (FR-012).
+- The page cache keeps serving full pages; in-place requests fetch the same pages, so they are cached the same way.
+- WebKit was left out of cross-document view transitions on 30 November 2026 because going back closed its page; a
+  same-document transition does not have that fault, which slice 1 confirms.
+
+### Open items
+
+None. The owner set the order on 7 December 2026: after 068, before 069.
