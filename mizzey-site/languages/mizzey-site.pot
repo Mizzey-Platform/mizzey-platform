@@ -5291,5 +5291,7 @@ msgstr ""
 
 #. translators: 1: visible order range (11-20), 2: total number of orders.
 #: mizzey-theme/inc/account-orders.php
-msgid "Showing %1$s of %2$s orders"
-msgstr ""
+msgid "Showing %1$s of %2$s order"
+msgid_plural "Showing %1$s of %2$s orders"
+msgstr[0] ""
+msgstr[1] ""

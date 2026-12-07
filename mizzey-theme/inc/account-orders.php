@@ -30,7 +30,7 @@ defined('ABSPATH') || exit;
 function order_query(array $args): array
 {
     return ['customer_id' => get_current_user_id(), 'type' => 'shop_order', 'limit' => 10,
-        'page' => max(1, absint($args['page'] ?? 1)), 'paginate' => true, 'orderby' => 'date', 'order' => 'DESC',
+        'page' => max(1, (int) ($args['page'] ?? 1)), 'paginate' => true, 'orderby' => 'date', 'order' => 'DESC',
         'status' => ['wc-pending', 'wc-on-hold', 'wc-failed', 'wc-cancelled', 'wc-refunded', 'wc-cod-collected', 'wc-delivery-failed',
             ...array_map(static fn (string $status): string => 'wc-' . $status, CustomerStatus::ROUTE)]];
 }
@@ -65,6 +65,13 @@ function orders(object $result, int $page): string
     if (! is_user_logged_in()) {
         return '';
     }
+    if ([] === $result->orders && $page > 1) {
+        // A page past the last one (a stale bookmark) shows the last real page, never "No orders yet". WooCommerce
+        // reports a total of 0 past the end, so page one gives the real count.
+        $probe = wc_get_orders(order_query(['page' => 1]));
+        $page = max(1, (int) $probe->max_num_pages);
+        $result = 1 === $page ? $probe : wc_get_orders(order_query(['page' => $page]));
+    }
     if ([] === $result->orders) {
         return element('div', ['class' => 'mizzey-orders'], empty_state([
             'icon' => 'bag', 'title' => __('No orders yet', 'mizzey-site'),
@@ -90,7 +97,7 @@ function pagination(int $page, int $pages, int $total): string
     $from = ($page - 1) * 10 + 1;
     $range = element('bdi', ['dir' => 'ltr'], esc_html($from . '-' . min($page * 10, $total)));
     /* translators: 1: visible order range (11-20), 2: total number of orders. */
-    $showing = sprintf(esc_html__('Showing %1$s of %2$s orders', 'mizzey-site'), $range,
+    $showing = sprintf(esc_html(_n('Showing %1$s of %2$s order', 'Showing %1$s of %2$s orders', $total, 'mizzey-site')), $range,
         element('bdi', ['dir' => 'ltr'], esc_html((string) $total)));
     $numbers = '';
     $visible = $pages <= 5 ? range(1, $pages) : array_unique([1, max(2, $page - 1), max(2, min($pages - 1, $page)), min($pages - 1, $page + 1), $pages]);
@@ -108,8 +115,9 @@ function pagination(int $page, int $pages, int $total): string
     foreach ([-1 => __('Previous', 'mizzey-site'), 1 => __('Next', 'mizzey-site')] as $offset => $word) {
         $target = $page + $offset;
         $enabled = $target >= 1 && $target <= $pages;
-        $edges .= element($enabled ? 'a' : 'span', ['class' => 'mizzey-button mizzey-button--secondary',
-            'href' => $enabled ? esc_url(page_url($target)) : null, 'aria-disabled' => $enabled ? null : 'true'], esc_html($word));
+        // A disabled edge stays a link with no address, as the shared pagination component draws it.
+        $edges .= element('a', ['class' => 'mizzey-button mizzey-button--secondary', 'href' => $enabled ? esc_url(page_url($target)) : null,
+            'role' => $enabled ? null : 'link', 'aria-disabled' => $enabled ? null : 'true'], esc_html($word));
     }
     return element('div', ['class' => 'mizzey-orders__paging'], element('p', ['class' => 'mizzey-orders__showing'], $showing)
         . element('nav', ['class' => 'mizzey-pagination', 'dir' => 'ltr', 'aria-label' => __('Pages', 'mizzey-site')], $numbers)
@@ -118,7 +126,8 @@ function pagination(int $page, int $pages, int $total): string
 
 function page_url(int $page): string
 {
-    return wc_get_endpoint_url('orders', $page, wc_get_page_permalink('myaccount'));
+    // Page one is the section's own address, never a second /orders/1/ for it.
+    return 1 === $page ? wc_get_account_endpoint_url('orders') : wc_get_endpoint_url('orders', (string) $page, wc_get_page_permalink('myaccount'));
 }
 
 function assets(): void

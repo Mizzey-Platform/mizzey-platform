@@ -174,6 +174,26 @@ run(new Scenario('t151-account-orders', '069 slice 3: own orders, ten per page, 
                     $check(str_contains(html_entity_decode(wp_strip_all_tags($paging), ENT_QUOTES, 'UTF-8'),
                         'ar' === $locale ? 'عرض 11-20 من 37 طلبًا' : 'Showing 11-20 of 37 orders')
                         && str_contains($paging, 'dir="ltr"'), "$locale: drawn 37-order range and LTR page numbers");
+                    $first_page = pagination(1, 4, 37);
+                    $last_page = pagination(99, 4, 37);
+                    $check(str_contains($first_page, 'role="link" aria-disabled="true">' . ('ar' === $locale ? 'السابق' : 'Previous'))
+                        && str_contains($last_page, 'role="link" aria-disabled="true">' . ('ar' === $locale ? 'التالي' : 'Next'))
+                        && preg_match('/aria-current="page"[^>]*>4</', $last_page) && str_contains($last_page, '31-37'),
+                        "$locale: Previous is disabled on page one, Next on the last, and a page past the end marks the last");
+                    $check(str_contains($first_page, 'href="' . esc_url(wc_get_account_endpoint_url('orders')) . '"')
+                        && ! str_contains($first_page, esc_url(wc_get_endpoint_url('orders', '1', wc_get_page_permalink('myaccount')))),
+                        "$locale: page one links to the section's own address");
+                    $long_window = pagination(5, 9, 90);
+                    $check(substr_count($long_window, 'mizzey-pagination__item') === 5 && substr_count($long_window, 'mizzey-pagination__gap') === 2,
+                        "$locale: a long history shows a five-number window with both gaps");
+                    $check(1 === order_query(['page' => 0])['page'] && 1 === order_query(['page' => -3])['page'] && 4 === order_query(['page' => 4])['page'],
+                        "$locale: the order query never asks for a page below one");
+                    $check(str_contains(html_entity_decode(wp_strip_all_tags(pagination(11, 11, 104)), ENT_QUOTES, 'UTF-8'),
+                        'ar' === $locale ? 'عرض 101-104 من 104 طلب' : 'Showing 101-104 of 104 orders'),
+                        "$locale: the count uses the right plural form for 104");
+                    $beyond = t151_page(99);
+                    $check(str_contains($beyond, 'data-order-id=') && ! str_contains($beyond, 'ar' === $locale ? 'لا توجد طلبات بعد' : 'No orders yet'),
+                        "$locale: a page past the last one shows the last real page, never the empty state");
                     wp_set_current_user($customers['empty']);
                     $empty = t151_page(1);
                     $check(str_contains($empty, 'ar' === $locale ? 'لا توجد طلبات بعد' : 'No orders yet')
