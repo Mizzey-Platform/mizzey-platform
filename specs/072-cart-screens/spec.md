@@ -136,8 +136,8 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   through WooCommerce's Store API or the theme's own endpoint with the same server checks, with a full POST fallback
   without script (the owner's rule of 7 December 2026, no page loads).
 - **FR-003**: Remove MUST be undoable from its toast for as long as the toast shows; several removals each keep their
-  own Undo. "Remove all" with one Undo is the owner's request of this week, not drawn: built only after he confirms
-  its place on the page (open item 1).
+  own Undo. "Remove all" with one Undo is the owner's request, not drawn: it sits in the list head beside the item
+  count, away from Checkout (the owner, 8 December 2026), built from the drawn text button and toast.
 - **FR-004**: The free delivery line MUST read the rule staff set (items or amount) from 018's data, in the drawn forms
   B1 to B4, and nothing when no rule is set (AC-4).
 - **FR-005**: The delivery row and total MUST follow the 1 December ruling: "Worked out at checkout" and "Total before
@@ -209,6 +209,7 @@ Slices 2 to 5 need 1.
 
 ### Open items
 
-1. **"Remove all"** with one Undo: asked by the owner this week, not drawn. Where it sits (the list head or the summary)
-   is his to choose before slice 2 builds it.
-2. **Free delivery, items or amount**: escalated; the page shows the rule staff set.
+1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count.
+2. **Free delivery, items or amount**: settled by the owner on 8 December 2026 for the build: both drawn forms are
+   built and the page shows the rule staff set; the local preview and staging use the amount (EGP 1,000, as the
+   announcement bar says). The launch rule stays the client's to confirm (OD-04); the register rows count items.
