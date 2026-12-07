@@ -86,7 +86,7 @@ function loader(array $args = []): string
 /**
  * A button or a link that looks like one.
  *
- * @param array{label: string, variant?: string, size?: string, icon?: string, url?: string, busy?: bool,
+ * @param array{label: string, variant?: string, size?: string, icon?: string, leading_icon?: string, url?: string, busy?: bool,
  *              busy_label?: string, done?: bool, disabled?: bool, block?: bool, count?: int|null,
  *              type?: string, attrs?: array<string, string|int|bool|null>} $args
  */
@@ -125,7 +125,8 @@ function button(array $args): string
         $inner = '<svg class="mizzey-button__tick" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
             . element('span', ['class' => 'mizzey-button__label'], esc_html($label));
     } else {
-        $inner = (isset($args['icon']) ? icon((string) $args['icon'], ['size' => 20]) : '')
+        $leading = (string) ($args['leading_icon'] ?? $args['icon'] ?? '');
+        $inner = ('' !== $leading ? icon($leading, ['size' => 20]) : '')
             . element('span', ['class' => 'mizzey-button__label'], esc_html($label));
         if (isset($args['count'])) {
             $inner .= counter((int) $args['count'])

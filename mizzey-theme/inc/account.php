@@ -234,7 +234,7 @@ function tabs(array $tabs, string $current): string
 function member_card(?\WP_User $member = null): string
 {
     $name = null === $member ? __('Your name', 'mizzey-site') : (trim($member->first_name . ' ' . $member->last_name) ?: $member->display_name);
-    $details = element('span', ['class' => 'mizzey-auth__member-name', 'data-mizzey-auth-card-name' => null === $member ? esc_attr__('Your name', 'mizzey-site') : null], esc_html($name));
+    $details = element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto', 'data-mizzey-auth-card-name' => null === $member ? esc_attr__('Your name', 'mizzey-site') : null], esc_html($name));
     if (null !== $member) {
         /* translators: %s: the month and year the account was created. */
         $since = sprintf(__('Member since %s', 'mizzey-site'), wp_date(_x('F Y', 'account member date', 'mizzey-site'), (int) strtotime($member->user_registered . ' UTC')));

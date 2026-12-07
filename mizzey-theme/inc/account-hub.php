@@ -38,7 +38,7 @@ function current_section(): string
 /** @return array<string,string> Board wording; endpoint keys and URL resolution remain WooCommerce's. */
 function sections(): array
 {
-    return ['dashboard' => __('Home', 'mizzey-site'), 'orders' => __('Orders', 'mizzey-site'),
+    return ['dashboard' => __('Overview', 'mizzey-site'), 'orders' => __('Orders', 'mizzey-site'),
         'edit-address' => __('Addresses', 'mizzey-site'), 'wishlist' => _x('Wishlist', 'account section', 'mizzey-site'),
         'edit-account' => __('Profile', 'mizzey-site')];
 }
@@ -54,11 +54,8 @@ function navigation(): string
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
     }
-    $heading = 'dashboard' === $current ? element('h2', ['class' => 'mizzey-account-nav__title'], esc_html__('Your account', 'mizzey-site')) : '';
-    $signout = 'dashboard' === $current ? element('a', ['class' => 'mizzey-account-nav__sign-out',
-        'href' => esc_url(wc_logout_url(wc_get_page_permalink('myaccount')))], esc_html__('Sign out', 'mizzey-site')) : '';
-    return element('div', ['class' => 'mizzey-account-nav'], $heading . member_card(wp_get_current_user())
-        . element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links)) . $signout);
+    return element('div', ['class' => 'mizzey-account-nav'], member_card(wp_get_current_user())
+        . element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links)));
 }
 
 /** The drawn inner-page head: breadcrumbs on desktop; its title follows the member rail on a phone. */
@@ -88,16 +85,17 @@ function hub(): string
     $tiles = ([] === $orders ? empty_orders() : latest_order($orders[0])) . wishlist_tile()
         . orders_tile(array_slice($orders, 1), (int) $recent->total) . address_tile($customer->ID) . profile_tile()
         . element('div', ['class' => 'mizzey-hub__sign-out'], button(['label' => __('Sign out', 'mizzey-site'),
-            'url' => wc_logout_url(wc_get_page_permalink('myaccount')), 'variant' => 'secondary']));
+            'url' => wc_logout_url(wc_get_page_permalink('myaccount')), 'variant' => 'secondary', 'leading_icon' => 'sign-out']));
     return element('div', ['class' => 'mizzey-hub'], page_head($customer, $orders[0] ?? null)
         . element('div', ['class' => 'mizzey-hub__grid'], $tiles));
 }
 
 function page_head(\WP_User $customer, ?\WC_Order $latest): string
 {
-    $name = trim($customer->first_name) ?: $customer->display_name;
-    /* translators: %s: the customer's first name. */
-    $greeting = sprintf(__('Hello, %s', 'mizzey-site'), $name);
+    $name = trim($customer->first_name);
+    $name = '' === $name ? trim((string) get_user_meta($customer->ID, 'billing_first_name', true)) : $name;
+    /* translators: %s: the customer's account first name, or billing first name. Never the email-derived display name. */
+    $greeting = '' === $name ? __('Hello', 'mizzey-site') : sprintf(__('Hello, %s', 'mizzey-site'), $name);
     return element('div', ['class' => 'mizzey-hub__head'], member_card($customer)
         . element('div', ['class' => 'mizzey-hub__greeting'],
             element('h1', ['class' => 'mizzey-hub__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html($greeting))
@@ -227,7 +225,7 @@ function orders_tile(array $orders, int $count): string
     foreach ($orders as $order) {
         $body .= element('a', ['class' => 'mizzey-hub__recent', 'href' => esc_url($order->get_view_order_url())],
             element('span', ['class' => 'mizzey-hub__recent-text'], element('span', [], order_number($order))
-                . element('span', ['class' => 'mizzey-hub__eyebrow'], order_meta($order))) . status_label($order));
+                . element('span', ['class' => 'mizzey-hub__note'], order_meta($order))) . status_label($order));
     }
     if ($count > 0) {
         $body .= element('a', ['class' => 'mizzey-hub__link', 'href' => esc_url(wc_get_account_endpoint_url('orders'))], esc_html__('All orders', 'mizzey-site'));
@@ -250,7 +248,7 @@ function address_tile(int $customerId): string
         : address_summary($default);
     if ([] !== $book) {
         /* translators: %d: number of saved addresses. */
-        $body .= element('span', ['class' => 'mizzey-hub__eyebrow'], esc_html(sprintf(_n('%d saved address', '%d saved addresses', count($book), 'mizzey-site'), count($book))));
+        $body .= element('span', ['class' => 'mizzey-hub__note'], esc_html(sprintf(_n('%d saved address', '%d saved addresses', count($book), 'mizzey-site'), count($book))));
     }
     return element('section', ['class' => 'mizzey-hub__tile'], tile_heading('edit-address', __('Default address', 'mizzey-site')) . $body);
 }

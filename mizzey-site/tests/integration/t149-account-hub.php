@@ -116,6 +116,10 @@ run(
                         && ! preg_match('/returns|refunds|downloads/i', $nav), "$locale: $endpoint marks exactly its section and has no returns/downloads entry");
                     $check(str_contains($nav, esc_url(wc_get_page_permalink('myaccount'))), "$locale: $endpoint has a normal link back to the hub");
                 }
+                $check(str_contains($nav, 'ar' === $locale ? 'نظرة عامة' : 'Overview')
+                    && ! str_contains($nav, 'mizzey-account-nav__title') && ! str_contains($nav, 'mizzey-account-nav__sign-out'),
+                    "$locale: account links use Overview and omit unreachable heading/sign-out");
+                $check(str_contains($html, 'mizzey-icon--sign-out'), "$locale: hub Sign out has its leading glyph");
                 $latest = t149_reach($latest, ['out-for-delivery', 'completed']);
                 $delivered = hub();
                 $check(! str_contains($delivered, 'mizzey-hub__track')
@@ -134,6 +138,21 @@ run(
                 foreach (['en_US' => ['Nothing saved yet.', 'No orders yet.', 'No address yet.'],
                     'ar' => ['لم تحفظ شيئًا بعد.', 'لا توجد طلبات بعد.', 'لا يوجد عنوان بعد.']][$locale] as $word) {
                     $check(str_contains($empty, $word), "$locale: empty route includes $word");
+                }
+                foreach ([
+                    ['', '', 'Hello', 'مرحبًا'],
+                    ['', 'Mariam', 'Hello, Mariam', 'مرحبًا، Mariam'],
+                    ['Laila', 'Mariam', 'Hello, Laila', 'مرحبًا، Laila'],
+                ] as [$first, $billing, $english, $arabic]) {
+                    wp_update_user(['ID' => $customers['new'], 'first_name' => $first, 'display_name' => 'email-derived@example.invalid']);
+                    update_user_meta($customers['new'], 'billing_first_name', $billing);
+                    clean_user_cache($customers['new']);
+                    wp_set_current_user(0);
+                    wp_set_current_user($customers['new']);
+                    preg_match('/<h1\\b[^>]*>(.*?)<\\/h1>/s', hub(), $heading);
+                    $actual = html_entity_decode(wp_strip_all_tags($heading[1] ?? ''), ENT_QUOTES, 'UTF-8');
+                    $check($actual === ('ar' === $locale ? $arabic : $english) && ! str_contains($actual, '@'),
+                        "$locale: greeting uses account first name, then billing first name, then Hello without an email-derived name");
                 }
             } finally {
                 remove_filter('wpml_current_language', $language, 999);

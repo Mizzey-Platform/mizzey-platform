@@ -5621,5 +5621,9 @@ msgid "F Y"
 msgstr "F Y"
 
 #: mizzey-theme/inc/account-hub.php
-msgid "Your account"
-msgstr "حسابك"
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Hello"
+msgstr "مرحبًا"

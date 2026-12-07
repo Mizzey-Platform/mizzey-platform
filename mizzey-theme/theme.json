@@ -548,9 +548,34 @@
 					"size": "var(--mizzey-type-account-total-font-size)"
 				},
 				{
-					"slug": "type-account-nav-title",
-					"name": "Account Nav Title",
-					"size": "var(--mizzey-type-account-nav-title-font-size)"
+					"slug": "type-account-note",
+					"name": "Account Note",
+					"size": "var(--mizzey-type-account-note-font-size)"
+				},
+				{
+					"slug": "type-account-language-label",
+					"name": "Account Language Label",
+					"size": "var(--mizzey-type-account-language-label-font-size)"
+				},
+				{
+					"slug": "type-account-member-since",
+					"name": "Account Member Since",
+					"size": "var(--mizzey-type-account-member-since-font-size)"
+				},
+				{
+					"slug": "type-account-member-label-desktop",
+					"name": "Account Member Label Desktop",
+					"size": "var(--mizzey-type-account-member-label-desktop-font-size)"
+				},
+				{
+					"slug": "type-account-inner-heading-phone",
+					"name": "Account Inner Heading Phone",
+					"size": "var(--mizzey-type-account-inner-heading-phone-font-size)"
+				},
+				{
+					"slug": "type-account-inner-heading",
+					"name": "Account Inner Heading",
+					"size": "var(--mizzey-type-account-inner-heading-font-size)"
 				}
 			]
 		},
@@ -606,6 +631,11 @@
 					"slug": "space-section",
 					"name": "section",
 					"size": "clamp(2.5rem, 1.7571rem + 3.0476vw, 4.5rem)"
+				},
+				{
+					"slug": "space-account-head",
+					"name": "account-head",
+					"size": "1.25rem"
 				}
 			]
 		},

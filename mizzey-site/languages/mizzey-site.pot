@@ -5261,5 +5261,9 @@ msgid ", "
 msgstr ""
 
 #: mizzey-theme/inc/account-hub.php
-msgid "Your account"
+msgid "Overview"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Hello"
 msgstr ""

@@ -47,6 +47,8 @@ function shapes(): array
         'status-refunded' => '<g class="mizzey-status-icon__drawing"><circle cx="14" cy="8.5" r="5.5"></circle><path d="M14 6.3v4.4"></path><path d="M20.5 19.5h-16"></path><path d="M7.3 16.7l-2.8 2.8 2.8 2.8"></path></g>',
         'status-partly-refunded' => '<g class="mizzey-status-icon__drawing"><path d="M14 3a5.5 5.5 0 0 0 0 11z"></path><path d="M14 3a5.5 5.5 0 0 1 0 11" stroke-dasharray="1.2 3.2"></path><path d="M20.5 19.5h-16"></path><path d="M7.3 16.7l-2.8 2.8 2.8 2.8"></path></g>',
         'status-returned' => '<g class="mizzey-status-icon__drawing"><g transform="translate(1.5 9) scale(0.62)"><path d="M5 7.6l7-2.8 7 2.8v7.4l-7 2.8-7-2.8z"></path><path d="M5 7.6l7 2.8 7-2.8"></path><path d="M12 10.4v7.4"></path></g><path d="M5 6.5h10.5a4.5 4.5 0 0 1 0 9H14"></path><path d="M8 3.5l-3 3 3 3"></path><path d="M19.5 17.5l2.2 2.7-2.2 2.7-2.2-2.7z"></path></g>',
+        'sign-out'     => '<path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10"/>'
+            . '<path d="M14.5 8l4 4-4 4M18.5 12H9.5"/>',
         'search'       => '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
         'cart'         => '<path d="M3 4h2.2l2.3 10.2a1.5 1.5 0 0 0 1.46 1.17h7.9a1.5 1.5 0 0 0 1.45-1.12L20 8H6.1"/>'
             . '<circle cx="9.5" cy="19.5" r="1.25"/><circle cx="17" cy="19.5" r="1.25"/>',
