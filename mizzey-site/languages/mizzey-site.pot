@@ -5295,6 +5295,7 @@ msgid "Showing %1$s of %2$s order"
 msgid_plural "Showing %1$s of %2$s orders"
 msgstr[0] ""
 msgstr[1] ""
+
 #: ../mizzey-theme/inc/account-order.php
 msgctxt "account order section"
 msgid "Invoice"

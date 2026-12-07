@@ -25,6 +25,7 @@ use function MizzeySite\Theme\AccountHub\order_number;
 use function MizzeySite\Theme\AccountHub\thumbnail;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
+use function MizzeySite\Theme\Header\classes;
 use function MizzeySite\Theme\Icons\icon;
 use function MizzeySite\Theme\OrderStatus\status_label;
 use function MizzeySite\Theme\OrderStatus\status_timeline;
@@ -39,7 +40,7 @@ function page(\WC_Order $order): string
     }
     // The phone draws All orders above the section links and desktop draws it after the breadcrumbs; one copy per width
     // keeps the keyboard order equal to the drawn order (the other is display: none, so out of the tab order).
-    $back = static fn (string $width): string => element('a', ['class' => 'mizzey-order__back mizzey-order__back--' . $width,
+    $back = static fn (string $width): string => element('a', ['class' => classes('mizzey-order__back', 'mizzey-order__back--' . $width),
         'href' => esc_url(wc_get_account_endpoint_url('orders'))], icon('back', ['size' => 20]) . esc_html__('All orders', 'mizzey-site'));
     return $back('phone') . navigation() . breadcrumbs($order) . $back('desktop') . head($order)
         . element('div', ['class' => 'mizzey-order'], element('div', ['class' => 'mizzey-order__main'],

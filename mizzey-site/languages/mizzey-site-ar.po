@@ -5655,6 +5655,7 @@ msgstr[2] "عرض %1$s من %2$s طلب"
 msgstr[3] "عرض %1$s من %2$s طلبات"
 msgstr[4] "عرض %1$s من %2$s طلبًا"
 msgstr[5] "عرض %1$s من %2$s طلب"
+
 #: ../mizzey-theme/inc/account-order.php
 msgctxt "account order section"
 msgid "Invoice"
