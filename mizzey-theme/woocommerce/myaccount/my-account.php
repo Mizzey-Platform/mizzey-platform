@@ -8,6 +8,14 @@
  */
 
 defined('ABSPATH') || exit;
+
+// The order owns its head and section links; a refused order shows only the existing access screen.
+if ('view-order' === WC()->query->get_current_endpoint()) {
+    echo '<main class="mizzey-account mizzey-account--order">';
+    do_action('woocommerce_account_content');
+    echo '</main>';
+    return;
+}
 ?>
 <main class="mizzey-account">
     <?php
