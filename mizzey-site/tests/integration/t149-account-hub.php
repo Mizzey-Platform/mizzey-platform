@@ -107,6 +107,19 @@ run(
                     'ar' => ['مرحبًا، Nour', 'أحدث طلب', 'العنوان الافتراضي', 'الملف الشخصي وكلمة المرور', 'اللغة', 'كل الطلبات', 'المفضلة']][$locale] as $word) {
                     $check(str_contains($html, $word), "$locale: hub includes $word");
                 }
+                // Owner's ruling, 7 Dec 2026: the Overview carries the same section links as every inner page, under its
+                // own member head (no second member card), with Overview marked current.
+                preg_match('/<nav class="mizzey-account-nav__links"[^>]*>.*?<\/nav>/s', $html, $strip);
+                $strip = $strip[0] ?? '';
+                $check('' !== $strip && 1 === substr_count($strip, 'aria-current="page"')
+                    && 1 === preg_match('/<a\s[^>]*href="' . preg_quote(esc_url(wc_get_account_endpoint_url('dashboard')), '/') . '"[^>]*aria-current="page"/', $strip),
+                    "$locale: the Overview carries the section links with Overview current");
+                foreach (['orders', 'edit-address', 'wishlist', 'edit-account'] as $endpoint) {
+                    $check(str_contains($strip, 'href="' . esc_url(wc_get_account_endpoint_url($endpoint)) . '"'), "$locale: the Overview links to $endpoint");
+                }
+                $check(strpos($html, 'mizzey-hub__head') < strpos($html, 'mizzey-account-nav__links')
+                    && strpos($html, 'mizzey-account-nav__links') < strpos($html, 'mizzey-hub__grid') && ! str_contains($html, 'mizzey-account-nav"'),
+                    "$locale: the links sit under the member head, before the tiles, with no second member card");
                 foreach (['dashboard', 'orders', 'view-order', 'edit-address', 'edit-account'] as $endpoint) {
                     $GLOBALS['wp']->query_vars = 'dashboard' === $endpoint ? [] : [$endpoint => 'view-order' === $endpoint ? $latest->get_id() : ''];
                     $nav = navigation();

@@ -64,14 +64,18 @@ function navigation(): string
     if (! is_user_logged_in()) {
         return '';
     }
-    $current = current_section();
+    return element('div', ['class' => 'mizzey-account-nav'], member_card(wp_get_current_user()) . section_links(current_section()));
+}
+
+/** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it. */
+function section_links(string $current): string
+{
     $links = '';
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
     }
-    return element('div', ['class' => 'mizzey-account-nav'], member_card(wp_get_current_user())
-        . element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links)));
+    return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
 
 /** The drawn inner-page head: breadcrumbs on desktop; its title follows the member rail on a phone. */
@@ -102,7 +106,8 @@ function hub(): string
         . orders_tile(array_slice($orders, 1), (int) $recent->total) . address_tile($customer->ID) . profile_tile()
         . element('div', ['class' => 'mizzey-hub__sign-out'], button(['label' => __('Sign out', 'mizzey-site'),
             'url' => wc_get_account_endpoint_url('customer-logout'), 'variant' => 'secondary', 'leading_icon' => 'sign-out']));
-    return element('div', ['class' => 'mizzey-hub'], page_head($customer, $orders[0] ?? null)
+    // The hub's own member head stands in for the inner pages' member card; the section links follow it.
+    return element('div', ['class' => 'mizzey-hub'], page_head($customer, $orders[0] ?? null) . section_links('dashboard')
         . element('div', ['class' => 'mizzey-hub__grid'], $tiles));
 }
 
