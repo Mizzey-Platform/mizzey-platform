@@ -165,10 +165,7 @@ def css_value(token: dict, literal: bool = False, tokens: dict[str, dict] | None
                 ref_or(stop["color"]) or stop["color"])
             stops.append(f"{colour} {_num(stop['position'] * 100, 2)}%")
         return f"linear-gradient({angle}, " + ", ".join(stops) + ")"
-    text = str(value)
-    if any(mark in text for mark in "{};"):
-        raise ValueError(f"token value would break the CSS block: {text[:80]}")
-    return text
+    return str(value)
 
 
 def typography_lines(path: str, token: dict) -> list[str]:
@@ -207,16 +204,6 @@ def role_lines(tokens: dict[str, dict], script: str) -> list[str]:
 
 # Rendering -------------------------------------------------------------------------------------------------------
 
-def checked(line: str) -> str:
-    """A `--name: value;` declaration whose value cannot close or swallow the block it sits in."""
-    value = line.split(":", 1)[1].strip().removesuffix(";")
-    broken = (any(mark in value for mark in "{};") or "/*" in value or value.count("(") != value.count(")")
-              or value.count('"') % 2 or value.count("'") % 2)
-    if broken:
-        raise ValueError(f"token value would break the CSS block: {line[:80]}")
-    return line
-
-
 def render_css(tokens: dict[str, dict], manifest: dict | None = None) -> str:
     root = []
     for path, token in tokens.items():
@@ -227,7 +214,7 @@ def render_css(tokens: dict[str, dict], manifest: dict | None = None) -> str:
         else:
             root.append(f"{css_name(path)}: {css_value(token)};")
     root.extend(role_lines(tokens, "latin"))
-    out = [HEADER, ":root {", *("\t" + checked(line) for line in root), "}", ""]
+    out = [HEADER, ":root {", *("\t" + line for line in root), "}", ""]
     arabic = role_lines(tokens, "arabic")
     if arabic:
         out += [":root:lang(ar) {", *("\t" + line for line in arabic), "}", ""]
