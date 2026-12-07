@@ -154,6 +154,25 @@ page by a normal load. 2. Given a page that must load in full (Classification of
 - **SC-003**: The in-place change shows new content faster than a full load of the same page on staging (median of ten).
 - **SC-004**: No serious or critical axe-core finding after a change; focus lands as FR-004 says.
 - **SC-005**: The full suite passes; every page still answers in full for a direct request.
+- **SC-006** (the owner, 7 December 2026): the home page, a category listing and a product page score 100 in
+  Lighthouse Performance, Accessibility, Best Practices and SEO, on mobile and desktop, on staging behind its real
+  cache, and pass every agentic-browsing audit Lighthouse runs (the owner's "4 of 4, 6 of 6"); any audit that cannot
+  reach its target is named with its cause and the measured value.
+
+### Added by the owner on 7 December 2026
+
+- **FR-015 Freshness**: Nothing that changes may show stale after an in-place change, a cached page or Back: the cart
+  count and mini cart, a placed order, the signed-in state, prices and stock. The memory cache MUST obey the server's
+  `Cache-Control` (`no-store`, `private`), and MUST be emptied on sign in, sign out, any cart change and any order
+  placed; pages for signed-in customers are never cached in memory. The page cache on the server keeps its own rules
+  (the cart fragments and the session cookie bypass it as today).
+- **FR-016 Status pages**: When a page answers 404, 410 or 500 and the theme draws a page for it, that drawn page
+  MUST show in place, with the real status kept for search engines on a direct request and the address unchanged. A
+  network failure still falls back to a full load (FR-010).
+- **FR-017 Performance and SEO first**: Nothing in this layer may lower a full page load's score: the module loads as
+  a deferred module after the first paint, adds no render-blocking request, keeps the page within the byte budgets of
+  `tools/tests/test_byte_budgets.py`, and keeps every page's own title, meta, canonical and structured data in the
+  full response.
 
 ## Delivery stage
 
