@@ -129,6 +129,23 @@ page by a normal load. 2. Given a page that must load in full (Classification of
   router, already used by the header, the listing and the mini cart), or a small router of our own if slice 1 shows
   the core router cannot meet FR-001 to FR-010.
 
+- **FR-013** (the owner, 7 December 2026: "a way of working we are known for, usable in other projects"): the layer
+  MUST be a self-contained module with a documented public interface, and nothing Mizzey-specific inside it: the
+  router core, a lifecycle registry where a page script declares itself once (a name, the elements it owns,
+  `mount(root, context)` returning its own `unmount`), named events (before leave, after swap, page ready, failed),
+  and configuration passed in (the content region, the persistent parts, the full-load rules, the transition, the
+  analytics hook) from the theme. Every page script of the store is written against that interface, so a developer
+  extends one documented contract instead of guessing. The module carries a short README (how to add a page script,
+  how to opt a link out, how to listen for the events) and its own tests. It is written so it can later move into a
+  shared package unchanged.
+- **FR-014**: The store MUST feel instant, following current practice: the next page is fetched on intent (pointer
+  resting on a link about 65 ms, or touch start) and pages in view may be prefetched when idle, within a small budget
+  and never on a slow connection or with Save-Data; a page seen in the last minutes shows at once from memory and
+  refreshes quietly; the tapped link reacts on pointer down; when the answer is not back within about 100 ms a
+  loading state shows that is clearly visible (the first build may use a top bar and the pressed link; the owner
+  may change its look later); and full loads (language switch, checkout) use the browser's speculation rules where
+  supported. Requests are aborted when superseded.
+
 ## Success Criteria
 
 - **SC-001**: Following any storefront link (home, category, collection, brand, brands index, search, product, content
@@ -161,7 +178,7 @@ built on this layer and in place from the start.
 
 | # | Slice | Covers |
 |---|---|---|
-| 1 | The navigation core: the router on the storefront, the persistent parts, the transition everywhere, history and scroll, focus, the full-load list, the fallback, analytics page views. Proven on home, category, product and Back | FR-001 to FR-006, FR-009, FR-010, FR-012 |
+| 1 | The navigation core: the router on the storefront, the persistent parts, the transition everywhere, history and scroll, focus, the full-load list, the fallback, analytics page views, loading feedback and the current page in the menu; then the module structure and its public interface (FR-013) and the speed practices (FR-014). Proven on home, category, product and Back | FR-001 to FR-006, FR-009, FR-010, FR-012 to FR-014 |
 | 2 | Every Stage 2 page through it, and each of its scripts starting and stopping cleanly; prefetch | FR-005, FR-011 |
 | 3 | Actions in place: filters, sorting, pagination with the address kept; product options; wishlist | FR-007 |
 
