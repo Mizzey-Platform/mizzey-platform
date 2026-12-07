@@ -72,8 +72,11 @@ final class CustomerStatus
             $ending = 'cancelled' === $view['status'] ? 'cancelled' : StatusModel::DELIVERY_FAILED;
             $view['step'] = $reached;
             $view['route'] = [...array_slice(self::ROUTE, 0, $reached), $ending];
+        } elseif ('refund' === $view['tone'] && null === StatusModel::deliveredAt($order)) {
+            // Before delivery, a refund has no current fulfilment step. The Returned ending above stays visible.
+            $view['step'] = 0;
+            $view['route'] = [];
         } elseif ('refunded' === $view['status']) {
-            // A refund alone proves no fulfilment; a failed delivery above keeps its non-delivery ending.
             $view['step'] = self::reached($order);
             $view['route'] = array_slice(self::ROUTE, 0, $view['step']);
         }

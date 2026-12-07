@@ -5095,3 +5095,15 @@ msgstr ""
 #, php-format
 msgid "%1$s, step %2$d of %3$d"
 msgstr ""
+
+#: mizzey-theme/inc/order-status.php
+msgid ", completed"
+msgstr ""
+
+#: mizzey-theme/inc/order-status.php
+msgid ", current step"
+msgstr ""
+
+#: mizzey-theme/inc/order-status.php
+msgid ", not reached yet"
+msgstr ""

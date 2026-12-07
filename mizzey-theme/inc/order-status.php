@@ -74,6 +74,12 @@ function timeline_step(string $status, string $state, bool $last): string
         $caption .= element('span', ['class' => 'mizzey-status-timeline__separator', 'aria-hidden' => 'true'], ' · ')
             . element('span', ['class' => 'mizzey-status-timeline__note'], esc_html__('Not delivered', 'mizzey-site'));
     }
+    $suffix = match ($state) {
+        'done' => esc_html__(', completed', 'mizzey-site'),
+        'current' => esc_html__(', current step', 'mizzey-site'),
+        default => esc_html__(', not reached yet', 'mizzey-site'),
+    };
+    $caption .= element('span', ['class' => 'mizzey-visually-hidden'], $suffix);
     $mark = element('span', ['class' => 'mizzey-status-timeline__mark', 'aria-hidden' => 'true'], icon($view['icon'], ['size' => 20, 'class' => 'mizzey-status-icon ' . $view['icon']]));
     $line = $last ? '' : element('span', ['class' => 'mizzey-status-timeline__connector', 'aria-hidden' => 'true']);
     return element('li', [

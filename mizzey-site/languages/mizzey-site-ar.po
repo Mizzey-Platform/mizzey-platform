@@ -5440,3 +5440,15 @@ msgstr "لم يُسلَّم"
 #, php-format
 msgid "%1$s, step %2$d of %3$d"
 msgstr "%1$s، المرحلة %2$d من %3$d"
+
+#: mizzey-theme/inc/order-status.php
+msgid ", completed"
+msgstr "، تمّت"
+
+#: mizzey-theme/inc/order-status.php
+msgid ", current step"
+msgstr "، المرحلة الحالية"
+
+#: mizzey-theme/inc/order-status.php
+msgid ", not reached yet"
+msgstr "، لم تبدأ بعد"

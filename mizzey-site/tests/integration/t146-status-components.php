@@ -87,6 +87,32 @@ run(
                 $check(2 === substr_count($cancelled, '<li ') && ! str_contains($cancelled, 'data-status="completed"'), $locale . ': Cancelled ends after Confirmed, with no later steps');
                 $shipped = status_timeline('shipped');
                 $check(2 === substr_count($shipped, 'data-state="done"') && 1 === substr_count($shipped, 'data-state="current"') && 2 === substr_count($shipped, 'data-state="later"'), $locale . ': Shipped has two done, one current and two later steps');
+                $suffixes = 'ar' === $locale
+                    ? ['done' => '، تمّت', 'current' => '، المرحلة الحالية', 'later' => '، لم تبدأ بعد']
+                    : ['done' => ', completed', 'current' => ', current step', 'later' => ', not reached yet'];
+                foreach ([$shipped, $cancelled, $returned] as $route) {
+                    preg_match_all('/<li\b[^>]*data-state="([^"]+)"[^>]*>(.*?)<\/li>/s', $route, $steps, PREG_SET_ORDER);
+                    $check([] !== $steps, $locale . ': the route has steps to check for accessible state text');
+                    foreach ($steps as $step) {
+                        $check(str_contains($step[2], '<span class="mizzey-visually-hidden">' . esc_html($suffixes[$step[1]]) . '</span>'), $locale . ': ' . $step[1] . ' step has its state in visually hidden text');
+                    }
+                }
+                $progressLabel = 'ar' === $locale ? 'مراحل الطلب' : 'Order progress';
+                $check(str_contains($shipped, 'aria-label="' . esc_attr($progressLabel) . '"'), $locale . ': the progress list has its translated accessible name');
+                $onHold = t146_status_order('on-hold');
+                $check(str_contains(status_label($onHold), esc_html($rows['pending']['ar' === $locale ? 1 : 0])) && '' === status_timeline($onHold), $locale . ': an On hold order object reads Pending payment without a timeline');
+                $codCollected = t146_status_order('cod-collected', [...array_slice(CustomerStatus::ROUTE, 0, 4), 'cod-collected']);
+                $codTimeline = status_timeline($codCollected);
+                $check(str_contains(status_label($codCollected), esc_html($rows['completed']['ar' === $locale ? 1 : 0])) && 5 === substr_count($codTimeline, '<li ') && 5 === substr_count(status_timeline($codCollected, true), 'is-done'), $locale . ': a COD Collected order object reads Delivered with all five progress segments reached');
+                foreach ([
+                    ['processing', 'preparing', 'cancelled'],
+                    ['processing', 'shipped'],
+                ] as $history) {
+                    $preDeliveryRefund = t146_status_order('refunded', $history);
+                    $refundLabel = status_label($preDeliveryRefund);
+                    $refundTimeline = status_timeline($preDeliveryRefund);
+                    $check(str_contains($refundLabel, esc_html($rows['refunded']['ar' === $locale ? 1 : 0])) && '' === $refundTimeline && '' === status_timeline($preDeliveryRefund, true) && ! str_contains($refundTimeline, 'aria-current') && ! str_contains($refundTimeline, 'data-status="preparing"'), $locale . ': refund after ' . implode(', ', $history) . ' shows the label without a stale current step');
+                }
                 $compact = status_timeline('shipped', true);
                 $compactLabel = 'ar' === $locale ? 'تم الشحن، المرحلة 3 من 5' : 'Shipped, step 3 of 5';
                 $check(str_contains($compact, 'role="img"') && 5 === substr_count($compact, 'aria-hidden="true"') && 3 === substr_count($compact, 'is-done') && str_contains($compact, 'aria-label="' . esc_attr($compactLabel) . '"'), $locale . ': the compact form names its status and step once');
@@ -123,7 +149,7 @@ run(
         $order = t146_status_order('refunded');
         $check('' === status_timeline($order), 'a refund without fulfilment history never invents delivery');
         $order->update_meta_data(StatusModel::metaKey('shipped'), 1796306400);
-        $check(! str_contains(status_timeline($order), 'data-status="completed"'), 'a refund before delivery does not draw Delivered');
+        $check('' === status_timeline($order) && '' === status_timeline($order, true), 'a refund before delivery draws no timeline or compact step text');
         $order->update_meta_data(StatusModel::metaKey('cod-collected'), 1796392800);
         $check(str_contains(status_timeline($order), 'data-status="completed"'), 'a refunded delivered COD order keeps its established delivery route');
         $order->set_status('delivery-failed');
@@ -144,8 +170,8 @@ run(
             $s->track_order($refund->get_id());
             $fresh = wc_get_order($paid->get_id());
             $partial = CustomerStatus::view($fresh);
-            $check('processing' === $fresh->get_status() && 'status-partly-refunded' === $partial['icon'] && 1 === $partial['step'], 'the real partial refund changes the customer label and keeps the Confirmed step');
-            $check(str_contains(status_label($fresh), esc_html($partial['label'])) && str_contains(status_timeline($fresh), 'data-status="processing"'), 'both components consume the real order through the same map');
+            $check('processing' === $fresh->get_status() && 'status-partly-refunded' === $partial['icon'] && 0 === $partial['step'], 'the real partial refund changes the customer label without claiming a current fulfilment step before delivery');
+            $check(str_contains(status_label($fresh), esc_html($partial['label'])) && '' === status_timeline($fresh) && '' === status_timeline($fresh, true), 'the real partial refund before delivery renders the label only through the shared map');
         }
         return $ok;
     }
