@@ -112,13 +112,13 @@ run(
 		$check( array( 'email', 'password' ) === array_values( array_unique( array_intersect( $named, array( 'email', 'password', 'username', 'billing_phone' ) ) ) ) && false === strpos( $register, 'name="username"' ) && '' !== $consent_box && false === stripos( $consent_box, 'checked' ) && false === stripos( $consent_box, 'required' ), 'AUTH-01, AUTH-14 the registration form asks for an email and a password; the mobile number and marketing consent are optional, the consent unticked' );
 
 		// AUTH-09, AUTH-05: consent kept apart; the verification email sent at registration.
-		$quiet  = t58_register( $s, "{$tag}-quiet@example.invalid", 'Pw-' . wp_generate_password( 18, false ) );
-		$keen   = t58_register( $s, "{$tag}-keen@example.invalid", 'Pw-' . wp_generate_password( 18, false ), array( MarketingConsent::FIELD => 'yes' ) );
+		$quiet  = t58_register( $s, "{$tag}-quiet@example.invalid", 'Pw1-' . wp_generate_password( 18, false ) );
+		$keen   = t58_register( $s, "{$tag}-keen@example.invalid", 'Pw1-' . wp_generate_password( 18, false ), array( MarketingConsent::FIELD => 'yes' ) );
 		$q_meta = get_user_meta( $quiet, MarketingConsent::META, true );
 		$k_meta = get_user_meta( $keen, MarketingConsent::META, true );
 		$check( $quiet && $keen && ! MarketingConsent::given( $quiet ) && is_array( $q_meta ) && MarketingConsent::given( $keen ) && 'registration' === ( $k_meta['source'] ?? '' ) && abs( (int) ( $k_meta['at'] ?? 0 ) - time() ) < 60, 'AUTH-09 registering records no consent unless the box is ticked; ticked, the consent is kept with when and where it was given' );
 		$_POST    = array();
-		$unasked  = wc_create_new_customer( "{$tag}-unasked@example.invalid", '', 'Pw-' . wp_generate_password( 18, false ) );
+		$unasked  = wc_create_new_customer( "{$tag}-unasked@example.invalid", '', 'Pw1-' . wp_generate_password( 18, false ) );
 		if ( ! is_wp_error( $unasked ) ) {
 			$s->track_user( (int) $unasked );
 			$own_welcome = (int) get_user_meta( (int) $unasked, WelcomeDiscount::USER_META, true );
@@ -147,7 +147,7 @@ run(
 			PendingRegistration::forget( $guest_email );
 			EmailCode::forgetAddress( $guest_email );
 		} );
-		$held    = PendingRegistration::hold( array( 'email' => $guest_email, 'password' => 'Pw-' . wp_generate_password( 18, false ) ) );
+		$held    = PendingRegistration::hold( array( 'email' => $guest_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ) ) );
 		$before  = (int) wc_get_order( $guest_order->get_id() )->get_customer_id();
 		$outcome = PendingRegistration::confirm( $guest_email, (string) $held, $codes[ $guest_email ] ?? '' );
 		$joiner  = $outcome->userId;
@@ -164,7 +164,7 @@ run(
 		$check( is_string( $held ) && 0 === $before && CodeOutcome::CONFIRMED === $outcome->status && VerificationOnRegistration::verified( $joiner ) && $joiner > 0 && $joiner === $after, "AUTH-05, AUTH-08 the guest's earlier order stays unlinked until the emailed code confirms the address, then is linked to the account it creates ({$before} then {$after})" );
 
 		// AUTH-02: a mobile number at registration, one per account, and for signing in.
-		$password = 'Pw-' . wp_generate_password( 18, false );
+		$password = 'Pw1-' . wp_generate_password( 18, false );
 		$mobile   = t58_register( $s, "{$tag}-m@example.invalid", $password, array( PhoneSignIn::FIELD => '+20 101 234 5678' ) );
 		$errors   = apply_filters( 'woocommerce_registration_errors', new \WP_Error(), '', "{$tag}-x@example.invalid" );
 		$_POST    = array( PhoneSignIn::FIELD => '01012345678' );
@@ -259,7 +259,7 @@ run(
 		$user = get_userdata( $quiet );
 		$key  = get_password_reset_key( $user );
 		$good = check_password_reset_key( $key, $user->user_login );
-		reset_password( $user, 'Pw-' . wp_generate_password( 18, false ) );
+		reset_password( $user, 'Pw1-' . wp_generate_password( 18, false ) );
 		$used = check_password_reset_key( $key, get_userdata( $quiet )->user_login );
 		$short = static fn () => 1;
 		add_filter( 'password_reset_expiration', $short );
@@ -277,7 +277,7 @@ run(
 		$template->update_meta_data( WelcomeDiscount::DAYS, '14' );
 		$template->save();
 		$s->on_finish( static function () use ( $template ) { wp_delete_post( $template->get_id(), true ); } );
-		$welcomed = t58_register( $s, "{$tag}-w@example.invalid", 'Pw-' . wp_generate_password( 18, false ) );
+		$welcomed = t58_register( $s, "{$tag}-w@example.invalid", 'Pw1-' . wp_generate_password( 18, false ) );
 		$check( 0 < (int) get_user_meta( $welcomed, WelcomeDiscount::USER_META, true ), 'AUTH-06 registering applies the welcome discount the template configures (#290)' );
 
 		// AUTH-07, AUTH-11: a guest order, then the order-received offer with a password only, carrying the details.
@@ -289,7 +289,7 @@ run(
 		$order->set_status( 'processing' );
 		$order->save();
 		$s->track_order( $order->get_id() );
-		two_factor_http( 'POST', $order->get_checkout_order_received_url(), array( 'create-account' => '1', 'email' => $offer_email, 'password' => 'Pw-' . wp_generate_password( 18, false ), '_wpnonce' => wp_create_nonce( 'wc_create_account' ), 'mizzey_signup_token' => SignupCheck::issue( 'order-received', time() - 10 ), 'mizzey_signup_extra' => '' ) );
+		two_factor_http( 'POST', $order->get_checkout_order_received_url(), array( 'create-account' => '1', 'email' => $offer_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), '_wpnonce' => wp_create_nonce( 'wc_create_account' ), 'mizzey_signup_token' => SignupCheck::issue( 'order-received', time() - 10 ), 'mizzey_signup_extra' => '' ) );
 		wp_cache_flush();
 		$made = get_user_by( 'email', $offer_email );
 		if ( $made ) {
@@ -337,7 +337,7 @@ run(
 		$mails = array();
 		SignInLink::request( "{$tag}-keen@example.invalid" );
 		$bound = preg_match( '/mizzey_sign_in=([A-Za-z0-9]+)/', (string) ( $mails[0]['message'] ?? '' ), $bt ) ? $bt[1] : '';
-		wp_set_password( 'Pw-' . wp_generate_password( 18, false ), $keen );
+		wp_set_password( 'Pw1-' . wp_generate_password( 18, false ), $keen );
 		clean_user_cache( $keen );
 		$check( '' !== $bound && ! SignInLink::redeem( $keen, $bound ), 'AUTH-12 a link sent before the password changed signs in to nothing' );
 		$mails = array();

@@ -60,9 +60,21 @@ function totp(base32) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Waits for a page load or, where the card answers in place (specs/068, the owner's rule of 7 December 2026), for the
+ * answer to land: whichever comes first.
+ */
+function loadOrAnswer(page) {
+	const answered = page
+		.waitForResponse((response) => '1' === response.request().headers()['x-mizzey-in-place'] && response.status() < 300, { timeout: 45000 })
+		.then(() => page.waitForTimeout(1500))
+		.then(() => page.waitForLoadState('domcontentloaded'));
+	return Promise.race([page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 45000 }), answered]).catch(() => {});
+}
+
 /** Click something that submits or navigates, and wait for the next page to load. */
 async function clickAndLoad(page, locator) {
-	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {}), locator.click()]);
+	await Promise.all([loadOrAnswer(page), locator.click()]);
 }
 
 async function registerOnAccountPage(browser, plan, lang) {
@@ -79,11 +91,24 @@ async function registerOnAccountPage(browser, plan, lang) {
 		await page.fill('form.register input[name="password"]', plan.password);
 	}
 	// The Create an account tab asks for the terms box (specs/068 slice 3); the server refuses a registration without it.
-	await page.check('form.register input[name="mizzey_terms"]');
+	// Since the sign-in rulings of 7 Dec 2026 the box is ticked by I agree in the terms and the privacy policy, each
+	// read to its end, in turn.
+	await page.click('form.register a[data-mizzey-policy]');
+	for (let i = 0; i < 2; i += 1) {
+		const dialog = page.locator('dialog[id^="mizzey-policy-"][open]');
+		await dialog.waitFor({ state: 'visible', timeout: 10000 });
+		const id = await dialog.getAttribute('id');
+		await dialog.locator('[data-mizzey-policy-text]').evaluate((text) => {
+			text.scrollTop = text.scrollHeight;
+		});
+		await page.waitForFunction((sel) => !document.querySelector(sel).disabled, '#' + id + ' [data-mizzey-policy-agree]', { timeout: 10000 });
+		await dialog.locator('[data-mizzey-policy-agree]').click();
+		await page.waitForFunction((sel) => !document.querySelector(sel).open, '#' + id, { timeout: 10000 });
+	}
 	await wait(4000);
 	// Keyboard submission, with Enter in the password field. A pointer click on the button submitted nothing in the
 	// observed headless run; this case does not establish that pointer submission works.
-	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {}), page.press('form.register input[name="password"]', 'Enter')]);
+	await Promise.all([loadOrAnswer(page), page.press('form.register input[name="password"]', 'Enter')]);
 	row.landed = page.url();
 	row.notice = (await page.locator('.woocommerce-error, .woocommerce-notices-wrapper').allInnerTexts()).join(' ').trim().slice(0, 300);
 	await page.context().close();

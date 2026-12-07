@@ -41,6 +41,8 @@ final class PendingRegistration
     public const PURPOSE = 'registration';
     public const SWEEP = 'mizzey_pending_registration_sweep';
     private const KEEP = DAY_IN_SECONDS;
+    /** How long a hold with no code is kept: one a limit held the code back from, never sent a code. */
+    private const BARE = HOUR_IN_SECONDS;
 
     public static function register(): void
     {
@@ -58,8 +60,8 @@ final class PendingRegistration
     /**
      * Holds a registration and sends its code. `$fields`: email, password (plain, hashed here), first_name, last_name,
      * phone, consent (bool), language, return. `$token`: the one this browser was given for the address, if any.
-     * Refuses, with WooCommerce's own error codes, an invalid address, one that has an account, an empty password and
-     * a malformed mobile number; otherwise answers the browser's token, whether the code was sent, kept or limited.
+     * Refuses, with WooCommerce's own error codes, an invalid address, one that has an account, an empty password, a
+     * malformed mobile number and one another account holds; `terms` is the consent record kept for the account; otherwise answers the browser's token, whether the code was sent, kept or limited.
      *
      * @param array<string,mixed> $fields
      */
@@ -81,6 +83,11 @@ final class PendingRegistration
         if ($phone === null) {
             return new WP_Error('mizzey_phone_invalid');
         }
+        // One account per mobile number (the owner's ruling of 7 December 2026): refused as the address in use is,
+        // under the same limits, and the answer names no account.
+        if ($phone !== '' && PhoneSignIn::holder($phone) !== null) {
+            return new WP_Error('mizzey_phone_in_use');
+        }
         $hold = [
             'email'      => $email,
             'password'   => wp_hash_password($password),
@@ -88,6 +95,7 @@ final class PendingRegistration
             'last_name'  => sanitize_text_field((string) ($fields['last_name'] ?? '')),
             'phone'      => $phone,
             'consent'    => ! empty($fields['consent']),
+            'terms'      => is_array($fields['terms'] ?? null) ? array_map('strval', (array) $fields['terms']) : [],
             'language'   => LanguagePreference::valid($fields['language'] ?? null) ?? LanguagePreference::current(),
             'return'     => wp_validate_redirect((string) ($fields['return'] ?? ''), ''),
         ];
@@ -119,9 +127,10 @@ final class PendingRegistration
                 return $fresh;
             }
             if (! EmailCode::permits($email, is_array($last) && is_array($last['code'] ?? null) ? $last['code'] : null)) {
-                if (EmailCode::lockedFor($email) === 0 && EmailCode::waiting($email)) {
+                if (EmailCode::lockedFor($email) === 0) {
                     // A code went to the address inside the wait (the customer chose "Use a different email" and came
-                    // back): the hold is kept with no code, and a resend once the wait ends sends one.
+                    // back), or the address or network limit held the first code back: the hold is kept with no code,
+                    // and a resend once the wait or the limit ends sends one. The answer is the same either way.
                     $hold['token']   = hash('sha256', $fresh);
                     $hold['code']    = null;
                     $hold['created'] = EmailCode::now();
@@ -219,18 +228,22 @@ final class PendingRegistration
         return $outcome ?? new CodeOutcome(CodeOutcome::INVALID);
     }
 
-    /** Removes holds older than 24 hours. Hourly. */
+    /**
+     * Removes holds older than 24 hours, and a hold with no code (a limit held its code back) older than an hour.
+     * Hourly.
+     */
     public static function sweep(): void
     {
         global $wpdb;
-        $cutoff = EmailCode::now() - self::KEEP;
+        $now    = EmailCode::now();
         $rows   = $wpdb->get_results($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 500",
             $wpdb->esc_like(self::PREFIX) . '%'
         ));
         foreach ((array) $rows as $row) {
             $hold = json_decode((string) $row->option_value, true);
-            if (! is_array($hold) || (int) ($hold['created'] ?? 0) <= $cutoff) {
+            $keep = is_array($hold) && is_array($hold['code'] ?? null) ? self::KEEP : self::BARE;
+            if (! is_array($hold) || (int) ($hold['created'] ?? 0) <= $now - $keep) {
                 $wpdb->delete($wpdb->options, ['option_name' => $row->option_name, 'option_value' => $row->option_value]); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             }
         }
@@ -286,6 +299,9 @@ final class PendingRegistration
             MarketingConsent::record($id, (bool) $hold['consent'], 'registration');
         }
         update_user_meta($id, LanguagePreference::META, (string) $hold['language']);
+        if (is_array($hold['terms'] ?? null) && [] !== $hold['terms']) {
+            update_user_meta($id, RegistrationForm::CONSENT_META, $hold['terms']);
+        }
         VerificationOnRegistration::markVerified($id);
         $user = get_userdata($id);
         if ($user instanceof \WP_User) {

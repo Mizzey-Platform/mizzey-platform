@@ -18,9 +18,11 @@ defined('ABSPATH') || exit;
  * Egyptian mobile form (`01` and nine digits; `+20` and `0020` prefixes and Arabic digits accepted, CustomerKey). One
  * number signs in to one account: the first account to hold it claims it, in one insert that a second account cannot
  * also win, whatever wrote the billing phone (registration, the account's address form, the admin, the REST API). An
- * account whose number another account already holds keeps the number for delivery and cannot sign in with it;
- * registration does not say so, so the
- * form cannot be used to learn whether a number belongs to a customer. Numbers saved before this existed are claimed
+ * account whose number another account already holds keeps the number for delivery and cannot sign in with it. The
+ * account page's Create an account form refuses such a number before the code is sent (PendingRegistration::hold(),
+ * the owner's ruling of 7 December 2026: one account per number), in the same words and under the same limits as an
+ * address in use, and naming no account; elsewhere (the checkout) a number is not refused, so the checkout cannot be
+ * used to learn whether a number belongs to a customer. Numbers saved before this existed are claimed
  * once (`backfill()`), each by the one account holding it; a number several accounts hold is claimed by none.
  *
  * A number no account holds costs the same password work at sign-in as one that does, so the time taken does not say
@@ -103,11 +105,14 @@ final class PhoneSignIn
 
     public static function field(): void
     {
+        // The number typed before Use a different email on the code step (specs/068 FR-006), given back once.
+        $kept = (string) (CodeStep::kept()['phone'] ?? '');
         printf(
-            '<p class="woocommerce-form-row form-row"><label for="reg_billing_phone">%s <span class="optional">%s</span></label><input type="tel" class="woocommerce-Input input-text" name="%s" id="reg_billing_phone" autocomplete="tel" dir="ltr" /></p>',
+            '<p class="woocommerce-form-row form-row"><label for="reg_billing_phone">%s <span class="optional">%s</span></label><input type="tel" class="woocommerce-Input input-text" name="%s" id="reg_billing_phone" autocomplete="tel" dir="ltr"%s /></p>',
             esc_html__('Phone number', 'mizzey-site'),
             esc_html__('Optional', 'mizzey-site'),
-            esc_attr(self::FIELD)
+            esc_attr(self::FIELD),
+            '' !== $kept ? ' value="' . esc_attr($kept) . '"' : ''
         );
     }
 
@@ -163,8 +168,9 @@ final class PhoneSignIn
         if ($given === '' || ! $errors instanceof \WP_Error) {
             return $errors;
         }
-        // A number another account holds is not refused here, which would say it belongs to a customer: the new
-        // account keeps it for delivery and does not sign in with it (changed()).
+        // A number another account holds is not refused here, where the checkout shares the hook: the account page's
+        // form refuses it when it holds the registration (PendingRegistration::hold()); elsewhere the new account keeps
+        // it for delivery and does not sign in with it (changed()).
         if (self::normalise($given) === null) {
             $errors->add('mizzey_phone_invalid', __('Please enter a mobile number such as 01012345678.', 'mizzey-site'));
         }

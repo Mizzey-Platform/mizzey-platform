@@ -5113,6 +5113,66 @@ msgstr ""
 msgid "Hello, %s"
 msgstr ""
 
+#. translators: %s: the email address the code went to, partly hidden, such as n***@gmail.com.
+#: mizzey-theme/inc/account.php
+msgid "We sent a 6-digit code to %s"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "6-digit code"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Confirm"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Checking"
+msgstr ""
+
+#. translators: %s: the time left before a new code can be asked for, such as 0:42.
+#: mizzey-theme/inc/account.php
+msgid "Send a new code in %s"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Send a new code"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Use a different email"
+msgstr ""
+
+#. translators: %s: the time left before a code can be tried again, such as 14:32.
+#: mizzey-theme/inc/account.php
+msgid "Too many wrong codes. You can try again in %s."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "We sent a new code. The earlier code no longer works."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "Enter the 6-digit code from the email."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "This code has expired. A code works for 10 minutes."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "Your account could not be created. Please try again."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Your account is ready"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "You are signed in. Welcome to Mizzey."
+msgstr ""
+
+#. translators: %s: the month and year the account was made, such as December 2026.
 #: mizzey-theme/inc/account.php
 msgid "Member since %s"
 msgstr ""
@@ -5479,4 +5539,81 @@ msgstr ""
 
 #: ../mizzey-theme/inc/account-tracking.php
 msgid "We couldn’t find an order with these details."
+msgstr ""
+
+#. translators: %d: how many more codes can be tried.
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "That code is not right. You have %d try left."
+msgid_plural "That code is not right. You have %d tries left."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: a date format (PHP date()), the month and year an account was made, such as December 2026.
+#: mizzey-site/src/Accounts/CodeStep.php
+msgctxt "the month and year an account was made"
+msgid "F Y"
+msgstr ""
+
+#: mizzey-site/src/Accounts/PasswordRules.php
+msgid "Choose a stronger password: at least 8 characters, with letters and numbers, and not a common password."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "At least 8 characters"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Letters and numbers"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Not a common password"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Your password needs"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Read to the end to agree."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "I agree"
+msgstr ""
+
+#. translators: %s: how many fields of the form need attention.
+#: mizzey-theme/inc/account.php
+#, php-format
+msgid "%s field needs your attention."
+msgid_plural "%s fields need your attention."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Weak"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Fair"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Strong"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "a password rule that is met"
+msgid "Done:"
+msgstr ""
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "Please enter a mobile number such as 01012345678."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "This mobile number is already used by another account."
 msgstr ""

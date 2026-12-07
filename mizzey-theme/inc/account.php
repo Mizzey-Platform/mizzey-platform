@@ -22,9 +22,11 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\Account;
 
 use MizzeySite\Accounts\AccountAccess;
+use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\LinkRequestForm;
 use MizzeySite\Accounts\PasswordResetForm;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Accounts\SignInLink;
 
@@ -70,34 +72,79 @@ function link_request(): array
         return ['state' => 'request', 'email' => ''];
     }
     $answer = LinkRequestForm::state();
-    if ('invalid' === $answer['state']) {
-        correction(LinkRequestForm::FIELD, __('Enter a valid email address, for example name@example.com.', 'mizzey-site'));
-    } elseif ('retry' === $answer['state']) {
+    // An invalid address is shown under its field only (the owner's ruling of 7 December 2026: no error summary).
+    if ('retry' === $answer['state']) {
         wc_add_notice(esc_html(LinkRequestForm::retryMessage()), 'error');
     }
     return $answer;
 }
 
-/** The drawn correction notice, "Please correct the following:" with the message linked to its field. */
-function correction(string $field, string $message): void
+/**
+ * The registration errors WooCommerce queued that belong to a field of Create an account, taken out of the notices so
+ * each shows under its field only (the owner's ruling of 7 December 2026: no error summary): field id => message. Any
+ * other error stays a notice.
+ *
+ * @return array<string, string>
+ */
+function field_errors(): array
 {
-    wc_add_notice(
-        '<p class="mizzey-auth__notice-title">' . esc_html__('Please correct the following:', 'mizzey-site') . '</p>'
-        . '<ul class="mizzey-auth__notice-list"><li><a href="#' . esc_attr($field) . '">' . esc_html($message) . '</a></li></ul>',
-        'error'
-    );
+    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the outcome of WooCommerce's handler only.
+    if (! isset($_POST['register']) || ! function_exists('wc_get_notices')) {
+        return [];
+    }
+    // WooCommerce's own words, matched: they are not ours, so they stay out of the store words list.
+    $woo_email    = __('Please provide a valid email address.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's own words, matched.
+    $woo_password = __('Please create a password for your account.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- as above.
+    $fields       = [
+        'reg_mizzey_terms'  => class_exists(RegistrationForm::class) ? [RegistrationForm::termsMessage()] : [],
+        'reg_email'         => [$woo_email],
+        'reg_password'      => array_merge(
+            [$woo_password],
+            class_exists(PasswordRules::class) ? [PasswordRules::message()] : []
+        ),
+        'reg_billing_phone' => [
+            __('Please enter a mobile number such as 01012345678.', 'mizzey-site'),
+            __('This mobile number is already used by another account.', 'mizzey-site'),
+        ],
+    ];
+    $found = [];
+    $all   = wc_get_notices();
+    $kept  = [];
+    foreach ((array) ($all['error'] ?? []) as $one) {
+        $text  = is_array($one) ? (string) ($one['notice'] ?? '') : (string) $one;
+        $plain = trim((string) preg_replace('/^\s*' . preg_quote(__('Error:', 'woocommerce'), '/') . '\s*/u', '', html_entity_decode(wp_strip_all_tags($text), ENT_QUOTES))); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's prefix, matched.
+        $field = '';
+        foreach ($fields as $id => $messages) {
+            if (in_array($plain, $messages, true)) {
+                $field = $id;
+                break;
+            }
+        }
+        if ('' === $field || isset($found[$field])) {
+            if ('' === $field) {
+                $kept[] = $one;
+            }
+            continue;
+        }
+        $found[$field] = $plain;
+    }
+    if ([] !== $found) {
+        $all['error'] = $kept;
+        wc_set_notices($all);
+    }
+    return $found;
 }
 
 /**
  * The card's frame: the wrapper, the Mizzey card beside it on wide screens, and the card's opening tag. layout_close()
  * closes it.
  */
-function layout_open(string $id = ''): string
+function layout_open(string $id = '', string $name = ''): string
 {
     $frame = attributes(['class' => 'mizzey-auth', 'id' => '' !== $id ? $id : null, 'data-mizzey-auth' => true, 'data-messages' => messages()]);
     return sprintf('<div%s>', $frame)
-        . summary_template()
-        . '<aside class="mizzey-auth__aside">' . member_card()
+        . status_template()
+        . '<aside class="mizzey-auth__aside">' . member_card($name)
         . element('p', ['class' => 'mizzey-auth__aside-title'], esc_html__('Your Mizzey card', 'mizzey-site'))
         . element('p', ['class' => 'mizzey-auth__aside-text'], esc_html__('Orders, addresses and your wishlist, in one place.', 'mizzey-site'))
         . '</aside><div class="mizzey-auth__card">';
@@ -131,16 +178,17 @@ function lost_request(): array
     $typed = trim(wp_unslash($_POST['user_login']));
     // phpcs:enable
     if ('' === $typed || ! is_email($typed)) {
+        // Shown under the field only (the owner's ruling of 7 December 2026: no error summary).
         wc_clear_notices();
-        correction('user_login', __('Enter a valid email address, for example name@example.com.', 'mizzey-site'));
         return ['state' => 'invalid', 'email' => $typed];
     }
     return ['state' => 'refused', 'email' => $typed];
 }
 
 /**
- * The drawn message for a new password WooCommerce refused, in place of its notices, or an empty string: "Choose a
- * password." when none was typed, otherwise the policy's "This password can't be used."
+ * The drawn message for a new password WooCommerce refused, shown under the field in place of its notices, or an
+ * empty string: "Choose a password." when none was typed, the password rules' message when the password does not meet
+ * them (PasswordRules), otherwise the policy's "This password can't be used."
  */
 function reset_error(): string
 {
@@ -148,11 +196,16 @@ function reset_error(): string
     if (! isset($_POST['wc_reset_password'], $_POST['reset_key']) || 0 === wc_notice_count('error')) {
         return '';
     }
-    $empty = ! isset($_POST['password_1']) || '' === $_POST['password_1'];
+    $typed = isset($_POST['password_1']) && is_string($_POST['password_1']) ? (string) wp_unslash($_POST['password_1']) : '';
     // phpcs:enable
-    $message = $empty ? __('Choose a password.', 'mizzey-site') : __('This password can’t be used. Choose another one.', 'mizzey-site');
+    if ('' === $typed) {
+        $message = __('Choose a password.', 'mizzey-site');
+    } elseif (class_exists(PasswordRules::class) && [] !== PasswordRules::failed($typed)) {
+        $message = PasswordRules::message();
+    } else {
+        $message = __('This password can’t be used. Choose another one.', 'mizzey-site');
+    }
     wc_clear_notices();
-    correction('password_1', $message);
     return $message;
 }
 
@@ -243,19 +296,27 @@ function member_name(\WP_User $member): string
     return trim(get_user_meta($member->ID, 'billing_first_name', true) . ' ' . get_user_meta($member->ID, 'billing_last_name', true));
 }
 
-/** The member card: the brand's deep gradient, "Mizzey member", the name as typed on Create an account, the ZZ. */
-function member_card(?\WP_User $member = null): string
+/**
+ * The member card: the brand's deep gradient, "Mizzey member", the name, the ZZ. A signed-in member (account pages)
+ * shows their name and "Member since"; on the sign-in card it shows the name as typed on Create an account, else
+ * "Your name" (string, including empty).
+ */
+function member_card(\WP_User|string $member = ''): string
 {
-    $name = null === $member ? __('Your name', 'mizzey-site') : member_name($member);
-    $details = element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto', 'data-mizzey-auth-card-name' => null === $member ? esc_attr__('Your name', 'mizzey-site') : null], esc_html($name));
-    if (null !== $member) {
+    if ($member instanceof \WP_User) {
         /* translators: %s: the month and year the account was created. */
         $since = sprintf(__('Member since %s', 'mizzey-site'), wp_date(_x('F Y', 'account member date', 'mizzey-site'), (int) strtotime($member->user_registered . ' UTC')));
-        $details = element('span', ['class' => 'mizzey-auth__member-details'], $details . element('span', ['class' => 'mizzey-hub__since'], esc_html($since)));
+        $details = element('span', ['class' => 'mizzey-auth__member-details'],
+            element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto'], esc_html(member_name($member)))
+            . element('span', ['class' => 'mizzey-hub__since'], esc_html($since)));
+    } else {
+        $name = trim($member);
+        $details = element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto', 'data-mizzey-auth-card-name' => esc_attr__('Your name', 'mizzey-site')],
+            '' !== $name ? esc_html($name) : esc_html__('Your name', 'mizzey-site'));
     }
     return element(
         'div',
-        ['class' => 'mizzey-auth__member', 'aria-hidden' => null === $member ? 'true' : null],
+        ['class' => 'mizzey-auth__member', 'aria-hidden' => $member instanceof \WP_User ? null : 'true'],
         element('span', ['class' => 'mizzey-auth__member-mark'], zz())
         . element('span', ['class' => 'mizzey-auth__member-label'], esc_html__('Mizzey member', 'mizzey-site'))
         . element('span', ['class' => 'mizzey-auth__member-dot'])
@@ -359,6 +420,77 @@ function password_field(array $args, bool $focus = false): string
 }
 
 /**
+ * The password rules under a new password field (the owner's ruling of 7 December 2026): the strength bar, shown by
+ * account.js as the shopper types, and the rule list the server applies (PasswordRules), each rule ticked off as it is
+ * met. Without script the list is plain text under the field.
+ */
+function strength(string $for): string
+{
+    if (! class_exists(PasswordRules::class)) {
+        return '';
+    }
+    $rules = [
+        'length' => __('At least 8 characters', 'mizzey-site'),
+        'mix'    => __('Letters and numbers', 'mizzey-site'),
+        'common' => __('Not a common password', 'mizzey-site'),
+    ];
+    $items = '';
+    foreach ($rules as $rule => $label) {
+        $items .= element(
+            'li',
+            ['class' => 'mizzey-strength__rule', 'data-rule' => $rule],
+            element('span', ['class' => 'mizzey-strength__tick', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
+            . element('span', ['class' => 'mizzey-visually-hidden', 'data-mizzey-strength-met' => true], '')
+            . element('span', [], esc_html($label))
+        );
+    }
+    return element(
+        'div',
+        [
+            'class'                => 'mizzey-strength',
+            'id'                   => $for . '-strength',
+            'data-mizzey-strength' => $for,
+            'data-common'          => (string) wp_json_encode(PasswordRules::COMMON),
+        ],
+        element(
+            'div',
+            ['class' => 'mizzey-strength__meter', 'hidden' => true, 'data-mizzey-strength-meter' => true],
+            element('span', ['class' => 'mizzey-strength__bar', 'aria-hidden' => 'true'], element('span', ['class' => 'mizzey-strength__fill']))
+            . element('span', ['class' => 'mizzey-strength__level', 'data-mizzey-strength-level' => true], '')
+        )
+        . element('ul', ['class' => 'mizzey-strength__rules', 'aria-label' => __('Your password needs', 'mizzey-site')], $items)
+    );
+}
+
+/**
+ * The terms and the privacy policy in a popup on Create an account (the owner's ruling of 7 December 2026): the page's
+ * text, and I agree, which account.js makes active once the end of the text is reached. The links that open them are
+ * plain links to the pages, so without script they open the pages and the box is a normal box. A bottom sheet on the
+ * phone and a dialog on desktop: account.js picks the kind when it opens one. An empty string with no published page.
+ */
+function policy_dialog(string $kind, int $page): string
+{
+    $post = $page > 0 ? get_post($page) : null;
+    if (! $post instanceof \WP_Post || 'publish' !== $post->post_status) {
+        return '';
+    }
+    $text = wp_kses_post(wpautop(do_blocks((string) $post->post_content)));
+    return \MizzeySite\Theme\Components\overlay([
+        'id'     => 'mizzey-policy-' . $kind,
+        'kind'   => 'sheet',
+        'title'  => get_the_title($post),
+        'close'  => true,
+        'body'   => element('div', ['class' => 'mizzey-auth__policy-text', 'tabindex' => '0', 'data-mizzey-policy-text' => true], $text),
+        'footer' => element(
+            'p',
+            ['class' => 'mizzey-auth__policy-hint', 'id' => 'mizzey-policy-' . $kind . '-hint', 'data-mizzey-policy-hint' => true],
+            esc_html__('Read to the end to agree.', 'mizzey-site')
+        )
+            . button(['label' => __('I agree', 'mizzey-site'), 'block' => true, 'disabled' => true, 'attrs' => ['data-mizzey-policy-agree' => $kind, 'aria-describedby' => 'mizzey-policy-' . $kind . '-hint']]),
+    ]);
+}
+
+/**
  * Whether this request is a registration WooCommerce refused because the email already has an account: WooCommerce's
  * own answer, after its nonce and the signup check, as RegistrationForm reads it (never the posted address).
  */
@@ -376,6 +508,33 @@ function notice(string $type, string $html): string
         element('span', ['class' => 'mizzey-auth__notice-icon', 'aria-hidden' => 'true'], icon('error' === $type ? 'alert' : ('success' === $type ? 'check' : 'info'), ['size' => 20]))
         . element('div', ['class' => 'mizzey-auth__notice-text'], $html)
     );
+}
+
+/**
+ * WooCommerce's queued notices in the card's drawn look, then cleared, so each is shown once. The refused sign-in
+ * (SignInMessages, the same for a real and an unknown account) is drawn as a title and a line.
+ */
+function queued_notices(): string
+{
+    if (! function_exists('wc_get_notices')) {
+        return '';
+    }
+    $html = '';
+    $refused = __('The email address or password is incorrect. Check them and try again, or reset your password.', 'mizzey-site');
+    foreach (['error', 'notice', 'success'] as $kind) {
+        foreach (wc_get_notices($kind) as $one) {
+            $text  = is_array($one) ? (string) ($one['notice'] ?? '') : (string) $one;
+            $body  = trim(wp_strip_all_tags($text)) === $refused
+                ? element('p', ['class' => 'mizzey-auth__notice-title'], esc_html__('The email address or password is incorrect.', 'mizzey-site'))
+                    . "
+" . element('p', [], esc_html__('Check them and try again, or reset your password.', 'mizzey-site'))
+                : wp_kses_post(wpautop($text));
+            $html .= notice('error' === $kind ? 'error' : ('success' === $kind ? 'success' : 'info'), $body);
+        }
+    }
+    wc_clear_notices();
+
+    return $html;
 }
 
 /**
@@ -403,20 +562,7 @@ function notices(string $hook = 'woocommerce_before_customer_login_form'): strin
             )
         );
     }
-    // The refused sign-in (SignInMessages, the same for a real and an unknown account) is drawn as a title and a line.
-    $refused = __('The email address or password is incorrect. Check them and try again, or reset your password.', 'mizzey-site');
-    foreach (['error', 'notice', 'success'] as $kind) {
-        foreach (wc_get_notices($kind) as $one) {
-            $text  = is_array($one) ? (string) ($one['notice'] ?? '') : (string) $one;
-            $body  = trim(wp_strip_all_tags($text)) === $refused
-                ? element('p', ['class' => 'mizzey-auth__notice-title'], esc_html__('The email address or password is incorrect.', 'mizzey-site'))
-                    . "
-" . element('p', [], esc_html__('Check them and try again, or reset your password.', 'mizzey-site'))
-                : wp_kses_post(wpautop($text));
-            $html .= notice('error' === $kind ? 'error' : ('success' === $kind ? 'success' : 'info'), $body);
-        }
-    }
-    wc_clear_notices();
+    $html .= queued_notices();
     // The sign-in link's confirmation (017) is printed here as a notice of the card, in place of 017's bare form.
     $held = class_exists(SignInLink::class) ? has_action($hook, [SignInLink::class, 'confirmation']) : false;
     if (false !== $held) {
@@ -448,7 +594,7 @@ function link_confirmation(): string
     return notice(
         'info',
         sprintf(
-            '<form class="mizzey-sign-in-link" method="post" action="%s"><p class="mizzey-auth__notice-title">%s</p><input type="hidden" name="%s" value="1" />%s%s</form>',
+            '<form class="mizzey-sign-in-link" method="post" action="%s" data-mizzey-auth-form="confirm-link"><p class="mizzey-auth__notice-title">%s</p><input type="hidden" name="%s" value="1" />%s%s</form>',
             esc_url(wc_get_page_permalink('myaccount')),
             esc_html__('Sign in with the link from your email?', 'mizzey-site'),
             esc_attr(SignInLink::CONFIRM),
@@ -459,15 +605,13 @@ function link_confirmation(): string
 }
 
 /**
- * The drawn validation summary ("Please correct the following:"), kept in a template for account.js: when a form is
- * sent with errors it lists each one as a link to its field, in the card's notices, while the first field takes the
- * focus. Without script the browser checks the required fields itself.
+ * What account.js needs to mark fields in error (the owner's ruling of 7 December 2026: no error summary, errors under
+ * each field only): the alert icon, and the one polite live region that says how many fields need attention after a
+ * failed submit, while the first field takes the focus. Without script the browser checks the required fields itself.
  */
-function summary_template(): string
+function status_template(): string
 {
-    return '<template data-mizzey-auth-summary>'
-        . notice('error', element('p', ['class' => 'mizzey-auth__notice-title'], esc_html__('Please correct the following:', 'mizzey-site')) . '<ul class="mizzey-auth__summary"></ul>')
-        . '</template>'
+    return element('p', ['class' => 'mizzey-visually-hidden', 'data-mizzey-auth-attention' => true, 'aria-live' => 'polite'], '')
         // The alert icon account.js puts inside a field it marks, the same as field() prints for a server error.
         . '<template data-mizzey-auth-status>' . element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert')) . '</template>';
 }
@@ -476,7 +620,20 @@ function summary_template(): string
 function messages(): string
 {
     return (string) wp_json_encode([
-        'summary'  => __('Please correct the following:', 'mizzey-site'),
+        // How many fields need attention, said once after a failed submit; 1 to 9, each in its own plural form.
+        'attention' => array_combine(range(1, 9), array_map(
+            /* translators: %s: how many fields of the form need attention. */
+            static fn (int $n): string => sprintf(_n('%s field needs your attention.', '%s fields need your attention.', $n, 'mizzey-site'), number_format_i18n($n)),
+            range(1, 9)
+        )),
+        'strength' => [
+            'weak'   => _x('Weak', 'password strength', 'mizzey-site'),
+            'fair'   => _x('Fair', 'password strength', 'mizzey-site'),
+            'strong' => _x('Strong', 'password strength', 'mizzey-site'),
+        ],
+        // Read before a rule of the password list once it is met.
+        'met'      => _x('Done:', 'a password rule that is met', 'mizzey-site'),
+        'weak'     => class_exists(PasswordRules::class) ? PasswordRules::message() : '',
         'email'    => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),
         'login'    => __('Enter your email address or mobile number.', 'mizzey-site'),
         'password' => __('Enter your password.', 'mizzey-site'),
@@ -524,6 +681,192 @@ function finished_card(string $state): string
             button(['label' => __('Send a new link', 'mizzey-site'), 'block' => true, 'url' => add_query_arg('mode', 'link', $sign_in)])
             . button(['label' => __('Sign in with a password', 'mizzey-site'), 'variant' => 'secondary', 'block' => true, 'url' => $sign_in])
         );
+}
+
+/**
+ * The code step of Create an account (specs/068, slice 4), or null when it is not shown: what
+ * MizzeySite\Accounts\CodeStep::state() reports for this browser.
+ *
+ * @return array<string, mixed>|null
+ */
+function code_step(): ?array
+{
+    return class_exists(CodeStep::class) ? CodeStep::state() : null;
+}
+
+/** Seconds as the boards print a time left: 0:42, 14:32. */
+function clock(int $seconds): string
+{
+    $seconds = max(0, $seconds);
+    return sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
+}
+
+/** A time left, kept left to right in Arabic; the script counts it down. */
+function clock_span(int $seconds, string $data): string
+{
+    return element('span', ['dir' => 'ltr', 'class' => 'mizzey-code__time', $data => (string) max(0, $seconds)], esc_html(clock($seconds)));
+}
+
+/**
+ * The inside of the card on the code step, as au-email-code draws it: the heading, the masked address, the notice of
+ * the state, one numeric field the script draws as six boxes, Confirm, the wait for a new code and Use a different
+ * email. Without script the field is a plain six-digit field and every action is a button of one form (post,
+ * redirect, get).
+ *
+ * @param array<string, mixed> $state
+ */
+function code_card(array $state): string
+{
+    $view   = (string) $state['view'];
+    $kind   = (string) $state['notice'];
+    $wait   = (int) $state['wait'];
+    $typed  = (string) ($state['typed'] ?? '');
+    $resting = 'default' !== $view;
+
+    $notice = '';
+    if ('locked' === $view) {
+        /* translators: %s: the time left before a code can be tried again, such as 14:32. */
+        $notice = notice('error', sprintf(esc_html__('Too many wrong codes. You can try again in %s.', 'mizzey-site'), clock_span((int) $state['locked'], 'data-mizzey-lock')));
+    } elseif ('wrong' === $kind) {
+        $notice = notice('error', esc_html(CodeStep::wrongMessage((int) $state['tries'])));
+    } elseif ('sent' === $kind) {
+        $notice = notice('success', esc_html(CodeStep::noticeMessage('sent')));
+    } elseif ('expired' === $view) {
+        $notice = notice('warning', esc_html(CodeStep::noticeMessage('expired')));
+    } elseif ('' !== $kind) {
+        $notice = notice('error', esc_html(CodeStep::noticeMessage($kind)));
+    }
+
+    $boxes = '';
+    for ($i = 0; $i < 6; $i++) {
+        $boxes .= element('span', ['class' => 'mizzey-code__box', 'aria-hidden' => 'true'], esc_html(substr($typed, $i, 1)));
+    }
+    $field = element('label', ['class' => 'mizzey-code__label', 'for' => 'mizzey-code-input'], esc_html__('6-digit code', 'mizzey-site'))
+        . element(
+            'div',
+            ['class' => 'mizzey-code__boxes', 'dir' => 'ltr'],
+            $boxes
+            . sprintf(
+                '<input%s />',
+                attributes([
+                    'type'         => 'text',
+                    'id'           => 'mizzey-code-input',
+                    'class'        => 'mizzey-code__input',
+                    'name'         => CodeStep::FIELD,
+                    'value'        => $typed,
+                    'autocomplete' => 'one-time-code',
+                    'inputmode'    => 'numeric',
+                    'required'     => ! $resting,
+                    'disabled'     => $resting,
+                    'aria-invalid' => 'wrong' === $kind ? 'true' : null,
+                    'spellcheck'   => 'false',
+                ])
+            )
+        );
+
+    $confirm = button([
+        'label'    => __('Confirm', 'mizzey-site'),
+        'block'    => true,
+        'type'     => 'submit',
+        'disabled' => $resting,
+        'attrs'    => ['name' => CodeStep::DO, 'value' => 'confirm', 'data-mizzey-code-busy' => __('Checking', 'mizzey-site')],
+    ]);
+
+    $after = '';
+    if ('locked' !== $view) {
+        $now = 'expired' === $view || $wait <= 0;
+        if (! $now) {
+            /* translators: %s: the time left before a new code can be asked for, such as 0:42. */
+            $after .= element('p', ['class' => 'mizzey-code__wait'], sprintf(esc_html__('Send a new code in %s', 'mizzey-site'), clock_span($wait, 'data-mizzey-wait')));
+        }
+        $after .= button([
+            'label'   => __('Send a new code', 'mizzey-site'),
+            'variant' => 'secondary',
+            'block'   => true,
+            'type'    => 'submit',
+            'attrs'   => ['name' => CodeStep::DO, 'value' => 'resend', 'formnovalidate' => true, 'hidden' => ! $now],
+        ]);
+    }
+    $after .= element('button', ['type' => 'submit', 'class' => 'mizzey-code__cancel', 'name' => CodeStep::DO, 'value' => 'cancel', 'formnovalidate' => true], esc_html__('Use a different email', 'mizzey-site'));
+
+    $classes = ['mizzey-code', 'mizzey-code--' . $view];
+    if ('wrong' === $kind) {
+        $classes[] = 'mizzey-code--wrong';
+    }
+
+    return '<div class="mizzey-code-step">'
+        . element('h1', ['class' => implode(' ', ['mizzey-auth__title', 'mizzey-code-step__title']), 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('Check your email', 'mizzey-site'))
+        /* translators: %s: the email address the code went to, partly hidden, such as n***@gmail.com. */
+        . element('p', ['class' => 'mizzey-code-step__lead'], sprintf(esc_html__('We sent a 6-digit code to %s', 'mizzey-site'), element('span', ['dir' => 'ltr', 'class' => 'mizzey-code__address'], esc_html((string) $state['masked']))))
+        . $notice
+        // Any other notice WooCommerce queued (a cart message, ...) is shown too, never dropped.
+        . queued_notices()
+        // The state for the script: the view, the notice, and the seconds before a new code or another try.
+        . sprintf(
+            '<form method="post"%s>',
+            attributes([
+                'class'                   => implode(' ', $classes),
+                'novalidate'              => true,
+                'data-mizzey-code'        => true,
+                'data-mizzey-code-state'  => $view,
+                'data-mizzey-code-notice' => $kind,
+                'data-mizzey-code-wait'   => (string) ('locked' === $view ? 0 : max(0, $wait)),
+                'data-mizzey-code-lock'   => (string) max(0, (int) $state['locked']),
+            ])
+        )
+        . $field
+        . $confirm
+        . element('div', ['class' => 'mizzey-code__after'], $after)
+        . wp_nonce_field(CodeStep::ACTION, CodeStep::NONCE, false, false)
+        . '</form></div>';
+}
+
+/** Whether the signed-in account page opens on the confirmed moment (specs/068 slice 4, FR-002). */
+function confirmed_template(string $template, string $name): string
+{
+    if ('myaccount/my-account.php' !== $name || ! class_exists(CodeStep::class) || null === CodeStep::confirmed()) {
+        return $template;
+    }
+    $own = get_theme_file_path('woocommerce/myaccount/code-confirmed.php');
+    return is_file($own) ? $own : $template;
+}
+add_filter('wc_get_template', __NAMESPACE__ . '\\confirmed_template', 10, 2);
+
+/**
+ * The confirmed moment, as au-email-code "confirmed" draws it: the member card with the seal pressed on it and the
+ * date, the words, and Start shopping, which leads to the page the shopper was going to.
+ *
+ * @param array{return: string, name: string, since: string} $moment
+ */
+function confirmed_card(array $moment): string
+{
+    $name = '' !== trim($moment['name']) ? $moment['name'] : __('Your name', 'mizzey-site');
+    $card = element(
+        'div',
+        ['class' => 'mizzey-confirmed__card', 'aria-hidden' => 'true'],
+        element('span', ['class' => 'mizzey-auth__member-mark'], zz())
+        . element('span', ['class' => 'mizzey-confirmed__seal'])
+        . element('span', ['class' => 'mizzey-confirmed__label'], esc_html__('Mizzey member', 'mizzey-site'))
+        . element(
+            'span',
+            ['class' => 'mizzey-confirmed__who'],
+            element('span', ['class' => 'mizzey-confirmed__name'], esc_html($name))
+            /* translators: %s: the month and year the account was made, such as December 2026. */
+            . ('' !== $moment['since'] ? element('span', ['class' => 'mizzey-confirmed__since'], esc_html(sprintf(__('Member since %s', 'mizzey-site'), $moment['since']))) : '')
+        )
+    );
+    return element(
+        'div',
+        ['class' => 'mizzey-confirmed', 'data-mizzey-confirmed' => true],
+        $card
+        . element(
+            'div',
+            ['class' => 'mizzey-confirmed__words'],
+            element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('Your account is ready', 'mizzey-site'))
+            . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('You are signed in. Welcome to Mizzey.', 'mizzey-site'))
+        )
+        . button(['label' => __('Start shopping', 'mizzey-site'), 'block' => true, 'url' => $moment['return']])
+    );
 }
 
 /**

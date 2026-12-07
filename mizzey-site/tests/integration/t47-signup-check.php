@@ -18,6 +18,8 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\SignupRoutes;
 
@@ -27,6 +29,17 @@ require_once __DIR__ . '/_sign_in.php';
 /** The status the check gives a row, from its table output. */
 function t47_row( string $out, string $key ): string {
 	return 1 === preg_match( '/^' . preg_quote( $key, '/' ) . '\t(\S+)/m', $out, $m ) ? $m[1] : '';
+}
+
+/**
+ * Whether Create an account held the registration for its email code (specs/068 FR-001), with no account made yet.
+ * The hold and its code are removed once read, so nothing is left behind.
+ */
+function t47_held( string $email ): bool {
+	$held = ! sign_in_account_exists( $email ) && null !== PendingRegistration::held( $email );
+	PendingRegistration::forget( $email );
+	EmailCode::forgetAddress( $email );
+	return $held;
 }
 
 /**
@@ -40,7 +53,7 @@ function t47_register( string $lang, string $email, array $extra, ?string $nonce
 	$form    = two_factor_http( 'GET', $account );
 	$fields  = array(
 		'email'                      => $email,
-		'password'                   => 'Pw-' . wp_generate_password( 18, false ),
+		'password'                   => 'Pw1-' . wp_generate_password( 18, false ),
 		'woocommerce-register-nonce' => $nonce ?? two_factor_field( $form['body'], 'woocommerce-register-nonce' ),
 		'_wp_http_referer'           => wp_parse_url( $account, PHP_URL_PATH ),
 		'register'                   => 'Register',
@@ -73,7 +86,7 @@ function t47_checkout_body( string $email, ?bool $create, ?array $signup ): arra
 	$body    = array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod' );
 	if ( null !== $create ) {
 		$body['create_account']    = $create;
-		$body['customer_password'] = 'Pw-' . wp_generate_password( 18, false );
+		$body['customer_password'] = 'Pw1-' . wp_generate_password( 18, false );
 	}
 	if ( null !== $signup ) {
 		$body['extensions'] = array( 'mizzey-signup' => $signup );
@@ -98,8 +111,16 @@ run(
 			$ok = $ok && $condition;
 		};
 		$emails = array();
+		// specs/068 FR-001: every held registration sends a code, and a network address may ask for ten in fifteen minutes;
+		// the scenarios share 127.0.0.1, so the count starts and ends clear.
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			EmailCode::forgetNetwork( $network );
+		}
 		$s->on_finish(
 			static function () use ( &$emails ) {
+				foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+					EmailCode::forgetNetwork( $network );
+				}
 				foreach ( $emails as $email ) {
 					sign_in_remove_account( $email );
 					foreach ( sign_in_orders_for( $email ) as $order_id ) {
@@ -150,21 +171,22 @@ run(
 		foreach ( $refusals as $label => $extra ) {
 			$email = $fresh( 'acct' );
 			$r     = t47_register( 'en', $email, $extra );
-			$check( ! sign_in_account_exists( $email ) && false !== strpos( $r['body'], $message_en ), "AC-2 [account] {$label} creates no account and shows the message" );
+			$check( ! sign_in_account_exists( $email ) && null === PendingRegistration::held( $email ) && false !== strpos( $r['body'], $message_en ), "AC-2 [account] {$label} creates no account, holds nothing and shows the message" );
 		}
 		// A token used as soon as the page issued it: fetched and posted with no pause.
 		$email   = $fresh( 'acct-fresh' );
 		$account = sign_in_account_url( 'en' );
 		$page    = two_factor_http( 'GET', $account );
-		$r       = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => sign_in_page_token( $page['body'] )['token'], 'mizzey_signup_extra' => '' ), $page['cookies'] );
-		$check( ! sign_in_account_exists( $email ) && false !== strpos( $r['body'], $message_en ), 'AC-2 [account] a token used straight away (under 3 seconds) creates no account' );
+		$r       = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => sign_in_page_token( $page['body'] )['token'], 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		$check( ! sign_in_account_exists( $email ) && null === PendingRegistration::held( $email ) && false !== strpos( $r['body'], $message_en ), 'AC-2 [account] a token used straight away (under 3 seconds) creates no account and holds nothing' );
 		$email = $fresh( 'acct-nonce' );
 		$r     = t47_register( 'en', $email, array( 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' ), 'bad-nonce' );
-		$check( ! sign_in_account_exists( $email ) && false === strpos( $r['body'], $message_en ), 'AC-2 [account] a failed native nonce is WooCommerce\'s refusal, not the signup check\'s' );
+		$check( ! sign_in_account_exists( $email ) && null === PendingRegistration::held( $email ) && false === strpos( $r['body'], $message_en ), 'AC-2 [account] a failed native nonce is WooCommerce\'s refusal, not the signup check\'s, and holds nothing' );
 		$token = t47_token( 'account', 10 );
 		$email = $fresh( 'acct-ok' );
 		t47_register( 'en', $email, array( 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ) );
-		$check( sign_in_account_exists( $email ), 'AC-2 [account] a valid token creates the account' );
+		// specs/068 FR-001: a registration that passes every check is held for its email code, not created at once.
+		$check( t47_held( $email ), 'AC-2 [account] a valid token passes the check: the registration is held for its email code' );
 		$email = $fresh( 'acct-spent' );
 		$r     = t47_register( 'en', $email, array( 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ) );
 		$check( ! sign_in_account_exists( $email ) && false !== strpos( $r['body'], $message_en ), 'AC-2 [account] the same token a second time creates nothing' );
@@ -173,7 +195,7 @@ run(
 		$check( ! sign_in_account_exists( $email ) && false !== strpos( $r['body'], $message_ar ), 'AC-2 [account, ar] no token creates no account and shows the Arabic message' );
 		$email = $fresh( 'acct-ar-ok' );
 		t47_register( 'ar', $email, array( 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' ) );
-		$check( sign_in_account_exists( $email ), 'AC-2 [account, ar] a valid token creates the account' );
+		$check( t47_held( $email ), 'AC-2 [account, ar] a valid token passes the check: the registration is held for its email code' );
 
 		// One token, two concurrent requests with different emails: at most one account.
 		$token   = t47_token( 'account', 10 );
@@ -189,13 +211,14 @@ run(
 			$requests[] = array(
 				'url'     => $account,
 				'type'    => 'POST',
-				'data'    => array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ),
+				'data'    => array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ),
 				'cookies' => $jar,
 			);
 		}
 		\WpOrg\Requests\Requests::request_multiple( $requests, array( 'timeout' => 60, 'follow_redirects' => false ) );
-		$created = count( array_filter( $pair, 'MizzeySite\Tests\Integration\sign_in_account_exists' ) );
-		$check( $created <= 1, "AC-2 [account] two concurrent requests with one token create at most one account ({$created})" );
+		// specs/068 FR-001: a request that passes is held rather than created, so both are counted.
+		$created = count( array_filter( $pair, static fn ( string $email ): bool => sign_in_account_exists( $email ) || t47_held( $email ) ) );
+		$check( $created <= 1, "AC-2 [account] two concurrent requests with one token create or hold at most one registration ({$created})" );
 
 		// ---- AC-2, the block checkout (Store API) ------------------------------------------------------------
 		$product = $s->simple_product( 't47 virtual item', '50', null );
@@ -271,13 +294,13 @@ run(
 		$email = $fresh( 'co-req' );
 		$cart  = t47_cart( $product->get_id() );
 		$body  = t47_checkout_body( $email, null, null );
-		$body['customer_password'] = 'Pw-' . wp_generate_password( 18, false );
+		$body['customer_password'] = 'Pw1-' . wp_generate_password( 18, false );
 		$r = sign_in_json( 'POST', $checkout, $body, $cart['headers'], $cart['cookies'] );
 		$check( 400 === $r['status'] && ! sign_in_account_exists( $email ), "AC-2 [checkout, required] with create_account omitted and no check, refused (status {$r['status']})" );
 		$email = $fresh( 'co-req-ok' );
 		$cart  = t47_cart( $product->get_id() );
 		$body  = t47_checkout_body( $email, null, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) );
-		$body['customer_password'] = 'Pw-' . wp_generate_password( 18, false );
+		$body['customer_password'] = 'Pw1-' . wp_generate_password( 18, false );
 		$r = sign_in_json( 'POST', $checkout, $body, $cart['headers'], $cart['cookies'] );
 		$check( 200 === $r['status'] && sign_in_account_exists( $email ), "AC-2 [checkout, required] with a valid check the account is created (status {$r['status']})" );
 		update_option( 'woocommerce_enable_guest_checkout', 'yes' );
@@ -316,7 +339,7 @@ run(
 			$order->save();
 			$s->track_order( $order->get_id() );
 			$url = $order->get_checkout_order_received_url();
-			return two_factor_http( 'POST', $url, array_merge( array( 'create-account' => '1', 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), '_wpnonce' => wp_create_nonce( 'wc_create_account' ) ), $extra ) );
+			return two_factor_http( 'POST', $url, array_merge( array( 'create-account' => '1', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), '_wpnonce' => wp_create_nonce( 'wc_create_account' ) ), $extra ) );
 		};
 		$email = $fresh( 'or-none' );
 		$offer( $email, array() );
@@ -337,7 +360,7 @@ run(
 		$classic = two_factor_http(
 			'POST',
 			add_query_arg( 'wc-ajax', 'checkout', home_url( '/' ) ),
-			array( 'billing_first_name' => 'Test', 'billing_last_name' => 'Buyer', 'billing_country' => 'EG', 'billing_address_1' => '1 Test Street', 'billing_city' => 'Cairo', 'billing_state' => 'EG-01', 'billing_postcode' => '11511', 'billing_phone' => '01000000000', 'billing_email' => $email, 'createaccount' => '1', 'account_password' => 'Pw-' . wp_generate_password( 18, false ), 'payment_method' => 'cod', 'woocommerce-process-checkout-nonce' => two_factor_field( $form['body'], 'woocommerce-process-checkout-nonce' ), 'terms' => '1' ),
+			array( 'billing_first_name' => 'Test', 'billing_last_name' => 'Buyer', 'billing_country' => 'EG', 'billing_address_1' => '1 Test Street', 'billing_city' => 'Cairo', 'billing_state' => 'EG-01', 'billing_postcode' => '11511', 'billing_phone' => '01000000000', 'billing_email' => $email, 'createaccount' => '1', 'account_password' => 'Pw1-' . wp_generate_password( 18, false ), 'payment_method' => 'cod', 'woocommerce-process-checkout-nonce' => two_factor_field( $form['body'], 'woocommerce-process-checkout-nonce' ), 'terms' => '1' ),
 			$form['cookies']
 		);
 		$check( '' !== two_factor_field( $form['body'], 'woocommerce-process-checkout-nonce' ) && ! sign_in_account_exists( $email ) && array() === sign_in_orders_for( $email ), 'AC-2 [classic checkout] with a valid native nonce, no account and no order' );
@@ -374,14 +397,14 @@ run(
 		// ---- The guard and its permits, in-process ----------------------------------------------------------
 		add_filter( 'mizzey_signup_trust_cli', '__return_false' );
 		wp_set_current_user( 0 );
-		$plain = wc_create_new_customer( $fresh( 'guard-anon' ), '', 'Pw-' . wp_generate_password( 18, false ) );
+		$plain = wc_create_new_customer( $fresh( 'guard-anon' ), '', 'Pw1-' . wp_generate_password( 18, false ) );
 		$check( is_wp_error( $plain ), 'FR-003 an anonymous insertion with no verified route is refused' );
 		$permit_email = $fresh( 'guard-permit' );
 		SignupRoutes::grant( 'account', $permit_email );
-		$one   = wc_create_new_customer( $permit_email, '', 'Pw-' . wp_generate_password( 18, false ) );
-		$two   = wc_create_new_customer( $fresh( 'guard-second' ), '', 'Pw-' . wp_generate_password( 18, false ) );
+		$one   = wc_create_new_customer( $permit_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
+		$two   = wc_create_new_customer( $fresh( 'guard-second' ), '', 'Pw1-' . wp_generate_password( 18, false ) );
 		SignupRoutes::grant( 'account', $fresh( 'guard-expected' ) );
-		$other = wc_create_new_customer( $fresh( 'guard-other' ), '', 'Pw-' . wp_generate_password( 18, false ) );
+		$other = wc_create_new_customer( $fresh( 'guard-other' ), '', 'Pw1-' . wp_generate_password( 18, false ) );
 		SignupRoutes::clearPermits();
 		$check( ! is_wp_error( $one ) && is_wp_error( $two ) && is_wp_error( $other ), 'FR-003 one permit allows one insertion, for its own email only' );
 		$thrown = false;
@@ -392,7 +415,7 @@ run(
 		}
 		$after_email = $fresh( 'guard-after-throw' );
 		$_POST       = array( 'create-account' => '1', 'email' => $after_email, 'mizzey_signup_token' => t47_token( 'order-received', 10 ), 'mizzey_signup_extra' => '' );
-		$after       = wc_create_new_customer( $after_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$after       = wc_create_new_customer( $after_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		$_POST = array();
 		$check( $thrown && is_wp_error( $after ), 'FR-003 a render callback that throws leaves no order-received authorisation behind' );
 		// An account-page permit does not survive a later refusal in the same registration.
@@ -405,12 +428,12 @@ run(
 			return $error;
 		};
 		add_filter( 'woocommerce_process_registration_errors', $later, 20 );
-		$_POST = array( 'register' => 'Register', 'email' => $later_email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => wp_create_nonce( 'woocommerce-register' ), 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' );
+		$_POST = array( 'register' => 'Register', 'email' => $later_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => wp_create_nonce( 'woocommerce-register' ), 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' );
 		SignupRoutes::processAccountRegistration();
 		$_POST = array();
 		remove_filter( 'woocommerce_process_registration_errors', $later, 20 );
 		wc_clear_notices();
-		$reused = wc_create_new_customer( $later_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$reused = wc_create_new_customer( $later_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		$check( ! sign_in_account_exists( $later_email ) || is_wp_error( $reused ), 'FR-003 after a later refusal, the account permit cannot be used by another operation' );
 		$check( is_wp_error( $reused ), 'FR-003 and the second attempt is refused' );
 
@@ -421,7 +444,7 @@ run(
 		$request->set_body( (string) wp_json_encode( t47_checkout_body( $co_email, true, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) ) ) );
 		rest_do_request( $request );
 		$open   = SignupRoutes::openFrames();
-		$leaked = wc_create_new_customer( $co_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$leaked = wc_create_new_customer( $co_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		$check( 0 === $open['frames'] && is_wp_error( $leaked ), 'FR-003 after the checkout handler ends, no frame or permit remains (frames ' . $open['frames'] . ')' );
 		$parent       = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
 		$parent_email = $fresh( 'guard-parent' );
@@ -437,9 +460,9 @@ run(
 		SignupRoutes::restBefore( null, (array) $checkout_handler, $parent );
 		$child = new \WP_REST_Request( 'GET', '/wp/v2/types' );
 		SignupRoutes::restBefore( null, array( 'callback' => '__return_true' ), $child );
-		$from_child = wc_create_new_customer( $parent_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$from_child = wc_create_new_customer( $parent_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		SignupRoutes::restAfter( null, array(), $child );
-		$from_parent = wc_create_new_customer( $parent_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$from_parent = wc_create_new_customer( $parent_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		SignupRoutes::restAfter( null, array(), $parent );
 		$check( null !== $checkout_handler && is_wp_error( $from_child ) && ! is_wp_error( $from_parent ), 'FR-003 a nested request cannot use its parent\'s permit; the parent still can after the child ends' );
 
@@ -457,22 +480,22 @@ run(
 		};
 		SignupRoutes::restBefore( null, (array) $checkout_handler, $late );
 		add_filter( 'woocommerce_registration_errors', $busy, 999, 1 );
-		$late_refused = wc_create_new_customer( $late_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$late_refused = wc_create_new_customer( $late_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		remove_filter( 'woocommerce_registration_errors', $busy, 999 );
 		SignupRoutes::restAfter( null, array(), $late );
 		$late_valid = SignupCheck::inspect( 'checkout', $late_token, '' );
 		$late_kept  = null !== $late_valid && ! SignupCheck::spent( $late_valid );
 		SignupRoutes::restBefore( null, (array) $checkout_handler, $late );
-		$late_made = wc_create_new_customer( $late_email, '', 'Pw-' . wp_generate_password( 18, false ) );
+		$late_made = wc_create_new_customer( $late_email, '', 'Pw1-' . wp_generate_password( 18, false ) );
 		SignupRoutes::restAfter( null, array(), $late );
 		$check( is_wp_error( $late_refused ) && $late_kept && ! is_wp_error( $late_made ) && null !== $late_valid && SignupCheck::spent( $late_valid ), 'AC-2 [checkout] an account refused by a later check keeps the checkout\'s token, and the next try creates it and spends the token' );
 
 		list( $plain_customer ) = two_factor_user( $s, 'customer' );
 		wp_set_current_user( $plain_customer->ID );
-		$by_customer = wc_create_new_customer( $fresh( 'guard-customer' ), '', 'Pw-' . wp_generate_password( 18, false ) );
+		$by_customer = wc_create_new_customer( $fresh( 'guard-customer' ), '', 'Pw1-' . wp_generate_password( 18, false ) );
 		list( $manager ) = two_factor_user( $s, 'shop_manager' );
 		wp_set_current_user( $manager->ID );
-		$by_manager = wc_create_new_customer( $fresh( 'guard-manager' ), '', 'Pw-' . wp_generate_password( 18, false ) );
+		$by_manager = wc_create_new_customer( $fresh( 'guard-manager' ), '', 'Pw1-' . wp_generate_password( 18, false ) );
 		wp_set_current_user( 0 );
 		remove_filter( 'mizzey_signup_trust_cli', '__return_false' );
 		$check( is_wp_error( $by_customer ) && ! is_wp_error( $by_manager ), 'FR-003 a signed-in customer cannot create accounts; a shop manager (create_customers) can' );

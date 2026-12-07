@@ -198,3 +198,40 @@ function sign_in_jar( array $cookies ): array {
 function sign_in_email( string $tag ): string {
 	return 't4x-' . $tag . '-' . wp_rand() . '@example.invalid';
 }
+
+/**
+ * A request sent in place, as account.js sends a card's form: marked with X-Mizzey-In-Place: 1 and Accept:
+ * application/json, from this site, following the redirects on this site with the same headers, as fetch does (a POST
+ * answered with a redirect is followed with a GET). $headers are added to, or replace, the marks.
+ *
+ * @return array{status:int,body:string,json:?array,headers:array<string,string>,cookies:array,went:string}
+ */
+function sign_in_in_place( string $method, string $url, array $fields, array $cookies, array $headers = array() ): array {
+	$headers = array_merge( array( 'X-Mizzey-In-Place' => '1', 'Accept' => 'application/json', 'Sec-Fetch-Site' => 'same-origin' ), $headers );
+	$jar     = sign_in_jar( $cookies );
+	for ( $hop = 0; $hop < 6; $hop++ ) {
+		$args = array( 'timeout' => 30, 'redirection' => 0, 'cookies' => $jar, 'headers' => $headers );
+		$r    = 'POST' === $method ? wp_remote_post( $url, $args + array( 'body' => $fields ) ) : wp_remote_get( $url, $args ); // storefront-guard: exempt, sign-in answers, not storefront pages.
+		if ( is_wp_error( $r ) ) {
+			return array( 'status' => 0, 'body' => '', 'json' => null, 'headers' => array(), 'cookies' => $jar, 'went' => $url );
+		}
+		$jar      = sign_in_jar( array_merge( $jar, wp_remote_retrieve_cookies( $r ) ) );
+		$location = (string) wp_remote_retrieve_header( $r, 'location' );
+		$status   = (int) wp_remote_retrieve_response_code( $r );
+		if ( $status >= 300 && $status < 400 && '' !== $location ) {
+			$url    = 0 === strpos( $location, '/' ) ? home_url( $location ) : $location;
+			$method = 'GET';
+			$fields = array();
+			continue;
+		}
+		$body = (string) wp_remote_retrieve_body( $r );
+		$seen = array();
+		foreach ( array( 'content-type', 'cache-control', 'x-content-type-options', 'access-control-allow-origin', 'access-control-allow-credentials', 'vary' ) as $name ) {
+			$value         = wp_remote_retrieve_header( $r, $name );
+			$seen[ $name ] = is_array( $value ) ? implode( ', ', $value ) : (string) $value;
+		}
+		$json = json_decode( $body, true );
+		return array( 'status' => $status, 'body' => $body, 'json' => is_array( $json ) ? $json : null, 'headers' => $seen, 'cookies' => $jar, 'went' => $url );
+	}
+	return array( 'status' => 0, 'body' => '', 'json' => null, 'headers' => array(), 'cookies' => $jar, 'went' => $url );
+}

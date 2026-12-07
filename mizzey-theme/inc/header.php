@@ -61,6 +61,7 @@ const MEGA    = 'mizzey-mega';
 const PANEL   = 'mizzey-categories';
 
 add_action('init', __NAMESPACE__ . '\\register');
+add_filter('mizzey_site_in_place_header', __NAMESPACE__ . '\\signed_in');
 
 /** A class attribute from its class names. */
 function classes(string ...$names): string
@@ -391,6 +392,27 @@ function account_link(array $d): string
         ),
         __('Account', 'mizzey-site')
     );
+}
+
+/**
+ * The header's account link and the tab bar's Account item as this request prints them, for an in-place answer that
+ * signs the shopper in (mizzey-site's InPlace): account.js puts them in place of the signed-out ones once the card's
+ * flight lands (specs/068). Only the links themselves, so the tooltip and the bar around them stay as they are.
+ *
+ * @param mixed $parts
+ * @return array<string,string>
+ */
+function signed_in($parts): array
+{
+    $d     = data([]);
+    $found = [];
+    if (1 === preg_match('/<a\b[^>]*\bmizzey-header__account\b[^>]*>.*?<\/a>/s', account_link($d), $link)) {
+        $found['account'] = $link[0];
+    }
+    if (1 === preg_match('/<a\b[^>]*\bmizzey-tabbar__account\b[^>]*>.*?<\/a>/s', tabbar($d), $item)) {
+        $found['tabbar'] = $item[0];
+    }
+    return $found + (is_array($parts) ? $parts : []);
 }
 
 /** The desktop category row: "All categories", then the menu's links, the overflow under "More". */
