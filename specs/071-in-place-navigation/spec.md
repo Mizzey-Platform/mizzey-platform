@@ -142,9 +142,9 @@ page by a normal load. 2. Given a page that must load in full (Classification of
 - **FR-014**: The store MUST feel instant, following current practice: the next page is fetched on intent (pointer
   resting on a link about 65 ms, or touch start) and pages in view may be prefetched when idle, within a small budget
   and never on a slow connection or with Save-Data; a page seen in the last minutes shows at once from memory and
-  refreshes quietly; the tapped link reacts on pointer down; when the answer is not back within about 100 ms a
-  loading state shows that is clearly visible (the first build may use a top bar and the pressed link; the owner
-  may change its look later); and full loads (language switch, checkout) use the browser's speculation rules where
+  refreshes quietly; the tapped link reacts on pointer down; when the answer is not back within 300 ms the
+  loading state the owner chose on 7 December 2026 shows: the skeletons in place of the changing content and a 3px
+  Persimmon line on the header's bottom edge; and full loads (language switch, checkout) use the browser's speculation rules where
   supported. Requests are aborted when superseded.
 
 ## Success Criteria
