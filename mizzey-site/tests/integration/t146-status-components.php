@@ -15,6 +15,17 @@ use function MizzeySite\Theme\OrderStatus\status_timeline;
 
 require_once __DIR__ . '/_bootstrap.php';
 
+/** Unsaved order fixtures keep the board examples explicit without inventing fulfilment from the current status. */
+function t146_status_order(string $status, array $reached = []): \WC_Order
+{
+    $order = new \WC_Order();
+    $order->set_status($status);
+    foreach ($reached as $index => $step) {
+        $order->update_meta_data(StatusModel::metaKey($step), 1796306400 + $index * DAY_IN_SECONDS);
+    }
+    return $order;
+}
+
 run(
     new Scenario('t146-status-components', '069 slice 1: the shared customer status map and its two components'),
     function (Scenario $s): bool {
@@ -23,6 +34,15 @@ run(
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
+        // The runner skips the theme; load only the helpers under test, as t114 and t140 do.
+        foreach (['icons', 'components', 'order-status'] as $part) {
+            require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
+        }
+        $examples = [
+            'cancelled' => t146_status_order('cancelled', ['processing']),
+            'refunded' => t146_status_order('refunded', CustomerStatus::ROUTE),
+            'delivery-failed' => t146_status_order('delivery-failed', array_slice(CustomerStatus::ROUTE, 0, 4)),
+        ];
         // Independent expectations transcribed from ord-status-labels, both languages.
         $rows = [
             'pending' => ['Pending payment', 'بانتظار الدفع', 'We’re waiting for your payment to be confirmed.', 'ننتظر تأكيد الدفع.', 'pending', 'status-pending', 0],
@@ -32,14 +52,14 @@ run(
             'shipped' => ['Shipped', 'تم الشحن', 'Your order is with the carrier.', 'طلبك لدى شركة الشحن.', 'active', 'status-shipped', 3],
             'out-for-delivery' => ['Out for delivery', 'خرج للتوصيل', 'Your order is with the courier for delivery.', 'طلبك مع المندوب في طريقه إليك.', 'active', 'status-out-for-delivery', 4],
             'completed' => ['Delivered', 'تم التوصيل', 'Your order was delivered.', 'تم توصيل طلبك.', 'delivered', 'status-delivered', 5],
-            'cancelled' => ['Cancelled', 'أُلغي', 'This order was cancelled.', 'أُلغي هذا الطلب.', 'cancelled', 'status-cancelled', 1],
-            'refunded' => ['Refunded', 'تم الاسترداد', 'This order was refunded in full.', 'تم استرداد قيمة هذا الطلب بالكامل.', 'refund', 'status-refunded', 5],
-            'delivery-failed' => ['Returned to origin', 'أُعيد إلى المصدر', 'This order wasn’t delivered, and it has been returned to us.', 'لم يُسلَّم هذا الطلب، وأُعيد إلينا.', 'returned', 'status-returned', 5],
+            'cancelled' => ['Cancelled', 'أُلغي', 'This order was cancelled.', 'أُلغي هذا الطلب.', 'cancelled', 'status-cancelled', 0],
+            'refunded' => ['Refunded', 'تم الاسترداد', 'This order was refunded in full.', 'تم استرداد قيمة هذا الطلب بالكامل.', 'refund', 'status-refunded', 0],
+            'delivery-failed' => ['Returned to origin', 'أُعيد إلى المصدر', 'This order wasn’t delivered, and it has been returned to us.', 'لم يُسلَّم هذا الطلب، وأُعيد إلينا.', 'returned', 'status-returned', 0],
         ];
         $rows['on-hold'] = $rows['pending'];
         $rows['cod-collected'] = $rows['completed'];
         $registered = array_map([StatusModel::class, 'bare'], array_keys(wc_get_order_statuses()));
-        $check([] === array_diff($registered, array_keys($rows)), 'every registered order status has an explicit expectation');
+        $check([] === array_diff($registered, array_keys($rows), StatusModel::STARTING), 'every registered order status has an explicit expectation');
 
         foreach (['en_US', 'ar'] as $locale) {
             $switched = switch_to_locale($locale);
@@ -57,17 +77,32 @@ run(
                     $check($view === CustomerStatus::get('wc-' . $status), $locale . ': wc- prefix has the same customer view');
                     $html = status_label($status, true);
                     $check(str_contains($html, esc_html($label)) && str_contains($html, esc_html($line)) && str_contains($html, 'aria-hidden="true"'), $locale . ': ' . $status . ' renders escaped words and a decorative icon');
-                    $timeline = status_timeline($status);
-                    $check(0 === $expected[6] ? '' === $timeline : str_contains($timeline, '<ol') && 1 === substr_count($timeline, 'aria-current="step"'), $locale . ': ' . $status . ' has the drawn timeline or none before confirmation');
+                    $timeline = status_timeline($examples[$status] ?? $status);
+                    $hasTimeline = isset($examples[$status]) || 0 < $expected[6];
+                    $check(! $hasTimeline ? '' === $timeline : str_contains($timeline, '<ol') && 1 === substr_count($timeline, 'aria-current="step"'), $locale . ': ' . $status . ' has the drawn timeline or none before confirmation');
                 }
-                $returned = status_timeline('delivery-failed');
+                $returned = status_timeline($examples['delivery-failed']);
                 $check(! str_contains($returned, 'data-status="completed"') && str_contains($returned, 'status-returned') && str_contains($returned, esc_html('ar' === $locale ? 'لم يُسلَّم' : 'Not delivered')), $locale . ': a returned order never reaches Delivered');
-                $cancelled = status_timeline('cancelled');
+                $cancelled = status_timeline($examples['cancelled']);
                 $check(2 === substr_count($cancelled, '<li ') && ! str_contains($cancelled, 'data-status="completed"'), $locale . ': Cancelled ends after Confirmed, with no later steps');
                 $shipped = status_timeline('shipped');
                 $check(2 === substr_count($shipped, 'data-state="done"') && 1 === substr_count($shipped, 'data-state="current"') && 2 === substr_count($shipped, 'data-state="later"'), $locale . ': Shipped has two done, one current and two later steps');
                 $compact = status_timeline('shipped', true);
-                $check(str_contains($compact, 'role="img"') && 5 === substr_count($compact, 'aria-hidden="true"') && str_contains($compact, '3'), $locale . ': the compact form names its status and step once');
+                $compactLabel = 'ar' === $locale ? 'تم الشحن، المرحلة 3 من 5' : 'Shipped, step 3 of 5';
+                $check(str_contains($compact, 'role="img"') && 5 === substr_count($compact, 'aria-hidden="true"') && 3 === substr_count($compact, 'is-done') && str_contains($compact, 'aria-label="' . esc_attr($compactLabel) . '"'), $locale . ': the compact form names its status and step once');
+                foreach (array_keys($examples) as $terminal) {
+                    $check('' === status_timeline($terminal) && '' === status_timeline($terminal, true), $locale . ': ' . $terminal . ' as a string cannot establish fulfilment');
+                }
+                $returnedFromShipped = t146_status_order('delivery-failed', ['processing', 'preparing', 'shipped']);
+                $shortRoute = status_timeline($returnedFromShipped);
+                $shortCompact = status_timeline($returnedFromShipped, true);
+                $check(StatusModel::allowed('shipped', 'delivery-failed') && 4 === substr_count($shortRoute, '<li ') && ! str_contains($shortRoute, 'data-status="out-for-delivery"') && ! str_contains($shortRoute, 'data-status="completed"') && str_contains($shortRoute, 'status-returned'), $locale . ': Shipped to Delivery Failed does not invent Out for delivery or Delivered');
+                $returnedLabel = 'ar' === $locale ? 'أُعيد إلى المصدر، المرحلة 3 من 5' : 'Returned to origin, step 3 of 5';
+                $check(3 === substr_count($shortCompact, 'is-done') && str_contains($shortCompact, 'aria-label="' . esc_attr($returnedLabel) . '"'), $locale . ': the compact return counts only the reached steps');
+                $earlyCancelled = t146_status_order('cancelled');
+                $earlyCompact = status_timeline($earlyCancelled, true);
+                $cancelledLabel = $rows['cancelled']['ar' === $locale ? 1 : 0];
+                $check(0 === substr_count($earlyCompact, 'is-done') && str_contains($earlyCompact, 'aria-label="' . esc_attr($cancelledLabel) . '"'), $locale . ': cancellation before confirmation omits the step-zero wording');
                 $part = CustomerStatus::get('completed', true);
                 $check($part['label'] === ('ar' === $locale ? 'استرداد جزئي' : 'Partly refunded') && $part['line'] === ('ar' === $locale ? 'تم استرداد جزء من قيمة هذا الطلب.' : 'Part of this order was refunded.') && 5 === $part['step'] && 'status-partly-refunded' === $part['icon'], $locale . ': a partial refund uses its own drawn label without changing fulfilment');
                 $check(CustomerStatus::get('delivery-failed', true)['label'] === $rows['delivery-failed']['ar' === $locale ? 1 : 0], $locale . ': a partial refund never hides Returned to origin');
@@ -79,13 +114,13 @@ run(
             }
         }
 
-        foreach (['unmapped-carrier-status', '<script>alert(1)</script>', ...StatusModel::STARTING] as $unknown) {
+        foreach (['unmapped-status', '<script>alert(1)</script>', ...StatusModel::STARTING] as $unknown) {
             $view = CustomerStatus::get($unknown);
-            $check(0 === $view['step'] && 'delivered' !== $view['tone'] && '' === status_timeline($unknown) && ! str_contains(status_label($unknown), '<script>'), 'unknown or draft status falls back safely: ' . $unknown);
+            $html = status_label($unknown, true);
+            $check(wc_get_order_status_name($unknown) === $view['label'] && 0 === $view['step'] && 'neutral' === $view['tone'] && '' === $view['icon'] && '' === status_timeline($unknown) && ! str_contains($html, '<script>') && str_contains($html, esc_html(wc_get_order_status_name($unknown))) && ! str_contains($html, 'mizzey-status__line'), 'unknown or draft status falls back safely: ' . $unknown);
         }
         // Refunds do not prove delivery. Use 010's recorded first-entry dates for real orders.
-        $order = new \WC_Order();
-        $order->set_status('refunded');
+        $order = t146_status_order('refunded');
         $check('' === status_timeline($order), 'a refund without fulfilment history never invents delivery');
         $order->update_meta_data(StatusModel::metaKey('shipped'), 1796306400);
         $check(! str_contains(status_timeline($order), 'data-status="completed"'), 'a refund before delivery does not draw Delivered');
@@ -93,9 +128,9 @@ run(
         $check(str_contains(status_timeline($order), 'data-status="completed"'), 'a refunded delivered COD order keeps its established delivery route');
         $order->set_status('delivery-failed');
         $check(! str_contains(status_timeline($order), 'data-status="completed"'), 'Returned to origin overrides even stale delivered metadata');
-        $order->set_status('refunded');
-        $order->update_meta_data(StatusModel::metaKey('delivery-failed'), 1796479200);
+        $order = t146_status_order('refunded', ['processing', 'preparing', 'shipped', 'delivery-failed']);
         $check(! str_contains(status_timeline($order), 'data-status="completed"') && str_contains(status_timeline($order), 'status-returned'), 'a refund after failed delivery retains the non-delivery ending');
+        $check(! str_contains(status_timeline($order), 'data-status="out-for-delivery"') && 3 === substr_count(status_timeline($order, true), 'is-done'), 'a refund after Shipped to Delivery Failed retains the three reached steps');
 
         $paid = wc_create_order();
         $s->track_order($paid->get_id());

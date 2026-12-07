@@ -29,6 +29,7 @@
 
 .mizzey-status-label__text { min-inline-size: 0; overflow-wrap: anywhere; }
 .mizzey-status-label .mizzey-status-icon { inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); }
+.mizzey-status-label--neutral { background: var(--mizzey-color-indigo-100); color: var(--mizzey-color-role-text); }
 .mizzey-status-label--pending { border: var(--mizzey-border-field) dashed var(--mizzey-color-role-text-muted); background: var(--mizzey-color-role-surface); color: var(--mizzey-color-role-text); }
 .mizzey-status-label--failed { box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-text); background: var(--mizzey-color-role-surface); color: var(--mizzey-color-role-text); }
 .mizzey-status-label--delivered { background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); }
@@ -66,7 +67,7 @@
 .mizzey-status-timeline__step--returned[data-state="current"] .mizzey-status-timeline__mark { background: var(--mizzey-color-role-surface); color: var(--mizzey-color-role-text); box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-text); }
 .mizzey-status-timeline__connector { flex: 1; inline-size: 0; min-block-size: var(--mizzey-control-icon-dense); margin-block: var(--mizzey-space-1); border-inline-start: var(--mizzey-border-indicator) dotted var(--mizzey-color-indigo-200); }
 .mizzey-status-timeline__step[data-state="done"] .mizzey-status-timeline__connector { inline-size: var(--mizzey-border-indicator); border: 0; border-radius: var(--mizzey-border-indicator); background: var(--mizzey-color-role-primary); }
-.mizzey-status-timeline__step:has(+ .mizzey-status-timeline__step--cancelled) .mizzey-status-timeline__connector { inline-size: 0; border-inline-start: var(--mizzey-border-indicator) dotted var(--mizzey-color-indigo-200); background: none; }
+.mizzey-status-timeline__step:has(+ :is(.mizzey-status-timeline__step--cancelled, .mizzey-status-timeline__step--returned)) .mizzey-status-timeline__connector { inline-size: 0; border-inline-start: var(--mizzey-border-indicator) dotted var(--mizzey-color-indigo-200); background: none; }
 .mizzey-status-timeline__caption { padding-block: var(--mizzey-space-2) var(--mizzey-control-icon-dense); font: var(--mizzey-type-latin-body); font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-status-timeline__caption:lang(ar) { font-family: var(--mizzey-font-family-arabic); }
 .mizzey-status-timeline__step:last-child .mizzey-status-timeline__caption { padding-block-end: 0; }
@@ -84,18 +85,18 @@
 	.mizzey-status-timeline__rail { inline-size: auto; block-size: var(--mizzey-control-trust-disc); justify-content: center; }
 	.mizzey-status-timeline__step[data-state="current"] .mizzey-status-timeline__mark { inline-size: var(--mizzey-control-trust-disc); block-size: var(--mizzey-control-trust-disc); }
 	.mizzey-status-timeline__step[data-state="current"] .mizzey-status-icon { inline-size: var(--mizzey-control-icon); block-size: var(--mizzey-control-icon); }
-	.mizzey-status-timeline__step--cancelled[data-state="current"] .mizzey-status-timeline__mark { inline-size: var(--mizzey-control-target-min); block-size: var(--mizzey-control-target-min); }
-	.mizzey-status-timeline__step--cancelled[data-state="current"] .mizzey-status-icon { inline-size: var(--mizzey-control-switch-thumb); block-size: var(--mizzey-control-switch-thumb); }
+	:is(.mizzey-status-timeline__step--cancelled, .mizzey-status-timeline__step--returned)[data-state="current"] .mizzey-status-timeline__mark { inline-size: var(--mizzey-control-target-min); block-size: var(--mizzey-control-target-min); }
+	:is(.mizzey-status-timeline__step--cancelled, .mizzey-status-timeline__step--returned)[data-state="current"] .mizzey-status-icon { inline-size: var(--mizzey-control-switch-thumb); block-size: var(--mizzey-control-switch-thumb); }
 	.mizzey-status-timeline__connector,
 	.mizzey-status-timeline__step[data-state="done"] .mizzey-status-timeline__connector,
-	.mizzey-status-timeline__step:has(+ .mizzey-status-timeline__step--cancelled) .mizzey-status-timeline__connector {
-		position: absolute; top: calc(var(--mizzey-space-5) - var(--mizzey-border-hairline));
+	.mizzey-status-timeline__step:has(+ :is(.mizzey-status-timeline__step--cancelled, .mizzey-status-timeline__step--returned)) .mizzey-status-timeline__connector {
+		position: absolute; inset-block-start: calc(var(--mizzey-space-5) - var(--mizzey-border-hairline));
 		inset-inline-start: calc(50% + var(--mizzey-space-6) - var(--mizzey-border-control));
 		inset-inline-end: calc(-50% + var(--mizzey-space-6) - var(--mizzey-border-control));
 		inline-size: auto; block-size: 0; min-block-size: 0; margin: 0; border: 0; border-block-start: var(--mizzey-border-indicator) dotted var(--mizzey-color-indigo-200); background: none;
 	}
 	.mizzey-status-timeline__step[data-state="done"] .mizzey-status-timeline__connector { border-block-start-style: solid; border-block-start-color: var(--mizzey-color-role-primary); }
-	.mizzey-status-timeline__step:has(+ .mizzey-status-timeline__step--cancelled) .mizzey-status-timeline__connector { border-block-start-style: dotted; border-block-start-color: var(--mizzey-color-indigo-200); }
+	.mizzey-status-timeline__step:has(+ :is(.mizzey-status-timeline__step--cancelled, .mizzey-status-timeline__step--returned)) .mizzey-status-timeline__connector { border-block-start-style: dotted; border-block-start-color: var(--mizzey-color-indigo-200); }
 	.mizzey-status-timeline__caption { padding: 0; font: var(--mizzey-type-latin-form-label); }
 	.mizzey-status-timeline__caption:lang(ar) { font-family: var(--mizzey-font-family-arabic); }
 	.mizzey-status-timeline__separator { display: none; }
@@ -109,6 +110,6 @@
 	animation: mizzey-status-arrive var(--mizzey-motion-duration-9) var(--mizzey-motion-easing-travel) var(--mizzey-motion-duration-4) both;
 }
 [dir="rtl"] .mizzey-status-timeline .mizzey-status-timeline__step[data-state="current"] .mizzey-status-icon { --mizzey-status-travel: var(--mizzey-motion-distance-nudge); --mizzey-status-overshoot: calc(-1 * var(--mizzey-border-hairline)); }
-[dir="rtl"] :is(.status-shipped, .status-out-for-delivery, .status-refunded, .status-partly-refunded, .status-returned) .mizzey-status-icon__drawing { transform: scaleX(-1); transform-origin: center; }
+[dir="rtl"] :is(.status-out-for-delivery, .status-refunded, .status-partly-refunded, .status-returned) .mizzey-status-icon__drawing { transform: scaleX(-1); transform-origin: center; }
 @keyframes mizzey-status-arrive { from { transform: translateX(var(--mizzey-status-travel)); } 60% { transform: translateX(var(--mizzey-status-overshoot)); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .mizzey-status-timeline .mizzey-status-icon { animation: none; } }

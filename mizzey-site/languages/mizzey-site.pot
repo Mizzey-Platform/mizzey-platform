@@ -4984,118 +4984,114 @@ msgstr ""
 msgid "Sign in with the link from your email?"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Pending payment"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "We’re waiting for your payment to be confirmed."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Payment failed"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Your payment didn’t go through, so this order isn’t confirmed."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Confirmed"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Your order is confirmed."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Preparing"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "We’re preparing your order."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Shipped"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Your order is with the carrier."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Out for delivery"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Your order is with the courier for delivery."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Delivered"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Your order was delivered."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Cancelled"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "This order was cancelled."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Refunded"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "This order was refunded in full."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Partly refunded"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Part of this order was refunded."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php
-msgid "Unknown at the moment"
-msgstr ""
-
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgctxt "customer order status"
 msgid "Returned to origin"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "This order wasn’t delivered, and it has been returned to us."
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Order progress"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 msgid "Not delivered"
 msgstr ""
 
-#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#: mizzey-site/src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
 #, php-format
 msgid "%1$s, step %2$d of %3$d"
 msgstr ""

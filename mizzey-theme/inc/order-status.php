@@ -3,7 +3,7 @@
 /**
  * The isolated ord-status-labels and ord-status-timeline components (specs/069, slice 1).
  * Pages pass WC_Order objects so refunds keep the fulfilment history established by 010.
- * Strings render the board examples. No account template or endpoint is replaced here.
+ * Terminal timelines require order history. No account template or endpoint is replaced here.
  *
  * @package MizzeySite
  */
@@ -23,9 +23,9 @@ function status_label(\WC_Order|string $order, bool $with_line = false): string
 {
     $view = CustomerStatus::view($order);
     $pill = element('span', ['class' => 'mizzey-status-label mizzey-status-label--' . $view['tone']],
-        icon($view['icon'], ['size' => 16, 'class' => 'mizzey-status-icon ' . $view['icon']])
+        ('' === $view['icon'] ? '' : icon($view['icon'], ['size' => 16, 'class' => 'mizzey-status-icon ' . $view['icon']]))
         . element('span', ['class' => 'mizzey-status-label__text'], esc_html($view['label'])));
-    return $with_line
+    return $with_line && '' !== $view['line']
         ? element('div', ['class' => 'mizzey-status'], $pill . element('p', ['class' => 'mizzey-status__line'], esc_html($view['line'])))
         : $pill;
 }
@@ -56,13 +56,13 @@ function status_timeline(\WC_Order|string $order, bool $compact = false): string
 function compact_timeline(array $view): string
 {
     // Interrupted orders never fill the segment that would claim delivery.
-    $reached = in_array('delivery-failed', $view['route'], true) ? 4 : $view['step'];
+    $reached = in_array('delivery-failed', $view['route'], true) ? count($view['route']) - 1 : $view['step'];
     $segments = '';
     for ($step = 1; $step <= 5; ++$step) {
         $segments .= element('span', ['class' => 'mizzey-status-timeline__segment' . ($step <= $reached ? ' is-done' : ''), 'aria-hidden' => 'true']);
     }
     /* translators: 1: customer status label, 2: reached step, 3: total steps. */
-    $label = sprintf(__('%1$s, step %2$d of %3$d', 'mizzey-site'), $view['label'], $reached, 5);
+    $label = 0 === $reached ? $view['label'] : sprintf(__('%1$s, step %2$d of %3$d', 'mizzey-site'), $view['label'], $reached, 5);
     return element('span', ['class' => 'mizzey-status-timeline-compact', 'role' => 'img', 'aria-label' => $label], $segments);
 }
 
