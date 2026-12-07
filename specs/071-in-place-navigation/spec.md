@@ -121,8 +121,9 @@ page by a normal load. 2. Given a page that must load in full (Classification of
   no CORS headers; nothing private placed in a URL.
 - **FR-009**: Analytics MUST count each in-place page change as one page view (the tag manager's history change, the
   Meta pixel's PageView), and never twice for one change.
-- **FR-010**: A failed, refused or slow in-place request (about 15 seconds) MUST fall back to a normal load of the same
-  address, so the shopper is never stuck.
+- **FR-010**: A failed, refused or slow in-place request (about 15 seconds), or an error answer that carries no page
+  the theme draws, MUST fall back to a normal load of the same address, so the shopper is never stuck. A drawn 404,
+  410 or 500 page shows in place instead (FR-016).
 - **FR-011**: Pages likely to be opened next MAY be fetched ahead on hover or touch start, within a small budget, never
   for pages that change state or for signed-in private pages that must not be cached.
 - **FR-012**: No new plugin. The mechanism uses what the store already runs (the WordPress Interactivity API and its
