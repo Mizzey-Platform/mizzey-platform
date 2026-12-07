@@ -257,6 +257,11 @@
 					"slug": "color-role-scrim",
 					"name": "Role Scrim",
 					"color": "rgba(16,24,48,.48)"
+				},
+				{
+					"slug": "color-role-on-member",
+					"name": "Role On Member",
+					"color": "#F3ECDF"
 				}
 			],
 			"gradients": [
@@ -496,6 +501,56 @@
 					"slug": "type-badge",
 					"name": "Badge",
 					"size": "var(--mizzey-type-badge-font-size)"
+				},
+				{
+					"slug": "type-account-heading",
+					"name": "Account Heading",
+					"size": "var(--mizzey-type-account-heading-font-size)"
+				},
+				{
+					"slug": "type-account-heading-phone",
+					"name": "Account Heading Phone",
+					"size": "var(--mizzey-type-account-heading-phone-font-size)"
+				},
+				{
+					"slug": "type-account-member-label",
+					"name": "Account Member Label",
+					"size": "var(--mizzey-type-account-member-label-font-size)"
+				},
+				{
+					"slug": "type-account-member-name",
+					"name": "Account Member Name",
+					"size": "var(--mizzey-type-account-member-name-font-size)"
+				},
+				{
+					"slug": "type-account-member-name-phone",
+					"name": "Account Member Name Phone",
+					"size": "var(--mizzey-type-account-member-name-phone-font-size)"
+				},
+				{
+					"slug": "type-account-meta",
+					"name": "Account Meta",
+					"size": "var(--mizzey-type-account-meta-font-size)"
+				},
+				{
+					"slug": "type-account-summary",
+					"name": "Account Summary",
+					"size": "var(--mizzey-type-account-summary-font-size)"
+				},
+				{
+					"slug": "type-account-link",
+					"name": "Account Link",
+					"size": "var(--mizzey-type-account-link-font-size)"
+				},
+				{
+					"slug": "type-account-total",
+					"name": "Account Total",
+					"size": "var(--mizzey-type-account-total-font-size)"
+				},
+				{
+					"slug": "type-account-nav-title",
+					"name": "Account Nav Title",
+					"size": "var(--mizzey-type-account-nav-title-font-size)"
 				}
 			]
 		},
@@ -600,6 +655,11 @@
 					"slug": "radius-pill",
 					"name": "Pill",
 					"size": "999px"
+				},
+				{
+					"slug": "radius-thumbnail",
+					"name": "Thumbnail",
+					"size": "14px"
 				}
 			]
 		},
