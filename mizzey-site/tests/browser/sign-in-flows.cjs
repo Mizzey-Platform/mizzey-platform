@@ -327,8 +327,10 @@ async function signInFlows(browser, plan) {
 
 (async () => {
 	const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-	const pw = loadPlaywright();
-	const browser = await pw.chromium.launch({ headless: true });
+	// The shared loader also falls back to the installed Chrome when no Playwright copy has its own Chromium build.
+	const shared = require('./_theme-preview.cjs').loadPlaywright();
+	const pw = shared ? shared.pw : loadPlaywright();
+	const browser = await pw.chromium.launch(shared ? shared.launch : { headless: true });
 	const results = { forms: [], flows: [] };
 	try {
 		if (plan.part === 'forms') {
