@@ -49,6 +49,7 @@ function shapes(): array
         'status-returned' => '<g class="mizzey-status-icon__drawing"><g transform="translate(1.5 9) scale(0.62)"><path d="M5 7.6l7-2.8 7 2.8v7.4l-7 2.8-7-2.8z"></path><path d="M5 7.6l7 2.8 7-2.8"></path><path d="M12 10.4v7.4"></path></g><path d="M5 6.5h10.5a4.5 4.5 0 0 1 0 9H14"></path><path d="M8 3.5l-3 3 3 3"></path><path d="M19.5 17.5l2.2 2.7-2.2 2.7-2.2-2.7z"></path></g>',
         'sign-out'     => '<path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10"/>'
             . '<path d="M14.5 8l4 4-4 4M18.5 12H9.5"/>',
+        'bag'          => '<path d="M5 7.5h14l-1.2 11a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>',
         'search'       => '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
         'cart'         => '<path d="M3 4h2.2l2.3 10.2a1.5 1.5 0 0 0 1.46 1.17h7.9a1.5 1.5 0 0 0 1.45-1.12L20 8H6.1"/>'
             . '<circle cx="9.5" cy="19.5" r="1.25"/><circle cx="17" cy="19.5" r="1.25"/>',

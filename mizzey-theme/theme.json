@@ -576,6 +576,16 @@
 					"slug": "type-account-inner-heading",
 					"name": "Account Inner Heading",
 					"size": "var(--mizzey-type-account-inner-heading-font-size)"
+				},
+				{
+					"slug": "type-account-orders-empty",
+					"name": "Account Orders Empty",
+					"size": "var(--mizzey-type-account-orders-empty-font-size)"
+				},
+				{
+					"slug": "type-account-page-button",
+					"name": "Account Page Button",
+					"size": "var(--mizzey-type-account-page-button-font-size)"
 				}
 			]
 		},
