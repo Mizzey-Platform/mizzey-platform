@@ -248,7 +248,7 @@ function refund_rows(\WC_Order $order): string
         $label = sprintf(esc_html__('Refund · %s', 'mizzey-site'), null === $date ? '' : numeric_date($date, _x('j M Y', 'account refund date', 'mizzey-site')));
         $rows .= total_row($label, money(-(float) $refund->get_amount(), $order), 'mizzey-order__refund');
     }
-    $net = wc_remove_number_precision(wc_add_number_precision($order->get_total()) - wc_add_number_precision($order->get_total_refunded()));
+    $net = wc_remove_number_precision(wc_add_number_precision((float) $order->get_total()) - wc_add_number_precision((float) $order->get_total_refunded()));
     return $rows . total_row(esc_html__('Net paid', 'mizzey-site'), money($net, $order), 'mizzey-order__net');
 }
 
