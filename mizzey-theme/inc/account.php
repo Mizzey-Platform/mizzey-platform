@@ -230,16 +230,36 @@ function tabs(array $tabs, string $current): string
     );
 }
 
-/** The member card: the brand's deep gradient, "Mizzey member", the name as typed on Create an account, the ZZ. */
-function member_card(): string
+/**
+ * A member's name for the card: the account's first and last name, else the billing first and last name, else none.
+ * Never the display name, which WordPress builds from the email address when no name was typed.
+ */
+function member_name(\WP_User $member): string
 {
+    $account = trim($member->first_name . ' ' . $member->last_name);
+    if ('' !== $account) {
+        return $account;
+    }
+    return trim(get_user_meta($member->ID, 'billing_first_name', true) . ' ' . get_user_meta($member->ID, 'billing_last_name', true));
+}
+
+/** The member card: the brand's deep gradient, "Mizzey member", the name as typed on Create an account, the ZZ. */
+function member_card(?\WP_User $member = null): string
+{
+    $name = null === $member ? __('Your name', 'mizzey-site') : member_name($member);
+    $details = element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto', 'data-mizzey-auth-card-name' => null === $member ? esc_attr__('Your name', 'mizzey-site') : null], esc_html($name));
+    if (null !== $member) {
+        /* translators: %s: the month and year the account was created. */
+        $since = sprintf(__('Member since %s', 'mizzey-site'), wp_date(_x('F Y', 'account member date', 'mizzey-site'), (int) strtotime($member->user_registered . ' UTC')));
+        $details = element('span', ['class' => 'mizzey-auth__member-details'], $details . element('span', ['class' => 'mizzey-hub__since'], esc_html($since)));
+    }
     return element(
         'div',
-        ['class' => 'mizzey-auth__member', 'aria-hidden' => 'true'],
+        ['class' => 'mizzey-auth__member', 'aria-hidden' => null === $member ? 'true' : null],
         element('span', ['class' => 'mizzey-auth__member-mark'], zz())
         . element('span', ['class' => 'mizzey-auth__member-label'], esc_html__('Mizzey member', 'mizzey-site'))
         . element('span', ['class' => 'mizzey-auth__member-dot'])
-        . element('span', ['class' => 'mizzey-auth__member-name', 'data-mizzey-auth-card-name' => esc_attr__('Your name', 'mizzey-site')], esc_html__('Your name', 'mizzey-site'))
+        . $details
     );
 }
 

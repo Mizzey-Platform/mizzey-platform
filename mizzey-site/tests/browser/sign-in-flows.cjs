@@ -275,9 +275,9 @@ async function signInFlows(browser, plan) {
 		await page.fill('form.login input[name="username"]', who.login);
 		await page.fill('form.login input[name="password"]', who.password);
 		await clickAndLoad(page, page.locator('form.login [name="login"]'));
-		const signedIn = await page.locator('.woocommerce-MyAccount-navigation').count();
+		const signedIn = await page.locator('.woocommerce-MyAccount-navigation, .mizzey-account-nav').count();
 		rows.push({ flow: 'account sign-in', lang, landed: page.url(), signedIn: signedIn > 0, htmlLang: await page.getAttribute('html', 'lang') });
-		const logout = page.locator('.woocommerce-MyAccount-navigation-link--customer-logout a').first();
+		const logout = page.locator('.woocommerce-MyAccount-navigation-link--customer-logout a, .mizzey-hub__sign-out a').first();
 		if (await logout.count()) {
 			await clickAndLoad(page, logout);
 			const confirm = page.locator('a[href*="customer-logout"], a[href*="action=logout"]').first();
@@ -317,7 +317,7 @@ async function signInFlows(browser, plan) {
 		await page.goto(entry.check, { waitUntil: 'domcontentloaded' });
 		row.signedIn = entry.staff
 			? /profile\.php/.test(page.url()) && (await page.locator('#your-profile').count()) > 0
-			: (await page.locator('.woocommerce-MyAccount-navigation').count()) > 0;
+			: (await page.locator('.woocommerce-MyAccount-navigation, .mizzey-account-nav').count()) > 0;
 		row.landed = page.url();
 		rows.push(row);
 		await context.close();
@@ -327,8 +327,10 @@ async function signInFlows(browser, plan) {
 
 (async () => {
 	const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-	const pw = loadPlaywright();
-	const browser = await pw.chromium.launch({ headless: true });
+	// The shared loader also falls back to the installed Chrome when no Playwright copy has its own Chromium build.
+	const shared = require('./_theme-preview.cjs').loadPlaywright();
+	const pw = shared ? shared.pw : loadPlaywright();
+	const browser = await pw.chromium.launch(shared ? shared.launch : { headless: true });
 	const results = { forms: [], flows: [] };
 	try {
 		if (plan.part === 'forms') {

@@ -5107,3 +5107,172 @@ msgstr ""
 #: mizzey-theme/inc/order-status.php
 msgid ", not reached yet"
 msgstr ""
+
+#. Account hub, specs/069 slice 2. Wording follows C1-Account's Arabic frames.
+#: mizzey-theme/inc/account-hub.php
+msgid "Hello, %s"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Member since %s"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Your latest order"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Order %s"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%1$s · %2$s"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "account order items"
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "One order is on its way."
+msgid_plural "%d orders are on their way."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "View order"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Track your parcel"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%d saved item"
+msgid_plural "%d saved items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Orders"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%d order"
+msgid_plural "%d orders"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "All orders"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Default address"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%d saved address"
+msgid_plural "%d saved addresses"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Profile and password"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Name, email and password"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "language self-name"
+msgid "English"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "العربية"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "The shop’s language when you sign in, and the language of our emails to you."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Sign out"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Your first order will show here"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "After you order, this is where its status, its pictures and its tracking live."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Nothing saved yet."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No orders yet."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No address yet."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No default address yet."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Choose a default address"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add an address"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "My account"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Addresses"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Profile"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "account section"
+msgid "Wishlist"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "account order date"
+msgid "j M Y"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "account member date"
+msgid "F Y"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "address parts"
+msgid ", "
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Overview"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Hello"
+msgstr ""

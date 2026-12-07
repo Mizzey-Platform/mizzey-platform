@@ -100,7 +100,7 @@ run(
 		// A customer is sent away from the administration, so the account page tells whether cookies authenticate.
 		$verify  = function ( array $cookies ): bool {
 			$page = two_factor_http( 'GET', sign_in_account_url( 'en' ), array(), sign_in_jar( $cookies ) );
-			return 200 === $page['status'] && str_contains( $page['body'], 'woocommerce-MyAccount-navigation' );
+			return 200 === $page['status'] && ( str_contains( $page['body'], 'woocommerce-MyAccount-navigation' ) || str_contains( $page['body'], 'mizzey-account-nav' ) );
 		};
 		$check( $verify( $third['cookies'] ), 'AC-3 a fresh session authenticates (the control for the next case)' );
 		$cookie_value = rawurldecode( (string) strtok( substr( t48_line( $third['lines'], $logged_prefix ), strlen( $logged_prefix ) ), ';' ) );

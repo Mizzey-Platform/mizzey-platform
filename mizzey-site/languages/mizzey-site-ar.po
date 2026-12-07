@@ -5452,3 +5452,187 @@ msgstr "، المرحلة الحالية"
 #: mizzey-theme/inc/order-status.php
 msgid ", not reached yet"
 msgstr "، لم تبدأ بعد"
+
+#. Account hub, specs/069 slice 2. Wording follows C1-Account's Arabic frames.
+#: mizzey-theme/inc/account-hub.php
+msgid "Hello, %s"
+msgstr "مرحبًا، %s"
+
+#: mizzey-theme/inc/account.php
+msgid "Member since %s"
+msgstr "عضو منذ %s"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Your latest order"
+msgstr "أحدث طلب"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Order %s"
+msgstr "الطلب %s"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%1$s · %2$s"
+msgstr "%1$s · %2$s"
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "account order items"
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "%d قطع"
+msgstr[1] "قطعة واحدة"
+msgstr[2] "قطعتان"
+msgstr[3] "%d قطع"
+msgstr[4] "%d قطعة"
+msgstr[5] "%d قطعة"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "One order is on its way."
+msgid_plural "%d orders are on their way."
+msgstr[0] "ليس لديك طلب في الطريق إليك."
+msgstr[1] "لديك طلب واحد في الطريق إليك."
+msgstr[2] "لديك طلبان في الطريق إليك."
+msgstr[3] "لديك %d طلبات في الطريق إليك."
+msgstr[4] "لديك %d طلبًا في الطريق إليك."
+msgstr[5] "لديك %d طلب في الطريق إليك."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "View order"
+msgstr "عرض الطلب"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Track your parcel"
+msgstr "تتبّع الشحنة"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%d saved item"
+msgid_plural "%d saved items"
+msgstr[0] "%d منتجات محفوظة"
+msgstr[1] "منتج واحد محفوظ"
+msgstr[2] "منتجان محفوظان"
+msgstr[3] "%d منتجات محفوظة"
+msgstr[4] "%d منتجًا محفوظًا"
+msgstr[5] "%d منتج محفوظ"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Orders"
+msgstr "الطلبات"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%d order"
+msgid_plural "%d orders"
+msgstr[0] "%d طلبات"
+msgstr[1] "طلب واحد"
+msgstr[2] "طلبان"
+msgstr[3] "%d طلبات"
+msgstr[4] "%d طلبًا"
+msgstr[5] "%d طلب"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "All orders"
+msgstr "كل الطلبات"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Default address"
+msgstr "العنوان الافتراضي"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "%d saved address"
+msgid_plural "%d saved addresses"
+msgstr[0] "%d عناوين محفوظة"
+msgstr[1] "عنوان واحد محفوظ"
+msgstr[2] "عنوانان محفوظان"
+msgstr[3] "%d عناوين محفوظة"
+msgstr[4] "%d عنوانًا محفوظًا"
+msgstr[5] "%d عنوان محفوظ"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Profile and password"
+msgstr "الملف الشخصي وكلمة المرور"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Name, email and password"
+msgstr "الاسم والبريد الإلكتروني وكلمة المرور"
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "language self-name"
+msgid "English"
+msgstr "English"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "العربية"
+msgstr "العربية"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "The shop’s language when you sign in, and the language of our emails to you."
+msgstr "لغة المتجر عند تسجيل الدخول، ولغة رسائلنا إليك."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Sign out"
+msgstr "تسجيل الخروج"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Your first order will show here"
+msgstr "سيظهر طلبك الأول هنا"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "After you order, this is where its status, its pictures and its tracking live."
+msgstr "بعد إتمام طلبك، ستجد هنا حالته وصوره وتتبّعه."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Nothing saved yet."
+msgstr "لم تحفظ شيئًا بعد."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No orders yet."
+msgstr "لا توجد طلبات بعد."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No address yet."
+msgstr "لا يوجد عنوان بعد."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No default address yet."
+msgstr "لا يوجد عنوان افتراضي بعد."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Choose a default address"
+msgstr "اختر عنوانًا افتراضيًا"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add an address"
+msgstr "أضف عنوانًا"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "My account"
+msgstr "حسابي"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Addresses"
+msgstr "العناوين"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Profile"
+msgstr "الملف الشخصي"
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "account section"
+msgid "Wishlist"
+msgstr "المفضلة"
+
+#: mizzey-theme/inc/account-hub.php
+msgctxt "account order date"
+msgid "j M Y"
+msgstr "j F Y"
+
+#: mizzey-theme/inc/account.php
+msgctxt "account member date"
+msgid "F Y"
+msgstr "F Y"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Hello"
+msgstr "مرحبًا"
