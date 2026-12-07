@@ -8,9 +8,9 @@
 }
 
 .mizzey-account:lang(ar) { font-family: var(--mizzey-font-family-arabic); }
-/* Inner pages (ac-orders and the other section frames): 24 below the header on both widths, 40 above the footer on
-   the phone, 12 from the title to the first card on the phone. */
-.mizzey-account:not(:has(.mizzey-hub)) { margin-block: var(--mizzey-space-5) var(--mizzey-space-7); }
+/* Inner pages (ac-orders and the other section frames): 24 below the header on both widths, which the page template's
+   own space already gives, 40 above the footer on the phone, 12 from the title to the first card on the phone. */
+.mizzey-account:not(:has(.mizzey-hub)) { margin-block: 0 var(--mizzey-space-7); }
 @media (max-width: 1023px) {
 	.mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account__head { margin-block-end: calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
 }
@@ -138,7 +138,7 @@
 	.mizzey-account { gap: var(--mizzey-space-6); margin-block: var(--mizzey-space-6) var(--mizzey-space-9); }
 	/* ac-orders and ac-addresses (1440, 1920): the member strip first, 32, the breadcrumb, 4, the title, 32, the content. */
 	.mizzey-account__head { gap: var(--mizzey-space-1); }
-	.mizzey-account:not(:has(.mizzey-hub)) { margin-block: var(--mizzey-space-5) var(--mizzey-space-9); }
+	.mizzey-account:not(:has(.mizzey-hub)) { margin-block: 0 var(--mizzey-space-9); }
 	.mizzey-account__title { font: var(--mizzey-type-account-inner-heading); letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing); }
 	.mizzey-account__crumbs { display: flex; align-items: center; gap: var(--mizzey-space-2); min-block-size: var(--mizzey-control-target-min); font: var(--mizzey-type-latin-form-label); font-family: inherit; color: var(--mizzey-color-role-text-muted); }
 	.mizzey-account__crumbs a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-link); text-underline-offset: var(--mizzey-border-indicator); }
