@@ -43,7 +43,7 @@ function order_card(\WC_Order $order): string
         element('span', ['class' => 'mizzey-orders__number'], order_number($order)) . status_label($order));
     $total = element('span', ['class' => 'mizzey-orders__total'],
         element('span', [], esc_html__('Total', 'mizzey-site'))
-        . element('span', ['class' => 'mizzey-orders__amount', 'dir' => 'ltr'],
+        . element('span', ['class' => 'mizzey-orders__amount'],
             wp_kses_post(wc_price($order->get_total(), ['currency' => $order->get_currency()]))));
     return element('li', ['class' => 'mizzey-orders__item', 'data-order-id' => $order->get_id()],
         element('a', ['class' => 'mizzey-orders__card', 'href' => esc_url($order->get_view_order_url())],
