@@ -7,9 +7,13 @@ Live status. First action each session: read this, then continue from **Next**.
 - **Staging runs v0.1.50** (3 December): the shop front never shows a stock number (#600) and each category has its
   own menu picture (#601), both seen in English and Arabic. Backup `20261203-180255-before-v0.1.50`; check 6 of 6;
   security check all pass.
-- **Stage 3 has started.** Its first spec, specs/068 (email code sign-in and account creation, #602), is written to
-  the round 8 boards and waits for the owner's review. D-37 is amended to those boards (code only to confirm an
-  address; the passwordless sign-in stays a link).
+- **Stage 3 has started.** Its specs: 068 (email code sign-in and account creation, #602) and 069 (My Account,
+  #604) are merged; D-37 is amended to the round 8 boards (code only to confirm an address; the passwordless sign-in
+  stays a link). 068 slice 1 (the code service) is built and in its full test run.
+- **Launch security**: the owner's request of 3 December. The challenge service is Cloudflare Turnstile (D-21 item 7,
+  settled). Spec 070 (#605) maps each threat to a control and waits for the owner's review. Done in Cloudflare with his
+  OK: the Turnstile widget; the new bot feature in monitor mode (arming it at launch, after callback exceptions); leaked
+  credentials detection on. Bot Fight Mode stays off (it challenges callbacks); AI crawlers stay allowed (his choice).
 
 ## Now (30 November 2026): history
 
@@ -49,9 +53,9 @@ Live status. First action each session: read this, then continue from **Next**.
 
 ## Next (3 December 2026)
 
-1. The owner's review of #602 and its open items (the desktop sign-in layout, the order confirmation account, the
-   compact code step, signing in unconfirmed, when the account is created), then its slices, test first.
-2. My Account to its boards, then the cart, checkout and order screens (Stage 3), each drawn before it is built.
+1. 068 slice 1 to a PR, then slices 2 to 5, one at a time, each checked against its board.
+2. The owner's review of #605 (launch security), then its slices; the server list only with his OK each time.
+3. 069's slices, then the cart, checkout and order screens (Stage 3).
 
 ## Next (30 November 2026): history
 
