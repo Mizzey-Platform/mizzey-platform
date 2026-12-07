@@ -1,0 +1,214 @@
+# Feature Specification: the cart screens
+
+**Feature Branch**: `072-cart-screens`
+
+**Created**: 2026-12-07
+
+**Status**: Draft
+
+**Work type**: requirement
+
+**Input**: The owner's order for Stage 3 (3 December 2026: "nothing blocks us, let's work on Stage 3 and finish it")
+and his build order of 7 December 2026 (the account first, then the cart, checkout, the order confirmed page, the order
+emails and the invoice): the cart page and the mini cart, built to the closed boards C1-Cart-Desktop, C1-Cart-Phone,
+C1-Cart-Arabic, C1-Cart-Widths and C1-Mini-Cart, on the function layer already built and verified in `018-cart`
+(#452), `062-add-to-cart-stock` and `066-stage-2-shop-front` slice 12 (the mini cart).
+
+## Register trace [checked]
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| CART-01 | P1 | S1 | Line items with image, name, variant, price, quantity |
+| CART-02 | P1 | S1 | Update quantity |
+| CART-03 | P1 | S1 | Remove item |
+| CART-04 | P1 | S1 | Move to wishlist |
+| CART-05 | P1 | S1 | Subtotal, discount, shipping, total breakdown |
+| CART-06 | P1 | S1 | Coupon entry with clear success and failure messages |
+| CART-07 | P1 | S1 | Free-shipping progress indicator, "add one more item to qualify" |
+| CART-08 | P1-L | S1 | Cross-sell suggestions in cart |
+| CART-10 | P1 | S1 | Stock re-validated against your ERP when the cart is viewed |
+| CART-11 | P1 | S1 | Empty cart state with suggestions |
+| CART-12 | P1 | S1 | Mini-cart in header |
+| CART-18 | P1 | S1 | Merge conflicts resolved predictably: quantities combined, stock limits respected, prices re-validated |
+
+Register stage S1 is the first release; the build plan delivers the cart page with Stage 3 (D-22). Stories: Functional
+Specification MS-SPC-2026-032 v1.4, US-05-01 to US-05-09, the criteria that trace to the rows above. PBI: #306.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| CART-09 | P1 | Carts persist across devices: built and verified in 018; this spec only shows the result |
+| CART-13 to CART-16 | P1 | The guest cart survives registration, sign-in, Google sign-in and a closed browser: built in 018; the page shows the drawn notes (frame F) |
+| CART-17 | P1-L | The guest wishlist transfers: 015 |
+| WISH-01 to WISH-07 | P1 | Move to wishlist lands in the wishlist inside My Account (owner's ruling, 7 December 2026) |
+| ERP-03 | P1 | The stock source the cart asks: 012 and 062; the cart never shows a stock figure |
+| NOTF-10 | P2 | The abandoned cart email: not contracted for launch (enhancement E2), not built here |
+
+## Open contract items
+
+- **OD-04** (working default, client_confirmed false): free delivery at two or more units, any mix. The client confirms
+  the rule before launch. The cart shows whichever rule staff set.
+- **Free delivery counts items or money.** BR-002 and CART-07 count items; the board and the chosen concept draw an
+  amount. Escalated in the 1 December triage, not answered here: the board draws both forms (B1 to B4) and the page
+  shows the sentence of the rule staff set, so neither reading is ruled out.
+- **The guest cart window** (CART-16): 018 works with 30 days as the owner's default, client_confirmed false.
+
+## Contractual acceptance criteria [checked]
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | The cart lists each item with its picture, name, options, price and quantity; the quantity can be changed and the item removed or moved to the wishlist | CART-01, CART-02, CART-03, CART-04 | provisional |
+| AC-2 | The cart shows the subtotal, any discount, the delivery and the total | CART-05 | provisional |
+| AC-3 | A code can be entered, with a clear message when it applies and when it does not | CART-06 | provisional |
+| AC-4 | The cart shows how far the shopper is from free delivery, and when it is reached | CART-07 | provisional |
+| AC-5 | The cart suggests other products, and the empty cart shows suggestions | CART-08, CART-11 | provisional |
+| AC-6 | Stock is checked again when the cart is viewed; a line that cannot be supplied says so and checkout waits | CART-10 | provisional |
+| AC-7 | The header holds a mini cart | CART-12 | provisional |
+| AC-8 | When carts join, quantities are combined within stock and prices are checked again, and a changed price is shown | CART-18 | provisional |
+
+Provisional: verified by automated tests; acceptance follows manual testing on staging and the client's approval.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - The cart page (Priority: High)
+
+1. **Given** a cart with items, **When** the shopper opens the cart, **Then** they see "Your cart", each line (picture,
+   full name wrapping, options, price with any struck old price under it, the unit price under a line of more than one,
+   the quantity stepper, Remove, Move to wishlist), the free delivery line, "Add to your order", and the order summary
+   with Checkout, as each width draws it (frame A, C1-Cart-Widths at 360, 768, 1024 and 1920).
+2. **Given** no address is known, **Then** the delivery row reads "Worked out at checkout" and the total reads "Total
+   before delivery"; with an address, the real price; "Free" when the rule gives it. The total never includes a guessed
+   price.
+3. **Given** an empty cart, **Then** "Your cart is empty", its sentence, Start shopping and "Popular now", a staff-picked
+   list of products shown only while in stock (frame G).
+
+### User Story 2 - Changing the cart in place (Priority: High)
+
+1. **Given** a line, **When** the quantity changes, **Then** the line and the summary update in place, the old amount
+   kept until the new one is back (A10); minus is disabled at one (A9).
+2. **Given** Remove, **Then** the line leaves at once and a toast "<name> removed." with Undo sits 12 above the Checkout
+   bar (E1); several removals in a row each keep their own Undo; Undo puts the line back where it was.
+3. **Given** Move to wishlist, **Then** the line leaves and "Moved to your wishlist" offers View wishlist (E2).
+4. **Given** a suggestion's "+", **Then** its card shows the tick and the new line appears at the end of the list (E3);
+   a failed add returns the card to "+" with its sentence (E4); a failed change restores the old quantity with its
+   sentence on the line (E5).
+5. **Given** a slow answer, **Then** the drawn skeletons show after 300 ms (E6), the owner's loading look.
+
+### User Story 3 - Codes (Priority: High)
+
+1. **Given** "Have a code?", **Then** the field opens; Apply answers in place with the drawn states: applied, not found
+   ("We could not find this code. Check it and try again. Your total has not changed."), expired, not for these items,
+   used up, cannot be combined, and an automatic offer row (C1 to C5).
+
+### User Story 4 - Lines that need attention (Priority: High)
+
+1. **Given** stock checked again on view, **Then** a line over what can be supplied, out of stock, or that cannot be
+   confirmed shows its drawn sentence; the shopper lowers or removes it; Checkout is held with its sentence (D1 to D8).
+   No stock figure is ever shown ("Only a few left" at most).
+2. **Given** a price that changed since the item was added, **Then** the line says so with both prices (D7).
+
+### User Story 5 - Who is shopping (Priority: Medium)
+
+1. **Given** a guest, **Then** one quiet line under Checkout: "No account needed. You can check out as a guest." and no
+   prompt to sign in (F1). After signing in with a cart, the joined cart shows its drawn note (F2), and a quantity
+   lowered when carts joined says so (F3).
+
+### User Story 6 - The mini cart (Priority: High)
+
+1. **Given** the header's cart, **Then** the mini cart follows C1-Mini-Cart (a 420 drawer from the end edge on desktop,
+   a bottom sheet on the phone), with the free delivery box under "Your cart" and the delivery wording of User Story 1.
+
+### Edge Cases
+
+- Long names, long option lists, five-digit totals and twenty lines wrap inside their boxes; amounts keep their digit
+  order; Arabic mirrors with prices, codes and quantities left to right.
+- A line removed on another device disappears on the next answer without an error.
+- A code that stops applying after a change (minimum not met) says so on the code row.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: The cart page MUST be the theme's own template on WooCommerce's cart, built from the storefront's
+  components (header, product card for suggestions, notices, toasts, skeletons, stepper), in every drawn state (AC-1, AC-2).
+- **FR-002**: Every action (quantity, remove, Undo, move to wishlist, add a suggestion, code) MUST answer in place
+  through WooCommerce's Store API or the theme's own endpoint with the same server checks, with a full POST fallback
+  without script (the owner's rule of 7 December 2026, no page loads).
+- **FR-003**: Remove MUST be undoable from its toast for as long as the toast shows; several removals each keep their
+  own Undo. "Remove all" with one Undo is the owner's request of this week, not drawn: built only after he confirms
+  its place on the page (open item 1).
+- **FR-004**: The free delivery line MUST read the rule staff set (items or amount) from 018's data, in the drawn forms
+  B1 to B4, and nothing when no rule is set (AC-4).
+- **FR-005**: The delivery row and total MUST follow the 1 December ruling: "Worked out at checkout" and "Total before
+  delivery" until an address is known; never a guessed price (AC-2).
+- **FR-006**: Stock MUST be checked again on every view through 018's `CartStock` and the adapter; Checkout is held
+  while a line needs attention; no stock figure is shown anywhere (AC-6).
+- **FR-007**: A price changed since the item was added MUST be detected and shown on the line with both prices; when
+  carts join, quantities are combined within stock and the lowered quantity is said (AC-8). This detection is new
+  (not in 018).
+- **FR-008**: "Popular now" MUST be a staff-picked list kept by staff in the admin, shown only while in stock, with no
+  automatic ranking (1 December ruling). The list's admin screen is new.
+- **FR-009**: Suggestions ("Add to your order") MUST come from 018's `CartSuggestions` (the staff's related products)
+  and use the built product card (AC-5).
+- **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note "Delivery and any code are worked
+  out in the cart." changes to the 1 December delivery wording (AC-7).
+- **FR-011**: Every word MUST be translatable and translated, in the board's words; new sentences not already in the
+  shop are drafts for the owner.
+- **FR-012**: Limits and checks on every cart action (rate per session and per network address through the shared
+  database counter), so the cart cannot be used to probe stock or codes (the owner's launch security rule, 3 December).
+
+### Key Entities
+
+- **Cart line**: product, options, quantity, the price when added (new, for FR-007), the stock answer.
+- **Popular now list**: an ordered list of product ids kept by staff.
+
+## Success Criteria
+
+- **SC-001**: No cart action loads a new page when script runs.
+- **SC-002**: The total shown never includes a delivery price that was guessed.
+- **SC-003**: No shopper ever sees a stock figure.
+- **SC-004**: Every cart screen matches its board within the measured tolerances of K-1 and K-2.
+
+## Delivery stage
+
+Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 069, December 2026.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | Each screen is compared with its board at 360, 390, 768, 1024, 1440 and 1920 wide where drawn, in English; differences are measured and listed, and each is fixed or recorded as accepted by the owner |
+| K-2 | The same in Arabic against C1-Cart-Arabic; numbers, codes and prices stay left to right |
+| K-3 | Every colour, size, space, radius and font comes from a token |
+| K-4 | Every word is translatable and translated |
+| K-5 | Accessibility (D-21): no serious or critical axe-core finding; keyboard use with a visible focus; no focus ring or stuck highlight after a tap (tested in WebKit with touch); motion respects reduced motion |
+| K-6 | The tests of 018, 062 and the mini cart's pass; the full suite passes |
+| K-7 | Checked in a real browser on staging through the requests a browser makes, both languages |
+
+### The slices, in order
+
+| # | Slice | Boards (frames) | PBIs |
+|---|---|---|---|
+| 1 | The cart page: lines, summary, delivery wording, empty state with Popular now | A, G; C1-Cart-Widths | #306 |
+| 2 | Changing in place: quantity, remove with Undo, move to wishlist, suggestions | E1 to E6 | #306 |
+| 3 | Codes | C1 to C5 | #306 |
+| 4 | Lines that need attention, price changed, who is shopping | D1 to D8, F1 to F3 | #306 |
+| 5 | The free delivery forms and the mini cart | B1 to B4, C1-Mini-Cart | #306 |
+
+Slices 2 to 5 need 1.
+
+## Assumptions
+
+- The board is the authority for look and content (GOVERNING, 25 November 2026); the 1 December cart brief's calls
+  (names wrap in full, the unit price under a line of more than one, "You have free delivery", toasts 12 above the
+  Checkout bar) are drawn on the board and stand.
+- No cap of ten per order now (the owner: "yes, later").
+
+### Open items
+
+1. **"Remove all"** with one Undo: asked by the owner this week, not drawn. Where it sits (the list head or the summary)
+   is his to choose before slice 2 builds it.
+2. **Free delivery, items or amount**: escalated; the page shows the rule staff set.
