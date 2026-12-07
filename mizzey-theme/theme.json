@@ -586,6 +586,11 @@
 					"slug": "type-account-page-button",
 					"name": "Account Page Button",
 					"size": "var(--mizzey-type-account-page-button-font-size)"
+				},
+				{
+					"slug": "type-account-order-heading",
+					"name": "Account Order Heading",
+					"size": "var(--mizzey-type-account-order-heading-font-size)"
 				}
 			]
 		},

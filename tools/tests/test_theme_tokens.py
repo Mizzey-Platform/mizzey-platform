@@ -111,6 +111,13 @@ class EveryTokenReachesTheTheme(unittest.TestCase):
         missing = [path for path in self.tokens if theme_tokens.css_name(path) not in defined]
         self.assertEqual([], missing, "tokens with no --mizzey-* custom property in assets/css/tokens.css")
 
+    def test_easing_cannot_close_the_generated_root_and_strand_later_tokens(self) -> None:
+        # 069 slice 4: account-release accidentally contained a pasted .pr:active rule after its linear().
+        for name, token in self.tokens.items():
+            if name.startswith("motion.easing."):
+                with self.subTest(token=name):
+                    self.assertRegex(theme_tokens.css_value(token), r"^(?:linear|cubic-bezier)\([^{};]+\)$")
+
     def test_every_type_role_has_its_role_property_and_class(self) -> None:
         for path in self.tokens:
             if path.startswith("type."):

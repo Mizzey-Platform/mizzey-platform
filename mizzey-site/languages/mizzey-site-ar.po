@@ -5655,3 +5655,120 @@ msgstr[2] "عرض %1$s من %2$s طلب"
 msgstr[3] "عرض %1$s من %2$s طلبات"
 msgstr[4] "عرض %1$s من %2$s طلبًا"
 msgstr[5] "عرض %1$s من %2$s طلب"
+
+#: ../mizzey-theme/inc/account-order.php
+msgctxt "account order section"
+msgid "Invoice"
+msgstr "الفاتورة"
+
+#: ../mizzey-theme/inc/account-order.php
+msgctxt "account order section"
+msgid "Tracking"
+msgstr "التتبّع"
+
+#: ../mizzey-theme/inc/account-order.php
+msgctxt "account order tracking label"
+msgid "Tracking number"
+msgstr "رقم التتبّع"
+
+#: ../mizzey-theme/inc/account-order.php
+msgctxt "account refund date"
+msgid "j M Y"
+msgstr "j M Y"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "%1$s · %2$s each"
+msgstr "%1$s · %2$s للقطعة"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "A tracking number appears here once your order is handed to the carrier."
+msgstr "سيظهر رقم التتبّع هنا بعد تسليم طلبك لشركة الشحن."
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Cash on delivery"
+msgstr "الدفع عند الاستلام"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Contact us about this order"
+msgstr "تواصل معنا بخصوص هذا الطلب"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Copied"
+msgstr "تم النسخ"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Copy order number"
+msgstr "نسخ رقم الطلب"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Debit or credit card · not paid yet"
+msgstr "بطاقة خصم أو ائتمان · لم يُدفع بعد"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Delivery address"
+msgstr "عنوان التوصيل"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Delivery"
+msgstr "التوصيل"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Discount · %s"
+msgstr "الخصم · %s"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Landmark: %s"
+msgstr "علامة مميزة: %s"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Latest from the carrier: %s"
+msgstr "آخر تحديث من شركة الشحن: %s"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Net paid"
+msgstr "صافي المدفوع"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Opens the carrier’s page."
+msgstr "يفتح صفحة شركة الشحن."
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Order summary"
+msgstr "ملخص الطلب"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Paid by card"
+msgstr "مدفوع بالبطاقة"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Placed on %s"
+msgstr "تاريخ الطلب %s"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Qty %s"
+msgstr "الكمية %s"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Refund · %s"
+msgstr "استرداد · %s"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "The invoice isn’t available yet."
+msgstr "الفاتورة غير متاحة بعد."
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Track your parcel, opens the carrier’s page"
+msgstr "تتبّع الشحنة، يفتح صفحة شركة الشحن"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Try the payment again"
+msgstr "حاول الدفع مرة أخرى"
+
+#: ../mizzey-theme/inc/account-order.php
+msgid "Unknown at the moment"
+msgstr "غير معروف حاليًا"
+
+#: ../mizzey-theme/inc/account-order.php
+msgctxt "account order placed date"
+msgid "j F Y"
+msgstr "j F Y"
