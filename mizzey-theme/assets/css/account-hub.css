@@ -144,8 +144,7 @@
 	.mizzey-account__crumbs { display: flex; align-items: center; gap: var(--mizzey-space-2); min-block-size: var(--mizzey-control-target-min); font: var(--mizzey-type-latin-form-label); font-family: inherit; color: var(--mizzey-color-role-text-muted); }
 	.mizzey-account__crumbs a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-link); text-underline-offset: var(--mizzey-border-indicator); }
 	.mizzey-account__crumbs > [aria-hidden="true"] { font-weight: var(--mizzey-font-weight-regular); }
-	/* The 44 target reaches past the line, so the drawn 32 and 4 are measured from the breadcrumb text itself. */
-	.mizzey-account__crumbs { margin-block: calc((1lh - var(--mizzey-control-target-min)) / 2); }
+	/* The board measures its 32 and 4 from the 44 target box, not from the text: no pull-in. */
 	/* Arabic: 14/22 and the separator mirrored, as ac-orders AR draws it. */
 	.mizzey-account__crumbs:lang(ar) { font: var(--mizzey-type-arabic-form-label); font-family: inherit; }
 	.mizzey-account__crumbs:dir(rtl) > [aria-hidden="true"] { display: inline-block; transform: scaleX(-1); }
