@@ -5108,7 +5108,8 @@ msgstr ""
 msgid ", not reached yet"
 msgstr ""
 
-#. Account hub, specs/069 slice 2. Wording follows C1-Account's Arabic frames.+#: mizzey-theme/inc/account-hub.php
+#. Account hub, specs/069 slice 2. Wording follows C1-Account's Arabic frames.
+#: mizzey-theme/inc/account-hub.php
 msgid "Hello, %s"
 msgstr ""
 
@@ -5222,6 +5223,14 @@ msgstr ""
 
 #: mizzey-theme/inc/account-hub.php
 msgid "No address yet."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "No default address yet."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Choose a default address"
 msgstr ""
 
 #: mizzey-theme/inc/account-hub.php

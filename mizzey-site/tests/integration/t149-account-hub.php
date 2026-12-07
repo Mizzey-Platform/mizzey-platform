@@ -112,14 +112,16 @@ run(
                     $nav = navigation();
                     preg_match('/<a\b[^>]*aria-current="page"[^>]*>/', $nav, $current);
                     $expected = 'view-order' === $endpoint ? 'orders' : $endpoint;
-                    $check(substr_count($nav, 'aria-current="page"') === 1 && str_contains($current[0] ?? '', esc_url(wc_get_account_endpoint_url($expected)))
+                    $check(substr_count($nav, 'aria-current="page"') === 1 && str_contains($current[0] ?? '', 'href="' . esc_url(wc_get_account_endpoint_url($expected)) . '"')
                         && ! preg_match('/returns|refunds|downloads/i', $nav), "$locale: $endpoint marks exactly its section and has no returns/downloads entry");
-                    $check(str_contains($nav, esc_url(wc_get_page_permalink('myaccount'))), "$locale: $endpoint has a normal link back to the hub");
+                    $check(str_contains($nav, 'href="' . esc_url(wc_get_page_permalink('myaccount')) . '"'), "$locale: $endpoint has a normal link back to the hub");
                 }
                 $check(str_contains($nav, 'ar' === $locale ? 'نظرة عامة' : 'Overview')
                     && ! str_contains($nav, 'mizzey-account-nav__title') && ! str_contains($nav, 'mizzey-account-nav__sign-out'),
                     "$locale: account links use Overview and omit unreachable heading/sign-out");
                 $check(str_contains($html, 'mizzey-icon--sign-out'), "$locale: hub Sign out has its leading glyph");
+                $check(str_contains($html, 'mizzey-hub__track'), "$locale: a shipped latest order offers Track your parcel");
+                $check(str_contains($html, 'ar' === $locale ? 'لديك طلب واحد في الطريق إليك.' : 'One order is on its way.'), "$locale: the head line counts the one order on its way");
                 $latest = t149_reach($latest, ['out-for-delivery', 'completed']);
                 $delivered = hub();
                 $check(! str_contains($delivered, 'mizzey-hub__track')

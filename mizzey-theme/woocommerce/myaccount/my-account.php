@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 ?>
 <main class="mizzey-account">
     <?php
-    if ('dashboard' !== \MizzeySite\Theme\AccountHub\current_section()) {
+    if (\MizzeySite\Theme\AccountHub\shows_inner_head()) {
         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the helper escapes text and URLs.
         echo \MizzeySite\Theme\AccountHub\inner_head();
     }

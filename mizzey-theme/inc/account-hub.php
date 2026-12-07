@@ -24,6 +24,22 @@ use function MizzeySite\Theme\OrderStatus\status_timeline;
 
 defined('ABSPATH') || exit;
 
+/**
+ * Whether the page shows the section's inner head (breadcrumb and h1). Not on the hub, which has its own head, and
+ * not on an order the customer may not view: 068's refusal page there has its own h1.
+ */
+function shows_inner_head(): bool
+{
+    if ('dashboard' === current_section()) {
+        return false;
+    }
+    if ('view-order' === WC()->query->get_current_endpoint()) {
+        $id = absint(get_query_var('view-order'));
+        return $id > 0 && current_user_can('view_order', $id);
+    }
+    return true;
+}
+
 /** The section that owns the current native endpoint, including its inner views. */
 function current_section(): string
 {
@@ -170,7 +186,7 @@ function order_pictures(\WC_Order $order): string
     }
     $extra = count($order->get_items()) - 3;
     if ($extra > 0) {
-        $pictures .= element('span', ['class' => 'mizzey-hub__more'], esc_html('+' . $extra));
+        $pictures .= element('span', ['class' => 'mizzey-hub__more'], element('bdi', ['dir' => 'ltr'], esc_html('+' . $extra)));
     }
     return element('span', ['class' => 'mizzey-hub__pictures', 'aria-hidden' => 'true'], $pictures);
 }
@@ -243,8 +259,10 @@ function address_tile(int $customerId): string
             break;
         }
     }
-    $body = null === $default ? element('p', ['class' => 'mizzey-hub__summary'], esc_html__('No address yet.', 'mizzey-site'))
-        . element('a', ['class' => 'mizzey-hub__link', 'href' => esc_url(wc_get_account_endpoint_url('edit-address'))], esc_html__('Add an address', 'mizzey-site'))
+    // A book with addresses but no default (FR-010: deleting the default leaves none) asks for a choice, not an address.
+    $empty = [] === $book;
+    $body = null === $default ? element('p', ['class' => 'mizzey-hub__summary'], $empty ? esc_html__('No address yet.', 'mizzey-site') : esc_html__('No default address yet.', 'mizzey-site'))
+        . element('a', ['class' => 'mizzey-hub__link', 'href' => esc_url(wc_get_account_endpoint_url('edit-address'))], $empty ? esc_html__('Add an address', 'mizzey-site') : esc_html__('Choose a default address', 'mizzey-site'))
         : address_summary($default);
     if ([] !== $book) {
         /* translators: %d: number of saved addresses. */
