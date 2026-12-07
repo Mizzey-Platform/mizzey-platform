@@ -34,8 +34,8 @@ run(
 		};
 		$identities = array();
 		$s->on_finish( static function () use ( &$identities ) { sign_in_forget( $identities ); } );
-		$locked_en = 'Too many failed sign-in attempts. Please wait a few minutes and try again.';
-		$locked_ar = 'محاولات تسجيل دخول خاطئة كثيرة. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.';
+		$locked_en = 'Too many sign-in attempts. For your security, signing in is paused for a while. Try again later, or reset your password now.';
+		$locked_ar = 'محاولات تسجيل دخول كثيرة. حفاظًا على أمانك، أوقفنا تسجيل الدخول لبعض الوقت. حاول مرة أخرى لاحقًا، أو أعد تعيين كلمة المرور الآن.';
 
 		// ---- FR-001: the command sets its five fields and keeps the rest --------------------------------------
 		sign_in_keep_option( $s, SIGN_IN_COREX_OPTION );

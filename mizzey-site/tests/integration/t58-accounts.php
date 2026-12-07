@@ -249,8 +249,10 @@ run(
 		$session  = sign_in_account( 'en', "{$tag}-m@example.invalid", $password );
 		$no_one   = sign_in_account( 'en', "{$tag}-nobody@example.invalid", 'Pw-whatever-1' );
 		$bad_pass = sign_in_account( 'en', "{$tag}-m@example.invalid", 'Pw-whatever-1' );
-		$generic  = 'Invalid username, email address or incorrect password';
-		$check( sign_in_has_session( $session ) && ! sign_in_has_session( $no_one ) && ! sign_in_has_session( $bad_pass ) && false !== strpos( $no_one['body'], $generic ) && false !== strpos( $bad_pass['body'], $generic ), '[HTTP] AUTH-03 signing in on the account page starts a session; an unknown email and a wrong password both get the one generic message (as t40 checks in both languages; ' . $session['status'] . ' ' . $no_one['status'] . ' ' . $bad_pass['status'] . ' ' . substr( wp_strip_all_tags( $session['body'] ), 0, 200 ) . ')' );
+		$generic  = 'The email address or password is incorrect. Check them and try again, or reset your password.';
+		// The card prints the message as a title and a line under it: compare the text, not the markup.
+		$text = static fn ( string $html ): string => trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $html ) ) );
+		$check( sign_in_has_session( $session ) && ! sign_in_has_session( $no_one ) && ! sign_in_has_session( $bad_pass ) && false !== strpos( $text( $no_one['body'] ), $generic ) && false !== strpos( $text( $bad_pass['body'] ), $generic ), '[HTTP] AUTH-03 signing in on the account page starts a session; an unknown email and a wrong password both get the one generic message (as t40 checks in both languages; ' . $session['status'] . ' ' . $no_one['status'] . ' ' . $bad_pass['status'] . ' ' . substr( wp_strip_all_tags( $session['body'] ), 0, 200 ) . ')' );
 		sign_in_forget( array( "{$tag}-m@example.invalid", "{$tag}-nobody@example.invalid" ) );
 
 		// AUTH-04, AUTH-16: the reset link works once, and not after it expires.

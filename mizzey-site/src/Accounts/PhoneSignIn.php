@@ -105,8 +105,8 @@ final class PhoneSignIn
     {
         printf(
             '<p class="woocommerce-form-row form-row"><label for="reg_billing_phone">%s <span class="optional">%s</span></label><input type="tel" class="woocommerce-Input input-text" name="%s" id="reg_billing_phone" autocomplete="tel" dir="ltr" /></p>',
-            esc_html__('Mobile number', 'mizzey-site'),
-            esc_html__('(optional)', 'mizzey-site'),
+            esc_html__('Phone number', 'mizzey-site'),
+            esc_html__('Optional', 'mizzey-site'),
             esc_attr(self::FIELD)
         );
     }

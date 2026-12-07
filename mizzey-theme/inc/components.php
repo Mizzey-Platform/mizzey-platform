@@ -252,7 +252,10 @@ function chip(array $args): string
  *
  * @param array{id: string, label: string, name?: string, type?: string, value?: string, placeholder?: string,
  *              helper?: string, error?: string, ok?: bool, disabled?: bool, multiline?: bool,
- *              autocomplete?: string, inputmode?: string, required?: bool} $args
+ *              autocomplete?: string, inputmode?: string, required?: bool, autofocus?: bool,
+ *              modifier?: string, inside?: string, dir?: string} $args `modifier` adds one class to the field;
+ *              `inside` is escaped markup placed in the box after the control, such as a Show button; `dir` sets the
+ *              box's direction where its type does not (a text box that takes an email address).
  */
 function field(array $args): string
 {
@@ -260,6 +263,9 @@ function field(array $args): string
     $error   = (string) ($args['error'] ?? '');
     $ok      = ! empty($args['ok']) && '' === $error;
     $classes = ['mizzey-field'];
+    if (! empty($args['modifier'])) {
+        $classes[] = (string) $args['modifier'];
+    }
     if ('' !== $error) {
         $classes[] = 'is-error';
     }
@@ -278,9 +284,10 @@ function field(array $args): string
         'autocomplete'     => $args['autocomplete'] ?? null,
         'inputmode'        => $args['inputmode'] ?? null,
         // Numbers, addresses and codes read left to right in both languages.
-        'dir'              => in_array($args['type'] ?? 'text', ['tel', 'email', 'url'], true) ? 'ltr' : null,
+        'dir'              => in_array($args['dir'] ?? '', ['ltr', 'rtl'], true) ? (string) $args['dir'] : (in_array($args['type'] ?? 'text', ['tel', 'email', 'url'], true) ? 'ltr' : null),
         'required'         => ! empty($args['required']),
         'disabled'         => ! empty($args['disabled']),
+        'autofocus'        => ! empty($args['autofocus']),
         'aria-invalid'     => '' === $error ? null : 'true',
         'aria-describedby' => $id . '-message',
     ];
@@ -305,7 +312,7 @@ function field(array $args): string
         'div',
         ['class' => implode(' ', $classes)],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html((string) $args['label']))
-        . element('span', ['class' => 'mizzey-field__box'], $input . $status . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']))
+        . element('span', ['class' => 'mizzey-field__box'], $input . $status . (string) ($args['inside'] ?? '') . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']))
         . $message
     );
 }

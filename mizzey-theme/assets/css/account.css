@@ -1,0 +1,979 @@
+/**
+ * The signed-out account page: the Mizzey sign-in card (specs/068, slice 3). Phone first, one column; from 1024px
+ * the aside panel with the member card and the white card side by side, as the desktop board draws them.
+ * Tokens only, logical properties only, so the Arabic page mirrors on its own.
+ */
+
+.mizzey-auth {
+	display: grid;
+	gap: var(--mizzey-space-4);
+	max-inline-size: calc(var(--mizzey-space-9) * 26);
+	margin-inline: auto;
+	padding-block: var(--mizzey-space-4) var(--mizzey-space-7);
+	color: var(--mizzey-color-role-text);
+}
+
+/* Arabic on the card keeps the board's tighter lines: labels and notices 14/22, running lines, links and buttons 17/26, typed
+   text 17/24. Scoped to the card so the rest of the Arabic site keeps its own type. */
+.mizzey-auth:lang(ar) {
+	--mizzey-type-label: var(--mizzey-type-arabic-form-label);
+	--mizzey-type-label-line-height: var(--mizzey-type-arabic-form-label-line-height);
+	--mizzey-type-notice: var(--mizzey-type-arabic-form-label);
+	--mizzey-type-notice-line-height: var(--mizzey-type-arabic-form-label-line-height);
+	--mizzey-type-body: var(--mizzey-type-arabic-body-font-weight) var(--mizzey-type-arabic-body-font-size)/var(--mizzey-type-arabic-form-action-line-height) var(--mizzey-type-arabic-body-font-family);
+	--mizzey-type-body-line-height: var(--mizzey-type-arabic-form-action-line-height);
+	--mizzey-type-body-strong: var(--mizzey-type-arabic-form-action);
+	--mizzey-type-body-strong-line-height: var(--mizzey-type-arabic-form-action-line-height);
+	--mizzey-type-button: var(--mizzey-type-arabic-form-action);
+	--mizzey-type-button-line-height: var(--mizzey-type-arabic-form-action-line-height);
+	--mizzey-type-input: var(--mizzey-type-arabic-form-input);
+	--mizzey-type-input-line-height: var(--mizzey-type-arabic-form-input-line-height);
+}
+
+/* An address or a mobile number is typed in Latin characters, so its field uses the Latin input type */
+.mizzey-auth:lang(ar) input[dir="ltr"] {
+	--mizzey-type-input: var(--mizzey-type-latin-input);
+	--mizzey-type-input-line-height: var(--mizzey-type-latin-input-line-height);
+}
+
+/* The page frame: the card starts its own spacing under the header, so the page's flow gap is dropped here only */
+.mizzey-page:has(> .woocommerce > .mizzey-auth) {
+	margin-block-start: 0;
+}
+
+.mizzey-auth :is(h1, h2, h3) {
+	text-wrap: balance;
+}
+
+.mizzey-auth p {
+	text-wrap: pretty;
+}
+
+/* The member card: the label at the top, the name at the foot, the dot at the top end, the ZZ as a watermark */
+.mizzey-auth__member {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	box-sizing: border-box;
+	min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-space-5));
+	padding: calc(var(--mizzey-space-3) + var(--mizzey-border-control)) var(--mizzey-space-4) var(--mizzey-space-4);
+	overflow: hidden;
+	border-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-gradient-deep);
+	color: var(--mizzey-color-brand-cream);
+}
+
+.mizzey-auth__member-mark {
+	position: absolute;
+	inset-inline-end: calc(var(--mizzey-space-2) * -1);
+	inset-block-start: calc(var(--mizzey-space-7) * -1);
+	pointer-events: none;
+}
+
+.mizzey-auth__member-mark .mizzey-zz {
+	inline-size: calc(var(--mizzey-space-9) * 2 + var(--mizzey-space-8));
+	block-size: calc(var(--mizzey-space-9) * 2 + var(--mizzey-space-8));
+	opacity: 0.12;
+	animation: none;
+}
+
+.mizzey-auth__member-mark .mizzey-zz__indigo {
+	fill: var(--mizzey-color-indigo-200);
+}
+
+.mizzey-auth__member-label {
+	position: relative;
+	font: var(--mizzey-type-member-label);
+	letter-spacing: var(--mizzey-type-member-label-letter-spacing);
+	text-transform: uppercase;
+}
+
+.mizzey-auth__member-dot {
+	position: absolute;
+	inset-block-start: var(--mizzey-space-4);
+	inset-inline-end: var(--mizzey-space-4);
+	inline-size: var(--mizzey-space-4);
+	block-size: calc(var(--mizzey-space-4) * 0.875);
+	border-radius: 50% 50% 46% 46%;
+	background: var(--mizzey-color-brand-persimmon);
+}
+
+.mizzey-auth__member-name {
+	position: relative;
+	overflow: hidden;
+	font: var(--mizzey-type-member-name);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.mizzey-auth__aside-title,
+.mizzey-auth__aside-text {
+	display: none;
+}
+
+/* The card */
+.mizzey-auth__card {
+	display: grid;
+	gap: var(--mizzey-space-5);
+	min-inline-size: 0;
+}
+
+.mizzey-auth__title {
+	margin: 0;
+	font: var(--mizzey-type-card-title);
+	letter-spacing: var(--mizzey-type-card-title-letter-spacing);
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-auth .mizzey-tabs__list {
+	margin: 0;
+}
+
+.mizzey-auth .mizzey-tabs__tab {
+	text-decoration: none;
+}
+
+.mizzey-auth .mizzey-tabs__tab[aria-current="page"] {
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-auth .mizzey-tabs__indicator {
+	box-sizing: border-box;
+}
+
+.mizzey-auth wc-order-attribution-inputs {
+	display: contents;
+}
+
+.mizzey-auth__panel[hidden] {
+	display: none;
+}
+
+.mizzey-auth__panel {
+	display: grid;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-auth__intro,
+.mizzey-auth__required {
+	margin: 0;
+	font: var(--mizzey-type-body);
+	color: var(--mizzey-color-role-text-muted);
+}
+
+/* The drawn intro sits 24 above the provider row: the panel gap and 8 more */
+.mizzey-auth__panel > .mizzey-auth__intro {
+	margin-block-end: var(--mizzey-space-2);
+}
+
+.mizzey-auth__required {
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-auth .mizzey-auth__card form.mizzey-auth__form {
+	display: grid;
+	gap: var(--mizzey-space-4);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+}
+
+.mizzey-auth__form > p {
+	margin: 0;
+}
+
+/* The provider row and its divider */
+.mizzey-auth__providers {
+	display: grid;
+	gap: var(--mizzey-space-5);
+}
+
+.mizzey-auth__providers a.button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-control-button-regular);
+	padding-inline: var(--mizzey-space-5);
+	border: var(--mizzey-border-control) solid var(--mizzey-color-neutral-hairline-strong);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-role-surface-raised);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-button);
+	text-decoration: none;
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-auth__provider-mark {
+	inline-size: var(--mizzey-control-icon-small);
+	block-size: var(--mizzey-control-icon-small);
+	flex: none;
+}
+
+.mizzey-auth__or {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	margin: 0;
+	font: var(--mizzey-type-caption);
+	color: var(--mizzey-color-role-text-muted);
+}
+
+.mizzey-auth__or::before,
+.mizzey-auth__or::after {
+	content: "";
+	flex: 1;
+	border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-hairline);
+}
+
+/* Fields as drawn: label, 4, the field, 4, a 20 px line for the helper or the error (kept when empty, so a message
+   never moves the form), then 4 to the next field. */
+.mizzey-auth .mizzey-field__label {
+	margin: 0;
+}
+
+.mizzey-auth__form .mizzey-field__message:empty {
+	display: block;
+	min-block-size: 1lh;
+}
+
+.mizzey-auth__form > .mizzey-field + .mizzey-field,
+.mizzey-auth__form > .mizzey-field + .mizzey-auth__forgot,
+.mizzey-auth__card form.mizzey-auth__form > .mizzey-field + .form-row {
+	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
+}
+
+/* Fields: the Show button inside the password field, the Optional chip */
+.mizzey-field--password {
+	position: relative;
+	/* The room the Show button keeps at the field's end: 88 as drawn. */
+	--mizzey-auth-show-room: calc(var(--mizzey-control-target-min) * 2);
+}
+
+/* Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. */
+.mizzey-auth .mizzey-auth__form .mizzey-field--password input.mizzey-field__control {
+	padding-inline-end: var(--mizzey-auth-show-room);
+}
+
+.mizzey-auth .mizzey-auth__form .mizzey-field--password.mizzey-field--status input.mizzey-field__control {
+	padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2));
+}
+
+.mizzey-field--password .mizzey-field__status {
+	inset-inline-end: calc(var(--mizzey-auth-show-room) - var(--mizzey-space-3));
+}
+
+/* An error in place of a helper line reads in Ink, as every field message does. */
+.mizzey-auth .mizzey-field.is-error .mizzey-field__helper {
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-auth__show {
+	position: absolute;
+	/* Centred in the field box it sits in: 6 px from its top and its end, as drawn. */
+	inset-inline-end: calc((var(--mizzey-control-field) - var(--mizzey-control-target-min)) / 2);
+	inset-block-start: calc((var(--mizzey-control-field) - var(--mizzey-control-target-min)) / 2);
+	z-index: 1;
+	min-inline-size: var(--mizzey-control-target-min);
+	min-block-size: var(--mizzey-control-target-min);
+	padding-inline: var(--mizzey-space-3);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: transparent;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-label);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.mizzey-auth__show[hidden] {
+	display: none;
+}
+
+/* One control shows the password: the drawn Show button. WooCommerce's script adds its own eye button to every
+   password field, and Edge adds its native reveal; both are taken out of view, the tab order and the reading order.
+   Two rules: a browser that does not know ::-ms-reveal drops every selector listed with it. */
+.mizzey-auth .show-password-input {
+	display: none;
+}
+
+.mizzey-auth .mizzey-field__control::-ms-reveal {
+	display: none;
+}
+
+.mizzey-auth__optional {
+	margin-inline-start: var(--mizzey-space-1);
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-caption);
+}
+
+.mizzey-auth__forgot {
+	margin: 0;
+}
+
+.mizzey-auth__forgot a,
+.mizzey-auth__read,
+.mizzey-auth__notice a {
+	color: var(--mizzey-color-role-link);
+	text-underline-offset: var(--mizzey-border-indicator);
+}
+
+.mizzey-auth__forgot a,
+.mizzey-auth__read {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-auth__forgot a {
+	font: var(--mizzey-type-body-strong);
+}
+
+/* Terms */
+.mizzey-auth__terms {
+	display: grid;
+	justify-items: start;
+}
+
+/* Each choice row is a 44 tall target, its box 10 from the top as drawn */
+.mizzey-auth__terms .mizzey-check,
+.mizzey-auth__card form.mizzey-auth__form .form-row label.woocommerce-form__label-for-checkbox {
+	align-items: flex-start;
+	min-block-size: var(--mizzey-control-target-min);
+	margin: 0;
+	padding-block: calc((var(--mizzey-control-target-min) - var(--mizzey-control-choice)) / 2);
+}
+
+.mizzey-auth__terms .mizzey-check__tick {
+	inset-block-start: calc((var(--mizzey-control-target-min) - var(--mizzey-control-icon-dense)) / 2);
+}
+
+.mizzey-auth__reads {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--mizzey-space-4);
+	padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3));
+}
+
+.mizzey-auth__terms .mizzey-auth__read {
+	font: var(--mizzey-type-label);
+}
+
+/* Not ticked: the box in Danger, the message in Ink under the label's words. */
+.mizzey-auth__terms .mizzey-check__box[aria-invalid="true"]:not(:checked) {
+	border-color: var(--mizzey-color-role-danger);
+}
+
+.mizzey-auth__terms .mizzey-field__message {
+	display: block;
+	min-block-size: 0;
+	padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3));
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-auth__terms .mizzey-field__message:empty {
+	display: none;
+}
+
+/* 017's mobile number and consent rows, in the card's spacing */
+.mizzey-auth__card form.mizzey-auth__form .woocommerce-form-row,
+.mizzey-auth__card form.mizzey-auth__form .form-row {
+	display: grid;
+	gap: var(--mizzey-space-1);
+	margin: 0;
+	padding: 0;
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row label {
+	margin: 0;
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row input.input-text {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--mizzey-control-field);
+	padding-inline: var(--mizzey-space-4);
+	border: var(--mizzey-border-field) solid var(--mizzey-color-indigo-300);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-brand-white);
+	font: var(--mizzey-type-input);
+	color: var(--mizzey-color-role-text);
+	outline: none;
+	transition: border-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row input.input-text:focus {
+	border-color: var(--mizzey-color-role-primary);
+}
+
+/* The mobile number's focus line, as on the other fields (.mizzey-field__line): 2 high under the box, 16 in from each
+   side, drawn from the start. The row's last line (::after) is the message line under it. */
+.mizzey-auth__card form.mizzey-auth__form .woocommerce-form-row:has(input.input-text) {
+	position: relative;
+}
+
+.mizzey-auth__card form.mizzey-auth__form .woocommerce-form-row:has(input.input-text)::before {
+	content: "";
+	position: absolute;
+	inset-inline: var(--mizzey-space-4);
+	inset-block-end: calc(1lh + var(--mizzey-space-1));
+	block-size: var(--mizzey-border-control);
+	border-radius: var(--mizzey-border-control);
+	background-color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-label);
+	transform: scaleX(0);
+	transform-origin: var(--mizzey-origin-start) center;
+	pointer-events: none;
+	transition: transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-auth__card form.mizzey-auth__form .woocommerce-form-row:has(input.input-text:focus)::before {
+	transform: scaleX(1);
+}
+
+/* 017's "(optional)" reads as the drawn Optional beside the label */
+.mizzey-auth__card form.mizzey-auth__form .form-row label .optional {
+	margin-inline-start: var(--mizzey-space-1);
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-caption);
+}
+
+/* 017's offers box, drawn as the Mizzey check: the box, then the tick drawn over it when ticked */
+.mizzey-auth__card form.mizzey-auth__form .form-row label.woocommerce-form__label-for-checkbox {
+	position: relative;
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row label.woocommerce-form__label-for-checkbox:has(input:checked)::before {
+	content: "";
+	position: absolute;
+	inset-block-start: calc((var(--mizzey-control-target-min) - var(--mizzey-control-icon-dense)) / 2);
+	inset-inline-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2);
+	inline-size: var(--mizzey-control-icon-dense);
+	block-size: var(--mizzey-control-icon-dense);
+	background-color: var(--mizzey-color-role-on-primary);
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+	pointer-events: none;
+}
+
+/* The offers row sits 4 under the terms block, as drawn */
+.mizzey-auth__card form.mizzey-auth__form > .mizzey-auth__terms ~ .mizzey-marketing-consent {
+	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
+}
+
+/* WooCommerce's clearfix pseudo rows would take grid gaps; the mobile row keeps the field's message line instead */
+.mizzey-auth__card form.mizzey-auth__form .form-row::before,
+.mizzey-auth__card form.mizzey-auth__form .form-row::after {
+	content: none;
+}
+
+.mizzey-auth__card form.mizzey-auth__form .woocommerce-form-row:has(input.input-text)::after {
+	content: "";
+	display: block;
+	block-size: 1lh;
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row label.woocommerce-form__label-for-checkbox {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-3);
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row input[type="checkbox"] {
+	inline-size: var(--mizzey-control-choice);
+	block-size: var(--mizzey-control-choice);
+	margin: 0;
+	border: var(--mizzey-border-control) solid var(--mizzey-color-indigo-300);
+	border-radius: var(--mizzey-radius-xs);
+	background-color: var(--mizzey-color-brand-white);
+	appearance: none;
+	cursor: pointer;
+	flex: none;
+}
+
+.mizzey-auth__card form.mizzey-auth__form .form-row input[type="checkbox"]:checked {
+	border-color: var(--mizzey-color-role-primary);
+	background-color: var(--mizzey-color-role-primary);
+}
+
+/* Notices */
+/* Hidden only when nothing in it is meant to be seen: a notice, or a form a hook printed. */
+.mizzey-auth__notices:not(:has(.mizzey-auth__notice, .woocommerce-error, .woocommerce-message, .woocommerce-info, [role="alert"], form)) {
+	display: none;
+}
+
+/* 16 above and 16 below the notices, as drawn: the card's 24 gap less 8 on each side. */
+.mizzey-auth__notices {
+	display: grid;
+	gap: var(--mizzey-space-3);
+	margin-block: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+}
+
+/* WooCommerce's empty notices wrapper takes no row, or the grid gap adds 12 under the notice. */
+.mizzey-auth__notices > .woocommerce-notices-wrapper:empty {
+	display: none;
+}
+
+/* The reset forms already sit 16 under the lead; under a notice the notices' own margin gives the 16. */
+.mizzey-auth__card > .mizzey-auth__notices:has(.mizzey-auth__notice, .woocommerce-error, .woocommerce-message, .woocommerce-info, [role="alert"], form) + :is(#mizzey-auth-lost, #mizzey-auth-reset) {
+	margin-block-start: 0;
+}
+
+.mizzey-auth__notices .woocommerce-error,
+.mizzey-auth__notices .woocommerce-message,
+.mizzey-auth__notices .woocommerce-info {
+	margin: 0;
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface-raised);
+	box-shadow: var(--mizzey-elevation-1);
+	list-style: none;
+	font: var(--mizzey-type-notice);
+}
+
+/* The card's notice: the shared notice (components.css .mizzey-notice), its icon tile beside the first line. */
+.mizzey-auth__notice {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-3);
+	padding-block: var(--mizzey-space-3);
+	padding-inline: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface-raised);
+	color: var(--mizzey-color-role-text);
+	box-shadow: var(--mizzey-elevation-2), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
+	font: var(--mizzey-type-notice);
+}
+
+.mizzey-auth__notice p {
+	margin: 0;
+}
+
+.mizzey-auth__notice-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	inline-size: var(--mizzey-control-notice-icon);
+	block-size: var(--mizzey-control-notice-icon);
+	border-radius: var(--mizzey-radius-sm);
+	background: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-auth__notice--error .mizzey-auth__notice-icon {
+	background: var(--mizzey-color-feedback-danger-bg);
+	color: var(--mizzey-color-role-danger);
+}
+
+/* The first line 6 under the tile's top, so it sits level with the 20px icon. */
+.mizzey-auth__notice-text {
+	display: grid;
+	flex: 1;
+	min-inline-size: 0;
+	padding-block-start: calc(var(--mizzey-space-3) / 2);
+}
+
+.mizzey-auth__notice-title {
+	font: var(--mizzey-type-notice);
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+/* Under a title the words are regular, the title's line right above them. */
+.mizzey-auth__notice-title ~ p:not(.mizzey-auth__notice-links) {
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/* The validation summary (account.js): a bold title over a list of links to the fields, as the board draws it. */
+.mizzey-auth__summary {
+	margin: 0;
+	margin-block-start: var(--mizzey-space-1);
+	padding: 0;
+	padding-inline-start: calc(var(--mizzey-space-4) + var(--mizzey-space-1) / 2);
+	/* Each row's line is the body line, as drawn: a link sits in it on its baseline (117 high with one wrapped problem at 390). */
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-auth__summary a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-space-6);
+	font: var(--mizzey-type-notice);
+}
+
+/* An address in a message ("name@example.com") stays whole and left to right, in Arabic too. */
+.mizzey-auth__address {
+	unicode-bidi: isolate;
+	white-space: nowrap;
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+/* The sign-in link's confirmation (017): no board state, so the card's notice with its primary button. */
+.mizzey-sign-in-link {
+	display: grid;
+	gap: var(--mizzey-space-3);
+}
+
+.mizzey-auth__notice-text p:last-child:has(a) {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--mizzey-space-4);
+}
+
+/* Email in use (P18): Sign in and Reset your password, 44 high each, the row 2 under the words and drawn 6 into them. */
+.mizzey-auth__notice .mizzey-auth__notice-links {
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+}
+
+.mizzey-auth__notice-links a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	margin-block-start: calc((var(--mizzey-space-6) - var(--mizzey-control-target-min)) / 2);
+	white-space: nowrap;
+}
+
+/* Focus: a ring for the keyboard only, nothing after a tap */
+.mizzey-auth a:focus,
+.mizzey-auth__show:focus {
+	outline: none;
+}
+
+.mizzey-auth a:focus-visible,
+.mizzey-auth__show:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+	border-radius: var(--mizzey-radius-xs);
+}
+
+@media (hover: hover) {
+	.mizzey-auth__providers a.button:hover {
+		background: var(--mizzey-color-indigo-25);
+	}
+
+	.mizzey-auth__show:hover {
+		background: var(--mizzey-color-indigo-25);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-auth *,
+	.mizzey-auth *::before,
+	.mizzey-auth *::after {
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+/* Desktop: the aside panel and the white card side by side */
+@media (min-width: 1024px) {
+	.mizzey-auth {
+		grid-template-columns: minmax(0, 624fr) minmax(0, 516fr);
+		align-items: stretch;
+		column-gap: calc(var(--mizzey-space-9) * 2 - var(--mizzey-space-3));
+		max-inline-size: var(--mizzey-layout-content-width);
+		padding-block: var(--mizzey-space-7) var(--mizzey-space-9);
+	}
+
+	.mizzey-auth__aside {
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		padding: var(--mizzey-space-8) var(--mizzey-space-7);
+		border-radius: var(--mizzey-radius-tile);
+		background: var(--mizzey-gradient-panel);
+		text-align: center;
+	}
+
+	/* The board tilts the card the same way in both languages */
+	.mizzey-auth__member {
+		box-sizing: border-box;
+		inline-size: min(100%, var(--mizzey-control-member-inline));
+		min-block-size: var(--mizzey-control-member-block);
+		margin-block-end: var(--mizzey-space-7);
+		padding: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+		border-radius: var(--mizzey-radius-member);
+		text-align: start;
+		box-shadow: var(--mizzey-elevation-member);
+		transform: rotate(-4deg);
+	}
+
+	.mizzey-auth__member-dot {
+		inset-block-start: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+		inset-inline-end: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+		inline-size: var(--mizzey-control-member-dot-inline);
+		block-size: var(--mizzey-control-member-dot-block);
+	}
+
+	/* The watermark sits low and overhangs the card's foot */
+	.mizzey-auth__member-mark {
+		inset-block-start: calc(var(--mizzey-space-8) + var(--mizzey-space-2));
+		inset-inline-end: calc((var(--mizzey-space-7) - var(--mizzey-border-control)) * -1);
+	}
+
+	.mizzey-auth__member-mark .mizzey-zz {
+		inline-size: var(--mizzey-control-member-zz);
+		block-size: var(--mizzey-control-member-zz);
+	}
+
+	.mizzey-auth__aside-title,
+	.mizzey-auth__aside-text {
+		display: block;
+		max-inline-size: calc(var(--mizzey-space-9) * 5);
+		margin: 0;
+	}
+
+	.mizzey-auth__aside-title {
+		margin-block-end: calc(var(--mizzey-space-1) * 1.5);
+		font: var(--mizzey-type-panel-title);
+		letter-spacing: var(--mizzey-type-panel-title-letter-spacing);
+		color: var(--mizzey-color-role-text);
+		text-wrap: balance;
+	}
+
+	/* The board sets this line at the Latin body size in both languages */
+	.mizzey-auth__aside-text {
+		font: var(--mizzey-type-body);
+		font-size: var(--mizzey-type-latin-body-font-size);
+		line-height: var(--mizzey-type-latin-body-line-height);
+		color: var(--mizzey-color-role-text-muted);
+	}
+
+	.mizzey-auth__card {
+		align-content: start;
+		padding: var(--mizzey-space-6);
+		border-radius: var(--mizzey-radius-tile);
+		background: var(--mizzey-color-role-surface-raised);
+		box-shadow: var(--mizzey-elevation-1);
+	}
+}
+
+/* Passwordless sign-in link (017): the entry under the password form */
+.mizzey-auth__link-row {
+	display: flex;
+	justify-content: center;
+	margin: 0;
+}
+
+.mizzey-auth__link-entry,
+.mizzey-auth__back {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	font: var(--mizzey-type-body-strong);
+	color: var(--mizzey-color-role-link);
+	text-underline-offset: var(--mizzey-border-indicator);
+}
+
+/* The back link above the title, its arrow on the card's edge as drawn */
+.mizzey-auth__back {
+	justify-self: start;
+	gap: var(--mizzey-space-1);
+	margin-inline-start: calc(var(--mizzey-space-1) * -1);
+	text-decoration: none;
+}
+
+.mizzey-auth__back:hover span {
+	text-decoration: underline;
+}
+
+[dir="rtl"] .mizzey-auth__back svg {
+	transform: scaleX(-1);
+}
+
+.mizzey-auth__lead {
+	margin: 0;
+	font: var(--mizzey-type-body);
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-auth__email {
+	overflow-wrap: anywhere;
+}
+
+/* The envelope on "Check your email", in brand colours */
+.mizzey-auth__envelope {
+	display: block;
+	overflow: visible;
+	filter: drop-shadow(0 var(--mizzey-space-3) var(--mizzey-space-4) color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 18%, transparent));
+}
+
+.mizzey-auth__envelope-back {
+	fill: color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 50%, var(--mizzey-color-indigo-700));
+}
+
+.mizzey-auth__envelope-body {
+	fill: var(--mizzey-color-brand-royal-indigo);
+}
+
+.mizzey-auth__envelope-fold {
+	fill: none;
+	stroke: var(--mizzey-color-indigo-700);
+	stroke-opacity: 0.45;
+	stroke-width: 1.5;
+}
+
+.mizzey-auth__envelope-flap {
+	fill: color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 50%, var(--mizzey-color-indigo-500));
+	stroke: var(--mizzey-color-indigo-700);
+	stroke-opacity: 0.28;
+	stroke-width: 1.2;
+	stroke-linejoin: round;
+}
+
+.mizzey-auth__envelope-seal {
+	fill: var(--mizzey-color-brand-persimmon);
+}
+
+.mizzey-auth__envelope-ring {
+	fill: none;
+	stroke: var(--mizzey-color-brand-white);
+	stroke-opacity: 0.5;
+	stroke-width: 1.5;
+}
+
+/* Head rhythm of the link views as drawn: back 16 title 12 lead 16 form; envelope 16 title */
+.mizzey-auth__back + .mizzey-auth__title,
+.mizzey-auth__envelope + .mizzey-auth__title {
+	margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__title + .mizzey-auth__lead {
+	margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__card > .mizzey-auth__envelope ~ #mizzey-auth-link {
+	gap: var(--mizzey-space-5);
+	margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__card > .mizzey-auth__lead ~ #mizzey-auth-link {
+	margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+}
+
+/* Password reset (AUTH-04): back 16 envelope; title 8 account line 16 form; lead 16 form; the two link buttons 12 apart */
+.mizzey-auth__back + .mizzey-auth__envelope {
+	margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__title + .mizzey-auth__lead--account {
+	margin-block-start: calc(var(--mizzey-space-2) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__card > .mizzey-auth__lead ~ #mizzey-auth-lost,
+.mizzey-auth__card > .mizzey-auth__lead--account ~ #mizzey-auth-reset {
+	margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__panel.mizzey-auth__actions {
+	gap: var(--mizzey-space-3);
+}
+
+/* The line under the heading when the card was opened from a page that needs sign-in: 8 under the title, its arrow */
+.mizzey-auth__return {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	margin: 0;
+	font: var(--mizzey-type-label);
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-auth__title + .mizzey-auth__return {
+	margin-block-start: calc(var(--mizzey-space-2) - var(--mizzey-space-5));
+}
+
+.mizzey-auth__return-mark {
+	flex: none;
+	color: var(--mizzey-color-brand-royal-indigo);
+}
+
+[dir="rtl"] .mizzey-auth__return-mark {
+	transform: scaleX(-1);
+}
+
+/* A heading that takes the focus when its screen opens is not a control: no ring on it */
+[data-mizzey-focus]:focus {
+	outline: none;
+}
+
+/* sy-sign-in-required (sign-in and not_permitted): phone in the page's flow, start-aligned, full-width buttons */
+.mizzey-required {
+	display: grid;
+	gap: var(--mizzey-space-2);
+	justify-items: start;
+	padding-block: var(--mizzey-space-5);
+	color: var(--mizzey-color-role-text);
+	text-align: start;
+}
+
+.mizzey-required__title {
+	margin: 0;
+	font: var(--mizzey-type-card-title);
+	letter-spacing: var(--mizzey-type-card-title-letter-spacing);
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-required__lead {
+	max-inline-size: calc(var(--mizzey-space-7) * 11);
+	margin: 0;
+	font: var(--mizzey-type-body);
+	color: var(--mizzey-color-role-text-muted);
+}
+
+.mizzey-required__actions {
+	display: grid;
+	gap: var(--mizzey-space-3);
+	justify-self: stretch;
+	margin-block-start: var(--mizzey-space-2);
+}
+
+.mizzey-required__actions .mizzey-button {
+	inline-size: 100%;
+}
+
+@media (min-width: 1024px) {
+	.mizzey-required {
+		box-sizing: border-box;
+		justify-items: center;
+		max-inline-size: calc(var(--mizzey-space-6) * 25);
+		margin-block: var(--mizzey-space-7) var(--mizzey-space-9);
+		margin-inline: auto;
+		padding: calc(var(--mizzey-space-7) + var(--mizzey-space-6) + var(--mizzey-space-4)) var(--mizzey-space-7);
+		border-radius: var(--mizzey-radius-tile);
+		background: var(--mizzey-color-role-surface-raised);
+		box-shadow: var(--mizzey-elevation-1);
+		text-align: center;
+	}
+
+	.mizzey-required__actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		justify-self: center;
+	}
+
+	.mizzey-required__actions .mizzey-button {
+		inline-size: auto;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-required *,
+	.mizzey-required *::before,
+	.mizzey-required *::after {
+		transition: none !important;
+		animation: none !important;
+	}
+}

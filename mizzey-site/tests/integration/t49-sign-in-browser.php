@@ -163,7 +163,7 @@ run(
 				'account'      => $account,
 				'lostPassword' => t49_in( $lang, static fn () => wc_lostpassword_url() ),
 				'resetLink'    => add_query_arg( array( 'key' => get_password_reset_key( $who ), 'id' => $who->ID ), t49_in( $lang, static fn () => wc_get_endpoint_url( 'lost-password', '', wc_get_page_permalink( 'myaccount' ) ) ) ),
-				'customer'     => array( 'login' => $who->user_login, 'password' => $customers[ $lang ]['password'] ),
+				'customer'     => array( 'login' => $who->user_login, 'email' => $who->user_email, 'password' => $customers[ $lang ]['password'] ),
 			);
 		}
 		$sign_in['entries'][] = array( 'name' => 'wp-login.php', 'url' => home_url( '/wp-login.php' ), 'login' => $wp_customer->user_login, 'password' => $wp_pass, 'check' => sign_in_account_url( 'en' ), 'staff' => false );

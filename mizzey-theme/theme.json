@@ -84,6 +84,11 @@
 					"color": "#F4F6FC"
 				},
 				{
+					"slug": "color-glow-panel",
+					"name": "Glow Panel",
+					"color": "#DFE5F6"
+				},
+				{
 					"slug": "color-neutral-muted",
 					"name": "Neutral Muted",
 					"color": "#5B6480"
@@ -264,6 +269,11 @@
 					"slug": "gradient-air",
 					"name": "Air",
 					"gradient": "linear-gradient(180deg, #E9EEF9 0%, #F4F6FC 100%)"
+				},
+				{
+					"slug": "gradient-panel",
+					"name": "Panel",
+					"gradient": "linear-gradient(160deg, #EEF1FA 0%, #DFE5F6 100%)"
 				}
 			]
 		},
@@ -351,6 +361,41 @@
 					"slug": "type-h1",
 					"name": "H1",
 					"size": "var(--mizzey-type-h1-font-size)"
+				},
+				{
+					"slug": "type-card-title",
+					"name": "Card Title",
+					"size": "var(--mizzey-type-card-title-font-size)"
+				},
+				{
+					"slug": "type-member-label",
+					"name": "Member Label",
+					"size": "var(--mizzey-type-member-label-font-size)"
+				},
+				{
+					"slug": "type-member-name",
+					"name": "Member Name",
+					"size": "var(--mizzey-type-member-name-font-size)"
+				},
+				{
+					"slug": "type-panel-title",
+					"name": "Panel Title",
+					"size": "var(--mizzey-type-panel-title-font-size)"
+				},
+				{
+					"slug": "type-form-label",
+					"name": "Form Label",
+					"size": "var(--mizzey-type-form-label-font-size)"
+				},
+				{
+					"slug": "type-form-action",
+					"name": "Form Action",
+					"size": "var(--mizzey-type-form-action-font-size)"
+				},
+				{
+					"slug": "type-form-input",
+					"name": "Form Input",
+					"size": "var(--mizzey-type-form-input-font-size)"
 				},
 				{
 					"slug": "type-h2",
@@ -532,6 +577,11 @@
 					"size": "20px"
 				},
 				{
+					"slug": "radius-member",
+					"name": "Member",
+					"size": "22px"
+				},
+				{
 					"slug": "radius-tile",
 					"name": "Tile",
 					"size": "24px"
@@ -595,6 +645,11 @@
 					"slug": "elevation-bar-up",
 					"name": "Elevation Bar Up",
 					"shadow": "0px -2px 6px 2px rgba(38,59,115,.06), 0px -1px 2px 0px rgba(38,59,115,.08)"
+				},
+				{
+					"slug": "elevation-member",
+					"name": "Elevation Member",
+					"shadow": "0px 22px 40px 0px rgba(38,59,115,.28), 0px 2px 6px 0px rgba(38,59,115,.2)"
 				}
 			]
 		},
