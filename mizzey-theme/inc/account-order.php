@@ -37,9 +37,11 @@ function page(\WC_Order $order): string
     if (! AccountAccess::mayViewOrder($order->get_id())) {
         return required('not-permitted');
     }
-    $back = element('a', ['class' => 'mizzey-order__back', 'href' => esc_url(wc_get_account_endpoint_url('orders'))],
-        icon('back') . esc_html__('All orders', 'mizzey-site'));
-    return $back . navigation() . breadcrumbs($order) . head($order)
+    // The phone draws All orders above the section links and desktop draws it after the breadcrumbs; one copy per width
+    // keeps the keyboard order equal to the drawn order (the other is display: none, so out of the tab order).
+    $back = static fn (string $width): string => element('a', ['class' => 'mizzey-order__back mizzey-order__back--' . $width,
+        'href' => esc_url(wc_get_account_endpoint_url('orders'))], icon('back', ['size' => 20]) . esc_html__('All orders', 'mizzey-site'));
+    return $back('phone') . navigation() . breadcrumbs($order) . $back('desktop') . head($order)
         . element('div', ['class' => 'mizzey-order'], element('div', ['class' => 'mizzey-order__main'],
             status($order) . tracking($order) . address($order) . invoice($order)) . summary($order));
 }
@@ -63,7 +65,7 @@ function head(\WC_Order $order): string
 {
     $copy = element('button', ['type' => 'button', 'class' => 'mizzey-order__copy', 'hidden' => true,
         'data-mizzey-copy-order' => '#' . $order->get_order_number(), 'aria-label' => __('Copy order number', 'mizzey-site')],
-        icon('copy') . icon('check') . element('span', ['class' => 'mizzey-order__copied', 'hidden' => true], esc_html__('Copied', 'mizzey-site')));
+        icon('copy', ['size' => 20]) . icon('check', ['size' => 20]) . element('span', ['class' => 'mizzey-order__copied', 'hidden' => true], esc_html__('Copied', 'mizzey-site')));
     $date = $order->get_date_created();
     /* translators: %s: the order date, isolated left to right. */
     $placed = sprintf(esc_html__('Placed on %s', 'mizzey-site'), null === $date ? '' : numeric_date($date, _x('j F Y', 'account order placed date', 'mizzey-site')));
@@ -75,7 +77,10 @@ function head(\WC_Order $order): string
 
 function numeric_date(\WC_DateTime $date, string $format): string
 {
-    return element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-order__numeric'], esc_html(wp_date($format, $date->getTimestamp())));
+    // Only the digits are isolated: a whole-date left-to-right isolate reorders an Arabic "day month year".
+    $parts = preg_split('/([0-9]+)/', (string) wp_date($format, $date->getTimestamp()), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+    return implode('', array_map(static fn (string $part): string => ctype_digit($part)
+        ? element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-order__numeric'], esc_html($part)) : esc_html($part), $parts));
 }
 
 function panel(string $name, string $title, string $body): string
@@ -131,6 +136,9 @@ function tracking(\WC_Order $order): string
         return '';
     }
     $shipment = Shipped::shipment($order);
+    if ($order->has_status('refunded') && '' === $shipment['tracking']) {
+        return ''; // Refunded before it was handed to the carrier: no number will come.
+    }
     if ('' === $shipment['tracking']) {
         return panel('tracking', _x('Tracking', 'account order section', 'mizzey-site'), element('p', [],
             esc_html__('A tracking number appears here once your order is handed to the carrier.', 'mizzey-site')));
@@ -140,7 +148,7 @@ function tracking(\WC_Order $order): string
     /* translators: %s: the carrier's latest mapped customer status, in bold. */
     $body .= element('p', [], sprintf(esc_html__('Latest from the carrier: %s', 'mizzey-site'), element('strong', [], esc_html(carrier_label($order)))));
     if ('' !== esc_url($shipment['url'])) {
-        $body .= button(['label' => __('Track your parcel', 'mizzey-site'), 'variant' => 'secondary', 'url' => $shipment['url'],
+        $body .= button(['label' => __('Track your parcel', 'mizzey-site'), 'variant' => 'secondary', 'url' => $shipment['url'], 'trailing_icon' => 'external-link',
             'attrs' => ['aria-label' => __('Track your parcel, opens the carrier’s page', 'mizzey-site'), 'target' => '_blank', 'rel' => 'noopener noreferrer']])
             . element('p', ['class' => implode(' ', ['mizzey-order__note', 'mizzey-order__carrier-hint'])], esc_html__('Opens the carrier’s page.', 'mizzey-site'));
     }
@@ -150,8 +158,14 @@ function tracking(\WC_Order $order): string
 function money(string|float $amount, \WC_Order $order): string
 {
     $negative = (float) $amount < 0;
+    $price = wc_price($negative ? abs((float) $amount) : $amount, ['currency' => $order->get_currency()]);
+    if ('ar' === apply_filters('wpml_current_language', substr(get_locale(), 0, 2))) {
+        // Leave the currency in the page direction; keep a refund's sign with its isolated digits.
+        $price = preg_replace('/<bdi>([0-9][0-9,.]*)(.*?)<\/bdi>/s', '<span><span dir="ltr">' . ($negative ? '−' : '') . '$1</span>$2</span>', $price);
+        return element('span', ['class' => 'mizzey-order__money'], wp_kses_post($price));
+    }
     return element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-order__money'], ($negative ? '−' : '')
-        . wp_kses_post(wc_price($negative ? abs((float) $amount) : $amount, ['currency' => $order->get_currency()])));
+        . wp_kses_post($price));
 }
 
 /** Stored line subtotals before the separately listed discounts. Product objects supply only the picture. */
@@ -189,7 +203,8 @@ function payment_method(\WC_Order $order): string
     }
     // The drawn card states; keep another configured gateway's own recorded title when it is not a card.
     if ('paymob' === $order->get_payment_method() || str_contains($order->get_payment_method(), 'card')) {
-        return $order->has_status(['pending', 'on-hold', 'failed']) ? __('Debit or credit card · not paid yet', 'mizzey-site') : __('Paid by card', 'mizzey-site');
+        // Paid only when the order records a payment: a card order cancelled before paying never reads "Paid by card".
+        return null !== $order->get_date_paid() ? __('Paid by card', 'mizzey-site') : __('Debit or credit card · not paid yet', 'mizzey-site');
     }
     return $order->get_payment_method_title();
 }
@@ -278,7 +293,7 @@ function invoice(\WC_Order $order): string
 {
     $body = '';
     if (InvoiceNumber::issuable($order) && InvoiceRoutes::allowed($order)) {
-        $body = button(['label' => __('Download invoice', 'mizzey-site'), 'variant' => 'secondary', 'url' => InvoiceRoutes::url($order)]);
+        $body = button(['label' => __('Download invoice', 'mizzey-site'), 'variant' => 'secondary', 'url' => InvoiceRoutes::url($order), 'leading_icon' => 'download']);
     } elseif (! $order->has_status(['cancelled', 'delivery-failed'])) {
         $body = element('p', ['class' => 'mizzey-order__muted'], esc_html__('The invoice isn’t available yet.', 'mizzey-site'));
     }
@@ -287,7 +302,8 @@ function invoice(\WC_Order $order): string
 
 function assets(): void
 {
-    if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in() || ! is_wc_endpoint_url('view-order')) {
+    if (! function_exists('is_wc_endpoint_url') || ! is_user_logged_in()
+        || (! is_wc_endpoint_url('view-order') && ! isset($GLOBALS['wp']->query_vars['view-order']))) {
         return;
     }
     $css = get_theme_file_path('assets/css/account-order.css');

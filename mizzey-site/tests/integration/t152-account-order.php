@@ -53,6 +53,25 @@ function t152_order(Scenario $s, \WC_Product $product, int $customer, array $rou
     return t152_reach($order, $route);
 }
 
+function t152_dom(string $html): \DOMXPath
+{
+    $document = new \DOMDocument();
+    $document->loadHTML('<?xml encoding="UTF-8"><div>' . $html . '</div>', LIBXML_NOERROR | LIBXML_NOWARNING);
+    return new \DOMXPath($document);
+}
+
+/** Compare charged price text independently of the directional spans around its digits. */
+function t152_has_price(string $html, string|float $amount): bool
+{
+    $expected = html_entity_decode(wp_strip_all_tags(wc_price($amount, ['currency' => 'EGP'])), ENT_QUOTES, 'UTF-8');
+    foreach (t152_dom($html)->query('//*[@class="mizzey-order__money"]') as $price) {
+        if ($expected === $price->textContent || '−' . $expected === $price->textContent) {
+            return true;
+        }
+    }
+    return false;
+}
+
 run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charged amounts, tracking and invoice, EN/AR'),
     function (Scenario $s): bool {
         $ok = true;
@@ -135,9 +154,24 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                     "$locale: pending invoice wording");
                 $check(str_contains(page($orders['completed']), esc_url(InvoiceRoutes::url($orders['completed']))), "$locale: paid invoice uses 023 download");
                 $charged = page($orders['completed']);
-                $check(str_contains($charged, wp_kses_post(wc_price('250.25', ['currency' => 'EGP'])))
-                    && str_contains($charged, wp_kses_post(wc_price('500.50', ['currency' => 'EGP'])))
+                $check(t152_has_price($charged, '250.25')
+                    && t152_has_price($charged, '500.50')
                     && ! str_contains($charged, '9,999.99'), "$locale: unit and line prices survive a later product price change");
+                $dom = t152_dom($charged);
+                $heads = $dom->query('//*[contains(@class,"mizzey-order__back")] | //*[@class="mizzey-account-nav"] | //nav[contains(@class,"mizzey-order__crumbs")] | //*[@class="mizzey-order__head"]');
+                $check(5 === $heads->length && str_contains($heads->item(0)->getAttribute('class'), 'mizzey-order__back--phone')
+                    && 'mizzey-account-nav' === $heads->item(1)->getAttribute('class')
+                    && str_contains($heads->item(2)->getAttribute('class'), 'mizzey-order__crumbs')
+                    && str_contains($heads->item(3)->getAttribute('class'), 'mizzey-order__back--desktop')
+                    && 'mizzey-order__head' === $heads->item(4)->getAttribute('class')
+                    && 0 === $dom->query('//*[@tabindex]')->length, "$locale: head DOM is the drawn order at each width: phone All orders, links, crumbs, desktop All orders, heading");
+                $unpaid = t152_order($s, $product, $customers['owner'], ['cancelled']);
+                $check(! str_contains(page($unpaid), 'ar' === $locale ? 'مدفوع بالبطاقة' : 'Paid by card'),
+                    "$locale: a card order cancelled before paying never reads Paid by card");
+                $check(! preg_match('/<bdi[^>]*>[^<]*[^0-9<\s][^<]*<\/bdi>/u', (string) preg_replace('/.*?mizzey-order__placed">(.*?)<\/p>.*/s', '$1', $charged)),
+                    "$locale: the placed date isolates only its digits, so an Arabic month keeps the page direction");
+                $check(1 === $dom->query('//*[contains(@class,"mizzey-order__invoice")]//a/*[1][local-name()="svg" and contains(@class,"mizzey-icon--download") and @width="20"]')->length,
+                    "$locale: invoice has the board download glyph before its label");
 
                 $shipped = $orders['shipped'];
                 $shipped->update_meta_data(Shipped::TRACKING, '48177052');
@@ -146,6 +180,8 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 $shipped->update_meta_data(BostaCarrier::LABEL, '<img src=x onerror=alert(152)>');
                 $shipped->save();
                 $html = page($shipped);
+                $check(1 === t152_dom($html)->query('//*[contains(@class,"mizzey-order__tracking")]//a/*[last()][local-name()="svg" and contains(@class,"mizzey-icon--external-link") and @width="20"]')->length,
+                    "$locale: parcel link has a 20px external arrow after its label");
                 $check(str_contains($html, '48177052') && str_contains($html, 'https://example.invalid/parcel/48177052')
                     && str_contains($html, '<strong>' . esc_html__('Shipped', 'mizzey-site') . '</strong>')
                     && ! str_contains($html, '<img src=x'), "$locale: tracking uses mapped words, never carrier raw description");
@@ -185,16 +221,40 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 }
                 $refunded = wc_get_order($refunded->get_id());
                 $html = page($refunded);
-                $check(str_contains($html, wp_kses_post(wc_price('500.50', ['currency' => 'EGP'])))
+                $check(t152_has_price($html, '500.50')
                     && ! str_contains($html, '9,999.99'), "$locale: item and subtotal keep the charged snapshot after catalogue price changed");
                 $check(2 === substr_count($html, 'class="mizzey-order__refund"')
-                    && str_contains($html, esc_html(wp_date(_x('j M Y', 'account refund date', 'mizzey-site'), strtotime('2026-10-22 12:00:00'))))
-                    && str_contains($html, wp_kses_post(wc_price('300.35', ['currency' => 'EGP'])))
+                    && str_contains(html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8'), (wp_date(_x('j M Y', 'account refund date', 'mizzey-site'), strtotime('2026-10-22 12:00:00'))))
+                    && t152_has_price($html, '300.35')
                     && str_contains($html, esc_html__('Net paid', 'mizzey-site')), "$locale: each dated refund and net paid");
                 foreach ($refunded->get_refunds() as $recorded) {
-                    $check(str_contains($html, wp_kses_post(wc_price($recorded->get_amount(), ['currency' => 'EGP'])))
-                        && str_contains($html, esc_html(wp_date(_x('j M Y', 'account refund date', 'mizzey-site'), $recorded->get_date_created()->getTimestamp()))),
+                    $check(t152_has_price($html, $recorded->get_amount())
+                        && str_contains(html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8'), (wp_date(_x('j M Y', 'account refund date', 'mizzey-site'), $recorded->get_date_created()->getTimestamp()))),
                         "$locale: refund {$recorded->get_id()} has its own recorded amount and date");
+                }
+                $dom = t152_dom($html);
+                $css = file_get_contents(dirname(__DIR__, 3) . '/mizzey-theme/assets/css/account-order.css');
+                $check(0 === $dom->query('//*[@class="mizzey-order__refund"]//hr')->length
+                    && (bool) preg_match('/\.mizzey-order__refund\s*\{[^}]*border:\s*0\s*;[^}]*padding:\s*0\s*;/s', $css),
+                    "$locale: refund row explicitly removes its rule and extra padding (computed layout checked in browser)");
+                if ('ar' === $locale) {
+                    $prices = $dom->query('//*[@class="mizzey-order__money"]');
+                    $digit_only = $prices->length > 0;
+                    foreach ($prices as $price) {
+                        $isolates = $dom->query('.//*[@dir="ltr"]', $price);
+                        $digit_only = $digit_only && ! $price->hasAttribute('dir') && 1 === $isolates->length
+                            && 1 === preg_match('/^−?[0-9][0-9,.]*$/u', $isolates->item(0)->textContent)
+                            && ! str_contains($isolates->item(0)->textContent, 'ج.م');
+                    }
+                    $check($digit_only && 2 === $dom->query('//*[@class="mizzey-order__refund"]//span[@dir="ltr" and starts-with(text(),"−")]')->length,
+                        'ar: only digits are isolated, with each refund minus inside and currency outside');
+                    $GLOBALS['wp']->query_vars = ['view-order' => $refunded->get_id()];
+                    wp_dequeue_style('mizzey-account-order');
+                    wp_dequeue_script_module('mizzey-theme/account-order');
+                    \MizzeySite\Theme\AccountOrder\assets();
+                    $check(wp_style_is('mizzey-account-order', 'enqueued')
+                        && in_array('mizzey-theme/account-order', wp_script_modules()->get_queue(), true),
+                        'ar: canonical view-order query var enqueues CSS and script on the untranslated endpoint');
                 }
                 $refund = wc_create_refund(['order_id' => $refunded->get_id(), 'amount' => '300.35', 'refund_payment' => false, 'restock_items' => false]);
                 if (is_wp_error($refund)) {
@@ -202,7 +262,7 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 }
                 $refunded = wc_get_order($refunded->get_id());
                 $check($refunded->has_status('refunded') && str_contains(page($refunded), esc_url(InvoiceRoutes::url($refunded)))
-                    && str_contains(page($refunded), wp_kses_post(wc_price(0, ['currency' => 'EGP']))), "$locale: full refund keeps invoice and zero net paid");
+                    && t152_has_price(page($refunded), 0), "$locale: full refund keeps invoice and zero net paid");
 
                 $hostile = '<img src=x onerror=alert(152)>';
                 $line = array_values($orders['preparing']->get_items())[0];

@@ -36,6 +36,8 @@ function shapes(): array
         . '<rect x="4" y="13.5" width="6.5" height="6.5" rx="1.75"%1$s/><circle cx="16.75" cy="16.75" r="3.25"%1$s/>';
 
     return [
+        'external-link' => '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/><path d="M17 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8.5A1.5 1.5 0 0 1 6 7h4.5"/>',
+        'download' => '<path d="M12 4.5v10"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
         'copy' => '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
         'status-pending' => '<g class="mizzey-status-icon__drawing"><path d="M7 3.5h10M7 20.5h10"></path><path d="M8.5 3.5v3.2c0 2.3 3.5 3.3 3.5 5.3s-3.5 3-3.5 5.3v3.2"></path><path d="M15.5 3.5v3.2c0 2.3-3.5 3.3-3.5 5.3s3.5 3 3.5 5.3v3.2"></path><path d="M10.5 18h3"></path></g>',
         'status-failed' => '<g class="mizzey-status-icon__drawing"><rect x="3" y="6" width="18" height="12.5" rx="2.5"></rect><path d="M3 10.5h18"></path><path d="M4.5 21L19.5 3.5"></path></g>',

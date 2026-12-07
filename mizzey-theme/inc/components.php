@@ -86,7 +86,7 @@ function loader(array $args = []): string
 /**
  * A button or a link that looks like one.
  *
- * @param array{label: string, variant?: string, size?: string, icon?: string, leading_icon?: string, url?: string, busy?: bool,
+ * @param array{label: string, variant?: string, size?: string, icon?: string, leading_icon?: string, trailing_icon?: string, url?: string, busy?: bool,
  *              busy_label?: string, done?: bool, disabled?: bool, block?: bool, count?: int|null,
  *              type?: string, attrs?: array<string, string|int|bool|null>} $args
  */
@@ -128,6 +128,9 @@ function button(array $args): string
         $leading = (string) ($args['leading_icon'] ?? $args['icon'] ?? '');
         $inner = ('' !== $leading ? icon($leading, ['size' => 20]) : '')
             . element('span', ['class' => 'mizzey-button__label'], esc_html($label));
+        if (! empty($args['trailing_icon'])) {
+            $inner .= icon((string) $args['trailing_icon'], ['size' => 20]);
+        }
         if (isset($args['count'])) {
             $inner .= counter((int) $args['count'])
                 . element('span', ['class' => 'mizzey-visually-hidden'], esc_html(count_words((int) $args['count'])));

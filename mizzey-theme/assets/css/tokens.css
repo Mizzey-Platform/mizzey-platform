@@ -608,9 +608,9 @@
 =======
 	--mizzey-type-arabic-account-order-heading-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-order-heading-font-weight: var(--mizzey-font-weight-black);
-	--mizzey-type-arabic-account-order-heading-font-size: 1.1875rem;
-	--mizzey-type-arabic-account-order-heading-line-height: 1.3157894736842106;
-	--mizzey-type-arabic-account-order-heading-letter-spacing: -0.01em;
+	--mizzey-type-arabic-account-order-heading-font-size: 1.25rem;
+	--mizzey-type-arabic-account-order-heading-line-height: 1.4;
+	--mizzey-type-arabic-account-order-heading-letter-spacing: 0;
 	--mizzey-type-arabic-account-order-heading: var(--mizzey-type-arabic-account-order-heading-font-weight) var(--mizzey-type-arabic-account-order-heading-font-size)/var(--mizzey-type-arabic-account-order-heading-line-height) var(--mizzey-type-arabic-account-order-heading-font-family);
 >>>>>>> fd43e2e5 (feat(accounts): one order in My Account, every drawn state (specs/069 slice 4))
 	--mizzey-space-1: 0.25rem;
