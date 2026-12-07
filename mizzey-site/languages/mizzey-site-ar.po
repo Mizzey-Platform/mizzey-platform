@@ -5772,3 +5772,55 @@ msgstr "غير معروف حاليًا"
 msgctxt "account order placed date"
 msgid "j F Y"
 msgstr "j F Y"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Check the order number and the email address, then try again."
+msgstr "تحقّق من رقم الطلب والبريد الإلكتروني، ثم حاول مرة أخرى."
+
+#: src/Accounts/TrackOrder.php
+msgid "Enter the email address you used for the order."
+msgstr "أدخل البريد الإلكتروني الذي استخدمته للطلب."
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Enter your order number and the email address you used for the order."
+msgstr "أدخل رقم طلبك والبريد الإلكتروني الذي استخدمته للطلب."
+
+#: src/Accounts/TrackOrder.php
+msgid "Enter your order number."
+msgstr "أدخل رقم طلبك."
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Have an account?"
+msgstr "لديك حساب؟"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "It’s in your order confirmation email."
+msgstr "ستجده في رسالة تأكيد الطلب على بريدك الإلكتروني."
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Order found."
+msgstr "تم العثور على الطلب."
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Sign in to see all your orders"
+msgstr "سجّل الدخول لعرض كل طلباتك"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Sign in to see the whole order"
+msgstr "سجّل الدخول لعرض الطلب كاملًا"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Track another order"
+msgstr "تتبّع طلبًا آخر"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Track order"
+msgstr "تتبّع الطلب"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Track your order"
+msgstr "تتبّع طلبك"
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "We couldn’t find an order with these details."
+msgstr "لم نعثر على طلب بهذه البيانات."

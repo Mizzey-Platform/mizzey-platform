@@ -188,6 +188,7 @@ require_once __DIR__ . '/src/Accounts/EmailChange.php';
 require_once __DIR__ . '/src/Accounts/RegistrationForm.php';
 require_once __DIR__ . '/src/Accounts/PasswordResetForm.php';
 require_once __DIR__ . '/src/Accounts/AccountAccess.php';
+require_once __DIR__ . '/src/Accounts/TrackOrder.php';
 require_once __DIR__ . '/src/Accounts/LinkRequestForm.php';
 require_once __DIR__ . '/src/Catalogue/CanonicalProduct.php';
 require_once __DIR__ . '/src/Catalogue/ProductOriginals.php';
@@ -558,6 +559,7 @@ MizzeySite\Emails\CodeMail::register();
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Account\AddressBook::register();
 MizzeySite\Account\AccountPages::register();
+MizzeySite\Accounts\TrackOrder::register();
 MizzeySite\Account\CustomerRecords::register();
 // The invoice (ADM-92), downloaded by staff and from the account (ACCT-12). See specs/023-invoice.
 MizzeySite\Invoices\InvoiceSettings::register();

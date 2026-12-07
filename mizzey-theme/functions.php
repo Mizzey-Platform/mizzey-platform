@@ -65,6 +65,7 @@ require_once __DIR__ . '/inc/account.php';
 require_once __DIR__ . '/inc/account-hub.php';
 require_once __DIR__ . '/inc/account-orders.php';
 require_once __DIR__ . '/inc/account-order.php';
+require_once __DIR__ . '/inc/account-tracking.php';
 // The brands index (slice 7), a recorded gift, not a register row (D-20 B8, D-40).
 require_once __DIR__ . '/inc/brands-index.php';
 // The page-not-found page (spec 066).
