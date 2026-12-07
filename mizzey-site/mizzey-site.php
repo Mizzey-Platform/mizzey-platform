@@ -17,7 +17,7 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-// Mizzey site app code lives here under the MizzeySite\ namespace — never edit the
+// Mizzey site app code lives here under the MizzeySite\ namespace. Never edit the
 // Corex framework. Register the service provider with Corex's container on boot.
 
 require_once __DIR__ . '/src/I18n/Localisation.php';
@@ -155,6 +155,7 @@ require_once __DIR__ . '/src/Catalogue/Import/ImportRunLog.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueLoad.php';
 require_once __DIR__ . '/src/Catalogue/Import/Cli/CatalogueCommand.php';
 require_once __DIR__ . '/src/Orders/StatusModel.php';
+require_once __DIR__ . '/src/Orders/CustomerStatus.php';
 require_once __DIR__ . '/src/Orders/StatusRegistry.php';
 require_once __DIR__ . '/src/Orders/TransitionGuard.php';
 require_once __DIR__ . '/src/Orders/CancellationField.php';

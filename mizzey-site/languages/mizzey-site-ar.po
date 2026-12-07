@@ -5328,3 +5328,119 @@ msgstr "هذه الصفحة جزء من حسابك."
 #: mizzey-theme/inc/account.php
 msgid "Continue shopping"
 msgstr "متابعة التسوق"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Pending payment"
+msgstr "بانتظار الدفع"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "We’re waiting for your payment to be confirmed."
+msgstr "ننتظر تأكيد الدفع."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Payment failed"
+msgstr "تعذّر الدفع"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Your payment didn’t go through, so this order isn’t confirmed."
+msgstr "لم يكتمل الدفع، لذا لم يتأكد هذا الطلب."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Confirmed"
+msgstr "مؤكَّد"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Your order is confirmed."
+msgstr "تم تأكيد طلبك."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Preparing"
+msgstr "قيد التجهيز"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "We’re preparing your order."
+msgstr "نجهّز طلبك الآن."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Shipped"
+msgstr "تم الشحن"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Your order is with the carrier."
+msgstr "طلبك لدى شركة الشحن."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Out for delivery"
+msgstr "خرج للتوصيل"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Your order is with the courier for delivery."
+msgstr "طلبك مع المندوب في طريقه إليك."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Delivered"
+msgstr "تم التوصيل"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Your order was delivered."
+msgstr "تم توصيل طلبك."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Cancelled"
+msgstr "أُلغي"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "This order was cancelled."
+msgstr "أُلغي هذا الطلب."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Refunded"
+msgstr "تم الاسترداد"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "This order was refunded in full."
+msgstr "تم استرداد قيمة هذا الطلب بالكامل."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Partly refunded"
+msgstr "استرداد جزئي"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Part of this order was refunded."
+msgstr "تم استرداد جزء من قيمة هذا الطلب."
+
+#: src/Orders/CustomerStatus.php
+msgid "Unknown at the moment"
+msgstr "غير معروف حاليًا"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgctxt "customer order status"
+msgid "Returned to origin"
+msgstr "أُعيد إلى المصدر"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "This order wasn’t delivered, and it has been returned to us."
+msgstr "لم يُسلَّم هذا الطلب، وأُعيد إلينا."
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Order progress"
+msgstr "مراحل الطلب"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+msgid "Not delivered"
+msgstr "لم يُسلَّم"
+
+#: src/Orders/CustomerStatus.php mizzey-theme/inc/order-status.php
+#, php-format
+msgid "%1$s, step %2$d of %3$d"
+msgstr "%1$s، المرحلة %2$d من %3$d"
