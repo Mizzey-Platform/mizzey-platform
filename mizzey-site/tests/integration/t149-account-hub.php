@@ -149,7 +149,9 @@ run(
                     clean_user_cache($customers['new']);
                     wp_set_current_user(0);
                     wp_set_current_user($customers['new']);
-                    preg_match('/<h1\\b[^>]*>(.*?)<\\/h1>/s', hub(), $heading);
+                    $page = hub();
+                    $check(! str_contains($page, 'email-derived'), "$locale: the member card never shows the email-derived display name (first '$first', billing '$billing')");
+                    preg_match('/<h1\\b[^>]*>(.*?)<\\/h1>/s', $page, $heading);
                     $actual = html_entity_decode(wp_strip_all_tags($heading[1] ?? ''), ENT_QUOTES, 'UTF-8');
                     $check($actual === ('ar' === $locale ? $arabic : $english) && ! str_contains($actual, '@'),
                         "$locale: greeting uses account first name, then billing first name, then Hello without an email-derived name");

@@ -54,7 +54,7 @@
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-details { display: flex; flex-direction: column; min-inline-size: 0; padding-inline-end: var(--mizzey-space-6); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-name { font: var(--mizzey-type-account-member-name-phone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A Latin name keeps its own direction (dir="auto") but sits on the card's reading side, as the label does. */
-[dir="rtl"] :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-name { text-align: right; }
+[dir="rtl"] :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-name:dir(ltr) { text-align: end; }
 .mizzey-hub__since { font: var(--mizzey-type-account-member-since); opacity: var(--mizzey-opacity-member-since); white-space: nowrap; }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-dot { inset-block-start: var(--mizzey-space-4); inset-inline-end: var(--mizzey-space-4); inline-size: var(--mizzey-space-4); block-size: calc(var(--mizzey-space-4) - var(--mizzey-border-control)); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-mark { inset-block-start: auto; inset-block-end: calc(var(--mizzey-control-minicart-tile) * -1); inset-inline-end: calc(var(--mizzey-space-5) * -1); }
