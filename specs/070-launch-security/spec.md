@@ -1,0 +1,281 @@
+# Feature Specification: launch security
+
+**Feature Branch**: `070-launch-security`
+
+**Created**: 2026-12-03
+
+**Status**: Draft
+
+**Work type**: requirement
+
+**Input**: The owner, 3 December 2026: "make sure that we are secured, add the rate limiting and validations". The
+threats he named: people probing every small gap, reaching endpoints, the server or the admin dashboard, placing
+orders and cancelling them, and scraping the catalogue. Same day: the challenge service is Cloudflare Turnstile, which
+settles D-21 item 7. This spec maps each threat to a control, keeps what is built, and builds the gaps before go-live.
+
+## Register trace [checked]
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| NFR-05 | P1 | S1 | Security: HTTPS, secure password storage, RBAC, admin protection, input validation, rate limiting, secret management, dependency updates |
+| AUTH-15 | P1 | S1 | Secure session handling, protection against automated account creation, and rate limiting on login attempts |
+| ADM-131 | P1 | S1 | Two-factor authentication for admin accounts |
+| NFR-08 | P1 | S1 | Backups: database and media backup, retention, and a documented restore procedure |
+| NFR-10 | P1-L | S1 | Observability: application logs, error monitoring, integration logs, admin audit logs |
+
+Standard: D-21 section 3 (the security baseline, approved by the owner on 29 October 2026), which serves NFR-05 with
+NFR-08, NFR-10 and NFR-12. PBIs: #305 (AUTH), and the NFR-05 hardening of #422.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| AUTH-03, AUTH-16 | P1 | Sign-in and the reset link: their limits are built (009, RecoveryLimiter); this spec adds the challenge and alerts |
+| AUTH-06 | P1 | Welcome discount: the farming limit below protects it |
+| PAY-09 | P1, if selected (OD-05) | Cash on delivery: the order limits below matter most for it; the switch stays the client's |
+| CHK-01 to CHK-12 | P1 | Checkout: the request limits and the invisible challenge sit on it |
+| ACCT-07 | P1 | Guest order tracking: 069 FR-008 owns the lookup limit; this spec builds it once, shared |
+| REV-01, REV-02 | P1 | Review form: eligibility (DQ-06) is built; this spec adds the challenge and a send limit |
+| WISH-01 | P1 | Wishlist add and remove: the request check below |
+
+## Open contract items
+
+- None in `docs/scope/open-items.json` is about security. OD-05 (cash on delivery) and DQ-06 (review eligibility) are
+  cited above and not resolved here.
+- The order limits (FR-007 to FR-010) are business rules with recommended numbers, `client_confirmed: false`. Each
+  number is a setting the store can change without a developer.
+
+## Contractual acceptance criteria [checked]
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | Sign-in attempts are rate limited and an account is locked after repeated failures | AUTH-15, NFR-05 | provisional |
+| AC-2 | Automated account creation is resisted | AUTH-15 | provisional |
+| AC-3 | Staff accounts use two-factor sign-in | ADM-131 | provisional |
+| AC-4 | Public inputs are validated on the server and public write routes are rate limited | NFR-05 | provisional |
+| AC-5 | The admin area is protected | NFR-05 | provisional |
+| AC-6 | Backups with retention and a restore procedure exist for production | NFR-08 | provisional |
+| AC-7 | Lockouts and failures are logged and alerted | NFR-10 | provisional |
+
+AC-1 to AC-3 are built (009, t42 to t49, t119) and kept; FR-001 to FR-003 strengthen them. AC-4, AC-5 and
+AC-7 are built by the slices below; AC-6 and part of AC-5 by the server list.
+
+Provisional: verified by automated tests; acceptance follows manual testing on staging and the client's approval.
+Turnstile, the order limits and the scraping limits are how this build meets NFR-05's "rate limiting" and AUTH-15's
+"automated account creation"; the register names no product.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - A script cannot open accounts or guess passwords (Priority: High)
+
+A script tries thousands of sign-ins from many addresses, or opens accounts in bulk to farm the welcome discount.
+
+**Independent Test**: run the abuse scenarios of slice 2 against the rig; each is refused at its limit with the same
+message a person sees, and the store keeps working for a normal visitor.
+
+**Acceptance Scenarios**:
+
+1. **Given** the Turnstile token is missing or invalid, **When** sign-in, create account, lost password or the
+   review form is sent, **Then** it is refused with "Please try again" and nothing is created or sent.
+2. **Given** 50 failed sign-ins across many accounts from one network address in 15 minutes, **When** the next
+   sign-in comes from it, **Then** it is refused for 15 minutes whatever the account.
+3. **Given** a welcome discount was already given to a phone number or a delivery address, **When** a new account
+   with the same phone or address places its first order, **Then** the discount is not applied and the order is not
+   refused.
+
+### User Story 2 - Fake and place-then-cancel orders are held back (Priority: High)
+
+Someone places many cash on delivery orders with no intent to receive them, or places and cancels to tie up stock.
+
+**Independent Test**: place orders past each limit on the rig; the next is refused with a calm message, stock is
+released on cancel, and the limits read from settings.
+
+**Acceptance Scenarios**:
+
+1. **Given** a phone number has 3 open (not yet delivered) orders, **When** a fourth is placed with that phone,
+   **Then** checkout refuses it: "You already have orders on the way. Please wait for them, or contact us."
+2. **Given** a phone number has 2 orders that failed delivery or were refused at the door in 60 days, **When** it
+   places an order, **Then** cash on delivery is not offered; card payment still is.
+3. **Given** a customer cancelled 3 orders in 24 hours, **When** they place another, **Then** it is refused for 24
+   hours.
+
+### User Story 3 - Scraping and request floods slow down (Priority: Medium)
+
+A tool walks every product page, the Store API or search, or hammers add to cart.
+
+**Independent Test**: send requests past each limit from one address; the next gets HTTP 429 with a Retry-After
+header; a normal browsing session never reaches it.
+
+### Edge Cases
+
+- Many shoppers behind one mobile network address (carrier NAT): the network limits are set high enough that a
+  normal household or office never reaches them, and per-account and per-phone limits do the narrow work.
+- Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
+  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed.
+- A staff member: sign-in limits apply to staff too; the order limits do not apply to orders staff create in admin.
+- Machine callbacks (Bosta, the payment gateway, the ERP): never challenged, never limited by the visitor limits;
+  they keep their own signature checks.
+
+## Native coverage
+
+| Need | Native or built | Gap |
+|---|---|---|
+| Sign-in lockout per account and address | CoreX LoginProtection (5 in 5 min, 15 min lock), t46, t49 | Spread-out guessing across accounts (FR-002) |
+| Reset throttle | RecoveryLimiter, 3 per account or 10 per address in 15 min | none |
+| Sign-up token and honeypot | SignupCheck (t47), home sign-up limits (t119) | Challenge (FR-001) |
+| Email code limits | 068 slice 1 | Store-wide send cap (FR-004) |
+| Staff two-factor | WP 2FA (t42 to t45) | none |
+| Order limits, cash on delivery eligibility | none in WooCommerce | FR-007 to FR-010 |
+| Request rate limits | Search suggestions only (600 a minute) | FR-005, FR-006 |
+| Wishlist request check | Only from-cart checks a nonce | FR-011 |
+
+## Requirements
+
+### Functional Requirements
+
+**Who is asking**
+
+- **FR-000**: Every per-address limit reads the visitor's real address. Behind Cloudflare and Caddy, the address PHP
+  sees must be the visitor's (Caddy trusts only Cloudflare's ranges and passes the visitor address on), never the
+  proxy's, and never a header the visitor can write. A staging check proves two visitors from two addresses get
+  separate counts (slice 1). If the server does not give this yet, it goes on the server list (V-01) and the network
+  limits stay off until it does.
+
+**Challenge**
+
+- **FR-001**: Turnstile (managed mode) on sign-in, create account, lost password, the review form and guest order
+  tracking; invisible mode on guest checkout only. The token is checked on the server against Cloudflare's siteverify
+  with the secret, once per token, with the action name and the host checked. Google sign-in, signed-in checkout and
+  machine callbacks are not challenged. The site key and secret are settings stored outside the code; the build and
+  tests use Cloudflare's published test keys.
+
+**Sign-in and accounts**
+
+- **FR-002**: A network-wide sign-in limit on top of the per-account lockout: 50 failed sign-ins from one network
+  address (an IPv6 /64 counts as one) in 15 minutes locks that address out of sign-in for 15 minutes.
+- **FR-003**: No account may be created or renamed to a reserved username (admin, administrator, root, mizzey,
+  support, and the store's staff names list); `mizzey security check` reports any existing account with one.
+- **FR-004**: A store-wide cap on email codes and sign-in links: 300 an hour. Past it, new requests are refused with
+  "Please try again in a few minutes" and the owner role is alerted (FR-014). Protects the mail sender's reputation.
+
+**Request limits (HTTP 429 with Retry-After)**
+
+- **FR-005**: Per network address, per minute: add to cart and cart changes 60; checkout submissions 10; the Store API
+  as a whole 120; order tracking lookups 10 in 15 minutes (069 FR-008); review submissions 5 in an hour; wishlist
+  writes 60.
+- **FR-006**: Scraping: anonymous product and category pages, the Store API product routes and search, 300 a minute
+  per network address, then 429 for one minute. Known search engines verified by Cloudflare are left to the edge rules
+  (V-03). The REST routes that list users, orders or customers stay closed to visitors (already the case, re-checked).
+
+**Orders**
+
+- **FR-007**: At most 3 open orders (placed, not yet delivered, cancelled or failed) per phone number, and per email.
+- **FR-008**: Cash on delivery is not offered to a phone number with 2 failed or refused deliveries in 60 days; staff
+  can clear that for one customer from the order screen.
+- **FR-009**: More than 3 cancellations by the customer in 24 hours blocks new orders from that phone, email and
+  account for 24 hours.
+- **FR-010**: Stock held by an unpaid card order is released when the gateway session expires (WooCommerce's hold
+  stock setting, set to 30 minutes); a cash on delivery order cancelled by the customer returns its stock at once.
+
+**Inputs**
+
+- **FR-011**: Every write route checks a nonce and its capability: wishlist add, remove and move to cart included;
+  every route's input is validated and sanitised on the server, with lengths capped (names 100, address lines 200,
+  review text 5,000, notes 500).
+- **FR-012**: The admin area: the sign-in path stays CoreX's, two-factor for staff stays, `DISALLOW_FILE_EDIT` and
+  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`.
+- **FR-013**: Review spam: the review form carries the same honeypot and timing token as sign-up (SignupCheck), on top
+  of eligibility and Turnstile.
+
+**Alerts**
+
+- **FR-014**: A daily summary to the roles Mizzey names (no developer role after handover): lockouts by address and
+  account, refusals by each limit, Turnstile failures, and any limit reached more than 20 times in an hour. A burst
+  (100 refusals in 10 minutes on one limit) sends at once.
+
+### Key Entities
+
+- **Limit**: name, key (address, account, phone, email), number, window, the message shown; stored in one settings
+  group, filterable for tests.
+- **Refusal record**: limit name, key hashed, time; kept 30 days for the summary; no raw address or phone.
+
+## Optional safeguards (not owed)
+
+| Id | Safeguard | Why | Custom code? |
+|---|---|---|---|
+| S-1 | A per-order quantity cap of 10 for each product | The owner said yes to it on 1 December, "later, on his word" | Yes, small; built only when he says |
+| S-2 | Staff see a "watch" tag on an order whose phone has refusals | Helps the team call before shipping | Yes |
+
+## Future items (not built)
+
+| Item | Where it sits |
+|---|---|
+| Phone verification by SMS at checkout | INT-07, P2 |
+| A paid fraud score service | Not contracted |
+
+## Success Criteria
+
+- **SC-001**: Every gap in the threat map has a control and an abuse test that fails before the slice and passes
+  after.
+- **SC-002**: A person shopping normally, on one network address with others, never sees a limit message.
+- **SC-003**: No limit stores a raw address, phone or email; no secret is in the repository.
+
+## Delivery stage
+
+Contractual stage: S1 (NFR-05, AUTH-15, ADM-131). Built during Stage 3 and finished before go-live; the server list is
+applied when the production server is set up, each item with the owner's OK.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | Each limit has an abuse test: past the number it refuses, under it it serves, and the window resets |
+| K-2 | The messages are translatable, in English and Arabic, and reveal nothing about accounts or stock |
+| K-3 | Machine callbacks (Bosta, payment, ERP) pass untouched: their scenario tests pass unchanged |
+| K-4 | The tests of 009, 017, 068 and the full suite pass |
+| K-5 | Checked on staging through the requests a browser makes, with two different visitor addresses |
+
+### The slices, in order
+
+| # | Slice | Gaps closed | PBIs |
+|---|---|---|---|
+| 1 | One limit service (key, number, window, settings, 429), the real-address check, the refusal record | FR-000 | #422 |
+| 2 | Turnstile on the six forms, test keys, fail open with alert | FR-001, FR-013 | #305 |
+| 3 | Sign-in network limit, reserved usernames, email code cap, admin constants in the check | FR-002, FR-003, FR-004, FR-012 | #305 |
+| 4 | Request and scraping limits, wishlist nonces, input caps | FR-005, FR-006, FR-011 | #422 |
+| 5 | Order limits, cash on delivery eligibility, cancel loop, stock hold | FR-007 to FR-010 | #422 |
+| 6 | The daily summary and burst alert | FR-014 | #422 |
+
+Slice 1 comes first; the others need it and may then go in any order. The guest tracking limit of 069 FR-008 is built
+once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands first.
+
+## Server and Cloudflare list (each item needs the owner's OK before it is applied)
+
+| # | Item | Where |
+|---|---|---|
+| V-01 | Caddy trusts only Cloudflare's address ranges and passes the visitor address; origin answers only Cloudflare (origin lock) | Server |
+| V-02 | Cloudflare rate rules on sign-in, checkout and the Store API, above the site's own numbers | Cloudflare, free tier |
+| V-03 | Precursor from Monitor to Arm at launch, with exceptions for the callback paths | Cloudflare |
+| V-04 | Headers: HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy; CSP report-only, then enforced | Server |
+| V-05 | No PHP runs under uploads; dot files, backups and readme files refused | Server |
+| V-06 | Version disclosure off; no server banner | Server |
+| V-07 | A weekly dependency and plugin vulnerability check | Server |
+| V-08 | Production database and media backups with retention and a tested restore (NFR-08) | Server |
+
+## Assumptions
+
+- Working defaults (owner decisions, `client_confirmed: false`): every number above. They are recommendations sized
+  for a new store; each is a setting.
+- Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials
+  detection on; Bot Fight Mode off (it challenges callbacks); AI crawlers allowed (his choice).
+
+### Open items
+
+1. **Order limits (FR-007 to FR-009)**: these are store rules, not engineering; recommended as written. The owner may
+   change any number before slice 5.
+2. **AI crawlers**: allowed. Blocking them is a business choice that affects how AI shopping assistants show the
+   store; not changed here.
+3. **Repository visibility before the security audit**: the platform repository is public; whether to make it
+   private before the audit is the owner's call (asked 3 December).
