@@ -21,22 +21,45 @@ current Safari and mobile browsers (NFR-14), is keyboard usable (NFR-11), secure
 recorded as such (a gift, not a reduction of anything owed, and not a promised outcome: EX-31). It changes how pages are
 reached, never what a page contains or what any owed row does.
 
+## Register trace [checked]
+
+The rows this layer must keep whole while it changes how pages are reached. None of them asks for the layer itself.
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| NFR-02 | P1 | S1 | Image optimisation, lazy loading, caching and CDN |
+| NFR-03 | P1 | S1 | Clean URLs, meta, sitemap, robots, canonical, breadcrumbs, structured data, alt text |
+| NFR-05 | P1 | S1 | HTTPS, secure password storage, RBAC, admin protection, input validation, rate limiting, secret management, dependency updates |
+| NFR-11 | P1-L | S1 | Keyboard usability, labels, contrast, alt text, semantic structure |
+| NFR-14 | P1 | S1 | Current Chrome, Safari, Edge, Firefox plus mobile browsers |
+| PLP-06 | P1 | S1 | Filter by category |
+| PLP-07 | P1 | S1 | Filter by brand |
+| PLP-08 | P1 | S1 | Filter by price range |
+| PLP-09 | P1 | S1 | Filter by attribute (size, colour, etc.) |
+
 ## Context rows (no obligation here)
 
 | ID | Scope | Why it matters here |
 |---|---|---|
-| NFR-02 | P1 | Performance: images, lazy loading, caching and CDN stay as built; in-place navigation must not make a page slower |
-| NFR-03 | P1 | SEO: every address still answers with the full page, so search engines see what they see today |
-| NFR-05 | P1 | Security: every request keeps its checks, nonces and limits |
-| NFR-11 | P1-L | Accessibility: focus, announcements and Back behave as a page load would |
-| NFR-14 | P1 | Current Chrome, Safari, Edge, Firefox and mobile browsers; Safari on iPhone included |
-| PLP-06 to PLP-09 | P1 | Filters: applied in place ("filters without reload", promised earlier and not yet built) |
-| VIS-03 | P1 | The standard of leading regional stores |
+| VIS-03 | P1 | The standard of leading regional stores; the layer serves it, it is not owed by it |
 | EX-31 | - | No performance or conversion outcome is promised |
 
 ## Open contract items
 
 - None in `docs/scope/open-items.json` touches these ids.
+
+## Contractual acceptance criteria [checked]
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | Every storefront address still answers a direct request with the complete page, its clean URL, meta, canonical, breadcrumbs and structured data | NFR-03 | provisional |
+| AC-2 | Image optimisation, lazy loading and caching work on pages reached in place as on pages loaded in full | NFR-02 | provisional |
+| AC-3 | Every in-place request keeps the full request's input validation, nonces and rate limits | NFR-05 | provisional |
+| AC-4 | Pages reached in place are keyboard usable with a visible focus and their semantic structure intact | NFR-11 | provisional |
+| AC-5 | Navigation and actions work on current Chrome, Safari, Edge, Firefox and mobile browsers, falling back to a full load where in-place cannot run | NFR-14 | provisional |
+| AC-6 | Listings filter by category, brand, price range and attribute, applied in place, with the filter kept in the address | PLP-06, PLP-07, PLP-08, PLP-09 | provisional |
+
+Provisional: verified by automated tests; acceptance follows manual testing on staging and the client's approval.
 
 ## User Scenarios & Testing *(mandatory)*
 
