@@ -5636,3 +5636,22 @@ msgstr "نظرة عامة"
 #: mizzey-theme/inc/account-hub.php
 msgid "Hello"
 msgstr "مرحبًا"
+
+#: mizzey-theme/inc/account-orders.php
+msgid "No orders yet"
+msgstr "لا توجد طلبات بعد"
+
+#: mizzey-theme/inc/account-orders.php
+msgid "When you place an order, it appears here with its status."
+msgstr "عندما تطلب، سيظهر طلبك هنا مع حالته."
+
+#. translators: 1: visible order range (11-20), 2: total number of orders.
+#: mizzey-theme/inc/account-orders.php
+msgid "Showing %1$s of %2$s order"
+msgid_plural "Showing %1$s of %2$s orders"
+msgstr[0] "عرض %1$s من %2$s طلب"
+msgstr[1] "عرض %1$s من %2$s طلب"
+msgstr[2] "عرض %1$s من %2$s طلب"
+msgstr[3] "عرض %1$s من %2$s طلبات"
+msgstr[4] "عرض %1$s من %2$s طلبًا"
+msgstr[5] "عرض %1$s من %2$s طلب"
