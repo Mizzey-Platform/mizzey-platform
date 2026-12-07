@@ -21,7 +21,8 @@
 .mizzey-account__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
 .mizzey-account__crumbs { display: none; }
 .mizzey-account-nav { display: flex; flex-direction: column; gap: var(--mizzey-space-3); order: 1; min-inline-size: 0; }
-/* The dashboard frames draw the large member head and bento only. The separate ac-navigation frames specify the inner-page strip. */
+/* The Overview draws its own large member head and carries the section links inside the hub (owner's ruling, 7 Dec
+   2026), so the inner pages' member card and strip stay hidden there. */
 .mizzey-account:has(.mizzey-hub) > .mizzey-account-nav { display: none; }
 .mizzey-account-nav__links { margin-inline: calc(var(--mizzey-space-4) * -1); padding-inline: var(--mizzey-space-4); overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--mizzey-space-4); }
 .mizzey-account-nav__links::-webkit-scrollbar { display: none; }
