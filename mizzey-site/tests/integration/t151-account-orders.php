@@ -166,7 +166,7 @@ run(new Scenario('t151-account-orders', '069 slice 3: own orders, ten per page, 
                             && substr_count($card, '<a ') === 1, "$locale: card $index has its drawn label and one order link");
                     }
                     $long = order_card($orders[6]);
-                    $check(substr_count($long, 'class="mizzey-hub__thumb"') === 3 && str_contains($long, '>+5</span>')
+                    $check(substr_count($long, 'class="mizzey-hub__thumb"') === 3 && str_contains($long, '>+5</bdi></span>')
                         && str_contains($long, 'dir="ltr"'), "$locale: long order keeps three pictures, +5 and numeric isolation");
                     $check(str_contains(order_card($orders[5]), wp_kses_post(wc_price($orders[5]->get_total(), ['currency' => $orders[5]->get_currency()]))),
                         "$locale: partial refund keeps the total as charged");
