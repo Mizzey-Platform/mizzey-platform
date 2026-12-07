@@ -101,7 +101,7 @@ function hub(): string
     $tiles = ([] === $orders ? empty_orders() : latest_order($orders[0])) . wishlist_tile()
         . orders_tile(array_slice($orders, 1), (int) $recent->total) . address_tile($customer->ID) . profile_tile()
         . element('div', ['class' => 'mizzey-hub__sign-out'], button(['label' => __('Sign out', 'mizzey-site'),
-            'url' => wc_logout_url(wc_get_page_permalink('myaccount')), 'variant' => 'secondary', 'leading_icon' => 'sign-out']));
+            'url' => wc_get_account_endpoint_url('customer-logout'), 'variant' => 'secondary', 'leading_icon' => 'sign-out']));
     return element('div', ['class' => 'mizzey-hub'], page_head($customer, $orders[0] ?? null)
         . element('div', ['class' => 'mizzey-hub__grid'], $tiles));
 }

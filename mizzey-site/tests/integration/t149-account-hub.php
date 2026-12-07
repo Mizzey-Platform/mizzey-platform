@@ -120,6 +120,8 @@ run(
                     && ! str_contains($nav, 'mizzey-account-nav__title') && ! str_contains($nav, 'mizzey-account-nav__sign-out'),
                     "$locale: account links use Overview and omit unreachable heading/sign-out");
                 $check(str_contains($html, 'mizzey-icon--sign-out'), "$locale: hub Sign out has its leading glyph");
+                $check(str_contains($html, 'href="' . esc_url(wc_get_account_endpoint_url('customer-logout')) . '"')
+                    && ! str_contains($html, 'action=logout'), "$locale: hub Sign out uses the store's own sign-out address in its language");
                 $check(str_contains($html, 'mizzey-hub__track'), "$locale: a shipped latest order offers Track your parcel");
                 $check(str_contains($html, 'ar' === $locale ? 'لديك طلب واحد في الطريق إليك.' : 'One order is on its way.'), "$locale: the head line counts the one order on its way");
                 $latest = t149_reach($latest, ['out-for-delivery', 'completed']);

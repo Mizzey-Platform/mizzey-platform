@@ -8,6 +8,12 @@
 }
 
 .mizzey-account:lang(ar) { font-family: var(--mizzey-font-family-arabic); }
+/* Inner pages (ac-orders and the other section frames): 24 below the header on both widths, 40 above the footer on
+   the phone, 12 from the title to the first card on the phone. */
+.mizzey-account:not(:has(.mizzey-hub)) { margin-block: var(--mizzey-space-5) var(--mizzey-space-7); }
+@media (max-width: 1023px) {
+	.mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account__head { margin-block-end: calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
+}
 .mizzey-account *, .mizzey-account *::before, .mizzey-account *::after { box-sizing: border-box; }
 .woocommerce .mizzey-account > .woocommerce-MyAccount-content { float: none; inline-size: 100%; min-inline-size: 0; }
 .mizzey-account > .woocommerce-MyAccount-content { order: 3; }
@@ -130,12 +136,16 @@
 
 @media (min-width: 1024px) {
 	.mizzey-account { gap: var(--mizzey-space-6); margin-block: var(--mizzey-space-6) var(--mizzey-space-9); }
-	.mizzey-account__head { order: 0; }
-	.mizzey-account__head + .mizzey-account-nav { margin-block-start: calc(var(--mizzey-space-2) - var(--mizzey-space-6)); }
+	/* ac-orders and ac-addresses (1440, 1920): the member strip first, 32, the breadcrumb, 4, the title, 32, the content. */
+	.mizzey-account__head { gap: var(--mizzey-space-1); }
+	.mizzey-account:not(:has(.mizzey-hub)) { margin-block: var(--mizzey-space-5) var(--mizzey-space-9); }
 	.mizzey-account__title { font: var(--mizzey-type-account-inner-heading); letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing); }
 	.mizzey-account__crumbs { display: flex; align-items: center; gap: var(--mizzey-space-2); min-block-size: var(--mizzey-control-target-min); font: var(--mizzey-type-latin-form-label); font-family: inherit; color: var(--mizzey-color-role-text-muted); }
 	.mizzey-account__crumbs a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-link); text-underline-offset: var(--mizzey-border-indicator); }
 	.mizzey-account__crumbs > [aria-hidden="true"] { font-weight: var(--mizzey-font-weight-regular); }
+	/* Arabic: 14/22 and the separator mirrored, as ac-orders AR draws it. */
+	.mizzey-account__crumbs:lang(ar) { font: var(--mizzey-type-arabic-form-label); font-family: inherit; }
+	.mizzey-account__crumbs:dir(rtl) > [aria-hidden="true"] { display: inline-block; transform: scaleX(-1); }
 	.mizzey-account-nav { flex-direction: row; align-items: center; gap: var(--mizzey-space-5); padding: var(--mizzey-space-4); padding-inline-end: var(--mizzey-space-5); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-gradient-panel); }
 	.mizzey-account-nav__links { flex: 1; min-inline-size: 0; margin: 0; padding: 0; overflow: visible; }
 	.mizzey-account-nav__links ul { flex-wrap: wrap; }
