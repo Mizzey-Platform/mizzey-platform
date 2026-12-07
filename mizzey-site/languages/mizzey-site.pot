@@ -5424,3 +5424,59 @@ msgstr ""
 msgctxt "account order placed date"
 msgid "j F Y"
 msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Check the order number and the email address, then try again."
+msgstr ""
+
+#: src/Accounts/TrackOrder.php
+msgid "Enter the email address you used for the order."
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Enter your order number and the email address you used for the order."
+msgstr ""
+
+#: src/Accounts/TrackOrder.php
+msgid "Enter your order number."
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Have an account?"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "It’s in your order confirmation email."
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Order found."
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Order number"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Sign in to see all your orders"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Sign in to see the whole order"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Track another order"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Track order"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "Track your order"
+msgstr ""
+
+#: ../mizzey-theme/inc/account-tracking.php
+msgid "We couldn’t find an order with these details."
+msgstr ""

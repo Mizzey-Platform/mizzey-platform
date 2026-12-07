@@ -1,0 +1,61 @@
+/* C1-Account ac-tracking, 069 slice 5. Shared status and tracking markup keeps its own stylesheets. */
+.mizzey-tracking-page .mizzey-page--text { margin-block: 0; }
+.mizzey-tracking { margin-block: var(--mizzey-space-5) var(--mizzey-space-7); color: var(--mizzey-color-role-text); font: var(--mizzey-type-latin-body); --mizzey-type-label: var(--mizzey-type-latin-form-label); --mizzey-type-input: var(--mizzey-type-latin-input); }
+.mizzey-tracking *, .mizzey-tracking *::before, .mizzey-tracking *::after { box-sizing: border-box; }
+.mizzey-tracking :is(p, h1) { margin: 0; }
+.mizzey-tracking :lang(ar) { letter-spacing: var(--mizzey-type-arabic-form-label-letter-spacing); }
+.mizzey-tracking:lang(ar) { font: var(--mizzey-type-arabic-form-action); font-weight: var(--mizzey-font-weight-regular); --mizzey-type-label: var(--mizzey-type-arabic-form-label); }
+.mizzey-tracking__crumbs { display: none; }
+.mizzey-tracking__form, .mizzey-tracking__form form { display: flex; flex-direction: column; gap: var(--mizzey-space-4); min-inline-size: 0; }
+.mizzey-tracking__form { max-inline-size: var(--mizzey-control-offer-panel); }
+.mizzey-tracking__form-head { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
+.mizzey-tracking__title { font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); overflow-wrap: anywhere; }
+.mizzey-tracking__title:lang(ar) { font: var(--mizzey-type-arabic-account-inner-heading-phone); letter-spacing: var(--mizzey-type-arabic-account-inner-heading-phone-letter-spacing); }
+.mizzey-tracking__title bdi, .mizzey-tracking .mizzey-field__control { font-family: var(--mizzey-font-family-numeric); font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.mizzey-tracking [data-mizzey-tracking-notice]:empty { display: none; }
+.mizzey-tracking__required { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-latin-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking__required:lang(ar) { font: var(--mizzey-type-arabic-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking__fields { display: flex; flex-direction: column; gap: var(--mizzey-space-1); }
+.mizzey-tracking .mizzey-field__message, .mizzey-tracking .mizzey-field__helper { min-block-size: var(--mizzey-space-5); font: var(--mizzey-type-latin-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking .mizzey-field__message:lang(ar), .mizzey-tracking .mizzey-field__helper:lang(ar) { min-block-size: calc(var(--mizzey-space-5) + var(--mizzey-border-control)); font: var(--mizzey-type-arabic-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking .mizzey-field__helper { color: var(--mizzey-color-role-text-muted); }
+.mizzey-tracking .mizzey-field__control { font: var(--mizzey-type-latin-input); }
+.mizzey-tracking__form .mizzey-button { block-size: auto; min-block-size: var(--mizzey-control-button-regular); padding-block: calc(var(--mizzey-space-3) + var(--mizzey-border-control)); font: var(--mizzey-type-latin-button); font-family: inherit; white-space: normal; }
+.mizzey-tracking .mizzey-button:lang(ar) { font: var(--mizzey-type-arabic-form-action); padding-block: calc((var(--mizzey-control-button-regular) - var(--mizzey-type-arabic-form-action-font-size) * var(--mizzey-type-arabic-form-action-line-height)) / 2); }
+.mizzey-tracking__account { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--mizzey-space-2); }
+.mizzey-tracking :is(.mizzey-tracking__account, .mizzey-tracking__actions) a { display: inline-flex; align-items: center; align-self: start; gap: var(--mizzey-space-1); min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); text-underline-offset: var(--mizzey-border-indicator); }
+.mizzey-tracking__notice { align-items: flex-start; max-inline-size: none; font: var(--mizzey-type-latin-form-label); font-weight: var(--mizzey-font-weight-regular); animation: none; }
+.mizzey-tracking__notice:lang(ar) { font: var(--mizzey-type-arabic-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking__notice .mizzey-notice__text { display: flex; flex-direction: column; padding-block-start: calc(var(--mizzey-space-1) + var(--mizzey-border-control)); }
+.mizzey-tracking__found { display: flex; flex-direction: column; gap: var(--mizzey-space-5); min-inline-size: 0; max-inline-size: var(--mizzey-control-tracking-result); }
+.mizzey-tracking__head { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
+.mizzey-tracking__actions { display: flex; flex-direction: column; }
+/* Only presentation of the shared block is scoped here. Its shipment and carrier logic stay in slice 4. */
+.mizzey-tracking .mizzey-order__tracking { gap: var(--mizzey-space-3); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); }
+.mizzey-tracking .mizzey-order__tracking h2 { font: var(--mizzey-type-account-order-heading); letter-spacing: var(--mizzey-type-account-order-heading-letter-spacing); }
+.mizzey-tracking .mizzey-order__tracking h2:lang(ar) { font: var(--mizzey-type-latin-h3-compact); font-family: var(--mizzey-font-family-arabic); letter-spacing: var(--mizzey-type-arabic-form-label-letter-spacing); }
+.mizzey-tracking .mizzey-order__note { font: var(--mizzey-type-latin-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking .mizzey-order__note:lang(ar) { font: var(--mizzey-type-arabic-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-tracking .mizzey-order__tracking-number > .mizzey-order__note { font-weight: var(--mizzey-font-weight-medium); }
+.mizzey-tracking .mizzey-status__line:lang(ar) { font: inherit; }
+/* The keyboard gets a visible ring; tapping a control never leaves an outline or pressed transform behind. */
+.mizzey-tracking :is(a, button, input, [tabindex]):focus:not(:focus-visible) { outline: none; }
+.mizzey-tracking :is(a, button, input, [tabindex]):focus-visible { outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus); outline-offset: var(--mizzey-focus-offset); }
+.mizzey-tracking[data-mizzey-tracking-pointer] :focus-visible { outline: none; }
+.mizzey-tracking input:focus:not(:focus-visible) ~ .mizzey-field__line { transform: scaleX(0); }
+.mizzey-tracking .mizzey-field:not(.is-error) input:focus:not(:focus-visible) { border-color: var(--mizzey-color-indigo-300); }
+.mizzey-tracking .mizzey-button { transition: transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release); }
+.mizzey-tracking .mizzey-button:active { transform: scale(var(--mizzey-motion-scale-press-button)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+@media (min-width: 1024px) {
+    .mizzey-tracking { margin-block-end: var(--mizzey-space-9); }
+    .mizzey-tracking__crumbs { display: flex; align-items: center; gap: var(--mizzey-space-2); min-block-size: var(--mizzey-control-target-min); margin-block-end: var(--mizzey-space-4); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-latin-form-label); }
+    .mizzey-tracking__crumbs:lang(ar) { font: var(--mizzey-type-arabic-form-label); }
+    .mizzey-tracking__crumbs a { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-primary); text-underline-offset: var(--mizzey-border-indicator); }
+    .mizzey-tracking__found .mizzey-tracking__title { font: var(--mizzey-type-account-inner-heading); letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing); }
+    .mizzey-tracking__found .mizzey-tracking__title:lang(ar) { font: var(--mizzey-type-arabic-account-inner-heading); letter-spacing: var(--mizzey-type-arabic-account-inner-heading-letter-spacing); }
+    .mizzey-tracking .mizzey-order__tracking { padding: var(--mizzey-space-5); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mizzey-tracking .mizzey-button { transition: none; }
+    .mizzey-tracking .mizzey-button:active { transform: none; }
+}
