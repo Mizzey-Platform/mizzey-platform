@@ -561,9 +561,9 @@
 	--mizzey-type-arabic-account-member-label-desktop: var(--mizzey-type-arabic-account-member-label-desktop-font-weight) var(--mizzey-type-arabic-account-member-label-desktop-font-size)/var(--mizzey-type-arabic-account-member-label-desktop-line-height) var(--mizzey-type-arabic-account-member-label-desktop-font-family);
 	--mizzey-type-arabic-account-inner-heading-phone-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-inner-heading-phone-font-weight: var(--mizzey-font-weight-black);
-	--mizzey-type-arabic-account-inner-heading-phone-font-size: 1.75rem;
-	--mizzey-type-arabic-account-inner-heading-phone-line-height: 1.2142857142857142;
-	--mizzey-type-arabic-account-inner-heading-phone-letter-spacing: -0.02em;
+	--mizzey-type-arabic-account-inner-heading-phone-font-size: 1.875rem;
+	--mizzey-type-arabic-account-inner-heading-phone-line-height: 1.2666666666666666;
+	--mizzey-type-arabic-account-inner-heading-phone-letter-spacing: 0;
 	--mizzey-type-arabic-account-inner-heading-phone: var(--mizzey-type-arabic-account-inner-heading-phone-font-weight) var(--mizzey-type-arabic-account-inner-heading-phone-font-size)/var(--mizzey-type-arabic-account-inner-heading-phone-line-height) var(--mizzey-type-arabic-account-inner-heading-phone-font-family);
 	--mizzey-type-arabic-account-inner-heading-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-inner-heading-font-weight: var(--mizzey-font-weight-black);

@@ -27,6 +27,8 @@
 
 .mizzey-account-nav__links ul { display: flex; gap: var(--mizzey-space-1); margin: 0; padding: 0; list-style: none; }
 .mizzey-account-nav__links li { flex-shrink: 0; }
+/* The rail's end padding, which a scroll container leaves out of its scroll range: the last pill stops 16 in, clear of the fade. */
+@media (max-width: 1023px) { .mizzey-account-nav__links ul::after { content: ""; flex: 0 0 calc(var(--mizzey-space-4) - var(--mizzey-space-1)); } }
 .mizzey-account-nav__links a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); padding-inline: var(--mizzey-space-4); border-radius: var(--mizzey-radius-pill); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-account-link); text-decoration: none; white-space: nowrap; }
 .mizzey-account-nav__links [aria-current="page"] { background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); font-weight: var(--mizzey-font-weight-bold); }
 
@@ -51,6 +53,8 @@
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-label { font: var(--mizzey-type-account-member-label); letter-spacing: var(--mizzey-type-account-member-label-letter-spacing); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-details { display: flex; flex-direction: column; min-inline-size: 0; padding-inline-end: var(--mizzey-space-6); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-name { font: var(--mizzey-type-account-member-name-phone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A Latin name keeps its own direction (dir="auto") but sits on the card's reading side, as the label does. */
+[dir="rtl"] :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-name { text-align: right; }
 .mizzey-hub__since { font: var(--mizzey-type-account-member-since); opacity: var(--mizzey-opacity-member-since); white-space: nowrap; }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-dot { inset-block-start: var(--mizzey-space-4); inset-inline-end: var(--mizzey-space-4); inline-size: var(--mizzey-space-4); block-size: calc(var(--mizzey-space-4) - var(--mizzey-border-control)); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-mark { inset-block-start: auto; inset-block-end: calc(var(--mizzey-control-minicart-tile) * -1); inset-inline-end: calc(var(--mizzey-space-5) * -1); }
@@ -156,7 +160,7 @@
 	.mizzey-hub__empty-text { flex: 1 1 var(--mizzey-control-disc); }
 	.mizzey-hub__order-number { font-size: var(--mizzey-type-panel-title-font-size); }
 	.mizzey-hub__thumb { inline-size: var(--mizzey-control-field); block-size: var(--mizzey-control-field); }
-	.mizzey-hub__more { display: none; }
+	.mizzey-hub__more { inline-size: var(--mizzey-control-field); block-size: var(--mizzey-control-field); }
 	.mizzey-hub__thumb img { inline-size: var(--mizzey-control-account-order-image-desktop); block-size: var(--mizzey-control-account-order-image-desktop); }
 	.mizzey-hub__wishlist .mizzey-hub__thumb { inline-size: var(--mizzey-control-trust-strip); block-size: var(--mizzey-control-trust-strip); }
 	.mizzey-hub__wishlist .mizzey-hub__thumb img { inline-size: var(--mizzey-control-field); block-size: var(--mizzey-control-field); }

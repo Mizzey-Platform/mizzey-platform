@@ -294,5 +294,7 @@ function assets(): void
     }
     $file = get_theme_file_path('assets/css/account-hub.css');
     wp_enqueue_style('mizzey-account-hub', get_theme_file_uri('assets/css/account-hub.css'), ['mizzey-account', 'mizzey-order-status'], is_file($file) ? (string) filemtime($file) : null);
+    $js = get_theme_file_path('assets/js/account-hub.js');
+    wp_enqueue_script_module('mizzey-theme/account-hub', get_theme_file_uri('assets/js/account-hub.js'), [], is_file($js) ? (string) filemtime($js) : false);
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
