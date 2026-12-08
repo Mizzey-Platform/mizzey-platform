@@ -49,7 +49,7 @@ criteria that trace to the rows above. PBIs: #308 (ACCT), #248 (ORD), #307 (trac
 | ACCT-10, ORD-09 to ORD-11 | DEF | Returns from the account: deferred; the hub has no returns entry |
 | AUTH-05 | P1 | An unconfirmed account's notice on the hub follows 068 (open item 3 there): the code, not a link |
 | ADM-92 | P1-L | The invoice document is 023's; this spec only offers it from the order |
-| WISH-01 to WISH-07 | P1 | The Wishlist row opens the storefront wishlist page, a later screen spec (C1-Wishlist boards) |
+| WISH-01 to WISH-07 | P1 | 015's wishlist, unchanged: slice 8 shows a signed-in customer's list inside My Account; a guest's temporary list (WISH-03) stays on the storefront page. The list's own look is the C1-Wishlist boards' |
 
 ## Open contract items
 
@@ -121,6 +121,25 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 2. **Given** a wrong current password, **Then** only that field carries a message and is emptied; the new password and
    its confirmation keep their values.
 
+### User Story 6 - The account menu and the Wishlist in My Account (Priority: High)
+
+The owner's rulings of 7 December 2026, after trying the hub: the account should feel like one place, and signing out
+should be easy to reach.
+
+1. **Given** a signed-in customer on a desktop width, **When** they choose the account control in the header, **Then**
+   a small menu opens under it, in the header's More list style: their first name (or "My account" when none is
+   known), then Overview, Orders, Addresses, Wishlist, Profile, and Sign out, the current section marked.
+2. **Given** the menu open, **When** they press Escape, choose outside it or change page, **Then** it closes, and
+   Escape returns focus to the account control.
+3. **Given** Sign out in the menu, **Then** the customer is signed out as the hub's Sign out does (WooCommerce's
+   sign-out address with its nonce) and lands where that one lands.
+4. **Given** a signed-in customer, **When** they choose the Wishlist pill, the header's heart or the phone's Wishlist
+   tab, **Then** their list opens inside My Account: the member card, the section pills with Wishlist current, the
+   breadcrumbs on desktop and the inner title, with the list itself as the wishlist draws it.
+5. **Given** a guest, **Then** the heart and the Wishlist tab open the storefront wishlist page as today, and the
+   account control is a plain link to sign in, with no menu.
+6. **Given** a phone width, **Then** the Account tab still opens My Account; the menu is a desktop control.
+
 ### Edge Cases
 
 - Long product names, long addresses, eight-line orders (three thumbnails and "+5"), five-digit totals and the longest
@@ -145,8 +164,10 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 
 - **FR-001**: The hub MUST present ac-dashboard's states as drawn, built from the storefront's components (header,
   page head, order card, status label, timeline, route tiles), not WooCommerce's menu column (AC-1).
-- **FR-002**: The section links (ac-navigation) MUST be a side list on desktop and a back link to the hub on the
-  phone, with the current item marked, and no returns entry (AC-1).
+- **FR-002**: The section links (ac-navigation) MUST be the member card and the section pills the frames draw, on
+  every width, with the current item marked, and no returns entry (AC-1). The board's note says "side list"; the drawn
+  frames show the pills, and the drawing wins (the board is the authority, 25 November 2026; recorded 7 December
+  2026).
 - **FR-003**: Orders MUST be listed as cards, newest first, ten to a page, with sf-pagination only when there are
   more (AC-4).
 - **FR-004**: One map from order status to customer label, line and timeline step MUST serve the hub, the orders list,
@@ -168,6 +189,18 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 - **FR-011**: Profile and password MUST be one form with one Save, the display name kept with its hint, and the
   password group optional; the email change step is 068 slice 5's and is kept as it is (AC-2).
 - **FR-012**: Every word MUST be translatable and translated, in the board's words (FIX-04).
+- **FR-013**: On desktop widths a signed-in customer's header account control MUST open a menu built from the header's
+  More list (its popover, look and behaviour, no new design): the first name or "My account", the six section links
+  in the pills' words and order, the current one marked, and Sign out through WooCommerce's sign-out address with its
+  nonce. It is a button that names what it opens and says whether it is open, closes on Escape (focus back on the
+  button), on a choice outside it and on every page change (071), and shows no ring after a tap. Signed out, the
+  control stays a link to sign in; on the phone the Account tab is unchanged (AC-1).
+- **FR-014**: A signed-in customer's wishlist MUST open inside My Account at its own account address
+  (`/my-account/wishlist/`, a WooCommerce account endpoint), in the account's inner layout with Wishlist current; the
+  header's heart, the phone's Wishlist tab and the pill lead there when signed in, and the storefront wishlist address
+  sends a signed-in customer there (a temporary redirect that keeps nothing private in the address). A guest keeps the
+  storefront page and its temporary list (015, WISH-03); signed out, the account address asks to sign in and returns to
+  the list. The list's content and actions are 015's, unchanged (AC-1).
 
 ### Key Entities
 
@@ -217,8 +250,9 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 
 | 5 | Track your order without signing in | ac-tracking | #307 |
 | 6 | Addresses, with FR-010 | ac-addresses | #308 |
 | 7 | Profile and password | ac-account-details, ac-password | #308 |
+| 8 | The header account menu and the Wishlist in My Account | The header's More list (C1-Global), ac-navigation, C1-Wishlist | #308 |
 
-Slices 2 to 5 need 1. Slice 7 needs 068 slice 5.
+Slices 2 to 5 need 1. Slice 7 needs 068 slice 5. Slice 8 needs 2 and 071 slices 1 and 3 (merged).
 
 ### Slice 1: status components
 
@@ -251,6 +285,14 @@ Slices 2 to 5 need 1. Slice 7 needs 068 slice 5.
 
 - **Rows**: ACCT-02, ACCT-03. **FRs**: FR-011.
 
+### Slice 8: the account menu and the Wishlist in My Account
+
+- **Rows**: ACCT-01, ACCT-08. **FRs**: FR-002, FR-013, FR-014. Test first: signed in, the menu lists the six sections
+  and Sign out, marks the current one, closes on Escape with focus back and on a page change, and Sign out signs out;
+  signed out there is no menu; the heart, the tab and the pill open `/my-account/wishlist/` inside the account layout
+  with Wishlist current; the storefront address sends a signed-in customer there and leaves a guest's list where it
+  is; both languages, Chromium and WebKit with touch at 390 and 1440. The owner sees the menu before the merge.
+
 ## Assumptions
 
 - The board is the authority for look and content (GOVERNING, 25 November 2026); the wireframe brief of 2 December
@@ -259,6 +301,10 @@ Slices 2 to 5 need 1. Slice 7 needs 068 slice 5.
 - Ten orders a page, as the board's paging state draws ("Showing 11-20 of 37 orders").
 - The hub's member card and Language row are drawn on the board; the Language row presents D-31 as built.
 - The invoice for a cancelled or returned order follows 023 as built: none, and no Invoice action.
+- The account menu and the Wishlist inside My Account are the owner's rulings of 7 December 2026 on the account
+  screens (ACCT-01, ACCT-08): ways into the contracted sections, not a new feature, and not charged. The menu reuses the
+  drawn More list, so no design round is needed; the owner sees it before the merge.
+- Sign out from the menu lands where WooCommerce's sign-out lands today (the sign-in page), as the hub's Sign out does.
 
 ### Open items
 
