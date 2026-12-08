@@ -16,6 +16,7 @@ use function MizzeySite\Theme\Account\layout_open;
 use function MizzeySite\Theme\Account\notices;
 use function MizzeySite\Theme\Account\password_field;
 use function MizzeySite\Theme\Account\reset_error;
+use function MizzeySite\Theme\Account\strength;
 use function MizzeySite\Theme\Components\button;
 
 if (! defined('ABSPATH')) {
@@ -66,6 +67,7 @@ echo layout_open(); // phpcs:ignore WordPress.Security.EscapeOutput -- built fro
 			],
 			true
 		);
+		echo strength('password_1'); // phpcs:ignore WordPress.Security.EscapeOutput -- the function escapes.
 		?>
 		<input type="hidden" name="reset_key" value="<?php echo esc_attr($mizzey_key); ?>" />
 		<input type="hidden" name="reset_login" value="<?php echo esc_attr($mizzey_login); ?>" />

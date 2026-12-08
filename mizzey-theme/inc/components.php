@@ -305,7 +305,9 @@ function field(array $args): string
     }
 
     if ('' !== $error) {
-        $message = element('span', ['class' => 'mizzey-field__message', 'id' => $id . '-message', 'role' => 'alert'], esc_html($error));
+        // Marked as an error (the owner's ruling of 7 December 2026): the error colour and weight, the alert icon. No
+        // alert role: a failed form says once, politely, how many fields need attention, and the first takes the focus.
+        $message = element('span', ['class' => 'mizzey-field__message', 'id' => $id . '-message'], element('span', ['class' => 'mizzey-field__message-icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 16])) . element('span', ['class' => 'mizzey-field__message-text'], esc_html($error)));
     } elseif (isset($args['helper'])) {
         $message = element('span', ['class' => 'mizzey-field__helper', 'id' => $id . '-message'], esc_html((string) $args['helper']));
     } else {

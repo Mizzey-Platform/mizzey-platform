@@ -266,9 +266,27 @@
 	inset-inline-end: calc(var(--mizzey-auth-show-room) - var(--mizzey-space-3));
 }
 
-/* An error in place of a helper line reads in Ink, as every field message does. */
-.mizzey-auth .mizzey-field.is-error .mizzey-field__helper {
-	color: var(--mizzey-color-role-text);
+/* A field's error is clearly marked (the owner's ruling of 7 December 2026, over the board's Ink): the error icon, then
+   the words in Danger at the medium weight, in place of a helper line too. */
+.mizzey-auth .mizzey-field.is-error :is(.mizzey-field__message, .mizzey-field__helper),
+.mizzey-auth__terms .mizzey-field__message:not(:empty) {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	color: var(--mizzey-color-role-danger);
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-field__message-icon {
+	display: inline-flex;
+	flex: none;
+	/* The 16 px icon centred on the label's first line. */
+	padding-block-start: calc((var(--mizzey-type-label-line-height) * var(--mizzey-type-label-font-size) - var(--mizzey-space-4)) / 2);
+}
+
+.mizzey-field__message-icon svg {
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
 }
 
 .mizzey-auth__show {
@@ -374,7 +392,7 @@
 	padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3));
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-label);
-	font-weight: var(--mizzey-font-weight-regular);
+	font-weight: var(--mizzey-font-weight-medium);
 }
 
 .mizzey-auth__terms .mizzey-field__message:empty {
@@ -591,23 +609,6 @@
 /* Under a title the words are regular, the title's line right above them. */
 .mizzey-auth__notice-title ~ p:not(.mizzey-auth__notice-links) {
 	font-weight: var(--mizzey-font-weight-regular);
-}
-
-/* The validation summary (account.js): a bold title over a list of links to the fields, as the board draws it. */
-.mizzey-auth__summary {
-	margin: 0;
-	margin-block-start: var(--mizzey-space-1);
-	padding: 0;
-	padding-inline-start: calc(var(--mizzey-space-4) + var(--mizzey-space-1) / 2);
-	/* Each row's line is the body line, as drawn: a link sits in it on its baseline (117 high with one wrapped problem at 390). */
-	font: var(--mizzey-type-body);
-}
-
-.mizzey-auth__summary a {
-	display: inline-flex;
-	align-items: center;
-	min-block-size: var(--mizzey-space-6);
-	font: var(--mizzey-type-notice);
 }
 
 /* An address in a message ("name@example.com") stays whole and left to right, in Arabic too. */
@@ -975,5 +976,567 @@
 	.mizzey-required *::after {
 		transition: none !important;
 		animation: none !important;
+	}
+}
+
+/*
+ * The registration code step (specs/068, slice 4), as au-email-code draws it at 390 and 1440: one column, the six
+ * boxes drawn over one real field (account.js fills them), Confirm, the wait for a new code and Use a different email.
+ * The plain field with its label is the default; the boxes show only once account.js marks the form enhanced.
+ */
+.mizzey-code-step,
+.mizzey-code {
+	display: grid;
+	gap: var(--mizzey-space-4);
+	min-inline-size: 0;
+}
+
+.mizzey-code {
+	position: relative;
+	margin: 0;
+}
+
+.mizzey-code-step__title {
+	font: var(--mizzey-type-code-title);
+	letter-spacing: var(--mizzey-type-code-title-letter-spacing);
+}
+
+.mizzey-code-step__lead {
+	margin: 0;
+	font: var(--mizzey-type-body);
+	color: var(--mizzey-color-role-text);
+}
+
+/* The address, the times and the digits are Latin, left to right and in even figures in both languages */
+.mizzey-code__address,
+.mizzey-code__time {
+	unicode-bidi: isolate;
+	font-family: var(--mizzey-font-family-latin);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Without the script the field is a plain field with its label: the wait is plain text and Send a new code comes back
+   on reload. The script marks the form enhanced, and only then are the six boxes drawn over the field */
+.mizzey-code__label {
+	margin-block-end: calc(var(--mizzey-space-4) * -1 + var(--mizzey-space-2));
+	font: var(--mizzey-type-label);
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-code__boxes {
+	position: relative;
+	display: flex;
+	justify-self: stretch;
+	gap: var(--mizzey-space-2);
+}
+
+.mizzey-code__box {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-code-box);
+	block-size: var(--mizzey-control-field);
+	border-radius: var(--mizzey-radius-sm);
+	background: var(--mizzey-color-brand-white);
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-indigo-300);
+	font: var(--mizzey-type-code-digit);
+	font-variant-numeric: tabular-nums;
+	color: var(--mizzey-color-role-text);
+	transition: box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-code__input {
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-field);
+	margin: 0;
+	padding-inline: var(--mizzey-space-4);
+	border: var(--mizzey-border-field) solid var(--mizzey-color-indigo-300);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-brand-white);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-code-digit);
+	letter-spacing: var(--mizzey-space-2);
+	outline: none;
+	appearance: none;
+}
+
+.mizzey-code__input:focus {
+	border-color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-code--wrong .mizzey-code__input {
+	border-color: var(--mizzey-color-feedback-danger);
+}
+
+.mizzey-code__input:disabled {
+	background: var(--mizzey-color-indigo-50);
+}
+
+/* Enhanced: the board shows no label (the six boxes are the field, and the label stays for screen readers) */
+.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__label {
+	position: absolute;
+	inline-size: var(--mizzey-border-hairline);
+	block-size: var(--mizzey-border-hairline);
+	margin: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__boxes {
+	justify-self: start;
+}
+
+.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__box {
+	display: flex;
+}
+
+/* The one real field lies over the six boxes, unseen: it takes the typing, the paste and the code the phone offers */
+.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__input {
+	position: absolute;
+	inset: 0;
+	block-size: 100%;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: transparent;
+	caret-color: transparent;
+	font-size: var(--mizzey-type-latin-input-font-size);
+	letter-spacing: var(--mizzey-control-code-box);
+	cursor: text;
+}
+
+.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__input::selection {
+	background: transparent;
+	color: transparent;
+}
+
+/* A full row kept (six digits, so no box is next): the keyboard's focus rings the row */
+.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__boxes:has(.mizzey-code__input:focus-visible):not(:has(.is-active)) {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+	border-radius: var(--mizzey-radius-sm);
+}
+
+/* Typing: the box the next digit goes into is ringed and shows the caret, while the field has the focus */
+.mizzey-code__boxes:has(.mizzey-code__input:focus) .mizzey-code__box.is-active {
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
+}
+
+.mizzey-code__boxes:has(.mizzey-code__input:focus) .mizzey-code__box.is-active:empty::after {
+	content: "";
+	display: block;
+	inline-size: var(--mizzey-border-control);
+	block-size: var(--mizzey-space-5);
+	border-radius: calc(var(--mizzey-border-control) / 2);
+	background: var(--mizzey-color-role-primary);
+}
+
+/* A wrong code: every box red with the digits kept, and the row shakes once */
+.mizzey-code--wrong .mizzey-code__box {
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-feedback-danger);
+}
+
+.mizzey-code--wrong .mizzey-code__boxes {
+	animation: mizzey-code-shake var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out);
+}
+
+@keyframes mizzey-code-shake {
+	20%,
+	60% {
+		transform: translateX(calc(var(--mizzey-border-indicator) * -1));
+	}
+
+	40%,
+	80% {
+		transform: translateX(var(--mizzey-border-indicator));
+	}
+}
+
+/* Checking: the digits go quiet while Confirm shows the i-dots and "Checking" */
+.mizzey-code.is-checking .mizzey-code__box {
+	color: var(--mizzey-color-neutral-muted);
+}
+
+/* Expired and too many tries: the boxes rest, empty, and Confirm is faded */
+:is(.mizzey-code--expired, .mizzey-code--locked) .mizzey-code__box {
+	background: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-neutral-muted);
+}
+
+:is(.mizzey-code--expired, .mizzey-code--locked) .mizzey-code__input,
+.mizzey-code[data-mizzey-code-enhanced]:is(.mizzey-code--expired, .mizzey-code--locked) .mizzey-code__input {
+	cursor: default;
+}
+
+.mizzey-code .mizzey-button--primary:disabled:not([aria-busy="true"]) {
+	background-color: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-text-on-brand);
+	opacity: 0.45;
+}
+
+/* Under the button: the wait, or Send a new code, then Use a different email, with no gap between them */
+.mizzey-code__after {
+	display: grid;
+	gap: 0;
+}
+
+.mizzey-code__wait {
+	min-block-size: var(--mizzey-control-target-min);
+	margin: 0;
+	font: var(--mizzey-type-code-note);
+	line-height: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-text-muted);
+}
+
+.mizzey-code__cancel {
+	display: inline-flex;
+	align-items: center;
+	justify-self: start;
+	min-block-size: var(--mizzey-control-target-min);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: var(--mizzey-type-code-link);
+	color: var(--mizzey-color-role-link);
+	text-decoration: underline;
+	text-underline-offset: var(--mizzey-border-indicator);
+	cursor: pointer;
+}
+
+.mizzey-code__cancel:focus {
+	outline: none;
+}
+
+.mizzey-code__cancel:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+	border-radius: var(--mizzey-radius-xs);
+}
+
+@media (hover: hover) {
+	.mizzey-code__cancel:hover {
+		text-decoration-thickness: var(--mizzey-border-control);
+	}
+}
+
+/* Desktop: the code step stands in the card's place, four grid columns wide, with no white card behind it */
+@media (min-width: 1024px) {
+	.mizzey-auth__card:has(> .mizzey-code-step) {
+		align-self: center;
+		inline-size: 100%;
+		max-inline-size: var(--mizzey-control-code-column);
+		padding: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+	}
+}
+
+/*
+ * The confirmed moment (au-email-code "confirmed"): the seal is pressed on the member card, the card goes into the
+ * account icon of the header (account.js), then the words. Nothing moves under reduced motion.
+ */
+.mizzey-confirmed {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--mizzey-control-code-column) + var(--mizzey-space-4) * 2);
+	margin-inline: auto;
+	padding: var(--mizzey-space-5) var(--mizzey-space-4);
+	text-align: center;
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-confirmed__card {
+	position: relative;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-confirmed-inline);
+	max-inline-size: 100%;
+	block-size: var(--mizzey-control-confirmed-block);
+	overflow: hidden;
+	border-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-gradient-deep);
+	color: var(--mizzey-color-brand-cream);
+	text-align: start;
+	box-shadow: var(--mizzey-elevation-member);
+}
+
+.mizzey-confirmed__card .mizzey-auth__member-mark {
+	inset-block: auto calc(var(--mizzey-control-confirmed-zz) * -0.258);
+	inset-inline-end: calc(var(--mizzey-control-confirmed-zz) * -0.162);
+}
+
+.mizzey-confirmed__card .mizzey-auth__member-mark .mizzey-zz {
+	display: block;
+	inline-size: var(--mizzey-control-confirmed-zz);
+	block-size: var(--mizzey-control-confirmed-zz);
+}
+
+/* The seal, persimmon with a soft halo, and the ring that spreads from it once */
+.mizzey-confirmed__seal {
+	position: absolute;
+	inset-block-start: var(--mizzey-control-confirmed-inset);
+	inset-inline-end: var(--mizzey-control-confirmed-inset);
+	inline-size: var(--mizzey-control-confirmed-seal);
+	block-size: var(--mizzey-control-confirmed-seal);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-brand-persimmon);
+	box-shadow:
+		0 0 0 calc(var(--mizzey-space-1) * 1.5) color-mix(in srgb, var(--mizzey-color-brand-persimmon) 28%, transparent),
+		inset 0 0 0 var(--mizzey-border-indicator) color-mix(in srgb, var(--mizzey-color-brand-white) 45%, transparent);
+	animation: mizzey-confirmed-seal var(--mizzey-motion-duration-8) var(--mizzey-motion-easing-out) both;
+}
+
+.mizzey-confirmed__seal::after {
+	content: "";
+	position: absolute;
+	inset: calc(var(--mizzey-space-3) * -1);
+	border: var(--mizzey-border-control) solid color-mix(in srgb, var(--mizzey-color-role-primary) 20%, transparent);
+	border-radius: inherit;
+	opacity: 0;
+	animation: mizzey-confirmed-ring var(--mizzey-motion-duration-10) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-5) both;
+}
+
+.mizzey-confirmed__label {
+	position: absolute;
+	inset-block-start: var(--mizzey-control-confirmed-inset);
+	inset-inline-start: var(--mizzey-control-confirmed-inset);
+	font: var(--mizzey-type-member-label);
+	font-size: var(--mizzey-type-latin-member-label-font-size);
+	letter-spacing: var(--mizzey-type-member-label-letter-spacing);
+	text-transform: uppercase;
+}
+
+.mizzey-confirmed__who {
+	position: absolute;
+	inset-block-end: var(--mizzey-control-confirmed-inset);
+	inset-inline: var(--mizzey-control-confirmed-inset);
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--mizzey-space-1) / 2);
+}
+
+.mizzey-confirmed__name {
+	overflow: hidden;
+	font: var(--mizzey-type-confirmed-name);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.mizzey-confirmed__since {
+	font: var(--mizzey-type-member-label);
+	font-weight: var(--mizzey-font-weight-regular);
+	letter-spacing: 0;
+	opacity: 0.85;
+}
+
+.mizzey-confirmed__words {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--mizzey-space-1) * 1.5);
+	animation: mizzey-confirmed-words var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-10) both;
+}
+
+.mizzey-confirmed__title {
+	margin: 0;
+	font: var(--mizzey-type-panel-title);
+	letter-spacing: var(--mizzey-type-code-title-letter-spacing);
+	text-wrap: balance;
+}
+
+.mizzey-confirmed__text {
+	margin: 0;
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-confirmed > .mizzey-button {
+	align-self: stretch;
+}
+
+/* The heading takes the focus for screen readers; it is not a control, so no ring shows */
+.mizzey-confirmed__title:focus {
+	outline: none;
+}
+
+@keyframes mizzey-confirmed-seal {
+	0% {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+
+	70% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+@keyframes mizzey-confirmed-ring {
+	0% {
+		opacity: 1;
+		transform: scale(0.8);
+	}
+
+	100% {
+		opacity: 0;
+		transform: scale(1.7);
+	}
+}
+
+@keyframes mizzey-confirmed-words {
+	0% {
+		opacity: 0;
+		transform: translateY(var(--mizzey-motion-distance-3));
+	}
+
+	100% {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-confirmed {
+		max-inline-size: calc(var(--mizzey-space-9) * 8 + var(--mizzey-space-6));
+		padding: var(--mizzey-space-7);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-confirmed *,
+	.mizzey-confirmed *::before,
+	.mizzey-confirmed *::after {
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+/* Password strength (the owner's ruling of 7 December 2026): a bar that fills with each rule met, then the rule list,
+   each rule ticked and faded once met. Nothing moves under reduced motion. */
+.mizzey-strength {
+	display: grid;
+	gap: var(--mizzey-space-1);
+	margin-block: calc(var(--mizzey-space-1) - var(--mizzey-type-label-line-height)) var(--mizzey-space-3);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-strength__meter {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+}
+
+.mizzey-strength__meter[hidden] {
+	display: none;
+}
+
+.mizzey-strength__bar {
+	flex: 1;
+	block-size: var(--mizzey-space-1);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-neutral-hairline);
+	overflow: hidden;
+}
+
+.mizzey-strength__fill {
+	display: block;
+	block-size: 100%;
+	inline-size: 100%;
+	border-radius: inherit;
+	background-color: var(--mizzey-color-role-danger);
+	transform: scaleX(var(--mizzey-strength, 0));
+	transform-origin: left center;
+	transition: transform var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out), background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+[dir="rtl"] .mizzey-strength__fill {
+	transform-origin: right center;
+}
+
+.mizzey-strength[data-level="fair"] .mizzey-strength__fill {
+	background-color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-strength[data-level="strong"] .mizzey-strength__fill {
+	background-color: var(--mizzey-color-role-success);
+}
+
+.mizzey-strength__level {
+	min-inline-size: var(--mizzey-space-8);
+	font-weight: var(--mizzey-font-weight-medium);
+	text-align: end;
+}
+
+.mizzey-strength__rules {
+	display: grid;
+	gap: var(--mizzey-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mizzey-strength__rule {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-1);
+	color: var(--mizzey-color-role-text);
+	transition: color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-strength__tick {
+	display: inline-flex;
+	color: var(--mizzey-color-neutral-hairline);
+	transition: color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+/* A met rule fades to the muted text colour (still readable); its tick turns Success. */
+.mizzey-strength__rule.is-met {
+	color: var(--mizzey-color-neutral-muted);
+}
+
+.mizzey-strength__rule.is-met .mizzey-strength__tick {
+	color: var(--mizzey-color-role-success);
+}
+
+/* The terms and the privacy policy in the overlay: the page's text scrolls, I agree waits at the end. */
+.mizzey-auth__policy-text {
+	max-block-size: calc(var(--mizzey-overlay-sheet-max) * 2 / 3);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-auth__policy-text > :first-child {
+	margin-block-start: 0;
+}
+
+.mizzey-overlay--dialog .mizzey-overlay__handle {
+	display: none;
+}
+
+.mizzey-auth__policy-hint {
+	margin: 0;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-strength__fill,
+	.mizzey-strength__rule,
+	.mizzey-strength__tick {
+		transition: none;
 	}
 }

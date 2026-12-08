@@ -33,10 +33,13 @@ final class MarketingConsent
 
     public static function field(): void
     {
+        // The box as it was before Use a different email on the code step (specs/068 FR-006), given back once.
+        $kept = ! empty(CodeStep::kept()['consent']);
         printf(
-            '<p class="form-row mizzey-marketing-consent"><label class="woocommerce-form__label woocommerce-form__label-for-checkbox"><input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox" name="%1$s" value="yes" /> <span>%2$s</span></label></p>',
+            '<p class="form-row mizzey-marketing-consent"><label class="woocommerce-form__label woocommerce-form__label-for-checkbox"><input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox" name="%1$s" value="yes"%3$s /> <span>%2$s</span></label></p>',
             esc_attr(self::FIELD),
-            esc_html__('Email me news and offers. Optional, and separate from creating an account.', 'mizzey-site')
+            esc_html__('Email me news and offers. Optional, and separate from creating an account.', 'mizzey-site'),
+            $kept ? ' checked' : ''
         );
     }
 

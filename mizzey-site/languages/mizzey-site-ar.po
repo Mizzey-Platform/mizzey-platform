@@ -5458,6 +5458,66 @@ msgstr "، لم تبدأ بعد"
 msgid "Hello, %s"
 msgstr "مرحبًا، %s"
 
+#. translators: %s: the email address the code went to, partly hidden, such as n***@gmail.com.
+#: mizzey-theme/inc/account.php
+msgid "We sent a 6-digit code to %s"
+msgstr "أرسلنا رمزًا من 6 أرقام إلى %s"
+
+#: mizzey-theme/inc/account.php
+msgid "6-digit code"
+msgstr "رمز من 6 أرقام"
+
+#: mizzey-theme/inc/account.php
+msgid "Confirm"
+msgstr "تأكيد"
+
+#: mizzey-theme/inc/account.php
+msgid "Checking"
+msgstr "جارٍ التحقق"
+
+#. translators: %s: the time left before a new code can be asked for, such as 0:42.
+#: mizzey-theme/inc/account.php
+msgid "Send a new code in %s"
+msgstr "إرسال رمز جديد بعد %s"
+
+#: mizzey-theme/inc/account.php
+msgid "Send a new code"
+msgstr "أرسل رمزًا جديدًا"
+
+#: mizzey-theme/inc/account.php
+msgid "Use a different email"
+msgstr "استخدم بريدًا إلكترونيًا آخر"
+
+#. translators: %s: the time left before a code can be tried again, such as 14:32.
+#: mizzey-theme/inc/account.php
+msgid "Too many wrong codes. You can try again in %s."
+msgstr "محاولات خاطئة كثيرة. يمكنك المحاولة مرة أخرى بعد %s."
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "We sent a new code. The earlier code no longer works."
+msgstr "أرسلنا رمزًا جديدًا. لم يعد الرمز السابق صالحًا."
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "Enter the 6-digit code from the email."
+msgstr "أدخل الرمز المكوّن من 6 أرقام الذي وصلك في البريد."
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "This code has expired. A code works for 10 minutes."
+msgstr "انتهت صلاحية هذا الرمز. يعمل الرمز لمدة 10 دقائق."
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "Your account could not be created. Please try again."
+msgstr "تعذّر إنشاء حسابك. يُرجى المحاولة مرة أخرى."
+
+#: mizzey-theme/inc/account.php
+msgid "Your account is ready"
+msgstr "حسابك جاهز"
+
+#: mizzey-theme/inc/account.php
+msgid "You are signed in. Welcome to Mizzey."
+msgstr "تم تسجيل دخولك. أهلًا بك في ميزي."
+
+#. translators: %s: the month and year the account was made, such as December 2026.
 #: mizzey-theme/inc/account.php
 msgid "Member since %s"
 msgstr "عضو منذ %s"
@@ -5824,3 +5884,80 @@ msgstr "تتبّع طلبك"
 #: ../mizzey-theme/inc/account-tracking.php
 msgid "We couldn’t find an order with these details."
 msgstr "لم نعثر على طلب بهذه البيانات."
+
+#. translators: %d: how many more codes can be tried.
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "That code is not right. You have %d try left."
+msgid_plural "That code is not right. You have %d tries left."
+msgstr[0] "الرمز غير صحيح. لم تبقَ محاولات."
+msgstr[1] "الرمز غير صحيح. بقيت محاولة واحدة."
+msgstr[2] "الرمز غير صحيح. بقيت محاولتان."
+msgstr[3] "الرمز غير صحيح. بقيت %d محاولات."
+msgstr[4] "الرمز غير صحيح. بقيت %d محاولة."
+msgstr[5] "الرمز غير صحيح. بقيت %d محاولة."
+
+#. translators: a date format (PHP date()), the month and year an account was made, such as December 2026.
+#: mizzey-site/src/Accounts/CodeStep.php
+msgctxt "the month and year an account was made"
+msgid "F Y"
+msgstr "F Y"
+
+#: mizzey-site/src/Accounts/PasswordRules.php
+msgid "Choose a stronger password: at least 8 characters, with letters and numbers, and not a common password."
+msgstr "اختر كلمة مرور أقوى: 8 أحرف على الأقل، فيها حروف وأرقام، وألا تكون كلمة مرور شائعة."
+
+#: mizzey-theme/inc/account.php
+msgid "At least 8 characters"
+msgstr "8 أحرف على الأقل"
+
+#: mizzey-theme/inc/account.php
+msgid "Letters and numbers"
+msgstr "حروف وأرقام"
+
+#: mizzey-theme/inc/account.php
+msgid "Not a common password"
+msgstr "ألا تكون كلمة مرور شائعة"
+
+#: mizzey-theme/inc/account.php
+msgid "Your password needs"
+msgstr "تحتاج كلمة المرور إلى"
+
+#: mizzey-theme/inc/account.php
+msgid "Read to the end to agree."
+msgstr "اقرأ النص حتى نهايته لتتمكن من الموافقة."
+
+#: mizzey-theme/inc/account.php
+msgid "I agree"
+msgstr "أوافق"
+
+#. translators: %s: how many fields of the form need attention.
+#: mizzey-theme/inc/account.php
+#, php-format
+msgid "%s field needs your attention."
+msgid_plural "%s fields need your attention."
+msgstr[0] "لا توجد حقول تحتاج إلى مراجعة."
+msgstr[1] "حقل واحد يحتاج إلى مراجعة."
+msgstr[2] "حقلان يحتاجان إلى مراجعة."
+msgstr[3] "%s حقول تحتاج إلى مراجعة."
+msgstr[4] "%s حقلًا تحتاج إلى مراجعة."
+msgstr[5] "%s حقل تحتاج إلى مراجعة."
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Weak"
+msgstr "ضعيفة"
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Fair"
+msgstr "متوسطة"
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Strong"
+msgstr "قوية"
+
+#: mizzey-theme/inc/account.php
+msgctxt "a password rule that is met"
+msgid "Done:"
+msgstr "تم:"

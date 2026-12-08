@@ -13,6 +13,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\PasswordResetForm;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Security\RecoveryLimiter;
 
 require_once __DIR__ . '/_bootstrap.php';
@@ -30,6 +31,14 @@ function t144_notice( string $body ): string {
 		return '';
 	}
 	return trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[1] ) ) );
+}
+
+/** The message drawn under a field (its `-message` element), tags stripped, or ''. */
+function t144_under( string $body, string $field ): string {
+	if ( 1 !== preg_match( '/<span class="mizzey-field__message" id="' . preg_quote( $field, '/' ) . '-message">(.*?)<\/span><\/span>/s', $body, $m ) ) {
+		return '';
+	}
+	return trim( html_entity_decode( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[1] ) ), ENT_QUOTES ) );
 }
 
 /** The page a reset link opens: WooCommerce moves the key into its cookie, then shows the form. */
@@ -52,7 +61,7 @@ run(
 		};
 		$tag      = 't144' . wp_rand( 1000, 9999 );
 		$email    = "{$tag}@example.invalid";
-		$password = 'Pw-' . wp_generate_password( 18, false );
+		$password = 'Pw1-' . wp_generate_password( 18, false );
 		$id       = wp_insert_user( array( 'user_login' => $tag, 'user_email' => $email, 'user_pass' => $password, 'role' => 'customer' ) );
 		if ( is_wp_error( $id ) ) {
 			$check( false, 'the test customer could be made (' . $id->get_error_message() . ')' );
@@ -84,9 +93,10 @@ run(
 		$wrong = two_factor_http( 'POST', $lost, array( 'user_login' => 'not-an-email', 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
 		$text  = t144_notice( $wrong['body'] );
 		$check(
-			false !== strpos( $text, 'Please correct the following:' ) && false !== strpos( $text, 'Enter a valid email address, for example name@example.com.' ) && false === strpos( $text, 'Invalid username' )
+			'' === $text && false === strpos( $wrong['body'], 'Please correct the following:' ) && false === strpos( $wrong['body'], 'Invalid username' )
+				&& 'Enter a valid email address, for example name@example.com.' === t144_under( $wrong['body'], 'user_login' )
 				&& 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="user_login"/', $wrong['body'] ),
-			'an address that is not an email gets the drawn correction notice and the field marked ("' . $text . '")'
+			'an address that is not an email gets no notice (no error summary): the message is under the field, which is marked ("' . t144_under( $wrong['body'], 'user_login' ) . '")'
 		);
 
 		// The request, sent: the confirmation names the address asked for.
@@ -125,13 +135,13 @@ run(
 		$by_name      = array();
 		foreach ( array( $tag, "{$tag}zz" ) as $login ) {
 			$r                 = two_factor_http( 'POST', $lost, array( 'user_login' => $login, 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
-			$by_name[ $login ] = $r['status'] . '|' . $r['location'] . '|' . str_replace( $login, '{typed}', t144_notice( $r['body'] ) );
+			$by_name[ $login ] = $r['status'] . '|' . $r['location'] . '|' . str_replace( $login, '{typed}', t144_notice( $r['body'] ) . '|' . t144_under( $r['body'], 'user_login' ) );
 		}
 		clean_user_cache( (int) $id );
 		$check(
-			$by_name[ $tag ] === $by_name[ "{$tag}zz" ] && false !== strpos( $by_name[ $tag ], 'Enter a valid email address, for example name@example.com.' )
-				&& 0 === strpos( $by_name[ $tag ], '200|' ) && (string) get_userdata( (int) $id )->user_activation_key === $stamp_before,
-			'a username is refused with the drawn correction, the same whether an account has it or not, and no link is made (' . implode( ' / ', $by_name ) . ')'
+			$by_name[ $tag ] === $by_name[ "{$tag}zz" ] && '200||' . '|Enter a valid email address, for example name@example.com.' === $by_name[ $tag ]
+				&& (string) get_userdata( (int) $id )->user_activation_key === $stamp_before,
+			'a username is refused with the drawn correction under the field and no summary, the same whether an account has it or not, and no link is made (' . implode( ' / ', $by_name ) . ')'
 		);
 		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
 
@@ -214,13 +224,22 @@ run(
 		$empty = two_factor_http( 'POST', add_query_arg( 'show-reset-form', 'true', $lost ), $fields, $form['cookies'] );
 		$text  = t144_notice( $empty['body'] );
 		$check(
-			false !== strpos( $text, 'Please correct the following:' ) && false !== strpos( $text, 'Choose a password.' ) && false === strpos( $text, 'Passwords do not match' )
+			'' === $text && false === strpos( $empty['body'], 'Please correct the following:' ) && 'Choose a password.' === t144_under( $empty['body'], 'password_1' ) && false === strpos( $empty['body'], 'Passwords do not match' )
 				&& 1 === preg_match( '/class="mizzey-field[^"]*\bis-error[^"]*"[^>]*>\s*<label[^>]*for="password_1"/', $empty['body'] ) && 1 === preg_match( '/<h1[^>]*>Set a new password<\/h1>/', $empty['body'] ),
-			'saving with no password gets the drawn "Choose a password." notice and the field marked, and the form stays ("' . $text . '")'
+			'saving with no password gets no notice (no error summary): "Choose a password." is under the field, which is marked, and the form stays ("' . t144_under( $empty['body'], 'password_1' ) . '")'
+		);
+
+		// A weak password (the owner's ruling of 7 December 2026, item 4) is refused by the server with the rules' message.
+		$weak = two_factor_http( 'POST', add_query_arg( 'show-reset-form', 'true', $lost ), array( 'password_1' => '12345678' ) + $fields, $form['cookies'] );
+		clean_user_cache( (int) $id );
+		$still = get_user_by( 'id', (int) $id );
+		$check(
+			200 === $weak['status'] && '' === t144_notice( $weak['body'] ) && PasswordRules::message() === t144_under( $weak['body'], 'password_1' ) && $still && ! wp_check_password( '12345678', $still->user_pass, (int) $id ),
+			'a weak new password ("12345678") is refused with the rules\' message under the field, and the password is not changed (' . $weak['status'] . ' "' . t144_under( $weak['body'], 'password_1' ) . '")'
 		);
 
 		// The reset works once, with the one field.
-		$new   = 'Pw-' . wp_generate_password( 18, false );
+		$new   = 'Pw1-' . wp_generate_password( 18, false );
 		$saved = two_factor_http( 'POST', add_query_arg( 'show-reset-form', 'true', $lost ), array( 'password_1' => $new ) + $fields, $form['cookies'] );
 		clean_user_cache( (int) $id );
 		$fresh = get_user_by( 'id', (int) $id );

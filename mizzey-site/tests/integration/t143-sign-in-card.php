@@ -11,8 +11,11 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\MarketingConsent;
+use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Accounts\PhoneSignIn;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Accounts\SignInLink;
@@ -29,9 +32,50 @@ function t143_panel( string $body, string $tab ): string {
 	return 1 === preg_match( '/<section[^>]*\bid="mizzey-auth-' . $tab . '"[^>]*>.*?<\/section>/s', $body, $m ) ? $m[0] : '';
 }
 
+/**
+ * Finishes a registration the card held (specs/068 slice 4, FR-001): opens the code step it was sent to, puts a known
+ * code in the hold in place of the one emailed, and confirms it as the page without script does. Answers the page the
+ * confirmation shows (the confirmed moment), with its cookies; the code step's own page when nothing was held.
+ */
+function t143_confirm( array $held, string $email ): array {
+	if ( '' === $held['location'] || null === PendingRegistration::held( $email ) ) {
+		return $held;
+	}
+	$step = two_factor_http( 'GET', $held['location'], array(), $held['cookies'] );
+	$hold = PendingRegistration::held( $email );
+	[ $record, $code ] = EmailCode::issue( PendingRegistration::PURPOSE, $email );
+	$hold['code']      = $record;
+	( new \ReflectionMethod( PendingRegistration::class, 'write' ) )->invoke( null, $email, $hold );
+	$done = two_factor_http( 'POST', $held['location'], array( CodeStep::DO => 'confirm', CodeStep::FIELD => $code, CodeStep::NONCE => two_factor_field( $step['body'], CodeStep::NONCE ) ), $step['cookies'] );
+	if ( '' === $done['location'] ) {
+		return $done;
+	}
+	return two_factor_http( 'GET', $done['location'], array(), $done['cookies'] );
+}
+
+/** Clears the code requests counted for the scenarios' network address (specs/068 FR-001: each held registration sends one). */
+function t143_fresh_network(): void {
+	foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+		EmailCode::forgetNetwork( $network );
+	}
+}
+
+/** The address Start shopping leads to on the confirmed moment, or ''. */
+function t143_onward( string $body ): string {
+	return 1 === preg_match( '/<div class="mizzey-confirmed"[^>]*>.*?<a[^>]*href="([^"]*)"/s', $body, $m ) ? html_entity_decode( $m[1] ) : '';
+}
+
 /** Whether a panel's opening tag is hidden. */
 function t143_hidden( string $body, string $tab ): bool {
 	return 1 === preg_match( '/<section[^>]*\bid="mizzey-auth-' . $tab . '"[^>]*\bhidden\b[^>]*>/', $body );
+}
+
+/** The message shown under a field (the owner's ruling of 7 December 2026: no summary, each message under its field). */
+function t143_under( string $body, string $field ): string {
+	if ( 1 !== preg_match( '/id="' . preg_quote( $field, '/' ) . '-message"[^>]*>(.*?)<\/span><\/span>/s', $body, $m ) ) {
+		return '';
+	}
+	return trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[1] ) ) );
 }
 
 /** The text of the card's notices, tags stripped and spaces collapsed. */
@@ -98,8 +142,18 @@ run(
 			'the terms line links the privacy page and WooCommerce\'s privacy text is gone (page ' . $privacy . ')'
 		);
 		$check(
-			1 === preg_match( '/<template data-mizzey-auth-summary>.*?Please correct the following:.*?<ul class="mizzey-auth__summary"><\/ul>.*?<\/template>/s', $body ) && false === strpos( t143_notice( $body ), 'Please correct the following:' ),
-			'the card carries the drawn summary ("Please correct the following:") for account.js, outside the notices until a form is sent with errors'
+			false === strpos( $body, 'data-mizzey-auth-summary' ) && false === strpos( $body, 'Please correct the following:' ) && 1 === preg_match( '/<p(?=[^>]*data-mizzey-auth-attention)(?=[^>]*aria-live="polite")[^>]*><\/p>/', $body ),
+			'no error summary (the owner\'s ruling of 7 December 2026): no summary template, and one empty polite region that says how many fields need attention'
+		);
+		$check(
+			1 === preg_match( '/<div[^>]*data-mizzey-strength="reg_password"[^>]*>.*?data-mizzey-strength-meter.*?<li[^>]*data-rule="length".*?<li[^>]*data-rule="mix".*?<li[^>]*data-rule="common"/s', $create ),
+			'the new password on Create an account carries the strength bar and the three rules (length, letters and numbers, not common)'
+		);
+		$policies = (int) preg_match_all( '/<button(?=[^>]*data-mizzey-policy-agree="(?:terms|privacy)")(?=[^>]*\bdisabled\b)[^>]*>/', $body );
+		$expected = count( array_filter( array( function_exists( 'wc_terms_and_conditions_page_id' ) ? (int) wc_terms_and_conditions_page_id() : 0, $privacy ), static fn ( int $p ): bool => $p > 0 && 'publish' === get_post_status( $p ) ) );
+		$check(
+			2 === $expected && 2 === $policies && false !== strpos( $body, 'id="mizzey-policy-terms"' ) && false !== strpos( $body, 'id="mizzey-policy-privacy"' ) && 2 === substr_count( $body, 'Read to the end to agree.' ),
+			'the terms and the privacy policy each have their popup with "I agree" disabled until the end of the text is read (' . $policies . ' of ' . $expected . ' published pages)'
 		);
 		// WooCommerce's strength meter binds to form.register #reg_password, draws its own meter and disables Create an
 		// account until the password is "strong": not on the board, so it is not loaded on the card.
@@ -124,7 +178,7 @@ run(
 		);
 
 		// A wrong password and an unknown account: the same notice; the email kept, the password empty and focused.
-		$password = 'Pw-' . wp_generate_password( 18, false );
+		$password = 'Pw1-' . wp_generate_password( 18, false );
 		$member   = wp_insert_user( array( 'user_login' => "{$tag}-m", 'user_email' => "{$tag}-m@example.invalid", 'user_pass' => $password, 'role' => 'customer' ) );
 		if ( ! is_wp_error( $member ) ) {
 			$s->track_user( (int) $member );
@@ -158,21 +212,46 @@ run(
 		// Signing in and registering through the card's markup.
 		$session = sign_in_account( 'en', "{$tag}-m@example.invalid", $password );
 		$check( sign_in_has_session( $session ), 'signing in through the card starts a session (' . $session['status'] . ')' );
+		// In place (the owner's rule of 7 December 2026): the same sign-in sent as account.js sends it answers JSON, from the
+		// same handler with the same nonce: the card with the same notice when refused, the page to open when signed in.
+		$card     = sign_in_in_place( 'GET', $account, array(), array() );
+		$in_place = static fn ( array $answer ): string => 'card' === ( $answer['json']['kind'] ?? '' ) ? (string) ( $answer['json']['html'] ?? '' ) : '';
+		$login_fields = static fn ( string $html, string $pass ): array => array( 'username' => "{$tag}-m@example.invalid", 'password' => $pass, 'woocommerce-login-nonce' => two_factor_field( $html, 'woocommerce-login-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'login' => 'Log in' );
+		$refused  = sign_in_in_place( 'POST', $account, $login_fields( $in_place( $card ), 'Pw-whatever-1' ), $card['cookies'] );
+		$check(
+			200 === $refused['status'] && $w_text === t143_notice( $in_place( $refused ) ) && $w_text === ( $refused['json']['notice'] ?? '' ) && '#password' === ( $refused['json']['focus'] ?? '' ) && ! sign_in_has_session( $refused )
+			&& false !== strpos( $refused['headers']['cache-control'] ?? '', 'no-store' ) && 'nosniff' === ( $refused['headers']['x-content-type-options'] ?? '' ) && '' === ( $refused['headers']['access-control-allow-origin'] ?? '' ) && false === strpos( $refused['body'], 'Pw-whatever-1' ),
+			'in place, a refused sign-in answers the card with the same notice, the password taking the focus, as JSON never stored, not sniffed, with no CORS header and without the password (focus ' . ( $refused['json']['focus'] ?? '' ) . ')'
+		);
+		$no_nonce = $login_fields( $in_place( $card ), $password );
+		unset( $no_nonce['woocommerce-login-nonce'] );
+		$check( ! sign_in_has_session( sign_in_in_place( 'POST', $account, $no_nonce, $card['cookies'] ) ), 'in place, a sign-in without its nonce signs nobody in' );
+		$elsewhere = sign_in_in_place( 'POST', $account, $login_fields( $in_place( $card ), $password ), $card['cookies'], array( 'Origin' => 'https://elsewhere.example' ) );
+		$check( 403 === $elsewhere['status'] && array( 'kind' => 'refused' ) === $elsewhere['json'] && ! sign_in_has_session( $elsewhere ), 'in place, a sign-in from another site is refused with 403 and signs nobody in' );
+		$opened = sign_in_in_place( 'POST', $account, $login_fields( $in_place( $card ), $password ), $card['cookies'] );
+		$check( sign_in_has_session( $opened ) && 'navigate' === ( $opened['json']['kind'] ?? '' ) && 0 === strpos( (string) ( $opened['json']['address'] ?? '' ), untrailingslashit( home_url() ) ) && ! isset( $opened['json']['html'] ), 'in place, a successful sign-in answers the page to open, which the browser opens normally (' . ( $opened['json']['address'] ?? '' ) . ')' );
+		$tab = sign_in_in_place( 'GET', add_query_arg( 'tab', 'register', $account ), array(), array() );
+		$check( ! t143_hidden( $in_place( $tab ), 'register' ) && t143_hidden( $in_place( $tab ), 'sign-in' ), 'in place, the Create an account address answers the card on its tab (Back and a reload land on the same tab)' );
 		sign_in_forget( array( "{$tag}-m@example.invalid", "{$tag}-nobody@example.invalid" ) );
 
 		$email = "{$tag}-new@example.invalid";
 		// The terms box is checked by the server: a request that skips the browser without it makes no account.
 		$bare    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$refused = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$refused = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
 		$check(
-			false === get_user_by( 'email', $email ) && false !== strpos( t143_notice( $refused['body'] ), 'To create an account, agree to the terms and conditions and the privacy policy.' ) && ! t143_hidden( $refused['body'], 'register' ),
-			'a registration posted without the terms box is refused by the server with the drawn message, on the Create an account tab'
+			false === get_user_by( 'email', $email ) && '' === t143_notice( $refused['body'] ) && 'To create an account, agree to the terms and conditions and the privacy policy.' === t143_under( $refused['body'], 'reg_mizzey_terms' ) && ! t143_hidden( $refused['body'], 'register' ),
+			'a registration posted without the terms box is refused by the server with the drawn message under the box and no summary, on the Create an account tab'
 		);
 		sign_in_forget( array( $email ) );
 
+		t143_fresh_network();
+		$s->on_finish( static function (): void { t143_fresh_network(); } );
 		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', 80 );
 		$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$made  = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), RegistrationForm::NAME => $name, RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
+		$made  = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::NAME => $name, RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
+		// specs/068 FR-001: the card holds the registration and sends a code; the account is made when it is confirmed.
+		$s->on_finish( static function () use ( $email ) { PendingRegistration::forget( $email ); EmailCode::forgetAddress( $email ); } );
+		$made  = t143_confirm( $made, $email );
 		$user  = get_user_by( 'email', $email );
 		$kept  = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
 		$check(
@@ -190,7 +269,7 @@ run(
 
 		// The same email again: the "already registered" notice on the Create an account tab, the field marked.
 		$again = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$twice = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
+		$twice = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
 		$check(
 			! t143_hidden( $twice['body'], 'register' ) && false !== strpos( t143_notice( $twice['body'] ), 'An account already uses this email address.' ) && 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="reg_email"/', $twice['body'] ),
 			'registering an email that has an account shows the drawn "already registered" notice and marks the email field, on the Create an account tab'
@@ -200,13 +279,13 @@ run(
 		$bare_post = two_factor_http( 'POST', $account, array( 'register' => '1', 'email' => $email ) );
 		$check( false === strpos( $bare_post['body'], 'An account already uses this email address.' ), 'a registration posted with no nonce and no signup token does not say the email has an account (' . $bare_post['status'] . ')' );
 		$again    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$no_terms = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
+		$no_terms = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
 		$check(
-			false !== strpos( t143_notice( $no_terms['body'] ), 'To create an account, agree to the terms and conditions and the privacy policy.' ) && false === strpos( $no_terms['body'], 'An account already uses this email address.' ),
-			'an email that has an account, posted without the terms box, keeps the terms message and does not say the email has an account'
+			'To create an account, agree to the terms and conditions and the privacy policy.' === t143_under( $no_terms['body'], 'reg_mizzey_terms' ) && false === strpos( $no_terms['body'], 'An account already uses this email address.' ),
+			'an email that has an account, posted without the terms box, keeps the terms message under the box and does not say the email has an account'
 		);
 		$again    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$no_token = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register' ), $again['cookies'] );
+		$no_token = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register' ), $again['cookies'] );
 		$check(
 			false !== strpos( t143_notice( $no_token['body'] ), 'We could not create your account. Please reload the page and try again.' ) && false === strpos( $no_token['body'], 'An account already uses this email address.' ),
 			'an email that has an account, posted without the signup check, keeps the signup check\'s message and does not say the email has an account'
@@ -235,8 +314,8 @@ run(
 		$nonce = two_factor_field( $ask['body'], 'mizzey-link-nonce' );
 		$wrong = two_factor_http( 'POST', add_query_arg( 'mode', 'link', $account ), array( 'mizzey_link_email' => 'not-an-email', 'mizzey-link-nonce' => $nonce ), $ask['cookies'] );
 		$check(
-			! t143_hidden( $wrong['body'], 'link' ) && false !== strpos( t143_notice( $wrong['body'] ), 'Please correct the following:' ) && 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="mizzey_link_email"/', $wrong['body'] ),
-			'an address that is not an email gets the drawn correction notice and the field marked, and no link is asked for'
+			! t143_hidden( $wrong['body'], 'link' ) && false === strpos( $wrong['body'], 'Please correct the following:' ) && '' === t143_notice( $wrong['body'] ) && 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="mizzey_link_email"/', $wrong['body'] ) && 1 === preg_match( '/<input(?=[^>]*id="mizzey_link_email")(?=[^>]*aria-invalid="true")[^>]*>/', $wrong['body'] ),
+			'an address that is not an email gets no notice (no error summary), only its field marked (aria-invalid), and no link is asked for'
 		);
 		$user_id = (int) ( $user ? $user->ID : 0 );
 		$stored  = static function () use ( $user_id ): string {
@@ -249,6 +328,10 @@ run(
 			200 === $stale['status'] && false !== strpos( t143_notice( $stale['body'] ), 'This page has been open a long time. Reload it and try again.' ) && false === strpos( t143_notice( $stale['body'] ), 'Please correct the following:' ) && 1 !== preg_match( '/mizzey-field is-error/', $stale['body'] ) && '' === $stored(),
 			'a request whose form has expired asks to reload and try again, does not call the address invalid, and sends nothing (' . $stale['status'] . ')'
 		);
+		$bad = sign_in_in_place( 'POST', add_query_arg( 'mode', 'link', $account ), array( 'mizzey_link_email' => 'not-an-email', 'mizzey-link-nonce' => $nonce ), $ask['cookies'] );
+		$check( 'card' === ( $bad['json']['kind'] ?? '' ) && ! t143_hidden( (string) $bad['json']['html'], 'link' ) && 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="mizzey_link_email"/', (string) $bad['json']['html'] ) && '#mizzey_link_email' === ( $bad['json']['focus'] ?? '' ), 'in place, Email me a link with an address that is not an email answers the link panel with the field marked and focused (' . ( $bad['json']['focus'] ?? '' ) . ')' );
+		$old = sign_in_in_place( 'POST', add_query_arg( 'mode', 'link', $account ), array( 'mizzey_link_email' => $email, 'mizzey-link-nonce' => 'stale' ), $ask['cookies'] );
+		$check( false !== strpos( (string) ( $old['json']['notice'] ?? '' ), 'This page has been open a long time. Reload it and try again.' ) && '' === $stored(), 'in place, a link request with an expired nonce answers the same notice and sends nothing' );
 		$sent = two_factor_http( 'POST', add_query_arg( 'mode', 'link', $account ), array( 'mizzey_link_email' => $email, 'mizzey-link-nonce' => $nonce ), $ask['cookies'] );
 		$check(
 			in_array( $sent['status'], array( 302, 303 ), true ) && false !== strpos( $sent['location'], 'mode=link' ) && false === strpos( $sent['location'], $email ) && false === strpos( $sent['location'], rawurlencode( $email ) ),
@@ -302,14 +385,26 @@ run(
 		$check( false === strpos( $foreign['body'], 'You’ll return to the page you asked for.' ) && '' === two_factor_field( t143_panel( $foreign['body'], 'sign-in' ), 'redirect' ), 'a return address on another site is ignored: no return line and no redirect in the form' );
 
 		// Every other way of signing in from that card honours the same return, and none takes one on another site.
+		t143_fresh_network();
 		$register_url = add_query_arg( 'tab', 'register', $sign_url );
 		$reg_card     = two_factor_http( 'GET', $register_url );
 		$reg_form     = t143_panel( $reg_card['body'], 'register' );
 		$reg_email    = "{$tag}-back@example.invalid";
-		$registered   = two_factor_http( 'POST', $register_url, array( 'email' => $reg_email, 'password' => 'Pw-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => two_factor_field( $reg_form, 'redirect' ), 'woocommerce-register-nonce' => two_factor_field( $reg_form, 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $register_url, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $reg_card['cookies'] );
+		$registered   = two_factor_http( 'POST', $register_url, array( 'email' => $reg_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => two_factor_field( $reg_form, 'redirect' ), 'woocommerce-register-nonce' => two_factor_field( $reg_form, 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $register_url, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $reg_card['cookies'] );
 		$far_email    = "{$tag}-far@example.invalid";
 		$far_card     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$far          = two_factor_http( 'POST', $account, array( 'email' => $far_email, 'password' => 'Pw-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => 'https://elsewhere.example/', 'woocommerce-register-nonce' => two_factor_field( $far_card['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $far_card['cookies'] );
+		$far          = two_factor_http( 'POST', $account, array( 'email' => $far_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => 'https://elsewhere.example/', 'woocommerce-register-nonce' => two_factor_field( $far_card['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $far_card['cookies'] );
+		// specs/068 FR-001 and FR-002: both registrations are held until their code is confirmed; the confirmed moment
+		// then leads to the return address.
+		$s->on_finish( static function () use ( $reg_email, $far_email ) {
+			foreach ( array( $reg_email, $far_email ) as $held_email ) {
+				PendingRegistration::forget( $held_email );
+				EmailCode::forgetAddress( $held_email );
+			}
+		} );
+		$far_step     = $far;
+		$registered   = t143_confirm( $registered, $reg_email );
+		$far          = t143_confirm( $far, $far_email );
 		foreach ( array( $reg_email, $far_email ) as $made_email ) {
 			$made_user = get_user_by( 'email', $made_email );
 			if ( $made_user ) {
@@ -322,12 +417,12 @@ run(
 		}
 		sign_in_forget( array( $reg_email, $far_email ) );
 		$check(
-			$orders === two_factor_field( $reg_form, 'redirect' ) && sign_in_has_session( $registered ) && $orders === $registered['location'],
-			'creating an account from that card goes straight back to Orders (' . $registered['status'] . ' ' . $registered['location'] . ')'
+			$orders === two_factor_field( $reg_form, 'redirect' ) && sign_in_has_session( $registered ) && $orders === t143_onward( $registered['body'] ),
+			'creating an account from that card leads back to Orders, from the confirmed moment (' . $registered['status'] . ' ' . t143_onward( $registered['body'] ) . ')'
 		);
 		$check(
-			'' === two_factor_field( t143_panel( $foreign['body'], 'register' ), 'redirect' ) && false !== get_user_by( 'email', $far_email ) && false === strpos( $far['location'], 'elsewhere.example' ),
-			'a registration carries no return from a card opened with another site\'s address, and one posted with it does not leave the site (' . $far['location'] . ')'
+			'' === two_factor_field( t143_panel( $foreign['body'], 'register' ), 'redirect' ) && false !== get_user_by( 'email', $far_email ) && false === strpos( $far_step['location'], 'elsewhere.example' ) && '' !== t143_onward( $far['body'] ) && false === strpos( t143_onward( $far['body'] ), 'elsewhere.example' ),
+			'a registration carries no return from a card opened with another site\'s address, and one posted with it does not leave the site (' . $far_step['location'] . ', ' . t143_onward( $far['body'] ) . ')'
 		);
 		$entry_of = static function ( string $body ): string {
 			return 1 === preg_match( '/<a[^>]*class="mizzey-auth__link-entry"[^>]*href="([^"]*)"/', $body, $m ) ? html_entity_decode( $m[1] ) : '';

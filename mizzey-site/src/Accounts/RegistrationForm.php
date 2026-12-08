@@ -17,7 +17,7 @@ defined('ABSPATH') || exit;
  * The terms box is checked by the server, so a registration posted without it (a request that skips the browser) is
  * refused with the drawn message and makes no account. The check runs only for WooCommerce's registration form
  * (`woocommerce_process_registration_errors`), not for accounts made at the checkout or by Google, where the box is not
- * offered. The name is kept as plain text, cut to NAME_MAX characters, as the account's first name; name() gives the
+ * offered. The consent is kept on the account (CONSENT_META) with the time and each policy's version. The name is kept as plain text, cut to NAME_MAX characters, as the account's first name; name() gives the
  * same value to a held registration (PendingRegistration's `first_name`).
  *
  * Register ids: AUTH-01, AUTH-14. See specs/068-email-code-sign-in.
@@ -27,6 +27,9 @@ final class RegistrationForm
     public const NAME     = 'mizzey_name';
     public const TERMS    = 'mizzey_terms';
     public const NAME_MAX = 60;
+
+    /** The consent kept on the account: when the terms were agreed and the version of each policy page then. */
+    public const CONSENT_META = 'mizzey_terms_consent';
 
     /** The address of a registration that passed WooCommerce's nonce and every check, in this request. */
     private static string $checked = '';
@@ -112,6 +115,31 @@ final class RegistrationForm
             $errors->add('mizzey_terms', self::termsMessage());
         }
         return $errors;
+    }
+
+    /**
+     * The record of the consent given with this registration: the time (UTC, ISO 8601) and the version of the terms
+     * and of the privacy policy, each as its page id and the time it was last changed ('' when the page is not set).
+     *
+     * @return array{at:string,terms:string,privacy:string}
+     */
+    public static function consent(): array
+    {
+        return [
+            'at'      => gmdate('c'),
+            'terms'   => self::version(function_exists('wc_terms_and_conditions_page_id') ? (int) wc_terms_and_conditions_page_id() : 0),
+            'privacy' => self::version(function_exists('wc_privacy_policy_page_id') ? (int) wc_privacy_policy_page_id() : 0),
+        ];
+    }
+
+    /** A policy page's version: its id and the time it was last changed, or '' with no published page. */
+    private static function version(int $page): string
+    {
+        $post = $page > 0 ? get_post($page) : null;
+        if (! $post instanceof \WP_Post || 'publish' !== $post->post_status) {
+            return '';
+        }
+        return $page . '@' . $post->post_modified_gmt;
     }
 
     /** The name posted with the registration form, as plain text and at most NAME_MAX characters, or ''. */

@@ -591,6 +591,31 @@
 					"slug": "type-account-order-heading",
 					"name": "Account Order Heading",
 					"size": "var(--mizzey-type-account-order-heading-font-size)"
+				},
+				{
+					"slug": "type-code-title",
+					"name": "Code Title",
+					"size": "var(--mizzey-type-code-title-font-size)"
+				},
+				{
+					"slug": "type-code-digit",
+					"name": "Code Digit",
+					"size": "var(--mizzey-type-code-digit-font-size)"
+				},
+				{
+					"slug": "type-code-note",
+					"name": "Code Note",
+					"size": "var(--mizzey-type-code-note-font-size)"
+				},
+				{
+					"slug": "type-code-link",
+					"name": "Code Link",
+					"size": "var(--mizzey-type-code-link-font-size)"
+				},
+				{
+					"slug": "type-confirmed-name",
+					"name": "Confirmed Name",
+					"size": "var(--mizzey-type-confirmed-name-font-size)"
 				}
 			]
 		},

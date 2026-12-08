@@ -18,6 +18,9 @@ namespace MizzeySite\Tests\Integration;
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
 
+use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PendingRegistration;
+
 /** A page's URL in a language. */
 function t49_in( string $lang, callable $url ): string {
 	$current = (string) apply_filters( 'wpml_current_language', null );
@@ -96,10 +99,14 @@ run(
 		$s->track_order( $order->get_id() );
 
 		// ---- AC-2: the three forms, as a person submits them ---------------------------------------------------
+		// The account form sends an email code (specs/068): the network's count starts clear, as a fresh shopper's would.
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			EmailCode::forgetNetwork( $network );
+		}
 		$forms = t49_browser(
 			array(
 				'part'          => 'forms',
-				'password'      => 'Pw-' . wp_generate_password( 18, false ),
+				'password'      => 'Pw1-' . wp_generate_password( 18, false ),
 				'account'       => array(
 					'en' => array( 'url' => sign_in_account_url( 'en' ), 'email' => $fresh( 'br-acct-en' ) ),
 					'ar' => array( 'url' => sign_in_account_url( 'ar' ), 'email' => $fresh( 'br-acct-ar' ) ),
@@ -135,7 +142,18 @@ run(
 			if ( 'order-received' === $row['route'] ) {
 				$check( (int) $row['formFound'] > 0 && (int) $row['tokenField'] > 0, "AC-2 [{$where}] the rendered form carries the check" );
 			}
+			if ( 'account' === $row['route'] ) {
+				// specs/068 FR-001: the account page's registration is held for its email code, not created at once.
+				$email = (string) $row['email'];
+				$check( ! sign_in_account_exists( $email ) && null !== PendingRegistration::held( $email ), "AC-2 [{$where}] a person's submission passes the check: the registration is held for its email code, no account yet" );
+				PendingRegistration::forget( $email );
+				EmailCode::forgetAddress( $email );
+				continue;
+			}
 			$check( sign_in_account_exists( (string) $row['email'] ), "AC-2 [{$where}] a person's submission creates the account" );
+		}
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			EmailCode::forgetNetwork( $network );
 		}
 
 		// ---- FR-002: the sign-in flows with the limit on --------------------------------------------------------

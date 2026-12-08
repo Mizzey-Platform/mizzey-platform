@@ -186,10 +186,13 @@ require_once __DIR__ . '/src/Accounts/EmailCode.php';
 require_once __DIR__ . '/src/Accounts/PendingRegistration.php';
 require_once __DIR__ . '/src/Accounts/EmailChange.php';
 require_once __DIR__ . '/src/Accounts/RegistrationForm.php';
+require_once __DIR__ . '/src/Accounts/PasswordRules.php';
 require_once __DIR__ . '/src/Accounts/PasswordResetForm.php';
 require_once __DIR__ . '/src/Accounts/AccountAccess.php';
 require_once __DIR__ . '/src/Accounts/TrackOrder.php';
 require_once __DIR__ . '/src/Accounts/LinkRequestForm.php';
+require_once __DIR__ . '/src/Accounts/CodeStep.php';
+require_once __DIR__ . '/src/Accounts/InPlace.php';
 require_once __DIR__ . '/src/Catalogue/CanonicalProduct.php';
 require_once __DIR__ . '/src/Catalogue/ProductOriginals.php';
 require_once __DIR__ . '/src/Catalogue/ProductFields.php';
@@ -498,10 +501,15 @@ MizzeySite\Accounts\MarketingConsent::register();
 MizzeySite\Accounts\PhoneSignIn::register();
 // The Create an account tab's name and terms box: the server refuses a registration without the terms (specs/068).
 MizzeySite\Accounts\RegistrationForm::register();
+MizzeySite\Accounts\PasswordRules::register();
 // The drawn reset screens: one password field, the address on the confirmation, expired told from used (specs/068).
 MizzeySite\Accounts\PasswordResetForm::register();
 // The card's sign-in link request: answered before the page is drawn, then redirected, so a refresh sends nothing (specs/068).
 MizzeySite\Accounts\LinkRequestForm::register();
+// The registration's code step: Create an account holds the registration until its email code is confirmed (specs/068).
+MizzeySite\Accounts\CodeStep::register();
+// The card's forms answered in place: the same handlers, the last page given as JSON to a request marked in place (specs/068).
+MizzeySite\Accounts\InPlace::register();
 // Contact details compared as one however typed: orders keep the mobile form and the email's key (ADM-157, BR-001).
 MizzeySite\Accounts\CustomerKey::register();
 MizzeySite\Accounts\SignInLink::register();

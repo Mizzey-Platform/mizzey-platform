@@ -12,6 +12,9 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Cart\CartMerge;
 use MizzeySite\Cart\CartStock;
 use MizzeySite\Cart\FreeShippingProgress;
@@ -19,6 +22,7 @@ use MizzeySite\Cart\GuestCartRetention;
 use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Promotions\PromotionSettings;
 use MizzeySite\Security\SignupCheck;
+use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Stock\StockGateway;
 use MizzeySite\Stock\StockItem;
@@ -186,7 +190,7 @@ run(
 		$check( array() === $gone['cart'] && array( $five->get_id() => 3 ) === t59_quantities( $kept['cart'] ), 'CART-18 an item the source says is sold out leaves the merged cart; an unanswered question caps nothing (the cart check then refuses it)' );
 
 		// CART-13, CART-14, CART-15: every sign-in marks the merge, whatever set the cookie.
-		$password = 'Pw-' . wp_generate_password( 18, false );
+		$password = 'Pw1-' . wp_generate_password( 18, false );
 		$customer = (int) wc_create_new_customer( "{$tag}-c@example.invalid", '', $password );
 		$s->track_user( $customer );
 		delete_user_meta( $customer, CartMerge::FLAG );
@@ -221,7 +225,32 @@ run(
 		$added  = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $five->get_id(), 'quantity' => 1 ), $joiner['auth'], $joiner['cookies'] );
 		$page   = two_factor_http( 'GET', $account, array(), $added['cookies'] );
 		$email  = "{$tag}-new@example.invalid";
-		$made   = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		// specs/068: the registration sends an email code, so the network's count starts clear, and is put back after.
+		$counted = array();
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			$key                 = ( new \ReflectionMethod( EmailCode::class, 'key' ) )->invoke( null, 'network', $network );
+			$counted[ $network ] = array( $key, WindowCounter::read( $key, EmailCode::now(), EmailCode::NETWORK_WINDOW ) );
+			EmailCode::forgetNetwork( $network );
+		}
+		$made   = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		// specs/068 FR-001 and FR-002: the registration is held until its email code is confirmed on the code step; the
+		// confirmation makes the account and signs the shopper in. A known code stands in for the one emailed.
+		if ( '' !== $made['location'] && null !== PendingRegistration::held( $email ) ) {
+			$step = two_factor_http( 'GET', $made['location'], array(), $made['cookies'] );
+			$hold = PendingRegistration::held( $email );
+			[ $record, $code ] = EmailCode::issue( PendingRegistration::PURPOSE, $email );
+			$hold['code']      = $record;
+			( new \ReflectionMethod( PendingRegistration::class, 'write' ) )->invoke( null, $email, $hold );
+			$made = two_factor_http( 'POST', $made['location'], array( CodeStep::DO => 'confirm', CodeStep::FIELD => $code, CodeStep::NONCE => two_factor_field( $step['body'], CodeStep::NONCE ) ), $step['cookies'] );
+		}
+		PendingRegistration::forget( $email );
+		EmailCode::forgetAddress( $email );
+		foreach ( $counted as $network => [ $key, $counter ] ) {
+			EmailCode::forgetNetwork( $network );
+			if ( $counter['count'] > 0 ) {
+				WindowCounter::write( $key, $counter['count'], $counter['until'] );
+			}
+		}
 		two_factor_http( 'GET', $account, array(), $made['cookies'] );
 		wp_cache_flush();
 		$new_user = get_user_by( 'email', $email );

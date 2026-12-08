@@ -282,7 +282,9 @@ class Helpers(unittest.TestCase):
     def test_the_shim_strips_as_wordpress_does(self) -> None:
         for gone in ("<input", "<svg", "aria-checked", "aria-invalid", "aria-busy"):
             self.assertNotIn(gone, self.out["shim_kses"])
-        self.assertIn('role="alert"', self.out["shim_kses"])
+        # The field message keeps its id: the input names it (aria-describedby). It has no alert role since the
+        # sign-in rulings of 7 Dec 2026 (one polite count for the form instead).
+        self.assertIn('id="c1-message"', self.out["shim_kses"])
         self.assertIn("<label", self.out["shim_kses"])
 
 
