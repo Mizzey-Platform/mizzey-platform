@@ -169,6 +169,7 @@ namespace MizzeySite\Theme\Navigation {
      *
      * - fullLoad.paths: the administration, the sign-in, the account pages, the cart and the checkout (with the
      *   payment step and the pages the payment provider sends a shopper back to).
+     * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place.
      * - fullLoad.params: a language choice, a nonce, a cart action, a sign-out.
      * - fullLoad.languages: the addresses of another language load in full.
      */
@@ -181,6 +182,7 @@ namespace MizzeySite\Theme\Navigation {
                     $paths[] = (string) wp_parse_url(wc_get_page_permalink($page), PHP_URL_PATH);
                 }
             }
+            $except = function_exists('wc_get_account_endpoint_url') ? [(string) wp_parse_url(wc_get_account_endpoint_url('wishlist'), PHP_URL_PATH)] : [];
             $languages = [];
             $active    = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
             if (is_array($active)) {
@@ -191,6 +193,7 @@ namespace MizzeySite\Theme\Navigation {
             $list['paths']      = array_values(array_unique(array_filter(array_merge($list['paths'], $paths), static fn(string $path): bool => '' !== $path && '/' !== $path)));
             $list['params']     = array_merge($list['params'], ['mizzey_language', 'lang', 'add-to-cart', 'wc-ajax', 'customer-logout', 'pay_for_order']);
             $list['languages']  = $languages;
+            $list['except']     = array_values(array_filter($except, static fn(string $path): bool => '' !== $path && '/' !== $path));
             $motion             = static fn(string $name): string => '--mizzey-motion-' . $name;
 
             return array_merge($config, [
@@ -264,8 +267,8 @@ namespace MizzeySite\Theme\Navigation {
         ];
     }
 
-    // The checkout, the account pages and the cart leave in full.
-    add_filter('in_place_navigation_runs', static fn(bool $runs): bool => $runs && ! (function_exists('is_checkout') && (is_checkout() || is_account_page() || is_cart())));
+    // The checkout, the account pages and the cart leave in full; the account Wishlist changes in place.
+    add_filter('in_place_navigation_runs', static fn(bool $runs): bool => $runs && ! (function_exists('is_checkout') && (is_checkout() || (is_account_page() && ! is_wc_endpoint_url('wishlist')) || is_cart())));
 
     /**
      * The script modules a store page can need, named in every page's import map: a page reached in place keeps the

@@ -78,6 +78,7 @@ final class LanguageSetup
         'customer-logout' => 'customer-logout-ar',
         'downloads'       => 'downloads-ar',
         'order-pay'       => 'order-pay-ar',
+        'wishlist'        => 'wishlist-ar',
     ];
 
     /** The string context WPML and WooCommerce Multilingual keep endpoint slugs under. */

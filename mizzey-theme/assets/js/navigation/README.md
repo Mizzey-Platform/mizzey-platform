@@ -172,7 +172,7 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - A link in or under `data-navigation="off"`, or with an attribute of `fullLoad.attributes` (`download`, `hreflang`).
 - A link to another origin, opening another tab, with a modifier key or a middle click.
 - An address under `fullLoad.paths` (administration, sign-in; this site adds the account pages, the cart, the
-  checkout), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
+  checkout) and not under `fullLoad.except` (this site's account Wishlist), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
   in another language of `fullLoad.languages`, ending in `.php` or a file extension of `fullLoad.extensions`.
 - A page whose answer is not HTML, not 200 (a drawn 404 or 410 shows at its address, a drawn 500 at the address
   shown), redirected to one of the above, needs a script module the first page did not name, or does not come in

@@ -3,7 +3,7 @@
  * script budget (D-21; header.js's later() and afterLoad()). Each starts once, whichever call comes first:
  *
  * - On the first scroll, the sticky header's tuck (C1-Motion-Playground): scrolling down past 200 px tucks the strip
- *   and the chips away, scrolling up brings them back (header.css).
+ *   and the chips away, scrolling up brings them back (header.css). With it, the account menu (specs/069 FR-013).
  * - When a pointer or the keyboard first reaches the desktop category row: "More" placed under its button (a native
  *   popover; until then it opens under the row's end), and the row's sliding underline (the owner's design addition,
  *   26 November 2026): one bar slides to the item under the pointer or in focus and settles back on the page's own
@@ -79,23 +79,21 @@ function rowIndicator( row ) {
 
 /* "More": a popover in the top layer, placed under its button with their end edges aligned; it closes when the page
    moves under it. The browser opens it, closes it on Escape or a press outside, and returns the focus. */
-function morePopover( row ) {
-	const list = row.querySelector( '.mizzey-header__more-list' );
-	const button = row.querySelector( '.mizzey-header__more-button' );
-	if ( ! list || ! button || typeof list.showPopover !== 'function' ) {
+function popover( list, control ) {
+	if ( ! list || typeof list.showPopover !== 'function' ) {
 		return;
 	}
 	const place = () => {
-		const box = button.getBoundingClientRect();
+		const box = control().getBoundingClientRect();
 		const width = document.documentElement.clientWidth;
 		list.style.setProperty( '--mizzey-more-top', `${ Math.round( box.bottom + 4 ) }px` );
-		list.style.setProperty( '--mizzey-more-end', `${ Math.round( isRtl( button ) ? box.left : width - box.right ) }px` );
+		list.style.setProperty( '--mizzey-more-end', `${ Math.round( isRtl( list ) ? box.left : width - box.right ) }px` );
 	};
 	list.addEventListener( 'beforetoggle', ( event ) => {
 		if ( event.newState === 'open' ) {
 			place();
 		}
-		button.setAttribute( 'aria-expanded', event.newState === 'open' ? 'true' : 'false' );
+		control().setAttribute( 'aria-expanded', event.newState === 'open' ? 'true' : 'false' );
 	} );
 	const close = () => {
 		if ( list.matches( ':popover-open' ) ) {
@@ -107,7 +105,7 @@ function morePopover( row ) {
 	// Opened before this loaded (a quick first press): placed now.
 	if ( list.matches( ':popover-open' ) ) {
 		place();
-		button.setAttribute( 'aria-expanded', 'true' );
+		control().setAttribute( 'aria-expanded', 'true' );
 	}
 }
 
@@ -116,13 +114,41 @@ const started = new WeakMap();
 
 export function reached( row ) {
 	if ( ! started.has( row ) ) {
-		morePopover( row );
+		popover( row.querySelector( '.mizzey-header__more-list' ), () => row.querySelector( '.mizzey-header__more-button' ) );
 		started.set( row, rowIndicator( row ) );
 	}
 	return started.get( row );
 }
 
+/* The account menu (specs/069 FR-013): the "More" list's popover under the account button. Where anchor positioning
+   is supported, header.css places it from the first press, before this loads; this placement is for the rest. Each
+   list is wired as it first opens, so the one an in-place sign-in puts in works too; the button is looked up each time
+   for the same reason. Where popovers are missing, the button leads to My Account (its data-url). */
+const ACCOUNT = 'mizzey-header-account-menu';
+const accountList = ( list ) => {
+	if ( list && ACCOUNT === list.id && ! started.has( list ) ) {
+		started.set( list, true );
+		popover( list, () => document.querySelector( `[popovertarget="${ ACCOUNT }"]` ) );
+	}
+};
+
+function account() {
+	if ( started.has( document ) ) {
+		return;
+	}
+	started.set( document, true );
+	document.addEventListener( 'beforetoggle', ( event ) => accountList( event.target ), true );
+	accountList( document.getElementById( ACCOUNT ) );
+	if ( ! ( 'popover' in HTMLElement.prototype ) ) {
+		document.addEventListener( 'click', ( event ) => {
+			const button = event.target.closest?.( `[popovertarget="${ ACCOUNT }"]` );
+			button && location.assign( button.dataset.url );
+		} );
+	}
+}
+
 export function tuck( root ) {
+	account();
 	const part = root.closest( '.wp-block-template-part' );
 	if ( ! part || started.has( part ) ) {
 		return;

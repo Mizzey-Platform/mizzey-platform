@@ -150,6 +150,19 @@
 	}
 }
 
+/* Signed in, the account control is a button opening the account menu (specs/069 FR-013). */
+button.mizzey-header__account {
+	border: 0;
+	background-color: transparent;
+	cursor: pointer;
+}
+
+/* While the account menu is open its button's tooltip stays hidden: the menu names itself (specs/069 FR-013). */
+.mizzey-tooltip-host:has(+ .mizzey-header__account-list:popover-open) > .mizzey-tooltip {
+	opacity: 0;
+	transition: none;
+}
+
 .mizzey-header__account-name {
 	max-inline-size: calc(var(--mizzey-control-button-min) - var(--mizzey-space-6));
 	overflow: hidden;
@@ -821,6 +834,34 @@
 	@media (hover: hover) {
 		.mizzey-header__more-list .mizzey-header__link:hover {
 			background-color: var(--mizzey-color-indigo-50);
+		}
+	}
+
+	/* The account menu is the "More" list with the customer's first name on top (specs/069 FR-013). */
+	.mizzey-header__account-title {
+		padding: var(--mizzey-space-2) var(--mizzey-space-3);
+		font: var(--mizzey-type-body-strong);
+		unicode-bidi: plaintext;
+	}
+
+	/* Under its own button from the first press, their inline end edges aligned, in both directions: the list is
+	   anchored to the button (header-lazy.js places it where anchor positioning is missing). */
+	@supports (anchor-name: --a) {
+		.mizzey-header__account--named {
+			anchor-name: --mizzey-account;
+		}
+
+		.mizzey-header__account-list {
+			position-anchor: --mizzey-account;
+			inset-block-start: calc(anchor(end) + var(--mizzey-space-1));
+			inset-inline-end: anchor(end);
+		}
+	}
+
+	/* Without popovers the list stays hidden and the button leads to My Account (header-lazy.js). */
+	@supports not selector(:popover-open) {
+		.mizzey-header__account-list {
+			display: none;
 		}
 	}
 

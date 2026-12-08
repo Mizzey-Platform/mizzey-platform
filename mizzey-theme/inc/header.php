@@ -59,6 +59,7 @@ const ROW_MAX = 8;
 const DRAWER  = 'mizzey-menu';
 const MEGA    = 'mizzey-mega';
 const PANEL   = 'mizzey-categories';
+const ACCOUNT_MENU = 'mizzey-header-account-menu';
 
 add_action('init', __NAMESPACE__ . '\\register');
 add_filter('mizzey_site_in_place_header', __NAMESPACE__ . '\\signed_in');
@@ -382,22 +383,44 @@ function account_link(array $d): string
         );
     }
 
+    // Signed in, the control opens the account menu (specs/069 FR-013), a popover like "More": the browser opens and
+    // closes it, on Escape and on a press outside too. Where popovers are not supported, header.js follows data-url
+    // to My Account instead, and header.css keeps the list out of the bar.
     return tooltip(
         element(
-            'a',
-            ['class' => classes('mizzey-header__account', 'mizzey-header__account--named'), 'href' => $url],
+            'button',
+            ['type' => 'button', 'class' => classes('mizzey-header__account', 'mizzey-header__account--named'), 'aria-expanded' => 'false', 'aria-controls' => ACCOUNT_MENU, 'popovertarget' => ACCOUNT_MENU, 'data-url' => $url],
             icon('userf')
             . element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Account', 'mizzey-site') . ': ')
             . element('span', ['class' => 'mizzey-header__account-name'], esc_html($d['account']['name']))
         ),
         __('Account', 'mizzey-site')
-    );
+    ) . account_menu();
+}
+
+/**
+ * The account menu: the customer's first name (never the display name WordPress makes from the email), the account's
+ * sections in the pills' words and order (AccountHub\sections(), the current one marked), then Sign out through
+ * WooCommerce's address with its nonce. It reuses the "More" list's popover and look.
+ */
+function account_menu(): string
+{
+    $first   = trim((string) wp_get_current_user()->first_name);
+    $current = function_exists('is_account_page') && is_account_page() ? \MizzeySite\Theme\AccountHub\current_section() : '';
+    $items   = element('li', ['class' => 'mizzey-header__account-title', 'dir' => 'auto'], esc_html('' !== $first ? $first : __('My account', 'mizzey-site')));
+    foreach (\MizzeySite\Theme\AccountHub\sections() as $endpoint => $label) {
+        $items .= element('li', [], element('a', ['class' => 'mizzey-header__link', 'href' => esc_url(wc_get_account_endpoint_url($endpoint)), 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+    }
+    $items .= element('li', ['class' => 'mizzey-header__account-out'], element('a', ['class' => 'mizzey-header__link', 'href' => esc_url(wc_logout_url())], esc_html__('Sign out', 'mizzey-site')));
+
+    return element('ul', ['class' => classes('mizzey-popover', 'mizzey-header__more-list', 'mizzey-header__account-list'), 'id' => ACCOUNT_MENU, 'popover' => 'auto', 'aria-label' => __('My account', 'mizzey-site')], $items);
 }
 
 /**
  * The header's account link and the tab bar's Account item as this request prints them, for an in-place answer that
  * signs the shopper in (mizzey-site's InPlace): account.js puts them in place of the signed-out ones once the card's
- * flight lands (specs/068). Only the links themselves, so the tooltip and the bar around them stay as they are.
+ * flight lands (specs/068). Only the controls themselves (and the account menu's list), so the tooltip and the bar
+ * around them stay as they are.
  *
  * @param mixed $parts
  * @return array<string,string>
@@ -406,8 +429,10 @@ function signed_in($parts): array
 {
     $d     = data([]);
     $found = [];
-    if (1 === preg_match('/<a\b[^>]*\bmizzey-header__account\b[^>]*>.*?<\/a>/s', account_link($d), $link)) {
-        $found['account'] = $link[0];
+    $html = account_link($d);
+    if (1 === preg_match('/<(a|button)\b[^>]*\bmizzey-header__account\b[^>]*>.*?<\/\1>/s', $html, $link)) {
+        // Signed in, the account menu's list follows its button (specs/069 FR-013).
+        $found['account'] = $link[0] . (1 === preg_match('/<ul\b[^>]*\bid="' . ACCOUNT_MENU . '".*?<\/ul>/s', $html, $menu) ? $menu[0] : '');
     }
     if (1 === preg_match('/<a\b[^>]*\bmizzey-tabbar__account\b[^>]*>.*?<\/a>/s', tabbar($d), $item)) {
         $found['tabbar'] = $item[0];
@@ -929,8 +954,10 @@ function tabbar(array $d): string
     $browsing = (function_exists('is_product_category') && is_product_category()) || is_tax(['product_brand', \MizzeySite\Catalogue\Collections::TAXONOMY])
         || (class_exists('MizzeySite\\Storefront\\Listing') && \MizzeySite\Storefront\Listing::isShop());
     // The wishlist and every account screen mark their own tab (the owner, 30 November 2026).
-    $wished = '' !== (string) $d['wishlist']['url'] && is_page() && (string) get_permalink() === (string) $d['wishlist']['url'];
-    $mine   = function_exists('is_account_page') && is_account_page();
+    // The account's Wishlist (specs/069 FR-014) is the Wishlist tab's place, not the Account tab's.
+    $inside = function_exists('is_account_page') && is_account_page() && 'wishlist' === WC()->query->get_current_endpoint();
+    $wished = $inside || ('' !== (string) $d['wishlist']['url'] && is_page() && (string) get_permalink() === (string) $d['wishlist']['url']);
+    $mine   = function_exists('is_account_page') && is_account_page() && ! $inside;
     $tab   = static fn (string $class, string $icon, string $label, array $attrs, string $tag = 'a'): string => element(
         $tag,
         ['class' => 'mizzey-tabbar__item ' . $class] + $attrs,

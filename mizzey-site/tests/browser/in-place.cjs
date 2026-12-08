@@ -212,7 +212,7 @@ async function withScript(browser, plan) {
 
 	// The header's account link turns signed in once the flight lands.
 	row.headerSwapped = await page
-		.waitForSelector('a.mizzey-header__account--named', { state: 'attached', timeout: 15000 })
+		.waitForSelector('.mizzey-header__account--named', { state: 'attached', timeout: 15000 })
 		.then(() => true, () => false);
 	row.headerLoads = count.loads - before;
 	await context.close();
@@ -268,9 +268,9 @@ async function resetAndLink(browser, plan) {
 	await page.click('form[data-mizzey-auth-form="confirm-link"] [type="submit"]');
 	// Sent in place: the confirmation goes by fetch, marked; its answer is the redirect to the signed-in page.
 	row.linkInPlace = await answered.then(() => true, () => false);
-	await page.waitForSelector('a.mizzey-header__account--named', { state: 'attached', timeout: 20000 }).catch(() => null);
+	await page.waitForSelector('.mizzey-header__account--named', { state: 'attached', timeout: 20000 }).catch(() => null);
 	row.linkLoads = count.loads - before;
-	row.linkSignedIn = (await page.locator('a.mizzey-header__account--named').count()) > 0;
+	row.linkSignedIn = (await page.locator('.mizzey-header__account--named').count()) > 0;
 	row.linkAddress = page.url();
 	await context.close();
 	return row;
@@ -283,7 +283,7 @@ async function stillMotion(browser, plan) {
 	const { page } = await registerAndConfirm(context, plan, plan.emails.still, {});
 	row.animations = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
 	row.ghost = await page.locator('.mizzey-confirmed__ghost').count();
-	row.headerSwapped = await page.waitForSelector('a.mizzey-header__account--named', { state: 'attached', timeout: 3000 }).then(() => true, () => false);
+	row.headerSwapped = await page.waitForSelector('.mizzey-header__account--named', { state: 'attached', timeout: 3000 }).then(() => true, () => false);
 	await context.close();
 	return row;
 }

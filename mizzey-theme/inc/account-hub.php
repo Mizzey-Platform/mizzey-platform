@@ -47,6 +47,7 @@ function current_section(): string
         'orders', 'view-order' => 'orders',
         'edit-address' => 'edit-address',
         'edit-account' => 'edit-account',
+        'wishlist' => 'wishlist',
         default => 'dashboard',
     };
 }
@@ -320,6 +321,11 @@ function assets(): void
     }
     $file = get_theme_file_path('assets/css/account-hub.css');
     wp_enqueue_style('mizzey-account-hub', get_theme_file_uri('assets/css/account-hub.css'), ['mizzey-account', 'mizzey-order-status'], is_file($file) ? (string) filemtime($file) : null);
+    if ('wishlist' === current_section()) {
+        // The list as the Wishlist page draws it (specs/069 FR-014): its grid lives in the page's stylesheet.
+        $page = get_theme_file_path('assets/css/page.css');
+        wp_enqueue_style('mizzey-page', get_theme_file_uri('assets/css/page.css'), ['mizzey-header'], is_file($page) ? (string) filemtime($page) : null);
+    }
     $js = get_theme_file_path('assets/js/account-hub.js');
     wp_enqueue_script_module('mizzey-theme/account-hub', get_theme_file_uri('assets/js/account-hub.js'), [], is_file($js) ? (string) filemtime($js) : false);
 }

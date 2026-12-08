@@ -306,8 +306,8 @@ function pressFeedback() {
 /**
  * Every page change closes what the header opened, each through its own close, so the tab bar and the row show the
  * new page's mark at once (the owner's phone test, 7 December 2026): the Categories panel, All categories, the "More"
- * list and the phone's search field. A link inside one closes it as it is tapped, before the page is asked for; the
- * layer's before-leave closes whatever is still open when the page is swapped (Back, Forward, a page script).
+ * list, the account menu and the phone's search field. A link inside one closes it as it is tapped, before the page
+ * is asked for; the layer's before-leave closes whatever is still open when the page is swapped (Back, Forward, a page script).
  */
 function closeForLeaving() {
 	const panel = document.getElementById( 'mizzey-categories' );
@@ -317,10 +317,8 @@ function closeForLeaving() {
 	if ( megaOpen() ) {
 		setMega( false, { focus: false } );
 	}
-	const more = document.getElementById( 'mizzey-header-more' );
-	if ( more && more.matches( ':popover-open' ) ) {
-		more.hidePopover();
-	}
+	// "More" and the account menu (specs/069 FR-013) share the list's class.
+	document.querySelectorAll( '.mizzey-header__more-list:popover-open' ).forEach( ( list ) => list.hidePopover() );
 	const root = header();
 	if ( root && root.classList.contains( 'is-search-open' ) ) {
 		root.classList.remove( 'is-search-open' );

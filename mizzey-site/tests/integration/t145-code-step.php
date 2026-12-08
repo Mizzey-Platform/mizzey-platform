@@ -533,7 +533,7 @@ run(
 		// The owner's ruling of 7 December 2026: the header's account link swaps at the confirmed moment, from the answer.
 		$header = is_array( $done['json']['header'] ?? null ) ? $done['json']['header'] : array();
 		$check(
-			1 === preg_match( '/^<a\b[^>]*\bmizzey-header__account\b/', (string) ( $header['account'] ?? '' ) ) && ( ! isset( $header['tabbar'] ) || 1 === preg_match( '/^<a\b[^>]*\bmizzey-tabbar__account\b/', (string) $header['tabbar'] ) ),
+			1 === preg_match( '/^<(a|button)\b[^>]*\bmizzey-header__account\b/', (string) ( $header['account'] ?? '' ) ) && ( ! isset( $header['tabbar'] ) || 1 === preg_match( '/^<a\b[^>]*\bmizzey-tabbar__account\b/', (string) $header['tabbar'] ) ),
 			'In place: the confirmed moment carries the header\'s signed-in account link (header.account) for account.js to swap in' . ( isset( $header['tabbar'] ) ? ', and the tab bar\'s Account item' : '' )
 		);
 		$check( ! isset( $refused['json']['header'] ) && ! isset( $step['json']['header'] ), 'In place: an answer that signs nobody in carries no header part' );
