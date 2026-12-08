@@ -475,15 +475,19 @@ function switch_control(array $args): string
 /**
  * A notice: added to cart, success, information, warning or error.
  *
- * @param array{type?: string, text: string, action?: array{label: string, url: string}, close?: bool,
+ * @param array{type?: string, title?: string, text: string, action?: array{label: string, url: string}, close?: bool,
  *              life?: bool} $args
  */
 function notice(array $args): string
 {
     $type  = (string) ($args['type'] ?? 'info');
     $icons = ['cart' => 'cart', 'success' => 'check', 'info' => 'help', 'warning' => 'alert', 'error' => 'alert'];
+    $text = esc_html((string) $args['text']);
+    if (isset($args['title'])) {
+        $text = element('strong', [], esc_html((string) $args['title'])) . ('' === $text ? '' : element('span', [], $text));
+    }
     $inner = element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon($icons[$type] ?? 'help', ['size' => 20]))
-        . element('span', ['class' => 'mizzey-notice__text'], esc_html((string) $args['text']));
+        . element('span', ['class' => 'mizzey-notice__text'], $text);
     if (isset($args['action'])) {
         $url = esc_url((string) $args['action']['url']);
         if ('' !== $url) {

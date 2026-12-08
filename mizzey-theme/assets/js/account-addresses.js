@@ -1,0 +1,263 @@
+/** ACCT-04: server-rendered answers in place; the same forms work without script. */
+(() => {
+    'use strict';
+    let root = document.querySelector('.mizzey-addresses');
+    if (!root) { return; }
+    let pending = false;
+    let pointer = false;
+    let locationRequest = null;
+    let locationReady = Promise.resolve();
+    let viewURL = location.href;
+    const local = (href) => {
+        const target = new URL(href, location.href);
+        if (target.origin !== location.origin) { throw new Error('Cross-origin address request'); }
+        return target;
+    };
+    const focus = (el) => el?.focus({ focusVisible: !pointer });
+    const notices = () => {
+        // Fetched markup is not mounted by the Interactivity API. The CSS life animation owns its clock and pauses.
+        const life = root.querySelector('.mizzey-notice__life');
+        life?.addEventListener('animationend', () => {
+            const notice = life.closest('.mizzey-addresses__notice');
+            if (!notice.matches(':hover, :focus-within')) { notice.remove(); }
+        }, { once: true });
+    };
+    const close = async (dialog) => {
+        if (!dialog?.open) { return; }
+        const closed = new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
+        const balanced = history.state?.mizzeyOverlay
+            ? new Promise((resolve) => addEventListener('popstate', resolve, { once: true })) : Promise.resolve();
+        // ui.js owns animated closing, reduced motion, and overlay-motion.js history/drag behavior.
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) { dialog.close(); }
+        await Promise.all([closed, balanced]);
+    };
+    const place = () => {
+        const form = root.querySelector('.mizzey-addresses__form');
+        if (form && !('addressState' in form.dataset)) {
+            form.dataset.addressState = form.elements.state.value;
+            form.dataset.addressCity = form.elements.city.value;
+        }
+        const villa = root.querySelector('[name="place"]')?.value === 'villa';
+        for (const name of ['floor', 'apartment']) {
+            const field = root.querySelector(`[data-field="${name}"]`);
+            if (!field) { continue; }
+            field.hidden = villa;
+            field.querySelector('input').disabled = villa;
+            field.querySelector('input').required = !villa;
+            const optional = field.querySelector('.mizzey-addresses__optional');
+            if (optional) { optional.hidden = !villa; }
+        }
+    };
+    const refreshLocations = async (form, changed) => {
+        if (pending && !locationRequest) { return; }
+        locationRequest?.abort();
+        const request = new AbortController();
+        locationRequest = request;
+        pending = true;
+        const payload = new FormData(form);
+        payload.set('mizzey_address_refresh', '1');
+        payload.set('district', '');
+        if (changed === 'state') { payload.set('city', ''); }
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        try {
+            const answer = await fetch(local(form.action), { method: 'POST', body: payload, credentials: 'same-origin',
+                mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
+            const result = await answer.json();
+            const next = parse(result.html);
+            if (!answer.ok && next?.querySelector('.mizzey-addresses__error')) {
+                form.elements[changed].value = changed === 'state' ? form.dataset.addressState : form.dataset.addressCity;
+                failure(form, next.querySelector('.mizzey-addresses__error').textContent);
+                return;
+            }
+            if (!answer.ok || !next?.querySelector('[data-field="city"]')) { throw new Error('Location choices unavailable'); }
+            if (request !== locationRequest) { return; }
+            for (const name of ['city', 'district']) {
+                if (name === changed) { continue; }
+                root.querySelector(`[data-field="${name}"]`).replaceWith(next.querySelector(`[data-field="${name}"]`));
+            }
+            form.dataset.addressState = form.elements.state.value;
+            form.dataset.addressCity = form.elements.city.value;
+        } catch (error) {
+            if (error.name !== 'AbortError' && request === locationRequest) {
+                form.elements[changed].value = changed === 'state' ? form.dataset.addressState : form.dataset.addressCity;
+                failure(form);
+            }
+        } finally {
+            if (request === locationRequest) {
+                locationRequest = null;
+                submit.disabled = false;
+                form.removeAttribute('aria-busy');
+                pending = false;
+            }
+        }
+    };
+    const fold = async (element) => {
+        if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+        const tokens = getComputedStyle(document.documentElement);
+        const animation = element.animate([
+            { blockSize: `${element.getBoundingClientRect().height}px` }, { blockSize: '0' }
+        ], { duration: parseFloat(tokens.getPropertyValue('--mizzey-motion-duration-5')),
+            easing: tokens.getPropertyValue('--mizzey-motion-easing-out').trim() });
+        element.style.overflow = 'hidden';
+        try { await animation.finished; }
+        finally { animation.cancel(); element.style.removeProperty('overflow'); }
+    };
+    const show = (next, title) => {
+        root.replaceWith(next);
+        root = next;
+        if (pointer) { root.dataset.pointer = ''; }
+        const heading = document.querySelector('.mizzey-account__title');
+        heading.textContent = title || root.dataset.title;
+        document.title = root.dataset.documentTitle;
+        heading.tabIndex = -1;
+        const crumb = document.querySelector('.mizzey-account__crumbs > [aria-current="page"]');
+        if (crumb) { crumb.textContent = heading.textContent; }
+        place();
+        notices();
+        focus(root.querySelector('[aria-invalid="true"]') || root.querySelector('.mizzey-addresses__notice, .mizzey-addresses__error') || heading);
+    };
+    const parse = (html) => {
+        // DOMParser parses with scripting off, so <noscript> holds real controls; this page runs script.
+        const next = new DOMParser().parseFromString(html, 'text/html').querySelector('.mizzey-addresses');
+        next?.querySelectorAll('noscript').forEach((fallback) => fallback.remove());
+        return next;
+    };
+    const failure = (form, text = root.dataset.failure) => {
+        let message = (form || root).querySelector('.mizzey-addresses__request-error');
+        if (!message) {
+            message = document.createElement('p');
+            message.className = 'mizzey-addresses__request-error';
+            message.setAttribute('role', 'alert');
+            root.prepend(message);
+        }
+        message.textContent = text;
+        message.hidden = false;
+        message.tabIndex = -1;
+        focus(message);
+    };
+    const navigate = async (href, push = true) => {
+        if (pending) { return; }
+        pending = true;
+        try {
+            const target = local(href);
+            const answer = await fetch(target, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' });
+            const next = parse(await answer.text());
+            if (!answer.ok || !next) { throw new Error('Address view unavailable'); }
+            if (push) { history.pushState({ ...history.state, mizzeyAddresses: true }, '', target); }
+            viewURL = target.href;
+            show(next);
+        } catch (error) {
+            failure();
+        } finally { pending = false; }
+    };
+    document.addEventListener('pointerdown', () => { pointer = true; root.dataset.pointer = ''; }, true);
+    document.addEventListener('keydown', () => { pointer = false; delete root.dataset.pointer; }, true);
+    document.addEventListener('input', (event) => {
+        if (root.contains(event.target) && event.target.matches('input[name="city"]')) {
+            const district = event.target.form.elements.district;
+            if (district instanceof HTMLInputElement) {
+                district.disabled = !event.target.value.trim();
+                const hint = district.closest('.mizzey-field').querySelector('.mizzey-field__helper');
+                if (hint) { hint.textContent = district.disabled ? hint.dataset.parentHint : ''; }
+            }
+        }
+    });
+    document.addEventListener('change', (event) => {
+        if (root.contains(event.target) && event.target.name === 'place') { place(); }
+        if (root.contains(event.target) && event.target.matches('select') && ['state', 'city'].includes(event.target.name)) {
+            locationReady = refreshLocations(event.target.form, event.target.name);
+        }
+    });
+    document.addEventListener('click', (event) => {
+        const control = event.target.closest('.mizzey-notice__close');
+        if (!control || !root.contains(control)) { return; }
+        // Also own initial markup, before its mounted Interactivity action can remove just the inner notice.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const notice = control.closest('.mizzey-addresses__notice');
+        const heldFocus = notice.contains(document.activeElement);
+        notice.remove();
+        if (heldFocus) { focus(root.querySelector('[data-address-nav]')); }
+    }, true);
+    document.addEventListener('click', async (event) => {
+        const control = event.target.closest('a, button');
+        if (!control || !root.contains(control) || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+        const dialog = control.closest('dialog');
+        if (control.hasAttribute('data-address-close') || (dialog && control.hasAttribute('data-address-keep'))) {
+            event.preventDefault();
+            await close(dialog);
+            return;
+        }
+        if (control.hasAttribute('data-address-delete')) {
+            event.preventDefault();
+            if (pending) { return; }
+            const modal = document.getElementById(control.getAttribute('aria-controls'));
+            modal.classList.toggle('mizzey-overlay--dialog', matchMedia('(min-width: 1024px)').matches);
+            modal.classList.toggle('mizzey-overlay--sheet', !matchMedia('(min-width: 1024px)').matches);
+            // focus() on an already focused link retains its old keyboard ring in Chromium.
+            if (pointer && control.matches(':focus-visible')) { control.blur(); }
+            control.focus({ preventScroll: true, focusVisible: false });
+            modal.showModal();
+            return;
+        }
+        if (control.hasAttribute('data-address-nav') || control.hasAttribute('data-address-keep')) {
+            event.preventDefault();
+            navigate(control.href);
+        }
+    });
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!form.matches('[data-address-form]') || !root.contains(form)) { return; }
+        event.preventDefault();
+        await locationReady;
+        if (pending) { return; }
+        pending = true;
+        const submit = form.querySelector('[type="submit"]');
+        const payload = new FormData(form);
+        submit.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        try {
+            const answer = await fetch(local(form.action), { method: 'POST', body: payload, credentials: 'same-origin',
+                mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+            const result = await answer.json();
+            const next = typeof result.html === 'string' ? parse(result.html) : null;
+            if (!next) { throw new Error('Address answer unavailable'); }
+            const dialog = form.closest('dialog');
+            if (!result.ok && !result.missing && dialog) {
+                const message = form.querySelector('.mizzey-addresses__request-error');
+                message.textContent = next.querySelector('.mizzey-addresses__error')?.textContent || root.dataset.failure;
+                message.hidden = false;
+                message.tabIndex = -1;
+                focus(message);
+                return;
+            }
+            await close(dialog);
+            if (result.ok || result.missing) {
+                // Back reopens the form through GET with its saved values; it never repeats the POST.
+                const deleting = payload.get('mizzey_address_action') === 'delete';
+                const leaving = deleting ? root.querySelector(`[data-address-id="${payload.get('address_id')}"]`) : form;
+                await fold(leaving);
+                const target = local(result.url);
+                history[target.href === location.href ? 'replaceState' : 'pushState']({ ...history.state, mizzeyAddresses: true }, '', target);
+                viewURL = location.href;
+            }
+            show(next, result.title);
+            document.title = result.document_title || document.title;
+        } catch (error) {
+            failure(form);
+        } finally {
+            submit.disabled = false;
+            form.removeAttribute('aria-busy');
+            pending = false;
+        }
+    });
+    addEventListener('popstate', () => {
+        // overlay-motion owns its own history entries; those keep the same URL.
+        if (location.href !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) { navigate(location.href, false); }
+    });
+    place();
+    notices();
+    focus(root.querySelector('[aria-invalid="true"], .mizzey-addresses__notice'));
+})();

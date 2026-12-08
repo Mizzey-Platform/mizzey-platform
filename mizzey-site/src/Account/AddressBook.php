@@ -22,7 +22,9 @@ defined('ABSPATH') || exit;
  * address, which the checkout prefills (CHK-02); its mobile number goes to the shipping phone only, as the billing phone
  * is the number the customer signs in with (specs/017). Deleting the default leaves WooCommerce's copy as it is. The REST
  * routes act on the signed-in customer's own book only (WordPress's REST cookie sign-in, with its nonce); the designed
- * screen is PRE-03b's.
+ * screen is specs/069 slice 6. The default checkbox is authoritative: adding without choosing a default leaves none;
+ * clearing the current default, like deleting it, leaves WooCommerce's last checkout copy unchanged. Every write,
+ * including a form's place-choice refresh, shares a 30-request fixed 15-minute limit under the book's lock.
  *
  * - `GET    mizzey/v1/account/addresses`            the book
  * - `POST   mizzey/v1/account/addresses`            add one
@@ -84,7 +86,8 @@ final class AddressBook
         }
         try {
             wp_cache_delete($userId, 'user_meta');
-
+            $limited = AddressForm::limit($userId);
+            if (null !== $limited) { return $limited; }
             return $work();
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -96,7 +99,14 @@ final class AddressBook
     {
         $book = get_user_meta($userId, self::META, true);
 
-        return is_array($book) ? array_values($book) : [];
+        $empty = array_fill_keys(self::FIELDS, '') + ['id' => '', 'country' => 'EG', 'default' => false];
+        return is_array($book) ? array_map(static fn (array $address): array => $address + $empty, array_values($book)) : [];
+    }
+
+    /** A place-choice refresh shares the write budget and checks an edit's ownership before redisplay. */
+    public static function refresh(int $userId, string $id): true|\WP_Error
+    {
+        return self::locked($userId, static fn () => '' === $id || null !== self::find(self::all($userId), $id) ? true : self::missing());
     }
 
     /**
@@ -122,7 +132,13 @@ final class AddressBook
             return $address;
         }
         $address['id']      = strtolower(wp_generate_password(12, false, false));
-        $address['default'] = $book === [];
+        $address['default'] = ($input['use_default'] ?? '') === '1';
+        if ($address['default']) {
+            foreach ($book as &$entry) {
+                $entry['default'] = false;
+            }
+            unset($entry);
+        }
         $book[]             = $address;
         self::store($userId, $book);
         if ($address['default']) {
@@ -150,7 +166,14 @@ final class AddressBook
         if ($address instanceof \WP_Error) {
             return $address;
         }
-        $book[$index] = array_merge($address, ['id' => $id, 'default' => (bool) $book[$index]['default']]);
+        $default = array_key_exists('use_default', $input) ? '1' === $input['use_default'] : (bool) $book[$index]['default'];
+        $book[$index] = array_merge($address, ['id' => $id, 'default' => $default]);
+        if (($input['use_default'] ?? '') === '1') {
+            foreach ($book as $i => &$entry) {
+                $entry['default'] = $i === $index;
+            }
+            unset($entry);
+        }
         self::store($userId, $book);
         if ($book[$index]['default']) {
             self::copyToWooCommerce($userId, $book[$index]);
@@ -167,13 +190,8 @@ final class AddressBook
             if ($index === null) {
                 return self::missing();
             }
-            $wasDefault = (bool) $book[$index]['default'];
             array_splice($book, $index, 1);
-            // One default while the book holds an address: the first left takes over, and the checkout's copy with it.
-            if ($wasDefault && $book !== []) {
-                $book[0]['default'] = true;
-                self::copyToWooCommerce($userId, $book[0]);
-            }
+            // FR-010: no replacement default; WooCommerce keeps its last checkout copy.
             self::store($userId, $book);
 
             return true;
@@ -258,22 +276,49 @@ final class AddressBook
             $address['floor']     = '';
             $address['apartment'] = '';
         }
+        $errors = [];
         foreach ($required as $field) {
             if ($address[$field] === '') {
-                return new \WP_Error('mizzey_address_incomplete', __('Please fill in every part of the address; only the landmark is optional.', 'mizzey-site'), ['status' => 400, 'field' => $field]);
+                $errors[$field] = self::requiredMessage($field);
             }
         }
         $phone = PhoneSignIn::normalise($address['phone']);
-        if ($phone === null) {
-            return new \WP_Error('mizzey_address_phone', __('Please enter a mobile number such as 01012345678.', 'mizzey-site'), ['status' => 400, 'field' => 'phone']);
+        if ($phone === null && '' !== $address['phone']) {
+            $errors['phone'] = __('Please enter a mobile number such as 01012345678.', 'mizzey-site');
         }
         $address['phone'] = $phone;
-        if (! array_key_exists($address['state'], (array) WC()->countries->get_states('EG'))) {
-            return new \WP_Error('mizzey_address_governorate', __('Please choose a governorate.', 'mizzey-site'), ['status' => 400, 'field' => 'state']);
+        if ('' !== $address['state'] && ! array_key_exists($address['state'], (array) WC()->countries->get_states('EG'))) {
+            $errors['state'] = __('Please choose a governorate.', 'mizzey-site');
+        }
+        if ($errors !== []) {
+            $first = array_key_first($errors);
+            $code = match ($first) {
+                'phone' => 'mizzey_address_phone',
+                'state' => 'mizzey_address_governorate',
+                default => 'mizzey_address_incomplete',
+            };
+            return new \WP_Error($code, $errors[$first], ['status' => 400, 'field' => $first, 'fields' => $errors]);
         }
         $address['country'] = 'EG';
 
         return $address;
+    }
+
+    private static function requiredMessage(string $field): string
+    {
+        return match ($field) {
+            'first_name' => __('Enter your first name.', 'mizzey-site'),
+            'last_name' => __('Enter your last name.', 'mizzey-site'),
+            'phone' => __('Enter your phone number.', 'mizzey-site'),
+            'state' => __('Choose a governorate.', 'mizzey-site'),
+            'city' => __('Choose a city.', 'mizzey-site'),
+            'district' => __('Choose a district.', 'mizzey-site'),
+            'place' => __('Choose a type of place.', 'mizzey-site'),
+            'address_1' => __('Enter the street, building number and floor.', 'mizzey-site'),
+            'building' => __('Enter the building or villa number.', 'mizzey-site'),
+            'floor' => __('Enter the floor.', 'mizzey-site'),
+            'apartment' => __('Enter the apartment or office number.', 'mizzey-site'),
+        };
     }
 
     /** @param array<string,mixed> $address */

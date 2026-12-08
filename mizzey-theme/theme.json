@@ -616,6 +616,11 @@
 					"slug": "type-confirmed-name",
 					"name": "Confirmed Name",
 					"size": "var(--mizzey-type-confirmed-name-font-size)"
+				},
+				{
+					"slug": "type-account-address-title",
+					"name": "Account Address Title",
+					"size": "var(--mizzey-type-account-address-title-font-size)"
 				}
 			]
 		},

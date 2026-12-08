@@ -81,7 +81,7 @@ function section_links(string $current): string
 /** The drawn inner-page head: breadcrumbs on desktop; its title follows the member rail on a phone. */
 function inner_head(): string
 {
-    $title = sections()[current_section()];
+    $title = (string) apply_filters('mizzey_account_inner_title', sections()[current_section()]);
     $crumbs = element('a', ['href' => esc_url((string) apply_filters('wpml_home_url', home_url('/')))], esc_html__('Home', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
         . element('a', ['href' => esc_url(wc_get_account_endpoint_url('dashboard'))], esc_html__('My account', 'mizzey-site'))
@@ -279,10 +279,13 @@ function address_tile(int $customerId): string
 /** @param array<string,mixed> $address A record from 022's address book, never WooCommerce's stale checkout copy. */
 function address_summary(array $address): string
 {
+    $address += array_fill_keys(AddressBook::FIELDS, '');
+    $places = \MizzeySite\Account\AddressForm::locations($address);
     $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($address['place'], $address['building'], $address['floor'], $address['apartment']);
     $street = array_filter([$address['address_1'], $line], static fn (string $part): bool => '' !== $part);
-    $area = array_filter([$address['district'], $address['city'], $states[$address['state']] ?? $address['state']]);
+    $area = array_filter([$places['district'][$address['district']] ?? $address['district'],
+        $places['city'][$address['city']] ?? $address['city'], $states[$address['state']] ?? $address['state']]);
     return element('p', ['class' => 'mizzey-hub__address'], element('strong', [], esc_html(trim($address['first_name'] . ' ' . $address['last_name'])))
         . '<br>' . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $street)) . '<br>'
         . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $area)));

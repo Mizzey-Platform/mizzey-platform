@@ -5976,3 +5976,187 @@ msgstr "رقم الهاتف الذي أدخلته مستخدم في حساب آ�
 #, php-format
 msgid "Shop %1$s at %2$s."
 msgstr "تسوّق %1$s من %2$s."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "A nearby place that helps the courier find you."
+msgstr "مكان قريب يساعد المندوب في الوصول إليك."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Add an address, and it’s offered at checkout next time."
+msgstr "أضف عنواناً، وسيظهر لك عند الدفع في المرة القادمة."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Address deleted."
+msgstr "تم حذف العنوان."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Address saved. It’s ready to use at checkout."
+msgstr "تم حفظ العنوان. يمكنك استخدامه عند الدفع."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a city"
+msgstr "اختر مدينة"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a city first."
+msgstr "اختر المدينة أولاً."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a district"
+msgstr "اختر حياً"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a governorate"
+msgstr "اختر محافظة"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a governorate first."
+msgstr "اختر المحافظة أولاً."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a type of place"
+msgstr "اختر نوع المكان"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Default"
+msgstr "الافتراضي"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Default address changed."
+msgstr "تم تغيير العنوان الافتراضي."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Delete"
+msgstr "حذف"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Delete address"
+msgstr "حذف العنوان"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Delete this address?"
+msgstr "حذف هذا العنوان؟"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Edit address"
+msgstr "تعديل العنوان"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "First name"
+msgstr "الاسم الأول"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "For the courier, on the day of delivery."
+msgstr "للمندوب، في يوم التوصيل."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Keep address"
+msgstr "الإبقاء على العنوان"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Landmark"
+msgstr "علامة مميزة"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Last name"
+msgstr "اسم العائلة"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Orders you’ve already placed keep the address they were sent to."
+msgstr "تحتفظ الطلبات السابقة بالعنوان الذي أُرسلت إليه."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Save address"
+msgstr "حفظ العنوان"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "The default address is selected first at checkout."
+msgstr "يُختار العنوان الافتراضي أولاً عند الدفع."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Update city and district choices"
+msgstr "تحديث خيارات المدينة والحي"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Use as my default address"
+msgstr "استخدامه كعنواني الافتراضي"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "We couldn’t save your change. Please try again."
+msgstr "تعذر حفظ التغيير. يرجى المحاولة مرة أخرى."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "You have no saved addresses"
+msgstr "ليس لديك عناوين محفوظة"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "You won’t have a default address until you choose one."
+msgstr "لن يكون لديك عنوان افتراضي إلى أن تختار واحداً."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Your session has expired. Refresh the page and try again."
+msgstr "انتهت جلستك. حدّث الصفحة وحاول مرة أخرى."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Please fill in this field."
+msgstr "يرجى ملء هذا الحقل."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a governorate."
+msgstr "اختر محافظة."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Enter your phone number."
+msgstr "أدخل رقم هاتفك."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Saved"
+msgstr "تم الحفظ"
+
+#: mizzey-site/src/Account/AddressForm.php
+msgid "Too many changes in a short time. Please wait a few minutes and try again."
+msgstr "تغييرات كثيرة في وقت قصير. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Address saved."
+msgstr "تم حفظ العنوان."
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "It’s ready to use at checkout."
+msgstr "أصبح جاهزاً للاستخدام عند الدفع."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter your first name."
+msgstr "أدخل اسمك الأول."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter your last name."
+msgstr "أدخل اسم عائلتك."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Choose a city."
+msgstr "اختر مدينة."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Choose a district."
+msgstr "اختر حياً."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Choose a type of place."
+msgstr "اختر نوع المكان."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the street, building number and floor."
+msgstr "أدخل الشارع ورقم المبنى والطابق."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the building or villa number."
+msgstr "أدخل رقم المبنى أو الفيلا."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the floor."
+msgstr "أدخل الطابق."
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the apartment or office number."
+msgstr "أدخل رقم الشقة أو المكتب."
