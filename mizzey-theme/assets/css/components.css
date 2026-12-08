@@ -2247,3 +2247,5 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 	margin-inline: var(--mizzey-space-2);
 	font-weight: var(--mizzey-font-weight-regular);
 }
+
+.mizzey-notice__text:has(> strong) { display: grid; gap: var(--mizzey-space-1); }

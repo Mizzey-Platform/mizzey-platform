@@ -45,13 +45,13 @@ final class EmailChange
             return new WP_Error('registration-error-email-exists');
         }
         EmailCode::locked($email, static function () use ($userId, $email): void {
-            $last = self::read($userId);
+            $last = self::record($userId);
             $same = is_array($last) && strtolower((string) $last['email']) === strtolower($email);
             if (! EmailCode::permits($email, $same ? ($last['code'] ?? null) : null)) {
                 if (! $same) {
                     // The newest address asked for is the one waiting, with no code until the limits allow a resend:
                     // the address left behind keeps no live code, whatever refused the new one.
-                    update_user_meta($userId, self::META, ['email' => $email, 'code' => null]);
+                    update_user_meta($userId, self::META, ['email' => $email, 'code' => null, 'at' => EmailCode::now()]);
                 }
 
                 return;
@@ -84,7 +84,7 @@ final class EmailChange
     /** The address waiting for its code, or null. */
     public static function pending(int $userId): ?string
     {
-        $change = self::read($userId);
+        $change = self::record($userId);
 
         return $change === null ? null : (string) $change['email'];
     }
@@ -92,13 +92,13 @@ final class EmailChange
     /** Checks a typed code; the right one changes the account's email, which stays verified. */
     public static function confirm(int $userId, string $input): CodeOutcome
     {
-        $change = self::customer($userId) ? self::read($userId) : null;
+        $change = self::customer($userId) ? self::record($userId) : null;
         if ($change === null) {
             return new CodeOutcome(CodeOutcome::INVALID);
         }
         $email   = (string) $change['email'];
         $outcome = EmailCode::locked($email, static function () use ($userId, $email, $input): CodeOutcome {
-            $change = self::read($userId);
+            $change = self::record($userId);
             if ($change === null || (string) $change['email'] !== $email) {
                 return new CodeOutcome(CodeOutcome::INVALID);
             }
@@ -131,15 +131,15 @@ final class EmailChange
         return $outcome ?? new CodeOutcome(CodeOutcome::INVALID);
     }
 
-    /** @return array{email:string,code:array<string,mixed>|null}|null */
-    private static function read(int $userId): ?array
+    /** `at`: when the waiting address was asked for, while the limits hold its code back. @return array{email:string,code:array<string,mixed>|null,at:int}|null */
+    public static function record(int $userId): ?array
     {
         // From the database, never the request's meta cache: a read under the address lock must see what another
         // request wrote, or parallel requests would each start from the same tries.
         wp_cache_delete($userId, 'user_meta');
         $change = get_user_meta($userId, self::META, true);
 
-        return is_array($change) && is_string($change['email'] ?? null) ? ['email' => $change['email'], 'code' => is_array($change['code'] ?? null) ? $change['code'] : null] : null;
+        return is_array($change) && is_string($change['email'] ?? null) ? ['email' => $change['email'], 'code' => is_array($change['code'] ?? null) ? $change['code'] : null, 'at' => (int) ($change['at'] ?? 0)] : null;
     }
 
     /** A customer and nothing else, as Google sign-in reads it: an account that is also staff is not one. */

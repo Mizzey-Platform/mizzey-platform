@@ -506,11 +506,11 @@ function email_in_use(): bool
 }
 
 /** A notice in the card, as C1-Notices draws it: the icon in its disc, then the words. */
-function notice(string $type, string $html): string
+function notice(string $type, string $html, bool $announce = true): string
 {
     return element(
         'div',
-        ['class' => implode(' ', ['mizzey-auth__notice', 'mizzey-auth__notice--' . $type]), 'role' => 'error' === $type ? 'alert' : 'status'],
+        ['class' => implode(' ', ['mizzey-auth__notice', 'mizzey-auth__notice--' . $type]), 'role' => $announce ? ('error' === $type ? 'alert' : 'status') : null],
         element('span', ['class' => 'mizzey-auth__notice-icon', 'aria-hidden' => 'true'], icon('error' === $type ? 'alert' : ('success' === $type ? 'check' : 'info'), ['size' => 20]))
         . element('div', ['class' => 'mizzey-auth__notice-text'], $html)
     );
@@ -520,7 +520,7 @@ function notice(string $type, string $html): string
  * WooCommerce's queued notices in the card's drawn look, then cleared, so each is shown once. The refused sign-in
  * (SignInMessages, the same for a real and an unknown account) is drawn as a title and a line.
  */
-function queued_notices(): string
+function queued_notices(bool $announce = true): string
 {
     if (! function_exists('wc_get_notices')) {
         return '';
@@ -535,7 +535,7 @@ function queued_notices(): string
                     . "
 " . element('p', [], esc_html__('Check them and try again, or reset your password.', 'mizzey-site'))
                 : wp_kses_post(wpautop($text));
-            $html .= notice('error' === $kind ? 'error' : ('success' === $kind ? 'success' : 'info'), $body);
+            $html .= notice('error' === $kind ? 'error' : ('success' === $kind ? 'success' : 'info'), $body, $announce);
         }
     }
     wc_clear_notices();
@@ -721,26 +721,27 @@ function clock_span(int $seconds, string $data): string
  *
  * @param array<string, mixed> $state
  */
-function code_card(array $state): string
+function code_card(array $state, bool $announce = true): string
 {
     $view   = (string) $state['view'];
     $kind   = (string) $state['notice'];
     $wait   = (int) $state['wait'];
     $typed  = (string) ($state['typed'] ?? '');
     $resting = 'default' !== $view;
+    $change = 'email_change' === ($state['context'] ?? '');
 
     $notice = '';
     if ('locked' === $view) {
         /* translators: %s: the time left before a code can be tried again, such as 14:32. */
-        $notice = notice('error', sprintf(esc_html__('Too many wrong codes. You can try again in %s.', 'mizzey-site'), clock_span((int) $state['locked'], 'data-mizzey-lock')));
+        $notice = notice('error', sprintf(esc_html__('Too many wrong codes. You can try again in %s.', 'mizzey-site'), clock_span((int) $state['locked'], 'data-mizzey-lock')), $announce);
     } elseif ('wrong' === $kind) {
-        $notice = notice('error', esc_html(CodeStep::wrongMessage((int) $state['tries'])));
+        $notice = notice('error', esc_html(CodeStep::wrongMessage((int) $state['tries'])), $announce);
     } elseif ('sent' === $kind) {
-        $notice = notice('success', esc_html(CodeStep::noticeMessage('sent')));
+        $notice = notice('success', esc_html(CodeStep::noticeMessage('sent')), $announce);
     } elseif ('expired' === $view) {
-        $notice = notice('warning', esc_html(CodeStep::noticeMessage('expired')));
+        $notice = notice('warning', esc_html(CodeStep::noticeMessage('expired')), $announce);
     } elseif ('' !== $kind) {
-        $notice = notice('error', esc_html(CodeStep::noticeMessage($kind)));
+        $notice = notice('error', esc_html(CodeStep::noticeMessage($kind)), $announce);
     }
 
     $boxes = '';
@@ -801,12 +802,16 @@ function code_card(array $state): string
     }
 
     return '<div class="mizzey-code-step">'
-        . element('h1', ['class' => implode(' ', ['mizzey-auth__title', 'mizzey-code-step__title']), 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('Check your email', 'mizzey-site'))
+        . element($change ? 'h2' : 'h1', ['class' => implode(' ', ['mizzey-auth__title', 'mizzey-code-step__title']), 'tabindex' => '-1', 'data-mizzey-focus' => true, 'autofocus' => $change], esc_html__('Check your email', 'mizzey-site'))
         /* translators: %s: the email address the code went to, partly hidden, such as n***@gmail.com. */
         . element('p', ['class' => 'mizzey-code-step__lead'], sprintf(esc_html__('We sent a 6-digit code to %s', 'mizzey-site'), element('span', ['dir' => 'ltr', 'class' => 'mizzey-code__address'], esc_html((string) $state['masked']))))
+        . ($change ? element('p', ['class' => 'mizzey-code-step__lead'], sprintf(
+            /* translators: %s: the current email, masked. */
+            esc_html__('Your email stays %s until you confirm the new one.', 'mizzey-site'),
+            element('span', ['dir' => 'ltr'], esc_html(CodeStep::mask(wp_get_current_user()->user_email))))) : '')
         . $notice
         // Any other notice WooCommerce queued (a cart message, ...) is shown too, never dropped.
-        . queued_notices()
+        . queued_notices($announce)
         // The state for the script: the view, the notice, and the seconds before a new code or another try.
         . sprintf(
             '<form method="post"%s>',

@@ -193,6 +193,10 @@ require_once __DIR__ . '/src/Accounts/TrackOrder.php';
 require_once __DIR__ . '/src/Accounts/LinkRequestForm.php';
 require_once __DIR__ . '/src/Accounts/CodeStep.php';
 require_once __DIR__ . '/src/Accounts/InPlace.php';
+require_once __DIR__ . '/src/Accounts/CodeDriver.php';
+require_once __DIR__ . '/src/Accounts/RegistrationCodeDriver.php';
+require_once __DIR__ . '/src/Accounts/EmailChangeCodeDriver.php';
+require_once __DIR__ . '/src/Accounts/Profile.php';
 require_once __DIR__ . '/src/Catalogue/CanonicalProduct.php';
 require_once __DIR__ . '/src/Catalogue/ProductOriginals.php';
 require_once __DIR__ . '/src/Catalogue/ProductFields.php';
@@ -511,6 +515,7 @@ MizzeySite\Accounts\LinkRequestForm::register();
 MizzeySite\Accounts\CodeStep::register();
 // The card's forms answered in place: the same handlers, the last page given as JSON to a request marked in place (specs/068).
 MizzeySite\Accounts\InPlace::register();
+MizzeySite\Accounts\Profile::register();
 // Contact details compared as one however typed: orders keep the mobile form and the email's key (ADM-157, BR-001).
 MizzeySite\Accounts\CustomerKey::register();
 MizzeySite\Accounts\SignInLink::register();

@@ -63,6 +63,7 @@ require_once __DIR__ . '/inc/term-pages.php';
 require_once __DIR__ . '/inc/account.php';
 // The signed-in account hub and section links (specs/069, slice 2).
 require_once __DIR__ . '/inc/account-hub.php';
+require_once __DIR__ . '/inc/account-profile.php';
 require_once __DIR__ . '/inc/account-orders.php';
 require_once __DIR__ . '/inc/account-order.php';
 require_once __DIR__ . '/inc/account-tracking.php';

@@ -399,7 +399,7 @@ const card = ( root ) => {
 	};
 	root.querySelectorAll( '[data-mizzey-auth-form]' ).forEach( ( form ) => {
 		form.noValidate = true;
-		const inputs = [ ...form.querySelectorAll( 'input[required]' ) ];
+		const inputs = 'profile' === form.dataset.mizzeyAuthForm ? [] : [ ...form.querySelectorAll( 'input[required]' ) ];
 		inputs.forEach( ( input ) => {
 			input.addEventListener( 'change', () => {
 				if ( 'true' === input.getAttribute( 'aria-invalid' ) ) {
@@ -728,7 +728,7 @@ const fly = ( moment ) => {
 // server, so the page is asked for again (GET) instead and nothing is posted twice.
 const LIMIT = 15000;
 const region = () => {
-	const part = document.querySelector( '[data-mizzey-auth], [data-mizzey-code], [data-mizzey-confirmed]' );
+	const part = document.querySelector( '[data-mizzey-auth], [data-mizzey-code], [data-mizzey-confirmed], [data-mizzey-profile]' );
 	return part ? part.closest( '.woocommerce' ) : null;
 };
 // The last way the shopper used the page: a tap or a click moves the focus with no ring (K-5), keys show it.
@@ -822,12 +822,17 @@ const swap = ( answer, history ) => {
 	}
 	enhance( next );
 	window.setTimeout( () => notices.forEach( ( [ notice, words ] ) => notice.append( ...words ) ), 100 );
+	const profileLive = next.querySelector( '[data-mizzey-profile] [data-mizzey-auth-attention]' );
+	if ( profileLive ) {
+		const said = answer.notice || [ ...next.querySelectorAll( '.mizzey-notice__text, .mizzey-field__message-text' ) ].map( ( node ) => node.textContent ).join( ' ' ) || ( next.querySelector( '.mizzey-code-step__title' ) || {} ).textContent || '';
+		window.setTimeout( () => { profileLive.textContent = said; }, 120 );
+	}
 	// Fields the server refused: one polite announcement of how many, as after a refused submit in the browser. One
 	// announcement per answer: an answer with a notice is heard through the notice alone.
 	const refused = next.querySelectorAll( '[aria-invalid="true"]' ).length;
 	const attention = next.querySelector( '[data-mizzey-auth-attention]' );
 	const auth = next.matches( '[data-mizzey-auth]' ) ? next : next.querySelector( '[data-mizzey-auth]' );
-	if ( refused && attention && ! notices.length ) {
+	if ( refused && attention && ! notices.length && ! profileLive ) {
 		let messages = {};
 		try {
 			messages = JSON.parse( ( auth && auth.dataset.messages ) || '{}' );
@@ -917,7 +922,8 @@ const link = ( form ) => inPlace( form );
 const codeStep = ( form ) => inPlace( form );
 const reset = ( form ) => inPlace( form );
 const confirmLink = ( form ) => inPlace( form );
-const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink };
+const profile = ( form ) => inPlace( form );
+const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink, profile };
 
 // Sets up every part found in the part of the page given.
 const enhance = ( scope ) => {

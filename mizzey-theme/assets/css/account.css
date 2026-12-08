@@ -286,11 +286,11 @@
 }
 
 /* Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. */
-.mizzey-auth .mizzey-auth__form .mizzey-field--password input.mizzey-field__control {
+:is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password input.mizzey-field__control {
 	padding-inline-end: var(--mizzey-auth-show-room);
 }
 
-.mizzey-auth .mizzey-auth__form .mizzey-field--password.mizzey-field--status input.mizzey-field__control {
+:is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password.mizzey-field--status input.mizzey-field__control {
 	padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2));
 }
 
@@ -300,7 +300,7 @@
 
 /* A field's error is clearly marked (the owner's ruling of 7 December 2026, over the board's Ink): the error icon, then
    the words in Danger at the medium weight, in place of a helper line too. */
-.mizzey-auth .mizzey-field.is-error :is(.mizzey-field__message, .mizzey-field__helper),
+:is(.mizzey-auth, .mizzey-profile) .mizzey-field.is-error :is(.mizzey-field__message, .mizzey-field__helper),
 .mizzey-auth__terms .mizzey-field__message:not(:empty) {
 	display: flex;
 	align-items: flex-start;
@@ -1241,6 +1241,9 @@
 	display: grid;
 	gap: 0;
 }
+
+/* Author display rules on buttons must preserve the countdown's native hidden state. */
+.mizzey-code [hidden] { display: none; }
 
 .mizzey-code__wait {
 	min-block-size: var(--mizzey-control-target-min);

@@ -71,6 +71,13 @@ final class InPlace
         self::send(['kind' => 'refused'], 403);
     }
 
+    /** Only this signed-in endpoint may return account markup. Its native handler uses get_current_user_id(). */
+    public static function allowedEndpoint(): bool
+    {
+        return is_user_logged_in() && function_exists('is_account_page') && is_account_page()
+            && in_array(WC()->query->get_current_endpoint(), ['edit-account'], true);
+    }
+
     /**
      * Answers a request marked in place with JSON in place of the page: the account card's part of the page while the
      * shopper is signed out (or the confirmed moment, once), otherwise the address to open.
@@ -82,7 +89,7 @@ final class InPlace
         }
         $address = self::address();
         $card    = function_exists('is_account_page') && is_account_page() && class_exists('WC_Shortcodes')
-            && (! is_user_logged_in() || null !== CodeStep::confirmed());
+            && (! is_user_logged_in() || self::allowedEndpoint() || null !== CodeStep::confirmed());
         if (! $card) {
             self::send(['kind' => 'navigate', 'address' => $address]);
         }
