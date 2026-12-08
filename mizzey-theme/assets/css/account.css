@@ -49,6 +49,10 @@
 	text-wrap: pretty;
 }
 
+.mizzey-auth__aside {
+	min-inline-size: 0;
+}
+
 /* The member card: the label at the top, the name at the foot, the dot at the top end, the ZZ as a watermark */
 .mizzey-auth__member {
 	position: relative;
@@ -105,6 +109,33 @@
 	font: var(--mizzey-type-member-name);
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+/* On Create an account the email as typed stacks under the name, in the small line of "Member since" (12/18), left to
+   right in both languages, cut short with an ellipsis; the line keeps its height while empty. Other tabs: no line. */
+.mizzey-auth__member-lines {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--mizzey-space-1) / 2);
+	min-inline-size: 0;
+}
+
+.mizzey-auth__member-email {
+	display: block;
+	min-inline-size: 0;
+	min-block-size: 1lh;
+	overflow: hidden;
+	font: var(--mizzey-type-account-member-since);
+	opacity: var(--mizzey-opacity-member-since);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	text-align: match-parent;
+	unicode-bidi: isolate;
+}
+
+.mizzey-auth:has(#mizzey-auth-register[hidden]) .mizzey-auth__member-email {
+	display: none;
 }
 
 .mizzey-auth__aside-title,
@@ -241,6 +272,7 @@
 }
 
 .mizzey-auth__form > .mizzey-field + .mizzey-field,
+.mizzey-auth__more-fields > .mizzey-field + .mizzey-field,
 .mizzey-auth__form > .mizzey-field + .mizzey-auth__forgot,
 .mizzey-auth__card form.mizzey-auth__form > .mizzey-field + .form-row {
 	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
@@ -379,6 +411,32 @@
 
 .mizzey-auth__terms .mizzey-auth__read {
 	font: var(--mizzey-type-label);
+}
+
+/* Name and phone, folded under one quiet row in the link style (the owner's ruling of 8 December 2026); open, the
+   fields keep the form's rhythm. The row shows with script only. */
+.mizzey-auth__more,
+.mizzey-auth__more-fields {
+	display: grid;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-auth__more-row {
+	margin: 0;
+}
+
+.mizzey-auth__more-row[hidden],
+.mizzey-auth__more-fields[hidden] {
+	display: none;
+}
+
+.mizzey-auth__more-toggle {
+	padding: 0;
+	border: 0;
+	background: none;
+	text-align: start;
+	text-decoration-line: underline;
+	cursor: pointer;
 }
 
 /* Not ticked: the box in Danger, the message in Ink under the label's words. */
@@ -1458,12 +1516,8 @@
 	border-radius: inherit;
 	background-color: var(--mizzey-color-role-danger);
 	transform: scaleX(var(--mizzey-strength, 0));
-	transform-origin: left center;
+	transform-origin: var(--mizzey-origin-start) center;
 	transition: transform var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out), background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
-}
-
-[dir="rtl"] .mizzey-strength__fill {
-	transform-origin: right center;
 }
 
 .mizzey-strength[data-level="fair"] .mizzey-strength__fill {

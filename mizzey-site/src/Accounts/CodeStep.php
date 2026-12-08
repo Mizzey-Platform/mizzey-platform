@@ -144,7 +144,7 @@ final class CodeStep
         self::clear();
         $outcome = PendingRegistration::confirm($step['email'], $step['token'], $input);
         if (CodeOutcome::CONFIRMED === $outcome->status && $outcome->userId > 0) {
-            update_user_meta($outcome->userId, self::META, ['return' => $outcome->returnTo, 'until' => EmailCode::now() + self::SHOW]);
+            update_user_meta($outcome->userId, self::META, array_filter(['return' => $outcome->returnTo, 'until' => EmailCode::now() + self::SHOW, 'notice' => $outcome->notice], static fn ($value): bool => $value !== ''));
             wp_safe_redirect(wc_get_page_permalink('myaccount'));
             exit;
         }
@@ -207,6 +207,11 @@ final class CodeStep
             self::keep($step);
         }
         $kind = (string) ($notice['kind'] ?? '');
+        if ('sent' === $kind && ! $owned && 'locked' !== $view) {
+            // Send a new code with no hold this browser owns sent nothing: never "sent", the step's expired state.
+            $view = 'expired';
+            $kind = '';
+        }
         if ('locked' === $view || ('expired' === $view && 'wrong' === $kind)) {
             $kind = '';
         }
@@ -256,7 +261,7 @@ final class CodeStep
      * The confirmed moment for the signed-in customer, once, within ten minutes of the code: the address they were
      * going to (or the shop) and their name. Null otherwise.
      *
-     * @return array{return: string, name: string, since: string}|null
+     * @return array{return: string, name: string, notice: string, since: string}|null
      */
     public static function confirmed(): ?array
     {
@@ -281,6 +286,7 @@ final class CodeStep
         self::$confirmed = [
             'return' => '' !== $return ? $return : (string) (function_exists('wc_get_page_permalink') ? wc_get_page_permalink('shop') : home_url('/')),
             'name'   => $name,
+            'notice' => CodeOutcome::PHONE_DROPPED === ($mark['notice'] ?? '') ? __('The mobile number you gave is already used by another account, so we did not add it to yours.', 'mizzey-site') : '',
             'since'  => $user instanceof \WP_User ? (string) wp_date(_x('F Y', 'the month and year an account was made', 'mizzey-site'), (int) strtotime($user->user_registered . ' UTC')) : '',
         ];
         return self::$confirmed;

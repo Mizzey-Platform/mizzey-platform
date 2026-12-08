@@ -299,9 +299,11 @@ function member_name(\WP_User $member): string
 /**
  * The member card: the brand's deep gradient, "Mizzey member", the name, the ZZ. A signed-in member (account pages)
  * shows their name and "Member since"; on the sign-in card it shows the name as typed on Create an account, else
- * "Your name" (string, including empty).
+ * "Your name" (string, including empty). With an email (Create an account, the owner's ruling of 8 December 2026),
+ * the address as typed stacks under the name, left to right in both languages and empty until typed; the stylesheet
+ * shows it on Create an account only.
  */
-function member_card(\WP_User|string $member = ''): string
+function member_card(\WP_User|string $member = '', ?string $email = null): string
 {
     if ($member instanceof \WP_User) {
         /* translators: %s: the month and year the account was created. */
@@ -313,6 +315,10 @@ function member_card(\WP_User|string $member = ''): string
         $name = trim($member);
         $details = element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto', 'data-mizzey-auth-card-name' => esc_attr__('Your name', 'mizzey-site')],
             '' !== $name ? esc_html($name) : esc_html__('Your name', 'mizzey-site'));
+        if (null !== $email) {
+            $details = element('span', ['class' => 'mizzey-auth__member-lines'], $details
+                . element('span', ['class' => 'mizzey-auth__member-email', 'dir' => 'ltr', 'data-mizzey-auth-card-email' => true], esc_html(trim($email))));
+        }
     }
     return element(
         'div',
@@ -836,7 +842,7 @@ add_filter('wc_get_template', __NAMESPACE__ . '\\confirmed_template', 10, 2);
  * The confirmed moment, as au-email-code "confirmed" draws it: the member card with the seal pressed on it and the
  * date, the words, and Start shopping, which leads to the page the shopper was going to.
  *
- * @param array{return: string, name: string, since: string} $moment
+ * @param array{return: string, name: string, since: string, notice?: string} $moment
  */
 function confirmed_card(array $moment): string
 {
@@ -864,6 +870,7 @@ function confirmed_card(array $moment): string
             ['class' => 'mizzey-confirmed__words'],
             element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('Your account is ready', 'mizzey-site'))
             . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('You are signed in. Welcome to Mizzey.', 'mizzey-site'))
+            . ('' !== ($moment['notice'] ?? '') ? element('p', ['class' => 'mizzey-confirmed__text'], esc_html($moment['notice'])) : '')
         )
         . button(['label' => __('Start shopping', 'mizzey-site'), 'block' => true, 'url' => $moment['return']])
     );

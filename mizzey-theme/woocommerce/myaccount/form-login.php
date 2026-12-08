@@ -112,8 +112,8 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 <div class="mizzey-auth" id="customer_login" data-mizzey-auth data-messages="<?php echo esc_attr(messages()); ?>">
 	<?php echo status_template(); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 	<aside class="mizzey-auth__aside">
-		<?php // The name typed on Create an account only; any other tab shows "Your name" (the owner's ruling of 7 December 2026). ?>
-		<?php echo member_card('register' === $mizzey_tab ? $mizzey_name : ''); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
+		<?php // The name typed on Create an account only; any other tab shows "Your name" (the owner's ruling of 7 December 2026), and the email typed under it (8 December). ?>
+		<?php echo member_card('register' === $mizzey_tab ? $mizzey_name : '', $mizzey_open ? $mizzey_email : null); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 		<p class="mizzey-auth__aside-title"><?php esc_html_e('Your Mizzey card', 'mizzey-site'); ?></p>
 		<p class="mizzey-auth__aside-text"><?php esc_html_e('Orders, addresses and your wishlist, in one place.', 'mizzey-site'); ?></p>
 	</aside>
@@ -194,7 +194,9 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 			<?php echo $mizzey_required; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above. ?>
 			<form method="post" class="<?php echo esc_attr(implode(' ', ['woocommerce-form', 'woocommerce-form-register', 'register', 'mizzey-auth__form'])); ?>" data-mizzey-auth-form="register" <?php do_action('woocommerce_register_form_tag'); ?>>
 				<?php
-				echo str_replace( // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes; the label is built from escaped parts.
+				// Name and phone are optional (AUTH-14), so they fold under one quiet row after the choices (the owner's
+				// ruling of 8 December 2026); printed here, shown below.
+				$mizzey_more = str_replace(
 					'>' . esc_html_x('Your name', 'register field label', 'mizzey-site') . '</label>',
 					'>' . optional_label(_x('Your name', 'register field label', 'mizzey-site')) . '</label>',
 					field(['id' => 'reg_mizzey_name', 'name' => 'mizzey_name', 'label' => _x('Your name', 'register field label', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $mizzey_name])
@@ -210,11 +212,11 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 					<p class="mizzey-auth__intro"><?php esc_html_e('A link to set a new password will be sent to your email address.', 'woocommerce'); ?></p>
 				<?php endif; ?>
 				<?php
-				// 017's mobile number, after the password as drawn, printed as the card's field so its error shows under it.
+				// 017's mobile number (AUTH-02), under the name in the fold, printed as the card's field so its error shows under it.
 				$mizzey_phone_hook = class_exists(MizzeySite\Accounts\PhoneSignIn::class) ? has_action('woocommerce_register_form_start', [MizzeySite\Accounts\PhoneSignIn::class, 'field']) : false;
 				if (false !== $mizzey_phone_hook) {
 					remove_action('woocommerce_register_form_start', [MizzeySite\Accounts\PhoneSignIn::class, 'field'], (int) $mizzey_phone_hook);
-					echo str_replace( // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes; the label is built from escaped parts.
+					$mizzey_more .= str_replace(
 						'>' . esc_html__('Phone number', 'mizzey-site') . '</label>',
 						'>' . optional_label(__('Phone number', 'mizzey-site')) . '</label>',
 						field(['id' => 'reg_billing_phone', 'name' => MizzeySite\Accounts\PhoneSignIn::FIELD, 'type' => 'tel', 'label' => __('Phone number', 'mizzey-site'), 'autocomplete' => 'tel', 'value' => $mizzey_phone, 'error' => $mizzey_errors['reg_billing_phone'] ?? ''])
@@ -255,6 +257,13 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 					add_action('woocommerce_register_form', 'wc_registration_privacy_policy_text', (int) $mizzey_wc_privacy);
 				}
 				?>
+				<div class="mizzey-auth__more" data-mizzey-auth-more>
+					<?php // A script-only row: without script the fields show open. ?>
+					<p class="mizzey-auth__more-row" hidden><button type="button" class="<?php echo esc_attr(implode(' ', ['mizzey-auth__read', 'mizzey-auth__more-toggle'])); ?>" aria-expanded="true" aria-controls="mizzey-auth-more"><?php esc_html_e('Add your name and phone (optional)', 'mizzey-site'); ?></button></p>
+					<div class="mizzey-auth__more-fields" id="mizzey-auth-more">
+						<?php echo $mizzey_more; // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes; the labels are built from escaped parts. ?>
+					</div>
+				</div>
 				<?php if ('' !== $mizzey_return) : ?>
 					<input type="hidden" name="redirect" value="<?php echo esc_url($mizzey_return); ?>" />
 				<?php endif; ?>

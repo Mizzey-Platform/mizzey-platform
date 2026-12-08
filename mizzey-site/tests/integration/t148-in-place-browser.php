@@ -136,6 +136,7 @@ run(
 			'script' => 't148-script-' . $stamp . '@example.test',
 			'plain'  => 't148-plain-' . $stamp . '@example.test',
 			'still'  => 't148-still-' . $stamp . '@example.test',
+			'fold'   => 't148-fold-' . $stamp . '@example.test',
 		);
 		$s->on_finish( static function () use ( $emails, $networks ) {
 			foreach ( $emails as $email ) {
@@ -164,6 +165,7 @@ run(
 		$got = t148_browser(
 			array(
 				'account'  => sign_in_account_url( 'en' ),
+				'accountAr' => sign_in_account_url( 'ar' ),
 				'emails'   => $emails,
 				'password' => 'Pw1-' . wp_generate_password( 18, false ),
 				'newPassword' => 'Pw2-' . wp_generate_password( 18, false ),
@@ -217,7 +219,29 @@ run(
 		$check( 0 === ( $after['resetLoads'] ?? -1 ) && false !== strpos( (string) ( $after['resetNotice'] ?? '' ), 'Your password has been changed' ), 'a new password is set in place, the card answering with its notice' );
 		$check( true === ( $after['linkInPlace'] ?? false ) && true === ( $after['linkSignedIn'] ?? false ), 'the sign-in link\'s confirmation is sent in place and signs the shopper in, opening the page normally' );
 		$check( 0 === ( $still['animations'] ?? -1 ) && 0 === ( $still['ghost'] ?? -1 ) && true === ( $still['headerSwapped'] ?? false ), 'under reduced motion nothing moves on the confirmed moment and the header turns signed in at once' );
-		$check( 1 === ( $slow['loads'] ?? 0 ) && ( $slow['ms'] ?? 0 ) >= 15000 && '' !== ( $slow['notice'] ?? '' ), 'an answer in place that takes more than 15 seconds sends the form as a normal form (' . ( $slow['ms'] ?? 0 ) . ' ms)' );
+		$check( 1 === ( $slow['loads'] ?? 0 ) && ( $slow['ms'] ?? 0 ) >= 15000 && 1 === ( $slow['posts'] ?? 0 ) && 1 === ( $slow['gets'] ?? 0 ) && 1 === ( $slow['form'] ?? 0 ), 'an answer in place that takes more than 15 seconds is never posted twice: the page is asked for again by GET (' . ( $slow['ms'] ?? 0 ) . ' ms, ' . ( $slow['posts'] ?? 0 ) . ' POST, ' . ( $slow['gets'] ?? 0 ) . ' GET)' );
+		// The owner's ruling of 8 December 2026: name and phone fold under one quiet row; the card stacks the email.
+		$fold  = $got['fold'] ?? array();
+		$views = $fold['views'] ?? array();
+		$s->note( 'fold: ' . wp_json_encode( $fold ) );
+		$s->note( 'fold without script: ' . wp_json_encode( $off['fold'] ?? null ) );
+		$check( 8 === count( $views ), 'the fold is checked in Chromium and WebKit with touch, at 390 and 1440, in English and Arabic (' . count( $views ) . ' views)' );
+		$closed = array_filter( $views, static fn ( $v ) => 'false' === ( $v['start']['expanded'] ?? '' ) && true === ( $v['start']['fieldsHidden'] ?? null ) && true === ( $v['start']['rowShown'] ?? null ) && ( $v['start']['linkLook'] ?? false ) );
+		$check( 8 === count( $closed ), 'Create an account starts with name and phone folded under one row in the link style (' . count( $closed ) . ' of 8)' );
+		$words = array_filter( $views, static fn ( $v ) => ( 'ar' === ( $v['lang'] ?? '' ) ? 'أضف اسمك ورقم هاتفك (اختياري)' : 'Add your name and phone (optional)' ) === ( $v['start']['label'] ?? '' ) );
+		$check( 8 === count( $words ), 'the row reads "Add your name and phone (optional)", in Arabic "أضف اسمك ورقم هاتفك (اختياري)" (' . count( $words ) . ' of 8)' );
+		$keys = array_filter( $views, static fn ( $v ) => 'chromium' !== ( $v['engine'] ?? '' ) || ( 'true' === ( $v['keyboard']['expanded'] ?? '' ) && 'reg_mizzey_name' === ( $v['keyboard']['active'] ?? '' ) && 'true' === ( $v['click']['expanded'] ?? '' ) && 'toggle' === ( $v['click']['active'] ?? '' ) && false === ( $v['click']['ring'] ?? true ) ) );
+		$check( 8 === count( $keys ), 'from the keyboard the row opens onto Your name; after a click the focus stays on the row with no ring (' . count( $keys ) . ' of 8)' );
+		$taps2 = array_filter( $views, static fn ( $v ) => 'webkit' !== ( $v['engine'] ?? '' ) || ( 'true' === ( $v['tap']['expanded'] ?? '' ) && 'input' !== ( $v['tap']['activeTag'] ?? '' ) && false === ( $v['tap']['ring'] ?? true ) && 0 === ( $v['tap']['outline'] ?? 1 ) ) );
+		$check( 8 === count( $taps2 ), 'in WebKit with touch a tap opens the row, the focus does not jump to a field and no ring shows (' . count( $taps2 ) . ' of 8)' );
+		$order = array_filter( $views, static fn ( $v ) => array( 'reg_mizzey_name', 'reg_billing_phone' ) === ( $v['open']['fields'] ?? null ) );
+		$check( 8 === count( $order ), 'opened, Your name then Phone number show under the row (' . count( $order ) . ' of 8)' );
+		$cards = array_filter( $views, static fn ( $v ) => ! ( $v['card']['shown'] ?? false ) || ( '' === ( $v['card']['empty'] ?? null ) && ( $v['card']['typed'] ?? '' ) === ( $v['card']['email'] ?? '' ) && true === ( $v['card']['cut'] ?? false ) && 'ltr' === ( $v['card']['direction'] ?? '' ) && 'isolate' === ( $v['card']['bidi'] ?? '' ) && '12px' === ( $v['card']['size'] ?? '' ) && '18px' === ( $v['card']['line'] ?? '' ) && 'none' === ( $v['card']['otherTab'] ?? '' ) ) );
+		$shown = array_filter( $views, static fn ( $v ) => (bool) ( $v['card']['shown'] ?? false ) );
+		$check( 8 === count( $cards ) && count( $shown ) > 0, 'the member card stacks the email as typed under the name, 12/18, cut with an ellipsis, left to right in Arabic too, empty until typed, and not on Sign in (' . count( $cards ) . ' of 8, shown in ' . count( $shown ) . ')' );
+		$check( 'true' === ( $fold['kept']['expanded'] ?? '' ) && true === ( $fold['kept']['phoneError'] ?? false ) && 'true' === ( $fold['reload']['expanded'] ?? '' ), 'the row starts open when the server refuses the phone, and when a value is kept (' . wp_json_encode( array( $fold['kept'] ?? null, $fold['reload'] ?? null ) ) . ')' );
+		$check( '' === ( $fold['kept']['attention'] ?? 'x' ) || 0 === ( $fold['kept']['notices'] ?? 1 ), 'one announcement per answer: an answer with a notice says nothing more (' . wp_json_encode( $fold['kept'] ?? null ) . ')' );
+		$check( true === ( $off['fold']['rowHidden'] ?? false ) && true === ( $off['fold']['fieldsShown'] ?? false ), 'without script the row is not shown and name and phone show open' );
 		$taps = $touch['taps'] ?? array();
 		$check( 4 === count( $taps ) && array( 0, 0, 0, 0 ) === array_column( $taps, 'outline' ), 'in WebKit with touch, a tap on a field or a button leaves no focus ring (' . wp_json_encode( $touch ) . ')' );
 		return $ok;

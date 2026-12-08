@@ -276,6 +276,42 @@ const card = ( root ) => {
 		showName();
 	}
 
+	// The email as typed, under the name on the card (the owner's ruling of 8 December 2026); empty until typed.
+	const email = root.querySelector( 'form[data-mizzey-auth-form="register"] input[name="email"]' );
+	const cardEmail = root.querySelector( '[data-mizzey-auth-card-email]' );
+	if ( email && cardEmail ) {
+		const showEmail = () => {
+			cardEmail.textContent = email.value.trim();
+		};
+		email.addEventListener( 'input', showEmail );
+		showEmail();
+	}
+
+	// Name and phone fold under one quiet row (the owner's ruling of 8 December 2026). Open from the start when either
+	// has a value or an error, so nothing typed is hidden; without script they show open.
+	root.querySelectorAll( '[data-mizzey-auth-more]' ).forEach( ( more ) => {
+		const toggle = more.querySelector( '.mizzey-auth__more-toggle' );
+		const fields = toggle && document.getElementById( toggle.getAttribute( 'aria-controls' ) );
+		if ( ! fields ) {
+			return;
+		}
+		const inputs = [ ...fields.querySelectorAll( 'input:not([type="hidden"])' ) ];
+		const set = ( on ) => {
+			toggle.setAttribute( 'aria-expanded', on ? 'true' : 'false' );
+			fields.hidden = ! on;
+		};
+		set( inputs.some( ( input ) => '' !== input.value.trim() || 'true' === input.getAttribute( 'aria-invalid' ) ) );
+		toggle.parentElement.hidden = false;
+		toggle.addEventListener( 'click', () => {
+			const on = 'true' !== toggle.getAttribute( 'aria-expanded' );
+			set( on );
+			// From the keyboard the first field takes the focus; after a tap it stays on the row, with no ring.
+			if ( on && ! pointer && inputs[ 0 ] ) {
+				inputs[ 0 ].focus();
+			}
+		} );
+	} );
+
 	// One polite announcement of how many fields need attention, after a submit that found problems (the owner's
 	// ruling of 7 December 2026: no summary above the form). Emptied first so the same count is said again.
 	const attention = root.querySelector( '[data-mizzey-auth-attention]' );
@@ -687,8 +723,9 @@ const fly = ( moment ) => {
 // In place (the owner's rule of 7 December 2026): the card's forms are sent with fetch to the same address and the same
 // handlers as the page, with the same fields and nonces, marked by a header the server answers with JSON (InPlace.php):
 // the card's part of the next page, the element that takes the focus and the address. Only the card is swapped, so the
-// drawn motion is seen. A successful sign-in opens its page normally. When the fetch fails, answers 5xx or takes more
-// than 15 seconds, the form is sent as a normal form, as it is without script.
+// drawn motion is seen. A successful sign-in opens its page normally. When the fetch fails or answers 5xx, the form is
+// sent as a normal form, as it is without script. After 15 seconds without an answer the request may have reached the
+// server, so the page is asked for again (GET) instead and nothing is posted twice.
 const LIMIT = 15000;
 const region = () => {
 	const part = document.querySelector( '[data-mizzey-auth], [data-mizzey-code], [data-mizzey-confirmed]' );
@@ -782,13 +819,15 @@ const swap = ( answer, history ) => {
 	}
 	enhance( next );
 	window.setTimeout( () => notices.forEach( ( [ notice, words ] ) => notice.append( ...words ) ), 100 );
-	// Fields the server refused: one polite announcement of how many, as after a refused submit in the browser.
+	// Fields the server refused: one polite announcement of how many, as after a refused submit in the browser. One
+	// announcement per answer: an answer with a notice is heard through the notice alone.
 	const refused = next.querySelectorAll( '[aria-invalid="true"]' ).length;
 	const attention = next.querySelector( '[data-mizzey-auth-attention]' );
-	if ( refused && attention ) {
+	const auth = next.matches( '[data-mizzey-auth]' ) ? next : next.querySelector( '[data-mizzey-auth]' );
+	if ( refused && attention && ! notices.length ) {
 		let messages = {};
 		try {
-			messages = JSON.parse( next.querySelector( '[data-mizzey-auth]' ).dataset.messages || '{}' );
+			messages = JSON.parse( ( auth && auth.dataset.messages ) || '{}' );
 		} catch ( e ) {
 			messages = {};
 		}
@@ -841,7 +880,13 @@ const inPlace = ( form ) => {
 			fields.append( submitter.name, submitter.value );
 		}
 		const address = form.getAttribute( 'action' ) ? form.action : window.location.href;
-		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => swap( answer, 'push' ), () => {
+		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => swap( answer, 'push' ), ( failed ) => {
+			// No answer in time: the request may have reached the server, so it is never sent twice. The page is asked
+			// for again (GET), without the part after '#' so the browser loads it.
+			if ( failed && 'AbortError' === failed.name ) {
+				window.location.replace( place( window.location.href ) );
+				return;
+			}
 			// Sent as a normal form, with the button pressed, as the page sends it without script.
 			if ( submitter && submitter.name ) {
 				const pressed = document.createElement( 'input' );
