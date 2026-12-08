@@ -779,8 +779,11 @@ const signedIn = ( header ) => {
 				const holder = document.createElement( 'template' );
 				holder.innerHTML = header[ part ];
 				const next = holder.content.firstElementChild;
-				if ( next && next.matches( parts[ part ] ) ) {
+				// Signed in, the header's control is the account menu's button, its list after it (specs/069 FR-013).
+				if ( next && next.matches( parts[ part ].slice( 1 ) ) ) {
 					old.replaceWith( next );
+					const menu = holder.content.firstElementChild;
+					menu && ( next.closest( '.mizzey-tooltip-host' ) || next ).after( menu );
 				}
 			} );
 		} );
@@ -860,6 +863,11 @@ window.addEventListener( 'popstate', () => {
 		return;
 	}
 	here = place( window.location.href );
+	// No card of this script on screen (a page the store's in-place navigation shows, such as the account's Wishlist,
+	// specs/069 FR-014): Back and Forward belong to that navigation, never asked for again here.
+	if ( ! region() ) {
+		return;
+	}
 	again( window.location.href );
 } );
 

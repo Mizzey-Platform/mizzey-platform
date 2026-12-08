@@ -201,11 +201,55 @@ run(
 			$endpoint_slugs[] = (string) apply_filters( 'wpml_translate_single_string', $var, 'WP Endpoints', (string) $var, 'ar' );
 		}
 		$endpoint_slugs = array_filter( array_unique( $endpoint_slugs ) );
+		// The one documented pair (specs/069 FR-014): the storefront Wishlist page (IA-11) and the account's
+		// `wishlist` endpoint share a slug on purpose. WooCommerce adds account endpoints to pages only
+		// (WC_Query::get_endpoints_mask() gives EP_PAGES while the front page is not My Account), so the
+		// endpoint lives under /my-account/ and does not shadow the page; the page sends a signed-in customer
+		// there with a 302. Only that page record, in either language (WPML keeps the slug `wishlist` for the Arabic
+		// page too, /ar/wishlist/), with the shared slug or its own language's endpoint slug.
+		$wish_page   = get_page_by_path( 'wishlist', OBJECT, 'page' );
+		$wish_trid   = $wish_page ? $sitepress->get_element_trid( $wish_page->ID, 'post_page' ) : 0;
+		$wish_group  = $wish_trid ? $sitepress->get_element_translations( $wish_trid, 'post_page' ) : array();
+		$wish_ar_id  = isset( $wish_group['ar'] ) ? (int) $wish_group['ar']->element_id : 0;
+		$wish_ar_ep  = (string) apply_filters( 'wpml_translate_single_string', 'wishlist', 'WP Endpoints', 'wishlist', 'ar' );
+		$fr014_pairs = array();
+		if ( $wish_page ) {
+			$fr014_pairs[ (int) $wish_page->ID ] = array( 'wishlist' );
+		}
+		if ( $wish_ar_id ) {
+			$fr014_pairs[ $wish_ar_id ] = array( 'wishlist', $wish_ar_ep );
+		}
 		$collisions = array();
+		$allowed    = array();
 		foreach ( get_posts( array( 'post_type' => 'page', 'numberposts' => -1, 'post_status' => 'any', 'suppress_filters' => true ) ) as $p ) {
 			if ( in_array( $p->post_name, $endpoint_slugs, true ) ) {
+				if ( isset( $fr014_pairs[ (int) $p->ID ] ) && in_array( $p->post_name, $fr014_pairs[ (int) $p->ID ], true ) ) {
+					$allowed[] = "{$p->ID}:{$p->post_name}";
+					continue;
+				}
 				$collisions[] = "{$p->ID}:{$p->post_name}";
 			}
+		}
+		$s->note( 'G-1 documented FR-014 pair (storefront Wishlist page and account endpoint): ' . ( $allowed ? implode( ', ', $allowed ) : 'none' ) );
+
+		// FR-014: the storefront address still answers a guest with the storefront Wishlist page, in both
+		// languages: no redirect, and not the account's layout.
+		if ( $wish_page && $wish_ar_id ) {
+			$sitepress->switch_lang( 'ar', true );
+			$wish_ar_url = (string) get_permalink( $wish_ar_id );
+			$sitepress->switch_lang( 'en', true );
+			foreach ( array( 'en' => array( home_url( '/wishlist/' ), $wish_page ), 'ar' => array( $wish_ar_url, get_post( $wish_ar_id ) ) ) as $lang => $pair ) {
+				$got  = t22_get( $pair[0] );
+				$good = 200 === $got['status'] && storefront_shows_page( $got['body'], $pair[1] )
+					&& false === strpos( $got['body'], 'woocommerce-MyAccount-content' )
+					&& ( 'ar' === $lang ? 'ar' === $got['lang'] : 'en-US' === $got['lang'] );
+				$s->note( sprintf( '%s FR-014 a guest at %s gets the storefront Wishlist page (%d, %s)',
+					$good ? 'ok  ' : 'FAIL', $pair[0], $got['status'], $got['lang'] ?: '-' ) );
+				$ok = $ok && $good;
+			}
+		} else {
+			$s->note( 'FAIL FR-014: no storefront Wishlist page in both languages' );
+			$ok = false;
 		}
 		$s->note( 'G-1 page records duplicating an endpoint slug: ' . ( $collisions ? implode( ', ', $collisions ) : 'none' ) );
 		if ( $collisions ) {

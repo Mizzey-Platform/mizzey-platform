@@ -11,6 +11,7 @@ namespace MizzeySite\Account;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Wishlist\Wishlist;
+use MizzeySite\Wishlist\WishlistPage;
 
 defined('ABSPATH') || exit;
 
@@ -19,9 +20,10 @@ defined('ABSPATH') || exit;
  *
  * - Order tracking (ACCT-07): under an order's details, the shipment (carrier, tracking number and page, specs/021) and
  *   the order's progress, each status it has entered with its date (the status model's history, specs/010).
- * - Saved wishlist (ACCT-08): a Wishlist item in the account menu, after Orders, opening the storefront's one Wishlist
- *   page (IA-11, `/wishlist/` and `/ar/wishlist/`), so the wishlist has one route (G-1 of specs/003). The page's screen
- *   is specs/015's, after PRE-03b.
+ * - Saved wishlist (ACCT-08): a Wishlist item in the account menu, after Orders. Signed in it is the account's own
+ *   `wishlist` endpoint (`/my-account/wishlist/`, specs/069 FR-014), drawing the list the storefront's Wishlist page
+ *   draws (WishlistPage::render); the storefront page (IA-11, `/wishlist/` and `/ar/wishlist/`) sends a signed-in
+ *   customer there and stays the guest's page with their temporary list.
  *
  * The dashboard, profile and password, order history and order detail (ACCT-01, ACCT-02, ACCT-03, ACCT-05, ACCT-06) are
  * WooCommerce's own account pages; the address book is AddressBook. The designed screens are PRE-03b's.
@@ -39,10 +41,51 @@ final class AccountPages
         add_action('woocommerce_order_details_after_order_table', [self::class, 'tracking'], 20, 1);
         add_filter('woocommerce_account_menu_items', [self::class, 'menu'], 20, 1);
         add_filter('woocommerce_get_endpoint_url', [self::class, 'wishlistUrl'], 10, 2);
+        add_filter('woocommerce_get_query_vars', [self::class, 'queryVars']);
+        add_filter('woocommerce_endpoint_' . self::WISHLIST . '_title', [self::class, 'wishlistTitle']);
+        add_action('woocommerce_account_' . self::WISHLIST . '_endpoint', [self::class, 'wishlist']);
+        add_action('template_redirect', [self::class, 'toAccountWishlist'], 5);
     }
 
     /**
-     * The account menu's Wishlist item opens the storefront's Wishlist page, in the visitor's language.
+     * The account's Wishlist is a WooCommerce account endpoint; its Arabic slug is LanguageSetup's, and the rewrite
+     * rules are made again by `wp mizzey languages provision`.
+     *
+     * @param mixed $vars
+     * @return mixed
+     */
+    public static function queryVars($vars)
+    {
+        return is_array($vars) ? $vars + [self::WISHLIST => self::WISHLIST] : $vars;
+    }
+
+    /** @param mixed $title */
+    public static function wishlistTitle($title): string
+    {
+        return _x('Wishlist', 'account section', 'mizzey-site');
+    }
+
+    /** The customer's list, drawn by the storefront Wishlist page's own render. */
+    public static function wishlist(): void
+    {
+        echo WishlistPage::render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped.
+    }
+
+    /** The storefront Wishlist page sends a signed-in customer to the account's (302; the address holds nothing private). */
+    public static function toAccountWishlist(): void
+    {
+        $page = get_page_by_path('wishlist');
+        $canonical = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, 'page', true, apply_filters('wpml_default_language', null));
+        if (! is_user_logged_in() || ! $page instanceof \WP_Post || ! is_page() || $canonical(get_queried_object_id()) !== $canonical($page->ID)) {
+            return;
+        }
+        wp_safe_redirect(wc_get_account_endpoint_url(self::WISHLIST), 302);
+        exit;
+    }
+
+    /**
+     * A guest's Wishlist address is the storefront's Wishlist page, in the visitor's language; a signed-in customer's is
+     * the account endpoint.
      *
      * @param mixed $url
      * @param mixed $endpoint
@@ -50,7 +93,7 @@ final class AccountPages
      */
     public static function wishlistUrl($url, $endpoint)
     {
-        if ($endpoint !== self::WISHLIST) {
+        if ($endpoint !== self::WISHLIST || is_user_logged_in()) {
             return $url;
         }
         $page = get_page_by_path('wishlist');

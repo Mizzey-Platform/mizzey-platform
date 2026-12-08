@@ -5564,7 +5564,19 @@ msgstr "عرض الطلب"
 msgid "Track your parcel"
 msgstr "تتبّع الشحنة"
 
+#. translators: %d: the number of the customer's orders not yet delivered.
+#: mizzey-theme/inc/header.php
+msgid "%d on the way"
+msgid_plural "%d on the way"
+msgstr[0] "%d في الطريق"
+msgstr[1] "%d في الطريق"
+msgstr[2] "%d في الطريق"
+msgstr[3] "%d في الطريق"
+msgstr[4] "%d في الطريق"
+msgstr[5] "%d في الطريق"
+
 #: mizzey-theme/inc/account-hub.php
+#: mizzey-theme/inc/header.php
 msgid "%d saved item"
 msgid_plural "%d saved items"
 msgstr[0] "%d منتجات محفوظة"
