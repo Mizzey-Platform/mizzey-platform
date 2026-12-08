@@ -107,6 +107,15 @@ final class EmailCode
         return WindowCounter::read(self::key('sent', $email), self::now(), 0)['count'] > 0;
     }
 
+    /** Whether the request's network address has used its code requests for the window. Reads only. */
+    public static function networkSpent(): bool
+    {
+        $network = self::network();
+
+        return $network !== ''
+            && WindowCounter::read(self::key('network', $network), self::now(), self::NETWORK_WINDOW)['count'] >= self::PER_NETWORK;
+    }
+
     /**
      * Whether a new code may be sent to the address now, given the record of its last code; if so, the request is
      * counted. Callers hold the address's lock (locked()).

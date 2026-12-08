@@ -127,10 +127,11 @@ final class PendingRegistration
                 return $fresh;
             }
             if (! EmailCode::permits($email, is_array($last) && is_array($last['code'] ?? null) ? $last['code'] : null)) {
-                if (EmailCode::lockedFor($email) === 0) {
+                if (EmailCode::lockedFor($email) === 0 && ! EmailCode::networkSpent()) {
                     // A code went to the address inside the wait (the customer chose "Use a different email" and came
-                    // back), or the address or network limit held the first code back: the hold is kept with no code,
-                    // and a resend once the wait or the limit ends sends one. The answer is the same either way.
+                    // back), or the address limit held the first code back: the hold is kept with no code, and a
+                    // resend once the wait or the limit ends sends one. Past the network limit nothing is held, so
+                    // one network cannot fill the table; the answer is the same either way.
                     $hold['token']   = hash('sha256', $fresh);
                     $hold['code']    = null;
                     $hold['created'] = EmailCode::now();
