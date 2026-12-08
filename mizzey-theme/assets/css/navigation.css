@@ -1,0 +1,192 @@
+/* The loading look's skeletons (spec 071, the owner's choice of 7 December 2026; assets/js/navigation/progress.js
+   builds them, README.md there, "The loading look"). Linked at the first slow change, only where pages change in
+   place. A page still loading after about 300 ms shows, in place of the content region, the shapes of the page it goes
+   to: a listing (the page head, the filter column on a wide screen, as many cards as fit), a product (the gallery, the
+   title, the price, the buttons), the account (the member card, the tiles) or any other page (a head, lines of
+   text). Every shape is the design system's skeleton (components.css, .mizzey-skeleton: Glow top, the soft pulse
+   three times, then still, no shimmer); this file only places and sizes them, with the drawn tokens, every side
+   logical. */
+
+/* The region's own children hide while the skeleton shows, even one that sets its display inline. */
+.mizzey-nav-busy[aria-busy="true"] > :not(.mizzey-nav-skeleton) {
+	display: none !important;
+}
+
+.mizzey-nav-skeleton {
+	display: grid;
+	align-content: start;
+	gap: var(--mizzey-space-4);
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
+	/* The screen's height, from the token that is 90% of it (a bottom sheet's maximum, 90dvh). */
+	block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100);
+	margin-inline: auto;
+	padding: var(--mizzey-space-5) var(--mizzey-layout-margin-phone);
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.mizzey-nav-skeleton i {
+	box-sizing: border-box;
+	min-inline-size: 0;
+}
+
+/* The page head and lines of text. */
+.mizzey-nav-skeleton__head {
+	--mizzey-skeleton-inline: min(60%, calc(var(--mizzey-space-9) * 5));
+	--mizzey-skeleton-block: var(--mizzey-type-h1-line-height);
+}
+
+.mizzey-nav-skeleton__line--short,
+.mizzey-nav-skeleton__title--short {
+	--mizzey-skeleton-inline: 40%;
+}
+
+/* A listing: the cards of the drawn grid (two in a row, three from 1024, four from 1280). Each is the drawn card
+   skeleton: a white card with its image well (9:8), two name bars, the meta bar and the foot with the price bar and
+   the round add (the titles 12 high, the price 16, the add 36). */
+.mizzey-nav-skeleton__body,
+.mizzey-nav-skeleton__grid,
+.mizzey-nav-skeleton__product,
+.mizzey-nav-skeleton__details,
+.mizzey-nav-skeleton__tiles {
+	display: grid;
+	align-content: start;
+	gap: var(--mizzey-layout-gutter-phone);
+}
+
+.mizzey-nav-skeleton__grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mizzey-nav-skeleton__aside {
+	display: none;
+}
+
+.mizzey-nav-skeleton__card {
+	display: flex;
+	flex-direction: column;
+	padding: var(--mizzey-space-2);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+.mizzey-nav-skeleton__well {
+	display: block;
+	aspect-ratio: 9 / 8;
+}
+
+.mizzey-nav-skeleton__name,
+.mizzey-nav-skeleton__meta {
+	--mizzey-nav-text: calc(100% - var(--mizzey-space-2));
+	--mizzey-skeleton-inline: var(--mizzey-nav-text);
+	margin-inline: var(--mizzey-space-1);
+}
+
+.mizzey-nav-skeleton__name {
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-nav-skeleton__name--short {
+	--mizzey-skeleton-inline: calc(var(--mizzey-nav-text) * 0.7);
+	margin-block-start: var(--mizzey-space-2);
+}
+
+.mizzey-nav-skeleton__meta {
+	--mizzey-skeleton-inline: calc(var(--mizzey-nav-text) * 0.4);
+	margin-block-start: var(--mizzey-space-3);
+}
+
+.mizzey-nav-skeleton__foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	block-size: var(--mizzey-control-target-min);
+	margin-block-start: var(--mizzey-space-2);
+	padding-inline-start: var(--mizzey-space-1);
+}
+
+.mizzey-nav-skeleton__price {
+	--mizzey-skeleton-inline: 56%;
+	--mizzey-skeleton-block: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__add {
+	--mizzey-skeleton-inline: var(--mizzey-control-card-add);
+	--mizzey-skeleton-block: var(--mizzey-control-card-add);
+	flex-shrink: 0;
+}
+
+/* A product: the gallery (square, the block radius), the title in two lines, the price and the two buttons. */
+.mizzey-nav-skeleton__gallery {
+	--mizzey-skeleton-block: auto;
+	aspect-ratio: 1;
+}
+
+.mizzey-nav-skeleton__title {
+	--mizzey-skeleton-block: var(--mizzey-type-h1-line-height);
+}
+
+.mizzey-nav-skeleton__details > .mizzey-nav-skeleton__price {
+	--mizzey-skeleton-inline: 30%;
+	--mizzey-skeleton-block: var(--mizzey-type-price-line-height);
+}
+
+.mizzey-nav-skeleton__button {
+	--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+}
+
+/* The account: the member card at its drawn size, the tiles under it. */
+.mizzey-nav-skeleton__member {
+	--mizzey-skeleton-inline: min(100%, var(--mizzey-control-member-inline));
+	--mizzey-skeleton-block: var(--mizzey-control-member-block);
+	border-radius: var(--mizzey-radius-member);
+}
+
+.mizzey-nav-skeleton__tiles {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mizzey-nav-skeleton__tile {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 1.5);
+}
+
+@media (min-width: 1024px) {
+	.mizzey-nav-skeleton {
+		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
+		padding: var(--mizzey-space-7) var(--mizzey-layout-margin-desktop);
+	}
+
+	.mizzey-nav-skeleton__body {
+		grid-template-columns: calc(var(--mizzey-space-7) * 7.5) minmax(0, 1fr);
+		gap: var(--mizzey-layout-gutter-desktop);
+	}
+
+	.mizzey-nav-skeleton__aside {
+		display: block;
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 8);
+	}
+
+	.mizzey-nav-skeleton__grid,
+	.mizzey-nav-skeleton__tiles {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--mizzey-layout-gutter-desktop);
+	}
+
+	.mizzey-nav-skeleton__card {
+		padding: var(--mizzey-space-3);
+	}
+
+	.mizzey-nav-skeleton__product {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--mizzey-space-7);
+	}
+}
+
+@media (min-width: 1280px) {
+	.mizzey-nav-skeleton__grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}

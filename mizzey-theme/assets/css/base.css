@@ -294,28 +294,36 @@ body {
 .mizzey-icon__knockout-fill { fill: var(--mizzey-color-role-surface); }
 .mizzey-icon__accent { fill: var(--mizzey-color-role-accent); }
 
-/* The navigation line (the owner's design addition; assets/js/early-taps.js sets the classes): a thin Indigo line
-   at the very top, under the safe area, while the next page loads. It grows from the start edge (the right in Arabic),
-   creeping on towards the end without reaching it, then completes and fades when the page is swapped. It takes no tap
-   and moves nothing on the page. */
-.mizzey-nav body::after {
+/* The navigation line (the owner's choice, 7 December 2026; assets/js/navigation/progress.js and, for a full load,
+   assets/js/early-taps.js set the classes): 3px of Persimmon on the header's bottom edge (the bar's, with the strip
+   and the chips tucked away) while the next page loads. It grows from the start edge (the right in Arabic), creeping on
+   towards the end without reaching it, then completes and fades when the page lands. It takes no tap and moves
+   nothing on the page. */
+.mizzey-nav .mizzey-header::after,
+.mizzey-nav .is-tucked > .mizzey-header > .mizzey-header__bar::after {
 	content: "";
-	position: fixed;
-	inset-block-start: env(safe-area-inset-top, 0);
+	position: absolute;
+	inset-block-end: 0;
 	inset-inline: 0;
-	z-index: 1000;
+	z-index: 3;
 	block-size: var(--mizzey-border-indicator);
-	background-color: var(--mizzey-color-brand-royal-indigo);
+	background-color: var(--mizzey-color-role-accent);
 	transform-origin: left center;
 	pointer-events: none;
 	animation: mizzey-nav-creep calc(var(--mizzey-motion-duration-10) * 8) var(--mizzey-motion-easing-out) both;
 }
 
-[dir="rtl"].mizzey-nav body::after {
+[dir="rtl"].mizzey-nav .mizzey-header::after,
+[dir="rtl"].mizzey-nav .is-tucked > .mizzey-header > .mizzey-header__bar::after {
 	transform-origin: right center;
 }
 
-.mizzey-nav.mizzey-nav-done body::after {
+.mizzey-nav .is-tucked > .mizzey-header::after {
+	content: none;
+}
+
+.mizzey-nav.mizzey-nav-done .mizzey-header::after,
+.mizzey-nav.mizzey-nav-done .is-tucked > .mizzey-header > .mizzey-header__bar::after {
 	transform: scaleX(1);
 	opacity: 0;
 	animation: none;
@@ -346,16 +354,15 @@ body {
 	}
 
 	/* The navigation line: a still, full line, which fades when the page is swapped. */
-	.mizzey-nav body::after,
-	.mizzey-nav.mizzey-nav-done body::after {
+	.mizzey-nav .mizzey-header::after,
+	.mizzey-nav .is-tucked > .mizzey-header > .mizzey-header__bar::after {
 		transform: none;
-	}
-
-	.mizzey-nav body::after {
 		animation: none;
 	}
 
-	.mizzey-nav.mizzey-nav-done body::after {
+	.mizzey-nav.mizzey-nav-done .mizzey-header::after,
+	.mizzey-nav.mizzey-nav-done .is-tucked > .mizzey-header > .mizzey-header__bar::after {
+		transform: none;
 		transition: opacity var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
 	}
 }

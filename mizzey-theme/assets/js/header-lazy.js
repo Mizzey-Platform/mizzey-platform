@@ -67,6 +67,8 @@ function rowIndicator( row ) {
 	row.classList.add( 'has-indicator' );
 	const settle = () => to( own(), true );
 	settle();
+	// A page changed in place (spec 071): the header stays, and the bar moves to the new current item once it is marked.
+	document.addEventListener( 'navigation:swapped', settle );
 	// A pointer or a focus already on an item when this started.
 	const now = link( list.querySelector( '.mizzey-header__link:hover' ) ) || link( list.contains( document.activeElement ) ? document.activeElement : null );
 	if ( now ) {

@@ -1834,6 +1834,7 @@ msgid_plural "Show %s products"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: Also used for the in-place listing result announcement.
 #. translators: %s: a number of products.
 #. translators: %s: how many products the category has.
 #: mizzey-site/src/Storefront/Listing.php:172 mizzey-theme/inc/listing.php:93
@@ -5624,4 +5625,10 @@ msgstr ""
 
 #: mizzey-site/src/Accounts/CodeStep.php
 msgid "The mobile number you gave is already used by another account, so we did not add it to yours."
+msgstr ""
+
+#. translators: 1: the category, brand or collection name, 2: the store name.
+#: mizzey-site/src/Seo/MetaDescription.php
+#, php-format
+msgid "Shop %1$s at %2$s."
 msgstr ""

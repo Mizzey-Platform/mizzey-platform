@@ -455,7 +455,11 @@ final class Listing
         $chosen   = self::chosen();
         $shopUrl  = function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('shop') : home_url('/');
         $base     = $search ? self::searchBase($query) : ($shop ? $shopUrl : self::base($term));
-        $vars   = array_filter((array) $wp_query->query_vars);
+        // WordPress copies the first term the query filters by into `taxonomy` and `term` (or `term_id`), for backward
+        // compatibility. With an attribute chosen that is the chosen value, and a count query given those copies would
+        // filter by it again after without() took the filter away, so every group would offer only that value. Only
+        // the request's own `taxonomy` and `term` are kept.
+        $vars   = array_diff_key(array_filter((array) $wp_query->query_vars), array_diff_key(array_flip(['taxonomy', 'term', 'term_id']), (array) $wp_query->query));
         $plain  = self::without($vars, self::filterParams(), array_merge(['product_cat', 'product_brand', HomeSections::BADGE_TAXONOMY], array_values(self::attributes())), true);
         $data   = self::filterData();
 

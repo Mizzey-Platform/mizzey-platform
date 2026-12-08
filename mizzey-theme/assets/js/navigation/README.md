@@ -1,0 +1,217 @@
+# In-place navigation
+
+A link between two pages of the site changes the content region in place, without a page load, while the
+persistent parts (the header, the tab bar, the mini cart) stay. The page asked for is the same page a browser loads,
+fetched with the visitor's cookies from this origin: no endpoint is added and nothing private goes in an address.
+Where the server does not run it, or where anything goes wrong, a link loads in full, as it would without it.
+
+Spec: `specs/071-in-place-navigation` (FR-001 to FR-017). Configuration and enqueue: `mizzey-theme/inc/navigation.php`.
+
+## The files
+
+| File | Loaded | What it does |
+|---|---|---|
+| `index.js` (`in-place-navigation`) | every front-end page | The public entry: the configuration, `register`, `go`, the page scripts queued before it |
+| `lifecycle.js` | with index | The registry: mounts and unmounts the page scripts |
+| `events.js` | with index | The four events |
+| `progress.js` | on idle or the first change | The loading look: its timing, the line, the skeleton's stylesheet (the theme's `assets/css/navigation.css`) |
+| `router.js` | where pages change in place | Which links change in place, the fetch, history, scroll, the loading state |
+| `swap.js` | after the page, on idle (at most two seconds after it, or at the first change) | Fetches and checks the page, puts it on screen (region, head, scripts, styles, Interactivity, focus, transition), and draws the region's skeleton |
+| `prefetch.js` | after the page, on idle (at most two seconds after it) | Intent and idle prefetch, speculation rules |
+| `cache.js` | with prefetch | The memory cache |
+
+Only index, lifecycle, events and the router count towards the first load; the rest come after it. The first change
+waits for progress before starting its request; its 300 ms clock starts with that request.
+
+## Page scripts
+
+A script that works on a page's content registers once; it is mounted on every page that has what it needs and
+unmounted before that page leaves, whether the page was loaded in full or reached in place.
+
+```
+navigation.register( name, { selector, mount( root, context ) { ...; return unmount; } } )
+```
+
+- `name`: unique; registering a name again unmounts and replaces the earlier script.
+- `selector` (optional): mount only when the new part holds it (or is it). Without one, mount on every page.
+- `mount( root, context )`: `root` is what is new (the body on a full load, the content region after a change);
+  `context` is `{ url, first }`, `first` true on the page as it was loaded in full. Return a function that undoes
+  everything mount did (listeners, observers, timers). An error in one script stops neither the others nor the page.
+
+A script reaches `navigation` through the global queue, which works whether it runs before or after the entry, and
+from a classic script as from a module:
+
+<!-- example -->
+```js
+// A clock in every element with data-clock, on the pages that have one.
+( window.inPlaceNavigation = window.inPlaceNavigation || [] ).push( ( navigation ) => {
+	navigation.register( 'clock', {
+		selector: '[data-clock]',
+		mount( root ) {
+			const tick = () => root.querySelectorAll( '[data-clock]' ).forEach( ( el ) => ( el.textContent = new Date().toLocaleTimeString() ) );
+			tick();
+			const timer = setInterval( tick, 1000 );
+			return () => clearInterval( timer );
+		},
+	} );
+} );
+```
+<!-- /example -->
+
+The test t147 runs this example as it stands.
+
+## Events
+
+Sent on `document`, each with a `detail`:
+
+| Event | When | detail |
+|---|---|---|
+| `navigation:before-leave` | the page is about to be replaced, before the unmounts | `{ root, url }` (the page leaving) |
+| `navigation:swapped` | the new region is in, the persistent parts marked, before its scripts run | `{ root, url }` |
+| `navigation:ready` | the page is on screen, its scripts mounted; also once on a full load | `{ root, url, title }` |
+| `navigation:failed` | a change could not be made in place; the address loads in full next | `{ url, reason }` |
+| `navigation:waiting` | an action's answer (`feedback`) is not back `wait` ms after its request started: the page draws its own skeletons | `{ url }` |
+
+## go
+
+`navigation.go( url, { push = true, scroll = null } )` changes to an address as a link would (in full where the
+router does not run). `push: false` replaces nothing in history: the entry is already there.
+
+For an action on the current page, `go(url, { delay: 300, scroll: scrollY, feedback })` uses the same fetch,
+validation, history, lifecycle and full-region swap. Every call immediately aborts its predecessor, including one
+waiting for `delay` (milliseconds); only the last call starts a request after that rest. It revalidates with the
+server rather than taking the memory cache. A superseded response cannot commit after waiting for styles.
+
+`feedback` is `{ focus, announce, attribute, focusVisible }`: CSS selectors for the control to refocus and the
+source of its polite announcement, an optional attribute to read instead of that source's text, and whether focus
+should show its keyboard ring. This mode suppresses page dimming, page transitions and the title announcement;
+the loading line follows the same rule as a change of page (counted from the request, after `delay`), and
+`navigation:waiting` tells the caller to draw its own skeletons. The listing keeps them across pending requests and
+clears them on unmount. Feedback belongs to the action; Back and Forward are page changes, use eligible memory, and
+restore heading focus and the title announcement. An unsuccessful request, non-HTML answer or timeout still loads
+the requested address in full.
+
+The listing uses this mode (spec 071 slice 3). Its phone drawer keeps staging choices and requesting its preview
+count until Show products applies them. The theme's `mizzey-leave` event accepts either its original URL string or
+`{ url, go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
+apply in place instead of the overlay performing a full load. Full server-region swaps keep the filter counts,
+controls, results, chips, paging, head and persistent cart/account marks on the same render. The listing restores
+expanded filter groups and price fields, and the router restores scroll and control focus. It remembers each
+group's open or closed state across renders that omit the group; unseen groups keep their server default.
+The price enhancement is `listing-price.js`, imported on pointerdown, focusin or touchstart on the price group
+(also on pointerover). Native handles are focusable before it loads. The range line opens and focuses its fields
+synchronously; an ongoing drag and typed changes or Enter are retained until the module mounts. Once fetched,
+the module mounts synchronously during intent capture on later listing renders.
+
+
+## Configuration
+
+One JSON object, printed by the server as the module's data and changed with one filter,
+`in_place_navigation_config` (`navigation.php`). Read from `navigation.config`. A value that starts with `--` is a CSS
+custom property, read as the page computes it.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `region` | `main` | The content region that changes |
+| `persist` | `header` | The persistent parts whose current item follows the page |
+| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account) |
+| `head` | meta, canonical, alternates | What of the head changes with the page |
+| `pressed` | `is-pressed` | The class of the tapped link while its page loads |
+| `hidden` | `screen-reader-text` | The class of the live region that says the new title |
+| `wait` | `300` | ms before a slow change shows the skeleton of the page it goes to |
+| `timeout` | `15000` | ms before a change gives up and loads in full |
+| `transition` | `{}` | Durations and easings where a view transition cannot be used |
+| `progress` | `{ class, fade, style, label, types, shapes, bone, parts }` | The loading look (see below): the class on the root while loading, the durations of its fade, the skeleton stylesheet, the word said while loading, the page types, their shapes, the classes every shape takes |
+| `analytics` | `null` | The name of a window function told of each page view |
+| `fullLoad` | see below | What always loads in full |
+| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000 }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page |
+| `cache` | `{ entries: 10, ttl: 300000, fresh: 0, once: 10000, private: 'logged-in', clear: [] }` | Pages kept, how long, age before a refresh, how long a page that may not be kept can be used once, the body class of a private page, the events that empty it |
+| `speculation` | `{ eagerness: 'moderate', exclude: [] }` | Rules for the links that load in full; `null` for a signed-in visitor |
+| `modules` (not printed) | `[]` | Script modules a page reached in place may load, named in the import map from the start |
+
+A page changes in place only where the server runs the router: `in_place_navigation_runs` (this site leaves the
+checkout, the account pages and the cart out).
+
+## The loading look
+
+The router calls one renderer, `progress.js`, and nothing else draws the wait: `progress.start( href, link, action )`
+when the request starts (after an action's `delay`), `progress.done()` once the change has landed, failed or been
+overtaken. A new look replaces `progress.js` and keeps these two calls. The region's skeleton is built by `swap.js`
+(`skeleton( href, link )`), which loads after the page, so the shapes are not in the first load.
+
+- A page change from usable memory (the page prefetched and complete, `router.ready( href )`) shows only the tapped link's
+  pressed state (`pressed`): no line and no skeleton, however long its swap takes.
+- Any other change still loading `wait` ms (300) after its request started shows the loading state, one timer for
+  both parts: `progress.class` on the root element, from which the theme draws its line (Mizzey: 3px of Persimmon on
+  the header's bottom edge, `assets/css/base.css`), and the skeletons. An answer inside `wait` shows neither. A change
+  that takes over from one whose loading state shows keeps it at once, with the look of the page now asked for.
+- An action (`feedback`) always refetches, even for a remembered address: the line, and `navigation:waiting` for the
+  page's own skeletons. A private prefetch past its one-use deadline also refetches and shows loading feedback.
+- A change of page: the region gets a skeleton of the page it goes to, and its own children are hidden
+  (`<class>-busy`), never dimmed. The region takes `aria-busy="true"`, and `progress.label` is said once in the polite
+  live region the new title is said in.
+- `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
+  durations in `progress.fade`, added up, then neither class.
+
+The page type is, in this order: the tapped link's (or an ancestor's) `data-navigation-skeleton`; the first key of
+`progress.types` whose `paths` appear in the address or whose `params` it has; else `page`.
+
+`progress.shapes` maps each type to a recipe of shapes, built as `<i>` elements inside
+`<div class="<class>-skeleton" data-type="<type>" aria-hidden="true">`. An item is `"name"`, `"name modifier"` or
+`"name*count"`, giving `<class>-skeleton__name` (and `--modifier`), or `[ item, ...items inside it ]`. A shape with
+nothing inside it also takes the classes in `progress.bone` (Mizzey: the design system's `mizzey-skeleton`, Glow top,
+the soft pulse three times, then still, no shimmer), or those `progress.parts` names for it (the block radius for the
+large ones, the drawn image well for a card's). The stylesheet `progress.style` only places and sizes the shapes,
+from the drawn components' tokens; the component already stops its pulse under reduced motion. It is linked when
+progress loads, on idle or before the first change starts its request.
+
+There is no spinner, no full-page preloader and no fade of the page leaving.
+
+## What loads in full
+
+- A link in or under `data-navigation="off"`, or with an attribute of `fullLoad.attributes` (`download`, `hreflang`).
+- A link to another origin, opening another tab, with a modifier key or a middle click.
+- An address under `fullLoad.paths` (administration, sign-in; this site adds the account pages, the cart, the
+  checkout), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
+  in another language of `fullLoad.languages`, ending in `.php` or a file extension of `fullLoad.extensions`.
+- A page whose answer is not HTML, not 200 (a drawn 404 or 410 shows at its address, a drawn 500 at the address
+  shown), redirected to one of the above, needs a script module the first page did not name, or does not come in
+  time.
+
+## Prefetch and the memory cache
+
+- On intent: a mouse resting on a link `prefetch.hover` ms, a touch, a press (pointerdown).
+- On idle: the links of `prefetch.idle` in view, one at a time, on a fast connection, up to `prefetch.bytes` a page.
+- Never with Save-Data or on 2g, never a link that loads in full or the page shown.
+- A page fetched is kept only if the server allows it (not `no-store` or `private`, not a signed-in page); one that may
+  not be kept is used once, shortly after its prefetch. A page shown from memory is fetched again once on screen and
+  replaced where it is if its content changed (stale while revalidate).
+- A quiet refresh skips a pending navigation or an open dialog, including one opened while its styles load. It never
+  closes a dialog or reports a page view. Prefetch and quiet revalidation send `X-In-Place-Navigation: prefetch`;
+  displayed requests send `navigate`. Speculative renders leave queued commerce actions in the session.
+- Emptied on `cache.clear` events (cart changes), on a page shown from the back-forward cache, and with every full
+  load (sign in, sign out, an order placed).
+
+Scroll is saved per history entry in `history.state.navigationScroll` after scrolling rests and before leaving the
+document or pushing another entry. It survives a reload and Back from outside the layer without the back-forward
+cache. Superseding a change cancels its request, timeout, delay and loading timer, including when returning to the
+already shown page. Waiting for an unabortable prefetch is itself abortable.
+
+## Page views and consent
+
+The site's `analytics` hook is `mizzeyNavigationPageView` in the commerce-events script. Only a committed change
+calls it; the initial load, abandoned changes and quiet refreshes do not. With the current `mizzey_consent=granted`
+cookie it pushes one `mizzey_page_view` entry carrying `page_location`, `page_title` and `language`.
+
+The client-held GTM container owns all tags. If Analytics already counts History Change, keep that as its sole view
+source; do not also count `mizzey_page_view` in Analytics. Route the custom event to Meta PageView under the existing
+marketing-consent rules, with no overlapping in-place trigger on that tag. The repository can verify the data-layer
+contract, but cannot prove the client container's triggers or delivery to Meta without access to that container.
+
+## What not to do
+
+- No listener on `document` or `window`, observer or timer without the unmount that removes it: it would run again
+  on every page reached in place.
+- No `DOMContentLoaded` or `load` for page code: they fire once, on the full load only. Register instead.
+- No work done on `navigation:ready` that a mount can do: the event is for what follows the whole page.
+- No query of the whole document for the page's content in mount: use `root`.

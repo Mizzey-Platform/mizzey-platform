@@ -11,7 +11,7 @@
  * server. Its data is MizzeySite\Storefront\Listing, which reads WooCommerce's product query (specs/057); the filters
  * and the sort are WooCommerce's own address parameters. The page works without JavaScript: the filter column is a
  * form whose button applies it, the sorts are links, and on a phone the Filters control opens the form as a page
- * section. With JavaScript (assets/js/listing.js, store `mizzey/listing`) a desktop applies each change at once, the
+ * section. With JavaScript (assets/js/listing.js, navigation's lifecycle) a desktop batches changes in place, the
  * phone's drawer asks the server for its one count, and the price group is a slider over a bar chart of prices.
  *
  * Every word a visitor reads is translatable in the mizzey-site domain; names of categories, brands and values are
@@ -50,21 +50,23 @@ use function MizzeySite\Theme\Icons\icon;
 defined('ABSPATH') || exit;
 
 const BLOCK  = 'mizzey/category-listing';
-const STORE  = 'mizzey/listing';
 const DRAWER = 'mizzey-filters-drawer';
 const SHEET  = 'mizzey-sort-sheet';
 const ASIDE  = 'mizzey-filters';
 
 add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
+add_filter('mizzey_navigation_modules', static fn(array $ids): array => array_merge($ids, ['mizzey-theme/listing-price']));
 
 function register(): void
 {
+    $price = get_theme_file_path('assets/js/listing-price.js');
+    wp_register_script_module('mizzey-theme/listing-price', get_theme_file_uri('assets/js/listing-price.js'), [], is_file($price) ? (string) filemtime($price) : false);
     $file = get_theme_file_path('assets/js/listing.js');
     wp_register_script_module(
         'mizzey-theme/listing',
         get_theme_file_uri('assets/js/listing.js'),
-        [['id' => '@wordpress/interactivity', 'import' => 'static']],
+        [['id' => 'mizzey-theme/listing-price', 'import' => 'dynamic']],
         is_file($file) ? (string) filemtime($file) : false
     );
     register_block_type(BLOCK, [
@@ -141,8 +143,6 @@ function render(array $attributes = [], string $content = '', $block = null): st
 
     return element('div', [
         'class'               => 'mizzey-listing alignfull' . ($own ? ' mizzey-listing--' . ('product_brand' === $view['term']->taxonomy ? 'brand' : 'collection') : ''),
-        'data-wp-interactive' => STORE,
-        'data-wp-init'        => 'callbacks.init',
         'data-count-url'      => esc_url((string) $view['countUrl']),
         'data-base'           => esc_url((string) $view['base']),
         'data-default-sort'   => Listing::defaultSort(),
@@ -400,7 +400,7 @@ function main(array $view): string
         . sortLinks($view);
 
     $toolbar = element('div', ['class' => 'mizzey-listing__toolbar'],
-        element('p', ['class' => classes('mizzey-listing__count', 'woocommerce-result-count'), 'role' => 'status'], $count)
+        element('p', ['class' => classes('mizzey-listing__count', 'woocommerce-result-count'), 'data-result-count' => products($found)], $count)
         . element('div', ['class' => 'mizzey-listing__tools'], $tools));
 
     $chips = '';
@@ -426,6 +426,8 @@ function main(array $view): string
 
     return element('div', ['class' => 'mizzey-listing__main'],
         $toolbar . $chips
+        // The cards' own heading, for those who move by headings: on a phone the filter column (its h2) is hidden.
+        . element('h2', ['class' => 'mizzey-visually-hidden'], esc_html__('Products', 'mizzey-site'))
         . element('div', ['class' => 'mizzey-listing__results', 'aria-busy' => 'false'], $results)
         . paging($view));
 }

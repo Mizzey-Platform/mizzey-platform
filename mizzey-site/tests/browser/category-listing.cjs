@@ -71,6 +71,14 @@ const sameSet = ( a, b ) => a.length === b.length && [ ...a ].sort().join( '|' )
 /* ---- Reading the page ------------------------------------------------------------------------------------------ */
 
 const cardNames = ( page ) => page.$$eval( '.mizzey-listing__results .mizzey-card:not(.mizzey-card--skeleton) .mizzey-card__name a', ( a ) => a.map( ( x ) => x.textContent.trim() ) );
+// The headings a screen reader meets, in order, up to the first card name: the levels between the page's h1 and the
+// cards (a heading hidden from everyone, as the phone's filter column, does not count).
+const headingsToCards = ( page ) => page.evaluate( () => {
+	const first = document.querySelector( '.mizzey-listing__results .mizzey-card__name' );
+	const shown = ( h ) => ! h.closest( '[hidden],[aria-hidden="true"]' ) && 'hidden' !== getComputedStyle( h ).visibility && h.getClientRects().length > 0;
+	const all = [ ...document.querySelectorAll( 'h1,h2,h3,h4,h5,h6' ) ].filter( shown );
+	return first ? all.slice( 0, all.indexOf( first.closest( 'h1,h2,h3,h4,h5,h6' ) || first ) ).map( ( h ) => h.tagName ) : null;
+} );
 const params = ( page ) => Object.fromEntries( new URL( page.url() ).searchParams );
 const measure = ( page, selector ) => page.$eval( selector, ( el ) => {
 	const r = el.getBoundingClientRect();
@@ -182,6 +190,8 @@ async function desktop( browser, l ) {
 	check( await page.$( '.mizzey-filters input[name="filter_stock_status"]' ), `${ L } PLP-10: the panel carries "In stock only"` );
 	check( 12 === ( await cardNames( page ) ).length, `${ L } PLP-16: the first page shows 12 cards` );
 	check( await noSideScroll( page ), `${ L }: the page never scrolls sideways` );
+	const order = await headingsToCards( page );
+	check( order && order.lastIndexOf( 'H1' ) >= 0 && order.slice( order.lastIndexOf( 'H1' ) ).includes( 'H2' ), `${ L } K-5 (heading order): an h2 comes between the page's h1 and the first card name (${ order && order.join( ' ' ) })` );
 	await shot( page, `${ l }-1440` );
 	await axe( page, '.mizzey-listing', `${ L }: the listing` );
 	await page.click( '.mizzey-listing__sort .mizzey-select__button' );
@@ -343,12 +353,14 @@ async function desktop( browser, l ) {
 	const one = await page.evaluate( () => [ document.querySelectorAll( '.mizzey-listing__results .mizzey-card' ).length, document.querySelectorAll( '.mizzey-pagination' ).length, document.querySelectorAll( '.mizzey-listing__showing' ).length, document.querySelector( '.mizzey-filter__find' ) ? getComputedStyle( document.querySelector( '.mizzey-filter__find' ) ).boxShadow : '' ] );
 	check( one[ 0 ] > 0 && one[ 1 ] === one[ 2 ] && ( '' === one[ 3 ] || one[ 3 ].includes( 'rgb(123, 132, 160) 0px 0px 0px 1px' ) ), `${ L } PLP-16: a list of one page prints no "Showing" line; the brand search has a 1px #7B84A0 edge (${ one })` );
 	const firstName = ( await cardNames( page ) )[ 0 ];
+	const listed = page.url();
 	await page.click( '.mizzey-listing__results .mizzey-card__name a' );
-	await page.waitForLoadState( 'domcontentloaded', { timeout: T } );
+	// The product opens in place (spec 071): Back is pressed once its page is shown, not while it is on its way.
+	await page.waitForFunction( ( from ) => location.href !== from && 'ready' === document.documentElement.dataset.navigationState && ! document.querySelector( '.mizzey-listing' ), listed, { timeout: T } );
 	await page.goBack( { waitUntil: 'domcontentloaded', timeout: T } );
 	await settle( page );
 	const still = await page.$eval( `.mizzey-filter[data-group="brands"] input[value="${ slug( 'lumen', l ) }"]`, ( i ) => i.checked ).catch( () => false );
-	check( params( page ).brands === slug( 'lumen', l ) && 'price-desc' === params( page ).orderby && still && ( await cardNames( page ) )[ 0 ] === firstName, `${ L }: back from a product, the brand stays ticked and the sort and the list are the same` );
+	check( params( page ).brands === slug( 'lumen', l ) && 'price-desc' === params( page ).orderby && still && ( await cardNames( page ) )[ 0 ] === firstName, `${ L }: back from a product, the brand stays ticked and the sort and the list are the same (${ JSON.stringify( { url: page.url(), still, firstName, now: ( await cardNames( page ) ).slice( 0, 2 ) } ) })` );
 
 	// The loading state, while the next page is on its way. The next page is answered "204 No Content", which leaves the
 	// browser on this page in that state, to be measured and photographed.
@@ -440,6 +452,8 @@ async function phone( browser, l ) {
 	check( m.cards.length >= 3 && near( m.cards[ 0 ].w, 173 ) && near( Math.abs( m.cards[ 1 ].x - m.cards[ 0 ].x ) - m.cards[ 0 ].w, 12 ) && near( m.cards[ 2 ].y - m.cards[ 0 ].y - m.cards[ 0 ].h, 12 ), `${ L } K-1: two cards 173 wide in a row, 12 apart both ways (built ${ m.cards[ 0 ] && Math.round( m.cards[ 0 ].w ) })` );
 	check( ! m.panel || 'none' === m.panel.display || 0 === m.panel.w, `${ L } PLP-22: on a phone the filters are not on the page, they open in a drawer` );
 	check( await noSideScroll( page ), `${ L }: the page never scrolls sideways` );
+	const order = await headingsToCards( page );
+	check( order && order.lastIndexOf( 'H1' ) >= 0 && order.slice( order.lastIndexOf( 'H1' ) ).includes( 'H2' ), `${ L } K-5 (heading order): an h2 comes between the page's h1 and the first card name (${ order && order.join( ' ' ) })` );
 	await shot( page, `${ l }-390` );
 
 	// The loading state on a phone: an active filter's chip tapped, the next page held back ("204 No Content").

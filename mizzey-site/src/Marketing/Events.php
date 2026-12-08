@@ -330,6 +330,11 @@ final class Events
     /** @return list<array<string,mixed>> The queued events, once. */
     public static function drain(): array
     {
+        // Speculative HTML may never be displayed. Keep actions for the next actual render or Store API answer.
+        if ('prefetch' === ($_SERVER['HTTP_X_IN_PLACE_NAVIGATION'] ?? '')
+            || str_contains(strtolower((string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? $_SERVER['HTTP_PURPOSE'] ?? '')), 'prefetch')) {
+            return [];
+        }
         if (! function_exists('WC') || ! WC()->session) {
             return [];
         }

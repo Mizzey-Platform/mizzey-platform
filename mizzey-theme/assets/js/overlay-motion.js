@@ -270,6 +270,11 @@ addEventListener( 'popstate', () => {
 	if ( leaving ) {
 		const to = leaving;
 		leaving = '';
+		if ( typeof to === 'object' ) {
+			layers.splice( depth() ).reverse().forEach( ( dialog ) => closeWith( dialog ) );
+			to.go();
+			return;
+		}
 		gone = true;
 		location.assign( to );
 		return;

@@ -16,8 +16,8 @@
  * - Only button elements of type "button": links stay links and navigate, a submit button keeps its form. Mouse and
  *   keyboard keep using the click, so keyboard and screen reader use is unchanged.
  * - The navigation line (the owner's design addition; its look and motion in base.css): a link or a form to another
- *   page of the store that nothing on the page handled sets mizzey-nav on the html element after 150 ms, so a page
- *   that opens at once shows nothing; leaving the page sets mizzey-nav-done, and a page brought back from the
+ *   page of the store that nothing on the page handled sets mizzey-nav on the html element after 300 ms (spec 071,
+ *   FR-014), so a page that opens at once shows nothing; leaving the page sets mizzey-nav-done, and a page brought back from the
  *   back-forward cache clears both. A new tab, a download, a modified click and a jump within the page show none.
  */
 ( function ( d, l ) {
@@ -28,7 +28,7 @@
 			if ( ! e.defaultPrevented && to.origin === l.origin && ( to.pathname + to.search !== l.pathname + l.search || ! to.hash ) ) {
 				setTimeout( function () {
 					root.classList.add( 'mizzey-nav' );
-				}, 150 );
+				}, 300 );
 			}
 		} );
 	}

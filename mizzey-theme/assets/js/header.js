@@ -104,6 +104,7 @@ function setCategories( open ) {
 	panel.hidden = ! open;
 	tab.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
 	if ( open ) {
+		releasePress();
 		panel.querySelector( '.mizzey-categories__title' ).focus();
 	} else if ( panel.contains( document.activeElement ) ) {
 		tab.focus();
@@ -277,6 +278,9 @@ function pushLevel( from, to, forward ) {
 
 const PRESSABLE = '.mizzey-button, .mizzey-chip, .mizzey-tabbar__item, .mizzey-menu__tile, .mizzey-shortcuts__link, .mizzey-collections__link, .mizzey-brands__link, .mizzey-card';
 
+/** Lets go of the pressed look (pressFeedback); also when a panel opens and on Back. */
+let releasePress = () => {};
+
 function pressFeedback() {
 	let pressed = null;
 	const release = () => {
@@ -285,6 +289,7 @@ function pressFeedback() {
 			pressed = null;
 		}
 	};
+	releasePress = release;
 	document.addEventListener( 'pointerdown', ( event ) => {
 		release();
 		const el = event.button ? null : event.target.closest?.( PRESSABLE ) || event.target.closest?.( 'a[href], button, summary, label, [role="option"]' );
@@ -294,8 +299,48 @@ function pressFeedback() {
 		pressed = el;
 		el.classList.add( 'is-pressed' );
 	}, { passive: true, capture: true } );
-	[ 'pointerup', 'pointercancel', 'dragstart', 'scroll' ].forEach( ( name ) => addEventListener( name, release, { passive: true, capture: true } ) );
+	[ 'pointerup', 'pointercancel', 'dragstart', 'scroll', 'popstate' ].forEach( ( name ) => addEventListener( name, release, { passive: true, capture: true } ) );
 	addEventListener( 'blur', release );
+}
+
+/**
+ * Every page change closes what the header opened, each through its own close, so the tab bar and the row show the
+ * new page's mark at once (the owner's phone test, 7 December 2026): the Categories panel, All categories, the "More"
+ * list and the phone's search field. A link inside one closes it as it is tapped, before the page is asked for; the
+ * layer's before-leave closes whatever is still open when the page is swapped (Back, Forward, a page script).
+ */
+function closeForLeaving() {
+	const panel = document.getElementById( 'mizzey-categories' );
+	if ( panel && ! panel.hidden ) {
+		setCategories( false );
+	}
+	if ( megaOpen() ) {
+		setMega( false, { focus: false } );
+	}
+	const more = document.getElementById( 'mizzey-header-more' );
+	if ( more && more.matches( ':popover-open' ) ) {
+		more.hidePopover();
+	}
+	const root = header();
+	if ( root && root.classList.contains( 'is-search-open' ) ) {
+		root.classList.remove( 'is-search-open' );
+		root.querySelector( '.mizzey-header__search-toggle' )?.setAttribute( 'aria-expanded', 'false' );
+	}
+}
+
+function closeOnLeaving() {
+	document.addEventListener( 'click', ( event ) => {
+		const link = event.target.closest?.( 'a[href]' );
+		if ( ! link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ( link.target && '_self' !== link.target ) || link.hasAttribute( 'download' ) ) {
+			return;
+		}
+		const to = new URL( link.href, location.href );
+		if ( to.hash && to.pathname + to.search === location.pathname + location.search ) {
+			return;
+		}
+		closeForLeaving();
+	}, true );
+	document.addEventListener( 'navigation:before-leave', closeForLeaving );
 }
 
 function wells() {
@@ -444,6 +489,7 @@ store( 'mizzey/header', {
 			addEventListener( 'scroll', tuck, { once: true, passive: true } );
 			afterLoad( tuck );
 			pressFeedback();
+			closeOnLeaving();
 			wells();
 			// The cart's count after a change made on the page.
 			const ask = () => refresh( ctx );

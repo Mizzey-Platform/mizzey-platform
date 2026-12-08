@@ -22,8 +22,10 @@
 .wp-site-blocks:has(> .wp-block-template-part > .mizzey-footer) {
 	display: flex;
 	flex-direction: column;
-	/* The screen's whole height, from the token that is 90% of it (a bottom sheet's maximum, 90dvh). */
-	min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100);
+	/* The screen's whole height, from the token that is 90% of it (a bottom sheet's maximum, 90dvh). The cookie bar's
+	   room, measured once it shows, is added below the screen (what it adds to the tab bar's): the footer keeps its
+	   place as the room arrives and grows downwards, so nothing on the page shifts. */
+	min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100 + max(var(--mizzey-bottom-bar, 0px), var(--mizzey-consent-space, 0px)) - var(--mizzey-bottom-bar, 0px));
 }
 
 /* A column's margins do not collapse: WooCommerce's cart and checkout open with an empty notices area, whose following

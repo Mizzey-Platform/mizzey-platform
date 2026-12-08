@@ -1,13 +1,14 @@
 /**
- * The category listing's behaviour (spec 066, slice 6), on the WordPress Interactivity API.
+ * The listing's behaviour (spec 066 slice 6, spec 071 slice 3), mounted by in-place navigation.
  *
  * The page works without this script: the filter column is a form and the sorts are links. This adds:
  *
- * - **A desktop applies each change at once**: a box ticked, the switch, a price handle let go, a sort chosen. The
+ * - **A desktop batches changes in place**: a box ticked, the switch, a price handle let go, a sort chosen. The
  *   address it goes to is the clean one WooCommerce reads (a value list joined by commas, an untouched price range
  *   left out), so the filters and the sort stay in the address and come back with the page.
- * - **The loading state**: while the next page is on its way, each card gives way to its skeleton, in its place, with
- *   the breathing ZZ in the image well; nothing moves.
+ * - **The loading state**: when the answer takes over 300 ms from the request (navigation:waiting, the same rule and
+ *   moment as the line on the header), each card gives way to its skeleton, in its place, with the breathing ZZ in
+ *   the image well; nothing moves.
  * - **The phone's drawer**: the filter form moves into it when it opens and back when it closes. Each change asks the
  *   server for the count of every chosen filter together; until the answer comes, the button shows the i-dot loader
  *   and no number (motion never claims a result early); then it reads "Show N products". The button applies them.
@@ -15,16 +16,16 @@
  *   while a handle moves; Page Up and Page Down move a handle by ten steps; the range line opens two fields for
  *   typing. On a desktop the count line asks the server while a handle moves.
  * - **Brands**: the search field narrows the list; "Show more" shows the rest.
- * - **Back from a product**: the page's scroll position is kept for its address, and restored when the page comes back.
+ * - **Back from a product**: navigation keeps scroll on each history entry, including across document loads.
  *
  * Every word comes from the server, translated. Reduced motion is honoured by the styles.
  */
-import { store, getElement } from '@wordpress/interactivity';
+// Navigation owns mounting, requests, history and fallback for this page.
+const navigation = window.inPlaceNavigation = window.inPlaceNavigation || [];
 
+let restore = null;
+let priceModule = null;
 const desktop = () => window.matchMedia( '(min-width: 1024px)' ).matches;
-const SCROLL = 'mizzey-listing-scroll';
-let leaving = false;
-
 /** The clean address of the form's choices. */
 function addressOf( root, form ) {
 	const base = root.dataset.base;
@@ -98,34 +99,30 @@ function clearLoading( root ) {
 	} );
 }
 
-function go( root, url ) {
-	try {
-		leaving = true;
-		sessionStorage.setItem( SCROLL, JSON.stringify( { to: new URL( url, location.href ).href, y: window.scrollY } ) );
-	} catch ( e ) {}
-	showLoading( root );
-	// From a drawer or a sheet, its entry in the history goes first (overlay-motion.js).
-	if ( document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: url } ) ) ) {
-		window.location.assign( url );
-	}
-}
-
 /** Ask the server how many products a set of choices finds; one question at a time, the last one wins. */
-function counter( root ) {
+function counter( signal ) {
 	let controller = null;
-	return async ( url ) => {
+	signal.addEventListener( 'abort', () => controller?.abort(), { once: true } );
+	const ask = async ( url ) => {
 		if ( controller ) {
 			controller.abort();
 		}
-		controller = new AbortController();
-		const ask = new URL( url, location.href );
-		ask.searchParams.set( 'mizzey_count', '1' );
-		const response = await fetch( ask, { signal: controller.signal, credentials: 'same-origin', headers: { Accept: 'application/json' } } );
-		if ( ! response.ok ) {
-			throw new Error( String( response.status ) );
-		}
-		return response.json();
+		const active = controller = new AbortController();
+		const timer = setTimeout( () => active.abort(), 15000 );
+		const countUrl = new URL( url, location.href );
+		countUrl.searchParams.set( 'mizzey_count', '1' );
+		try {
+			const response = await fetch( countUrl, { signal: active.signal, credentials: 'same-origin', headers: { Accept: 'application/json' } } );
+			if ( ! response.ok ) {
+				throw new Error( String( response.status ) );
+			}
+			const answer = await response.json();
+			active.signal.throwIfAborted();
+			return answer;
+		} finally { clearTimeout( timer ); }
 	};
+	ask.cancel = () => controller?.abort();
+	return ask;
 }
 
 function setButton( button, state, text ) {
@@ -138,305 +135,284 @@ function setButton( button, state, text ) {
 	}
 }
 
-/* ---- The price slider -------------------------------------------------------------------------------------- */
-
-function priceParts( price ) {
-	return {
-		price,
-		min: price.querySelector( '.mizzey-price__min' ),
-		max: price.querySelector( '.mizzey-price__max' ),
-		track: price.querySelector( '.mizzey-price__track' ),
-		bubble: price.querySelector( '.mizzey-price__bubble' ),
-		range: price.querySelector( '.mizzey-price__range' ),
-		fields: price.querySelector( '.mizzey-price__fields' ),
-		typed: [ ...price.querySelectorAll( '.mizzey-price__type' ) ],
-		bars: [ ...price.querySelectorAll( '.mizzey-price__bar' ) ],
-		low: Number( price.dataset.low ),
-		high: Number( price.dataset.high ),
-		step: Number( price.dataset.step ) || 1,
-		format: price.dataset.format || '',
-	};
+/** Identify the same control after a server render; a removed chip returns focus to the filters. */
+function focusSelector( control ) {
+	if ( control?.closest( '.mizzey-pagination' ) ) { return '.mizzey-pagination [aria-current]'; }
+	if ( control?.matches( '.mizzey-price__type' ) ) { return `.mizzey-price__type[data-end="${ control.dataset.end }"]`; }
+	if ( control?.id ) { return '#' + CSS.escape( control.id ); }
+	if ( control?.name ) { return `.mizzey-listing [name="${ CSS.escape( control.name ) }"][value="${ CSS.escape( control.value ) }"]`; }
+	return desktop() ? '.mizzey-filters summary' : '.mizzey-listing__filters-open';
 }
 
-const group = ( n ) => new Intl.NumberFormat( document.documentElement.lang || 'en', { numberingSystem: 'latn', maximumFractionDigits: 0 } ).format( n );
-const rangeText = ( p, from, to ) => p.format.replace( '1,111', group( from ) ).replace( '2,222', group( to ) ).replace( '1111', group( from ) ).replace( '2222', group( to ) );
-
-function paint( p, moving ) {
-	let from = Number( p.min.value );
-	let to = Number( p.max.value );
-	if ( from > to ) {
-		if ( moving === p.min ) {
-			from = to;
-			p.min.value = String( to );
-		} else {
-			to = from;
-			p.max.value = String( from );
-		}
-	}
-	const span = p.high - p.low || 1;
-	p.track.style.setProperty( '--mizzey-price-from', `${ ( 100 * ( from - p.low ) ) / span }%` );
-	p.track.style.setProperty( '--mizzey-price-to', `${ ( 100 * ( to - p.low ) ) / span }%` );
-	p.bars.forEach( ( bar ) => bar.classList.toggle( 'is-in', Number( bar.dataset.end ) > from && Number( bar.dataset.start ) < to ) );
-	const text = rangeText( p, from, to );
-	p.range.textContent = text;
-	p.typed.forEach( ( input ) => {
-		if ( document.activeElement !== input ) {
-			input.value = String( 'min' === input.dataset.end ? from : to );
-		}
-	} );
-	if ( moving && p.bubble ) {
-		const value = moving === p.min ? from : to;
-		p.bubble.textContent = bubbleText( p, value );
-		p.bubble.style.setProperty( '--mizzey-price-at', String( ( value - p.low ) / span ) );
-	}
-	return { from, to };
-}
-
-/** The bubble: one price in the store's format ("EGP 6,000"), from the range format with both ends the same. */
-function bubbleText( p, value ) {
-	const both = rangeText( p, value, value );
-	const number = group( value );
-	const first = both.indexOf( number );
-	const last = both.lastIndexOf( number );
-	if ( first < 0 || first === last ) {
-		return both;
-	}
-	// Keep the currency on its side of the first number, drop " to <number>".
-	const before = both.slice( 0, first );
-	const after = both.slice( last + number.length );
-	return `${ before }${ number }${ after }`.replace( /\s+/g, ' ' ).trim();
-}
-
-store( 'mizzey/listing', {
-	callbacks: {
-		init() {
-			const { ref: root } = getElement();
-			root.classList.add( 'is-enhanced' );
-			const form = root.querySelector( '.mizzey-filters__panel' );
-			const aside = root.querySelector( '.mizzey-filters' );
-			const drawer = root.querySelector( '#mizzey-filters-drawer' );
-			const drawerBody = drawer && drawer.querySelector( '.mizzey-listing__drawer-body' );
-			const show = form && form.querySelector( '.mizzey-listing__show' );
-			const ask = counter( root );
-
-			// Back from a product: the page comes back where it was.
-			try {
-				const kept = JSON.parse( sessionStorage.getItem( SCROLL ) || 'null' );
-				if ( kept && kept.to === location.href ) {
-					window.scrollTo( 0, kept.y );
-				}
-			} catch ( e ) {}
-			window.addEventListener( 'pagehide', () => {
-				if ( leaving ) {
-					return;
-				}
-				try {
-					sessionStorage.setItem( SCROLL, JSON.stringify( { to: location.href, y: window.scrollY } ) );
-				} catch ( e ) {}
+navigation.push( ( nav ) => nav.register( 'listing', {
+	selector: '.mizzey-listing',
+	mount( region ) {
+		const root = region.matches( '.mizzey-listing' ) ? region : region.querySelector( '.mizzey-listing' );
+		const lifetime = new AbortController();
+		const signal = lifetime.signal;
+		const on = ( el, name, callback, options = {} ) => el.addEventListener( name, callback, { ...options, signal } );
+		let pointer = false;
+		on( document, 'pointerdown', () => { pointer = true; }, { capture: true } );
+		on( document, 'keydown', () => { pointer = false; }, { capture: true } );
+		let waiting = 0;
+		let countTimer = 0;
+		const clean = ( pending = false ) => {
+			clearTimeout( countTimer );
+			pending || clearLoading( root );
+			root.querySelector( '.mizzey-price__count' )?.classList.remove( 'is-waiting' );
+		};
+		const form = root.querySelector( '.mizzey-filters__panel' );
+		const aside = root.querySelector( '.mizzey-filters' );
+		const drawer = root.querySelector( '#mizzey-filters-drawer' );
+		const drawerBody = drawer?.querySelector( '.mizzey-listing__drawer-body' );
+		const show = form?.querySelector( '.mizzey-listing__show' );
+		const ask = counter( signal );
+		root.classList.add( 'is-enhanced' );
+		const expanded = restore?.base === root.dataset.base ? restore.open : {};
+		if ( restore?.base === root.dataset.base ) {
+			root.querySelectorAll( 'details[data-group]' ).forEach( ( group ) => {
+				if ( group.dataset.group in expanded ) { group.open = expanded[ group.dataset.group ]; }
 			} );
-			window.addEventListener( 'pageshow', ( event ) => {
-				if ( event.persisted ) {
-					clearLoading( root );
-				}
-			} );
-
-			// Links that lead to another state of the list show the loading state on the way.
-			root.addEventListener( 'click', ( event ) => {
-				const link = event.target.closest( '.mizzey-listing__applied a, .mizzey-listing__clear, .mizzey-pagination a[href], .mizzey-listing__sort-links a' );
-				if ( link && ! event.defaultPrevented && 0 === event.button && ! event.metaKey && ! event.ctrlKey ) {
-					showLoading( root );
-				}
-			} );
-
-			// The desktop sort.
-			const sortValue = root.querySelector( '.mizzey-listing__sort-value' );
-			if ( sortValue ) {
-				sortValue.addEventListener( 'change', () => {
-					const option = root.querySelector( `.mizzey-listing__sort [role="option"][data-value="${ CSS.escape( sortValue.value ) }"]` );
-					if ( option && option.dataset.url ) {
-						go( root, option.dataset.url );
-					}
-				} );
+			const fields = root.querySelector( '.mizzey-price__fields' );
+			if ( fields && restore.fields ) {
+				fields.hidden = false;
+				root.querySelector( '.mizzey-price__range' ).setAttribute( 'aria-expanded', 'true' );
 			}
-			// The phone's sort sheet.
-			root.querySelectorAll( '#mizzey-sort-sheet input[type="radio"]' ).forEach( ( radio ) => {
-				radio.addEventListener( 'change', () => {
-					const sheet = radio.closest( 'dialog' );
-					if ( sheet && sheet.open ) {
-						sheet.close();
-					}
-					const option = root.querySelector( `.mizzey-listing__sort [role="option"][data-value="${ CSS.escape( radio.value ) }"]` );
-					if ( option && option.dataset.url ) {
-						go( root, option.dataset.url );
-					}
-				} );
-			} );
-
-			if ( ! form ) {
+		}
+		restore = null;
+		on( document, 'navigation:before-leave', () => {
+			restore = {
+				base: root.dataset.base,
+				open: { ...expanded, ...Object.fromEntries( [ ...root.querySelectorAll( 'details[data-group]' ) ].map( ( group ) => [ group.dataset.group, group.open ] ) ) },
+				fields: root.querySelector( '.mizzey-price__fields' )?.hidden === false,
+			};
+		} );
+		// A failed answer falls back to a full load of the same address: the loading look stays until it replaces the page.
+		on( document, 'navigation:failed', () => showLoading( root ) );
+		// The answer not back 300 ms after the request started (progress.js, with the line): the cards' skeletons.
+		on( document, 'navigation:waiting', () => showLoading( root ) );
+		on( window, 'popstate', () => { ++waiting; ask.cancel(); clean( document.documentElement.dataset.navigationState === 'loading' ); } );
+		const go = ( url, focus = document.activeElement ) => {
+			clean( true );
+			const selector = focusSelector( focus );
+			const run = () => {
+				return nav.go( url, { delay: 300, scroll: scrollY, feedback: { focus: selector, announce: '.mizzey-listing__count', attribute: 'data-result-count', focusVisible: ! pointer } } );
+			};
+			// Let the overlay remove its history entry before navigation pushes the applied state.
+			if ( document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { url, go: run } } ) ) ) { run(); }
+		};
+		const setSort = ( value ) => {
+			if ( ! form ) { return; }
+			let input = form.querySelector( '[name="orderby"]' );
+			if ( ! input ) {
+				input = Object.assign( document.createElement( 'input' ), { type: 'hidden', name: 'orderby' } );
+				form.append( input );
+			}
+			input.value = value;
+			go( addressOf( root, form ), root.querySelector( desktop() ? '#mizzey-sort' : '.mizzey-listing__sort-open' ) );
+		};
+		on( root, 'click', ( event ) => {
+			const link = event.target.closest( '.mizzey-listing__applied a, .mizzey-listing__clear, .mizzey-pagination a[href], .mizzey-listing__sort-links a, .mizzey-listing__empty a' );
+			if ( ! link || ! form || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.hasAttribute( 'download' ) || ( link.target && link.target !== '_self' ) || new URL( link.href ).origin !== location.origin ) { return; }
+			event.preventDefault();
+			const next = new URL( link.href );
+			if ( link.closest( '.mizzey-pagination' ) ) {
+				const url = new URL( addressOf( root, form ) );
+				next.searchParams.has( 'paged' ) && url.searchParams.set( 'paged', next.searchParams.get( 'paged' ) );
+				next.search = url.search;
+				root.querySelectorAll( '.mizzey-pagination [aria-current]' ).forEach( ( el ) => el.removeAttribute( 'aria-current' ) );
+				link.setAttribute( 'aria-current', 'page' );
+				go( next.href, link );
 				return;
 			}
-
-			// The drawer holds the form while it is open.
-			const opener = root.querySelector( '.mizzey-listing__filters-open' );
-			if ( opener && drawer && drawerBody ) {
-				opener.addEventListener( 'click', () => {
-					if ( ! drawer.open ) {
-						drawerBody.append( form );
-					}
-				}, { capture: true } );
-				drawer.addEventListener( 'close', () => {
-					aside.append( form );
-					if ( show ) {
-						setButton( show, 'done', show.dataset.shown );
-					}
-				} );
+			if ( link.closest( '.mizzey-listing__sort-links' ) ) { setSort( next.searchParams.get( 'orderby' ) || root.dataset.defaultSort ); return; }
+			const param = link.dataset.param;
+			const before = new URL( location.href ).searchParams;
+			for ( const input of form.elements ) {
+				const key = input.name.replace( /\[\]$/, '' );
+				if ( ! key || [ 'orderby', 'mizzey_filters', 'mizzey_price_low', 'mizzey_price_high' ].includes( key ) || ( param && key !== param && ! ( param === 'price' && /^(min|max)_price$/.test( key ) ) ) ) { continue; }
+				if ( input.type === 'checkbox' ) {
+					// Remove only the value this chip removes; retain choices made since the server drew it.
+					const removed = ( before.get( key ) || '' ).split( ',' ).filter( ( v ) => ! ( next.searchParams.get( key ) || '' ).split( ',' ).includes( v ) );
+					if ( ! param || removed.includes( input.value ) ) { input.checked = false; }
+				} else if ( input.type === 'range' ) {
+					input.value = input.classList.contains( 'mizzey-price__min' ) ? input.min : input.max;
+				} else if ( key === 'badge' ) { input.value = ''; }
 			}
-			const inDrawer = () => drawer && drawer.open && drawer.contains( form );
+			if ( ! param ) { root.querySelector( '.mizzey-listing__applied' )?.remove(); } else { link.closest( 'li' )?.remove(); }
+			go( addressOf( root, form ), root.querySelector( desktop() ? '.mizzey-filters summary' : '.mizzey-listing__filters-open' ) );
+		} );
+		// The desktop sort.
+		const sortValue = root.querySelector( '.mizzey-listing__sort-value' );
+		if ( sortValue ) {
+			on( sortValue, 'change', () => {
+				const option = root.querySelector( `.mizzey-listing__sort [role="option"][data-value="${ CSS.escape( sortValue.value ) }"]` );
+				if ( option && option.dataset.url ) {
+					setSort( sortValue.value );
+				}
+			} );
+		}
+		// The phone's sort sheet.
+		root.querySelectorAll( '#mizzey-sort-sheet input[type="radio"]' ).forEach( ( radio ) => {
+			on( radio, 'change', () => {
+				const option = root.querySelector( `.mizzey-listing__sort [role="option"][data-value="${ CSS.escape( radio.value ) }"]` );
+				if ( option && option.dataset.url ) {
+					setSort( radio.value );
+				}
+			} );
+		} );
 
-			// A change: applied at once on a desktop; in the drawer, the server is asked for the count.
-			let waiting = 0;
-			const recount = async () => {
-				const ticket = ++waiting;
+		if ( ! form ) {
+			return () => { lifetime.abort(); clean(); };
+		}
+
+		// The drawer holds the form while it is open.
+		const opener = root.querySelector( '.mizzey-listing__filters-open' );
+		if ( opener && drawer && drawerBody ) {
+			on( opener, 'click', () => {
+				if ( ! drawer.open ) {
+					drawerBody.append( form );
+				}
+			}, { capture: true } );
+			// A press before mizzey/ui has hydrated the opener opens the drawer here, not the no-script page section.
+			on( document, 'click', ( event ) => {
+				if ( ! event.defaultPrevented && ! drawer.open && opener.contains( event.target ) ) {
+					event.preventDefault();
+					drawer.showModal();
+				}
+			} );
+			on( drawer, 'close', () => {
+				aside.append( form );
+				if ( show ) {
+					setButton( show, 'done', show.dataset.shown );
+				}
+			} );
+		}
+		const inDrawer = () => drawer && drawer.open && drawer.contains( form );
+
+		// A change: applied at once on a desktop; in the drawer, the server is asked for the count.
+		const recount = async () => {
+			const ticket = ++waiting;
+			setButton( show, 'waiting', root.dataset.updating );
+			try {
+				const answer = await ask( addressOf( root, form ) );
+				if ( ticket === waiting ) {
+					setButton( show, 'done', answer.label );
+				}
+			} catch ( e ) {
+				if ( ticket === waiting && ! signal.aborted ) {
+					setButton( show, 'done', show.dataset.shown );
+				}
+			}
+		};
+		on( form, 'change', ( event ) => {
+			if ( event.target.matches( '.mizzey-filter__find, .mizzey-price__type' ) ) {
+				return;
+			}
+			if ( inDrawer() ) {
+				++waiting;
+				ask.cancel();
+				clearTimeout( countTimer );
 				setButton( show, 'waiting', root.dataset.updating );
-				try {
-					const answer = await ask( addressOf( root, form ) );
-					if ( ticket === waiting ) {
-						setButton( show, 'done', answer.label );
-					}
-				} catch ( e ) {
-					if ( 'AbortError' !== e.name && ticket === waiting ) {
-						setButton( show, 'done', show.dataset.shown );
-					}
-				}
-			};
-			form.addEventListener( 'change', ( event ) => {
-				if ( event.target.matches( '.mizzey-filter__find, .mizzey-price__type' ) ) {
-					return;
-				}
-				if ( inDrawer() ) {
-					recount();
-				} else if ( desktop() ) {
-					go( root, addressOf( root, form ) );
-				}
-			} );
-			form.addEventListener( 'submit', ( event ) => {
-				event.preventDefault();
-				if ( show && 'true' === show.getAttribute( 'aria-busy' ) ) {
-					return;
-				}
-				if ( drawer && drawer.open ) {
-					drawer.close();
-				}
-				go( root, addressOf( root, form ) );
-			} );
-
-			// Brands: search and show more.
-			form.querySelectorAll( '.mizzey-filter' ).forEach( ( filter ) => {
-				const find = filter.querySelector( '.mizzey-filter__find' );
-				const more = filter.querySelector( '.mizzey-filter__more' );
-				const options = [ ...filter.querySelectorAll( '.mizzey-filter__option' ) ];
-				if ( more ) {
-					more.addEventListener( 'click', () => {
-						const open = filter.classList.toggle( 'is-collapsed' );
-						more.setAttribute( 'aria-expanded', open ? 'false' : 'true' );
-						more.textContent = open ? more.dataset.more : more.dataset.fewer;
-					} );
-				}
-				if ( find ) {
-					find.addEventListener( 'input', () => {
-						const words = find.value.trim().toLowerCase();
-						filter.classList.toggle( 'is-searching', '' !== words );
-						options.forEach( ( option ) => {
-							option.hidden = '' !== words && ! option.dataset.name.includes( words );
-						} );
-					} );
-					find.addEventListener( 'keydown', ( event ) => {
-						if ( 'Enter' === event.key ) {
-							event.preventDefault();
-						}
-					} );
-				}
-			} );
-
-			// The price slider.
-			const priceEl = form.querySelector( '.mizzey-price' );
-			if ( priceEl ) {
-				const p = priceParts( priceEl );
-				const count = priceEl.querySelector( '.mizzey-price__count' );
-				const found = priceEl.querySelector( '.mizzey-price__found' );
-				let timer = 0;
-				const liveCount = () => {
-					if ( ! desktop() || inDrawer() || ! count ) {
-						return;
-					}
-					clearTimeout( timer );
-					count.classList.add( 'is-waiting' );
-					timer = setTimeout( async () => {
-						try {
-							const answer = await ask( addressOf( root, form ) );
-							found.textContent = answer.products;
-							count.classList.remove( 'is-waiting' );
-						} catch ( e ) {}
-					}, 250 );
-				};
-				[ p.min, p.max ].forEach( ( input ) => {
-					input.addEventListener( 'input', () => {
-						paint( p, input );
-						p.bubble.hidden = false;
-						liveCount();
-					} );
-					input.addEventListener( 'pointerdown', () => {
-						input.classList.add( 'is-moving' );
-						paint( p, input );
-						p.bubble.hidden = false;
-					} );
-					const settle = () => {
-						input.classList.remove( 'is-moving' );
-						p.bubble.hidden = true;
-					};
-					input.addEventListener( 'pointerup', settle );
-					input.addEventListener( 'blur', settle );
-					input.addEventListener( 'keydown', ( event ) => {
-						if ( 'PageUp' !== event.key && 'PageDown' !== event.key ) {
-							return;
-						}
-						event.preventDefault();
-						const next = Number( input.value ) + ( 'PageUp' === event.key ? 10 : -10 ) * p.step;
-						input.value = String( Math.max( p.low, Math.min( p.high, next ) ) );
-						input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
-						input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-					} );
-				} );
-				p.range.addEventListener( 'click', () => {
-					const open = p.fields.hidden;
-					p.fields.hidden = ! open;
-					p.range.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
-					if ( open ) {
-						p.typed[ 0 ].focus();
-					}
-				} );
-				p.typed.forEach( ( input ) => {
-					const apply = () => {
-						const target = 'min' === input.dataset.end ? p.min : p.max;
-						const value = Math.max( p.low, Math.min( p.high, Math.round( Number( input.value ) || 0 ) ) );
-						target.value = String( value );
-						paint( p, null );
-					};
-					input.addEventListener( 'change', apply );
-					input.addEventListener( 'keydown', ( event ) => {
-						if ( 'Enter' !== event.key ) {
-							return;
-						}
-						event.preventDefault();
-						p.typed.forEach( ( field ) => {
-							( 'min' === field.dataset.end ? p.min : p.max ).value = String( Math.max( p.low, Math.min( p.high, Math.round( Number( field.value ) || 0 ) ) ) );
-						} );
-						paint( p, null );
-						p.max.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-					} );
-				} );
-				paint( p, null );
+				countTimer = setTimeout( recount, 300 );
+			} else if ( desktop() ) {
+				go( addressOf( root, form ), document.activeElement?.matches( '.mizzey-price__type' ) ? document.activeElement : event.target );
 			}
-		},
+		} );
+		on( form, 'submit', ( event ) => {
+			event.preventDefault();
+			if ( show && 'true' === show.getAttribute( 'aria-busy' ) ) {
+				return;
+			}
+			go( addressOf( root, form ), drawer?.open ? opener : document.activeElement );
+		} );
+
+		// Brands: search and show more.
+		form.querySelectorAll( '.mizzey-filter' ).forEach( ( filter ) => {
+			const find = filter.querySelector( '.mizzey-filter__find' );
+			const more = filter.querySelector( '.mizzey-filter__more' );
+			const options = [ ...filter.querySelectorAll( '.mizzey-filter__option' ) ];
+			if ( more ) {
+				on( more, 'click', () => {
+					const open = filter.classList.toggle( 'is-collapsed' );
+					more.setAttribute( 'aria-expanded', open ? 'false' : 'true' );
+					more.textContent = open ? more.dataset.more : more.dataset.fewer;
+				} );
+			}
+			if ( find ) {
+				on( find, 'input', () => {
+					const words = find.value.trim().toLowerCase();
+					filter.classList.toggle( 'is-searching', '' !== words );
+					options.forEach( ( option ) => {
+						option.hidden = '' !== words && ! option.dataset.name.includes( words );
+					} );
+				} );
+				on( find, 'keydown', ( event ) => {
+					if ( 'Enter' === event.key ) {
+						event.preventDefault();
+					}
+				} );
+			}
+		} );
+
+		// Keep the first gesture while the price module arrives; cached modules mount during capture on later pages.
+		const price = form.querySelector( '.mizzey-price' );
+		if ( price ) {
+			let ready = null;
+			let mounted = false;
+			let moving = null;
+			let changed = false;
+			const pending = [];
+			const edited = new Set();
+			const mountPrice = () => {
+				if ( mounted || signal.aborted ) { return; }
+				const fields = [ ...edited ].map( ( input ) => [ input, input.value ] );
+				priceModule.mount( price, { root, form, on, ask, addressOf, desktop, inDrawer, signal, moving, changed } );
+				mounted = true;
+				fields.forEach( ( [ input, value ] ) => { input.value = value; } );
+				pending.forEach( ( [ input, event ] ) => input.dispatchEvent( event ) );
+				pending.length = 0;
+			};
+			const enhancePrice = () => {
+				if ( priceModule ) { mountPrice(); return; }
+				ready ||= import( 'mizzey-theme/listing-price' ).then( ( module ) => {
+					priceModule = module;
+					mountPrice();
+				}, () => { ready = null; } );
+			};
+			on( price, 'pointerdown', ( event ) => {
+				moving = event.target.matches( '.mizzey-price__input' ) ? event.target : null;
+				changed = false;
+				enhancePrice();
+			}, { capture: true } );
+			on( document, 'pointerup', () => { moving = null; }, { capture: true } );
+			on( document, 'pointercancel', () => { moving = null; }, { capture: true } );
+			on( price, 'input', ( event ) => {
+				changed = true;
+				if ( ! mounted && event.target.matches( '.mizzey-price__type' ) ) { edited.add( event.target ); }
+			} );
+			[ 'pointerover', 'focusin', 'touchstart' ].forEach( ( name ) => on( price, name, enhancePrice, { capture: true } ) );
+			// Opening the fields and focusing them cannot wait for a network request.
+			on( price.querySelector( '.mizzey-price__range' ), 'click', ( event ) => {
+				const fields = price.querySelector( '.mizzey-price__fields' );
+				fields.hidden = ! fields.hidden;
+				event.currentTarget.setAttribute( 'aria-expanded', fields.hidden ? 'false' : 'true' );
+				fields.hidden || fields.querySelector( 'input' ).focus();
+			} );
+			on( price, 'change', ( event ) => {
+				if ( ! mounted && event.target.matches( '.mizzey-price__type' ) ) {
+					edited.add( event.target );
+					pending.push( [ event.target, new Event( 'change', { bubbles: true } ) ] );
+				}
+			}, { capture: true } );
+			on( price, 'keydown', ( event ) => {
+				if ( ! mounted && ( event.target.matches( '.mizzey-price__type' ) && event.key === 'Enter' || event.target.matches( '.mizzey-price__input' ) && [ 'PageUp', 'PageDown' ].includes( event.key ) ) ) {
+					event.preventDefault();
+					pending.push( [ event.target, new KeyboardEvent( 'keydown', { key: event.key, bubbles: true, cancelable: true } ) ] );
+				}
+			}, { capture: true } );
+		}
+
+		return () => { lifetime.abort(); clean(); };
 	},
-} );
+} ) );
