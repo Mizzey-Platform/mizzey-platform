@@ -256,6 +256,7 @@ require_once __DIR__ . '/src/Emails/Transport.php';
 require_once __DIR__ . '/src/Emails/Layout.php';
 require_once __DIR__ . '/src/Emails/CodeMail.php';
 require_once __DIR__ . '/src/Account/AddressBook.php';
+require_once __DIR__ . '/src/Account/AddressForm.php';
 require_once __DIR__ . '/src/Account/AccountPages.php';
 require_once __DIR__ . '/src/Account/CustomerRecords.php';
 require_once __DIR__ . '/src/Invoices/InvoiceSettings.php';
@@ -566,6 +567,7 @@ MizzeySite\Emails\CodeMail::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Account\AddressBook::register();
+MizzeySite\Account\AddressForm::register();
 MizzeySite\Account\AccountPages::register();
 MizzeySite\Accounts\TrackOrder::register();
 MizzeySite\Account\CustomerRecords::register();

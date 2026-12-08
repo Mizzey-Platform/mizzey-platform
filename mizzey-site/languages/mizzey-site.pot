@@ -5612,6 +5612,7 @@ msgid "Done:"
 msgstr ""
 
 #: mizzey-site/src/Accounts/CodeStep.php
+#: mizzey-site/src/Account/AddressBook.php
 msgid "Please enter a mobile number such as 01012345678."
 msgstr ""
 
@@ -5631,4 +5632,248 @@ msgstr ""
 #: mizzey-site/src/Seo/MetaDescription.php
 #, php-format
 msgid "Shop %1$s at %2$s."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "A nearby place that helps the courier find you."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Add an address, and it’s offered at checkout next time."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Address deleted."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Address saved. It’s ready to use at checkout."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a city"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a city first."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a district"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a governorate"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a governorate first."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a type of place"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Default"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Default address changed."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Delete"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Delete address"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Delete this address?"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Edit address"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "First name"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "For the courier, on the day of delivery."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Keep address"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Landmark"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Last name"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Orders you’ve already placed keep the address they were sent to."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Save address"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "The default address is selected first at checkout."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Update city and district choices"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Use as my default address"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "We couldn’t save your change. Please try again."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "You have no saved addresses"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "You won’t have a default address until you choose one."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Your session has expired. Refresh the page and try again."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Please fill in this field."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Apartment"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Apartment or office number"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Building or villa number"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Choose a governorate."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "City or area"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "District or neighbourhood"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Enter your phone number."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Floor"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Governorate"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Office"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Please try again in a moment."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Saved"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Street or compound"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "This address is not in your address book."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Type of place"
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Villa or house"
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Please choose a governorate."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Your address book holds up to %d addresses."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressForm.php
+msgid "Too many changes in a short time. Please wait a few minutes and try again."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Address saved."
+msgstr ""
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "It’s ready to use at checkout."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter your first name."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter your last name."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Choose a city."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Choose a district."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Choose a type of place."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the street, building number and floor."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the building or villa number."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the floor."
+msgstr ""
+
+#: mizzey-site/src/Account/AddressBook.php
+msgid "Enter the apartment or office number."
 msgstr ""

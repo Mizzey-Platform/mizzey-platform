@@ -12,6 +12,7 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Account\AccountPages;
 use MizzeySite\Account\AddressBook;
+use MizzeySite\Security\WindowCounter;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Wishlist\Wishlist;
 
@@ -26,6 +27,7 @@ function t63_customer( Scenario $s, string $login ): int {
 		return 0;
 	}
 	$s->track_user( (int) $id );
+	$s->on_finish( static fn () => WindowCounter::forget( 'address_user_' . $id ) );
 	return (int) $id;
 }
 
@@ -44,13 +46,28 @@ run(
 		};
 		$previous = get_current_user_id();
 		$s->on_finish( static function () use ( $previous ) { wp_set_current_user( $previous ); } );
+		// The governorates come from the courier's zone cache, the external boundary: the same offline fixture as t153,
+		// read again by WooCommerce, so the scenario never depends on a cached courier answer. Restored on finish.
+		$old_zoning = get_transient( 'bosta_zoning' );
+		set_transient( 'bosta_zoning', require __DIR__ . '/fixtures/t153-zoning.php', HOUR_IN_SECONDS );
+		WC()->countries->load_country_states();
+		$s->on_finish(
+			static function () use ( $old_zoning ): void {
+				if ( false === $old_zoning ) {
+					delete_transient( 'bosta_zoning' );
+				} else {
+					set_transient( 'bosta_zoning', $old_zoning, HOUR_IN_SECONDS );
+				}
+				WC()->countries->load_country_states();
+			}
+		);
 		$tag   = 't63' . wp_rand( 1000, 9999 );
 		$laila = t63_customer( $s, "{$tag}-laila" );
 		$other = t63_customer( $s, "{$tag}-other" );
 		update_user_meta( $laila, 'billing_phone', '01011112222' );
 
 		// ACCT-04: add, check, default.
-		$first   = AddressBook::add( $laila, t63_address() );
+		$first   = AddressBook::add( $laila, t63_address( array( 'use_default' => '1' ) ) );
 		$second  = AddressBook::add( $laila, t63_address( array( 'city' => 'Giza', 'state' => 'EG-12', 'address_1' => '3 Pyramids Road' ) ) );
 		$missing = AddressBook::add( $laila, t63_address( array( 'district' => '' ) ) );
 		$phone   = AddressBook::add( $laila, t63_address( array( 'phone' => '12345' ) ) );
@@ -77,11 +94,11 @@ run(
 			AddressBook::delete( $laila, $long );
 		}
 
-		$third = AddressBook::add( $laila, t63_address( array( 'city' => 'Tanta', 'state' => 'EG-03', 'address_1' => '8 Station Road' ) ) );
+		$third = AddressBook::add( $laila, t63_address( array( 'city' => 'Alexandria', 'state' => 'EG-02', 'address_1' => '8 Station Road' ) ) );
 		AddressBook::delete( $laila, (string) $second );
 		$after_delete = AddressBook::all( $laila );
 		$customer     = new \WC_Customer( $laila );
-		$check( 1 === count( $after_delete ) && (string) $third === $after_delete[0]['id'] && true === $after_delete[0]['default'] && 'Tanta' === $customer->get_billing_city(), 'ACCT-04 deleting the default makes the address left the default, and the checkout copy follows' );
+		$check( 1 === count( $after_delete ) && (string) $third === $after_delete[0]['id'] && false === $after_delete[0]['default'] && 'Giza' === $customer->get_billing_city(), 'ACCT-04 FR-010 deleting the default leaves no default and the checkout copy unchanged' );
 		$second = $third;
 		for ( $i = 0; $i < AddressBook::CAPACITY; $i++ ) {
 			AddressBook::add( $other, t63_address() );
