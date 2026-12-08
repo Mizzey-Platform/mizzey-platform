@@ -837,11 +837,120 @@ button.mizzey-header__account {
 		}
 	}
 
-	/* The account menu is the "More" list with the customer's first name on top (specs/069 FR-013). */
-	.mizzey-header__account-title {
-		padding: var(--mizzey-space-2) var(--mizzey-space-3);
+	/* The account menu (specs/069 FR-013, the owner's look of 8 December): the "More" list's panel, a head that links
+	   to the Overview, the sections with their icons and hints, then Sign out, a hairline between the three groups.
+	   Rows on the 4 px grid, items 44 high; the Mist fill on hover and for the current row, whose words go to 700. */
+	.mizzey-header__account-list > .mizzey-header__account-split {
+		margin-block-start: var(--mizzey-space-1);
+		padding-block-start: var(--mizzey-space-1);
+		border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
+	}
+
+	.mizzey-header__account-head,
+	.mizzey-header__account-item {
+		display: flex;
+		align-items: center;
+		gap: var(--mizzey-space-3);
+		box-sizing: border-box;
+		inline-size: 100%;
+		padding-inline: var(--mizzey-space-3);
+		border-radius: var(--mizzey-radius-sm);
+		color: var(--mizzey-color-role-text);
+		text-decoration: none;
+	}
+
+	/* 64 high in both languages: the Arabic lines are taller than the Latin ones, so the row is fixed, not grown. */
+	.mizzey-header__account-head {
+		block-size: calc(var(--mizzey-space-8) + var(--mizzey-space-2));
+	}
+
+	.mizzey-header__account-item {
+		block-size: var(--mizzey-control-target-min);
 		font: var(--mizzey-type-body-strong);
-		unicode-bidi: plaintext;
+	}
+
+	.mizzey-header__account-item > .mizzey-icon {
+		flex: none;
+	}
+
+	.mizzey-header__account-head[aria-current="page"],
+	.mizzey-header__account-item[aria-current="page"] {
+		background-color: var(--mizzey-color-indigo-50);
+	}
+
+	.mizzey-header__account-item[aria-current="page"] {
+		font-weight: var(--mizzey-font-weight-bold);
+	}
+
+	@media (hover: hover) {
+		.mizzey-header__account-head:hover,
+		.mizzey-header__account-item:hover {
+			background-color: var(--mizzey-color-indigo-50);
+		}
+	}
+
+	/* The member card at 48 by 30 (its 340 by 214 scaled), its gradient and its orange dot; no words on it. */
+	.mizzey-header__account-card {
+		position: relative;
+		flex: none;
+		inline-size: calc(var(--mizzey-space-6) + var(--mizzey-space-4));
+		block-size: calc(var(--mizzey-space-6) - var(--mizzey-border-control));
+		border-radius: calc(var(--mizzey-radius-xs) / 2);
+		background: var(--mizzey-gradient-deep);
+	}
+
+	.mizzey-header__account-dot {
+		position: absolute;
+		inset-block-start: var(--mizzey-space-1);
+		inset-inline-end: var(--mizzey-space-1);
+		inline-size: var(--mizzey-space-2);
+		block-size: calc(var(--mizzey-space-2) * 0.875);
+		border-radius: 50% 50% 46% 46%;
+		background: var(--mizzey-color-brand-persimmon);
+	}
+
+	/* The name and the email keep their own direction (bdi, dir="auto") and sit on the page's start side: the column
+	   is a grid whose rows align to its start, so a Latin line in the Arabic menu starts at the right like the rest. */
+	.mizzey-header__account-who {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: start;
+		min-inline-size: 0;
+		flex: 1;
+	}
+
+	.mizzey-header__account-title {
+		max-inline-size: 100%;
+		overflow: hidden;
+		font: var(--mizzey-type-body);
+		font-weight: var(--mizzey-font-weight-bold);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.mizzey-header__account-email {
+		max-inline-size: 100%;
+		overflow: hidden;
+		color: var(--mizzey-color-role-text-muted);
+		font: var(--mizzey-type-caption);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.mizzey-header__account-hint {
+		margin-inline-start: auto;
+		color: var(--mizzey-color-role-text-muted);
+		font: var(--mizzey-type-caption);
+		white-space: nowrap;
+	}
+
+	.mizzey-header__account-out {
+		color: var(--mizzey-color-role-text-muted);
+	}
+
+	/* Sign out's arrow points out of the reading direction. */
+	[dir="rtl"] .mizzey-header__account-out > .mizzey-icon {
+		transform: scaleX(-1);
 	}
 
 	/* Under its own button from the first press, their inline end edges aligned, in both directions: the list is

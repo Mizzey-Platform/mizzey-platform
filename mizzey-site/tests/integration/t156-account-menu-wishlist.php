@@ -11,6 +11,7 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\I18n\LanguageSetup;
 use MizzeySite\Wishlist\Wishlist;
+use MizzeySite\Orders\CustomerStatus;
 use function MizzeySite\Theme\AccountHub\sections;
 
 require_once __DIR__ . '/_bootstrap.php';
@@ -55,24 +56,54 @@ function t156_get(string $url, int $user = 0, string $guestList = '', bool $guar
     ];
 }
 
-/** The header's account menu as printed: its title, then each item's words, address and current mark. */
+/**
+ * The header's account menu as printed: its head (the link to the Overview with the small card, the name and the
+ * email), each section item's words, icon, hint, address and current mark, the dividers, then Sign out.
+ */
 function t156_menu(string $page): ?array
 {
     if (1 !== preg_match('#<ul\b[^>]*\bid="mizzey-header-account-menu"[^>]*>(.*?)</ul>#s', $page, $list)) {
         return null;
     }
-    preg_match('#mizzey-header__account-title[^>]*>(.*?)</#s', $list[1], $title);
-    preg_match_all('#<a\b([^>]*)>(.*?)</a>#s', $list[1], $links, PREG_SET_ORDER);
-    $items = [];
-    foreach ($links as $link) {
-        preg_match('#href="([^"]*)"#', $link[1], $href);
-        $items[] = [
-            'words'   => trim(html_entity_decode(wp_strip_all_tags($link[2]), ENT_QUOTES)),
+    $text = static fn (string $html): string => trim(html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES));
+    $head = null;
+    if (1 === preg_match('#<a\b([^>]*\bmizzey-header__account-head\b[^>]*)>(.*?)</a>#s', $list[1], $h)) {
+        preg_match('#href="([^"]*)"#', $h[1], $href);
+        preg_match('#mizzey-header__account-title\b[^>]*>(.*?)</span>\s*<span\b[^>]*mizzey-header__account-email#s', $h[2], $name);
+        preg_match('#<span\b([^>]*)\bmizzey-header__account-email\b([^>]*)>(.*?)</span>#s', $h[2], $email);
+        $head = [
             'href'    => html_entity_decode((string) ($href[1] ?? ''), ENT_QUOTES),
-            'current' => str_contains($link[1], 'aria-current="page"'),
+            'current' => str_contains($h[1], 'aria-current="page"'),
+            'card'    => 1 === preg_match('#<span\b[^>]*\bmizzey-header__account-card\b[^>]*aria-hidden="true"[^>]*>\s*<span\b[^>]*mizzey-header__account-dot#s', $h[2]),
+            'name'    => $text((string) ($name[1] ?? '')),
+            'isolated' => 1 === preg_match('#mizzey-header__account-title\b[^>]*>\s*<bdi>#', $h[2]),
+            'email'   => $text((string) ($email[3] ?? '')),
+            'auto'    => str_contains(($email[1] ?? '') . ($email[2] ?? ''), 'dir="auto"'),
         ];
     }
-    return ['title' => trim(html_entity_decode(wp_strip_all_tags((string) ($title[1] ?? '')), ENT_QUOTES)), 'items' => $items, 'button' => 1 === preg_match('#<button\b(?=[^>]*\bmizzey-header__account\b)(?=[^>]*\bpopovertarget="mizzey-header-account-menu")(?=[^>]*\baria-expanded="false")[^>]*>#', $page)];
+    preg_match_all('#<li\b([^>]*)>\s*<a\b([^>]*\bmizzey-header__account-item\b[^>]*)>(.*?)</a>#s', $list[1], $links, PREG_SET_ORDER);
+    $items = [];
+    foreach ($links as $link) {
+        preg_match('#href="([^"]*)"#', $link[2], $href);
+        preg_match('#mizzey-header__account-label\b[^>]*>(.*?)</span>#s', $link[3], $label);
+        preg_match('#mizzey-header__account-hint\b[^>]*>\s*<span\b[^>]*aria-hidden="true"[^>]*>(.*?)</span>#s', $link[3], $hint);
+        preg_match('#mizzey-icon--([a-z-]+)#', $link[3], $icon);
+        $items[] = [
+            'words'   => $text((string) ($label[1] ?? '')),
+            'hint'    => $text((string) ($hint[1] ?? '')),
+            'icon'    => (string) ($icon[1] ?? ''),
+            'href'    => html_entity_decode((string) ($href[1] ?? ''), ENT_QUOTES),
+            'current' => str_contains($link[2], 'aria-current="page"'),
+            'divided' => str_contains($link[1], 'mizzey-header__account-split'),
+            'out'     => str_contains($link[2], 'mizzey-header__account-out'),
+        ];
+    }
+    return [
+        'head'   => $head,
+        'title'  => (string) ($head['name'] ?? ''),
+        'items'  => $items,
+        'button' => 1 === preg_match('#<button\b(?=[^>]*\bmizzey-header__account\b)(?=[^>]*\bpopovertarget="mizzey-header-account-menu")(?=[^>]*\baria-expanded="false")[^>]*>#', $page),
+    ];
 }
 
 run(
@@ -93,7 +124,7 @@ run(
         $check('wishlist' === (WC()->query->get_query_vars()['wishlist'] ?? ''), 'FR-014 wishlist is a WooCommerce account endpoint');
 
         $products = [];
-        foreach (['owner', 'other', 'guest'] as $name) {
+        foreach (['owner', 'owner2', 'other', 'guest'] as $name) {
             $products[$name] = $s->simple_product('t156 ' . $name . ' item ' . wp_generate_password(6, false), '120.00', null);
         }
         $customers = [];
@@ -107,7 +138,21 @@ run(
             $s->track_user($id);
             $customers[$name] = $id;
         }
-        update_user_meta($customers['owner'], Wishlist::META, [$products['owner']->get_id()]);
+        // Nour: two saved items, one order on its way and one delivered; Salma: one saved item, one delivered order;
+        // the nameless customer: nothing saved, no order.
+        update_user_meta($customers['owner'], Wishlist::META, [$products['owner']->get_id(), $products['owner2']->get_id()]);
+        foreach ([['owner', 'processing'], ['owner', 'completed'], ['other', 'completed']] as [$who, $status]) {
+            $order = $s->order_for($products['other'], 1);
+            $order->set_customer_id($customers[$who]);
+            $order->save();
+            // The transition guard lets an order move one step of the route at a time, so a delivered one walks it.
+            $steps = 'completed' === $status ? array_slice(CustomerStatus::ROUTE, 1) : [];
+            foreach ($steps as $step) {
+                $order->set_status($step);
+                $order->save();
+            }
+            $check($status === wc_get_order($order->get_id())->get_status(), "the {$status} order of {$who} is stored as {$status}");
+        }
         update_user_meta($customers['other'], Wishlist::META, [$products['other']->get_id()]);
         // The guest's temporary list as GuestCookie signs it (a list, an expiry, their signature).
         $sign      = new \ReflectionMethod(Wishlist::guest(), 'sign');
@@ -128,6 +173,45 @@ run(
             }
         }
 
+        // The hints cost at most two queries a page, counted once per request; the signed-in swap (specs/068) prints
+        // the same menu as the header.
+        foreach (['header' => 'MizzeySite\Theme\Header\account_menu', 'footer' => 'MizzeySite\Theme\Footer\language', 'canvas' => 'MizzeySite\Theme\Canvas\form'] as $part => $function) {
+            if (! function_exists($function)) {
+                require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
+            }
+        }
+        global $wpdb;
+        // A page has already built its links (the account page's address, the plural rules, the sign-out address)
+        // before the menu runs; building one menu for another customer first leaves only what the hints add.
+        wp_set_current_user($customers['nameless']);
+        \MizzeySite\Theme\Header\account_menu([]);
+        wp_set_current_user($customers['owner']);
+        // The header's data() reads the customer's names first, so their meta is in memory before the menu is built.
+        $s->note('signed in as ' . wp_get_current_user()->first_name);
+        $asked  = [];
+        $listen = static function (string $sql) use (&$asked): string {
+            $asked[] = (string) preg_replace('/\s+/', ' ', $sql);
+            return $sql;
+        };
+        add_filter('query', $listen);
+        $before = $wpdb->num_queries;
+        $menuOnce = \MizzeySite\Theme\Header\account_menu(['wishlist' => ['count' => 2]]);
+        $first = $wpdb->num_queries - $before;
+        $before = $wpdb->num_queries;
+        $menuTwice = \MizzeySite\Theme\Header\account_menu(['wishlist' => ['count' => 2]]);
+        $again = $wpdb->num_queries - $before;
+        remove_filter('query', $listen);
+        if ($first > 2 || 0 !== $again) {
+            foreach ($asked as $sql) {
+                $s->note('      query: ' . substr($sql, 0, 240));
+            }
+        }
+        $check($first <= 2 && 0 === $again && $menuOnce === $menuTwice, "the menu's hints cost at most two queries, once a request ({$first}, then {$again})");
+        $swap = (string) (\MizzeySite\Theme\Header\signed_in([])['account'] ?? '');
+        $swapped = t156_menu($swap);
+        $check(null !== $swapped && 'Nour' === $swapped['title'] && 5 === count($swapped['items']) && str_contains($swap, 'mizzey-header__account-head'), 'FR-013 the signed-in swap prints the same menu (head, four sections, Sign out)');
+        wp_set_current_user(0);
+
         $plan = ['languages' => [],'signIn' => ['name' => LOGGED_IN_COOKIE], 'item' => $products['owner']->get_name()];
         foreach (['en' => 'en_US', 'ar' => 'ar'] as $lang => $locale) {
             switch_to_locale($locale);
@@ -140,6 +224,8 @@ run(
             $words   = array_values(sections());
             $mine    = __('My account', 'mizzey-site');
             $signOut = __('Sign out', 'mizzey-site');
+            /* translators: %d: number of the customer's orders not yet delivered. */
+            $moving  = sprintf(_n('%d on the way', '%d on the way', 1, 'mizzey-site'), 1);
             $account = (string) apply_filters('wpml_permalink', wc_get_page_permalink('myaccount'), $lang);
             // WPML converts an address to a language only when told which: the language filter above is not its own.
             $home    = (string) apply_filters('wpml_permalink', home_url('/'), $lang);
@@ -149,19 +235,33 @@ run(
             restore_previous_locale();
             $orders = trailingslashit($account) . ('ar' === $lang ? 'orders-ar' : 'orders') . '/';
 
-            // FR-013: the menu's title, items, words, order and current mark, on Overview, Orders and Wishlist.
-            foreach (['Overview' => [$account, 0], 'Orders' => [$orders, 1], 'Wishlist' => [$place, 3]] as $where => [$url, $at]) {
+            // FR-013: the head (the small card, the first name, the email, the link to the Overview), no Overview item,
+            // the four sections with their icons and hints, then Sign out after its divider; the current mark, on
+            // Overview, Orders and Wishlist.
+            $email = (string) get_userdata($customers['owner'])->user_email;
+            $sectionWords = array_slice($words, 1);
+            foreach (['Overview' => [$account, -1], 'Orders' => [$orders, 0], 'Wishlist' => [$place, 2]] as $where => [$url, $at]) {
                 $page = t156_get($url, $customers['owner']);
                 $menu = t156_menu($page['body']);
                 $check(200 === $page['code'] && null !== $menu && $menu['button'], "{$lang} FR-013 signed in on {$where}: the account control is a closed button that opens the menu ({$page['code']})");
+                $head = (array) ($menu['head'] ?? []);
+                $check(($head['card'] ?? false) && 'Nour' === ($head['name'] ?? '') && ($head['isolated'] ?? false) && $email === ($head['email'] ?? '') && ($head['auto'] ?? false), "{$lang} FR-013 on {$where} the head holds the small card, the first name (isolated) and the email (dir auto) (" . ($head['name'] ?? '') . ' | ' . ($head['email'] ?? '') . ')');
+                $check(trailingslashit($account) === trailingslashit((string) ($head['href'] ?? '')) && ('Overview' === $where) === ($head['current'] ?? null), "{$lang} FR-013 on {$where} the head links to the Overview, current only there (" . ($head['href'] ?? '') . ')');
                 $got = array_column((array) ($menu['items'] ?? []), 'words');
-                $check($got === array_merge($words, [$signOut]), "{$lang} FR-013 on {$where} the items are the pills' words in order, then Sign out (" . implode(', ', $got) . ')');
+                $check($got === array_merge($sectionWords, [$signOut]) && ! in_array($words[0], $got, true), "{$lang} FR-013 on {$where} no Overview item; the four sections in the pills' words and order, then Sign out (" . implode(', ', $got) . ')');
+                $check(['bag', 'pin', 'heart', 'user', 'sign-out'] === array_column((array) ($menu['items'] ?? []), 'icon'), "{$lang} FR-013 on {$where} each item has its icon (" . implode(', ', array_column((array) ($menu['items'] ?? []), 'icon')) . ')');
                 $marked = array_keys(array_filter(array_column((array) ($menu['items'] ?? []), 'current')));
-                $check([$at] === $marked, "{$lang} FR-013 on {$where} only {$where} carries aria-current (" . implode(',', $marked) . ')');
-                $check('Nour' === ($menu['title'] ?? ''), "{$lang} FR-013 the menu opens with the first name (" . ($menu['title'] ?? '') . ')');
+                $check(($at < 0 ? [] : [$at]) === $marked, "{$lang} FR-013 on {$where} only {$where} carries aria-current (" . implode(',', $marked) . ')');
+                $divided = array_keys(array_filter(array_column((array) ($menu['items'] ?? []), 'divided')));
+                $check([0, 4] === $divided && true === (end($menu['items'])['out'] ?? false), "{$lang} FR-013 on {$where} a divider after the head and one before Sign out, last (" . implode(',', $divided) . ')');
+                $hints = array_column((array) ($menu['items'] ?? []), 'hint');
+                $check([$moving, '', '2', '', ''] === $hints, "{$lang} FR-013 on {$where} the hints: \"{$moving}\" for the order on its way (the delivered one not counted), 2 for the two saved items, none elsewhere (" . implode(' | ', $hints) . ')');
             }
             $nameless = t156_menu(t156_get($account, $customers['nameless'])['body']);
-            $check($mine === ($nameless['title'] ?? '') && ! str_contains((string) ($nameless['title'] ?? ''), 't156-'), "{$lang} FR-013 with no first name the title is \"{$mine}\", never the display name");
+            $check($mine === ($nameless['title'] ?? '') && ! str_contains((string) ($nameless['title'] ?? ''), 't156-'), "{$lang} FR-013 with no first name the head says \"{$mine}\", never the display name");
+            $check(['', '', '', '', ''] === array_column((array) ($nameless['items'] ?? []), 'hint'), "{$lang} FR-013 nothing saved and no order: no hint at all");
+            $theirs = t156_menu(t156_get($account, $customers['other'])['body']);
+            $check(['', '', '1', '', ''] === array_column((array) ($theirs['items'] ?? []), 'hint'), "{$lang} FR-013 another customer's hints are their own: no order on its way (theirs is delivered), 1 saved item (" . implode(' | ', array_column((array) ($theirs['items'] ?? []), 'hint')) . ')');
 
             // Sign out: through WooCommerce's address with its nonce; without the nonce nothing happens.
             $menu   = t156_menu(t156_get($account, $customers['nameless'])['body']);
@@ -203,7 +303,7 @@ run(
             $back = (string) (wp_parse_args((string) wp_parse_url(html_entity_decode((string) ($signIn[1] ?? ''), ENT_QUOTES), PHP_URL_QUERY))['redirect_to'] ?? '');
             $check(200 === $card['code'] && in_array($back, [$place, $store], true) && ! str_contains($card['body'], esc_html($products['guest']->get_name())), "{$lang} FR-014 the account's Wishlist signed out shows the sign-in card, which returns to the list ({$back})");
 
-            $plan['languages'][$lang] = ['home' => $home, 'account' => $account, 'orders' => $orders, 'place' => $place, 'store' => $store, 'words' => array_merge($words, [$signOut]), 'title' => 'Nour'];
+            $plan['languages'][$lang] = ['home' => $home, 'account' => $account, 'orders' => $orders, 'place' => $place, 'store' => $store, 'words' => array_merge(array_slice($words, 1), [$signOut]), 'title' => 'Nour', 'email' => (string) get_userdata($customers['owner'])->user_email, 'moving' => $moving, 'mine' => $mine];
         }
 
         // Sign out with the nonce, last: the session is ended and the account page asks to sign in again.
@@ -214,6 +314,7 @@ run(
         foreach (['chromium', 'webkit'] as $engine) {
             // A session of its own per engine: the run ends by signing out, which ends the session it used.
             $plan['signIn']['value'] = wp_generate_auth_cookie($customers['owner'], time() + HOUR_IN_SECONDS, 'logged_in');
+            $plan['nameless'] = wp_generate_auth_cookie($customers['nameless'], time() + HOUR_IN_SECONDS, 'logged_in');
             // MIZZEY_SHOTS names a folder for the open menu's pictures at 1440, for the owner's look before merge (Chromium).
             $shots  = 'chromium' === $engine ? (string) getenv('MIZZEY_SHOTS') : '';
             $result = t156_browser($plan + ['engine' => $engine, 'shots' => $shots]);

@@ -51,9 +51,9 @@ function playwright() {
 }
 
 /** A signed-in page with touch at the width; returns the page and a counter of full loads. */
-async function open( browser, width, url ) {
+async function open( browser, width, url, cookie = plan.signIn.value ) {
 	const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: true, isMobile: engine === 'chromium' && width < 1024 } );
-	await context.addCookies( [ { name: plan.signIn.name, value: plan.signIn.value, domain: new URL( url ).hostname, path: '/' } ] );
+	await context.addCookies( [ { name: plan.signIn.name, value: cookie, domain: new URL( url ).hostname, path: '/' } ] );
 	const page = await context.newPage();
 	const loads = { count: 0 };
 	page.on( 'domcontentloaded', () => loads.count++ );
@@ -86,16 +86,18 @@ const state = ( page ) => page.evaluate( () => {
 		open: !! list && list.matches( ':popover-open' ),
 		expanded: button && button.getAttribute( 'aria-expanded' ),
 		named: button ? ( button.getAttribute( 'aria-label' ) || button.textContent ).trim() : '',
-		title: list ? ( list.querySelector( '.mizzey-header__account-title' ) || {} ).textContent : '',
-		items: list ? [ ...list.querySelectorAll( 'a' ) ].map( ( a ) => a.textContent.trim() ) : [],
-		current: list ? [ ...list.querySelectorAll( 'a' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'page' ) : -1,
+		title: list ? ( list.querySelector( '.mizzey-header__account-title' ) || {} ).textContent || '' : '',
+		items: list ? [ ...list.querySelectorAll( '.mizzey-header__account-label' ) ].map( ( a ) => a.textContent.trim() ) : [],
+		current: list ? [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'page' ) : -1,
+		headCurrent: !! list && 'page' === list.querySelector( '.mizzey-header__account-head' )?.getAttribute( 'aria-current' ),
+		hints: list ? [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].map( ( a ) => ( a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' ) || {} ).textContent || '' ) : [],
 		focusOnButton: focused === button,
 		ring: style ? style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 : false,
 		fill: style ? style.backgroundColor : '',
 		box: list && list.matches( ':popover-open' ) ? ( () => {
 			const box = list.getBoundingClientRect();
-			const row = list.querySelector( 'a' ).getBoundingClientRect();
-			const cs = getComputedStyle( list.querySelector( 'a' ) );
+			const row = list.querySelector( '.mizzey-header__account-item' ).getBoundingClientRect();
+			const cs = getComputedStyle( list.querySelector( '.mizzey-header__account-item' ) );
 			return { width: Math.round( box.width ), item: Math.round( row.height ), pad: cs.paddingInlineStart, font: cs.font, color: cs.color };
 		} )() : null,
 	};
@@ -123,6 +125,66 @@ const placement = ( page ) => page.evaluate( () => {
 	const hidden = ! tip || '0' === getComputedStyle( tip ).opacity;
 	const round = ( box ) => [ box.left, box.top, box.right, box.bottom ].map( Math.round ).join( ',' );
 	return { ok: end <= 1 && under && inside, hidden, text: `menu ${ round( m ) } button ${ round( b ) } row ${ round( r ) } end gap ${ Math.round( end ) } tooltip opacity ${ tip ? getComputedStyle( tip ).opacity : 'none' }` };
+} );
+
+/**
+ * The open menu's look, measured: the panel, the head (the small card and its dot, the name and the email, which side
+ * they sit on), each item (height, icon size and side, hint side and colour), the dividers, Sign out's colour, the
+ * current item's fill and weight. Every figure in CSS pixels.
+ */
+const look = ( page ) => page.evaluate( () => {
+	const list = document.getElementById( 'mizzey-header-account-menu' );
+	if ( ! list || ! list.matches( ':popover-open' ) ) {
+		return null;
+	}
+	const rtl = 'rtl' === getComputedStyle( list ).direction;
+	const box = ( el ) => el ? el.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
+	const r = ( n ) => Math.round( n * 10 ) / 10;
+	const panel = getComputedStyle( list );
+	const head = list.querySelector( '.mizzey-header__account-head' );
+	const card = list.querySelector( '.mizzey-header__account-card' );
+	const dot = list.querySelector( '.mizzey-header__account-dot' );
+	const who = list.querySelector( '.mizzey-header__account-who' );
+	const name = list.querySelector( '.mizzey-header__account-title' );
+	const email = list.querySelector( '.mizzey-header__account-email' );
+	// The name's own text box (its bdi), so a short Latin name shows the side it really sits on.
+	const nameText = box( name.querySelector( 'bdi' ) || name );
+	const startGap = ( inner, outer ) => r( rtl ? outer.right - inner.right : inner.left - outer.left );
+	const items = [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].map( ( a ) => {
+		const icon = a.querySelector( '.mizzey-icon' );
+		const label = a.querySelector( '.mizzey-header__account-label' );
+		const hint = a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' );
+		const ab = box( a );
+		const ib = box( icon );
+		const lb = box( label );
+		const hb = hint ? box( hint ) : null;
+		return {
+			height: r( ab.height ),
+			icon: [ r( ib.width ), r( ib.height ) ],
+			iconStart: rtl ? ib.left > lb.right : ib.right < lb.left,
+			gap: r( rtl ? ib.left - lb.right : lb.left - ib.right ),
+			pad: getComputedStyle( a ).paddingInlineStart,
+			hintEnd: hb ? r( rtl ? hb.left - ab.left : ab.right - hb.right ) : null,
+			hintColor: hint ? getComputedStyle( hint ).color : '',
+			color: getComputedStyle( a ).color,
+			weight: getComputedStyle( label ).fontWeight,
+			fill: getComputedStyle( a ).backgroundColor,
+		};
+	} );
+	const lis = [ ...list.children ];
+	const split = lis.filter( ( li ) => li.classList.contains( 'mizzey-header__account-split' ) ).map( ( li ) => [ getComputedStyle( li ).borderBlockStartWidth, getComputedStyle( li ).borderBlockStartColor ] );
+	return {
+		rtl,
+		panel: { width: r( box( list ).width ), radius: panel.borderRadius, padding: panel.paddingInlineStart + ' ' + panel.paddingBlockStart },
+		head: { height: r( box( head ).height ), fill: getComputedStyle( head ).backgroundColor, current: 'page' === head.getAttribute( 'aria-current' ), href: head.href },
+		card: { width: r( box( card ).width ), height: r( box( card ).height ), radius: getComputedStyle( card ).borderRadius, gradient: getComputedStyle( card ).backgroundImage.startsWith( 'linear-gradient' ), dot: getComputedStyle( dot ).backgroundColor, dotSize: [ r( box( dot ).width ), r( box( dot ).height ) ], cardStart: rtl ? box( card ).right > box( who ).right : box( card ).left < box( who ).left, gap: r( rtl ? box( card ).left - box( who ).right : box( who ).left - box( card ).right ) },
+		name: { text: name.textContent.trim(), weight: getComputedStyle( name ).fontWeight, size: getComputedStyle( name ).fontSize, start: startGap( nameText, box( who ) ) },
+		email: { text: email.textContent.trim(), dir: email.getAttribute( 'dir' ), color: getComputedStyle( email ).color, size: getComputedStyle( email ).fontSize, ellipsis: 'ellipsis' === getComputedStyle( email ).textOverflow && 'nowrap' === getComputedStyle( email ).whiteSpace, start: startGap( box( email ), box( who ) ) },
+		items,
+		split,
+		out: items.length ? items[ items.length - 1 ].color : '',
+		hover: matchMedia( '(hover: hover)' ).matches,
+	};
 } );
 
 /** The More list's look, opened by hand, for the measurement row. */
@@ -157,14 +219,34 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await sleep( 400 );
 			s = await state( page );
 			check( s.open && s.expanded === 'true', `${ lang } FR-013 a tap opens the menu and the button says so (${ s.expanded })` );
-			check( s.title.trim() === l.title && JSON.stringify( s.items ) === JSON.stringify( l.words ) && s.current === 0, `${ lang } FR-013 the menu holds the first name, the sections in the pills' words and order, then Sign out, with Overview current (${ s.title } | ${ s.items.join( ', ' ) } | ${ s.current })` );
+			check( s.title.trim() === l.title && JSON.stringify( s.items ) === JSON.stringify( l.words ) && s.current === -1 && s.headCurrent, `${ lang } FR-013 the menu opens with the head (the first name, current on the Overview), then the four sections in the pills' words and order, then Sign out; no Overview item (${ s.title } | ${ s.items.join( ', ' ) } | ${ s.current } ${ s.headCurrent })` );
+			check( JSON.stringify( s.hints ) === JSON.stringify( [ l.moving, '', '2', '', '' ] ), `${ lang } FR-013 the hints: the order on its way and the two saved items, none elsewhere (${ s.hints.join( ' | ' ) })` );
+			const seen = await look( page );
+			const MUTED = 'rgb(91, 100, 128)';
+			const MIST = 'rgb(238, 241, 250)';
+			const near = ( a, b ) => Math.abs( a - b ) <= 1;
+			check( seen && near( seen.card.width, 48 ) && near( seen.card.height, 30 ) && seen.card.gradient && 'rgb(255, 106, 74)' === seen.card.dot && seen.card.cardStart, `${ lang } FR-013 the head's small member card: 48x30, the indigo gradient, the orange dot, on the start side (${ JSON.stringify( seen && seen.card ) })` );
+			check( seen && seen.name.text === l.title && '700' === seen.name.weight && seen.email.text === l.email && 'auto' === seen.email.dir && MUTED === seen.email.color && seen.email.ellipsis, `${ lang } FR-013 the first name in 700, the email under it in the secondary colour, one line with an ellipsis, dir auto (${ JSON.stringify( seen && [ seen.name, seen.email ] ) })` );
+			check( seen && seen.name.start <= 1 && seen.email.start <= 1, `${ lang } FR-013 the name and the email sit on the page's start side, a Latin name in Arabic too (start gaps ${ seen && seen.name.start }, ${ seen && seen.email.start })` );
+			check( seen && seen.head.current && MIST === seen.head.fill && pathOf( seen.head.href ) === pathOf( l.account ) && 0 === seen.head.height % 4, `${ lang } FR-013 the head links to the Overview, filled Mist as the current item, its height on the 4 px grid (${ JSON.stringify( seen && seen.head ) })` );
+			check( seen && seen.items.every( ( i ) => near( i.height, 44 ) && near( i.icon[ 0 ], 24 ) && near( i.icon[ 1 ], 24 ) && i.iconStart ), `${ lang } FR-013 every item 44 high with its 24 icon on the start side (${ JSON.stringify( seen && seen.items.map( ( i ) => [ i.height, i.icon, i.iconStart ] ) ) })` );
+			check( seen && null !== seen.items[ 0 ].hintEnd && seen.items[ 0 ].hintEnd <= 13 && MUTED === seen.items[ 0 ].hintColor && null !== seen.items[ 2 ].hintEnd && seen.items[ 2 ].hintEnd <= 13, `${ lang } FR-013 the hints sit on the end side in the secondary colour (${ JSON.stringify( seen && seen.items.map( ( i ) => i.hintEnd ) ) })` );
+			check( seen && 2 === seen.split.length && seen.split.every( ( [ w ] ) => '1px' === w ) && MUTED === seen.out, `${ lang } FR-013 a thin divider after the head and one before Sign out, which is in the secondary colour (${ JSON.stringify( seen && [ seen.split, seen.out ] ) })` );
+			if ( seen && seen.hover ) {
+				await page.locator( '.mizzey-header__account-item' ).first().hover();
+				await sleep( 300 );
+				const hovered = await look( page );
+				check( hovered && MIST === hovered.items[ 0 ].fill, `${ lang } FR-013 the Mist fill on hover (${ hovered && hovered.items[ 0 ].fill })` );
+				await page.mouse.move( 5, 890 );
+			} else {
+				check( true, `${ lang } FR-013 hover fill not checked: this context has no hover` );
+			}
 			check( ! s.ring, `${ lang } FR-013 no focus ring on the button after a tap` );
 			let where = await placement( page );
 			check( where.ok, `${ lang } FR-013 the menu opens under its own button, inline end edges aligned, inside the header's row (${ where.text })` );
 			check( where.hidden, `${ lang } FR-013 the button's tooltip is hidden while the menu is open (${ where.text })` );
 			await shot( page, `account-menu-${ lang }-overview-1440` );
-			const look = { menu: s.box, more: await moreLook( page ) };
-			check( true, `${ lang } measured: ${ JSON.stringify( look ) }` );
+			check( true, `${ lang } measured: ${ JSON.stringify( { menu: s.box, more: await moreLook( page ), look: seen } ) }` );
 			await page.mouse.click( 700, 700 );
 			await sleep( 400 );
 			s = await state( page );
@@ -183,22 +265,43 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await page.keyboard.press( 'Enter' );
 			await sleep( 300 );
 			check( ( await state( page ) ).open, `${ lang } FR-013 Enter opens the menu` );
+			await page.keyboard.press( 'Tab' );
+			const keyed = await page.evaluate( () => {
+				const focused = document.activeElement;
+				const cs = getComputedStyle( focused );
+				return { head: focused.matches( '.mizzey-header__account-head' ), ring: cs.outlineStyle !== 'none' && parseFloat( cs.outlineWidth ) > 0 };
+			} );
+			// WebKit's Tab skips links unless the system says otherwise (Safari's own setting), so only the others walk in.
+			check( 'webkit' === engine || ( keyed.head && keyed.ring ), `${ lang } FR-013 Tab moves into the menu, to the head, with a ring (${ 'webkit' === engine ? 'not checked in WebKit, whose Tab skips links' : JSON.stringify( keyed ) })` );
+			await button.focus();
 			await page.keyboard.press( 'Escape' );
 			await sleep( 300 );
 			s = await state( page );
 			check( ! s.open && s.focusOnButton && s.expanded === 'false', `${ lang } FR-013 Escape closes the menu and returns the focus to the button` );
 
 			// Orders and Wishlist pages mark their own item.
-			for ( const [ where, url, at ] of [ [ 'Orders', l.orders, 1 ], [ 'Wishlist', l.place, 3 ] ] ) {
+			for ( const [ where, url, at ] of [ [ 'Orders', l.orders, 0 ], [ 'Wishlist', l.place, 2 ] ] ) {
 				await page.goto( url, { waitUntil: 'load' } );
 				await ready( page );
 				s = await state( page );
-				check( s.current === at, `${ lang } FR-013 on ${ where } the menu marks ${ where } (${ s.current })` );
+				check( s.current === at && ! s.headCurrent, `${ lang } FR-013 on ${ where } the menu marks ${ where } (${ s.current })` );
+				await button.tap();
+				await sleep( 300 );
+				const marked = await look( page );
+				check( marked && MIST === marked.items[ at ].fill && '700' === marked.items[ at ].weight && '700' !== marked.items[ ( at + 1 ) % 4 ].weight, `${ lang } FR-013 on ${ where } its item is filled Mist and in 700 (${ marked && marked.items[ at ].fill } ${ marked && marked.items[ at ].weight })` );
+				await page.keyboard.press( 'Escape' );
 			}
 
 			// ---- 1440: the heart goes to the Wishlist in place; a page change closes the menu ---------------------
 			await page.goto( l.home, { waitUntil: 'load' } );
 			await ready( page );
+			await button.tap();
+			await sleep( 400 );
+			s = await state( page );
+			check( s.open && ! s.headCurrent && -1 === s.current, `${ lang } FR-013 on the home page the menu opens with nothing current` );
+			await shot( page, `account-menu-${ lang }-home-1440` );
+			await page.keyboard.press( 'Escape' );
+			await sleep( 300 );
 			const before = desk.loads.count;
 			await page.locator( '.mizzey-header__wishlist' ).first().tap();
 			await page.waitForURL( ( u ) => pathOf( u.href ) === pathOf( l.place ), { timeout: 20000 } ).catch( () => {} );
@@ -216,7 +319,6 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await sleep( 300 );
 			const wasOpen = ( await state( page ) ).open;
 			where = await placement( page );
-			await shot( page, `account-menu-${ lang }-wishlist-1440` );
 			check( where.ok && where.hidden, `${ lang } FR-013 after a page change in place the menu still opens under its button, its tooltip hidden (${ where.text })` );
 			// Back changes the address at once, but the router swaps the page only when the earlier page has come
 			// (about 2 s for the home page here): the menu closes with the page change (navigation:before-leave),
@@ -233,6 +335,15 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await page.goto( l.store, { waitUntil: 'load' } );
 			check( pathOf( page.url() ) === pathOf( l.place ), `${ lang } FR-014 the storefront wishlist address leads a signed-in customer to ${ pathOf( l.place ) }` );
 			await desk.context.close();
+
+			// ---- 1440: no first name and nothing saved --------------------------------------------------------------
+			const bare = await open( browser, 1440, l.account, plan.nameless );
+			await bare.page.locator( 'button.mizzey-header__account' ).tap();
+			await sleep( 400 );
+			s = await state( bare.page );
+			check( s.open && s.title.trim() === l.mine && s.hints.every( ( h ) => '' === h ), `${ lang } FR-013 with no first name the head says "${ l.mine }", and with nothing saved and no order there is no hint (${ s.title } | ${ s.hints.join( ' | ' ) })` );
+			await shot( bare.page, `account-menu-${ lang }-overview-1440-no-name` );
+			await bare.context.close();
 
 			// ---- 390: the Wishlist tab -------------------------------------------------------------------------------
 			const phone = await open( browser, 390, l.home );

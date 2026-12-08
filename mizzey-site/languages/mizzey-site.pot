@@ -5211,7 +5211,15 @@ msgstr ""
 msgid "Track your parcel"
 msgstr ""
 
+#. translators: %d: the number of the customer's orders not yet delivered.
+#: mizzey-theme/inc/header.php
+msgid "%d on the way"
+msgid_plural "%d on the way"
+msgstr[0] ""
+msgstr[1] ""
+
 #: mizzey-theme/inc/account-hub.php
+#: mizzey-theme/inc/header.php
 msgid "%d saved item"
 msgid_plural "%d saved items"
 msgstr[0] ""
