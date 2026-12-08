@@ -466,90 +466,117 @@ async function resumes( browser ) {
 }
 
 /*
- * Changing page. Speculation rules: a storefront link is prefetched once the pointer rests on it, the cart's is not
- * (Chromium; WebKit has no speculation rules, and says so). The page change is a cross-document view transition with
- * the board's timings, and its reduced-motion form is the 120 ms fade.
+ * Changing page (spec 071). A link between store pages changes the page in place (FR-001), so the browser's
+ * speculation rules are kept for the links that load in full only (FR-014: the language switch, the cart, the
+ * full-load list), and a page is fetched ahead by the router when the pointer rests on its link. The change plays the
+ * drawn same-document transition (FR-002): the old page out in 120 ms, the new one in over 320 ms after 80 (a view
+ * transition of the root, or on the content region where one is not used, as in WebKit); nothing moves under reduced
+ * motion.
  */
 async function navigation( browser ) {
-	const supported = await ( async () => {
+	// Speculation rules: written by the navigation module once the page is idle, for the links that load in full (FR-014),
+	// never one the router changes in place, the page shown or an address with a query (the language switch sets the
+	// language with one). The page is given one link that loads in full (data-navigation="off"), before the module runs.
+	const spec = await ( async () => {
 		const { context, page } = await phone( browser );
-		await page.goto( plan.en, { waitUntil: 'load' } );
-		const out = await page.evaluate( () => ( {
-			rules: HTMLScriptElement.supports ? HTMLScriptElement.supports( 'speculationrules' ) : false,
-			printed: !! document.querySelector( 'script[type="speculationrules"]' ),
-			vt: typeof CSSViewTransitionRule !== 'undefined' || 'onpagereveal' in window,
+		await page.addInitScript( () => document.addEventListener( 'DOMContentLoaded', () => {
+			const a = Object.assign( document.createElement( 'a' ), { href: '/t118-full-load/', textContent: 'Full load' } );
+			a.setAttribute( 'data-navigation', 'off' );
+			document.body.appendChild( a );
 		} ) );
+		await page.goto( plan.en, { waitUntil: 'load' } );
+		await ready( page );
+		const rules = await page.evaluate( () => ( HTMLScriptElement.supports ? HTMLScriptElement.supports( 'speculationrules' ) : false ) );
+		await page.waitForSelector( 'script[type="speculationrules"]', { state: 'attached', timeout: 6000 } ).catch( () => null );
+		const out = await page.evaluate( () => {
+			const urls = [ ...document.querySelectorAll( 'script[type="speculationrules"]' ) ].flatMap( ( el ) => {
+				try {
+					return ( JSON.parse( el.textContent ).prefetch || [] ).flatMap( ( rule ) => rule.urls || [] );
+				} catch ( error ) {
+					return [ 'unreadable' ];
+				}
+			} );
+			// The links the router changes in place: the product cards and the header's categories.
+			const inPlace = [ ...document.querySelectorAll( '.mizzey-card__name a, a.mizzey-header__link' ) ].map( ( a ) => a.href.split( '#' )[ 0 ] );
+			const shown = location.href.split( '#' )[ 0 ];
+			return { printed: document.querySelectorAll( 'script[type="speculationrules"]' ).length, urls, full: urls.includes( new URL( '/t118-full-load/', location.href ).href ), wrong: urls.filter( ( u ) => inPlace.includes( u ) || u === shown || u.includes( '?' ) ), inPlace: inPlace.length };
+		} );
 		await context.close();
-		return out;
+		return { rules, ...out };
 	} )();
-	check( supported.printed, 'the page prints its speculation rules' );
+	if ( spec.rules ) {
+		check( spec.printed === 1 && spec.full && spec.inPlace > 0 && spec.wrong.length === 0, `FR-014 the page prints speculation rules for the links that load in full only: the full-load link in, no product or category link, not the page shown, no address with a query (${ JSON.stringify( { printed: spec.printed, full: spec.full, wrong: spec.wrong.slice( 0, 3 ), listed: spec.urls.slice( 0, 4 ) } ) })` );
+	} else {
+		check( spec.printed === 0, `${ engine } has no speculation rules: none are printed, the links that load in full load as before (${ spec.printed })` );
+	}
 
-	// Prefetch on hover, at desktop: a product's link yes, the cart no.
+	// Prefetch on a resting pointer, at desktop: the router asks for a product's page once; the cart's link (it loads in
+	// full) is fetched by nothing.
 	const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
 	const page = await context.newPage();
 	page.setDefaultTimeout( TIMEOUT );
+	const fetched = [];
 	const prefetched = [];
 	page.on( 'request', ( request ) => {
-		const purpose = request.headers()[ 'sec-purpose' ] || '';
-		if ( purpose.includes( 'prefetch' ) ) {
-			prefetched.push( request.url() );
-		}
+		request.resourceType() === 'fetch' && fetched.push( request.url() );
+		( request.headers()[ 'sec-purpose' ] || '' ).includes( 'prefetch' ) && prefetched.push( request.url() );
 	} );
 	await page.goto( plan.en, { waitUntil: 'load' } );
 	await ready( page );
+	// The prefetch module loads when the page is idle.
+	await sleep( 2500 );
 	const product = await page.evaluate( ( id ) => document.querySelector( `.mizzey-card[data-product-id="${ id }"] .mizzey-card__name a` ).href, plan.simple );
+	const before = fetched.length;
 	await page.locator( `.mizzey-card[data-product-id="${ plan.simple }"] .mizzey-card__name a` ).hover();
 	await sleep( 1500 );
+	const asked = fetched.slice( before ).filter( ( u ) => u.split( '#' )[ 0 ] === product.split( '#' )[ 0 ] ).length;
+	check( asked === 1, `FR-014 a product's link rested on is fetched by the router, once (${ asked } requests)` );
 	const cart = await page.evaluate( () => { const a = document.querySelector( '.mizzey-header__cart' ); return a ? a.href : ''; } );
 	await page.locator( '.mizzey-header__cart' ).hover();
 	await sleep( 1500 );
-	if ( engine === 'webkit' ) {
-		// WebKit answers that it knows speculation rules but, in this build, sends no prefetch for them: recorded, not
-		// required. The links work the same either way.
-		check( cart && ! prefetched.includes( cart ), `WebKit: the cart's link is not prefetched; a product's link was prefetched ${ prefetched.includes( product ) ? 'too' : 'not at all (no speculative loading in this engine)' }` );
-	} else if ( supported.rules ) {
-		check( prefetched.includes( product ), `a product's link is prefetched when the pointer rests on it (${ prefetched.length } prefetched)` );
-		check( cart && ! prefetched.includes( cart ), 'the cart\'s link is not prefetched' );
-	} else {
-		check( prefetched.length === 0, `${ engine } has no speculation rules: nothing is prefetched, links work as before` );
-	}
+	check( cart && ! fetched.includes( cart ) && ! prefetched.includes( cart ), 'the cart\'s link is not prefetched' );
 	await context.close();
 
 	// The page change, with the board's timings, then under reduced motion.
 	for ( const reduced of [ false, true ] ) {
 		const { context: ctx, page: pg } = await phone( browser, { reduced } );
-		await pg.addInitScript( () => {
-			addEventListener( 'pagereveal', ( event ) => {
-				window.__vt = !! event.viewTransition;
-				window.__vtTimes = [];
-				if ( event.viewTransition ) {
-					event.viewTransition.ready.then( () => {
-						window.__vtTimes = document.getAnimations().map( ( a ) => {
-							const t = a.effect.getTiming();
-							return `${ a.effect.pseudoElement || '' }:${ Math.round( t.duration ) }+${ Math.round( t.delay ) }`;
-						} );
-					} ).catch( () => {} );
-				}
-			} );
-		} );
+		let loads = 0;
+		pg.on( 'request', ( request ) => request.isNavigationRequest() && request.frame() === pg.mainFrame() && loads++ );
 		await pg.goto( plan.en, { waitUntil: 'load' } );
 		await ready( pg );
+		const start = loads;
+		await pg.evaluate( () => {
+			// Every animation of the change, read each frame: the root's view transition, or the content region's own.
+			window.__vtTimes = [];
+			const seen = new WeakSet();
+			const look = () => {
+				document.getAnimations().forEach( ( a ) => {
+					const effect = a.effect || {};
+					const pseudo = String( effect.pseudoElement || '' );
+					const target = pseudo ? pseudo : ( effect.target && effect.target.tagName === 'MAIN' ? 'main' : '' );
+					if ( target && ! seen.has( a ) && ( /\((root|mizzey-header|mizzey-tabbar)\)/.test( pseudo ) || 'main' === target ) ) {
+						seen.add( a );
+						const t = effect.getTiming();
+						window.__vtTimes.push( `${ target }:${ Math.round( t.duration ) }+${ Math.round( t.delay ) }` );
+					}
+				} );
+				requestAnimationFrame( look );
+			};
+			requestAnimationFrame( look );
+		} );
 		await pg.locator( `.mizzey-card[data-product-id="${ plan.simple }"] .mizzey-card__name a` ).click();
 		await pg.waitForURL( ( u ) => u.href.startsWith( product.replace( /\/$/, '' ) ), { timeout: 30000 } );
-		await pg.waitForLoadState( 'load' );
+		await pg.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 30000 } ).catch( () => null );
 		await sleep( 800 );
-		const seen = await pg.evaluate( () => ( { vt: window.__vt, times: window.__vtTimes || [] } ) );
-		const root = seen.times.find( ( t ) => t.startsWith( '::view-transition-new(root)' ) ) || '';
-		if ( engine === 'webkit' ) {
-			// Left out of it: going back across a transition closes the page in WebKit (base.css).
-			check( ! seen.vt, `WebKit changes page without the transition (${ seen.vt })` );
-		} else if ( ! supported.vt ) {
-			check( true, `${ engine } has no cross-document view transitions: the page changes as before` );
-		} else if ( reduced ) {
-			check( seen.vt && root.endsWith( ':120+0' ), `under reduced motion the page change is the 120 ms fade (${ root || 'no animation' })` );
+		const times = await pg.evaluate( () => window.__vtTimes || [] );
+		const inPlace = loads === start;
+		const out = times.find( ( t ) => /^(::view-transition-old\(root\)|main):120\+0$/.test( t ) );
+		const enter = times.find( ( t ) => /^(::view-transition-new\(root\)|main):320\+80$/.test( t ) );
+		if ( reduced ) {
+			check( inPlace && times.length === 0, `FR-002 under reduced motion the page changes in place and nothing moves (${ times.join( ', ' ) || 'no animation' })` );
 		} else {
-			check( seen.vt && root.endsWith( ':320+80' ) && seen.times.some( ( t ) => t.startsWith( '::view-transition-old(root):120' ) ), `the page change fades the old page out in 120 ms and the new one in over 320 ms after 80 (${ seen.times.join( ', ' ) || 'none' })` );
-			check( ! seen.times.some( ( t ) => /mizzey-(header|tabbar)/.test( t ) && ! t.endsWith( ':0+0' ) ), 'the header and the tab bar hold still through the page change' );
+			check( inPlace && out && enter, `FR-002 the page changes in place with the drawn transition, the old page out in 120 ms and the new one in over 320 ms after 80 (${ times.join( ', ' ) || 'none' })` );
+			check( ! times.some( ( t ) => /mizzey-(header|tabbar)/.test( t ) && ! t.endsWith( ':0+0' ) ), 'the header and the tab bar hold still through the page change' );
 		}
 		await ctx.close();
 	}
@@ -646,19 +673,20 @@ function pixels( png ) {
 	return rows;
 }
 
-/** Where the line is painted on the screen's top row: how wide, and its first and last pixel. */
-async function lineOnScreen( page, cdp ) {
+/** Where the line is painted on the screen's row y (on the header's bottom edge): how wide, and its first and last pixel. */
+async function lineOnScreen( page, cdp, y ) {
 	// Playwright waits for a pending navigation before it takes a screenshot in Chromium; the DevTools protocol takes
 	// it at once, which is what is on the screen while the next page is asked for.
 	const shot = cdp
-		? await cdp.send( 'Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 1, width: 390, height: 1, scale: 1 } } ).then( ( r ) => Buffer.from( r.data, 'base64' ) ).catch( () => null )
-		: await page.screenshot( { clip: { x: 0, y: 1, width: 390, height: 1 }, scale: 'css' } ).catch( () => null );
+		? await cdp.send( 'Page.captureScreenshot', { format: 'png', clip: { x: 0, y, width: 390, height: 1, scale: 1 } } ).then( ( r ) => Buffer.from( r.data, 'base64' ) ).catch( () => null )
+		: await page.screenshot( { clip: { x: 0, y, width: 390, height: 1 }, scale: 'css' } ).catch( () => null );
 	if ( ! shot ) {
 		return null;
 	}
 	const row = pixels( shot )[ 0 ];
-	// Indigo #263B73: clearly bluer and darker than the white page. Read in CSS pixels whatever the device scale.
-	const ink = row.map( ( [ r, , b ] ) => b > r + 25 && r < 200 );
+	// Persimmon #FF6A4A: clearly redder than the white header and its Indigo ink. Read in CSS pixels whatever the
+	// device scale.
+	const ink = row.map( ( [ r, , b ] ) => r > 200 && r > b + 80 );
 	const k = 390 / row.length;
 	const first = ink.indexOf( true );
 	const last = ink.lastIndexOf( true );
@@ -666,8 +694,10 @@ async function lineOnScreen( page, cdp ) {
 }
 
 /*
- * The navigation line (owner's design addition): a thin Indigo line at the top while the next page loads. Not before
- * 150 ms (a prefetched page opens with none), then it creeps forward; in Arabic it grows from the right; under reduced
+ * The navigation line (the owner's choice, 7 December 2026): 3 px of Persimmon (the accent role) on the header's
+ * bottom edge while the next page loads. A change whose answer is not back 300 ms after its request shows it then, and
+ * not before; an answer inside 300 ms shows none; a change from memory (the page fetched ahead) shows no line and no
+ * skeleton (spec 071, FR-014). Then it creeps forward; in Arabic it grows from the right; under reduced
  * motion it is a full, still line that fades in. It takes no tap and moves nothing. Some engines stop the page's own
  * timers and animations once the next page is requested, so the line is read from screenshots of the screen itself.
  * A link the page handles itself (the cookie preferences) shows none.
@@ -678,50 +708,82 @@ async function progress( browser ) {
 		await page.goto( plan[ lang ], { waitUntil: 'load' } );
 		await ready( page );
 		const where = `[${ lang }${ reduced ? ', reduced motion' : '' }]`;
-		// Its look, with the class set by hand: fixed at the top, 3 px of Indigo, no taps, nothing moved.
+		// Its look, with the class set by hand: on the header's bottom edge, 3 px of the accent role (Persimmon), no taps,
+		// nothing moved.
 		const look = await page.evaluate( () => {
-			const top = () => document.querySelector( '.mizzey-header' ).getBoundingClientRect().top;
+			const head = document.querySelector( '.mizzey-header' );
+			const top = () => head.getBoundingClientRect().top;
 			const header = top();
+			const probe = document.body.appendChild( document.createElement( 'i' ) );
+			probe.style.cssText = 'position:absolute;background-color:var(--mizzey-color-role-accent)';
+			const accent = getComputedStyle( probe ).backgroundColor;
+			probe.remove();
 			document.documentElement.classList.add( 'mizzey-nav' );
-			const cs = getComputedStyle( document.body, '::after' );
-			const out = { pos: cs.position, top: Math.round( parseFloat( cs.top ) ), h: Math.round( parseFloat( cs.height ) ), pe: cs.pointerEvents, bg: cs.backgroundColor, origin: cs.transformOrigin, moved: top() !== header };
+			const cs = getComputedStyle( head, '::after' );
+			const out = { pos: cs.position, bottom: Math.round( parseFloat( cs.bottom ) ), h: Math.round( parseFloat( cs.height ) ), pe: cs.pointerEvents, bg: cs.backgroundColor, accent, origin: cs.transformOrigin, headPos: getComputedStyle( head ).position, edge: Math.round( head.getBoundingClientRect().bottom ), moved: top() !== header };
 			document.documentElement.classList.remove( 'mizzey-nav' );
 			return out;
 		} );
-		check( look.pos === 'fixed' && look.top === 0 && look.h === 3 && look.pe === 'none' && look.bg === 'rgb(38, 59, 115)' && ! look.moved, `${ where } the line is 3 px of Indigo fixed at the top, takes no tap and moves nothing (${ JSON.stringify( look ) })` );
+		check( look.pos === 'absolute' && look.headPos !== 'static' && look.bottom === 0 && look.h === 3 && look.pe === 'none' && look.bg === look.accent && look.bg === 'rgb(255, 106, 74)' && ! look.moved, `${ where } the line is 3 px of Persimmon (the accent role) on the header's bottom edge, takes no tap and moves nothing (${ JSON.stringify( look ) })` );
 		if ( ! reduced ) {
 			const x = parseFloat( look.origin );
 			check( lang === 'ar' ? x > 300 : x === 0, `${ where } it grows from the ${ lang === 'ar' ? 'right' : 'left' } (origin ${ look.origin })` );
 		}
 
-		// The next page is slow: a link to a page of the store whose answer is held back three seconds (any request for
-		// it, the prefetch the speculation rules may make included).
-		const target = await page.evaluate( () => {
+		// A link in the page's own language (a link to another language loads in full, FR-012), and when the line comes:
+		// the class that draws it is timed from the tap.
+		const link = ( name ) => page.evaluate( ( [ lang, name ] ) => {
+			document.querySelector( '[data-t118-link]' )?.remove();
 			const a = document.createElement( 'a' );
-			a.href = '/t118-slow-page/';
-			a.textContent = 'Slow page';
+			a.href = ( 'ar' === lang ? '/ar' : '' ) + '/t118-' + name + '-page/';
+			a.textContent = name;
 			a.setAttribute( 'data-t118-link', '' );
 			a.style.cssText = 'position:fixed;inset-block-start:300px;inset-inline-start:20px;z-index:2147483000;padding:12px;background:#fff';
 			document.body.appendChild( a );
+			window.t118Line = null;
+			document.addEventListener( 'click', () => ( window.t118Tap = performance.now() ), { capture: true, once: true } );
+			new MutationObserver( ( m, o ) => document.documentElement.classList.contains( 'mizzey-nav' ) && ( window.t118Line = Math.round( performance.now() - window.t118Tap ), o.disconnect() ) ).observe( document.documentElement, { attributes: true, attributeFilter: [ 'class' ] } );
 			return a.href;
-		} );
+		}, [ lang, name ] );
+		const lineAt = () => page.evaluate( () => window.t118Line );
+
+		// An answer inside 300 ms (this page again, answered at once) changes the page with no line at all.
+		const html = await page.evaluate( () => fetch( location.href ).then( ( r ) => r.text() ) );
+		const fast = await link( 'fast' );
+		await page.route( ( u ) => u.href === fast, ( route ) => route.fulfill( { status: 200, contentType: 'text/html', body: html } ).catch( () => {} ) );
+		await page.locator( '[data-t118-link]' ).first().click( { noWaitAfter: true } );
+		await page.waitForFunction( ( to ) => location.href === to && 'ready' === document.documentElement.dataset.navigationState, fast, { timeout: 5000 } ).catch( () => {} );
+		await sleep( 400 );
+		const quick = await page.evaluate( () => ( { at: location.pathname, line: window.t118Line } ) );
+		check( new URL( fast ).pathname === quick.at && null === quick.line, `${ where } FR-014 an answer inside 300 ms shows no line (${ JSON.stringify( quick ) })` );
+
+		// The next page is slow: a link to a page of the store whose answer is held back three seconds (any request for
+		// it, the prefetch the speculation rules may make included).
+		const target = await link( 'slow' );
 		await page.route( ( u ) => u.href === target, async ( route ) => {
 			await sleep( 3000 );
 			await route.fulfill( { status: 200, contentType: 'text/html', body: '<!doctype html><title>Slow page</title><p>Slow page</p>' } ).catch( () => {} );
 		} );
 		const cdp = engine === 'chromium' ? await context.newCDPSession( page ) : null;
+		const tapped = Date.now();
 		await page.locator( '[data-t118-link]' ).first().click( { noWaitAfter: true } );
-		const early = await lineOnScreen( page, cdp );
-		await sleep( 350 );
-		const soon = await lineOnScreen( page, cdp );
+		const y = look.edge - 2;
+		const early = await lineOnScreen( page, cdp, y );
+		const earlyAt = Date.now() - tapped;
+		await sleep( Math.max( 0, 650 - ( Date.now() - tapped ) ) );
+		const soon = await lineOnScreen( page, cdp, y );
 		await sleep( 900 );
-		const later = await lineOnScreen( page, cdp );
+		const later = await lineOnScreen( page, cdp, y );
+		const at = await lineAt();
 		const fromEdge = ( l ) => ( lang === 'ar' ? 389 - l.last : l.first );
-		check( early && early.width === 0, `${ where } nothing shows in the first moment, so a page that opens at once shows none (${ JSON.stringify( early ) })` );
+		// The screen read in the first moment proves nothing once 300 ms have gone (a slow screenshot): then the timed
+		// class stands alone.
+		check( null !== at && at >= 290 && ( earlyAt >= 280 || ( early && 0 === early.width ) ), `${ where } FR-014 no line before 300 ms (the line ${ at } ms after the tap; on screen ${ earlyAt } ms after it: ${ JSON.stringify( early ) })` );
+		check( null !== at && at <= 600 && soon && soon.width > 0, `${ where } FR-014 the line after 300 ms when the answer is held back (${ at } ms after the tap, ${ JSON.stringify( soon ) })` );
 		if ( reduced ) {
 			check( later && later.width > 380, `${ where } a full, still line while the page loads (${ JSON.stringify( soon ) } then ${ JSON.stringify( later ) })` );
 		} else {
-			check( soon && soon.width >= 70 && fromEdge( soon ) === 0, `${ where } the line shows within the first half second, from its start edge (${ JSON.stringify( soon ) })` );
+			check( soon && soon.width >= 70 && fromEdge( soon ) === 0, `${ where } the line shows within the first two thirds of a second, from its start edge (${ JSON.stringify( soon ) })` );
 			// Chromium keeps the old page's animations running while the next page is requested; WebKit here holds them
 			// where they were, so there the line stays at its first fifth.
 			check( later && later.width < 390 && ( engine !== 'chromium' || later.width > soon.width ), `${ where } it creeps forward without reaching the end (${ soon && soon.width } px then ${ later && later.width } px)` );
@@ -742,6 +804,32 @@ async function progress( browser ) {
 	} );
 	check( ! handled, 'a link the page handles itself (the cookie preferences) shows no line' );
 	await context.close();
+
+	// A change from memory: the product's page fetched ahead on a touch, then tapped, shows no line and no skeleton.
+	const { context: kept, page: memory } = await phone( browser );
+	await memory.goto( plan.en, { waitUntil: 'load' } );
+	await ready( memory );
+	// The prefetch module loads when the page is idle.
+	await sleep( 2500 );
+	const card = `.mizzey-card[data-product-id="${ plan.simple }"] .mizzey-card__name a`;
+	await memory.locator( card ).scrollIntoViewIfNeeded();
+	await memory.evaluate( ( sel ) => document.querySelector( sel ).dispatchEvent( new TouchEvent( 'touchstart', { bubbles: true } ) ), card );
+	await sleep( 2000 );
+	const edge = await memory.evaluate( () => Math.round( document.querySelector( '.mizzey-header' ).getBoundingClientRect().bottom ) );
+	await memory.evaluate( () => {
+		window.__shown = { line: false, skeleton: false };
+		new MutationObserver( () => {
+			window.__shown.line ||= document.documentElement.classList.contains( 'mizzey-nav' );
+			window.__shown.skeleton ||= !! document.querySelector( 'main .mizzey-nav-skeleton' );
+		} ).observe( document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: [ 'class' ] } );
+	} );
+	const cdp = engine === 'chromium' ? await kept.newCDPSession( memory ) : null;
+	await memory.locator( card ).tap();
+	const first = await lineOnScreen( memory, cdp, edge - 2 );
+	await memory.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && ! document.querySelector( '.mizzey-card__name a' ), null, { timeout: 15000 } ).catch( () => null );
+	const shown = await memory.evaluate( () => window.__shown );
+	check( first && first.width === 0 && ! shown.line && ! shown.skeleton, `FR-014 a change from memory shows no line and no skeleton (${ JSON.stringify( { first, ...shown } ) })` );
+	await kept.close();
 }
 
 ( async () => {

@@ -427,6 +427,8 @@ export function attach( input, data ) {
 			close();
 		}
 	} );
+	// A page changed in place closes the suggestions and the phone's overlay (the owner's report, 7 December 2026).
+	document.addEventListener( 'navigation:before-leave', () => isOpen() && close() );
 	// Leaving the page from the phone's overlay: no page transition (the header group would grow from a full-screen
 	// sheet), and the transition's own promises are answered so nothing is reported as an error.
 	window.addEventListener( 'pageswap', ( event ) => {

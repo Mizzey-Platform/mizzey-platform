@@ -126,10 +126,13 @@ def runtime_size() -> tuple[int, str]:
 
 def template_files() -> dict[str, dict[str, list[Path]]]:
     # Slice 3: the consent banner's look, the footer and the strip are on every page, with the script of the strip's
-    # slider and the cookie preferences.
+    # slider and the cookie preferences. Spec 071: the in-place navigation's entry and router (assets/js/navigation/)
+    # are on every store page; its progress, swap, prefetch and memory cache load after the first paint (on idle, or at the first
+    # change) and are not counted here.
     every = {
         "styles": [THEME / "assets" / "css" / f"{name}.css" for name in ("tokens", "fonts", "base", "components", "consent", "footer", "strip")],
         "scripts": [THEME / "assets" / "js" / name for name in ("early-taps.js", "ui.js", "site-parts.js", "search.js")]
+        + [THEME / "assets" / "js" / "navigation" / name for name in ("index.js", "lifecycle.js", "events.js", "router.js")]
         + [SITE / "assets" / name for name in ("consent-default.js", "consent.js", "gtm.js", "events.js", "language-cache.js")],
         "images": [],
     }

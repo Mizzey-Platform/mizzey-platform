@@ -40,6 +40,28 @@
 
 	(config.events || []).forEach(push);
 
+	// GTM maps this event to the pixels' PageView. If Analytics already counts History Change, it must not also
+	// count this event. A quiet refresh and the first document never call this hook.
+	window.mizzeyNavigationPageView = function (page) {
+		if (/(?:^|;\s*)mizzey_consent=granted(?:;|$)/.test(document.cookie)) {
+			dataLayer.push({ event: 'mizzey_page_view', page_location: page.url, page_title: page.title, language: config.language });
+		}
+	};
+
+	// Registered with the in-place navigation (spec 071, README.md there): a page changed in place brings its own
+	// events in a new window.mizzeyEvents, pushed as a loaded page's are. Its page view is the history change the
+	// router makes, once per change.
+	(window.inPlaceNavigation = window.inPlaceNavigation || []).push(function (navigation) {
+		navigation.register('commerce-events', {
+			mount: function (root, context) {
+				if (!context.first) {
+					config = window.mizzeyEvents || config;
+					(config.events || []).forEach(push);
+				}
+			}
+		});
+	});
+
 	// A product or cart line as the Store API gives it, as the tracking plan names its fields.
 	function item(product, quantity, listName) {
 		var prices = product.prices || {};

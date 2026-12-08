@@ -79,7 +79,21 @@ final class MetaDescription
 
         if (is_tax() || is_category() || is_tag()) {
             $term = get_queried_object();
-            return $term instanceof \WP_Term ? self::shorten((string) $term->description) : '';
+            if (!$term instanceof \WP_Term) {
+                return '';
+            }
+            $own = self::shorten((string) $term->description);
+            // A product category, brand, collection or tag with no description of its own is still described
+            // (SC-006, spec 071): by its own name, never a direct count that omits child categories' products.
+            if ('' === $own && in_array($term->taxonomy, ['product_cat', 'product_tag', 'product_brand', 'product_collection'], true)) {
+                return self::shorten(sprintf(
+                    /* translators: 1: the category, brand or collection name, 2: the store name. */
+                    __('Shop %1$s at %2$s.', 'mizzey-site'),
+                    $term->name,
+                    get_bloginfo('name')
+                ));
+            }
+            return $own;
         }
 
         if (is_post_type_archive()) {

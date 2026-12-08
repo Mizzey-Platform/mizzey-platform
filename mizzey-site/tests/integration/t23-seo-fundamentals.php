@@ -267,6 +267,50 @@ run(
 			}
 		}
 
+		// ---- SC-006 a category, brand or collection page has a description (Lighthouse, spec 071) ------------
+		// Its own description where staff wrote one, else a sentence with its name and how many products it
+		// holds, in the visitor's language.
+		$cat = wp_insert_term( 't23 Lamps ' . wp_generate_password( 4, false ), 'product_cat' );
+		$own = wp_insert_term( 't23 Rugs ' . wp_generate_password( 4, false ), 'product_cat',
+			array( 'description' => 'Hand-woven rugs for every room.' ) );
+		foreach ( array( $cat, $own ) as $made ) {
+			if ( ! is_wp_error( $made ) ) {
+				$term_id = (int) $made['term_id'];
+				$s->on_finish(
+					static function () use ( $term_id ) {
+						wp_delete_term( $term_id, 'product_cat' );
+					}
+				);
+			}
+		}
+		if ( is_wp_error( $cat ) || is_wp_error( $own ) ) {
+			$s->note( 'FAIL SC-006: the probe categories could not be made' );
+			$ok = false;
+		} else {
+			$said = array();
+			foreach ( array( 'derived' => $cat, 'own' => $own ) as $kind => $made ) {
+				$term = get_term( (int) $made['term_id'], 'product_cat' );
+				$res  = t23_get( (string) get_term_link( $term ) );
+				preg_match( '/<meta name="description" content="([^"]*)"/i', $res['body'], $m );
+				$said[ $kind ] = html_entity_decode( $m[1] ?? '', ENT_QUOTES );
+				$s->note( "SC-006 category ({$kind}) description: '{$said[ $kind ]}'" );
+			}
+			$name     = get_term( (int) $cat['term_id'], 'product_cat' )->name;
+			$expected = sprintf( __( 'Shop %1$s at %2$s. Products: %3$s.', 'mizzey-site' ), $name, get_bloginfo( 'name' ), number_format_i18n( 0 ) );
+			if ( $expected !== $said['derived'] || 'Hand-woven rugs for every room.' !== $said['own'] ) {
+				$s->note( 'FAIL SC-006: a category page without a description of its own emits none, or not its own' );
+				$ok = false;
+			}
+			switch_to_locale( 'ar' );
+			$arabic = __( 'Shop %1$s at %2$s. Products: %3$s.', 'mizzey-site' );
+			restore_previous_locale();
+			$s->note( "SC-006 the sentence in Arabic: '{$arabic}'" );
+			if ( 'Shop %1$s at %2$s. Products: %3$s.' === $arabic ) {
+				$s->note( 'FAIL SC-006: the derived description has no Arabic' );
+				$ok = false;
+			}
+		}
+
 		// ---- AC-242-15 alt text -------------------------------------------------------------------------
 		$s->note( 'AC-242-15 alt-text mechanism: core attachment meta _wp_attachment_image_alt, '
 			. 'and wp_get_attachment_image emits the attribute. This feature introduces no images, so there is '

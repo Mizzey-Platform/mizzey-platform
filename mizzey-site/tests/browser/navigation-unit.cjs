@@ -1,0 +1,288 @@
+/** Database-free regressions for spec 071's request and history boundary. */
+const { test } = require( 'node:test' );
+const assert = require( 'node:assert/strict' );
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const vm = require( 'node:vm' );
+const directory = path.resolve( __dirname, '../../../mizzey-theme/assets/js/navigation' );
+const pause = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
+
+async function fixture( options = {} ) {
+	const listeners = {};
+	const timers = new Set();
+	const classes = new Set();
+	const main = {};
+	const location = new URL( 'https://store.test/product/' );
+	const assigned = [];
+	location.assign = ( href ) => assigned.push( href );
+	location.reload = () => assigned.push( location.href );
+	class Anchor {
+		constructor() { this.classList = { add() {}, remove() {} }; }
+		closest() { return null; }
+		getAttribute() { return null; }
+		hasAttribute() { return false; }
+	}
+	const html = { dataset: {}, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
+	const on = ( name, callback ) => ( listeners[ name ] ||= [] ).push( callback );
+	const history = {
+		state: options.state || { navigationKey: 'product', wpInteractivityId: 'session' },
+		replaceState( state ) { this.state = state; },
+		pushState( state, unused, href ) { this.state = state; location.href = href; },
+	};
+	const config = { timeout: 30, wait: 10, region: 'main', fullLoad: {}, progress: { class: 'loading' }, ...options.config };
+	const router = {};
+	const commits = [];
+	const progress = { start() {}, done() {} };
+	const api = { sessionId: 'session' };
+	const sandbox = {
+		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, getElementById: () => null },
+		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
+		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
+		performance: { getEntriesByType: () => [] },
+		fetch: options.fetch || ( () => new Promise( () => {} ) ),
+	};
+	sandbox.self = sandbox.window = sandbox;
+	const context = vm.createContext( sandbox );
+	let now = 1000;
+	if ( options.clock ) { sandbox.Date = class extends Date { static now() { return now; } }; }
+	const modules = new Map();
+	const synthetic = ( id, exports ) => {
+		const module = new vm.SyntheticModule( Object.keys( exports ), function () { Object.entries( exports ).forEach( ( [ key, value ] ) => this.setExport( key, value ) ); }, { context } );
+		modules.set( id, module );
+	};
+	synthetic( 'in-place-navigation', { config, router, read: ( value ) => value } );
+	synthetic( '@wordpress/interactivity', { privateApis: () => api } );
+	synthetic( 'in-place-navigation/events', { emit() {} } );
+	if ( ! options.realProgress ) { synthetic( 'in-place-navigation/progress', { progress } ); }
+	synthetic( 'in-place-navigation/swap', {
+		skeleton() {},
+		parse: ( got, href ) => ( { doc: got, url: new URL( href ) } ),
+		async show( doc, url, scroll, silent, controls ) {
+			await options.beforeCommit?.();
+			if ( ! controls.current() ) { return null; }
+			controls.commit(); commits.push( { url: url.href, silent, feedback: controls.feedback, scroll } );
+			return main;
+		},
+	} );
+	async function moduleOf( id ) {
+		if ( ! modules.has( id ) ) {
+			const filename = path.join( directory, id.split( '/' ).pop() + '.js' );
+			modules.set( id, new vm.SourceTextModule( fs.readFileSync( filename, 'utf8' ), {
+				context, importModuleDynamically: async ( name ) => {
+					if ( options.rejectImports?.includes( name ) ) { throw new TypeError( 'Importing a module script failed.' ); }
+					const module = await moduleOf( name ); if ( module.status === 'linked' ) { await module.evaluate(); } return module;
+				},
+			} ) );
+		}
+		const module = modules.get( id );
+		if ( module.status === 'unlinked' ) { await module.link( moduleOf ); }
+		return module;
+	}
+	const module = await moduleOf( 'in-place-navigation/router' );
+	await module.evaluate();
+	return {
+		router, config, progress, commits, assigned, history, location, html, sandbox,
+		event: ( name, event = {} ) => ( listeners[ name ] || [] ).forEach( ( callback ) => callback( event ) ),
+		anchor: ( href ) => Object.assign( new Anchor(), { href } ),
+		advance: ( ms ) => { now += ms; },
+		async module( id ) { const module = await moduleOf( id ); if ( module.status === 'linked' ) { await module.evaluate(); } return module.namespace; },
+		cleanup: () => timers.forEach( clearTimeout ),
+	};
+}
+
+test( 'a tapped prefetch that never answers falls back at the configured deadline', async ( t ) => {
+	const f = await fixture(); t.after( f.cleanup );
+	f.router.take = () => new Promise( () => {} );
+	void f.router.go( 'https://store.test/category/' );
+	await pause( 70 );
+	assert.deepEqual( f.assigned, [ 'https://store.test/category/' ] );
+} );
+
+test( 'failed idle imports do not surface as script errors', async ( t ) => {
+	const f = await fixture( { rejectImports: [ 'in-place-navigation/progress', 'in-place-navigation/swap', 'in-place-navigation/prefetch' ] } ); t.after( f.cleanup );
+	f.sandbox.requestIdleCallback = ( callback ) => callback();
+	f.event( 'load' );
+	await pause( 30 );
+	assert.equal( f.assigned.length, 0 );
+} );
+
+test( 'a module rejected during an action delay falls back without an unhandled rejection', async ( t ) => {
+	const f = await fixture( { rejectImports: [ 'in-place-navigation/swap' ], config: { timeout: 500 } } ); t.after( f.cleanup );
+	await f.router.go( 'https://store.test/category/', { delay: 30 } );
+	assert.deepEqual( f.assigned, [ 'https://store.test/category/' ] );
+} );
+
+test( 'returning to the shown entry cancels Back before its late answer can commit', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	f.location.href = 'https://store.test/category/';
+	f.event( 'popstate', { state: { navigationKey: 'category' } } );
+	await pause( 5 );
+	f.location.href = 'https://store.test/product/';
+	f.event( 'popstate', { state: { navigationKey: 'product' } } );
+	answer( { status: 200 } );
+	await pause( 20 );
+	assert.equal( f.commits.length, 0 );
+	assert.equal( f.html.dataset.navigationState, 'ready' );
+} );
+
+test( 'tapping the shown page cancels a pending different page', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	const pending = f.router.go( 'https://store.test/category/' );
+	await pause( 5 );
+	const link = f.anchor( f.location.href );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	answer( { status: 200 } );
+	await pending;
+	assert.equal( f.commits.length, 0 );
+} );
+
+test( 'history drops action feedback and can take a filtered listing from memory', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	let taken = 0;
+	f.router.take = () => { taken++; return Promise.resolve( { status: 200 } ); };
+	f.location.href = 'https://store.test/category/?brands=acme';
+	f.event( 'popstate', { state: { navigationKey: 'filtered', navigationFeedback: { focus: 'input' } } } );
+	await pause( 20 );
+	assert.equal( taken, 1 );
+	assert.equal( f.commits[ 0 ].silent, false );
+	assert.equal( f.commits[ 0 ].feedback, null );
+} );
+
+test( 'a quiet refresh does not take over a pending change', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	const pending = f.router.go( 'https://store.test/category/' );
+	await pause( 5 );
+	await f.router.go( f.location.href, { quiet: true, push: false, given: { status: 200 } } );
+	answer( { status: 200 } );
+	await pending;
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'scroll positions are saved on the history entry before leaving the document', async ( t ) => {
+	const f = await fixture( { scroll: 420 } ); t.after( f.cleanup );
+	f.event( 'scroll' );
+	f.event( 'pagehide' );
+	assert.equal( f.history.state.navigationScroll, 420 );
+} );
+
+test( 'actions show delayed progress even when their address is in memory', async ( t ) => {
+	const f = await fixture( { realProgress: true } ); t.after( f.cleanup );
+	f.router.ready = () => true;
+	const { progress } = await f.module( 'in-place-navigation/progress' );
+	progress.start( f.location.href, null, true );
+	assert.equal( f.html.classList.contains( 'loading' ), false );
+	await pause( 25 );
+	assert.equal( f.html.classList.contains( 'loading' ), true );
+	progress.done();
+} );
+
+test( 'abandoning a request clears its delayed loading look', async ( t ) => {
+	const f = await fixture( { realProgress: true, config: { wait: 30, timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => new Promise( () => {} );
+	const pending = f.router.go( 'https://store.test/category/' );
+	await pause( 5 );
+	const link = f.anchor( f.location.href );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pending;
+	await pause( 70 );
+	assert.equal( f.html.classList.contains( 'loading' ), false );
+} );
+
+test( 'expired private prefetches are not ready and their replacement gets the navigation signal', async ( t ) => {
+	const f = await fixture( { clock: true, config: { cache: { once: 10 } } } ); t.after( f.cleanup );
+	const cache = await f.module( 'in-place-navigation/cache' );
+	cache.keep( f.location.href, Promise.resolve( { ok: true, control: 'private, no-store', text: '' } ) );
+	await pause( 1 );
+	assert.equal( cache.ready( f.location.href ), true );
+	f.advance( 11 );
+	assert.equal( cache.ready( f.location.href ), false );
+	const controller = new AbortController();
+	let signal;
+	f.router.load = ( href, givenSignal ) => { signal = givenSignal; return Promise.resolve( { ok: true } ); };
+	await cache.take( f.location.href, controller.signal );
+	assert.equal( signal, controller.signal );
+} );
+
+test( 'page-view bridge obeys current consent without replaying refused views', () => {
+	const document = { cookie: '', addEventListener() {} };
+	const window = { mizzeyEvents: { events: [], language: 'en' } };
+	vm.runInNewContext( fs.readFileSync( path.resolve( directory, '../../../../mizzey-site/assets/events.js' ), 'utf8' ), { window, document } );
+	window.mizzeyNavigationPageView( { url: '/category/', title: 'Category' } );
+	document.cookie = 'mizzey_consent=granted';
+	window.mizzeyNavigationPageView( { url: '/product/', title: 'Product' } );
+	document.cookie = 'mizzey_consent=denied';
+	window.mizzeyNavigationPageView( { url: '/category/', title: 'Category' } );
+	const views = window.dataLayer.filter( ( entry ) => entry.event === 'mizzey_page_view' );
+	assert.equal( views.length, 1 );
+	assert.equal( views[ 0 ].page_location, '/product/' );
+} );
+
+test( 'only a committed change calls the analytics hook', async ( t ) => {
+	let release;
+	let held = true;
+	const gate = new Promise( ( resolve ) => { release = resolve; } );
+	const f = await fixture( { config: { timeout: 500, analytics: 'pageView' }, beforeCommit: () => held && gate } ); t.after( f.cleanup );
+	const views = [];
+	f.sandbox.pageView = ( page ) => views.push( page.url );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	assert.equal( views.length, 0 );
+	const abandoned = f.router.go( 'https://store.test/category/' );
+	await pause( 5 );
+	const committed = f.router.go( 'https://store.test/other/' );
+	held = false; release();
+	await Promise.all( [ abandoned, committed ] );
+	assert.deepEqual( views, [ 'https://store.test/other/' ] );
+	await f.router.go( f.location.href, { push: false, quiet: true, given: { status: 200 } } );
+	assert.equal( views.length, 1 );
+} );
+
+test( 'an abandoned WebKit swap cancels its filled leave animation', async () => {
+	let opacity = 1;
+	let cancelled = 0;
+	const main = { animate( frames, timing ) {
+		if ( timing.fill === 'forwards' ) { opacity = 0; }
+		return { finished: Promise.resolve(), cancel() { cancelled++; opacity = 1; } };
+	} };
+	const status = {};
+	const document = {
+		visibilityState: 'visible', body: { className: '' }, scripts: [],
+		querySelector: ( selector ) => selector === 'main' ? main : null,
+		querySelectorAll: () => [], getElementById: () => status,
+	};
+	let stylesheet;
+	document.head = { append: ( link ) => { stylesheet = link; } };
+	document.importNode = () => ( {} );
+	const fetched = { ...document, querySelectorAll: () => [ { href: 'slow.css' } ] };
+	const context = vm.createContext( {
+		document, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
+		getComputedStyle: () => ( { opacity } ),
+		setTimeout: () => 0,
+	} );
+	const exportsById = {
+		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
+		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
+		'in-place-navigation/events': { emit() {} },
+	};
+	const module = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context } );
+	await module.link( ( id ) => new vm.SyntheticModule( Object.keys( exportsById[ id ] ), function () {
+		Object.entries( exportsById[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) );
+	}, { context } ) );
+	await module.evaluate();
+	const controller = new AbortController();
+	const pending = module.namespace.show( fetched, {}, 0, false, { signal: controller.signal, current: () => ! controller.signal.aborted } );
+	await pause( 1 );
+	assert.equal( opacity, 0 );
+	controller.abort();
+	assert.equal( opacity, 1 );
+	stylesheet.onload();
+	await pending;
+	assert.ok( cancelled >= 1 );
+} );

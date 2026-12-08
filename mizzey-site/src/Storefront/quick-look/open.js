@@ -79,6 +79,8 @@ function paint() {
 	} ) );
 }
 
+// Registered with the in-place navigation (spec 071, README.md there): the listeners serve a page with cards and end
+// with it; the card the mouse was on, the keyboard's and the waiting rest are forgotten.
 if ( data ) {
 	document.addEventListener( 'pointerover', ( e ) => {
 		const card = 'mouse' === e.pointerType ? cardOf( e.target ) : null;
@@ -103,4 +105,13 @@ if ( data ) {
 		within = key ? cardOf( e.target ) : null;
 		paint();
 	} );
+	// Registered with the in-place navigation (spec 071, its README): the listeners above are the document's, added
+	// once, and serve every page's cards; as a page with cards leaves, its cards are forgotten.
+	( window.inPlaceNavigation ||= [] ).push( ( navigation ) => navigation.register( 'quick-look-open', {
+		selector: '.mizzey-card',
+		mount: () => () => {
+			clearTimeout( timer );
+			under = within = null;
+		},
+	} ) );
 }

@@ -1,6 +1,12 @@
 /* Spec 066 slice 10. Words come from the page; nothing is sent. prefers-reduced-motion: reduce is followed. */
 
-const root = document.querySelector( '.mizzey-details' );
+// The details on the page now, and the life of their listeners and observers.
+let root = null;
+let life = null;
+const watch = ( observer ) => {
+	life.signal.addEventListener( 'abort', () => observer.disconnect() );
+	return observer;
+};
 const $ = ( s, el = root ) => el.querySelector( s );
 const glide = () => ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth' );
 
@@ -33,20 +39,20 @@ function jump( nav ) {
 		root.style.setProperty( '--mizzey-details-top', `${ top }px` );
 	};
 	under();
-	addEventListener( 'resize', under, { passive: true } );
+	addEventListener( 'resize', under, { passive: true, signal: life.signal } );
 	if ( header ) {
-		new MutationObserver( under ).observe( header, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
-		new ResizeObserver( under ).observe( header );
+		watch( new MutationObserver( under ) ).observe( header, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
+		watch( new ResizeObserver( under ) ).observe( header );
 	}
 	const stuck = () => nav.classList.toggle( 'is-stuck', $( '.mizzey-details__sentinel' ).getBoundingClientRect().top < top );
-	addEventListener( 'scroll', stuck, { passive: true } );
+	addEventListener( 'scroll', stuck, { passive: true, signal: life.signal } );
 	stuck();
 	addEventListener( 'scroll', () => {
 		if ( Date.now() - held > 900 ) {
 			const line = nav.getBoundingClientRect().bottom + 8;
 			mark( parts.reduce( ( n, p, i ) => ( p && p.getBoundingClientRect().top <= line ? i : n ), 0 ) );
 		}
-	}, { passive: true } );
+	}, { passive: true, signal: life.signal } );
 	links.forEach( ( a, i ) => a.addEventListener( 'click', ( e ) => {
 		e.preventDefault();
 		held = Date.now();
@@ -56,7 +62,7 @@ function jump( nav ) {
 		const down = parts[ i ].getBoundingClientRect().top > land + nav.offsetHeight;
 		root.style.setProperty( '--mizzey-details-land', `${ down ? height( true ) : land }px` );
 		parts[ i ].scrollIntoView( { behavior: glide() } );
-		history.replaceState( null, '', a.hash );
+		history.replaceState( history.state, '', a.hash );
 	} ) );
 }
 
@@ -68,7 +74,7 @@ function more( body, button ) {
 		}
 	};
 	fit();
-	addEventListener( 'resize', fit, { passive: true } );
+	addEventListener( 'resize', fit, { passive: true, signal: life.signal } );
 	button.addEventListener( 'click', () => {
 		const open = button.getAttribute( 'aria-expanded' ) !== 'true';
 		button.setAttribute( 'aria-expanded', open );
@@ -78,7 +84,7 @@ function more( body, button ) {
 }
 
 
-if ( root ) {
+function init() {
 	const nav = $( '.mizzey-details__jump' );
 	const body = $( '.mizzey-details__body' );
 	const sort = $( '.mizzey-reviews__sort input[name="review_sort"]' );
@@ -92,12 +98,12 @@ if ( root ) {
 	// The score's motion is fetched a screen before it is reached, and plays when it is.
 	const score = $( '.mizzey-reviews__summary[data-score]' );
 	if ( score && 'smooth' === glide() ) {
-		new IntersectionObserver( ( seen, observer ) => {
+		watch( new IntersectionObserver( ( seen, observer ) => {
 			if ( seen.some( ( entry ) => entry.isIntersecting ) ) {
 				observer.disconnect();
 				import( score.dataset.score ).then( ( m ) => m.ready( score ), () => {} );
 			}
-		}, { rootMargin: '100% 0px' } ).observe( score );
+		}, { rootMargin: '100% 0px' } ) ).observe( score );
 	}
 	if ( sort ) {
 		sort.addEventListener( 'change', () => sort.form.requestSubmit() );
@@ -114,3 +120,18 @@ if ( root ) {
 		}
 	} ) );
 }
+
+// Registered with the in-place navigation (spec 071, README.md there): mounted on a page with the details, ended with
+// it (the window's listeners and the observers go with life).
+( window.inPlaceNavigation = window.inPlaceNavigation || [] ).push( ( navigation ) => navigation.register( 'product-details', {
+	selector: '.mizzey-details',
+	mount( scope ) {
+		root = scope.matches( '.mizzey-details' ) ? scope : scope.querySelector( '.mizzey-details' );
+		life = new AbortController();
+		init();
+		return () => {
+			life.abort();
+			root = null;
+		};
+	},
+} ) );

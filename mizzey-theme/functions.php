@@ -76,6 +76,8 @@ require_once __DIR__ . '/inc/page-title.php';
 require_once __DIR__ . '/inc/search.php';
 // The mini cart, opened from the header's cart control (spec 066, slice 12).
 require_once __DIR__ . '/inc/mini-cart.php';
+// Store pages that change in place, the header staying (spec 071, slice 1).
+require_once __DIR__ . '/inc/navigation.php';
 
 /*
  * The token layer (spec 066, slice 1). tokens.css and fonts.css are generated from design/tokens/tokens.json and

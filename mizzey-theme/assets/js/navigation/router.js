@@ -1,0 +1,274 @@
+/**
+ * The router (README.md, "How a change runs"): a link to a page of this site changes the content region in place;
+ * the persistent parts stay, with what the new page changes in them. Loaded only on pages the server lets change in
+ * place; should the Interactivity runtime's calls be missing, nothing is intercepted and every link loads in full.
+ *
+ * - The page is fetched as a browser loads it, with the visitor's cookies, revalidated with the server, from this
+ *   origin only. A drawn 404 or 410 page shows in place at its address, a drawn 500 page at the address shown; any
+ *   other error, another origin, a refusal or the timeout loads the address in full. Of two quick taps the last wins
+ *   (the first request is aborted); a second tap on the link loading, or a tap on the page shown, sends nothing.
+ * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
+ *   the page's script data, the parts it keeps at the end of the body, the classic scripts and script modules it has
+ *   and this page has not, the Interactivity state and islands (stopped on the old region, started on the new).
+ * - In the persistent parts (config.persist): the current item of every menu, and config.sync part for part.
+ * - A page the browser shows again from its caches (Back to a page loaded in full) is refreshed in place, quietly.
+ * - Focus lands on the new main heading or the region, the title is said in a polite live region, one history entry
+ *   per change (Back and Forward change in place, with the scroll put back), a new page opens at the top.
+ * - Motion: a same-document view transition (the stylesheet draws it), or config.transition on the region where a
+ *   view transition cannot be used; none under reduced motion.
+ * - Loading look: the tapped link pressed; progress.js (start as the request starts, done) draws the rest (README.md,
+ *   "The loading look").
+ * - swap.js checks the fetched page (parse) and puts it on screen; it and prefetch.js (intent and idle prefetch, the memory cache,
+ *   speculation rules) load after the page, on idle, or at the first change if it comes sooner.
+ */
+
+import { privateApis } from '@wordpress/interactivity';
+import { config, router } from 'in-place-navigation';
+import { emit } from 'in-place-navigation/events';
+
+const html = document.documentElement;
+const list = config.fullLoad || {};
+const REGION = config.region || 'main';
+
+let api = null;
+try {
+	api = privateApis( 'I acknowledge that using private APIs means my theme or plugin will inevitably break in the next version of WordPress.' );
+} catch ( error ) {
+	// The runtime's calls are missing: every link loads in full.
+}
+
+const mainOf = ( doc ) => doc.querySelector( REGION );
+const languageOf = ( url ) => ( ( list.languages || [] ).includes( url.pathname.split( '/' )[ 1 ] ) ? url.pathname.split( '/' )[ 1 ] : '' );
+const page = ( url ) => url.pathname + url.search;
+
+// The page on screen (its address without the part, its history entry's key), the change under way and the scroll
+// of each entry.
+let shown = page( location );
+let key = history.state?.navigationKey || String( Date.now() );
+let shownKey = key;
+let token = 0;
+let request = null;
+let queue = Promise.resolve();
+const initialScroll = history.state?.navigationScroll;
+let lastScroll = initialScroll ?? scrollY;
+let scrolling = 0;
+let loading = '';
+let progress = null;
+const positions = new Map();
+
+// The fetch may belong to a prefetch and have no signal of its own. Stop waiting for it on every abort.
+const until = ( promise, signal ) => new Promise( ( resolve, reject ) => {
+	const aborted = () => reject( signal.reason );
+	signal.addEventListener( 'abort', aborted, { once: true } );
+	Promise.resolve( promise ).then( resolve, reject ).finally( () => signal.removeEventListener( 'abort', aborted ) );
+	signal.aborted && aborted();
+} );
+
+const cancel = () => {
+	++token;
+	request?.abort();
+	request = null;
+	loading = '';
+	html.dataset.navigationState = 'ready';
+	press( null );
+};
+
+const saveScroll = () => {
+	clearTimeout( scrolling );
+	if ( key !== shownKey ) { return; }
+	positions.set( key, lastScroll );
+	if ( history.state?.navigationKey === key ) {
+		history.replaceState( { ...history.state, navigationScroll: lastScroll }, '' );
+	}
+};
+
+/** The tapped link, pressed (config.pressed) until its page is shown. */
+let pressed = null;
+const press = ( link ) => {
+	pressed?.classList.remove( config.pressed );
+	( pressed = link )?.classList.add( config.pressed );
+};
+
+/** Whether a link changes the page in place (README.md, "What loads in full"). */
+function inPlace( link, event ) {
+	if ( ! api || ! mainOf( document ) || ! ( link instanceof HTMLAnchorElement ) || ! link.href || link.closest( '[data-navigation="off"]' ) ) {
+		return false;
+	}
+	if ( event && ( event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) ) {
+		return false;
+	}
+	const target = link.getAttribute( 'target' );
+	const url = new URL( link.href );
+	const file = url.pathname.split( '/' ).pop();
+	return ! (
+		( target && target !== '_self' ) ||
+		( list.attributes || [] ).some( ( name ) => link.hasAttribute( name ) ) ||
+		url.origin !== location.origin ||
+		( url.hash && page( url ) === shown ) ||
+		languageOf( url ) !== languageOf( location ) ||
+		/\.php$/.test( url.pathname ) ||
+		( list.paths || [] ).some( ( path ) => url.pathname.startsWith( path ) ) ||
+		( list.params || [] ).some( ( name ) => url.searchParams.has( name ) ) ||
+		( file.includes( '.' ) && ( list.extensions || [] ).includes( file.split( '.' ).pop().toLowerCase() ) )
+	);
+}
+
+/** Fetch a page as a browser loads it: { status, ok, url, redirected, type, control, text }. */
+const load = ( ...args ) => import( 'in-place-navigation/swap' ).then( ( module ) => module.load( ...args ) );
+
+/**
+ * Go to an address in place (README.md, "go"). push: a new history entry (a link); otherwise the entry is there
+ * (Back, Forward) and scroll is where it was. quiet: a page refreshed where it is (no feedback, no focus move). given:
+ * the page already fetched (a promise from prefetch.js). delay batches actions while aborting older intent at once;
+ * feedback refocuses a control and announces its result, suppressing page-level motion and dimming.
+ */
+async function go( href, { push = true, scroll = null, quiet = false, given = null, delay = 0, feedback = null } = {} ) {
+	if ( quiet && ( loading || document.querySelector( 'dialog[open]' ) ) ) { return; }
+	const link = Object.assign( document.createElement( 'a' ), { href } );
+	if ( ! inPlace( link ) ) {
+		location.assign( href );
+		return;
+	}
+	history.scrollRestoration = 'manual';
+	const silent = quiet || !! feedback;
+	request?.abort();
+	const mine = ++token;
+	const controller = ( request = new AbortController() );
+	const timer = setTimeout( () => controller.abort(), config.timeout || 15000 );
+	const end = () => {
+		clearTimeout( timer );
+		if ( mine === token ) {
+			loading = '';
+			html.dataset.navigationState = 'ready';
+			press( null );
+			request = null;
+			progress?.done();
+		}
+	};
+	controller.signal.addEventListener( 'abort', () => { clearTimeout( timer ); progress?.done(); }, { once: true } );
+	// A later tap took over: it is that one's to finish. Otherwise the address loads in full.
+	const fail = ( error ) => {
+		end();
+		if ( mine === token ) {
+			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
+			push ? location.assign( href ) : location.reload();
+		}
+	};
+	loading = href;
+	html.dataset.navigationState = 'loading';
+	// What puts the page on screen, loaded on idle with prefetch, or now, while the page is fetched.
+	const swapping = import( 'in-place-navigation/swap' );
+	// An early rejection must also be handled if a delayed or abandoned change never awaits the module.
+	swapping.catch( () => {} );
+	let doc = null;
+	let url = null;
+	let status = 200;
+	try {
+		if ( delay ) {
+			await new Promise( ( resolve ) => {
+				const rest = setTimeout( resolve, delay );
+				controller.signal.addEventListener( 'abort', () => { clearTimeout( rest ); resolve(); }, { once: true } );
+			} );
+		}
+		controller.signal.throwIfAborted();
+		( { progress } = await until( import( 'in-place-navigation/progress' ), controller.signal ) );
+		const renderer = await until( swapping, controller.signal );
+		// progress.js owns the timing, counted from here, after an action's own delay (the line and the skeletons after
+		// config.wait); a quiet refresh shows none.
+		quiet || progress.start( href, pressed, !! feedback );
+		// Actions revalidate. History is a page change and may use a valid cached page.
+		const got = await until( given || ( ! feedback && router.take?.( href, controller.signal ) ) || renderer.load( href, controller.signal ), controller.signal );
+		status = got.status;
+		// What the answer is checked by (swap.js, parse), loaded after the page: not in the first load.
+		( { doc, url } = renderer.parse( got, href ) );
+		given || router.keep?.( href, got );
+	} catch ( error ) {
+		fail( error );
+		return;
+	}
+	if ( mine !== token ) {
+		end();
+		return;
+	}
+	queue = queue.then( async () => {
+		if ( mine !== token ) {
+			end();
+			return;
+		}
+		const commit = () => {
+			// A drawn 500 page shows at the address shown: there is no page at the new one to come back to.
+			if ( push && 500 !== status ) {
+				saveScroll();
+				key = Date.now() + Math.random().toString( 36 ).slice( 2, 6 );
+				history.pushState( { wpInteractivityId: api.sessionId, navigationKey: key, navigationScroll: scroll || 0 }, '', url.href );
+			}
+			shown = page( location );
+			shownKey = key;
+			lastScroll = scroll || 0;
+			! quiet && config.analytics && window[ config.analytics ]?.( { url: location.href, title: doc.title } );
+		};
+		try {
+			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! controller.signal.aborted, commit, refresh: quiet, signal: controller.signal } ), controller.signal );
+			if ( mine !== token ) { end(); return; }
+			if ( ! fresh ) {
+				if ( ! quiet ) { throw new Error( 'swap timed out' ); }
+				end(); return;
+			}
+			lastScroll = scrollY;
+			end();
+			emit( 'ready', { root: fresh, url: url.href, title: document.title } );
+		} catch ( error ) {
+			fail( error );
+		}
+	} );
+	return queue;
+}
+
+if ( api && mainOf( document ) ) {
+	Object.assign( router, { api, go, inPlace, load, shown: () => shown, busy: () => !! loading } );
+	history.scrollRestoration = 'manual';
+	history.replaceState( { ...history.state, navigationKey: key }, '' );
+	addEventListener( 'scroll', () => {
+		if ( ! loading ) { lastScroll = scrollY; clearTimeout( scrolling ); scrolling = setTimeout( saveScroll, 150 ); }
+	}, { passive: true } );
+	addEventListener( 'pagehide', saveScroll );
+	document.addEventListener( 'click', ( event ) => {
+		const link = event.target.closest?.( 'a[href]' );
+		if ( link && inPlace( link, event ) ) {
+			event.preventDefault();
+			press( link );
+			// The page shown, or the one loading, is not asked for again.
+			if ( page( new URL( link.href ) ) === shown && ! new URL( link.href ).hash && loading !== link.href ) {
+				cancel();
+				scrollTo( 0, 0 );
+				press( null );
+			} else if ( loading !== link.href ) {
+				go( link.href );
+			}
+		}
+	} );
+	addEventListener( 'popstate', ( event ) => {
+		saveScroll();
+		cancel();
+		key = event.state?.navigationKey || String( Date.now() );
+		// The page shown, or an entry of an earlier load of the page (the Interactivity runtime loads it in full).
+		if ( page( location ) === shown ) {
+			shownKey = key;
+			lastScroll = positions.get( key ) ?? event.state?.navigationScroll ?? 0;
+			scrollTo( 0, lastScroll );
+			return;
+		}
+		if ( event.state?.wpInteractivityId && event.state.wpInteractivityId !== api.sessionId ) {
+			return;
+		}
+		go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );
+	} );
+	// A page shown again by Back or Forward from the browser's caches may be from before a sign-in, a sign-out or a cart
+	// change: it is asked for again and, quietly, put where it is.
+	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^(back_forward|reload)$/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href, { push: false, scroll: ( event.persisted ? history.state?.navigationScroll : initialScroll ) ?? scrollY, quiet: true } ) );
+	html.dataset.navigationState = 'ready';
+	// The rest (the swap, prefetch, the memory cache, speculation rules) after the page has loaded, on idle, or after
+	// two seconds on a page never idle.
+	const later = () => ( self.requestIdleCallback || ( ( fn ) => setTimeout( fn, 1000 ) ) )( () => Promise.allSettled( [ import( 'in-place-navigation/progress' ), import( 'in-place-navigation/swap' ), import( 'in-place-navigation/prefetch' ) ] ), { timeout: 2000 } );
+	'complete' === document.readyState ? later() : addEventListener( 'load', later, { once: true } );
+}

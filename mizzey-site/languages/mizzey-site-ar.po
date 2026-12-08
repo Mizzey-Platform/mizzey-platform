@@ -2142,6 +2142,7 @@ msgstr[3] "عرض %s منتجات"
 msgstr[4] "عرض %s منتجًا"
 msgstr[5] "عرض %s منتج"
 
+#. translators: Also used for the in-place listing result announcement.
 #. translators: %s: a number of products.
 #. translators: %s: how many products the category has.
 #: mizzey-site/src/Storefront/Listing.php:172 mizzey-theme/inc/listing.php:93
@@ -5969,3 +5970,9 @@ msgstr "أضف اسمك ورقم هاتفك (اختياري)"
 #: mizzey-site/src/Accounts/CodeStep.php
 msgid "The mobile number you gave is already used by another account, so we did not add it to yours."
 msgstr "رقم الهاتف الذي أدخلته مستخدم في حساب آخر، لذا لم نضفه إلى حسابك."
+
+#. translators: 1: the category, brand or collection name, 2: the store name.
+#: mizzey-site/src/Seo/MetaDescription.php
+#, php-format
+msgid "Shop %1$s at %2$s."
+msgstr "تسوّق %1$s من %2$s."

@@ -47,6 +47,20 @@ final class ProductQuickLook
         add_action('rest_api_init', [self::class, 'routes']);
         add_filter('render_block_' . ProductCard::BLOCK, [self::class, 'card']);
         add_filter('script_module_data_' . self::OPEN, [self::class, 'data']);
+        add_filter('mizzey_navigation_modules', [self::class, 'named']);
+    }
+
+    /**
+     * Its window is named in every store page's import map, so a page reached in place can open it (spec 071).
+     *
+     * @param list<string> $ids
+     * @return list<string>
+     */
+    public static function named(array $ids): array
+    {
+        $ids[] = self::WINDOW;
+
+        return $ids;
     }
 
     public static function scripts(): void

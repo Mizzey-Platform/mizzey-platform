@@ -430,16 +430,15 @@ function nav(array $d): string
         icon('gridf') . esc_html__('All categories', 'mizzey-site')
     );
 
-    $items   = '';
-    $section = section();
-    foreach ($d['links'] as $link) {
-        $here   = '' !== $section['path'] && address((string) $link['url']) === $section['path'];
+    $items = '';
+    $marks = current_marks($d['links']);
+    foreach (array_values($d['links']) as $i => $link) {
         $items .= element(
             'li',
             ['class' => 'mizzey-header__item'],
             element(
                 'a',
-                ['class' => 'mizzey-header__link' . ($link['offer'] ? ' mizzey-header__link--offer' : ''), 'href' => esc_url($link['url']), 'aria-current' => $here ? ($section['exact'] ? 'page' : 'true') : null],
+                ['class' => 'mizzey-header__link' . ($link['offer'] ? ' mizzey-header__link--offer' : ''), 'href' => esc_url($link['url']), 'aria-current' => $marks[$i] ?? null],
                 ($link['offer'] ? icon('tag', ['size' => 22]) : '') . esc_html($link['label'])
             )
         );
@@ -497,6 +496,99 @@ function section(): array
         'path'  => is_string($url) ? address($url) : '',
         'exact' => $top instanceof \WP_Term && $top->term_id === $term->term_id && is_product_category(),
     ];
+}
+
+/**
+ * The menu link that is this page (the owner's report, 7 December 2026): at most one, keyed by its place in the menu,
+ * "page" for this very page and "true" for a page under it (a category's product, a brand under Brands, the offers
+ * sorted or on a later page). The row, the "More" list and the phone menu read it alike.
+ *
+ * @param array<int,array<string,mixed>> $links
+ * @return array<int,string>
+ */
+function current_marks(array $links): array
+{
+    $section = section();
+    $here    = here();
+    $under   = null;
+    foreach (array_values($links) as $i => $link) {
+        $mark = link_mark((string) $link['url'], $section, $here);
+        if ('page' === $mark) {
+            return [$i => 'page'];
+        }
+        if (null !== $mark && null === $under) {
+            $under = $i;
+        }
+    }
+
+    return null === $under ? [] : [$under => 'true'];
+}
+
+/**
+ * How one menu link stands to this page: "page", "true" or null.
+ *
+ * @param array{path:string,exact:bool} $section
+ * @param array{path:string,query:array<string,mixed>,paged:bool} $here
+ */
+function link_mark(string $url, array $section, array $here): ?string
+{
+    $to = parts($url);
+    if ('' === $to['path']) {
+        return null;
+    }
+    $link = address($url);
+    if ('' !== $section['path'] && $link === $section['path']) {
+        return $section['exact'] ? 'page' : 'true';
+    }
+    // The offers: the shop with on_sale, this very page only with no other filter and on the first page.
+    $sale = \MizzeySite\Storefront\Listing::SALE;
+    if (isset($to['query'][$sale]) && $to['path'] === $here['path'] && isset($here['query'][$sale]) && function_exists('is_shop') && is_shop()) {
+        return ! $here['paged'] && [$sale] === array_keys($here['query']) ? 'page' : 'true';
+    }
+    // Brands: its index, and every brand under it.
+    if (class_exists(\MizzeySite\Storefront\BrandsIndex::class) && [] === $to['query'] && $to['path'] === parts(\MizzeySite\Storefront\BrandsIndex::url())['path']) {
+        if (\MizzeySite\Storefront\BrandsIndex::isIndex()) {
+            return 'page';
+        }
+        if (is_tax('product_brand')) {
+            return 'true';
+        }
+    }
+    // A collection's page, filtered or sorted.
+    $collections = class_exists(\MizzeySite\Catalogue\Collections::class) ? \MizzeySite\Catalogue\Collections::TAXONOMY : '';
+    if ('' !== $collections && is_tax($collections) && [] === $to['query'] && $to['path'] === $here['path']) {
+        return [] === $here['query'] ? 'page' : 'true';
+    }
+    // Any other link whose address is this page's, paging aside.
+    return $to['path'] === $here['path'] && $to['query'] == $here['query'] ? 'page' : null;
+}
+
+/**
+ * This page's address: the path without its page number, the query without paging.
+ *
+ * @return array{path:string,query:array<string,mixed>,paged:bool}
+ */
+function here(): array
+{
+    $now          = parts(wp_unslash((string) ($_SERVER['REQUEST_URI'] ?? '/')));
+    $now['path']  = (string) preg_replace('#/page/\d+$#', '', $now['path']);
+    unset($now['query']['paged'], $now['query']['product-page']);
+    $now['paged'] = is_paged();
+
+    return $now;
+}
+
+/**
+ * An address's path (no trailing slash) and its query, to compare a link with this page whatever the order of its keys.
+ *
+ * @return array{path:string,query:array<string,mixed>}
+ */
+function parts(string $url): array
+{
+    $bits = wp_parse_url($url);
+    parse_str((string) ($bits['query'] ?? ''), $query);
+
+    return ['path' => untrailingslashit((string) ($bits['path'] ?? '')), 'query' => $query];
 }
 
 /** An address without its host, to compare a menu link with a page (plain or pretty permalinks alike). */
@@ -658,12 +750,13 @@ function drawer(array $d): string
     $levels = [];
     $top    = '';
     // The open stagger's steps (header.css): the head 0, then the offers, the rows and the foot, six at most.
-    $step = 1;
-    foreach ($d['links'] as $link) {
+    $step  = 1;
+    $marks = current_marks($d['links']);
+    foreach (array_values($d['links']) as $i => $link) {
         if ($link['offer']) {
             $top .= element(
                 'a',
-                ['class' => 'mizzey-menu__offer', 'href' => esc_url($link['url']), 'data-mizzey-step' => (string) min($step++, 5)],
+                ['class' => 'mizzey-menu__offer', 'href' => esc_url($link['url']), 'aria-current' => $marks[$i] ?? null, 'data-mizzey-step' => (string) min($step++, 5)],
                 icon('tag', ['size' => 22]) . element('span', ['class' => 'mizzey-menu__offer-name'], esc_html('' !== (string) ($link['description'] ?? '') ? $link['description'] : $link['label'])) . icon('fwd', ['size' => 20])
             );
         }

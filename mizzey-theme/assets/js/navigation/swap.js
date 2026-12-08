@@ -1,0 +1,324 @@
+/**
+ * The swap (README.md, "How a change runs"): checks a page the router fetched and puts it on screen, loaded by the
+ * router after the page, on idle, or at the first change if it comes sooner (while the page is fetched).
+ *
+ * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410 or
+ *   500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
+ *   cannot load, in the language shown; otherwise it throws and the router loads the address in full.
+ * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
+ *   the page's script data, the parts it keeps at the end of the body, the classic scripts and script modules it has
+ *   and this page has not, the Interactivity state and islands (stopped on the old region, started on the new).
+ * - In the persistent parts (config.persist): the current item of every menu, and config.sync part for part.
+ * - Focus lands on the new main heading or the region; the title is said in a polite live region.
+ * - Motion: a same-document view transition (the stylesheet draws it), or config.transition on the region where a
+ *   view transition cannot be used; none under reduced motion.
+ */
+
+import { config, read, router } from 'in-place-navigation';
+import { mountAll, unmountAll } from 'in-place-navigation/lifecycle';
+import { emit } from 'in-place-navigation/events';
+
+const api = router.api;
+const look = config.transition || {};
+const ISLAND = '[data-wp-interactive]';
+// WebKit renders a same-document view transition that swaps the region badly (seen 7 December 2026): it is told
+// apart by a value only it supports, and drawn on the region instead.
+const WEBKIT = CSS.supports( 'background', '-webkit-named-image(i)' );
+const mainOf = ( doc ) => doc.querySelector( config.region || 'main' );
+const words = ( text ) => text.split( /\s+/ ).filter( Boolean );
+const ms = ( value ) => parseFloat( read( value ) ) || 0;
+// The body classes the server gave the page on screen.
+let serverBody = document.body.className;
+const languageOf = ( url ) => ( ( config.fullLoad?.languages || [] ).includes( url.pathname.split( '/' )[ 1 ] ) ? url.pathname.split( '/' )[ 1 ] : '' );
+const importsOf = ( doc ) => {
+	try {
+		return Object.keys( JSON.parse( doc.querySelector( 'script[type="importmap"]' )?.textContent || '{}' ).imports || {} );
+	} catch ( error ) {
+		return [];
+	}
+};
+// The script modules this page can load: its import map, read before any change (this module loads before the first).
+const known = new Set( importsOf( document ) );
+
+/** Fetches are marked so speculative renders cannot consume queued session events. */
+export async function load( href, signal, prefetch = false ) {
+	const response = await fetch( href, { credentials: 'same-origin', cache: 'no-cache', headers: { Accept: 'text/html', 'X-In-Place-Navigation': prefetch ? 'prefetch' : 'navigate' }, signal } );
+	const head = ( name ) => response.headers.get( name ) || '';
+	return { status: response.status, ok: response.ok, url: response.url || href, redirected: response.redirected, type: head( 'content-type' ), control: head( 'cache-control' ), text: await response.text() };
+}
+
+/** A fetched answer ({ status, ok, url, redirected, type, text }) as the page to show, { doc, url }, or an error. */
+export function parse( got, href ) {
+	const url = new URL( got.url );
+	url.hash = new URL( href ).hash;
+	if ( ! ( got.ok || /^(404|410|500)$/.test( got.status ) ) || url.origin !== location.origin || ! /text\/html/.test( got.type ) || ( got.redirected && ! router.inPlace( Object.assign( document.createElement( 'a' ), { href: url.href } ) ) ) ) {
+		throw new Error( 'not in place' );
+	}
+	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
+	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) ) {
+		throw new Error( 'not in place' );
+	}
+	return { doc, url };
+}
+
+/** The live region the new title is said in. */
+function region() {
+	let el = document.getElementById( 'navigation-status' );
+	if ( ! el ) {
+		el = Object.assign( document.createElement( 'div' ), { id: 'navigation-status', className: config.hidden || '' } );
+		el.setAttribute( 'role', 'status' );
+		el.setAttribute( 'aria-live', 'polite' );
+		el.setAttribute( 'aria-atomic', 'true' );
+		document.body.append( el );
+	}
+	return el;
+}
+
+const skin = config.progress || {};
+const bone = skin.class + '-skeleton';
+let saying = 0;
+
+/** The page type of an address: the link's hint, the first type whose paths or params match, or "page". */
+function typeOf( href, link ) {
+	const url = new URL( href, location.href );
+	const hint = link?.closest?.( '[data-navigation-skeleton]' )?.dataset.navigationSkeleton;
+	const found = Object.entries( skin.types || {} ).find( ( [ , match ] ) => ( match.paths || [] ).some( ( part ) => url.pathname.includes( part ) ) || ( match.params || [] ).some( ( param ) => url.searchParams.has( param ) ) );
+	return hint || found?.[ 0 ] || 'page';
+}
+
+/**
+ * Build a shape list into an element: each item is "name", "name modifier" or "name*count" (an <i> with the classes
+ * `<class>-skeleton__name` and `<class>-skeleton__name--modifier`), or [ item, ...items inside it ]. A shape with
+ * nothing inside also takes config.progress.bone (the design system's skeleton), or its own config.progress.parts.
+ */
+function build( items, into ) {
+	items.forEach( ( item ) => {
+		const [ spec, ...inside ] = [].concat( item );
+		const [ what, times = 1 ] = spec.split( '*' );
+		const [ part, ...mods ] = what.split( ' ' );
+		for ( let i = 0; i < times; i++ ) {
+			const el = into.appendChild( document.createElement( 'i' ) );
+			el.className = [ part, ...mods.map( ( mod ) => part + '--' + mod ) ].map( ( c ) => bone + '__' + c ).concat( ( skin.parts || {} )[ part ] ?? ( inside.length ? [] : skin.bone || [] ) ).join( ' ' );
+			build( inside, el );
+		}
+	} );
+}
+
+/**
+ * The loading look's skeleton (progress.js draws the line and keeps the time): the region (config.region) shows a
+ * skeleton of the page an address goes to in place of its children (hidden, <class>-busy), aria-busy="true", and
+ * config.progress.label said once in the polite live region: config.progress.shapes[type] built in a
+ * <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
+ * config.progress.types whose paths are in the address (or whose params it has), else "page". No address: it goes.
+ */
+export function skeleton( href = '', link = null ) {
+	const main = mainOf( document );
+	const status = document.getElementById( 'navigation-status' );
+	clearTimeout( saying );
+	main?.querySelector( ':scope > .' + bone )?.remove();
+	main?.classList.toggle( skin.class + '-busy', !! href );
+	if ( ! main || ! href ) {
+		main?.removeAttribute( 'aria-busy' );
+		status?.textContent === skin.label && ( status.textContent = '' );
+		return;
+	}
+	const type = typeOf( href, link );
+	const bones = Object.assign( document.createElement( 'div' ), { className: bone } );
+	build( ( skin.shapes || {} )[ type ] || ( skin.shapes || {} ).page || [], bones );
+	bones.dataset.type = type;
+	bones.setAttribute( 'aria-hidden', 'true' );
+	main.setAttribute( 'aria-busy', 'true' );
+	main.prepend( bones );
+	scrollTo( 0, 0 );
+	saying = setTimeout( () => skin.label && ( region().textContent = skin.label ), 50 );
+}
+
+/** The Interactivity islands in an element that no other island in it holds. */
+const islands = ( root ) => [ ...( root.matches( ISLAND ) ? [ root ] : [] ), ...root.querySelectorAll( ISLAND ) ].filter( ( el ) => el === root || ! root.contains( el.parentElement.closest( ISLAND ) ) );
+
+/** Run a script of the fetched page: a copy, which the browser executes, after the one it replaces. */
+const run = ( script ) => new Promise( ( done ) => {
+	const copy = document.createElement( 'script' );
+	[ ...script.attributes ].forEach( ( a ) => copy.setAttribute( a.name, a.value ) );
+	if ( script.src ) {
+		copy.async = false;
+		copy.onload = copy.onerror = done;
+	} else {
+		copy.textContent = script.textContent;
+		setTimeout( done );
+	}
+	script.id && document.getElementById( script.id )?.remove();
+	document.body.append( copy );
+} );
+
+/** The new page's stylesheets this page has not loaded, waited for so nothing shows unstyled. */
+function styles( doc ) {
+	const have = new Set( [ ...document.querySelectorAll( 'link[rel="stylesheet"]' ) ].map( ( link ) => link.href ) );
+	return Promise.all( [ ...doc.querySelectorAll( 'link[rel="stylesheet"]' ) ].filter( ( link ) => ! have.has( link.href ) ).map( ( link ) => new Promise( ( done ) => {
+		const copy = document.importNode( link, true );
+		copy.onload = copy.onerror = done;
+		setTimeout( done, 5000 );
+		document.head.append( copy );
+	} ) ) );
+}
+
+/** The head and the body around the region, as the new page has them. Returns the parts added at the body's end. */
+function surroundings( doc, next ) {
+	const swapAll = ( selector, where ) => {
+		document.querySelectorAll( selector ).forEach( ( el ) => el.remove() );
+		doc.querySelectorAll( selector ).forEach( ( el ) => ! next.contains( el ) && where.append( document.importNode( el, true ) ) );
+	};
+	swapAll( config.head || 'link[rel="canonical"]', document.head );
+	swapAll( 'script[type="application/ld+json"]', document.body );
+	// Inline styles and script data with an id: the new page's text.
+	doc.querySelectorAll( 'style[id], script[type="application/json"][id]' ).forEach( ( el ) => {
+		const have = document.getElementById( el.id );
+		have ? ( have.textContent = el.textContent ) : ( el.matches( 'style' ) ? document.head : document.body ).append( document.importNode( el, true ) );
+	} );
+	// The classes a script added to the body stay; the server's are the new page's.
+	const added = words( document.body.className ).filter( ( name ) => ! words( serverBody ).includes( name ) );
+	serverBody = doc.body.className;
+	document.body.className = [ ...words( serverBody ), ...added ].join( ' ' );
+	// The parts the new page keeps at the end of the body (a toast, its template) that this page has not.
+	const parts = [ ...doc.body.children ].filter( ( el ) => ! el.contains( next ) && ! el.matches( 'script, style, link, #navigation-status' ) && ( el.id ? ! document.getElementById( el.id ) : el.classList.length && ! document.body.querySelector( ':scope > .' + CSS.escape( el.classList[ 0 ] ) ) ) );
+	document.body.append( ...parts );
+	return parts;
+}
+
+/**
+ * The new page's scripts this page has not run, in its order, and its inline ones that differ: the classic ones
+ * (modules false), or the script modules (modules true). all: the new page's scripts as it had them; next: its region,
+ * now in this page.
+ */
+async function scripts( all, next, modules ) {
+	const ran = new Set( [ ...document.scripts ].filter( ( s ) => ! next.contains( s ) ).map( ( s ) => s.src ).filter( Boolean ) );
+	for ( const script of all ) {
+		const type = script.type.trim().toLowerCase();
+		if ( modules ? type !== 'module' || ! script.src : type && ! /^(text|application)\/javascript$/.test( type ) ) {
+			continue;
+		}
+		if ( script.src ? ! ran.has( script.src ) : next.contains( script ) || ( script.id && document.getElementById( script.id )?.textContent !== script.textContent ) ) {
+			ran.add( script.src );
+			await run( script );
+		}
+	}
+}
+
+/**
+ * The persistent parts as the new page draws them: the current item of each menu, taken from the new page's markup
+ * (by class and address, wherever a script moved it), and config.sync part for part. Only what differs is written.
+ */
+function marks( doc ) {
+	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
+	const id = ( el ) => el.className.replace( /\s*is-[\w-]+/g, '' ) + el.getAttribute( 'href' );
+	const current = new Map( within( doc, '[aria-current]' ).map( ( el ) => [ id( el ), el.getAttribute( 'aria-current' ) ] ) );
+	within( document, 'a,button' ).forEach( ( el ) => {
+		el.removeAttribute( 'aria-current' );
+		current.get( id( el ) ) && el.setAttribute( 'aria-current', current.get( id( el ) ) );
+	} );
+	if ( config.sync ) {
+		const theirs = within( doc, config.sync );
+		within( document, config.sync ).forEach( ( el, i ) => theirs[ i ] && theirs[ i ].outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( theirs[ i ] ) );
+	}
+}
+
+/**
+ * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
+ * stylesheets change with it, inside the transition, so nothing changes before the old page is captured.
+ */
+async function swap( doc, url, scroll, current, commit, quiet ) {
+	const old = mainOf( document );
+	const next = mainOf( doc );
+	const all = [ ...doc.scripts ];
+	await styles( doc );
+	if ( ! current() || ( quiet && document.querySelector( 'dialog[open]' ) ) ) { return null; }
+	emit( 'before-leave', { root: old, url: location.href } );
+	commit();
+	unmountAll();
+	quiet || document.querySelectorAll( 'dialog[open]' ).forEach( ( dialog ) => dialog.close() );
+	islands( old ).forEach( ( el ) => {
+		try {
+			api.render( null, api.getRegionRootFragment( el ) );
+		} catch ( error ) {
+			// Already gone with its page.
+		}
+	} );
+	const parts = surroundings( doc, next );
+	const fresh = document.adoptNode( next );
+	fresh.id ||= old.id;
+	old.replaceWith( fresh );
+	marks( doc );
+	document.title = doc.title;
+	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
+	part && null === scroll ? part.scrollIntoView() : scrollTo( 0, scroll || 0 );
+	emit( 'swapped', { root: fresh, url: url.href } );
+	await scripts( all, fresh );
+	api.batch( () => {
+		api.populateServerData( api.parseServerData( doc ) );
+		api.navigationSignal && api.navigationSignal.value++;
+	} );
+	await scripts( all, fresh, true );
+	[ fresh, ...parts ].forEach( ( root ) => islands( root ).forEach( ( el ) => api.render( api.toVdom( el ), api.getRegionRootFragment( el ) ) ) );
+	mountAll( fresh, { url: url.href, first: false } );
+	return fresh;
+}
+
+/** Focus the new page's main heading, or its region, and say its title. */
+function land( fresh ) {
+	const heading = fresh.querySelector( 'h1' );
+	const target = heading?.getClientRects().length ? heading : fresh;
+	target.hasAttribute( 'tabindex' ) || target.setAttribute( 'tabindex', '-1' );
+	target.focus( { preventScroll: true } );
+	const status = region();
+	status.textContent = '';
+	setTimeout( () => ( status.textContent = document.title ), 100 );
+}
+
+/** Run the change in a view transition, or with config.transition drawn on the region, or at once. */
+async function transition( update, signal ) {
+	if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches || document.visibilityState !== 'visible' ) {
+		return update();
+	}
+	if ( ! WEBKIT && document.startViewTransition ) {
+		// A transition the browser gives up on (a DOM update over its time limit on a slow device) still shows the page:
+		// its promises are answered, so nothing is reported as an error.
+		const moving = document.startViewTransition( update );
+		[ moving.ready, moving.finished ].forEach( ( promise ) => promise.catch( () => {} ) );
+		return moving.updateCallbackDone;
+	}
+	const leaving = mainOf( document ).animate( { opacity: [ getComputedStyle( mainOf( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
+	const stop = () => leaving.cancel();
+	signal?.addEventListener( 'abort', stop, { once: true } );
+	try {
+		await leaving.finished.catch( () => null );
+		if ( ! await update() ) { return; }
+	} finally {
+		signal?.removeEventListener( 'abort', stop );
+		stop();
+	}
+	mainOf( document ).animate(
+		{ opacity: [ 0, 1 ], transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] },
+		{ duration: ms( look.enter ), delay: ms( look.enterDelay ), easing: read( look.enterEasing ), fill: 'backwards' }
+	);
+}
+
+/** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
+export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
+	let fresh = null;
+	const update = async () => ( fresh = await swap( doc, url, scroll, current, commit, refresh ) );
+	await ( quiet ? update() : transition( update, signal ) );
+	if ( ! fresh || ! current() ) { return fresh; }
+	if ( feedback ) {
+		const target = fresh.querySelector( feedback.focus );
+		if ( target ) {
+			if ( ! target.matches( 'a[href],button,input,select,textarea,summary,[tabindex]' ) ) { target.tabIndex = -1; }
+			target.focus( { preventScroll: true, focusVisible: feedback.focusVisible } );
+		}
+		const announcement = fresh.querySelector( feedback.announce );
+		region().textContent = ( feedback.attribute ? announcement?.getAttribute( feedback.attribute ) : announcement?.textContent ) || '';
+	}
+	quiet || land( fresh );
+	return fresh;
+}
+
+region();

@@ -11,19 +11,24 @@
  *
  * Any page can use it: an element with the class mizzey-section (every library section) or the attribute
  * data-mizzey-reveal is revealed. A plain script module with no import.
+ *
+ * Registered with the in-place navigation (spec 071, README.md there): a page changed in place is treated as a page
+ * loaded, its new part's sections watched, and the last page's watch stops as it leaves.
  */
 
 const SELECTOR = '.mizzey-section, [data-mizzey-reveal]';
 const THRESHOLD = 0.15;
 
-function start() {
+let observer = null;
+
+function start( scope = document ) {
 	if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches || ! ( 'IntersectionObserver' in window ) ) {
 		return;
 	}
 	const fold = window.innerHeight;
-	const waiting = [ ...document.querySelectorAll( SELECTOR ) ].filter( ( el ) => {
+	const waiting = [ ...scope.querySelectorAll( SELECTOR ) ].filter( ( el ) => {
 		// Nested sections (a section inside another's preview) follow their parent.
-		if ( el.parentElement && el.parentElement.closest( SELECTOR ) ) {
+		if ( el.hasAttribute( 'data-reveal' ) || ( el.parentElement && el.parentElement.closest( SELECTOR ) ) ) {
 			return false;
 		}
 		return el.getBoundingClientRect().top >= fold;
@@ -33,7 +38,7 @@ function start() {
 	}
 	// About 15% of the section in view, or, for a section taller than the screen, 15% of the screen filled by it.
 	const enough = ( entry ) => entry.isIntersecting && ( entry.intersectionRatio >= THRESHOLD || entry.intersectionRect.height >= window.innerHeight * THRESHOLD );
-	const observer = new IntersectionObserver( ( entries ) => {
+	observer = new IntersectionObserver( ( entries ) => {
 		entries.forEach( ( entry ) => {
 			if ( enough( entry ) ) {
 				entry.target.setAttribute( 'data-reveal', 'in' );
@@ -48,8 +53,10 @@ function start() {
 	document.documentElement.classList.add( 'mizzey-reveal' );
 }
 
-if ( document.readyState === 'loading' ) {
-	document.addEventListener( 'DOMContentLoaded', start, { once: true } );
-} else {
-	start();
-}
+( window.inPlaceNavigation = window.inPlaceNavigation || [] ).push( ( navigation ) => navigation.register( 'reveal', {
+	selector: SELECTOR,
+	mount( scope ) {
+		start( scope );
+		return () => observer && observer.disconnect();
+	},
+} ) );
