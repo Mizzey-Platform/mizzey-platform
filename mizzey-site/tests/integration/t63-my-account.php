@@ -46,6 +46,21 @@ run(
 		};
 		$previous = get_current_user_id();
 		$s->on_finish( static function () use ( $previous ) { wp_set_current_user( $previous ); } );
+		// The governorates come from the courier's zone cache, the external boundary: the same offline fixture as t153,
+		// read again by WooCommerce, so the scenario never depends on a cached courier answer. Restored on finish.
+		$old_zoning = get_transient( 'bosta_zoning' );
+		set_transient( 'bosta_zoning', require __DIR__ . '/fixtures/t153-zoning.php', HOUR_IN_SECONDS );
+		WC()->countries->load_country_states();
+		$s->on_finish(
+			static function () use ( $old_zoning ): void {
+				if ( false === $old_zoning ) {
+					delete_transient( 'bosta_zoning' );
+				} else {
+					set_transient( 'bosta_zoning', $old_zoning, HOUR_IN_SECONDS );
+				}
+				WC()->countries->load_country_states();
+			}
+		);
 		$tag   = 't63' . wp_rand( 1000, 9999 );
 		$laila = t63_customer( $s, "{$tag}-laila" );
 		$other = t63_customer( $s, "{$tag}-other" );
@@ -79,7 +94,7 @@ run(
 			AddressBook::delete( $laila, $long );
 		}
 
-		$third = AddressBook::add( $laila, t63_address( array( 'city' => 'Tanta', 'state' => 'EG-03', 'address_1' => '8 Station Road' ) ) );
+		$third = AddressBook::add( $laila, t63_address( array( 'city' => 'Alexandria', 'state' => 'EG-02', 'address_1' => '8 Station Road' ) ) );
 		AddressBook::delete( $laila, (string) $second );
 		$after_delete = AddressBook::all( $laila );
 		$customer     = new \WC_Customer( $laila );

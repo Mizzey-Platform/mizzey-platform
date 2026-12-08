@@ -854,8 +854,9 @@ const swap = ( answer, history ) => {
 const again = ( address ) => {
 	ask( address, { method: 'GET' } ).then( ( answer ) => swap( answer, 'replace' ), () => window.location.replace( address ) );
 };
+// Only where the sign-in screens are: another account page (the address book) keeps its own history and answers.
 window.addEventListener( 'popstate', () => {
-	if ( place( window.location.href ) === here ) {
+	if ( ! region() || place( window.location.href ) === here ) {
 		return;
 	}
 	here = place( window.location.href );

@@ -1,5 +1,5 @@
 <?php
-/** Offline carrier boundary for t153 only. Values remain the courier's English names; the courier lists a governorate
+/** Offline carrier boundary for t153 and t63. Values remain the courier's English names; the courier lists a governorate
  * only where it collects (dropOffAvailability). */
 return [
     ['cityCode' => 'EG-01', 'cityName' => 'Cairo', 'cityOtherName' => 'القاهرة', 'dropOffAvailability' => true, 'districts' => [
