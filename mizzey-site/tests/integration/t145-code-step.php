@@ -189,7 +189,7 @@ run(
 				GoogleSignIn::CLIENT_SECRET                  => '',
 			)
 		);
-		$networks = array( '127.0.0.1', '::1' );
+		$networks = array( '127.0.0.1', '::1', '192.0.2.145' );
 		$emails   = array();
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
@@ -567,6 +567,88 @@ run(
 			'' === $weak['location'] && null === PendingRegistration::held( $weakling ) && ! sign_in_account_exists( $weakling )
 				&& 1 === preg_match( '/<span class="mizzey-field__message" id="reg_password-message">.*?' . preg_quote( esc_html( \MizzeySite\Accounts\PasswordRules::message() ), '/' ) . '/s', $weak['body'] ),
 			'A weak password ("12345678") is refused under the password field, with nothing held and no account'
+		);
+
+		// The review's should-fix items (run E, 8 December 2026), in this process from a network address of the test's own.
+		$was_address            = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.145';
+		$net                    = (string) ( new \ReflectionMethod( EmailCode::class, 'network' ) )->invoke( null );
+		EmailCode::forgetNetwork( $net );
+		// Item 1: the phone-in-use answer is counted per network address, 10 in 15 minutes; the 11th reads as any invalid number.
+		$answers = array();
+		for ( $i = 1; $i <= EmailCode::PER_NETWORK + 1; $i++ ) {
+			$probe     = PendingRegistration::hold( array( 'email' => $fresh( 'lookup-' . $i ), 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'phone' => (string) $holder ) );
+			$answers[] = $probe instanceof \WP_Error ? $probe->get_error_code() : 'held';
+		}
+		$check(
+			'' !== $net && array_fill( 0, EmailCode::PER_NETWORK, 'mizzey_phone_in_use' ) === array_slice( $answers, 0, EmailCode::PER_NETWORK ) && 'mizzey_phone_invalid' === end( $answers ),
+			'Review item 1: ten phone-in-use lookups from one network address are answered, the 11th gets the generic invalid-phone error (' . implode( ', ', array_unique( $answers ) ) . ')'
+		);
+		EmailCode::forgetNetwork( $net );
+		// Item 2: past the network send limit, a refused request writes no hold row.
+		$rows    = static function (): int {
+			global $wpdb;
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( PendingRegistration::PREFIX ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		};
+		$network_key = ( new \ReflectionMethod( EmailCode::class, 'key' ) )->invoke( null, 'network', $net );
+		for ( $i = 0; $i < EmailCode::PER_NETWORK; $i++ ) {
+			WindowCounter::raise( $network_key, EmailCode::now(), EmailCode::NETWORK_WINDOW );
+		}
+		$before  = $rows();
+		$spent   = $fresh( 'network-spent' );
+		$refused = PendingRegistration::hold( array( 'email' => $spent, 'password' => 'Pw1-' . wp_generate_password( 18, false ) ) );
+		$check( is_string( $refused ) && $before === $rows() && null === PendingRegistration::held( $spent ), "Review item 2: past the network send limit the request is answered as held, and the hold rows stay {$before} (now " . $rows() . ')' );
+		EmailCode::forgetNetwork( $net );
+		if ( null === $was_address ) {
+			unset( $_SERVER['REMOTE_ADDR'] );
+		} else {
+			$_SERVER['REMOTE_ADDR'] = $was_address;
+		}
+
+		// Item 4: two pending sign-ups with the same number; whichever confirms second is made without it, and told so.
+		foreach ( array( 'first-wins', 'second-wins' ) as $order ) {
+			foreach ( $networks as $network ) {
+				EmailCode::forgetNetwork( $network );
+			}
+			$shared = '0109' . str_pad( (string) wp_rand( 0, 9999999 ), 7, '0', STR_PAD_LEFT );
+			$pair   = array();
+			foreach ( array( 'a', 'b' ) as $who ) {
+				$address        = $fresh( 'shared-' . $order . '-' . $who );
+				$form           = t145_http( 'GET', add_query_arg( 'tab', 'register', $account ), array(), array() );
+				$pair[ $who ]   = array( 'email' => $address, 'step' => t145_follow( 'POST', $account, array( PhoneSignIn::FIELD => $shared ) + t145_fields( $account, $form['body'], $address, 'Nour Hassan', $return ), $form['cookies'] ) );
+			}
+			$turns = 'first-wins' === $order ? array( 'a', 'b' ) : array( 'b', 'a' );
+			$seen  = array();
+			foreach ( $turns as $who ) {
+				$code         = t145_plant( $pair[ $who ]['email'] );
+				$seen[ $who ] = t145_step( (string) $pair[ $who ]['step']['went'], $pair[ $who ]['step'], 'confirm', $code );
+			}
+			$winner = get_user_by( 'email', $pair[ $turns[0] ]['email'] );
+			$loser  = get_user_by( 'email', $pair[ $turns[1] ]['email'] );
+			foreach ( array( $winner, $loser ) as $made ) {
+				if ( $made ) {
+					$s->track_user( (int) $made->ID );
+				}
+			}
+			$told = 'The mobile number you gave is already used by another account, so we did not add it to yours.';
+			$check(
+				false !== $winner && false !== $loser && PhoneSignIn::holder( $shared ) === (int) $winner->ID && '' === (string) get_user_meta( (int) $loser->ID, PhoneSignIn::FIELD, true )
+					&& false !== strpos( $seen[ $turns[1] ]['body'], 'Your account is ready' ) && 1 === substr_count( $seen[ $turns[1] ]['body'], $told ) && false === strpos( $seen[ $turns[0] ]['body'], $told ),
+				"Review item 4 ({$order}): the second to confirm a shared number is made without it and told in one sentence on the confirmed step; the first keeps it"
+			);
+		}
+
+		// Item 6: a code step with no hold it owns never says "sent": Send a new code shows the expired state and the button.
+		foreach ( $networks as $network ) {
+			EmailCode::forgetNetwork( $network );
+		}
+		$orphan = $fresh( 'orphan' );
+		$step   = t145_register( 'en', $orphan, 'Nour Hassan', $return );
+		PendingRegistration::forget( $orphan );
+		$again  = t145_step( (string) $step['went'], $step, 'resend' );
+		$check(
+			'This code has expired. A code works for 10 minutes.' === t145_notice( $again['body'] ) && false === strpos( $again['body'], 'We sent a new code' ) && 1 === preg_match( '/<button[^>]*value="resend"/', $again['body'] ),
+			'Review item 6: Send a new code with no hold this browser owns shows the expired state with Send a new code, never "sent" ("' . t145_notice( $again['body'] ) . '")'
 		);
 
 		// A hold with no code (a limit held it back) lives an hour; one with a code lives 24 hours; the sweep removes them then.

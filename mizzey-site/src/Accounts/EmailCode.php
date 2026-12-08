@@ -117,6 +117,31 @@ final class EmailCode
     }
 
     /**
+     * Counts one lookup of whether a mobile number is in use for the request's network address, and whether it may be
+     * answered: PER_NETWORK in a fixed NETWORK_WINDOW, counted under the counter's lock. Past it the caller answers as for
+     * any invalid number, so a script cannot list the numbers that have accounts. A request with no address (a command)
+     * is not counted.
+     */
+    public static function lookup(): bool
+    {
+        $network = self::network();
+        if ($network === '') {
+            return true;
+        }
+        $key = self::key('lookup', $network);
+        $now = self::now();
+
+        return self::named($key, static function () use ($key, $now): bool {
+            if (WindowCounter::read($key, $now, self::NETWORK_WINDOW)['count'] >= self::PER_NETWORK) {
+                return false;
+            }
+            WindowCounter::raise($key, $now, self::NETWORK_WINDOW);
+
+            return true;
+        }) === true;
+    }
+
+    /**
      * Whether a new code may be sent to the address now, given the record of its last code; if so, the request is
      * counted. Callers hold the address's lock (locked()).
      *
@@ -243,6 +268,7 @@ final class EmailCode
     public static function forgetNetwork(string $network): void
     {
         WindowCounter::forget(self::key('network', $network));
+        WindowCounter::forget(self::key('lookup', $network));
     }
 
     private static function digest(string $purpose, string $email, string $code): string
@@ -257,7 +283,7 @@ final class EmailCode
 
     private static function key(string $kind, string $value): string
     {
-        return 'email_code_' . substr(wp_hash($kind . '|' . ($kind === 'network' ? $value : self::canonical($value))), 0, 32);
+        return 'email_code_' . substr(wp_hash($kind . '|' . (in_array($kind, ['network', 'lookup'], true) ? $value : self::canonical($value))), 0, 32);
     }
 
     /**

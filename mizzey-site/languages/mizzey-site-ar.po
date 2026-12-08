@@ -5961,3 +5961,11 @@ msgstr "قوية"
 msgctxt "a password rule that is met"
 msgid "Done:"
 msgstr "تم:"
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Add your name and phone (optional)"
+msgstr "أضف اسمك ورقم هاتفك (اختياري)"
+
+#: mizzey-site/src/Accounts/CodeStep.php
+msgid "The mobile number you gave is already used by another account, so we did not add it to yours."
+msgstr "رقم الهاتف الذي أدخلته مستخدم في حساب آخر، لذا لم نضفه إلى حسابك."

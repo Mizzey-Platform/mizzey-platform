@@ -296,6 +296,54 @@ run(
 		);
 
 		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+
+		// Review item 5 (run E, 8 December 2026): the same rule and message wherever WooCommerce sets a password.
+		$weakness = static fn ( $errors ): bool => $errors instanceof \WP_Error && in_array( PasswordRules::CODE, $errors->get_error_codes(), true ) && PasswordRules::message() === $errors->get_error_message( PasswordRules::CODE );
+		$was_post = $_POST;
+		// Edit account: WooCommerce's account details form, with its slashed new password.
+		$verdicts = array();
+		foreach ( array( 'weak' => '12345678', 'strong' => 'Pw1-' . wp_generate_password( 18, false ) ) as $kind => $candidate ) {
+			$_POST    = array( 'password_1' => wp_slash( $candidate ), 'password_2' => wp_slash( $candidate ) );
+			$errors   = new \WP_Error();
+			$editor   = get_user_by( 'id', (int) $id );
+			do_action_ref_array( 'woocommerce_save_account_details_errors', array( &$errors, &$editor ) );
+			$verdicts[ $kind ] = $weakness( $errors );
+		}
+		$check( true === $verdicts['weak'] && false === $verdicts['strong'], 'Review item 5: the edit-account new password is judged by the same rule and message (weak refused, strong kept)' );
+		// The order confirmation's account (AUTH-11): its form posts create-account and the password.
+		$made = array();
+		foreach ( array( 'weak' => '12345678', 'strong' => 'Pw1-' . wp_generate_password( 18, false ) ) as $kind => $candidate ) {
+			$_POST          = array( 'create-account' => '1', 'email' => "{$tag}-confirm-{$kind}@example.invalid", 'password' => wp_slash( $candidate ) );
+			$made[ $kind ]  = wc_create_new_customer( "{$tag}-confirm-{$kind}@example.invalid", '', $candidate );
+			if ( ! is_wp_error( $made[ $kind ] ) ) {
+				$s->track_user( (int) $made[ $kind ] );
+			}
+		}
+		$check( $weakness( $made['weak'] ) && ! email_exists( "{$tag}-confirm-weak@example.invalid" ) && is_int( $made['strong'] ), 'Review item 5: the order confirmation account (AUTH-11) refuses a weak password with the same message, and makes one with a strong password' );
+		// Checkout account creation (the block checkout, through the Store API): the request's customer_password.
+		$_POST = array();
+		$made  = array();
+		foreach ( array( 'weak' => '12345678', 'strong' => 'Pw1-' . wp_generate_password( 18, false ) ) as $kind => $candidate ) {
+			$request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+			$request->set_param( 'customer_password', $candidate );
+			PasswordRules::checkout( null, $request );
+			$made[ $kind ] = wc_create_new_customer( "{$tag}-checkout-{$kind}@example.invalid", '', $candidate );
+			if ( ! is_wp_error( $made[ $kind ] ) ) {
+				$s->track_user( (int) $made[ $kind ] );
+			}
+		}
+		PasswordRules::checkout( null, null );
+		$check( $weakness( $made['weak'] ) && ! email_exists( "{$tag}-checkout-weak@example.invalid" ) && is_int( $made['strong'] ), 'Review item 5: checkout account creation refuses a weak customer_password with the same message, and makes one with a strong password' );
+		$_POST = $was_post;
+		// Item 7: a password with backslashes is judged as typed, never as WooCommerce's slashed copy, and one made only of
+		// slashes like any other.
+		$was_generate = get_option( 'woocommerce_registration_generate_password' );
+		update_option( 'woocommerce_registration_generate_password', 'no' );
+		$short_slashed = $weakness( PasswordRules::registration( new \WP_Error(), '', wp_slash( 'ab1' . str_repeat( '\\', 4 ) ) ) );
+		$only_slashes  = $weakness( PasswordRules::registration( new \WP_Error(), '', wp_slash( str_repeat( '\\', 12 ) ) ) ) && $weakness( PasswordRules::registration( new \WP_Error(), '', str_repeat( '/', 12 ) ) );
+		$fine_slashed  = $weakness( PasswordRules::registration( new \WP_Error(), '', wp_slash( 'Pw1-' . str_repeat( '\\', 2 ) . 'kq9z' ) ) );
+		update_option( 'woocommerce_registration_generate_password', $was_generate );
+		$check( $short_slashed && $only_slashes && ! $fine_slashed, 'Review item 7: a 7-character password with backslashes is too short though its slashed copy is 11, slashes alone are refused, and a strong one with backslashes is kept' );
 		return $ok;
 	}
 );

@@ -85,6 +85,11 @@ final class PendingRegistration
         }
         // One account per mobile number (the owner's ruling of 7 December 2026): refused as the address in use is,
         // under the same limits, and the answer names no account.
+        // The answer is a lookup a script could repeat: counted per network address, and past the limit it reads as
+        // any invalid number.
+        if ($phone !== '' && ! EmailCode::lookup()) {
+            return new WP_Error('mizzey_phone_invalid');
+        }
         if ($phone !== '' && PhoneSignIn::holder($phone) !== null) {
             return new WP_Error('mizzey_phone_in_use');
         }
@@ -263,6 +268,12 @@ final class PendingRegistration
     {
         $email  = (string) $hold['email'];
         $phone  = (string) $hold['phone'];
+        // One account per mobile number: another sign-up with the same number may have confirmed since this one was
+        // held. The account is made without it, and the confirmed step says so.
+        $dropped = $phone !== '' && PhoneSignIn::holder($phone) !== null;
+        if ($dropped) {
+            $phone = '';
+        }
         $posted = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $swap   = static function ($data, $update) use ($hold) {
             if (! $update && is_array($data) && strtolower((string) ($data['user_email'] ?? '')) === strtolower((string) $hold['email'])) {
@@ -296,6 +307,11 @@ final class PendingRegistration
             return new CodeOutcome(CodeOutcome::REFUSED, 0, 0, 0, '', (string) $id->get_error_code());
         }
         $id = (int) $id;
+        if ($phone !== '' && PhoneSignIn::holder($phone) !== $id) {
+            // Claimed by the other sign-up between the check and the account (the claim is one insert only one wins).
+            delete_user_meta($id, PhoneSignIn::FIELD);
+            $dropped = true;
+        }
         if (get_user_meta($id, MarketingConsent::META, true) === '') {
             MarketingConsent::record($id, (bool) $hold['consent'], 'registration');
         }
@@ -311,7 +327,7 @@ final class PendingRegistration
             do_action('wp_login', $user->user_login, $user);
         }
 
-        return new CodeOutcome(CodeOutcome::CONFIRMED, 0, 0, $id, (string) $hold['return']);
+        return new CodeOutcome(CodeOutcome::CONFIRMED, 0, 0, $id, (string) $hold['return'], '', $dropped ? CodeOutcome::PHONE_DROPPED : '');
     }
 
     /** @param array<string,mixed> $hold */

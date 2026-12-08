@@ -31,6 +31,8 @@ final class CodeOutcome
     public const INVALID = 'invalid';
     /** The code was right but the change could not be made (`error` is WooCommerce's or WordPress's error code). */
     public const REFUSED = 'refused';
+    /** Confirmed, but the mobile number was not added: another account holds it (`notice`). */
+    public const PHONE_DROPPED = 'phone_dropped';
 
     public function __construct(
         public readonly string $status,
@@ -38,7 +40,8 @@ final class CodeOutcome
         public readonly int $retryAfter = 0,
         public readonly int $userId = 0,
         public readonly string $returnTo = '',
-        public readonly string $error = ''
+        public readonly string $error = '',
+        public readonly string $notice = ''
     ) {
     }
 }
