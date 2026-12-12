@@ -160,7 +160,7 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 $check(str_contains($charged, esc_html__('Paid by card', 'mizzey-site'))
                     && str_contains(page($orders['pending']), esc_html__('Debit or credit card · not paid yet', 'mizzey-site')),
                     "$locale: PayTabs shows the card label for the recorded payment state");
-                $other = clone $orders['completed'];
+                $other = new \WC_Order(); // unsaved: only its payment method and recorded title matter here
                 $other->set_payment_method('gift_card');
                 $other->set_payment_method_title('Fixture method');
                 $check('Fixture method' === \MizzeySite\Theme\AccountOrder\payment_method($other),
