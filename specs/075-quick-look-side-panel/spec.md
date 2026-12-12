@@ -1,0 +1,213 @@
+# Feature Specification: the Quick Look side panel
+
+**Feature Branch**: `075-quick-look-side-panel`
+
+**Created**: 2026-12-12
+
+**Status**: Draft
+
+**Work type**: recorded gift (D-26)
+
+**Input**: The owner's choice on C1-Quick-Look-Options, "The side panel is chosen. Alternative 1 is the design."
+The chosen frames replace the centred Quick Look of `066-stage-2-shop-front` slice 11 with a drawer on desktop
+and a bottom sheet on the phone. After an add, the same panel becomes the mini cart of `072-cart-screens`.
+
+## Register trace [checked]
+
+Quick Look is the owner's recorded gift (D-26, 1 November 2026). No register row names the preview. This redraw
+has no obligation id or PBI of its own and changes no row's scope or acceptance.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| PLP-04, PLP-05 | P1 | Quick add to cart and wishlist on the product card |
+| PDP-01, PDP-03 to PDP-11 | P1 | The product page supplies the pictures, buying choices, price, availability and actions used by the preview (D-26) |
+| WISH-01 | P1 | The heart uses the card's wishlist action |
+| CART-01, CART-12 | P1 | The lines and mini cart shown after an add |
+| ERP-03 | P1 | The existing stock check behind the buying action |
+
+## Open contract items
+
+- No new contract item. The delivery rule (OD-04), returns window (OD-08) and authenticity wording (OD-13)
+  stay with the shop's existing decisions and client inputs. A sentence on the board does not settle them.
+- Stock validation stays with `062-add-to-cart-stock` and the existing adapter. PRE-09 stays open for ERP specifics.
+
+## Contractual acceptance criteria [checked]
+
+These are checks on the gift only. The traces name the design or owner rule each check verifies.
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | From a listing, search result or rail, the shopper can open Quick Look by keyboard, mouse or touch. The drawer opens at the end edge and the phone sheet at the bottom. A delayed answer leaves a full shell with skeletons and a working close button. | D-26, loading | provisional |
+| AC-2 | A simple product shows its whole picture, counter, name, details link, current price, any sale saving, quantity, trust lines, Add to cart and heart. Saving it updates the card too. | Simple product | provisional |
+| AC-3 | With two attributes of arbitrary names, changing a choice updates its label, pressed chip, picture, price and availability. A struck sold-out choice cannot be selected. The cart receives the chosen variation and quantity. | Product with options | provisional |
+| AC-4 | Scarcity is words only. An unavailable product has a muted price, an explanation, no stepper, a disabled Out of stock button and a working heart. No response or message exposes a stock number. | Out of stock, owner rule | provisional |
+| AC-5 | A 200-character name ends in an ellipsis after two lines. The footer stays reachable and View full details opens the whole name with the shopper's choices. | A 200-character title | provisional |
+| AC-6 | One confirmed add turns the open panel into Your cart. The affected line comes first with Added, the subtotal and counts agree with the cart, and one Back closes the panel. A refused add leaves the product open. | Added, 072 | provisional |
+| AC-7 | All states work in both languages. In Arabic the drawer opens from the left, the sheet mirrors, and prices, counts and quantities keep their digit order. | Options and added, AR | provisional |
+| AC-8 | Focus stays inside and returns to the opener on dismissal. Keyboard focus is visible. Touch leaves no ring or highlight. Reduced motion gives the completed state without travel, scale or spring. | D-21, C1-System 11 | provisional |
+| AC-9 | With script, opening, choosing, saving, adding, retrying and following the panel's links cause no document reload. Without script the card links to the product page. | Owner rule, 071 | provisional |
+| AC-10 | The read-only preview returns public products only. Private products and unknown ids give the same missing answer. Exceeding the configured limit at one visitor address leaves a second address able to read. | Owner's launch security rule | provisional |
+
+Provisional checks await implementation and verification. Passing them records technical evidence for the gift.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Looking without leaving the list (Priority: High)
+
+1. **Given** a product card, **When** the shopper opens Quick look, **Then** the list stays where it was under
+   a light scrim covering the header too. The heading and Close quick look are there at once.
+2. **Given** a slow answer, **Then** "Loading the product" is announced. Blocks stand in for the picture, text,
+   controls and footer. They pulse three times at most, then rest until the answer comes.
+3. **Given** a simple product, **Then** the picture and current position over picture count come first, followed
+   by the name, View full details, price, Quantity and trust lines. On sale the old price is struck beside the
+   current price and the percentage saving is in a pill. Add to cart and Save to wishlist stay at the foot.
+4. **Given** a close by X, Escape, Back, a press beginning and ending on the scrim or a completed drag,
+   **Then** the shopper is back at the same card and scroll position, even during loading or after an add.
+
+### User Story 2 - Choosing what to buy (Priority: High)
+
+1. **Given** a product with options, **Then** each group names the attribute and its current value. The product
+   page's opening choice is filled. **When** the shopper picks another value, **Then** the panel shows that
+   combination's picture, price and stock words. View full details carries the choices through.
+2. **Given** a sold-out value, **Then** it stays in its group, struck through and labelled "sold out". Other
+   available values still work. **Given** scarce stock, **Then** the price is followed by "Only a few left".
+3. **Given** the whole product is out of stock, **Then** the information notice reads "This product is out of
+   stock right now. Save it to your wishlist and we will keep it there for you." The heart still saves it.
+4. **Given** a long name and many options, **Then** the name takes at most two lines, the chips wrap, and the
+   shopper scrolls the body between the header and the purchase controls.
+
+### User Story 3 - Seeing what was added (Priority: High)
+
+1. **Given** a valid choice and quantity, **When** the store confirms Add to cart, **Then** the heading becomes
+   "Your cart" with the item count beside it. The same close button, scrim and phone handle stay in place.
+2. **Given** other lines already in the cart, **Then** the added line appears first with "Added", followed by
+   the others. Each shows its picture, name, quantity and price. The foot shows "Subtotal", "Delivery and any
+   code are worked out in the cart.", View cart and Checkout. Each link opens its named destination once.
+3. **Given** Arabic, **Then** "نظرة سريعة" becomes "سلتك", the first line says "أُضيف", and "المجموع الفرعي"
+   and "يُحسب التوصيل وأي كود خصم في السلة." sit above "عرض السلة" and "إتمام الطلب".
+
+### Edge Cases
+
+- Close during a fetch and open a different card. The earlier answer cannot replace it or take focus.
+- Close before an add answers. The page reports the result once through the existing toast and updates the
+  cart on success. The panel stays closed.
+- A second press while an add is pending sends no second add. A change in availability since opening is
+  handled by the store's check at add time.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: Quick Look MUST open from the existing cards, including on touch without hover. Keep the product
+  link and quick add. Fetch the product on demand, retain the existing desktop intent fetch and revalidate on
+  reopening. No list-wide product fetch or shift of the listing (AC-1).
+- **FR-002**: At 1440 by 900 the white drawer MUST be 420 wide, full height, flush at inline end with a hairline,
+  elevation-3 and only the page-facing corners rounded to 28. At 390 by 844 the sheet MUST span the width,
+  start 96 from the top for simple and 56 for the other states, and round only its top corners to 28. Centre
+  the 36 by 4 handle 8 from the top. Keep the 64 header, 44 close target and fixed footer outside the scroll
+  area. Body insets are 24 on desktop and 16 on the phone, with 16 between groups (AC-1, AC-5).
+- **FR-003**: The picture MUST fit whole in the rounded well, 372 by 240 on desktop and 358 by 168 on the phone.
+  Loading wells are 260 and 200 high respectively. Use the drawn counter, two-line name and details link.
+  Show the delivery, original product and returns lines on all desktop product frames and on phone simple only.
+  Use the 140 by 52 stepper from one and the 56-high Add to cart and heart 12 apart (AC-2, AC-5).
+- **FR-004**: Choices MUST use the product's own attribute names, values and order, with no assumption of size,
+  colour or a fixed number of groups. Chips are 44 high with 8 gaps, outlined when available, royal-indigo
+  with white text when selected and muted on indigo-50 when sold out. Expose pressed and unavailable states
+  to assistive technology. Add only a complete, purchasable choice (AC-3).
+- **FR-005**: Shoppers MUST never see a stock number, including in limits, errors, accessible names or returned
+  data. Scarce stock reads "Only a few left" or "بقيت كمية قليلة". Sold-out values say "sold out" or "نفد".
+  For the unavailable product disable purchase and omit Quantity. Never promise a restock alert (AC-4).
+- **FR-006**: Every action MUST answer in place through fetch where a request is needed. Use the product page's
+  buying behaviour, the card's heart and the store's existing cart checks. Use 071 navigation for details,
+  cart and checkout. Only the no-script fallback loads a page through the card's product link (AC-2, AC-9).
+- **FR-007**: Success MUST reuse the mini cart's live lines, count, money formatting and subtotal in the same
+  dialog. Keep one history entry and announce the new heading and result. Use the added frame's quantity text
+  and 52-high actions. The header's usual editable mini cart and delivery progress stay unchanged (AC-6).
+- **FR-008**: Open, close, drag and focus return MUST follow `mizzey-theme/assets/js/overlay-motion.js` and
+  `ui.js` except where the board specifies otherwise. Use the shared modal, inert background and scroll lock.
+  Keyboard opening focuses Close, pointer opening focuses the dialog. Keep focus inside through the swap.
+  A touch drag towards the edge dismisses past 35% for the drawer or 30% for the sheet, or on a flick over
+  0.5 px/ms. Sheet content must be at its top. A cancelled drag cannot activate a control. Focus rings are
+  keyboard only. No tap leaves a ring or stuck highlight (AC-8).
+- **FR-009**: Enter from inline end or below in 320 ms ease-out. Loading blocks MUST pulse from full opacity
+  to 60% and back over 1.4 seconds, ease-loop, at most three times. On success the board's caption calls for
+  picture and name to rise into the first line over 0 to 200 ms, subtotal to count up from 200 to 600 ms
+  and header count to change once at 600 ms. Reduced motion MUST show end states immediately, including
+  on drag release, without movement, scale, spring, pulse or counting. Only short fades allowed by C1-System 11
+  may remain. No orange smile or arc shape or motion anywhere (AC-6, AC-8).
+- **FR-010**: Every state and accessible label MUST be translated. Mirror the layout in Arabic, keep the logo
+  upright and Western digits left to right, including mixed names, counters and prices (AC-7).
+- **FR-011**: `GET mizzey/v1/quick-look/{id}` MUST be read-only and rate limited per visitor address across
+  products. Return only public product data in the requested language. Exclude cart, wishlist, nonce, private
+  fields and stock figures. Return 404 for missing, unpublished, hidden or password-protected products and
+  direct variation ids. Reject writes and return 429 when the address limit is exceeded (AC-10).
+
+### Key Entities
+
+- **Product preview**: the public product, its pictures, translated choices, current price and availability.
+- **Added line**: the line the cart confirms for this product and variation, including its resulting quantity.
+
+## Success Criteria
+
+- **SC-001**: All 16 chosen frames pass K-1 and K-2.
+- **SC-002**: One successful add produces one cart change, one open panel and one header count update.
+- **SC-003**: No scripted action reloads the document and no shopper sees a stock figure.
+
+## Delivery stage
+
+No contractual stage of its own (D-26). Engineering timing is Stage 3, after the cart screens.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | Compare each English frame at desktop 1440 by 900 and phone 390 by 844. Measure and list differences, then fix each or record the owner's acceptance. |
+| K-2 | Check direction, mixed names and digit order in Arabic. Slice 3 checks all states in Arabic and measures the two drawn pairs as in K-1. |
+| K-3 | Use the storefront tokens for colour, type, spacing, size, radius, shadow and motion. Check short screens and both sides of the mini cart breakpoint. |
+| K-4 | Translate every word and accessible name. Check loading, errors, selection and the cart announcement with a screen reader. |
+| K-5 | Meet D-21. No serious or critical axe-core finding. Exercise every interactive part by keyboard and in WebKit with touch, including dismissal, drag cancellation and focus return. Repeat with reduced motion. |
+| K-6 | Automate price, stock, endpoint and cart checks. Update 066 slice 11 tests for the redraw. Run the product, wishlist, 062, 071 and mini cart regressions and the full suite. |
+| K-7 | Check through real browser requests on staging in both languages. Record scripted evidence separately from a person's review. |
+
+### The slices, in order
+
+| # | Slice | Boards (frames) | PBIs |
+|---|---|---|---|
+| 1 | Panel shell, loading, simple product and endpoint checks | C1-Quick-Look-Options, loading and simple product, each desktop 1440 and phone 390 EN | None (D-26) |
+| 2 | Options, out of stock and long title | Product with options, out of stock and a 200-character title, each desktop 1440 and phone 390 EN | None (D-26) |
+| 3 | Added becomes the mini cart in place, Arabic across all states | Added, desktop 1440 and phone 390 EN. Product with options and added, each desktop 1440 and phone 390 AR | None (D-26) |
+
+## Assumptions
+
+- The chosen `sf-quick-look` frames in `C1-Quick-Look-Options.dc.html` govern. They draw no separate brand,
+  rating, feature list or Buy now action. All sample names, pictures,
+  attributes, prices, savings, counts, thresholds and policy values are board specimens, never store content.
+- **Native coverage** follows the existing division of work.
+
+| Existing coverage | Gap this redraw fills |
+|---|---|
+| WooCommerce and WPML supply the product and language through `ProductQuickLook.php` and `ProductBuy` | `quick-look/open.js` excludes touch and `look.js` opens the old centred dialog. The public route needs its address limit. |
+| The theme's `inc/mini-cart.php` and `assets/js/mini-cart.js` read the shopper's cart | Opening the header dialog would add a second overlay. The added frame needs the same cart inside Quick Look. |
+
+**Optional safeguards (not owed)**: none proposed. **Future or Option C items (not built)**: comparison and
+back-in-stock signup stay outside this gift.
+
+### Open design gaps
+
+These are working defaults for review. They carry no client confirmation.
+
+| Gap | Working default |
+|---|---|
+| Phone opener and intermediate widths | Reuse the card's Quick look control at the foot of the picture, visible without hover on touch. Keep quick add separate. Follow the mini cart's switch to a drawer at 1024. |
+| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. |
+| Incomplete choice | Use the product page's inline prompt at the first missing group and keep Add unavailable until a valid choice is made. |
+| Quantity limit | Disable minus at one. On a refused increase retain the last valid quantity and use the cart's inline quantity notice (072 E5), without a stock count. |
+| Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. |
+| Add refused or connection lost | Use the failed-add sentence pattern (072 E4) by the action and preserve choices. If the result is unknown, refresh the cart before offering another add. Never resend automatically. |
+| Wishlist answer | Use the card's saved heart and announce its answer in the panel. Restore the prior heart and show the existing notice on failure. |
+| Existing cart line or delayed cart read | Mark the merged line once with its confirmed quantity. While waiting use the mini cart's loading rows. Retry the cart read alone on failure. |
+| Added motion | The caption specifies the sequence in FR-009. The board's first row also fades in from 16 above over 450 ms after 100 ms. Use the caption for picture, name and totals and the row reveal for the remaining line content pending owner review. |
