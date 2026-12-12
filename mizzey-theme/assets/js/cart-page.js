@@ -287,19 +287,27 @@ if ( root && status ) {
 		remove( link.closest( '[data-key]' ) );
 	} );
 
-	root.addEventListener( 'mizzey-add-start', ( event ) => {
-		if ( saving || root.hasAttribute( 'aria-busy' ) ) return event.preventDefault();
-		saving = true;
-		adding = event.target.closest( '[data-cart-rail]' );
-		event.target.parentElement.querySelector( '.mizzey-cart__error' )?.remove();
-		begin();
-	} );
-	root.addEventListener( 'mizzey-add-failed', ( event ) => refuse( event.target.parentElement, words.addFailed ) );
-	root.addEventListener( 'mizzey-add-end', () => {
-		saving = false;
-		adding = null;
-		end();
-	} );
+	// The page hosts a suggested card's add (product-card/view.js): it may refuse it, asks for the page's lines with the
+	// answer, is told of a refusal and of the end, and has no flight and no toast.
+	root.mizzeyAdd = {
+		headers: { 'X-Mizzey-Cart': '1' },
+		start( card ) {
+			if ( saving || root.hasAttribute( 'aria-busy' ) ) return false;
+			saving = true;
+			adding = card.closest( '[data-cart-rail]' );
+			card.parentElement.querySelector( '.mizzey-cart__error' )?.remove();
+			begin();
+			return true;
+		},
+		failed: ( card ) => refuse( card.parentElement, words.addFailed ),
+		end: () => {
+			saving = false;
+			adding = null;
+			end();
+		},
+		fly: () => 0,
+		toast: () => {},
+	};
 	document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 		const page = event.detail.cart?.mizzey_page;
 		if ( page && event.detail.source !== root ) {

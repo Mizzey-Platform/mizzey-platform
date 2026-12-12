@@ -43,6 +43,27 @@ function matches( variation, chosen ) {
 	} );
 }
 
+/** The variation in stock that fits the sheet's choices (view.js adds it). */
+export const chosen = ( picker ) => picker.variations.find( ( v ) => v.in && matches( v, picker.chosen ) );
+
+/**
+ * Why an add was refused (view.js): in the options sheet while it is open (the page's notices sit under the modal
+ * sheet), else in a toast. With no words, the sheet's last reason is hidden, as a new add starts.
+ */
+export function say( sheet, words ) {
+	const said = sheet && sheet.querySelector( '.mizzey-card-picker__error' );
+	if ( ! words ) {
+		if ( said ) {
+			said.hidden = true;
+		}
+	} else if ( said && sheet.open ) {
+		said.textContent = words;
+		said.hidden = false;
+	} else {
+		toast( 'error', words );
+	}
+}
+
 /** A toast (mizzey-theme/toast), in the card's own words. */
 export function toast( kind, text ) {
 	toasts.then( ( m ) => m && m.show( 'card', kind, text ) );
@@ -280,7 +301,7 @@ function count( dialog, picker ) {
 	if ( ! value ) {
 		return;
 	}
-	const variation = picker.variations.find( ( v ) => v.in && matches( v, picker.chosen ) );
+	const variation = chosen( picker );
 	const max = variation ? variation.max || 1 : 99;
 	picker.qty = Math.max( 1, Math.min( max, picker.qty ) );
 	value.textContent = String( picker.qty );

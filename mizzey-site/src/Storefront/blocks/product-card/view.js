@@ -5,24 +5,16 @@
  * step down when it would come closer than 8 to the "+", the heart (PLP-05), the rail's arrows' state, and the reset
  * when the browser shows the page again from its back-forward cache. The flight, the toast, the options sheet and the
  * rail's scrolling are in card-extras.js, loaded on first use (D-21 byte budgets). Every word shown comes from the
- * server, translated (NFR-04a). No value here is a style. On the cart page (spec 072, slice 2) a card's add has no
- * flight and no toast: it tells the page through `mizzey-add-start` (cancelable), `mizzey-add-failed` and
- * `mizzey-add-end`, and asks for the page's lines with the answer (X-Mizzey-Cart).
+ * server, translated (NFR-04a). No value here is a style. On the cart page (spec 072, slice 2) the page hosts a card's
+ * add (cart-page.js sets `mizzeyAdd` on `.mizzey-cart`): it may refuse it, adds its own headers, is told of a refusal
+ * and of the end, and stands in for the flight and the toast.
  */
 import { store, getContext, getElement, withSyncEvent, withScope } from '@wordpress/interactivity';
 
 /* card-extras.js, on first use; a press starting on the "+" fetches it, so the first flight starts on time. */
 let X = null;
 let loading = null;
-function extras() {
-	if ( X ) {
-		return Promise.resolve( X );
-	}
-	if ( ! loading ) {
-		loading = import( state.extras ).then( ( m ) => ( X = m ) );
-	}
-	return loading;
-}
+const extras = () => ( loading = loading || import( state.extras ).then( ( m ) => ( X = m ) ) );
 
 
 /* One save at a time on the page: each reads the list the one before it wrote (a guest's list is a cookie). */
@@ -45,11 +37,6 @@ function ms( name, fallback = 0 ) {
 
 
 
-/** The header's cart control that is on screen (the phone and the desktop header each have one). */
-function headerCart() {
-	return [ ...document.querySelectorAll( '.mizzey-header__cart' ) ].find( ( a ) => a.getClientRects().length > 0 ) || null;
-}
-
 
 const cards = new Set();
 let reading = null;
@@ -57,25 +44,25 @@ let reading = null;
 const pending = new WeakMap();
 const holding = new WeakMap();
 
-/** One read of the cart for the page; none when the header's count says the cart is empty. */
-/** The Store API's cart, told to the page: the header's count takes the same number (one truth). */
-function announce( cart ) {
-	if ( cart ) {
-		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ), cart } } ) );
-	}
-	return cart;
-}
+/** The Store API's cart, read and told to the page: the header's count takes the same number (one truth). */
+const read = ( cache ) => fetch( state.cartRead, { credentials: 'same-origin', cache, headers: { Nonce: state.storeNonce } } )
+	.then( ( r ) => ( r.ok ? r.json() : null ) )
+	.then( ( cart ) => {
+		if ( cart ) {
+			document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ), cart } } ) );
+		}
+		return cart;
+	} )
+	.catch( () => null );
 
+/** One read of the cart for the page; none when the header's count says the cart is empty (the count of the header's
+    cart control on screen: the phone and the desktop header each have one). */
 function readCart() {
 	if ( ! reading ) {
-		const cart = headerCart() || document.querySelector( '.mizzey-header__cart' );
+		const all = [ ...document.querySelectorAll( '.mizzey-header__cart' ) ];
+		const cart = all.find( ( a ) => a.getClientRects().length > 0 ) || all[ 0 ];
 		const badge = cart && cart.querySelector( '.mizzey-count' );
-		reading = badge && badge.hidden
-			? Promise.resolve( null )
-			: fetch( state.cartRead, { credentials: 'same-origin', headers: { Nonce: state.storeNonce } } )
-				.then( ( r ) => ( r.ok ? r.json() : null ) )
-				.then( announce )
-				.catch( () => null );
+		reading = badge && badge.hidden ? Promise.resolve( null ) : read();
 	}
 	return reading;
 }
@@ -137,10 +124,7 @@ window.addEventListener( 'pageshow', ( event ) => {
 		context.addLabel = context.qty > 0 ? context.labels.added : context.labels.add;
 	} );
 	document.querySelectorAll( '.mizzey-card-flight' ).forEach( ( n ) => n.remove() );
-	reading = fetch( state.cartRead, { credentials: 'same-origin', cache: 'no-store', headers: { Nonce: state.storeNonce } } )
-		.then( ( r ) => ( r.ok ? r.json() : null ) )
-		.catch( () => null );
-	reading.then( announce );
+	reading = read( 'no-store' );
 } );
 
 /** A cart change made anywhere on the page: every card shows its new number, a card mid-add after its hold. */
@@ -232,7 +216,8 @@ const { state } = store( 'mizzey/card', {
 		*addChosen() {
 			const context = getContext();
 			const picker = context.picker;
-			const variation = picker.variations.find( ( v ) => v.in && matches( v, picker.chosen ) );
+			// The sheet is open, so card-extras.js is loaded (it opened it).
+			const variation = X && X.chosen( picker );
 			if ( ! variation || context.busy ) {
 				return;
 			}
@@ -346,9 +331,8 @@ let generation = 0;
     product flies from. */
 function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 	const mine = generation;
-	const inCart = card.closest( '.mizzey-cart' );
-	const event = ( name ) => card.dispatchEvent( new CustomEvent( name, { bubbles: true, cancelable: true } ) );
-	if ( inCart && ! event( 'mizzey-add-start' ) ) {
+	const host = card.closest( '.mizzey-cart' )?.mizzeyAdd;
+	if ( host && ! host.start( card ) ) {
 		return false;
 	}
 	if ( context.added ) {
@@ -374,22 +358,19 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		context.loading = false;
 		context.busy = false;
 	};
-	const said = sheet && sheet.querySelector( '.mizzey-card-picker__error' );
-	if ( said ) {
-		said.hidden = true;
+	// From the options sheet, card-extras.js is loaded (it opened the sheet): its last reason goes.
+	if ( sheet ) {
+		X.say( sheet );
 	}
 	const refused = function* ( words ) {
 		feel( 'no' );
 		yield* settle();
 		context.addLabel = context.qty > 0 ? context.labels.added : context.labels.add;
-		if ( inCart && ! sheet ) {
-			event( 'mizzey-add-failed' );
-		} else if ( said && sheet.open ) {
-			// The sheet stays open and says why, in its own words (the page's notices sit under the modal sheet).
-			said.textContent = words;
-			said.hidden = false;
+		if ( host && ! sheet ) {
+			host.failed( card );
 		} else {
-			extras().then( ( X ) => X.toast( 'error', words ) );
+			// The sheet stays open and says why, in its own words; else a toast does.
+			extras().then( ( X ) => X.say( sheet, words ) );
 		}
 		return false;
 	};
@@ -397,7 +378,7 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		const response = yield fetch( state.cartApi, {
 			method: 'POST',
 			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', Nonce: state.storeNonce, ...( inCart && { 'X-Mizzey-Cart': '1' } ) },
+			headers: { 'Content-Type': 'application/json', Nonce: state.storeNonce, ...host?.headers },
 			body: JSON.stringify( body ),
 		} );
 		const nonce = response.headers.get( 'Nonce' );
@@ -423,13 +404,11 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		context.added = true;
 		context.addLabel = context.labels.added;
 		pending.set( context, quantityIn( answer, context.cartIds ) );
-		const landing = inCart ? 0 : X.fly( card, origin );
-		const count = Number( answer.items_count );
-		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count, cart: answer, landing } } ) );
+		const fx = host || X;
+		const landing = fx.fly( card, origin );
+		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( answer.items_count ), cart: answer, landing } } ) );
 		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
-		if ( ! inCart ) {
-			X.toast( 'added' );
-		}
+		fx.toast( 'added' );
 		holding.set( context, setTimeout( withScope( () => rest( context ) ), ms( '--mizzey-motion-hold-added', 1500 ) ) );
 		return true;
 	} catch ( e ) {
@@ -438,19 +417,6 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		}
 		return yield* refused( state.words.failed );
 	} finally {
-		if ( inCart ) {
-			event( 'mizzey-add-end' );
-		}
+		host?.end();
 	}
 }
-
-/** Whether a variation fits every option chosen (an empty value on the variation means any). */
-function matches( variation, chosen ) {
-	return Object.entries( chosen ).every( ( [ key, value ] ) => {
-		const has = variation.attrs[ key ] || '';
-		return has === '' || has === value;
-	} );
-}
-
-
-
