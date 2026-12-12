@@ -316,12 +316,27 @@ final class PaymentGate
     /**
      * A refund made in the provider's dashboard (PAY-17), from the refund's own notice: its amount and its provider order
      * are signed. It is recorded on the order once (its event key), for its amount, only when it belongs to the provider
-     * order that paid this one and fits what is left to refund; otherwise staff are told and nothing is written. An order
-     * paid before the paying provider order was kept has none to match, so its dashboard refunds are flagged too.
+     * order that paid this one and fits what is left to refund. A refund of another sale reduces that sale's balance
+     * only. Staff are told about both second-sale refunds and notices that cannot be matched.
      */
     private static function dashboardRefund(\WC_Order $order, PaymentEvent $event, string $channel, string $saleKey): void
     {
         $paidBy    = (string) $order->get_meta(self::PROVIDER_ORDER, true);
+        if ($paidBy !== (string) ($event->signed['provider_order'] ?? '') && $event->amountCents > 0) {
+            $sale = PaymentRecord::saleForRefund($order, $event);
+            if ($sale !== null && $sale !== $order->get_transaction_id('edit')) {
+                RefundLedger::report($order, RefundLedger::saleKey($event->provider, $sale), $event);
+                PaymentRecord::flag($order, sprintf(
+                    /* translators: 1: refund amount, 2: refund reference, 3: second payment reference. */
+                    __('The provider reported a refund of %1$s (reference %2$s) for the second payment %3$s. Check the remaining balance with the provider before refunding.', 'mizzey-site'),
+                    self::money($event->amountCents, $event->currency),
+                    $event->reference,
+                    $sale
+                ), 'refund-' . $event->key());
+                self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
+                return;
+            }
+        }
         $remaining = (int) round(((float) $order->get_total() - (float) $order->get_total_refunded()) * 100);
         if ($paidBy === '' || $paidBy !== (string) ($event->signed['provider_order'] ?? '') || $event->amountCents <= 0 || $event->amountCents > $remaining) {
             PaymentRecord::flag($order, sprintf(

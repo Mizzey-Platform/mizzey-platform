@@ -87,6 +87,28 @@ final class PaymentRecord
         return null;
     }
 
+    /** Only a single approved sale on the refund's signed provider order identifies the payment to debit. */
+    public static function saleForRefund(\WC_Order $order, PaymentEvent $refund): ?string
+    {
+        $providerOrder = (string) ($refund->signed['provider_order'] ?? '');
+        if ($providerOrder === '') {
+            return null;
+        }
+        $reference = null;
+        foreach (self::events($order) as $event) {
+            if ($event['kind'] === PaymentEvent::PAYMENT && $event['outcome'] === PaymentEvent::SUCCESS
+                && $event['provider'] === $refund->provider && ($event['provider_order'] ?? '') === $providerOrder
+                && $event['currency'] === $refund->currency) {
+                if ($reference !== null) {
+                    return null;
+                }
+                $reference = $event['reference'];
+            }
+        }
+
+        return $reference;
+    }
+
     /** The order that already holds an event, or 0. */
     public static function ownerOf(string $key): int
     {
@@ -101,7 +123,7 @@ final class PaymentRecord
         return is_array($ids) && $ids !== [] ? (int) $ids[0] : 0;
     }
 
-    /** Under the payment lock, accept a new event or advance a pending payment to its final outcome once. */
+    /** Under the payment lock, a verified approval supersedes any earlier non-success for that payment. */
     public static function add(\WC_Order $order, PaymentEvent $event): bool
     {
         $events = self::events($order);
@@ -109,8 +131,9 @@ final class PaymentRecord
         if ($index === null) {
             $order->add_meta_data(self::REFERENCE, $event->key(), false);
             $events[] = $event->toArray(time());
-        } elseif ($event->kind === PaymentEvent::PAYMENT && $events[$index]['outcome'] === PaymentEvent::PENDING
-            && in_array($event->outcome, [PaymentEvent::SUCCESS, PaymentEvent::FAILED], true)) {
+        } elseif ($event->kind === PaymentEvent::PAYMENT && $events[$index]['outcome'] !== PaymentEvent::SUCCESS
+            && ($event->outcome === PaymentEvent::SUCCESS
+                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::FAILED))) {
             $events[$index] = $event->toArray(time());
         } else {
             return false;

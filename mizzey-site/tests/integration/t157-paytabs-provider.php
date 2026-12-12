@@ -247,14 +247,14 @@ run(
 			$check( array( 1, 120, 5000, 4999 )[ $i ] === $provider->query( $tr )->event?->amountCents, 'AC-03 exact cents ' . $valid );
 		}
 
-		// AC-04: either payment can win while a transaction is pending.
-		foreach ( array( 'H', 'P' ) as $status ) {
+		// AC-04: a later approval still counts after a pending status, an unknown status or a decline.
+		foreach ( array( 'H', 'P', 'Z', 'D', 'E' ) as $status ) {
 			$waiting = $order();
 			$tr      = $ref();
 			$cart    = PayTabsProvider::cartId( $waiting, 1 );
 			$pending = t157_answer( $cart, $tr, array(), array( 'response_status' => $status ) );
 			$notice( $pending );
-			$winner = 'P' === $status ? $ref() : $tr;
+			$winner = in_array( $status, array( 'P', 'E' ), true ) ? $ref() : $tr;
 			if ( $winner !== $tr ) {
 				$pay( $waiting, $winner, 2 );
 			}
@@ -268,7 +268,7 @@ run(
 			$check( $winner === $now->get_transaction_id() && 'success' === $events[0]['outcome'] && 'already handled' === ( $repeat['word'] ?? '' )
 				&& ( $winner === $tr ? 1 === count( $events ) && count( $calls ) === $n_before
 					: 2 === count( $events ) && count( $calls ) === $n_before + 2 && $tr === $calls[ $n_before + 1 ]['body']['tran_ref'] && RefundLedger::madeHere( $now, $refund_reply['tran_ref'] ) ),
-				'AC-04 ' . ( $winner === $tr ? 'pending wins' : 'late approval refunded once' ) );
+				'AC-04 ' . $status . ( $winner === $tr ? ' then approval pays once' : ' then late approval refunded once' ) );
 		}
 
 		// A gateway interrupted after the gate saved the approval can still finish paying the waiting order.
@@ -304,7 +304,7 @@ run(
 		$r = $provider->read( 'GET', array( 'tranRef' => $ref(), 'cartId' => $a_cart, 'respStatus' => 'A' ), '' );
 		$check( ! $r->isVerified() && 'return' === $r->channel, 'FR-006 the browser\'s return is never taken as PayTabs\' word' );
 
-		// Status map: A success, H and P pending, D E X V failed, anything else failed.
+		// Status map: A success, D E X V failed, all other statuses pending.
 		$m = $order();
 		$outcomes = array();
 		foreach ( array( 'H', 'P', 'D', 'E', 'X', 'V', 'Z' ) as $status ) {
@@ -316,7 +316,7 @@ run(
 				}
 			}
 		}
-		$check( array( 'H' => 'pending', 'P' => 'pending', 'D' => 'failed', 'E' => 'failed', 'X' => 'failed', 'V' => 'failed', 'Z' => 'failed' ) === $outcomes && 'pending' === $fresh( $m->get_id() )->get_status(), 'FR-005 H and P are pending, D E X V failed, an unknown status failed; none pays the order (' . wp_json_encode( $outcomes ) . ')' );
+		$check( array( 'H' => 'pending', 'P' => 'pending', 'D' => 'failed', 'E' => 'failed', 'X' => 'failed', 'V' => 'failed', 'Z' => 'pending' ) === $outcomes && 'pending' === $fresh( $m->get_id() )->get_status(), 'FR-005 H, P and unknown statuses stay pending, D E X V fail, none pays the order (' . wp_json_encode( $outcomes ) . ')' );
 
 		// ---- AC-04: one payment, applied once -----------------------------------------------------------------
 		$b    = $order();
@@ -363,7 +363,9 @@ run(
 		$pay( $double, $ref() );
 		$extra        = $ref();
 		$extra_cart   = PayTabsProvider::cartId( $double, 2 );
-		$refund_reply = 'http';
+		$resolved     = t157_answer( $extra_cart, $ref(), array( 'tran_type' => 'Refund' ) );
+		$refund_reply = $resolved;
+		$refund_reply['payment_result']['response_status'] = 'H';
 		$pay( $double, $extra, 2 );
 		$flags = PaymentRecord::attention( $fresh( $double->get_id() ) );
 		$check( 1 === count( $flags ) && str_contains( $flags[0]['message'], "automatic refund's outcome is unknown" ) && ! str_contains( $flags[0]['message'], 'refund the second payment' ), 'AC-04 check before refunding' );
@@ -371,19 +373,41 @@ run(
 		$n_before = count( $calls );
 		$retry    = $provider->refundTransaction( $extra, 100 );
 		$check( 'unknown' === ( $retry->outcome ?? '' ) && $n_before === count( $calls ), 'AC-04 sale query cannot release a refund' );
-		$resolved = t157_answer( $extra_cart, $ref(), array( 'tran_type' => 'Refund' ) );
 		$notice( $resolved );
 		$now = $fresh( $double->get_id() );
 		$check( RefundLedger::madeHere( $now, $resolved['tran_ref'] ) && ! $now->get_refunds() && ! PaymentRecord::attention( $now )
 			&& 'refused' === $provider->refundTransaction( $extra, 100 )->outcome, 'AC-04 second payment notice settles outside order refunds' );
 		$refund_reply = t157_answer( PayTabsProvider::cartId( $double, 3 ), $ref(), array( 'tran_type' => 'Refund' ), array( 'response_status' => 'E' ) );
-		$pay( $double, $ref(), 3 );
+		$third = $ref();
+		$pay( $double, $third, 3 );
 		$flags = PaymentRecord::attention( $fresh( $double->get_id() ) );
 		$check( 1 === count( $flags ) && str_contains( $flags[0]['message'], 'refund the second payment' ), 'AC-04 explicit refusal needs action' );
+
+		// A dashboard refund of a second sale changes only that sale's balance, once.
+		$third_cart = PayTabsProvider::cartId( $double, 3 );
+		$dashboard  = t157_answer( $third_cart, $ref(), array( 'tran_type' => 'Refund', 'cart_amount' => '20.00' ) );
+		$notice( $dashboard );
+		$notice( $dashboard );
+		$now          = $fresh( $double->get_id() );
+		$flags        = PaymentRecord::attention( $now );
+		$refund_reply = t157_answer( $third_cart, $ref(), array( 'tran_type' => 'Refund', 'cart_amount' => '30.01' ) );
+		$n_before     = count( $calls );
+		$above        = $provider->refundTransaction( $third, 3001 );
+		$check( RefundResult::REFUSED === $above->outcome && count( $calls ) <= $n_before + 1 && ! $now->get_refunds()
+			&& 2 === count( $flags ) && str_contains( $flags[1]['message'], $third ), 'AC-05 second sale dashboard cap and flag' );
+		$refund_reply = t157_answer( $third_cart, $ref(), array( 'tran_type' => 'Refund', 'cart_amount' => '30.00' ) );
+		$check( RefundResult::APPROVED === $provider->refundTransaction( $third, 3000 )->outcome, 'AC-05 second sale remainder counted once' );
+
+		$refund_reply = t157_answer( PayTabsProvider::cartId( $double, 1 ), $ref(), array( 'tran_type' => 'Refund' ) );
+		$check( RefundResult::APPROVED === $provider->refundTransaction( $now->get_transaction_id(), 5000 )->outcome
+			&& RefundLedger::madeHere( $now, $dashboard['tran_ref'] ), 'AC-05 second sale refund leaves paying balance intact' );
 
 		// AC-05: a new sale for each uncertain answer, as a second request must not be sent.
 		$cases = array(
 			'http', 'empty', 'network', 'html', 'throw', 'error',
+			'pending P'       => array( 'payment_result' => array( 'response_status' => 'P' ) ),
+			'held H'          => array( 'payment_result' => array( 'response_status' => 'H' ) ),
+			'unrecognised Z'  => array( 'payment_result' => array( 'response_status' => 'Z' ) ),
 			'missing status'  => array( 'payment_result' => array() ),
 			'blank status'    => array( 'payment_result' => array( 'response_status' => '' ) ),
 			'wrong type'      => array( 'tran_type' => 'Sale' ),
@@ -433,24 +457,43 @@ run(
 		$partial = $order();
 		$tr      = $ref();
 		$pay( $partial, $tr );
-		$refund_reply = 'empty';
+		$cart         = PayTabsProvider::cartId( $partial, 1 );
+		$rf           = $ref();
+		$sales[ $rf ] = t157_answer( $cart, $rf, array( 'tran_type' => 'Refund', 'cart_amount' => '20.00' ) );
+		$refund_reply = $sales[ $rf ];
+		$refund_reply['payment_result']['response_status'] = 'P';
 		$provider->refund( $partial, $tr, 2000 );
-		$cart           = PayTabsProvider::cartId( $partial, 1 );
-		$rf             = $ref();
-		$sales[ $rf ]   = t157_answer( $cart, $rf, array( 'tran_type' => 'Refund', 'cart_amount' => '20.00' ) );
+		$unrelated = $ref();
+		$sales[ $unrelated ] = t157_answer( $cart, $unrelated, array( 'tran_type' => 'Refund', 'cart_amount' => '20.00' ) );
+		$ignored = $query( $unrelated );
+		$check( 'ignored' === ( $ignored['word'] ?? '' ) && ! $fresh( $partial->get_id() )->get_refunds(), 'AC-05 other refund query ignored' );
+		$notice( $sales[ $unrelated ] );
+		$now      = $fresh( $partial->get_id() );
+		$n_before = count( $calls );
+		$check( 1 === count( $now->get_refunds() ) && 1 === count( PaymentRecord::attention( $now ) )
+			&& RefundResult::UNKNOWN === $provider->refundTransaction( $tr, 100 )->outcome && $n_before === count( $calls ), 'AC-05 same amount different reference stays reserved' );
 		$query( $rf );
 		$after_query = $fresh( $partial->get_id() );
-		$check( 1 === count( $after_query->get_refunds() ) && ! PaymentRecord::attention( $after_query ), 'AC-05 verified refund query settles reservation' );
+		$check( 2 === count( $after_query->get_refunds() ) && ! PaymentRecord::attention( $after_query ), 'AC-05 verified refund query settles reservation' );
 		$notice( $sales[ $rf ] );
 		$now = $fresh( $partial->get_id() );
-		$check( 1 === count( $now->get_refunds() ) && ! PaymentRecord::attention( $now ) && RefundLedger::madeHere( $now, $rf ), 'AC-05 refund query then notice' );
-		$notice( t157_answer( $cart, $ref(), array( 'tran_type' => 'Refund', 'cart_amount' => '10.00' ) ) );
-		$refund_reply = t157_answer( $cart, $ref(), array( 'tran_type' => 'rEfUnD', 'cart_amount' => '20.00' ) );
+		$check( 2 === count( $now->get_refunds() ) && ! PaymentRecord::attention( $now ) && RefundLedger::madeHere( $now, $rf ), 'AC-05 refund query then notice' );
+		$refund_reply = t157_answer( $cart, $ref(), array( 'tran_type' => 'rEfUnD', 'cart_amount' => '10.00' ) );
 		$n_before     = count( $calls );
-		$above        = $provider->refund( $partial, $tr, 2001 );
-		$check( null === $above && count( $calls ) <= $n_before + 1 && $refund_reply['tran_ref'] === $provider->refund( $partial, $tr, 2000 ), 'AC-05 dashboard and resolved refund cap' );
+		$above        = $provider->refund( $partial, $tr, 1001 );
+		$check( null === $above && count( $calls ) <= $n_before + 1 && $refund_reply['tran_ref'] === $provider->refund( $partial, $tr, 1000 ), 'AC-05 dashboard and resolved refund cap' );
 		$notice( $refund_reply );
 		$check( 2 === count( $fresh( $partial->get_id() )->get_refunds() ), 'AC-05 local refund notice counted once' );
+
+		$lost = $order();
+		$tr   = $ref();
+		$pay( $lost, $tr );
+		$refund_reply = 'http';
+		$provider->refund( $lost, $tr, 1000 );
+		$notice( t157_answer( PayTabsProvider::cartId( $lost, 1 ), $ref(), array( 'tran_type' => 'Refund', 'cart_amount' => '10.00' ) ) );
+		$now = $fresh( $lost->get_id() );
+		$check( 1 === count( $now->get_refunds() ) && 1 === count( PaymentRecord::attention( $now ) )
+			&& RefundResult::UNKNOWN === $provider->refundTransaction( $tr, 100 )->outcome, 'AC-05 lost reference stays reserved' );
 
 		// Older dashboard notices left a stamped WooCommerce refund and its reference in the ledger.
 		$prior = $order();

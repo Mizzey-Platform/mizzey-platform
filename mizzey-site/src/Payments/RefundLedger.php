@@ -26,15 +26,16 @@ final class RefundLedger
     private const RESERVED = '_mizzey_refund_reserved';
     private const REPORTED = '_mizzey_refund_reported';
 
-    /** At most one unresolved request per sale. No refund reference is known after a lost answer. */
-    public static function reserve(\WC_Order $order, PaymentEvent $sale, int $cents): void
+    /** Reserve before dispatch, then retain the refund's own reference if the answer is inconclusive. */
+    public static function reserve(\WC_Order $order, PaymentEvent $sale, int $cents, ?string $reference = null): void
     {
         $pending = $order->get_meta(self::RESERVED, true) ?: [];
         $pending[$sale->key()] = [
-            'provider' => $sale->provider,
-            'cart'     => $sale->signed['provider_order'],
-            'currency' => $sale->currency,
-            'amount'   => $cents,
+            'provider'  => $sale->provider,
+            'cart'      => $sale->signed['provider_order'],
+            'currency'  => $sale->currency,
+            'amount'    => $cents,
+            'reference' => $reference,
         ];
         $order->update_meta_data(self::RESERVED, $pending);
         $order->save_meta_data();
@@ -53,7 +54,7 @@ final class RefundLedger
         $order->save_meta_data();
     }
 
-    /** Only a new, verified refund of the reserved amount on the same provider order can settle a lost answer. */
+    /** A matching amount alone cannot distinguish a separate dashboard refund from the outstanding request. */
     public static function matchingSale(\WC_Order $order, PaymentEvent $refund): ?string
     {
         $pending = $order->get_meta(self::RESERVED, true);
@@ -62,7 +63,8 @@ final class RefundLedger
         }
         $match = null;
         foreach ($pending as $key => $request) {
-            if ($request['provider'] === $refund->provider && $request['cart'] === ($refund->signed['provider_order'] ?? '')
+            if (($request['reference'] ?? null) === $refund->reference
+                && $request['provider'] === $refund->provider && $request['cart'] === ($refund->signed['provider_order'] ?? '')
                 && $request['currency'] === $refund->currency && $request['amount'] === $refund->amountCents) {
                 if ($match !== null || $key === self::saleKey($refund->provider, $refund->reference)) {
                     return null;

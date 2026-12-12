@@ -56,6 +56,7 @@ final class PaymentEvent
     {
         return [
             'provider'    => $this->provider,
+            'provider_order' => (string) ($this->signed['provider_order'] ?? ''),
             'reference'   => $this->reference,
             'kind'        => $this->kind,
             'outcome'     => $this->outcome,

@@ -5891,6 +5891,12 @@ msgstr ""
 msgid "PayTabs refund reference: %s"
 msgstr ""
 
+#. translators: 1: refund amount, 2: refund reference, 3: second payment reference.
+#: mizzey-site/src/Payments/PaymentGate.php
+#, php-format
+msgid "The provider reported a refund of %1$s (reference %2$s) for the second payment %3$s. Check the remaining balance with the provider before refunding."
+msgstr ""
+
 #. translators: 1: second payment amount, 2: second payment reference.
 #: mizzey-site/src/Payments/PaymentGate.php
 #, php-format

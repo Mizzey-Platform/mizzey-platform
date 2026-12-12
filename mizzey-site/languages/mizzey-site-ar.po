@@ -6275,6 +6275,12 @@ msgstr "أدخل رقم الشقة أو المكتب."
 msgid "PayTabs refund reference: %s"
 msgstr "مرجع استرداد PayTabs: %s"
 
+#. translators: 1: refund amount, 2: refund reference, 3: second payment reference.
+#: mizzey-site/src/Payments/PaymentGate.php
+#, php-format
+msgid "The provider reported a refund of %1$s (reference %2$s) for the second payment %3$s. Check the remaining balance with the provider before refunding."
+msgstr "أبلغ مزوّد خدمة الدفع عن ردّ مبلغ %1$s (مرجع الاسترداد %2$s) من الدفعة الثانية رقم %3$s. تحقّق من الرصيد المتبقي لدى المزوّد قبل ردّ أي مبلغ آخر."
+
 #. translators: 1: second payment amount, 2: second payment reference.
 #: mizzey-site/src/Payments/PaymentGate.php
 #, php-format

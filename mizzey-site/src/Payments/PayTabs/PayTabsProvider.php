@@ -60,7 +60,7 @@ final class PayTabsProvider implements PaymentProvider
 
     private const TRAN_REF = '/^[A-Za-z0-9]{1,64}$/D';
 
-    /** payment_result.response_status to an outcome. Any other status is a failure: it never marks an order paid. */
+    /** payment_result.response_status to an outcome. An unfamiliar status leaves the payment pending. */
     private const STATUSES = [
         'A' => PaymentEvent::SUCCESS,
         'H' => PaymentEvent::PENDING,
@@ -341,18 +341,22 @@ final class PayTabsProvider implements PaymentProvider
             'cart_description' => $paid->signed['cart_id'],
             'tran_ref'         => $paid->reference,
         ]);
+        if ($answer === null || ! $this->matchesRefund($answer, $paid, $amountCents)
+            || ! RefundLedger::newReference($order, self::ID, $answer['tran_ref'])) {
+            return RefundResult::unknown();
+        }
         $status = $answer['payment_result']['response_status'] ?? null;
-        if (! is_string($status) || ! preg_match('/^[A-Z]$/D', $status) || ! $this->matchesRefund($answer, $paid, $amountCents)) {
-            return RefundResult::unknown();
+        if ($status === 'A') {
+            return RefundResult::approved($answer['tran_ref']);
         }
-        if (! RefundLedger::newReference($order, self::ID, $answer['tran_ref'])) {
-            return RefundResult::unknown();
-        }
-        if ($status !== 'A') {
+        if (is_string($status) && (self::STATUSES[$status] ?? null) === PaymentEvent::FAILED) {
             return $this->refundRefused($order, 'refund_not_approved_' . $status);
         }
 
-        return RefundResult::approved($answer['tran_ref']);
+        // The request has a reference but no final answer. Only this refund can settle the reservation.
+        RefundLedger::reserve($order, $paid, $amountCents, $answer['tran_ref']);
+
+        return RefundResult::unknown();
     }
 
     private function matchesRefund(array $answer, PaymentEvent $paid, int $amountCents): bool
@@ -388,9 +392,9 @@ final class PayTabsProvider implements PaymentProvider
         if ($kind === null) {
             return CallbackResult::refused('unsupported_tran_type', $channel, $orderId);
         }
-        $outcome = self::STATUSES[strtoupper($status)] ?? PaymentEvent::FAILED;
+        $outcome = self::STATUSES[strtoupper($status)] ?? PaymentEvent::PENDING;
         if ($kind !== PaymentEvent::PAYMENT && $outcome !== PaymentEvent::SUCCESS) {
-            // A refund or void PayTabs did not approve moved no money: nothing to record on the order.
+            // Only an approved refund or void can change the order.
             return CallbackResult::refused('not_approved_' . $kind, $channel, $orderId);
         }
 
