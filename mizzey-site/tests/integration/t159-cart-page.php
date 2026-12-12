@@ -158,6 +158,38 @@ run(
 		};
 		$sixty = $rate( 60.0 );
 
+		// The store's zones decide whether delivery is free before an address is known (FR-005). The site's own zones
+		// are switched off for this scenario and two of its own stand in: one that charges, one free over 1,000.
+		$table  = $GLOBALS['wpdb']->prefix . 'woocommerce_shipping_zone_methods';
+		$parked = array_map( 'intval', $GLOBALS['wpdb']->get_col( "SELECT instance_id FROM {$table} WHERE is_enabled = 1" ) );
+		foreach ( $parked as $instance ) {
+			$GLOBALS['wpdb']->update( $table, array( 'is_enabled' => 0 ), array( 'instance_id' => $instance ) );
+		}
+		$own_zone = static function ( string $name, string $method, array $options ): int {
+			$z = new \WC_Shipping_Zone();
+			$z->set_zone_name( $name );
+			$z->save();
+			$instance = $z->add_shipping_method( $method );
+			$option   = 'woocommerce_' . $method . '_' . $instance . '_settings';
+			update_option( $option, array_merge( (array) get_option( $option, array() ), $options ) );
+			return (int) $z->get_id();
+		};
+		$paid_zone = $own_zone( "{$tag} paid", 'flat_rate', array( 'cost' => '60' ) );
+		$free_zone = $own_zone( "{$tag} free", 'free_shipping', array( 'requires' => 'min_amount', 'min_amount' => '1000' ) );
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		$s->on_finish( static function () use ( $table, $parked, &$paid_zone, $free_zone ): void {
+			foreach ( array( $paid_zone, $free_zone ) as $id ) {
+				$z = \WC_Shipping_Zones::get_zone( $id );
+				if ( $z ) {
+					$z->delete();
+				}
+			}
+			foreach ( $parked as $instance ) {
+				$GLOBALS['wpdb']->update( $table, array( 'is_enabled' => 1 ), array( 'instance_id' => $instance ) );
+			}
+			\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		} );
+
 		// AC-1: each line's picture, name, options, price and quantity.
 		$customer->set_shipping_city( '' );
 		add_filter( 'woocommerce_package_rates', $sixty, 999 );
@@ -205,9 +237,18 @@ run(
 		};
 		$text = $priced( 60.0 );
 		$check( str_contains( $text, 'Delivery Worked out at checkout' ) && 1 === preg_match( '/Total before delivery\s*\S*\s*2,150/u', $text ) && ! str_contains( $text, '2,210' ), 'FR-005 without an address and a 60 rate in play, delivery is "Worked out at checkout" and the total leaves the 60 out' );
-		// FR-005 and board A7 "Free delivery reached": free is free with or without an address.
+		// FR-005: with no address, a zero rate for the shop's own location is a guess. A zone that delivers without a
+		// free method keeps "Worked out at checkout"; when every delivering zone's free method is met, "Free".
 		$text = $priced( 0.0 );
-		$check( str_contains( $text, 'Delivery Free' ) && 1 === preg_match( '/Total\s*\S*\s*2,150/u', $text ) && ! str_contains( $text, 'before delivery' ) && ! str_contains( $text, 'Worked out at checkout' ), 'FR-005 free delivery reached with no address reads "Free" and "Total"' );
+		$check( str_contains( $text, 'Delivery Worked out at checkout' ) && ! str_contains( $text, 'Delivery Free' ), 'FR-005 no address, a zero rate for the shop\'s location but a zone that charges: "Worked out at checkout", not "Free"' );
+		( new \WC_Shipping_Zone( $paid_zone ) )->delete();
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		// Board A7 "Free delivery reached": every delivering zone's free method is met (2,150 over 1,000).
+		$text = $priced( 0.0 );
+		$check( str_contains( $text, 'Delivery Free' ) && 1 === preg_match( '/Total\s*\S*\s*2,150/u', $text ) && ! str_contains( $text, 'before delivery' ) && ! str_contains( $text, 'Worked out at checkout' ), 'FR-005 free delivery reached in every zone with no address reads "Free" and "Total"' );
+		// The zone that charges is back for the rest of the scenario.
+		$paid_zone = $own_zone( "{$tag} paid again", 'flat_rate', array( 'cost' => '60' ) );
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
 
 		// FR-009: "Add to your order" from the staff's related products, on the built card.
 		$check( str_contains( $text, 'Add to your order' ) && str_contains( $text, "{$tag} Extra" ) && str_contains( $html, 'class="mizzey-card' ), 'FR-009 the suggestions rail carries the related product staff set, on the product card' );

@@ -307,8 +307,10 @@ function totals(\WC_Cart $cart): array
         $rated = $rated || ! empty($package['rates']);
     }
     $known    = $needs && $rated && $customer instanceof \WC_Customer && '' !== trim((string) $customer->get_shipping_city());
-    $progress = class_exists(FreeShippingProgress::class) ? FreeShippingProgress::of($cart) : ['free' => false];
-    $free     = $needs && ((bool) $progress['free'] || ($known && $shipping <= 0.0));
+    // With an address, the real rate decides; without one, only a free delivery every zone would give (the rate
+    // WooCommerce chose is then the shop's own location's, a guess).
+    $free     = $needs && ($known ? $shipping <= 0.0
+        : (class_exists(FreeShippingProgress::class) && FreeShippingProgress::everywhere($cart)));
     $total    = (float) $cart->get_total('edit');
 
     return [
