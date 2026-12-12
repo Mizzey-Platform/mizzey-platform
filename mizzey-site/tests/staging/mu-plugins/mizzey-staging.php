@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Mizzey staging environment
- * Description: Staging and demonstration only. Marks every screen, captures all mail, and offers a test
+ * Description: Staging and demonstration only. Marks every screen, keeps a copy of all mail, and offers a test
  *              payment method that moves no money. Installed by
  *              mizzey-site/tests/staging/staging.py into the staging tree and nowhere else: it is not part of
  *              the site plugin and is never in a deployable build.
@@ -86,11 +86,13 @@ add_filter(
 // alone, because switching it on also switches off the sitemap and rewrites robots.txt, and both are things a
 // staging check has to be able to look at (#242).
 
-// ---- No mail leaves the machine ----------------------------------------------------------------------------
+// ---- Mail: kept on the machine, and sent only when the server says so --------------------------------------
 
 /**
- * Capture a message instead of sending it. Returning non-null from pre_wp_mail short-circuits wp_mail(), so the
- * mailer is never built and no transport is tried.
+ * Keep a copy of every message. By default the copy is all that happens: returning non-null from pre_wp_mail
+ * short-circuits wp_mail(), so the mailer is never built and no transport is tried. When the server's
+ * configuration defines MIZZEY_STAGING_SEND_MAIL as true (and an SMTP relay through MIZZEY_SMTP_*), the copy is
+ * still kept and the message then goes out through that relay.
  */
 add_filter(
 	'pre_wp_mail',
@@ -110,7 +112,7 @@ add_filter(
 		$name = gmdate( 'Ymd-His' ) . '-' . substr( md5( wp_json_encode( $record ) . wp_rand() ), 0, 8 ) . '.json';
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- staging log
 		file_put_contents( $dir . '/' . $name, wp_json_encode( $record, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) );
-		return true;
+		return ( defined( 'MIZZEY_STAGING_SEND_MAIL' ) && true === MIZZEY_STAGING_SEND_MAIL ) ? $short_circuit : true;
 	},
 	10,
 	2
