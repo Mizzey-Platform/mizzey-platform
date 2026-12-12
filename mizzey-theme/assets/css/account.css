@@ -285,12 +285,13 @@
 	--mizzey-auth-show-room: calc(var(--mizzey-control-target-min) * 2);
 }
 
-/* Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. */
-:is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password input.mizzey-field__control {
+/* Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. The [type] keeps
+   these above WooCommerce's `.woocommerce form .password-input input[type=password]` (0,3,2) on both forms. */
+:is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password input.mizzey-field__control[type] {
 	padding-inline-end: var(--mizzey-auth-show-room);
 }
 
-:is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password.mizzey-field--status input.mizzey-field__control {
+:is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password.mizzey-field--status input.mizzey-field__control[type] {
 	padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2));
 }
 
@@ -346,11 +347,11 @@
 /* One control shows the password: the drawn Show button. WooCommerce's script adds its own eye button to every
    password field, and Edge adds its native reveal; both are taken out of view, the tab order and the reading order.
    Two rules: a browser that does not know ::-ms-reveal drops every selector listed with it. */
-.mizzey-auth .show-password-input {
+:is(.mizzey-auth, .mizzey-profile) .show-password-input {
 	display: none;
 }
 
-.mizzey-auth .mizzey-field__control::-ms-reveal {
+:is(.mizzey-auth, .mizzey-profile) .mizzey-field__control::-ms-reveal {
 	display: none;
 }
 

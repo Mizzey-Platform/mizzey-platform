@@ -70,8 +70,23 @@ msgstr "كلمة مرورك الحالية غير صحيحة."
 msgid "This doesn’t match the new password."
 msgstr "لا تطابق كلمة المرور الجديدة."
 
-msgid "Your password is changed. Use your new password the next time you sign in."
-msgstr "تغيّرت كلمة مرورك. استخدم كلمة المرور الجديدة عند تسجيل الدخول في المرة القادمة."
+msgid "Your password is changed."
+msgstr "تغيّرت كلمة مرورك."
+
+msgid "Use your new password the next time you sign in."
+msgstr "استخدم كلمة المرور الجديدة عند تسجيل الدخول في المرة القادمة."
+
+msgctxt "email change"
+msgid "Check your email"
+msgstr "تحقّق من بريدك"
+
+msgctxt "email change"
+msgid "Send a new code in %s"
+msgstr "إرسال رمز جديد خلال %s"
+
+msgctxt "email change"
+msgid "Use a different email"
+msgstr "استخدام بريد آخر"
 
 #. translators: %s: the confirmed email address, masked.
 #, php-format

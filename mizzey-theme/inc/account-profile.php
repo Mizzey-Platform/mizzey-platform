@@ -16,13 +16,29 @@ use function MizzeySite\Theme\Components\field;
 use function MizzeySite\Theme\Components\notice;
 defined('ABSPATH') || exit;
 
+/**
+ * The email change's code step for this request, read once: CodeStep::state() shows a notice once and forgets it, and
+ * the page head asks about the step before the card is drawn.
+ */
+function step(): ?array
+{
+    static $state = false;
+    if (false === $state) {
+        $state = CodeStep::state();
+    }
+    return $state;
+}
+
 function page(): string
 {
     if (! is_user_logged_in()) { return ''; }
-    $state = CodeStep::state();
+    $state = step();
     // One polite region below; the notices inside are built without roles, so they are not announced twice.
-    $content = null !== $state ? success(true) . code_card($state, false) : form();
-    return element('section', ['class' => 'mizzey-profile', 'data-mizzey-profile' => true,
+    // The form as Concept A draws it on a phone: one white card, the page's title inside it (the desktop title is the
+    // inner head's, above the card, as the C1-Account-Desktop board draws it). The code step has its own card.
+    $content = null !== $state ? success(true) . code_card($state, false)
+        : element('h1', ['class' => 'mizzey-profile__title'], esc_html__('Profile and password', 'mizzey-site')) . form();
+    return element('section', ['class' => implode(' ', null !== $state ? ['mizzey-profile'] : ['mizzey-profile', 'mizzey-profile--card']), 'data-mizzey-profile' => true,
         'data-mizzey-auth' => true, 'data-messages' => messages()], $content
         . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'aria-live' => 'polite',
             'aria-atomic' => 'true', 'data-mizzey-auth-attention' => true], ''));
@@ -38,17 +54,23 @@ function success(bool $codeStep = false): string
     $kind = Profile::takeSuccess();
     $notice = '';
     if ('' !== $kind) {
+        // A saved notice leads with its title in bold (C1-Account boards); the changed password adds a line under it.
+        $title = match ($kind) {
+            'password' => __('Your password is changed.', 'mizzey-site'),
+            'email', 'email_refused' => null,
+            default => __('Your details are saved.', 'mizzey-site'),
+        };
         $text = match ($kind) {
-            'password' => __('Your password is changed. Use your new password the next time you sign in.', 'mizzey-site'),
+            'password' => __('Use your new password the next time you sign in.', 'mizzey-site'),
             /* translators: %s: the confirmed email address, masked. */
             'email' => sprintf(__('Email changed. You now sign in with %s.', 'mizzey-site'), "\u{2066}" . CodeStep::mask(wp_get_current_user()->user_email) . "\u{2069}"),
             'email_refused' => __('This email address could not be used. Enter another email address.', 'mizzey-site'),
-            default => __('Your details are saved.', 'mizzey-site'),
+            default => '',
         };
         // The focus goes to the first marked field when there is one, else here (never to a notice above a code step).
         $focus = ! $codeStep && [] === Profile::errors();
         $notice = element('div', ['tabindex' => '-1', 'autofocus' => $focus, 'data-mizzey-focus' => $focus,
-            'data-mizzey-profile-success' => true], notice(['type' => 'email_refused' === $kind ? 'error' : 'success', 'text' => $text, 'close' => false, 'announce' => false]));
+            'data-mizzey-profile-success' => true], notice(array_filter(['type' => 'email_refused' === $kind ? 'error' : 'success', 'title' => $title, 'text' => $text, 'close' => false, 'announce' => false], static fn ($v) => null !== $v)));
     }
     return $notice;
 }
@@ -65,10 +87,12 @@ function form(): string
     $details = element('div', ['class' => 'mizzey-profile__names'], profile_field('account_first_name') . profile_field('account_last_name'))
         . profile_field('billing_phone') . profile_field('account_display_name') . profile_field('account_email');
     $passwords = profile_field('password_current') . profile_field('password_1') . strength('password_1') . profile_field('password_2');
-    return $notice . element('form', ['class' => implode(' ', ['woocommerce-EditAccountForm', 'mizzey-profile__form']),
+    // The notices sit inside the card, above "Your details" (C1-Account-Desktop draws them there, 560 wide).
+    return element('form', ['class' => implode(' ', ['woocommerce-EditAccountForm', 'mizzey-profile__form']),
         'action' => esc_url(wc_get_account_endpoint_url('edit-account')), 'method' => 'post', 'novalidate' => true,
         'data-mizzey-auth-form' => 'profile'],
-        element('section', ['class' => 'mizzey-profile__group'],
+        $notice
+        . element('section', ['class' => 'mizzey-profile__group'],
             element('h2', [], esc_html__('Your details', 'mizzey-site'))
             . element('p', [], esc_html__('All fields are required unless marked optional.', 'mizzey-site'))
             . element('div', ['class' => 'mizzey-profile__fields'], $details))

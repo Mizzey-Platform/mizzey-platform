@@ -309,7 +309,8 @@ function member_card(\WP_User|string $member = '', ?string $email = null): strin
         /* translators: %s: the month and year the account was created. */
         $since = sprintf(__('Member since %s', 'mizzey-site'), wp_date(_x('F Y', 'account member date', 'mizzey-site'), (int) strtotime($member->user_registered . ' UTC')));
         $details = element('span', ['class' => 'mizzey-auth__member-details'],
-            element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto'], esc_html(member_name($member)))
+            // No name yet: the email, as Concept A draws it; the name takes its place once it is in the profile.
+            element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto'], esc_html('' !== member_name($member) ? member_name($member) : $member->user_email))
             . element('span', ['class' => 'mizzey-hub__since'], esc_html($since)));
     } else {
         $name = trim($member);
@@ -784,7 +785,10 @@ function code_card(array $state, bool $announce = true): string
         $now = 'expired' === $view || $wait <= 0;
         if (! $now) {
             /* translators: %s: the time left before a new code can be asked for, such as 0:42. */
-            $after .= element('p', ['class' => 'mizzey-code__wait'], sprintf(esc_html__('Send a new code in %s', 'mizzey-site'), clock_span($wait, 'data-mizzey-wait')));
+            $after .= element('p', ['class' => 'mizzey-code__wait'], sprintf($change
+                /* translators: %s: the time left before a new code can be asked for, such as 0:42. */
+                ? esc_html_x('Send a new code in %s', 'email change', 'mizzey-site')
+                : esc_html__('Send a new code in %s', 'mizzey-site'), clock_span($wait, 'data-mizzey-wait')));
         }
         $after .= button([
             'label'   => __('Send a new code', 'mizzey-site'),
@@ -794,18 +798,23 @@ function code_card(array $state, bool $announce = true): string
             'attrs'   => ['name' => CodeStep::DO, 'value' => 'resend', 'formnovalidate' => true, 'hidden' => ! $now],
         ]);
     }
-    $after .= element('button', ['type' => 'submit', 'class' => 'mizzey-code__cancel', 'name' => CodeStep::DO, 'value' => 'cancel', 'formnovalidate' => true], esc_html__('Use a different email', 'mizzey-site'));
+    $after .= element('button', ['type' => 'submit', 'class' => 'mizzey-code__cancel', 'name' => CodeStep::DO, 'value' => 'cancel', 'formnovalidate' => true], $change
+        ? esc_html_x('Use a different email', 'email change', 'mizzey-site') : esc_html__('Use a different email', 'mizzey-site'));
 
     $classes = ['mizzey-code', 'mizzey-code--' . $view];
     if ('wrong' === $kind) {
         $classes[] = 'mizzey-code--wrong';
     }
 
+    // The email change (C1-Account boards): the section's name as an eyebrow inside the card, then the step's own title,
+    // with no page title above the card; its words are the account board's (a context, so sign-up keeps its own).
     return '<div class="mizzey-code-step">'
-        . element($change ? 'h2' : 'h1', ['class' => implode(' ', ['mizzey-auth__title', 'mizzey-code-step__title']), 'tabindex' => '-1', 'data-mizzey-focus' => true, 'autofocus' => $change], esc_html__('Check your email', 'mizzey-site'))
+        . ($change ? element('p', ['class' => 'mizzey-code-step__eyebrow'], esc_html__('Profile and password', 'mizzey-site')) : '')
+        . element('h1', ['class' => implode(' ', ['mizzey-auth__title', 'mizzey-code-step__title']), 'tabindex' => '-1', 'data-mizzey-focus' => true, 'autofocus' => $change],
+            $change ? esc_html_x('Check your email', 'email change', 'mizzey-site') : esc_html__('Check your email', 'mizzey-site'))
         /* translators: %s: the email address the code went to, partly hidden, such as n***@gmail.com. */
         . element('p', ['class' => 'mizzey-code-step__lead'], sprintf(esc_html__('We sent a 6-digit code to %s', 'mizzey-site'), element('span', ['dir' => 'ltr', 'class' => 'mizzey-code__address'], esc_html((string) $state['masked']))))
-        . ($change ? element('p', ['class' => 'mizzey-code-step__lead'], sprintf(
+        . ($change ? element('p', ['class' => 'mizzey-code-step__stays'], sprintf(
             /* translators: %s: the current email, masked. */
             esc_html__('Your email stays %s until you confirm the new one.', 'mizzey-site'),
             element('span', ['dir' => 'ltr'], esc_html(CodeStep::mask(wp_get_current_user()->user_email))))) : '')

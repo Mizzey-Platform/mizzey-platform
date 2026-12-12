@@ -207,7 +207,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && PhoneSignIn::holder('01115515515') === $other->ID && '01115515515' === get_user_meta($third->ID, 'billing_phone', true),
                 "$lang: an unchanged saved phone held by another account is not judged again; name and password save");
             $check($thirdNew === EmailChange::pending($third->ID) && str_contains($answer['body'], 'data-mizzey-profile-success')
-                && str_contains($answer['body'], esc_html(t155_say($lang, 'Your password is changed. Use your new password the next time you sign in.')))
+                && str_contains($answer['body'], '<strong>' . esc_html(t155_say($lang, 'Your password is changed.')) . '</strong><span>' . esc_html(t155_say($lang, 'Use your new password the next time you sign in.')) . '</span>')
                 && str_contains($answer['body'], 'data-mizzey-code'), "$lang: a password and an email changed in one save are both acknowledged");
             EmailChange::cancel($third->ID);
             // The lookup limit (10 in 15 minutes for a network): past it any new number reads as invalid.
@@ -270,6 +270,14 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             // Seed a known code using the same HMAC as EmailCode; never obtain a real sent code from mail or logs.
             t155_seed($user->ID, $new);
             $answer = t155_http($url, $cookies);
+            // 069 slice 7 design fixes, items 4 and 9: the card's eyebrow, no page title above it, the account board's words.
+            $say = static fn (string $text): string => esc_html('ar' === $lang ? t155_say($lang, "email change\x04" . $text) : $text);
+            $check(str_contains($answer['body'], '<p class="mizzey-code-step__eyebrow">' . esc_html(t155_say($lang, 'Profile and password')) . '</p>')
+                && ! str_contains($answer['body'], 'class="mizzey-account__title"')
+                && str_contains($answer['body'], $say('Check your email') . '</h1>') && str_contains($answer['body'], $say('Use a different email') . '</button>')
+                && str_contains($answer['body'], explode('%s', $say('Send a new code in %s'))[0])
+                && ('en' === $lang || (str_contains($answer['body'], 'تحقّق من بريدك') && str_contains($answer['body'], 'استخدام بريد آخر') && str_contains($answer['body'], 'خلال'))),
+                "$lang: the email change's code step names the page in its card, with the account board's words");
             $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'confirm', '111111'), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-notice="wrong"'), "$lang: wrong code");
             t155_seed($user->ID, $new, true);
@@ -305,7 +313,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                     $session = \WP_Session_Tokens::get_instance($browserUser->ID)->create($expires);
                     $target = 't155-browser-' . $browserUser->ID . '@example.invalid'; $ownedEmails[] = $target;
                     t155_seed($browserUser->ID, $target);
-                    $lane = ['url' => $url, 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'password' => $browserPassword,
+                    $lane = ['url' => $url, 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'password' => $browserPassword, 'email' => $browserUser->user_email,
                         'hub' => sign_in_account_url($lang), 'labels' => ['both' => t155_say($lang, 'Add them'), 'phone' => t155_say($lang, 'Add phone number')],
                         'cookie' => ['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($browserUser->ID, $expires, 'logged_in', $session), 'url' => home_url('/')], 'states' => []];
                     foreach (['expired', 'locked'] as $state) {

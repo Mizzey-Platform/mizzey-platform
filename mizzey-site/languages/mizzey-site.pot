@@ -5946,7 +5946,27 @@ msgid "This doesn’t match the new password."
 msgstr ""
 
 #: mizzey-theme/inc/account-profile.php
-msgid "Your password is changed. Use your new password the next time you sign in."
+msgid "Your password is changed."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Use your new password the next time you sign in."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "email change"
+msgid "Check your email"
+msgstr ""
+
+#. translators: %s: the time left before a new code can be asked for, such as 0:42.
+#: mizzey-theme/inc/account.php
+msgctxt "email change"
+msgid "Send a new code in %s"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "email change"
+msgid "Use a different email"
 msgstr ""
 
 #: mizzey-theme/inc/account-profile.php

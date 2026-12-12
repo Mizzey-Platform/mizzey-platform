@@ -811,7 +811,14 @@ const swap = ( answer, history ) => {
 		return [ notice, words ];
 	} );
 	shownAgain.clear();
+	// The section pills keep where they were scrolled (the current one in view), not the new rail's start.
+	const rail = old.querySelector( '.mizzey-account-nav__links' );
+	const railAt = rail ? rail.scrollLeft : 0;
 	old.replaceWith( next );
+	const nextRail = rail && next.querySelector( '.mizzey-account-nav__links' );
+	if ( nextRail ) {
+		nextRail.scrollLeft = railAt;
+	}
 	if ( answer.address && place( answer.address ) !== here ) {
 		if ( 'push' === history ) {
 			window.history.pushState( { mizzey: 'in-place' }, '', answer.address );
