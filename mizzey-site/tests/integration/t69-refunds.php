@@ -4,7 +4,7 @@
  *
  * AC-1: permitted staff refund in full or in part, by the gateway or by hand.
  * AC-2: every refund carries the payment's reference and, where there is one, its own reference, shown on the line.
- * AC-3: a refund made in Paymob's dashboard is recorded with the payment reference and marked as such.
+ * AC-3: a refund made in the provider's dashboard is recorded with the payment reference and marked as such.
  * AC-4: the standard refunded-order email names the refund's reference, in the order's language.
  * AC-5: a typed reference is taken only from permitted staff on WooCommerce's refund request.
  * AC-6: no customer returns area.
@@ -12,32 +12,16 @@
  * @package MizzeySite\Tests\Integration
  */
 
+
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Orders\RefundReference;
-use MizzeySite\Payments\Paymob\PaymobProvider;
+use MizzeySite\Payments\PaymentEvent;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Roles\RefundCapability;
 
 require_once __DIR__ . '/_bootstrap.php';
-
-/** A gateway that refunds the way Paymob's plugin reports it: a note carrying the refund's id. */
-final class T69Gateway extends \WC_Payment_Gateway {
-	public static int $calls = 0;
-	public function __construct() {
-		$this->id                 = 'paymob-t69';
-		$this->method_title       = 'T69 Paymob stand-in';
-		$this->title              = 'T69 card';
-		$this->supports           = array( 'products', 'refunds' );
-		$this->enabled            = 'yes';
-	}
-	public function process_refund( $order_id, $amount = null, $reason = '' ) {
-		self::$calls++;
-		$order = wc_get_order( $order_id );
-		$order->add_order_note( 'Paymob : Partial refund of ' . $amount . '<br/>Woo Order Refund ID: 1<br/>Transaction Refund ID : 778' . sprintf( '%03d', self::$calls ) );
-		return true;
-	}
-}
+require_once __DIR__ . '/_fake_payment_provider.php';
 
 run(
 	new Scenario( 't69-refunds', 'RET-08, ADM-124: refunds with their payment reference' ),
@@ -50,11 +34,20 @@ run(
 		$mails = array();
 		$trap  = static function ( $short, $atts ) use ( &$mails ) { $mails[] = $atts; return true; };
 		add_filter( 'pre_wp_mail', $trap, 10, 2 );
-		add_filter( 'woocommerce_payment_gateways', static fn ( $g ) => array_merge( (array) $g, array( new T69Gateway() ) ), 99 );
+		$method   = 't69_card';
+		$secret   = 't69-' . wp_generate_password( 24, false );
+		$provider = new FakePaymentProvider( $method, $secret );
+		$register = static fn ( array $providers ): array => array_merge( $providers, array( $provider ) );
+		$gateway  = static fn ( array $gateways ): array => array_merge( $gateways, array( new FakeRefundGateway( $provider ) ) );
+		add_filter( 'mizzey_payment_providers', $register );
+		add_filter( 'woocommerce_payment_gateways', $gateway, 99 );
 		WC()->payment_gateways()->init();
 		$s->on_finish(
-			static function () use ( $trap ): void {
+			static function () use ( $trap, $register, $gateway ): void {
 				remove_filter( 'pre_wp_mail', $trap, 10 );
+				remove_filter( 'mizzey_payment_providers', $register );
+				remove_filter( 'woocommerce_payment_gateways', $gateway, 99 );
+				PaymentGate::$finish = null;
 				unset( $_POST['action'], $_POST['security'], $_POST[ RefundReference::FIELD ] );
 				PaymentGate::releaseAll();
 				wp_set_current_user( 0 );
@@ -192,17 +185,18 @@ run(
 		$check( str_contains( $text, "Refund reference: O'BRIEN-0042" ) && ! str_contains( $text, '&#' ), 'AC-4 a plain-text refund email carries the reference exactly as typed (' . trim( $text ) . ')' );
 
 		// ---- AC-1, AC-2, AC-4: a refund through the gateway keeps the provider's reference, in Arabic ---------------
-		$card = $paid( 'paymob-t69', '991234567', 'ar' );
+		$card = $paid( $method, '991234567', 'ar' );
 		$panel( $manager, 'TRF-IGNORED' );
 		$mails = array();
 		PaymentGate::releaseAll();
+		$provider->refund_reply = '778001';
 		$r6 = wc_create_refund( array( 'order_id' => $card->get_id(), 'amount' => '10', 'reason' => 't69 gateway', 'refund_payment' => true ) );
 		$panel_off();
 		PaymentGate::releaseAll();
 		$ref6 = $r6 instanceof \WC_Order_Refund ? wc_get_order( $r6->get_id() ) : null;
 		$got6 = $ref6 instanceof \WC_Order_Refund ? RefundReference::of( $ref6 ) : array();
 		$check( $ref6 instanceof \WC_Order_Refund && $ref6->get_refunded_payment() && '991234567' === ( $got6['payment'] ?? '' ) && '778001' === ( $got6['reference'] ?? '' ) && RefundReference::BY_GATEWAY === ( $got6['source'] ?? '' ), 'AC-1, AC-2 a partial refund through the gateway keeps the payment\'s reference and the provider\'s refund reference; a typed one is not kept (' . ( is_wp_error( $r6 ) ? $r6->get_error_message() : wp_json_encode( $got6 ) ) . ')' );
-		$m6 = $mail( "{$tag}-paymob-t69-ar@example.invalid" );
+		$m6 = $mail( "{$tag}-{$method}-ar@example.invalid" );
 		do_action( 'wpml_switch_language', 'en' );
 		switch_to_locale( 'en_US' );
 		$check( $ref6 instanceof \WC_Order_Refund && str_contains( $line( $ref6 ), 'Payment reference: 991234567' ) && str_contains( $line( $ref6 ), '778001 (made through the payment gateway)' ), 'AC-2 its line: ' . ( $ref6 ? wp_strip_all_tags( $line( $ref6 ) ) : '' ) );
@@ -214,43 +208,39 @@ run(
 		$mails = array();
 		PaymentGate::releaseAll();
 		$rest  = (string) ( (float) $fresh( $card->get_id() )->get_total() - (float) $fresh( $card->get_id() )->get_total_refunded() );
+		$provider->refund_reply = '778002';
 		$r7    = wc_create_refund( array( 'order_id' => $card->get_id(), 'amount' => $rest, 'reason' => 't69 full', 'refund_payment' => true ) );
 		PaymentGate::releaseAll();
-		$check( $r7 instanceof \WC_Order_Refund && 'refunded' === $fresh( $card->get_id() )->get_status() && '778002' === RefundReference::of( wc_get_order( $r7->get_id() ) )['reference'] && str_contains( $mail( "{$tag}-paymob-t69-ar@example.invalid" ), '778002' ), 'AC-1 the full refund of the rest sets Refunded, keeps its own reference and emails it' );
+		$check( $r7 instanceof \WC_Order_Refund && 'refunded' === $fresh( $card->get_id() )->get_status() && '778002' === RefundReference::of( wc_get_order( $r7->get_id() ) )['reference'] && str_contains( $mail( "{$tag}-{$method}-ar@example.invalid" ), '778002' ), 'AC-1 the full refund of the rest sets Refunded, keeps its own reference and emails it' );
 		do_action( 'wpml_switch_language', 'en' );
 		switch_to_locale( 'en_US' );
 
-		// ---- AC-3: a refund made in Paymob's dashboard, recorded from Paymob's report ------------------------------
-		$secret   = 't69-' . wp_generate_password( 24, false );
-		$settings = get_option( PaymobProvider::SETTINGS, null );
-		update_option( PaymobProvider::SETTINGS, array_merge( is_array( $settings ) ? $settings : array(), array( 'hmac_hidden' => $secret ) ) );
-		$s->on_finish( static function () use ( $settings ): void {
-			null === $settings ? delete_option( PaymobProvider::SETTINGS ) : update_option( PaymobProvider::SETTINGS, $settings );
-			PaymentGate::$finish = null;
-		} );
+		// ---- AC-3: a dashboard refund from the provider's signed notice ------------------------------------------
 		$last                = null;
 		PaymentGate::$finish = function ( int $status, string $word, string $location ) use ( &$last ): void {
 			$last = array( 'status' => $status, 'word' => $word );
 		};
-		$dash = $paid( 'paymob-t69', '991234999' );
-		$obj  = array(
-			// The refund's own notice: its amount and Paymob order are signed (specs/028).
-			'id' => 991235000, 'amount_cents' => 2500, 'created_at' => '2026-11-02T10:00:00.000000',
-			'currency' => 'EGP', 'error_occured' => false, 'has_parent_transaction' => true, 'integration_id' => 6030296,
-			'is_3d_secure' => true, 'is_auth' => false, 'is_capture' => false, 'is_refunded' => false,
-			'is_standalone_payment' => false, 'is_voided' => false, 'is_refund' => true, 'is_void' => false,
-			'order' => array( 'id' => 650000001, 'merchant_order_id' => $dash->get_id() . '_1793539999' ), 'owner' => 1, 'pending' => false,
-			'source_data' => array( 'pan' => '2346', 'sub_type' => 'MasterCard', 'type' => 'card' ), 'success' => true,
-		);
-		// Paid through the gate, which keeps the Paymob order that paid it.
-		$dash->update_meta_data( PaymentGate::PROVIDER_ORDER, '650000001' );
-		$dash->save();
+		$dash = $paid( $method, '991234999' );
+		$provider_order = 't69-dashboard-order';
+		$dash->update_meta_data( PaymentGate::PROVIDER_ORDER, $provider_order );
+		$dash->save_meta_data();
+		$body = (string) wp_json_encode( array(
+			'order_id'       => $dash->get_id(),
+			'reference'      => '991235000',
+			'provider_order' => $provider_order,
+			'kind'           => PaymentEvent::REFUND,
+			'outcome'        => PaymentEvent::SUCCESS,
+			'amount_cents'   => 2500,
+			'currency'       => 'EGP',
+			'occurred_at'    => '2026-11-02T10:00:00.000000',
+			'integration'    => FakePaymentProvider::INTEGRATION,
+		) );
 		PaymentGate::releaseAll();
-		PaymentGate::handle( new PaymobProvider(), 'POST', array( 'hmac' => PaymobProvider::sign( PaymobProvider::fromNotice( $obj ), $secret ) ), (string) wp_json_encode( array( 'type' => 'TRANSACTION', 'obj' => $obj ) ) );
+		PaymentGate::handle( $provider, 'POST', array( 'signature' => hash_hmac( 'sha256', $body, $secret ) ), $body );
 		PaymentGate::releaseAll();
 		$dash_refunds = $fresh( $dash->get_id() )->get_refunds();
 		$got8         = $dash_refunds ? RefundReference::of( $dash_refunds[0] ) : array();
-		$check( 'refund recorded' === ( $last['word'] ?? '' ) && 1 === count( $dash_refunds ) && RefundReference::BY_DASHBOARD === ( $got8['source'] ?? '' ) && '991234999' === ( $got8['payment'] ?? '' ) && str_contains( $line( $dash_refunds[0] ), 'dashboard' ), 'AC-3 a 25.00 refund made in Paymob\'s dashboard is recorded once, with the payment reference, marked as made there (' . ( $last['word'] ?? 'no answer' ) . ', ' . wp_json_encode( $got8 ) . ')' );
+		$check( 'refund recorded' === ( $last['word'] ?? '' ) && 1 === count( $dash_refunds ) && RefundReference::BY_DASHBOARD === ( $got8['source'] ?? '' ) && '991234999' === ( $got8['payment'] ?? '' ) && str_contains( $line( $dash_refunds[0] ), 'dashboard' ), 'AC-3 a 25.00 refund made in the provider\'s dashboard is recorded once, with the payment reference, marked as made there (' . ( $last['word'] ?? 'no answer' ) . ', ' . wp_json_encode( $got8 ) . ')' );
 
 		// ---- The field on the order screen ----------------------------------------------------------------------
 		$js = WP_PLUGIN_DIR . '/mizzey-site/assets/admin-refund-reference.js';

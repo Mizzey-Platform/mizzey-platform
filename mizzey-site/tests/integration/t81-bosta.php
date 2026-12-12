@@ -85,7 +85,7 @@ run(
 		};
 
 		// ---- AC-3: the carrier layer and the tracking number ------------------------------------------------------
-		$card = $make( 'paymob', StatusModel::PREPARING );
+		$card = $make( 'fixture_card', StatusModel::PREPARING );
 		$o    = $fresh( $card );
 		$o->update_meta_data( BostaCarrier::TRACKING, "{$tag}TRK" );
 		$o->save();
@@ -126,12 +126,12 @@ run(
 		$check( $o->has_status( 'completed' ) && '' === (string) $o->get_meta( CodReconciliation::COLLECTED ), 'AC-4 a paid order Bosta delivered is Delivered, with no cash record' );
 
 		// A move the status model refuses.
-		$early = $make( 'paymob', 'processing' );
+		$early = $make( 'fixture_card', 'processing' );
 		$o     = $bosta( $early, 45, 'Delivered' );
 		$check( $o->has_status( 'processing' ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'cannot move there' ), 'AC-4 delivered on an order still Processing is not applied: the order is marked for review' );
 
 		// ---- AC-5: returned to origin --------------------------------------------------------------------------
-		$back = $make( 'paymob', StatusModel::SHIPPED );
+		$back = $make( 'fixture_card', StatusModel::SHIPPED );
 		$o    = $bosta( $back, 46, 'Returned to business' );
 		$check( $o->has_status( StatusModel::DELIVERY_FAILED ) && ! $o->has_status( 'completed' ), 'AC-5 returned to origin is its own state, never Delivered (' . $o->get_status() . ')' );
 
@@ -193,7 +193,7 @@ run(
 
 		// ---- No path from a doubtful carrier status to Delivered ------------------------------------------------------
 		// An unmapped code on a shipped order: it stays shipped, in review.
-		$odd = $make( 'paymob', StatusModel::SHIPPED );
+		$odd = $make( 'fixture_card', StatusModel::SHIPPED );
 		$o   = $bosta( $odd, 77, 'Unknown' );
 		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 an unmapped code on a shipped order is never taken as delivered: it stays Shipped, in review' );
 		// Staff cannot move an order in review to Delivered until they mark it reviewed.
@@ -210,7 +210,7 @@ run(
 		$o->update_status( 'completed' );
 		$check( '' === (string) $fresh( $odd )->get_meta( CarrierStatus::REVIEW ) && $fresh( $odd )->has_status( 'completed' ), 'AC-4 once staff mark it reviewed, they decide' );
 		// Older statuses never move an order back.
-		$ahead = $make( 'paymob', StatusModel::PREPARING );
+		$ahead = $make( 'fixture_card', StatusModel::PREPARING );
 		$bosta( $ahead, 20, 'Picked up' );
 		$bosta( $ahead, 41, 'Out for delivery' );
 		$o = $bosta( $ahead, 20, 'Picked up' );

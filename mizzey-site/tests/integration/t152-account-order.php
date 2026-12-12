@@ -43,7 +43,7 @@ function t152_order(Scenario $s, \WC_Product $product, int $customer, array $rou
     $s->track_order($order->get_id());
     $order->set_customer_id($customer);
     $order->set_currency('EGP');
-    $order->set_payment_method('paymob');
+    $order->set_payment_method('fixture_card');
     $order->set_payment_method_title('Debit or credit card');
     $order->set_address(['first_name' => 'Nour', 'last_name' => 'Hassan', 'address_1' => 'Street 14',
         'city' => 'Cairo', 'country' => 'EG', 'state' => 'C', 'phone' => '01001234567'], 'billing');

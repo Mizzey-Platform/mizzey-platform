@@ -8,8 +8,6 @@ declare(strict_types=1);
 
 namespace MizzeySite\Payments;
 
-use MizzeySite\Payments\Paymob\PaymobProvider;
-
 defined('ABSPATH') || exit;
 
 /**
@@ -69,29 +67,45 @@ final class PaymentGate
 
     /**
      * Test keys never reach production, and live keys stay on production (specs/028 FR-011): staff who manage the store
-     * are told on every admin page while the stored Paymob keys do not match the site's environment.
+     * are told when a registered provider reports a key mode that does not match the site's environment.
      */
     public static function keyNotice(): void
     {
         if (! current_user_can('manage_woocommerce')) {
             return;
         }
-        $mode = Paymob\PaymobProvider::keyMode();
-        if ($mode === '') {
-            return;
-        }
         $production = wp_get_environment_type() === 'production';
-        if ($production && $mode === 'test') {
-            printf('<div class="notice notice-error"><p>%s</p></div>', esc_html__('Paymob is set up with test keys on the live store: no real payment can be taken. Enter the live keys.', 'mizzey-site'));
-        } elseif (! $production && $mode === 'live') {
-            printf('<div class="notice notice-warning"><p>%s</p></div>', esc_html__('Paymob is set up with live keys on a site that is not the live store: real cards would be charged. Enter the test keys.', 'mizzey-site'));
+        foreach (self::providers() as $provider) {
+            /**
+             * Filters the reported key mode for a registered provider.
+             *
+             * @param string          $mode     'test', 'live', or an empty string when unknown.
+             * @param PaymentProvider $provider The provider whose key mode is requested.
+             */
+            $mode = apply_filters('mizzey_payment_key_mode', '', $provider);
+            if ($production && $mode === 'test') {
+                /* translators: %s: payment provider ID. */
+                $message = __('%s is using test keys on the live store. Real payments require live keys.', 'mizzey-site');
+                $level = 'error';
+            } elseif (! $production && $mode === 'live') {
+                /* translators: %s: payment provider ID. */
+                $message = __('%s is using live keys outside the live store. Use test keys to avoid real charges.', 'mizzey-site');
+                $level = 'warning';
+            } else {
+                continue;
+            }
+            printf('<div class="notice notice-%s"><p>%s</p></div>', esc_attr($level), esc_html(sprintf($message, $provider->id())));
         }
     }
 
-    /** @return list<PaymentProvider> */
+    /**
+     * Providers opt in through the filter. Register filters before plugins_loaded priority 20 so callbacks are wired.
+     *
+     * @return list<PaymentProvider>
+     */
     public static function providers(): array
     {
-        $providers = apply_filters('mizzey_payment_providers', [new PaymobProvider()]);
+        $providers = apply_filters('mizzey_payment_providers', []);
 
         return array_values(array_filter(is_array($providers) ? $providers : [], static fn ($p) => $p instanceof PaymentProvider));
     }
@@ -166,8 +180,7 @@ final class PaymentGate
             return;
         }
         if (in_array($event->kind, [PaymentEvent::REFUND, PaymentEvent::REFUNDED], true) && $channel !== 'notice') {
-            // Refunds are taken from Paymob's server notice only, never from a customer's return; not even recorded, so the
-            // notice that follows is not taken for a repeat.
+            // Only a server notice may record a refund. Ignoring a browser return leaves the notice free to apply it.
             self::stop($channel, 200, 'ignored', $order->get_id(), '', $order);
             return;
         }
@@ -325,8 +338,8 @@ final class PaymentGate
     }
 
     /**
-     * The provider's running total of what was refunded on the payment, which it does not sign: compared with the
-     * order's refunds, never written. Less at the provider than on the order is flagged for staff; more is a refund
+     * The provider's running refund total is compared with the order's refunds. Less than the order records is
+     * flagged for staff; more is a refund
      * whose own notice has not arrived yet. Only for the payment that paid the order.
      */
     private static function compareRefunds(\WC_Order $order, PaymentEvent $event, string $channel): void
@@ -387,7 +400,7 @@ final class PaymentGate
     {
         if ($reason !== '') {
             // A refusal that means every payment will be refused (no secret stored, or a signature that does not verify,
-            // as after a secret is changed at Paymob) is an error, raised to operations by the monitor (NFR-10); the
+            // as after a provider changes its secret) is an error, raised to operations by the monitor (NFR-10); the
             // others (an unsigned or altered request, a repeat) are warnings.
             $level = in_array($reason, self::URGENT, true) ? 'error' : 'warning';
             wc_get_logger()->log($level, sprintf('%s %s: %s (order %d)', $channel, $word, $reason, $orderId), ['source' => self::LOG_SOURCE]);

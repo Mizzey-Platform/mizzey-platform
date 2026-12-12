@@ -11,28 +11,15 @@ namespace MizzeySite\Admin;
 defined('ABSPATH') || exit;
 
 /**
- * Two third-party plugins restyle WordPress's own admin far beyond their screens (ADM-159: the administration presented
- * consistently across the standard store screens). Paymob's `admin.css` turns every status filter row (`.subsubsub`)
- * into a card with pills; it is loaded on the order screens for Paymob's panel on a single order, and the order list
- * gets the card. Bosta's `main.css` is loaded on every admin screen: every page title 30px, every bulk-action button
- * a large green one, every list screen's filters stacked one per row (`.tablenav .actions` at full width), every table
- * header and the search box resized. Neither plugin is edited: this keeps each sheet to the screens it is for and
- * puts WordPress's own look back where the sheet must stay.
- *
- * - Paymob's sheet is removed from the order list; its own screens and the single order keep it.
- * - Bosta's sheets stay on its own screens (its menu pages and its section of the shipping settings) and the order
- *   screens, where its buttons, filters and order preview are; elsewhere they are removed. On the order screens a short sheet of ours, printed after Bosta's, gives the title and bulk actions back
- *   to WordPress, sets Bosta's buttons and filters in WordPress's button and field style on one row, and keeps our own
- *   "Cash collected, not remitted" box the size of a checkbox.
+ * Bosta's sheets stay on its own admin screens and the order screens, where its buttons, filters and order preview
+ * are used. Elsewhere the sheets are dequeued. On the order screens our sheet follows Bosta's to restore WordPress's
+ * title and bulk actions, fit the filters on one row, and size the "Cash collected, not remitted" checkbox.
  *
  * Register ids: ADM-159. See specs/063-admin-plugin-styles.
  */
 final class PluginAdminStyles
 {
     public const HANDLE = 'mizzey-admin-plugin-styles';
-
-    /** Paymob's admin sheet. */
-    public const PAYMOB = 'paymob-admin-css';
 
     /** Bosta's admin sheets, as its plugin names them. */
     public const BOSTA = ['myCSS', 'pickupsCSS', 'flexshipCSS', 'fulfillmentCSS'];
@@ -46,9 +33,6 @@ final class PluginAdminStyles
     public static function scope(): void
     {
         $screen = self::screen();
-        if ($screen === 'order-list') {
-            wp_dequeue_style(self::PAYMOB);
-        }
         if ($screen === 'other') {
             foreach (self::BOSTA as $handle) {
                 wp_dequeue_style($handle);

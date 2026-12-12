@@ -52,7 +52,7 @@ run(
 		$order   = static function ( string $status, float $qty ) use ( $s, $product, $customer ): \WC_Order {
 			$o = wc_create_order( array( 'customer_id' => $customer ) );
 			$o->add_product( $product, (int) $qty );
-			$o->set_payment_method( 'paymob' );
+			$o->set_payment_method( 'fixture_card' );
 			$o->calculate_totals();
 			$o->save();
 			$s->track_order( $o->get_id() );

@@ -36,7 +36,7 @@ function t154_order(Scenario $s, \WC_Product $product, array $route): \WC_Order
         throw new \RuntimeException('Could not create t154 fixture');
     }
     $s->track_order($order->get_id());
-    $order->set_payment_method(in_array('cod-collected', $route, true) ? 'cod' : 'paymob');
+    $order->set_payment_method(in_array('cod-collected', $route, true) ? 'cod' : 'fixture_card');
     $order->set_address(['first_name' => 'PrivatePerson154', 'last_name' => 'PrivateSurname154',
         'email' => 'buyer154@example.invalid', 'address_1' => 'PrivateStreet154', 'city' => 'Cairo',
         'country' => 'EG', 'phone' => '01015415415'], 'billing');
