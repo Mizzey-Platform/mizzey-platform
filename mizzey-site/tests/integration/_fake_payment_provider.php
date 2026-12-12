@@ -13,6 +13,7 @@ use MizzeySite\Payments\CallbackResult;
 use MizzeySite\Payments\PaymentEvent;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PaymentProvider;
+use MizzeySite\Payments\RefundResult;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +22,7 @@ final class FakePaymentProvider implements PaymentProvider {
 
 	/** @var list<array{reference:string,amount_cents:int}> */
 	public array $refund_calls = array();
-	public ?string $refund_reply = null;
+	public RefundResult|string|null $refund_reply = null;
 
 	public function __construct( private readonly string $gateway_id, private readonly string $secret ) {}
 
@@ -88,9 +89,12 @@ final class FakePaymentProvider implements PaymentProvider {
 		return preg_match( '/^Fixture refund reference: ([a-zA-Z0-9-]+)$/D', $note, $matches ) ? $matches[1] : null;
 	}
 
-	public function refundTransaction( string $reference, int $amountCents ): ?string {
+	public function refundTransaction( string $reference, int $amountCents ): RefundResult {
 		$this->refund_calls[] = array( 'reference' => $reference, 'amount_cents' => $amountCents );
-		return $this->refund_reply;
+		if ( is_string( $this->refund_reply ) ) {
+			return RefundResult::approved( $this->refund_reply );
+		}
+		return $this->refund_reply ?? RefundResult::refused();
 	}
 }
 
@@ -106,11 +110,14 @@ final class FakeRefundGateway extends \WC_Payment_Gateway {
 
 	public function process_refund( $order_id, $amount = null, $reason = '' ) {
 		$order     = wc_get_order( $order_id );
-		$reference = $this->provider->refundTransaction( $order->get_transaction_id(), (int) round( (float) $amount * 100 ) );
-		if ( null === $reference ) {
+		$refund = $this->provider->refundTransaction( $order->get_transaction_id(), (int) round( (float) $amount * 100 ) );
+		if ( RefundResult::UNKNOWN === $refund->outcome ) {
+			return new \WP_Error( 'fixture_refund_unknown', 'The fixture refund outcome is unknown.' );
+		}
+		if ( RefundResult::REFUSED === $refund->outcome ) {
 			return new \WP_Error( 'fixture_refund_declined', 'The fixture provider declined the refund.' );
 		}
-		$order->add_order_note( 'Fixture refund reference: ' . $reference );
+		$order->add_order_note( 'Fixture refund reference: ' . $refund->reference );
 		return true;
 	}
 }

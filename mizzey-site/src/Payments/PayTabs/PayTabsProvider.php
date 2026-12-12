@@ -13,6 +13,8 @@ use MizzeySite\Payments\PaymentEvent;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PaymentProvider;
 use MizzeySite\Payments\PaymentRecord;
+use MizzeySite\Payments\RefundLedger;
+use MizzeySite\Payments\RefundResult;
 
 defined('ABSPATH') || exit;
 
@@ -211,7 +213,7 @@ final class PayTabsProvider implements PaymentProvider
         if ($key === '' || ! hash_equals(hash_hmac('sha256', $body, $key), strtolower(trim($signature)))) {
             return CallbackResult::refused('bad_signature', 'notice');
         }
-        $answer = json_decode($body, true);
+        $answer = self::decode($body);
 
         return is_array($answer) ? $this->toResult($answer, 'notice') : CallbackResult::refused('incomplete_event', 'notice');
     }
@@ -263,66 +265,105 @@ final class PayTabsProvider implements PaymentProvider
         return preg_match($pattern, $note, $matches) === 1 ? $matches[1] : null;
     }
 
-    /** A refund of a payment recorded on one of the store's orders, made on that order (see `refund()`). */
-    public function refundTransaction(string $reference, int $amountCents): ?string
+    public function refundTransaction(string $reference, int $amountCents): RefundResult
     {
-        $owner = PaymentRecord::ownerOf(self::ID . ':' . PaymentEvent::PAYMENT . ':' . $reference);
-        $order = $owner > 0 ? wc_get_order($owner) : null;
+        $owner = PaymentRecord::ownerOf(RefundLedger::saleKey(self::ID, $reference));
 
-        return $order instanceof \WC_Order ? $this->refund($order, $reference, $amountCents) : null;
+        return $owner > 0 ? $this->requestRefund($owner, $reference, $amountCents, true) : RefundResult::refused();
     }
 
-    /**
-     * Refund a payment of this order in full or in part (`POST /payment/request`, tran_type refund). The payment must be
-     * recorded on this order and PayTabs must report it as an approved sale of this order; the refund carries the
-     * sale's own reference and cart id. Made only when PayTabs answers with status A: a refused refund comes back
-     * with HTTP 200 and another status. Returns the refund's reference, or null when no refund was made.
-     */
+    /** The order screen receives a reference only for an approval. The gate flags its own automatic refunds. */
     public function refund(\WC_Order $order, string $reference, int $amountCents): ?string
     {
+        return $this->requestRefund($order->get_id(), $reference, $amountCents, false)->reference;
+    }
+
+    /** Hold the same lock as notices and the order screen from the balance read through the provider's answer. */
+    private function requestRefund(int $orderId, string $reference, int $amountCents, bool $automatic): RefundResult
+    {
+        if ($orderId <= 0 || ! PaymentGate::lock('o' . $orderId)) {
+            return RefundResult::refused();
+        }
+        $order = PaymentGate::freshOrder($orderId);
+        if ($order === null) {
+            return RefundResult::refused();
+        }
+        $saleKey = RefundLedger::saleKey(self::ID, $reference);
         if ($amountCents <= 0 || ! preg_match(self::TRAN_REF, $reference)) {
             return $this->refundRefused($order, 'refund_not_valid');
         }
-        if (PaymentRecord::ownerOf(self::ID . ':' . PaymentEvent::PAYMENT . ':' . $reference) !== $order->get_id()) {
+        if (! PaymentRecord::has($order, $saleKey) || PaymentRecord::ownerOf($saleKey) !== $orderId) {
             return $this->refundRefused($order, 'refund_reference_not_this_order');
         }
-        $sale = $this->query($reference);
-        $paid = $sale->event;
-        if ($paid === null || $paid->kind !== PaymentEvent::PAYMENT || $paid->outcome !== PaymentEvent::SUCCESS || self::orderInCartId((string) $paid->signed['cart_id']) !== $order->get_id()) {
+        if (RefundLedger::reserved($order, $saleKey)) {
+            return RefundResult::unknown();
+        }
+        $paid = $this->query($reference)->event;
+        if ($paid === null || $paid->kind !== PaymentEvent::PAYMENT || $paid->outcome !== PaymentEvent::SUCCESS
+            || $paid->orderId !== $orderId || $this->bindingProblem($order, $paid) !== null) {
             return $this->refundRefused($order, 'refund_sale_not_confirmed');
         }
         $refunded = self::refundedOf($order);
-        if ($amountCents > $paid->amountCents - ($refunded[$reference] ?? 0)) {
+        $remaining = $paid->amountCents - ($refunded[$reference] ?? 0) - RefundLedger::reported($order, $saleKey);
+        if ($amountCents > $remaining) {
             return $this->refundRefused($order, 'refund_above_balance');
         }
-        $unknown = false;
-        $answer  = $this->post('/payment/request', [
+
+        // A lost answer, including a request interrupted after dispatch, must never invite a second refund.
+        RefundLedger::reserve($order, $paid, $amountCents);
+        $refund = $this->sendRefund($order, $paid, $amountCents);
+        if ($refund->outcome === RefundResult::UNKNOWN) {
+            wc_get_logger()->error(sprintf('paytabs refund outcome unknown (order %d)', $orderId), ['source' => PaymentGate::LOG_SOURCE]);
+            if (! $automatic) {
+                PaymentRecord::flag($order, __("The refund's outcome is unknown: check PayTabs before trying again.", 'mizzey-site'), 'refund-' . $saleKey);
+            }
+            return $refund;
+        }
+        if ($refund->outcome === RefundResult::APPROVED) {
+            $refunded[$reference] = ($refunded[$reference] ?? 0) + $amountCents;
+            $order->update_meta_data(self::REFUNDED, $refunded);
+            RefundLedger::record($order, $refund->reference);
+        }
+        RefundLedger::release($order, $saleKey);
+
+        return $refund;
+    }
+
+    private function sendRefund(\WC_Order $order, PaymentEvent $paid, int $amountCents): RefundResult
+    {
+        $answer = $this->post('/payment/request', [
             'profile_id'       => $this->profileId,
             'tran_type'        => 'refund',
             'tran_class'       => 'ecom',
-            'cart_id'          => (string) $paid->signed['cart_id'],
+            'cart_id'          => $paid->signed['cart_id'],
             'cart_currency'    => $paid->currency,
-            'cart_amount'      => round($amountCents / 100, 2),
-            'cart_description' => (string) $paid->signed['cart_id'],
-            'tran_ref'         => $reference,
-        ], $unknown);
-        $status = is_array($answer) && is_array($answer['payment_result'] ?? null) ? (string) ($answer['payment_result']['response_status'] ?? '') : '';
-        $refund = is_array($answer) ? (string) ($answer['tran_ref'] ?? '') : '';
-        if ($unknown || ($status === 'A' && ! preg_match(self::TRAN_REF, $refund))) {
-            // No answer, or an approval without a reference: PayTabs may have refunded. Staff check before a retry.
-            wc_get_logger()->error(sprintf('paytabs refund outcome unknown (order %d)', $order->get_id()), ['source' => PaymentGate::LOG_SOURCE]);
-            PaymentRecord::flag($order, __("The refund's outcome is unknown: check PayTabs before trying again.", 'mizzey-site'));
-
-            return null;
+            'cart_amount'      => $amountCents / 100,
+            'cart_description' => $paid->signed['cart_id'],
+            'tran_ref'         => $paid->reference,
+        ]);
+        $status = $answer['payment_result']['response_status'] ?? null;
+        if (! is_string($status) || ! preg_match('/^[A-Z]$/D', $status) || ! $this->matchesRefund($answer, $paid, $amountCents)) {
+            return RefundResult::unknown();
+        }
+        if (! RefundLedger::newReference($order, self::ID, $answer['tran_ref'])) {
+            return RefundResult::unknown();
         }
         if ($status !== 'A') {
-            return $this->refundRefused($order, 'refund_not_approved' . ($status !== '' ? '_' . preg_replace('/[^A-Z]/', '', $status) : ''));
+            return $this->refundRefused($order, 'refund_not_approved_' . $status);
         }
-        $refunded[$reference] = ($refunded[$reference] ?? 0) + $amountCents;
-        $order->update_meta_data(self::REFUNDED, $refunded);
-        $order->save_meta_data();
 
-        return $refund;
+        return RefundResult::approved($answer['tran_ref']);
+    }
+
+    private function matchesRefund(array $answer, PaymentEvent $paid, int $amountCents): bool
+    {
+        $reference = $answer['tran_ref'] ?? null;
+
+        return is_string($reference) && preg_match(self::TRAN_REF, $reference) && $reference !== $paid->reference
+            && is_string($answer['tran_type'] ?? null) && strtolower($answer['tran_type']) === 'refund'
+            && ($answer['cart_id'] ?? null) === $paid->signed['cart_id']
+            && is_string($answer['cart_currency'] ?? null) && strtoupper($answer['cart_currency']) === $paid->currency
+            && self::cents($answer['cart_amount'] ?? null) === $amountCents;
     }
 
     /** One answer or notice from PayTabs as a payment event, or a refusal naming what is missing. */
@@ -331,11 +372,11 @@ final class PayTabsProvider implements PaymentProvider
         $result  = is_array($answer['payment_result'] ?? null) ? $answer['payment_result'] : [];
         $tranRef = $answer['tran_ref'] ?? null;
         $cartId  = $answer['cart_id'] ?? null;
-        $amount  = $answer['cart_amount'] ?? null;
+        $amount  = self::cents($answer['cart_amount'] ?? null);
         $curr    = $answer['cart_currency'] ?? null;
         $status  = $result['response_status'] ?? null;
         $type    = $answer['tran_type'] ?? null;
-        if (! is_string($tranRef) || ! preg_match(self::TRAN_REF, $tranRef) || ! is_string($cartId) || ! is_numeric($amount)
+        if (! is_string($tranRef) || ! preg_match(self::TRAN_REF, $tranRef) || ! is_string($cartId) || $amount === null
             || ! is_string($curr) || ! preg_match('/^[A-Za-z]{3}$/D', $curr) || ! is_string($status) || ! is_string($type)) {
             return CallbackResult::refused('incomplete_event', $channel);
         }
@@ -359,7 +400,7 @@ final class PayTabsProvider implements PaymentProvider
             $tranRef,
             $kind,
             $outcome,
-            (int) round((float) $amount * 100),
+            $amount,
             strtoupper($curr),
             is_string($result['transaction_time'] ?? null) ? $result['transaction_time'] : '',
             $channel,
@@ -381,47 +422,77 @@ final class PayTabsProvider implements PaymentProvider
         return is_array($refunded) ? array_map('intval', $refunded) : [];
     }
 
-    private function refundRefused(\WC_Order $order, string $reason): ?string
+    private function refundRefused(\WC_Order $order, string $reason): RefundResult
     {
         wc_get_logger()->warning(sprintf('paytabs refund not made: %s (order %d)', $reason, $order->get_id()), ['source' => PaymentGate::LOG_SOURCE]);
 
-        return null;
+        return RefundResult::refused();
+    }
+
+    /** Keep the original spelling of a JSON decimal. Decoding to a float loses exponents and extra fraction digits. */
+    private static function decode(string $body): ?array
+    {
+        $answer = json_decode($body, true);
+        if (! is_array($answer) || array_is_list($answer)) {
+            return null;
+        }
+        if (is_float($answer['cart_amount'] ?? null)) {
+            // Quote number tokens outside JSON strings, then let the decoder locate the top-level amount again.
+            $quoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"(*SKIP)(*F)|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/', '"$0"', $body);
+            $answer['cart_amount'] = json_decode((string) $quoted, true)['cart_amount'] ?? null;
+        }
+
+        return $answer;
+    }
+
+    /** Twelve whole digits leave room for the two minor digits without overflowing an integer. */
+    private static function cents(mixed $amount): ?int
+    {
+        if ((! is_string($amount) && ! is_int($amount)) || ! preg_match('/^([0-9]{1,12})(?:\.([0-9]{1,2}))?$/D', (string) $amount, $parts)) {
+            return null;
+        }
+        $cents = (int) ($parts[1] . str_pad($parts[2] ?? '', 2, '0'));
+
+        return $cents > 0 ? $cents : null;
     }
 
     /**
-     * One JSON request to PayTabs. A network failure, an answer other than 2xx, or one that is not a JSON object is
-     * null: never read as a success. `$unknown` is set when no readable answer came back (network failure, or an
-     * answer that is not JSON), so the request may or may not have been carried out.
+     * Never propagate transport diagnostics. A failed request gives no evidence about the outcome of a refund.
      *
      * @param array<string,mixed> $body
      * @return array<string,mixed>|null
      */
-    private function post(string $path, array $body, bool &$unknown = false): ?array
+    private function post(string $path, array $body): ?array
     {
-        $unknown = false;
-        $key     = $this->serverKey();
+        $key = $this->serverKey();
         if ($key === '') {
             return null;
         }
-        $response = wp_remote_post($this->endpoint . $path, [
-            'timeout'     => self::TIMEOUT,
-            'redirection' => 0,
-            'headers'     => ['authorization' => $key, 'content-type' => 'application/json'],
-            'body'        => (string) wp_json_encode($body),
-        ]);
-        if (is_wp_error($response)) {
-            $unknown = true;
-            wc_get_logger()->warning(sprintf('paytabs request %s failed: %s', $path, $response->get_error_code()), ['source' => PaymentGate::LOG_SOURCE]);
-            return null;
+        try {
+            $response = wp_remote_post($this->endpoint . $path, [
+                'timeout'     => self::TIMEOUT,
+                'redirection' => 0,
+                'headers'     => ['authorization' => $key, 'content-type' => 'application/json'],
+                'body'        => (string) wp_json_encode($body),
+            ]);
+        } catch (\Throwable) {
+            return self::requestFailed('transport');
         }
-        $code   = (int) wp_remote_retrieve_response_code($response);
-        $answer = json_decode((string) wp_remote_retrieve_body($response), true);
-        $unknown = ! is_array($answer);
-        if ($code < 200 || $code > 299 || ! is_array($answer)) {
-            wc_get_logger()->warning(sprintf('paytabs request %s answered %d', $path, $code), ['source' => PaymentGate::LOG_SOURCE]);
-            return null;
+        if (is_wp_error($response)) {
+            return self::requestFailed(str_contains($response->get_error_message(), 'timed out') ? 'timeout' : 'transport');
+        }
+        $code = (int) wp_remote_retrieve_response_code($response);
+        if ($code < 200 || $code > 299) {
+            return self::requestFailed('http_status');
         }
 
-        return $answer;
+        return self::decode((string) wp_remote_retrieve_body($response)) ?? self::requestFailed('not_json');
+    }
+
+    private static function requestFailed(string $category): null
+    {
+        wc_get_logger()->warning('paytabs request failed: ' . $category, ['source' => PaymentGate::LOG_SOURCE]);
+
+        return null;
     }
 }

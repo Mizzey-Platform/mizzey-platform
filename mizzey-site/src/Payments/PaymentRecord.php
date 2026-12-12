@@ -37,7 +37,7 @@ final class PaymentRecord
         return is_array($events) ? array_values($events) : [];
     }
 
-    /** @return list<array{at:int,message:string}> */
+    /** @return list<array{at:int,message:string,key?:string}> */
     public static function attention(\WC_Order $order): array
     {
         $items = $order->get_meta(self::ATTENTION, true);
@@ -45,15 +45,33 @@ final class PaymentRecord
         return is_array($items) ? array_values($items) : [];
     }
 
-    public static function has(\WC_Order $order, string $key): bool
+    private static function indexOf(array $events, string $key): ?int
     {
-        foreach (self::events($order) as $event) {
+        foreach ($events as $index => $event) {
             if ($event['provider'] . ':' . $event['kind'] . ':' . $event['reference'] === $key) {
-                return true;
+                return $index;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    public static function has(\WC_Order $order, string $key): bool
+    {
+        return self::indexOf(self::events($order), $key) !== null;
+    }
+
+    /** A gateway interrupted after recording the approval can finish it while the order still awaits payment. */
+    public static function repeatsApproval(\WC_Order $order, PaymentEvent $event): bool
+    {
+        if ($event->kind !== PaymentEvent::PAYMENT || $event->outcome !== PaymentEvent::SUCCESS) {
+            return false;
+        }
+        $events = self::events($order);
+        $index  = self::indexOf($events, $event->key());
+
+        return $index !== null && $events[$index]['outcome'] === PaymentEvent::SUCCESS
+            && $events[$index]['amount'] === $event->amountCents && $events[$index]['currency'] === $event->currency;
     }
 
     /** A successful payment recorded on the order other than the one named. */
@@ -83,16 +101,38 @@ final class PaymentRecord
         return is_array($ids) && $ids !== [] ? (int) $ids[0] : 0;
     }
 
-    public static function add(\WC_Order $order, PaymentEvent $event): void
+    /** Under the payment lock, accept a new event or advance a pending payment to its final outcome once. */
+    public static function add(\WC_Order $order, PaymentEvent $event): bool
     {
-        if (self::has($order, $event->key())) {
-            return;
+        $events = self::events($order);
+        $index  = self::indexOf($events, $event->key());
+        if ($index === null) {
+            $order->add_meta_data(self::REFERENCE, $event->key(), false);
+            $events[] = $event->toArray(time());
+        } elseif ($event->kind === PaymentEvent::PAYMENT && $events[$index]['outcome'] === PaymentEvent::PENDING
+            && in_array($event->outcome, [PaymentEvent::SUCCESS, PaymentEvent::FAILED], true)) {
+            $events[$index] = $event->toArray(time());
+        } else {
+            return false;
         }
-        $events   = self::events($order);
-        $events[] = $event->toArray(time());
         $order->update_meta_data(self::EVENTS, $events);
-        $order->add_meta_data(self::REFERENCE, $event->key(), false);
         $order->save();
+
+        return true;
+    }
+
+    /** Retire only the resolved flag. The original order note remains part of the history. */
+    public static function clearFlag(\WC_Order $order, string $key): void
+    {
+        $remaining = array_values(array_filter(self::attention($order), static fn ($flag) => ($flag['key'] ?? '') !== $key));
+        if ($remaining === []) {
+            $order->delete_meta_data(self::ATTENTION);
+            $order->delete_meta_data(self::ATTENTION . '_at');
+        } else {
+            $order->update_meta_data(self::ATTENTION, $remaining);
+            $order->update_meta_data(self::ATTENTION . '_at', end($remaining)['at']);
+        }
+        $order->save_meta_data();
     }
 
     /** A flag for staff, once per `$key` when one is given (a repeated event is not flagged again). */

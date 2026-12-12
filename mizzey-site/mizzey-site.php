@@ -273,6 +273,7 @@ require_once __DIR__ . '/src/Orders/ShipmentBox.php';
 require_once __DIR__ . '/src/Orders/OrderFilters.php';
 require_once __DIR__ . '/src/Payments/PaymentEvent.php';
 require_once __DIR__ . '/src/Payments/CallbackResult.php';
+require_once __DIR__ . '/src/Payments/RefundResult.php';
 require_once __DIR__ . '/src/Payments/PaymentProvider.php';
 require_once __DIR__ . '/src/Payments/PaymentRecord.php';
 require_once __DIR__ . '/src/Payments/RefundLedger.php';

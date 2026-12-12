@@ -45,10 +45,10 @@ interface PaymentProvider
 
     /**
      * Refund one of the provider's transactions in full or in part, outside WooCommerce's refund records: used for a
-     * payment the order never counted (a second payment of a paid order). Returns the provider's reference for the
-     * refund, or null when the provider did not make it.
+     * payment the order never counted (a second payment of a paid order). An unknown outcome blocks another refund
+     * until the provider confirms what happened.
      */
-    public function refundTransaction(string $reference, int $amountCents): ?string;
+    public function refundTransaction(string $reference, int $amountCents): RefundResult;
 
     /**
      * Why a verified event cannot belong to this order (a signed fact that contradicts it), or null. The order

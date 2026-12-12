@@ -150,7 +150,7 @@ final class PaymentGate
             self::stop($channel, 503, 'busy', $order->get_id(), 'order_busy', $order);
             return;
         }
-        $order = wc_get_order($order->get_id());
+        $order = self::freshOrder($order->get_id());
         if (! $order instanceof \WC_Order) {
             self::stop($channel, 403, 'refused', 0, 'order_vanished');
             return;
@@ -174,18 +174,17 @@ final class PaymentGate
             return;
         }
         $awaiting = $order->has_status(self::AWAITING);
-        if ($owner === $order->get_id() && ! ($event->kind === PaymentEvent::PAYMENT && $event->outcome === PaymentEvent::SUCCESS && $awaiting)) {
-            // Already applied, or nothing to apply. A success recorded while the order still waits is let through
-            // again, as the gateway did not finish it the first time.
-            self::stop($channel, 200, 'already handled', $order->get_id(), '', $order);
-            return;
-        }
-        if (in_array($event->kind, [PaymentEvent::REFUND, PaymentEvent::REFUNDED], true) && $channel !== 'notice') {
-            // Only a server notice may record a refund. Ignoring a browser return leaves the notice free to apply it.
+        $reserved = $event->kind === PaymentEvent::REFUND ? RefundLedger::matchingSale($order, $event) : null;
+        if (in_array($event->kind, [PaymentEvent::REFUND, PaymentEvent::REFUNDED], true)
+            && $channel !== 'notice' && ! ($channel === 'query' && $reserved !== null)) {
+            // A server query may settle an outstanding refund. A browser return never can.
             self::stop($channel, 200, 'ignored', $order->get_id(), '', $order);
             return;
         }
-        PaymentRecord::add($order, $event);
+        if (! PaymentRecord::add($order, $event) && ! ($awaiting && PaymentRecord::repeatsApproval($order, $event))) {
+            self::stop($channel, 200, 'already handled', $order->get_id(), '', $order);
+            return;
+        }
 
         $amount = self::money($event->amountCents, $event->currency);
         switch ($event->kind) {
@@ -197,7 +196,14 @@ final class PaymentGate
                     self::stop($channel, 200, 'refund already recorded', $order->get_id(), '', $order);
                     return;
                 }
-                self::dashboardRefund($order, $event, $channel);
+                $payingSale = RefundLedger::saleKey($event->provider, (string) $order->get_transaction_id('edit'));
+                if ($reserved !== null && $reserved !== $payingSale) {
+                    // A second payment never contributed to the order's paid balance.
+                    RefundLedger::report($order, $reserved, $event);
+                    self::stop($channel, 200, 'refund recorded', $order->get_id(), '', $order);
+                    return;
+                }
+                self::dashboardRefund($order, $event, $channel, $payingSale);
                 return;
             case PaymentEvent::REFUNDED:
                 self::compareRefunds($order, $event, $channel);
@@ -281,18 +287,27 @@ final class PaymentGate
      * A second verified payment of an order already paid by another: a duplicate charge (PAY-05). It is refunded in
      * full at once, through the provider, outside the order's own refunds, since the order never counted it. It runs
      * once: the payment was recorded before this call, so a repeat of its notice stops as already handled, and the
-     * refund's own notice is acknowledged through the ledger. When the provider does not make the refund, staff are
-     * flagged to make it.
+     * refund's own notice is acknowledged through the ledger. Staff are asked to refund only on a definite refusal.
      *
      * @param array<string,int|string> $other The payment that paid the order.
      */
     private static function refundSecondPayment(PaymentProvider $provider, \WC_Order $order, PaymentEvent $event, array $other, string $amount): void
     {
         $refund = $provider->refundTransaction($event->reference, $event->amountCents);
-        if ($refund !== null) {
-            RefundLedger::record($order, $refund);
-            $order->add_order_note(sprintf(__('A second payment of %1$s (reference %2$s) arrived for an order already paid by reference %3$s. It was refunded in full automatically (refund reference %4$s).', 'mizzey-site'), $amount, $event->reference, $other['reference'], $refund));
+        $order->read_meta_data(true);
+        if ($refund->outcome === RefundResult::APPROVED) {
+            RefundLedger::record($order, $refund->reference);
+            $order->add_order_note(sprintf(__('A second payment of %1$s (reference %2$s) arrived for an order already paid by reference %3$s. It was refunded in full automatically (refund reference %4$s).', 'mizzey-site'), $amount, $event->reference, $other['reference'], $refund->reference));
             wc_get_logger()->info(sprintf('second payment refunded (order %d)', $order->get_id()), ['source' => self::LOG_SOURCE]);
+            return;
+        }
+        if ($refund->outcome === RefundResult::UNKNOWN) {
+            PaymentRecord::flag($order, sprintf(
+                /* translators: 1: second payment amount, 2: second payment reference. */
+                __('A second payment of %1$s arrived (reference %2$s). The automatic refund\'s outcome is unknown: check the payment provider before refunding.', 'mizzey-site'),
+                $amount,
+                $event->reference
+            ), 'refund-' . $event->key());
             return;
         }
         PaymentRecord::flag($order, sprintf(__('A second payment of %1$s (reference %2$s) arrived for an order already paid by reference %3$s. The automatic refund did not go through: refund the second payment.', 'mizzey-site'), $amount, $event->reference, $other['reference']));
@@ -304,7 +319,7 @@ final class PaymentGate
      * order that paid this one and fits what is left to refund; otherwise staff are told and nothing is written. An order
      * paid before the paying provider order was kept has none to match, so its dashboard refunds are flagged too.
      */
-    private static function dashboardRefund(\WC_Order $order, PaymentEvent $event, string $channel): void
+    private static function dashboardRefund(\WC_Order $order, PaymentEvent $event, string $channel, string $saleKey): void
     {
         $paidBy    = (string) $order->get_meta(self::PROVIDER_ORDER, true);
         $remaining = (int) round(((float) $order->get_total() - (float) $order->get_total_refunded()) * 100);
@@ -319,6 +334,8 @@ final class PaymentGate
             self::stop($channel, 200, 'recorded', $order->get_id(), 'refund_not_matched', $order);
             return;
         }
+        // Money moved at the provider even if WooCommerce cannot create its matching record.
+        RefundLedger::report($order, $saleKey, $event);
         $refund = wc_create_refund([
             'order_id'              => $order->get_id(),
             'amount'                => $event->amountCents / 100,
@@ -334,7 +351,6 @@ final class PaymentGate
             self::stop($channel, 200, 'recorded', $order->get_id(), 'refund_not_recorded', $order);
             return;
         }
-        RefundLedger::record($order, $event->reference);
         self::stop($channel, 200, 'refund recorded', $order->get_id(), '', $order);
     }
 
@@ -356,6 +372,25 @@ final class PaymentGate
             PaymentRecord::flag($order, sprintf(__('%1$s reports %2$s refunded but the order records %3$s. Check the order\'s refunds.', 'mizzey-site'), $event->provider, self::money($atProvider, $event->currency), self::money($onOrder, $event->currency)), 'below' . '-' . $event->key());
         }
         self::stop($channel, 200, $atProvider === $onOrder ? 'refunds match' : ($atProvider > $onOrder ? 'refund awaited' : 'refunds differ'), $order->get_id(), '', $order);
+    }
+
+    /** Discard the snapshot taken before waiting for the payment lock, including the HPOS order cache. */
+    public static function freshOrder(int $orderId): ?\WC_Order
+    {
+        if (class_exists(\Automattic\WooCommerce\Caches\OrderCache::class)) {
+            wc_get_container()->get(\Automattic\WooCommerce\Caches\OrderCache::class)->remove($orderId);
+        }
+        $store = \WC_Data_Store::load('order');
+        if (method_exists($store->get_current_class_name(), 'clear_cached_data')) {
+            $store->clear_cached_data([$orderId]);
+        }
+        $order = wc_get_order($orderId);
+        if (! $order instanceof \WC_Order) {
+            return null;
+        }
+        $order->read_meta_data(true);
+
+        return $order;
     }
 
     /** Take a named lock for the rest of the request. */
