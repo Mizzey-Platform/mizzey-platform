@@ -1,0 +1,329 @@
+# Feature Specification: the checkout and order confirmed screens
+
+**Feature Branch**: `074-checkout-screens`
+
+**Created**: 2026-12-12
+
+**Status**: Draft
+
+**Work type**: requirement
+
+**Input**: The owner's build order for Stage 3 (7 December 2026), after the account and the cart, and his rulings
+of 12 December 2026: checkout and the order confirmed page, built to the closed boards C1-Checkout-Desktop,
+C1-Checkout-Phone, C1-Order-Confirmed-Desktop, C1-Order-Confirmed-Phone and C1-Motion-Moments (4.10), on the
+function layer of `019-checkout`, `050-egyptian-address` and `073-paytabs-payments`.
+
+## Register trace [checked]
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| CHK-01 | P1 | S1 | Address entry with Egyptian structure: governorate, city, district, street, landmark |
+| CHK-02 | P1 | S1 | Saved address selection for returning customers |
+| CHK-03 | P1 | S1 | Shipping method selection with cost |
+| CHK-04 | P1 | S1 | Payment method selection |
+| CHK-05 | P1 | S1 | Order review step before confirmation |
+| CHK-06 | P1 | S1 | Order notes field |
+| CHK-07 | P1 | S1 | Coupon entry at checkout |
+| CHK-08 | P1 | S1 | Clear total breakdown including all charges |
+| CHK-09 | P1 | S1 | Terms acceptance |
+| CHK-10 | P1 | S1 | Mobile-optimised checkout |
+| CHK-11 | P1 | S1 | Validation with clear error messages in both languages |
+| CHK-12 | P1 | S1 | Stock re-validated at the point of order placement, by reserving it in your ERP (ERP-04) |
+| BR-005 | P1 | S1 | Price snapshot. Every order item stores the price charged at the moment of order, and a later price change never alters a past order |
+| ENT-08 | P1 | S1 | Snapshot of prices, discounts and products at the moment of purchase |
+
+Register stage S1 is the first release. The build plan delivers these screens with Stage 3 (D-22). Stories:
+Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace to the rows above. PBI: #255.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| IA-09 | P1 | Checkout (#242) |
+| IA-10 | P1 | Order Confirmation (#242) |
+| AUTH-07 | P1 | Guest checkout (017) |
+| AUTH-08 | P1 | Guest order later linked to an account securely (017) |
+| AUTH-11 | P1 | One-step account creation from the order confirmation (017) |
+| BR-008 | P1 | Guest checkout, with a route back (016) |
+| SHIP-04 | P1-L | Delivery estimate shown to the customer where available (041) |
+| SHIP-05 | P1 | Free-shipping promotion overrides the shipping rate (041) |
+| PAY-09 | P1 | Cash on Delivery capability. Built and tested. Enabled at launch only if you select it (OD-05) |
+| PAY-15 | P1 | Mobile-wallet payment capability (OD-19) |
+| PAY-22 | P3 | Instapay (outside launch) |
+| ERP-04 | P1 | The reservation behind 019's stock check, through the adapter |
+| NOTF-02 | P1 | Order confirmed: order number and summary (021) |
+| NOTF-03 | P1 | Payment failed: retry prompt (021) |
+| NOTF-04 | P1 | Shipped: carrier and tracking number (021) |
+| Gap | - | No separate row for copying the displayed order number. The owner's instruction is to build 4.10 as part of the number panel, with no separate acceptance claim |
+
+## Open contract items
+
+- **OD-04** (working default, client_confirmed false): two or more units, any mix. As in 072, show the rule staff
+  set, in items or amount. The client confirms the launch rule.
+- **OD-05**: cash on delivery is kept. The owner decides before launch (073), with the launch switch subject to
+  the client's selection. No fee or value ceiling.
+- **OD-19**: use the PayTabs test profile for the build. Live keys wait for the written provider switch and merchant
+  approval (073). Wallets depend on the merchant account. These are launch inputs.
+- **PRE-09**: AC-7 covers the screen's answer to 019's reservation result. Use the mock adapter until the ERP
+  specification is approved. The production mechanism and acceptance of the stock path wait for it.
+- **Shipping message**: the guest success frame promises a message to the mobile number. Launch notifications are
+  email only (021). Raised for the owner to settle the sentence in both languages. No phone notification is built.
+
+## Contractual acceptance criteria [checked]
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | The shopper can enter an Egyptian address with governorate, city, district, street and landmark, or choose a saved address when signed in | CHK-01, CHK-02 | provisional |
+| AC-2 | The shopper can choose a delivery method with its cost and a payment method | CHK-03, CHK-04 | provisional |
+| AC-3 | The shopper can enter a code at checkout and see the total with every charge and discount | CHK-07, CHK-08 | provisional |
+| AC-4 | Before placing the order the shopper can review it and add a note, and must accept the terms | CHK-05, CHK-06, CHK-09 | provisional |
+| AC-5 | The shopper can complete checkout on a phone | CHK-10 | provisional |
+| AC-6 | A missing or invalid entry is named with a clear message in the checkout's language, English or Arabic | CHK-11 | provisional |
+| AC-7 | At Place order, stock is checked again by reservation and the order cannot proceed to payment if the reservation fails | CHK-12 | provisional |
+| AC-8 | The order confirmed page shows the products, discounts and prices as ordered, unchanged by a later edit to the product or its price | BR-005, ENT-08 | provisional |
+
+Provisional: automated tests check the criteria. Acceptance follows manual testing on staging and the client's approval.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Who is shopping and where to deliver (Priority: High)
+
+1. **Given** a guest, **When** they open Checkout, **Then** the logo, Secure checkout, language and Help sit above
+   Address, Shipping, Payment and Review. Address is open, "Continue as guest" selected beside "Sign in", with
+   "No account needed. You can create one after your order." The other steps are closed (ck-address default).
+2. **Given** the empty form, **Then** Full name comes first. Governorate enables City or area, which enables District
+   or neighbourhood. Search includes compounds. Changing city clears district, changing governorate clears both.
+   Each waiting field says what to choose first (empty_form, dependent_fields).
+3. **Given** Apartment, **Then** Street or compound, Building number, Floor and Apartment number follow Kind of place.
+   Villa or house replaces the number group with Villa or house number. Then Nearest landmark (optional), Mobile
+   number with fixed +20, the guest's Email address and Continue to shipping.
+4. **Given** a signed-in shopper, **Then** Contact shows their name and account email. Saved addresses have radios
+   and Edit. Only the default is tagged and preselected. With no default, none is selected, even after a deletion
+   (069). "Add a new address" opens the form below its radio (saved_address_selected, new_address).
+5. **Given** a bad email, **When** the field is left, **Then** the message appears below it and clears on correction.
+   No errors before use or while first typing. On Continue, missing building (villa number on desktop's specimen)
+   and a bad mobile give a single alert naming both and a linked message at each field, including the ten digits
+   after +20 (ck-validation field_error, summary_error).
+
+### User Story 2 - Shipping and the order summary (Priority: High)
+
+1. **Given** no address, **Then** Shipping asks for the governorate and Delivery reads "After the delivery address".
+   No guessed charge. With an address, the shopper sees the available rates, each cost and any estimate, as Standard
+   selected and Express available are drawn. Free delivery strikes the old fee and explains the rule. With no rate,
+   "We can’t deliver to this address yet.", Contact us and a disabled Place order until the address changes.
+2. **Given** the summary, **Then** each line shows picture, full name, options, quantity, price, the unit price for
+   more than one and any struck old price. "Have a code?" follows the lines. Then Subtotal, Saved on offers, any
+   code discount, Delivery and Total. On the phone the disclosure shows the count in units and the total.
+3. **Given** a code, **When** Apply answers, **Then** an applied code has a named remove control and changes every
+   total together. An expired code keeps the field, Apply and the old total with "This code has expired. Your total
+   has not changed." Remove works in place. Other refusals use 072's words.
+
+### User Story 3 - Payment and Review (Priority: High)
+
+1. **Given** Continue to payment, **Then** the shopper chooses one radio card, even with Card alone. Card and Cash
+   on delivery can appear without a wallet (A2). An enabled wallet temporarily unavailable is dimmed with "Not
+   available at the moment." If the only method is down, the outage notice keeps the cart and details and blocks
+   Place order.
+2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
+   points to the items and total, repeated in the phone Review. Order notes (optional) grows as the shopper types.
+   Both policies open from their links. Without agreement the checkbox carries its message and Place order stays
+   disabled. With all steps complete and consent given, the button is live (terms_unticked, ready).
+3. **Given** Place order, **Then** the button locks and shows the three marks named "Placing your order" with
+   `aria-busy`. A known submit failure keeps the completed rows, Change and the total and allows another try
+   (placing, server_error). An accepted cash order goes straight to confirmation.
+
+### User Story 4 - Stock at Place order (Priority: High)
+
+1. **Given** a quantity that cannot be supplied or an item now out of stock, **Then** "Your order hasn’t been
+   placed.", Go to your cart and the affected line marked in the summary. Lower the quantity or remove the item in
+   the cart. The total waits for the cart change (quantity_unavailable, item_unavailable).
+2. **Given** stock cannot be checked, **Then** no line is marked, the cart and total stay, Go to your cart is
+   offered and Place order can try again (cannot_validate). In all three cases nothing is charged.
+
+### User Story 5 - Paying on the secure page (Priority: High)
+
+1. **Given** Card, **Then** "Taking you to the secure payment page" shows the saved number. On return, "Confirming
+   your payment…" shows the order and total without a pay action (redirecting, verifying_return).
+2. **Given** the page cannot open or times out, **Then** the matching notice keeps the details and opens Payment
+   with Choose another payment method. Place order retries the same order (provider_unavailable, timeout).
+3. **Given** a refusal, **Then** the cross, "The payment did not go through", Try again and Choose another method.
+   After cancellation the saved number reads Pending payment, with Pay now and Go to your cart (failed,
+   cancelled_by_customer).
+4. **Given** no confirmed answer, **Then** "We’re still confirming your payment", the number, Pending payment and
+   Check again. No second payment and no claim that nothing was charged (outcome_unknown, A5).
+
+### User Story 6 - The order confirmed page (Priority: High)
+
+1. **Given** an accepted cash order, **Then** the secure header, faint ZZ, tick, "Thank you, your order is
+   confirmed", shipping line and order number lead. Then What you ordered with the breakdown, Delivery address,
+   Payment and delivery with the cash due and any estimate, Track your order, Continue shopping, the optional
+   account offer and the shipping, returns, privacy and terms links and copyright. A paid card order reads
+   "Status: Confirmed" and "Paid by card" with the amount paid (ck-order-received default, paid).
+2. **Given** a payment still being checked, **Then** "We’ve received your order", Pending payment, the email
+   explanation, number, address and payment being confirmed. No success mark, estimate, tracking or pay action
+   (payment_pending).
+3. **Given** the order number, **When** Copy succeeds, **Then** the icon becomes a tick, "Copied" is shown and
+   announced for one second, then the icon returns (4.10).
+4. **Given** a guest, **Then** Create an account opens the existing password-only offer. The order is linked
+   securely and name, email, phone and address carry over without re-entry. Signed in, "This order is saved in
+   your account." and View your orders replace the offer (signed_in).
+5. **Given** a guest coming back later, **Then** "Confirm your email to see this order", the order number, Email
+   address, Show order and Sign in instead come before any order details (revisited_later).
+
+### Edge Cases
+
+- Two taps, a lost answer, Back and a payment notice arriving during a status check never place or charge twice.
+- Change reopens the chosen step. A later answer that no longer applies is cleared and checked again before Review.
+  A late reply for the old address never replaces the new rates.
+- Long names, addresses and totals wrap within their cards. Arabic keeps the order number, phone, email, codes,
+  quantities and prices left to right.
+
+## Native coverage
+
+| Need | Native or built | Gap and how it is closed |
+|---|---|---|
+| Checkout, totals and order lines | WooCommerce checkout and order snapshot (019, P-002), rates (041), codes (072) | The four steps and summaries use the same answers in the drawn layout |
+| Address and account | 050, 069 (`AddressForm::locations`, `AddressBook`), 017's order-received offer | Present the book and the dependent fields inside Address |
+| Placement and payment | 019's `OrderStock`, 073's gate and hosted page | Show each result in the matching frame |
+| Order received | WooCommerce order access and saved order, 021's emails | The confirmation boards and 4.10 supply the layout and copy action |
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: Both screens MUST match the closed boards pixel perfect in English and Arabic, phone and desktop,
+  in every drawn state. At 1440 the checkout form is 732 wide beside a sticky 516 summary with a 24 gap. At 390
+  the 358 column starts with the collapsed summary under the header, with Total and Place order at the foot.
+  Completed steps carry ticks and Change, the current step its outlined number, future steps muted numbers (AC-5).
+- **FR-002**: Every store step, form and action MUST answer in place with fetch on 071, with normal links and full
+  form submissions only without script. The owner's standing rules govern the store's payment step and failed
+  requests here (071 FR-006 and FR-010). Only the journey to PayTabs' own page and back crosses sites. Copy acts
+  locally. Back restores the step without resubmitting. Private answers stay out of caches (071 FR-008, FR-015).
+- **FR-003**: Address MUST use 050's one address and 069's book. The empty and dependent specimens govern:
+  Governorate, then City, then searchable District, each limited to its parent. Filled inputs are display only.
+  Check the choices and required parts on the server. Link each invalid field to its message, set `aria-invalid`
+  and focus the error summary on submission (AC-1, AC-6).
+- **FR-004**: Shipping MUST use 041's actual rates, estimates where available and free delivery rule. An address,
+  rate or code change MUST refresh the applicable choices and totals together. Hold Place order until they agree
+  with the server and the shopper has reviewed any changed charge (AC-2, AC-3).
+- **FR-005**: There MUST be one code box, between lines and totals on both widths. Part 4 settles it: "the code in
+  the summary, the note in the main column". Review MUST require agreement to the terms and conditions and privacy
+  policy and keep the optional note on the order (AC-3, AC-4).
+- **FR-006**: Payment MUST show only enabled choices, without gateway marks. Card uses 073's PayTabs hosted page.
+  No card fields here. Cash on delivery requires the staff switch and eligibility under 070. Hide Mobile wallet
+  unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the dimmed card.
+  Recheck before payment. Recovery and the payment failed email MUST suggest only other enabled, usable methods,
+  omitting the suggestion when there are none (the owner's standing rules, AC-2).
+- **FR-007**: Place order MUST lock on the first submission and use 019's reservation before payment. Fail closed
+  on a refusal or an unknown stock answer. Shoppers MUST never see a stock figure, including in errors. 070 owns
+  the unpaid stock hold, release on expiry and immediate release on cancellation of a cash order. No separate hold
+  from the email specimen (AC-7).
+- **FR-008**: Retry MUST use the same saved unpaid order and 073's new attempt. The confirmation page MUST read
+  the order's own state. Ignore the browser's payment claim. For a pending payment with a reference use 073's
+  single server query to PayTabs, limited per visitor and order, through the same gate as a notice. A pending
+  result stays pending. Only a confirmed result permits success. A page visit never sends another email.
+- **FR-009**: Order confirmed MUST use the order's own lines, prices, discounts, delivery, total, address and method.
+  On confirmation, 021 sends the same number and summary to the order email once. Use 069's tracking and orders routes.
+  Check order access on every request, including Show order and Check again. Another customer's order reveals
+  nothing (AC-8).
+- **FR-010**: The confirmation column MUST be 720 at 1440 with equal detail cards side by side, 358 at 390 with
+  cards and account offer stacked, wrapping footer and no tab bar. The faint ZZ rises 16 and fades in over 560 ms.
+  At 200 ms the disc appears over 360 ms and the tick draws over 320 ms. Heading, introduction and number rise 8
+  over 240 ms starting at 700, 740 and 780 ms. No expanding outline pulse. The five dots are a comparison only.
+- **FR-011**: The number panel MUST include Copy order number on both widths (C1-Motion-Moments 4.10). Copy only
+  the displayed order number. Rest at 0 ms, press to 100 ms, tick and announced "Copied" to 1,100 ms, then reset.
+  Reduced motion shows the tick at once for the same second.
+- **FR-012**: The owner's standing rules apply throughout. Focus rings MUST appear only for keyboard use, never
+  after a tap. Every motion MUST have a reduced-motion form, with static marks, immediate state changes, no shake
+  and the comparison dots off. No orange smile, arc or curve in artwork or motion anywhere.
+- **FR-013**: Every word MUST be translatable and translated, including alerts, accessible names and Optional.
+  Use the board's words in both languages. New sentences are drafts for the owner (AC-6).
+- **FR-014**: Every storefront write, including the fallback, MUST be rate limited, nonce and permission checked,
+  validated, sanitised and capped on the server under 070. Apply its open-order, cancellation and cash eligibility
+  limits. Invisible Turnstile on guest checkout only, with 070's outage rule. Signed-in checkout has no challenge.
+  Provider notices keep 073's signature checks.
+
+### Key Entities
+
+- **Checkout**: contact, chosen or new address, rate, payment choice, cart lines, code, totals, note and consent.
+- **Order**: the saved number, language, items and charges as ordered, delivery details, reservation and payment state.
+
+## Optional safeguards (not owed)
+
+- None.
+
+## Future or Option C items (not built)
+
+- InstaPay (PAY-22), including any transfer reference or instructions.
+
+## Success Criteria
+
+- **SC-001**: No checkout or confirmation action loads a new store page with script running.
+- **SC-002**: One submission, even when repeated, gives at most one order, one reservation and one charge. The
+  reviewed total, order and confirmation agree after a later catalogue change.
+- **SC-003**: No unverified payment reads Paid. No shopper sees a stock figure or another shopper's order details.
+- **SC-004**: Every screen matches its board within the measured tolerances of K-1 and K-2.
+
+## Delivery stage
+
+Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 072, alongside 073, December 2026.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | Compare each English screen with its board at 360, 390, 768, 1024, 1440 and 1920 wide where drawn. Measure and list differences and fix each or record the owner's acceptance. Check wrapping and reachability at the other widths |
+| K-2 | The same in Arabic, right to left, against the Arabic frame where drawn, otherwise the mirror. Numbers, codes, emails, phones and prices stay left to right |
+| K-3 | Every colour, size, space, radius and font comes from a token |
+| K-4 | Every word is translatable and translated |
+| K-5 | Accessibility (D-21): no serious or critical axe-core finding, visible keyboard focus only, no ring or stuck highlight after a tap in WebKit, each motion checked with reduced motion on and off |
+| K-6 | Automated tests cover the slice's totals, stock, permissions, limits and payment states, including concurrent submissions where applicable. The tests of 019, 050, 069 to 073 and the full suite pass |
+| K-7 | Check real browser requests on staging in both languages, Chromium and WebKit with touch, with fetch and without script. Record scripted checks separately from manual review and acceptance |
+
+### The slices, in order
+
+| # | Slice | Boards (frames) | PBIs |
+|---|---|---|---|
+| 1 | The checkout layout, contact, one address and the book | C1-Checkout-Desktop and C1-Checkout-Phone: ck-address default, empty_form, dependent_fields, validation, saved_address_selected, new_address and ck-validation field_error, summary_error | #255 |
+| 2 | Delivery, summary, code and note | Both checkout boards: ck-shipping-method no_address_yet, methods_listed, with_delivery_estimate, free_shipping_applied, no_method_for_zone and ck-coupon-notes collapsed, default, coupon_applied, coupon_invalid, note_entered | #255 |
+| 3 | Payment, Review, Place order and recovery | Both checkout boards: ck-payment-method with_cash_on_delivery, card_only, A2, method_unavailable (wallet and card), ck-review-place-order default, terms_unticked, ready, placing, ck-validation server_error, ck-stock-failure quantity_unavailable, item_unavailable, ck-erp-unavailable cannot_validate, ck-payment-handoff default, redirecting, verifying_return, provider_unavailable, timeout and ck-payment-failed failed, cancelled_by_customer, outcome_unknown (A5) | #255 |
+| 4 | Order confirmed, revisit, success motion and Copy order number | C1-Order-Confirmed-Desktop and C1-Order-Confirmed-Phone: ck-order-received default (cash_on_delivery, guest), paid, payment_pending, signed_in, revisited_later, Option: brand dots for comparison. C1-Motion-Moments 4.10 frames 1 to 4 and Reduced motion | #255 |
+| 5 | Arabic and the widths pass across the journey | ck-address default AR (390, 1440), empty_form EN and AR (360), Checkout steps at Payment AR, empty_form and its 336 summary and ck-review-place-order terms_unticked (1024), ck-order-received default AR (390, 1440) and the matching English frames | #255 |
+
+Each slice ships on its own, keeping the working steps it has yet to replace. Slice 3 uses 073. Slice 4 can be
+checked with saved orders. Slice 5 checks the journey together. Both languages ship with every slice.
+
+## Assumptions
+
+- The board is the authority for look and content (GOVERNING, 25 November 2026), with the owner's standing rules
+  and Part 4 rulings above. Names, addresses, products and order numbers are specimens. Use one consistent test
+  order across the screens and emails.
+- The checkout board's three-mark loader repeats while busy, at one second with marks 150 ms apart. Its failure
+  cross draws over 450 ms after 150 ms and the disc shakes once over 320 ms from 500 ms. Use the shared notice's
+  drawn entrance for notices.
+
+### Open design gaps
+
+Working defaults the owner can overrule. Each uses a drawn part. None adds a screen or records client approval.
+
+| Gap | Working default |
+|---|---|
+| Network lost at Place order or on return | Show the shared C1-Notices offline toast and keep the form. On reconnection check the existing submission first. Resume its order or show A5 if uncertain. Only unlock a fresh submission when none was placed. Never replay automatically |
+| Card-field error or provider decline detail | Card errors stay on PayTabs. Use failed for a verified refusal, with no guessed reason |
+| Pending checks, timeout, expiry and eventual result | Check once on return under 073, then Check again reads the order on request, without polling. Use the gateway's timeout. On confirmation show paid, on definitive failure show failed. On expiry follow 070's release and offer retry only if still payable and stock can be reserved. An unknown result stays pending |
+| Return after fixing stock in the cart | Use 072's Checkout, refresh the summary, keep valid details and reopen the first incomplete step or Review. Require a fresh Place order |
+| Address outside coverage, no suggested alternative | Keep no_method_for_zone, Contact us and Change to choose or correct the address. No guessed replacement |
+| Complete place lists, required flags, Office and separate billing | Use 050's one address and validation with 069's localized lists, fixtures in tests. Office uses Building, Floor and Office number in the apartment group. No second billing form |
+| Edit, sign-in and password entry | Reuse 069's edit form and 068's sign-in in place, returning to Address with the refreshed book. Use 017's password-only action from the guest offer |
+| Revisit errors and return after sign-in | Reuse field_error for malformed email and one neutral tracking notice from 069 for any mismatch. Keep the gate until access succeeds, then show the order's current state |
+| Copy unavailable, timing and Arabic feedback | Keep the number selectable, use the shared notice on failure and never announce success. Use the shared press and tick within 4.10's interval and “تم النسخ” on success in Arabic |
+| Missing Arabic recovery and receipt variants | Mirror the English states with existing translated controls and draft the missing sentences for review, including the villa label and the untranslated Optional tag |
+| Other widths, sticky offset and step or total changes | Use the 600 form and 336 summary at 1024 with the secure header, stick below it, stack as on phone when the columns no longer fit. Use 071's transition for steps and 072's retained amount until totals return |
+| Shipping line and Continue shopping destination | Use 021's email wording in the drawn line pending owner review, and the existing shop landing page for Continue shopping |
+
+### Open items
+
+1. **Shipping line**: the owner to confirm the replacement for the phone promise above.
+2. **Launch settings**: the free delivery rule, cash switch and wallet availability stay open as recorded above.
