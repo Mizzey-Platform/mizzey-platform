@@ -43,7 +43,7 @@ function t152_order(Scenario $s, \WC_Product $product, int $customer, array $rou
     $s->track_order($order->get_id());
     $order->set_customer_id($customer);
     $order->set_currency('EGP');
-    $order->set_payment_method('fixture_card');
+    $order->set_payment_method('mizzey_paytabs');
     $order->set_payment_method_title('Debit or credit card');
     $order->set_address(['first_name' => 'Nour', 'last_name' => 'Hassan', 'address_1' => 'Street 14',
         'city' => 'Cairo', 'country' => 'EG', 'state' => 'C', 'phone' => '01001234567'], 'billing');
@@ -157,6 +157,14 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 $check(t152_has_price($charged, '250.25')
                     && t152_has_price($charged, '500.50')
                     && ! str_contains($charged, '9,999.99'), "$locale: unit and line prices survive a later product price change");
+                $check(str_contains($charged, esc_html__('Paid by card', 'mizzey-site'))
+                    && str_contains(page($orders['pending']), esc_html__('Debit or credit card · not paid yet', 'mizzey-site')),
+                    "$locale: PayTabs shows the card label for the recorded payment state");
+                $other = clone $orders['completed'];
+                $other->set_payment_method('gift_card');
+                $other->set_payment_method_title('Fixture method');
+                $check('Fixture method' === \MizzeySite\Theme\AccountOrder\payment_method($other),
+                    "$locale: an unrelated id containing card keeps its recorded title");
                 $dom = t152_dom($charged);
                 $heads = $dom->query('//*[contains(@class,"mizzey-order__back")] | //*[@class="mizzey-account-nav"] | //nav[contains(@class,"mizzey-order__crumbs")] | //*[@class="mizzey-order__head"]');
                 $check(5 === $heads->length && str_contains($heads->item(0)->getAttribute('class'), 'mizzey-order__back--phone')

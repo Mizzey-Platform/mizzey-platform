@@ -32,10 +32,8 @@ defined('ABSPATH') || exit;
  * The provider is registered only when the profile id and server key are present and the endpoint is HTTPS. The keys
  * are never stored, printed or logged, and no message this class writes carries them.
  *
- * The cart id. Each payment request names the order as `<order id>-<attempt>`: the WooCommerce order id, a hyphen, and
- * the attempt number starting at 1 (for example `1234-2`, the second attempt of order 1234). A retry takes the next
- * attempt number, so PayTabs never refuses it as a duplicate request (specs/073 FR-004). The order id is read back from
- * the cart id of a notice, and `bindingProblem()` ties the two.
+ * Each hosted page has its own cart id, <host prefix>-<order id>-<attempt>. Stores sharing a test profile have
+ * separate prefixes. An approval may arrive after a retry, so every issued pair is kept (specs/073 FR-004).
  *
  * The gate's `read()` also takes the method `QUERY`, never sent by a browser: the provider then asks PayTabs itself
  * about the transaction named by `$query['tran_ref']` (`POST /payment/query`) and the answer passes through the same
@@ -55,8 +53,11 @@ final class PayTabsProvider implements PaymentProvider
     /** Seconds a request to PayTabs may take. */
     private const TIMEOUT = 20;
 
-    /** `<order id>-<attempt>`, see the class comment. */
-    private const CART_ID = '/^([1-9]\d{0,18})-([1-9]\d{0,3})$/D';
+    private const CART_ID = '/^([a-f0-9]{12})-([1-9]\d{0,18})-([1-9]\d{0,8})$/D';
+
+    public const ATTEMPTS = '_mizzey_paytabs_attempts';
+    private const ATTEMPT = '_mizzey_paytabs_attempt';
+    private const REDIRECT = '_mizzey_paytabs_redirect_url';
 
     private const TRAN_REF = '/^[A-Za-z0-9]{1,64}$/D';
 
@@ -160,7 +161,88 @@ final class PayTabsProvider implements PaymentProvider
     /** The cart id of one payment attempt of an order. */
     public static function cartId(\WC_Order $order, int $attempt): string
     {
-        return $order->get_id() . '-' . max(1, $attempt);
+        return self::prefix() . '-' . $order->get_id() . '-' . max(1, $attempt);
+    }
+
+    private static function prefix(): string
+    {
+        $host = wp_parse_url((string) get_option('home'), PHP_URL_HOST);
+
+        return substr(hash('sha256', strtolower((string) $host)), 0, 12);
+    }
+
+    /** The server route always starts at the site's stored root, even in an Arabic checkout. */
+    public static function callbackUrl(): string
+    {
+        return untrailingslashit((string) get_option('home')) . '/wc-api/' . self::ID;
+    }
+
+    /** @return array<string,string> Sale references in the order the pages were issued, keyed by cart id. */
+    public static function attempts(\WC_Order $order): array
+    {
+        $attempts = $order->get_meta(self::ATTEMPTS, true);
+
+        return is_array($attempts) ? $attempts : [];
+    }
+
+    /** Called under the order lock. Even a lost answer must consume its number before another request can start. */
+    public function paymentPage(\WC_Order $order): ?string
+    {
+        $attempt = (int) $order->get_meta(self::ATTEMPT, true) + 1;
+        $cart = self::cartId($order, $attempt);
+        $order->update_meta_data(self::ATTEMPT, $attempt);
+        $order->save_meta_data();
+
+        $answer = $this->post('/payment/request', $this->sale($order, $cart));
+        $reference = $answer['tran_ref'] ?? null;
+        $url = $answer['redirect_url'] ?? null;
+        $attempts = self::attempts($order);
+        if (! is_string($reference) || ! preg_match(self::TRAN_REF, $reference) || in_array($reference, $attempts, true)
+            || $reference === $this->serverKey() || $reference === (string) $this->profileId
+            || ($answer['cart_id'] ?? $cart) !== $cart || ! is_string($url) || ! $this->hostedUrl($url)) {
+            return null;
+        }
+        $attempts[$cart] = $reference;
+        $order->update_meta_data(self::ATTEMPTS, $attempts);
+        $order->update_meta_data(self::REDIRECT, $url);
+        $order->save_meta_data();
+
+        return $url;
+    }
+
+    private function hostedUrl(string $url): bool
+    {
+        return str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL)
+            && wp_parse_url($url, PHP_URL_HOST) === wp_parse_url($this->endpoint, PHP_URL_HOST)
+            && wp_parse_url($url, PHP_URL_USER) === null && ! str_contains($url, $this->serverKey());
+    }
+
+    /** @return array<string,mixed> */
+    private function sale(\WC_Order $order, string $cart): array
+    {
+        return [
+            'profile_id'       => $this->profileId,
+            'tran_type'        => 'sale',
+            'tran_class'       => 'ecom',
+            'cart_id'          => $cart,
+            'cart_currency'    => $order->get_currency('edit'),
+            'cart_amount'      => number_format((float) $order->get_total('edit'), 2, '.', ''),
+            'cart_description' => $cart,
+            'customer_details' => [
+                'name'    => trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()),
+                'email'   => $order->get_billing_email(),
+                'phone'   => $order->get_billing_phone(),
+                'street1' => $order->get_billing_address_1(),
+                'street2' => $order->get_billing_address_2(),
+                'city'    => $order->get_billing_city(),
+                'state'   => $order->get_billing_state(),
+                'country' => $order->get_billing_country(),
+                'zip'     => $order->get_billing_postcode(),
+            ],
+            'callback'         => self::callbackUrl(),
+            'return'           => $order->get_checkout_order_received_url(),
+            'hide_shipping'    => true,
+        ];
     }
 
     /** The order note for a refund made here, in the form `refundReferenceInNote()` reads. */
@@ -243,9 +325,14 @@ final class PayTabsProvider implements PaymentProvider
      */
     public function bindingProblem(\WC_Order $order, PaymentEvent $event): ?string
     {
-        $cart = self::orderInCartId((string) ($event->signed['cart_id'] ?? ''));
-        if ($cart !== $order->get_id()) {
+        $cart = (string) ($event->signed['cart_id'] ?? '');
+        if (self::orderInCartId($cart) !== $order->get_id()) {
             return 'cart_for_other_order';
+        }
+        // A refund or void has its own reference. The sale must match both halves of the issued pair.
+        $issued = self::attempts($order)[$cart] ?? null;
+        if (! is_string($issued) || ($event->kind === PaymentEvent::PAYMENT && $issued !== $event->reference)) {
+            return 'unknown_attempt';
         }
         if ($event->currency !== strtoupper((string) $order->get_currency())) {
             return 'other_currency';
@@ -415,7 +502,7 @@ final class PayTabsProvider implements PaymentProvider
     /** The order id a cart id names, or 0 when it is not one of the store's cart ids. */
     private static function orderInCartId(string $cartId): int
     {
-        return preg_match(self::CART_ID, $cartId, $matches) ? (int) $matches[1] : 0;
+        return preg_match(self::CART_ID, $cartId, $matches) && $matches[1] === self::prefix() ? (int) $matches[2] : 0;
     }
 
     /** @return array<string,int> cents refunded here, by sale reference */

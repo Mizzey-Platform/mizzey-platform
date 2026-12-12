@@ -6060,3 +6060,31 @@ msgstr ""
 #: mizzey-theme/inc/account-profile.php
 msgid "Enter your passwords again to change your password."
 msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Card"
+msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "You’ll enter your card details on the secure PayTabs page."
+msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "We could not open the payment page. Please try again."
+msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Enable card payments through PayTabs"
+msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Refund not confirmed. Check the order notes before trying again."
+msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsCheckout.php
+msgid "Card payments are hidden. Ask the site administrator to check the PayTabs keys in wp-config.php."
+msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsCheckout.php
+msgid "Dismiss this notice"
+msgstr ""

@@ -279,6 +279,7 @@ require_once __DIR__ . '/src/Payments/PaymentRecord.php';
 require_once __DIR__ . '/src/Payments/RefundLedger.php';
 require_once __DIR__ . '/src/Payments/PaymentGate.php';
 require_once __DIR__ . '/src/Payments/PayTabs/PayTabsProvider.php';
+require_once __DIR__ . '/src/Payments/PayTabs/PayTabsCheckout.php';
 
 // The site text domain, for this plugin and for the theme. Nothing else loads it: Corex loads only its own
 // `corex` domain. See specs/002-bilingual-platform-baseline (NFR-04a).
@@ -590,3 +591,4 @@ MizzeySite\Payments\PaymentRecord::register();
 MizzeySite\Payments\RefundLedger::register();
 // PayTabs, the card provider, offered to the gate only when its keys are in wp-config.php. specs/073-paytabs-payments.
 MizzeySite\Payments\PayTabs\PayTabsProvider::register();
+MizzeySite\Payments\PayTabs\PayTabsCheckout::register();
