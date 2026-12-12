@@ -6434,3 +6434,27 @@ msgstr "حفظ القائمة"
 #: mizzey-site/src/Cart/PopularNow.php
 msgid "You are not allowed to change this list."
 msgstr "لا تملك صلاحية تغيير هذه القائمة."
+
+msgid "Move to wishlist"
+msgstr "نقل إلى المفضلة"
+
+msgid "Remove all"
+msgstr "إزالة الكل"
+
+msgid "All items removed."
+msgstr "تمت إزالة جميع المنتجات."
+
+msgid "%s removed."
+msgstr "تمت إزالة %s."
+
+msgid "Moved to your wishlist"
+msgstr "تم النقل إلى المفضلة"
+
+msgid "View wishlist"
+msgstr "عرض المفضلة"
+
+msgid "Cart updated."
+msgstr "تم تحديث سلتك."
+
+msgid "Please wait a minute before changing your cart again."
+msgstr "يرجى الانتظار دقيقة قبل تعديل سلتك مرة أخرى."

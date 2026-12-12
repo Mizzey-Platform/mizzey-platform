@@ -853,6 +853,7 @@
 	--mizzey-motion-loop-pulse: 1400ms;
 	--mizzey-motion-loop-breathe: 1600ms;
 	--mizzey-motion-delay-tooltip: 400ms;
+	--mizzey-motion-delay-cart: 300ms;
 	--mizzey-motion-delay-busy: 400ms;
 	--mizzey-motion-life-toast: 5000ms;
 	--mizzey-motion-life-strip: 6000ms;
@@ -1022,6 +1023,12 @@
 	--mizzey-control-email-change-panel: 520px;
 	--mizzey-control-cart-tile: 96px;
 	--mizzey-control-cart-tile-image: 80px;
+	--mizzey-control-cart-loading-box: 93px;
+	--mizzey-control-cart-loading-name: 420px;
+	--mizzey-control-cart-loading-name-phone: 220px;
+	--mizzey-control-cart-loading-detail: 260px;
+	--mizzey-control-cart-loading-label: 112px;
+	--mizzey-control-cart-loading-heading: 160px;
 	--mizzey-control-cart-tile-phone: 72px;
 	--mizzey-control-cart-tile-image-phone: 56px;
 	--mizzey-control-cart-summary: 336px;

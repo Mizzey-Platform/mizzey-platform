@@ -5,7 +5,9 @@
  * step down when it would come closer than 8 to the "+", the heart (PLP-05), the rail's arrows' state, and the reset
  * when the browser shows the page again from its back-forward cache. The flight, the toast, the options sheet and the
  * rail's scrolling are in card-extras.js, loaded on first use (D-21 byte budgets). Every word shown comes from the
- * server, translated (NFR-04a). No value here is a style.
+ * server, translated (NFR-04a). No value here is a style. On the cart page (spec 072, slice 2) a card's add has no
+ * flight and no toast: it tells the page through `mizzey-add-start` (cancelable), `mizzey-add-failed` and
+ * `mizzey-add-end`, and asks for the page's lines with the answer (X-Mizzey-Cart).
  */
 import { store, getContext, getElement, withSyncEvent, withScope } from '@wordpress/interactivity';
 
@@ -344,6 +346,11 @@ let generation = 0;
     product flies from. */
 function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 	const mine = generation;
+	const inCart = card.closest( '.mizzey-cart' );
+	const event = ( name ) => card.dispatchEvent( new CustomEvent( name, { bubbles: true, cancelable: true } ) );
+	if ( inCart && ! event( 'mizzey-add-start' ) ) {
+		return false;
+	}
 	if ( context.added ) {
 		// A press while "Added" holds: the hold ends here and this add starts its own.
 		rest( context );
@@ -375,7 +382,9 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		feel( 'no' );
 		yield* settle();
 		context.addLabel = context.qty > 0 ? context.labels.added : context.labels.add;
-		if ( said && sheet.open ) {
+		if ( inCart && ! sheet ) {
+			event( 'mizzey-add-failed' );
+		} else if ( said && sheet.open ) {
 			// The sheet stays open and says why, in its own words (the page's notices sit under the modal sheet).
 			said.textContent = words;
 			said.hidden = false;
@@ -388,7 +397,7 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		const response = yield fetch( state.cartApi, {
 			method: 'POST',
 			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', Nonce: state.storeNonce },
+			headers: { 'Content-Type': 'application/json', Nonce: state.storeNonce, ...( inCart && { 'X-Mizzey-Cart': '1' } ) },
 			body: JSON.stringify( body ),
 		} );
 		const nonce = response.headers.get( 'Nonce' );
@@ -414,11 +423,13 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 		context.added = true;
 		context.addLabel = context.labels.added;
 		pending.set( context, quantityIn( answer, context.cartIds ) );
-		const landing = X.fly( card, origin );
+		const landing = inCart ? 0 : X.fly( card, origin );
 		const count = Number( answer.items_count );
 		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count, cart: answer, landing } } ) );
 		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
-		X.toast( 'added' );
+		if ( ! inCart ) {
+			X.toast( 'added' );
+		}
 		holding.set( context, setTimeout( withScope( () => rest( context ) ), ms( '--mizzey-motion-hold-added', 1500 ) ) );
 		return true;
 	} catch ( e ) {
@@ -426,6 +437,10 @@ function* send( context, body, card, { sheet = null, origin = null } = {} ) {
 			return false;
 		}
 		return yield* refused( state.words.failed );
+	} finally {
+		if ( inCart ) {
+			event( 'mizzey-add-end' );
+		}
 	}
 }
 

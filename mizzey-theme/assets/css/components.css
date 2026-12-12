@@ -1134,7 +1134,7 @@ span.mizzey-catimg.is-empty {
    12 over whatever bar is there, the tab bar, the buy bar, the cookie bar, or the foot of an open sheet it then stands
    in, a bar coming or going moving it in 200 ms; from 1024 wide at the bottom end, 24 from both edges and above the
    cookie bar, and not shown under an open overlay. 16 of travel up in 500 ms, and out downward. */
-.mizzey-card-toasts,
+.mizzey-cart-toasts, .mizzey-card-toasts,
 .mizzey-buy-toasts {
 	--mizzey-toast-from: var(--mizzey-space-4);
 	position: fixed;
@@ -1150,18 +1150,18 @@ span.mizzey-catimg.is-empty {
 
 /* The product page keeps its buy bar's room from the start (product/buy/style.css): until the bar is up, the toast does
    not. */
-body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy-toasts) {
+body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) {
 	--mizzey-bottom-bar: 0px;
 }
 
-:is(.mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice {
+:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice {
 	overflow: visible;
 	pointer-events: auto;
 	animation: mizzey-toast-arrive calc(var(--mizzey-motion-duration-4) * 2.5) var(--mizzey-motion-easing-out) both;
 }
 
 /* Stood in another place, or on its way out: it does not arrive again. */
-:is(.mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice:is(.is-settled, .is-leaving) {
+:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice:is(.is-settled, .is-leaving) {
 	animation: none;
 }
 
@@ -1170,7 +1170,7 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 }
 
 @media (min-width: 1024px) {
-	.mizzey-card-toasts,
+	.mizzey-cart-toasts, .mizzey-card-toasts,
 	.mizzey-buy-toasts {
 		inset-block-end: calc(var(--mizzey-consent-space, 0px) + var(--mizzey-space-5));
 		inset-inline: auto var(--mizzey-space-5);
@@ -1178,7 +1178,7 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 		align-items: flex-end;
 	}
 
-	:root:has(dialog[open]) :is(.mizzey-card-toasts, .mizzey-buy-toasts) {
+	:root:has(dialog[open]) :is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) {
 		display: none;
 	}
 }
@@ -2158,7 +2158,7 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 	.mizzey-loader__dot,
 	.mizzey-skeleton,
 	.mizzey-notice,
-	:is(.mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice,
+	:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice,
 	.mizzey-notice__life,
 	.mizzey-field.is-error .mizzey-field__box,
 	.mizzey-field.is-error .mizzey-field__message,

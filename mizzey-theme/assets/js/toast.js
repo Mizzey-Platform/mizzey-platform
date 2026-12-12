@@ -22,7 +22,7 @@ const DRAG = 8;
 // A keyboard takes at least this much of the screen; the browser's own bars never do.
 const KEYBOARD = 150;
 
-const REGIONS = '.mizzey-card-toasts, .mizzey-buy-toasts';
+const REGIONS = '.mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-cart-toasts';
 // The foot of a sheet or a drawer, which a toast stands over.
 const FEET = '.mizzey-minicart__foot:not([hidden]), .mizzey-overlay__footer, .mizzey-listing__show';
 
@@ -289,7 +289,7 @@ export function show( name, kind, text = '', undo = null ) {
 	if ( ! homes.has( region ) ) {
 		homes.set( region, region.parentElement );
 	}
-	region.querySelectorAll( '.mizzey-notice' ).forEach( ( n ) => {
+	region.querySelectorAll( ':scope:not(.mizzey-cart-toasts) > .mizzey-notice' ).forEach( ( n ) => {
 		const life = lives.get( n );
 		if ( life ) {
 			life.end();

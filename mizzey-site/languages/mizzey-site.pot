@@ -6176,3 +6176,36 @@ msgstr ""
 #: mizzey-site/src/Cart/PopularNow.php
 msgid "You are not allowed to change this list."
 msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Move to wishlist"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Remove all"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "All items removed."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "%s removed."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Moved to your wishlist"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "View wishlist"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Cart updated."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartLimits.php
+msgid "Please wait a minute before changing your cart again."
+msgstr ""
