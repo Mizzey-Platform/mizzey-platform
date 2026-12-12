@@ -5885,3 +5885,9 @@ msgstr ""
 #: mizzey-site/src/Account/AddressBook.php
 msgid "Enter the apartment or office number."
 msgstr ""
+
+#. translators: %s: the refund reference PayTabs gave.
+#: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
+#, php-format
+msgid "PayTabs refund reference: %s"
+msgstr ""

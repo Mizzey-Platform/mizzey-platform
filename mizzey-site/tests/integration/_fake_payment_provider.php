@@ -41,7 +41,7 @@ final class FakePaymentProvider implements PaymentProvider {
 		return $this->id() === $order->get_payment_method();
 	}
 
-	public function read( string $method, array $query, string $body ): CallbackResult {
+	public function read( string $method, array $query, string $body, array $headers = array() ): CallbackResult {
 		$channel   = 'POST' === $method ? 'notice' : 'return';
 		$payload   = 'notice' === $channel ? $body : ( $query['payload'] ?? '' );
 		$signature = $query['signature'] ?? '';

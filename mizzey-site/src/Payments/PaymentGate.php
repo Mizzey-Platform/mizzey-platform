@@ -58,7 +58,7 @@ final class PaymentGate
     {
         foreach (self::providers() as $provider) {
             add_action('woocommerce_api_' . $provider->callbackAction(), static function () use ($provider): void {
-                self::handle($provider, self::method(), wp_unslash($_GET), (string) file_get_contents('php://input'));
+                self::handle($provider, self::method(), wp_unslash($_GET), (string) file_get_contents('php://input'), self::headers());
             }, 1);
         }
         add_action('shutdown', [self::class, 'releaseAll']);
@@ -124,12 +124,13 @@ final class PaymentGate
     /**
      * Decide one callback request. Returns when the gateway may act; otherwise ends the request.
      *
-     * @param array<string,mixed> $query
+     * @param array<string,mixed>  $query
+     * @param array<string,string> $headers The request headers, names in lower case.
      */
-    public static function handle(PaymentProvider $provider, string $method, array $query, string $body): void
+    public static function handle(PaymentProvider $provider, string $method, array $query, string $body, array $headers = []): void
     {
         self::$foreign = false;
-        $result  = $provider->read($method, $query, $body);
+        $result  = $provider->read($method, $query, $body, $headers);
         $channel = $result->channel;
         if (! $result->isVerified()) {
             self::stop($channel, 403, 'refused', $result->orderId, $result->reason);
@@ -385,6 +386,23 @@ final class PaymentGate
     private static function method(): string
     {
         return isset($_SERVER['REQUEST_METHOD']) && strtoupper((string) $_SERVER['REQUEST_METHOD']) === 'POST' ? 'POST' : 'GET';
+    }
+
+    /**
+     * The request's headers, names in lower case with hyphens (`signature`, `content-type`).
+     *
+     * @return array<string,string>
+     */
+    private static function headers(): array
+    {
+        $headers = [];
+        foreach ($_SERVER as $name => $value) {
+            if (is_string($name) && str_starts_with($name, 'HTTP_') && is_string($value)) {
+                $headers[strtolower(str_replace('_', '-', substr($name, 5)))] = wp_unslash($value);
+            }
+        }
+
+        return $headers;
     }
 
     private static function money(int $cents, string $currency): string

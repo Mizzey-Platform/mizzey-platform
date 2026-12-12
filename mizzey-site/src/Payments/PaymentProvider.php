@@ -32,11 +32,13 @@ interface PaymentProvider
     /**
      * Read one request to the callback address and decide whether it is the provider's word.
      *
-     * @param string               $method GET for the customer's return, POST for the provider's notice.
-     * @param array<string,mixed>  $query  The query string, as PHP parsed it.
-     * @param string               $body   The raw request body.
+     * @param string               $method  GET for the customer's return, POST for the provider's notice.
+     * @param array<string,mixed>  $query   The query string, as PHP parsed it.
+     * @param string               $body    The raw request body.
+     * @param array<string,string> $headers The request headers, names in lower case (a provider that signs in a header
+     *                                      reads it here).
      */
-    public function read(string $method, array $query, string $body): CallbackResult;
+    public function read(string $method, array $query, string $body, array $headers = []): CallbackResult;
 
     /** The provider's reference for a refund, when an order note the provider's gateway wrote names one. */
     public function refundReferenceInNote(string $note): ?string;
