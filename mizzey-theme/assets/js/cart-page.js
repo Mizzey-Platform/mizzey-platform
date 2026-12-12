@@ -159,7 +159,10 @@ function change( action, body, success, failure ) {
 				return;
 			}
 			const page = await read();
-			if ( page ) paint( page );
+			if ( page ) {
+				paint( page );
+				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root, count: page.count, cart: { items_count: page.count, items: page.items } } } ) );
+			}
 			failure( failed.code === 'mizzey_cart_limit' && failed.said ? failed.said : words.failed );
 			return;
 		}
@@ -205,6 +208,8 @@ function remove( line, move = false ) {
 		const { show } = await notices;
 		if ( move ) {
 			show( 'cart', 'moved', '', null, keyboard );
+		} else if ( ! line && Array.isArray( answer.keys ) && ! answer.keys.length ) {
+			// A second Remove all that found the cart already empty: nothing to undo, so no toast.
 		} else {
 			show( 'cart', 'removed', line ? words.removed.replace( '%s', () => isolate( name ) ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
 		}

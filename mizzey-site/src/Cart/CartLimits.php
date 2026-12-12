@@ -37,11 +37,9 @@ final class CartLimits
     private static function wait(string $session): int
     {
         global $wpdb;
-        // Tests may raise these for their own run; shoppers always meet the defaults.
-        $max = (array) apply_filters('mizzey_cart_limits', ['session' => self::SESSION, 'address' => self::ADDRESS]);
-        $limits = [self::key('address', RecoveryLimiter::address()) => max(1, (int) ($max['address'] ?? self::ADDRESS))];
+        $limits = [self::key('address', RecoveryLimiter::address()) => self::ADDRESS];
         if ('' !== $session) {
-            $limits = [self::key('session', $session) => max(1, (int) ($max['session'] ?? self::SESSION))] + $limits;
+            $limits = [self::key('session', $session) => self::SESSION] + $limits;
         }
         $lock = substr('mizzey_cart_' . $wpdb->prefix, 0, 64);
         if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock))) {
