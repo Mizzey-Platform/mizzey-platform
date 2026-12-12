@@ -332,10 +332,41 @@ run(
 		$n_before     = count( $calls );
 		$refused      = wc_create_refund( array( 'order_id' => $p_order->get_id(), 'amount' => '10.00', 'reason' => 't157 refused', 'refund_payment' => true ) );
 		$check( is_wp_error( $refused ) && count( $calls ) === $n_before + 2 && 1 === count( $fresh( $p_order->get_id() )->get_refunds() ), 'AC-05 a refund PayTabs answers with HTTP 200 and status E is a failure: nothing is recorded' );
-		foreach ( array( 'network', 'html' ) as $kind ) {
+		$check( 0 === count( PaymentRecord::attention( $fresh( $p_order->get_id() ) ) ) && $log_count( 'refund not made: refund_not_approved_E (order ' . $p_order->get_id() . ')' ) > 0, 'FR-007 a refusal is logged as a refusal and raises no unknown-outcome flag' );
+		$unknown_words = __( "The refund's outcome is unknown: check PayTabs before trying again.", 'mizzey-site' );
+		foreach ( array( 'network', 'html' ) as $i => $kind ) {
 			$refund_reply = $kind;
+			$logged       = $log_count( 'refund outcome unknown (order ' . $p_order->get_id() . ')' );
 			$check( null === $provider->refund( $fresh( $p_order->get_id() ), $p_tr, 1000 ), 'FR-007 ' . ( 'network' === $kind ? 'a network failure' : 'an answer that is not JSON' ) . ' is never a refund' );
+			$flags = PaymentRecord::attention( $fresh( $p_order->get_id() ) );
+			$check( $i + 1 === count( $flags ) && $unknown_words === ( end( $flags )['message'] ?? '' ) && $logged + 1 === $log_count( 'refund outcome unknown (order ' . $p_order->get_id() . ')' ), 'FR-007 after ' . ( 'network' === $kind ? 'a network failure' : 'an answer that is not JSON' ) . ' staff are told the outcome is unknown (check PayTabs before retrying), logged apart from a refusal' );
 		}
+
+		// The cap is what is left of that sale, checked by the provider itself (WooCommerce's own check not involved).
+		$q_order = $order();
+		$q_tr    = $ref();
+		$pay( $q_order, $q_tr );
+		$refund_reply = t157_answer( PayTabsProvider::cartId( $q_order, 1 ), 'TSTRF' . wp_rand( 100000, 999999 ), array( 'tran_type' => 'Refund', 'cart_amount' => '30.00' ) );
+		$first        = $provider->refundTransaction( $q_tr, 3000 );
+		$n_before     = count( $calls );
+		$second       = $provider->refundTransaction( $q_tr, 3000 );
+		$check( is_string( $first ) && null === $second && count( $calls ) === $n_before + 1 && $log_count( 'refund not made: refund_above_balance (order ' . $q_order->get_id() . ')' ) > 0, 'AC-05 after 30.00 of a 50.00 sale is refunded, a further 30.00 is refused as above the 20.00 left, before any refund request' );
+		$refund_reply['tran_ref'] = 'TSTRF' . wp_rand( 100000, 999999 );
+		$check( is_string( $provider->refundTransaction( $q_tr, 2000 ) ), 'AC-05 the 20.00 left of that sale can still be refunded' );
+
+		// The gate's own header reading, from $_SERVER, with a body whose JSON spacing is not canonical.
+		$h_order = $order();
+		$h_tr    = $ref();
+		$h_body  = (string) wp_json_encode( t157_answer( PayTabsProvider::cartId( $h_order, 1 ), $h_tr, array( 'cart_amount' => '50.00' ) ), JSON_PRETTY_PRINT );
+		$sales[ $h_tr ]            = json_decode( $h_body, true );
+		$_SERVER['HTTP_SIGNATURE'] = hash_hmac( 'sha256', $h_body, $key );
+		$from_server               = is_callable( array( PaymentGate::class, 'requestHeaders' ) ) ? PaymentGate::requestHeaders() : array();
+		unset( $_SERVER['HTTP_SIGNATURE'] );
+		$check( hash_hmac( 'sha256', $h_body, $key ) === ( $from_server['signature'] ?? '' ), 'FR-004 the gate reads the signature header from the request (HTTP_SIGNATURE)' );
+		$last = null;
+		PaymentGate::releaseAll();
+		PaymentGate::handle( $provider, 'POST', array(), $h_body, $from_server );
+		$check( null === $last && 1 === count( PaymentRecord::events( $fresh( $h_order->get_id() ) ) ) && str_contains( $h_body, "\n" ), 'FR-004 a signed notice with non-canonical JSON spacing is verified over its raw body and accepted' );
 		$n_before = count( $calls );
 		$check( null === $provider->refund( $fresh( $p_order->get_id() ), $e_tr, 1000 ) && null === $provider->refundTransaction( 'TSTUNKNOWN000001', 1000 ) && count( $calls ) === $n_before, 'FR-007 a reference of another order, or of no order, is refused without asking PayTabs' );
 		$check( PayTabsProvider::refundNote( 'TSTRF123456' ) !== '' && 'TSTRF123456' === $provider->refundReferenceInNote( PayTabsProvider::refundNote( 'TSTRF123456' ) ) && null === $provider->refundReferenceInNote( 'Order status changed' ), 'FR-007 the refund note the ledger reads names the refund reference' );
@@ -373,9 +404,16 @@ run(
 				$hits += substr_count( (string) $text, $secret );
 			}
 		}
-		$dump  = print_r( $provider, true ) . (string) wp_json_encode( $provider );
+		try {
+			$serialized = serialize( $provider );
+		} catch ( \Throwable $e ) {
+			$serialized = $e->getMessage();
+		}
+		ob_start();
+		var_dump( $provider, (array) $provider );
+		$dump  = print_r( $provider, true ) . print_r( (array) $provider, true ) . (string) wp_json_encode( $provider ) . var_export( $provider, true ) . $serialized . (string) ob_get_clean();
 		$hits += substr_count( $dump, $key );
-		$check( 0 === $hits && count( $texts ) > 10, 'AC-08 the server key is in no option, order meta, note, payment log, gate word, refusal reason or dump of the provider (' . count( $texts ) . ' texts read)' );
+		$check( 0 === $hits && count( $texts ) > 10, 'AC-08 the server key is in no option, order meta, note, payment log, gate word, refusal reason or dump of the provider: print_r, var_dump, var_export, serialize, array cast (' . count( $texts ) . ' texts read)' );
 
 		return $ok;
 	}

@@ -75,12 +75,31 @@ final class PayTabsProvider implements PaymentProvider
         'void'   => PaymentEvent::VOID,
     ];
 
+    /** Order meta: cents refunded here per sale reference, so a refund never goes past what is left of that sale. */
+    public const REFUNDED = '_mizzey_paytabs_refunded';
+
+    /**
+     * The server keys, by provider. Held outside the object, so no dump of it (print_r, var_dump, var_export,
+     * serialize, an array cast) can show a key.
+     *
+     * @var \WeakMap<self,string>|null
+     */
+    private static ?\WeakMap $keys = null;
+
     private function __construct(
         private readonly int $profileId,
-        #[\SensitiveParameter] private readonly string $serverKey,
+        #[\SensitiveParameter] string $serverKey,
         private readonly string $endpoint,
         private readonly string $mode,
     ) {
+        self::$keys ??= new \WeakMap();
+        self::$keys[$this] = $serverKey;
+    }
+
+    /** This provider's server key; empty for a copy not built by `with()` (an unserialized one), which is never used. */
+    private function serverKey(): string
+    {
+        return self::$keys !== null && isset(self::$keys[$this]) ? self::$keys[$this] : '';
     }
 
     public static function register(): void
@@ -155,12 +174,6 @@ final class PayTabsProvider implements PaymentProvider
         return __('PayTabs refund reference: %s', 'mizzey-site');
     }
 
-    /** Never shows the server key, whatever dumps the object. */
-    public function __debugInfo(): array
-    {
-        return ['profileId' => $this->profileId, 'endpoint' => $this->endpoint, 'mode' => $this->mode];
-    }
-
     public function id(): string
     {
         return self::ID;
@@ -194,7 +207,8 @@ final class PayTabsProvider implements PaymentProvider
         if (! is_string($signature) || $signature === '') {
             return CallbackResult::refused('unsigned', 'notice');
         }
-        if (! hash_equals(hash_hmac('sha256', $body, $this->serverKey), strtolower(trim($signature)))) {
+        $key = $this->serverKey();
+        if ($key === '' || ! hash_equals(hash_hmac('sha256', $body, $key), strtolower(trim($signature)))) {
             return CallbackResult::refused('bad_signature', 'notice');
         }
         $answer = json_decode($body, true);
@@ -277,10 +291,12 @@ final class PayTabsProvider implements PaymentProvider
         if ($paid === null || $paid->kind !== PaymentEvent::PAYMENT || $paid->outcome !== PaymentEvent::SUCCESS || self::orderInCartId((string) $paid->signed['cart_id']) !== $order->get_id()) {
             return $this->refundRefused($order, 'refund_sale_not_confirmed');
         }
-        if ($amountCents > $paid->amountCents) {
-            return $this->refundRefused($order, 'refund_above_payment');
+        $refunded = self::refundedOf($order);
+        if ($amountCents > $paid->amountCents - ($refunded[$reference] ?? 0)) {
+            return $this->refundRefused($order, 'refund_above_balance');
         }
-        $answer = $this->post('/payment/request', [
+        $unknown = false;
+        $answer  = $this->post('/payment/request', [
             'profile_id'       => $this->profileId,
             'tran_type'        => 'refund',
             'tran_class'       => 'ecom',
@@ -289,12 +305,22 @@ final class PayTabsProvider implements PaymentProvider
             'cart_amount'      => round($amountCents / 100, 2),
             'cart_description' => (string) $paid->signed['cart_id'],
             'tran_ref'         => $reference,
-        ]);
+        ], $unknown);
         $status = is_array($answer) && is_array($answer['payment_result'] ?? null) ? (string) ($answer['payment_result']['response_status'] ?? '') : '';
         $refund = is_array($answer) ? (string) ($answer['tran_ref'] ?? '') : '';
-        if ($status !== 'A' || ! preg_match(self::TRAN_REF, $refund)) {
+        if ($unknown || ($status === 'A' && ! preg_match(self::TRAN_REF, $refund))) {
+            // No answer, or an approval without a reference: PayTabs may have refunded. Staff check before a retry.
+            wc_get_logger()->error(sprintf('paytabs refund outcome unknown (order %d)', $order->get_id()), ['source' => PaymentGate::LOG_SOURCE]);
+            PaymentRecord::flag($order, __("The refund's outcome is unknown: check PayTabs before trying again.", 'mizzey-site'));
+
+            return null;
+        }
+        if ($status !== 'A') {
             return $this->refundRefused($order, 'refund_not_approved' . ($status !== '' ? '_' . preg_replace('/[^A-Z]/', '', $status) : ''));
         }
+        $refunded[$reference] = ($refunded[$reference] ?? 0) + $amountCents;
+        $order->update_meta_data(self::REFUNDED, $refunded);
+        $order->save_meta_data();
 
         return $refund;
     }
@@ -347,6 +373,14 @@ final class PayTabsProvider implements PaymentProvider
         return preg_match(self::CART_ID, $cartId, $matches) ? (int) $matches[1] : 0;
     }
 
+    /** @return array<string,int> cents refunded here, by sale reference */
+    private static function refundedOf(\WC_Order $order): array
+    {
+        $refunded = $order->get_meta(self::REFUNDED, true);
+
+        return is_array($refunded) ? array_map('intval', $refunded) : [];
+    }
+
     private function refundRefused(\WC_Order $order, string $reason): ?string
     {
         wc_get_logger()->warning(sprintf('paytabs refund not made: %s (order %d)', $reason, $order->get_id()), ['source' => PaymentGate::LOG_SOURCE]);
@@ -356,25 +390,33 @@ final class PayTabsProvider implements PaymentProvider
 
     /**
      * One JSON request to PayTabs. A network failure, an answer other than 2xx, or one that is not a JSON object is
-     * null: never read as a success.
+     * null: never read as a success. `$unknown` is set when no readable answer came back (network failure, or an
+     * answer that is not JSON), so the request may or may not have been carried out.
      *
      * @param array<string,mixed> $body
      * @return array<string,mixed>|null
      */
-    private function post(string $path, array $body): ?array
+    private function post(string $path, array $body, bool &$unknown = false): ?array
     {
+        $unknown = false;
+        $key     = $this->serverKey();
+        if ($key === '') {
+            return null;
+        }
         $response = wp_remote_post($this->endpoint . $path, [
             'timeout'     => self::TIMEOUT,
             'redirection' => 0,
-            'headers'     => ['authorization' => $this->serverKey, 'content-type' => 'application/json'],
+            'headers'     => ['authorization' => $key, 'content-type' => 'application/json'],
             'body'        => (string) wp_json_encode($body),
         ]);
         if (is_wp_error($response)) {
+            $unknown = true;
             wc_get_logger()->warning(sprintf('paytabs request %s failed: %s', $path, $response->get_error_code()), ['source' => PaymentGate::LOG_SOURCE]);
             return null;
         }
         $code   = (int) wp_remote_retrieve_response_code($response);
         $answer = json_decode((string) wp_remote_retrieve_body($response), true);
+        $unknown = ! is_array($answer);
         if ($code < 200 || $code > 299 || ! is_array($answer)) {
             wc_get_logger()->warning(sprintf('paytabs request %s answered %d', $path, $code), ['source' => PaymentGate::LOG_SOURCE]);
             return null;

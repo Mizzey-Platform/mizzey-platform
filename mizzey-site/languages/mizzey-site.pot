@@ -5891,3 +5891,7 @@ msgstr ""
 #, php-format
 msgid "PayTabs refund reference: %s"
 msgstr ""
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
+msgid "The refund's outcome is unknown: check PayTabs before trying again."
+msgstr ""

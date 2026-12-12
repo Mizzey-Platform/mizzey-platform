@@ -58,7 +58,7 @@ final class PaymentGate
     {
         foreach (self::providers() as $provider) {
             add_action('woocommerce_api_' . $provider->callbackAction(), static function () use ($provider): void {
-                self::handle($provider, self::method(), wp_unslash($_GET), (string) file_get_contents('php://input'), self::headers());
+                self::handle($provider, self::method(), wp_unslash($_GET), (string) file_get_contents('php://input'), self::requestHeaders());
             }, 1);
         }
         add_action('shutdown', [self::class, 'releaseAll']);
@@ -389,11 +389,12 @@ final class PaymentGate
     }
 
     /**
-     * The request's headers, names in lower case with hyphens (`signature`, `content-type`).
+     * The request's headers, names in lower case with hyphens (`signature`, `content-type`). Public so a scenario can
+     * drive the mapping from `$_SERVER` as a real request does.
      *
      * @return array<string,string>
      */
-    private static function headers(): array
+    public static function requestHeaders(): array
     {
         $headers = [];
         foreach ($_SERVER as $name => $value) {
