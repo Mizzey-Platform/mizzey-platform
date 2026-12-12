@@ -88,11 +88,10 @@ function inner_head(): string
         . element('a', ['href' => esc_url(wc_get_account_endpoint_url('dashboard'))], esc_html__('My account', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
         . element('span', ['aria-current' => 'page'], esc_html($title));
-    // Profile and password: on a phone the title is inside the form's card (Concept A), so this head shows from 1024 on;
+    // Profile and password: the title stands in this head at every width (C1-Account-Phone);
     // in the email change's code step the card's eyebrow names the page and no title stands above it (C1-Account).
-    $profile = 'edit-account' === current_section();
-    $codeStep = $profile && null !== \MizzeySite\Theme\AccountProfile\step();
-    return element('header', ['class' => implode(' ', $profile ? ['mizzey-account__head', 'mizzey-account__head--profile'] : ['mizzey-account__head'])],
+    $codeStep = 'edit-account' === current_section() && null !== \MizzeySite\Theme\AccountProfile\step();
+    return element('header', ['class' => 'mizzey-account__head'],
         element('nav', ['class' => 'mizzey-account__crumbs', 'aria-label' => __('Breadcrumb', 'mizzey-site')], $crumbs)
         . ($codeStep ? '' : element('h1', ['class' => 'mizzey-account__title'], esc_html($title))));
 }
