@@ -22,6 +22,7 @@ use MizzeySite\Payments\PaymentEvent;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Payments\PayTabs\PayTabsCheckout;
 use MizzeySite\Payments\RefundLedger;
 use MizzeySite\Payments\RefundResult;
 
@@ -72,27 +73,6 @@ function t157_answer( string $cart_id, string $tran_ref, array $overrides = arra
 		),
 		$overrides
 	);
-}
-
-/** A test gateway on the order screen that refunds through the provider, as the slice 3 gateway will. */
-final class T157RefundGateway extends \WC_Payment_Gateway {
-	public function __construct( private readonly PayTabsProvider $provider ) {
-		$this->id           = PayTabsProvider::ID;
-		$this->method_title = 'Fixture PayTabs gateway';
-		$this->title        = 'Card';
-		$this->supports     = array( 'products', 'refunds' );
-		$this->enabled      = 'yes';
-	}
-
-	public function process_refund( $order_id, $amount = null, $reason = '' ) {
-		$order     = wc_get_order( $order_id );
-		$reference = $this->provider->refund( $order, (string) $order->get_transaction_id(), (int) round( (float) $amount * 100 ) );
-		if ( null === $reference ) {
-			return new \WP_Error( 't157_refund_not_made', 'The refund was not made.' );
-		}
-		$order->add_order_note( PayTabsProvider::refundNote( $reference ) );
-		return true;
-	}
 }
 
 run(
@@ -163,14 +143,11 @@ run(
 
 		$register = static fn (): array => array( $provider );
 		add_filter( 'mizzey_payment_providers', $register, PHP_INT_MAX - 1 );
-		$gateway = static fn ( array $gateways ): array => array_merge( $gateways, array( new T157RefundGateway( $provider ) ) );
-		add_filter( 'woocommerce_payment_gateways', $gateway, 99 );
 		WC()->payment_gateways()->init();
 		$other_db = null;
-		$s->on_finish( static function () use ( $stub, $register, $gateway, &$other_db ): void {
+		$s->on_finish( static function () use ( $stub, $register, &$other_db ): void {
 			remove_filter( 'pre_http_request', $stub, 10 );
 			remove_filter( 'mizzey_payment_providers', $register, PHP_INT_MAX - 1 );
-			remove_filter( 'woocommerce_payment_gateways', $gateway, 99 );
 			PaymentGate::$finish = null;
 			PaymentGate::releaseAll();
 			if ( $other_db instanceof \wpdb ) {
@@ -194,11 +171,14 @@ run(
 			PaymentGate::handle( $provider, 'POST', array(), $body, $headers );
 			return $last;
 		};
-		$query = function ( string $tran_ref ) use ( &$last, $provider ): ?array {
+		$query = function ( string $tran_ref ) use ( &$last, $provider, $check ): string {
 			$last = null;
 			PaymentGate::releaseAll();
-			PaymentGate::handle( $provider, PayTabsProvider::QUERY, array( 'tran_ref' => $tran_ref ), '' );
-			return $last;
+			ob_start();
+			$result = PaymentGate::handle( $provider, PayTabsProvider::QUERY, array( 'tran_ref' => $tran_ref ), '' );
+			$output = ob_get_clean();
+			$check( null === $last && '' === $output, 'FR-006 no HTTP response for a server query' );
+			return $result;
 		};
 		$log_count = static function ( string $needle ): int {
 			$n = 0;
@@ -223,21 +203,27 @@ run(
 			return wc_get_order( $id );
 		};
 		$ref = static fn (): string => 'TST' . wp_rand( 1000000000, 1999999999 ) . wp_rand( 100, 999 );
-		$pay = function ( \WC_Order $o, string $tran_ref, int $attempt = 1 ) use ( $notice, &$sales, $fresh ): ?array {
-			$answer               = t157_answer( PayTabsProvider::cartId( $o, $attempt ), $tran_ref, array( 'cart_amount' => $o->get_total() ) );
-			$sales[ $tran_ref ]   = $answer;
-			$r                    = $notice( $answer );
-			if ( null === $r ) {
-				$fresh( $o->get_id() )->payment_complete( $tran_ref ); // what the gateway does with a first success
-			}
-			return $r;
+		// Stand in for the hosted page response. t158 exercises issuance through the actual gateway.
+		$issue = static function ( \WC_Order $order, string $reference, int $attempt = 1 ): string {
+			$order = PaymentGate::freshOrder( $order->get_id() );
+			$cart  = PayTabsProvider::cartId( $order, $attempt );
+			$attempts = $order->get_meta( PayTabsProvider::ATTEMPTS ) ?: array();
+			$attempts[ $cart ] = $reference;
+			$order->update_meta_data( PayTabsProvider::ATTEMPTS, $attempts );
+			$order->save_meta_data();
+			return $cart;
+		};
+		$pay = function ( \WC_Order $o, string $tran_ref, int $attempt = 1 ) use ( $notice, &$sales, $issue ): ?array {
+			$sales[ $tran_ref ] = t157_answer( $issue( $o, $tran_ref, $attempt ), $tran_ref, array( 'cart_amount' => $o->get_total() ) );
+			return $notice( $sales[ $tran_ref ] );
 		};
 
 		// AC-03: check the original JSON token, including digits a float conversion would lose.
 		$money_order = $order();
-		$money_cart  = PayTabsProvider::cartId( $money_order, 1 );
+		$money_tr    = $ref();
+		$money_cart  = $issue( $money_order, $money_tr );
 		foreach ( array( '49.999', '50.000', '5e1', '"1e2"', '"-5"', '"+50"', '0', '""', '"0000000000000000000050.00"', '" 50"', '50.0000000000000001' ) as $token ) {
-			$raw = str_replace( '"cart_amount":"50.00"', '"cart_amount":' . $token, wp_json_encode( t157_answer( $money_cart, $ref() ) ) );
+			$raw = str_replace( '"cart_amount":"50.00"', '"cart_amount":' . $token, wp_json_encode( t157_answer( $money_cart, $money_tr ) ) );
 			$r   = $notice( array(), null, $raw );
 			$check( 403 === ( $r['status'] ?? 0 ) && array() === PaymentRecord::events( $fresh( $money_order->get_id() ) ), 'AC-03 decimal syntax ' . $token );
 		}
@@ -251,7 +237,7 @@ run(
 		foreach ( array( 'H', 'P', 'Z', 'D', 'E' ) as $status ) {
 			$waiting = $order();
 			$tr      = $ref();
-			$cart    = PayTabsProvider::cartId( $waiting, 1 );
+			$cart    = $issue( $waiting, $tr );
 			$pending = t157_answer( $cart, $tr, array(), array( 'response_status' => $status ) );
 			$notice( $pending );
 			$winner = in_array( $status, array( 'P', 'E' ), true ) ? $ref() : $tr;
@@ -274,32 +260,37 @@ run(
 		// A gateway interrupted after the gate saved the approval can still finish paying the waiting order.
 		$interrupted = $order();
 		$tr          = $ref();
-		$notice( t157_answer( PayTabsProvider::cartId( $interrupted, 1 ), $tr ) );
+		$complete = array( PayTabsCheckout::class, 'complete' );
+		remove_action( 'mizzey_payment_approved', $complete );
+		$notice( t157_answer( $issue( $interrupted, $tr ), $tr ) );
+		$check( $fresh( $interrupted->get_id() )->has_status( 'pending' ), 'AC-04 interrupted after recording' );
+		add_action( 'mizzey_payment_approved', $complete, 10, 2 );
 		$pay( $interrupted, $tr );
 		$now = $fresh( $interrupted->get_id() );
 		$check( $tr === $now->get_transaction_id() && 1 === count( PaymentRecord::events( $now ) ), 'AC-04 interrupted gateway resumes once' );
 
 		// ---- AC-03: nothing unverified or unbound changes an order ------------------------------------------------
 		$a       = $order();
-		$a_cart  = PayTabsProvider::cartId( $a, 1 );
-		$check( $a->get_id() . '-1' === $a_cart && 5000 === (int) round( (float) $a->get_total() * 100 ), 'fixture: cart id is order id and attempt (' . $a_cart . '), order totals 50.00' );
+		$a_tr    = $ref();
+		$a_cart  = $issue( $a, $a_tr );
+		$check( preg_match( '/^[a-f0-9]{12}-' . $a->get_id() . '-1$/D', $a_cart ) && 5000 === (int) round( (float) $a->get_total() * 100 ), 'fixture: cart id is host, order id and attempt (' . $a_cart . '), order totals 50.00' );
 		$errors  = $log_count( 'ERROR notice refused: bad_signature' );
-		$signed  = (string) wp_json_encode( t157_answer( $a_cart, $ref() ) );
+		$signed  = (string) wp_json_encode( t157_answer( $a_cart, $a_tr ) );
 		$edited  = str_replace( '"cart_amount":"50.00"', '"cart_amount":"1.00"', $signed );
 		$r1      = $notice( array(), hash_hmac( 'sha256', $signed, $key ), $edited );
-		$r2      = $notice( t157_answer( $a_cart, $ref() ), '' );
+		$r2      = $notice( t157_answer( $a_cart, $a_tr ), '' );
 		$r3      = $notice( array(), hash_hmac( 'sha256', $signed, $wrong ), $signed );
 		$check( $edited !== $signed && 403 === ( $r1['status'] ?? 0 ) && 'refused' === ( $r1['word'] ?? '' ), 'AC-03 a notice whose amount was edited after signing is refused 403' );
 		$check( 403 === ( $r2['status'] ?? 0 ) && 403 === ( $r3['status'] ?? 0 ), 'AC-03 a notice with no signature header, or signed with another key, is refused 403' );
 		$check( $errors + 2 === $log_count( 'ERROR notice refused: bad_signature' ), 'AC-03 each wrong signature is recorded in the payment log as an error' );
 		$r = $notice( t157_answer( 'ORDER-' . $a->get_id(), $ref() ) );
 		$check( 403 === ( $r['status'] ?? 0 ), 'AC-03 a signed notice whose cart id is not one of the store\'s is refused' );
-		$r = $notice( t157_answer( $a_cart, $ref(), array( 'cart_amount' => '40.00' ), array( 'response_status' => 'D' ) ) );
+		$r = $notice( t157_answer( $a_cart, $a_tr, array( 'cart_amount' => '40.00' ), array( 'response_status' => 'D' ) ) );
 		$check( 403 === ( $r['status'] ?? 0 ), 'AC-03 a signed failure of another amount is refused by the binding check' );
-		$r = $notice( t157_answer( $a_cart, $ref(), array( 'cart_currency' => 'USD' ) ) );
+		$r = $notice( t157_answer( $a_cart, $a_tr, array( 'cart_currency' => 'USD' ) ) );
 		$check( 403 === ( $r['status'] ?? 0 ), 'AC-03 a signed notice in another currency is refused by the binding check' );
 		$check( 'pending' === $fresh( $a->get_id() )->get_status() && array() === PaymentRecord::events( $fresh( $a->get_id() ) ), 'AC-03 after every refusal order A is still pending with no event recorded' );
-		$r = $notice( t157_answer( $a_cart, $ref(), array( 'cart_amount' => '40.00' ) ) );
+		$r = $notice( t157_answer( $a_cart, $a_tr, array( 'cart_amount' => '40.00' ) ) );
 		$check( 200 === ( $r['status'] ?? 0 ) && 'pending' === $fresh( $a->get_id() )->get_status() && 1 === count( PaymentRecord::attention( $fresh( $a->get_id() ) ) ), 'AC-03 a signed success of 40.00 for a 50.00 order does not pay it: recorded and flagged for staff' );
 		$r = $provider->read( 'GET', array( 'tranRef' => $ref(), 'cartId' => $a_cart, 'respStatus' => 'A' ), '' );
 		$check( ! $r->isVerified() && 'return' === $r->channel, 'FR-006 the browser\'s return is never taken as PayTabs\' word' );
@@ -309,7 +300,7 @@ run(
 		$outcomes = array();
 		foreach ( array( 'H', 'P', 'D', 'E', 'X', 'V', 'Z' ) as $status ) {
 			$tr = $ref();
-			$notice( t157_answer( PayTabsProvider::cartId( $m, 1 ), $tr, array(), array( 'response_status' => $status ) ) );
+			$notice( t157_answer( $issue( $m, $tr, count( $outcomes ) + 1 ), $tr, array(), array( 'response_status' => $status ) ) );
 			foreach ( PaymentRecord::events( $fresh( $m->get_id() ) ) as $e ) {
 				if ( $e['reference'] === $tr ) {
 					$outcomes[ $status ] = $e['outcome'];
@@ -327,26 +318,27 @@ run(
 		$check( $b_tr === ( $e['reference'] ?? '' ) && 'success' === $e['outcome'] && 5000 === $e['amount'] && 'EGP' === $e['currency'] && '2026-12-12T10:00:00Z' === $e['occurred_at'], 'FR-008 the payment is recorded with reference, outcome, amount, currency and time' );
 		$r = $notice( $sales[ $b_tr ] );
 		$q = $query( $b_tr );
-		$check( 'already handled' === ( $r['word'] ?? '' ) && 'already handled' === ( $q['word'] ?? '' ) && 1 === count( PaymentRecord::events( $fresh( $b->get_id() ) ) ), 'AC-04 the same notice again, and the query of the same payment after it, change nothing (one event)' );
+		$check( 'already handled' === ( $r['word'] ?? '' ) && 'already handled' === $q && 1 === count( PaymentRecord::events( $fresh( $b->get_id() ) ) ), 'AC-04 the same notice again, and the query of the same payment after it, change nothing (one event)' );
 		$c    = $order();
 		$c_tr = $ref();
-		$sales[ $c_tr ] = t157_answer( PayTabsProvider::cartId( $c, 1 ), $c_tr );
+		$sales[ $c_tr ] = t157_answer( $issue( $c, $c_tr ), $c_tr );
 		$n_before = count( $calls );
 		$q        = $query( $c_tr );
-		$check( null === $q && '/payment/query' === ( $calls[ $n_before ]['path'] ?? '' ) && array( 'profile_id' => 99001, 'tran_ref' => $c_tr ) === ( $calls[ $n_before ]['body'] ?? null ) && $key === $calls[ $n_before ]['auth'] && $calls[ $n_before ]['timeout'] >= 15, 'FR-006 the query asks /payment/query with the profile id and tran_ref, the server key in the authorization header' );
-		$fresh( $c->get_id() )->payment_complete( $c_tr );
+		$check( PaymentEvent::SUCCESS === $q && '/payment/query' === ( $calls[ $n_before ]['path'] ?? '' ) && array( 'profile_id' => 99001, 'tran_ref' => $c_tr ) === ( $calls[ $n_before ]['body'] ?? null ) && $key === $calls[ $n_before ]['auth'] && $calls[ $n_before ]['timeout'] >= 15, 'FR-006 the query asks /payment/query with the profile id and tran_ref, the server key in the authorization header' );
+		$check( $fresh( $c->get_id() )->get_transaction_id() === $c_tr, 'AC-04 a query applies the approval through the gateway' );
 		$r = $notice( $sales[ $c_tr ] );
 		$check( 'already handled' === ( $r['word'] ?? '' ) && 1 === count( PaymentRecord::events( $fresh( $c->get_id() ) ) ), 'AC-04 a notice arriving after the query of the same payment changes nothing (one event)' );
 		// A true race: another request holds the order's payment lock, so this notice waits, then stops with no change.
 		$d    = $order();
 		$d_tr = $ref();
+		$d_cart = $issue( $d, $d_tr );
 		$other_db = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
 		$held     = (string) $other_db->get_var( $other_db->prepare( 'SELECT GET_LOCK(%s, 0)', 'mizzey_pay_o' . $d->get_id() ) );
-		$r        = $notice( t157_answer( PayTabsProvider::cartId( $d, 1 ), $d_tr ) );
+		$r        = $notice( t157_answer( $d_cart, $d_tr ) );
 		$other_db->query( $other_db->prepare( 'SELECT RELEASE_LOCK(%s)', 'mizzey_pay_o' . $d->get_id() ) );
 		$check( '1' === $held && 503 === ( $r['status'] ?? 0 ) && array() === PaymentRecord::events( $fresh( $d->get_id() ) ), 'AC-04 a notice racing a request that holds the order waits, answers busy and changes nothing' );
 		// Another order's cart id cannot carry a payment that is already held.
-		$moved = t157_answer( PayTabsProvider::cartId( $d, 1 ), $b_tr );
+		$moved = t157_answer( $issue( $d, $b_tr, 2 ), $b_tr );
 		$r     = $notice( $moved );
 		$check( 403 === ( $r['status'] ?? 0 ) && 'pending' === $fresh( $d->get_id() )->get_status() && array() === PaymentRecord::events( $fresh( $d->get_id() ) ), 'AC-03 order B\'s payment sent with order D\'s cart id is refused; D is still pending' );
 
@@ -356,7 +348,7 @@ run(
 		$n_before     = count( $calls );
 		$r            = $pay( $b, $b2_tr, 2 );
 		$sent         = $calls[ $n_before + 1 ]['body'] ?? array();
-		$check( 200 === ( $r['status'] ?? 0 ) && 'refund' === ( $sent['tran_type'] ?? '' ) && $b2_tr === ( $sent['tran_ref'] ?? '' ) && $b->get_id() . '-2' === ( $sent['cart_id'] ?? '' ) && 50.0 === (float) ( $sent['cart_amount'] ?? 0 ) && RefundLedger::madeHere( $fresh( $b->get_id() ), $refund_reply['tran_ref'] ), 'AC-04 a second payment of a paid order is refunded once by its own reference and cart id' );
+		$check( 200 === ( $r['status'] ?? 0 ) && 'refund' === ( $sent['tran_type'] ?? '' ) && $b2_tr === ( $sent['tran_ref'] ?? '' ) && PayTabsProvider::cartId( $b, 2 ) === ( $sent['cart_id'] ?? '' ) && 50.0 === (float) ( $sent['cart_amount'] ?? 0 ) && RefundLedger::madeHere( $fresh( $b->get_id() ), $refund_reply['tran_ref'] ), 'AC-04 a second payment of a paid order is refunded once by its own reference and cart id' );
 
 		// AC-04: staff must never be asked to repeat an automatic refund that may have gone through.
 		$double = $order();
@@ -466,7 +458,7 @@ run(
 		$unrelated = $ref();
 		$sales[ $unrelated ] = t157_answer( $cart, $unrelated, array( 'tran_type' => 'Refund', 'cart_amount' => '20.00' ) );
 		$ignored = $query( $unrelated );
-		$check( 'ignored' === ( $ignored['word'] ?? '' ) && ! $fresh( $partial->get_id() )->get_refunds(), 'AC-05 other refund query ignored' );
+		$check( 'ignored' === $ignored && ! $fresh( $partial->get_id() )->get_refunds(), 'AC-05 other refund query ignored' );
 		$notice( $sales[ $unrelated ] );
 		$now      = $fresh( $partial->get_id() );
 		$n_before = count( $calls );
@@ -570,7 +562,7 @@ run(
 		// The gate's own header reading, from $_SERVER, with a body whose JSON spacing is not canonical.
 		$h_order = $order();
 		$h_tr    = $ref();
-		$h_body  = (string) wp_json_encode( t157_answer( PayTabsProvider::cartId( $h_order, 1 ), $h_tr, array( 'cart_amount' => '50.00' ) ), JSON_PRETTY_PRINT );
+		$h_body  = (string) wp_json_encode( t157_answer( $issue( $h_order, $h_tr ), $h_tr, array( 'cart_amount' => '50.00' ) ), JSON_PRETTY_PRINT );
 		$sales[ $h_tr ]            = json_decode( $h_body, true );
 		$_SERVER['HTTP_SIGNATURE'] = hash_hmac( 'sha256', $h_body, $key );
 		$from_server               = is_callable( array( PaymentGate::class, 'requestHeaders' ) ) ? PaymentGate::requestHeaders() : array();

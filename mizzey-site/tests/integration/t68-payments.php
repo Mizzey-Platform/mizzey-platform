@@ -27,6 +27,7 @@ use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PaymentProvider;
 use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Payments\RefundLedger;
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_fake_payment_provider.php';
@@ -354,7 +355,13 @@ run(
 		// ---- Through WooCommerce's callback route, in a separate request ---------------------------------------
 		$headers = t68_http_fixture( $s, $provider, $secret );
 		$url = $provider->callbackUrl();
-		$check( untrailingslashit( (string) get_option( 'home' ) ) . '/wc-api/t68_card_callback/' === $url, 'AC-4 the fixture uses the path form of the WooCommerce callback address' );
+		// The fixture below exercises routing. Check the address the store actually sends to PayTabs too.
+		$language = apply_filters( 'wpml_current_language', null );
+		do_action( 'wpml_switch_language', 'ar' );
+		$callback = PayTabsProvider::callbackUrl();
+		do_action( 'wpml_switch_language', $language );
+		$check( untrailingslashit( (string) get_option( 'home' ) ) . '/wc-api/mizzey_paytabs' === $callback,
+			'AC-4 PayTabs uses the server path even from Arabic checkout' );
 		$post = static function ( array $event, bool $signed = true ) use ( $url, $secret, $headers ): array {
 			$body = (string) wp_json_encode( $event );
 			$target = $signed ? add_query_arg( 'signature', hash_hmac( 'sha256', $body, $secret ), $url ) : $url;
