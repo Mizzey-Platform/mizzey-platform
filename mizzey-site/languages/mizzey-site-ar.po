@@ -6328,6 +6328,16 @@ msgid "We could not open the payment page. Please try again."
 msgstr "تعذّر فتح صفحة الدفع. يُرجى المحاولة مرة أخرى."
 
 #: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Too many payment attempts. Please wait a few minutes and try again."
+msgstr "محاولات دفع كثيرة. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
+
+#. translators: %s: the payment reference PayTabs gave.
+#: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
+#, php-format
+msgid "PayTabs reported an approved payment (reference %s) for this order's payment page that the store did not record. Check the payment in PayTabs."
+msgstr "أبلغت PayTabs عن دفعة مقبولة (المرجع %s) لصفحة الدفع الخاصة بهذا الطلب، لكن المتجر لم يسجّلها. راجِع الدفعة في PayTabs."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
 msgid "Enable card payments through PayTabs"
 msgstr "تفعيل الدفع بالبطاقة عبر باي تابس"
 

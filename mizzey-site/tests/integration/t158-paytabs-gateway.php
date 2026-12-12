@@ -11,6 +11,9 @@ namespace MizzeySite\Tests\Integration;
 
 use Automattic\WooCommerce\Blocks\Package;
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
+use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
+use Automattic\WooCommerce\StoreApi\Payments\PaymentContext;
+use Automattic\WooCommerce\StoreApi\Payments\PaymentResult;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Payments\PayTabs\PayTabsCheckout;
@@ -105,6 +108,15 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
             wp_set_current_user($user);
             do_action('wpml_switch_language', $lang);
         });
+        // Each visitor gets fresh query and page allowances, so a rerun within the window starts clean.
+        $visitor = static function () use (&$counters): void {
+            $_SERVER['REMOTE_ADDR'] = '2001:db8:' . dechex(wp_rand(1, 65535)) . ':158::1';
+            foreach ([PayTabsCheckout::visitorCounter(), PayTabsCheckout::visitorCounter('page')] as $counter) {
+                $counters[] = $counter;
+                WindowCounter::forget($counter);
+            }
+        };
+        $visitor();
 
         WC()->initialize_session();
         WC()->payment_gateways()->init();
@@ -141,6 +153,12 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
                 unset($_POST['_wpnonce']);
                 $check('' === $notice(), 'FR-002 dismissal persists for that manager');
             }
+            if ('customer' === $role) {
+                $_POST['_wpnonce'] = wp_create_nonce('mizzey_paytabs_dismiss');
+                $check(! PayTabsCheckout::dismiss() && ! get_user_meta($user, 'mizzey_paytabs_dismiss', true),
+                    'FR-002 a user without the capability cannot dismiss the warning');
+                unset($_POST['_wpnonce']);
+            }
             $configured = true;
             $check('' === $notice(), 'FR-002 no warning with keys');
             $configured = false;
@@ -160,6 +178,7 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
             $o = wc_create_order();
             $s->track_order($o->get_id());
             $counters[] = 'paytabs_order_' . $o->get_id();
+            $counters[] = 'paytabs_page_order_' . $o->get_id();
             $o->set_payment_method('mizzey_paytabs');
             $o->set_currency('EGP');
             $o->set_address(['first_name' => 'Nour', 'last_name' => 'Hassan', 'address_1' => 'Fixture street',
@@ -173,6 +192,14 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
             PaymentGate::releaseAll();
             wc_clear_notices();
             return $output[] = $gateway->process_payment($o->get_id());
+        };
+        // The open page is older than the reuse window.
+        $age = static function (\WC_Order $o): void {
+            $fresh = PaymentGate::freshOrder($o->get_id());
+            $page = $fresh->get_meta(PayTabsProvider::PAGE);
+            $page['at'] = time() - PayTabsProvider::OPEN_PAGE - 1;
+            $fresh->update_meta_data(PayTabsProvider::PAGE, $page);
+            $fresh->save_meta_data();
         };
         $foreign = $order();
         $foreign->set_currency('USD');
@@ -190,10 +217,16 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
             if ('ar' === $lang) {
                 load_textdomain('mizzey-site', dirname(__DIR__, 2) . '/languages/mizzey-site-ar.mo', 'ar');
             }
+            // Read before anything calls get_title(), as the Store API does.
+            $recorded = $gateway->title;
             $data = $output[] = $block->get_payment_method_data();
-            $check($label === $gateway->get_title() && ['title' => $label, 'description' => $gateway->get_description()] === $data
+            $check($label === $gateway->get_title() && $label === $gateway->title && ['title' => $label, 'description' => $gateway->get_description()] === $data
                 && '' !== $data['description'], "FR-001 $lang classic and block words");
             $o = $order();
+            // The Store API's own line when it saves the order.
+            $o->set_payment_method_title($recorded);
+            $o->save();
+            $check($label === wc_get_order($o->get_id())->get_payment_method_title(), "FR-001 $lang order records the method in the shopper's language");
             $result = $start($o);
             $body = end($pages);
             $tr = array_key_last($sales);
@@ -226,6 +259,7 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
                 "AC-02 $failure leaves one plain error and no issued page");
         }
         $failure = 'duplicate';
+        $age($o);
         $result = $start($o);
         $errors = $output[] = wc_get_notices('error');
         $check('failure' === $result['result'] && 1 === count($errors) && 'We could not open the payment page. Please try again.' === $errors[0]['notice']
@@ -253,6 +287,10 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
         $crossed = array_replace($sales[$tr], ['cart_id' => $third]);
         $check(403 === $post($unknown) && 403 === $post($crossed) && ! PaymentRecord::events(PaymentGate::freshOrder($o->get_id())),
             'FR-004 unknown reference and mismatched pair refused');
+        $post($unknown);
+        $flags = PaymentRecord::attention(PaymentGate::freshOrder($o->get_id()));
+        $check(1 === count($flags) && str_contains($flags[0]['message'], 'reference UNISSUED') && str_contains($flags[0]['message'], 'did not record')
+            && ! PaymentGate::freshOrder($o->get_id())->is_paid(), 'FR-004 an approval under an unrecorded reference is flagged once for staff, not paid');
         $sales[$latest]['cart_id'] = $cart;
         $sales[$latest]['payment_result']['response_status'] = 'A';
         $check('refused' === PaymentGate::handle($provider, PayTabsProvider::QUERY, ['tran_ref' => $latest], '')
@@ -260,17 +298,19 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
         $queries = [];
         $home = static fn () => 'https://other.example.invalid';
         add_filter('pre_option_home', $home);
-        $check($cart !== PayTabsProvider::cartId($o, 1) && 403 === $post($sales[$tr]), 'FR-004 another host cannot accept this attempt');
+        $settled = 403 !== $post($sales[$tr]) && PaymentGate::freshOrder($o->get_id())->is_paid();
+        PaymentGate::releaseAll();
+        $refunded = $gateway->process_refund($o->get_id(), '1.00');
+        $moved = PayTabsProvider::cartId($o, 1);
         remove_filter('pre_option_home', $home);
+        $check($cart !== $moved && $settled && true === $refunded && 1 === count($refunds)
+            && $cart === current($refunds)['cart_id'] && $tr === current($refunds)['tran_ref'],
+            'FR-004 an order made under an old host prefix still settles and refunds by its stored pair');
+        $refunds = $queries = [];
         $post($sales[$tr]);
         $post($sales[$tr]);
         $check([$o->get_id()] === $paid && $tr === PaymentGate::freshOrder($o->get_id())->get_transaction_id(),
             'AC-01 earlier approval wins once');
-        $visitor = static function () use (&$counters): void {
-            $_SERVER['REMOTE_ADDR'] = '2001:db8:' . dechex(wp_rand(1, 65535)) . ':158::1';
-            $counters[] = PayTabsCheckout::visitorCounter();
-            WindowCounter::forget(end($counters));
-        };
         $visitor();
         $visit = static function ($order, $key = null) use (&$output): void {
             PaymentGate::releaseAll();
@@ -312,6 +352,99 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
         $check(1 === count($refunds) && $first === current($refunds)['tran_ref'] && $sales[$first]['cart_id'] === current($refunds)['cart_id']
             && RefundLedger::madeHere(PaymentGate::freshOrder($waiting->get_id()), array_key_first($refunds)),
             'FR-004 late earlier approval refunded once against its own sale');
+
+        $visitor();
+        $open = $order();
+        $sent = count($pages);
+        $first = $start($open);
+        $again = $start($open);
+        $check('success' === $again['result'] && $first['redirect'] === $again['redirect'] && $sent + 1 === count($pages)
+            && 1 === count(PayTabsProvider::attempts(PaymentGate::freshOrder($open->get_id()))), 'FR-004 Place Order again reuses the open page');
+        $open->add_product($product);
+        $open->calculate_totals();
+        $open->save();
+        $changed = $start($open);
+        $check($first['redirect'] !== $changed['redirect'] && $sent + 2 === count($pages) && '24.60' === end($pages)['cart_amount'],
+            'FR-004 a changed total asks for a new page');
+        $age($open);
+        $check($changed['redirect'] !== $start($open)['redirect'] && $sent + 3 === count($pages), 'FR-004 an old open page is not reused');
+
+        $visitor();
+        $sent = count($pages);
+        $limited = $order();
+        $results = [];
+        for ($i = 0; $i < 6; ++$i) {
+            if ($i > 0) {
+                $age($limited);
+            }
+            $results[] = $start($limited)['result'];
+        }
+        $errors = $output[] = wc_get_notices('error');
+        $tooMany = 'Too many payment attempts. Please wait a few minutes and try again.';
+        $check(['success', 'success', 'success', 'success', 'success', 'failure'] === $results && $sent + 5 === count($pages)
+            && 1 === count($errors) && $tooMany === $errors[0]['notice'], 'FR-004 five new pages per order in the window, then one plain message');
+        $results = [];
+        for ($i = 0; $i < 6; ++$i) {
+            $results[] = $start($order())['result'];
+        }
+        $errors = wc_get_notices('error');
+        $check(['success', 'success', 'success', 'success', 'success', 'failure'] === $results && $sent + 10 === count($pages)
+            && 1 === count($errors) && $tooMany === $errors[0]['notice'], 'FR-004 ten new pages per visitor in the window');
+        $visitor();
+        $capped = $order();
+        $capped->update_meta_data('_mizzey_paytabs_attempt', PayTabsProvider::MAX_ATTEMPTS);
+        $capped->save();
+        $check('success' === $start($order())['result'] && 'failure' === $start($capped)['result'] && $sent + 11 === count($pages)
+            && PayTabsProvider::MAX_ATTEMPTS === (int) PaymentGate::freshOrder($capped->get_id())->get_meta('_mizzey_paytabs_attempt'),
+            'FR-004 another visitor has its own allowance; no attempt past the cap');
+
+        $visitor();
+        $multi = $order();
+        $start($multi);
+        $one = array_key_last($sales);
+        $age($multi);
+        $start($multi);
+        $two = array_key_last($sales);
+        $sales[$one]['payment_result']['response_status'] = 'A';
+        $queries = [];
+        $visit($multi);
+        $visit($multi);
+        $now = PaymentGate::freshOrder($multi->get_id());
+        $check([$two, $one] === $queries && $now->is_paid() && $one === $now->get_transaction_id(),
+            'FR-006 the confirmation asks about each open page, newest first, until one settles the order');
+        $three = $order();
+        $refs = [];
+        for ($i = 0; $i < 3; ++$i) {
+            if ($i > 0) {
+                $age($three);
+            }
+            $start($three);
+            $refs[] = array_key_last($sales);
+        }
+        $queries = [];
+        $visit($three);
+        $visit($three);
+        $check([$refs[2], $refs[1], $refs[0], $refs[2], $refs[1]] === $queries, 'FR-006 each question counts against the per-order limit');
+
+        $failure = 'network';
+        $api = $order();
+        $context = new PaymentContext();
+        $context->set_order($api);
+        $context->set_payment_method('mizzey_paytabs');
+        $context->set_payment_data([]);
+        $paymentResult = new PaymentResult();
+        PaymentGate::releaseAll();
+        wc_clear_notices();
+        $said = null;
+        try {
+            do_action_ref_array('woocommerce_rest_checkout_process_payment_with_context', [$context, &$paymentResult]);
+        } catch (RouteException $e) {
+            $said = [$e->getErrorCode(), $e->getMessage(), $e->getCode()];
+        }
+        $failure = '';
+        $output[] = $said;
+        $check(['woocommerce_rest_payment_error', 'We could not open the payment page. Please try again.', 400] === $said
+            && PaymentGate::freshOrder($api->get_id())->has_status('pending'), 'AC-02 the Store API answers a failed page request with the one plain error');
 
         $visitor();
         $windowStart = time();

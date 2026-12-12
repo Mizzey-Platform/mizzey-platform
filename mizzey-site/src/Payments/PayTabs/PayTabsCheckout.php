@@ -95,14 +95,33 @@ final class PayTabsCheckout
             return;
         }
         $provider = PaymentGate::providerFor($order);
-        $attempts = PayTabsProvider::attempts($order);
-        if ($provider instanceof PayTabsProvider && $attempts && self::allowed($id)) {
-            PaymentGate::handle($provider, PayTabsProvider::QUERY, ['order_id' => $id, 'tran_ref' => end($attempts)], '');
+        if (! $provider instanceof PayTabsProvider) {
+            return;
+        }
+        // An earlier page may be the one paid. Each question to PayTabs counts against the limits.
+        foreach (array_reverse(PayTabsProvider::attempts($order)) as $reference) {
+            if (PayTabsProvider::finished($order, $reference)) {
+                continue;
+            }
+            if (! self::allowed(['paytabs_order_' . $id => 5, self::visitorCounter() => 20])) {
+                return;
+            }
+            PaymentGate::handle($provider, PayTabsProvider::QUERY, ['order_id' => $id, 'tran_ref' => $reference], '');
+            $order = PaymentGate::freshOrder($id);
+            if (! $order instanceof \WC_Order || ! $order->has_status('pending')) {
+                return;
+            }
         }
     }
 
+    /** New payment pages, per order and per visitor, so Place Order cannot ask PayTabs without end. */
+    public static function pageAllowed(int $id): bool
+    {
+        return self::allowed(['paytabs_page_order_' . $id => 5, self::visitorCounter('page') => 10]);
+    }
+
     /** The same proxy resolution and IPv6 network as the store's other visitor limits. */
-    public static function visitorCounter(): string
+    public static function visitorCounter(string $kind = 'visitor'): string
     {
         $address = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP) ?: '';
         if (class_exists(Boot::class) && Boot::booted()) {
@@ -113,18 +132,22 @@ final class PayTabsCheckout
             }
         }
 
-        return 'paytabs_visitor_' . wp_hash(SignupService::network($address));
+        return 'paytabs_' . $kind . '_' . wp_hash(SignupService::network($address));
     }
 
-    /** Serialise the two counters together, releasing both locks before the network call. */
-    private static function allowed(int $id): bool
+    /**
+     * Serialise the counters together, releasing their locks before the network call.
+     *
+     * @param array<string,int> $limits counter key to its limit in the window
+     */
+    private static function allowed(array $limits): bool
     {
         global $wpdb;
         $held = [];
         $windows = [];
         try {
             $now = time();
-            foreach (['paytabs_order_' . $id => 5, self::visitorCounter() => 20] as $key => $limit) {
+            foreach ($limits as $key => $limit) {
                 $lock = 'mizzey_query_' . md5($wpdb->prefix . $key);
                 if ('1' !== (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 2)', $lock))) {
                     return false;

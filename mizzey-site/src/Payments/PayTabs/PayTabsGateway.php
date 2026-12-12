@@ -19,8 +19,9 @@ final class PayTabsGateway extends \WC_Payment_Gateway
     {
         $this->id = PayTabsProvider::ID;
         $this->method_title = 'PayTabs';
-        // The Store API copies the property directly when it saves the order.
-        $this->title = $this->cardTitle();
+        // The Store API copies the property directly when it saves the order. WooCommerce can build the gateway before
+        // the shopper's language is set, so the property is read through __get() and translated at that moment.
+        unset($this->title);
         $this->has_fields = false;
         $this->supports = ['products', 'refunds'];
         $this->form_fields = [
@@ -34,17 +35,23 @@ final class PayTabsGateway extends \WC_Payment_Gateway
         add_action('woocommerce_update_options_payment_gateways_' . $this->id, [$this, 'process_admin_options']);
     }
 
-    // WooCommerce can load the gateway before the shopper's language is set.
-    private function cardTitle(): string
+    /** The method's name in the current language, recorded on the order in the shopper's language. */
+    public function __get(string $name): mixed
     {
-        return __('Card', 'mizzey-site');
+        return $name === 'title' ? __('Card', 'mizzey-site') : null;
     }
 
-    public function get_title(): string
+    public function __isset(string $name): bool
     {
-        $this->title = $this->cardTitle();
+        return $name === 'title';
+    }
 
-        return parent::get_title();
+    /** The name is the store's word for the method (specs/073 FR-001), never a stored setting. */
+    public function __set(string $name, mixed $value): void
+    {
+        if ($name !== 'title') {
+            $this->{$name} = $value;
+        }
     }
 
     public function get_description(): string
@@ -78,7 +85,15 @@ final class PayTabsGateway extends \WC_Payment_Gateway
             if ($order->has_status('failed')) {
                 $order->update_status('pending');
             }
-            $url = $order->has_status('pending') ? $provider->paymentPage($order) : null;
+            $url = $order->has_status('pending') ? $provider->openPage($order) : null;
+            if ($url === null && $order->has_status('pending')) {
+                if (! PayTabsCheckout::pageAllowed($id)) {
+                    wc_add_notice(__('Too many payment attempts. Please wait a few minutes and try again.', 'mizzey-site'), 'error');
+
+                    return ['result' => 'failure'];
+                }
+                $url = $provider->paymentPage($order);
+            }
             if ($url !== null) {
                 return ['result' => 'success', 'redirect' => $url];
             }
