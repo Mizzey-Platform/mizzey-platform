@@ -1,0 +1,207 @@
+# Feature Specification: staff sign-in as drawn
+
+**Feature Branch**: `078-staff-sign-in-as-drawn`
+
+**Created**: 2026-12-12
+
+**Status**: Draft
+
+**Work type**: requirement
+
+**Input**: The owner's request to dress the WordPress sign-in and password recovery screens and the WP 2FA free
+code step to the final Stage 3 board `C1-Staff-Sign-In.dc.html`. Concept C, the keycard, was chosen on 2 December.
+The board keeps A and B for the record. The work stops at the entrance to the back office.
+
+## Register trace [checked]
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| ADM-131 | P1 | S1 | Two-factor authentication for admin accounts |
+| AUTH-15 | P1 | S1 | Secure session handling, protection against automated account creation, and rate limiting on login attempts |
+| NFR-05 | P1 | S1 | Security: HTTPS, secure password storage, RBAC, admin protection, input validation, rate limiting, secret management, dependency updates |
+
+The rows stay with #275 (008, staff two-factor), #305 (009, sign-in protection) and #269 (admin protection)
+respectively. This is the Stage 3 presentation of those controls, including the checks in 070 that apply here.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| AUTH-03, AUTH-04, AUTH-16 | P1 | Shopper sign-in and recovery stay with #305 (068). Staff use WordPress's own single-use, time-limited reset link |
+| ADM-159 | P1 | The back office stays in English. The choice of language covers the entrance only |
+
+## Open contract items
+
+None raised by these rows. The board supplies the look and words. It changes no session, password, lockout or
+two-factor policy. The design questions below have working defaults pending review.
+
+## Contractual acceptance criteria [checked]
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | For an enrolled administrator and shop manager in turn, the right password alone gives no session. A valid authenticator code completes sign-in. Staff due to enrol cannot use privileged screens or requests before enrolment | ADM-131 | provisional |
+| AC-2 | A wrong code or a spent backup code leaves the member signed out. An unused backup code completes the challenge once | ADM-131 | provisional |
+| AC-3 | An unknown email and a wrong password get the same notice and a cleared password. Neither the card nor the error identifies an account | NFR-05 | provisional |
+| AC-4 | At the configured failure limit even the right password is refused for the locked pair. After expiry the password and code work again. A network lock applies across identities | AUTH-15, NFR-05 | provisional |
+| AC-5 | A recovery request gives the same confirmation for staff, shopper and unknown addresses. Only eligible staff receive a staff link. The recovery limits still apply | NFR-05, AUTH-15 | provisional |
+| AC-6 | A valid link lets staff save matching passwords once. Used, invalid and expired links cannot change the password. A reset leaves staff signed out and the next sign-in still requires two factors | NFR-05, ADM-131 | provisional |
+| AC-7 | A shopper gains no staff access through the staff screen. A staff account gains no session through a shopper shortcut and still needs the staff challenge after a correct password on My Account | ADM-131, NFR-05 | provisional |
+| AC-8 | With either setting of Keep me signed in, signing out or reaching session expiry ends access. Returning to a protected page requires fresh authentication | AUTH-15, ADM-131 | provisional |
+
+Provisional until tested in both languages on staging and accepted by the client under MS-UAT-2026-027.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Starting a shift (Priority: High)
+
+1. **Given** the staff sign-in address, **When** I open it, **Then** I see the supplied logo, the other language,
+   the keycard over its reader and the white panel marked "Staff entrance" and "Staff door". On desktop the panel
+   opens with "For the Mizzey team. Sign in to start your shift." On the phone the card comes first and the panel
+   goes straight from the title to Work email.
+2. **Given** Work email and Password, **When** I type, **Then** the card takes initials from what I type
+   (`nour.hassan` gives NH). Show reveals the password and Hide masks it again. "Keep me signed in on this device"
+   starts off. Below it are Sign in and "Trouble signing in?".
+3. **Given** wrong details, **Then** the notice replaces the introduction with "Those details do not match.
+   Check both and try again." I keep the email and retype the password. During a lockout the form rests and
+   the notice and reader give the same wait. Recovery remains available subject to its own limits.
+
+### User Story 2 - Entering the code (Priority: High)
+
+1. **Given** a correct staff password, **Then** "Enter your code" asks for the six digits from my authenticator
+   app. I can type or paste them across the six drawn boxes and choose Confirm, "Use a backup code" or
+   "Sign in as someone else". The last choice leaves the challenge and returns to a clean staff form.
+2. **Given** a refused code, **Then** I see a notice and can try again while the challenge allows it.
+   **When** sign-in succeeds, **Then** my name prints on the card, the card passes through the slot, the reader
+   lights up with "Welcome in" and I continue to the permitted back-office page.
+
+### User Story 3 - Getting a new password (Priority: High)
+
+1. **Given** "Trouble signing in?", **Then** "Reset your password" asks for Work email with "Send the link" and
+   "Go to sign in". **When** I submit an address, **Then** "Check your email" says "If that address belongs to a
+   staff account, a link is on its way." The card still says "Your name".
+2. **Given** a usable link, **Then** "Set a new password" has New password, its strength line, Type it again,
+   Show on each field and Save password. **When** the entries differ, **Then** I can correct them on that form.
+   **When** saved, **Then** Staff door says "Password changed. Sign in with the new one."
+
+### User Story 4 - Leaving and coming back (Priority: High)
+
+1. **Given** I sign out, **Then** the empty form says "You are signed out. See you next shift."
+2. **Given** my session expires, **Then** the form says "Your session ended after a quiet while. Sign in to carry
+   on where you were." It keeps my email where already available, clears the password and resumes only after
+   both checks and only at an allowed destination.
+
+### Edge Cases
+
+- A shopper opening the staff address sees the same public form as anyone else. Wrong details always get the
+  same error. After valid shopper credentials, send the shopper to My Account in their language, with no staff
+  destination, staff welcome or new permissions. Honour any existing challenge before completing sign-in.
+- A staff member using the shopper password form continues through the protected challenge of 008. Google,
+  shopper sign-in links and the email verification code of 068 cannot stand in for either factor. Someone with
+  both roles follows the staff rule. Never switch screens on the strength of a typed address.
+- A stale challenge returns to staff sign-in. An unusable reset link offers a fresh request. Neither reveals a
+  name, replays a secret or grants a session.
+
+## Native coverage
+
+| Need | What covers it | Gap |
+|---|---|---|
+| Sign-in, remember me, recovery and return | WordPress forms and reset keys on the existing CoreX sign-in path | The client source has no staff layout on `login_enqueue_scripts` or `login_headerurl`. The board needs its own styles and wording |
+| Challenge, backup codes and enrolment | WP 2FA free and `Security/TwoFactor.php` (008) | Present the existing controls in the code panel |
+| Refusals, limits and sessions | CoreX, `Security/SignInMessages.php`, `Security/RecoveryLimiter.php`, 009 and 070 | The notice and reader must reflect the same server answer |
+| Separate shopper forms | `Accounts/PasswordResetForm.php`, `SignInLink.php` and `GoogleSignIn.php` | The one-field reset and shopper confirmation belong to WooCommerce. Staff need two fields and a neutral WordPress confirmation |
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: Use only supported WordPress and WP 2FA hooks and stylesheets for the presentation. Keep the
+  original forms, actions, hidden values, checks and redirects. Edit no core, CoreX or third-party plugin file.
+  If an update changes a hook or the expected markup, the plain protected screen MUST remain usable. Never
+  grant access because a challenge cannot be displayed.
+- **FR-002**: Follow Concept C's deep Indigo background and pool of light. On desktop place the panel at the
+  start and the reader at the end, within 1272 px even at 1920. Stack them as drawn on the phone. Use the logo
+  as supplied, with no orange smile or arc. Omit the shop header, menu, cart, footer and platform branding.
+- **FR-003**: Follow the staff member's chosen language through sign-in, recovery, challenge and all notices.
+  Offer العربية in English and English in Arabic. Mirror Arabic right to left, keeping email, codes and times
+  left to right. Never look up a language from a submitted address.
+- **FR-004**: Administrators and shop managers MUST complete the protection of 008 on both routes. Keep enrolment,
+  authenticator and backup code checks, attempt limits and logging. Six boxes present one labelled code field.
+  Never send a shopper email code for this step.
+- **FR-005**: Preserve 009 and 070 limits, lockouts, session lifetimes, recovery checks and any applicable
+  challenge. Read the server decision on every submission. Remember me changes persistence only. Neither a
+  reload, a change of language nor a different form resets a limit.
+- **FR-006**: Errors MUST never say whether an account exists, which credential failed or which role an address
+  holds. Use the same public response and destination for equivalent refusals. Link notices to their fields
+  and announce them in reading order. Keep staff responses out of the page cache.
+- **FR-007**: All forms MUST work without script, including recovery, password confirmation and both code methods.
+  Use full server submissions, ordinary links and native controls. Keep passwords masked without Show support.
+  A still card and a server-rendered notice suffice without motion or a live timer.
+- **FR-008**: Show focus rings for keyboard use only, with none left after a tap. In reduced motion show each
+  end state immediately. No animation may decide the result or hold up a redirect.
+- **FR-009**: Follow the motion frames where the protected response permits it. Arrival slides in from the top
+  end over 500 ms. Typing prints initials locally. After success the named card straightens and drops (0 to
+  250 ms), swipes and lights the reader (250 to 500 ms), then shows "Welcome in" (500 to 900 ms).
+
+### Key Entities
+
+- **Staff session**: WordPress owns its creation, persistence and expiry. The keycard is a picture only.
+- **Challenge and reset key**: WP 2FA and WordPress respectively own validity, expiry and use.
+
+## Success Criteria
+
+- **SC-001**: Each drawn state passes K-1 and K-2, with no clipped notice, field or action.
+- **SC-002**: Both staff roles complete sign-in and recovery with script off and again with the plain forms.
+- **SC-003**: No failed, expired or cancelled challenge gives access. Both wrong-door journeys pass AC-7.
+
+## Delivery stage
+
+Contractual stage: S1. Engineering timing: Stage 3, December 2026, on 008 and 009 alongside 068 and 070.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | Compare each listed English state at 1440 and 390, also the default at 1920. Measure differences and fix them or record the owner's acceptance |
+| K-2 | Compare the Arabic default at 1440 and 390. Exercise every other state mirrored in Arabic. Check both languages at 360, 768, 1024 and 1920 for wrapping and digit order |
+| K-3 | Use tokens for colour, type, space, size and radius. Check every label, error and notice in both languages |
+| K-4 | No serious or critical axe-core finding. Complete the forms by keyboard, test taps in WebKit and check the reduced-motion end states |
+| K-5 | Repeat with script off and with the presentation hooks and styles absent. Repeat the plain and styled journeys on each WordPress or WP 2FA update |
+| K-6 | Automate the applicable acceptance cases for both roles, customer-only and mixed roles. Run 008, 009, 068, 070 and the full suite. Check staff and shopper routes in both directions |
+| K-7 | Check real browser requests on isolated staging in both languages with synthetic accounts. Record scripted results separately from manual review and client acceptance |
+
+### The slices, in order
+
+| # | Slice | Boards (frames) | PBIs |
+|---|---|---|---|
+| 1 | Staff door, language, wrong entrance, notices and session return | C1-Staff-Sign-In, Concept C, default (EN 1440, 390, 1920 and AR 1440, 390), wrong details, too many attempts, signed out, session expired (EN 1440 and 390), Arrival, Typing | #275, #305, #269 |
+| 2 | The challenge, backup code and welcome | Concept C, two-step code (EN 1440 and 390), Signed in 1, Signed in 2, Signed in 3, Reduced motion | #275, #305 |
+| 3 | Requesting a link and changing the password | Concept C, forgotten password, link sent, set a new password, password changed (EN 1440 and 390) | #305, #269 |
+
+Slices 2 and 3 need 1. The existing protected forms remain available throughout.
+
+## Assumptions
+
+- The board's names, addresses, times and strength result are examples. Staff sign-in introduces no new settings,
+  optional safeguards, future features or changes to the back office.
+- The existing sign-in language applies on arrival, with English as the default. The switch carries the choice
+  through the staff journey. The shopper screens keep the layout and copy of 068.
+
+### Open design gaps
+
+1. **When the name appears.** The code frame prints it after the password. The concept and motion notes wait for
+   success. Pending the owner's ruling, keep the wrong-details card with typed initials and "Staff member" through
+   the challenge. Print a name only after both factors pass. If the native redirect is immediate, go straight on.
+2. **Missing widths and translations.** Use the Arabic default for direction and spacing, and translate each
+   English state. Keep the desktop pair while both fit, then use the phone stack. Allow vertical scrolling.
+3. **Code and recovery errors.** Reuse the wrong-details notice above the relevant fields. Offer another try
+   for a rejected code, a new link for a spent or expired one and a correction under Type it again for a mismatch.
+   Use the code panel with one full-width field for backup codes and a link back to the authenticator.
+4. **Wait and expiry.** Use the actual remaining lock time in both places. If unavailable, use "Try again later"
+   in both and allow a fresh server check. Show the drawn 30 minutes only if it matches the effective reset
+   lifetime, otherwise use the actual duration or omit the duration sentence.
+5. **Password guidance.** Keep the drawn strength line under New password. Show the actual strength and current
+   guidance. The example of 12 characters with a number creates no new rule. Without a live result show the hint.
+6. **Wrong entrance.** Neither handoff is drawn. Use the existing My Account landing page for a verified shopper
+   and the same two-step panel for staff arriving from the shopper password form. Add no role picker.
