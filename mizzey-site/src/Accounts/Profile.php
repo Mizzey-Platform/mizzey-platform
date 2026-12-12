@@ -17,8 +17,10 @@ defined('ABSPATH') || exit;
  */
 final class Profile
 {
-    /** Changes one account may make in WINDOW seconds, per kind (save, password, send, confirm, cancel). */
+    /** Changes one account may make in WINDOW seconds, per kind (save, send, confirm, cancel). */
     public const LIMIT_ACCOUNT = 60;
+    /** Password changes one account may try in WINDOW seconds: fewer, as each one tests a guess at the current password. */
+    public const LIMIT_PASSWORD = 10;
     /**
      * Changes one network address may make in WINDOW seconds, per kind: higher than one account's, as a household or
      * office shares an address.
@@ -80,12 +82,15 @@ final class Profile
         }
         // Nothing is read, counted or written before the nonce and origin pass.
         if (! InPlace::sameOrigin() || ! wp_verify_nonce(self::value('save-account-details-nonce'), 'save_account_details')) {
-            // Refused like any form whose page is stale: the form again with the retry notice, nothing saved.
+            // Refused like any form whose page is stale: the form again with the retry notice, nothing saved, and the saved
+            // values in it, never the posted ones (another site must not choose what the page shows).
+            self::restore(get_current_user_id());
             self::refuse(CodeStep::noticeMessage('retry'));
             return;
         }
         $id = get_current_user_id();
         if ($id <= 0 || ! current_user_can('edit_user', $id)) {
+            self::restore($id);
             self::refuse(self::failed());
             return;
         }
@@ -135,15 +140,21 @@ final class Profile
         if (! $long) {
             return false;
         }
-        $user = get_userdata($id);
+        self::restore($id);
+
+        return true;
+    }
+
+    /** Puts the account's saved values in place of the posted ones, the passwords empty, for a refused form. */
+    private static function restore(int $id): void
+    {
+        $user = $id > 0 ? get_userdata($id) : false;
         $saved = $user instanceof \WP_User ? ['account_first_name' => $user->first_name, 'account_last_name' => $user->last_name,
             'account_display_name' => $user->display_name, 'account_email' => $user->user_email,
             'billing_phone' => (string) get_user_meta($id, PhoneSignIn::FIELD, true)] : [];
         foreach (array_keys(self::LONGEST) as $field) {
             $_POST[$field] = (string) ($saved[$field] ?? '');
         }
-
-        return true;
     }
 
     /**
@@ -160,25 +171,57 @@ final class Profile
             return 'retry';
         }
 
-        // Under the account's lock, so two requests of one account cannot both pass the last count.
+        // Under the account's lock, so two requests of one account cannot both pass the last count, and under the network
+        // counter's own lock, as requests of several accounts on one address share it.
         return EmailChange::locked($id, static function () use ($id, $actions): string {
-            $now = time();
-            $network = wp_hash(self::address());
-            $counters = [];
-            foreach ((array) $actions as $action) {
-                foreach (["profile_{$action}_user_$id" => self::LIMIT_ACCOUNT, "profile_{$action}_network_$network" => self::LIMIT_NETWORK] as $key => $limit) {
-                    $counters[$key] = WindowCounter::read($key, $now, self::WINDOW);
-                    if ($counters[$key]['count'] >= $limit) {
-                        return 'limited';
+            $address = self::address();
+            $network = wp_hash($address);
+
+            return self::named(self::networkLock($address), static function () use ($id, $network, $actions): string {
+                $now = time();
+                $counters = [];
+                foreach ((array) $actions as $action) {
+                    $own = 'password' === $action ? self::LIMIT_PASSWORD : self::LIMIT_ACCOUNT;
+                    foreach (["profile_{$action}_user_$id" => $own, "profile_{$action}_network_$network" => self::LIMIT_NETWORK] as $key => $limit) {
+                        $counters[$key] = WindowCounter::read($key, $now, self::WINDOW);
+                        if ($counters[$key]['count'] >= $limit) {
+                            return 'limited';
+                        }
                     }
                 }
-            }
-            foreach ($counters as $key => $counter) {
-                WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
-            }
+                foreach ($counters as $key => $counter) {
+                    WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
+                }
 
-            return '';
+                return '';
+            }) ?? 'retry';
         }) ?? 'retry';
+    }
+
+    /** The name of the lock a network address's counters are read and written under. Public for the scenarios. */
+    public static function networkLock(string $address): string
+    {
+        global $wpdb;
+
+        return substr('mz_' . $wpdb->prefix . 'profile_network_' . wp_hash($address), 0, 64);
+    }
+
+    /**
+     * Runs the work under a named database lock, waiting up to 5 seconds; null when it could not be taken.
+     *
+     * @param callable(): string $work
+     */
+    private static function named(string $lock, callable $work): ?string
+    {
+        global $wpdb;
+        if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock))) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            return null;
+        }
+        try {
+            return $work();
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        }
     }
 
     /** The network address the limits count, as EmailCode reads it. */

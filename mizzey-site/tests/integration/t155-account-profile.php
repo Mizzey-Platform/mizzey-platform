@@ -147,7 +147,8 @@ function t155_fill(string $action, array $keys, bool $full = true): void
             WindowCounter::forget($key);
             continue;
         }
-        WindowCounter::write($key, str_starts_with($scope, 'user_') ? Profile::LIMIT_ACCOUNT : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
+        $own = 'password' === $action ? Profile::LIMIT_PASSWORD : Profile::LIMIT_ACCOUNT;
+        WindowCounter::write($key, str_starts_with($scope, 'user_') ? $own : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
     }
 }
 
@@ -185,6 +186,40 @@ function t155_limits(string $url, array $cookies, int $id, callable $check): voi
         EmailChange::cancel($id);
     }
     EmailCode::forgetAddress($target);
+    $all = array_merge(['user_' . $id], $scopes['network']);
+    $count = static function (string $action) use ($id, $scopes): array {
+        $network = 0;
+        foreach ($scopes['network'] as $scope) { $network += WindowCounter::read("profile_{$action}_$scope", time(), Profile::WINDOW)['count']; }
+        return [WindowCounter::read("profile_{$action}_user_$id", time(), Profile::WINDOW)['count'], $network];
+    };
+    // A wrong current password is a guess: one account has ten tries in the window, the other kinds keep their 60.
+    WindowCounter::write("profile_password_user_$id", 10, time() + Profile::WINDOW);
+    WindowCounter::write("profile_save_user_$id", 10, time() + Profile::WINDOW);
+    $result = t155_http($url, $cookies, $password + $fields, true);
+    $saved = t155_http($url, $cookies, ['account_first_name' => ''] + $fields, true);
+    clean_user_cache($id);
+    $check(str_contains($result['body'], $limited) && 'Over limit' !== get_userdata($id)->first_name
+        && ! str_contains($saved['body'], $limited) && [11, 1] === $count('save'), 'ten password tries on one account refuse the eleventh; a save at ten still passes');
+    t155_fill('password', $all, false);
+    t155_fill('save', $all, false);
+    // admit() counts each real request on the account and on its address.
+    $same = ['account_first_name' => ''] + $fields;
+    for ($i = 0; $i < 3; $i++) { t155_http($url, $cookies, $same, true); }
+    $check([3, 3] === $count('save'), 'three real saves move the account and network save counters by three');
+    t155_fill('save', $all, false);
+    // The address's counters are shared by every account on it, so they are counted under their own lock: while another
+    // connection holds it, a change waits, then is refused with the retry notice and counts nothing.
+    global $wpdb;
+    $locks = array_map([Profile::class, 'networkLock'], T155_LOOPBACK);
+    foreach ($locks as $lock) { $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)); }
+    try {
+        $result = t155_http($url, $cookies, $fields, true);
+    } finally {
+        foreach ($locks as $lock) { $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); }
+    }
+    clean_user_cache($id);
+    $check(str_contains($result['body'], esc_html(CodeStep::noticeMessage('retry'))) && 'Over limit' !== get_userdata($id)->first_name
+        && [0, 0] === $count('save'), 'network counter lock held elsewhere: the change waits, is refused and counts nothing');
 }
 
 /** A second database connection tries to cancel while the first is inside wp_update_user(). */
@@ -287,15 +322,22 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $check(403 === $outside['status'] && '' === get_userdata($user->ID)->first_name, "$lang: cross-origin fetch refused before saving");
             $notListed = t155_http(trailingslashit(sign_in_account_url($lang)) . 'orders/', $cookies, null, true);
             $check('navigate' === ($notListed['json']['kind'] ?? '') && '' === $notListed['body'], "$lang: an endpoint outside the allow-list returns no account markup");
-            $invalidNonce = $fields; $invalidNonce['save-account-details-nonce'] = 'not-a-nonce';
-            t155_http($url, $cookies, $invalidNonce);
+            // Values another site would plant: a refused form shows the saved values, never these.
+            $planted = ['account_first_name' => 'Foreign155', 'account_last_name' => 'Planted155', 'account_display_name' => 'Foreign155 Display',
+                'account_email' => "foreign155-$lang@example.invalid", 'billing_phone' => '01099155155'] + $fields;
+            $leaks = static fn (string $body): bool => str_contains($body, 'Foreign155') || str_contains($body, 'Planted155')
+                || str_contains($body, 'foreign155-') || str_contains($body, '01099155155');
+            $invalidNonce = $planted; $invalidNonce['save-account-details-nonce'] = 'not-a-nonce';
+            $stale = t155_http($url, $cookies, $invalidNonce);
             clean_user_cache($user->ID);
-            $check('' === get_userdata($user->ID)->first_name, "$lang: a wrong nonce cannot save");
-            $plain = t155_foreign($url, $cookies, $fields);
+            $check('' === get_userdata($user->ID)->first_name && str_contains($stale['body'], 'name="account_email"') && ! $leaks($stale['body'])
+                && $email === t155_value($stale['body'], 'account_email'), "$lang: a wrong nonce cannot save and the form shows the saved values, not the posted ones");
+            $plain = t155_foreign($url, $cookies, $planted);
             clean_user_cache($user->ID);
             $check('' === get_userdata($user->ID)->first_name && str_contains($plain['body'], 'data-mizzey-profile-notice')
-                && str_contains($plain['body'], esc_html(t155_say($lang, CodeStep::noticeMessage('retry')))) && str_contains($plain['body'], 'name="account_email"'),
-                "$lang: a plain POST from another origin saves nothing and shows the form with the retry notice");
+                && str_contains($plain['body'], esc_html(t155_say($lang, CodeStep::noticeMessage('retry')))) && str_contains($plain['body'], 'name="account_email"')
+                && ! $leaks($plain['body']) && $email === t155_value($plain['body'], 'account_email'),
+                "$lang: a plain POST from another origin saves nothing and shows the form with the retry notice and the saved values");
             $foreign = t155_http($url, []);
             $check(! str_contains($foreign['body'], 'name="account_email"') && ! str_contains($foreign['body'], $email), "$lang: signed-out page reveals no account details");
             t155_http($url, [], $fields);
@@ -323,7 +365,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && str_contains($answer['body'], t155_say($lang, 'Enter your passwords again to change your password.')),
                 "$lang: no-script error asks for re-entry without returning the valid current or new password");
             $check(str_contains($answer['body'], 'id="password_1-message"') && str_contains($answer['body'], 'aria-invalid="true"')
-                && ! wp_check_password('password123', get_userdata($user->ID)->user_pass), "$lang: no-script weak password refused by server");
+                && ! wp_check_password('Weak155', get_userdata($user->ID)->user_pass, $user->ID), "$lang: no-script weak password refused by server");
             $bad = $fields; $bad['billing_phone'] = '01115515515';
             $answer = t155_http($url, $cookies, $bad);
             $catalogue = require dirname(__DIR__, 2) . '/languages/mizzey-site-ar.l10n.php';

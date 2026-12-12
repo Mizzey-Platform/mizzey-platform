@@ -132,6 +132,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             if (phone) {
                 const title = await box('.mizzey-account__title'), rail = await box('.mizzey-account-nav');
                 assert.ok(title.shown && rail.bottom <= title.top, 'member card and pills above the title');
+                assert.equal(gap(await box('.mizzey-account-nav__links'), title), 16, 'pills rail 16 above the title');
                 assert.equal(title.weight, '900');
                 if (en) assert.equal(title.type, '28px/34px 900', 'title 28/34 900');
                 assert.equal(gap(title, form), 16, 'title 16 above the form');
