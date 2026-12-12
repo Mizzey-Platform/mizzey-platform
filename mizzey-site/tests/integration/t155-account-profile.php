@@ -3,7 +3,6 @@
  * t155: specs/069 AC-2, FR-011/012; specs/068 FR-007. Synthetic users, real HTTP POSTs, both locales.
  * @package MizzeySite\Tests\Integration
  */
-declare(strict_types=1);
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\CodeOutcome;
