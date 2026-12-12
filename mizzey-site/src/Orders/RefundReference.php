@@ -165,7 +165,7 @@ final class RefundReference
             'field' => self::FIELD,
             'max'   => self::MAX,
             'label' => __('Refund reference (for a refund made by hand, optional):', 'mizzey-site'),
-            'tip'   => __('The reference of the money returned, for example a transfer or a Paymob dashboard refund. Kept with the refund and named in the customer\'s refund email.', 'mizzey-site'),
+            'tip'   => __('The reference of the money returned, for example a transfer or a refund from the payment provider\'s dashboard. Kept with the refund and named in the customer\'s refund email.', 'mizzey-site'),
         ]);
     }
 

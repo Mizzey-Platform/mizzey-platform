@@ -1,7 +1,7 @@
 <?php
 /**
  * t103, third-party admin styles kept to their own screens (specs/063-admin-plugin-styles, ADM-159): over HTTP as a
- * signed-in administrator, which of Paymob's and Bosta's sheets each admin screen loads, and that the order screens
+ * signed-in administrator, which of Bosta's sheets each admin screen loads, and that the order screens
  * carry our sheet after Bosta's. Every user and order it makes is removed when it finishes.
  *
  * @package MizzeySite\Tests\Integration
@@ -58,7 +58,6 @@ run(
 			'products'    => 'edit.php?post_type=product',
 			'bosta'       => 'admin.php?page=wc-settings&tab=shipping&section=bosta',
 			'bosta pages' => 'admin.php?page=bosta-woocommerce-create-edit-pickup',
-			'paymob tabs' => 'admin.php?page=wc-settings&tab=checkout&section=paymob-main',
 		);
 		$got = array();
 		foreach ( $pages as $name => $path ) {
@@ -74,7 +73,6 @@ run(
 		$at = static fn ( string $page, string $id ) => t103_at( $got[ $page ]['body'], $id );
 
 		// AC-1: the order list keeps WordPress's status filter row and bulk actions.
-		$check( -1 === $at( 'order list', 'paymob-admin-css-css' ), 'AC-1 ADM-159 the order list does not load Paymob\'s admin sheet, which turns the status filter row into a card' );
 		$check( $at( 'order list', 'myCSS-css' ) >= 0 && $at( 'order list', 'mizzey-admin-plugin-styles-css' ) > $at( 'order list', 'myCSS-css' ), 'AC-1 the order list keeps Bosta\'s sheet for its buttons and filters, and prints ours after it (' . $at( 'order list', 'myCSS-css' ) . ', ' . $at( 'order list', 'mizzey-admin-plugin-styles-css' ) . ')' );
 		$body = $got['order list']['body'];
 		$sheet = (string) file_get_contents( WP_PLUGIN_DIR . '/mizzey-site/assets/admin-plugin-styles.css' );
@@ -89,7 +87,7 @@ run(
 
 		// AC-4: everywhere else, neither sheet reaches WordPress's own screens.
 		foreach ( array( 'posts', 'dashboard', 'products' ) as $page ) {
-			$check( -1 === $at( $page, 'myCSS-css' ) && -1 === $at( $page, 'pickupsCSS-css' ) && -1 === $at( $page, 'paymob-admin-css-css' ) && -1 === $at( $page, 'mizzey-admin-plugin-styles-css' ), "AC-4 ADM-159 the {$page} screen loads neither Bosta's nor Paymob's admin sheet" );
+			$check( -1 === $at( $page, 'myCSS-css' ) && -1 === $at( $page, 'pickupsCSS-css' ) && -1 === $at( $page, 'mizzey-admin-plugin-styles-css' ), "AC-4 ADM-159 the {$page} screen loads neither Bosta's sheets nor our overrides" );
 		}
 
 		// AC-5: each plugin's own screens keep its sheet.
@@ -99,8 +97,7 @@ run(
 		} else {
 			$s->note( 'FACT  AC-5 Bosta\'s Create Pickup page answered ' . $bosta_page . ': Bosta\'s plugin fails when its API cannot be reached, so its sheets were not read there' );
 		}
-		$check( $at( 'paymob tabs', 'paymob-admin-css-css' ) >= 0, 'AC-5 Paymob\'s settings keep its sheet' );
-		$check( $at( 'order edit', 'paymob-admin-css-css' ) >= 0 && $at( 'order edit', 'myCSS-css' ) >= 0, 'AC-5 a single order keeps Paymob\'s and Bosta\'s sheets for their panels' );
+		$check( $at( 'order edit', 'myCSS-css' ) >= 0, 'AC-5 a single order keeps Bosta\'s sheet for its panel' );
 
 		return $ok;
 	}
