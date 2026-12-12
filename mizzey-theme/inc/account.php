@@ -838,6 +838,8 @@ function code_card(array $state, bool $announce = true): string
         . $confirm
         . element('div', ['class' => 'mizzey-code__after'], $after)
         . wp_nonce_field(CodeStep::ACTION, CodeStep::NONCE, false, false)
+        // The email change request this form was drawn for: a form for one since replaced or ended acts on nothing.
+        . ('' !== (string) ($state['change'] ?? '') ? sprintf('<input%s />', attributes(['type' => 'hidden', 'name' => CodeStep::CHANGE, 'value' => (string) $state['change']])) : '')
         . '</form></div>';
 }
 

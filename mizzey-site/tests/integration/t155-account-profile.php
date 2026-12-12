@@ -3,12 +3,15 @@
  * t155: specs/069 AC-2, FR-011/012; specs/068 FR-007. Synthetic users, real HTTP POSTs, both locales.
  * @package MizzeySite\Tests\Integration
  */
+declare(strict_types=1);
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\CodeOutcome;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\EmailChange;
 use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\PhoneSignIn;
+use MizzeySite\Accounts\Profile;
 use MizzeySite\Accounts\VerificationOnRegistration;
 use MizzeySite\Security\WindowCounter;
 
@@ -23,6 +26,7 @@ function t155_http(string $url, array $cookies, ?array $fields = null, bool $jso
         $answer = two_factor_http('GET', $answer['location'], [], sign_in_jar($answer['cookies']), $headers);
     }
     if ($json) {
+        $answer['raw'] = $answer['body'];
         $data = json_decode($answer['body'], true);
         $answer['json'] = $data;
         $answer['body'] = is_array($data) ? ($data['html'] ?? '') : '';
@@ -97,7 +101,113 @@ function t155_seed(int $id, string $email, bool $expired = false): void
     $record['hash'] = hash_hmac('sha256', EmailChange::PURPOSE . '|' . strtolower($email) . '|493817', wp_salt('auth'));
     // Use the service's own record format; the hash is set below from its implementation's public issue contract.
     $record['until'] = $expired ? EmailCode::now() - 1 : EmailCode::now() + 600;
-    update_user_meta($id, EmailChange::META, ['email' => $email, 'code' => $record]);
+    update_user_meta($id, EmailChange::META, ['id' => wp_generate_uuid4(), 'email' => $email, 'code' => $record]);
+}
+
+function t155_code(string $html, string $do, string $code = ''): array
+{
+    return [CodeStep::DO => $do, CodeStep::FIELD => $code, CodeStep::NONCE => two_factor_field($html, CodeStep::NONCE),
+        'mizzey_change_id' => two_factor_field($html, 'mizzey_change_id')];
+}
+
+function t155_counters(int $id): void
+{
+    foreach (['save', 'password', 'send', 'confirm', 'cancel'] as $action) {
+        WindowCounter::forget("profile_{$action}_user_$id");
+        WindowCounter::forget("profile_{$action}_network_" . wp_hash('127.0.0.1'));
+    }
+}
+
+function t155_limits(string $url, array $cookies, int $id, callable $check): void
+{
+    $page = t155_http($url, $cookies);
+    $email = get_userdata($id)->user_email;
+    $fields = t155_fields($page['body'], $email);
+    $fields['billing_phone'] = '';
+    $fields['account_first_name'] = 'Over limit';
+    $target = "t155-limit-$id@example.invalid";
+    $password = ['password_current' => 'wrong', 'password_1' => 'Test155Password!', 'password_2' => 'Test155Password!'];
+    $limited = 'Too many changes in a short time. Please wait a few minutes and try again.';
+    foreach (['user_' . $id, 'network_' . wp_hash('127.0.0.1')] as $scope) {
+        foreach (['save' => $fields, 'password' => $password + $fields, 'send' => ['account_email' => $target] + $fields] as $action => $post) {
+            $key = "profile_{$action}_$scope";
+            WindowCounter::write($key, str_starts_with($scope, 'user_') ? Profile::LIMIT_ACCOUNT : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
+            $result = t155_http($url, $cookies, $post, true);
+            clean_user_cache($id);
+            $check(str_contains($result['body'], $limited) && 'Over limit' !== get_userdata($id)->first_name
+                && null === EmailChange::pending($id), "exhausted $scope refuses $action before validation or persistence");
+            WindowCounter::forget($key);
+        }
+        t155_seed($id, $target);
+        $page = t155_http($url, $cookies);
+        $pending = EmailChange::record($id);
+        foreach (['cancel', 'confirm', 'resend'] as $do) {
+            $action = 'resend' === $do ? 'send' : $do;
+            $key = "profile_{$action}_$scope";
+            WindowCounter::write($key, str_starts_with($scope, 'user_') ? Profile::LIMIT_ACCOUNT : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
+            $result = t155_http($url, $cookies, t155_code($page['body'], $do, '493817'), true);
+            $check(str_contains($result['body'], $limited) && $pending === EmailChange::record($id), "exhausted $scope refuses $do");
+            WindowCounter::forget($key);
+        }
+        EmailChange::cancel($id);
+    }
+    EmailCode::forgetAddress($target);
+}
+
+/** A second database connection tries to cancel while the first is inside wp_update_user(). */
+function t155_mail_and_race(Scenario $s, string $url, callable $check): void
+{
+    [$owner] = two_factor_user($s, 'customer');
+    $id = $owner->ID;
+    $target = "t155-mail-$id@example.invalid";
+    $cookies = [t155_cookie($id)];
+    $mails = [];
+    $capture = static function ($short, array $mail) use (&$mails): bool {
+        foreach ((array) $mail['to'] as $to) { $mails[$to] = $mail; }
+        return true;
+    };
+    add_filter('pre_wp_mail', $capture, 10, 2);
+    $s->on_finish(static function () use ($id, $target, $capture): void {
+        remove_filter('pre_wp_mail', $capture, 10);
+        EmailCode::forgetAddress($target);
+        t155_counters($id);
+    });
+    $order = wc_create_order();
+    $s->track_order($order->get_id());
+    $order->set_billing_email($target);
+    $order->set_status('processing');
+    $order->save();
+    $mails = [];
+    EmailChange::request($id, $target);
+    $mail = $mails[$target] ?? [];
+    preg_match('/\b[0-9]{6}\b/', wp_strip_all_tags($mail['message'] ?? ''), $match);
+    $code = $match[0] ?? '';
+    $check('' !== $code && ! str_contains($mail['subject'], $code) && 0 === (int) wc_get_order($order->get_id())->get_customer_id(),
+        'FR-007 code reaches the new mailbox in the body only, guest order still unlinked');
+    $page = t155_http($url, $cookies);
+    $cancel = t155_code($page['body'], 'cancel');
+    $blocked = false;
+    $race = static function ($data) use ($id, $url, $cookies, $cancel, $target, &$blocked) {
+        if ($target === ($data['user_email'] ?? '') && ! $blocked) {
+            $response = t155_http($url, $cookies, $cancel, true);
+            $blocked = str_contains($response['body'], 'data-mizzey-code-notice="retry"') && $target === EmailChange::pending($id);
+        }
+        return $data;
+    };
+    add_filter('wp_pre_insert_user_data', $race);
+    try {
+        $result = EmailChange::confirm($id, $code);
+    } finally {
+        remove_filter('wp_pre_insert_user_data', $race);
+        remove_filter('pre_wp_mail', $capture, 10);
+    }
+    clean_user_cache($id);
+    $check($blocked && CodeOutcome::CONFIRMED === $result->status && null === EmailChange::pending($id)
+        && $target === get_userdata($id)->user_email && $target === (new \WC_Customer($id))->get_billing_email()
+        && VerificationOnRegistration::verified($id), 'cancel during confirmation cannot remove the live request or split the saved emails');
+    $check(isset($mails[$owner->user_email]) && $id === (int) wc_get_order($order->get_id())->get_customer_id(),
+        'WordPress notifies the old mailbox and WooCommerce links the guest order on verification');
+    $check(CodeOutcome::INVALID === EmailChange::confirm($id, $code)->status, 'SC-001 spent code cannot be replayed');
 }
 
 run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profile, password and email code, EN/AR'),
@@ -110,6 +220,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
         EmailCode::forgetNetwork('127.0.0.1');
         $s->on_finish(static fn () => EmailCode::forgetNetwork('127.0.0.1'));
         $plan = ['pages' => []];
+        t155_mail_and_race($s, trailingslashit(sign_in_account_url('en')) . 'edit-account/', $check);
         $ownedEmails = [];
         $s->on_finish(static function () use (&$ownedEmails): void {
             global $wpdb;
@@ -118,6 +229,8 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
         foreach (['en', 'ar'] as $lang) {
             EmailCode::forgetNetwork('127.0.0.1');
             [$user, $password] = two_factor_user($s, 'customer');
+            t155_counters($user->ID);
+            $s->on_finish(static fn () => t155_counters($user->ID));
             [$other] = two_factor_user($s, 'customer');
             update_user_meta($other->ID, 'billing_phone', '01115515515');
             $email = $user->user_email;
@@ -133,6 +246,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $hub = t155_http(sign_in_account_url($lang), $cookies);
             $check(str_contains($hub['body'], 'data-mizzey-profile-missing') && t155_say($lang, 'Add them') === t155_hub_link($hub['body']), "$lang: missing name and phone notice, link Add them");
             $fields = t155_fields($page['body'], $email);
+            if ('en' === $lang) { t155_limits($url, $cookies, $user->ID, $check); }
             $outside = two_factor_http('POST', $url, $fields, $cookies,
                 ['X-Mizzey-In-Place' => '1', 'Accept' => 'application/json', 'Origin' => 'https://evil.example']);
             clean_user_cache($user->ID);
@@ -150,15 +264,29 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 "$lang: a plain POST from another origin saves nothing and shows the form with the retry notice");
             $foreign = t155_http($url, []);
             $check(! str_contains($foreign['body'], 'name="account_email"') && ! str_contains($foreign['body'], $email), "$lang: signed-out page reveals no account details");
+            t155_http($url, [], $fields);
+            $large = str_repeat('Z', 4097);
+            $refused = t155_http($url, $cookies, ['account_first_name' => $large] + $fields, true);
+            clean_user_cache($user->ID);
+            $check('' === get_userdata($user->ID)->first_name && ! str_contains($refused['body'], $large)
+                && str_contains($refused['body'], 'data-mizzey-profile-notice'), "$lang: signed-out and oversized saves refused without reflecting oversized input");
+            $blank = ['account_first_name' => '', 'account_last_name' => '', 'account_display_name' => 'Nameless', 'billing_phone' => ''] + $fields;
+            $answer = t155_http($url, $cookies, $blank);
+            clean_user_cache($user->ID);
+            $check('Nameless' === get_userdata($user->ID)->display_name && str_contains($answer['body'], 'data-mizzey-profile-success'),
+                "$lang: a customer can save with both names blank");
             $bad = $fields;
             $bad['password_current'] = 'Wrong155'; $bad['password_1'] = $bad['password_2'] = 'New155Password!';
             $answer = t155_http($url, $cookies, $bad, true);
             $check('card' === ($answer['json']['kind'] ?? '') && 1 === substr_count($answer['body'], 'aria-invalid="true"')
                 && str_contains($answer['body'], 'id="password_current"') && '' === t155_value($answer['body'], 'password_current')
-                && 'New155Password!' === t155_value($answer['body'], 'password_1')
-                && 'New155Password!' === t155_value($answer['body'], 'password_2'), "$lang: wrong current password alone marked and emptied, new values kept in place");
+                && ! str_contains($answer['raw'], 'Wrong155') && ! str_contains($answer['raw'], 'New155Password!'),
+                "$lang: wrong current password alone marked, no posted password anywhere in JSON");
             $bad['password_current'] = $password; $bad['password_1'] = $bad['password_2'] = 'password123';
             $answer = t155_http($url, $cookies, $bad);
+            $check(! str_contains($answer['body'], $password) && ! str_contains($answer['body'], 'password123')
+                && str_contains($answer['body'], t155_say($lang, 'Enter your passwords again to change your password.')),
+                "$lang: no-script error asks for re-entry without returning the valid current or new password");
             $check(str_contains($answer['body'], 'id="password_1-message"') && str_contains($answer['body'], 'aria-invalid="true"')
                 && ! wp_check_password('password123', get_userdata($user->ID)->user_pass), "$lang: no-script weak password refused by server");
             $bad = $fields; $bad['billing_phone'] = '01115515515';
@@ -174,7 +302,8 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $check(2 === substr_count($answer['body'], 'aria-invalid="true"'), "$lang: missing current password and mismatched confirmation both marked");
             $bad = $fields; $bad['account_first_name'] = ''; $bad['account_email'] = 'not-an-email';
             $answer = t155_http($url, $cookies, $bad);
-            $check(2 === substr_count($answer['body'], 'aria-invalid="true"') && ! str_contains($answer['body'], 'woocommerce-error'), "$lang: required fields have messages with no summary");
+            $check(1 === substr_count($answer['body'], 'aria-invalid="true"') && t155_invalid($answer['body'], 'account_email')
+                && ! str_contains($answer['body'], 'woocommerce-error'), "$lang: only the invalid email is required, no summary");
             $bad = $fields; $bad['account_email'] = $other->user_email;
             $answer = t155_http($url, $cookies, $bad, true);
             $check(1 === substr_count($answer['body'], 'aria-invalid="true"') && t155_invalid($answer['body'], 'account_email')
@@ -192,8 +321,16 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && PhoneSignIn::holder('01015515515') === $user->ID && '' === get_userdata($other->ID)->first_name, "$lang: names, display name and sign-in phone saved for the current user only");
             $hub = t155_http(sign_in_account_url($lang), $cookies);
             $check(! str_contains($hub['body'], 'data-mizzey-profile-missing'), "$lang: completion notice disappears");
+            $answer = t155_http($url, $cookies, $blank, true);
+            clean_user_cache($user->ID);
+            $check('' === get_userdata($user->ID)->first_name && '' === get_userdata($user->ID)->last_name
+                && null === PhoneSignIn::holder('01015515515') && str_contains($answer['body'], 'data-mizzey-profile-success'),
+                "$lang: clearing both names and phone saves and releases the sign-in claim");
+            t155_http($url, $cookies, $fields);
+            clean_user_cache($user->ID);
             // Finding 1: a customer whose own saved number is held for sign-in by another account still saves.
             [$third, $thirdPassword] = two_factor_user($s, 'customer');
+            $s->on_finish(static fn () => t155_counters($third->ID));
             update_user_meta($third->ID, 'billing_phone', '01115515515');
             $thirdCookies = [t155_cookie($third->ID)];
             $thirdPage = t155_http($url, $thirdCookies);
@@ -234,32 +371,37 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && $new === EmailChange::pending($user->ID) && str_contains($answer['body'], 'data-mizzey-code'), "$lang: other details save but email waits for its code");
             $outsider = t155_http($url, [new \WP_Http_Cookie(['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($other->ID, time() + HOUR_IN_SECONDS, 'logged_in')])]);
             $check(! str_contains($outsider['body'], CodeStep::mask($new)), "$lang: another account never sees the pending address");
-            $codeFields = static fn (string $html, string $do, string $code = ''): array => [CodeStep::DO => $do, CodeStep::FIELD => $code, CodeStep::NONCE => two_factor_field($html, CodeStep::NONCE)];
             $beforeCode = EmailChange::record($user->ID);
-            $invalidCodeNonce = $codeFields($answer['body'], 'confirm', '493817'); $invalidCodeNonce[CodeStep::NONCE] = 'not-a-nonce';
+            $viewBefore = get_user_meta($user->ID, '_mizzey_email_code_view', true);
+            $invalidCodeNonce = t155_code($answer['body'], 'confirm', '493817'); $invalidCodeNonce[CodeStep::NONCE] = 'not-a-nonce';
             $answer = t155_http($url, $cookies, $invalidCodeNonce, true);
-            $check($beforeCode === EmailChange::record($user->ID), "$lang: a wrong code nonce cannot spend a try or change email");
-            $plain = t155_foreign($url, $cookies, $codeFields($answer['body'], 'confirm', '493817'));
+            $check($beforeCode === EmailChange::record($user->ID) && $viewBefore === get_user_meta($user->ID, '_mizzey_email_code_view', true)
+                && str_contains($answer['body'], 'data-mizzey-code-notice="retry"'), "$lang: refused nonce returns retry without persisting any view or spending a try");
+            foreach (['other' => '111111', 'confirm' => str_repeat(' ', 4097) . '111111'] as $do => $input) {
+                t155_http($url, $cookies, t155_code($answer['body'], $do, $input), true);
+                $check($beforeCode === EmailChange::record($user->ID), "$lang: unknown action or oversized code spends no try ($do)");
+            }
+            $plain = t155_foreign($url, $cookies, t155_code($answer['body'], 'confirm', '493817'));
             $check($beforeCode === EmailChange::record($user->ID) && str_contains($plain['body'], 'data-mizzey-code-notice="retry"'),
                 "$lang: a plain code POST from another origin spends nothing and shows the step with the retry notice");
             $ordersUrl = trailingslashit(sign_in_account_url($lang)) . 'orders/';
-            $elsewhere = t155_http($ordersUrl, $cookies, $codeFields($answer['body'], 'confirm', '493817'), true);
-            $plainElsewhere = t155_http($ordersUrl, $cookies, $codeFields($answer['body'], 'confirm', '493817'));
+            $elsewhere = t155_http($ordersUrl, $cookies, t155_code($answer['body'], 'confirm', '493817'), true);
+            $plainElsewhere = t155_http($ordersUrl, $cookies, t155_code($answer['body'], 'confirm', '493817'));
             clean_user_cache($user->ID);
             $check($beforeCode === EmailChange::record($user->ID) && $email === get_userdata($user->ID)->user_email
                 && ! str_contains($elsewhere['body'], 'data-mizzey-code') && ! str_contains($plainElsewhere['body'], 'data-mizzey-code'),
                 "$lang: a code posted to an endpoint outside the allow-list is refused");
-            $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'resend'), true);
+            $answer = t155_http($url, $cookies, t155_code($answer['body'], 'resend'), true);
             $check($beforeCode === EmailChange::record($user->ID) && str_contains($answer['body'], 'data-mizzey-code-notice="sent"'),
                 "$lang: resend in place observes the service wait without issuing another code");
-            $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'cancel'), true);
+            $answer = t155_http($url, $cookies, t155_code($answer['body'], 'cancel'), true);
             $check(null === EmailChange::pending($user->ID) && str_contains($answer['body'], 'name="account_email"')
                 && $email === get_userdata($user->ID)->user_email, "$lang: use a different email cancels in place and retains the old address");
             // Finding 2: a request the limits hold back opens the step as sign-up does, never as expired.
             $answer = t155_http($url, $cookies, t155_fields($answer['body'], $new), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-state="default"') && ! str_contains($answer['body'], 'data-mizzey-code-state="expired"')
                 && $new === EmailChange::pending($user->ID) && null === EmailChange::record($user->ID)['code'], "$lang: the same address again within 60 seconds opens the step, not expired");
-            $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'cancel'), true);
+            $answer = t155_http($url, $cookies, t155_code($answer['body'], 'cancel'), true);
             WindowCounter::write('email_code_' . substr(wp_hash('network|127.0.0.1'), 0, 32), EmailCode::PER_NETWORK, EmailCode::now() + EmailCode::NETWORK_WINDOW);
             $limited = 't155-limited-' . $lang . '-' . wp_rand() . '@example.invalid'; $ownedEmails[] = $limited;
             $answer = t155_http($url, $cookies, t155_fields($answer['body'], $limited), true);
@@ -267,7 +409,29 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && $limited === EmailChange::pending($user->ID) && null === EmailChange::record($user->ID)['code'], "$lang: the eleventh request from one network opens the step, not expired");
             EmailCode::forgetNetwork('127.0.0.1');
             EmailChange::cancel($user->ID);
-            // Seed a known code using the same HMAC as EmailCode; never obtain a real sent code from mail or logs.
+            t155_seed($user->ID, $limited);
+            $stale = t155_http($url, $cookies);
+            t155_seed($user->ID, $new);
+            $fresh = EmailChange::record($user->ID);
+            foreach (['confirm', 'cancel', 'resend'] as $do) {
+                $oldForm = t155_code($stale['body'], $do, '493817');
+                $reply = t155_http($url, $cookies, $oldForm, true);
+                clean_user_cache($user->ID);
+                $check('' !== $oldForm['mizzey_change_id'] && $fresh === EmailChange::record($user->ID)
+                    && $email === get_userdata($user->ID)->user_email && str_contains($reply['body'], 'data-mizzey-code-notice="retry"'),
+                    "$lang: superseded $do cannot act on the replacement even with its correct digits");
+            }
+            $another = [t155_cookie($other->ID)];
+            t155_seed($other->ID, $limited);
+            $otherPage = t155_http($url, $another);
+            $otherForm = t155_code($otherPage['body'], 'confirm', '493817');
+            $otherForm['mizzey_change_id'] = $fresh['id'];
+            t155_http($url, $another, $otherForm, true);
+            clean_user_cache($other->ID);
+            $check($limited === EmailChange::pending($other->ID) && $fresh === EmailChange::record($user->ID)
+                && $other->user_email === get_userdata($other->ID)->user_email, "$lang: another account's request ID cannot confirm either change");
+            EmailChange::cancel($other->ID);
+            $s->on_finish(static fn () => t155_counters($other->ID));
             t155_seed($user->ID, $new);
             $answer = t155_http($url, $cookies);
             // 069 slice 7 design fixes, items 4 and 9: the card's eyebrow, no page title above it, the account board's words.
@@ -278,22 +442,27 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && str_contains($answer['body'], explode('%s', $say('Send a new code in %s'))[0])
                 && ('en' === $lang || (str_contains($answer['body'], 'تحقّق من بريدك') && str_contains($answer['body'], 'استخدام بريد آخر') && str_contains($answer['body'], 'خلال'))),
                 "$lang: the email change's code step names the page in its card, with the account board's words");
-            $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'confirm', '111111'), true);
+            $answer = t155_http($url, $cookies, t155_code($answer['body'], 'confirm', '111111'), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-notice="wrong"'), "$lang: wrong code");
             t155_seed($user->ID, $new, true);
-            $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'confirm', '493817'), true);
+            $answer = t155_http($url, $cookies);
+            $answer = t155_http($url, $cookies, t155_code($answer['body'], 'confirm', '493817'), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-state="expired"'), "$lang: expired code");
             t155_seed($user->ID, $new);
-            for ($i = 0; $i < 5; $i++) { $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'confirm', '111111'), true); }
+            $answer = t155_http($url, $cookies);
+            for ($i = 0; $i < 5; $i++) { $answer = t155_http($url, $cookies, t155_code($answer['body'], 'confirm', '111111'), true); }
             $check(str_contains($answer['body'], 'data-mizzey-code-state="locked"') && $email === get_userdata($user->ID)->user_email, "$lang: fifth wrong code locks without changing email");
-            global $wpdb;
-            $wpdb->delete($wpdb->options, ['option_name' => WindowCounter::PREFIX . ('email_code_' . substr(wp_hash('lock|' . strtolower($new)), 0, 32))]);
+            $second = [t155_cookie($user->ID)];
+            $check(str_contains(t155_http($url, $second)['body'], 'data-mizzey-code-state="locked"'), "$lang: lock survives a second session");
+            EmailCode::forgetAddress($new);
             t155_seed($user->ID, $new);
             $answer = t155_http($url, $cookies);
-            $answer = t155_http($url, $cookies, $codeFields($answer['body'], 'confirm', '493817'));
+            $answer = t155_http($url, $cookies, t155_code($answer['body'], 'confirm', '493817'));
             clean_user_cache($user->ID);
             $check($new === get_userdata($user->ID)->user_email && VerificationOnRegistration::verified($user->ID)
-                && str_contains($answer['body'], 'name="account_email"'), "$lang: no-script right code changes email, keeps verification and session");
+                && $new === t155_value($answer['body'], 'account_email') && $new === (new \WC_Customer($user->ID))->get_billing_email()
+                && str_contains($answer['body'], CodeStep::mask($new)) && $new === t155_value(t155_http($url, $second)['body'], 'account_email'),
+                "$lang: no-script confirmation synchronises billing, shows the new address and keeps both sessions");
             $fields = t155_fields($answer['body'], $new);
             $fields['password_current'] = $password; $fields['password_1'] = $fields['password_2'] = 'New155Password!';
             $answer = t155_http($url, $cookies, $fields, true);
@@ -301,6 +470,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             clean_user_cache($user->ID);
             $check(wp_check_password('New155Password!', get_userdata($user->ID)->user_pass, $user->ID)
                 && str_contains($answer['body'], 'name="account_email"'), "$lang: password changes and session stays signed in");
+            $check(! str_contains(t155_http($url, $second)['body'], 'name="account_email"'), "$lang: the other password-based session no longer works");
             $hostile = t155_fields($answer['body'], $new); $hostile['account_display_name'] = '\"><img src=x onerror=alert(155)>';
             $hostile['account_first_name'] = '';
             $answer = t155_http($url, $cookies, $hostile);
@@ -309,6 +479,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             foreach (['chromium', 'webkit'] as $engine) {
                 foreach ([390, 1440] as $width) {
                     [$browserUser, $browserPassword] = two_factor_user($s, 'customer');
+                    $s->on_finish(static fn () => t155_counters($browserUser->ID));
                     $expires = time() + HOUR_IN_SECONDS;
                     $session = \WP_Session_Tokens::get_instance($browserUser->ID)->create($expires);
                     $target = 't155-browser-' . $browserUser->ID . '@example.invalid'; $ownedEmails[] = $target;
@@ -318,6 +489,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                         'cookie' => ['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($browserUser->ID, $expires, 'logged_in', $session), 'url' => home_url('/')], 'states' => []];
                     foreach (['expired', 'locked'] as $state) {
                         [$stateUser] = two_factor_user($s, 'customer');
+                        $s->on_finish(static fn () => t155_counters($stateUser->ID));
                         $target = 't155-' . $state . '-' . $stateUser->ID . '@example.invalid'; $ownedEmails[] = $target;
                         t155_seed($stateUser->ID, $target, 'expired' === $state);
                         if ('locked' === $state) {
@@ -333,6 +505,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             delete_user_meta($user->ID, 'billing_phone');
             delete_user_meta($other->ID, 'billing_phone');
         }
+        t155_counters(0);
         $file = wp_tempnam('t155-plan'); file_put_contents($file, wp_json_encode($plan));
         $output = []; $code = 0;
         exec('node ' . escapeshellarg(dirname(__DIR__) . '/browser/account-profile.cjs') . ' ' . escapeshellarg($file) . ' 2>&1', $output, $code);

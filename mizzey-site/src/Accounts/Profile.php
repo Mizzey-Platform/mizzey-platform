@@ -2,11 +2,32 @@
 /** @package MizzeySite */
 declare(strict_types=1);
 namespace MizzeySite\Accounts;
+use Corex\Boot;
+use Corex\Http\ClientAddress;
+use MizzeySite\Security\WindowCounter;
+use Throwable;
 defined('ABSPATH') || exit;
 
-/** WooCommerce owns the save, nonce and current user. Only the new email waits (069 AC-2, 068 FR-007). */
+/**
+ * WooCommerce owns the save. Only the new email waits (069 AC-2, 068 FR-007).
+ *
+ * Before WooCommerce reads anything, guard() checks the nonce and origin, the account, every field's length and the
+ * limits, and takes the account's lock (EmailChange) for the rest of the request, so a save never runs beside an email
+ * change's request, confirmation or cancel. The save never writes an email: a new one becomes a code request.
+ */
 final class Profile
 {
+    /** Changes one account may make in WINDOW seconds, per kind (save, password, send, confirm, cancel). */
+    public const LIMIT_ACCOUNT = 60;
+    /**
+     * Changes one network address may make in WINDOW seconds, per kind: higher than one account's, as a household or
+     * office shares an address.
+     */
+    public const LIMIT_NETWORK = 120;
+    public const WINDOW = 900;
+    /** The longest value each field takes, in characters; a longer one is refused, never cut. */
+    private const LONGEST = ['account_first_name' => 100, 'account_last_name' => 100, 'account_display_name' => 250,
+        'account_email' => 100, 'billing_phone' => 32, 'password_current' => 256, 'password_1' => 256, 'password_2' => 256];
     private const SUCCESS = 'mizzey_profile_success';
     /** The refused new email, kept for the page after WooCommerce's redirect (never in the address). */
     private const EMAIL_ERROR = 'mizzey_profile_email_error';
@@ -18,6 +39,9 @@ final class Profile
     private static string $email = '';
     private static ?string $phoneLock = null;
     private static bool $posted = false;
+    /** The account whose lock this request holds, or 0. */
+    private static int $held = 0;
+    private static bool $reenter = false;
     /** Error notices queued before this form was posted (a cart message, ...): not the form's, given back after it. */
     private static array $stale = [];
 
@@ -25,6 +49,8 @@ final class Profile
     {
         add_action('template_redirect', [self::class, 'guard'], -1);
         add_action('woocommerce_save_account_details_errors', [self::class, 'validate'], PHP_INT_MAX, 2);
+        // First and last name are optional (the owner's ruling of 7 December 2026).
+        add_filter('woocommerce_save_account_details_required_fields', [self::class, 'required']);
         add_action('woocommerce_save_account_details', [self::class, 'saved']);
         add_action('template_redirect', [self::class, 'collect'], 11);
         add_filter('woocommerce_add_success', [self::class, 'nativeSuccess']);
@@ -52,15 +78,133 @@ final class Profile
             unset($all['error']);
             WC()->session->set('wc_notices', $all);
         }
+        // Nothing is read, counted or written before the nonce and origin pass.
         if (! InPlace::sameOrigin() || ! wp_verify_nonce(self::value('save-account-details-nonce'), 'save_account_details')) {
             // Refused like any form whose page is stale: the form again with the retry notice, nothing saved.
-            self::$notice = CodeStep::noticeMessage('retry');
-            unset($_POST['action']);
+            self::refuse(CodeStep::noticeMessage('retry'));
+            return;
+        }
+        $id = get_current_user_id();
+        if ($id <= 0 || ! current_user_can('edit_user', $id)) {
+            self::refuse(self::failed());
             return;
         }
         foreach (self::FIELDS as $field) {
             if (isset($_POST[$field]) && ! is_string($_POST[$field])) { $_POST[$field] = ''; }
         }
+        if (self::oversized($id)) {
+            self::refuse(self::failed());
+            return;
+        }
+        if (! EmailChange::hold($id)) {
+            self::refuse(CodeStep::noticeMessage('retry'));
+            return;
+        }
+        // Held until the request ends (unlock): the save reads the account fresh, and no email change runs beside it.
+        self::$held = $id;
+        clean_user_cache($id);
+        $actions = ['save'];
+        if ('' !== self::value('password_current') . self::value('password_1') . self::value('password_2')) {
+            $actions[] = 'password';
+        }
+        $user = get_userdata($id);
+        $email = strtolower(sanitize_email(self::value('account_email')));
+        if ('' !== $email && $user instanceof \WP_User && strtolower($user->user_email) !== $email) {
+            $actions[] = 'send';
+        }
+        $refused = self::admit($actions);
+        if ('' !== $refused) {
+            self::refuse(CodeStep::noticeMessage($refused));
+        }
+    }
+
+    /** The answer when a change is refused before WooCommerce sees it: nothing is saved. */
+    private static function refuse(string $notice): void
+    {
+        self::$notice = $notice;
+        unset($_POST['action']);
+    }
+
+    /** A field longer than it may be refuses the save; the form shows the saved values again, never the long one. */
+    private static function oversized(int $id): bool
+    {
+        $long = false;
+        foreach (self::LONGEST as $field => $max) {
+            $long = $long || mb_strlen(self::value($field)) > $max;
+        }
+        if (! $long) {
+            return false;
+        }
+        $user = get_userdata($id);
+        $saved = $user instanceof \WP_User ? ['account_first_name' => $user->first_name, 'account_last_name' => $user->last_name,
+            'account_display_name' => $user->display_name, 'account_email' => $user->user_email,
+            'billing_phone' => (string) get_user_meta($id, PhoneSignIn::FIELD, true)] : [];
+        foreach (array_keys(self::LONGEST) as $field) {
+            $_POST[$field] = (string) ($saved[$field] ?? '');
+        }
+
+        return true;
+    }
+
+    /**
+     * Counts a change of each kind for the signed-in account and its network address: '' when allowed (and counted),
+     * 'limited' past a limit (nothing counted), 'retry' when the account is busy. A kind is save, password, send,
+     * confirm or cancel.
+     *
+     * @param string|list<string> $actions
+     */
+    public static function admit(string|array $actions): string
+    {
+        $id = get_current_user_id();
+        if ($id <= 0) {
+            return 'retry';
+        }
+
+        // Under the account's lock, so two requests of one account cannot both pass the last count.
+        return EmailChange::locked($id, static function () use ($id, $actions): string {
+            $now = time();
+            $network = wp_hash(self::address());
+            $counters = [];
+            foreach ((array) $actions as $action) {
+                foreach (["profile_{$action}_user_$id" => self::LIMIT_ACCOUNT, "profile_{$action}_network_$network" => self::LIMIT_NETWORK] as $key => $limit) {
+                    $counters[$key] = WindowCounter::read($key, $now, self::WINDOW);
+                    if ($counters[$key]['count'] >= $limit) {
+                        return 'limited';
+                    }
+                }
+            }
+            foreach ($counters as $key => $counter) {
+                WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
+            }
+
+            return '';
+        }) ?? 'retry';
+    }
+
+    /** The network address the limits count, as EmailCode reads it. */
+    private static function address(): string
+    {
+        if (class_exists(Boot::class) && Boot::booted()) {
+            try {
+                return (string) Boot::app()->container()->make(ClientAddress::class)->current();
+            } catch (Throwable) {
+                // Fall through to the connection address: a limit on the wrong address beats no limit.
+            }
+        }
+        $address = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
+
+        return $address === false ? '' : (string) $address;
+    }
+
+    /**
+     * @param array<string, string> $fields
+     * @return array<string, string>
+     */
+    public static function required(array $fields): array
+    {
+        unset($fields['account_first_name'], $fields['account_last_name']);
+
+        return $fields;
     }
 
     /** Native errors are mapped to fields, then left in place until WooCommerce has refused its save. */
@@ -75,19 +219,20 @@ final class Profile
             self::unlock();
             return;
         }
-        $current = wp_get_current_user();
-        if (isset($user->user_email) && strtolower($user->user_email) !== strtolower($current->user_email)) {
-            self::$email = $user->user_email;
-            // Never let the native update change either account or billing email before the code.
-            $user->user_email = $current->user_email;
+        $email = isset($user->user_email) ? (string) $user->user_email : '';
+        // Never let the native update write an email, the current one included: a value read before the account's lock
+        // could put back an address an email change has just replaced. Without it WooCommerce leaves billing as it is.
+        unset($user->user_email);
+        clean_user_cache((int) $user->ID);
+        $saved = get_userdata((int) $user->ID);
+        if ('' !== $email && $saved instanceof \WP_User && strtolower($email) !== strtolower($saved->user_email)) {
+            self::$email = $email;
         }
     }
 
     private static function nativeErrors(\WP_Error $errors): void
     {
         $native = [
-            'account_first_name' => __('Enter your first name.', 'mizzey-site'),
-            'account_last_name' => __('Enter your last name.', 'mizzey-site'),
             'account_display_name' => __('Enter your display name.', 'mizzey-site'),
             'account_email' => __('Enter an email address in the format name@example.com.', 'mizzey-site'),
         ];
@@ -122,6 +267,9 @@ final class Profile
             if (isset($known[$text])) {
                 [$field, $message] = $known[$text];
                 self::$errors[$field] ??= $message;
+            } elseif (in_array($id, ['account_first_name', 'account_last_name'], true)) {
+                // Optional here (the filter above removes them); a required-name notice from elsewhere is not ours.
+                continue;
             } elseif (isset($native[$id])) {
                 self::$errors[$id] ??= $native[$id];
             } else {
@@ -185,7 +333,10 @@ final class Profile
     {
         if (! self::$posted || $id !== get_current_user_id()) { return; }
         $normal = PhoneSignIn::normalise(trim(self::value(PhoneSignIn::FIELD)));
-        null === $normal ? delete_user_meta($id, PhoneSignIn::FIELD) : update_user_meta($id, PhoneSignIn::FIELD, $normal);
+        // Through WooCommerce's customer, so its setters and save hooks run; PhoneSignIn's claim follows the saved meta.
+        $customer = new \WC_Customer($id);
+        $customer->set_billing_phone($normal ?? '');
+        $customer->save();
         self::unlock();
         self::restoreStale();
         $password = '' !== self::value('password_1');
@@ -215,12 +366,18 @@ final class Profile
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::$phoneLock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             self::$phoneLock = null;
         }
+        if (self::$held > 0) {
+            EmailChange::release(self::$held);
+            self::$held = 0;
+        }
     }
 
     /** After a refused save: the form's own notices are shown at their fields, anything queued earlier stays queued. */
     public static function collect(): void
     {
         if (self::$posted) {
+            // Without script, a refused change asks for the passwords again: none is ever sent back in the page.
+            self::$reenter = ! InPlace::asked() && '' !== self::value('password_current') . self::value('password_1') . self::value('password_2');
             wc_clear_notices();
             self::restoreStale();
             return;
@@ -270,6 +427,9 @@ final class Profile
     public static function kept(string $name): ?string { return self::$kept[$name] ?? null; }
 
     public static function posted(): bool { return self::$posted; }
+
+    /** Whether the page asks for the passwords again after a refused change (the form without script). */
+    public static function reenter(): bool { return self::$reenter; }
 
     public static function success(string $kind): void
     {

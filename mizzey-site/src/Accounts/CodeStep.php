@@ -30,6 +30,8 @@ final class CodeStep
     public const FIELD   = 'mizzey_code';
     public const DO      = 'mizzey_code_do';
     public const NONCE   = 'mizzey-code-nonce';
+    /** The email change's request id, which its code form carries. */
+    public const CHANGE  = 'mizzey_change_id';
     /**
      * Begins with "woocommerce" so WooCommerce ties the signed-out nonce to this browser's session
      * (nonce_user_logged_out), as SignInLink's does: a nonce from another browser's page is refused.
@@ -41,6 +43,9 @@ final class CodeStep
     public const META    = 'mizzey_code_confirmed';
     /** How long the confirmed moment waits to be shown, in seconds. */
     public const SHOW    = 600;
+
+    /** A refusal answered in this request (retry, limited or malformed), shown without writing anything. */
+    private static ?string $refused = null;
 
     /** The confirmed moment read in this request, so it is shown however many times the template asks. */
     private static ?array $confirmed = null;
@@ -121,27 +126,54 @@ final class CodeStep
             || (is_user_logged_in() && ! InPlace::allowedEndpoint())) {
             return;
         }
-        $do    = is_string($_POST[self::DO]) ? sanitize_key(wp_unslash($_POST[self::DO])) : '';
-        $nonce = isset($_POST[self::NONCE]) && is_string($_POST[self::NONCE]) ? sanitize_text_field(wp_unslash($_POST[self::NONCE])) : '';
-        $input = isset($_POST[self::FIELD]) && is_string($_POST[self::FIELD]) ? wp_unslash($_POST[self::FIELD]) : '';
+        // Every posted value is capped before it is read further: a longer one is refused, never trimmed into another.
+        $do     = self::posted(self::DO, 16);
+        $nonce  = self::posted(self::NONCE, 64);
+        $change = self::posted(self::CHANGE, 64);
+        $input  = self::posted(self::FIELD, 64);
         // phpcs:enable
         $step = $driver->step();
         if (null === $step) {
             wp_safe_redirect(is_user_logged_in() ? wc_get_account_endpoint_url('edit-account') : self::formUrl(''));
             exit;
         }
-        if (! InPlace::sameOrigin() || ! wp_verify_nonce($nonce, self::ACTION)) {
+        if (! InPlace::sameOrigin() || null === $nonce || ! wp_verify_nonce(sanitize_text_field($nonce), self::ACTION)) {
             // A post from another site is refused like a stale form: the step again with the retry notice.
-            self::answer($step, ['kind' => 'retry']);
+            self::refuse($driver, $step, 'retry');
+            return;
+        }
+        $do = null === $do ? '' : sanitize_key($do);
+        if (! in_array($do, ['confirm', 'resend', 'cancel'], true)) {
+            self::refuse($driver, $step, 'retry');
+            return;
+        }
+        // The email change's form names the request it was drawn for: a form for a request since replaced or ended acts
+        // on nothing (EmailChange checks it again under the account's lock).
+        if (is_string($step['change'] ?? null) && '' !== $step['change'] && (null === $change || ! hash_equals($step['change'], $change))) {
+            self::refuse($driver, $step, 'retry');
+            return;
+        }
+        // Counted per account and network address, as the profile's own changes are (Profile::admit).
+        $refused = is_user_logged_in() ? Profile::admit(['resend' => 'send', 'confirm' => 'confirm', 'cancel' => 'cancel'][$do]) : '';
+        if ('' !== $refused) {
+            self::refuse($driver, $step, $refused);
+            return;
         }
         if ('cancel' === $do) {
+            // Returns only when nothing was ended (a confirmation still running, or a request replaced meanwhile).
             $driver->cancel($step);
+            self::refuse($driver, $step, 'retry');
+            return;
         }
         if ('resend' === $do) {
             $driver->send($step);
             $step['at'] = EmailCode::now();
             unset($step['gone']);
             self::answer($step, ['kind' => 'sent']);
+        }
+        if (null === $input) {
+            self::refuse($driver, $step, 'malformed');
+            return;
         }
         $outcome = $driver->verify($step, $input);
         if ((CodeOutcome::CONFIRMED === $outcome->status && $outcome->userId > 0) || CodeOutcome::REFUSED === $outcome->status) {
@@ -163,10 +195,10 @@ final class CodeStep
 
     /**
      * What the selected driver's code step shows, or null without a step this browser/account owns.
-     * `view`: default, expired or locked; `notice`: wrong, sent, malformed, retry or ''; `wait`: seconds before a new
+     * `view`: default, expired or locked; `notice`: wrong, sent, malformed, retry, limited or ''; `change`: the email change's request id, or ''; `wait`: seconds before a new
      * code can be asked for; `locked`: seconds before a code can be tried again.
      *
-     * @return array{email: string, masked: string, name: string, view: string, notice: string, tries: int, typed: string, wait: int, locked: int, return: string}|null
+     * @return array{email: string, masked: string, name: string, view: string, notice: string, tries: int, typed: string, wait: int, locked: int, return: string, change: string}|null
      */
     public static function state(): ?array
     {
@@ -194,7 +226,10 @@ final class CodeStep
             $view = 'expired';
         }
         $notice = (array) ($step['notice'] ?? []);
-        if ([] !== $notice) {
+        if (null !== self::$refused) {
+            // A refusal made in this request is shown from it alone: nothing was written for it.
+            $notice = ['kind' => self::$refused];
+        } elseif ([] !== $notice) {
             // A notice is shown once; a refresh shows the step as it stands.
             unset($step['notice']);
             $driver->keep($step);
@@ -221,6 +256,7 @@ final class CodeStep
             'wait'   => 'locked' === $view ? 0 : max(0, (int) $step['at'] + EmailCode::WAIT - $now),
             'locked' => $locked,
             'return' => $step['return'],
+            'change' => is_string($step['change'] ?? null) ? $step['change'] : '',
         ];
     }
 
@@ -310,6 +346,7 @@ final class CodeStep
             'sent'      => __('We sent a new code. The earlier code no longer works.', 'mizzey-site'),
             'malformed' => __('Enter the 6-digit code from the email.', 'mizzey-site'),
             'retry'     => __('This page has been open a long time. Reload it and try again.', 'mizzey-site'),
+            'limited'   => __('Too many changes in a short time. Please wait a few minutes and try again.', 'mizzey-site'),
             'expired'   => __('This code has expired. A code works for 10 minutes.', 'mizzey-site'),
             default     => '',
         };
@@ -346,6 +383,31 @@ final class CodeStep
     }
 
     /** Keeps the step with a notice, and shows it again (post, redirect, get). */
+    /**
+     * Refuses a code post. Signed in, the step is shown again from this request with the notice, and nothing is kept:
+     * a refused post writes nothing. The sign-up step keeps its post, redirect, get answer.
+     */
+    private static function refuse(CodeDriver $driver, array $step, string $kind): void
+    {
+        if (! is_user_logged_in()) {
+            self::answer($step, ['kind' => $kind]);
+        }
+        self::$refused = $kind;
+    }
+
+    /** A posted string no longer than $max characters, '' when absent, null when it is not a string or too long. */
+    private static function posted(string $name, int $max): ?string
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read only to be checked; handle() verifies the nonce.
+        $value = $_POST[$name] ?? '';
+        if (! is_string($value)) {
+            return null;
+        }
+        $value = wp_unslash($value);
+
+        return strlen($value) > $max ? null : $value;
+    }
+
     private static function answer(array $step, array $notice): void
     {
         $step['notice'] = $notice;

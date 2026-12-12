@@ -883,8 +883,10 @@ window.addEventListener( 'popstate', () => {
 	again( window.location.href );
 } );
 
-// Sends one form in place. The checks above run first: a form they stop is not sent.
-const inPlace = ( form ) => {
+// Sends one form in place. The checks above run first: a form they stop is not sent. `options.recover`: a failed
+// answer is never sent again, the page is asked for in place (GET) instead; `options.keep` reads what the form sent
+// and `options.restore` gives it back to the answer's form.
+const inPlace = ( form, options = {} ) => {
 	let busy = false;
 	form.addEventListener( 'submit', ( event ) => {
 		if ( event.defaultPrevented ) {
@@ -901,7 +903,19 @@ const inPlace = ( form ) => {
 			fields.append( submitter.name, submitter.value );
 		}
 		const address = form.getAttribute( 'action' ) ? form.action : window.location.href;
-		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => swap( answer, 'push' ), ( failed ) => {
+		const kept = options.keep ? options.keep( form ) : null;
+		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
+			swap( answer, 'push' );
+			if ( options.restore ) {
+				options.restore( kept );
+			}
+		}, ( failed ) => {
+			if ( options.recover ) {
+				// The change may have been saved: the page as it now stands, asked for in place, shows whether it was.
+				busy = false;
+				ask( place( address ), { method: 'GET' } ).then( ( answer ) => swap( answer, 'replace' ), () => window.location.replace( place( address ) ) );
+				return;
+			}
 			// No answer in time: the request may have reached the server, so it is never sent twice. The page is asked
 			// for again (GET), without the part after '#' so the browser loads it.
 			if ( failed && 'AbortError' === failed.name ) {
@@ -929,7 +943,25 @@ const link = ( form ) => inPlace( form );
 const codeStep = ( form ) => inPlace( form );
 const reset = ( form ) => inPlace( form );
 const confirmLink = ( form ) => inPlace( form );
-const profile = ( form ) => inPlace( form );
+// Profile: the server never sends a password back. After a refused answer the two new passwords the customer typed
+// are put back from memory, unless the server marked them; the current password is typed again.
+const profile = ( form ) => inPlace( form, {
+	recover: true,
+	keep: ( sent ) => [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
+	restore: ( kept ) => {
+		const next = document.querySelector( '[data-mizzey-auth-form="profile"]' );
+		if ( ! next || next.querySelector( '[data-mizzey-profile-success]' ) ) {
+			return;
+		}
+		kept.forEach( ( [ name, value ] ) => {
+			const input = next.elements.namedItem( name );
+			if ( input && '' !== value && 'true' !== input.getAttribute( 'aria-invalid' ) ) {
+				input.value = value;
+				input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			}
+		} );
+	},
+} );
 const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink, profile };
 
 // Sets up every part found in the part of the page given.

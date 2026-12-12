@@ -6288,3 +6288,7 @@ msgstr "أضف الاسم"
 #: mizzey-theme/inc/account-hub.php
 msgid "Add phone number"
 msgstr "أضف رقم الهاتف"
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Enter your passwords again to change your password."
+msgstr "أدخل كلمات المرور مرة أخرى لتغيير كلمة مرورك."

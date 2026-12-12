@@ -6034,3 +6034,7 @@ msgstr ""
 #: mizzey-theme/inc/account-hub.php
 msgid "Add phone number"
 msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Enter your passwords again to change your password."
+msgstr ""

@@ -13,7 +13,6 @@
 .mizzey-profile .mizzey-code-step { inline-size: 100%; max-inline-size: var(--mizzey-control-email-change-panel); padding: calc(var(--mizzey-space-4) + var(--mizzey-space-1)) var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
 .mizzey-profile .mizzey-code-step__title { font: var(--mizzey-type-panel-title); }
 .mizzey-profile__form > .mizzey-button { justify-self: start; }
-.mizzey-profile__group--password > .mizzey-field--password { margin: 0; }
 .mizzey-profile__group--password { border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-indigo-100); padding-block-start: var(--mizzey-space-5); }
 .mizzey-profile .mizzey-strength { margin-block-start: calc(var(--mizzey-space-2) * -1); }
 .mizzey-profile [data-mizzey-focus]:focus { outline: none; }
@@ -26,12 +25,13 @@
 [data-mizzey-profile-success] .mizzey-notice__text > span { font-weight: var(--mizzey-font-weight-regular); }
 /* Inside the card the saved notice takes the form's width (560 on desktop, C1-Account-Desktop), not a notice's 400. */
 .mizzey-profile__form [data-mizzey-profile-success] .mizzey-notice { max-inline-size: none; }
-/* Concept A on a phone: the form in one white card on the tinted ground, the page's title inside it at 20/28 bold;
-   the inner head's title stands above the card from 1024 on (C1-Account-Desktop, where Concept A is silent). */
-.mizzey-profile__title { margin: 0; font: var(--mizzey-type-h3-compact); font-weight: var(--mizzey-font-weight-bold); }
+/* On a phone the form is one white card on the tinted ground, the page's title inside it at 28/34 black, 24 above and
+   below and 16 at the sides (C1-Account-Phone); the inner head's title stands above the card from 1024 on
+   (C1-Account-Desktop). */
+.mizzey-profile__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
 @media (max-width: 1023px) {
     .mizzey-account__head--profile { display: none; }
-    .mizzey-profile--card { padding: var(--mizzey-space-5); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+    .mizzey-profile--card { padding: var(--mizzey-space-5) var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
 }
 @media (min-width: 1024px) {
     .mizzey-profile__title { display: none; }

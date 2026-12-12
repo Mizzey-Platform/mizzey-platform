@@ -98,7 +98,10 @@ function form(): string
             . element('div', ['class' => 'mizzey-profile__fields'], $details))
         . element('section', ['class' => implode(' ', ['mizzey-profile__group', 'mizzey-profile__group--password']), 'aria-labelledby' => 'mizzey-profile-password-heading'],
             element('h2', ['id' => 'mizzey-profile-password-heading'], esc_html__('Change password', 'mizzey-site') . ' ' . element('span', [], esc_html__('Optional', 'mizzey-site')))
-            . element('p', [], esc_html__('Leave these blank to keep your current password.', 'mizzey-site'))
+            // Without script a refused change asks for the passwords again: the page never carries one back.
+            . element('p', Profile::reenter() ? ['data-mizzey-profile-reenter' => true] : [], Profile::reenter()
+                ? esc_html__('Enter your passwords again to change your password.', 'mizzey-site')
+                : esc_html__('Leave these blank to keep your current password.', 'mizzey-site'))
             . element('div', ['class' => 'mizzey-profile__fields'], $passwords))
         . wp_nonce_field('save_account_details', 'save-account-details-nonce', false, false)
         . '<input type="hidden" name="action" value="save_account_details">'
@@ -117,18 +120,20 @@ function profile_field(string $name): string
     $saved = ['account_first_name' => $user->first_name, 'account_last_name' => $user->last_name,
         'account_display_name' => $user->display_name, 'account_email' => $user->user_email,
         'billing_phone' => get_user_meta($user->ID, 'billing_phone', true)];
-    $helpers = ['billing_phone' => __('Optional', 'mizzey-site'), 'account_display_name' => __('Shown with your reviews.', 'mizzey-site'),
+    // First and last name are optional, as the phone is (the owner's ruling of 7 December 2026).
+    $helpers = ['account_first_name' => __('Optional', 'mizzey-site'), 'account_last_name' => __('Optional', 'mizzey-site'),
+        'billing_phone' => __('Optional', 'mizzey-site'), 'account_display_name' => __('Shown with your reviews.', 'mizzey-site'),
         'account_email' => __('You sign in with it, and we send your order emails to it.', 'mizzey-site'),
         'password_1' => __('Use a password you don’t use on other sites.', 'mizzey-site')];
     $errors = Profile::errors();
-    $value = Profile::posted() ? Profile::value($name) : (Profile::kept($name) ?? (string) ($saved[$name] ?? ''));
-    if ('password_current' === $name && isset($errors[$name])) { $value = ''; }
+    // A password is never sent back in the page, after any answer; the in-place script restores the two new ones.
+    $value = $password ? '' : (Profile::posted() ? Profile::value($name) : (Profile::kept($name) ?? (string) ($saved[$name] ?? '')));
     $args = ['id' => $name, 'name' => $name, 'label' => $labels[$name], 'value' => $value,
         'error' => $errors[$name] ?? '', 'helper' => $helpers[$name] ?? '',
         'autocomplete' => match ($name) { 'account_first_name' => 'given-name', 'account_last_name' => 'family-name',
             'account_email' => 'email', 'billing_phone' => 'tel', 'password_current' => 'current-password',
             'password_1', 'password_2' => 'new-password', default => 'nickname' },
-        'required' => ! $password && 'billing_phone' !== $name,
+        'required' => in_array($name, ['account_display_name', 'account_email'], true),
         'autofocus' => array_key_first($errors) === $name,
         'type' => 'account_email' === $name ? 'email' : ('billing_phone' === $name ? 'tel' : 'text')];
     return $password ? password_field($args, array_key_first($errors) === $name) : field($args);

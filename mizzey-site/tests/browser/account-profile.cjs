@@ -115,7 +115,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                 const response = await route.fetch();
                 await new Promise((resolve) => setTimeout(resolve, 500));
                 await route.fulfill({ response });
-            });
+            }, { times: 1 });
             await input.fill('111111');
             await page.locator('.mizzey-code.is-checking').waitFor();
             await shot('code-checking');
@@ -126,14 +126,14 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await page.locator('#mizzey-code-input').fill('493817');
             await page.locator('input[name="account_email"]').waitFor();
             await shot('email-confirmed');
-            // Items 3 and 6: Concept A's card on a phone, the title inside it; the board's card (radius 24) on desktop.
-            const section = await box('[data-mizzey-profile]'), form = await box('.mizzey-profile__form');
+            // The phone frame includes the member card and the section rail.
+            const section = await box('.mizzey-account'), form = await box('.mizzey-profile__form');
             if (phone) {
-                assert.deepEqual([section.radius, section.padding, section.background], ['24px', '24px', 'rgb(255, 255, 255)'], 'phone card box');
+                assert.deepEqual([section.radius, section.padding, section.background], ['24px', '24px 16px', 'rgb(255, 255, 255)'], 'phone card box');
                 assert.ok(section.shadow.includes('rgba(38, 59, 115, 0.06)'), 'phone card shadow');
                 const own = await box('.mizzey-profile__title');
-                assert.ok(own.shown && own.top >= section.top, 'title inside the card'); assert.equal(own.weight, '700');
-                if (en) assert.equal(own.type, '20px/28px 700', 'card title 20/28 700');
+                assert.ok(own.shown && own.top >= section.top, 'title inside the card'); assert.equal(own.weight, '900');
+                if (en) assert.equal(own.type, '28px/34px 900', 'card title 28/34 900');
                 assert.equal(gap(own, form), 16, 'title 16 above the form');
                 assert.equal(await page.locator('.mizzey-account__title').isVisible(), false, 'no title above the card');
             } else {
@@ -174,6 +174,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await save();
             assert.equal(await page.locator('[aria-invalid="true"]').count(), 2);
             await shot('password-validation');
+            await page.locator('#password_1').fill('New155Password!');
             await page.locator('#password_2').fill('New155Password!');
             await page.locator('#password_current').fill('wrong');
             await save();
@@ -184,6 +185,10 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             assert.equal(await page.locator('#password_current').inputValue(), '');
             assert.equal(await page.locator('#password_1').inputValue(), 'New155Password!');
             assert.equal(await page.locator('#password_2').inputValue(), 'New155Password!');
+            for (const id of ['password_current', 'password_1', 'password_2']) {
+                assert.equal(await page.locator('#' + id).evaluate((field) => field.defaultValue), '', 'no password in the returned markup');
+            }
+            assert.equal(await page.locator('.mizzey-strength .is-met').count(), 3, 'strength reflects the restored value');
             await page.keyboard.press('Tab');
             assert.equal(await page.evaluate(() => document.activeElement.matches(':focus-visible')), true, 'keyboard has ring');
             assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'keyboard ring is drawn');
@@ -219,7 +224,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await page.locator('#account_first_name').fill('');
             await page.locator('#account_email').fill('not-an-email');
             await save();
-            assert.equal(await page.locator('[aria-invalid="true"]').count(), 2);
+            assert.equal(await page.locator('[aria-invalid="true"]').count(), 1);
             await shot('details-validation');
             assert.equal(await page.locator('#account_last_name').inputValue(), 'Hassan');
             assert.equal(await page.locator('#account_email').inputValue(), 'not-an-email');
