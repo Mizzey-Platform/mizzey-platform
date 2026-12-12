@@ -63,7 +63,9 @@ define( 'WP_AUTO_UPDATE_CORE', false );
 define( 'WP_HTTP_BLOCK_EXTERNAL', true );
 // WPML's licence API (api.wpml.org), so Mizzey's WPML licence registers and stays current, and WPML's settings
 // download (cdn.wpml.org), so staging loads WPML's configuration files as production will.
-define( 'WP_ACCESSIBLE_HOSTS', 'api.wpml.org,cdn.wpml.org' );
+// Bosta's API (app.bosta.co), so its plugin can check the API key, load the governorates and send orders. Without it
+// every Bosta call is refused here and the plugin reports the key as invalid, whatever the key is.
+define( 'WP_ACCESSIBLE_HOSTS', 'api.wpml.org,cdn.wpml.org,app.bosta.co' );
 // The WPML site key (OTGS_INSTALLER_SITE_KEY_WPML) is added on the server only. It is never in this repository.
 
 // WordPress starts its scheduled tasks by calling its own address, which here is behind Cloudflare Access and
