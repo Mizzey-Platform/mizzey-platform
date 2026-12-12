@@ -113,7 +113,41 @@ function t155_counters(int $id): void
 {
     foreach (['save', 'password', 'send', 'confirm', 'cancel'] as $action) {
         WindowCounter::forget("profile_{$action}_user_$id");
-        WindowCounter::forget("profile_{$action}_network_" . wp_hash('127.0.0.1'));
+        foreach (T155_LOOPBACK as $network) {
+            WindowCounter::forget("profile_{$action}_network_" . wp_hash($network));
+        }
+    }
+}
+
+/** The loopback addresses a request from the scenario can arrive from. */
+const T155_LOOPBACK = ['127.0.0.1', '::1'];
+
+/** Spends EmailCode's per-network allowance of one kind (lookup or network) for every loopback address. */
+function t155_spend(string $kind): void
+{
+    foreach (T155_LOOPBACK as $address) {
+        WindowCounter::write('email_code_' . substr(wp_hash("$kind|$address"), 0, 32), EmailCode::PER_NETWORK, EmailCode::now() + EmailCode::NETWORK_WINDOW);
+    }
+}
+
+/** Clears EmailCode's per-network counters for every loopback address. */
+function t155_forget_network(): void
+{
+    foreach (T155_LOOPBACK as $address) {
+        EmailCode::forgetNetwork($address);
+    }
+}
+
+/** Fills (or empties) one action's counters for the scope's keys to their limit. */
+function t155_fill(string $action, array $keys, bool $full = true): void
+{
+    foreach ($keys as $scope) {
+        $key = "profile_{$action}_$scope";
+        if (! $full) {
+            WindowCounter::forget($key);
+            continue;
+        }
+        WindowCounter::write($key, str_starts_with($scope, 'user_') ? Profile::LIMIT_ACCOUNT : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
     }
 }
 
@@ -127,26 +161,26 @@ function t155_limits(string $url, array $cookies, int $id, callable $check): voi
     $target = "t155-limit-$id@example.invalid";
     $password = ['password_current' => 'wrong', 'password_1' => 'Test155Password!', 'password_2' => 'Test155Password!'];
     $limited = 'Too many changes in a short time. Please wait a few minutes and try again.';
-    foreach (['user_' . $id, 'network_' . wp_hash('127.0.0.1')] as $scope) {
+    // The loopback request reaches the site from 127.0.0.1 or ::1, so the network scope fills both addresses' counters.
+    $scopes = ['user_' . $id => ['user_' . $id], 'network' => array_map(static fn (string $address): string => 'network_' . wp_hash($address), T155_LOOPBACK)];
+    foreach ($scopes as $scope => $keys) {
         foreach (['save' => $fields, 'password' => $password + $fields, 'send' => ['account_email' => $target] + $fields] as $action => $post) {
-            $key = "profile_{$action}_$scope";
-            WindowCounter::write($key, str_starts_with($scope, 'user_') ? Profile::LIMIT_ACCOUNT : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
+            t155_fill($action, $keys);
             $result = t155_http($url, $cookies, $post, true);
             clean_user_cache($id);
             $check(str_contains($result['body'], $limited) && 'Over limit' !== get_userdata($id)->first_name
                 && null === EmailChange::pending($id), "exhausted $scope refuses $action before validation or persistence");
-            WindowCounter::forget($key);
+            t155_fill($action, $keys, false);
         }
         t155_seed($id, $target);
         $page = t155_http($url, $cookies);
         $pending = EmailChange::record($id);
         foreach (['cancel', 'confirm', 'resend'] as $do) {
             $action = 'resend' === $do ? 'send' : $do;
-            $key = "profile_{$action}_$scope";
-            WindowCounter::write($key, str_starts_with($scope, 'user_') ? Profile::LIMIT_ACCOUNT : Profile::LIMIT_NETWORK, time() + Profile::WINDOW);
+            t155_fill($action, $keys);
             $result = t155_http($url, $cookies, t155_code($page['body'], $do, '493817'), true);
             $check(str_contains($result['body'], $limited) && $pending === EmailChange::record($id), "exhausted $scope refuses $do");
-            WindowCounter::forget($key);
+            t155_fill($action, $keys, false);
         }
         EmailChange::cancel($id);
     }
@@ -179,7 +213,8 @@ function t155_mail_and_race(Scenario $s, string $url, callable $check): void
     $mails = [];
     EmailChange::request($id, $target);
     $mail = $mails[$target] ?? [];
-    preg_match('/\b[0-9]{6}\b/', wp_strip_all_tags($mail['message'] ?? ''), $match);
+    // The stripped body runs words into the code ("address.083947It"), so digits bound the match, not word edges.
+    preg_match('/(?<![0-9])[0-9]{6}(?![0-9])/', wp_strip_all_tags($mail['message'] ?? ''), $match);
     $code = $match[0] ?? '';
     $check('' !== $code && ! str_contains($mail['subject'], $code) && 0 === (int) wc_get_order($order->get_id())->get_customer_id(),
         'FR-007 code reaches the new mailbox in the body only, guest order still unlinked');
@@ -216,8 +251,8 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
-        EmailCode::forgetNetwork('127.0.0.1');
-        $s->on_finish(static fn () => EmailCode::forgetNetwork('127.0.0.1'));
+        t155_forget_network();
+        $s->on_finish(static fn () => t155_forget_network());
         $plan = ['pages' => []];
         t155_mail_and_race($s, trailingslashit(sign_in_account_url('en')) . 'edit-account/', $check);
         $ownedEmails = [];
@@ -226,7 +261,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             foreach ($ownedEmails as $email) { EmailCode::forgetAddress($email); }
         });
         foreach (['en', 'ar'] as $lang) {
-            EmailCode::forgetNetwork('127.0.0.1');
+            t155_forget_network();
             [$user, $password] = two_factor_user($s, 'customer');
             t155_counters($user->ID);
             $s->on_finish(static fn () => t155_counters($user->ID));
@@ -347,13 +382,13 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && str_contains($answer['body'], 'data-mizzey-code'), "$lang: a password and an email changed in one save are both acknowledged");
             EmailChange::cancel($third->ID);
             // The lookup limit (10 in 15 minutes for a network): past it any new number reads as invalid.
-            WindowCounter::write('email_code_' . substr(wp_hash('lookup|127.0.0.1'), 0, 32), EmailCode::PER_NETWORK, EmailCode::now() + EmailCode::NETWORK_WINDOW);
+            t155_spend('lookup');
             $page = t155_http($url, $cookies);
             $bad = t155_fields($page['body'], $email); $bad['billing_phone'] = '01215515515';
             $answer = t155_http($url, $cookies, $bad, true);
             $check(t155_invalid($answer['body'], 'billing_phone') && str_contains($answer['body'], esc_html(t155_say($lang, 'Please enter a mobile number such as 01012345678.')))
                 && '01015515515' === get_user_meta($user->ID, 'billing_phone', true), "$lang: past the lookup limit an unused number reads as invalid");
-            EmailCode::forgetNetwork('127.0.0.1');
+            t155_forget_network();
             foreach (['first_name', 'billing_phone'] as $missing) {
                 $before = get_user_meta($user->ID, $missing, true);
                 delete_user_meta($user->ID, $missing);
@@ -401,12 +436,12 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $check(str_contains($answer['body'], 'data-mizzey-code-state="default"') && ! str_contains($answer['body'], 'data-mizzey-code-state="expired"')
                 && $new === EmailChange::pending($user->ID) && null === EmailChange::record($user->ID)['code'], "$lang: the same address again within 60 seconds opens the step, not expired");
             $answer = t155_http($url, $cookies, t155_code($answer['body'], 'cancel'), true);
-            WindowCounter::write('email_code_' . substr(wp_hash('network|127.0.0.1'), 0, 32), EmailCode::PER_NETWORK, EmailCode::now() + EmailCode::NETWORK_WINDOW);
+            t155_spend('network');
             $limited = 't155-limited-' . $lang . '-' . wp_rand() . '@example.invalid'; $ownedEmails[] = $limited;
             $answer = t155_http($url, $cookies, t155_fields($answer['body'], $limited), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-state="default"') && ! str_contains($answer['body'], 'data-mizzey-code-state="expired"')
                 && $limited === EmailChange::pending($user->ID) && null === EmailChange::record($user->ID)['code'], "$lang: the eleventh request from one network opens the step, not expired");
-            EmailCode::forgetNetwork('127.0.0.1');
+            t155_forget_network();
             EmailChange::cancel($user->ID);
             t155_seed($user->ID, $limited);
             $stale = t155_http($url, $cookies);
