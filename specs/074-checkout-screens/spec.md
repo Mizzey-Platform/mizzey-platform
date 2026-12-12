@@ -66,8 +66,9 @@ Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace t
   approval (073). Wallets depend on the merchant account. These are launch inputs.
 - **PRE-09**: AC-7 covers the screen's answer to 019's reservation result. Use the mock adapter until the ERP
   specification is approved. The production mechanism and acceptance of the stock path wait for it.
-- **Shipping message**: the guest success frame promises a message to the mobile number. Launch notifications are
-  email only (021). Raised for the owner to settle the sentence in both languages. No phone notification is built.
+- **Shipping message**: settled by the owner on 12 December 2026. The guest success frame drew a message to the
+  mobile number; launch notifications are email only (021), so the sentence says the shopper gets an email when the
+  order ships, in English and Arabic. No phone notification is built.
 
 ## Contractual acceptance criteria [checked]
 
