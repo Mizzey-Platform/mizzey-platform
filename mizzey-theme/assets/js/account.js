@@ -492,6 +492,9 @@ const step = ( code ) => {
 	let sent = false;
 	if ( input && size > 0 ) {
 		code.setAttribute( 'data-mizzey-code-enhanced', '' );
+		// The full row's ring is the keyboard's only (K-5): marked as a key brings the focus, gone on a tap.
+		input.addEventListener( 'focus', () => code.toggleAttribute( 'data-mizzey-key', ! pointer ) );
+		input.addEventListener( 'pointerdown', () => code.removeAttribute( 'data-mizzey-key' ) );
 	}
 
 	// Arabic-Indic and Eastern Arabic-Indic digits read as the same digits, as the server reads them.

@@ -644,7 +644,23 @@ const parts = {
 		// Reduced motion: no scale and no flight.
 		const calm = await pageAt( browser, 1440, 900, { reducedMotion: 'reduce' } );
 		await to( calm, plan[ lang ].category );
+		// A control held down does not give (no press scale, so no spring back either); let go elsewhere, so no click.
+		const held = async ( control ) => {
+			const box = await control.boundingBox();
+			await calm.mouse.move( box.x + box.width / 2, box.y + box.height / 2 );
+			await calm.mouse.down();
+			await calm.waitForTimeout( 200 );
+			const transform = await control.evaluate( ( el ) => getComputedStyle( el ).transform );
+			await calm.mouse.move( 2, 2 );
+			await calm.mouse.up();
+			return transform;
+		};
+		const calmCard = await hover( calm, ids.sale );
+		const pressed = { opener: await held( calmCard.locator( OPEN ) ) };
 		await open( calm, ids.sale );
+		pressed.heart = await held( calm.locator( `${ LOOK } .mizzey-look__heart` ) );
+		pressed.close = await held( calm.locator( `${ LOOK } .mizzey-look__close` ) );
+		check( Object.values( pressed ).every( ( t ) => 'none' === t ), `${ at } reduced motion: the opener, the heart and the close stay still while pressed (${ JSON.stringify( pressed ) })` );
 		const motion = await calm.evaluate( () => [ '.mizzey-look__panel', '.mizzey-look__product' ].map( ( s ) => getComputedStyle( document.querySelector( s ) ).animationDuration ) );
 		await calm.locator( `${ LOOK } .mizzey-buy__add` ).click();
 		await calm.waitForFunction( ( s ) => document.querySelector( `${ s } .mizzey-look__said` ).textContent, LOOK );

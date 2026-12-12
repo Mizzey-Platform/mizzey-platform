@@ -261,12 +261,18 @@ const travel = ( page ) => page.evaluate( ( s ) => {
 	return [ Math.round( m.m41 ), Math.round( m.m42 ) ];
 }, DIALOG );
 
-/** Open and watch the panel come in: moving shortly after the press, at rest at the end; at once under reduced motion. */
+/**
+ * Open and watch the panel come in: moving shortly after the press, at rest at the end; at once under reduced motion.
+ * Under reduced motion the cart holds an item, and a stepper button held down stays still (`pressed`, its transform).
+ */
 async function opening( browser, url, width, reduced ) {
 	const phone = width < 600;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: reduced ? 'reduce' : 'no-preference' } );
 	const page = await context.newPage();
 	await go( page, url );
+	if ( reduced ) {
+		await add( page, plan.en.rest, [ { id: plan.en.simple.id, quantity: 1 } ] );
+	}
 	const cart = await control( page );
 	await cart.click();
 	// The script is imported on the press: the panel's way in is measured from the moment the dialog opens.
@@ -278,8 +284,24 @@ async function opening( browser, url, width, reduced ) {
 	}
 	await page.waitForTimeout( 900 );
 	const late = await travel( page );
+	let pressed = null;
+	if ( reduced ) {
+		const button = page.locator( `${ DIALOG } .mizzey-stepper__button:not(:disabled, .is-limit)` ).first();
+		await button.waitFor( { timeout: TIMEOUT } ).catch( () => {} );
+		const box = await button.boundingBox().catch( () => null );
+		if ( box ) {
+			// Held down, then let go elsewhere in the panel, so the quantity is not changed.
+			await page.mouse.move( box.x + box.width / 2, box.y + box.height / 2 );
+			await page.mouse.down();
+			await page.waitForTimeout( 200 );
+			pressed = await button.evaluate( ( el ) => getComputedStyle( el ).transform );
+			const panel = await page.locator( `${ DIALOG } .mizzey-minicart__panel` ).boundingBox();
+			await page.mouse.move( panel.x + panel.width / 2, panel.y + 8 );
+			await page.mouse.up();
+		}
+	}
 	await context.close();
-	return { early, late };
+	return { early, late, pressed };
 }
 
 /** axe-core, from the copy `npx` has cached or AXE_PATH (test tooling on the developer's machine, as product-card.cjs). */
@@ -675,6 +697,7 @@ async function language( browser, lang ) {
 			measured[ `en-${ width }-opening` ] = { moving, still };
 			const axis = width < 600 ? 1 : 0;
 			check( moving.early[ axis ] > 0 && moving.late.join() === '0,0' && still.early.join() === '0,0', `board [en, ${ width }] opening: the ${ width < 600 ? 'sheet rises from the bottom' : 'drawer slides in from the end edge' } and comes to rest; under reduced motion it is in place at once (${ JSON.stringify( { moving, still } ) })` );
+			check( 'none' === still.pressed, `[en, ${ width }] reduced motion: a stepper button held down does not shrink (transform ${ still.pressed })` );
 		}
 	} finally {
 		await browser.close();

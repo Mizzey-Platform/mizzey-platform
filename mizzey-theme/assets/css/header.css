@@ -264,7 +264,8 @@ button.mizzey-header__account {
 	color: var(--mizzey-color-role-primary);
 }
 
-.mizzey-header__search:focus-within {
+/* The ring is the keyboard's only (K-5): header.js marks the form when a key brought the focus. */
+.mizzey-header__search[data-mizzey-key]:focus-within {
 	box-shadow: 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
 }
 
@@ -483,7 +484,7 @@ button.mizzey-header__account {
 	box-shadow: none;
 }
 
-.mizzey-header--indigo .mizzey-header__search:focus-within {
+.mizzey-header--indigo .mizzey-header__search[data-mizzey-key]:focus-within {
 	box-shadow: 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-focus-inverse);
 }
 

@@ -123,6 +123,17 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await shot('code-wrong');
             if (phone) assert.equal(await pillInView(), true, 'Profile pill in view after an in-place answer');
             assert.equal(await page.locator('.mizzey-code__box').count(), 6);
+            // K-5: the full row's ring is the keyboard's only; a tap on the kept code leaves no ring.
+            assert.equal((await input.inputValue()).length, 6, 'the wrong code stays in the row');
+            const rowRing = () => page.locator('.mizzey-code__boxes').evaluate((row) => getComputedStyle(row).outlineStyle);
+            await input.tap();
+            assert.equal(await rowRing(), 'none', 'a tap on the code row gives it no ring');
+            await page.keyboard.press('Shift+Tab');
+            await page.keyboard.press('Tab');
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'mizzey-code-input', 'Tab brings the code field back');
+            assert.notEqual(await rowRing(), 'none', 'the keyboard rings the code row');
+            await input.tap();
+            assert.equal(await rowRing(), 'none', 'a tap after the keyboard takes the row ring away');
             await page.locator('#mizzey-code-input').fill('493817');
             await page.locator('input[name="account_email"]').waitFor();
             await shot('email-confirmed');

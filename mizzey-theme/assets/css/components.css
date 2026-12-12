@@ -2132,7 +2132,8 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Reduced motion: movement, scale, springs, loops and the life line go; short fades stay (C1-System 11). */
+   Reduced motion: movement, scale, springs, loops and the life line go; short fades stay (C1-System 11), but not
+   the overlays' (below). */
 
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-limit {
@@ -2188,19 +2189,13 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 		translate: calc(-50% * var(--mizzey-dir)) 0;
 	}
 
-	/* The 120 ms fade is kept (C1-System 11), on the way out too: the dialog stays shown while its panel and scrim
-	   fade, instead of disappearing at once. Its duration is held over base.css, which takes every other animation
-	   to none under reduced motion. */
+	/* The overlays keep no fade: a panel shows and goes at once, in its end state (every motion has a still version),
+	   and ui.js closes it with nothing to wait for. */
 	.mizzey-overlay[open] .mizzey-overlay__panel,
-	.mizzey-overlay[open]::backdrop {
-		animation: mizzey-overlay-fade-in var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out) both;
-		animation-duration: var(--mizzey-motion-duration-2) !important;
-	}
-
+	.mizzey-overlay[open]::backdrop,
 	.mizzey-overlay[open].is-closing .mizzey-overlay__panel,
 	.mizzey-overlay[open].is-closing::backdrop {
-		animation: mizzey-overlay-fade-out var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out) both;
-		animation-duration: var(--mizzey-motion-duration-2) !important;
+		animation: none;
 	}
 }
 

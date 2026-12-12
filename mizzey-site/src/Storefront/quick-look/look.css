@@ -549,3 +549,11 @@
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 }
+
+/* Reduced motion: no press and no spring back, the controls stay still (C1-System: every motion has a still one) */
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-look-open:active,
+	.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):active {
+		transform: none;
+	}
+}

@@ -687,6 +687,10 @@
 		transition: none;
 		stroke-dashoffset: 0;
 	}
+
+	.mizzey-minicart .mizzey-stepper__button:active:not(:disabled, .is-limit) {
+		transform: none;
+	}
 }
 
 /* ---- Footer: padded 16 24 24 (16 16 24 on the phone, the bottom never under the home indicator) ------------------ */

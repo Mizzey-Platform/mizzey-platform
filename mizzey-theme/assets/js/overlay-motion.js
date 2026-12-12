@@ -13,7 +13,7 @@
  *   history, what closes takes it away, and a page opened from inside (a link, or a script that asks with
  *   "mizzey-leave") is opened once the entry is gone, so Back from there is this page, closed.
  * - The phone menu's level push: old level 30% to the start and fading, new one from the end, 320 soft; Back
- *   reverses; reduced motion: a 120 cross-fade. The leaving level is inert and aria-hidden at once.
+ *   reverses; reduced motion: the new level at once. The leaving level is inert and aria-hidden at once.
  */
 
 const isRtl = ( el ) => getComputedStyle( el ).direction === 'rtl';
@@ -353,19 +353,18 @@ export function pushLevel( from, to, forward, showLevel ) {
 		from.style.removeProperty( '--mizzey-menu-level-size' );
 	};
 
-	let animations;
+	// Reduced motion: the new level stands at once, nothing moves or fades.
 	if ( reducedMotion() ) {
-		const fade = { duration: tokenMs( '--mizzey-motion-duration-2' ), easing: token( '--mizzey-motion-easing-out' ) || 'ease-out' };
-		animations = [ from.animate( [ { opacity: 1 }, { opacity: 0 } ], fade ), to.animate( [ { opacity: 0 }, { opacity: 1 } ], fade ) ];
-	} else {
-		const timing = { duration: tokenMs( '--mizzey-motion-duration-6' ), easing: token( '--mizzey-motion-easing-spring-soft' ) || 'ease-out' };
-		const aside = { transform: `translateX(${ -30 * dir }%)`, opacity: 0 };
-		const home = { transform: 'translateX(0)', opacity: 1 };
-		const out = { transform: `translateX(${ 100 * dir }%)`, opacity: 1 };
-		animations = forward
-			? [ from.animate( [ home, aside ], timing ), to.animate( [ out, home ], timing ) ]
-			: [ from.animate( [ home, out ], timing ), to.animate( [ aside, home ], timing ) ];
+		done();
+		return;
 	}
+	const timing = { duration: tokenMs( '--mizzey-motion-duration-6' ), easing: token( '--mizzey-motion-easing-spring-soft' ) || 'ease-out' };
+	const aside = { transform: `translateX(${ -30 * dir }%)`, opacity: 0 };
+	const home = { transform: 'translateX(0)', opacity: 1 };
+	const out = { transform: `translateX(${ 100 * dir }%)`, opacity: 1 };
+	const animations = forward
+		? [ from.animate( [ home, aside ], timing ), to.animate( [ out, home ], timing ) ]
+		: [ from.animate( [ home, out ], timing ), to.animate( [ aside, home ], timing ) ];
 	const mine = { animations, done };
 	pushing = mine;
 	Promise.all( animations.map( ( a ) => a.finished ) )
