@@ -6314,3 +6314,41 @@ msgstr "أضف رقم الهاتف"
 #: mizzey-theme/inc/account-profile.php
 msgid "Enter your passwords again to change your password."
 msgstr "أدخل كلمات المرور مرة أخرى لتغيير كلمة مرورك."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Card"
+msgstr "بطاقة"
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "You’ll enter your card details on the secure PayTabs page."
+msgstr "ستُدخل بيانات بطاقتك على صفحة الدفع الآمنة لدى باي تابس."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "We could not open the payment page. Please try again."
+msgstr "تعذّر فتح صفحة الدفع. يُرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Too many payment attempts. Please wait a few minutes and try again."
+msgstr "محاولات دفع كثيرة. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
+
+#. translators: %s: the payment reference PayTabs gave.
+#: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
+#, php-format
+msgid "PayTabs reported an approved payment (reference %s) for this order's payment page that the store did not record. Check the payment in PayTabs."
+msgstr "أبلغت PayTabs عن دفعة مقبولة (المرجع %s) لصفحة الدفع الخاصة بهذا الطلب، لكن المتجر لم يسجّلها. راجِع الدفعة في PayTabs."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Enable card payments through PayTabs"
+msgstr "تفعيل الدفع بالبطاقة عبر باي تابس"
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsGateway.php
+msgid "Refund not confirmed. Check the order notes before trying again."
+msgstr "لم يتأكد رد المبلغ. راجع ملاحظات الطلب قبل إعادة المحاولة."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsCheckout.php
+msgid "Card payments are hidden. Ask the site administrator to check the PayTabs keys in wp-config.php."
+msgstr "خيار الدفع بالبطاقة مخفي. اطلب من مسؤول الموقع مراجعة مفاتيح باي تابس في ملف wp-config.php."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsCheckout.php
+msgid "Dismiss this notice"
+msgstr "إخفاء هذا التنبيه"

@@ -202,7 +202,7 @@ function payment_method(\WC_Order $order): string
         return __('Cash on delivery', 'mizzey-site');
     }
     // The drawn card states; keep another configured gateway's own recorded title when it is not a card.
-    if (str_contains($order->get_payment_method(), 'card')) {
+    if ($order->get_payment_method() === \MizzeySite\Payments\PayTabs\PayTabsProvider::ID) {
         // Paid only when the order records a payment: a card order cancelled before paying never reads "Paid by card".
         return null !== $order->get_date_paid() ? __('Paid by card', 'mizzey-site') : __('Debit or credit card · not paid yet', 'mizzey-site');
     }
