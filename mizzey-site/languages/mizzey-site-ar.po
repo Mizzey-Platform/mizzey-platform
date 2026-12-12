@@ -6269,6 +6269,28 @@ msgstr "أدخل الطابق."
 msgid "Enter the apartment or office number."
 msgstr "أدخل رقم الشقة أو المكتب."
 
+#. translators: %s: the refund reference PayTabs gave.
+#: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
+#, php-format
+msgid "PayTabs refund reference: %s"
+msgstr "مرجع استرداد PayTabs: %s"
+
+#. translators: 1: refund amount, 2: refund reference, 3: second payment reference.
+#: mizzey-site/src/Payments/PaymentGate.php
+#, php-format
+msgid "The provider reported a refund of %1$s (reference %2$s) for the second payment %3$s. Check the remaining balance with the provider before refunding."
+msgstr "أبلغ مزوّد خدمة الدفع عن ردّ مبلغ %1$s (مرجع الاسترداد %2$s) من الدفعة الثانية رقم %3$s. تحقّق من الرصيد المتبقي لدى المزوّد قبل ردّ أي مبلغ آخر."
+
+#. translators: 1: second payment amount, 2: second payment reference.
+#: mizzey-site/src/Payments/PaymentGate.php
+#, php-format
+msgid "A second payment of %1$s arrived (reference %2$s). The automatic refund's outcome is unknown: check the payment provider before refunding."
+msgstr "وصلت دفعة ثانية بقيمة %1$s (المرجع %2$s). لم يتأكد بعد ما إذا كان المبلغ قد رُدّ تلقائيًا. تحقّق من حالة الاسترداد لدى مزوّد خدمة الدفع قبل ردّ المبلغ."
+
+#: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
+msgid "The refund's outcome is unknown: check PayTabs before trying again."
+msgstr "نتيجة الاسترداد غير معروفة: راجع PayTabs قبل المحاولة مرة أخرى."
+
 #: mizzey-site/src/Accounts/Profile.php
 msgid "Use a name here, not an email address."
 msgstr "استخدم اسمًا هنا، لا بريدًا إلكترونيًا."

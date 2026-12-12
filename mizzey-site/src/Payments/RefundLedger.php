@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Payments;
 
+use MizzeySite\Orders\RefundReference;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -21,6 +23,114 @@ defined('ABSPATH') || exit;
 final class RefundLedger
 {
     public const MADE_HERE = '_mizzey_refund_made_here';
+    private const RESERVED = '_mizzey_refund_reserved';
+    private const REPORTED = '_mizzey_refund_reported';
+
+    /** Reserve before dispatch, then retain the refund's own reference if the answer is inconclusive. */
+    public static function reserve(\WC_Order $order, PaymentEvent $sale, int $cents, ?string $reference = null): void
+    {
+        $pending = $order->get_meta(self::RESERVED, true) ?: [];
+        $pending[$sale->key()] = [
+            'provider'  => $sale->provider,
+            'cart'      => $sale->signed['provider_order'],
+            'currency'  => $sale->currency,
+            'amount'    => $cents,
+            'reference' => $reference,
+        ];
+        $order->update_meta_data(self::RESERVED, $pending);
+        $order->save_meta_data();
+    }
+
+    public static function reserved(\WC_Order $order, string $saleKey): bool
+    {
+        return isset($order->get_meta(self::RESERVED, true)[$saleKey]);
+    }
+
+    public static function release(\WC_Order $order, string $saleKey): void
+    {
+        $pending = $order->get_meta(self::RESERVED, true) ?: [];
+        unset($pending[$saleKey]);
+        $order->update_meta_data(self::RESERVED, $pending);
+        $order->save_meta_data();
+    }
+
+    /** A matching amount alone cannot distinguish a separate dashboard refund from the outstanding request. */
+    public static function matchingSale(\WC_Order $order, PaymentEvent $refund): ?string
+    {
+        $pending = $order->get_meta(self::RESERVED, true);
+        if (! is_array($pending) || $refund->outcome !== PaymentEvent::SUCCESS || self::madeHere($order, $refund->reference)) {
+            return null;
+        }
+        $match = null;
+        foreach ($pending as $key => $request) {
+            if (($request['reference'] ?? null) === $refund->reference
+                && $request['provider'] === $refund->provider && $request['cart'] === ($refund->signed['provider_order'] ?? '')
+                && $request['currency'] === $refund->currency && $request['amount'] === $refund->amountCents) {
+                if ($match !== null || $key === self::saleKey($refund->provider, $refund->reference)) {
+                    return null;
+                }
+                $match = $key;
+            }
+        }
+
+        return $match;
+    }
+
+    public static function saleKey(string $provider, string $reference): string
+    {
+        return $provider . ':' . PaymentEvent::PAYMENT . ':' . $reference;
+    }
+
+    /** A notice and a direct answer for the same refund must agree on which order first claimed it. */
+    public static function newReference(\WC_Order $order, string $provider, string $reference): bool
+    {
+        $key = $provider . ':' . PaymentEvent::REFUND . ':' . $reference;
+        if (self::madeHere($order, $reference) || ! PaymentGate::lock('r' . md5($key)) || PaymentRecord::ownerOf($key) !== 0) {
+            return false;
+        }
+        $orders = wc_get_orders([
+            'type'       => 'shop_order',
+            'status'     => 'any',
+            'limit'      => 1,
+            'return'     => 'ids',
+            'meta_query' => [['key' => self::MADE_HERE, 'value' => $reference]],
+        ]);
+
+        return $orders === [];
+    }
+
+    /** Refunds learned from the provider, separate from those approved in the original request. */
+    public static function reported(\WC_Order $order, string $saleKey): int
+    {
+        $totals = $order->get_meta(self::REPORTED, true);
+        if (isset($totals[$saleKey])) {
+            return (int) $totals[$saleKey];
+        }
+
+        // Seed the first total from earlier dashboard notices. WooCommerce can already have saved the refund
+        // now being requested, so counting all of the order's refunds would subtract that one twice.
+        $cents = 0;
+        foreach ($order->get_refunds() as $refund) {
+            $stamp = RefundReference::of($refund);
+            if ($stamp['source'] === RefundReference::BY_DASHBOARD && self::saleKey($order->get_payment_method(), $stamp['payment']) === $saleKey) {
+                $cents += (int) round(wc_add_number_precision((float) $refund->get_amount()));
+            }
+        }
+
+        return $cents;
+    }
+
+    public static function report(\WC_Order $order, string $saleKey, PaymentEvent $refund): void
+    {
+        $totals = $order->get_meta(self::REPORTED, true) ?: [];
+        $totals[$saleKey] = self::reported($order, $saleKey) + $refund->amountCents;
+        $order->update_meta_data(self::REPORTED, $totals);
+        if (self::reserved($order, $saleKey) && self::matchingSale($order, $refund) === $saleKey) {
+            self::release($order, $saleKey);
+            PaymentRecord::clearFlag($order, 'refund-' . $saleKey);
+        }
+        self::record($order, $refund->reference);
+    }
 
     public static function register(): void
     {
@@ -62,7 +172,7 @@ final class RefundLedger
             $order->save_meta_data();
         }
         if ($reference !== null) {
-            \MizzeySite\Orders\RefundReference::fromGateway($order, $reference);
+            RefundReference::fromGateway($order, $reference);
         }
 
         return $data;

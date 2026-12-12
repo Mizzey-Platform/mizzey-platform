@@ -32,21 +32,23 @@ interface PaymentProvider
     /**
      * Read one request to the callback address and decide whether it is the provider's word.
      *
-     * @param string               $method GET for the customer's return, POST for the provider's notice.
-     * @param array<string,mixed>  $query  The query string, as PHP parsed it.
-     * @param string               $body   The raw request body.
+     * @param string               $method  GET for the customer's return, POST for the provider's notice.
+     * @param array<string,mixed>  $query   The query string, as PHP parsed it.
+     * @param string               $body    The raw request body.
+     * @param array<string,string> $headers The request headers, names in lower case (a provider that signs in a header
+     *                                      reads it here).
      */
-    public function read(string $method, array $query, string $body): CallbackResult;
+    public function read(string $method, array $query, string $body, array $headers = []): CallbackResult;
 
     /** The provider's reference for a refund, when an order note the provider's gateway wrote names one. */
     public function refundReferenceInNote(string $note): ?string;
 
     /**
      * Refund one of the provider's transactions in full or in part, outside WooCommerce's refund records: used for a
-     * payment the order never counted (a second payment of a paid order). Returns the provider's reference for the
-     * refund, or null when the provider did not make it.
+     * payment the order never counted (a second payment of a paid order). An unknown outcome blocks another refund
+     * until the provider confirms what happened.
      */
-    public function refundTransaction(string $reference, int $amountCents): ?string;
+    public function refundTransaction(string $reference, int $amountCents): RefundResult;
 
     /**
      * Why a verified event cannot belong to this order (a signed fact that contradicts it), or null. The order
