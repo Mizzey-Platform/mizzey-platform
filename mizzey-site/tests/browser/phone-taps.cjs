@@ -320,6 +320,41 @@ async function motion( browser, lang ) {
 	await context.close();
 }
 
+/**
+ * The header's search field (K-5): a tap gives it no ring, the keyboard does, and a tap after the keyboard takes it
+ * away. At a desktop width with touch, where the field stays in the bar (on a phone a tap opens the search panel,
+ * which draws its own open field).
+ */
+async function rings( browser ) {
+	const context = await browser.newContext( { viewport: { width: 1440, height: 900 }, hasTouch: true, locale: 'en-GB' } );
+	const page = await context.newPage();
+	page.setDefaultTimeout( TIMEOUT );
+	await page.goto( plan.en, { waitUntil: 'load' } );
+	await ready( page );
+	const FIELD = '.mizzey-header__search-input';
+	const state = () => page.evaluate( () => ( {
+		focused: !! document.activeElement?.matches( '.mizzey-header__search-input' ),
+		shadow: getComputedStyle( document.querySelector( '.mizzey-header__search' ) ).boxShadow,
+		key: document.querySelector( '.mizzey-header__search' ).hasAttribute( 'data-mizzey-key' ),
+	} ) );
+	// The ring is the 2px one; the field's resting edge is 1px.
+	const ringed = ( s ) => /0px 0px 0px 2px/.test( s.shadow );
+	await page.locator( FIELD ).tap();
+	await sleep( 400 );
+	const tapped = await state();
+	check( tapped.focused && ! ringed( tapped ), `K-5 a tap into the header's search field gives it no ring (${ JSON.stringify( tapped ) })` );
+	await page.keyboard.press( 'Shift+Tab' );
+	await page.keyboard.press( 'Tab' );
+	await sleep( 300 );
+	const keyed = await state();
+	check( keyed.focused && ringed( keyed ), `K-5 the keyboard's focus on the search field shows its ring (${ JSON.stringify( keyed ) })` );
+	await page.locator( FIELD ).tap();
+	await sleep( 300 );
+	const again = await state();
+	check( again.focused && ! ringed( again ), `K-5 a tap on the field after the keyboard takes the ring away (${ JSON.stringify( again ) })` );
+	await context.close();
+}
+
 async function sliders( browser ) {
 	const { context, page } = await phone( browser );
 	await page.goto( plan.en, { waitUntil: 'load' } );
@@ -841,7 +876,7 @@ async function progress( browser ) {
 	const { pw, launch } = found;
 	const browser = await pw[ engine ].launch( launch );
 	try {
-		const steps = { early: () => earlyTaps( browser ), touches: () => touches( browser ), motionEn: () => motion( browser, 'en' ), motionAr: () => motion( browser, 'ar' ), sliders: () => sliders( browser ), resumes: () => resumes( browser ), navigation: () => navigation( browser ), consent: () => consent( browser ), failOpen: () => failOpen( browser ), progress: () => progress( browser ) };
+		const steps = { early: () => earlyTaps( browser ), touches: () => touches( browser ), motionEn: () => motion( browser, 'en' ), motionAr: () => motion( browser, 'ar' ), rings: () => rings( browser ), sliders: () => sliders( browser ), resumes: () => resumes( browser ), navigation: () => navigation( browser ), consent: () => consent( browser ), failOpen: () => failOpen( browser ), progress: () => progress( browser ) };
 		// T118_ONLY=sliders (or a comma-separated list) runs some of the steps, when one is being worked on.
 		const only = ( process.env.T118_ONLY || '' ).split( ',' ).filter( Boolean );
 		for ( const [ name, step ] of Object.entries( steps ) ) {

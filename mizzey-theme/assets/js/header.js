@@ -256,9 +256,12 @@ let motion = null;
 const loadMotion = () => import( 'mizzey-theme/overlay-motion' ).then( ( m ) => ( motion = m ) ).catch( () => {} );
 
 // Focus moved by the levels shows a ring after a key, never after a tap (blurred first, so none carries over).
+// So is the search field's ring (header.css): its form is marked as a key brings the focus, unmarked on a tap.
 let byKey = false;
+const keyRing = ( e ) => e.target.form?.toggleAttribute( 'data-mizzey-key', byKey );
 document.addEventListener( 'keydown', () => ( byKey = true ), true );
-document.addEventListener( 'pointerdown', () => ( byKey = false ), true );
+document.addEventListener( 'pointerdown', ( e ) => keyRing( e, ( byKey = false ) ), true );
+document.addEventListener( 'focusin', keyRing );
 function moveFocus( el ) {
 	document.activeElement.blur();
 	el.focus( { preventScroll: true, focusVisible: byKey } );

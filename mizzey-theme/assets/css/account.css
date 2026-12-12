@@ -1173,8 +1173,9 @@
 	color: transparent;
 }
 
-/* A full row kept (six digits, so no box is next): the keyboard's focus rings the row */
-.mizzey-code[data-mizzey-code-enhanced] .mizzey-code__boxes:has(.mizzey-code__input:focus-visible):not(:has(.is-active)) {
+/* A full row kept (six digits, so no box is next): the keyboard's focus rings the row, a tap's does not (K-5; a text
+   field matches :focus-visible after a tap too, so account.js marks the keyboard's focus) */
+.mizzey-code[data-mizzey-code-enhanced][data-mizzey-key] .mizzey-code__boxes:has(.mizzey-code__input:focus):not(:has(.is-active)) {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 	border-radius: var(--mizzey-radius-sm);
