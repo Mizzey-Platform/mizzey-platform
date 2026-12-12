@@ -122,38 +122,38 @@ final class PaymentGate
     }
 
     /**
-     * Decide one callback request. Returns when the gateway may act; otherwise ends the request.
+     * Return the admitted payment's outcome, or the gate's answer for a stopped server query.
      *
      * @param array<string,mixed>  $query
      * @param array<string,string> $headers The request headers, names in lower case.
      */
-    public static function handle(PaymentProvider $provider, string $method, array $query, string $body, array $headers = []): void
+    public static function handle(PaymentProvider $provider, string $method, array $query, string $body, array $headers = []): string
     {
         self::$foreign = false;
         $result  = $provider->read($method, $query, $body, $headers);
         $channel = $result->channel;
         if (! $result->isVerified()) {
-            self::stop($channel, 403, 'refused', $result->orderId, $result->reason);
-            return;
+            return self::stop($channel, 403, 'refused', $result->orderId, $result->reason);
         }
         $event = $result->event;
+        if ($channel === 'query' && isset($query['order_id'])
+            && ($event->orderId !== $query['order_id'] || $event->kind !== PaymentEvent::PAYMENT)) {
+            return self::stop($channel, 403, 'refused', (int) $query['order_id'], 'query_other_payment');
+        }
         $order = wc_get_order($event->orderId);
         if (! $order instanceof \WC_Order || $order instanceof \WC_Order_Refund) {
-            self::stop($channel, 403, 'refused', 0, 'unknown_order_' . $event->kind);
-            return;
-        }
-        if (! $provider->ownsOrder($order)) {
-            self::otherMethod($provider, $order, $event, $channel);
-            return;
+            return self::stop($channel, 403, 'refused', 0, 'unknown_order_' . $event->kind);
         }
         if (! self::lock('o' . $order->get_id()) || ! self::lock('r' . md5($event->key()))) {
-            self::stop($channel, 503, 'busy', $order->get_id(), 'order_busy', $order);
-            return;
+            return self::stop($channel, 503, 'busy', $order->get_id(), 'order_busy', $order);
         }
         $order = self::freshOrder($order->get_id());
         if (! $order instanceof \WC_Order) {
-            self::stop($channel, 403, 'refused', 0, 'order_vanished');
-            return;
+            return self::stop($channel, 403, 'refused', 0, 'order_vanished');
+        }
+
+        if (! $provider->ownsOrder($order)) {
+            return self::otherMethod($provider, $order, $event, $channel);
         }
 
         // A signed fact that contradicts the order (another integration, a failure of another amount): never applied,
@@ -164,26 +164,22 @@ final class PaymentGate
         $paidBy        = (string) $order->get_meta(self::PROVIDER_ORDER, true);
         self::$foreign = $paidBy !== '' && $paidBy !== (string) ($event->signed['provider_order'] ?? '');
         if ($binding !== null) {
-            self::stop($channel, 403, 'refused', $order->get_id(), $binding, $order);
-            return;
+            return self::stop($channel, 403, 'refused', $order->get_id(), $binding, $order);
         }
 
         $owner = PaymentRecord::ownerOf($event->key());
         if ($owner !== 0 && $owner !== $order->get_id()) {
-            self::stop($channel, 403, 'refused', $order->get_id(), 'held_by_order_' . $owner);
-            return;
+            return self::stop($channel, 403, 'refused', $order->get_id(), 'held_by_order_' . $owner);
         }
         $awaiting = $order->has_status(self::AWAITING);
         $reserved = $event->kind === PaymentEvent::REFUND ? RefundLedger::matchingSale($order, $event) : null;
         if (in_array($event->kind, [PaymentEvent::REFUND, PaymentEvent::REFUNDED], true)
             && $channel !== 'notice' && ! ($channel === 'query' && $reserved !== null)) {
             // A server query may settle an outstanding refund. A browser return never can.
-            self::stop($channel, 200, 'ignored', $order->get_id(), '', $order);
-            return;
+            return self::stop($channel, 200, 'ignored', $order->get_id(), '', $order);
         }
         if (! PaymentRecord::add($order, $event) && ! ($awaiting && PaymentRecord::repeatsApproval($order, $event))) {
-            self::stop($channel, 200, 'already handled', $order->get_id(), '', $order);
-            return;
+            return self::stop($channel, 200, 'already handled', $order->get_id(), '', $order);
         }
 
         $amount = self::money($event->amountCents, $event->currency);
@@ -193,34 +189,28 @@ final class PaymentGate
                 // on the order; one made in the provider's dashboard is recorded from this notice, whose amount and
                 // provider order the provider signs.
                 if (RefundLedger::madeHere($order, $event->reference)) {
-                    self::stop($channel, 200, 'refund already recorded', $order->get_id(), '', $order);
-                    return;
+                    return self::stop($channel, 200, 'refund already recorded', $order->get_id(), '', $order);
                 }
                 $payingSale = RefundLedger::saleKey($event->provider, (string) $order->get_transaction_id('edit'));
                 if ($reserved !== null && $reserved !== $payingSale) {
                     // A second payment never contributed to the order's paid balance.
                     RefundLedger::report($order, $reserved, $event);
-                    self::stop($channel, 200, 'refund recorded', $order->get_id(), '', $order);
-                    return;
+                    return self::stop($channel, 200, 'refund recorded', $order->get_id(), '', $order);
                 }
-                self::dashboardRefund($order, $event, $channel, $payingSale);
-                return;
+                return self::dashboardRefund($order, $event, $channel, $payingSale);
             case PaymentEvent::REFUNDED:
-                self::compareRefunds($order, $event, $channel);
-                return;
+                return self::compareRefunds($order, $event, $channel);
             case PaymentEvent::PAYMENT:
                 break;
             default: // a void, or a payment reported voided
                 if (! $order->has_status('refunded')) {
                     PaymentRecord::flag($order, sprintf(__('%1$s reported a void (reference %2$s). Check the order and its refunds.', 'mizzey-site'), $event->provider, $event->reference));
                 }
-                self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
-                return;
+                return self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
         }
 
         if ($event->outcome === PaymentEvent::PENDING) {
-            self::stop($channel, 200, 'pending recorded', $order->get_id(), '', $order);
-            return;
+            return self::stop($channel, 200, 'pending recorded', $order->get_id(), '', $order);
         }
         if (! $awaiting) {
             if ($event->outcome === PaymentEvent::SUCCESS) {
@@ -231,23 +221,24 @@ final class PaymentGate
                     PaymentRecord::flag($order, sprintf(__('A payment of %1$s (reference %2$s) arrived while the order is %3$s. It was not applied: refund it, or restore the order.', 'mizzey-site'), $amount, $event->reference, wc_get_order_status_name($order->get_status())));
                 }
             }
-            self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
-            return;
+            return self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
         }
         if ($event->outcome === PaymentEvent::SUCCESS) {
             $expected = (int) round((float) $order->get_total('edit') * 100);
             if ($event->amountCents !== $expected || $event->currency !== strtoupper((string) $order->get_currency())) {
                 PaymentRecord::flag($order, sprintf(__('%1$s approved %2$s (reference %3$s) but the order total is %4$s. The order was not marked paid: check the payment and refund or correct it.', 'mizzey-site'), $event->provider, $amount, $event->reference, self::money($expected, (string) $order->get_currency())), 'mismatch' . '-' . $event->key());
-                self::stop($channel, 200, 'amount mismatch recorded', $order->get_id(), 'amount_mismatch', $order);
-                return;
+                return self::stop($channel, 200, 'amount mismatch recorded', $order->get_id(), 'amount_mismatch', $order);
             }
+            if (($event->signed['provider_order'] ?? '') !== '') {
+                // Keep the paying attempt for later refunds, even if another page was issued more recently.
+                $order->update_meta_data(self::PROVIDER_ORDER, (string) $event->signed['provider_order']);
+                $order->save_meta_data();
+            }
+            /** The gateway completes the verified sale on the same fresh order, still inside the lock. */
+            do_action('mizzey_payment_approved', $order, $event);
         }
-        if ($event->outcome === PaymentEvent::SUCCESS && ($event->signed['provider_order'] ?? '') !== '') {
-            // The provider order that pays this one: any later transaction must belong to it (bindingProblem above).
-            $order->update_meta_data(self::PROVIDER_ORDER, (string) $event->signed['provider_order']);
-            $order->save_meta_data();
-        }
-        // A first success or failure for an order awaiting payment: the gateway applies it, inside the lock.
+
+        return $event->outcome;
     }
 
     /**
@@ -256,16 +247,10 @@ final class PaymentGate
      * recorded on the order once and flagged for staff to refund it or take it as the payment; the gateway is never
      * asked to act on an order that is not its own. Failures and other events are only recorded.
      */
-    private static function otherMethod(PaymentProvider $provider, \WC_Order $order, PaymentEvent $event, string $channel): void
+    private static function otherMethod(PaymentProvider $provider, \WC_Order $order, PaymentEvent $event, string $channel): string
     {
-        if (! self::lock('o' . $order->get_id()) || ! self::lock('r' . md5($event->key()))) {
-            self::stop($channel, 503, 'busy', $order->get_id(), 'order_busy');
-            return;
-        }
-        $order = wc_get_order($order->get_id());
-        if (! $order instanceof \WC_Order || $provider->bindingProblem($order, $event) !== null || PaymentRecord::ownerOf($event->key()) !== 0) {
-            self::stop($channel, 403, 'refused', $order instanceof \WC_Order ? $order->get_id() : 0, 'other_method_' . $event->kind);
-            return;
+        if ($provider->bindingProblem($order, $event) !== null || PaymentRecord::ownerOf($event->key()) !== 0) {
+            return self::stop($channel, 403, 'refused', $order->get_id(), 'other_method_' . $event->kind);
         }
         PaymentRecord::add($order, $event);
         if ($event->kind === PaymentEvent::PAYMENT && $event->outcome === PaymentEvent::SUCCESS) {
@@ -280,7 +265,7 @@ final class PaymentGate
             wc_get_logger()->error(sprintf('payment for an order paying another way (order %d)', $order->get_id()), ['source' => self::LOG_SOURCE]);
         }
         self::$foreign = true;
-        self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
+        return self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
     }
 
     /**
@@ -319,7 +304,7 @@ final class PaymentGate
      * order that paid this one and fits what is left to refund. A refund of another sale reduces that sale's balance
      * only. Staff are told about both second-sale refunds and notices that cannot be matched.
      */
-    private static function dashboardRefund(\WC_Order $order, PaymentEvent $event, string $channel, string $saleKey): void
+    private static function dashboardRefund(\WC_Order $order, PaymentEvent $event, string $channel, string $saleKey): string
     {
         $paidBy    = (string) $order->get_meta(self::PROVIDER_ORDER, true);
         if ($paidBy !== (string) ($event->signed['provider_order'] ?? '') && $event->amountCents > 0) {
@@ -333,8 +318,7 @@ final class PaymentGate
                     $event->reference,
                     $sale
                 ), 'refund-' . $event->key());
-                self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
-                return;
+                return self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
             }
         }
         $remaining = (int) round(((float) $order->get_total() - (float) $order->get_total_refunded()) * 100);
@@ -346,8 +330,7 @@ final class PaymentGate
                 self::money($event->amountCents, $event->currency),
                 $event->reference
             ), 'refund' . '-' . $event->key());
-            self::stop($channel, 200, 'recorded', $order->get_id(), 'refund_not_matched', $order);
-            return;
+            return self::stop($channel, 200, 'recorded', $order->get_id(), 'refund_not_matched', $order);
         }
         // Money moved at the provider even if WooCommerce cannot create its matching record.
         RefundLedger::report($order, $saleKey, $event);
@@ -363,10 +346,9 @@ final class PaymentGate
         ]);
         if (is_wp_error($refund)) {
             PaymentRecord::flag($order, sprintf(__('%1$s reported a refund of %2$s (reference %3$s) that could not be recorded. Check the order\'s refunds.', 'mizzey-site'), $event->provider, self::money($event->amountCents, $event->currency), $event->reference));
-            self::stop($channel, 200, 'recorded', $order->get_id(), 'refund_not_recorded', $order);
-            return;
+            return self::stop($channel, 200, 'recorded', $order->get_id(), 'refund_not_recorded', $order);
         }
-        self::stop($channel, 200, 'refund recorded', $order->get_id(), '', $order);
+        return self::stop($channel, 200, 'refund recorded', $order->get_id(), '', $order);
     }
 
     /**
@@ -374,19 +356,18 @@ final class PaymentGate
      * flagged for staff; more is a refund
      * whose own notice has not arrived yet. Only for the payment that paid the order.
      */
-    private static function compareRefunds(\WC_Order $order, PaymentEvent $event, string $channel): void
+    private static function compareRefunds(\WC_Order $order, PaymentEvent $event, string $channel): string
     {
         $paidBy = (string) $order->get_meta(self::PROVIDER_ORDER, true);
         if (self::$foreign || $paidBy === '' || $paidBy !== (string) ($event->signed['provider_order'] ?? '')) {
-            self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
-            return;
+            return self::stop($channel, 200, 'recorded', $order->get_id(), '', $order);
         }
         $atProvider = $event->amountCents;
         $onOrder    = (int) round((float) $order->get_total_refunded() * 100);
         if ($atProvider < $onOrder) {
             PaymentRecord::flag($order, sprintf(__('%1$s reports %2$s refunded but the order records %3$s. Check the order\'s refunds.', 'mizzey-site'), $event->provider, self::money($atProvider, $event->currency), self::money($onOrder, $event->currency)), 'below' . '-' . $event->key());
         }
-        self::stop($channel, 200, $atProvider === $onOrder ? 'refunds match' : ($atProvider > $onOrder ? 'refund awaited' : 'refunds differ'), $order->get_id(), '', $order);
+        return self::stop($channel, 200, $atProvider === $onOrder ? 'refunds match' : ($atProvider > $onOrder ? 'refund awaited' : 'refunds differ'), $order->get_id(), '', $order);
     }
 
     /** Discard the snapshot taken before waiting for the payment lock, including the HPOS order cache. */
@@ -462,10 +443,10 @@ final class PaymentGate
     }
 
     /**
-     * End the request. A notice gets a status and a word; a returning customer is sent on: to the order when it is
+     * A server query returns its answer in process. A notice gets a status and a word; a returning customer is sent on: to the order when it is
      * known and paid or being checked, otherwise back to the checkout with a message in their language.
      */
-    private static function stop(string $channel, int $status, string $word, int $orderId, string $reason, ?\WC_Order $order = null): void
+    private static function stop(string $channel, int $status, string $word, int $orderId, string $reason, ?\WC_Order $order = null): string
     {
         if ($reason !== '') {
             // A refusal that means every payment will be refused (no secret stored, or a signature that does not verify,
@@ -487,9 +468,12 @@ final class PaymentGate
                 $location = wc_get_checkout_url();
             }
         }
+        if ($channel === 'query') {
+            return $word;
+        }
         if (is_callable(self::$finish)) {
             (self::$finish)($status, $word, $location);
-            return;
+            return $word;
         }
         if ($location !== '') {
             wp_safe_redirect($location);
