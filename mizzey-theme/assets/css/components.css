@@ -2247,3 +2247,6 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-card-toasts, .mizzey-buy
 	margin-inline: var(--mizzey-space-2);
 	font-weight: var(--mizzey-font-weight-regular);
 }
+
+/* The Overview's "Add your name and phone" notice (specs/069 slice 7): its title over its line. */
+[data-mizzey-profile-missing] .mizzey-notice__text:has(> strong) { display: grid; gap: var(--mizzey-space-1); }

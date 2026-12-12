@@ -399,7 +399,7 @@ const card = ( root ) => {
 	};
 	root.querySelectorAll( '[data-mizzey-auth-form]' ).forEach( ( form ) => {
 		form.noValidate = true;
-		const inputs = [ ...form.querySelectorAll( 'input[required]' ) ];
+		const inputs = 'profile' === form.dataset.mizzeyAuthForm ? [] : [ ...form.querySelectorAll( 'input[required]' ) ];
 		inputs.forEach( ( input ) => {
 			input.addEventListener( 'change', () => {
 				if ( 'true' === input.getAttribute( 'aria-invalid' ) ) {
@@ -728,7 +728,7 @@ const fly = ( moment ) => {
 // server, so the page is asked for again (GET) instead and nothing is posted twice.
 const LIMIT = 15000;
 const region = () => {
-	const part = document.querySelector( '[data-mizzey-auth], [data-mizzey-code], [data-mizzey-confirmed]' );
+	const part = document.querySelector( '[data-mizzey-auth], [data-mizzey-code], [data-mizzey-confirmed], [data-mizzey-profile]' );
 	return part ? part.closest( '.woocommerce' ) : null;
 };
 // The last way the shopper used the page: a tap or a click moves the focus with no ring (K-5), keys show it.
@@ -811,7 +811,14 @@ const swap = ( answer, history ) => {
 		return [ notice, words ];
 	} );
 	shownAgain.clear();
+	// The section pills keep where they were scrolled (the current one in view), not the new rail's start.
+	const rail = old.querySelector( '.mizzey-account-nav__links' );
+	const railAt = rail ? rail.scrollLeft : 0;
 	old.replaceWith( next );
+	const nextRail = rail && next.querySelector( '.mizzey-account-nav__links' );
+	if ( nextRail ) {
+		nextRail.scrollLeft = railAt;
+	}
 	if ( answer.address && place( answer.address ) !== here ) {
 		if ( 'push' === history ) {
 			window.history.pushState( { mizzey: 'in-place' }, '', answer.address );
@@ -822,12 +829,17 @@ const swap = ( answer, history ) => {
 	}
 	enhance( next );
 	window.setTimeout( () => notices.forEach( ( [ notice, words ] ) => notice.append( ...words ) ), 100 );
+	const profileLive = next.querySelector( '[data-mizzey-profile] [data-mizzey-auth-attention]' );
+	if ( profileLive ) {
+		const said = answer.notice || [ ...next.querySelectorAll( '.mizzey-notice__text, .mizzey-field__message-text' ) ].map( ( node ) => node.textContent ).join( ' ' ) || ( next.querySelector( '.mizzey-code-step__title' ) || {} ).textContent || '';
+		window.setTimeout( () => { profileLive.textContent = said; }, 120 );
+	}
 	// Fields the server refused: one polite announcement of how many, as after a refused submit in the browser. One
 	// announcement per answer: an answer with a notice is heard through the notice alone.
 	const refused = next.querySelectorAll( '[aria-invalid="true"]' ).length;
 	const attention = next.querySelector( '[data-mizzey-auth-attention]' );
 	const auth = next.matches( '[data-mizzey-auth]' ) ? next : next.querySelector( '[data-mizzey-auth]' );
-	if ( refused && attention && ! notices.length ) {
+	if ( refused && attention && ! notices.length && ! profileLive ) {
 		let messages = {};
 		try {
 			messages = JSON.parse( ( auth && auth.dataset.messages ) || '{}' );
@@ -871,8 +883,10 @@ window.addEventListener( 'popstate', () => {
 	again( window.location.href );
 } );
 
-// Sends one form in place. The checks above run first: a form they stop is not sent.
-const inPlace = ( form ) => {
+// Sends one form in place. The checks above run first: a form they stop is not sent. `options.recover`: a failed
+// answer is never sent again, the page is asked for in place (GET) instead; `options.keep` reads what the form sent
+// and `options.restore` gives it back to the answer's form.
+const inPlace = ( form, options = {} ) => {
 	let busy = false;
 	form.addEventListener( 'submit', ( event ) => {
 		if ( event.defaultPrevented ) {
@@ -889,7 +903,19 @@ const inPlace = ( form ) => {
 			fields.append( submitter.name, submitter.value );
 		}
 		const address = form.getAttribute( 'action' ) ? form.action : window.location.href;
-		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => swap( answer, 'push' ), ( failed ) => {
+		const kept = options.keep ? options.keep( form ) : null;
+		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
+			swap( answer, 'push' );
+			if ( options.restore ) {
+				options.restore( kept );
+			}
+		}, ( failed ) => {
+			if ( options.recover ) {
+				// The change may have been saved: the page as it now stands, asked for in place, shows whether it was.
+				busy = false;
+				ask( place( address ), { method: 'GET' } ).then( ( answer ) => swap( answer, 'replace' ), () => window.location.replace( place( address ) ) );
+				return;
+			}
 			// No answer in time: the request may have reached the server, so it is never sent twice. The page is asked
 			// for again (GET), without the part after '#' so the browser loads it.
 			if ( failed && 'AbortError' === failed.name ) {
@@ -917,7 +943,26 @@ const link = ( form ) => inPlace( form );
 const codeStep = ( form ) => inPlace( form );
 const reset = ( form ) => inPlace( form );
 const confirmLink = ( form ) => inPlace( form );
-const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink };
+// Profile: the server never sends a password back. After a refused answer the two new passwords the customer typed
+// are put back from memory, unless the server marked them; the current password is typed again.
+const profile = ( form ) => inPlace( form, {
+	recover: true,
+	keep: ( sent ) => [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
+	restore: ( kept ) => {
+		const next = document.querySelector( '[data-mizzey-auth-form="profile"]' );
+		if ( ! next || next.querySelector( '[data-mizzey-profile-success]' ) ) {
+			return;
+		}
+		kept.forEach( ( [ name, value ] ) => {
+			const input = next.elements.namedItem( name );
+			if ( input && '' !== value && 'true' !== input.getAttribute( 'aria-invalid' ) ) {
+				input.value = value;
+				input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			}
+		} );
+	},
+} );
+const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink, profile };
 
 // Sets up every part found in the part of the page given.
 const enhance = ( scope ) => {

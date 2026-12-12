@@ -12,6 +12,119 @@ msgstr ""
 "Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
 "X-Domain: mizzey-site\n"
 
+#: mizzey-theme/inc/account-profile.php
+msgid "Your details"
+msgstr "بياناتك"
+
+msgid "Your details are saved."
+msgstr "حُفظت بياناتك."
+
+msgid "First name"
+msgstr "الاسم الأول"
+
+msgid "Last name"
+msgstr "اسم العائلة"
+
+msgid "Display name"
+msgstr "الاسم المعروض"
+
+msgid "Shown with your reviews."
+msgstr "يظهر مع تقييماتك."
+
+msgid "You sign in with it, and we send your order emails to it."
+msgstr "تسجّل الدخول به، ونرسل إليه رسائل طلباتك."
+
+msgid "Change password"
+msgstr "تغيير كلمة المرور"
+
+msgid "Leave these blank to keep your current password."
+msgstr "اترك هذه الحقول فارغة للإبقاء على كلمة مرورك الحالية."
+
+msgid "Current password"
+msgstr "كلمة المرور الحالية"
+
+msgid "Confirm new password"
+msgstr "تأكيد كلمة المرور الجديدة"
+
+msgid "Save changes"
+msgstr "حفظ التغييرات"
+
+msgid "Enter your first name."
+msgstr "أدخل اسمك الأول."
+
+msgid "Enter your last name."
+msgstr "أدخل اسم العائلة."
+
+msgid "Enter your display name."
+msgstr "أدخل الاسم المعروض."
+
+msgid "Enter an email address in the format name@example.com."
+msgstr "أدخل بريدًا إلكترونيًا بالصيغة name@example.com."
+
+msgid "Enter your current password to change it."
+msgstr "أدخل كلمة مرورك الحالية لتغييرها."
+
+msgid "Your current password isn’t correct."
+msgstr "كلمة مرورك الحالية غير صحيحة."
+
+msgid "This doesn’t match the new password."
+msgstr "لا تطابق كلمة المرور الجديدة."
+
+msgid "Your password is changed."
+msgstr "تغيّرت كلمة مرورك."
+
+msgid "Use your new password the next time you sign in."
+msgstr "استخدم كلمة المرور الجديدة عند تسجيل الدخول في المرة القادمة."
+
+msgctxt "email change"
+msgid "Check your email"
+msgstr "تحقّق من بريدك"
+
+msgctxt "email change"
+msgid "Send a new code in %s"
+msgstr "إرسال رمز جديد خلال %s"
+
+msgctxt "email change"
+msgid "Use a different email"
+msgstr "استخدام بريد آخر"
+
+#. translators: %s: the confirmed email address, masked.
+#, php-format
+msgid "Email changed. You now sign in with %s."
+msgstr "تغيّر بريدك. تسجّل الدخول الآن باستخدام %s."
+
+msgid "This email address could not be used. Enter another email address."
+msgstr "تعذّر استخدام هذا البريد. أدخل بريدًا إلكترونيًا آخر."
+
+msgid "Check the marked fields."
+msgstr "راجع الحقول المحددة."
+
+#. translators: %s: the current email, masked.
+#, php-format
+msgid "Your email stays %s until you confirm the new one."
+msgstr "يبقى بريدك %s حتى تأكيد البريد الجديد."
+
+msgid "Add your name and phone number"
+msgstr "أضف اسمك ورقم هاتفك"
+
+msgid "Add your name"
+msgstr "أضف اسمك"
+
+msgid "Add your phone number"
+msgstr "أضف رقم هاتفك"
+
+msgid "So we can greet you and you can sign in with your phone."
+msgstr "لنعرف كيف نرحّب بك، ولتسجّل الدخول برقم هاتفك."
+
+msgid "So we can greet you."
+msgstr "لنعرف كيف نرحّب بك."
+
+msgid "So you can sign in with your phone."
+msgstr "لتسجّل الدخول برقم هاتفك."
+
+msgid "Add them"
+msgstr "أضف البيانات"
+
 #: mizzey-site/src/Security/RecoveryLimiter.php:89
 msgid "Too many password reset requests. Please wait a few minutes and try again."
 msgstr "طلبات كثيرة لإعادة تعيين كلمة المرور. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
@@ -955,8 +1068,7 @@ msgstr "منتجات أصلية مضمونة"
 msgid "Authenticity guarantee"
 msgstr "ضمان الأصالة"
 
-#: src/Blocks/trust-signals/edit.js:30
-#: src/Emails/Layout.php
+#: src/Blocks/trust-signals/edit.js:30 src/Emails/Layout.php
 msgid "Fast delivery"
 msgstr "توصيل سريع"
 
@@ -6054,10 +6166,6 @@ msgid "Edit address"
 msgstr "تعديل العنوان"
 
 #: mizzey-theme/inc/account-addresses.php
-msgid "First name"
-msgstr "الاسم الأول"
-
-#: mizzey-theme/inc/account-addresses.php
 msgid "For the courier, on the day of delivery."
 msgstr "للمندوب، في يوم التوصيل."
 
@@ -6068,10 +6176,6 @@ msgstr "الإبقاء على العنوان"
 #: mizzey-theme/inc/account-addresses.php
 msgid "Landmark"
 msgstr "علامة مميزة"
-
-#: mizzey-theme/inc/account-addresses.php
-msgid "Last name"
-msgstr "اسم العائلة"
 
 #: mizzey-theme/inc/account-addresses.php
 msgid "Orders you’ve already placed keep the address they were sent to."
@@ -6138,14 +6242,6 @@ msgid "It’s ready to use at checkout."
 msgstr "أصبح جاهزاً للاستخدام عند الدفع."
 
 #: mizzey-site/src/Account/AddressBook.php
-msgid "Enter your first name."
-msgstr "أدخل اسمك الأول."
-
-#: mizzey-site/src/Account/AddressBook.php
-msgid "Enter your last name."
-msgstr "أدخل اسم عائلتك."
-
-#: mizzey-site/src/Account/AddressBook.php
 msgid "Choose a city."
 msgstr "اختر مدينة."
 
@@ -6182,3 +6278,27 @@ msgstr "مرجع استرداد PayTabs: %s"
 #: mizzey-site/src/Payments/PayTabs/PayTabsProvider.php
 msgid "The refund's outcome is unknown: check PayTabs before trying again."
 msgstr "نتيجة الاسترداد غير معروفة: راجع PayTabs قبل المحاولة مرة أخرى."
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Use a name here, not an email address."
+msgstr "استخدم اسمًا هنا، لا بريدًا إلكترونيًا."
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Confirm your new password."
+msgstr "أكّد كلمة المرور الجديدة."
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Your changes could not be saved. Please try again."
+msgstr "تعذّر حفظ تغييراتك. يرجى المحاولة مرة أخرى."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add name"
+msgstr "أضف الاسم"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add phone number"
+msgstr "أضف رقم الهاتف"
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Enter your passwords again to change your password."
+msgstr "أدخل كلمات المرور مرة أخرى لتغيير كلمة مرورك."
