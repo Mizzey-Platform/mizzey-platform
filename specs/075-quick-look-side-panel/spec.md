@@ -15,17 +15,27 @@ and a bottom sheet on the phone. After an add, the same panel becomes the mini c
 ## Register trace [checked]
 
 Quick Look is the owner's recorded gift (D-26, 1 November 2026). No register row names the preview. This redraw
-has no obligation id or PBI of its own and changes no row's scope or acceptance.
+has no obligation id or PBI of its own and changes no row's scope or acceptance. The rows below are the
+contracted actions the preview reuses; the preview window itself is the gift.
 
-## Context rows (no obligation here)
-
-| ID | Scope | Why it matters here |
-|---|---|---|
-| PLP-04, PLP-05 | P1 | Quick add to cart and wishlist on the product card |
-| PDP-01, PDP-03 to PDP-11 | P1 | The product page supplies the pictures, buying choices, price, availability and actions used by the preview (D-26) |
-| WISH-01 | P1 | The heart uses the card's wishlist action |
-| CART-01, CART-12 | P1 | The lines and mini cart shown after an add |
-| ERP-03 | P1 | The existing stock check behind the buying action |
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| PLP-04 | P1 | S1 | Quick add to cart |
+| PLP-05 | P1 | S1 | Quick add to wishlist |
+| PDP-01 | P1 | S1 | Image gallery with zoom |
+| PDP-03 | P1 | S1 | Product name and brand |
+| PDP-04 | P1 | S1 | Price, sale price, saving displayed |
+| PDP-05 | P1 | S1 | Variant selection (size, colour, etc.) |
+| PDP-06 | P1 | S1 | Stock status per variant, read from your ERP (ERP-02) |
+| PDP-07 | P1 | S1 | Quantity selector |
+| PDP-08 | P1 | S1 | Add to Cart |
+| PDP-09 | P1 | S1 | Buy Now |
+| PDP-10 | P1 | S1 | Add to Wishlist |
+| PDP-11 | P1 | S1 | Short description / key features |
+| WISH-01 | P1 | S1 | Add / remove from wishlist |
+| CART-01 | P1 | S1 | Line items with image, name, variant, price, quantity |
+| CART-12 | P1 | S1 | Mini-cart in header |
+| ERP-03 | P1-E | S1 | Adding to the cart and viewing the cart take account of your ERP stock |
 
 ## Open contract items
 
@@ -35,20 +45,20 @@ has no obligation id or PBI of its own and changes no row's scope or acceptance.
 
 ## Contractual acceptance criteria [checked]
 
-These are checks on the gift only. The traces name the design or owner rule each check verifies.
+These are checks on the gift only. Each trace names the contracted action the check exercises; the board frame or owner rule is named in the criterion.
 
 | # | Criterion | Traces | Status |
 |---|---|---|---|
-| AC-1 | From a listing, search result or rail, the shopper can open Quick Look by keyboard, mouse or touch. The drawer opens at the end edge and the phone sheet at the bottom. A delayed answer leaves a full shell with skeletons and a working close button. | D-26, loading | provisional |
-| AC-2 | A simple product shows its whole picture, counter, name, details link, current price, any sale saving, quantity, trust lines, Add to cart and heart. Saving it updates the card too. | Simple product | provisional |
-| AC-3 | With two attributes of arbitrary names, changing a choice updates its label, pressed chip, picture, price and availability. A struck sold-out choice cannot be selected. The cart receives the chosen variation and quantity. | Product with options | provisional |
-| AC-4 | Scarcity is words only. An unavailable product has a muted price, an explanation, no stepper, a disabled Out of stock button and a working heart. No response or message exposes a stock number. | Out of stock, owner rule | provisional |
-| AC-5 | A 200-character name ends in an ellipsis after two lines. The footer stays reachable and View full details opens the whole name with the shopper's choices. | A 200-character title | provisional |
-| AC-6 | One confirmed add turns the open panel into Your cart. The affected line comes first with Added, the subtotal and counts agree with the cart, and one Back closes the panel. A refused add leaves the product open. | Added, 072 | provisional |
-| AC-7 | All states work in both languages. In Arabic the drawer opens from the left, the sheet mirrors, and prices, counts and quantities keep their digit order. | Options and added, AR | provisional |
-| AC-8 | Focus stays inside and returns to the opener on dismissal. Keyboard focus is visible. Touch leaves no ring or highlight. Reduced motion gives the completed state without travel, scale or spring. | D-21, C1-System 11 | provisional |
-| AC-9 | With script, opening, choosing, saving, adding, retrying and following the panel's links cause no document reload. Without script the card links to the product page. | Owner rule, 071 | provisional |
-| AC-10 | The read-only preview returns public products only. Private products and unknown ids give the same missing answer. Exceeding the configured limit at one visitor address leaves a second address able to read. | Owner's launch security rule | provisional |
+| AC-1 | From a listing, search result or rail, the shopper can open Quick Look by keyboard, mouse or touch. The drawer opens at the end edge and the phone sheet at the bottom. A delayed answer leaves a full shell with skeletons and a working close button. Board or rule: D-26, loading. | PLP-04 | provisional |
+| AC-2 | A simple product shows its whole picture, counter, name, details link, current price, any sale saving, quantity, trust lines, Add to cart and heart. Saving it updates the card too. Board or rule: Simple product. | PDP-01 | provisional |
+| AC-3 | With two attributes of arbitrary names, changing a choice updates its label, pressed chip, picture, price and availability. A struck sold-out choice cannot be selected. The cart receives the chosen variation and quantity. Board or rule: Product with options. | PDP-05 | provisional |
+| AC-4 | Scarcity is words only. An unavailable product has a muted price, an explanation, no stepper, a disabled Out of stock button and a working heart. No response or message exposes a stock number. Board or rule: Out of stock, owner rule. | ERP-03 | provisional |
+| AC-5 | A 200-character name ends in an ellipsis after two lines. The footer stays reachable and View full details opens the whole name with the shopper's choices. Board or rule: A 200-character title. | PDP-01 | provisional |
+| AC-6 | One confirmed add turns the open panel into Your cart. The affected line comes first with Added, the subtotal and counts agree with the cart, and one Back closes the panel. A refused add leaves the product open. Board or rule: Added, 072. | CART-12 | provisional |
+| AC-7 | All states work in both languages. In Arabic the drawer opens from the left, the sheet mirrors, and prices, counts and quantities keep their digit order. Board or rule: Options and added, AR. | PDP-01 | provisional |
+| AC-8 | Focus stays inside and returns to the opener on dismissal. Keyboard focus is visible. Touch leaves no ring or highlight. Reduced motion gives the completed state without travel, scale or spring. Board or rule: D-21, C1-System 11. | PLP-04 | provisional |
+| AC-9 | With script, opening, choosing, saving, adding, retrying and following the panel's links cause no document reload. Without script the card links to the product page. Board or rule: Owner rule, 071. | PLP-04 | provisional |
+| AC-10 | The read-only preview returns public products only. Private products and unknown ids give the same missing answer. Exceeding the configured limit at one visitor address leaves a second address able to read. Board or rule: Owner's launch security rule. | PLP-04 | provisional |
 
 Provisional checks await implementation and verification. Passing them records technical evidence for the gift.
 
