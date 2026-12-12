@@ -3,6 +3,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Cart\CartLimits;
+use MizzeySite\Cart\PopularNow;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Security\WindowCounter;
 
@@ -22,10 +23,13 @@ run(
 		$first = $s->simple_product( "$tag Serum", '300', null );
 		$next  = $s->simple_product( "$tag Candle", '200', null );
 		$extra = $s->simple_product( "$tag Oil", '150', null );
+		$popular = $s->simple_product( "$tag Balm", '100', null );
 		$first->set_upsell_ids( array( $extra->get_id() ) );
 		$first->save();
+		// SF1: the empty cart shows Popular now, as a fresh load does.
+		sign_in_options( $s, array( PopularNow::OPTION => array( $popular->get_id() ) ) );
 		$plan = array();
-		foreach ( array( 'first' => array( $first, 'سيروم' ), 'next' => array( $next, 'شمعة' ), 'extra' => array( $extra, 'زيت' ) ) as $key => [ $product, $name ] ) {
+		foreach ( array( 'first' => array( $first, 'سيروم' ), 'next' => array( $next, 'شمعة' ), 'extra' => array( $extra, 'زيت' ), 'popular' => array( $popular, 'بلسم' ) ) as $key => [ $product, $name ] ) {
 			$id = $product->get_id();
 			$sitepress->make_duplicate( $id, 'ar' );
 			$ar = (int) apply_filters( 'wpml_object_id', $id, 'product', false, 'ar' );
@@ -38,6 +42,8 @@ run(
 			do_action( 'wpml_switch_language', $lang );
 			$plan[ $lang ]['cart'] = wc_get_cart_url();
 			$plan[ $lang ]['rest'] = rest_url( 'wc/store/v1/cart' );
+			// B1: a page view between a removal and its Undo.
+			$plan[ $lang ]['product'] = get_permalink( $plan[ $lang ]['next'] );
 		}
 		$file = wp_tempnam( 't160-plan' );
 		// Only this run's guest sessions and the local browser's address counters.

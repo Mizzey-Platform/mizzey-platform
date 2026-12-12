@@ -6,8 +6,10 @@
  *   stylesheet's), or over the foot of an open sheet, which it then stands in, so it can be pressed. From 1024 wide at
  *   the bottom end, hidden under an open overlay. What stands under it coming or going moves it in 200 ms. While a
  *   phone's keyboard is open it is not shown, and waits.
- * - It comes from below and leaves downward; one at a time. Its life (5 s) counts only while nothing holds it: a
- *   pointer, the focus, a finger, the keyboard, an overlay over it.
+ * - It comes from below and leaves downward; one at a time, except the cart page's, which stack so each removal keeps
+ *   its own Undo. Its life (5 s) counts only while nothing holds it: a pointer, the focus, a finger, the keyboard, an
+ *   overlay over it, and, when shown after a keyboard action, until it has had the focus once or been dismissed.
+ * - A region with `data-home` (a selector) goes back there, not to where it first stood, when its page redraws.
  * - On a touch screen it can be flicked away, down or sideways (past 35% of its size or 0.5 px per ms); it springs back
  *   otherwise, and gives only a little the other way. Reduced motion: it does not follow, and fades.
  */
@@ -57,7 +59,7 @@ function lifeOf( notice ) {
 			} else {
 				holds.delete( why );
 			}
-			notice.classList.toggle( 'is-held', holds.has( 'touch' ) || holds.has( 'keyboard' ) );
+			notice.classList.toggle( 'is-held', holds.has( 'touch' ) || holds.has( 'keyboard' ) || holds.has( 'unseen' ) );
 			if ( ! was && holds.size ) {
 				clearTimeout( timer );
 				left -= performance.now() - since;
@@ -199,7 +201,7 @@ function front() {
 /** In the sheet in front, over its foot, or back on the page; moved without a jump, its line going on. */
 function stand( region ) {
 	const notice = region.querySelector( '.mizzey-notice:not(.is-leaving, .is-fading)' );
-	const home = homes.get( region );
+	const home = ( region.dataset.home && document.querySelector( region.dataset.home ) ) || homes.get( region );
 	const dialog = front();
 	const where = dialog || home;
 	const before = notice && notice.getClientRects().length ? notice.getBoundingClientRect().top : null;
@@ -280,7 +282,7 @@ function watchPage() {
 }
 
 /** Show one of the page's toasts: `name` is its region's ("card", "buy"), `undo` what its action does, if it does. */
-export function show( name, kind, text = '', undo = null ) {
+export function show( name, kind, text = '', undo = null, keep = false ) {
 	const region = document.querySelector( `.mizzey-${ name }-toasts` );
 	const template = document.getElementById( `mizzey-${ name }-toast-${ kind }` );
 	if ( ! region || ! template ) {
@@ -320,10 +322,16 @@ export function show( name, kind, text = '', undo = null ) {
 	stand( region );
 	notice.addEventListener( 'mouseenter', () => life.hold( 'hover', true ) );
 	notice.addEventListener( 'mouseleave', () => life.hold( 'hover', false ) );
-	notice.addEventListener( 'focusin', () => life.hold( 'focus', true ) );
+	notice.addEventListener( 'focusin', () => {
+		life.hold( 'focus', true );
+		life.hold( 'unseen', false );
+	} );
 	notice.addEventListener( 'focusout', ( e ) => ! notice.contains( e.relatedTarget ) && life.hold( 'focus', false ) );
 	swipeable( notice, life );
 	watchPage();
 	life.run();
+	if ( keep ) {
+		life.hold( 'unseen', true );
+	}
 	wait( region );
 }

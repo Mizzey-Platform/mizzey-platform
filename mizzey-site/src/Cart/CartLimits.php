@@ -20,6 +20,12 @@ final class CartLimits
         add_filter('rest_pre_dispatch', [self::class, 'rest'], 10, 3);
         // WC_Form_Handler::update_cart_action runs at 20 and can redirect and exit.
         add_action('wp_loaded', [self::class, 'form'], 14);
+        // WooCommerce's own AJAX cart writes, both its wc-ajax endpoint and admin-ajax.php, ahead of its handlers.
+        foreach (['add_to_cart', 'remove_from_cart', 'apply_coupon', 'remove_coupon'] as $event) {
+            foreach (['wc_ajax_', 'wp_ajax_woocommerce_', 'wp_ajax_nopriv_woocommerce_'] as $hook) {
+                add_action($hook . $event, [self::class, 'ajax'], 0);
+            }
+        }
     }
 
     public static function key(string $kind, string $identity): string
@@ -31,10 +37,12 @@ final class CartLimits
     private static function wait(string $session): int
     {
         global $wpdb;
-        $limits = [
-            self::key('session', $session) => self::SESSION,
-            self::key('address', RecoveryLimiter::address()) => self::ADDRESS,
-        ];
+        // Tests may raise these for their own run; shoppers always meet the defaults.
+        $max = (array) apply_filters('mizzey_cart_limits', ['session' => self::SESSION, 'address' => self::ADDRESS]);
+        $limits = [self::key('address', RecoveryLimiter::address()) => max(1, (int) ($max['address'] ?? self::ADDRESS))];
+        if ('' !== $session) {
+            $limits = [self::key('session', $session) => max(1, (int) ($max['session'] ?? self::SESSION))] + $limits;
+        }
         $lock = substr('mizzey_cart_' . $wpdb->prefix, 0, 64);
         if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock))) {
             return MINUTE_IN_SECONDS;
@@ -68,7 +76,7 @@ final class CartLimits
     public static function rest($response, $server, \WP_REST_Request $request)
     {
         if ($response !== null || ! function_exists('WC') || in_array($request->get_method(), ['GET', 'HEAD', 'OPTIONS'], true)
-            || ! preg_match('~^/(?:wc/store/(?:v1/)?cart(?:/.*)?|mizzey/v1/(?:cart/(?:remove-all|undo)|wishlist/from-cart))/?$~i', $request->get_route())) {
+            || ! preg_match('~^/(?:wc/store/(?:v1/)?cart(?:/.*)?|mizzey/v1/(?:cart/(?:remove-all|undo)|wishlist/from-cart|wishlist/items/\d+/cart))/?$~i', $request->get_route())) {
             return $response;
         }
         // A Store API Cart-Token selects its own session handler. Do not initialise a cookie cart ahead of it.
@@ -85,6 +93,22 @@ final class CartLimits
             return new \WP_REST_Response(['code' => 'mizzey_cart_limit', 'message' => self::message()], 429, ['Retry-After' => (string) $wait]);
         }
         return $response;
+    }
+
+    /** The same windows for WooCommerce's AJAX cart writes: 429 with Retry-After before its handler runs. */
+    public static function ajax(): void
+    {
+        if (! function_exists('WC')) {
+            return;
+        }
+        if (! WC()->session) {
+            wc_load_cart();
+        }
+        $wait = self::wait((string) WC()->session?->get_customer_id());
+        if ($wait) {
+            header(sprintf('%s: %d', 'Retry-After', $wait));
+            wp_send_json(['code' => 'mizzey_cart_limit', 'message' => self::message()], 429);
+        }
     }
 
     public static function form(): void

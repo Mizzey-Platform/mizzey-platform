@@ -40,12 +40,14 @@ async function fallbacks( browser ) {
 		const press = async ( selector ) => Promise.all( [
 			page.waitForEvent( 'load' ), page.locator( selector ).first().click(),
 		] );
-		await press( '[name=add-to-cart]' );
+		await press( '[data-cart-rail="suggestions"] [name=add-to-cart]' );
 		assert.equal( await page.locator( line ).count(), 3 );
 		await press( '.mizzey-cart__more' );
 		assert.equal( await page.locator( '.mizzey-cart__qty' ).first().textContent(), '2' );
 		await press( 'a.mizzey-cart__link' );
 		assert.equal( await page.locator( line ).count(), 2 );
+		// SF8: WooCommerce's notice in the notice component, its Undo kept as the notice's action.
+		assert.equal( await page.locator( '.mizzey-cart__notices .mizzey-notice--success .mizzey-notice__action' ).count(), 1 );
 		await press( 'a.mizzey-cart__link' );
 		assert.equal( await page.locator( line ).count(), 1 );
 		await press( '.mizzey-cart__clear' );
@@ -175,12 +177,14 @@ async function exercise( browser, lang, width ) {
 			const gap = await page.evaluate( () => document.querySelector( '.mizzey-cart-bar' ).getBoundingClientRect().top - document.querySelector( '.mizzey-cart-toasts' ).getBoundingClientRect().bottom );
 			assert.ok( Math.abs( gap - 12 ) <= 1, 'E1 gap ' + gap );
 		}
+		// B1: another page view between the removal and its Undo (WooCommerce forgets its own copy on that view).
+		assert.ok( ( await context.request.get( plan[ lang ].product ) ).ok() );
 		await tap( page.locator( actions ).first() );
 		await count( 2 );
-		assert.deepEqual( await lines.locator( '.mizzey-cart__name' ).allTextContents(), original );
+		assert.deepEqual( await lines.locator( '.mizzey-cart__name' ).allTextContents(), original, 'B1 Undo after a page view' );
 		assert.equal( await first.locator( '.mizzey-cart__qty' ).textContent(), '2' );
 		await ring();
-		const card = page.locator( '.mizzey-cart .mizzey-card' ).first();
+		const card = page.locator( '.mizzey-cart [data-cart-rail="suggestions"] .mizzey-card' ).first();
 		const plus = card.locator( '.mizzey-card__add' );
 		await refuse( 'add-item' );
 		await tap( plus );
@@ -203,9 +207,17 @@ async function exercise( browser, lang, width ) {
 		await ring();
 		await tap( page.locator( '.mizzey-cart__clear' ) );
 		await until( '.mizzey-cart--empty' );
+		const tabbar = () => page.locator( '.mizzey-tabbar' ).isVisible();
+		assert.ok( await page.locator( '[data-cart-rail="popular"]' ).isVisible(), 'SF1 the empty cart shows Popular now' );
+		assert.ok( await page.locator( '[data-cart-rail="suggestions"]' ).isHidden(), 'SF1 no suggestions for an empty cart' );
+		if ( phone ) assert.ok( await tabbar(), 'SF1 an empty cart has the tab bar, as a fresh load does' );
+		assert.ok( ( await context.request.get( plan[ lang ].product ) ).ok() );
 		await tap( page.locator( actions + '[href="#undo"]' ).last() );
 		await count( 2 );
-		assert.deepEqual( await lines.locator( '.mizzey-cart__name' ).allTextContents(), original );
+		assert.deepEqual( await lines.locator( '.mizzey-cart__name' ).allTextContents(), original, 'B1 Undo of Remove all after a page view' );
+		if ( phone ) assert.ok( ! await tabbar(), 'SF1 a cart with lines has the compact header' );
+		assert.ok( await page.locator( '[data-cart-rail="popular"]' ).isHidden() );
+		assert.ok( await page.locator( '[data-cart-rail="suggestions"]' ).isHidden(), 'SF1 no stale suggestions after the cart was empty' );
 		if ( ! phone ) {
 			await first.locator( '.mizzey-cart__less' ).focus();
 			await page.keyboard.press( 'Tab' );
@@ -223,8 +235,68 @@ async function exercise( browser, lang, width ) {
 			await count( 2 );
 			assert.deepEqual( await lines.locator( '.mizzey-cart__name' ).allTextContents(), original );
 		}
+		await page.route( '**/cart/update-item*', ( route ) => route.fulfill( { status: 429, headers: { 'Retry-After': '30' },
+			json: { code: 'mizzey_cart_limit', message: 'Wait 30 seconds 4u', data: { status: 429 } } } ), { times: 1 } );
+		await tap( first.locator( '.mizzey-cart__more' ) );
+		await until( line + ' .mizzey-cart__error:has-text("Wait 30 seconds 4u")' );
+		assert.equal( await first.locator( '.mizzey-cart__qty' ).textContent(), '2', 'SF2 the limiter sentence is shown' );
+		if ( ! phone ) {
+			// SF4: a removal from the keyboard keeps its toast until it has had focus; the toast comes next after the lines.
+			await page.mouse.move( 1, 1 );
+			await first.locator( 'a.mizzey-cart__link' ).focus();
+			await page.keyboard.press( 'Enter' );
+			await count( 1 );
+			const toast = page.locator( '.mizzey-cart-toasts .mizzey-notice' ).last();
+			await toast.waitFor();
+			assert.ok( await toast.evaluate( ( el ) => el.classList.contains( 'is-held' ) ), 'SF4 kept until seen' );
+			await page.evaluate( () => {
+				const all = document.querySelectorAll( '.mizzey-cart__form a[href], .mizzey-cart__form button:not([disabled])' );
+				all[ all.length - 1 ].focus();
+			} );
+			await page.keyboard.press( 'Tab' );
+			assert.ok( await page.evaluate( () => !! document.activeElement.closest( '.mizzey-cart-toasts' ) ), 'SF4 the toast is the next stop' );
+			await page.keyboard.press( 'Escape' ).catch( () => {} );
+		}
+		// SF3: a line removed elsewhere (another tab): the failed change reads the cart and shows no error for it.
+		const gone = await lines.last().getAttribute( 'data-key' ) || await lines.last().locator( 'xpath=ancestor::*[@data-key][1]' ).getAttribute( 'data-key' );
+		const nonce = ( await context.request.get( plan[ lang ].rest ) ).headers().nonce;
+		assert.ok( ( await context.request.post( plan[ lang ].rest + '/remove-item', { headers: { Nonce: nonce }, data: { key: gone } } ) ).ok() );
+		const before = await lines.count();
+		await tap( page.locator( '[data-key="' + gone + '"] .mizzey-cart__more' ) );
+		await count( before - 1 );
+		assert.equal( await page.locator( '.mizzey-cart__error' ).count(), 0, 'SF3 no error for a line that is gone' );
+		if ( before > 1 ) {
+			await tap( page.locator( '.mizzey-cart__clear' ) );
+			await until( '.mizzey-cart--empty' );
+		}
+		// SF1: "+" on a Popular now card fills the cart in place; the rail stays and focus does not fall to the page.
+		const rail = page.locator( '[data-cart-rail="popular"]' );
+		// From the keyboard on a wide screen (a tap in WebKit never focuses a button, so there is no focus to keep).
+		const add = rail.locator( '.mizzey-card__add' ).first();
+		if ( phone ) {
+			await tap( add );
+		} else {
+			await add.focus();
+			await page.keyboard.press( 'Enter' );
+		}
+		await count( 1 );
+		await until( '[data-cart-rail="popular"] .mizzey-card.is-added' );
+		assert.ok( await rail.isVisible(), 'SF1 the rail in use stays' );
+		assert.ok( await page.locator( '[data-cart-rail="suggestions"]' ).isHidden(), 'SF1 no stale suggestions when filled again' );
+		if ( ! phone ) assert.ok( await page.evaluate( () => document.activeElement !== document.body ), 'SF1 focus stays' );
+		if ( phone ) assert.ok( ! await page.locator( '.mizzey-tabbar' ).isVisible(), 'SF1 compact again' );
 		assert.equal( loads, 0, 'SC-001' );
 		assert.deepEqual( errors, [] );
+		// SF2: a stale nonce or session reloads the page once, and never twice in a row.
+		const stale = () => page.route( '**/cart/update-item*', ( route ) => route.fulfill( { status: 403, json: { code: 'woocommerce_rest_invalid_nonce', message: 'x' } } ), { times: 1 } );
+		await stale();
+		await Promise.all( [ page.waitForEvent( 'load' ), tap( first.locator( '.mizzey-cart__more' ) ) ] );
+		assert.equal( loads, 1, 'SF2 one reload' );
+		await count( 1 );
+		await stale();
+		await tap( first.locator( '.mizzey-cart__more' ) );
+		await until( line + ' .mizzey-cart__error' );
+		assert.equal( loads, 1, 'SF2 no second reload' );
 	} catch ( error ) {
 		console.log( errors, await page.locator( '.mizzey-cart-page' ).innerText( { timeout: 1000 } ).catch( () => page.url() ) );
 		throw error;

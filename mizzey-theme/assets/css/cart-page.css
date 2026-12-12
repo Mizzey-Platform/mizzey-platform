@@ -50,7 +50,10 @@
 	font: var(--mizzey-type-label);
 }
 
+/* WooCommerce's notices, drawn as the site's notice (the no-script changes, a stock recheck). */
 .mizzey-cart__notices {
+	display: grid;
+	gap: var(--mizzey-space-2);
 	margin-block-start: var(--mizzey-space-4);
 }
 

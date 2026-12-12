@@ -6435,26 +6435,35 @@ msgstr "حفظ القائمة"
 msgid "You are not allowed to change this list."
 msgstr "لا تملك صلاحية تغيير هذه القائمة."
 
+#: mizzey-theme/inc/cart-page.php
 msgid "Move to wishlist"
 msgstr "نقل إلى المفضلة"
 
+#: mizzey-theme/inc/cart-page.php
 msgid "Remove all"
 msgstr "إزالة الكل"
 
+#: mizzey-theme/inc/cart-page.php
 msgid "All items removed."
 msgstr "تمت إزالة جميع المنتجات."
 
+#: mizzey-theme/inc/cart-page.php
+#, php-format
 msgid "%s removed."
 msgstr "تمت إزالة %s."
 
+#: mizzey-theme/inc/cart-page.php
 msgid "Moved to your wishlist"
 msgstr "تم النقل إلى المفضلة"
 
+#: mizzey-theme/inc/cart-page.php
 msgid "View wishlist"
 msgstr "عرض المفضلة"
 
+#: mizzey-theme/inc/cart-page.php
 msgid "Cart updated."
 msgstr "تم تحديث سلتك."
 
+#: mizzey-site/src/Cart/CartLimits.php
 msgid "Please wait a minute before changing your cart again."
 msgstr "يرجى الانتظار دقيقة قبل تعديل سلتك مرة أخرى."

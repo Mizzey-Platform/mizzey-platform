@@ -277,14 +277,11 @@ function apply( cart, entering = false ) {
 
 /** The header's count follows the server's count (store mizzey/header listens, as for the product card). */
 function tell( cart ) {
-	document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ) || 0, cart } } ) );
+	document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ) || 0 } } ) );
 }
 
 async function ask( path, options = {} ) {
 	const headers = { 'Content-Type': 'application/json' };
-	if ( options.method && document.querySelector( '.mizzey-cart' ) ) {
-		headers[ 'X-Mizzey-Cart' ] = '1';
-	}
 	if ( nonce ) {
 		headers.Nonce = nonce;
 	}

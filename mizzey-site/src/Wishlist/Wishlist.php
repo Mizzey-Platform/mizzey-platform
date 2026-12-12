@@ -166,7 +166,7 @@ final class Wishlist
         $options = $variation ? $shown->get_variation_attributes() : [];
         foreach (self::choices(get_current_user_id())[$canonical->get_id()] ?? [] as $key => $value) {
             if (isset($options[$key]) && '' === $options[$key]) {
-                $options[$key] = $value;
+                $options[$key] = self::option((string) $key, $value, $parent);
             }
         }
         $key = WC()->cart->add_to_cart($parent, 1, $variation, $options);
@@ -214,7 +214,10 @@ final class Wishlist
         // A variation id fixes most choices. An "Any" attribute belongs only to this cart line.
         if ($line['variation_id']) {
             $open = array_filter($line['data']->get_variation_attributes(), static fn ($value) => '' === $value);
-            $choices = array_intersect_key($line['variation'], $open);
+            $choices = [];
+            foreach (array_intersect_key($line['variation'], $open) as $key => $value) {
+                $choices[$key] = self::neutral((string) $key, (string) $value, (int) $line['product_id']);
+            }
             if ($choices) {
                 $user = get_current_user_id();
                 self::saveChoices($user, [$id => $choices] + self::choices($user));
@@ -223,6 +226,41 @@ final class Wishlist
         WC()->cart->remove_cart_item($cartKey);
 
         return true;
+    }
+
+    /**
+     * An open option kept so it reads the same in every language (FR-008): a global attribute's term as its
+     * default-language id, a product's own attribute as its place in the product's list (translations keep the order).
+     */
+    private static function neutral(string $key, string $value, int $parent): array|string
+    {
+        $name = substr($key, strlen('attribute_'));
+        if (taxonomy_exists($name)) {
+            $term = get_term_by('slug', $value, $name);
+            if ($term instanceof \WP_Term) {
+                return ['t' => (int) apply_filters('wpml_object_id', $term->term_id, $name, true, apply_filters('wpml_default_language', null))];
+            }
+            return $value;
+        }
+        $attribute = wc_get_product($parent)?->get_attributes()[sanitize_title($name)] ?? null;
+        $index = $attribute instanceof \WC_Product_Attribute ? array_search($value, $attribute->get_options(), true) : false;
+        return false === $index ? $value : ['i' => (int) $index, 'v' => $value];
+    }
+
+    /** The kept option in the language now shown. A plain string, as saved before, is used as it is. */
+    private static function option(string $key, mixed $kept, int $parent): string
+    {
+        if (! is_array($kept)) {
+            return (string) $kept;
+        }
+        $name = substr($key, strlen('attribute_'));
+        if (isset($kept['t'])) {
+            $term = get_term((int) apply_filters('wpml_object_id', (int) $kept['t'], $name, true), $name);
+            return $term instanceof \WP_Term ? $term->slug : '';
+        }
+        $attribute = wc_get_product($parent)?->get_attributes()[sanitize_title($name)] ?? null;
+        $options = $attribute instanceof \WC_Product_Attribute ? $attribute->get_options() : [];
+        return (string) ($options[(int) ($kept['i'] ?? -1)] ?? ($kept['v'] ?? ''));
     }
 
     /** Adds a guest's list to the account's, without duplicates, and clears the guest's. Idempotent. */

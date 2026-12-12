@@ -33,6 +33,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Theme\CartPage;
 
+use MizzeySite\Account\AccountPages;
+use MizzeySite\Cart\CartChanges;
 use MizzeySite\Cart\FreeShippingProgress;
 use MizzeySite\Cart\PopularNow;
 use MizzeySite\Wishlist\WishlistRoutes;
@@ -41,6 +43,7 @@ use function MizzeySite\Theme\Components\notice;
 use function MizzeySite\Theme\Components\skeleton;
 use MizzeySite\Storefront\ProductRail;
 
+use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Icons\icon;
@@ -95,7 +98,7 @@ function render(): string
         'nonce' => wp_create_nonce('wc_store_api'),
         'cartNonce' => wp_create_nonce('woocommerce-cart'),
         'restNonce' => wp_create_nonce('wp_rest'),
-        'wishlistNonce' => WishlistRoutes::nonce(),
+        'wishlistNonce' => wishlist_nonce(),
         /* translators: %s: name of the product removed from the cart. */
         'removed' => __('%s removed.', 'mizzey-site'),
         'cleared' => __('All items removed.', 'mizzey-site'),
@@ -107,9 +110,18 @@ function render(): string
     return page() . messages($config) . loading();
 }
 
+/** The wishlist's own nonce, while the site plugin carries the wishlist. */
+function wishlist_nonce(): string
+{
+    return class_exists(WishlistRoutes::class) ? WishlistRoutes::nonce() : '';
+}
+
 function messages(array $config): string
 {
-    $url = is_user_logged_in() ? wc_get_endpoint_url('wishlist', '', wc_get_page_permalink('myaccount')) : home_url('/wishlist/');
+    // The account's list, or for a guest the guest list in the language shown. Called with the endpoint's own name:
+    // in Arabic WooCommerce's filter receives the translated endpoint, which the filter does not match.
+    $url = wc_get_account_endpoint_url('wishlist');
+    $url = class_exists(AccountPages::class) ? (string) AccountPages::wishlistUrl($url, AccountPages::WISHLIST) : $url;
     $toast = static function (string $kind, string $text, string $label, string $href): string {
         $symbol = 'moved' === $kind ? 'heart' : 'trash';
         $html = notice(['text' => $text, 'action' => ['label' => $label, 'url' => $href], 'life' => true, 'announce' => false]);
@@ -117,7 +129,8 @@ function messages(array $config): string
         return element('template', ['id' => 'mizzey-cart-toast-' . $kind], $html);
     };
 
-    return element('div', ['class' => 'mizzey-cart-toasts', 'aria-live' => 'polite'], '')
+    // The script stands the region straight after the lines, so a toast is the next stop from the keyboard.
+    return element('div', ['class' => 'mizzey-cart-toasts', 'aria-live' => 'polite', 'data-home' => '.mizzey-cart__toasts-spot'], '')
         . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-cart-status' => wp_json_encode($config)], '')
         . $toast('removed', '', __('Undo', 'mizzey-site'), '#undo')
         . $toast('moved', __('Moved to your wishlist', 'mizzey-site'), __('View wishlist', 'mizzey-site'), $url)
@@ -141,7 +154,7 @@ function fragment($response, $handler, \WP_REST_Request $request)
             'id' => (int) ($line['variation_id'] ?: $line['product_id']), 'quantity' => (int) $line['quantity'],
         ], $cart->get_cart())),
         'nonce' => wp_create_nonce('woocommerce-cart'),
-        'wishlistNonce' => WishlistRoutes::nonce(),
+        'wishlistNonce' => wishlist_nonce(),
     ]]);
     return $response;
 }
@@ -168,24 +181,53 @@ function page(): string
     }
     do_action('woocommerce_check_cart_items');
     $cart->calculate_totals();
-    $notices = function_exists('wc_print_notices') ? (string) wc_print_notices(true) : '';
-    $notices = '' !== trim($notices) ? element('div', ['class' => 'mizzey-cart__notices'], $notices) : '';
+    $notices = notices();
+    $notices = '' !== $notices ? element('div', ['class' => 'mizzey-cart__notices'], $notices) : '';
 
     $empty = $cart->is_empty();
     $undo = '';
-    if ($empty && WC()->session->get('mizzey_removed_group') && $cart->get_removed_cart_contents()) {
+    if ($empty && class_exists(CartChanges::class) && CartChanges::group()) {
         $undo = element('form', ['method' => 'post', 'action' => esc_url(wc_get_cart_url())],
             wp_nonce_field('woocommerce-cart', 'woocommerce-cart-nonce', false, false)
             . element('button', ['name' => 'mizzey_restore', 'class' => 'mizzey-cart__link'], esc_html__('Undo', 'mizzey-site')));
     }
+    // Both rails, the other one hidden, so emptying or filling the cart in place shows what a fresh load shows.
+    $rail = static fn (string $name, string $html, bool $shown): string => '' === $html ? ''
+        : (string) preg_replace('/^<(\w+)/', '<$1' . attributes(['data-cart-rail' => $name, 'hidden' => ! $shown]), ltrim($html), 1);
     return element('div', ['class' => $empty ? 'mizzey-cart mizzey-cart--empty' : 'mizzey-cart'],
-        $undo . contents($cart, $notices) . ($empty ? popular() : suggestions($cart)));
+        $undo . contents($cart, $notices) . $rail('popular', popular(), $empty) . $rail('suggestions', $empty ? '' : suggestions($cart), ! $empty));
+}
+
+/** WooCommerce's notices (stock rechecked, the no-script changes) in the site's own notice, then cleared. */
+function notices(): string
+{
+    if (! function_exists('wc_get_notices')) {
+        return '';
+    }
+    $html = '';
+    foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
+        foreach ((array) wc_get_notices($kind) as $said) {
+            $raw  = (string) (is_array($said) ? ($said['notice'] ?? '') : $said);
+            $args = ['type' => $type, 'close' => false];
+            // A link in the notice (WooCommerce's "Undo?") becomes the notice's own action.
+            if (preg_match('/<a\s[^>]*href=(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is', $raw, $link)) {
+                $label = trim(html_entity_decode(wp_strip_all_tags($link[3]), ENT_QUOTES, 'UTF-8'));
+                $raw   = str_replace($link[0], '', $raw);
+                $args += '' === $label ? [] : ['action' => ['url' => html_entity_decode($link[2], ENT_QUOTES, 'UTF-8'), 'label' => $label]];
+            }
+            $text  = trim(html_entity_decode(wp_strip_all_tags($raw), ENT_QUOTES, 'UTF-8'));
+            $html .= '' === $text ? '' : notice($args + ['text' => $text]);
+        }
+    }
+    wc_clear_notices();
+    return $html;
 }
 
 function contents(\WC_Cart $cart, string $notices): string
 {
+    $spot = element('div', ['class' => 'mizzey-cart__toasts-spot'], '');
     if ($cart->is_empty()) {
-        return $notices . empty_cart();
+        return $notices . empty_cart() . $spot;
     }
     $totals = totals($cart);
     return element('div', ['class' => 'mizzey-cart__head'],
@@ -287,6 +329,7 @@ function lines(\WC_Cart $cart): string
             element('ul', ['class' => 'mizzey-cart__list', 'role' => 'list'], $items)
             . '<input type="hidden" name="update_cart" value="1">'
             . wp_nonce_field('woocommerce-cart', 'woocommerce-cart-nonce', false, false))
+        . element('div', ['class' => 'mizzey-cart__toasts-spot'], '')
         . element('a', ['class' => 'mizzey-cart__continue', 'href' => esc_url(continue_url())],
             icon('back', ['size' => 20]) . element('span', [], esc_html__('Continue shopping', 'mizzey-site'))));
 }
