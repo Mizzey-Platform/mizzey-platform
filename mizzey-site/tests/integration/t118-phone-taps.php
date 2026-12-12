@@ -12,8 +12,7 @@
  * The browser checks, at 390 wide with touch, CPU and network slowed: the menu, the search (on the product page) and a
  * card's add tapped the moment each is visible, before the page's scripts have started, act once; the same controls
  * act on a touch the browser sends no click for, and once on a full tap; the phone menu slides in and out over
- * several frames in English and in Arabic (from the right), by Escape too, and shows and goes at once under reduced
- * motion; a tap into the header's search field gives it no ring, the keyboard does (K-5); the hero
+ * several frames in English and in Arabic (from the right), by Escape too, and fades under reduced motion; a tap into the header's search field gives it no ring, the keyboard does (K-5); the hero
  * and the strip do not move while a finger is down or the page is hidden; the hero goes on again after a swipe, the
  * page seen again, the focus gone and play, each slide staying once it has come, and never moves by itself under reduced
  * motion. Everything made here is prefixed "tap-" and removed; the options it sets are restored.

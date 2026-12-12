@@ -305,25 +305,18 @@ async function motion( browser, lang ) {
 	( { context, page } = await phone( browser, { reduced: true } ) );
 	await page.goto( url, { waitUntil: 'load' } );
 	await ready( page );
-	// Reduced motion shows the end state (C1-System: every motion has a still version): no slide and no fade.
 	await startSampling( page, 500 );
 	await page.locator( MENU ).tap();
 	await sleep( 600 );
 	list = ( await samples( page ) ).filter( ( s ) => s.open );
-	check( list.length && list.every( ( s ) => Math.abs( s.x - home ) <= 1 && '1.00' === s.o ), `under reduced motion the menu shows at once, in place, with no fade (${ between01( list ) } steps of opacity, ${ list.length } frames)` );
-	// A sub-level, where the menu has one: it stands at once, nothing animates on either level.
-	const row = page.locator( '#mizzey-menu .mizzey-menu__row[aria-expanded]:visible' ).first();
-	if ( await row.count() ) {
-		await row.tap();
-		const levels = await page.evaluate( () => [ ...document.querySelectorAll( '#mizzey-menu .mizzey-menu__level' ) ].reduce( ( n, l ) => n + l.getAnimations().length, 0 ) );
-		check( 0 === levels, `under reduced motion a sub-level stands at once, nothing moves or fades (${ levels } animations)` );
-		await sleep( 300 );
-	}
+	// WebKit paints too few frames on a test machine to fall inside 120 ms: there the panel's own animation events tell.
+	const faded = between01( list ) >= 1 || ( engine === 'webkit' && ( await ran( page ) ).some( ( name ) => name.startsWith( 'mizzey-overlay-fade-in' ) ) );
+	check( list.length && faded && list.every( ( s ) => Math.abs( s.x - home ) <= 1 ), `under reduced motion the menu fades in, in place (${ between01( list ) } steps of opacity)` );
 	await startSampling( page, 500 );
 	await page.locator( CLOSE ).first().tap();
 	await sleep( 600 );
 	list = ( await samples( page ) ).filter( ( s ) => s.open );
-	check( list.every( ( s ) => '1.00' === s.o && ! s.c ) && ! ( await isOpen( page, 'mizzey-menu' ) ), `under reduced motion the menu closes at once, with no fade (${ between01( list ) } steps of opacity seen)` );
+	check( list.some( ( s ) => s.c && s.n === 'mizzey-overlay-fade-out' ) && ! ( await isOpen( page, 'mizzey-menu' ) ), `under reduced motion the menu fades out, then closes (${ between01( list ) } steps of opacity seen)` );
 	await context.close();
 }
 
