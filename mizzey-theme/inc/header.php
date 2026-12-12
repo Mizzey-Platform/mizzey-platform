@@ -242,7 +242,11 @@ function render(array $attributes = []): string
     ];
 
     $inner = bar($d) . nav($d) . chips($d) . mega($d) . element('div', ['class' => 'mizzey-mega__scrim', 'hidden' => true, 'data-wp-on--click' => 'actions.megaClose']);
-    $tail  = drawer($d) . ('compact' === $d['form'] ? '' : tabbar($d) . categories_panel($d)) . \MizzeySite\Theme\MiniCart\render();
+    // The cart page changes form in place as it empties or fills (072 slice 2), so it carries the tab bar either way.
+    $cart  = function_exists('is_cart') && is_cart();
+    $tabs  = 'compact' !== $d['form'] || $cart ? tabbar($d) . categories_panel($d) : '';
+    $tabs  = 'compact' === $d['form'] && '' !== $tabs ? (string) preg_replace('/^<nav\b/', '<nav' . attributes(['hidden' => true]), $tabs, 1) : $tabs;
+    $tail  = drawer($d) . $tabs . \MizzeySite\Theme\MiniCart\render();
 
     return element(
         'div',
@@ -344,7 +348,7 @@ function bar(array $d): string
         element('a', ['class' => classes('mizzey-button', 'mizzey-button--icon', 'mizzey-header__wishlist'), 'href' => esc_url((string) $d['wishlist']['url']), 'aria-label' => __('Wishlist', 'mizzey-site')], icon('heart')),
         __('Wishlist', 'mizzey-site')
     );
-    if ('compact' === $d['form']) {
+    if ('compact' === $d['form'] || (function_exists('is_cart') && is_cart())) {
         $actions .= element(
             'button',
             ['type' => 'button', 'class' => classes('mizzey-button', 'mizzey-button--icon', 'mizzey-header__search-toggle'), 'aria-label' => __('Search', 'mizzey-site'), 'aria-expanded' => 'false', 'aria-controls' => $field, 'data-wp-on--click' => 'actions.searchToggle'],

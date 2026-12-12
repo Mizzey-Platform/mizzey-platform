@@ -1,6 +1,6 @@
 <?php
 /**
- * t159, the cart page (specs/072-cart-screens, slice 1): the theme's own template on WooCommerce's cart, its lines
+ * t159, the cart page (specs/072-cart-screens, slices 1 and 2): the theme's own template on WooCommerce's cart, its lines
  * (picture, name, the options a variation leaves open, price and quantity), the summary with the 1 December delivery
  * wording, stock checked again on every view without a stock figure, the "Add to your order" rail, and the empty cart
  * with the staff's "Popular now" list in their order and only while in stock. In both languages. In-process; every
@@ -13,6 +13,10 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Cart\CartLimits;
+use MizzeySite\Security\WindowCounter;
+use MizzeySite\Wishlist\Wishlist;
+use MizzeySite\Wishlist\WishlistRoutes;
 use MizzeySite\Cart\PopularNow;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Stock\StockGateway;
@@ -29,6 +33,13 @@ require_once __DIR__ . '/_sign_in.php';
 final class T159Source implements StockSource {
 	public function name(): string { return 't159'; }
 	public function level( StockItem $item ): int { return 50; }
+	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
+}
+
+/** A source that answers and has none left: a known shortfall. */
+final class T159Empty implements StockSource {
+	public function name(): string { return 't159-empty'; }
+	public function level( StockItem $item ): int { return 0; }
 	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
 }
 
@@ -73,7 +84,7 @@ function t159_text( string $html ): string {
 }
 
 run(
-	new Scenario( 't159-cart-page', 'AC-1 AC-2 AC-5 AC-6 FR-001 FR-005 FR-008 FR-009: the cart page' ),
+	new Scenario( 't159-cart-page', 'AC-1 AC-2 AC-5 AC-6 FR-001 FR-002 FR-003 FR-005 FR-008 FR-009 FR-012: the cart page' ),
 	function ( Scenario $s ): bool {
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
@@ -297,6 +308,188 @@ run(
 		$ar = t159_text( t159_in( 'ar', static fn () => page() ) );
 		$check( str_contains( $ar, 'سلتك فارغة' ) && str_contains( $ar, 'رائج الآن' ) && str_contains( $ar, 'ابدأ التسوق' ), 'K-4 the empty cart in Arabic' );
 
+		// Slice 2. A variation with an open option must survive both round trips.
+		$rain->set_attributes( array( 'scent' => '' ) );
+		$rain->save();
+		$cart = t159_cart( array( array( $candle->get_id(), 2, $rain->get_id(), array( 'attribute_scent' => 'Rain' ) ), array( $serum->get_id(), 1 ) ) );
+		$keys = array_keys( $cart->get_cart() );
+		$before = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.' . wp_rand( 1, 254 );
+		$check( has_action( 'wp_loaded', array( CartLimits::class, 'form' ) ) < has_action( 'wp_loaded', array( 'WC_Form_Handler', 'update_cart_action' ) )
+			&& false !== has_action( 'wp_loaded', array( CartLimits::class, 'form' ) ), 'FR-012 the fallback check is wired before WooCommerce' );
+		$session = CartLimits::key( 'session', WC()->session->get_customer_id() );
+		$network = CartLimits::key( 'address', $_SERVER['REMOTE_ADDR'] );
+		$s->on_finish( static function () use ( $before, $session, $network ): void {
+			WindowCounter::forget( $session );
+			WindowCounter::forget( $network );
+			$_SERVER['REMOTE_ADDR'] = $before;
+			WC()->session->set( 'mizzey_cart_order', null );
+			Wishlist::guest()->write( array() );
+		} );
+		$send = static function ( string $route, array $params = array(), bool $auth = true ) {
+			$r = new \WP_REST_Request( 'POST', '/' . $route );
+			if ( $auth ) {
+				$r->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
+				$r->set_header( 'X-Mizzey-Nonce', str_contains( $route, 'wishlist' ) ? WishlistRoutes::nonce() : wp_create_nonce( 'woocommerce-cart' ) );
+			}
+			$r->set_body_params( $params );
+			return rest_do_request( $r );
+		};
+		$clear = 'mizzey/v1/cart/remove-all';
+		$undo = 'mizzey/v1/cart/undo';
+		$move = 'mizzey/v1/wishlist/from-cart';
+		$check( 403 === $send( $clear, array(), false )->get_status() && $keys === array_keys( $cart->get_cart() ), 'FR-003 no nonce, no removal' );
+		$check( 200 === $send( $clear )->get_status() && $cart->is_empty(), 'FR-003 one request removes all lines' );
+		// What WooCommerce does on any other page view in the session (a prefetch, a second tab, another device).
+		$cart->set_removed_cart_contents( array() );
+		$check( 403 === $send( $undo, array( 'keys' => $keys ), false )->get_status() && $cart->is_empty(), 'FR-003 Undo needs the cart nonce' );
+		$check( 409 === $send( $undo, array( 'keys' => array( $keys[0], md5( $tag ) ) ) )->get_status() && $cart->is_empty(), 'FR-003 an unknown key cannot partially restore a group' );
+		$check( 200 === $send( $undo, array( 'keys' => $keys ) )->get_status() && $keys === array_keys( $cart->get_cart() ) && 2 === $cart->get_cart_item( $keys[0] )['quantity'] && 'Rain' === $cart->get_cart_item( $keys[0] )['variation']['attribute_scent'], 'FR-003 B1 one Undo restores order, quantity and chosen option after another page view' );
+		$check( 409 === $send( $undo, array( 'keys' => $keys ) )->get_status() && 3 === $cart->get_cart_contents_count(), 'FR-003 replay cannot double the quantity' );
+		foreach ( $keys as $key ) {
+			$cart->remove_cart_item( $key );
+		}
+		$cart->set_removed_cart_contents( array() );
+		foreach ( array_reverse( $keys ) as $key ) {
+			$send( $undo, array( 'keys' => array( $key ) ) );
+		}
+		$check( $keys === array_keys( $cart->get_cart() ), 'E1 B1 two independent Undos restore order even in reverse, after another page view' );
+		$cart->remove_cart_item( $keys[1] );
+		$kept = (array) WC()->session->get( 'mizzey_cart_removed', array() );
+		$check( isset( $kept[ $keys[1] ]['line'] ) && ! isset( $kept[ $keys[1] ]['line']['data'] ), 'B1 the removed line is kept in the session without its product object' );
+		$kept[ $keys[1] ]['at'] -= 11 * MINUTE_IN_SECONDS;
+		WC()->session->set( 'mizzey_cart_removed', $kept );
+		$cart->set_removed_cart_contents( array() );
+		$check( 409 === $send( $undo, array( 'keys' => array( $keys[1] ) ) )->get_status() && ! $cart->get_cart_item( $keys[1] ), 'B1 a removal older than ten minutes is no longer undone' );
+		$cart->add_to_cart( $serum->get_id(), 1 );
+		// Undo refuses only on a stock shortfall the source states; a silent source does not stop it (owner, 12 December).
+		$silent = static fn () => null;
+		$none   = static fn () => new T159Empty();
+		$one    = static fn () => 1;
+		add_filter( StockGateway::ATTEMPTS_FILTER, $one, 99 );
+		foreach ( array( 'silent' => $silent, 'empty' => $none ) as $kind => $source ) {
+			$cart->remove_cart_item( $keys[1] );
+			add_filter( StockGateway::SOURCE_FILTER, $source, 99 );
+			$status = $send( $undo, array( 'keys' => array( $keys[1] ) ) )->get_status();
+			remove_filter( StockGateway::SOURCE_FILTER, $source, 99 );
+			$check( 'silent' === $kind ? 200 === $status && $cart->get_cart_item( $keys[1] ) : 409 === $status && ! $cart->get_cart_item( $keys[1] ), "7 Undo with the stock source {$kind}" );
+		}
+		remove_filter( StockGateway::ATTEMPTS_FILTER, $one, 99 );
+		$cart->add_to_cart( $serum->get_id(), 1 );
+		$keys = array_keys( $cart->get_cart() );
+		$moved = $send( $move, array( 'key' => $keys[0] ) );
+		$check( 200 === $moved->get_status() && ! $cart->get_cart_item( $keys[0] ) && in_array( $rain->get_id(), Wishlist::ids(), true ), 'E2 the line moves into the guest wishlist' );
+		$check( true === Wishlist::moveToCart( $rain->get_id() ) && 'Rain' === ( $cart->get_cart_item( $keys[0] )['variation']['attribute_scent'] ?? '' ), 'E2 the saved open option comes back from the wishlist' );
+		$guest_list = get_page_by_path( 'wishlist' );
+		$check( $guest_list && str_contains( \MizzeySite\Theme\CartPage\render(), 'href="' . esc_url( get_permalink( $guest_list ) ) . '"' ), 'E2 View wishlist leads to the guest list' );
+		do_action( 'wpml_switch_language', 'ar' );
+		try {
+			$ar_list = get_permalink( (int) apply_filters( 'wpml_object_id', $guest_list->ID, 'page', true, 'ar' ) );
+			$ar_page = t159_in( 'ar', static fn () => \MizzeySite\Theme\CartPage\render() );
+		} finally {
+			do_action( 'wpml_switch_language', 'en' );
+		}
+		$check( $ar_list !== get_permalink( $guest_list ) && str_contains( $ar_page, 'href="' . esc_url( $ar_list ) . '"' ), '5 View wishlist in Arabic leads to the Arabic guest list' );
+		// 6: an option chosen on the Arabic translation goes back to the cart in English.
+		do_action( 'wpml_switch_language', 'ar' );
+		$attr_ar = new \WC_Product_Attribute();
+		$attr_ar->set_name( 'Scent' );
+		$attr_ar->set_options( array( 'أرز', 'مطر' ) );
+		$attr_ar->set_visible( true );
+		$attr_ar->set_variation( true );
+		$candle_ar = new \WC_Product_Variable();
+		$candle_ar->set_name( "{$tag} شمعة" );
+		$candle_ar->set_status( 'publish' );
+		$candle_ar->set_attributes( array( $attr_ar ) );
+		$candle_ar->save();
+		$s->track_post( $candle_ar->get_id() );
+		$rain_ar = new \WC_Product_Variation();
+		$rain_ar->set_parent_id( $candle_ar->get_id() );
+		$rain_ar->set_attributes( array( 'scent' => '' ) );
+		$rain_ar->set_regular_price( '875' );
+		$rain_ar->save();
+		$s->track_post( $rain_ar->get_id() );
+		\WC_Product_Variable::sync( $candle_ar->get_id() );
+		do_action( 'wpml_switch_language', 'en' );
+		foreach ( array( 'post_product' => array( $candle, $candle_ar ), 'post_product_variation' => array( $rain, $rain_ar ) ) as $type => [ $en, $ar ] ) {
+			$trid = (int) apply_filters( 'wpml_element_trid', null, $en->get_id(), $type );
+			do_action( 'wpml_set_element_language_details', array( 'element_id' => $ar->get_id(), 'element_type' => $type, 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
+		}
+		do_action( 'wpml_switch_language', 'ar' );
+		try {
+			$cart = t159_cart( array( array( $candle_ar->get_id(), 1, $rain_ar->get_id(), array( 'attribute_scent' => 'مطر' ) ) ) );
+			$moved_ar = Wishlist::fromCart( (string) array_key_first( $cart->get_cart() ) );
+		} finally {
+			do_action( 'wpml_switch_language', 'en' );
+		}
+		$cart = t159_cart( array() );
+		$check( true === $moved_ar && true === Wishlist::moveToCart( $rain->get_id() ) && 'Rain' === ( current( $cart->get_cart() )['variation']['attribute_scent'] ?? '' ), '6 an option saved in Arabic comes back in English' );
+		$cart = t159_cart( array( array( $candle->get_id(), 2, $rain->get_id(), array( 'attribute_scent' => 'Rain' ) ), array( $serum->get_id(), 1 ) ) );
+		$keys = array_keys( $cart->get_cart() );
+		$check( WindowCounter::read( $session, time(), 60 )['count'] >= 5 && WindowCounter::read( $network, time(), 60 )['count'] >= 5, 'FR-012 both database windows count writes' );
+		$unchanged = $cart->get_cart_for_session();
+		foreach ( array( $session, $network ) as $bucket ) {
+			WindowCounter::write( $bucket, 999, time() + 55 );
+			foreach ( array( $clear, $undo, $move, 'wc/store/v1/cart/update-item', 'wc/store/v1/cart/remove-item', 'wc/store/v1/cart/add-item' ) as $route ) {
+				$response = $send( $route, array( 'id' => $extra->get_id(), 'key' => $keys[1], 'quantity' => 2, 'keys' => $keys ) );
+				$check( 429 === $response->get_status() && (int) ( $response->get_headers()['Retry-After'] ?? 0 ) > 0 && $unchanged === $cart->get_cart_for_session(), "FR-012 {$route} refuses with Retry-After and no change" );
+			}
+			foreach ( array( 'update_cart', 'remove_item' ) as $action ) {
+				wc_clear_notices();
+				$_POST = $_GET = array();
+				$nonce = wp_create_nonce( 'woocommerce-cart' );
+				if ( 'update_cart' === $action ) {
+					$_POST = array( 'woocommerce-cart-nonce' => $nonce, 'update_cart' => '1', 'cart' => array( $keys[1] => array( 'qty' => 2 ) ) );
+				} else {
+					$_GET = array( '_wpnonce' => $nonce, 'remove_item' => $keys[1] );
+				}
+				$_REQUEST = $_POST + $_GET;
+				CartLimits::form();
+				\WC_Form_Handler::update_cart_action();
+				$said = wp_list_pluck( wc_get_notices( 'error' ), 'notice' );
+				$check( in_array( 'Please wait a minute before changing your cart again.', $said, true ) && $unchanged === $cart->get_cart_for_session(), "FR-012 no script: {$action} refused before WooCommerce with the limiter's sentence" );
+				$_REQUEST = $_POST = $_GET = array();
+			}
+			WindowCounter::forget( $bucket );
+		}
+
+		// B2: WooCommerce's own AJAX cart writes and the wishlist's move to cart share the limit (real requests, so the
+		// status and Retry-After are the ones sent; only the loopback address's window is full).
+		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			$loop = array();
+			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+				$bucket          = CartLimits::key( 'address', $address );
+				$loop[ $bucket ] = WindowCounter::read( $bucket, time(), 60 );
+				WindowCounter::write( $bucket, 9999, time() + 55 );
+			}
+			try {
+				$fields = array(
+					'add_to_cart'      => array( 'product_id' => $extra->get_id(), 'quantity' => 1 ),
+					'remove_from_cart' => array( 'cart_item_key' => md5( $tag ) ),
+					'apply_coupon'     => array( 'coupon_code' => $tag ),
+					'remove_coupon'    => array( 'coupon' => $tag ),
+				);
+				$paths = array( 'wishlist/items/{id}/cart' => array( rest_url( 'mizzey/v1/wishlist/items/' . $extra->get_id() . '/cart' ), array() ) );
+				foreach ( $fields as $event => $body ) {
+					$paths[ "wc-ajax={$event}" ]                       = array( add_query_arg( 'wc-ajax', $event, home_url( '/' ) ), $body );
+					$paths[ "admin-ajax woocommerce_{$event}" ] = array( admin_url( 'admin-ajax.php' ), $body + array( 'action' => 'woocommerce_' . $event ) );
+				}
+				foreach ( $paths as $name => [ $url, $body ] ) {
+					$r = wp_remote_post( $url, array( 'timeout' => 30, 'body' => $body ) ); // storefront-guard: exempt, cart write endpoints, not storefront pages.
+					$check( 429 === wp_remote_retrieve_response_code( $r ) && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0
+						&& str_contains( (string) wp_remote_retrieve_body( $r ), 'mizzey_cart_limit' ), "B2 {$name} refuses with 429 and Retry-After" );
+				}
+			} finally {
+				foreach ( $loop as $bucket => $counter ) {
+					if ( $counter['count'] && $counter['until'] > time() ) {
+						WindowCounter::write( $bucket, $counter['count'], $counter['until'] );
+					} else {
+						WindowCounter::forget( $bucket );
+					}
+				}
+			}
+		}
+
 		// FR-008: the list's admin screen, for staff only, saved with its nonce.
 		$check( has_action( 'admin_post_' . PopularNow::ACTION ) && has_action( 'admin_menu' ), 'FR-008 the list has its admin screen and save action' );
 		$check( array( $extra->get_id() ) === PopularNow::clean( array( (string) $extra->get_id(), '0', 'x', (string) $extra->get_id(), '999999999' ) ), 'FR-008 a saved list keeps real products once each' );
@@ -386,6 +579,22 @@ run(
 		PopularNow::store( array( $pick_a->get_id() ) );
 		foreach ( array( 'customer', 'editor' ) as $role ) {
 			wp_set_current_user( $user( $role ) );
+			if ( 'customer' === $role ) {
+				$check( str_contains( \MizzeySite\Theme\CartPage\render(), '/my-account/wishlist/' ), 'E2 View wishlist opens the signed-in account list' );
+				$cart = t159_cart( array( array( $candle->get_id(), 1, $rain->get_id(), array( 'attribute_scent' => 'Cedar' ) ) ) );
+				$key = array_key_first( $cart->get_cart() );
+				$check( true === Wishlist::fromCart( $key ) && true === Wishlist::moveToCart( $rain->get_id() )
+					&& 'Cedar' === ( $cart->get_cart_item( $key )['variation']['attribute_scent'] ?? '' ), 'E2 a signed-in wishlist preserves the open option' );
+				// mergeGuestInto: a guest's saved option follows the guest's line into the account.
+				$customer_id = get_current_user_id();
+				wp_set_current_user( 0 );
+				$cart = t159_cart( array( array( $candle->get_id(), 1, $rain->get_id(), array( 'attribute_scent' => 'Rain' ) ) ) );
+				$guest_moved = Wishlist::fromCart( (string) array_key_first( $cart->get_cart() ) );
+				wp_set_current_user( $customer_id );
+				Wishlist::mergeGuestInto( $customer_id );
+				$cart = t159_cart( array() );
+				$check( true === $guest_moved && true === Wishlist::moveToCart( $rain->get_id() ) && 'Rain' === ( current( $cart->get_cart() )['variation']['attribute_scent'] ?? '' ), '6 a guest\'s saved option survives signing in (mergeGuestInto)' );
+			}
 			$check( $refused( static fn () => $sent( array( $pick_b->get_id() ), wp_create_nonce( PopularNow::ACTION ) ) ) && array( $pick_a->get_id() ) === PopularNow::clean( (array) get_option( PopularNow::OPTION, array() ) ), "FR-008 a {$role} cannot save the list" );
 		}
 		wp_set_current_user( $user( 'shop_manager' ) );

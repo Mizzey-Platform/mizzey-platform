@@ -120,7 +120,7 @@ function roll( s, from, to ) {
 /** Every later change of this stepper's number rolls. */
 function watch( root ) {
 	let s = known.get( root );
-	const value = root.querySelector( '.mizzey-minicart__qty' ) || root.querySelector( FRAME );
+	const value = root.querySelector( '.mizzey-minicart__qty, .mizzey-cart__qty' ) || root.querySelector( FRAME );
 	if ( ! value || ( s && s.value === value ) ) {
 		return s;
 	}

@@ -10,7 +10,7 @@
  * - **Lean pages.** The block theme's own pages (the home page and content pages) do not use WooCommerce's classic
  *   scripts and styles: the jQuery add to cart, the general script, blockUI, js.cookie and the classic stylesheets.
  *   They are not loaded there, so jQuery and jQuery Migrate are not either unless something else on the page still
- *   asks for them. Every WooCommerce page (shop and category archives, product, cart, checkout, My Account) and any
+ *   asks for them. The custom cart also drops its unused form scripts. Other commerce pages and any
  *   page holding a WooCommerce shortcode or classic block keeps them all.
  * - **Order attribution** (WooCommerce's, on when its setting is on) loads after the page has loaded on a lean page,
  *   in the same order, with the consent switch of the site plugin unchanged; elsewhere it is WooCommerce's.
@@ -59,6 +59,13 @@ function lean(): bool
     }
 
     return (bool) apply_filters('mizzey_theme_lean_page', $lean);
+}
+
+/** Restrict the exception to WooCommerce's assigned cart page using this theme's cart block. */
+function cart_template(): bool
+{
+    return function_exists('is_cart') && is_cart() && is_page(wc_get_page_id('cart'))
+        && has_block('mizzey/cart', $GLOBALS['_wp_current_template_content'] ?? '');
 }
 
 /** Whether content holds a WooCommerce shortcode or one of its classic blocks. */
@@ -147,14 +154,20 @@ add_action(
 add_filter(
     'woocommerce_enqueue_styles',
     static function ($styles) {
-        return lean() ? [] : $styles;
+        return lean() || cart_template() ? [] : $styles;
     }
 );
 
 add_action(
     'wp_enqueue_scripts',
     static function (): void {
-        if (! lean()) {
+        if (cart_template()) {
+            // page-cart has no classic widget, shipping calculator, country fields or password input.
+            foreach (['wc-cart', 'wc-cart-fragments', 'wc-country-select', 'wc-address-i18n', 'selectWoo', 'wc-password-strength-meter'] as $handle) {
+                wp_dequeue_script($handle);
+            }
+            wp_dequeue_style('select2');
+        } elseif (! lean()) {
             return;
         }
         foreach (CLASSIC_SCRIPTS as $handle) {

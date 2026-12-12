@@ -33,7 +33,7 @@
 
 /* Above the phone's tab bar, where the header has one (slice 2); the tab bar is hidden from 1024 wide. */
 @media (max-width: 1023px) {
-	body:has(.mizzey-tabbar) .mizzey-consent {
+	body:has(.mizzey-tabbar:not([hidden])) .mizzey-consent {
 		inset-block-end: calc(var(--mizzey-layout-tab-bar-height) + var(--mizzey-space-3));
 	}
 }

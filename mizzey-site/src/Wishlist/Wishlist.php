@@ -25,6 +25,7 @@ defined('ABSPATH') || exit;
  */
 final class Wishlist
 {
+    private const CHOICES = '_mizzey_wishlist_choices';
     public const META   = '_mizzey_wishlist';
     public const COOKIE = 'mizzey_wishlist';
 
@@ -162,7 +163,13 @@ final class Wishlist
         WC()->cart->get_cart();
         $variation = $shown->is_type('variation') ? $shown->get_id() : 0;
         $parent    = $variation ? $shown->get_parent_id() : $shown->get_id();
-        $key       = WC()->cart->add_to_cart($parent, 1, $variation, $variation ? $shown->get_variation_attributes() : []);
+        $options = $variation ? $shown->get_variation_attributes() : [];
+        foreach (self::choices(get_current_user_id())[$canonical->get_id()] ?? [] as $key => $value) {
+            if (isset($options[$key]) && '' === $options[$key]) {
+                $options[$key] = self::option((string) $key, $value, $parent);
+            }
+        }
+        $key = WC()->cart->add_to_cart($parent, 1, $variation, $options);
         if (! $key) {
             // The cart's own reason, such as WooCommerce's stock field saying out of stock while the stock source holds
             // units (that field follows the source only once PRE-09's projection exists; specs/015 FR-009).
@@ -200,12 +207,60 @@ final class Wishlist
         if ($line === []) {
             return new \WP_Error('mizzey_cart_no_line', __('This item is not in your cart.', 'mizzey-site'), ['status' => 404]);
         }
-        if (self::add((int) ($line['variation_id'] ?: $line['product_id'])) === null) {
+        $id = self::add((int) ($line['variation_id'] ?: $line['product_id']));
+        if ($id === null) {
             return new \WP_Error('mizzey_wishlist_no_product', __('This product could not be found.', 'mizzey-site'), ['status' => 404]);
+        }
+        // A variation id fixes most choices. An "Any" attribute belongs only to this cart line.
+        if ($line['variation_id']) {
+            $open = array_filter($line['data']->get_variation_attributes(), static fn ($value) => '' === $value);
+            $choices = [];
+            foreach (array_intersect_key($line['variation'], $open) as $key => $value) {
+                $choices[$key] = self::neutral((string) $key, (string) $value, (int) $line['product_id']);
+            }
+            if ($choices) {
+                $user = get_current_user_id();
+                self::saveChoices($user, [$id => $choices] + self::choices($user));
+            }
         }
         WC()->cart->remove_cart_item($cartKey);
 
         return true;
+    }
+
+    /**
+     * An open option kept so it reads the same in every language (FR-008): a global attribute's term as its
+     * default-language id, a product's own attribute as its place in the product's list (translations keep the order).
+     */
+    private static function neutral(string $key, string $value, int $parent): array|string
+    {
+        $name = substr($key, strlen('attribute_'));
+        if (taxonomy_exists($name)) {
+            $term = get_term_by('slug', $value, $name);
+            if ($term instanceof \WP_Term) {
+                return ['t' => (int) apply_filters('wpml_object_id', $term->term_id, $name, true, apply_filters('wpml_default_language', null))];
+            }
+            return $value;
+        }
+        $attribute = wc_get_product($parent)?->get_attributes()[sanitize_title($name)] ?? null;
+        $index = $attribute instanceof \WC_Product_Attribute ? array_search($value, $attribute->get_options(), true) : false;
+        return false === $index ? $value : ['i' => (int) $index, 'v' => $value];
+    }
+
+    /** The kept option in the language now shown. A plain string, as saved before, is used as it is. */
+    private static function option(string $key, mixed $kept, int $parent): string
+    {
+        if (! is_array($kept)) {
+            return (string) $kept;
+        }
+        $name = substr($key, strlen('attribute_'));
+        if (isset($kept['t'])) {
+            $term = get_term((int) apply_filters('wpml_object_id', (int) $kept['t'], $name, true), $name);
+            return $term instanceof \WP_Term ? $term->slug : '';
+        }
+        $attribute = wc_get_product($parent)?->get_attributes()[sanitize_title($name)] ?? null;
+        $options = $attribute instanceof \WC_Product_Attribute ? $attribute->get_options() : [];
+        return (string) ($options[(int) ($kept['i'] ?? -1)] ?? ($kept['v'] ?? ''));
     }
 
     /** Adds a guest's list to the account's, without duplicates, and clears the guest's. Idempotent. */
@@ -218,6 +273,11 @@ final class Wishlist
         $account = self::stored($userId);
         $merged  = array_values(array_unique(array_merge(array_diff($guest, $account), $account)));
         self::store($userId, array_slice($merged, 0, self::capacity()));
+        $choices = array_intersect_key(self::choices(0), array_flip(array_diff($guest, $account)));
+        if ($choices) {
+            self::saveChoices($userId, $choices + self::choices($userId));
+        }
+        self::saveChoices(0, []);
         self::guest()->write([]);
     }
 
@@ -263,9 +323,28 @@ final class Wishlist
         return self::guest()->read();
     }
 
+    /** Guest choices stay server-side, in the same WooCommerce session that supplied the cart line. */
+    private static function choices(int $user): array
+    {
+        return (array) ($user ? (get_user_meta($user, self::CHOICES, true) ?: []) : WC()->session?->get(self::CHOICES, []));
+    }
+
+    private static function saveChoices(int $user, array $choices): void
+    {
+        if ($user) {
+            update_user_meta($user, self::CHOICES, $choices);
+        } else {
+            WC()->session?->set(self::CHOICES, $choices ?: null);
+        }
+    }
+
     /** @param list<int> $ids */
     private static function store(int $userId, array $ids): void
     {
+        $choices = self::choices($userId);
+        if (array_diff_key($choices, array_flip($ids))) {
+            self::saveChoices($userId, array_intersect_key($choices, array_flip($ids)));
+        }
         if ($userId > 0) {
             update_user_meta($userId, self::META, $ids);
 

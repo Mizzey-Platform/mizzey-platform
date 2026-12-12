@@ -1,0 +1,318 @@
+/** Cart screens, 072 slice 2. WooCommerce owns the lines, the server renders all money. */
+import 'mizzey-theme/stepper';
+
+const root = document.querySelector( '.mizzey-cart' );
+const status = document.querySelector( '[data-cart-status]' );
+const words = status ? JSON.parse( status.dataset.cartStatus ) : {};
+const delay = parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-delay-cart' ) );
+const RELOADED = 'mizzey-cart-reloaded';
+// Bidi isolates, so a product name in the other script does not reorder the sentence around it.
+const isolate = ( text ) => '\u2068' + text + '\u2069';
+const lineFor = ( key ) => root.querySelector( '[data-key="' + key + '"]' );
+const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).content.cloneNode( true );
+// A tap or a click moves the focus with no ring (K-5); keys show it.
+let pointer = false;
+document.addEventListener( 'pointerdown', () => { pointer = true; }, true );
+document.addEventListener( 'keydown', () => { pointer = false; }, true );
+const focus = ( el ) => ( el || root.querySelector( 'h1' ) )?.focus( { preventScroll: true, focusVisible: ! pointer } );
+const leaving = new Set();
+let timer;
+let saving = false;
+let adding = null;
+// Once the cart has been empty, its old suggestions are stale: that rail stays hidden until the next load.
+let emptied = false;
+let queue = Promise.resolve();
+
+/** The toast region stands straight after the lines, the next stop from the keyboard (out of a sheet it goes back). */
+function home() {
+	const region = document.querySelector( '.mizzey-cart-toasts' );
+	const spot = root.querySelector( '.mizzey-cart__toasts-spot' );
+	if ( region && spot && ( ! region.isConnected || ! region.closest( 'dialog' ) ) ) spot.append( region );
+}
+
+/** The header as a fresh load draws it: compact with the tab bar gone while the cart has lines (C1-Cart-Phone 8). */
+function header( empty ) {
+	const bar = document.querySelector( '.mizzey-header' );
+	if ( ! bar || ! /mizzey-header--form-(compact|listing)/.test( bar.className ) ) return;
+	bar.classList.toggle( 'mizzey-header--form-compact', ! empty );
+	bar.classList.toggle( 'mizzey-header--form-listing', empty );
+	const tabbar = document.querySelector( '.mizzey-tabbar' );
+	if ( tabbar ) tabbar.hidden = ! empty;
+}
+
+function begin() {
+	root.setAttribute( 'aria-busy', 'true' );
+	status.textContent = '';
+	timer = setTimeout( () => {
+		const shapes = template( 'loading' );
+		root.querySelector( '.mizzey-cart__summary' )?.append( shapes.querySelector( '.mizzey-cart__pending' ) );
+		root.querySelector( '.mizzey-cart__form' )?.append( shapes );
+	}, delay );
+}
+
+function end() {
+	clearTimeout( timer );
+	root.removeAttribute( 'aria-busy' );
+	root.querySelectorAll( '.mizzey-cart__bones, .mizzey-cart__pending' ).forEach( ( el ) => el.remove() );
+}
+
+function refuse( target, message ) {
+	const error = template( 'error' ).firstElementChild;
+	error.querySelector( 'span' ).textContent = message;
+	const links = target?.querySelector( '.mizzey-cart__links' );
+	if ( links ) {
+		links.before( error );
+	} else if ( target ) {
+		target.append( error );
+	} else {
+		root.prepend( error );
+	}
+}
+
+/** Keep the interactive rail mounted, including the card's tick and any open options sheet. */
+function paint( page ) {
+	words.cartNonce = page.nonce;
+	words.wishlistNonce = page.wishlistNonce;
+	const active = document.activeElement;
+	const key = active.closest( '[data-key]' )?.dataset.key;
+	const control = key && active.classList[ active.classList.length - 1 ];
+	const fragment = document.createElement( 'template' );
+	fragment.innerHTML = page.html;
+	const empty = ! page.count;
+	const region = document.querySelector( '.mizzey-cart-toasts' );
+	root.classList.toggle( 'mizzey-cart--empty', empty );
+	for ( const child of [ ...root.children ] ) {
+		if ( ! child.matches( '[data-cart-rail]' ) ) child.remove();
+	}
+	root.prepend( fragment.content );
+	if ( region && ! region.isConnected ) document.body.append( region );
+	home();
+	header( empty );
+	emptied = emptied || empty;
+	// A rail the shopper is using stays (the "+" on a Popular now card fills the cart from inside it).
+	for ( const rail of root.querySelectorAll( '[data-cart-rail]' ) ) {
+		const wanted = rail.dataset.cartRail === 'popular' ? empty : ! empty && ! emptied;
+		if ( wanted || ( rail !== adding && ! rail.contains( document.activeElement ) ) ) rail.hidden = ! wanted;
+	}
+	for ( const id of leaving ) {
+		const row = lineFor( id );
+		if ( row ) row.hidden = true;
+	}
+	if ( key ) focus( lineFor( key )?.querySelector( '.' + control + ':not(:disabled)' ) || lineFor( key )?.querySelector( '.mizzey-cart__more' ) );
+}
+
+async function write( action, body ) {
+	const store = action === 'update-item' || action === 'remove-item';
+	const headers = { 'Content-Type': 'application/json', 'X-Mizzey-Cart': '1', 'X-WP-Nonce': words.restNonce };
+	if ( store ) {
+		headers.Nonce = words.nonce;
+	} else {
+		headers[ 'X-Mizzey-Nonce' ] = action === 'wishlist/from-cart' ? words.wishlistNonce : words.cartNonce;
+	}
+	const url = store ? words.store + action : words.site + action;
+	const response = await fetch( url, { method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify( body ) } );
+	words.nonce = response.headers.get( 'Nonce' ) || words.nonce;
+	const answer = await response.json().catch( () => ( {} ) );
+	if ( ! response.ok || ! answer.mizzey_page ) {
+		throw Object.assign( new Error( action ), { status: response.status, code: answer.code, said: answer.message } );
+	}
+	return answer;
+}
+
+/** The cart as the server has it now, after a write failed: one read, through the same page fragment. */
+async function read() {
+	try {
+		const response = await fetch( words.store, { credentials: 'same-origin', headers: { 'X-Mizzey-Cart': '1', 'X-WP-Nonce': words.restNonce } } );
+		const answer = response.ok ? await response.json() : null;
+		return answer?.mizzey_page || null;
+	} catch {
+		return null;
+	}
+}
+
+function remembered( set ) {
+	try {
+		return set === undefined ? sessionStorage.getItem( RELOADED ) : set ? sessionStorage.setItem( RELOADED, '1' ) : sessionStorage.removeItem( RELOADED );
+	} catch {
+		return '1';
+	}
+}
+
+/** Serialise session writes. Later removals stay out of sight when an earlier reply arrives. */
+function change( action, body, success, failure ) {
+	queue = queue.then( async () => {
+		begin();
+		let answer;
+		let failed = null;
+		try {
+			answer = await write( action, body );
+		} catch ( error ) {
+			failed = error;
+		} finally {
+			end();
+		}
+		if ( failed ) {
+			// A session that expired or a nonce gone stale: one reload brings fresh ones (never a loop).
+			if ( ( failed.status === 401 || failed.status === 403 ) && ! remembered() ) {
+				remembered( true );
+				window.location.reload();
+				return;
+			}
+			const page = await read();
+			if ( page ) {
+				paint( page );
+				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root, count: page.count, cart: { items_count: page.count, items: page.items } } } ) );
+			}
+			failure( failed.code === 'mizzey_cart_limit' && failed.said ? failed.said : words.failed );
+			return;
+		}
+		remembered( false );
+		paint( answer.mizzey_page );
+		const page = answer.mizzey_page;
+		const detail = { source: root, count: page.count, cart: answer.items_count === undefined ? { items_count: page.count, items: page.items } : answer };
+		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
+		success( answer );
+	} ).catch( () => {
+		end();
+		refuse( null, words.failed );
+	} );
+}
+
+function undo( keys ) {
+	change( 'cart/undo', { keys }, () => {
+		status.textContent = words.changed;
+		focus( lineFor( keys[ 0 ] )?.querySelector( '.mizzey-cart__more' ) );
+	}, ( message ) => {
+		// Shown only when the lines did not come back after all.
+		if ( ! lineFor( keys[ 0 ] ) ) refuse( null, message );
+	} );
+}
+
+function remove( line, move = false ) {
+	const keys = line ? [ line.dataset.key ] : [ ...root.querySelectorAll( '[data-key]' ) ].map( ( el ) => el.dataset.key );
+	let after = line?.nextElementSibling;
+	while ( after && ( after.hidden || leaving.has( after.dataset.key ) ) ) after = after.nextElementSibling;
+	const next = after?.querySelector( '.mizzey-cart__more' );
+	const name = line?.querySelector( '.mizzey-cart__name' ).textContent;
+	const keyboard = ! pointer;
+	const notices = import( 'mizzey-theme/toast' );
+	const action = move ? 'wishlist/from-cart' : line ? 'remove-item' : 'cart/remove-all';
+	for ( const key of keys ) {
+		leaving.add( key );
+		lineFor( key ).hidden = true;
+	}
+	focus( next );
+	change( action, line ? { key: keys[ 0 ] } : {}, async ( answer ) => {
+		keys.forEach( ( key ) => leaving.delete( key ) );
+		if ( ! next ) focus();
+		const { show } = await notices;
+		if ( move ) {
+			show( 'cart', 'moved', '', null, keyboard );
+		} else if ( ! line && Array.isArray( answer.keys ) && ! answer.keys.length ) {
+			// A second Remove all that found the cart already empty: nothing to undo, so no toast.
+		} else {
+			show( 'cart', 'removed', line ? words.removed.replace( '%s', () => isolate( name ) ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
+		}
+	}, ( message ) => {
+		let still = null;
+		for ( const key of keys ) {
+			leaving.delete( key );
+			const row = lineFor( key );
+			if ( row ) row.hidden = false;
+			still = still || row;
+		}
+		// Shown only when the line is still in the cart (another tab may have removed it already).
+		if ( still ) refuse( still, message );
+	} );
+}
+
+function quantity( line, button ) {
+	const key = line.dataset.key;
+	const number = line.querySelector( '.mizzey-cart__qty' );
+	const old = number.textContent;
+	const less = line.querySelector( '.mizzey-cart__less' );
+	const stepper = button.closest( '.mizzey-stepper' );
+	const update = () => {
+		delete stepper.dataset.pending;
+		const quantity = Number( number.textContent );
+		saving = true;
+		number.hidden = true;
+		change( 'update-item', { key, quantity }, () => {
+			saving = false;
+			status.textContent = words.changed + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
+		}, ( message ) => {
+			saving = false;
+			const row = lineFor( key );
+			if ( ! row ) return;
+			if ( row === line ) {
+				number.hidden = false;
+				number.textContent = old;
+				less.disabled = old === '1';
+			}
+			refuse( row, message );
+		} );
+	};
+	number.textContent = String( Number( number.textContent ) + ( button === less ? -1 : 1 ) );
+	less.disabled = number.textContent === '1';
+	if ( 'mizzeyHold' in stepper.dataset ) {
+		if ( stepper.dataset.pending ) return;
+		stepper.dataset.pending = '1';
+		stepper.addEventListener( 'mizzey-hold-end', update, { once: true } );
+	} else {
+		update();
+	}
+}
+
+if ( root && status ) {
+	home();
+	root.addEventListener( 'submit', ( event ) => {
+		const button = event.submitter;
+		// Without SubmitEvent.submitter the browser sends the form itself, as with no script.
+		if ( ! event.target.matches( '.mizzey-cart__form' ) || ! button ) return;
+		event.preventDefault();
+		// A press while another change saves waits its turn in the queue rather than being lost.
+		root.querySelectorAll( '.mizzey-cart__error' ).forEach( ( el ) => el.remove() );
+		const line = button.closest( '[data-key]' );
+		if ( button.matches( '.mizzey-stepper__button' ) ) {
+			quantity( line, button );
+		} else {
+			remove( line, button.matches( '.mizzey-cart__move' ) );
+		}
+	} );
+
+	root.addEventListener( 'click', ( event ) => {
+		const link = event.target.closest( 'a.mizzey-cart__link' );
+		if ( ! link || event.ctrlKey || event.metaKey || event.shiftKey ) return;
+		event.preventDefault();
+		remove( link.closest( '[data-key]' ) );
+	} );
+
+	// The page hosts a suggested card's add (product-card/view.js): it may refuse it, asks for the page's lines with the
+	// answer, is told of a refusal and of the end, and has no flight and no toast.
+	root.mizzeyAdd = {
+		headers: { 'X-Mizzey-Cart': '1' },
+		start( card ) {
+			if ( saving || root.hasAttribute( 'aria-busy' ) ) return false;
+			saving = true;
+			adding = card.closest( '[data-cart-rail]' );
+			card.parentElement.querySelector( '.mizzey-cart__error' )?.remove();
+			begin();
+			return true;
+		},
+		failed: ( card ) => refuse( card.parentElement, words.addFailed ),
+		end: () => {
+			saving = false;
+			adding = null;
+			end();
+		},
+		fly: () => 0,
+		toast: () => {},
+	};
+	document.addEventListener( 'mizzey-cart-changed', ( event ) => {
+		const page = event.detail.cart?.mizzey_page;
+		if ( page && event.detail.source !== root ) {
+			paint( page );
+			status.textContent = saving ? words.added : words.changed;
+		}
+	} );
+}

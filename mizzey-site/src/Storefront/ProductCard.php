@@ -208,6 +208,14 @@ final class ProductCard
                 . self::el('span', ['class' => ['mizzey-count', 'mizzey-card__bubble'], 'aria-hidden' => 'true', 'hidden' => true, 'data-wp-bind--hidden' => '!context.qty', 'data-wp-class--is-bumping' => 'context.bump', 'data-wp-text' => 'context.qtyText']));
         }
 
+        // A simple suggestion can also be posted to WooCommerce with scripting off: in the action's place, above the
+        // name's stretched link, as the scripted "+" is.
+        if (! $out && ! $closed && $product->is_type('simple') && is_cart()) {
+            $foot .= self::el('noscript', [], self::el('form', ['class' => ['mizzey-card__action', 'mizzey-card__action--post'], 'method' => 'post', 'action' => esc_url(wc_get_cart_url())],
+                self::el('button', ['class' => 'mizzey-card__add', 'name' => 'add-to-cart', 'value' => (string) $id, 'aria-label' => $labels['add']],
+                    self::el('span', ['class' => 'mizzey-card__disc'], self::icon('plus', 24, 'mizzey-card__plus')))));
+        }
+
         $inner = self::el('div', ['class' => 'mizzey-card__well', 'data-wp-init' => 'callbacks.image', 'data-wp-class--is-loaded' => 'context.loaded'], self::image($product) . self::tag($product, $out) . $heart)
             . self::el('h3', ['class' => 'mizzey-card__name', 'dir' => self::direction($name)], self::el('a', ['href' => esc_url((string) $product->get_permalink())], esc_html($name)))
             . self::meta($product, $product instanceof \WC_Product_Variable && ! $out)

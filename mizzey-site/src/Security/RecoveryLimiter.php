@@ -160,7 +160,7 @@ final class RecoveryLimiter
     /**
      * Resolved when a request arrives, never earlier: CoreX boots on `plugins_loaded`.
      */
-    private static function address(): string
+    public static function address(): string
     {
         if (class_exists(Boot::class) && Boot::booted()) {
             try {

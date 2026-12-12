@@ -1712,11 +1712,16 @@ button.mizzey-header__account {
 	box-shadow: var(--mizzey-elevation-bar-up);
 }
 
+/* The cart page keeps a hidden tab bar while it has lines, to show it again when it empties in place. */
+.mizzey-tabbar[hidden] {
+	display: none;
+}
+
 /* A notice never covers the tab bar (staging review, 25 November 2026): whatever place a notice region takes at the
    foot of the screen, it stands above the bar. The bar's height is offered as --mizzey-bottom-bar to anything else
    fixed to the foot of a phone screen. */
 @media not (min-width: 1024px) {
-	body:has(.mizzey-tabbar) {
+	body:has(.mizzey-tabbar:not([hidden])) {
 		--mizzey-bottom-bar: var(--mizzey-layout-tab-bar-height);
 	}
 }
