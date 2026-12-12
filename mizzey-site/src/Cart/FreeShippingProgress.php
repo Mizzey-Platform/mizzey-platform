@@ -88,6 +88,53 @@ final class FreeShippingProgress
         ];
     }
 
+    /**
+     * Whether delivery is free wherever the customer turns out to live: every zone that delivers at all has a free
+     * shipping method this cart already satisfies. Used before an address is known, when the rate WooCommerce chose
+     * is only the one for the shop's own location (specs/072 FR-005: never a guessed delivery price).
+     */
+    public static function everywhere(?\WC_Cart $cart): bool
+    {
+        if (! $cart instanceof \WC_Cart || $cart->is_empty() || ! $cart->needs_shipping()) {
+            return false;
+        }
+        $coupon = false;
+        foreach ($cart->get_coupons() as $applied) {
+            $coupon = $coupon || $applied->get_free_shipping();
+        }
+        $zones = array_map(static fn (array $z): \WC_Shipping_Zone => new \WC_Shipping_Zone((int) $z['zone_id']), \WC_Shipping_Zones::get_zones());
+        $zones[] = new \WC_Shipping_Zone(0);
+        $delivering = 0;
+        foreach ($zones as $zone) {
+            $methods = $zone->get_shipping_methods(true);
+            if ($methods === []) {
+                continue;
+            }
+            $delivering++;
+            $takes = false;
+            foreach ($methods as $method) {
+                if ($method->id !== 'free_shipping') {
+                    continue;
+                }
+                $requires = (string) $method->get_option('requires');
+                $minimum  = round(self::compared($cart, $method), wc_get_price_decimals()) >= (float) $method->get_option('min_amount');
+                $takes    = $takes || match ($requires) {
+                    ''           => true,
+                    'min_amount' => $minimum,
+                    'coupon'     => $coupon,
+                    'either'     => $coupon || $minimum,
+                    'both'       => $coupon && $minimum,
+                    default      => false,
+                };
+            }
+            if (! $takes) {
+                return false;
+            }
+        }
+
+        return $delivering > 0;
+    }
+
     /** Whether what the customer is charged for shipping is nothing: the chosen rate of every package costs nothing. */
     private static function free(): bool
     {

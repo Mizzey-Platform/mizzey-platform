@@ -621,6 +621,46 @@
 					"slug": "type-account-address-title",
 					"name": "Account Address Title",
 					"size": "var(--mizzey-type-account-address-title-font-size)"
+				},
+				{
+					"slug": "type-cart-title",
+					"name": "Cart Title",
+					"size": "var(--mizzey-type-cart-title-font-size)"
+				},
+				{
+					"slug": "type-cart-title-tablet",
+					"name": "Cart Title Tablet",
+					"size": "var(--mizzey-type-cart-title-tablet-font-size)"
+				},
+				{
+					"slug": "type-cart-title-phone",
+					"name": "Cart Title Phone",
+					"size": "var(--mizzey-type-cart-title-phone-font-size)"
+				},
+				{
+					"slug": "type-cart-heading-phone",
+					"name": "Cart Heading Phone",
+					"size": "var(--mizzey-type-cart-heading-phone-font-size)"
+				},
+				{
+					"slug": "type-cart-summary-title",
+					"name": "Cart Summary Title",
+					"size": "var(--mizzey-type-cart-summary-title-font-size)"
+				},
+				{
+					"slug": "type-cart-meta",
+					"name": "Cart Meta",
+					"size": "var(--mizzey-type-cart-meta-font-size)"
+				},
+				{
+					"slug": "type-cart-link",
+					"name": "Cart Link",
+					"size": "var(--mizzey-type-cart-link-font-size)"
+				},
+				{
+					"slug": "type-cart-total-phone",
+					"name": "Cart Total Phone",
+					"size": "var(--mizzey-type-cart-total-phone-font-size)"
 				}
 			]
 		},

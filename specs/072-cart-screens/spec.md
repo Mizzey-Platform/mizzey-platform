@@ -170,6 +170,15 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 - **SC-003**: No shopper ever sees a stock figure.
 - **SC-004**: Every cart screen matches its board within the measured tolerances of K-1 and K-2.
 
+## Native coverage
+
+| Need | Native | Gap and how it is closed |
+|---|---|---|
+| The cart page | WooCommerce's Cart block and its page-cart template | Not used: no "Saved on offers" row, no 1 December delivery wording, delivery priced for the shop's own location before an address, no staff-picked "Popular now". The theme's `mizzey/cart` block in its own page-cart template, on WooCommerce's cart, totals, cart form and remove address |
+| Lines, quantity, remove | WooCommerce's cart and its cart form | Used as they are, with their nonce |
+| Suggestions | Related products (upsells) set by staff | 018's `CartSuggestions`, reading the original's in the shopper's language |
+| Popular now | None | A small screen under WooCommerce, with WooCommerce's own product search field |
+
 ## Delivery stage
 
 Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 069, December 2026.

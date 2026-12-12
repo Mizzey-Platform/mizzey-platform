@@ -157,6 +157,7 @@ Owner, Manager and Content may approve. There is no setting to fill in.
 | WooCommerce, Search synonyms | Words and spellings that find the same products, one group a line | Manager | Both, in one list | Empty | Searches find only the words as they are written |
 | WooCommerce, Store words | The store's own sentences. An empty box means the shipped words | Manager | Each | The shipped words | The shipped words are shown |
 | WooCommerce, Languages check | Lists what one language has and the other does not. Nothing is set here | Manager | Both | Not applicable | It says that nothing is missing |
+| WooCommerce, Popular now | The products an empty cart suggests, in the order chosen. A product out of stock is left out until it is back | Manager | Both, in one list | Empty | The empty cart shows no suggestions |
 | WooCommerce, Sign-ups | The email sign-up list, to read and search | Manager | Both | Not applicable | It says that there is none |
 | Settings, Search engines | Redirects, missing pages, sitemap, robots file and verification codes | Manager | Both | See the next section | See the next section |
 | Settings, Marketing tags | The Tag Manager container and the product feeds | Manager, Marketing | Both | Empty | No tag is loaded |

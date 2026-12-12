@@ -1,0 +1,431 @@
+<?php
+/**
+ * t159, the cart page (specs/072-cart-screens, slice 1): the theme's own template on WooCommerce's cart, its lines
+ * (picture, name, the options a variation leaves open, price and quantity), the summary with the 1 December delivery
+ * wording, stock checked again on every view without a stock figure, the "Add to your order" rail, and the empty cart
+ * with the staff's "Popular now" list in their order and only while in stock. In both languages. In-process; every
+ * product it makes and every option it changes is put back when it finishes.
+ *
+ * Run through the suite runner, or: wp eval-file mizzey-site/tests/integration/t159-cart-page.php
+ *
+ * @package MizzeySite\Tests\Integration
+ */
+
+namespace MizzeySite\Tests\Integration;
+
+use MizzeySite\Cart\PopularNow;
+use MizzeySite\Stock\FixtureStockSource;
+use MizzeySite\Stock\StockGateway;
+use MizzeySite\Stock\StockItem;
+use MizzeySite\Stock\StockSource;
+use MizzeySite\Stock\StockSourceRefused;
+
+use function MizzeySite\Theme\CartPage\page;
+
+require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_sign_in.php';
+
+/** A stock source with plenty of everything: the checks under test are the page's, not the stock's (t59 owns those). */
+final class T159Source implements StockSource {
+	public function name(): string { return 't159'; }
+	public function level( StockItem $item ): int { return 50; }
+	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
+}
+
+/** The save's redirect, caught before its exit. */
+final class T159Redirected extends \Exception {}
+
+/** The cart filled again with these lines, its notices cleared and its totals worked out. */
+function t159_cart( array $lines ): \WC_Cart {
+	$cart = WC()->cart;
+	$cart->empty_cart( false );
+	foreach ( $lines as $line ) {
+		$cart->add_to_cart( ...$line );
+	}
+	wc_clear_notices();
+	$cart->calculate_totals();
+	return $cart;
+}
+
+/** The page in a language, with the catalogue that language reads. */
+function t159_in( string $locale, callable $fn ) {
+	$switched = switch_to_locale( $locale );
+	$language = static fn (): string => 'ar' === $locale ? 'ar' : 'en';
+	add_filter( 'wpml_current_language', $language, 999 );
+	unload_textdomain( 'mizzey-site', true );
+	if ( 'ar' === $locale ) {
+		load_textdomain( 'mizzey-site', dirname( __DIR__, 2 ) . '/languages/mizzey-site-ar.mo', 'ar' );
+	}
+	try {
+		return $fn();
+	} finally {
+		remove_filter( 'wpml_current_language', $language, 999 );
+		unload_textdomain( 'mizzey-site', true );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
+	}
+}
+
+/** The visible words of some markup, spaces collapsed. */
+function t159_text( string $html ): string {
+	return trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) preg_replace( '/</', ' <', $html ) ), ENT_QUOTES, 'UTF-8' ) ) );
+}
+
+run(
+	new Scenario( 't159-cart-page', 'AC-1 AC-2 AC-5 AC-6 FR-001 FR-005 FR-008 FR-009: the cart page' ),
+	function ( Scenario $s ): bool {
+		$ok    = true;
+		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
+			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
+			$ok = $ok && $condition;
+		};
+		sign_in_options(
+			$s,
+			array(
+				FixtureStockSource::OPTION        => 'no',
+				PopularNow::OPTION                => array(),
+				'woocommerce_tax_display_cart'    => 'incl',
+				'woocommerce_calc_taxes'          => 'no',
+			)
+		);
+		$plenty = static fn () => new T159Source();
+		add_filter( StockGateway::SOURCE_FILTER, $plenty );
+		$customer = WC()->customer;
+		$city     = $customer->get_shipping_city();
+		$s->on_finish(
+			static function () use ( $customer, $city, $plenty ) {
+				remove_filter( StockGateway::SOURCE_FILTER, $plenty );
+				$customer->set_shipping_city( $city );
+				WC()->cart->empty_cart( false );
+			}
+		);
+		$tag = 't159' . wp_rand( 1000, 9999 );
+
+		// FR-001: the theme's own template on WooCommerce's cart page, made of the theme's cart block.
+		$file = get_stylesheet_directory() . '/templates/page-cart.html';
+		$check( is_readable( $file ) && str_contains( (string) file_get_contents( $file ), '<!-- wp:mizzey/cart /-->' ), 'FR-001 the theme has its own page-cart template holding the cart block' );
+		$template = get_block_template( get_stylesheet() . '//page-cart' );
+		$check( $template instanceof \WP_Block_Template && 'theme' === $template->source, 'FR-001 WordPress resolves the cart page to the theme\'s template, not WooCommerce\'s' );
+		// The runner skips the theme; load the cart page's parts, as t146 does, and register its block as init would.
+		foreach ( array( 'icons', 'components', 'cart-page' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
+		if ( ! \WP_Block_Type_Registry::get_instance()->is_registered( 'mizzey/cart' ) ) {
+			\MizzeySite\Theme\CartPage\register();
+		}
+		$check( \WP_Block_Type_Registry::get_instance()->is_registered( 'mizzey/cart' ), 'FR-001 the cart block is registered' );
+		$check( 'cart' === get_post_field( 'post_name', wc_get_page_id( 'cart' ) ), 'FR-001 WooCommerce\'s cart page is the page the template is named for' );
+
+		// The fixtures: a simple product on sale, a variation with a generic option, a cross-sell, staff picks.
+		$serum = $s->simple_product( "{$tag} Serum", '500', null );
+		$serum->set_sale_price( '400' );
+		$serum->set_manage_stock( true );
+		$serum->set_stock_quantity( 7 );
+		$serum->save();
+		$attr = new \WC_Product_Attribute();
+		$attr->set_name( 'Scent' );
+		$attr->set_options( array( 'Cedar', 'Rain' ) );
+		$attr->set_visible( true );
+		$attr->set_variation( true );
+		$candle = new \WC_Product_Variable();
+		$candle->set_name( "{$tag} Candle with a long name that wraps in full" );
+		$candle->set_status( 'publish' );
+		$candle->set_attributes( array( $attr ) );
+		$candle->save();
+		$s->track_post( $candle->get_id() );
+		$rain = new \WC_Product_Variation();
+		$rain->set_parent_id( $candle->get_id() );
+		$rain->set_attributes( array( 'scent' => 'Rain' ) );
+		$rain->set_regular_price( '875' );
+		$rain->save();
+		$s->track_post( $rain->get_id() );
+		\WC_Product_Variable::sync( $candle->get_id() );
+		$extra = $s->simple_product( "{$tag} Extra", '150', null );
+		$serum->set_upsell_ids( array( $extra->get_id() ) );
+		$serum->save();
+		$pick_a = $s->simple_product( "{$tag} Pick A", '120', null );
+		$pick_b = $s->simple_product( "{$tag} Pick B", '130', null );
+		$gone   = $s->simple_product( "{$tag} Pick Gone", '140', null );
+		$gone->set_stock_status( 'outofstock' );
+		$gone->save();
+
+		// A delivery rate in play, priced: the shop's own free delivery rule would otherwise make this cart free.
+		$rate = static function ( float $cost ): callable {
+			return static function ( $rates ) use ( $cost ) {
+				return array( 't159' => new \WC_Shipping_Rate( 't159', 'Bosta', $cost, array(), 'flat_rate' ) );
+			};
+		};
+		$sixty = $rate( 60.0 );
+
+		// The store's zones decide whether delivery is free before an address is known (FR-005). The site's own zones
+		// are switched off for this scenario and two of its own stand in: one that charges, one free over 1,000.
+		$table  = $GLOBALS['wpdb']->prefix . 'woocommerce_shipping_zone_methods';
+		$parked = array_map( 'intval', $GLOBALS['wpdb']->get_col( "SELECT instance_id FROM {$table} WHERE is_enabled = 1" ) );
+		foreach ( $parked as $instance ) {
+			$GLOBALS['wpdb']->update( $table, array( 'is_enabled' => 0 ), array( 'instance_id' => $instance ) );
+		}
+		$own_zone = static function ( string $name, string $method, array $options ): int {
+			$z = new \WC_Shipping_Zone();
+			$z->set_zone_name( $name );
+			$z->save();
+			$instance = $z->add_shipping_method( $method );
+			$option   = 'woocommerce_' . $method . '_' . $instance . '_settings';
+			update_option( $option, array_merge( (array) get_option( $option, array() ), $options ) );
+			return (int) $z->get_id();
+		};
+		$paid_zone = $own_zone( "{$tag} paid", 'flat_rate', array( 'cost' => '60' ) );
+		$free_zone = $own_zone( "{$tag} free", 'free_shipping', array( 'requires' => 'min_amount', 'min_amount' => '1000' ) );
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		$s->on_finish( static function () use ( $table, $parked, &$paid_zone, $free_zone ): void {
+			foreach ( array( $paid_zone, $free_zone ) as $id ) {
+				$z = \WC_Shipping_Zones::get_zone( $id );
+				if ( $z ) {
+					$z->delete();
+				}
+			}
+			foreach ( $parked as $instance ) {
+				$GLOBALS['wpdb']->update( $table, array( 'is_enabled' => 1 ), array( 'instance_id' => $instance ) );
+			}
+			\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		} );
+
+		// AC-1: each line's picture, name, options, price and quantity.
+		$customer->set_shipping_city( '' );
+		add_filter( 'woocommerce_package_rates', $sixty, 999 );
+		WC()->session->set( 'shipping_for_package_0', null );
+		$cart = t159_cart( array( array( $serum->get_id(), 1 ), array( $candle->get_id(), 2, $rain->get_id(), array( 'attribute_scent' => 'Rain' ) ) ) );
+		$runs = did_action( 'woocommerce_check_cart_items' );
+		$html = t159_in( 'en_US', static fn () => page() );
+		remove_filter( 'woocommerce_package_rates', $sixty, 999 );
+		$text = t159_text( $html );
+		$check( 1 === substr_count( $html, '<h1' ) && str_contains( $text, 'Your cart' ) && str_contains( $text, '3 items' ), 'AC-1 one h1 "Your cart" with the item count' );
+		$check( 2 === substr_count( $html, 'class="mizzey-cart__line"' ), 'AC-1 one line per cart item' );
+		$check( str_contains( $text, "{$tag} Serum" ) && str_contains( $text, "{$tag} Candle with a long name that wraps in full" ), 'AC-1 each line names its product in full' );
+		$check( str_contains( $html, 'class="mizzey-cart__options">Rain<' ) && ! str_contains( $text, 'Scent:' ), 'AC-1 the option the variation leaves open, as its value only' );
+		$check( 2 === substr_count( $html, 'class="mizzey-cart__tile"' ) && 2 === substr_count( $html, '<img' ), 'AC-1 each line has its picture tile' );
+		$check( str_contains( $text, '1,750' ) && 1 === preg_match( '/875(\.00)?\s*(EGP\s*)?each/u', $text ), 'AC-1 a line of two shows its price and the price of each' );
+		$check( 1 === preg_match( '/<s[^>]*>.*?500.*?<\/s>/s', $html ), 'AC-1 the sale line keeps its old price struck through' );
+		$check( 1 === preg_match( '/class="mizzey-cart__qty"[^>]*>\s*2\s*</', $html ), 'AC-1 the quantity a line holds' );
+		$check( str_contains( $html, 'name="update_cart"' ) && str_contains( $html, 'woocommerce-cart-nonce' ) && str_contains( $html, esc_attr( 'cart[' ) ), 'FR-002 the stepper posts to WooCommerce\'s own cart form without a script' );
+		$check( str_contains( $html, esc_url( wc_get_cart_remove_url( (string) array_key_first( $cart->get_cart() ) ) ) ), 'FR-002 Remove is WooCommerce\'s own remove address without a script' );
+
+		// AC-2 and FR-005: the summary, with no address known.
+		$check( str_contains( $html, 'aria-label="Order summary"' ) && str_contains( $text, 'Order summary' ), 'AC-2 the summary is labelled "Order summary"' );
+		// The boards (C1-Cart-Desktop A7): Subtotal at the regular prices, then the offers saved, then what is paid.
+		$check( 1 === preg_match( '/Subtotal\s*\S*\s*2,250/u', $text ), 'AC-2 Subtotal is the lines at their regular prices (500 + 2 x 875)' );
+		$check( 1 === preg_match( '/Saved on offers\s*\D*100/u', $text ), 'AC-2 the offers saved are shown' );
+		$check( str_contains( $html, 'mizzey-cart__sum--subtotal' ) && str_contains( $html, 'mizzey-cart__sum--offers' ), 'AC-2 the Subtotal and Saved on offers rows are marked, for the mini cart\'s check that both show one cart (t113)' );
+		$check( str_contains( $text, 'Delivery Worked out at checkout' ), 'FR-005 without an address, delivery reads "Worked out at checkout"' );
+		$check( 1 === preg_match( '/Total before delivery\s*\S*\s*2,150/u', $text ), 'FR-005 without an address, the total is "Total before delivery": the subtotal less the offers saved, with no guessed price' );
+		$check( did_action( 'woocommerce_check_cart_items' ) > $runs, 'FR-006 the stock is checked again when the page is viewed' );
+		$check( ! preg_match( '/\b7\b/', $text ) && ! str_contains( strtolower( $text ), 'in stock' ), 'FR-006 no stock figure is shown' );
+		$check( str_contains( $text, 'Checkout' ) && str_contains( $html, esc_url( wc_get_checkout_url() ) ), 'AC-2 Checkout leads to the checkout' );
+		$check( str_contains( $text, 'Continue shopping' ), 'AC-1 Continue shopping under the lines' );
+
+		// FR-005: no address and a price for delivery in play: still not shown, and not in the total.
+		$priced = static function ( float $cost ) use ( $rate, $cart ): string {
+			$filter = $rate( $cost );
+			add_filter( 'woocommerce_package_rates', $filter, 999 );
+			WC()->session->set( 'shipping_for_package_0', null );
+			$cart->calculate_totals();
+			try {
+				return t159_text( t159_in( 'en_US', static fn () => page() ) );
+			} finally {
+				remove_filter( 'woocommerce_package_rates', $filter, 999 );
+			}
+		};
+		$text = $priced( 60.0 );
+		$check( str_contains( $text, 'Delivery Worked out at checkout' ) && 1 === preg_match( '/Total before delivery\s*\S*\s*2,150/u', $text ) && ! str_contains( $text, '2,210' ), 'FR-005 without an address and a 60 rate in play, delivery is "Worked out at checkout" and the total leaves the 60 out' );
+		// FR-005: with no address, a zero rate for the shop's own location is a guess. A zone that delivers without a
+		// free method keeps "Worked out at checkout"; when every delivering zone's free method is met, "Free".
+		$text = $priced( 0.0 );
+		$check( str_contains( $text, 'Delivery Worked out at checkout' ) && ! str_contains( $text, 'Delivery Free' ), 'FR-005 no address, a zero rate for the shop\'s location but a zone that charges: "Worked out at checkout", not "Free"' );
+		( new \WC_Shipping_Zone( $paid_zone ) )->delete();
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		// Board A7 "Free delivery reached": every delivering zone's free method is met (2,150 over 1,000).
+		$text = $priced( 0.0 );
+		$check( str_contains( $text, 'Delivery Free' ) && 1 === preg_match( '/Total\s*\S*\s*2,150/u', $text ) && ! str_contains( $text, 'before delivery' ) && ! str_contains( $text, 'Worked out at checkout' ), 'FR-005 free delivery reached in every zone with no address reads "Free" and "Total"' );
+		// The zone that charges is back for the rest of the scenario.
+		$paid_zone = $own_zone( "{$tag} paid again", 'flat_rate', array( 'cost' => '60' ) );
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+
+		// FR-009: "Add to your order" from the staff's related products, on the built card.
+		$check( str_contains( $text, 'Add to your order' ) && str_contains( $text, "{$tag} Extra" ) && str_contains( $html, 'class="mizzey-card' ), 'FR-009 the suggestions rail carries the related product staff set, on the product card' );
+
+		// FR-005: with an address, the real price, or "Free".
+		$customer->set_shipping_city( 'Nasr City' );
+		add_filter( 'woocommerce_package_rates', $sixty, 999 );
+		WC()->session->set( 'shipping_for_package_0', null );
+		$cart->calculate_totals();
+		$text = t159_text( t159_in( 'en_US', static fn () => page() ) );
+		remove_filter( 'woocommerce_package_rates', $sixty, 999 );
+		$check( 1 === preg_match( '/Subtotal\s*\S*\s*2,250/u', $text ) && 1 === preg_match( '/Delivery\s*\S*\s*60/u', $text ) && 1 === preg_match( '/Total\s*\S*\s*2,210/u', $text ) && ! str_contains( $text, 'before delivery' ), 'FR-005 with an address, the delivery price and the Total (2,250 - 100 + 60)' );
+		$free = $rate( 0.0 );
+		add_filter( 'woocommerce_package_rates', $free, 999 );
+		WC()->session->set( 'shipping_for_package_0', null );
+		$cart->calculate_totals();
+		$text = t159_text( t159_in( 'en_US', static fn () => page() ) );
+		remove_filter( 'woocommerce_package_rates', $free, 999 );
+		$check( str_contains( $text, 'Delivery Free' ), 'FR-005 delivery the rule makes free reads "Free"' );
+
+		// K-4: Arabic, numbers left to right.
+		$customer->set_shipping_city( '' );
+		add_filter( 'woocommerce_package_rates', $sixty, 999 );
+		WC()->session->set( 'shipping_for_package_0', null );
+		$cart->calculate_totals();
+		$ar   = t159_in( 'ar', static fn () => page() );
+		remove_filter( 'woocommerce_package_rates', $sixty, 999 );
+		$text = t159_text( $ar );
+		foreach ( array( 'سلتك', 'ملخص الطلب', 'المجموع الفرعي', 'وفّرت في العروض', 'يُحسب عند الدفع', 'الإجمالي قبل التوصيل', 'إتمام الشراء', 'متابعة التسوق', 'إزالة', 'للقطعة', 'أضف إلى طلبك' ) as $word ) {
+			$check( str_contains( $text, $word ), "K-4 Arabic reads \"{$word}\"" );
+		}
+		$check( str_contains( $ar, 'dir="ltr"' ), 'K-2 Arabic keeps amounts left to right' );
+
+		// AC-5 and FR-008: the empty cart, with the staff's picks in their order, only those in stock.
+		t159_cart( array() );
+		$check( ! str_contains( t159_text( t159_in( 'en_US', static fn () => page() ) ), 'Popular now' ), 'FR-008 no list set, no "Popular now"' );
+		PopularNow::store( array( $pick_b->get_id(), $gone->get_id(), $pick_a->get_id() ) );
+		$check( array( $pick_b->get_id(), $pick_a->get_id() ) === PopularNow::ids(), 'FR-008 the list keeps the staff\'s order and leaves out what is not in stock' );
+		$html = t159_in( 'en_US', static fn () => page() );
+		$text = t159_text( $html );
+		$check( 1 === substr_count( $html, '<h1' ) && str_contains( $text, 'Your cart is empty' ) && str_contains( $text, 'Add something you like and it will wait for you here.' ), 'AC-5 the empty cart says so as its h1' );
+		$check( str_contains( $text, 'Start shopping' ) && ! str_contains( $text, 'Order summary' ), 'AC-5 the empty cart offers Start shopping and no summary' );
+		$b = strpos( $text, "{$tag} Pick B" );
+		$a = strpos( $text, "{$tag} Pick A" );
+		$check( str_contains( $text, 'Popular now' ) && false !== $a && false !== $b && $b < $a && ! str_contains( $text, "{$tag} Pick Gone" ), 'AC-5 "Popular now" shows the picks in order, without the one out of stock' );
+		$ar = t159_text( t159_in( 'ar', static fn () => page() ) );
+		$check( str_contains( $ar, 'سلتك فارغة' ) && str_contains( $ar, 'رائج الآن' ) && str_contains( $ar, 'ابدأ التسوق' ), 'K-4 the empty cart in Arabic' );
+
+		// FR-008: the list's admin screen, for staff only, saved with its nonce.
+		$check( has_action( 'admin_post_' . PopularNow::ACTION ) && has_action( 'admin_menu' ), 'FR-008 the list has its admin screen and save action' );
+		$check( array( $extra->get_id() ) === PopularNow::clean( array( (string) $extra->get_id(), '0', 'x', (string) $extra->get_id(), '999999999' ) ), 'FR-008 a saved list keeps real products once each' );
+
+		// FR-009 in Arabic: staff set the related products on the original only; the Arabic cart shows their translations.
+		global $sitepress;
+		$pair = static function ( \WC_Product $en, string $ar_name ) use ( $s ): int {
+			do_action( 'wpml_switch_language', 'ar' );
+			$ar = $s->simple_product( $ar_name, $en->get_regular_price(), null );
+			do_action( 'wpml_switch_language', 'en' );
+			$trid = (int) apply_filters( 'wpml_element_trid', null, $en->get_id(), 'post_product' );
+			do_action( 'wpml_set_element_language_details', array( 'element_id' => $ar->get_id(), 'element_type' => 'post_product', 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
+			return $ar->get_id();
+		};
+		$wick    = $s->simple_product( "{$tag} Wick", '200', null );
+		$oil     = $s->simple_product( "{$tag} Oil", '90', null );
+		$wick->set_upsell_ids( array( $oil->get_id() ) );
+		$wick->save();
+		$wick_ar = $pair( $wick, "{$tag} فتيل" );
+		$oil_ar  = $pair( $oil, "{$tag} زيت" );
+		$check( array() === wc_get_product( $wick_ar )->get_upsell_ids() && $wick->get_id() === (int) apply_filters( 'wpml_object_id', $wick_ar, 'product', false, 'en' ), 'FR-009 the fixture: an Arabic translation with no related products of its own' );
+		do_action( 'wpml_switch_language', 'ar' );
+		try {
+			t159_cart( array( array( $wick_ar, 1 ) ) );
+			$ar = t159_text( t159_in( 'ar', static fn () => page() ) );
+		} finally {
+			do_action( 'wpml_switch_language', 'en' );
+		}
+		$check( str_contains( $ar, 'أضف إلى طلبك' ) && str_contains( $ar, "{$tag} زيت" ) && ! str_contains( $ar, "{$tag} Oil" ), 'FR-009 the Arabic cart suggests the Arabic translation of the original\'s related product' );
+
+		// FR-008: the list keeps originals, once each: a translation stands for its original.
+		$check( array( $wick->get_id(), $oil->get_id() ) === PopularNow::clean( array( $wick_ar, (string) $wick->get_id(), $oil_ar ) ), 'FR-008 a translation saved in the list is kept as its original, once' );
+
+		// FR-008: only staff save the list, and only with the screen's nonce.
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		$users = array();
+		$s->on_finish(
+			static function () use ( &$users ): void {
+				foreach ( $users as $id ) {
+					wp_delete_user( $id );
+				}
+			}
+		);
+		$user = static function ( string $role ) use ( &$users, $tag ): int {
+			$id      = (int) wp_insert_user( array( 'user_login' => strtolower( "{$tag}-{$role}" ), 'user_pass' => wp_generate_password(), 'user_email' => strtolower( "{$tag}-{$role}@example.com" ), 'role' => $role ) );
+			$users[] = $id;
+			return $id;
+		};
+		$was_user = get_current_user_id();
+		$s->on_finish( static fn () => wp_set_current_user( $was_user ) );
+		$refused = static function ( callable $work ): bool {
+			$stop = static fn () => static function (): void {
+				throw new \RuntimeException( 'died' );
+			};
+			add_filter( 'wp_die_handler', $stop );
+			try {
+				ob_start();
+				$work();
+				return false;
+			} catch ( \RuntimeException $e ) {
+				return true;
+			} finally {
+				ob_end_clean();
+				remove_filter( 'wp_die_handler', $stop );
+			}
+		};
+		$sent = static function ( array $ids, string $nonce ): ?string {
+			$_POST    = array( 'mizzey_popular_now' => $ids, '_wpnonce' => $nonce );
+			$_REQUEST = $_POST;
+			$to       = null;
+			$catch    = static function ( $location ) use ( &$to ) {
+				$to = (string) $location;
+				throw new T159Redirected( 'redirected' );
+			};
+			add_filter( 'wp_redirect', $catch, 999 );
+			try {
+				PopularNow::save();
+			} catch ( T159Redirected $e ) {
+				// The redirect, caught before its exit.
+			} finally {
+				remove_filter( 'wp_redirect', $catch, 999 );
+				$_POST    = array();
+				$_REQUEST = array();
+			}
+			return $to;
+		};
+		PopularNow::store( array( $pick_a->get_id() ) );
+		foreach ( array( 'customer', 'editor' ) as $role ) {
+			wp_set_current_user( $user( $role ) );
+			$check( $refused( static fn () => $sent( array( $pick_b->get_id() ), wp_create_nonce( PopularNow::ACTION ) ) ) && array( $pick_a->get_id() ) === PopularNow::clean( (array) get_option( PopularNow::OPTION, array() ) ), "FR-008 a {$role} cannot save the list" );
+		}
+		wp_set_current_user( $user( 'shop_manager' ) );
+		$check( $refused( static fn () => $sent( array( $pick_b->get_id() ), 'not-the-nonce' ) ) && array( $pick_a->get_id() ) === PopularNow::clean( (array) get_option( PopularNow::OPTION, array() ) ), 'FR-008 staff without the screen\'s nonce cannot save the list' );
+		$many = array();
+		for ( $i = 0; $i < 25; $i++ ) {
+			$many[] = $s->simple_product( "{$tag} Many {$i}", '10', null )->get_id();
+		}
+		$to = $sent( array_merge( array( $pick_b->get_id() ), $many ), wp_create_nonce( PopularNow::ACTION ) );
+		$kept = PopularNow::clean( (array) get_option( PopularNow::OPTION, array() ) );
+		$check( null !== $to && 24 === count( $kept ) && $pick_b->get_id() === $kept[0], 'FR-008 staff with the nonce save the list, its first 24 in their order' );
+		$_GET = array();
+		wp_parse_str( (string) wp_parse_url( (string) $to, PHP_URL_QUERY ), $_GET );
+		$screen = (string) t159_in(
+			'en_US',
+			static function (): string {
+				ob_start();
+				PopularNow::screen();
+				return (string) ob_get_clean();
+			}
+		);
+		$_GET   = array();
+		$check( str_contains( $screen, 'at most 24' ) && str_contains( $screen, '2 were left out' ), 'FR-008 more than 24 sent: the notice says how many were left out' );
+		$check( str_contains( $screen, 'data-sortable="true"' ), 'FR-008 the list is put in order on its screen (the search field can be reordered)' );
+
+		// The phone's tab bar: the cart page is compact (no tab bar) only while the cart has lines (C1-Cart-Phone 8).
+		foreach ( array( 'canvas', 'header' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
+		add_filter( 'woocommerce_is_cart', '__return_true' );
+		try {
+			t159_cart( array( array( $pick_a->get_id(), 1 ) ) );
+			$full = \MizzeySite\Theme\Header\form();
+			t159_cart( array() );
+			$none = \MizzeySite\Theme\Header\form();
+		} finally {
+			remove_filter( 'woocommerce_is_cart', '__return_true' );
+		}
+		$check( is_string( $full ) && 'compact' === $full && 'compact' !== $none, "C1-Cart-Phone 8 the cart page drops the tab bar only while the cart has lines ({$full}, {$none})" );
+
+		return $ok;
+	}
+);

@@ -360,19 +360,26 @@ async function headerCount( page ) {
 	}, CONTROL );
 }
 
-/** The cart page's subtotal, as WooCommerce's cart block shows it. */
+/**
+ * What the cart page's lines come to at their current prices, in minor units: its summary's Subtotal (the regular
+ * prices, as the boards draw it) less its "Saved on offers" row. The mini cart's subtotal is the lines at their current
+ * prices, so this is the figure it must equal, with or without an offer in the cart. Null when the summary is not there.
+ */
 async function cartPageSubtotal( page, url ) {
 	await go( page, url );
 	try {
-		await page.waitForSelector( '.wc-block-components-totals-item__value', { timeout: 30000 } );
+		await page.waitForSelector( '.mizzey-cart__sum--subtotal dd', { timeout: 30000 } );
 	} catch ( e ) {
-		return '';
+		return null;
 	}
-	return page.evaluate( () => {
-		const rows = [ ...document.querySelectorAll( '.wc-block-components-totals-item' ) ];
-		const sub = rows.find( ( r ) => r.className.includes( 'subtotal' ) ) || rows[ 0 ];
-		return sub ? sub.querySelector( '.wc-block-components-totals-item__value' ).textContent.trim() : '';
+	const shown = await page.evaluate( () => {
+		const value = ( selector ) => {
+			const dd = document.querySelector( `.mizzey-cart__sums ${ selector } dd` );
+			return dd ? dd.textContent.trim() : '';
+		};
+		return { subtotal: value( '.mizzey-cart__sum--subtotal' ), saved: value( '.mizzey-cart__sum--offers' ) };
 	} );
+	return { text: `${ shown.subtotal }${ shown.saved ? ` less ${ shown.saved }` : '' }`, minor: minor( shown.subtotal ) - minor( shown.saved ) };
 }
 
 /**
@@ -643,7 +650,7 @@ async function language( browser, lang ) {
 
 	// ---- One source: the cart page's subtotal ----------------------------------------------------------------------------
 	const pageSubtotal = await cartPageSubtotal( page, L.cart );
-	check( pageSubtotal !== '' && minor( pageSubtotal ) === minor( shownSubtotal ), `CART-12 ${ where( 1440 ) } the mini cart's subtotal is the cart page's (${ shownSubtotal } and ${ pageSubtotal })` );
+	check( !! pageSubtotal && pageSubtotal.minor === minor( shownSubtotal ), `CART-12 ${ where( 1440 ) } the mini cart's subtotal is what the cart page's lines come to at their current prices (${ shownSubtotal } and ${ pageSubtotal && pageSubtotal.text })` );
 
 	// ---- The phone: a bottom sheet ------------------------------------------------------------------------------------
 	const cookies = await context.cookies();
