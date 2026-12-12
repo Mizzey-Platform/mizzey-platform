@@ -476,7 +476,7 @@ function switch_control(array $args): string
  * A notice: added to cart, success, information, warning or error.
  *
  * @param array{type?: string, title?: string, text: string, action?: array{label: string, url: string}, close?: bool,
- *              life?: bool} $args
+ *              life?: bool, announce?: bool} $args  announce false: no role, where the page has its own live region
  */
 function notice(array $args): string
 {
@@ -508,7 +508,7 @@ function notice(array $args): string
         'div',
         [
             'class'               => 'mizzey-notice mizzey-notice--' . ('cart' === $type ? 'info' : $type),
-            'role'                => 'error' === $type ? 'alert' : 'status',
+            'role'                => ($args['announce'] ?? true) ? ('error' === $type ? 'alert' : 'status') : null,
             'data-wp-interactive' => STORE,
         ],
         $inner

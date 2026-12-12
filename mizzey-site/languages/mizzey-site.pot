@@ -640,8 +640,7 @@ msgstr ""
 msgid "Authenticity guarantee"
 msgstr ""
 
-#: src/Blocks/trust-signals/edit.js:30
-#: src/Emails/Layout.php
+#: src/Blocks/trust-signals/edit.js:30 src/Emails/Layout.php
 msgid "Fast delivery"
 msgstr ""
 
@@ -5884,4 +5883,158 @@ msgstr ""
 
 #: mizzey-site/src/Account/AddressBook.php
 msgid "Enter the apartment or office number."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Your details"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Your details are saved."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Display name"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Shown with your reviews."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "You sign in with it, and we send your order emails to it."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Change password"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Leave these blank to keep your current password."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Current password"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Confirm new password"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Save changes"
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Enter your display name."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Enter an email address in the format name@example.com."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Enter your current password to change it."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Your current password isn’t correct."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "This doesn’t match the new password."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Your password is changed."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Use your new password the next time you sign in."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "email change"
+msgid "Check your email"
+msgstr ""
+
+#. translators: %s: the time left before a new code can be asked for, such as 0:42.
+#: mizzey-theme/inc/account.php
+msgctxt "email change"
+msgid "Send a new code in %s"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "email change"
+msgid "Use a different email"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+#, php-format
+msgid "Email changed. You now sign in with %s."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "This email address could not be used. Enter another email address."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Check the marked fields."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+#, php-format
+msgid "Your email stays %s until you confirm the new one."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name and phone number"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your phone number"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "So we can greet you and you can sign in with your phone."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "So we can greet you."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "So you can sign in with your phone."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add them"
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Use a name here, not an email address."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Confirm your new password."
+msgstr ""
+
+#: mizzey-site/src/Accounts/Profile.php
+msgid "Your changes could not be saved. Please try again."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add name"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add phone number"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Enter your passwords again to change your password."
 msgstr ""

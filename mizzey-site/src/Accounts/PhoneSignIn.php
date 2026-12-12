@@ -144,7 +144,34 @@ final class PhoneSignIn
     private static function locked(string $name, callable $work)
     {
         global $wpdb;
-        $lock = substr('mz_' . $wpdb->prefix . $name, 0, 64);
+
+        return self::lockedAs(substr('mz_' . $wpdb->prefix . $name, 0, 64), $work);
+    }
+
+    /**
+     * The MySQL lock a number's claim is made under, so another writer of the same number (Profile) takes turns with it.
+     */
+    public static function lockName(string $normal): string
+    {
+        global $wpdb;
+
+        return substr('mz_' . $wpdb->prefix . 'phone_num_' . $normal, 0, 64);
+    }
+
+    /** Whether the number is reserved: kept for delivery on an account, never usable to sign in by another. */
+    public static function reserved(string $normal): bool
+    {
+        return self::RESERVED === get_option(self::claimName($normal));
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    private static function lockedAs(string $lock, callable $work)
+    {
+        global $wpdb;
         $held = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock)) === 1; // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         try {
             return $work();
@@ -274,7 +301,7 @@ final class PhoneSignIn
      */
     private static function claim(string $normal, int $userId): bool
     {
-        return self::locked('phone_num_' . $normal, static fn (): bool => self::claimUnlocked($normal, $userId));
+        return self::lockedAs(self::lockName($normal), static fn (): bool => self::claimUnlocked($normal, $userId));
     }
 
     private static function claimUnlocked(string $normal, int $userId): bool

@@ -82,15 +82,18 @@ function section_links(string $current): string
 /** The drawn inner-page head: breadcrumbs on desktop; its title follows the member rail on a phone. */
 function inner_head(): string
 {
-    $title = (string) apply_filters('mizzey_account_inner_title', sections()[current_section()]);
+    $title = (string) apply_filters('mizzey_account_inner_title', 'edit-account' === current_section() ? __('Profile and password', 'mizzey-site') : sections()[current_section()]);
     $crumbs = element('a', ['href' => esc_url((string) apply_filters('wpml_home_url', home_url('/')))], esc_html__('Home', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
         . element('a', ['href' => esc_url(wc_get_account_endpoint_url('dashboard'))], esc_html__('My account', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
         . element('span', ['aria-current' => 'page'], esc_html($title));
+    // Profile and password: the title stands in this head at every width (C1-Account-Phone);
+    // in the email change's code step the card's eyebrow names the page and no title stands above it (C1-Account).
+    $codeStep = 'edit-account' === current_section() && null !== \MizzeySite\Theme\AccountProfile\step();
     return element('header', ['class' => 'mizzey-account__head'],
         element('nav', ['class' => 'mizzey-account__crumbs', 'aria-label' => __('Breadcrumb', 'mizzey-site')], $crumbs)
-        . element('h1', ['class' => 'mizzey-account__title'], esc_html($title)));
+        . ($codeStep ? '' : element('h1', ['class' => 'mizzey-account__title'], esc_html($title))));
 }
 
 /** The hub never accepts an order or customer id from the request. */
@@ -109,7 +112,22 @@ function hub(): string
             'url' => wc_get_account_endpoint_url('customer-logout'), 'variant' => 'secondary', 'leading_icon' => 'sign-out']));
     // The hub's own member head stands in for the inner pages' member card; the section links follow it.
     return element('div', ['class' => 'mizzey-hub'], page_head($customer, $orders[0] ?? null) . section_links('dashboard')
-        . element('div', ['class' => 'mizzey-hub__grid'], $tiles));
+        . profile_notice($customer) . element('div', ['class' => 'mizzey-hub__grid'], $tiles));
+}
+
+/** Customers who skipped signup's folded fields can complete them here (owner, 8 December 2026). */
+function profile_notice(\WP_User $customer): string
+{
+    $name = '' === trim((string) $customer->first_name);
+    $phone = '' === trim((string) get_user_meta($customer->ID, 'billing_phone', true));
+    if (! $name && ! $phone) { return ''; }
+    $title = $name && $phone ? __('Add your name and phone number', 'mizzey-site')
+        : ($name ? __('Add your name', 'mizzey-site') : __('Add your phone number', 'mizzey-site'));
+    $body = $name && $phone ? __('So we can greet you and you can sign in with your phone.', 'mizzey-site')
+        : ($name ? __('So we can greet you.', 'mizzey-site') : __('So you can sign in with your phone.', 'mizzey-site'));
+    return element('div', ['data-mizzey-profile-missing' => true], \MizzeySite\Theme\Components\notice([
+        'type' => 'info', 'title' => $title, 'text' => $body, 'close' => false,
+        'action' => ['label' => $name && $phone ? __('Add them', 'mizzey-site') : ($name ? __('Add name', 'mizzey-site') : __('Add phone number', 'mizzey-site')), 'url' => wc_get_account_endpoint_url('edit-account')]]));
 }
 
 function page_head(\WP_User $customer, ?\WC_Order $latest): string
