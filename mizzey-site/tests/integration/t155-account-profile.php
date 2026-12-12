@@ -316,9 +316,10 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && str_contains($answer['body'], 'id="password_current"') && '' === t155_value($answer['body'], 'password_current')
                 && ! str_contains($answer['raw'], 'Wrong155') && ! str_contains($answer['raw'], 'New155Password!'),
                 "$lang: wrong current password alone marked, no posted password anywhere in JSON");
-            $bad['password_current'] = $password; $bad['password_1'] = $bad['password_2'] = 'password123';
+            // Too short, and not a word of the common-password list the page carries for the strength meter.
+            $bad['password_current'] = $password; $bad['password_1'] = $bad['password_2'] = 'Weak155';
             $answer = t155_http($url, $cookies, $bad);
-            $check(! str_contains($answer['body'], $password) && ! str_contains($answer['body'], 'password123')
+            $check(! str_contains($answer['body'], $password) && ! str_contains($answer['body'], 'Weak155')
                 && str_contains($answer['body'], t155_say($lang, 'Enter your passwords again to change your password.')),
                 "$lang: no-script error asks for re-entry without returning the valid current or new password");
             $check(str_contains($answer['body'], 'id="password_1-message"') && str_contains($answer['body'], 'aria-invalid="true"')

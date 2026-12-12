@@ -25,16 +25,13 @@
 [data-mizzey-profile-success] .mizzey-notice__text > span { font-weight: var(--mizzey-font-weight-regular); }
 /* Inside the card the saved notice takes the form's width (560 on desktop, C1-Account-Desktop), not a notice's 400. */
 .mizzey-profile__form [data-mizzey-profile-success] .mizzey-notice { max-inline-size: none; }
-/* On a phone the form is one white card on the tinted ground, the page's title inside it at 28/34 black, 24 above and
-   below and 16 at the sides (C1-Account-Phone); the inner head's title stands above the card from 1024 on
-   (C1-Account-Desktop). */
-.mizzey-profile__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
+/* On a phone the form stands on the white page under the inner head's title (28/34 black, from account-hub.css), 16
+   below it, with the member card and the section pills above in the page's own 16 gutters (C1-Account-Phone); from
+   1024 the form is the card below the title (C1-Account-Desktop). */
 @media (max-width: 1023px) {
-    .mizzey-account__head--profile { display: none; }
-    .mizzey-profile--card { padding: var(--mizzey-space-5) var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+    .mizzey-account:has(.mizzey-profile) > .mizzey-account__head { margin-block-end: 0; }
 }
 @media (min-width: 1024px) {
-    .mizzey-profile__title { display: none; }
     .mizzey-profile__form { max-inline-size: var(--mizzey-control-profile-panel); padding: var(--mizzey-space-7); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
     .mizzey-profile .mizzey-code-step { padding: var(--mizzey-space-7); }
     .mizzey-profile .mizzey-code-step__title { font: var(--mizzey-type-code-title); }

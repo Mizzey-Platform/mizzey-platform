@@ -126,19 +126,24 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await page.locator('#mizzey-code-input').fill('493817');
             await page.locator('input[name="account_email"]').waitFor();
             await shot('email-confirmed');
-            // The phone frame includes the member card and the section rail.
-            const section = await box('.mizzey-account'), form = await box('.mizzey-profile__form');
+            // C1-Account-Phone: the 390 frame (radius 24, shadow) is the board's drawing of the phone; inside it the page
+            // runs member card, section pills, the 28/34 title, then the form 16 below it, on the white page in 16 gutters.
+            const form = await box('.mizzey-profile__form');
             if (phone) {
-                assert.deepEqual([section.radius, section.padding, section.background], ['24px', '24px 16px', 'rgb(255, 255, 255)'], 'phone card box');
-                assert.ok(section.shadow.includes('rgba(38, 59, 115, 0.06)'), 'phone card shadow');
-                const own = await box('.mizzey-profile__title');
-                assert.ok(own.shown && own.top >= section.top, 'title inside the card'); assert.equal(own.weight, '900');
-                if (en) assert.equal(own.type, '28px/34px 900', 'card title 28/34 900');
-                assert.equal(gap(own, form), 16, 'title 16 above the form');
-                assert.equal(await page.locator('.mizzey-account__title').isVisible(), false, 'no title above the card');
+                const title = await box('.mizzey-account__title'), rail = await box('.mizzey-account-nav');
+                assert.ok(title.shown && rail.bottom <= title.top, 'member card and pills above the title');
+                assert.equal(title.weight, '900');
+                if (en) assert.equal(title.type, '28px/34px 900', 'title 28/34 900');
+                assert.equal(gap(title, form), 16, 'title 16 above the form');
+                assert.deepEqual([form.padding, form.shadow], ['0px', 'none'], 'the form stands on the page, no card');
+                const gutters = await page.locator('.mizzey-profile__form').evaluate((element) => {
+                    const rect = element.getBoundingClientRect();
+                    return [Math.round(rect.left), Math.round(document.documentElement.clientWidth - rect.right)];
+                });
+                assert.deepEqual(gutters, [16, 16], 'page gutters 16');
+                assert.equal(await page.locator('.mizzey-account h1').count(), 1, 'one page title');
             } else {
                 assert.equal(form.radius, '24px', 'desktop card radius 24');
-                assert.equal(await page.locator('.mizzey-profile__title').isVisible(), false);
                 assert.equal(await page.locator('.mizzey-account__title').isVisible(), true, 'desktop title above the card');
             }
             assert.equal(documents, 1, 'code answers in place');
@@ -250,7 +255,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             // 48 as drawn; Arabic's taller line box (Tajawal) adds up to 2 in the field's message slot.
             const toSave = gap(await box('#password_2'), await box('[name="save_account_details"]'));
             if (en) assert.equal(toSave, 48, 'last field 48 above Save'); else assert.ok(toSave >= 48 && toSave <= 50, 'last field 48 to 50 above Save in Arabic');
-            if (phone) assert.equal(gap(await box('.mizzey-profile__title'), await box('.mizzey-profile__group h2')), 16, 'title 16 above Your details');
+            if (phone) assert.equal(gap(await box('.mizzey-account__title'), await box('.mizzey-profile__group h2')), 16, 'title 16 above Your details');
             if (phone) assert.equal(await pillInView(), true, 'Profile pill in view on the form');
             // The sign-in card (signed out) keeps the same end room and one Show.
             const guest = await browser.newContext({ viewport: { width: fixture.width, height: 960 }, hasTouch: true });

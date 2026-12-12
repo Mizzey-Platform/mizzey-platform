@@ -34,11 +34,10 @@ function page(): string
     if (! is_user_logged_in()) { return ''; }
     $state = step();
     // One polite region below; the notices inside are built without roles, so they are not announced twice.
-    // The form as Concept A draws it on a phone: one white card, the page's title inside it (the desktop title is the
-    // inner head's, above the card, as the C1-Account-Desktop board draws it). The code step has its own card.
-    $content = null !== $state ? success(true) . code_card($state, false)
-        : element('h1', ['class' => 'mizzey-profile__title'], esc_html__('Profile and password', 'mizzey-site')) . form();
-    return element('section', ['class' => implode(' ', null !== $state ? ['mizzey-profile'] : ['mizzey-profile', 'mizzey-profile--card']), 'data-mizzey-profile' => true,
+    // The page's title is the inner head's on both widths, under the member card and the section pills (C1-Account-Phone,
+    // C1-Account-Desktop); on a phone the form stands on the page, on a desktop in its card. The code step has its own card.
+    $content = null !== $state ? success(true) . code_card($state, false) : form();
+    return element('section', ['class' => 'mizzey-profile', 'data-mizzey-profile' => true,
         'data-mizzey-auth' => true, 'data-messages' => messages()], $content
         . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'aria-live' => 'polite',
             'aria-atomic' => 'true', 'data-mizzey-auth-attention' => true], ''));
