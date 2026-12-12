@@ -1,0 +1,258 @@
+# Feature Specification: the emails and the invoice as drawn
+
+**Feature Branch**: `077-emails-invoice-as-drawn`
+
+**Created**: 2026-12-12
+
+**Status**: Draft
+
+**Work type**: requirement
+
+**Input**: The owner's Stage 3 build order, after the order confirmed page. Bring the customer emails of
+`021-emails`, sent through `045-email-transport`, and the mPDF invoice of `023-invoice` to the final Concept 1
+boards `C1-Email.dc.html` and `C1-Invoice.dc.html` in `design/working-briefs/2026-12-03-stage-3-boards/project/`.
+Keep the events, recipients, payment rules and rights to the document already built.
+
+## Register trace [checked]
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| NOTF-01 | P1 | S1 | Account created: welcome, verification, discount details |
+| NOTF-02 | P1 | S1 | Order confirmed: order number and summary |
+| NOTF-03 | P1 | S1 | Payment failed: retry prompt |
+| NOTF-04 | P1 | S1 | Shipped: carrier and tracking number |
+| NOTF-06 | P1 | S1 | Delivered: confirmation and review invitation |
+| NOTF-08 | P1-L | S1 | Refund completed, using the standard WooCommerce refunded-order email |
+| NOTF-11 | P1 | S1 | Sending governed by marketing and transactional consent |
+| NOTF-12 | P1-L | S1 | Frequency limits respected |
+| NOTF-13 | P1 | S1 | Compliance with email provider policies |
+| ADM-92 | P1-L | S1 | Print / download invoice |
+| ACCT-12 | P1-L | S1 | Download invoice |
+
+Register stage S1 is the first release. The build plan delivers these surfaces with Stage 3 (D-22).
+Stories in Functional Specification MS-SPC-2026-032 v1.4 are the notification stories of 021, US-18-06
+(the invoice part) and US-10-03 (download). #285 owns the notifications, #280 the invoice and #308 its
+download from My Account. Each row stays with its PBI.
+
+## Context rows (no obligation here)
+
+| ID | Scope | Why it matters here |
+|---|---|---|
+| INT-05 | P1 | #284, the sender, relay and failure reporting in 045 |
+| AUTH-05 | P1 | The separate verification code already sent by 068 |
+| REV-05 | P1 | #309, the invitation and its review links in 020 |
+| PAY-22 | P3 | The InstaPay frames are outside launch scope (073) |
+| INT-17 | OUT | The Egyptian Tax Authority e-receipt belongs to the accounting or ERP system (EX-32) |
+
+## Open contract items
+
+- **OD-11** fixes email only at launch. NOTF-08 keeps the standard WooCommerce refund email. NOTF-12 keeps
+  one send per event as in 021.
+- **OD-09, CR-12 and OD-18** leave tax treatment and legal details with the client. Use order tax lines and
+  synthetic seller settings for checks. Acceptance of those details in 023 still waits for the client's inputs.
+- **I-10 and OD-18** leave the live relay account, sender and domain authentication with the client. They gate
+  live sending. Staging captures mail.
+- **CX-01** relates to invoice access. D-10 and D-11 stand pending client acknowledgement. This work changes
+  no role or permission and takes no acceptance of the Accountant role.
+
+## Contractual acceptance criteria [checked]
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | The shopper receives the verification code in the message body and, on account creation, a welcome with the terms and code of any welcome discount issued | NOTF-01 | provisional |
+| AC-2 | The confirmation identifies the order and shows its items, quantities, savings, delivery and total as recorded, in the order's language | NOTF-02 | provisional |
+| AC-3 | On a failed payment that can be retried, Try again opens payment for that same order | NOTF-03 | provisional |
+| AC-4 | The shipped email gives the carrier and tracking number or says they will follow. If both arrive later while the parcel is on its way, one follow-up gives both | NOTF-04, NOTF-12 | provisional |
+| AC-5 | A delivered order brings a delivery confirmation and the existing invitation with links to review the eligible items | NOTF-06 | provisional |
+| AC-6 | A partial or full refund brings WooCommerce's standard refunded-order email with the correct order and refund amount | NOTF-08 | provisional |
+| AC-7 | With marketing declined, the shopper still receives the transactional messages and receives no marketing message | NOTF-11 | provisional |
+| AC-8 | Replaying the same shipment event or correcting tracking after the follow-up produces no duplicate email | NOTF-12 | provisional |
+| AC-9 | Captured mail uses the configured transactional sender and goes only to the intended account or order address through the existing mail service | NOTF-13 | provisional |
+| AC-10 | Staff can download and print the paid order's A4 invoice from the order and the orders list. A second download keeps its number and issue date | ADM-92 | provisional |
+| AC-11 | The signed-in shopper can download the same invoice from their orders. Another shopper and a request without a valid order nonce are refused | ACCT-12 | provisional |
+| AC-12 | In English and Arabic the PDF shows the configured seller, billing customer, items and amounts charged. The total, refunds and net agree with the order across page breaks | ADM-92, ACCT-12 | provisional |
+
+All criteria are provisional. Automated checks and manual staging review precede client acceptance under
+MS-UAT-2026-027. Record workflow completion, technical verification and contractual acceptance separately.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - The order is confirmed (Priority: High)
+
+1. **Given** a placed order, **When** the shopper opens Order confirmed, **Then** the tick and thank you come
+   first, followed by what happens next, the order number and date, and Confirmed, Packed, On its way and
+   Delivered with Confirmed marked in Indigo. The next update is by email.
+2. **Given** several items, **Then** each has its picture where available, full name, options, quantity and line
+   amount. Subtotal, Saved on offers when earned, Delivery and Total precede the delivery address and payment
+   details. Cash on delivery shows what is due on arrival. Show the actual service and estimate when known.
+3. **Given** the phone frame, **Then** the address and payment stack. Track your order and View order details
+   use the shopper's existing routes. The help links, store promises and reason for receiving the email follow.
+
+### User Story 2 - Trying payment again (Priority: High)
+
+1. **Given** a failed payment, **When** the shopper opens Payment failed, **Then** they see the failure, order
+   and date, the numbered What to do panel, the lines and totals, then Try again. Choose another way to pay
+   appears only when another method is available through the existing payment page.
+2. **Given** an uncertain charge or no recorded reservation, **Then** the message makes no assurance about
+   a debit or how long items are held. An order that no longer needs payment offers no retry.
+
+### User Story 3 - Following the parcel and the refund (Priority: High)
+
+1. **Given** Shipped before tracking is complete, **When** both details become known during Shipped or Out for
+   Delivery, **Then** the short follow-up shows them and links to the carrier page when supplied. After delivery
+   no tracking follow-up goes out.
+2. **Given** delivery, **Then** the confirmation marks Delivered and the existing invitation keeps its review
+   links. **Given** a refund, **Then** the standard message distinguishes a partial refund from a full one.
+
+### User Story 4 - Confirming the address and receiving the welcome (Priority: High)
+
+1. **Given** registration, **When** the shopper opens Confirm your email, the code, **Then** the default subject
+   is “Confirm your email for Mizzey” or “تأكيد بريدك في ميزي”. The instruction, six selectable digits in a
+   quiet panel, ten-minute lifetime and advice to ignore an unrequested code follow the heading. The code
+   appears only in the body, never in the subject or headers.
+2. **Given** the account is now confirmed, **Then** Welcome greets the shopper and shows the first-order gift
+   panel with the actual benefit, code, use limit, minimum and expiry where applicable. Without a gift the
+   panel is absent. There is no second verification step.
+
+### User Story 5 - Keeping a printable receipt (Priority: High)
+
+1. **Given** an eligible order, **When** the shopper or staff download it, **Then** the receipt card has an
+   Indigo head with the supplied logo, Invoice, the prominent order number, invoice number and date. Seller
+   and Customer sit side by side above Date of issue and Order date.
+2. **Given** one item or three, **Then** Item, Qty, Unit price and Amount include full names and options.
+   The shaded totals panel stays at the foot of the card. A discount carries its code and rate where known,
+   between Subtotal and Delivery. Fees and tax follow the order. Included tax is identified and never added twice.
+   Total precedes the payment pill, Paid by card or Cash on delivery as applicable.
+3. **Given** the twelve-item specimen, **Then** eight lines precede “Continues on page 2”. The short continued
+   head repeats the order and invoice numbers above the column headings and remaining four lines. Totals and
+   payment appear once, on the last page. Each page carries the applicable tax and returns note and Page x of y.
+
+### Edge Cases
+
+- Long bilingual names and options wrap. Keep each item together and move the break earlier if needed.
+  The twelve-item example sets no fixed row limit.
+- An unpaid order gets no number. Cancelled, failed and undelivered orders offer no invoice and keep any number
+  already issued. A refunded order retains its invoice and shows refunds and net paid.
+- A missing first name leaves a complete greeting. Missing pictures, addresses or links leave no empty controls.
+  A free delivery line reads “Free” only when the order supports it.
+
+## Native coverage
+
+| Need | Native mechanism | Verdict |
+|---|---|---|
+| Account and order mail | WooCommerce new account, processing, on-hold, failed, completed and refunded emails, WCML and `OrderLanguage` | Keep the events and language. The standard bodies lack the board's panels and progress line. Reuse `Emails/Layout`, `CodeEmail` and `EmailAdditions` |
+| Shipment and review | `Shipped`, `ShippedEmail` and `Reviews/ReviewInvitationEmail` | Keep their checks and links. Their existing bodies need the shared layout |
+| Delivery | WooCommerce and WordPress mail through `Emails/Transport` | Covered by 045. No transport or preview change |
+| Printable invoice | `Invoices/InvoiceDocument` and `InvoicePdf` currently print simple tables in mPDF | The receipt card, payment pill and continued pages need invoice-specific styling. Keep `InvoiceSettings`, `InvoiceNumber` and `InvoiceRoutes` and leave the shared renderer's packing slip unchanged |
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: Every in-scope HTML email MUST use E1, the white panel over the Deep Indigo band with the white
+  logo. At 600 px maximum the 552 px card overlaps by 72 px. At 375 px the 351 px card overlaps by 56 px in
+  one column. Keep the rounded corners, centred status and heading, quiet panels and one primary Indigo pill
+  where an action is drawn. Use solid #263B73 when gradients fail and square button corners in Outlook.
+- **FR-002**: Layout MUST use presentation tables and inline styles. Gmail, Outlook and Apple Mail MUST retain
+  the message and actions without a style sheet or web fonts. Use Inter, Arial Black, Arial, sans-serif for
+  English headings, Inter, Arial, Helvetica, sans-serif for body text and Tajawal, Tahoma, Arial, sans-serif
+  for Arabic. In dark mode keep the logo and van on light chips and lighten Indigo text for contrast.
+- **FR-003**: Images MUST be optional. Give meaningful images text alternatives and decorative ones empty alt
+  text. Status, products, codes, totals and actions MUST remain readable with images off. Each send MUST
+  include a plain-text part with the same facts, codes and usable link addresses.
+- **FR-004**: The shared foot MUST show the configured help links (Chat on WhatsApp, Help and FAQ, Returns),
+  the authenticity, delivery and returns promises, logo, reason for receipt and configured postal address.
+  WhatsApp is shopper-initiated help only. Launch notifications MUST be email only. No email may promise
+  a call, phone message, SMS or automated WhatsApp update.
+- **FR-005**: The shopper's language MUST govern account mail and the saved order language MUST govern order
+  mail and the PDF, even for staff downloads. Translate subjects, labels, actions, notes and page counts.
+  Mirror Arabic right to left. Isolate Western digits, codes, references, email addresses and amounts left to
+  right. Keep PDF money right aligned within its cells in both languages, including mirrored columns.
+- **FR-006**: Emails and PDFs MUST use the supplied logo artwork unchanged. No orange smile or arc shape
+  anywhere. No orange text or orange progress marker. Never expose a stock number. Ordered quantities remain.
+- **FR-007**: Order mail MUST keep 021's triggers, consent, frequency and recipient checks and 045's sender,
+  relay and masked failure reporting. Only test addresses may be used in tests. The existing preview tool
+  MUST stay unchanged and send only to the owner's addresses.
+- **FR-008**: The PDF MUST follow the A4 receipt card chosen on 2 December, centred at the board's 620 px
+  card width on a 794 px page at 96 dpi, with a fine Indigo outline and rounded corners. Render locally
+  through mPDF with joined Arabic letters and a legible black and white print. Keep 023's numbering, paid
+  status rules, per-order nonce and ownership or staff permission checks.
+- **FR-009**: The seller's legal name, address, contact details, tax registration number, commercial register
+  number and legal note MUST be placeholders the owner fills in settings. Reuse existing settings and omit
+  empty lines. Never hard-code legal details, a tax rate or a specimen value.
+- **FR-010**: All amounts MUST come from the saved order in its currency and precision, including discounts,
+  fees, delivery, tax and refunds. Changing a catalogue price or the viewer's currency MUST leave the invoice
+  unchanged. Keep amounts together and clear of page breaks and footers.
+
+### Key Entities
+
+- **Customer email**: the existing event, recipient, language, subject, HTML and plain-text parts.
+- **Invoice**: the existing number and issue date, seller settings, billing details and the order's recorded lines,
+  totals, payment method and refunds.
+
+## Optional safeguards (not owed)
+
+- None.
+
+## Future or Option C items (not built)
+
+- C1-Email also draws four InstaPay frames in English and Arabic at 600 px only. “Pay for your order with
+  InstaPay” and “InstaPay reminder, a few hours left” show transfer instructions and a deadline. “Payment
+  confirmed” shows the reference and tracking action. “Order cancelled, no payment arrived” offers Order
+  again and reply help. These and the invoice's “InstaPay confirmed” pill stay outside launch (PAY-22).
+- No tax authority integration, generated UUID or QR code, invoice email attachment, new notification event,
+  template editor or additional channel.
+
+## Success Criteria
+
+- **SC-001**: Every in-scope message can be read and acted on in both languages with images and web fonts off.
+- **SC-002**: Every eligible download agrees with the order down to the last line, including after a refund.
+- **SC-003**: Every drawn launch frame has a recorded comparison. No stock number or board specimen reaches a shopper.
+
+## Delivery stage
+
+Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: December 2026, after the order confirmed page.
+
+## Slices
+
+### The checks every slice passes
+
+| # | Check |
+|---|---|
+| K-1 | Compare each affected output with its named frame at the drawn size. Measure spacing, type, colours and alignment. List differences and fix each or record the owner's acceptance |
+| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, right-aligned PDF money, translation and absence of stock figures, specimen data and added logo decoration |
+| K-3 | For mail, inspect the received HTML and plain text at 600 and 375 in Gmail, Outlook and Apple Mail, light and dark, with images and web fonts blocked. Check links, text contrast, no horizontal scrolling and one send per intended event |
+| K-4 | For invoices, compare rendered A4 pages and a monochrome print. Check the one, three, discounted and twelve-item cases, refunds, missing settings, page counts, access refusals and the unchanged packing slip |
+| K-5 | Automate event, recipient, consent, payment, shipment, amount and permission checks as applicable. Run the regression tests of 021, 023, 045 and 068 and the full suite |
+| K-6 | On isolated staging use synthetic orders and real browser requests in both languages. Inspect captured mail and downloaded PDFs. Record scripted checks separately from manual review |
+
+### The slices, in order
+
+| # | Slice | Boards (frames) | PBIs |
+|---|---|---|---|
+| 1 | Shared layout and order received | C1-Email E1, Order confirmed EN and AR at 600 and 375, Dark mode as mail apps show it EN 600 | #285 |
+| 2 | Failed payment, shipment, tracking, delivery, review and refund | C1-Email Payment failed EN and AR at 600 and 375, Order confirmed progress and summary reused for undrawn updates | #285 |
+| 3 | Account welcome and verification | C1-Email Welcome and Confirm your email, the code, each EN and AR at 600 and 375 | #285 |
+| 4 | Printable receipt and download | C1-Invoice ac-invoice default three items A4 EN and AR, payment status strip, one item, with a discount, twelve items pages 1 and 2 A4 EN | #280, #308 |
+
+Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
+
+## Assumptions
+
+- The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,
+  dates, numbers, prices, offers, deadlines and legal details are specimens, never store content.
+- The welcome is for a new account. The home page sign-up email stays separate. The code email already uses
+  E1 in 068 and serves registration and email changes.
+
+### Open design gaps
+
+| Gap | Working default |
+|---|---|
+| Welcome draws a verification button and a lifetime alongside a separate code frame | Follow 068. Send the code first and use the Welcome greeting and gift panel after confirmation. Omit the obsolete button and its expiry |
+| Shipped, late tracking, delivered, review invitation and refund have no dedicated frames | Use E1 and the order badge. Mark On its way or Delivered where applicable, use the quiet panel for tracking and retain the existing review links and native refund wording and amounts |
+| Order confirmed draws cash on delivery. A paid card, on-hold order and missing tracking destination are undrawn | Reuse the payment block with the actual status. Never say paid before confirmation. Use existing authorised order links and omit unavailable actions |
+| Payment failed gives example methods, a hold time and a no-charge assurance | Keep the numbered panel with only supported advice and known facts. Omit unverified promises and unavailable methods |
+| Only Order confirmed has a dark frame. Plain text and intermediate widths are undrawn | Apply its contrast and light chips to all messages. Use the fluid E1 column up to 600 and the same reading order in text. Keep existing localised subjects where undrawn |
+| The chosen invoice has no phone frame | Keep one zoomable A4 PDF. Direction A, the parcel, is unchosen. The earlier default, full_order, with_discount, refunded_partly and long_content desktop and 360 or 390 phone views are marked Replaced |
+| Only the default receipt is drawn in Arabic. Fees, refunds and longer orders lack chosen frames | Mirror the chosen card. Use its totals rows for fees and show refunds and Net paid after payment. Repeat the short continuation head as needed |
+| The last-page e-receipt block is conditional and the seller inputs are examples | Leave the block out at launch under INT-17. Use the configured legal foot and page count. Refer any request for tax authority data to the owner |
