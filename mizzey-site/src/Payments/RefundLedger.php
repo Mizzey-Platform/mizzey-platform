@@ -111,7 +111,7 @@ final class RefundLedger
         foreach ($order->get_refunds() as $refund) {
             $stamp = RefundReference::of($refund);
             if ($stamp['source'] === RefundReference::BY_DASHBOARD && self::saleKey($order->get_payment_method(), $stamp['payment']) === $saleKey) {
-                $cents += (int) wc_add_number_precision($refund->get_amount());
+                $cents += (int) round(wc_add_number_precision((float) $refund->get_amount()));
             }
         }
 
