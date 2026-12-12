@@ -115,7 +115,7 @@ run(
 				// And each answer must be that page: its own title or text, or, for a page that renders a
 				// component instead of text, that component. Status, language and direction are all right on a
 				// placeholder too.
-				$component = array( 'my-account' => 'woocommerce-form-login', 'track-your-order' => 'woocommerce-form-track-order' )[ $slug ] ?? '';
+				$component = array( 'my-account' => 'woocommerce-form-login', 'track-your-order' => 'woocommerce-form-track-order', 'cart' => 'mizzey-cart-page' )[ $slug ] ?? '';
 				$shown     = '' !== $component
 					? false !== strpos( $en['body'], $component ) && false !== strpos( $ar['body'], $component )
 					: storefront_shows_page( $en['body'], $page ) && storefront_shows_page( $ar['body'], get_post( $ar_id ) );

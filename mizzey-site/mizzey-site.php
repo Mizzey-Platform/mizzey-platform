@@ -238,6 +238,7 @@ require_once __DIR__ . '/src/Cart/CartMerge.php';
 require_once __DIR__ . '/src/Cart/GuestCartRetention.php';
 require_once __DIR__ . '/src/Cart/FreeShippingProgress.php';
 require_once __DIR__ . '/src/Cart/CartSuggestions.php';
+require_once __DIR__ . '/src/Cart/PopularNow.php';
 require_once __DIR__ . '/src/Checkout/EgyptianAddress.php';
 require_once __DIR__ . '/src/Checkout/OrderStock.php';
 require_once __DIR__ . '/src/Checkout/CheckoutOnce.php';
@@ -467,6 +468,7 @@ MizzeySite\Cart\CartMerge::register();
 MizzeySite\Cart\GuestCartRetention::register();
 MizzeySite\Cart\FreeShippingProgress::register();
 MizzeySite\Cart\CartSuggestions::register();
+MizzeySite\Cart\PopularNow::register();
 // The checkout: the Egyptian address and stock reserved at placement (#255). See specs/019-checkout.
 MizzeySite\Checkout\EgyptianAddress::register();
 MizzeySite\Checkout\OrderStock::register();

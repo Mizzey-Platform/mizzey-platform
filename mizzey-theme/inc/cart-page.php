@@ -1,0 +1,394 @@
+<?php
+
+/**
+ * The cart page (specs/072-cart-screens, slice 1), as C1-Cart-Desktop, C1-Cart-Phone, C1-Cart-Arabic and
+ * C1-Cart-Widths draw it (frames A and G): the title and the item count, the lines (picture, name, the options, price,
+ * the quantity and Remove), "Continue shopping", the order summary with the 1 December delivery wording, the
+ * "Add to your order" rail, and on a phone the Checkout bar at the foot. An empty cart says so, offers Start shopping,
+ * and shows the staff's "Popular now" list.
+ *
+ * One dynamic block, `mizzey/cart`, placed in templates/page-cart.html. WooCommerce's CartTemplate adds "page-cart" to
+ * the cart page's template hierarchy (page_template_hierarchy), so the theme's file is served for the cart page in
+ * place of WooCommerce's own cart template. Stock is checked again on every view (018's CartStock, on WooCommerce's
+ * woocommerce_check_cart_items), and what it says is printed above the lines; no stock figure is shown. The summary adds
+ * up as the boards draw it: the subtotal at the regular prices, the offers saved, the total paid. Delivery reads "Free"
+ * when the rule gives it; otherwise "Worked out at checkout", with "Total before delivery", until the shopper's address
+ * is known (a city is set): never a price guessed from the shop's own location.
+ *
+ * Without a script the quantity buttons and Remove use WooCommerce's own cart form and remove address, with its nonce;
+ * the in-place answers, Undo, moving to the wishlist, codes and the free delivery line are the later slices'.
+ *
+ * Native first (M-4): WooCommerce 11.1's own Cart block was weighed and not used. It has no "Saved on offers" row and
+ * no 1 December delivery wording ("Worked out at checkout", "Total before delivery"); it prices delivery for the shop's
+ * own location before an address is known; its suggestions are WooCommerce's cross-sells, not the staff's related
+ * products in the shopper's language; and its empty cart has no staff-picked "Popular now". What this builds on is
+ * WooCommerce's own cart, its totals, cart form, remove address and nonce, with no other cart logic.
+ *
+ * Register ids: CART-01, CART-02, CART-03, CART-05, CART-08, CART-10, CART-11. See specs/072-cart-screens.
+ *
+ * @package MizzeySite
+ */
+
+declare(strict_types=1);
+
+namespace MizzeySite\Theme\CartPage;
+
+use MizzeySite\Cart\FreeShippingProgress;
+use MizzeySite\Cart\PopularNow;
+use MizzeySite\Storefront\ProductRail;
+
+use function MizzeySite\Theme\Components\button;
+use function MizzeySite\Theme\Components\element;
+use function MizzeySite\Theme\Icons\icon;
+
+defined('ABSPATH') || exit;
+
+const BLOCK = 'mizzey/cart';
+/** The line picture's sizes: 80 from 768 wide (in the 96 tile), 56 below (in the 72 tile). */
+const TILE_SIZES = ['(min-width:768px)', '80px', '56px'];
+
+add_action('init', __NAMESPACE__ . '\\register');
+add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
+
+function register(): void
+{
+    register_block_type(BLOCK, [
+        'api_version'     => 3,
+        'title'           => __('Cart', 'mizzey-site'),
+        'category'        => 'theme',
+        'icon'            => 'cart',
+        'description'     => __('The cart: its lines, the order summary and the suggestions.', 'mizzey-site'),
+        'supports'        => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
+        'render_callback' => __NAMESPACE__ . '\\render',
+    ]);
+}
+
+function assets(): void
+{
+    if (! function_exists('is_cart') || ! is_cart()) {
+        return;
+    }
+    // The cards' stylesheets (the suggestions and Popular now, and the stepper's base), asked for in the head.
+    foreach (['mizzey/product-card', 'mizzey/product-rail'] as $name) {
+        foreach (\WP_Block_Type_Registry::get_instance()->get_registered($name)->style_handles ?? [] as $handle) {
+            wp_enqueue_style($handle);
+        }
+    }
+    $file = get_theme_file_path('assets/css/cart-page.css');
+    wp_enqueue_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($file) ? (string) filemtime($file) : null);
+}
+
+function render(): string
+{
+    return page();
+}
+
+/** The whole page for the cart as it is now: stock checked again first, then the lines or the empty cart. */
+function page(): string
+{
+    $cart = function_exists('WC') ? WC()->cart : null;
+    if (! $cart instanceof \WC_Cart) {
+        return '';
+    }
+    do_action('woocommerce_check_cart_items');
+    $cart->calculate_totals();
+    $notices = function_exists('wc_print_notices') ? (string) wc_print_notices(true) : '';
+    $notices = '' !== trim($notices) ? element('div', ['class' => 'mizzey-cart__notices'], $notices) : '';
+
+    if ($cart->is_empty()) {
+        return element('div', ['class' => 'mizzey-cart mizzey-cart--empty'], $notices . empty_cart());
+    }
+    $totals = totals($cart);
+
+    return element('div', ['class' => 'mizzey-cart'],
+        element('div', ['class' => 'mizzey-cart__head'],
+            element('h1', ['class' => 'mizzey-cart__title'], esc_html__('Your cart', 'mizzey-site'))
+            . element('span', ['class' => 'mizzey-cart__count'], esc_html(count_label($cart->get_cart_contents_count()))))
+        . $notices
+        . element('div', ['class' => 'mizzey-cart__grid'], lines($cart) . summary($totals))
+        . suggestions($cart)
+        . bar($totals));
+}
+
+/** "4 items", in the words the mini cart uses. */
+function count_label(int $count): string
+{
+    /* translators: %d: how many items the cart holds, beside the mini cart's title ("Your cart 4 items"). */
+    return sprintf(_nx('%d item', '%d items', $count, 'mini cart count', 'mizzey-site'), $count);
+}
+
+/** An amount as the shop shows prices, its digits left to right in Arabic too. */
+function money(float $amount, bool $less = false): string
+{
+    $price = wc_price($amount);
+    if ('ar' === apply_filters('wpml_current_language', substr(get_locale(), 0, 2))) {
+        // The currency keeps the page's direction; the digits, and a saving's sign, are isolated left to right.
+        $price = (string) preg_replace('/<bdi>(.*?)([0-9][0-9,.]*)(.*?)<\/bdi>/su', '<bdi>$1<span dir="ltr">' . ($less ? '−' : '') . '$2</span>$3</bdi>', $price);
+        return element('span', ['class' => 'mizzey-cart__money'], wp_kses($price, ['span' => ['class' => true, 'dir' => true], 'bdi' => []]));
+    }
+
+    return element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-cart__money'], ($less ? '−' : '') . wp_kses($price, ['span' => ['class' => true], 'bdi' => []]));
+}
+
+/** Whether prices are shown with tax in the cart (WooCommerce's setting). */
+function with_tax(\WC_Cart $cart): bool
+{
+    return $cart->display_prices_including_tax();
+}
+
+/** A line's price for its quantity, as charged before any code. */
+function line_total(array $line, \WC_Cart $cart): float
+{
+    return (float) $line['line_subtotal'] + (with_tax($cart) ? (float) $line['line_subtotal_tax'] : 0.0);
+}
+
+/** A product's regular price for one, shown as the cart shows prices. */
+function regular_each(\WC_Product $product, \WC_Cart $cart): float
+{
+    $regular = (float) $product->get_regular_price();
+    if ($regular <= 0) {
+        return 0.0;
+    }
+    $args = ['qty' => 1, 'price' => $regular];
+
+    return (float) (with_tax($cart) ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args));
+}
+
+/** The option values of a line, as the shop names them, whatever the attribute: "Rain", "Large, Blue". */
+function options(array $line): string
+{
+    $values  = [];
+    $product = $line['data'];
+    foreach ((array) ($line['variation'] ?? []) as $name => $value) {
+        $value    = (string) $value;
+        $taxonomy = wc_attribute_taxonomy_name(str_replace('attribute_pa_', '', urldecode((string) $name)));
+        if (taxonomy_exists($taxonomy)) {
+            $term  = get_term_by('slug', $value, $taxonomy);
+            $value = $term instanceof \WP_Term ? $term->name : $value;
+        } else {
+            $value = (string) apply_filters('woocommerce_variation_option_name', $value, null, $taxonomy, $product);
+        }
+        if ('' !== $value) {
+            $values[] = $value;
+        }
+    }
+    foreach ((array) apply_filters('woocommerce_get_item_data', [], $line) as $data) {
+        $shown = wp_strip_all_tags((string) ($data['display'] ?? $data['value'] ?? ''));
+        if ('' !== $shown) {
+            $values[] = $shown;
+        }
+    }
+
+    /* translators: the separator between a cart line's option values, such as "Large, Blue". */
+    return implode(_x(', ', 'option values', 'mizzey-site'), $values);
+}
+
+/** The lines, in WooCommerce's own cart form so that they work without a script, and "Continue shopping". */
+function lines(\WC_Cart $cart): string
+{
+    $items = '';
+    foreach ($cart->get_cart() as $key => $line) {
+        $product = $line['data'] ?? null;
+        if (! $product instanceof \WC_Product || (int) $line['quantity'] < 1) {
+            continue;
+        }
+        $items .= line((string) $key, $line, $product, $cart);
+    }
+
+    return element('section', ['class' => 'mizzey-cart__lines', 'aria-label' => __('Items in your cart', 'mizzey-site')],
+        element('form', ['class' => 'mizzey-cart__form', 'method' => 'post', 'action' => esc_url(wc_get_cart_url())],
+            element('ul', ['class' => 'mizzey-cart__list', 'role' => 'list'], $items)
+            . '<input type="hidden" name="update_cart" value="1">'
+            . wp_nonce_field('woocommerce-cart', 'woocommerce-cart-nonce', false, false))
+        . element('a', ['class' => 'mizzey-cart__continue', 'href' => esc_url(continue_url())],
+            icon('back', ['size' => 20]) . element('span', [], esc_html__('Continue shopping', 'mizzey-site'))));
+}
+
+/** Where "Continue shopping" and "Start shopping" lead: the shop. */
+function continue_url(): string
+{
+    $shop = wc_get_page_permalink('shop');
+
+    return '' !== $shop ? $shop : home_url('/');
+}
+
+function line(string $key, array $line, \WC_Product $product, \WC_Cart $cart): string
+{
+    $qty     = (int) $line['quantity'];
+    $total   = line_total($line, $cart);
+    $each    = $total / max(1, $qty);
+    $regular = regular_each($product, $cart);
+    $url     = $product->is_visible() ? (string) $product->get_permalink($line) : '';
+    $name    = wp_strip_all_tags($product->get_title());
+    // The srcset gives a sharp picture at 2x for the TILE_SIZES it is shown at.
+    $tile    = $product->get_image('woocommerce_gallery_thumbnail', ['class' => 'mizzey-cart__image', 'alt' => '', 'loading' => 'lazy', 'sizes' => vsprintf('%s %s, %s', TILE_SIZES)]);
+    $tile    = '' !== $url
+        ? element('a', ['class' => 'mizzey-cart__tile', 'href' => esc_url($url), 'tabindex' => '-1', 'aria-hidden' => 'true'], $tile)
+        : element('span', ['class' => 'mizzey-cart__tile', 'aria-hidden' => 'true'], $tile);
+    $options = options($line);
+
+    $under = '';
+    if ($qty > 1) {
+        /* translators: %s: the price of one, such as EGP 1,750. */
+        $under .= element('span', ['class' => 'mizzey-cart__each'], sprintf(esc_html__('%s each', 'mizzey-site'), money($each)));
+    }
+    if ($regular > $each + 0.004) {
+        $under .= element('s', ['class' => 'mizzey-cart__was'], element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Was', 'mizzey-site')) . ' ' . money($regular * $qty));
+    }
+
+    return element('li', ['class' => 'mizzey-cart__line'],
+        $tile
+        . element('div', ['class' => 'mizzey-cart__main'],
+            ('' !== $url ? element('a', ['class' => 'mizzey-cart__name', 'href' => esc_url($url)], esc_html($name)) : element('span', ['class' => 'mizzey-cart__name'], esc_html($name)))
+            . ('' !== $options ? element('p', ['class' => 'mizzey-cart__options'], esc_html($options)) : '')
+            . element('div', ['class' => 'mizzey-cart__row'],
+                element('div', ['class' => 'mizzey-cart__prices'], element('span', ['class' => 'mizzey-cart__price'], money($total)) . $under)
+                . stepper($key, $qty, $name))
+            . element('div', ['class' => 'mizzey-cart__links'],
+                element('a', [
+                    'class'      => 'mizzey-cart__link',
+                    'href'       => esc_url(wc_get_cart_remove_url($key)),
+                    /* translators: %s: a product's name. */
+                    'aria-label' => sprintf(__('Remove %s', 'mizzey-site'), $name),
+                ], esc_html__('Remove', 'mizzey-site')))));
+}
+
+/**
+ * The drawn stepper. Without a script each button sends WooCommerce's cart form with its line's new quantity; one
+ * at a time, so only that line changes. Minus waits at one: taking the last one away is Remove.
+ */
+function stepper(string $key, int $qty, string $name): string
+{
+    $field = 'cart[' . $key . '][qty]';
+    $step  = static fn (string $class, string $label, string $icon, int $to, bool $off): string => element('button', [
+        'type'       => 'submit',
+        'class'      => 'mizzey-stepper__button ' . $class,
+        'name'       => $field,
+        'value'      => (string) $to,
+        'aria-label' => $label,
+        'disabled'   => $off,
+    ], icon($icon, ['size' => 22]));
+
+    return element('span', [
+        'class'      => implode(' ', ['mizzey-stepper', 'mizzey-cart__stepper']),
+        'role'       => 'group',
+        /* translators: %s: a product's name. */
+        'aria-label' => sprintf(__('Quantity of %s', 'mizzey-site'), $name),
+    ],
+        $step('mizzey-cart__less', __('Decrease quantity', 'mizzey-site'), 'minus', $qty - 1, $qty <= 1)
+        . element('span', ['class' => 'mizzey-stepper__value'], element('span', ['class' => 'mizzey-cart__qty'], esc_html((string) $qty)))
+        . $step('mizzey-cart__more', __('Increase quantity', 'mizzey-site'), 'plus', $qty + 1, false));
+}
+
+/**
+ * What the summary shows, as the boards add it up (C1-Cart-Desktop A7: 10,770, -230, 10,540): the subtotal at the
+ * regular prices, the offers saved, any discount, the delivery and the total paid. Delivery is "Free" when the rule
+ * gives it (FreeShippingProgress), with or without an address; otherwise it is priced only once the shopper's address
+ * names a city and a rate is chosen, and until then it is neither shown nor counted in the total.
+ *
+ * @return array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float}
+ */
+function totals(\WC_Cart $cart): array
+{
+    $tax   = with_tax($cart);
+    $saved = 0.0;
+    foreach ($cart->get_cart() as $line) {
+        if ($line['data'] instanceof \WC_Product) {
+            $saved += max(0.0, regular_each($line['data'], $cart) * (int) $line['quantity'] - line_total($line, $cart));
+        }
+    }
+    $saved = round($saved, wc_get_price_decimals());
+    // What WooCommerce counts in the total for delivery, whatever the tax display.
+    $shipping = (float) $cart->get_shipping_total() + (float) $cart->get_shipping_tax();
+    $needs    = $cart->needs_shipping();
+    $customer = WC()->customer;
+    $rated    = false;
+    foreach (WC()->shipping()->get_packages() as $package) {
+        $rated = $rated || ! empty($package['rates']);
+    }
+    $known    = $needs && $rated && $customer instanceof \WC_Customer && '' !== trim((string) $customer->get_shipping_city());
+    $progress = class_exists(FreeShippingProgress::class) ? FreeShippingProgress::of($cart) : ['free' => false];
+    $free     = $needs && ((bool) $progress['free'] || ($known && $shipping <= 0.0));
+    $total    = (float) $cart->get_total('edit');
+
+    return [
+        'subtotal' => (float) $cart->get_subtotal() + ($tax ? (float) $cart->get_subtotal_tax() : 0.0) + $saved,
+        'saved'    => $saved,
+        'discount' => (float) $cart->get_discount_total() + ($tax ? (float) $cart->get_discount_tax() : 0.0),
+        'delivery' => $known ? $shipping : null,
+        'free'     => $free,
+        'known'    => $known || $free || ! $needs,
+        'needs'    => $needs,
+        // Until delivery is known, the total leaves out the price WooCommerce works out for the shop's own location.
+        'total'    => $known || $free || ! $needs ? $total : max(0.0, $total - $shipping),
+    ];
+}
+
+function total_label(array $totals): string
+{
+    return $totals['known'] ? __('Total', 'mizzey-site') : __('Total before delivery', 'mizzey-site');
+}
+
+/** The shared button with one more class of this page's. */
+function classed(string $html, string $class): string
+{
+    return (string) preg_replace('/class="mizzey-button\s/', 'class="mizzey-button ' . $class . ' ', $html, 1);
+}
+
+function row(string $label, string $value, string $class = ''): string
+{
+    return element('div', ['class' => trim('mizzey-cart__sum ' . $class)], element('dt', [], esc_html($label)) . element('dd', [], $value));
+}
+
+/** @param array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float} $t */
+function summary(array $t): string
+{
+    $rows = row(__('Subtotal', 'mizzey-site'), money($t['subtotal']), 'mizzey-cart__sum--subtotal');
+    if ($t['saved'] > 0) {
+        $rows .= row(__('Saved on offers', 'mizzey-site'), money($t['saved'], true), implode(' ', ['mizzey-cart__sum--saved', 'mizzey-cart__sum--offers']));
+    }
+    if ($t['discount'] > 0) {
+        $rows .= row(__('Discount', 'mizzey-site'), money($t['discount'], true), 'mizzey-cart__sum--saved');
+    }
+    if ($t['needs']) {
+        $delivery = $t['free'] ? esc_html__('Free', 'mizzey-site') : (null !== $t['delivery'] ? money($t['delivery']) : esc_html__('Worked out at checkout', 'mizzey-site'));
+        $rows    .= row(__('Delivery', 'mizzey-site'), $delivery, null === $t['delivery'] && ! $t['free'] ? 'mizzey-cart__sum--later' : '');
+    }
+
+    return element('aside', ['class' => 'mizzey-cart__summary', 'aria-label' => __('Order summary', 'mizzey-site')],
+        element('h2', ['class' => 'mizzey-cart__summary-title'], esc_html__('Order summary', 'mizzey-site'))
+        . element('dl', ['class' => 'mizzey-cart__sums'],
+            $rows
+            . row(total_label($t), money($t['total']), 'mizzey-cart__sum--total'))
+        . classed(button(['label' => __('Checkout', 'mizzey-site'), 'size' => 'large', 'block' => true, 'url' => wc_get_checkout_url()]), 'mizzey-cart__checkout'));
+}
+
+/** "Add to your order": the related products staff set (018's CartSuggestions), on the built card. */
+function suggestions(\WC_Cart $cart): string
+{
+    return ProductRail::render(array_map('intval', $cart->get_cross_sells()), ['heading' => __('Add to your order', 'mizzey-site')]);
+}
+
+/** The phone's Checkout bar, at the foot of the screen below 1024 wide. */
+/** @param array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float} $t */
+function bar(array $t): string
+{
+    return element('div', ['class' => 'mizzey-cart-bar'],
+        element('span', ['class' => 'mizzey-cart-bar__sum'],
+            element('span', ['class' => 'mizzey-cart-bar__label'], esc_html(total_label($t)))
+            . element('span', ['class' => 'mizzey-cart-bar__amount'], money($t['total'])))
+        . classed(button(['label' => __('Checkout', 'mizzey-site'), 'url' => wc_get_checkout_url()]), 'mizzey-cart-bar__checkout'));
+}
+
+/** The empty cart: the disc, the heading, one sentence, Start shopping, and the staff's "Popular now". */
+function empty_cart(): string
+{
+    $picks = class_exists(PopularNow::class) ? PopularNow::ids() : [];
+
+    return element('div', ['class' => implode(' ', ['mizzey-empty', 'mizzey-cart__empty'])],
+        element('span', ['class' => 'mizzey-empty__disc', 'aria-hidden' => 'true'], icon('cart', ['size' => 40]))
+        . element('h1', ['class' => implode(' ', ['mizzey-empty__title', 'mizzey-cart__empty-title'])], esc_html__('Your cart is empty', 'mizzey-site'))
+        . element('p', ['class' => implode(' ', ['mizzey-empty__text', 'mizzey-cart__empty-text'])], esc_html__('Add something you like and it will wait for you here.', 'mizzey-site'))
+        . classed(button(['label' => __('Start shopping', 'mizzey-site'), 'size' => 'large', 'url' => continue_url()]), 'mizzey-cart__start'))
+        . ([] !== $picks ? ProductRail::render($picks, ['heading' => __('Popular now', 'mizzey-site')]) : '');
+}

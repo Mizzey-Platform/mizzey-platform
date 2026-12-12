@@ -6098,3 +6098,81 @@ msgstr ""
 #: mizzey-site/src/Payments/PayTabs/PayTabsCheckout.php
 msgid "Dismiss this notice"
 msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "The cart: its lines, the order summary and the suggestions."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Items in your cart"
+msgstr ""
+
+#. translators: %s: the price of one, such as EGP 1,750.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "%s each"
+msgstr ""
+
+#. translators: %s: a product's name.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Quantity of %s"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Saved on offers"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Worked out at checkout"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Total before delivery"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Add to your order"
+msgstr ""
+
+#. translators: the separator between a cart line's option values, such as "Large, Blue".
+#: mizzey-theme/inc/cart-page.php
+msgctxt "option values"
+msgid ", "
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php mizzey-site/src/Cart/PopularNow.php
+msgid "Popular now"
+msgstr ""
+
+#: mizzey-site/src/Cart/PopularNow.php
+msgid "Saved."
+msgstr ""
+
+#. translators: 1: the most products the list holds (24), 2: how many products sent were left out.
+#: mizzey-site/src/Cart/PopularNow.php
+#, php-format
+msgid "Saved. The list holds at most %1$d products, so %2$d was left out."
+msgid_plural "Saved. The list holds at most %1$d products, so %2$d were left out."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Cart/PopularNow.php
+msgid "The products an empty cart suggests, in this order. A product out of stock is left out until it is back. With no product here, the empty cart shows no suggestions."
+msgstr ""
+
+#: mizzey-site/src/Cart/PopularNow.php
+msgid "Products, in the order shown"
+msgstr ""
+
+#: mizzey-site/src/Cart/PopularNow.php
+msgid "Search for a product"
+msgstr ""
+
+#: mizzey-site/src/Cart/PopularNow.php
+msgid "Save the list"
+msgstr ""
+
+#: mizzey-site/src/Cart/PopularNow.php
+msgid "You are not allowed to change this list."
+msgstr ""

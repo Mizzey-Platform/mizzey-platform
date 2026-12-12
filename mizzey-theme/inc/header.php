@@ -149,7 +149,8 @@ function form(): string
         return 'home';
     }
     $compact = (function_exists('is_product') && is_product())
-        || (function_exists('is_cart') && is_cart())
+        // The cart page is compact only while it has lines: the empty cart keeps the tab bar (C1-Cart-Phone 8).
+        || (function_exists('is_cart') && is_cart() && WC()->cart instanceof \WC_Cart && ! WC()->cart->is_empty())
         || (function_exists('is_checkout') && is_checkout());
 
     return $compact ? 'compact' : 'listing';

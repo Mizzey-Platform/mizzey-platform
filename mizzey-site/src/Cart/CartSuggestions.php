@@ -43,9 +43,15 @@ final class CartSuggestions
         foreach ($cart->get_cart() as $line) {
             $inCart[] = (int) $line['product_id'];
             $inCart[] = (int) $line['variation_id'];
-            $product  = wc_get_product((int) $line['product_id']);
+            // Staff set the suggestions on the product in the default language; a translation may have none of its
+            // own, so read the original's and show each in the shopper's language.
+            $default  = apply_filters('wpml_default_language', null);
+            $source   = (int) apply_filters('wpml_object_id', (int) $line['product_id'], 'product', true, $default);
+            $product  = wc_get_product($source ?: (int) $line['product_id']);
             if ($product instanceof \WC_Product) {
-                $assigned = [...$assigned, ...array_map('intval', $product->get_upsell_ids())];
+                foreach ($product->get_upsell_ids() as $id) {
+                    $assigned[] = (int) apply_filters('wpml_object_id', (int) $id, 'product', true);
+                }
             }
         }
 
