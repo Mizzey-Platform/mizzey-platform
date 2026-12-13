@@ -264,12 +264,18 @@ function form_field(string $key, string $label, array $state): string
     $control = '<input' . attributes($attrs + ['maxlength' => AddressBook::LENGTHS[$key], 'type' => 'phone' === $key ? 'tel' : 'text', 'value' => $value,
         'dir' => in_array($key, ['phone', 'building', 'floor', 'apartment'], true) ? 'ltr' : null,
         'autocomplete' => match ($key) { 'first_name' => 'given-name', 'last_name' => 'family-name', 'phone' => 'tel', default => null }]) . '>';
+    // The governorate, the city and the district are address-picker.js's picker, as at checkout (owner ruling, 14
+    // December 2026); the select stays the field, and the form without script.
+    $picker = [] !== $options && in_array($key, ['state', 'city', 'district'], true);
     if ([] !== $options) {
+        $names = $picker ? AddressDirectory::names($state['values'])[$key] : [];
         $items = '';
         foreach ($options as $option => $text) {
-            $items .= element('option', ['value' => $option, 'selected' => $value === (string) $option], esc_html($text));
+            $items .= element('option', ['value' => $option, 'selected' => $value === (string) $option, 'data-search' => $names[(string) $option] ?? null], esc_html($text));
         }
-        $control = element('select', $attrs, $items) . element('span', ['class' => 'mizzey-addresses__chevron', 'aria-hidden' => 'true'], icon('down'));
+        $control = element('select', $attrs + ['data-picker' => $picker ? '' : null], $items)
+            . ($picker ? element('span', ['class' => 'mizzey-picker__search', 'aria-hidden' => 'true'], icon('search')) : '')
+            . element('span', ['class' => $picker ? 'mizzey-picker__chevron' : 'mizzey-addresses__chevron', 'aria-hidden' => 'true'], icon('down'));
     }
     $helper = match ($key) {
         'phone' => __('For the courier, on the day of delivery.', 'mizzey-site'),
@@ -278,7 +284,7 @@ function form_field(string $key, string $label, array $state): string
         'district' => empty($state['values']['city']) ? __('Choose a city first.', 'mizzey-site') : (isset($typedDistrict) && $typedDistrict ? __('Type your district or neighbourhood.', 'mizzey-site') : ''),
         default => '',
     };
-    return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],
+    return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', $picker ? 'mizzey-picker' : null, '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html($label)
             . ($optional ? element('span', ['class' => 'mizzey-addresses__optional'], esc_html__('Optional', 'mizzey-site')) : ''))
         . element('span', ['class' => 'mizzey-field__box'], $control . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']) . ('' === $error ? '' : element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert'))))
@@ -292,7 +298,10 @@ function assets(): void
     if (! is_account_page() || ! is_wc_endpoint_url('edit-address') || ! is_user_logged_in()) { return; }
     $css = 'assets/css/account-addresses.css';
     $js = 'assets/js/account-addresses.js';
-    wp_enqueue_style('mizzey-account-addresses', get_theme_file_uri($css), ['mizzey-account-hub'], (string) filemtime(get_theme_file_path($css)));
+    // The governorate, city and district picker, shared with the checkout's Address step.
+    wp_enqueue_style('mizzey-address-picker', get_theme_file_uri('assets/css/address-picker.css'), ['mizzey-account-hub'], (string) filemtime(get_theme_file_path('assets/css/address-picker.css')));
+    wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
+    wp_enqueue_style('mizzey-account-addresses', get_theme_file_uri($css), ['mizzey-address-picker'], (string) filemtime(get_theme_file_path($css)));
     wp_enqueue_script('mizzey-account-addresses', get_theme_file_uri($js), [], (string) filemtime(get_theme_file_path($js)), ['strategy' => 'defer', 'in_footer' => true]);
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');

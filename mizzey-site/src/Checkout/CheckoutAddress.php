@@ -155,7 +155,11 @@ final class CheckoutAddress
         if (isset($input['mizzey_checkout_refresh'])) {
             // The city and district choices for a new governorate or city: a read, answered without a change.
             if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
-                wp_send_json(self::choices(sanitize_text_field((string) ($input['state'] ?? '')), sanitize_text_field((string) ($input['city'] ?? ''))));
+                $state = sanitize_text_field((string) ($input['state'] ?? ''));
+                $city  = sanitize_text_field((string) ($input['city'] ?? ''));
+                // Both names of each choice ride along, so the pickers find a place by its English or Arabic name.
+                $names = AddressDirectory::names(['state' => $state, 'city' => $city]);
+                wp_send_json(self::choices($state, $city) + ['search' => ['city' => $names['city'], 'district' => $names['district']]]);
             }
             return;
         }

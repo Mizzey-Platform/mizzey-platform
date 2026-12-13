@@ -277,10 +277,10 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--mizzey-space-3) var(--mizzey-space-2); }
 .mizzey-checkout__three { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--mizzey-space-2); font-variant-numeric: tabular-nums; }
 
-/* Selects and the closed district: a 24 chevron 16 from the end, the text clear of it (56). */
-.mizzey-checkout__select .mizzey-field__box { position: relative; }
+/* The governorate, the city and the district are address-picker.css's picker; without script the selects keep its
+   frame, the 24 chevron 16 from the end and the text clear of it (56). */
 .mizzey-checkout__select select { appearance: none; inline-size: 100%; padding-inline-end: var(--mizzey-space-8); }
-.mizzey-checkout__chevron { position: absolute; inset-block-start: var(--mizzey-space-4); inset-inline-end: var(--mizzey-space-4); display: flex; pointer-events: none; }
+.mizzey-checkout .mizzey-picker__option { font: var(--mizzey-type-checkout-input); }
 
 /* The kind of place: chips 4 under the label, 44 high, 8 apart. */
 .mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-1); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
@@ -323,43 +323,6 @@ body:has(.mizzey-checkout) {
 	background: var(--mizzey-color-indigo-50);
 	font: var(--mizzey-type-latin-checkout-choice);
 }
-
-/* District: a search box whose list opens under it in the page's flow, pushing what follows down. Closed it reads
-   like the other choices; open, the search glass is at its start and the chevron goes. */
-.mizzey-checkout__district .mizzey-field__box { position: relative; }
-.mizzey-checkout__district .mizzey-field__control { inline-size: 100%; padding-inline-end: var(--mizzey-space-8); }
-.mizzey-checkout__district .mizzey-field__line { inset-block: calc(var(--mizzey-control-field) - var(--mizzey-border-control)) auto; }
-.mizzey-checkout__search { position: absolute; inset-block-start: var(--mizzey-space-4); inset-inline-start: var(--mizzey-space-4); display: none; color: var(--mizzey-color-role-text-muted); pointer-events: none; }
-.mizzey-checkout__district:has([aria-expanded="true"]) .mizzey-checkout__search { display: flex; }
-.mizzey-checkout__district:has([aria-expanded="true"]) .mizzey-checkout__chevron { display: none; }
-.mizzey-checkout__district .mizzey-field__control[aria-expanded="true"] { padding-inline-start: var(--mizzey-space-8); }
-
-.mizzey-checkout__popup {
-	margin-block-start: var(--mizzey-space-1);
-	overflow: hidden;
-	border-radius: var(--mizzey-radius-field);
-	background: var(--mizzey-color-role-surface);
-	box-shadow: var(--mizzey-elevation-3);
-}
-
-.mizzey-checkout__options { max-block-size: calc(var(--mizzey-control-option) * 6); margin: 0; padding: var(--mizzey-space-2); overflow-y: auto; list-style: none; }
-
-.mizzey-checkout__option {
-	display: flex;
-	align-items: center;
-	min-block-size: var(--mizzey-control-target-min);
-	box-sizing: border-box;
-	padding: var(--mizzey-space-2) var(--mizzey-space-3);
-	border-radius: var(--mizzey-radius-sm);
-	font: var(--mizzey-type-checkout-input);
-	font-weight: var(--mizzey-font-weight-bold);
-	cursor: pointer;
-}
-
-.mizzey-checkout__option mark { background: none; color: inherit; font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-checkout__option[aria-selected="true"] { background: var(--mizzey-color-indigo-50); }
-@media (hover: hover) { .mizzey-checkout__option:hover { background: var(--mizzey-color-indigo-50); } }
-.mizzey-checkout__popup-hint { margin: 0; padding: var(--mizzey-space-4); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 
 /* The one alert on Continue: one sentence 13/20 in ink on the danger wash, a 20 alert before it. */
 .mizzey-checkout__alert {

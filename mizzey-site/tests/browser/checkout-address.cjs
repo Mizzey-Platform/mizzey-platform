@@ -88,9 +88,26 @@ async function exercise( browser, lang, width, place ) {
 		await page.fill( '#mizzey-checkout-full-name', 'Mona' );
 		await page.locator( '#mizzey-checkout-full-name' ).blur();
 		assert.equal( await page.getAttribute( '#mizzey-checkout-full-name', 'aria-invalid' ), null, 'A fixed field drops aria-invalid' );
-		await page.selectOption( '#mizzey-checkout-state', plan.state );
-		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-city' ).options.length > 1 );
-		await page.selectOption( '#mizzey-checkout-city', plan.city );
+		// The governorate and the city are the district's drawn picker (owner ruling, 14 December 2026): chosen in the
+		// text box and its list, the list 44 high a line and the choice marked.
+		const state = page.locator( '#mizzey-checkout-state-search' );
+		assert.equal( await state.getAttribute( 'role' ), 'combobox' );
+		assert.equal( await page.locator( '#mizzey-checkout-state' ).isVisible(), false, 'the select is the hidden field behind the picker' );
+		await state.click();
+		await page.locator( `#mizzey-checkout-state-list [data-value="${ plan.state }"]` ).click();
+		assert.equal( await page.locator( '#mizzey-checkout-state' ).inputValue(), plan.state );
+		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-city' ).options.length > 1 && ! document.querySelector( '#mizzey-checkout-city-search' ).disabled );
+		const city = page.locator( '#mizzey-checkout-city-search' );
+		await city.focus();
+		await page.keyboard.press( 'ArrowDown' );
+		assert.equal( await city.getAttribute( 'aria-expanded' ), 'true' );
+		const option = page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` );
+		assert.equal( await option.evaluate( ( node ) => Math.round( node.getBoundingClientRect().height ) ), 44, 'options 44 high as the district list' );
+		await option.click();
+		assert.equal( await page.locator( '#mizzey-checkout-city' ).inputValue(), plan.city );
+		await city.click();
+		assert.equal( await page.locator( '#mizzey-checkout-city-list .is-chosen' ).getAttribute( 'data-value' ), plan.city, 'the chosen city is marked' );
+		await page.keyboard.press( 'Escape' );
 		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
 		// UI 9: the parent hints go once their parent is chosen.
 		for ( const id of [ 'city', 'district' ] ) {

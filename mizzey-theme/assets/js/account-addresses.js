@@ -68,6 +68,7 @@
             const next = parse(result.html);
             if (!answer.ok && next?.querySelector('.mizzey-addresses__error')) {
                 form.elements[changed].value = { state: form.dataset.addressState, city: form.dataset.addressCity }[changed] ?? '';
+                form.elements[changed].dispatchEvent(new Event('mizzey-picker-sync'));
                 failure(form, next.querySelector('.mizzey-addresses__error').textContent);
                 return;
             }
@@ -84,6 +85,7 @@
         } catch (error) {
             if (error.name !== 'AbortError' && request === locationRequest) {
                 form.elements[changed].value = { state: form.dataset.addressState, city: form.dataset.addressCity }[changed] ?? '';
+                form.elements[changed].dispatchEvent(new Event('mizzey-picker-sync'));
                 failure(form);
             }
         } finally {
@@ -147,6 +149,8 @@
         place();
         notices();
         arrive();
+        // The address pickers draw their text boxes now, so a wrong governorate is focused in its picker.
+        window.mizzeyPicker?.scan(root);
         focus(root.querySelector('[aria-invalid="true"]') || root.querySelector('.mizzey-addresses__notice, .mizzey-addresses__error') || heading);
     };
     const parse = (html) => {

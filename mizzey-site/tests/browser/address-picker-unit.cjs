@@ -1,0 +1,348 @@
+/**
+ * Database-free checks of the address picker (mizzey-theme/assets/js/address-picker.js and its stylesheet) in a real
+ * browser, against the boards' district picker (C1-Checkout ck-address dependent_fields, C1-Components select): the
+ * page is served by Playwright's request routing on a made-up address, so no site and no database are touched.
+ * Run: node mizzey-site/tests/browser/address-picker-unit.cjs
+ */
+const assert = require( 'node:assert/strict' );
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
+
+const ORIGIN = 'http://store.test';
+const STYLES = [ 'tokens.css', 'fonts.css', 'base.css', 'components.css', 'address-picker.css', 'checkout-page.css', 'account-addresses.css' ];
+const ICON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>';
+
+// The fields as checkout-page.php's choose() and district() and account-addresses.php's form_field() print them.
+const select = ( id, name, label, options, chosen = '' ) => `<div class="mizzey-field mizzey-picker mizzey-checkout__select">
+<label class="mizzey-field__label" for="${ id }">${ label }</label><span class="mizzey-field__box">
+<select class="mizzey-field__control" id="${ id }" name="${ name }" aria-describedby="${ id }-message" data-picker=""${ options.length < 2 ? ' disabled' : '' }>
+${ options.map( ( [ value, text, search ] ) => `<option value="${ value }"${ value === chosen ? ' selected' : '' }${ search ? ` data-search="${ search }"` : '' }>${ text }</option>` ).join( '' ) }
+</select><span class="mizzey-picker__search" aria-hidden="true">${ ICON }</span><span class="mizzey-picker__chevron" aria-hidden="true">${ ICON }</span></span>
+<span class="mizzey-field__helper" id="${ id }-message"></span></div>`;
+
+const GOVERNORATES = {
+	en: [ [ '', 'Choose a governorate' ], [ 'EGC', 'Cairo', 'Cairo|القاهرة' ], [ 'EGGZ', 'Giza', 'Giza|الجيزة' ], [ 'EGALX', 'Alexandria', 'Alexandria|الإسكندرية' ] ],
+	ar: [ [ '', 'اختر المحافظة' ], [ 'EGC', 'القاهرة', 'Cairo|القاهرة' ], [ 'EGGZ', 'الجيزة', 'Giza|الجيزة' ], [ 'EGALX', 'الإسكندرية', 'Alexandria|الإسكندرية' ] ],
+};
+
+// My Account's address form, as form_field() prints a governorate the server found wrong.
+const ACCOUNT = `<main class="mizzey-addresses" style="max-inline-size:480px;padding:16px"><form id="address">
+<div class="mizzey-field mizzey-addresses__field mizzey-picker is-error mizzey-field--status" data-field="state"><label class="mizzey-field__label" for="mizzey-address-state">Governorate</label>
+<span class="mizzey-field__box"><select id="mizzey-address-state" name="state" class="mizzey-field__control" aria-invalid="true" aria-describedby="mizzey-address-state-message" data-picker="">
+${ GOVERNORATES.en.map( ( [ value, text, search ] ) => `<option value="${ value }"${ search ? ` data-search="${ search }"` : '' }>${ text }</option>` ).join( '' ) }</select>
+<span class="mizzey-picker__search" aria-hidden="true">${ ICON }</span><span class="mizzey-picker__chevron" aria-hidden="true">${ ICON }</span><span class="mizzey-field__line" aria-hidden="true"></span><span class="mizzey-field__status" aria-hidden="true">${ ICON }</span></span>
+<span id="mizzey-address-state-message" class="mizzey-field__message" role="alert">Choose a governorate.</span></div></form></main>`;
+
+const page = ( lang, script = true ) => lang === 'account' ? `<!doctype html><html lang="en"><head><meta charset="utf-8">
+${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>${ ACCOUNT }
+<script src="/js/address-picker.js" defer></script></body></html>` : `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>
+<main class="mizzey-checkout" style="max-inline-size:480px;padding:16px"><form id="address">
+${ select( 'mizzey-checkout-state', 'state', lang === 'ar' ? 'المحافظة' : 'Governorate', GOVERNORATES[ lang ] ) }
+${ select( 'mizzey-checkout-city', 'city', lang === 'ar' ? 'المدينة' : 'City or area', [ [ '', 'Choose a city' ] ] ) }
+<div class="mizzey-field mizzey-picker mizzey-checkout__district"><label class="mizzey-field__label" for="mizzey-checkout-district">District</label>
+<span class="mizzey-field__box"><span class="mizzey-picker__search" aria-hidden="true">${ ICON }</span>
+<input type="text" class="mizzey-field__control" id="mizzey-checkout-district" name="district" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mizzey-checkout-district-list" data-picker="">
+<span class="mizzey-picker__chevron" aria-hidden="true">${ ICON }</span><span class="mizzey-field__line" aria-hidden="true"></span>
+<div class="mizzey-picker__popup" hidden><ul class="mizzey-picker__options" id="mizzey-checkout-district-list" role="listbox" aria-label="District">
+<li class="mizzey-picker__option" role="option" id="d-0" aria-selected="false" data-value="Maadi" data-search="Maadi|المعادي">Maadi</li>
+<li class="mizzey-picker__option" role="option" id="d-1" aria-selected="false" data-value="Zamalek" data-search="Zamalek|الزمالك">Zamalek</li>
+<li class="mizzey-picker__option mizzey-picker__option--unlisted" role="option" id="d-u" aria-selected="false" data-value="__unlisted" data-unlisted="">My area is not listed</li>
+</ul><p class="mizzey-picker__hint">The list follows the governorate you chose. Compounds are in it.</p></div></span></div>
+</form></main>
+<script>
+// What the checkout and the account do on a change: a new governorate clears the city and loads its cities.
+window.changes = [];
+document.getElementById('address').addEventListener('change', (event) => {
+	window.changes.push(event.target.name + '=' + event.target.value);
+	if (event.target.name === 'state') {
+		const city = event.target.form.elements.city;
+		city.length = 1;
+		const option = new Option(event.target.value === 'EGC' ? 'Nasr City' : 'Dokki', 'c1');
+		option.dataset.search = event.target.value === 'EGC' ? 'Nasr City|مدينة نصر' : 'Dokki|الدقي';
+		city.add(option);
+		city.disabled = false;
+	}
+});
+document.addEventListener('mizzey-picker-choose', (event) => window.changes.push('choose:' + event.detail.value + (event.detail.unlisted ? ':unlisted' : '')));
+</script>
+${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }</body></html>`;
+
+( async () => {
+	const loaded = loadPlaywright();
+	if ( ! loaded ) {
+		console.log( 'SKIP: Playwright was not found.' );
+		return;
+	}
+	const failures = [];
+	const check = async ( name, body ) => {
+		try {
+			await body();
+			console.log( 'ok - ' + name );
+		} catch ( error ) {
+			failures.push( name );
+			console.log( 'not ok - ' + name + '\n' + error.message );
+		}
+	};
+	const open = async ( browser, lang, options = {}, script = true ) => {
+		const context = await browser.newContext( options );
+		const tab = await context.newPage();
+		const errors = [];
+		tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
+		await tab.route( ORIGIN + '/**', ( route ) => {
+			const url = new URL( route.request().url() );
+			if ( url.pathname.startsWith( '/css/' ) || url.pathname.startsWith( '/js/' ) ) {
+				const file = path.join( THEME, 'assets', url.pathname.slice( 1 ) );
+				return route.fulfill( { status: 200, contentType: url.pathname.endsWith( '.css' ) ? 'text/css' : 'text/javascript', body: fs.existsSync( file ) ? fs.readFileSync( file ) : '' } );
+			}
+			return route.fulfill( { status: 200, contentType: 'text/html', body: page( lang, script ) } );
+		} );
+		await tab.goto( ORIGIN + '/checkout/' );
+		await tab.waitForLoadState( 'load' );
+		tab.errors = errors;
+		assert.deepEqual( errors, [], 'the page runs without errors' );
+		return tab;
+	};
+	const box = ( tab, selector ) => tab.locator( selector ).evaluate( ( node ) => {
+		const rect = node.getBoundingClientRect();
+		const style = getComputedStyle( node );
+		return { x: Math.round( rect.x ), right: Math.round( rect.right ), y: Math.round( rect.y ), width: Math.round( rect.width ), height: Math.round( rect.height ), display: style.display,
+			paddingStart: style.paddingInlineStart, paddingEnd: style.paddingInlineEnd, radius: style.borderTopLeftRadius, weight: style.fontWeight, color: style.color, padding: style.padding, outline: style.outlineStyle };
+	} );
+
+	const chromium = await loaded.pw.chromium.launch( loaded.launch );
+	const only = process.argv[ 2 ];
+	const all = check;
+	const pick = async ( name, body ) => ( ! only || name.includes( only ) ? all( name, body ) : undefined );
+	try {
+		await pick( 'governorate closed: a 56 high text box with the 24 chevron 16 from the end, the select kept as the hidden field', async () => {
+			const tab = await open( chromium, 'en' );
+			const input = tab.locator( '#mizzey-checkout-state-search' );
+			assert.equal( await input.getAttribute( 'role' ), 'combobox' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'false' );
+			assert.equal( await input.getAttribute( 'name' ), null, 'the text box sends nothing of its own' );
+			assert.equal( await input.getAttribute( 'placeholder' ), 'Choose a governorate' );
+			assert.equal( await tab.locator( 'label[for="mizzey-checkout-state-search"]' ).count(), 1, 'the label names the text box' );
+			const field = await box( tab, '#mizzey-checkout-state-search' );
+			assert.equal( field.height, 56 );
+			assert.equal( field.radius, '16px' );
+			assert.equal( field.paddingEnd, '56px' );
+			assert.equal( ( await box( tab, '#mizzey-checkout-state' ) ).display, 'none' );
+			const chevron = await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__chevron' );
+			assert.equal( chevron.width, 24 );
+			assert.equal( field.right - chevron.right, 16 + 0, 'chevron 16 from the end' );
+			assert.equal( chevron.color, 'rgb(38, 59, 115)' );
+			assert.equal( ( await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__search' ) ).display, 'none' );
+			assert.deepEqual( tab.errors, [] );
+			console.log( '  closed field', JSON.stringify( { height: field.height, radius: field.radius, paddingEnd: field.paddingEnd, chevron: chevron.width } ) );
+			await tab.context().close();
+		} );
+
+		await pick( 'governorate open: the list as the district is drawn (44 options, 8 list padding, 16 corners), search glass at the start, no chevron', async () => {
+			const tab = await open( chromium, 'en' );
+			await tab.locator( '#mizzey-checkout-state-search' ).click();
+			const input = tab.locator( '#mizzey-checkout-state-search' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'true' );
+			const field = await box( tab, '#mizzey-checkout-state-search' );
+			assert.equal( field.paddingStart, '56px' );
+			assert.equal( field.paddingEnd, '16px' );
+			const glass = await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__search' );
+			assert.equal( glass.display, 'flex' );
+			assert.equal( glass.x - field.x, 16, 'glass 16 from the start' );
+			assert.equal( ( await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__chevron' ) ).display, 'none' );
+			const list = await box( tab, '#mizzey-checkout-state-list' );
+			assert.equal( list.padding, '8px' );
+			const popup = await box( tab, '#mizzey-checkout-state-list' ).then( () => tab.locator( '#mizzey-checkout-state-list' ).evaluate( ( node ) => getComputedStyle( node.parentElement ).borderTopLeftRadius ) );
+			assert.equal( popup, '16px' );
+			const options = await tab.locator( '#mizzey-checkout-state-list [role="option"]' ).evaluateAll( ( nodes ) => nodes.map( ( node ) => ( { text: node.textContent, height: Math.round( node.getBoundingClientRect().height ), radius: getComputedStyle( node ).borderTopLeftRadius, weight: getComputedStyle( node ).fontWeight } ) ) );
+			assert.deepEqual( options.map( ( item ) => item.text ), [ 'Cairo', 'Giza', 'Alexandria' ], 'the empty "Choose" line is the placeholder, not an option' );
+			for ( const item of options ) {
+				assert.equal( item.height, 44 );
+				assert.equal( item.radius, '12px' );
+				assert.equal( item.weight, '400', 'regular until something is typed' );
+			}
+			console.log( '  open list', JSON.stringify( { inputPadding: [ field.paddingStart, field.paddingEnd ], glassFromStart: glass.x - field.x, listPadding: list.padding, popupRadius: popup, option: options[ 0 ] } ) );
+			await tab.context().close();
+		} );
+
+		await pick( 'search by the English or the Arabic name, the typed part regular and the rest bold', async () => {
+			const tab = await open( chromium, 'en' );
+			const input = tab.locator( '#mizzey-checkout-state-search' );
+			await input.click();
+			await input.fill( 'القاهره' );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-state-list [role="option"]:not([hidden])' ).allTextContents(), [ 'Cairo' ], 'Arabic name, ta marbuta typed as ha' );
+			await input.fill( 'giz' );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-state-list [role="option"]:not([hidden])' ).allTextContents(), [ 'Giza' ] );
+			const giza = tab.locator( '#mizzey-checkout-state-list [role="option"]:not([hidden])' );
+			assert.equal( await giza.locator( 'mark' ).textContent(), 'Giz' );
+			assert.equal( await giza.evaluate( ( node ) => getComputedStyle( node ).fontWeight ), '700' );
+			assert.equal( await giza.locator( 'mark' ).evaluate( ( node ) => getComputedStyle( node ).fontWeight ), '400' );
+			await input.fill( 'Paris' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'false', 'nothing found closes the list' );
+			await tab.context().close();
+		} );
+
+		await pick( 'keyboard: arrows open and move, Enter chooses; the select changes once and the choice is marked as drawn', async () => {
+			const tab = await open( chromium, 'en' );
+			const input = tab.locator( '#mizzey-checkout-state-search' );
+			await input.focus();
+			await tab.keyboard.press( 'ArrowDown' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'true' );
+			await tab.keyboard.press( 'ArrowDown' );
+			await tab.keyboard.press( 'ArrowDown' );
+			const active = await input.getAttribute( 'aria-activedescendant' );
+			assert.equal( await tab.locator( `#${ active }` ).textContent(), 'Giza' );
+			assert.equal( await tab.locator( `#${ active }` ).getAttribute( 'aria-selected' ), 'true' );
+			await tab.keyboard.press( 'Enter' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'false' );
+			assert.equal( await input.inputValue(), 'Giza' );
+			assert.equal( await tab.locator( '#mizzey-checkout-state' ).inputValue(), 'EGGZ' );
+			assert.deepEqual( await tab.evaluate( () => window.changes ), [ 'state=EGGZ', 'choose:EGGZ' ] );
+			await tab.keyboard.press( 'ArrowDown' );
+			const chosen = tab.locator( '#mizzey-checkout-state-list .is-chosen' );
+			assert.equal( await chosen.textContent(), 'Giza' );
+			assert.equal( await tab.locator( '#mizzey-checkout-state-list [role="option"]:not([hidden])' ).count(), 3, 'reopened on a choice, the whole list shows' );
+			assert.equal( await input.getAttribute( 'aria-activedescendant' ), await chosen.getAttribute( 'id' ) );
+			const mark = await chosen.evaluate( ( node ) => {
+				const after = getComputedStyle( node, '::after' );
+				return { weight: getComputedStyle( node ).fontWeight, color: getComputedStyle( node ).color, background: getComputedStyle( node ).backgroundColor, check: [ after.width, after.height ], end: Math.round( node.getBoundingClientRect().right ) };
+			} );
+			assert.equal( mark.weight, '500' );
+			assert.equal( mark.color, 'rgb(38, 59, 115)' );
+			assert.deepEqual( mark.check, [ '20px', '20px' ] );
+			await tab.keyboard.press( 'Escape' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'false' );
+			console.log( '  chosen', JSON.stringify( mark ) );
+			await tab.context().close();
+		} );
+
+		await pick( 'a new governorate gives the city picker its new list; the city waits, disabled, until then', async () => {
+			const tab = await open( chromium, 'en' );
+			const city = tab.locator( '#mizzey-checkout-city-search' );
+			assert.equal( await city.isDisabled(), true );
+			assert.equal( await city.getAttribute( 'placeholder' ), 'Choose a city' );
+			await tab.locator( '#mizzey-checkout-state-search' ).click();
+			await tab.locator( '#mizzey-checkout-state-list [role="option"]', { hasText: 'Cairo' } ).click();
+			await tab.waitForFunction( () => ! document.getElementById( 'mizzey-checkout-city-search' ).disabled );
+			await city.click();
+			await city.fill( 'نصر' );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-city-list [role="option"]:not([hidden])' ).allTextContents(), [ 'Nasr City' ] );
+			await tab.keyboard.press( 'ArrowDown' );
+			await tab.keyboard.press( 'Enter' );
+			assert.equal( await tab.locator( '#mizzey-checkout-city' ).inputValue(), 'c1' );
+			assert.deepEqual( await tab.evaluate( () => window.changes ), [ 'state=EGC', 'choose:EGC', 'city=c1', 'choose:c1' ] );
+			await tab.context().close();
+		} );
+
+		await pick( 'leaving the box: a typed exact name (either language) is the choice, anything else goes back to the choice', async () => {
+			const tab = await open( chromium, 'en' );
+			const input = tab.locator( '#mizzey-checkout-state-search' );
+			await input.click();
+			await input.fill( 'الإسكندرية' );
+			await tab.keyboard.press( 'Tab' );
+			assert.equal( await tab.locator( '#mizzey-checkout-state' ).inputValue(), 'EGALX' );
+			assert.equal( await input.inputValue(), 'Alexandria' );
+			await input.click();
+			await input.fill( 'Alex' );
+			await tab.keyboard.press( 'Tab' );
+			assert.equal( await input.inputValue(), 'Alexandria' );
+			assert.equal( await tab.locator( '#mizzey-checkout-state' ).inputValue(), 'EGALX' );
+			await tab.context().close();
+		} );
+
+		await pick( 'the district (a typed field) uses the same picker: same list, "My area is not listed" always shows', async () => {
+			const tab = await open( chromium, 'en' );
+			const input = tab.locator( '#mizzey-checkout-district' );
+			await input.click();
+			await input.fill( 'زمالك' );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-district-list [role="option"]:not([hidden])' ).allTextContents(), [ 'Zamalek', 'My area is not listed' ] );
+			assert.equal( ( await box( tab, '#d-1' ) ).height, 44 );
+			await tab.keyboard.press( 'ArrowDown' );
+			await tab.keyboard.press( 'Enter' );
+			assert.equal( await input.inputValue(), 'Zamalek' );
+			await input.fill( 'Gold' );
+			await tab.locator( '#d-u' ).click();
+			assert.equal( await input.inputValue(), 'Gold', 'not listed keeps what was typed' );
+			assert.deepEqual( await tab.evaluate( () => window.changes ), [ 'choose:Zamalek', 'choose:__unlisted:unlisted' ] );
+			await tab.context().close();
+		} );
+
+		await pick( 'Arabic: the glass at the right (the start), the chevron at the left, Arabic names found by English', async () => {
+			const tab = await open( chromium, 'ar' );
+			const input = tab.locator( '#mizzey-checkout-state-search' );
+			const closed = await box( tab, '#mizzey-checkout-state-search' );
+			const chevron = await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__chevron' );
+			assert.equal( chevron.x - closed.x, 16, 'chevron 16 from the left end' );
+			await input.click();
+			await input.fill( 'giza' );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-state-list [role="option"]:not([hidden])' ).allTextContents(), [ 'الجيزة' ] );
+			const glass = await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__search' );
+			assert.equal( closed.right - glass.right, 16, 'glass 16 from the right start' );
+			assert.equal( await input.getAttribute( 'placeholder' ), 'اختر المحافظة' );
+			await tab.context().close();
+		} );
+
+		await pick( 'My Account: the same picker, a wrong governorate keeps its alert icon 8 from the chevron', async () => {
+			const tab = await open( chromium, 'account' );
+			const input = tab.locator( '#mizzey-address-state-search' );
+			assert.equal( await input.getAttribute( 'aria-invalid' ), 'true', 'the error reaches the text box' );
+			const field = await box( tab, '#mizzey-address-state-search' );
+			assert.equal( field.height, 56 );
+			assert.equal( field.paddingEnd, '88px', 'the text clear of both icons' );
+			const gap = await tab.locator( '[data-field="state"]' ).evaluate( ( el ) => {
+				const a = el.querySelector( '.mizzey-picker__chevron' ).getBoundingClientRect();
+				const b = el.querySelector( '.mizzey-field__status' ).getBoundingClientRect();
+				return Math.max( a.x, b.x ) - Math.min( a.right, b.right );
+			} );
+			assert.equal( gap, 8 );
+			await input.click();
+			assert.equal( await tab.locator( '#mizzey-address-state-list [role="option"]' ).first().evaluate( ( node ) => Math.round( node.getBoundingClientRect().height ) ), 44 );
+			await tab.locator( '#mizzey-address-state-list [data-value="EGC"]' ).click();
+			assert.equal( await tab.locator( '#mizzey-address-state' ).inputValue(), 'EGC' );
+			console.log( '  account', JSON.stringify( { height: field.height, paddingEnd: field.paddingEnd, gap } ) );
+			await tab.context().close();
+		} );
+
+		await pick( 'without script the native select stays the field, with its chevron', async () => {
+			const tab = await open( chromium, 'en', {}, false );
+			const field = await box( tab, '#mizzey-checkout-state' );
+			assert.notEqual( field.display, 'none' );
+			assert.equal( field.height, 56 );
+			assert.equal( await tab.locator( '#mizzey-checkout-state-search' ).count(), 0 );
+			assert.equal( ( await box( tab, '#mizzey-checkout-state ~ .mizzey-picker__chevron' ) ).display, 'flex' );
+			await tab.context().close();
+		} );
+	} finally {
+		await chromium.close();
+	}
+
+	// Touch in WebKit: a tap opens and chooses; no ring and no stuck highlight are left after it.
+	const webkit = await loaded.pw.webkit.launch( loaded.launch ).catch( () => null );
+	if ( webkit ) {
+		try {
+			await pick( 'WebKit touch: a tap chooses, no ring on the box and no option left highlighted', async () => {
+				const tab = await open( webkit, 'en', { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } );
+				await tab.locator( '#mizzey-checkout-state-search' ).tap();
+				assert.equal( await tab.locator( '#mizzey-checkout-state-search' ).getAttribute( 'aria-expanded' ), 'true' );
+				await tab.locator( '#mizzey-checkout-state-list [role="option"]', { hasText: 'Giza' } ).tap();
+				assert.equal( await tab.locator( '#mizzey-checkout-state' ).inputValue(), 'EGGZ' );
+				const field = await box( tab, '#mizzey-checkout-state-search' );
+				assert.equal( field.outline, 'none' );
+				assert.equal( await tab.locator( '#mizzey-checkout-state-list [aria-selected="true"]' ).count(), 0 );
+				await tab.context().close();
+			} );
+		} finally {
+			await webkit.close();
+		}
+	} else {
+		console.log( 'SKIP: WebKit was not found.' );
+	}
+
+	if ( failures.length ) {
+		console.log( `\n${ failures.length } failed` );
+		process.exitCode = 1;
+	} else {
+		console.log( '\nall passed' );
+	}
+} )();

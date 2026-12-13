@@ -265,6 +265,37 @@ final class AddressDirectory
     }
 
     /**
+     * Both names of each choice, for the address pickers' search (owner ruling, 14 December 2026: a governorate, a
+     * city or a district is found by its English or its Arabic name in either language): the same keys as
+     * locations(), and the governorates by their code, => "English|Arabic".
+     *
+     * @param array<string,mixed> $values
+     * @return array{state:array<string,string>,city:array<string,string>,district:array<string,string>}
+     */
+    public static function names(array $values): array
+    {
+        $both = static fn (array $place): string => trim((string) ($place['en'] ?? '') . '|' . (string) ($place['ar'] ?? ''), '|');
+        $out  = ['state' => [], 'city' => [], 'district' => []];
+        foreach (self::governorates() as $code => $governorate) {
+            $out['state'][(string) $code] = $both((array) $governorate);
+        }
+        $governorate = self::governorate((string) ($values['state'] ?? ''));
+        foreach ((array) ($governorate['cities'] ?? []) as $city => $place) {
+            if (empty($place['districts'])) {
+                continue;
+            }
+            $out['city'][(string) $city] = $both((array) $place);
+            if ((string) $city === (string) ($values['city'] ?? '')) {
+                foreach ($place['districts'] as $district => $item) {
+                    $out['district'][(string) $district] = $both((array) $item);
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The list's entry for a district, found by its English name (the stored value) or its Arabic name, in a city found
      * the same way; null when it is not in the list.
      *
