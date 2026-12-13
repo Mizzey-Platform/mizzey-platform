@@ -248,6 +248,26 @@ const marks = ( page, drawn ) =>
 		};
 	}, !! drawn );
 
+/**
+ * The language links (header, phone menu, footer) and the head's hreflang alternates, as this page shows them (live)
+ * or as the server draws this address (drawn): after an in-place change they must point at the page shown.
+ */
+const languages = ( page, drawn ) =>
+	page.evaluate( async ( fetchIt ) => {
+		const doc = fetchIt ? new DOMParser().parseFromString( await ( await fetch( location.href, { cache: 'no-cache' } ) ).text(), 'text/html' ) : document;
+		return [ ...doc.querySelectorAll( 'a[href*="mizzey_language="], link[rel="alternate"][hreflang]' ) ].map( ( el ) => el.className + ' ' + el.getAttribute( 'hreflang' ) + ' ' + el.getAttribute( 'href' ) ).sort().join( '\n' );
+	}, !! drawn );
+
+/** Whether the language links point at this page, as the server draws it. */
+async function languagesMatch( page ) {
+	// What the server draws for this address (the fixtures have no Arabic translation, so the server's own link is the
+	// truth to match, not an /ar/ address).
+	const live = await languages( page );
+	const drawn = await languages( page, true );
+	const arabic = live.split( '\n' ).filter( ( line ) => line.includes( 'mizzey_language=ar' ) );
+	return { ok: live === drawn && arabic.length >= 3, live, why: live === drawn ? arabic.join( ' | ' ).slice( 0, 300 ) : JSON.stringify( { live, drawn } ).slice( 0, 400 ) };
+}
+
 /** Whether the persistent parts are marked as the server draws this address. */
 async function marked( page ) {
 	const live = await marks( page );
@@ -290,6 +310,7 @@ const now = ( page ) =>
 		// ---- Home, category, product, Back, Forward ----------------------------------------------------------------
 		const { context, page, loads } = await open( browser, {}, () => { document.cookie = 'mizzey_consent=granted; path=/'; } );
 		const home = await now( page );
+		const homeLanguages = await languages( page );
 		const views = () => page.evaluate( () => ( window.dataLayer || [] ).filter( ( entry ) => entry.event === 'mizzey_page_view' ).map( ( entry ) => entry.page_location ) );
 		check( ( await views() ).length === 0, 'FR-009 the full home load adds no in-place page view' );
 		check( await page.evaluate( () => document.documentElement.dataset.navigationState === 'ready' ), 'FR-001 the in-place navigation is ready on the home page' );
@@ -348,6 +369,8 @@ const now = ( page ) =>
 		check( product.scroll < 40, 'FR-003 a new page opens at the top (' + product.scroll + ')' );
 		check( product.focus === 'h1' || product.focus === 'main', 'FR-004 on the product the focus lands on the main heading or the main region (' + product.focus + ')' );
 		check( await page.evaluate( () => !! document.querySelector( 'main .mizzey-buy, main [data-wp-interactive="mizzey/buy"]' ) ), 'FR-005 the product\'s buy box is on the page' );
+		const productLanguages = await languagesMatch( page );
+		check( productLanguages.ok && productLanguages.live !== homeLanguages, 'fix 1: after home, category, product in place, every language link and hreflang alternate is the product\'s (' + productLanguages.why + ')' );
 
 		await page.goBack();
 		await arrive( page, plan.category );
@@ -356,12 +379,16 @@ const now = ( page ) =>
 		check( loads.count === 1 && back.stay && back.header, 'FR-003 Back changes in place (' + loads.count + ' loads)' );
 		check( back.path === pathOf( plan.category ) && back.listing && back.title === category.title, 'FR-003 Back shows the category again' );
 		check( Math.abs( back.scroll - before ) < 60, 'FR-003 Back restores the scroll (' + before + ' then ' + back.scroll + ')' );
+		const backLanguages = await languagesMatch( page );
+		check( backLanguages.ok, 'fix 1: after Back the language links are the category\'s (' + backLanguages.why + ')' );
 
 		await page.goForward();
 		await arrive( page, plan.product );
 		const forward = await now( page );
 		check( loads.count === 1 && forward.stay && forward.path === pathOf( plan.product ) && forward.productPage, 'FR-003 Forward changes in place to the product (' + loads.count + ' loads)' );
 		check( forward.scroll < 40, 'FR-003 Forward restores the product\'s scroll (' + forward.scroll + ')' );
+		const forwardLanguages = await languagesMatch( page );
+		check( forwardLanguages.ok, 'fix 1: after Forward the language links are the product\'s (' + forwardLanguages.why + ')' );
 
 		// ---- Two quick taps: the last one wins ---------------------------------------------------------------------
 		await page.evaluate( ( urls ) => {

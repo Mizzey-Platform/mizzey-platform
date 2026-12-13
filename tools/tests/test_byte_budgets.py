@@ -83,8 +83,10 @@ BUDGETS = {
     # 30 November 2026: the small motions, the phone's feel and the toasts, each imported after the page has loaded or
     # when it is first needed, so in no page's load (the runtime is counted too, though none of them uses it).
     "phone feel": {"styles": 0, "scripts": 32 * KB, "images": 0},
-    # The page-not-found page and the pages of text: every page's budget with the header (spec 066).
-    "not found": {"styles": 60 * KB, "scripts": 45 * KB, "images": 6 * KB},
+    # The page-not-found page and the pages of text: every page's budget with the header (spec 066). The van is drawn
+    # at up to 168 px, so it is sent at 336 px to stay sharp on dense screens (13 December 2026); both directions are
+    # counted, though a page sends one.
+    "not found": {"styles": 60 * KB, "scripts": 45 * KB, "images": 20 * KB},
     "text page": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 11, D-26's gift: what its window needs, fetched when it is wanted, in no page's load but open.js.
     "quick look": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},

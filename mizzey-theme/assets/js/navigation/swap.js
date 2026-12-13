@@ -8,7 +8,8 @@
  * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
  *   the page's script data, the parts it keeps at the end of the body, the classic scripts and script modules it has
  *   and this page has not, the Interactivity state and islands (stopped on the old region, started on the new).
- * - In the persistent parts (config.persist): the current item of every menu, and config.sync part for part.
+ * - In the persistent parts (config.persist): the current item of every menu, and config.sync part for part; the
+ *   address of every link outside the region that config.links names (the language switch).
  * - Focus lands on the new main heading or the region; the title is said in a polite live region.
  * - Motion: a same-document view transition (the stylesheet draws it), or config.transition on the region where a
  *   view transition cannot be used; none under reduced motion.
@@ -216,6 +217,14 @@ function marks( doc ) {
 		el.removeAttribute( 'aria-current' );
 		current.get( id( el ) ) && el.setAttribute( 'aria-current', current.get( id( el ) ) );
 	} );
+	if ( config.links ) {
+		// Links outside the region whose address follows the page (the language switch): the new page's, kind for kind.
+		const outside = ( root ) => [ ...root.querySelectorAll( config.links ) ].filter( ( el ) => ! el.closest( config.region || 'main' ) );
+		const kind = ( el ) => el.className.replace( /\s*is-[\w-]+/g, '' ) + ' ' + ( el.getAttribute( 'hreflang' ) || '' );
+		const theirs = new Map();
+		outside( doc ).forEach( ( el ) => theirs.has( kind( el ) ) || theirs.set( kind( el ), el.getAttribute( 'href' ) ) );
+		outside( document ).forEach( ( el ) => theirs.get( kind( el ) ) && el.getAttribute( 'href' ) !== theirs.get( kind( el ) ) && el.setAttribute( 'href', theirs.get( kind( el ) ) ) );
+	}
 	if ( config.sync ) {
 		const theirs = within( doc, config.sync );
 		within( document, config.sync ).forEach( ( el, i ) => theirs[ i ] && theirs[ i ].outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( theirs[ i ] ) );

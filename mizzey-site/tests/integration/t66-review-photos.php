@@ -214,6 +214,18 @@ run(
 		$cache    = strtolower( sign_in_header( $open, 'cache-control' ) );
 		$check( 404 === $held['status'] && false !== strpos( $admin_list, 'mizzey-review-photo=' ) && 200 === $open['status'] && false !== strpos( $cache, 'no-store' ) && 404 === $racing['status'] && 404 === $rejected['status'] && false !== strpos( $markup, 'alt="A jar of cream on a shelf"' ) && false !== strpos( $markup, 't66 cream' ) && 3 === substr_count( $markup, '<img' ) && in_array( $late->get_status(), array( 401, 403 ), true ), '[HTTP] D-23 a photo is served only while its review is approved, never cached, and only if the review had it when approved; staff who moderate see held ones in the admin list; it is shown with its alternative text (the reviewer\'s, or one naming the product); none can be added once published (' . implode( ', ', array( $held['status'], $open['status'], $racing['status'], $rejected['status'], $late->get_status(), $cache ) ) . ')' );
 
+		// Fix 5: a photo whose file is gone is not drawn, so no broken picture and no alternative text are painted.
+		wp_set_comment_status( (int) $review, 'approve' );
+		$draw = static function () use ( &$review ): string {
+			ob_start();
+			do_action( 'woocommerce_review_after_comment_text', get_comment( (int) $review ) );
+			return (string) ob_get_clean();
+		};
+		$all  = substr_count( $draw(), '<img' );
+		wp_delete_file( ReviewPhotos::dir() . $late_photo['file'] );
+		$left = substr_count( $draw(), '<img' );
+		$check( $all >= 2 && $left === $all - 1, 'fix 5: a review photo whose file is gone is not drawn (' . $all . ' then ' . $left . ')' );
+
 		// The sweep: a stored photo no review refers to goes once it is ten minutes old; a referred one, and a young one, stay.
 		$orphan = ReviewPhotos::dir() . bin2hex( random_bytes( 16 ) ) . '.jpg';
 		$young  = ReviewPhotos::dir() . bin2hex( random_bytes( 16 ) ) . '.jpg';

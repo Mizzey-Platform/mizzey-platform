@@ -60,6 +60,7 @@ namespace InPlaceNavigation {
             'region'      => 'main',
             'persist'     => 'header',
             'sync'        => '',
+            'links'       => '',
             'head'        => 'meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"],link[rel="alternate"][hreflang],link[rel="prev"],link[rel="next"],link[rel="shortlink"]',
             'pressed'     => 'is-pressed',
             'hidden'      => 'screen-reader-text',
@@ -199,6 +200,7 @@ namespace MizzeySite\Theme\Navigation {
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
                 'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',
                 'transition' => [

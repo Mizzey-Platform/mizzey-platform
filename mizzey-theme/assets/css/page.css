@@ -19,8 +19,18 @@
 	margin-inline: auto;
 }
 
+/* The breadcrumb: 8 under the header on a phone (16 on a desktop), its first link's text on the title's edge (the link
+   keeps its 44 target), and 8 between its row and the title (13 December 2026). */
+.mizzey-page-title > .mizzey-listing__crumbs {
+	margin-block-start: var(--mizzey-space-2);
+}
+
+.mizzey-page-title > .mizzey-listing__crumbs nav.woocommerce-breadcrumb a {
+	justify-content: flex-start;
+}
+
 .mizzey-page-title__text {
-	margin-block: 0;
+	margin-block: var(--mizzey-space-2) 0;
 	overflow-wrap: anywhere;
 	font: var(--mizzey-type-h1);
 	letter-spacing: var(--mizzey-type-h1-letter-spacing);
@@ -85,8 +95,8 @@
 		padding-inline: var(--mizzey-layout-margin-desktop);
 	}
 
-	.mizzey-page-title__text {
-		margin-block-start: var(--mizzey-space-2);
+	.mizzey-page-title > .mizzey-listing__crumbs {
+		margin-block-start: var(--mizzey-space-4);
 	}
 
 	.mizzey-page--text {
