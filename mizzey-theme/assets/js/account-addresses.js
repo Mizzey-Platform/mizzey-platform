@@ -222,6 +222,8 @@
             const answer = await fetch(local(form.action), { method: 'POST', body: payload, credentials: 'same-origin',
                 mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const result = await answer.json();
+            // An address opened from the checkout goes back to its Address step once saved.
+            if (result.ok && typeof result.return === 'string') { location.assign(local(result.return)); return; }
             const next = typeof result.html === 'string' ? parse(result.html) : null;
             if (!next) { throw new Error('Address answer unavailable'); }
             const dialog = form.closest('dialog');

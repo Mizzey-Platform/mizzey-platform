@@ -118,7 +118,25 @@ run(
 		$check( array_keys( WC()->countries->get_allowed_countries() ) === array( 'EG' ), 'Egypt is the only country the store sells to' );
 		$check( array_keys( WC()->countries->get_shipping_countries() ) === array( 'EG' ), 'Egypt is the only country the store delivers to' );
 		$check( 'EG' === apply_filters( 'default_checkout_billing_country', 'US', 'billing_country' ), 'a new checkout address starts in Egypt' );
-		update_option( 'woocommerce_allowed_countries', $was_allowed );
+		// Finding 15: the Store API checkout refuses an order to another country, with every country allowed in the settings.
+		$abroad = wc_create_order();
+		$abroad->set_billing_country( 'FR' );
+		$abroad->set_shipping_country( 'FR' );
+		$refusal = '';
+		try {
+			$validate = new \ReflectionMethod( \Automattic\WooCommerce\StoreApi\Utilities\OrderController::class, 'validate_addresses' );
+			$validate->setAccessible( true );
+			$validate->invoke( new \Automattic\WooCommerce\StoreApi\Utilities\OrderController(), $abroad, true );
+		} catch ( \Exception $e ) {
+			$refusal = $e->getMessage();
+		}
+		$abroad->delete( true );
+		$check( str_contains( $refusal, 'France' ), 'finding 15: the Store API checkout refuses an order to another country: ' . $refusal );
+		if ( false === $was_allowed ) {
+			delete_option( 'woocommerce_allowed_countries' );
+		} else {
+			update_option( 'woocommerce_allowed_countries', $was_allowed );
+		}
 
 		// The nonce: no nonce, no change.
 		$refused = CheckoutAddress::submit( array( 'address_id' => $work, '_mizzey_checkout' => 'wrong' ) );
@@ -149,6 +167,70 @@ run(
 		$check( 429 === $last['status'] && (int) ( $last['headers']['Retry-After'] ?? 0 ) > 0, 'the limit answers 429 with Retry-After' );
 		WindowCounter::forget( CheckoutAddress::key() );
 		WindowCounter::forget( CheckoutAddress::key( true ) );
+
+		// Finding 1: signed in with saved addresses, Continue with none chosen is refused with one message.
+		wp_set_current_user( $user );
+		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
+		$unchosen = CheckoutAddress::submit( array( '_mizzey_checkout' => $nonce ) + $good );
+		$check( 400 === $unchosen['status'] && array( 'address_id' => 'Choose a delivery address.' ) === $unchosen['body']['errors'] && 'Choose a delivery address.' === $unchosen['body']['summary'], 'finding 1: no address chosen is refused with one message tied to the choice' );
+		$open = CheckoutAddress::page( array() );
+		$check( '' === $open['values']['full_name'] && '' === $open['values']['address_1'] && '' === $open['values']['place'], 'finding 1 and UI 19: Add a new address opens an empty form, no kind of place chosen' );
+
+		// Finding 6: corrections in one checkout update the entry this checkout wrote.
+		WC()->session->set( CheckoutAddress::SESSION . '_new', null ); // A new checkout.
+		$count = count( AddressBook::all( $user ) );
+		$first = CheckoutAddress::submit( array( 'address_id' => 'new', 'full_name' => 'Mona Adel', 'address_1' => '9 Shubra Street', '_mizzey_checkout' => $nonce ) + $good );
+		$second = CheckoutAddress::submit( array( 'address_id' => 'new', 'full_name' => 'Mona Adel', 'address_1' => '11 Shubra Street', '_mizzey_checkout' => $nonce ) + $good );
+		$streets = array_column( AddressBook::all( $user ), 'address_1' );
+		$check( 200 === $first['status'] && 200 === $second['status'] && $count + 1 === count( $streets ) && in_array( '11 Shubra Street', $streets, true ) && ! in_array( '9 Shubra Street', $streets, true ), 'finding 6: a correction updates the entry this checkout saved' );
+		$check( str_contains( (string) ( $second['body']['line'] ?? '' ), '11 Shubra Street' ), 'finding 9: the answer carries the line for the done step: ' . ( $second['body']['line'] ?? '' ) );
+
+		// Finding 2: placing an order never changes the account's sign-in phone; the order keeps the address's mobile.
+		update_user_meta( $user, 'billing_phone', '01111111111' );
+		$order = wc_create_order( array( 'customer_id' => $user ) );
+		$order->set_billing_first_name( 'Mona' );
+		$order->set_billing_phone( '01001234567' );
+		$order->save();
+		do_action( 'woocommerce_store_api_checkout_update_customer_from_request', WC()->customer, new \WP_REST_Request() );
+		( new \Automattic\WooCommerce\StoreApi\Utilities\OrderController() )->sync_customer_data_with_order( $order );
+		clean_user_cache( $user );
+		$check( '01111111111' === get_user_meta( $user, 'billing_phone', true ) && '01001234567' === wc_get_order( $order->get_id() )->get_billing_phone(), 'finding 2: the account phone is unchanged and the order keeps the chosen mobile' );
+		$order->delete( true );
+
+		// Finding 3: a villa completes the step, survives ?step=shipping and the no-script post, and a failed post keeps it.
+		$villa_in = array( 'address_id' => 'new', 'place' => 'villa', 'villa' => '27', 'building' => '', 'floor' => '', 'apartment' => '', '_mizzey_checkout' => $nonce ) + $good;
+		$villa_answer = CheckoutAddress::submit( $villa_in );
+		$check( 200 === $villa_answer['status'] && 'shipping' === CheckoutAddress::step(), 'finding 3: a villa address completes the step, and a reload of ?step=shipping stays on Shipping' );
+		$villa_noscript = CheckoutAddress::noscript( $villa_in );
+		$check( is_string( $villa_noscript ) && str_contains( $villa_noscript, 'step=shipping' ), 'finding 3: the no-script villa post continues to Shipping, no loop' );
+		$villa_failed = CheckoutAddress::page( array( 'phone' => '12' ) + $villa_in );
+		$check( '27' === $villa_failed['values']['building'], 'finding 3: a failed no-script post keeps the typed villa number' );
+
+		// Finding 5: every way of writing an Egyptian mobile is accepted.
+		foreach ( array( '01001234567', '1001234567', '+201001234567', '00201001234567', '+20 100 123 4567', '٠١٠٠١٢٣٤٥٦٧' ) as $spelling ) {
+			$check( '01001234567' === CheckoutAddress::mobile( $spelling ), "finding 5: $spelling is the mobile 01001234567" );
+		}
+		$check( null === CheckoutAddress::mobile( '0100123456' ) && null === CheckoutAddress::mobile( '02123456789' ), 'finding 5: a short number or a landline is refused' );
+		$check( '+20 100 123 4567' === CheckoutAddress::grouped( '01001234567' ), 'UI 2: the saved line shows +20 100 123 4567' );
+
+		// Finding 11: Arabic compound first names stay whole; the account form accepts a one-word name.
+		$check( array( 'عبد الرحمن', 'أحمد' ) === CheckoutAddress::name( 'عبد الرحمن أحمد' ) && array( 'أبو بكر', 'سالم' ) === CheckoutAddress::name( 'أبو بكر سالم' ) && array( 'Mona', 'Adel' ) === CheckoutAddress::name( 'Mona Adel' ), 'finding 11: the name split keeps compound first names' );
+		$one = AddressBook::edit( $user, $home, array( 'first_name' => 'Mona', 'last_name' => '' ) + $book_input );
+		$check( ! is_wp_error( $one ), 'finding 11: the address book accepts a one-word name' );
+
+		// Finding 14 and UI 2: the saved line names an office as an office and shows the building or villa number.
+		$office_line = CheckoutAddress::street( array( 'place' => 'office', 'building' => '5', 'address_1' => 'Nile Street', 'floor' => '2', 'apartment' => '4' ) );
+		$villa_line = CheckoutAddress::street( array( 'place' => 'villa', 'building' => '27', 'address_1' => 'Palm Street', 'floor' => '', 'apartment' => '' ) );
+		$check( str_contains( $office_line, 'office 4' ) && str_contains( $office_line, '5 Nile Street' ) && str_starts_with( $villa_line, 'Villa 27' ), 'finding 14: the saved line says office for an office and villa for a villa, with the number: ' . $office_line . ' / ' . $villa_line );
+		switch_to_locale( 'ar' );
+		$ar = CheckoutAddress::summary( array( 'full_name', 'phone', 'email' ) );
+		restore_previous_locale();
+		$check( ! str_contains( $ar, ' and ' ) && ! str_contains( $ar, ', ' ) && str_contains( $ar, ' و' ), 'finding 14: the Arabic summary lists with Arabic words: ' . $ar );
+
+		// Finding 12: Edit on a saved address opens that address's own form and comes back to the checkout.
+		$edit = CheckoutAddress::editUrl( $home );
+		$check( str_contains( $edit, 'address_view=edit' ) && str_contains( $edit, 'address_id=' . rawurlencode( $home ) ) && str_contains( $edit, 'mizzey_return=checkout' ), 'finding 12: Edit opens the address\'s own edit form with a way back' );
+		wp_set_current_user( 0 );
 
 		// The browser (owner rulings 1, 6 and 7): checkout-address.cjs on mizzey.local.
 		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {

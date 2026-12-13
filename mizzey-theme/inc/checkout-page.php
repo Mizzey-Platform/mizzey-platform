@@ -72,8 +72,10 @@ function render(): string
     $open = 'shipping' !== CheckoutAddress::step() || 'shipping' !== sanitize_key((string) ($_GET['step'] ?? '')); // phpcs:ignore WordPress.Security.NonceVerification
     $labels = [__('Address', 'mizzey-site'), __('Shipping', 'mizzey-site'), __('Payment', 'mizzey-site'), __('Review', 'mizzey-site')];
 
-    $body = element('div', ['class' => 'mizzey-checkout__steps'], steps($labels, $open ? 1 : 2))
-        . element('h1', ['class' => 'mizzey-checkout__title'], esc_html__('Checkout', 'mizzey-site'))
+    // Both states of the steps line are drawn; the in-place Continue and Change show the one the reload would.
+    $body = element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => 'address', 'hidden' => ! $open], steps($labels, 1))
+        . element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => 'shipping', 'hidden' => $open], steps($labels, 2))
+        . element('h1', ['class' => 'mizzey-checkout__title'], esc_html_x('Checkout', 'checkout page title', 'mizzey-site'))
         . ($page['guest'] ? who() : '')
         . address($page, $open)
         . element('div', ['class' => 'mizzey-checkout__rest', 'hidden' => $open], $woo);
@@ -81,13 +83,13 @@ function render(): string
         $body .= element('section', ['class' => 'mizzey-checkout__closed', 'hidden' => ! $open, 'data-checkout-closed' => ''], element('span', ['class' => 'mizzey-checkout__number', 'aria-hidden' => 'true'], (string) ($i + 2)) . element('h2', ['class' => 'mizzey-checkout__closed-title'], esc_html($label)));
     }
 
-    $messages = ['villa' => CheckoutAddress::message('building', EgyptianAddress::VILLA), 'office' => CheckoutAddress::message('apartment', EgyptianAddress::OFFICE), 'officeLabel' => CheckoutAddress::label('apartment', EgyptianAddress::OFFICE), 'apartmentLabel' => CheckoutAddress::label('apartment')];
+    $messages = ['villa' => CheckoutAddress::message('building', EgyptianAddress::VILLA), 'office' => CheckoutAddress::message('apartment', EgyptianAddress::OFFICE), 'officeLabel' => CheckoutAddress::label('apartment', EgyptianAddress::OFFICE), 'apartmentLabel' => CheckoutAddress::label('apartment'), 'address_id' => __('Choose a delivery address.', 'mizzey-site'), 'cityHint' => __('Choose a governorate first.', 'mizzey-site')];
     foreach (CheckoutAddress::FIELDS as $part) {
         $messages[$part] = CheckoutAddress::message($part);
     }
 
     // The form column is drawn at the page's start; the order summary beside it comes with slice 2.
-    return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-messages' => wp_json_encode($messages)], head() . element('div', ['class' => 'mizzey-checkout__page'], element('div', ['class' => 'mizzey-checkout__main'], $body)));
+    return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-messages' => wp_json_encode($messages), 'data-cart' => esc_url(rest_url('wc/store/v1/cart'))], head() . element('div', ['class' => 'mizzey-checkout__page'], element('div', ['class' => 'mizzey-checkout__main'], $body)));
 }
 
 /** The secure header: the logo, Secure checkout, the other language and Help, across the page as drawn. */
@@ -144,10 +146,13 @@ function address(array $page, bool $open): string
 {
     $head = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => 'mizzey-checkout__number' . ' is-current', 'aria-hidden' => 'true'], '1') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-address'], esc_html__('Address', 'mizzey-site')));
     $alert = element('div', ['class' => 'mizzey-checkout__alert', 'role' => 'alert', 'tabindex' => '-1', 'hidden' => '' === $page['summary'] && '' === $page['notice'], 'data-checkout-alert' => ''], icon('alert', ['size' => 20]) . element('span', ['data-checkout-alert-text' => ''], esc_html($page['summary'] ?: $page['notice'])));
-    if (! $open) {
-        $edit = element('a', ['class' => 'mizzey-checkout__edit', 'href' => esc_url(add_query_arg('step', 'address', wc_get_checkout_url()))], esc_html__('Edit', 'mizzey-site'));
-        return element('section', ['class' => 'mizzey-checkout__section' . ' is-done', 'aria-labelledby' => 'mizzey-checkout-address'], $head . $edit);
-    }
+    // The done step, as drawn: a tick, the address on one line and Change; Change opens the step again.
+    $done = element('div', ['class' => 'mizzey-checkout__done', 'data-checkout-done' => '', 'hidden' => $open],
+        element('span', ['class' => 'mizzey-checkout__number' . ' is-done', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
+        . element('div', ['class' => 'mizzey-checkout__done-text'],
+            element('h2', ['class' => 'mizzey-checkout__done-title'], esc_html__('Address', 'mizzey-site'))
+            . element('p', ['class' => 'mizzey-checkout__done-line', 'data-checkout-done-line' => ''], esc_html((string) $page['line'])))
+        . element('a', ['class' => 'mizzey-checkout__change', 'href' => esc_url(CheckoutAddress::addressUrl()), 'data-checkout-change' => ''], esc_html__('Change', 'mizzey-site')));
     $contact = '';
     $choices = '';
     $form_open = true;
@@ -157,30 +162,38 @@ function address(array $page, bool $open): string
             $choices .= saved($entry, $page['selected'] === $entry['id']);
         }
         $form_open = [] === $page['book'] || 'new' === $page['selected'];
+        $choice_error = (string) ($page['errors']['address_id'] ?? '');
         $choices .= element('label', ['class' => 'mizzey-checkout__saved' . ' is-new' . ($form_open ? ' is-selected' : '')], sprintf('<input type="radio" name="address_id" value="new"%s>', $form_open ? ' checked' : '') . element('span', ['class' => 'mizzey-checkout__saved-name'], icon('plus', ['size' => 20]) . esc_html__('Add a new address', 'mizzey-site')));
     }
     $form = element('div', ['class' => 'mizzey-checkout__fields', 'data-checkout-fields' => '', 'hidden' => ! $form_open], fields($page));
     $button = button(['label' => __('Continue to shipping', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-checkout-continue' => '']]);
     $hidden = sprintf('<input type="hidden" name="_mizzey_checkout" value="%s">', esc_attr(wp_create_nonce(CheckoutAddress::NONCE)));
 
-    return element('section', ['class' => 'mizzey-checkout__section', 'aria-labelledby' => 'mizzey-checkout-address'],
-        $head . element('form', ['class' => 'mizzey-checkout__form', 'method' => 'post', 'action' => esc_url(wc_get_checkout_url()), 'novalidate' => true, 'data-checkout-form' => ''],
-            $alert . $contact . ('' !== $choices ? element('div', ['class' => 'mizzey-checkout__book', 'role' => 'radiogroup', 'aria-label' => __('Saved addresses', 'mizzey-site')], $choices) : '') . $form . $hidden . $button));
+    $book = '';
+    if ('' !== $choices) {
+        // A signed-in shopper with saved addresses chooses one; the message belongs to the choice itself.
+        $book = element('div', ['class' => 'mizzey-checkout__book' . ('' !== $choice_error ? ' is-error' : ''), 'id' => 'mizzey-checkout-address-id', 'role' => 'radiogroup', 'aria-label' => __('Saved addresses', 'mizzey-site'), 'aria-invalid' => '' !== $choice_error ? 'true' : null, 'aria-describedby' => 'mizzey-checkout-address-id-message'],
+            $choices . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-address-id-message'], esc_html($choice_error)));
+    }
+
+    return element('section', ['class' => 'mizzey-checkout__section' . ($open ? '' : ' is-done'), 'aria-labelledby' => 'mizzey-checkout-address', 'data-checkout-address' => ''],
+        element('div', ['class' => 'mizzey-checkout__open', 'data-checkout-open' => '', 'hidden' => ! $open],
+            $head . element('form', ['class' => 'mizzey-checkout__form', 'method' => 'post', 'action' => esc_url(wc_get_checkout_url()), 'novalidate' => true, 'data-checkout-form' => ''],
+                $alert . $contact . $book . $form . $hidden . $button))
+        . $done);
 }
 
 /** A saved address: its radio, its lines and Edit. @param array<string,mixed> $entry */
 function saved(array $entry, bool $checked): string
 {
-    $states = (array) WC()->countries->get_states('EG');
     $ltr = static fn (string $text): string => element('bdi', ['dir' => 'ltr'], esc_html($text));
-    $street = esc_html((string) $entry['address_1']) . ('' !== (string) $entry['floor'] ? ', ' . esc_html__('floor', 'mizzey-site') . ' ' . $ltr((string) $entry['floor']) : '') . ('' !== (string) $entry['apartment'] ? ', ' . esc_html__('apartment', 'mizzey-site') . ' ' . $ltr((string) $entry['apartment']) : '');
-    $phone = '+20 ' . substr((string) $entry['phone'], 1);
-    $lines = element('span', [], $street)
-        . element('span', [], esc_html(implode(', ', array_filter([(string) $entry['district'], (string) $entry['city'], (string) ($states[$entry['state']] ?? $entry['state'])]))))
+    $phone = CheckoutAddress::grouped((string) $entry['phone']);
+    $lines = element('span', [], esc_html(CheckoutAddress::street($entry)))
+        . element('span', [], esc_html(CheckoutAddress::area($entry)))
         . ('' !== (string) $entry['landmark'] ? element('span', [], esc_html(sprintf(/* translators: %s: the nearest landmark. */ __('Landmark: %s', 'mizzey-site'), (string) $entry['landmark']))) : '')
         . element('span', [], $ltr($phone));
     $tag = ! empty($entry['default']) ? element('span', ['class' => 'mizzey-checkout__tag'], esc_html__('Default', 'mizzey-site')) : '';
-    $edit = element('a', ['class' => 'mizzey-checkout__edit', 'href' => esc_url(wc_get_account_endpoint_url('edit-address'))], esc_html__('Edit', 'mizzey-site'));
+    $edit = element('a', ['class' => 'mizzey-checkout__edit', 'href' => esc_url(CheckoutAddress::editUrl((string) $entry['id']))], esc_html__('Edit', 'mizzey-site'));
 
     return element('div', ['class' => 'mizzey-checkout__saved' . ($checked ? ' is-selected' : '')],
         element('label', ['class' => 'mizzey-checkout__saved-choice'], sprintf('<input type="radio" name="address_id" value="%s"%s>', esc_attr((string) $entry['id']), $checked ? ' checked' : '')
@@ -194,7 +207,9 @@ function fields(array $page): string
 {
     $v = $page['values'];
     $e = $page['errors'];
-    $place = in_array($v['place'], [EgyptianAddress::VILLA, EgyptianAddress::OFFICE], true) ? (string) $v['place'] : EgyptianAddress::APARTMENTS;
+    // An empty form has no kind of place chosen (C1 ck-address, empty form); it is asked like any other part.
+    $place = in_array($v['place'], [EgyptianAddress::APARTMENTS, EgyptianAddress::VILLA, EgyptianAddress::OFFICE], true) ? (string) $v['place'] : '';
+    $place_error = (string) ($e['place'] ?? '');
     $places = CheckoutAddress::choices((string) $v['state'], (string) $v['city']);
     $text = static fn (string $part, array $more = []): string => field($more + [
         'id' => 'mizzey-checkout-' . str_replace('_', '-', $part), 'name' => $part, 'label' => CheckoutAddress::label($part, $place),
@@ -212,10 +227,12 @@ function fields(array $page): string
         $chips .= element('label', ['class' => 'mizzey-checkout__chip'], sprintf('<input type="radio" name="place" value="%s"%s>', esc_attr($value), $place === $value ? ' checked' : '') . element('span', [], esc_html($label)));
     }
     // Villa or house replaces the number group only (specs/074): the street stays for every kind of place.
-    $out .= element('fieldset', ['class' => 'mizzey-checkout__place'], element('legend', ['class' => 'mizzey-field__label'], esc_html(CheckoutAddress::label('place'))) . element('div', ['class' => 'mizzey-checkout__chips'], $chips))
+    $out .= element('fieldset', ['class' => 'mizzey-checkout__place' . ('' !== $place_error ? ' is-error' : ''), 'id' => 'mizzey-checkout-place', 'role' => 'radiogroup', 'aria-invalid' => '' !== $place_error ? 'true' : null, 'aria-describedby' => 'mizzey-checkout-place-message'],
+            element('legend', ['class' => 'mizzey-field__label'], esc_html(CheckoutAddress::label('place'))) . element('div', ['class' => 'mizzey-checkout__chips'], $chips)
+            . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-place-message'], esc_html($place_error)))
         . $text('address_1', ['helper' => __('If there is no street name, write the compound name', 'mizzey-site'), 'autocomplete' => 'address-line1'])
         . element('div', ['class' => 'mizzey-checkout__three', 'data-checkout-flat' => '', 'hidden' => EgyptianAddress::VILLA === $place],
-            $text('building', ['dir' => 'ltr', 'inputmode' => 'numeric', 'autocomplete' => 'address-line2', 'label' => __('Building number', 'mizzey-site'), 'error' => EgyptianAddress::VILLA === $place ? '' : (string) ($e['building'] ?? '')])
+            $text('building', ['dir' => 'ltr', 'inputmode' => 'numeric', 'autocomplete' => 'address-line2', 'label' => CheckoutAddress::label('building'), 'error' => EgyptianAddress::VILLA === $place ? '' : (string) ($e['building'] ?? '')])
             . $text('floor', ['dir' => 'ltr'])
             . $text('apartment', ['dir' => 'ltr', 'label' => CheckoutAddress::label('apartment', $place)]))
         . element('div', ['class' => 'mizzey-checkout__villa', 'data-checkout-villa' => '', 'hidden' => EgyptianAddress::VILLA !== $place],

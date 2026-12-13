@@ -25,13 +25,106 @@ final class CheckoutAddress
     /** The form's parts, in the drawn order. */
     public const FIELDS = ['full_name', 'state', 'city', 'district', 'place', 'address_1', 'building', 'floor', 'apartment', 'landmark', 'phone', 'email'];
 
+    /** The book entry this checkout wrote or chose, kept in the shopper's session. */
+    public const SESSION = 'mizzey_checkout_address';
+
+    /** Arabic first names of two words keep their first word with the next one (عبد الرحمن, أبو بكر, أم كلثوم). */
+    private const NAME_PREFIXES = ['عبد', 'أبو', 'ابو', 'أبي', 'أم', 'ام', 'abd', 'abdel', 'abdul', 'abu', 'umm'];
+
     /** @var array{status:int,headers:array<string,string>,body:array<string,mixed>}|null */
     private static ?array $answer = null;
+
+    /** True while the Store API places an order, so the account's sign-in phone is kept (signSafe). */
+    private static bool $placing = false;
 
     public static function register(): void
     {
         add_action('template_redirect', [self::class, 'handle'], 5);
         add_filter('woocommerce_get_country_locale', [self::class, 'oneWordName'], 20, 1);
+        add_action('woocommerce_store_api_checkout_update_customer_from_request', [self::class, 'placing'], 10, 0);
+        add_action('woocommerce_before_customer_object_save', [self::class, 'keepSignInPhone'], 10, 1);
+        add_action('template_redirect', [self::class, 'leaving'], 4);
+        add_filter('mizzey_address_response', [self::class, 'returnAnswer']);
+        add_filter('wp_redirect', [self::class, 'returnRedirect']);
+    }
+
+    /** Edit on a saved address: the account's own edit form, with the way back to this step. */
+    public static function editUrl(string $id): string
+    {
+        return add_query_arg(['address_view' => 'edit', 'address_id' => $id, 'mizzey_return' => 'checkout'], wc_get_account_endpoint_url('edit-address'));
+    }
+
+    /** The checkout's Address step, where a saved edit returns. */
+    public static function addressUrl(): string
+    {
+        return add_query_arg('step', 'address', wc_get_checkout_url());
+    }
+
+    /** Opening an address from the checkout remembers which one, so saving it returns to the checkout. */
+    public static function leaving(): void
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read: which address the form opened.
+        if ('checkout' !== ($_GET['mizzey_return'] ?? '') || ! is_user_logged_in() || ! function_exists('WC') || ! WC()->session || ! is_wc_endpoint_url('edit-address')) {
+            return;
+        }
+        WC()->session->set(self::SESSION . '_return', sanitize_key(wp_unslash((string) ($_GET['address_id'] ?? '')))); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    }
+
+    /** True once, when the address saved now is the one opened from the checkout. */
+    private static function returning(): bool
+    {
+        if (! function_exists('WC') || ! WC()->session || ! isset($_POST['mizzey_address_action']) || 'edit' !== $_POST['mizzey_address_action'] || '' !== (string) ($_POST['mizzey_address_refresh'] ?? '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- AddressForm verified it.
+            return false;
+        }
+        $id = (string) WC()->session->get(self::SESSION . '_return', '');
+        if ('' === $id || $id !== (string) ($_POST['address_id'] ?? '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            return false;
+        }
+        WC()->session->set(self::SESSION . '_return', '');
+
+        return true;
+    }
+
+    /** @param array<string,mixed> $answer */
+    public static function returnAnswer(array $answer): array
+    {
+        if (! empty($answer['ok']) && self::returning()) {
+            $answer['return'] = self::addressUrl();
+        }
+
+        return $answer;
+    }
+
+    public static function returnRedirect(string $location): string
+    {
+        if (isset($_POST['mizzey_address_action']) && function_exists('wc_get_account_endpoint_url') && str_starts_with($location, wc_get_account_endpoint_url('edit-address')) && self::returning()) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            return self::addressUrl();
+        }
+
+        return $location;
+    }
+
+    /** The Store API has started to place an order: from here its copy of the order to the account is watched. */
+    public static function placing(): void
+    {
+        self::$placing = true;
+    }
+
+    /**
+     * The account's billing phone is the number the shopper signs in with (specs/017). Placing an order copies the
+     * order's billing phone, the chosen address's mobile, to the account; that copy keeps the sign-in number. The
+     * checkout's session customer is not the account and keeps the address's mobile for the order.
+     */
+    public static function keepSignInPhone($customer): void
+    {
+        if (! self::$placing || ! $customer instanceof \WC_Customer || $customer->get_id() <= 0) {
+            return;
+        }
+        $store = $customer->get_data_store();
+        if ($store && str_contains(strtolower((string) $store->get_current_class_name()), 'session')) {
+            return;
+        }
+        $customer->set_billing_phone((string) get_user_meta($customer->get_id(), \MizzeySite\Accounts\PhoneSignIn::FIELD, true));
     }
 
     /**
@@ -103,9 +196,16 @@ final class CheckoutAddress
         }
         $userId = get_current_user_id();
         $chosen = $userId > 0 ? (string) ($input['address_id'] ?? '') : '';
+        $book = $userId > 0 ? AddressBook::all($userId) : [];
+        if ('' === $chosen && [] !== $book) {
+            // A signed-in shopper with saved addresses chooses one of them or Add a new address.
+            $message = __('Choose a delivery address.', 'mizzey-site');
+            return ['status' => 400, 'headers' => [], 'body' => ['ok' => false, 'errors' => ['address_id' => $message], 'summary' => $message, 'message' => $message]];
+        }
+        $kept = '';
         if ('' !== $chosen && 'new' !== $chosen) {
             $address = null;
-            foreach (AddressBook::all($userId) as $entry) {
+            foreach ($book as $entry) {
                 if (($entry['id'] ?? '') === $chosen) {
                     $address = $entry;
                 }
@@ -113,6 +213,7 @@ final class CheckoutAddress
             if (null === $address) {
                 return self::refuse(400, __('This address is not in your address book.', 'mizzey-site'));
             }
+            $kept = $chosen;
         } else {
             $address = self::check($input, 0 === $userId);
             if ($address instanceof \WP_Error) {
@@ -121,12 +222,15 @@ final class CheckoutAddress
                 return ['status' => 400, 'headers' => [], 'body' => ['ok' => false, 'errors' => $fields, 'summary' => $summary, 'message' => $summary]];
             }
             if ($userId > 0) {
-                self::keep($userId, $address);
+                $kept = self::keep($userId, $address);
             }
         }
         self::apply($address, $userId);
+        if ($userId > 0 && WC()->session) {
+            WC()->session->set(self::SESSION, $kept);
+        }
 
-        return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => add_query_arg('step', 'shipping', wc_get_checkout_url()), 'customer' => self::storeCustomer()]];
+        return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => add_query_arg('step', 'shipping', wc_get_checkout_url()), 'line' => self::line($address), 'customer' => self::storeCustomer()]];
     }
 
     /**
@@ -154,15 +258,15 @@ final class CheckoutAddress
     public static function check(array $input, bool $guest): array|\WP_Error
     {
         $text = static fn (string $key): string => isset($input[$key]) && is_scalar($input[$key]) ? trim(sanitize_text_field((string) $input[$key])) : '';
-        $name = preg_split('/\s+/u', $text('full_name'), 2) ?: [''];
-        $digits = preg_replace('/\D+/', '', strtr($text('phone'), ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9'])) ?? '';
-        $book = ['first_name' => $name[0] ?? '', 'last_name' => $name[1] ?? '', 'phone' => '' === $digits ? '' : '0' . $digits];
+        $name = self::name($text('full_name'));
+        $phone = self::mobile($text('phone'));
+        $book = ['first_name' => $name[0], 'last_name' => $name[1], 'phone' => $phone ?? $text('phone')];
         foreach (['state', 'city', 'district', 'place', 'address_1', 'building', 'floor', 'apartment', 'landmark'] as $key) {
             $book[$key] = $text($key);
         }
         if (EgyptianAddress::VILLA === $book['place']) {
             // Villa or house replaces the number group only (specs/074): the street stays, the villa number is the building.
-            $book['building'] = $text('villa');
+            $book['building'] = isset($input['villa']) ? $text('villa') : $text('building');
         }
         $places = self::choices($book['state'], $book['city']);
         if ('' !== $book['district'] && ! isset($places['district'][$book['district']])) {
@@ -182,7 +286,7 @@ final class CheckoutAddress
             }
             $clean = null;
         }
-        if (10 !== strlen($digits)) {
+        if (null === $phone) {
             $errors['phone'] = self::message('phone', $book['place']);
         }
         if ('' !== $book['city'] && [] !== $places['city'] && ! isset($places['city'][$book['city']])) {
@@ -202,6 +306,101 @@ final class CheckoutAddress
         }
 
         return $clean + ['email' => $guest ? sanitize_email($email) : ''];
+    }
+
+    /**
+     * A full name as the first and the last name. One word is a whole name; an Arabic first name of two words
+     * (عبد الرحمن, أبو بكر) stays together.
+     *
+     * @return array{0:string,1:string}
+     */
+    public static function name(string $full): array
+    {
+        $words = preg_split('/\s+/u', trim($full), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $first = (string) array_shift($words);
+        if ([] !== $words && in_array(mb_strtolower($first), self::NAME_PREFIXES, true)) {
+            $first .= ' ' . array_shift($words);
+        }
+
+        return [$first, implode(' ', $words)];
+    }
+
+    /**
+     * A mobile number in its stored form (01xxxxxxxxx), from the ten digits after +20, the eleven with the leading 0,
+     * +20 or 0020 before it, in Western or Arabic-Indic digits; null when it is not an Egyptian mobile number.
+     */
+    public static function mobile(string $typed): ?string
+    {
+        $phone = \MizzeySite\Accounts\CustomerKey::phone($typed);
+        if (null === $phone && '' !== trim($typed)) {
+            $phone = \MizzeySite\Accounts\CustomerKey::phone('0' . trim($typed));
+        }
+
+        return $phone;
+    }
+
+    /** A stored mobile number as the page shows it: +20 100 123 4567. */
+    public static function grouped(string $phone): string
+    {
+        $digits = str_starts_with($phone, '0') ? substr($phone, 1) : $phone;
+
+        return '' === $digits ? '' : '+20 ' . trim(substr($digits, 0, 3) . ' ' . substr($digits, 3, 3) . ' ' . substr($digits, 6));
+    }
+
+    /**
+     * The street line of an address: "12 Al Nakheel Street, floor 3, apartment 8", "Villa 22, Street 9", with the
+     * office's own word for an office.
+     *
+     * @param array<string,mixed> $address
+     */
+    public static function street(array $address): string
+    {
+        $place = (string) ($address['place'] ?? '');
+        $street = (string) ($address['address_1'] ?? '');
+        $building = (string) ($address['building'] ?? '');
+        if (EgyptianAddress::VILLA === $place) {
+            /* translators: %s: the villa or house number. */
+            $parts = ['' !== $building ? sprintf(__('Villa %s', 'mizzey-site'), $building) : '', $street];
+        } else {
+            /* translators: 1: the building number. 2: the street or compound. */
+            $parts = ['' !== $building ? sprintf(_x('%1$s %2$s', 'building number and street', 'mizzey-site'), $building, $street) : $street];
+            if ('' !== (string) ($address['floor'] ?? '')) {
+                /* translators: %s: the floor. */
+                $parts[] = sprintf(__('floor %s', 'mizzey-site'), (string) $address['floor']);
+            }
+            if ('' !== (string) ($address['apartment'] ?? '')) {
+                $parts[] = EgyptianAddress::OFFICE === $place
+                    /* translators: %s: the office number. */
+                    ? sprintf(__('office %s', 'mizzey-site'), (string) $address['apartment'])
+                    /* translators: %s: the apartment number. */
+                    : sprintf(__('apartment %s', 'mizzey-site'), (string) $address['apartment']);
+            }
+        }
+
+        return self::join($parts);
+    }
+
+    /** The district, the city and the governorate of an address, on one line. @param array<string,mixed> $address */
+    public static function area(array $address): string
+    {
+        $states = function_exists('WC') ? (array) WC()->countries->get_states('EG') : [];
+        $state = (string) ($address['state'] ?? '');
+
+        return self::join([(string) ($address['district'] ?? ''), (string) ($address['city'] ?? ''), (string) ($states[$state] ?? $state)]);
+    }
+
+    /** The done Address step's one line: the name, the street line and the area. @param array<string,mixed> $address */
+    public static function line(array $address): string
+    {
+        $name = (string) ($address['full_name'] ?? trim((string) ($address['first_name'] ?? '') . ' ' . (string) ($address['last_name'] ?? '')));
+
+        return self::join([$name, self::street($address), self::area($address)]);
+    }
+
+    /** @param list<string> $parts */
+    private static function join(array $parts): string
+    {
+        return implode(_x(', ', 'between the parts of an address', 'mizzey-site'), array_filter($parts, static fn (string $part): bool => '' !== trim($part)));
     }
 
     /** The message under a part, in the checkout's words (C1 Checkout, ck-address). */
@@ -230,11 +429,11 @@ final class CheckoutAddress
             'full_name' => __('Full name', 'mizzey-site'),
             'state' => __('Governorate', 'mizzey-site'),
             'city' => __('City or area', 'mizzey-site'),
-            'district' => __('District or neighbourhood', 'mizzey-site'),
+            'district' => _x('District or neighbourhood', 'checkout', 'mizzey-site'),
             'place' => __('Kind of place', 'mizzey-site'),
             'address_1' => __('Street or compound', 'mizzey-site'),
             'building' => EgyptianAddress::VILLA === $place ? __('Villa or house number', 'mizzey-site') : __('Building number', 'mizzey-site'),
-            'floor' => __('Floor', 'mizzey-site'),
+            'floor' => _x('Floor', 'checkout', 'mizzey-site'),
             'apartment' => EgyptianAddress::OFFICE === $place ? __('Office number', 'mizzey-site') : __('Apartment number', 'mizzey-site'),
             'landmark' => __('Nearest landmark', 'mizzey-site'),
             'phone' => __('Mobile number', 'mizzey-site'),
@@ -251,7 +450,7 @@ final class CheckoutAddress
     public static function summary(array $parts, string $place = ''): string
     {
         $names = array_map(static fn (string $part): string => self::label($part, $place), $parts);
-        $list = 1 === count($names) ? (string) reset($names) : implode(', ', array_slice($names, 0, -1)) . ' ' . __('and', 'mizzey-site') . ' ' . end($names);
+        $list = wp_sprintf('%l', $names);
         if (1 === count($names)) {
             /* translators: %s: the name of the field. */
             return sprintf(__('One field needs your attention: %s.', 'mizzey-site'), $list);
@@ -298,15 +497,24 @@ final class CheckoutAddress
     {
         $userId = get_current_user_id();
         $book = $userId > 0 ? AddressBook::all($userId) : [];
+        // The entry this checkout last wrote or chose, else the default; a failed post keeps what was chosen.
+        $kept = $userId > 0 && function_exists('WC') && WC()->session ? (string) WC()->session->get(self::SESSION, '') : '';
         $selected = '';
         foreach ($book as $entry) {
-            if (! empty($entry['default'])) {
+            if (! empty($entry['default']) && '' === $selected) {
                 $selected = (string) $entry['id'];
+            }
+        }
+        foreach ($book as $entry) {
+            if ('' !== $kept && $kept === $entry['id']) {
+                $selected = $kept;
             }
         }
         if (isset($posted['address_id']) && is_string($posted['address_id'])) {
             $selected = sanitize_key($posted['address_id']);
         }
+        // With saved addresses, Add a new address opens an empty form; a guest or an empty book starts from the checkout.
+        $values = [] !== $posted ? self::posted($posted) : ([] !== $book ? array_fill_keys(self::FIELDS, '') : self::saved());
         $user = $userId > 0 ? get_userdata($userId) : null;
         $answer = self::$answer && 200 !== self::$answer['status'] ? self::$answer['body'] : [];
 
@@ -316,7 +524,8 @@ final class CheckoutAddress
             'email' => $user ? (string) $user->user_email : '',
             'book' => $book,
             'selected' => $selected,
-            'values' => [] !== $posted ? self::posted($posted) : self::saved(),
+            'values' => $values,
+            'line' => self::line(self::saved()),
             'errors' => (array) ($answer['errors'] ?? []),
             'summary' => (string) ($answer['summary'] ?? ''),
             'notice' => isset($answer['errors']) ? '' : (string) ($answer['message'] ?? ''),
@@ -337,39 +546,49 @@ final class CheckoutAddress
     /** Seconds to wait, or null and the post counted. */
     private static function limited(): ?int
     {
-        $now = time();
-        foreach ([[self::key(), self::LIMIT], [self::key(true), self::IP_LIMIT]] as [$key, $limit]) {
-            $counter = WindowCounter::read($key, $now, self::WINDOW);
-            if ($counter['count'] >= $limit) {
-                return max(1, $counter['until'] - $now);
+        global $wpdb;
+        // The read and the raise run under one database lock, so posts sent at once cannot pass the limit together.
+        $lock = substr('mizzey_checkout_' . $wpdb->prefix, 0, 64);
+        if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock))) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            return MINUTE_IN_SECONDS;
+        }
+        try {
+            $now = time();
+            foreach ([[self::key(), self::LIMIT], [self::key(true), self::IP_LIMIT]] as [$key, $limit]) {
+                $counter = WindowCounter::read($key, $now, self::WINDOW);
+                if ($counter['count'] >= $limit) {
+                    return max(1, $counter['until'] - $now);
+                }
             }
-        }
-        foreach ([self::key(), self::key(true)] as $key) {
-            WindowCounter::raise($key, $now, self::WINDOW);
-        }
+            foreach ([self::key(), self::key(true)] as $key) {
+                WindowCounter::raise($key, $now, self::WINDOW);
+            }
 
-        return null;
+            return null;
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        }
     }
 
     /**
      * A new address typed by a signed-in shopper joins the book (069's book is the one address source), never as the
-     * default; the same address twice is kept once, and a full book still lets the order go on.
+     * default; the same address twice is kept once, a correction in the same checkout changes the entry it wrote,
+     * and a full book still lets the order go on. The id of the entry that holds it, or '' when none does.
      *
      * @param array<string,mixed> $address
      */
-    private static function keep(int $userId, array $address): void
+    private static function keep(int $userId, array $address): string
     {
-        $parts = array_diff(AddressBook::FIELDS, ['phone']);
-        foreach (AddressBook::all($userId) as $entry) {
-            $same = true;
-            foreach ($parts as $part) {
-                $same = $same && (string) ($entry[$part] ?? '') === (string) ($address[$part] ?? '');
-            }
-            if ($same) {
-                return;
-            }
+        $wrote = function_exists('WC') && WC()->session ? (string) WC()->session->get(self::SESSION . '_new', '') : '';
+        $kept = AddressBook::keep($userId, array_intersect_key($address, array_flip(AddressBook::FIELDS)), $wrote, ['last_name']);
+        if (! is_array($kept)) {
+            return '';
         }
-        AddressBook::add($userId, array_intersect_key($address, array_flip(AddressBook::FIELDS)), ['last_name']);
+        if ($kept['wrote'] && function_exists('WC') && WC()->session) {
+            WC()->session->set(self::SESSION . '_new', $kept['id']);
+        }
+
+        return $kept['id'];
     }
 
     /** @param array<string,mixed> $address */
@@ -397,6 +616,10 @@ final class CheckoutAddress
         foreach (self::FIELDS as $part) {
             $values[$part] = isset($posted[$part]) && is_scalar($posted[$part]) ? sanitize_text_field((string) $posted[$part]) : '';
         }
+        if (EgyptianAddress::VILLA === $values['place'] && isset($posted['villa']) && is_scalar($posted['villa'])) {
+            // The villa number is the building number of a villa: the form shows it again in the villa field.
+            $values['building'] = sanitize_text_field((string) $posted['villa']);
+        }
 
         return $values;
     }
@@ -407,7 +630,7 @@ final class CheckoutAddress
         $values = array_fill_keys(self::FIELDS, '');
         $customer = function_exists('WC') ? WC()->customer : null;
         if (! $customer instanceof \WC_Customer || '' === $customer->get_shipping_address_1()) {
-            return ['place' => EgyptianAddress::APARTMENTS] + $values;
+            return $values;
         }
         $meta = static fn (string $key): string => (string) $customer->get_meta("_wc_shipping/$key");
         $phone = (string) $customer->get_billing_phone();

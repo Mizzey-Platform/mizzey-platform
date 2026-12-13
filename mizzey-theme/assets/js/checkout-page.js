@@ -10,38 +10,55 @@ if (form) {
     const villa = () => form.elements.place?.value === 'villa';
     const office = () => form.elements.place?.value === 'office';
     const control = (name) => (name === 'building' && villa() ? form.elements.villa : form.elements[name]);
+    // A field, or the group of a choice (the kind of place, the saved addresses), which carries the message.
+    const node = (name) => {
+        const input = control(name);
+        return input instanceof HTMLElement ? input : document.getElementById(`mizzey-checkout-${name.replace('_', '-')}`);
+    };
 
     const show = (name, message) => {
-        const input = control(name);
+        const input = node(name);
         if (!(input instanceof HTMLElement)) { return; }
-        const field = input.closest('.mizzey-field');
+        const field = input.closest('.mizzey-field') ?? input;
         const line = document.getElementById(`${input.id}-message`);
-        field?.classList.toggle('is-error', Boolean(message));
-        input.toggleAttribute('aria-invalid', Boolean(message));
+        field.classList.toggle('is-error', Boolean(message));
+        if (message) { input.setAttribute('aria-invalid', 'true'); } else { input.removeAttribute('aria-invalid'); }
         if (line) {
             line.dataset.hint ??= line.textContent;
             line.textContent = message || line.dataset.hint;
-            line.className = message ? 'mizzey-field__message' : 'mizzey-field__helper';
+            line.className = message || !line.dataset.hint ? 'mizzey-field__message' : 'mizzey-field__helper';
         }
+    };
+
+    // The server's mobile rule (CustomerKey::phone): ten digits after +20, or eleven with the leading 0, +20 or 0020
+    // before it, in Western or Arabic-Indic digits.
+    const mobile = (typed) => {
+        let digits = typed
+            .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+            .replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+            .replace(/[\s\-().\u00a0\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g, '');
+        if (digits.startsWith('+20')) { digits = `0${digits.slice(3)}`; } else if (digits.startsWith('0020')) { digits = `0${digits.slice(4)}`; } else if (/^201[0125]\d{8}$/.test(digits)) { digits = `0${digits.slice(2)}`; }
+        return /^01[0125]\d{8}$/.test(digits) || /^01[0125]\d{8}$/.test(`0${digits}`);
     };
 
     const rules = {
         full_name: (v) => v.trim() !== '',
         state: (v) => v !== '',
+        place: (v) => v !== '',
         city: (v) => v !== '',
         district: (v) => v.trim() !== '',
         address_1: (v) => v.trim() !== '',
         building: () => (control('building')?.value ?? '').trim() !== '',
         floor: (v) => villa() || v.trim() !== '',
         apartment: (v) => villa() || v.trim() !== '',
-        phone: (v) => /^\d{10}$/.test(v.replace(/\s+/g, '')),
+        phone: (v) => mobile(v),
         email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
     };
     const messages = JSON.parse(root.dataset.messages || '{}');
     const check = (name) => {
-        const input = control(name);
+        const input = node(name);
         if (!input || input.disabled || input.closest('[hidden]')) { return true; }
-        const ok = rules[name](input.value ?? '');
+        const ok = rules[name](control(name)?.value ?? '');
         let message = messages[name];
         if (name === 'building' && villa()) { message = messages.villa; }
         if (name === 'apartment' && office()) { message = messages.office; }
@@ -155,10 +172,21 @@ if (form) {
         const store = window.wp?.data?.dispatch?.('wc/store/cart');
         if (!store) { return; }
         try {
-            const answer = await fetch(local('/wp-json/wc/store/v1/cart'), { credentials: 'same-origin', cache: 'no-store' });
+            const answer = await fetch(local(root.dataset.cart), { credentials: 'same-origin', cache: 'no-store' });
             if (answer.ok && typeof store.receiveCart === 'function') { store.receiveCart({ ...(await answer.json()), ...customer }); return; }
         } catch { /* fall through to the store's own reload */ }
         store.invalidateResolutionForStore?.();
+    };
+
+    // "Choose a governorate first." and "Choose a city first." stay only while the field waits for its parent.
+    const hint = (name, waiting) => {
+        const line = document.getElementById(`mizzey-checkout-${name}-message`);
+        if (!line) { return; }
+        const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
+        line.dataset.hint = waiting ? (name === 'district' ? line.dataset.parentHint : messages.cityHint) ?? '' : '';
+        if (error) { return; }
+        line.textContent = line.dataset.hint;
+        line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
     };
 
     const refresh = async (changed) => {
@@ -173,8 +201,10 @@ if (form) {
             city.length = 1;
             for (const [value, label] of Object.entries(lists.city)) { city.add(new Option(label, value)); }
             city.disabled = city.length < 2;
+            hint('city', city.disabled);
         }
         district.fill(lists.district);
+        hint('district', form.elements.district.disabled);
     };
 
     form.addEventListener('change', (event) => {
@@ -186,6 +216,7 @@ if (form) {
             refresh(name);
         }
         if (name === 'place') {
+            show('place', '');
             form.querySelector('[data-checkout-flat]').hidden = villa();
             form.querySelector('[data-checkout-villa]').hidden = !villa();
             const label = form.querySelector('label[for="mizzey-checkout-apartment"]');
@@ -193,6 +224,7 @@ if (form) {
             if (touched.has('apartment')) { check('apartment'); }
         }
         if (name === 'address_id') {
+            show('address_id', '');
             const fresh = event.target.value === 'new';
             form.querySelector('[data-checkout-fields]').hidden = !fresh;
             for (const card of form.querySelectorAll('.mizzey-checkout__saved')) {
@@ -202,23 +234,29 @@ if (form) {
     });
 
     const alert = form.querySelector('[data-checkout-alert]');
-    const summary = (text, names) => {
-        const line = alert.querySelector('[data-checkout-alert-text]');
-        line.replaceChildren(text);
-        for (const name of names) {
-            const input = control(name);
-            if (input?.id) {
-                const link = document.createElement('a');
-                link.href = `#${input.id}`;
-                link.className = 'mizzey-checkout__alert-link';
-                link.textContent = form.querySelector(`label[for="${input.id}"]`)?.textContent ?? name;
-                link.addEventListener('click', (event) => { event.preventDefault(); input.focus(); });
-                line.append(' ', link);
-            }
-        }
+    // The alert is the board's one sentence, as the server words it for the no-script page too.
+    const summary = (text) => {
+        alert.querySelector('[data-checkout-alert-text]').textContent = text;
         alert.hidden = false;
         alert.focus();
     };
+
+    // The step's two states, as the server draws them for ?step=address and ?step=shipping.
+    const section = root.querySelector('[data-checkout-address]');
+    const state = (shipping) => {
+        for (const steps of root.querySelectorAll('[data-checkout-steps]')) { steps.hidden = (steps.dataset.checkoutSteps === 'shipping') !== shipping; }
+        section.classList.toggle('is-done', shipping);
+        section.querySelector('[data-checkout-open]').hidden = shipping;
+        section.querySelector('[data-checkout-done]').hidden = !shipping;
+        root.querySelector('.mizzey-checkout__rest').hidden = !shipping;
+        for (const closed of root.querySelectorAll('[data-checkout-closed]')) { closed.hidden = shipping; }
+    };
+    root.querySelector('[data-checkout-change]')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        history.pushState({ step: 'address' }, '', event.currentTarget.href);
+        state(false);
+        form.querySelector('input:not([type="hidden"]), select')?.focus();
+    });
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -230,17 +268,15 @@ if (form) {
             if (body.ok) {
                 alert.hidden = true;
                 history.pushState({ step: 'shipping' }, '', body.url);
-                form.closest('section').querySelector('.mizzey-checkout__number')?.classList.add('is-done');
-                form.hidden = true;
-                root.querySelector('.mizzey-checkout__rest').hidden = false;
-                for (const closed of root.querySelectorAll('[data-checkout-closed]')) { closed.hidden = true; }
+                section.querySelector('[data-checkout-done-line]').textContent = body.line ?? '';
+                state(true);
                 // The steps after Address read the customer again, now holding this address.
                 await reload(body.customer ?? {});
                 return;
             }
             const names = Object.keys(body.errors ?? {});
             for (const name of names) { touched.add(name); show(name, body.errors[name]); }
-            summary(body.summary || body.message, names);
+            summary(body.summary || body.message);
         } catch {
             form.submit();
         } finally {
@@ -250,9 +286,6 @@ if (form) {
 
     // Back returns to the Address step as it was left, without sending it again.
     window.addEventListener('popstate', () => {
-        const shipping = new URL(location.href).searchParams.get('step') === 'shipping';
-        form.hidden = shipping;
-        root.querySelector('.mizzey-checkout__rest').hidden = !shipping;
-        for (const closed of root.querySelectorAll('[data-checkout-closed]')) { closed.hidden = shipping; }
+        state(new URL(location.href).searchParams.get('step') === 'shipping');
     });
 }

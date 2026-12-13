@@ -6644,7 +6644,7 @@ msgstr "رقم الفيلا أو المنزل"
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Building number"
-msgstr "رقم العمارة"
+msgstr "رقم المبنى"
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Office number"
@@ -6656,7 +6656,7 @@ msgstr "رقم الشقة"
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Mobile number"
-msgstr "رقم الموبايل"
+msgstr "رقم الهاتف المحمول"
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "and"
@@ -6728,7 +6728,7 @@ msgstr "المراجعة"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Secure checkout"
-msgstr "دفع آمن"
+msgstr "إتمام طلب آمن"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Continue as guest"
@@ -6736,7 +6736,7 @@ msgstr "المتابعة كضيف"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "No account needed. You can create one after your order."
-msgstr "لا تحتاج إلى حساب. يمكنك إنشاء حساب بعد طلبك."
+msgstr "لا يلزم حساب، ويمكن إنشاء حساب بعد الطلب."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Contact"
@@ -6764,11 +6764,11 @@ msgstr "شقة"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "If there is no street name, write the compound name"
-msgstr "إذا لم يكن للشارع اسم، اكتب اسم الكمبوند"
+msgstr "إن لم يكن للشارع اسم، يُكتب اسم الكمبوند"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "A shop, a mosque, a school"
-msgstr "محل، مسجد، مدرسة"
+msgstr "متجر أو مسجد أو مدرسة"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "(optional)"
@@ -6776,12 +6776,47 @@ msgstr "(اختياري)"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Required. The courier calls this number."
-msgstr "مطلوب. سيتصل المندوب بهذا الرقم."
+msgstr "مطلوب، ويتصل المندوب بهذا الرقم."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We send your order confirmation here. Signed-in shoppers use their account email."
-msgstr "نرسل تأكيد طلبك إلى هذا البريد. من سجّل الدخول يستخدم بريد حسابه."
+msgstr "يُرسَل تأكيد الطلب إلى هذا البريد، ويُستخدم بريد الحساب عند تسجيل الدخول."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "The list follows the governorate you chose. Compounds are in it."
 msgstr "تتبع القائمة المحافظة التي اخترتها، وتشمل الكمبوندات."
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Choose a delivery address."
+msgstr "اختر عنوان التوصيل."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Change"
+msgstr "تغيير"
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: 1: the building number. 2: the street.
+#, php-format
+msgctxt "building number and street"
+msgid "%1$s %2$s"
+msgstr "%1$s %2$s"
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "between the parts of an address"
+msgid ", "
+msgstr "، "
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout page title"
+msgid "Checkout"
+msgstr "إتمام الطلب"
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "checkout"
+msgid "District or neighbourhood"
+msgstr "الحي"
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "checkout"
+msgid "Floor"
+msgstr "الطابق"

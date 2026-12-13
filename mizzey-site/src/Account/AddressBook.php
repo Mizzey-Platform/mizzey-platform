@@ -151,21 +151,60 @@ final class AddressBook
         return $address['id'];
     }
 
-    /** @param array<string,mixed> $input */
+    /**
+     * Edits an address. A one-word name is a whole name, as at the checkout (spec 074), so the last name may be empty.
+     *
+     * @param array<string,mixed> $input
+     */
     public static function edit(int $userId, string $id, array $input): true|\WP_Error
     {
-        return self::locked($userId, static fn () => self::editUnlocked($userId, $id, $input));
+        return self::locked($userId, static fn () => self::editUnlocked($userId, $id, $input, ['last_name']));
     }
 
-    /** @param array<string,mixed> $input */
-    private static function editUnlocked(int $userId, string $id, array $input): true|\WP_Error
+    /**
+     * The checkout's address joins the book (specs/074): an entry with the same address is kept as it is, a correction
+     * in the same checkout changes the entry that checkout wrote ($wrote), anything else is added. Read and written
+     * under the book's lock.
+     *
+     * @param array<string,mixed> $input
+     * @param list<string>        $skip
+     * @return array{id:string,wrote:bool}|\WP_Error
+     */
+    public static function keep(int $userId, array $input, string $wrote, array $skip = []): array|\WP_Error
+    {
+        return self::locked($userId, static function () use ($userId, $input, $wrote, $skip) {
+            $book = self::all($userId);
+            $parts = array_diff(self::FIELDS, ['phone']);
+            foreach ($book as $entry) {
+                $same = true;
+                foreach ($parts as $part) {
+                    $same = $same && (string) ($entry[$part] ?? '') === (string) ($input[$part] ?? '');
+                }
+                if ($same) {
+                    return ['id' => (string) $entry['id'], 'wrote' => false];
+                }
+            }
+            if ('' !== $wrote && null !== self::find($book, $wrote)) {
+                $done = self::editUnlocked($userId, $wrote, $input, $skip);
+                return true === $done ? ['id' => $wrote, 'wrote' => true] : $done;
+            }
+            $id = self::addUnlocked($userId, $input, $skip);
+            return is_string($id) ? ['id' => $id, 'wrote' => true] : $id;
+        });
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @param list<string>        $skip
+     */
+    private static function editUnlocked(int $userId, string $id, array $input, array $skip = []): true|\WP_Error
     {
         $book  = self::all($userId);
         $index = self::find($book, $id);
         if ($index === null) {
             return self::missing();
         }
-        $address = self::clean($input);
+        $address = self::clean($input, $skip);
         if ($address instanceof \WP_Error) {
             return $address;
         }

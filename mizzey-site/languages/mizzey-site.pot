@@ -6539,3 +6539,62 @@ msgstr ""
 #: mizzey-theme/inc/checkout-page.php
 msgid "The list follows the governorate you chose. Compounds are in it."
 msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Choose a delivery address."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Change"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the villa or house number.
+#, php-format
+msgid "Villa %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the floor.
+#, php-format
+msgid "floor %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the office number.
+#, php-format
+msgid "office %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the apartment number.
+#, php-format
+msgid "apartment %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: 1: the building number. 2: the street.
+#, php-format
+msgctxt "building number and street"
+msgid "%1$s %2$s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "between the parts of an address"
+msgid ", "
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout page title"
+msgid "Checkout"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "checkout"
+msgid "District or neighbourhood"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "checkout"
+msgid "Floor"
+msgstr ""

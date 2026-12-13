@@ -210,6 +210,16 @@
 
 .mizzey-checkout__number.is-current { color: var(--mizzey-color-role-primary); }
 
+/* The Address step once done: one line with the chosen address and a Change link, as the shipping board draws it. */
+.mizzey-checkout__section.is-done { padding-block: var(--mizzey-space-2); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-checkout__done { display: flex; align-items: center; gap: var(--mizzey-space-3); }
+.mizzey-checkout__number.is-done { border-color: var(--mizzey-color-role-primary); background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); }
+.mizzey-checkout__done-text { flex: 1; min-inline-size: 0; }
+.mizzey-checkout__done-title { margin: 0; font: var(--mizzey-type-latin-body-strong); }
+.mizzey-checkout__done-line { overflow: hidden; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+.mizzey-checkout__change { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); margin-inline-start: auto; padding-inline: var(--mizzey-space-2); color: var(--mizzey-color-role-link); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-medium); }
+@media (min-width: 1024px) { .mizzey-checkout__section.is-done { padding: var(--mizzey-space-2) var(--mizzey-space-4); } }
+
 .mizzey-checkout__form,
 .mizzey-checkout__fields,
 .mizzey-checkout__book {
@@ -307,7 +317,6 @@
 }
 
 .mizzey-checkout__alert:focus { outline: none; }
-.mizzey-checkout__alert-link { color: inherit; }
 
 .mizzey-checkout__contact { padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); }
 .mizzey-checkout__contact p { margin: 0; }
