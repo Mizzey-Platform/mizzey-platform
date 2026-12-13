@@ -257,10 +257,17 @@
 	transform: scaleX(-1);
 }
 
-/* ---- The totals: on a phone without a card, a heading or Checkout (the bar carries it). */
+/* ---- The totals: on a phone without a card, a heading or Checkout (the bar carries it). The code row sits 16 below
+   the last line's divider and 24 above the subtotal. */
 
 .mizzey-cart__summary {
-	margin-block-start: var(--mizzey-space-5);
+	margin-block-start: var(--mizzey-space-4);
+}
+
+@media (max-width: 767.98px) {
+	.mizzey-cart__summary > .mizzey-cart__code {
+		margin-block-end: var(--mizzey-space-5);
+	}
 }
 
 .mizzey-cart__summary-title,
@@ -761,5 +768,209 @@ body:has(.mizzey-cart-bar) {
 @media (scripting: none) {
 	.mizzey-cart .mizzey-card__action:not(.mizzey-card__action--post) {
 		display: none;
+	}
+}
+
+/* ---- Codes (C1 to C5): the toggle, the field with Apply, the applied chip. */
+
+.mizzey-cart__code {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-2);
+}
+
+/* "Have a code?" fills its row, the chevron at the end. */
+.mizzey-cart__code-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	inline-size: 100%;
+	gap: var(--mizzey-space-1);
+	min-block-size: var(--mizzey-control-target-preferred);
+	padding-inline: var(--mizzey-space-4);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-1);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-medium);
+	cursor: pointer;
+}
+
+.mizzey-cart__code-toggle[hidden],
+.mizzey-cart__code-form[hidden] {
+	display: none;
+}
+
+/* The field's parts and Apply share one grid, so Apply lines up with the input in both languages and the sentence
+   under the input spans the row. An empty sentence keeps no room. */
+.mizzey-cart__code-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: var(--mizzey-space-2);
+	row-gap: var(--mizzey-space-1);
+	margin: 0;
+}
+
+.mizzey-cart__code-field {
+	display: contents;
+}
+
+.mizzey-cart__code-field .mizzey-field__label {
+	grid-area: 1 / 1;
+}
+
+.mizzey-cart__code-field .mizzey-field__box {
+	grid-area: 2 / 1;
+}
+
+.mizzey-cart__code-field :is(.mizzey-field__message, .mizzey-field__helper) {
+	grid-area: 3 / 1 / 4 / -1;
+}
+
+.mizzey-cart__code-field .mizzey-field__message:empty {
+	display: none;
+}
+
+/* The error sentence: a 20 px icon in the error colour, the words 24 from the field's start. */
+.mizzey-cart__code-field .mizzey-field__message-icon {
+	padding-block-start: max(0px, calc((var(--mizzey-type-label-line-height) * var(--mizzey-type-label-font-size) - var(--mizzey-space-5) + var(--mizzey-space-1)) / 2));
+	color: var(--mizzey-color-role-danger);
+}
+
+.mizzey-cart__code-field .mizzey-field__message-icon svg {
+	inline-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	block-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+}
+
+.mizzey-cart__code-field input,
+.mizzey-cart__code-chip bdi {
+	unicode-bidi: isolate;
+}
+
+.mizzey-cart__code-apply {
+	grid-area: 2 / 2;
+	min-inline-size: calc(var(--mizzey-space-4) * 6);
+	block-size: var(--mizzey-control-field);
+}
+
+.mizzey-cart__code-apply:dir(rtl) {
+	min-inline-size: calc(var(--mizzey-space-4) * 6 + var(--mizzey-space-2));
+	padding-inline: var(--mizzey-space-4);
+}
+
+/* Waiting: no hover look, white with the resting shadow. */
+.mizzey-cart__code-apply[aria-disabled="true"],
+.mizzey-cart__code-apply[aria-disabled="true"]:hover {
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-1);
+	cursor: progress;
+}
+
+/* The code is drawn in Inter in both languages: in the input, the chip and the discount row. */
+.mizzey-cart__code-field:dir(rtl) input {
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-space-4);
+	line-height: 1.5;
+}
+
+:is(.mizzey-cart__code-chip, .mizzey-cart__sum--code):dir(rtl) bdi {
+	font-family: var(--mizzey-font-family-latin);
+}
+
+.mizzey-cart__code-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-control-target-preferred);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-cart__code-label {
+	min-inline-size: 0;
+}
+
+/* A long code is cut short in one line; at a larger text size the chip grows in height. */
+.mizzey-cart__code-chip {
+	display: inline-flex;
+	align-items: center;
+	flex: 0 1 auto;
+	gap: var(--mizzey-space-1);
+	min-inline-size: 0;
+	min-block-size: var(--mizzey-control-chip);
+	padding-inline: var(--mizzey-space-4) 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-on-primary);
+	font: var(--mizzey-type-label);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-cart__code-text {
+	overflow: hidden;
+	min-inline-size: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mizzey-cart__code-chip:focus {
+	outline: none;
+}
+
+.mizzey-cart__code-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	/* The 44 target reaches back over the gap, so the 16 cross sits 4 after the text. */
+	margin-block: calc(var(--mizzey-space-1) * -1);
+	margin-inline-start: calc((var(--mizzey-space-4) - var(--mizzey-control-target-min)) / 2);
+	border-radius: var(--mizzey-radius-pill);
+	color: inherit;
+}
+
+.mizzey-cart__code-remove svg {
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
+}
+
+.mizzey-cart :is(.mizzey-cart__code-toggle, .mizzey-cart__code-remove):focus-visible,
+.mizzey-cart__code-chip:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-cart__code-apply[aria-busy="true"] .mizzey-loader {
+	color: currentcolor;
+}
+
+.mizzey-cart__sum--code bdi,
+.mizzey-cart__sum--offer dt {
+	unicode-bidi: isolate;
+}
+
+/* A flex label would drop the space in "Discount, SAVE10". */
+.mizzey-cart__sum--code dt {
+	display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-cart__code-toggle,
+	.mizzey-cart__code-remove {
+		transition: none;
+	}
+}
+
+@media (scripting: none) {
+	.mizzey-cart__code-toggle {
+		display: none;
+	}
+
+	.mizzey-cart__code-form[hidden] {
+		display: grid;
 	}
 }

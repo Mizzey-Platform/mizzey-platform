@@ -37,6 +37,8 @@ use MizzeySite\Account\AccountPages;
 use MizzeySite\Cart\CartChanges;
 use MizzeySite\Cart\FreeShippingProgress;
 use MizzeySite\Cart\PopularNow;
+use MizzeySite\Promotions\AutomaticPromotions;
+use MizzeySite\Promotions\Combination;
 use MizzeySite\Wishlist\WishlistRoutes;
 use function MizzeySite\Theme\Components\loader;
 use function MizzeySite\Theme\Components\notice;
@@ -46,6 +48,7 @@ use MizzeySite\Storefront\ProductRail;
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
+use function MizzeySite\Theme\Components\field;
 use function MizzeySite\Theme\Icons\icon;
 
 defined('ABSPATH') || exit;
@@ -106,6 +109,9 @@ function render(): string
         'added' => __('Added to your cart', 'mizzey-site'),
         'failed' => __('Something went wrong with your cart. Please try again.', 'mizzey-site'),
         'addFailed' => __('This could not be added. Please try again.', 'mizzey-site'),
+        'applied' => __('Code applied', 'mizzey-site'),
+        'codeRemoved' => __('Code removed.', 'mizzey-site'),
+        'enterCode' => __('Please enter a code.', 'mizzey-site'),
     ];
     return page() . messages($config) . loading();
 }
@@ -134,18 +140,22 @@ function messages(array $config): string
         . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-cart-status' => wp_json_encode($config)], '')
         . $toast('removed', '', __('Undo', 'mizzey-site'), '#undo')
         . $toast('moved', __('Moved to your wishlist', 'mizzey-site'), __('View wishlist', 'mizzey-site'), $url)
-        . element('template', ['id' => 'mizzey-cart-error'], element('p', ['class' => 'mizzey-cart__error', 'role' => 'alert'], icon('alert', ['size' => 20]) . '<span></span>'));
+        . element('template', ['id' => 'mizzey-cart-error'], element('p', ['class' => 'mizzey-cart__error', 'role' => 'alert'], icon('alert', ['size' => 20]) . '<span></span>'))
+        . element('template', ['id' => 'mizzey-cart-code-refused'], code_field('', ' '))
+        . element('template', ['id' => 'mizzey-cart-applying'], loader(['label' => __('Applying', 'mizzey-site')]));
 }
 
 /** Opt in on cart-page requests only. Prices, offer rows and delivery have one server-side calculation. */
 function fragment($response, $handler, \WP_REST_Request $request)
 {
     if ('1' !== $request->get_header('X-Mizzey-Cart') || ! $response instanceof \WP_REST_Response
-        || ! preg_match('~^/(?:wc/store/v1/cart(?:/(?:update-item|remove-item|add-item))?|mizzey/v1/(?:cart/(?:undo|remove-all)|wishlist/from-cart))/?$~', $request->get_route())
+        || ! preg_match('~^/(?:wc/store/v1/cart(?:/(?:update-item|remove-item|add-item|apply-coupon|remove-coupon))?|mizzey/v1/(?:cart/(?:undo|remove-all)|wishlist/from-cart))/?$~', $request->get_route())
         || $response->get_status() >= 400 || ! WC()->cart) {
         return $response;
     }
     $cart = WC()->cart;
+    // The Store API leaves a code that no longer applies in place at 0; the page drops it and says so (C3).
+    $cart->check_cart_coupons();
     $cart->calculate_totals();
     $response->set_data($response->get_data() + ['mizzey_page' => [
         'html' => contents($cart, ''),
@@ -235,7 +245,7 @@ function contents(\WC_Cart $cart, string $notices): string
         . element('span', ['class' => 'mizzey-cart__count'], esc_html(count_label($cart->get_cart_contents_count())))
         . element('button', ['class' => implode(' ', ['mizzey-cart__link', 'mizzey-cart__clear']), 'form' => 'mizzey-cart-form', 'name' => 'mizzey_clear', 'value' => '1'], esc_html__('Remove all', 'mizzey-site')))
         . $notices
-        . element('div', ['class' => 'mizzey-cart__grid'], lines($cart) . summary($totals))
+        . element('div', ['class' => 'mizzey-cart__grid'], lines($cart) . summary($totals, codes($cart, $totals)))
         . bar($totals);
 }
 
@@ -446,11 +456,25 @@ function totals(\WC_Cart $cart): array
     $free     = $needs && ($known ? $shipping <= 0.0
         : (class_exists(FreeShippingProgress::class) && FreeShippingProgress::everywhere($cart)));
     $total    = (float) $cart->get_total('edit');
+    $automatic = class_exists(AutomaticPromotions::class) ? AutomaticPromotions::automaticCodes() : [];
+    $codes = $offers = [];
+    foreach ($cart->get_applied_coupons() as $code) {
+        $amount = (float) $cart->get_coupon_discount_amount($code, ! $tax);
+        if (in_array(wc_format_coupon_code($code), $automatic, true)) {
+            // "Offer" in the shopper's language (owner's ruling): staff write the description in one language only.
+            $offers[] = [__('Offer', 'mizzey-site'), $amount];
+        } else {
+            $codes[$code] = $amount;
+        }
+    }
 
     return [
         'subtotal' => (float) $cart->get_subtotal() + ($tax ? (float) $cart->get_subtotal_tax() : 0.0) + $saved,
         'saved'    => $saved,
         'discount' => (float) $cart->get_discount_total() + ($tax ? (float) $cart->get_discount_tax() : 0.0),
+        // Each code the shopper entered with its saving (C2), and each automatic promotion by its name (C5).
+        'codes'    => $codes,
+        'offers'   => $offers,
         'delivery' => $known ? $shipping : null,
         'free'     => $free,
         'known'    => $known || $free || ! $needs,
@@ -471,20 +495,88 @@ function classed(string $html, string $class): string
     return (string) preg_replace('/class="mizzey-button\s/', 'class="mizzey-button ' . $class . ' ', $html, 1);
 }
 
-function row(string $label, string $value, string $class = ''): string
+function row(string $label, string $value, string $class = '', bool $html = false): string
 {
-    return element('div', ['class' => trim('mizzey-cart__sum ' . $class)], element('dt', [], esc_html($label)) . element('dd', [], $value));
+    return element('div', ['class' => trim('mizzey-cart__sum ' . $class)], element('dt', [], $html ? $label : esc_html($label)) . element('dd', [], $value));
+}
+
+/** A code as the shopper typed it in capitals, left to right in both languages. */
+function code_name(string $code): string
+{
+    return element('bdi', ['dir' => 'ltr'], esc_html(wc_strtoupper($code)));
+}
+
+/** "Have a code?", its field, or the applied code's chip (C1 to C4). Without a script the field is WooCommerce's form. */
+function codes(\WC_Cart $cart, array $t): string
+{
+    $dropped = class_exists(CartChanges::class) ? CartChanges::droppedNote() : null;
+    $applied = array_keys($t['codes'] ?? []);
+    $chips = '';
+    foreach ($applied as $code) {
+        $code   = (string) $code;
+        $shown  = wc_strtoupper($code);
+        $amount = (float) ($t['codes'][$code] ?? 0.0);
+        // A code that takes nothing off (free delivery) shows the code alone, never "-EGP 0".
+        $text = $amount > 0
+            /* translators: 1: the discount code; 2: what it takes off, as in "SAVE10, -EGP 100". Only the comma is translated. */
+            ? sprintf(esc_html_x('%1$s, %2$s', 'applied code and its saving', 'mizzey-site'), code_name($code), money($amount, true))
+            : code_name($code);
+        $chips .= element('div', ['class' => 'mizzey-cart__code-row'],
+            element('span', ['class' => 'mizzey-cart__code-label'], esc_html__('Code applied', 'mizzey-site'))
+            . element('span', ['class' => 'mizzey-cart__code-chip', 'tabindex' => '-1', 'data-code' => $code],
+                // A long code is cut short on screen; its title and the remove label carry it whole.
+                element('span', ['class' => 'mizzey-cart__code-text', 'title' => $shown], $text)
+                . element('a', [
+                    'class' => 'mizzey-cart__code-remove',
+                    'href' => esc_url(add_query_arg('remove_coupon', rawurlencode($code), wc_get_cart_url())),
+                    'data-code' => $code,
+                    /* translators: %s: the discount code */
+                    'aria-label' => sprintf(__('Remove code %s', 'mizzey-site'), $shown),
+                ], icon('close', ['size' => 16]))));
+    }
+    // With combining off a held code is replaced, so its chip stands alone; with it on, "Have a code?" stays.
+    if ($chips && ! (class_exists(Combination::class) && Combination::allowed())) {
+        return element('div', ['class' => implode(' ', ['mizzey-cart__code', 'mizzey-cart__code--applied'])], $chips);
+    }
+    $open = null !== $dropped;
+    $form = element('form', ['class' => 'mizzey-cart__code-form', 'id' => 'mizzey-cart-code', 'method' => 'post', 'action' => esc_url(wc_get_cart_url()), 'hidden' => ! $open],
+        wp_nonce_field('woocommerce-cart', 'woocommerce-cart-nonce', false, false)
+        . code_field($open ? wc_strtoupper((string) $dropped['code']) : '', $open ? (string) $dropped['note'] : '')
+        . classed(button(['label' => __('Apply', 'mizzey-site'), 'variant' => 'secondary', 'type' => 'submit', 'attrs' => ['name' => 'apply_coupon', 'value' => '1']]), 'mizzey-cart__code-apply'));
+    $toggle = element('button', ['type' => 'button', 'class' => 'mizzey-cart__code-toggle', 'aria-expanded' => 'false', 'aria-controls' => 'mizzey-cart-code', 'hidden' => $open],
+        element('span', [], esc_html__('Have a code?', 'mizzey-site')) . icon('down', ['size' => 24]));
+    return element('div', ['class' => 'mizzey-cart__code'], $chips . $toggle . $form);
+}
+
+/** The code field, plain or with the sentence that refused the code (C3). */
+function code_field(string $value, string $error): string
+{
+    return field([
+        'id' => 'mizzey-cart-code-field', 'name' => 'coupon_code', 'label' => __('Discount code', 'mizzey-site'),
+        'value' => $value, 'error' => $error, 'dir' => 'ltr', 'autocomplete' => 'off', 'required' => true,
+        'modifier' => 'mizzey-cart__code-field',
+    ]);
 }
 
 /** @param array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float} $t */
-function summary(array $t): string
+function summary(array $t, string $codes = ''): string
 {
     $rows = row(__('Subtotal', 'mizzey-site'), money($t['subtotal']), 'mizzey-cart__sum--subtotal');
     if ($t['saved'] > 0) {
         $rows .= row(__('Saved on offers', 'mizzey-site'), money($t['saved'], true), implode(' ', ['mizzey-cart__sum--saved', 'mizzey-cart__sum--offers']));
     }
-    if ($t['discount'] > 0) {
-        $rows .= row(__('Discount', 'mizzey-site'), money($t['discount'], true), 'mizzey-cart__sum--saved');
+    foreach ($t['codes'] ?? [] as $code => $amount) {
+        if ($amount <= 0) {
+            continue;
+        }
+        /* translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated. */
+        $label = sprintf(esc_html_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), esc_html__('Discount', 'mizzey-site'), code_name((string) $code));
+        $rows .= row($label, money($amount, true), implode(' ', ['mizzey-cart__sum--saved', 'mizzey-cart__sum--code']), true);
+    }
+    foreach ($t['offers'] ?? [] as [$name, $amount]) {
+        if ($amount > 0) {
+            $rows .= row($name, money($amount, true), implode(' ', ['mizzey-cart__sum--saved', 'mizzey-cart__sum--offer']));
+        }
     }
     if ($t['needs']) {
         $delivery = $t['free'] ? esc_html__('Free', 'mizzey-site') : (null !== $t['delivery'] ? money($t['delivery']) : esc_html__('Worked out at checkout', 'mizzey-site'));
@@ -493,6 +585,7 @@ function summary(array $t): string
 
     return element('aside', ['class' => 'mizzey-cart__summary', 'aria-label' => __('Order summary', 'mizzey-site')],
         element('h2', ['class' => 'mizzey-cart__summary-title'], esc_html__('Order summary', 'mizzey-site'))
+        . $codes
         . element('dl', ['class' => 'mizzey-cart__sums'],
             $rows
             . row(total_label($t), money($t['total']), 'mizzey-cart__sum--total'))

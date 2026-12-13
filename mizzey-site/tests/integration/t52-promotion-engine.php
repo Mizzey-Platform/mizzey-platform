@@ -136,11 +136,11 @@ run(
 		$items = t52_coupon( $s, "{$tag}items", array( 'discount_type' => 'percent', 'amount' => '10', 'product_categories' => array( $beauty['term_id'] ) ), array( PromotionSettings::MIN_ITEMS => '3' ) );
 		t52_cart( array( $lipstick->get_id() => 1, $cream->get_id() => 1, $tablets->get_id() => 5 ) );
 		$refusal = t52_valid( $items );
-		$check( 'This coupon needs at least 3 items in your cart.' === $refusal, "AC-2 two Beauty units of seven are below a minimum of three Beauty items ({$refusal})" );
+		$check( 'This code needs at least 3 items in your cart. Your total has not changed.' === $refusal, "AC-2 two Beauty units of seven are below a minimum of three Beauty items ({$refusal})" );
 		switch_to_locale( 'ar' );
 		$arabic = t52_valid( $items );
 		restore_previous_locale();
-		$check( is_string( $arabic ) && str_contains( $arabic, 'تتطلب هذه القسيمة' ), "AC-2 the reason is given in Arabic ({$arabic})" );
+		$check( is_string( $arabic ) && str_contains( $arabic, 'يتطلب هذا الكود' ), "AC-2 the reason is given in Arabic ({$arabic})" );
 		t52_cart( array( $lipstick->get_id() => 2, $cream->get_id() => 1 ) );
 		$check( true === t52_valid( $items ) && 25.0 === t52_discount( $items ), 'AC-2 three Beauty units meet it, and only Beauty is discounted' );
 		$product_only = t52_coupon( $s, "{$tag}prod", array( 'discount_type' => 'percent', 'amount' => '10', 'product_ids' => array( $tablets->get_id() ) ) );
@@ -169,14 +169,14 @@ run(
 		$s->track_order( $failed_past->get_id() );
 		wp_set_current_user( $returning->ID );
 		WC()->customer = new \WC_Customer( $returning->ID, true );
-		$check( 'This coupon is for a first order only.' === t52_valid( $first ), 'AC-2 a customer with an earlier order is refused' );
+		$check( 'This code is for a first order only. Your total has not changed.' === t52_valid( $first ), 'AC-2 a customer with an earlier order is refused' );
 		wp_set_current_user( $newcomer->ID );
 		WC()->customer = new \WC_Customer( $newcomer->ID, true );
 		$check( true === t52_valid( $first ), 'AC-2 a customer whose only earlier order failed is a first-order customer' );
 		wp_set_current_user( 0 );
 		WC()->customer = new \WC_Customer( 0, true );
 		WC()->customer->set_billing_email( 'returning-' . $tag . '@example.invalid' );
-		$check( 'This coupon is for a first order only.' === t52_valid( $first ), 'AC-2 a guest is judged by billing email' );
+		$check( 'This code is for a first order only. Your total has not changed.' === t52_valid( $first ), 'AC-2 a guest is judged by billing email' );
 		WC()->customer->set_billing_email( 'new-' . $tag . '@example.invalid' );
 		$check( true === t52_valid( $first ), 'AC-2 a guest with a new email is allowed' );
 		// E-281-1, E-290-2: another spelling of the same mailbox, or the same mobile number, is the same customer.
@@ -190,7 +190,7 @@ run(
 		$by_phone = t52_valid( $first );
 		WC()->customer->set_billing_phone( '' );
 		WC()->customer->set_billing_email( 'new-' . $tag . '@example.invalid' );
-		$check( 'This coupon is for a first order only.' === $by_alias && 'This coupon is for a first order only.' === $by_phone && $past_phone === wc_get_order( $past->get_id() )->get_billing_phone(), 'AC-2 a guest is refused under a plus-tag spelling of an earlier order\'s email, or with its mobile number; the order keeps the number in its local form (' . wp_json_encode( array( $by_alias, $by_phone ) ) . ')' );
+		$check( 'This code is for a first order only. Your total has not changed.' === $by_alias && 'This code is for a first order only. Your total has not changed.' === $by_phone && $past_phone === wc_get_order( $past->get_id() )->get_billing_phone(), 'AC-2 a guest is refused under a plus-tag spelling of an earlier order\'s email, or with its mobile number; the order keeps the number in its local form (' . wp_json_encode( array( $by_alias, $by_phone ) ) . ')' );
 		$own = wc_create_order( array( 'customer_id' => $newcomer->ID ) );
 		$own->add_product( $cream, 1 );
 		$own->set_billing_email( 'new-' . $tag . '@example.invalid' );
@@ -202,7 +202,7 @@ run(
 		$second->add_product( $cream, 1 );
 		$second->save();
 		$s->track_order( $second->get_id() );
-		$check( 'This coupon is for a first order only.' === t52_valid( $first, $second ), 'AC-2 an order for a returning customer is refused in order context' );
+		$check( 'This code is for a first order only. Your total has not changed.' === t52_valid( $first, $second ), 'AC-2 an order for a returning customer is refused in order context' );
 
 		// AC-3 and Q1: automatic promotions.
 		$auto_a = t52_coupon( $s, "{$tag}auto10", array( 'discount_type' => 'percent', 'amount' => '10', 'individual_use' => true, 'date_created' => time() - 3 * HOUR_IN_SECONDS ), array( PromotionSettings::AUTOMATIC => 'yes', PromotionSettings::MIN_ITEMS => '2' ) );
@@ -602,7 +602,7 @@ run(
 		// AC-5: dates.
 		$later   = t52_coupon( $s, "{$tag}later", array( 'discount_type' => 'percent', 'amount' => '10' ), array( PromotionSettings::STARTS => (string) ( time() + DAY_IN_SECONDS ) ) );
 		$expired = t52_coupon( $s, "{$tag}gone", array( 'discount_type' => 'percent', 'amount' => '10', 'date_expires' => time() - DAY_IN_SECONDS ) );
-		$check( 'This coupon is not active yet.' === t52_valid( $later ) && true !== t52_valid( $expired ), 'AC-5 before its start and after its expiry a promotion is refused' );
+		$check( 'This code is not active yet. Your total has not changed.' === t52_valid( $later ) && true !== t52_valid( $expired ), 'AC-5 before its start and after its expiry a promotion is refused' );
 		$auto_later = t52_coupon( $s, "{$tag}autolater", array( 'discount_type' => 'fixed_cart', 'amount' => '90', 'individual_use' => true ), array( PromotionSettings::AUTOMATIC => 'yes', PromotionSettings::STARTS => (string) ( time() + DAY_IN_SECONDS ) ) );
 		t52_cart( array( $lipstick->get_id() => 2 ) );
 		$check( ! in_array( $auto_later->get_code(), t52_applied(), true ), 'AC-5 an automatic promotion does not apply before its start' );
@@ -663,7 +663,7 @@ run(
 		$arabic_later = t52_valid( $later );
 		restore_previous_locale();
 		WC()->customer->set_billing_email( '' );
-		$check( 'هذه القسيمة للطلب الأول فقط.' === $arabic_first && 'هذه القسيمة غير مفعّلة بعد.' === $arabic_later, 'AC-2, AC-5 the first-order and not-yet-active reasons are given in Arabic' );
+		$check( 'هذا الكود للطلب الأول فقط. لم يتغير الإجمالي.' === $arabic_first && 'هذا الكود غير مفعّل بعد. لم يتغير الإجمالي.' === $arabic_later, 'AC-2, AC-5 the first-order and not-yet-active reasons are given in Arabic' );
 
 		$deep = t52_coupon( $s, "{$tag}deep", array( 'discount_type' => 'fixed_product', 'amount' => '90', 'product_ids' => array( $lipstick->get_id() ) ) );
 		$half = t52_coupon( $s, "{$tag}half", array( 'discount_type' => 'percent', 'amount' => '50' ), array( PromotionSettings::MAX_DISCOUNT => '70' ) );

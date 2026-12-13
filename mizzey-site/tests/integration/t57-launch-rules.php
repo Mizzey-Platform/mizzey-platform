@@ -119,7 +119,7 @@ run(
 		$check( WelcomeDiscount::isTemplate( $template ) && 14 === WelcomeDiscount::days( $template ) && $template->get_id() === WelcomeDiscount::template()?->get_id(), 'BR-001 the coupon screen saves the welcome discount template (10 percent, cap 200, minimum 500, 14 days, not combined)' );
 		t57_cart( array( $mid->get_id() => 1 ) );
 		$refused = ( new \WC_Discounts( WC()->cart ) )->is_coupon_valid( new \WC_Coupon( $template->get_code() ) );
-		$check( is_wp_error( $refused ) && 'This coupon cannot be used.' === $refused->get_error_message(), 'BR-001 the template itself is never accepted as a code (' . ( is_wp_error( $refused ) ? $refused->get_error_message() : 'accepted' ) . ')' );
+		$check( is_wp_error( $refused ) && 'This code cannot be used.' === $refused->get_error_message(), 'BR-001 the template itself is never accepted as a code (' . ( is_wp_error( $refused ) ? $refused->get_error_message() : 'accepted' ) . ')' );
 
 		$customer = t57_customer( $s, "{$tag}-new" );
 		$own_id   = (int) get_user_meta( $customer, WelcomeDiscount::USER_META, true );
@@ -158,7 +158,7 @@ run(
 		WC()->customer->set_billing_email( "{$tag}-third@example.invalid" );
 		t57_cart( array( $mid->get_id() => 1 ) );
 		$taken = ( new \WC_Discounts( WC()->cart ) )->is_coupon_valid( new \WC_Coupon( $third_cp->get_code() ) );
-		$check( is_wp_error( $taken ) && 'This coupon cannot be used.' === $taken->get_error_message(), 'BR-001 another customer entering someone\'s welcome code with that person\'s email is refused (' . ( is_wp_error( $taken ) ? $taken->get_error_message() : 'accepted' ) . ')' );
+		$check( is_wp_error( $taken ) && 'This code cannot be used.' === $taken->get_error_message(), 'BR-001 another customer entering someone\'s welcome code with that person\'s email is refused (' . ( is_wp_error( $taken ) ? $taken->get_error_message() : 'accepted' ) . ')' );
 		wp_set_current_user( 0 );
 		$returning_email = "{$tag}-back@example.invalid";
 		$earlier         = wc_create_order();

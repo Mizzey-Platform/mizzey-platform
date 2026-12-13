@@ -310,18 +310,6 @@
 	font-weight: var(--mizzey-font-weight-medium);
 }
 
-.mizzey-field__message-icon {
-	display: inline-flex;
-	flex: none;
-	/* The 16 px icon centred on the label's first line. */
-	padding-block-start: calc((var(--mizzey-type-label-line-height) * var(--mizzey-type-label-font-size) - var(--mizzey-space-4)) / 2);
-}
-
-.mizzey-field__message-icon svg {
-	inline-size: var(--mizzey-space-4);
-	block-size: var(--mizzey-space-4);
-}
-
 .mizzey-auth__show {
 	position: absolute;
 	/* Centred in the field box it sits in: 6 px from its top and its end, as drawn. */

@@ -305,6 +305,105 @@ async function exercise( browser, lang, width ) {
 	}
 }
 
+const refusals = {
+	missing: [ /We could not find this code\. Check it and try again\. Your total has not changed\./, /لم نجد هذا الكود/ ],
+	expired: [ /This code has expired\. Your total has not changed\./, /انتهت صلاحية هذا الكود/ ],
+	items: [ /This code does not apply to the items in your cart\. Your total has not changed\./, /هذا الكود لا ينطبق على منتجات سلتك\./ ],
+	used: [ /This code has been used the maximum number of times\. Your total has not changed\./, /تم استخدام هذا الكود لأقصى عدد من المرات\./ ],
+	minimum: [ /Your order needs to reach/, /يجب أن يصل طلبك إلى/ ],
+};
+
+/** Slice 3 (C1 to C5): codes answer in place. Two refusals a combination keep the run under the failed-code limit. */
+async function codes( browser, lang, width, n ) {
+	const phone = width === 390;
+	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone, reducedMotion: phone ? 'reduce' : 'no-preference' } );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 12000 );
+	const errors = [];
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+	const tap = ( locator ) => phone ? locator.tap() : locator.click();
+	const total = () => page.locator( '.mizzey-cart__summary .mizzey-cart__sum--total' ).first().innerText();
+	const ring = () => page.evaluate( () => getComputedStyle( document.activeElement ).outlineStyle !== 'none' );
+	const active = ( selector ) => page.evaluate( ( selector ) => document.activeElement.matches( selector ), selector );
+	const field = page.locator( '#mizzey-cart-code-field' );
+	const apply = page.locator( '.mizzey-cart__code-apply' );
+	try {
+		await seed( context, plan[ lang ] );
+		await page.goto( plan[ lang ].cart );
+		const decline = page.locator( '.mizzey-consent [data-mizzey-consent="denied"]' );
+		if ( await decline.isVisible() ) await tap( decline );
+		let loads = 0;
+		page.on( 'load', () => loads++ );
+		const toggle = page.locator( '.mizzey-cart__code-toggle' );
+		assert.equal( await toggle.getAttribute( 'aria-expanded' ), 'false', 'C1 closed' );
+		assert.ok( await page.locator( '.mizzey-cart__code-form' ).isHidden(), 'C1 the form waits behind the toggle' );
+		const before = await total();
+		if ( phone ) {
+			await tap( toggle );
+		} else {
+			await toggle.focus();
+			await page.keyboard.press( 'Enter' );
+		}
+		assert.ok( await field.isVisible() && await active( '#mizzey-cart-code-field' ), 'C1 open, the field has the focus' );
+		const names = Object.keys( refusals );
+		for ( const name of [ names[ ( 2 * n ) % 5 ], names[ ( 2 * n + 1 ) % 5 ] ] ) {
+			await field.fill( plan.codes[ name ] );
+			await tap( apply );
+			// The queue is done when Apply is back.
+			await page.waitForFunction( () => ! document.querySelector( '.mizzey-cart__code-apply[aria-busy]' ) && document.querySelector( '.mizzey-cart__code-field.is-error' ) );
+			const said = await page.locator( '.mizzey-cart__code-field .mizzey-field__message-text' ).innerText();
+			assert.match( said, refusals[ name ][ lang === 'ar' ? 1 : 0 ], 'C3 ' + name );
+			assert.equal( await field.inputValue(), plan.codes[ name ], 'C3 the typed code stays' );
+			assert.ok( await active( '#mizzey-cart-code-field' ), 'C3 focus on the field' );
+			assert.equal( await total(), before, 'C3 the total has not changed' );
+		}
+		await field.fill( plan.codes.ok );
+		if ( phone ) {
+			await tap( apply );
+		} else {
+			await field.focus();
+			await page.keyboard.press( 'Enter' );
+		}
+		const chip = page.locator( '.mizzey-cart__code-chip' );
+		await chip.waitFor();
+		assert.notEqual( await total(), before, 'C2 the total changed' );
+		assert.ok( await active( '.mizzey-cart__code-chip' ), 'C2 focus on the code row' );
+		assert.equal( await ring(), ! phone, phone ? 'K-5 no ring after a tap' : 'K-5 keyboard focus is visible' );
+		assert.equal( await chip.locator( 'bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the code stays left to right' );
+		assert.equal( await page.locator( '.mizzey-cart__sum--code bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the sum row names the code left to right' );
+		if ( ! phone ) {
+			// WebKit, as Safari, leaves links out of Tab by default; after keyboard input a moved focus still shows the ring there.
+			if ( browser.browserType().name() === 'webkit' ) {
+				await page.locator( '.mizzey-cart__code-remove' ).focus();
+			} else {
+				await page.keyboard.press( 'Tab' );
+			}
+			assert.ok( await active( '.mizzey-cart__code-remove' ) && await ring(), 'K-5 the remove control shows the keyboard ring' );
+			await page.keyboard.press( 'Enter' );
+		} else {
+			await tap( chip.locator( '.mizzey-cart__code-remove' ) );
+		}
+		await toggle.waitFor();
+		assert.equal( await total(), before, 'C2 removed, the total is back' );
+		assert.equal( await page.locator( '.mizzey-cart__code-chip' ).count(), 0 );
+		assert.equal( loads, 0, 'SC-001 codes answer in place' );
+		// C5: the automatic offer has its own row and the code toggle stays.
+		const read = await context.request.get( plan[ lang ].rest );
+		const added = await context.request.post( plan[ lang ].rest + '/add-item', { headers: { Nonce: read.headers().nonce }, data: { id: plan[ lang ].gift, quantity: 1 } } );
+		assert.ok( added.ok(), 'C5 gift ' + added.status() );
+		await page.reload();
+		assert.match( await page.locator( '.mizzey-cart__summary .mizzey-cart__sum--offer' ).innerText(), 'ar' === lang ? /عرض/ : /Offer/, 'C5 the offer row says "Offer" in the shopper\'s language' );
+		assert.ok( await page.locator( '.mizzey-cart__code-toggle' ).isVisible(), 'C5 Have a code? stays' );
+		assert.deepEqual( errors, [] );
+	} catch ( error ) {
+		console.log( lang, width, errors, await page.locator( '.mizzey-cart__summary' ).first().innerText( { timeout: 1000 } ).catch( () => page.url() ) );
+		throw error;
+	} finally {
+		await finish( context );
+	}
+}
+
 ( async () => {
 	let passed = 0;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
@@ -316,6 +415,7 @@ async function exercise( browser, lang, width ) {
 				for ( const width of [ 390, 1440 ] ) {
 					console.log( engine, lang, width );
 					await exercise( browser, lang, width );
+					await codes( browser, lang, width, passed );
 					passed++;
 				}
 			}
