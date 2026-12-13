@@ -321,12 +321,16 @@ final class ReviewPhotos
 
     /**
      * Whether a photo may be seen by this visitor: staff who moderate see every photo; anyone else, only one its
-     * review had when it was approved, while it is approved.
+     * review had when it was approved, while it is approved. A photo whose file is gone is seen by no one, so no
+     * broken picture is drawn.
      *
      * @param array{file:string} $photo
      */
     public static function visible(\WP_Comment $comment, array $photo): bool
     {
+        if (! is_file(self::dir() . basename((string) $photo['file']))) {
+            return false;
+        }
         if (current_user_can('moderate_comments')) {
             return true;
         }

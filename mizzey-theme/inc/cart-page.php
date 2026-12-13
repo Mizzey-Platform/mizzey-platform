@@ -113,7 +113,7 @@ function render(): string
         'codeRemoved' => __('Code removed.', 'mizzey-site'),
         'enterCode' => __('Please enter a code.', 'mizzey-site'),
     ];
-    return page() . messages($config) . loading();
+    return page() . messages($config);
 }
 
 /** The wishlist's own nonce, while the site plugin carries the wishlist. */
@@ -167,19 +167,6 @@ function fragment($response, $handler, \WP_REST_Request $request)
         'wishlistNonce' => wishlist_nonce(),
     ]]);
     return $response;
-}
-
-function loading(): string
-{
-    $pair = static fn (string $height): string => element('span', ['class' => 'mizzey-cart__row'], skeleton(100, $height) . skeleton(100, $height));
-    $line = skeleton(100, 'control-cart-tile-phone', true)
-        . element('div', ['class' => 'mizzey-cart__main'], skeleton() . skeleton() . $pair('space-4'));
-    $summary = skeleton(100, 'space-account-head') . skeleton(100, 'control-cart-loading-box', true)
-        . skeleton(100, 'control-target-preferred') . str_repeat($pair('space-3'), 3)
-        . $pair('space-4') . skeleton(100, 'control-button-large');
-    return element('template', ['id' => 'mizzey-cart-loading'],
-        element('div', ['class' => 'mizzey-cart__bones', 'aria-hidden' => 'true'], $line)
-        . element('div', ['class' => 'mizzey-cart__pending', 'aria-hidden' => 'true'], $summary));
 }
 
 /** The whole page for the cart as it is now: stock checked again first, then the lines or the empty cart. */

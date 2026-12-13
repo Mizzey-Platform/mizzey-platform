@@ -111,26 +111,15 @@ async function exercise( browser, lang, width ) {
 		let release;
 		const hold = new Promise( ( done ) => { release = done; } );
 		await page.route( '**/cart/update-item*', async ( route ) => { await hold; await route.continue(); }, { times: 1 } );
-		await page.evaluate( () => {
-			const observer = new MutationObserver( () => {
-				if ( document.querySelector( '.mizzey-cart__bones' ) ) {
-					window.delay = performance.now() - window.started;
-					observer.disconnect();
-				}
-			} );
-			const root = document.querySelector( '.mizzey-cart' );
-			root.addEventListener( 'submit', () => { window.started = performance.now(); }, { once: true } );
-			observer.observe( root, { childList: true, subtree: true } );
-		} );
+		const others = () => page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-cart__line' ) ].slice( 1 ).map( ( el ) => el.outerHTML ).join( '' ) + document.querySelector( '.mizzey-cart__summary' ).innerText );
+		const untouched = await others();
 		await tap( first.locator( '.mizzey-cart__more' ) );
 		assert.equal( loads, 0, 'Quantity requested a new document' );
 		await until( '.mizzey-cart__stepper .mizzey-loader:visible' );
-		await until( '.mizzey-cart__summary .mizzey-skeleton:visible' );
-		const elapsed = await page.evaluate( () => window.delay );
-		// WebKit rounds performance.now() in this context. Check the exact delay and the elapsed time separately.
-		assert.equal( await page.evaluate( () => getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-delay-cart' ).trim() ), '300ms' );
-		assert.ok( elapsed >= 280 && elapsed < 800, 'E6 delay ' + elapsed );
-		assert.equal( await page.locator( '.mizzey-cart__bones > .mizzey-skeleton' ).evaluate( ( el ) => el.offsetWidth ), phone ? 72 : 96 );
+		// Past the old 300 ms skeleton delay: only the changed line waits (its loader), nothing turns into placeholders.
+		await page.waitForTimeout( 700 );
+		assert.equal( await page.locator( '.mizzey-cart__form .mizzey-skeleton, .mizzey-cart__summary .mizzey-skeleton' ).count(), 0, 'fix 2: no placeholders while one line changes' );
+		assert.equal( await others(), untouched, 'fix 2: the other lines and the summary stay as they were while one line changes' );
 		assert.deepEqual( [ await price(), await sum() ], old, 'A10 holds the amounts' );
 		release();
 		await until( '.mizzey-cart__price:has-text("600")' );
@@ -140,6 +129,14 @@ async function exercise( browser, lang, width ) {
 		assert.equal( await first.locator( '.mizzey-cart__qty' ).textContent(), '2' );
 		assert.match( await page.locator( '[data-cart-status]' ).textContent(), /800/, 'The change and the new total are announced' );
 		assert.equal( loads, 0 );
+		// Fix 3: on the cart page the header's cart goes to the top of the cart in place, the count kept.
+		await page.evaluate( () => scrollTo( 0, document.documentElement.scrollHeight ) );
+		const badge = await page.locator( '.mizzey-header__cart:visible .mizzey-count' ).textContent();
+		await tap( page.locator( '.mizzey-header__cart:visible' ) );
+		await page.waitForFunction( () => scrollY < 2, null, { timeout: 3000 } ).catch( () => {} );
+		assert.equal( loads, 0, 'fix 3: the header cart on the cart page loads nothing' );
+		assert.ok( await page.evaluate( () => scrollY < 2 ), 'fix 3: the header cart scrolls to the top of the cart' );
+		assert.equal( await page.locator( '.mizzey-header__cart:visible .mizzey-count' ).textContent(), badge, 'fix 3: the count stays' );
 		const ring = async () => {
 			const visible = await page.evaluate( () => Array.from( document.querySelectorAll( '.mizzey-cart :focus, .mizzey-cart-toasts :focus' ) ).map( ( el ) => {
 				const css = getComputedStyle( el );

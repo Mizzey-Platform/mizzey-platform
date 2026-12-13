@@ -4,7 +4,6 @@ import 'mizzey-theme/stepper';
 const root = document.querySelector( '.mizzey-cart' );
 const status = document.querySelector( '[data-cart-status]' );
 const words = status ? JSON.parse( status.dataset.cartStatus ) : {};
-const delay = parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-delay-cart' ) );
 const RELOADED = 'mizzey-cart-reloaded';
 // Bidi isolates, so a product name in the other script does not reorder the sentence around it.
 const isolate = ( text ) => '\u2068' + text + '\u2069';
@@ -16,7 +15,6 @@ document.addEventListener( 'pointerdown', () => { pointer = true; }, true );
 document.addEventListener( 'keydown', () => { pointer = false; }, true );
 const focus = ( el ) => ( el || root.querySelector( 'h1' ) )?.focus( { preventScroll: true, focusVisible: ! pointer } );
 const leaving = new Set();
-let timer;
 let saving = false;
 let adding = null;
 // Once the cart has been empty, its old suggestions are stale: that rail stays hidden until the next load.
@@ -40,20 +38,14 @@ function header( empty ) {
 	if ( tabbar ) tabbar.hidden = ! empty;
 }
 
+/** While the server answers, every amount on screen stays as it is (A10): the changed line shows its own loader. */
 function begin() {
 	root.setAttribute( 'aria-busy', 'true' );
 	status.textContent = '';
-	timer = setTimeout( () => {
-		const shapes = template( 'loading' );
-		root.querySelector( '.mizzey-cart__summary' )?.append( shapes.querySelector( '.mizzey-cart__pending' ) );
-		root.querySelector( '.mizzey-cart__form' )?.append( shapes );
-	}, delay );
 }
 
 function end() {
-	clearTimeout( timer );
 	root.removeAttribute( 'aria-busy' );
-	root.querySelectorAll( '.mizzey-cart__bones, .mizzey-cart__pending' ).forEach( ( el ) => el.remove() );
 }
 
 function refuse( target, message ) {
@@ -352,6 +344,14 @@ if ( root && status ) {
 			remove( line, button.matches( '.mizzey-cart__move' ) );
 		}
 	} );
+
+	// On the cart page the header's cart goes to the top of the cart, never a new load; instant under reduced motion.
+	document.addEventListener( 'click', ( event ) => {
+		if ( ! event.target.closest?.( '.mizzey-header__cart' ) || ! root.isConnected || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) return;
+		event.preventDefault();
+		scrollTo( { top: 0, behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'instant' : 'smooth' } );
+		focus();
+	}, true );
 
 	root.addEventListener( 'click', ( event ) => {
 		if ( event.target.closest( '.mizzey-cart__code-toggle' ) ) {
