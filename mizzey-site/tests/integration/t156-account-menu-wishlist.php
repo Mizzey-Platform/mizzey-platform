@@ -314,9 +314,9 @@ run(
             $title = 'ar' === $lang ? 'المفضلة' : 'Wishlist';
             $saved = 'ar' === $lang ? 'منتجان محفوظان' : '2 saved items';
             $check(1 === substr_count($inside['body'], '<h1') && 1 === preg_match('#class="mizzey-wishlist__banner".*?<h1[^>]*>' . preg_quote($title, '#') . '</h1>\s*<span class="mizzey-wishlist__count"[^>]*>' . preg_quote($saved, '#') . '</span>#s', $inside['body']), "{$lang} fix 8 the banner holds the one title and the count ({$saved})");
-            $check(2 === substr_count($inside['body'], 'data-mizzey-wishlist-move') && str_contains($inside['body'], 'data-mizzey-wishlist="') && str_contains($inside['body'], 'data-nonce="'), "{$lang} fix 8 each saved card carries Move to cart, answered in place by the page's script");
+            $check(2 === substr_count($inside['body'], 'data-mizzey-wishlist-move="') && str_contains($inside['body'], 'data-mizzey-wishlist="') && str_contains($inside['body'], 'data-nonce="'), "{$lang} fix 8 each saved card carries Move to cart, answered in place by the page's script");
             $empty = t156_get($place, $customers['nameless'])['body'];
-            $check(str_contains($empty, 'mizzey-wishlist__empty') && 1 === preg_match('#<h1 tabindex="-1"[^>]*>' . preg_quote('ar' === $lang ? 'مفضلتك فارغة' : 'Your wishlist is empty', '#') . '</h1>#', $empty) && ! str_contains($empty, 'data-mizzey-wishlist-move'), "{$lang} fix 8 an empty list shows the drawn empty card with its title");
+            $check(str_contains($empty, 'mizzey-wishlist__empty') && 1 === preg_match('#<h1(?=[^>]*\btabindex="-1")[^>]*>' . preg_quote('ar' === $lang ? 'مفضلتك فارغة' : 'Your wishlist is empty', '#') . '</h1>#', $empty) && ! str_contains($empty, 'data-mizzey-wishlist-move="'), "{$lang} fix 8 an empty list shows the drawn empty card with its title");
             // For this page only, Salma's list also holds the product with options (fix 8); her menu's count above stays 1.
             update_user_meta($customers['other'], Wishlist::META, [$products['other']->get_id(), $sized->get_id()]);
             $theirs = t156_get($place, $customers['other'])['body'];

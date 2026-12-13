@@ -84,6 +84,8 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             page.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++; });
             // Account fixes 1 (13 December 2026): the save is posted to the form's own address, never to the hidden
             // field named "action" ("/edit-account/[object HTMLInputElement]").
+            // In Arabic the form's address carries WPML's slug (edit-account-ar) while this page was opened by the
+            // English one; both reach the same endpoint.
             const posts = [];
             page.on('request', (request) => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname); });
             await page.goto(fixture.url);
@@ -190,7 +192,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             assert.equal((await page.locator('.mizzey-auth__member-name').first().textContent()).trim(), 'Browser Nour Hassan', 'the name replaces the email');
             assert.equal(await page.locator('#account_first_name').inputValue(), 'Browser Nour');
             assert.equal(documents, 1, 'save answers in place');
-            assert.ok(posts.length > 0 && posts.every((address) => /\/edit-account\/$/.test(address)), 'saved to the form address: ' + posts.join(', '));
+            assert.ok(posts.length > 0 && posts.every((address) => /\/edit-account(-ar)?\/$/.test(address)), 'saved to the form address: ' + posts.join(', '));
             assert.equal(await page.locator('[name="save_account_details"]').evaluate((button) => getComputedStyle(button).transform), 'none', 'no stuck pressed state');
             assert.equal(await page.locator('[data-mizzey-profile] [aria-live="polite"]').count(), 1, 'one polite live region');
             const focus = await page.evaluate(() => ({ ring: getComputedStyle(document.activeElement).outlineStyle, visible: document.activeElement.matches(':focus-visible') }));

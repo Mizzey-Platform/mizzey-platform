@@ -289,9 +289,14 @@ function assets(): void
     wp_enqueue_script('mizzey-account-addresses', get_theme_file_uri($js), [], (string) filemtime(get_theme_file_path($js)), ['strategy' => 'defer', 'in_footer' => true]);
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
-add_filter('mizzey_account_inner_title', static fn (string $title): string => is_wc_endpoint_url('edit-address') ? title() : $title);
+// WPML serves the English endpoint slug under /ar/ too, which is_wc_endpoint_url() does not match: ask the query.
+function on_addresses(): bool
+{
+    return function_exists('WC') && WC()->query && 'edit-address' === WC()->query->get_current_endpoint();
+}
+add_filter('mizzey_account_inner_title', static fn (string $title): string => on_addresses() ? title() : $title);
 add_filter('document_title_parts', static function (array $parts): array {
-    if (is_account_page() && is_wc_endpoint_url('edit-address')) { $parts['title'] = title(); }
+    if (is_account_page() && on_addresses()) { $parts['title'] = title(); }
     return $parts;
 });
 
