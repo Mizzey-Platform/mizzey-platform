@@ -6502,11 +6502,11 @@ msgstr "لا يمكن استخدام هذا الكود."
 
 #: mizzey-site/src/Cart/CartChanges.php
 msgid "This code does not apply to the items in your cart."
-msgstr "هذا الكود لا ينطبق على المنتجات في سلتك."
+msgstr "هذا الكود لا ينطبق على منتجات سلتك."
 
 #: mizzey-site/src/Cart/CartChanges.php
 msgid "This code has been used the maximum number of times."
-msgstr "تم استخدام هذا الكود الحد الأقصى من المرات."
+msgstr "تم استخدام هذا الكود لأقصى عدد من المرات."
 
 #: mizzey-site/src/Cart/CartChanges.php
 msgid "This code has expired."
@@ -6548,7 +6548,7 @@ msgstr "كود الخصم"
 
 #: mizzey-theme/inc/cart-page.php
 msgid "Have a code?"
-msgstr "لديك كود خصم؟"
+msgstr "هل لديك كود؟"
 
 #: mizzey-theme/inc/cart-page.php
 msgid "Offer"
@@ -6557,4 +6557,43 @@ msgstr "عرض"
 #: mizzey-theme/inc/cart-page.php
 #, php-format
 msgid "Remove code %s"
-msgstr "إزالة الكود %s"
+msgstr "إزالة %s"
+
+#: mizzey-site/src/Cart/CartLimits.php
+msgid "Please try again later."
+msgstr "يُرجى المحاولة مرة أخرى لاحقًا."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is not active yet."
+msgstr "هذا الكود غير مفعّل بعد."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is paused."
+msgstr "هذا الكود متوقف مؤقتًا."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is for a first order only."
+msgstr "هذا الكود للطلب الأول فقط."
+
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "This code needs at least %d item in your cart."
+msgid_plural "This code needs at least %d items in your cart."
+msgstr[0] "يتطلب هذا الكود %d منتج على الأقل في سلتك."
+msgstr[1] "يتطلب هذا الكود منتجًا واحدًا على الأقل في سلتك."
+msgstr[2] "يتطلب هذا الكود منتجين على الأقل في سلتك."
+msgstr[3] "يتطلب هذا الكود %d منتجات على الأقل في سلتك."
+msgstr[4] "يتطلب هذا الكود %d منتجًا على الأقل في سلتك."
+msgstr[5] "يتطلب هذا الكود %d منتج على الأقل في سلتك."
+
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgctxt "applied code and its saving"
+msgid "%1$s, %2$s"
+msgstr "%1$s، %2$s"
+
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgctxt "discount row and its code"
+msgid "%1$s, %2$s"
+msgstr "%1$s، %2$s"

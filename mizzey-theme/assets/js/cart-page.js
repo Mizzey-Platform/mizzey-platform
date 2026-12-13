@@ -178,9 +178,15 @@ function change( action, body, success, failure ) {
 	} );
 }
 
+/** A code that stopped applying after a change is said on the code row (C3), and with the change's own words. */
+function dropped() {
+	const note = root.querySelector( '.mizzey-cart__code-field.is-error .mizzey-field__message-text' );
+	return note ? ' ' + note.textContent : '';
+}
+
 function undo( keys ) {
 	change( 'cart/undo', { keys }, () => {
-		status.textContent = words.changed;
+		status.textContent = words.changed + dropped();
 		focus( lineFor( keys[ 0 ] )?.querySelector( '.mizzey-cart__more' ) );
 	}, ( message ) => {
 		// Shown only when the lines did not come back after all.
@@ -205,6 +211,8 @@ function remove( line, move = false ) {
 	change( action, line ? { key: keys[ 0 ] } : {}, async ( answer ) => {
 		keys.forEach( ( key ) => leaving.delete( key ) );
 		if ( ! next ) focus();
+		const note = dropped();
+		if ( note ) status.textContent = note.trim();
 		const { show } = await notices;
 		if ( move ) {
 			show( 'cart', 'moved', '', null, keyboard );
@@ -252,13 +260,19 @@ function applyCode( form ) {
 	const input = form.querySelector( 'input[name="coupon_code"]' );
 	const code = input.value.trim();
 	const apply = form.querySelector( '.mizzey-cart__code-apply' );
-	if ( ! code || apply.disabled ) return;
+	// While a code is checked, Apply keeps focus and ignores presses (aria-disabled, not disabled).
+	if ( apply.getAttribute( 'aria-disabled' ) === 'true' ) return;
+	if ( ! code ) {
+		openCode( '', words.enterCode );
+		status.textContent = words.enterCode;
+		return;
+	}
 	const label = apply.innerHTML;
-	apply.disabled = true;
+	apply.setAttribute( 'aria-disabled', 'true' );
 	apply.setAttribute( 'aria-busy', 'true' );
 	apply.replaceChildren( template( 'applying' ) );
 	const done = () => {
-		apply.disabled = false;
+		apply.removeAttribute( 'aria-disabled' );
 		apply.removeAttribute( 'aria-busy' );
 		apply.innerHTML = label;
 	};
@@ -293,9 +307,7 @@ function quantity( line, button ) {
 		number.hidden = true;
 		change( 'update-item', { key, quantity }, () => {
 			saving = false;
-			// A code that stopped applying is said on the code row (C3), and here.
-			const dropped = root.querySelector( '.mizzey-cart__code-field.is-error .mizzey-field__message-text' );
-			status.textContent = words.changed + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText + ( dropped ? ' ' + dropped.textContent : '' );
+			status.textContent = words.changed + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText + dropped();
 		}, ( message ) => {
 			saving = false;
 			const row = lineFor( key );

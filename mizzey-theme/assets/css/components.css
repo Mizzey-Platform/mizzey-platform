@@ -419,6 +419,12 @@ textarea.mizzey-field__control {
 	padding-inline-end: calc(var(--mizzey-space-4) * 2 + var(--mizzey-control-icon));
 }
 
+/* A left-to-right value in an Arabic form: the status icon sits at the page's end (the left), so the room for it is
+   kept on the left too. The input's own direction is left to right, so its start is the left. */
+.mizzey-field--status:dir(rtl) .mizzey-field__control:dir(ltr) {
+	padding-inline: calc(var(--mizzey-space-4) * 2 + var(--mizzey-control-icon)) var(--mizzey-space-4);
+}
+
 .mizzey-field__line {
 	position: absolute;
 	inset-inline: var(--mizzey-space-4);
@@ -493,6 +499,19 @@ textarea.mizzey-field__control {
 
 .mizzey-field.is-error .mizzey-field__message {
 	animation: mizzey-rise var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) both;
+}
+
+/* The icon beside a field's sentence, centred on the label's first line (shared by every form). */
+.mizzey-field__message-icon {
+	display: inline-flex;
+	flex: none;
+	/* The 16 px icon centred on the label's first line. */
+	padding-block-start: calc((var(--mizzey-type-label-line-height) * var(--mizzey-type-label-font-size) - var(--mizzey-space-4)) / 2);
+}
+
+.mizzey-field__message-icon svg {
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
 }
 
 /* The select: the same box, our own list, never the browser's. */

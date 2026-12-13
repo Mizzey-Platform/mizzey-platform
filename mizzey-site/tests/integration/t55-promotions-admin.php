@@ -126,7 +126,7 @@ run(
 		$paused = t55_resave( $code, array( 'mizzey_paused' => 'yes' ) );
 		t55_cart( array( $product->get_id() => 1 ) );
 		$refusal = t55_valid( $code->get_code() );
-		$check( PromotionSettings::paused( $paused ) && 'publish' === get_post_status( $code->get_id() ) && 'This coupon is paused.' === $refusal, "AC-4 ticked Paused on the coupon screen, the promotion stays published and a new cart is refused it ({$refusal})" );
+		$check( PromotionSettings::paused( $paused ) && 'publish' === get_post_status( $code->get_id() ) && 'This code is paused. Your total has not changed.' === $refusal, "AC-4 ticked Paused on the coupon screen, the promotion stays published and a new cart is refused it ({$refusal})" );
 		$kept = new \WC_Coupon( $code->get_id() );
 		$check( 1 === $kept->get_usage_count() && $used->get_used_by() === $kept->get_used_by(), 'AC-4 pausing keeps the use count and the record of who used it' );
 		$order_again = wc_get_order( $placed->get_id() );
@@ -149,7 +149,7 @@ run(
 		t55_resave( $numeric, array( 'mizzey_paused' => 'yes' ) );
 		t55_cart( array( $product->get_id() => 1 ) );
 		$number_refusal = t55_valid( (string) $numeric->get_id() );
-		$check( 'This coupon is paused.' === $number_refusal, "AC-4 a paused code that is the coupon's own number is refused too ({$number_refusal})" );
+		$check( 'This code is paused. Your total has not changed.' === $number_refusal, "AC-4 a paused code that is the coupon's own number is refused too ({$number_refusal})" );
 
 		// AC-4: an automatic promotion paused while a cart holds it.
 		$auto = t55_resave( $auto, array( 'discount_type' => 'percent', 'coupon_amount' => '10', 'mizzey_automatic' => 'yes', 'mizzey_min_items' => '2', 'mizzey_max_discount' => '15' ) );

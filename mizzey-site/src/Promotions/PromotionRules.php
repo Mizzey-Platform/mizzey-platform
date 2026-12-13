@@ -25,6 +25,18 @@ final class PromotionRules
     /** Orders that do not make a customer a returning one. */
     private const NOT_AN_ORDER = ['wc-cancelled', 'wc-failed', 'wc-pending', 'wc-checkout-draft'];
 
+    /**
+     * Error numbers of these rules, outside WooCommerce's own (100 to 201) and its Brands' (301), so the cart's
+     * wording (Cart\CartChanges::sentence) can tell each rule from WooCommerce's errors.
+     */
+    public const E_NOT_YET       = 9101;
+    public const E_PAUSED        = 9102;
+    public const E_TEMPLATE      = 9103;
+    public const E_NOT_OWNER     = 9104;
+    public const E_MIN_ITEMS     = 9105;
+    public const E_FIRST_ORDER   = 9106;
+    public const E_ONE_PROMOTION = 9107;
+
     public static function register(): void
     {
         add_filter('woocommerce_coupon_is_valid', [self::class, 'valid'], 10, 3);
@@ -42,22 +54,22 @@ final class PromotionRules
         }
         if (WelcomeDiscount::isTemplate($coupon)) {
             // The template stands for the welcome discount; each customer gets their own copy (BR-001).
-            throw new \Exception(esc_html__('This coupon cannot be used.', 'mizzey-site'), 114);
+            throw new \Exception(esc_html__('This coupon cannot be used.', 'mizzey-site'), self::E_TEMPLATE);
         }
         $owner = WelcomeDiscount::owner($coupon);
         if ($owner > 0) {
             // A welcome discount is its customer's alone, whatever email is given (BR-001).
             $who = $discounts instanceof \WC_Discounts && $discounts->get_object() instanceof \WC_Order ? (int) $discounts->get_object()->get_customer_id() : get_current_user_id();
             if ($who !== $owner) {
-                throw new \Exception(esc_html__('This coupon cannot be used.', 'mizzey-site'), 115);
+                throw new \Exception(esc_html__('This coupon cannot be used.', 'mizzey-site'), self::E_NOT_OWNER);
             }
         }
         if (PromotionSettings::paused($coupon)) {
-            throw new \Exception(esc_html__('This coupon is paused.', 'mizzey-site'), 113);
+            throw new \Exception(esc_html__('This coupon is paused.', 'mizzey-site'), self::E_PAUSED);
         }
         $starts = PromotionSettings::starts($coupon);
         if ($starts !== null && time() < $starts) {
-            throw new \Exception(esc_html__('This coupon is not active yet.', 'mizzey-site'), 109);
+            throw new \Exception(esc_html__('This coupon is not active yet.', 'mizzey-site'), self::E_NOT_YET);
         }
         if (! $discounts instanceof \WC_Discounts) {
             return true;
@@ -69,13 +81,13 @@ final class PromotionRules
                 /* translators: %d: the minimum number of items. */
                 _n('This coupon needs at least %d item in your cart.', 'This coupon needs at least %d items in your cart.', $minItems, 'mizzey-site'),
                 $minItems
-            )), 111);
+            )), self::E_MIN_ITEMS);
         }
         if (PromotionSettings::firstOrder($coupon) && self::hasEarlierOrder($object)) {
-            throw new \Exception(esc_html__('This coupon is for a first order only.', 'mizzey-site'), 112);
+            throw new \Exception(esc_html__('This coupon is for a first order only.', 'mizzey-site'), self::E_FIRST_ORDER);
         }
         if (Combination::conflicts($coupon, $object)) {
-            throw new \Exception(esc_html__('Only one promotion applies per order.', 'mizzey-site'), 116);
+            throw new \Exception(esc_html__('Only one promotion applies per order.', 'mizzey-site'), self::E_ONE_PROMOTION);
         }
 
         return true;

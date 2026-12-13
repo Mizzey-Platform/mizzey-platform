@@ -308,8 +308,8 @@ async function exercise( browser, lang, width ) {
 const refusals = {
 	missing: [ /We could not find this code\. Check it and try again\. Your total has not changed\./, /لم نجد هذا الكود/ ],
 	expired: [ /This code has expired\. Your total has not changed\./, /انتهت صلاحية هذا الكود/ ],
-	items: [ /This code does not apply to the items in your cart\. Your total has not changed\./, /لا ينطبق على المنتجات في سلتك/ ],
-	used: [ /This code has been used the maximum number of times\. Your total has not changed\./, /الحد الأقصى من المرات/ ],
+	items: [ /This code does not apply to the items in your cart\. Your total has not changed\./, /هذا الكود لا ينطبق على منتجات سلتك\./ ],
+	used: [ /This code has been used the maximum number of times\. Your total has not changed\./, /تم استخدام هذا الكود لأقصى عدد من المرات\./ ],
 	minimum: [ /Your order needs to reach/, /يجب أن يصل طلبك إلى/ ],
 };
 
@@ -393,7 +393,7 @@ async function codes( browser, lang, width, n ) {
 		const added = await context.request.post( plan[ lang ].rest + '/add-item', { headers: { Nonce: read.headers().nonce }, data: { id: plan[ lang ].gift, quantity: 1 } } );
 		assert.ok( added.ok(), 'C5 gift ' + added.status() );
 		await page.reload();
-		assert.match( await page.locator( '.mizzey-cart__summary .mizzey-cart__sum--offer' ).innerText(), /Welcome offer/, 'C5 the offer row' );
+		assert.match( await page.locator( '.mizzey-cart__summary .mizzey-cart__sum--offer' ).innerText(), 'ar' === lang ? /عرض/ : /Offer/, 'C5 the offer row says "Offer" in the shopper\'s language' );
 		assert.ok( await page.locator( '.mizzey-cart__code-toggle' ).isVisible(), 'C5 Have a code? stays' );
 		assert.deepEqual( errors, [] );
 	} catch ( error ) {

@@ -9,6 +9,8 @@ namespace MizzeySite\Cart;
 
 use Automattic\WooCommerce\StoreApi\Utilities\QuantityLimits;
 use MizzeySite\Promotions\AutomaticPromotions;
+use MizzeySite\Promotions\PromotionRules;
+use MizzeySite\Promotions\PromotionSettings;
 use MizzeySite\Stock\StockGateway;
 use MizzeySite\Stock\StockIdentity;
 use MizzeySite\Wishlist\Wishlist;
@@ -27,6 +29,9 @@ final class CartChanges
     /** @var array<string, int> the last WooCommerce error number of each code in this request */
     private static array $reasons = [];
 
+    /** Whether this Store API request asks for the cart page's fragment, which says a dropped code on its code row. */
+    private static bool $fragment = false;
+
     public static function register(): void
     {
         add_action('rest_api_init', [self::class, 'routes']);
@@ -34,10 +39,12 @@ final class CartChanges
         add_action('woocommerce_restore_cart_item', [self::class, 'reorder'], 10, 2);
         add_action('wp_loaded', [self::class, 'form'], 16);
         // Codes (C3, C4): our sentences instead of WooCommerce's, on the page, the form and the Store API.
-        add_filter('woocommerce_coupon_error', [self::class, 'codeError'], 10, 3);
+        add_filter('woocommerce_coupon_error', [self::class, 'codeError'], 20, 3);
         add_filter('woocommerce_coupon_message', [self::class, 'codeMessage'], 10, 2);
         add_filter('rest_request_after_callbacks', [self::class, 'codeRefusal'], 10, 3);
         add_action('woocommerce_removed_coupon', [self::class, 'codeRemoved']);
+        add_filter('rest_pre_dispatch', [self::class, 'fragment'], 5, 3);
+        add_filter('rest_request_after_callbacks', [self::class, 'fragmentDone'], 30);
     }
 
     /** An amount kept left to right inside a sentence, in plain text. */
@@ -46,24 +53,34 @@ final class CartChanges
         return "\u{2066}" . html_entity_decode(wp_strip_all_tags(wc_price($amount)), ENT_QUOTES, 'UTF-8') . "\u{2069}";
     }
 
-    /** The drawn sentence for a WooCommerce coupon error number. */
+    /** The drawn sentence for a WooCommerce coupon error number, or one of the promotion rules' own numbers. */
     public static function sentence(int $number, ?\WC_Coupon $coupon = null): string
     {
         $same = __('Your total has not changed.', 'mizzey-site');
+        $brands = class_exists(\WC_Brands_Coupons::class) ? \WC_Brands_Coupons::E_WC_COUPON_EXCLUDED_BRANDS : 301;
         $sentence = match ($number) {
             \WC_Coupon::E_WC_COUPON_NOT_EXIST, \WC_Coupon::E_WC_COUPON_INVALID_FILTERED => __('We could not find this code. Check it and try again.', 'mizzey-site'),
             \WC_Coupon::E_WC_COUPON_EXPIRED => __('This code has expired.', 'mizzey-site'),
             \WC_Coupon::E_WC_COUPON_NOT_APPLICABLE, \WC_Coupon::E_WC_COUPON_NOT_VALID_SALE_ITEMS, \WC_Coupon::E_WC_COUPON_EXCLUDED_PRODUCTS,
-            \WC_Coupon::E_WC_COUPON_EXCLUDED_CATEGORIES => __('This code does not apply to the items in your cart.', 'mizzey-site'),
+            \WC_Coupon::E_WC_COUPON_EXCLUDED_CATEGORIES, $brands => __('This code does not apply to the items in your cart.', 'mizzey-site'),
             \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_REACHED, \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_COUPON_STUCK,
             \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_COUPON_STUCK_GUEST => __('This code has been used the maximum number of times.', 'mizzey-site'),
-            \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY => __('This code cannot be used with another offer in your cart.', 'mizzey-site'),
+            \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY, PromotionRules::E_ONE_PROMOTION => __('This code cannot be used with another offer in your cart.', 'mizzey-site'),
             \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED => __('This code is already applied.', 'mizzey-site'),
             /* translators: %s: the smallest order total the code needs */
             \WC_Coupon::E_WC_COUPON_MIN_SPEND_LIMIT_NOT_MET => $coupon ? sprintf(__('Your order needs to reach %s to use this code.', 'mizzey-site'), self::amount((float) $coupon->get_minimum_amount())) : '',
             /* translators: %s: the largest order total the code allows */
             \WC_Coupon::E_WC_COUPON_MAX_SPEND_LIMIT_MET => $coupon ? sprintf(__('This code is for orders up to %s.', 'mizzey-site'), self::amount((float) $coupon->get_maximum_amount())) : '',
             \WC_Coupon::E_WC_COUPON_PLEASE_ENTER => __('Please enter a code.', 'mizzey-site'),
+            PromotionRules::E_NOT_YET => __('This code is not active yet.', 'mizzey-site'),
+            PromotionRules::E_PAUSED => __('This code is paused.', 'mizzey-site'),
+            PromotionRules::E_FIRST_ORDER => __('This code is for a first order only.', 'mizzey-site'),
+            PromotionRules::E_MIN_ITEMS => $coupon ? sprintf(
+                /* translators: %d: the smallest number of items the code needs */
+                _n('This code needs at least %d item in your cart.', 'This code needs at least %d items in your cart.', PromotionSettings::minItems($coupon), 'mizzey-site'),
+                PromotionSettings::minItems($coupon)
+            ) : '',
+            // The welcome discount's template and another customer's own copy say no more than this (BR-001).
             default => '',
         };
         if (null === $coupon && \WC_Coupon::E_WC_COUPON_NOT_EXIST !== $number && \WC_Coupon::E_WC_COUPON_PLEASE_ENTER !== $number) {
@@ -75,30 +92,91 @@ final class CartChanges
         return \WC_Coupon::E_WC_COUPON_PLEASE_ENTER === $number ? $sentence : $sentence . ' ' . $same;
     }
 
+    /**
+     * Whether a refusal is a failed code (owner's ruling): not found, expired, used up, not for these items, invalid.
+     * A minimum not met, a code already applied, one that cannot be combined and the promotion rules are not.
+     */
+    public static function failed(int $number): bool
+    {
+        return in_array($number, [
+            \WC_Coupon::E_WC_COUPON_NOT_EXIST, \WC_Coupon::E_WC_COUPON_INVALID_FILTERED, \WC_Coupon::E_WC_COUPON_EXPIRED,
+            \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_REACHED, \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_COUPON_STUCK, \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_COUPON_STUCK_GUEST,
+            \WC_Coupon::E_WC_COUPON_NOT_APPLICABLE, \WC_Coupon::E_WC_COUPON_NOT_VALID_SALE_ITEMS, \WC_Coupon::E_WC_COUPON_EXCLUDED_PRODUCTS,
+            \WC_Coupon::E_WC_COUPON_EXCLUDED_CATEGORIES, class_exists(\WC_Brands_Coupons::class) ? \WC_Brands_Coupons::E_WC_COUPON_EXCLUDED_BRANDS : 301,
+        ], true);
+    }
+
+    /** Our wording is the storefront's: staff applying a code to an order in wp-admin keep WooCommerce's. */
+    private static function storefront(): bool
+    {
+        if (! is_admin()) {
+            return true;
+        }
+        $action = wp_doing_ajax() ? sanitize_key(wp_unslash((string) ($_REQUEST['action'] ?? ''))) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+        return in_array($action, ['woocommerce_apply_coupon', 'woocommerce_remove_coupon', 'woocommerce_update_order_review', 'woocommerce_checkout'], true);
+    }
+
+    /** Set while a Store API request asks for the cart page's fragment (X-Mizzey-Cart). */
+    public static function fragment($response, $server, \WP_REST_Request $request)
+    {
+        self::$fragment = '1' === $request->get_header('X-Mizzey-Cart');
+        // Each request says its own refusals: a reason left by an earlier one never words this one.
+        self::$reasons = [];
+        return $response;
+    }
+
+    public static function fragmentDone($response)
+    {
+        self::$fragment = false;
+        return $response;
+    }
+
     /** WooCommerce's coupon error text, never shown: our sentence, or a note on the code row when a code drops out. */
     public static function codeError($message, $number, $coupon = null): string
     {
+        if (! self::storefront()) {
+            return (string) $message;
+        }
         $number = (int) $number;
         $coupon = $coupon instanceof \WC_Coupon ? $coupon : null;
         $code = $coupon ? wc_format_coupon_code($coupon->get_code()) : '';
         if (\WC_Coupon::E_WC_COUPON_INVALID_REMOVED === $number) {
-            // Said on the code row instead (codeRemoved()).
-            return '';
+            // The cart page and its fragment say it on the code row instead (codeRemoved()); elsewhere, as classic
+            // checkout, the refusal keeps a sentence.
+            return is_cart() || self::$fragment ? '' : self::removedNote($code, self::$reasons[$code] ?? 0);
         }
         if ('' !== $code) {
             self::$reasons[$code] = $number;
-            CartLimits::formFailed($code);
+        }
+        // The first refusal of the shopper's own code settles its attempt; automatic promotions are checked on their own.
+        $automatic = $coupon && class_exists(PromotionSettings::class) && PromotionSettings::automatic($coupon);
+        if (! $automatic && (! class_exists(AutomaticPromotions::class) || ! AutomaticPromotions::busy())) {
+            CartLimits::settle(self::failed($number));
         }
         return self::sentence($number, $coupon);
     }
 
     public static function codeMessage($message, $number): string
     {
+        if (! self::storefront()) {
+            return (string) $message;
+        }
         return match ((int) $number) {
             \WC_Coupon::WC_COUPON_SUCCESS => __('Code applied', 'mizzey-site'),
             \WC_Coupon::WC_COUPON_REMOVED => __('Code removed.', 'mizzey-site'),
             default => (string) $message,
         };
+    }
+
+    /** What the shopper reads when a code drops out after a change: why, and that the total moved. */
+    private static function removedNote(string $code, int $reason): string
+    {
+        $shown = "\u{2066}" . wc_strtoupper($code) . "\u{2069}";
+        return \WC_Coupon::E_WC_COUPON_MIN_SPEND_LIMIT_NOT_MET === $reason
+            /* translators: 1: the discount code, 2: the smallest order total the code needs */
+            ? sprintf(__('%1$s was removed because your order is now below %2$s. Your total has been updated.', 'mizzey-site'), $shown, self::amount((float) (new \WC_Coupon($code))->get_minimum_amount()))
+            /* translators: %s: the discount code */
+            : sprintf(__('%s no longer applies to your cart and was removed. Your total has been updated.', 'mizzey-site'), $shown);
     }
 
     /** A code WooCommerce took off because it stopped applying after a change: kept for the next view of the code row. */
@@ -111,14 +189,7 @@ final class CartChanges
         }
         $reason = self::$reasons[$code];
         unset(self::$reasons[$code]);
-        $coupon = new \WC_Coupon($code);
-        $shown = "\u{2066}" . wc_strtoupper($code) . "\u{2069}";
-        $note = \WC_Coupon::E_WC_COUPON_MIN_SPEND_LIMIT_NOT_MET === $reason && $coupon
-            /* translators: 1: the discount code, 2: the smallest order total the code needs */
-            ? sprintf(__('%1$s was removed because your order is now below %2$s. Your total has been updated.', 'mizzey-site'), $shown, self::amount((float) $coupon->get_minimum_amount()))
-            /* translators: %s: the discount code */
-            : sprintf(__('%s no longer applies to your cart and was removed. Your total has been updated.', 'mizzey-site'), $shown);
-        WC()->session->set(self::DROPPED, ['code' => $code, 'note' => $note]);
+        WC()->session->set(self::DROPPED, ['code' => $code, 'note' => self::removedNote($code, $reason)]);
     }
 
     /** @return array{code: string, note: string}|null the note of a dropped code, said once */
@@ -132,23 +203,54 @@ final class CartChanges
         return is_array($note) ? $note : null;
     }
 
-    /** The Store API refuses some codes with its own words, outside the filter: reworded here. */
+    /**
+     * The Store API refuses some codes with its own words, outside the filter: reworded here, and the attempt settled.
+     * Only its coupon refusals: a nonce failure, a missing route or a server error keeps its answer and does not count.
+     * remove-coupon with a code not in the cart answers as a wrong code does, so it never tells a real code apart.
+     */
     public static function codeRefusal($response, $handler, \WP_REST_Request $request)
     {
-        if (! preg_match('~^/wc/store/(?:v1/)?cart/apply-coupon/?$~i', $request->get_route()) || ! function_exists('WC')
-            || ! $response instanceof \WP_REST_Response || $response->get_status() < 400 || 429 === $response->get_status()) {
+        $route = CartLimits::codeRoute($request);
+        if ('' === $route || ! function_exists('WC')) {
+            return $response;
+        }
+        // POST cart/coupons checks that the code exists before its handler runs: that answer is a wrong code too.
+        if (is_wp_error($response) && 'apply' === $route && 'rest_invalid_param' === $response->get_error_code()) {
+            $response = new \WP_REST_Response(['code' => 'woocommerce_rest_cart_coupon_error'], 400);
+        }
+        if (! $response instanceof \WP_REST_Response) {
+            CartLimits::settle(false);
+            return $response;
+        }
+        $data = $response->get_data();
+        $error = is_array($data) ? (string) ($data['code'] ?? '') : '';
+        $refused = $response->get_status() >= 400 && 429 !== $response->get_status()
+            && in_array($error, 'apply' === $route ? ['woocommerce_rest_cart_coupon_error'] : ['woocommerce_rest_cart_coupon_error', 'woocommerce_rest_cart_coupon_invalid_code'], true);
+        if (! $refused) {
+            CartLimits::settle(false);
             return $response;
         }
         $code = wc_format_coupon_code(wp_unslash((string) $request['code']));
-        $coupon = new \WC_Coupon($code);
-        if (isset(self::$reasons[$code])) {
-            $number = self::$reasons[$code];
-        } elseif (! $coupon->get_id() || ! wc_is_same_coupon($coupon->get_code(), $code)) {
+        if ('remove' === $route) {
+            $limited = CartLimits::removal($request);
+            if ($limited) {
+                return $limited;
+            }
+            $response->set_status(400);
             $number = \WC_Coupon::E_WC_COUPON_NOT_EXIST;
-        } elseif (WC()->cart && WC()->cart->has_discount($code)) {
-            $number = \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED;
+            $coupon = null;
         } else {
-            $number = \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY;
+            $coupon = new \WC_Coupon($code);
+            if (isset(self::$reasons[$code])) {
+                $number = self::$reasons[$code];
+            } elseif (! $coupon->get_id() || ! wc_is_same_coupon($coupon->get_code(), $code)) {
+                $number = \WC_Coupon::E_WC_COUPON_NOT_EXIST;
+            } elseif (WC()->cart && WC()->cart->has_discount($code)) {
+                $number = \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED;
+            } else {
+                $number = \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY;
+            }
+            CartLimits::settle(self::failed($number));
         }
         $response->set_data(['code' => 'mizzey_code_refused', 'message' => self::sentence($number, $coupon), 'data' => ['status' => $response->get_status()]]);
         return $response;

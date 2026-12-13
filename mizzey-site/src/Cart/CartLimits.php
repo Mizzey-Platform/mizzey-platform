@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MizzeySite\Cart;
 
 use Automattic\WooCommerce\StoreApi\Utilities\CartTokenUtils;
+use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
 
@@ -18,22 +19,24 @@ final class CartLimits
     public const CODE_MINUTE = 10;
     public const CODE_HOUR = 30;
 
-    /** The code a native form or AJAX attempt is applying, so its refusal counts once. */
-    private static string $trying = '';
+    /**
+     * The session one code attempt of this request was charged to on entry, until it is settled: given back when the
+     * code applies or is refused for a reason that is not a failed code, kept when it is (CartChanges::codeError).
+     */
+    private static ?string $charged = null;
 
     public static function register(): void
     {
         add_filter('rest_pre_dispatch', [self::class, 'rest'], 10, 3);
         // WC_Form_Handler::update_cart_action runs at 20 and can redirect and exit.
         add_action('wp_loaded', [self::class, 'form'], 14);
-        // Every refused Store API code counts, before the refusal is reworded or the page is added.
-        add_filter('rest_request_after_callbacks', [self::class, 'refused'], 5, 3);
         // WooCommerce's own AJAX cart writes, both its wc-ajax endpoint and admin-ajax.php, ahead of its handlers.
         foreach (['add_to_cart', 'remove_from_cart', 'apply_coupon', 'remove_coupon'] as $event) {
             foreach (['wc_ajax_', 'wp_ajax_woocommerce_', 'wp_ajax_nopriv_woocommerce_'] as $hook) {
                 add_action($hook . $event, [self::class, 'ajax'], 0);
             }
         }
+        add_action('woocommerce_applied_coupon', [self::class, 'applied']);
     }
 
     public static function key(string $kind, string $identity): string
@@ -41,24 +44,42 @@ final class CartLimits
         return 'cart_' . $kind . '_' . wp_hash($identity);
     }
 
-    /** Seconds to wait. One short lock covers both checks and both writes, never the cart work. */
-    private static function wait(string $session): int
+    /** One short lock around the checks and writes of every window, never the cart work: 60 when it is busy. */
+    private static function locked(callable $work): int
     {
         global $wpdb;
-        $limits = [self::key('address', RecoveryLimiter::address()) => self::ADDRESS];
-        if ('' !== $session) {
-            $limits = [self::key('session', $session) => self::SESSION] + $limits;
-        }
         $lock = substr('mizzey_cart_' . $wpdb->prefix, 0, 64);
         if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock))) {
             return MINUTE_IN_SECONDS;
         }
         try {
+            return (int) $work();
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    /**
+     * Seconds to wait, 0 when the change may run. A code attempt also checks the code windows and is charged to them
+     * at once, so no two attempts pass on one free place. Without $cart only the code windows are checked.
+     */
+    private static function wait(string $session, bool $code = false, bool $cart = true): int
+    {
+        $limits = $cart ? [self::key('address', RecoveryLimiter::address()) => [self::ADDRESS, MINUTE_IN_SECONDS]] : [];
+        if ($cart && '' !== $session) {
+            $limits = [self::key('session', $session) => [self::SESSION, MINUTE_IN_SECONDS]] + $limits;
+        }
+        if ($code) {
+            foreach (self::codeWindows($session) as $key => $length) {
+                $limits[$key] = [MINUTE_IN_SECONDS === $length ? self::CODE_MINUTE : self::CODE_HOUR, $length];
+            }
+        }
+        return self::locked(static function () use ($limits, $session, $code): int {
             $now = time();
             $windows = [];
             $retry = 0;
-            foreach ($limits as $key => $limit) {
-                $windows[$key] = WindowCounter::read($key, $now, MINUTE_IN_SECONDS);
+            foreach ($limits as $key => [$limit, $length]) {
+                $windows[$key] = WindowCounter::read($key, $now, $length);
                 if ($windows[$key]['count'] >= $limit) {
                     $retry = max($retry, $windows[$key]['until'] - $now);
                 }
@@ -67,11 +88,12 @@ final class CartLimits
                 foreach ($windows as $key => $window) {
                     WindowCounter::write($key, $window['count'] + 1, $window['until']);
                 }
+                if ($code) {
+                    self::$charged = $session;
+                }
             }
             return $retry;
-        } finally {
-            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
-        }
+        });
     }
 
     /** @return array<string, int> each code window's key and its length */
@@ -87,34 +109,37 @@ final class CartLimits
         return $windows;
     }
 
-    /** Seconds to wait before another code attempt, 0 when one may run. */
-    public static function codeWait(string $session): int
+    /**
+     * Settles the code attempt charged on entry, once: kept when the refusal is a failed code, given back otherwise.
+     * Nothing happens when this request was not charged.
+     */
+    public static function settle(bool $failed): void
     {
-        $now = time();
-        $retry = 0;
-        foreach (self::codeWindows($session) as $key => $length) {
-            $window = WindowCounter::read($key, $now, $length);
-            if ($window['count'] >= (MINUTE_IN_SECONDS === $length ? self::CODE_MINUTE : self::CODE_HOUR)) {
-                $retry = max($retry, $window['until'] - $now);
+        if (null === self::$charged) {
+            return;
+        }
+        $session = self::$charged;
+        self::$charged = null;
+        if ($failed) {
+            return;
+        }
+        self::locked(static function () use ($session): int {
+            $now = time();
+            foreach (self::codeWindows($session) as $key => $length) {
+                $window = WindowCounter::read($key, $now, $length);
+                if ($window['count'] > 0) {
+                    WindowCounter::write($key, $window['count'] - 1, $window['until']);
+                }
             }
-        }
-        return $retry;
+            return 0;
+        });
     }
 
-    /** One failed code attempt raises each of its windows once. */
-    public static function codeFailed(string $session): void
+    /** A code the shopper applied gives its attempt back. Automatic promotions apply under their own flag. */
+    public static function applied(): void
     {
-        foreach (self::codeWindows($session) as $key => $length) {
-            WindowCounter::raise($key, time(), $length);
-        }
-    }
-
-    /** Called by the code wording when WooCommerce refuses a code: counts once for the code a form or AJAX attempt tried. */
-    public static function formFailed(string $code): void
-    {
-        if ('' !== self::$trying && $code === self::$trying && function_exists('WC') && WC()->session) {
-            self::$trying = '';
-            self::codeFailed((string) WC()->session->get_customer_id());
+        if (! class_exists(AutomaticPromotions::class) || ! AutomaticPromotions::busy()) {
+            self::settle(false);
         }
     }
 
@@ -132,33 +157,40 @@ final class CartLimits
         return $session;
     }
 
-    private static function coupon(\WP_REST_Request $request): bool
+    /** "apply" for the routes that apply a code, "remove" for the one that removes it by name, "" for the rest. */
+    public static function codeRoute(\WP_REST_Request $request): string
     {
-        return (bool) preg_match('~^/wc/store/(?:v1/)?cart/apply-coupon/?$~i', $request->get_route());
+        $route = $request->get_route();
+        if (preg_match('~^/wc/store/(?:v1/)?cart/apply-coupon/?$~i', $route)
+            || ('POST' === $request->get_method() && preg_match('~^/wc/store/(?:v1/)?cart/coupons/?$~i', $route))) {
+            return 'apply';
+        }
+        return preg_match('~^/wc/store/(?:v1/)?cart/remove-coupon/?$~i', $route) ? 'remove' : '';
     }
 
     private static function limited(int $wait): \WP_REST_Response
     {
-        return new \WP_REST_Response(['code' => 'mizzey_cart_limit', 'message' => self::message()], 429, ['Retry-After' => (string) $wait]);
+        return new \WP_REST_Response(['code' => 'mizzey_cart_limit', 'message' => self::message($wait)], 429, ['Retry-After' => (string) $wait]);
     }
 
-    public static function refused($response, $handler, \WP_REST_Request $request)
+    /**
+     * A remove-coupon refused because the code is not in the cart answers like a wrong code: charged to the code
+     * windows, or 429 once they are full. Removing an applied code is never held. Returns the 429, or null when charged.
+     */
+    public static function removal(\WP_REST_Request $request): ?\WP_REST_Response
     {
-        if (self::coupon($request) && function_exists('WC') && ($response instanceof \WP_Error
-            || ($response instanceof \WP_REST_Response && $response->get_status() >= 400 && 429 !== $response->get_status()))) {
-            self::codeFailed(self::restSession($request));
-        }
-        return $response;
+        $session = self::restSession($request);
+        $wait = self::wait($session, true, false);
+        self::$charged = null;
+        return $wait ? self::limited($wait) : null;
     }
 
-    private static function tried(): string
+    /** "Please try again later." when the wait is longer than a minute (the hour window), else the minute sentence. */
+    private static function message(int $wait = 0): string
     {
-        return wc_format_coupon_code(wc_clean(wp_unslash((string) ($_REQUEST['coupon_code'] ?? '')))); // phpcs:ignore WordPress.Security.NonceVerification
-    }
-
-    private static function message(): string
-    {
-        return __('Please wait a minute before changing your cart again.', 'mizzey-site');
+        return $wait > MINUTE_IN_SECONDS
+            ? __('Please try again later.', 'mizzey-site')
+            : __('Please wait a minute before changing your cart again.', 'mizzey-site');
     }
 
     public static function rest($response, $server, \WP_REST_Request $request)
@@ -167,8 +199,7 @@ final class CartLimits
             || ! preg_match('~^/(?:wc/store/(?:v1/)?cart(?:/.*)?|mizzey/v1/(?:cart/(?:remove-all|undo)|wishlist/from-cart|wishlist/items/\d+/cart))/?$~i', $request->get_route())) {
             return $response;
         }
-        $session = self::restSession($request);
-        $wait = self::wait($session) ?: (self::coupon($request) ? self::codeWait($session) : 0);
+        $wait = self::wait(self::restSession($request), 'apply' === self::codeRoute($request));
         return $wait ? self::limited($wait) : $response;
     }
 
@@ -182,12 +213,10 @@ final class CartLimits
             wc_load_cart();
         }
         $session = (string) WC()->session?->get_customer_id();
-        $code = str_ends_with((string) current_action(), 'apply_coupon');
-        $wait = self::wait($session) ?: ($code ? self::codeWait($session) : 0);
-        self::$trying = $code && ! $wait ? self::tried() : '';
+        $wait = self::wait($session, str_ends_with((string) current_action(), 'apply_coupon'));
         if ($wait) {
             header(sprintf('%s: %d', 'Retry-After', $wait));
-            wp_send_json(['code' => 'mizzey_cart_limit', 'message' => self::message()], 429);
+            wp_send_json(['code' => 'mizzey_cart_limit', 'message' => self::message($wait)], 429);
         }
     }
 
@@ -198,10 +227,9 @@ final class CartLimits
             return;
         }
         $session = (string) WC()->session->get_customer_id();
-        $code = ! empty($_REQUEST['apply_coupon']);
-        $wait = self::wait($session) ?: ($code ? self::codeWait($session) : 0);
+        // Charged only when WooCommerce's form handler will try the code (the same test it makes).
+        $wait = self::wait($session, ! empty($_POST['apply_coupon']) && ! empty($_POST['coupon_code'])); // phpcs:ignore WordPress.Security.NonceVerification
         // A page cannot carry 429 here: WordPress sets the status of the page it renders. The notice says the same.
-        self::$trying = $code && ! $wait ? self::tried() : '';
         if (! $wait) {
             return;
         }
@@ -209,6 +237,6 @@ final class CartLimits
         foreach ($fields as $field) {
             unset($_REQUEST[$field], $_POST[$field], $_GET[$field]);
         }
-        wc_add_notice(self::message(), 'error');
+        wc_add_notice(self::message($wait), 'error');
     }
 }

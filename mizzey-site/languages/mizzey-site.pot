@@ -6305,3 +6305,41 @@ msgstr ""
 #, php-format
 msgid "Remove code %s"
 msgstr ""
+
+#: mizzey-site/src/Cart/CartLimits.php
+msgid "Please try again later."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is not active yet."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is paused."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is for a first order only."
+msgstr ""
+
+#. translators: %d: the smallest number of items the code needs
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "This code needs at least %d item in your cart."
+msgid_plural "This code needs at least %d items in your cart."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: the discount code; 2: what it takes off, as in "SAVE10, -EGP 100". Only the comma is translated.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgctxt "applied code and its saving"
+msgid "%1$s, %2$s"
+msgstr ""
+
+#. translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgctxt "discount row and its code"
+msgid "%1$s, %2$s"
+msgstr ""
