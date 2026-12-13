@@ -128,7 +128,7 @@ run(
         foreach (['owner', 'owner2', 'other', 'guest'] as $name) {
             $products[$name] = $s->simple_product('t156 ' . $name . ' item ' . wp_generate_password(6, false), '120.00', null);
         }
-        // A product with options in Salma's list (fix 8): Move to cart opens its sheet with nothing chosen.
+        // A product with options in Salma's list (WISH-04): Move to cart opens its sheet with nothing chosen.
         $size = new \WC_Product_Attribute();
         $size->set_name('Size');
         $size->set_options(['10 oz', '20 oz']);
@@ -309,15 +309,15 @@ run(
             $check(200 === $inside['code'] && str_contains($inside['body'], 'mizzey-account') && str_contains($inside['body'], 'mizzey-wishlist'), "{$lang} FR-014 /my-account/wishlist/ renders the list inside the account layout ({$inside['code']})");
             $check(1 === preg_match('#<a\b[^>]*href="' . preg_quote(esc_url($place), '#') . '"[^>]*aria-current="page"#', $inside['body']) && str_contains($inside['body'], 'mizzey-account-nav'), "{$lang} FR-014 the pill leads there with Wishlist current, under the member card");
             $check(str_contains($inside['body'], esc_html($products['owner']->get_name())) && ! str_contains($inside['body'], esc_html($products['other']->get_name())) && ! str_contains($inside['body'], esc_html($products['guest']->get_name())), "{$lang} FR-014 the customer's items, never another customer's or a guest's");
-            // The account fixes, fix 8 (C1-Wishlist): the banner holds the page's one title and the count, each card
+            // C1-Wishlist (WISH-04): the banner holds the page's one title and the count, each card
             // moves to the cart in place, and an empty list shows the drawn empty card.
             $title = 'ar' === $lang ? 'المفضلة' : 'Wishlist';
             $saved = 'ar' === $lang ? 'منتجان محفوظان' : '2 saved items';
-            $check(1 === substr_count($inside['body'], '<h1') && 1 === preg_match('#class="mizzey-wishlist__banner".*?<h1[^>]*>' . preg_quote($title, '#') . '</h1>\s*<span class="mizzey-wishlist__count"[^>]*>' . preg_quote($saved, '#') . '</span>#s', $inside['body']), "{$lang} fix 8 the banner holds the one title and the count ({$saved})");
-            $check(2 === substr_count($inside['body'], 'data-mizzey-wishlist-move="') && str_contains($inside['body'], 'data-mizzey-wishlist="') && str_contains($inside['body'], 'data-nonce="'), "{$lang} fix 8 each saved card carries Move to cart, answered in place by the page's script");
+            $check(1 === substr_count($inside['body'], '<h1') && 1 === preg_match('#class="mizzey-wishlist__banner".*?<h1[^>]*>' . preg_quote($title, '#') . '</h1>\s*<span class="mizzey-wishlist__count"[^>]*>' . preg_quote($saved, '#') . '</span>#s', $inside['body']), "{$lang} WISH-04 the banner holds the one title and the count ({$saved})");
+            $check(2 === substr_count($inside['body'], 'data-mizzey-wishlist-move="') && str_contains($inside['body'], 'data-mizzey-wishlist="') && str_contains($inside['body'], 'data-nonce="'), "{$lang} WISH-04 each saved card carries Move to cart, answered in place by the page's script");
             $empty = t156_get($place, $customers['nameless'])['body'];
-            $check(str_contains($empty, 'mizzey-wishlist__empty') && 1 === preg_match('#<h1(?=[^>]*\btabindex="-1")[^>]*>' . preg_quote('ar' === $lang ? 'مفضلتك فارغة' : 'Your wishlist is empty', '#') . '</h1>#', $empty) && ! str_contains($empty, 'data-mizzey-wishlist-move="'), "{$lang} fix 8 an empty list shows the drawn empty card with its title");
-            // For this page only, Salma's list also holds the product with options (fix 8); her menu's count above stays 1.
+            $check(str_contains($empty, 'mizzey-wishlist__empty') && 1 === preg_match('#<h1(?=[^>]*\btabindex="-1")[^>]*>' . preg_quote('ar' === $lang ? 'قائمة المفضلة فارغة' : 'Your wishlist is empty', '#') . '</h1>#', $empty) && ! str_contains($empty, 'data-mizzey-wishlist-move="'), "{$lang} WISH-04 an empty list shows the drawn empty card with its title");
+            // For this page only, Salma's list also holds the product with options (WISH-04); her menu's count above stays 1.
             update_user_meta($customers['other'], Wishlist::META, [$products['other']->get_id(), $sized->get_id()]);
             $theirs = t156_get($place, $customers['other'])['body'];
             update_user_meta($customers['other'], Wishlist::META, [$products['other']->get_id()]);
@@ -325,9 +325,9 @@ run(
             if ('en' === $lang) {
                 // C1-Wishlist moved_to_cart step 1: the sheet says Move to cart, is off, nothing is chosen, and a line names the option.
                 $sheet = preg_match('#<li class="mizzey-wishlist__item">(?:(?!<li class="mizzey-wishlist__item">).)*?data-mizzey-wishlist-move="' . $sized->get_id() . '"[^>]*>#s', $theirs, $hit) ? $hit[0] : '';
-                $check('' !== $sheet && 1 === preg_match('#<button(?=[^>]*\bdisabled\b)[^>]*mizzey-card-picker__add[^>]*>\s*<span class="mizzey-card-picker__label">Move to cart</span>#', $sheet) && ! str_contains($sheet, 'aria-checked="true"') && str_contains($sheet, '&quot;chosen&quot;:{}') && str_contains($sheet, '>Choose a size to move it to your cart.</p>') && str_contains($sheet, 'data-variable="1"'), "{$lang} fix 8 the options sheet opened by Move to cart says Move to cart, off until a size is chosen");
+                $check('' !== $sheet && 1 === preg_match('#<button(?=[^>]*\bdisabled\b)[^>]*mizzey-card-picker__add[^>]*>\s*<span class="mizzey-card-picker__label">Move to cart</span>#', $sheet) && ! str_contains($sheet, 'aria-checked="true"') && str_contains($sheet, '&quot;chosen&quot;:{}') && str_contains($sheet, '>Choose a size to move it to your cart.</p>') && str_contains($sheet, 'data-variable="1"'), "{$lang} WISH-04 the options sheet opened by Move to cart says Move to cart, off until a size is chosen");
                 $elsewhere = ProductCard::block($sized->get_id());
-                $check(str_contains($elsewhere, '<span class="mizzey-card-picker__label">Add to cart</span>') && str_contains($elsewhere, 'aria-checked="true"') && ! str_contains($elsewhere, 'mizzey-wishlist__choose'), "{$lang} fix 8 the same sheet elsewhere keeps its first choice and Add to cart");
+                $check(str_contains($elsewhere, '<span class="mizzey-card-picker__label">Add to cart</span>') && str_contains($elsewhere, 'aria-checked="true"') && ! str_contains($elsewhere, 'mizzey-wishlist__choose'), "{$lang} WISH-04 the same sheet elsewhere keeps its first choice and Add to cart");
             }
 
             // The storefront address: a signed-in customer is sent to the account's list, a guest keeps it.
@@ -335,7 +335,7 @@ run(
             $check(302 === $sent['code'] && $place === $sent['location'], "{$lang} FR-014 {$store} sends a signed-in customer to the account's Wishlist with a 302 ({$sent['code']} {$sent['location']})");
             $kept = t156_get($store, 0, $guestList);
             $check(200 === $kept['code'] && str_contains($kept['body'], esc_html($products['guest']->get_name())) && ! str_contains($kept['body'], esc_html($products['owner']->get_name())), "{$lang} FR-014 a guest keeps the storefront page and their own temporary list ({$kept['code']})");
-            $check(str_contains($kept['body'], 'mizzey-wishlist__guest') && str_contains($kept['body'], 'ar' === $lang ? 'تُحفظ مفضلتك لهذه الزيارة فقط.' : 'Your wishlist is kept for this visit only.'), "{$lang} fix 8 a guest's list says it is kept for this visit only, with Sign in and Create an account");
+            $check(str_contains($kept['body'], 'mizzey-wishlist__guest') && str_contains($kept['body'], 'ar' === $lang ? 'تُحفظ مفضلتك لهذه الزيارة فقط.' : 'Your wishlist is kept for this visit only.'), "{$lang} WISH-04 a guest's list says it is kept for this visit only, with Sign in and Create an account");
             // Signed out, the account's pages show the drawn sign-in card (sy-sign-in-required); its Sign in carries the
             // page to return to. For the Wishlist that is the Wishlist's address for whoever is signed out (the
             // storefront page), which sends the customer, once signed in, on to the account's list (checked above).

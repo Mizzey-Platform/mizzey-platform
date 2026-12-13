@@ -807,16 +807,18 @@
 	}
 }
 
-/* 1440 and up (owner's comments, 13 Dec 2026): the panel keeps its own height and stays under the header while the form
-   column scrolls; sticking is not a motion, so reduced motion needs nothing more. */
+/* 1440 and up (the C1-Sign-In board): the panel keeps its own height and stays one gap under the whole header
+   while the form column scrolls. account.js measures the header into --mizzey-auth-header and adds is-sticky only
+   when the window holds the whole panel; otherwise the panel scrolls with the page. Sticking is not a motion, so
+   reduced motion needs nothing more. */
 @media (min-width: 1440px) {
-	.mizzey-auth {
-		align-items: start;
+	.mizzey-auth > .mizzey-auth__aside {
+		align-self: start;
 	}
 
-	.mizzey-auth > .mizzey-auth__aside {
+	.mizzey-auth.is-sticky > .mizzey-auth__aside {
 		position: sticky;
-		inset-block-start: calc(var(--mizzey-control-header-desktop) + var(--mizzey-space-5));
+		inset-block-start: calc(var(--mizzey-auth-header, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
 	}
 }
 

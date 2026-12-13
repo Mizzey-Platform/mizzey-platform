@@ -68,7 +68,7 @@
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-mark .mizzey-zz { inline-size: var(--mizzey-control-offer-media-phone); block-size: var(--mizzey-control-offer-media-phone); }
 
 .mizzey-hub__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mizzey-space-4); }
-/* The note to add a name or phone: the width of the hub's column, its action at weight 500 (account fixes 6). */
+/* The note to add a name or phone: the width of the hub's column, its action at weight 500 (specs/069, the C1-Account board). */
 .mizzey-hub__note-card .mizzey-notice { max-inline-size: none; }
 .mizzey-hub__note-card .mizzey-notice__action { font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-hub__tile {

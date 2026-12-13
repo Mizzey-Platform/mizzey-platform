@@ -122,7 +122,7 @@ function profile_notice(\WP_User $customer): string
     $name = '' === trim((string) $customer->first_name);
     $phone = '' === trim((string) get_user_meta($customer->ID, 'billing_phone', true));
     if (! $name && ! $phone) { return ''; }
-    // One sentence and its action (account fixes 6, 13 December 2026); the link opens Profile with the cursor in the
+    // One sentence and its action (specs/069, the C1-Account board); the link opens Profile with the cursor in the
     // missing field (the phone first, account.js reads the part after '#').
     $text = $name && $phone ? __('Add your name and phone number, so we can greet you and you can sign in with your phone.', 'mizzey-site')
         : ($name ? __('Add your name, so we can greet you.', 'mizzey-site') : __('Add your phone number, so you can sign in with it.', 'mizzey-site'));
@@ -228,7 +228,7 @@ function thumbnail(\WC_Product|false $product): string
 function empty_orders(): string
 {
     return element('section', ['class' => implode(' ', ['mizzey-hub__tile', 'mizzey-hub__empty']), 'aria-labelledby' => 'mizzey-first-order'],
-        // The drawn picture (design/working-briefs/2026-12-07-images, b), at the drawn height and twice it; decorative.
+        // The drawn picture (the C1-Account board's first-order picture), at the drawn height and twice it; decorative.
         sprintf('<img class="mizzey-hub__empty-art" src="%1$s" srcset="%1$s 400w, %2$s 800w" sizes="(min-width: 1024px) 320px, 100vw" alt="" width="400" height="200" loading="lazy" decoding="async">',
             esc_url(get_theme_file_uri('assets/images/first-order-400.webp')), esc_url(get_theme_file_uri('assets/images/first-order-800.webp')))
         . element('div', ['class' => 'mizzey-hub__empty-text'], element('h2', ['id' => 'mizzey-first-order'], esc_html__('Your first order will show here', 'mizzey-site'))

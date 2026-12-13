@@ -18,7 +18,8 @@ defined('ABSPATH') || exit;
  * - `GET  mizzey/v1/wishlist`                    the saved items
  * - `POST mizzey/v1/wishlist/items`              `{ "id": n }` saves a product or variation
  * - `DELETE mizzey/v1/wishlist/items/{id}`       removes one
- * - `POST mizzey/v1/wishlist/items/{id}/cart`    moves one to the cart, or says why it stays (409)
+ * - `POST mizzey/v1/wishlist/items/{id}/cart`    moves one to the cart, or says why it stays (409); a product with
+ *                                                options names its `variation` (and the open `attributes`)
  * - `POST mizzey/v1/wishlist/from-cart`          `{ "key": "..." }` moves a cart line to the wishlist (CART-04)
  * - `GET  mizzey/v1/recently-viewed`             recently viewed products
  * - `POST mizzey/v1/recently-viewed`             `{ "id": n }` records a guest's view, sent by the product page (RecentlyViewed)
@@ -40,7 +41,10 @@ final class WishlistRoutes
         register_rest_route(self::NS, '/wishlist', ['methods' => 'GET', 'callback' => [self::class, 'list'], 'permission_callback' => '__return_true']);
         register_rest_route(self::NS, '/wishlist/items', ['methods' => 'POST', 'callback' => [self::class, 'add'], 'permission_callback' => '__return_true', 'args' => $id]);
         register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)', ['methods' => 'DELETE', 'callback' => [self::class, 'remove'], 'permission_callback' => '__return_true', 'args' => $id]);
-        register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)/cart', ['methods' => 'POST', 'callback' => [self::class, 'move'], 'permission_callback' => '__return_true', 'args' => $id]);
+        register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)/cart', ['methods' => 'POST', 'callback' => [self::class, 'move'], 'permission_callback' => '__return_true', 'args' => $id + [
+            'variation'  => ['type' => 'integer', 'minimum' => 1],
+            'attributes' => ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'maxLength' => 200], 'maxProperties' => 20],
+        ]]);
         register_rest_route(self::NS, '/wishlist/from-cart', ['methods' => 'POST', 'callback' => [self::class, 'fromCart'], 'permission_callback' => [self::class, 'fromVisitorsPage'], 'args' => ['key' => ['type' => 'string', 'required' => true, 'pattern' => '^[a-f0-9]{32}$']]]);
         register_rest_route(self::NS, '/recently-viewed', ['methods' => 'GET', 'callback' => [self::class, 'recent'], 'permission_callback' => '__return_true']);
     }
@@ -68,7 +72,7 @@ final class WishlistRoutes
 
     public static function move(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
-        $moved = Wishlist::moveToCart((int) $request['id']);
+        $moved = Wishlist::moveToCart((int) $request['id'], (int) ($request['variation'] ?? 0), (array) ($request['attributes'] ?? []));
 
         return $moved === true ? new \WP_REST_Response(['items' => self::items(Wishlist::ids())], 200) : $moved;
     }

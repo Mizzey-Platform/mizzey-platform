@@ -105,7 +105,7 @@
 	}
 }
 
-/* The Wishlist (C1-Wishlist; the account fixes, fix 8): the banner with the title and the count, the cards two to a row
+/* The Wishlist (specs/015-wishlist, the C1-Wishlist board): the banner with the title and the count, the cards two to a row
    on a phone and four from 1024, each with Move to cart at its foot, the guest's card, the empty card and the pages. */
 .mizzey-wishlist {
 	display: flex;

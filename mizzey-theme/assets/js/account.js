@@ -965,7 +965,13 @@ const savedMoment = ( form, changed ) => {
 	} );
 	const notice = form.querySelector( '[data-mizzey-profile-success]' );
 	if ( notice ) {
-		notice.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: 300, delay: SAVED_WORDS_BACK, fill: 'backwards', easing: 'ease-out' } );
+		const tokens = getComputedStyle( document.documentElement );
+		notice.animate( [ { opacity: 0 }, { opacity: 1 } ], {
+			duration: parseFloat( tokens.getPropertyValue( '--mizzey-motion-duration-account-card' ) ) || 0,
+			delay: SAVED_WORDS_BACK,
+			fill: 'backwards',
+			easing: tokens.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out',
+		} );
 	}
 	const button = form.querySelector( 'button[type="submit"]' );
 	if ( ! button ) {
@@ -1016,10 +1022,42 @@ const profile = ( form ) => inPlace( form, {
 } );
 const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink, profile };
 
+// The sign-in panel at 1440 (the C1-Sign-In board) sticks one gap under the whole header, which is measured here
+// because the header's height changes with its rows; it sticks only while the window holds the whole panel.
+const stick = ( main ) => {
+	const aside = main.querySelector( ':scope > .mizzey-auth__aside' );
+	if ( ! aside || main.dataset.mizzeyStick ) {
+		return;
+	}
+	main.dataset.mizzeyStick = '1';
+	const header = document.querySelector( '.wp-block-template-part:has(> .mizzey-header)' );
+	const fit = () => {
+		if ( ! main.isConnected ) {
+			window.removeEventListener( 'resize', fit );
+			watch?.disconnect();
+			return;
+		}
+		const top = header ? Math.round( header.getBoundingClientRect().height ) : 0;
+		const gap = parseFloat( getComputedStyle( main ).getPropertyValue( '--mizzey-space-5' ) ) || 24;
+		if ( header ) {
+			main.style.setProperty( '--mizzey-auth-header', top + 'px' );
+		}
+		main.classList.toggle( 'is-sticky', window.innerHeight >= top + gap + aside.offsetHeight + gap );
+	};
+	const watch = window.ResizeObserver ? new ResizeObserver( fit ) : null;
+	watch?.observe( aside );
+	if ( header ) {
+		watch?.observe( header );
+	}
+	window.addEventListener( 'resize', fit );
+	fit();
+};
+
 // Sets up every part found in the part of the page given.
 const enhance = ( scope ) => {
 	heading( scope );
 	const find = ( selector ) => [ ...( scope.matches( selector ) ? [ scope ] : [] ), ...scope.querySelectorAll( selector ) ];
+	find( '.mizzey-auth' ).forEach( stick );
 	find( '[data-mizzey-auth]' ).forEach( card );
 	find( '[data-mizzey-code]' ).forEach( step );
 	find( '[data-mizzey-confirmed]' ).forEach( fly );
@@ -1038,9 +1076,14 @@ const enhance = ( scope ) => {
 enhance( document.body );
 
 // A link to one Profile field (the Overview's note: "#billing_phone") puts the cursor in it once the page opens
-// (account fixes 6). Only a field of the profile form, and never over a field the server marked.
+// (specs/069, the C1-Account board). Only a field of the profile form, and never over a field the server marked.
 const linkedField = () => {
-	const id = decodeURIComponent( window.location.hash.slice( 1 ) );
+	let id = '';
+	try {
+		id = decodeURIComponent( window.location.hash.slice( 1 ) );
+	} catch ( e ) {
+		return; // A malformed address ("#%"): no field to open.
+	}
 	const form = document.querySelector( 'form[data-mizzey-auth-form="profile"]' );
 	const field = id && form ? form.querySelector( 'input#' + CSS.escape( id ) ) : null;
 	if ( field && ! form.querySelector( '[aria-invalid="true"], [data-mizzey-focus]' ) ) {

@@ -686,6 +686,71 @@
 					"slug": "type-checkout-choice",
 					"name": "Checkout Choice",
 					"size": "var(--mizzey-type-checkout-choice-font-size)"
+				},
+				{
+					"slug": "type-wishlist-dialog-title",
+					"name": "Wishlist Dialog Title",
+					"size": "var(--mizzey-type-wishlist-dialog-title-font-size)"
+				},
+				{
+					"slug": "type-wishlist-hint",
+					"name": "Wishlist Hint",
+					"size": "var(--mizzey-type-wishlist-hint-font-size)"
+				},
+				{
+					"slug": "type-wishlist-error",
+					"name": "Wishlist Error",
+					"size": "var(--mizzey-type-wishlist-error-font-size)"
+				},
+				{
+					"slug": "type-wishlist-price",
+					"name": "Wishlist Price",
+					"size": "var(--mizzey-type-wishlist-price-font-size)"
+				},
+				{
+					"slug": "type-wishlist-price-phone",
+					"name": "Wishlist Price Phone",
+					"size": "var(--mizzey-type-wishlist-price-phone-font-size)"
+				},
+				{
+					"slug": "type-wishlist-name",
+					"name": "Wishlist Name",
+					"size": "var(--mizzey-type-wishlist-name-font-size)"
+				},
+				{
+					"slug": "type-wishlist-name-phone",
+					"name": "Wishlist Name Phone",
+					"size": "var(--mizzey-type-wishlist-name-phone-font-size)"
+				},
+				{
+					"slug": "type-wishlist-move",
+					"name": "Wishlist Move",
+					"size": "var(--mizzey-type-wishlist-move-font-size)"
+				},
+				{
+					"slug": "type-wishlist-move-phone",
+					"name": "Wishlist Move Phone",
+					"size": "var(--mizzey-type-wishlist-move-phone-font-size)"
+				},
+				{
+					"slug": "type-wishlist-lead",
+					"name": "Wishlist Lead",
+					"size": "var(--mizzey-type-wishlist-lead-font-size)"
+				},
+				{
+					"slug": "type-wishlist-lead-phone",
+					"name": "Wishlist Lead Phone",
+					"size": "var(--mizzey-type-wishlist-lead-phone-font-size)"
+				},
+				{
+					"slug": "type-wishlist-title-phone",
+					"name": "Wishlist Title Phone",
+					"size": "var(--mizzey-type-wishlist-title-phone-font-size)"
+				},
+				{
+					"slug": "type-wishlist-empty-text",
+					"name": "Wishlist Empty Text",
+					"size": "var(--mizzey-type-wishlist-empty-text-font-size)"
 				}
 			]
 		},

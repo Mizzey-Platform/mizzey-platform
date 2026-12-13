@@ -148,7 +148,7 @@ function assets(): void
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets', 25);
 
-// The browser tab names the page as its heading does (account fixes 4): "Profile and password", never WooCommerce's
+// The browser tab names the page as its heading does (specs/069): "Profile and password", never WooCommerce's
 // "Account details". The endpoint is read by its key, as the heading reads it: is_wc_endpoint_url() compares the
 // language's slug, so the Arabic page reached by the English slug (/ar/my-account/edit-account/) would miss it.
 add_filter('document_title_parts', static function (array $parts): array {

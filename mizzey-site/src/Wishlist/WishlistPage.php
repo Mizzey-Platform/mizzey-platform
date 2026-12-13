@@ -13,12 +13,15 @@ use MizzeySite\Storefront\ProductCard;
 defined('ABSPATH') || exit;
 
 /**
- * The visitor's saved products on the Wishlist page (WISH-01, WISH-03), built to C1-Wishlist: the store's own product
- * cards, most recently saved first, in the request's language, 24 to a page, each with Move to cart (answered in place
- * by the theme's wishlist-page.js through POST mizzey/v1/wishlist/items/{id}/cart, limited by CartLimits). Inside My
- * Account a banner holds the title and the count; a guest's storefront page says the list is kept for this visit.
+ * The visitor's saved products on the Wishlist page, built to the C1-Wishlist board: the store's own product cards,
+ * most recently saved first, in the request's language, 24 to a page, each with Move to cart (WISH-04, answered in
+ * place by the theme's wishlist-page.js through POST mizzey/v1/wishlist/items/{id}/cart, limited by CartLimits; a card
+ * with options moves the variation chosen in its sheet in the same one request). The card's heart removes it, with
+ * Undo. Inside My Account a banner holds the title and the count; a guest's storefront page says the list is kept for
+ * this visit.
  *
- * Register ids: WISH-01, WISH-03. See specs/015 and specs/066, "Pages of text"; the account fixes, fix 8.
+ * Register ids: WISH-01 (the heart removes), WISH-03 (the guest card), WISH-04 (Move to cart). See specs/015-wishlist
+ * and the C1-Wishlist board.
  */
 final class WishlistPage
 {
@@ -48,26 +51,26 @@ final class WishlistPage
         if (! headers_sent()) {
             nocache_headers(); // One visitor's list: never on a stored page.
         }
-        $products = [];
+        // Only the cards that render are counted and paged: a product the store hides (hidden, or out of stock where
+        // the store hides those) has no card, so it is not in the count either.
+        $items = [];
         foreach (Wishlist::ids() as $id) {
             $product = Wishlist::shown($id);
-            if ($product !== null) {
-                $products[] = $product;
+            $item    = $product !== null ? self::item($product) : '';
+            if ($item !== '') {
+                $items[] = $item;
             }
         }
         // Inside My Account the banner holds the page's title (C1-Wishlist); the storefront page has its own title.
         $account = function_exists('is_account_page') && is_account_page();
-        $total   = count($products);
+        $total   = count($items);
         if ($total === 0) {
             return self::emptyCard($account);
         }
         $pages = (int) ceil($total / self::PER_PAGE);
-        $page  = max(1, min($pages, self::page($account)));
+        $page  = self::clamp(self::page($account), $pages);
         $from  = ($page - 1) * self::PER_PAGE;
-        $cards = '';
-        foreach (array_slice($products, $from, self::PER_PAGE) as $product) {
-            $cards .= self::item($product);
-        }
+        $cards = implode('', array_slice($items, $from, self::PER_PAGE));
         $counts = [];
         for ($n = 0; $n <= $total; $n++) {
             /* translators: %d: number of saved wishlist products. */
@@ -80,10 +83,10 @@ final class WishlistPage
             . '<span class="mizzey-wishlist__moved-title">' . esc_html__('Moved to your cart', 'mizzey-site') . '</span>'
             . '<span class="mizzey-wishlist__moved-name"></span>'
             . sprintf('<a class="mizzey-wishlist__moved-link" href="%s">%s</a>', esc_url((string) wc_get_cart_url()), esc_html__('View cart', 'mizzey-site'))
-            . '</div></template>';
+            . '</div></template>' . self::removedToast();
 
         return sprintf(
-            '<div class="mizzey-wishlist alignwide" data-mizzey-wishlist="%s" data-nonce="%s" data-counts="%s" data-failed="%s">%s<ul class="mizzey-wishlist__list" role="list">%s</ul>%s%s</div>',
+            '<div class="mizzey-wishlist alignwide" data-mizzey-wishlist="%s" data-nonce="%s" data-counts="%s" data-failed="%s">%s<ul class="mizzey-wishlist__list" role="list">%s</ul>%s%s%s</div>',
             esc_url(rest_url('mizzey/v1/wishlist/items')),
             esc_attr(wp_create_nonce('wp_rest')),
             esc_attr((string) wp_json_encode($counts)),
@@ -91,12 +94,39 @@ final class WishlistPage
             $head,
             $cards,
             $foot,
-            $moved
+            $moved,
+            // Printed for the script: the empty card shown in place once the last card has gone.
+            '<template data-mizzey-wishlist-empty>' . self::emptyCard($account) . '</template>'
         );
     }
 
+    /** The page shown: the one asked for, kept between the first and the last (a page past the end shows the last). */
+    public static function clamp(int $asked, int $pages): int
+    {
+        return max(1, min(max(1, $pages), $asked));
+    }
+
+    /**
+     * The notice after the heart removes a card (C1-Wishlist, 4.9): "Removed from your wishlist" with Undo for 5 s, in
+     * the card toasts' region (the product card prints it on every page with cards).
+     */
+    private static function removedToast(): string
+    {
+        if (! function_exists('MizzeySite\\Theme\\Components\\notice')) {
+            return '';
+        }
+        $notice = \MizzeySite\Theme\Components\notice([
+            'type'   => 'info',
+            'text'   => __('Removed from your wishlist', 'mizzey-site'),
+            'action' => ['label' => __('Undo', 'mizzey-site'), 'url' => '#undo'],
+            'life'   => true,
+        ]);
+
+        return '<template id="mizzey-card-toast-removed">' . (string) preg_replace('/\sdata-wp-interactive="[^"]*"/', '', $notice, 1) . '</template>';
+    }
+
     /** The page asked for: the account endpoint's value (/wishlist/2/), or the storefront page's ?list-page=2. */
-    private static function page(bool $account): int
+    public static function page(bool $account): int
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a page number to read, nothing changed.
         return $account ? absint(get_query_var('wishlist')) : absint(wp_unslash($_GET['list-page'] ?? 1));
@@ -163,7 +193,7 @@ final class WishlistPage
         $html = (string) preg_replace('#(<span class="mizzey-card-picker__chosen"[^>]*>)[^<]*(</span>)#', '$1$2', $html);
         $html = (string) preg_replace('#(<span class="mizzey-card-picker__label">)[^<]*(</span>)#', '${1}' . esc_html__('Move to cart', 'mizzey-site') . '$2', $html, 1);
         /* translators: %s: the name of a product option in lower case, for example "size". */
-        $choose = __('Choose a %s to move it to your cart.', 'mizzey-site');
+        $choose = __('Choose the %s to move it to your cart.', 'mizzey-site');
         $hint   = sprintf(
             '<p class="mizzey-wishlist__choose" data-choose="%s">%s</p>',
             esc_attr($choose),
@@ -231,7 +261,7 @@ final class WishlistPage
         return sprintf(
             '<div class="mizzey-wishlist__pages"><p class="mizzey-wishlist__showing">%s</p>%s</div>',
             /* translators: 1: the first item shown, 2: the last item shown, 3: the number of saved items. */
-            esc_html(sprintf(__('Showing %1$s-%2$s of %3$s saved items', 'mizzey-site'), number_format_i18n($from + 1), number_format_i18n(min($total, $from + self::PER_PAGE)), number_format_i18n($total))),
+            esc_html(sprintf(_n('Showing %1$s-%2$s of %3$s saved item', 'Showing %1$s-%2$s of %3$s saved items', $total, 'mizzey-site'), number_format_i18n($from + 1), number_format_i18n(min($total, $from + self::PER_PAGE)), number_format_i18n($total))),
             $numbers
         );
     }

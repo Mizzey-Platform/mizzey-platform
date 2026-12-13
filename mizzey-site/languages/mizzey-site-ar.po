@@ -278,21 +278,21 @@ msgstr "تسجيل الدخول"
 
 #: mizzey-site/src/Wishlist/Wishlist.php
 msgid "This item is not in your wishlist."
-msgstr "هذا المنتج غير موجود في قائمة أمنياتك."
+msgstr "هذا المنتج غير موجود في المفضلة."
 
 #: mizzey-site/src/Wishlist/Wishlist.php
 msgid "This item is out of stock, so it stays in your wishlist."
-msgstr "هذا المنتج غير متوفر حاليًا، لذلك يبقى في قائمة أمنياتك."
+msgstr "هذا المنتج غير متوفر حاليًا، لذلك يبقى في المفضلة."
 
 #: mizzey-site/src/Wishlist/Wishlist.php
 msgid "This item could not be added to your cart, so it stays in your wishlist."
-msgstr "تعذّرت إضافة هذا المنتج إلى سلتك، لذلك يبقى في قائمة أمنياتك."
+msgstr "تعذّرت إضافة هذا المنتج إلى سلتك، لذلك يبقى في المفضلة."
 
 #. translators: %s: the cart's reason for refusing the item.
 #: mizzey-site/src/Wishlist/Wishlist.php
 #, php-format
 msgid "%s It stays in your wishlist."
-msgstr "%s يبقى المنتج في قائمة أمنياتك."
+msgstr "%s يبقى المنتج في المفضلة."
 
 #: mizzey-site/src/Wishlist/WishlistRoutes.php
 msgid "This product could not be found."
@@ -6827,7 +6827,7 @@ msgstr "تعذّر نقله. حاول مرة أخرى."
 #. translators: %s: the name of a product option in lower case, for example "size".
 #: mizzey-site/src/Wishlist/WishlistPage.php
 #, php-format
-msgid "Choose a %s to move it to your cart."
+msgid "Choose the %s to move it to your cart."
 msgstr "اختر %s لنقله إلى السلة."
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
@@ -6844,8 +6844,14 @@ msgstr "احفظ أي منتج بالضغط على القلب في بطاقته 
 
 #. translators: 1: the first item shown, 2: the last item shown, 3: the number of saved items.
 #: mizzey-site/src/Wishlist/WishlistPage.php
-msgid "Showing %1$s-%2$s of %3$s saved items"
-msgstr "عرض %1$s-%2$s من %3$s منتجًا محفوظًا"
+msgid "Showing %1$s-%2$s of %3$s saved item"
+msgid_plural "Showing %1$s-%2$s of %3$s saved items"
+msgstr[0] "عرض %1$s-%2$s من %3$s منتجات محفوظة"
+msgstr[1] "عرض %1$s-%2$s من %3$s منتج محفوظ"
+msgstr[2] "عرض %1$s-%2$s من %3$s منتجين محفوظين"
+msgstr[3] "عرض %1$s-%2$s من %3$s منتجات محفوظة"
+msgstr[4] "عرض %1$s-%2$s من %3$s منتجًا محفوظًا"
+msgstr[5] "عرض %1$s-%2$s من %3$s منتج محفوظ"
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Sign in or create an account to keep it. What you saved here moves into your account, without duplicates."
@@ -6857,7 +6863,7 @@ msgstr "أشياء تستحق العودة إليها. تبقى هنا إلى أ
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Your wishlist is empty"
-msgstr "مفضلتك فارغة"
+msgstr "قائمة المفضلة فارغة"
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Your wishlist is kept for this visit only."

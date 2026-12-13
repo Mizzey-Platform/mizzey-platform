@@ -6602,7 +6602,7 @@ msgstr ""
 #. translators: %s: the name of a product option in lower case, for example "size".
 #: mizzey-site/src/Wishlist/WishlistPage.php
 #, php-format
-msgid "Choose a %s to move it to your cart."
+msgid "Choose the %s to move it to your cart."
 msgstr ""
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
@@ -6619,8 +6619,10 @@ msgstr ""
 
 #. translators: 1: the first item shown, 2: the last item shown, 3: the number of saved items.
 #: mizzey-site/src/Wishlist/WishlistPage.php
-msgid "Showing %1$s-%2$s of %3$s saved items"
-msgstr ""
+msgid "Showing %1$s-%2$s of %3$s saved item"
+msgid_plural "Showing %1$s-%2$s of %3$s saved items"
+msgstr[0] ""
+msgstr[1] ""
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Sign in or create an account to keep it. What you saved here moves into your account, without duplicates."

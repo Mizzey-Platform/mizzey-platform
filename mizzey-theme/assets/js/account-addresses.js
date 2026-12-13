@@ -115,7 +115,7 @@
         const time = (step) => parseFloat(tokens.getPropertyValue(`--mizzey-motion-duration-${step}`));
         const easing = tokens.getPropertyValue('--mizzey-motion-easing-out').trim();
         const gap = time(7);
-        const drop = time(7);
+        const drop = time('account-drop');
         card.style.animation = 'none';
         card.animate([
             { blockSize: '0px', overflow: 'hidden', opacity: 0 },
@@ -126,10 +126,10 @@
             { opacity: 1, transform: 'none' }
         ], { duration: drop, delay: gap, easing, fill: 'backwards' });
         root.querySelector('.mizzey-addresses__notice')?.animate([{ opacity: 0 }, { opacity: 1 }],
-            { duration: time(6), delay: gap + drop, easing, fill: 'backwards' });
+            { duration: time('account-card'), delay: gap + drop, easing, fill: 'backwards' });
         const tick = card.querySelector('.mizzey-addresses__saved');
         tick?.animate([{ opacity: 1 }, { opacity: 0 }],
-            { duration: time(7), delay: gap + drop + time(6) + SAVED_TICK_HOLD, easing, fill: 'forwards' })
+            { duration: time(7), delay: gap + drop + time('account-card') + SAVED_TICK_HOLD, easing, fill: 'forwards' })
             .finished.then(() => { tick.hidden = true; }, () => {});
     };
     const show = (next, title) => {

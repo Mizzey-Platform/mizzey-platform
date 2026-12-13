@@ -140,15 +140,27 @@ final class Wishlist
 
     /**
      * Moves a saved item into the cart in one action (WISH-04): added, then taken off the wishlist. An item the stock
-     * source says is sold out, or one the cart refuses, stays saved and the reason is given.
+     * source says is sold out, or one the cart refuses, stays saved and the reason is given. A saved product with options
+     * moves as the variation chosen for it in the Wishlist's options sheet (`$variationId`, one of its own variations;
+     * `$chosen` names an option the variation leaves open), in the same one request.
+     *
+     * @param array<string,string> $chosen
      */
-    public static function moveToCart(int $productId): true|\WP_Error
+    public static function moveToCart(int $productId, int $variationId = 0, array $chosen = []): true|\WP_Error
     {
         $canonical = CanonicalProduct::of($productId);
         if ($canonical === null || ! in_array($canonical->get_id(), self::stored(get_current_user_id()), true)) {
             return new \WP_Error('mizzey_wishlist_not_saved', __('This item is not in your wishlist.', 'mizzey-site'), ['status' => 404]);
         }
         $shown = self::shown($canonical->get_id()) ?? $canonical;
+        if ($variationId > 0) {
+            $picked = wc_get_product($variationId);
+            $parent = $picked instanceof \WC_Product_Variation ? CanonicalProduct::of($picked->get_parent_id()) : null;
+            if ($parent === null || $parent->get_id() !== $canonical->get_id() || ! self::viewable($picked)) {
+                return new \WP_Error('mizzey_wishlist_bad_option', __('This item could not be added to your cart, so it stays in your wishlist.', 'mizzey-site'), ['status' => 409]);
+            }
+            $shown = $picked;
+        }
         // The stock source is the authority (D-19); WooCommerce's own field only when the source does not answer, as the
         // cart's check then fails closed at checkout (CartStock).
         $answer = StockGateway::make()->level($shown->get_id());
@@ -167,6 +179,13 @@ final class Wishlist
         foreach (self::choices(get_current_user_id())[$canonical->get_id()] ?? [] as $key => $value) {
             if (isset($options[$key]) && '' === $options[$key]) {
                 $options[$key] = self::option((string) $key, $value, $parent);
+            }
+        }
+        // An option the chosen variation leaves open ("Any"), as the sheet chose it.
+        foreach ($chosen as $key => $value) {
+            $key = 'attribute_' . sanitize_title((string) preg_replace('/^attribute_/', '', (string) $key));
+            if (isset($options[$key]) && '' === $options[$key] && is_scalar($value)) {
+                $options[$key] = wc_clean((string) $value);
             }
         }
         $key = WC()->cart->add_to_cart($parent, 1, $variation, $options);

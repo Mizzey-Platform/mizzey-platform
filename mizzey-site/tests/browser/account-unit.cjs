@@ -38,7 +38,7 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 		}
 	};
 	try {
-		await check( 'fix 1: the profile form is sent to its own address, never to the hidden "action" field', async () => {
+		await check( 'profile: the profile form is sent to its own address, never to the hidden "action" field', async () => {
 			const page = await browser.newPage();
 			const posts = [];
 			await page.route( ORIGIN + '/**', ( route ) => {
@@ -59,7 +59,7 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			assert.deepEqual( posts, [ ORIGIN + '/my-account/edit-account/' ] );
 			await page.close();
 		} );
-		await check( 'fix 6: the Overview note\'s link opens Profile with the cursor in the phone field', async () => {
+		await check( 'Overview note: the Overview note\'s link opens Profile with the cursor in the phone field', async () => {
 			const page = await browser.newPage();
 			const form = PROFILE.replace( '<input id="account_display_name"', '<input id="billing_phone" name="billing_phone" type="tel"><input id="account_display_name"' );
 			await page.route( ORIGIN + '/**', ( route ) => new URL( route.request().url() ).pathname === '/account.js'
@@ -73,15 +73,19 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			assert.equal( await page.evaluate( () => document.activeElement.tagName ), 'BODY' );
 			await page.close();
 		} );
-		await check( 'fix 11: at 1440 the sign-in panel keeps its own height and sticks while the form scrolls', async () => {
+		await check( 'C1-Sign-In: at 1440 the sign-in panel keeps its own height and sticks one gap under the whole header, only when the window holds it', async () => {
 			const css = [ 'tokens.css', 'account.css' ].map( ( name ) => fs.readFileSync( path.join( THEME, 'assets', 'css', name ), 'utf8' ) ).join( '\n' );
 			const html = `<!doctype html><html lang="en"><head><style>${ css }</style></head><body style="margin:0">
-<main class="mizzey-auth"><aside class="mizzey-auth__aside"><p class="mizzey-auth__aside-title">Welcome</p></aside>
-<div class="mizzey-auth__card" style="block-size:2400px">form</div></main></body></html>`;
-			const measure = async ( width ) => {
-				const page = await browser.newPage( { viewport: { width, height: 900 } } );
-				await page.route( ORIGIN + '/**', ( route ) => route.fulfill( { status: 200, contentType: 'text/html', body: html } ) );
+<header class="wp-block-template-part" style="position:sticky;top:0;block-size:128px;background:#fff;z-index:2"><div class="mizzey-header">header</div></header>
+<main class="mizzey-auth"><aside class="mizzey-auth__aside" style="block-size:560px"><p class="mizzey-auth__aside-title">Welcome</p></aside>
+<div class="mizzey-auth__card" style="block-size:2400px">form</div></main><script type="module" src="${ ORIGIN }/account.js"></script></body></html>`;
+			const measure = async ( width, height ) => {
+				const page = await browser.newPage( { viewport: { width, height } } );
+				await page.route( ORIGIN + '/**', ( route ) => new URL( route.request().url() ).pathname === '/account.js'
+					? route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } )
+					: route.fulfill( { status: 200, contentType: 'text/html', body: html } ) );
 				await page.goto( ORIGIN + '/my-account/' );
+				await page.waitForFunction( () => document.querySelector( '.mizzey-auth' ).dataset.mizzeyStick === '1' );
 				const box = () => page.evaluate( () => {
 					const aside = document.querySelector( '.mizzey-auth__aside' ).getBoundingClientRect();
 					return { top: Math.round( aside.top ), height: Math.round( aside.height ), card: Math.round( document.querySelector( '.mizzey-auth__card' ).getBoundingClientRect().height ) };
@@ -92,11 +96,13 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 				await page.close();
 				return { before, after };
 			};
-			const wide = await measure( 1440 );
-			assert.ok( wide.before.height < wide.before.card / 2, 'the panel is not stretched to the form: ' + JSON.stringify( wide ) );
+			const wide = await measure( 1440, 900 );
+			assert.ok( wide.before.card > 2000 && wide.before.height < 800, 'the panel is not stretched to the form, nor the form to the panel: ' + JSON.stringify( wide ) );
 			assert.equal( wide.after.height, wide.before.height );
-			assert.equal( wide.after.top, 72 + 24, 'stuck under the header (72) and one gap (24)' );
-			const phone = await measure( 390 );
+			assert.equal( wide.after.top, 128 + 24, 'stuck under the measured header (128) and one gap (24)' );
+			const short = await measure( 1440, 700 );
+			assert.ok( short.after.top < 0, 'a window shorter than header, gap, panel and gap lets the panel scroll: ' + JSON.stringify( short ) );
+			const phone = await measure( 390, 900 );
 			assert.ok( phone.after.top < 0, 'the phone panel scrolls away as before' );
 		} );
 		// Motion 4.6: the profile is saved; the answer's form carries the success notice.
@@ -131,13 +137,13 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			await page.close();
 			return { during, after };
 		};
-		await check( 'fix 10, motion 4.6: the button turns to a tick and back, only the changed field glows', async () => {
+		await check( 'motion 4.6: the button turns to a tick and back, only the changed field glows', async () => {
 			const { during, after } = await saved( false )();
 			assert.deepEqual( during, { tick: true, first: true, email: false } );
 			// The ring ends with its own animation (account-profile.css, not loaded here); the words are back.
 			assert.equal( after.tick, false );
 		} );
-		await check( 'fix 10, motion 4.6 reduced: simply the final state, the notice and no ring', async () => {
+		await check( 'motion 4.6 reduced: simply the final state, the notice and no ring', async () => {
 			const { during } = await saved( true )();
 			assert.deepEqual( during, { tick: false, first: false, email: false } );
 		} );
@@ -171,22 +177,25 @@ ${ shell( `<form class="mizzey-addresses__form" data-address-form action="${ ORI
 				const card = document.querySelector( '[data-address-saved]' );
 				const notice = document.querySelector( '.mizzey-addresses__notice' );
 				return {
-					card: card.getAnimations().map( ( a ) => a.effect.getTiming().delay ),
-					notice: notice.getAnimations().map( ( a ) => a.effect.getTiming().delay ),
+					card: card.getAnimations().map( ( a ) => [ a.effect.getTiming().delay, a.effect.getTiming().duration ] ),
+					notice: notice.getAnimations().map( ( a ) => [ a.effect.getTiming().delay, a.effect.getTiming().duration ] ),
 					tick: card.querySelector( '.mizzey-addresses__saved' ).getAnimations().map( ( a ) => a.effect.getTiming().delay ),
 				};
 			} );
 			await page.close();
 			return frames;
 		};
-		await check( 'fix 10, motion 4.5: the gap opens, the card drops in, the notice arrives, the tick fades 2 s later', async () => {
+		await check( 'motion 4.5: the gap opens, the card drops in, the notice arrives, the tick fades 2 s later', async () => {
 			const frames = await addressSaved( false );
-			// The board's clock after the fold (450 ms): gap 450, drop 450, notice at 900, the tick held 2 s after the notice.
-			assert.deepEqual( frames.card, [ 0, 450 ] );
-			assert.deepEqual( frames.notice, [ 900 ] );
-			assert.deepEqual( frames.tick, [ 900 + 320 + 2000 ] );
+			// The board's clock (C1-Motion-Moments 4.5) counts from the form's fold (0 to 450 ms): the gap opens to 900, the
+			// card drops in to 1,300 and the notice arrives to 1,600; the tick is held 2 s after the notice. Here the clock
+			// starts after the fold, so each mark is 450 earlier.
+			const ends = ( [ delay, duration ] ) => 450 + delay + duration;
+			assert.deepEqual( frames.card.map( ends ), [ 900, 1300 ] );
+			assert.deepEqual( frames.notice.map( ends ), [ 1600 ] );
+			assert.deepEqual( frames.tick, [ 1600 - 450 + 2000 ] );
 		} );
-		await check( 'fix 10, motion 4.5 reduced: simply the final state, the tick kept', async () => {
+		await check( 'motion 4.5 reduced: simply the final state, the tick kept', async () => {
 			const frames = await addressSaved( true );
 			assert.deepEqual( frames, { card: [], notice: [], tick: [] } );
 		} );
