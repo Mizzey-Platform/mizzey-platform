@@ -90,6 +90,10 @@ BUDGETS = {
     "text page": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 11, D-26's gift: what its window needs, fetched when it is wanted, in no page's load but open.js.
     "quick look": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},
+    # Spec 074 slice 1: the checkout's own files (its secure header and Address step), measured 13 December 2026 at
+    # 2.5 KB of styles and 3.0 KB of script (as shipped, without comments) plus the runtime, with a small margin.
+    # WooCommerce's checkout block is not counted.
+    "checkout page": {"styles": 3 * KB, "scripts": 21 * KB, "images": 0},
 }
 
 
@@ -202,7 +206,8 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     for template in (home, product, listing, terms, search):
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
-    return {"quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    checkout = {"styles": [THEME / "assets" / "css" / "checkout-page.css"], "scripts": [THEME / "assets" / "js" / "checkout-page.js"], "images": []}
+    return {"checkout page": checkout, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

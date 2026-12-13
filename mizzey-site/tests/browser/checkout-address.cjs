@@ -1,0 +1,224 @@
+/**
+ * Spec 074 slice 1, driven by t161: the Address step in a real browser. Chromium and WebKit with touch, 390 and 1440,
+ * English and Arabic. The step answers in place, the district search box works with the keyboard, the checkout block
+ * behind the step receives the address, Back returns to the step, an order is placed (once), and Sign in comes back
+ * to the checkout.
+ */
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const assert = require( 'node:assert/strict' );
+const { loadPlaywright } = require( './_theme-preview.cjs' );
+const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { pw, launch } = loadPlaywright();
+const cache = path.join( require( 'node:os' ).homedir(), 'AppData', 'Local', 'npm-cache', '_npx' );
+const axe = process.env.AXE_PATH || ( fs.existsSync( cache ) ? fs.readdirSync( cache ) : [] )
+	.map( ( dir ) => path.join( cache, dir, 'node_modules', 'axe-core', 'axe.min.js' ) ).find( ( file ) => fs.existsSync( file ) );
+
+async function seed( context, lang ) {
+	const read = await context.request.get( plan.rest );
+	const answer = await context.request.post( plan.rest + '/add-item', { headers: { Nonce: read.headers().nonce }, data: { id: plan[ lang ].product, quantity: 1 } } );
+	assert.ok( answer.ok(), 'Seed cart ' + answer.status() + ' ' + ( await answer.text() ).slice( 0, 160 ) );
+}
+
+async function open( browser, width ) {
+	const phone = width === 390;
+	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	return { context, page, phone };
+}
+
+async function consent( page, tap ) {
+	const decline = page.locator( '.mizzey-consent [data-mizzey-consent="denied"]' );
+	if ( await decline.isVisible() ) await tap( decline );
+}
+
+// What a touch leaves behind: no outline and no tap highlight on the focused control.
+async function noRing( page ) {
+	const left = await page.evaluate( () => {
+		const el = document.activeElement;
+		if ( ! el || el === document.body ) return null;
+		const css = getComputedStyle( el );
+		const tap = css.getPropertyValue( '-webkit-tap-highlight-color' );
+		return css.outlineStyle !== 'none' || ( tap && tap !== 'rgba(0, 0, 0, 0)' ) ? [ el.className, css.outlineStyle, tap ] : null;
+	} );
+	assert.equal( left, null, 'Touch left a ring ' + JSON.stringify( left ) );
+}
+
+async function exercise( browser, lang, width, place ) {
+	const { context, page, phone } = await open( browser, width );
+	const errors = [];
+	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+	const tap = ( locator ) => phone ? locator.tap() : locator.click();
+	let loads = 0;
+	try {
+		await seed( context, lang );
+		await page.goto( plan[ lang ].checkout );
+		await consent( page, tap );
+		page.on( 'request', ( request ) => { if ( request.isNavigationRequest() && request.frame() === page.mainFrame() ) loads++; } );
+		assert.equal( await page.locator( 'html' ).getAttribute( 'dir' ) === 'rtl', lang === 'ar' );
+		// The short secure header, and Help from the main header's own setting.
+		assert.match( await page.locator( '.mizzey-checkout__secure' ).innerText(), lang === 'ar' ? /.+/ : /Secure checkout/ );
+		if ( plan[ lang ].help ) assert.equal( await page.locator( '.mizzey-checkout__help' ).getAttribute( 'href' ), plan[ lang ].help );
+		assert.equal( await page.locator( '.mizzey-checkout__rest' ).isHidden(), true, 'The block waits behind the Address step' );
+		// Every fillable field carries its autofill purpose.
+		for ( const [ id, purpose ] of [ [ 'full-name', 'name' ], [ 'state', 'address-level1' ], [ 'city', 'address-level2' ], [ 'district', 'address-level3' ], [ 'address-1', 'address-line1' ], [ 'building', 'address-line2' ], [ 'phone', 'tel-national' ], [ 'email', 'email' ] ] ) {
+			assert.equal( await page.getAttribute( '#mizzey-checkout-' + id, 'autocomplete' ), purpose, id );
+		}
+		if ( browser.browserType().name() === 'chromium' && axe ) {
+			await page.addScriptTag( { path: axe } );
+			const issues = await page.evaluate( async () => ( await window.axe.run( '.mizzey-checkout-page', { resultTypes: [ 'violations' ] } ) ).violations
+				.filter( ( v ) => [ 'critical', 'serious' ].includes( v.impact ) ).map( ( v ) => [ v.id, v.nodes[ 0 ].target ] ) );
+			assert.deepEqual( issues, [], 'axe ' + JSON.stringify( issues ) );
+		}
+
+		// An empty Continue answers in place with the summary and marks the fields.
+		await tap( page.locator( '[data-checkout-continue]' ) );
+		await page.locator( '[data-checkout-alert]:visible' ).waitFor();
+		assert.ok( await page.locator( '[data-checkout-form] [aria-invalid]' ).count() > 3 );
+		if ( phone ) await noRing( page );
+
+		// The governorate leads the cities, the city leads the districts.
+		await page.fill( '#mizzey-checkout-full-name', 'Mona' );
+		await page.selectOption( '#mizzey-checkout-state', plan.state );
+		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-city' ).options.length > 1 );
+		await page.selectOption( '#mizzey-checkout-city', plan.city );
+		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
+
+		// The district search box: role combobox, its listbox, arrows, Escape and Enter.
+		const box = page.locator( '#mizzey-checkout-district' );
+		assert.equal( await box.getAttribute( 'role' ), 'combobox' );
+		await box.focus();
+		await page.keyboard.press( 'ArrowDown' );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true' );
+		const listbox = page.locator( '#' + await box.getAttribute( 'aria-controls' ) );
+		assert.equal( await listbox.getAttribute( 'role' ), 'listbox' );
+		const options = await listbox.locator( '[role=option]' ).count();
+		assert.ok( options > 0 );
+		const first = await box.getAttribute( 'aria-activedescendant' );
+		assert.ok( first, 'ArrowDown makes an option active' );
+		if ( options > 1 ) {
+			await page.keyboard.press( 'ArrowDown' );
+			assert.notEqual( await box.getAttribute( 'aria-activedescendant' ), first );
+			await page.keyboard.press( 'ArrowUp' );
+		}
+		assert.equal( await box.getAttribute( 'aria-activedescendant' ), first );
+		await page.keyboard.press( 'Escape' );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+		await box.fill( plan[ lang ].district.slice( 0, 4 ) );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true' );
+		await page.keyboard.press( 'ArrowDown' );
+		await page.keyboard.press( 'Enter' );
+		assert.equal( await box.inputValue(), plan[ lang ].district );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+
+		// A villa swaps the number group only; the street or compound stays.
+		await tap( page.locator( 'label.mizzey-checkout__chip:has(input[value="villa"])' ) );
+		assert.ok( await page.locator( '#mizzey-checkout-villa' ).isVisible() && await page.locator( '#mizzey-checkout-address-1' ).isVisible() );
+		assert.ok( await page.locator( '#mizzey-checkout-floor' ).isHidden() );
+		if ( phone ) await noRing( page );
+		await tap( page.locator( 'label.mizzey-checkout__chip:has(input[value="apartment"])' ) );
+		await page.fill( '#mizzey-checkout-address-1', '14 Al Nakheel Street' );
+		await page.fill( '#mizzey-checkout-building', '14' );
+		await page.fill( '#mizzey-checkout-floor', '3' );
+		await page.fill( '#mizzey-checkout-apartment', '8' );
+		await page.fill( '#mizzey-checkout-phone', '1001234567' );
+		await page.fill( '#mizzey-checkout-email', 'checkout-' + lang + width + '@example.com' );
+		if ( ! phone ) {
+			// The keyboard shows where it is: Tab from the last field reaches Continue with a visible ring.
+			await page.focus( '#mizzey-checkout-email' );
+			await page.keyboard.press( 'Tab' );
+			const ring = await page.evaluate( () => {
+				const el = document.activeElement;
+				const css = getComputedStyle( el );
+				return [ el.matches( '[data-checkout-continue]' ), el.matches( ':focus-visible' ), css.outlineStyle !== 'none' || css.boxShadow !== 'none' ];
+			} );
+			assert.deepEqual( ring, [ true, true, true ], 'Keyboard focus is visible on Continue' );
+		}
+
+		// Continue answers in place, moves to Shipping and fills the checkout block behind it.
+		const before = loads;
+		await tap( page.locator( '[data-checkout-continue]' ) );
+		await page.locator( '.mizzey-checkout__rest' ).waitFor( { state: 'visible' } );
+		assert.equal( loads - before, 0, 'Continue loaded a new document' );
+		assert.match( page.url(), /step=shipping/ );
+		if ( phone ) await noRing( page );
+		await page.waitForFunction( () => window.wp?.data?.select( 'wc/store/cart' )?.getCustomerData?.().shippingAddress?.address_1 === '14 Al Nakheel Street' );
+		const customer = await page.evaluate( () => window.wp.data.select( 'wc/store/cart' ).getCustomerData() );
+		assert.equal( customer.shippingAddress.city, plan.city );
+		assert.equal( customer.billingAddress.email, 'checkout-' + lang + width + '@example.com' );
+
+		// Back returns to the step without a new document or a resubmission; Forward returns to Shipping.
+		let posts = 0;
+		page.on( 'request', ( request ) => { if ( request.method() === 'POST' && request.url().includes( '/checkout/' ) && ! request.url().includes( 'wc/store' ) ) posts++; } );
+		const back = loads;
+		await page.goBack();
+		await page.locator( '[data-checkout-form]' ).waitFor( { state: 'visible' } );
+		assert.deepEqual( [ loads - back, posts ], [ 0, 0 ], 'Back' );
+		assert.equal( await page.inputValue( '#mizzey-checkout-full-name' ), 'Mona' );
+		await page.goForward();
+		await page.locator( '.mizzey-checkout__rest' ).waitFor( { state: 'visible' } );
+
+		if ( place ) {
+			// Place order through the block with the address from our step.
+			await page.locator( '.wc-block-components-shipping-rates-control input[type=radio], .wc-block-components-radio-control__input' ).first().waitFor( { state: 'attached' } ).catch( () => {} );
+			const cod = page.locator( 'input[value="cod"]' );
+			if ( await cod.count() ) await cod.check( { force: true } );
+			await page.click( '.wc-block-components-checkout-place-order-button' );
+			await page.waitForURL( /order-received\/(\d+)/, { timeout: 30000 } ).catch( async ( error ) => {
+				const notices = await page.locator( '.wc-block-components-notice-banner, .wc-block-components-validation-error' ).allInnerTexts();
+				throw new Error( 'Place order: ' + JSON.stringify( notices ) + ' ' + error.message.split( '\n' )[ 0 ] );
+			} );
+			console.log( 'order ' + page.url().match( /order-received\/(\d+)/ )[ 1 ] );
+		}
+		assert.deepEqual( errors, [] );
+	} catch ( error ) {
+		console.log( lang, width, errors, page.url() );
+		throw error;
+	} finally {
+		await context.close();
+	}
+}
+
+// Sign in from the checkout comes back to the checkout, and only to this site.
+async function signIn( browser ) {
+	const { context, page } = await open( browser, 1440 );
+	try {
+		await seed( context, 'en' );
+		await page.goto( plan.en.checkout );
+		await consent( page, ( l ) => l.click() );
+		await page.click( 'a.mizzey-checkout__pill[href*="redirect_to"]' );
+		await page.fill( 'form.login input[name="username"]', plan.user.login );
+		await page.fill( 'form.login input[name="password"]', plan.user.password );
+		await Promise.all( [ page.waitForURL( ( url ) => url.pathname === new URL( plan.en.checkout ).pathname, { timeout: 20000 } ), page.click( 'form.login [name="login"]' ) ] );
+		assert.equal( await page.locator( '.mizzey-checkout__saved.is-selected input[name="address_id"]:checked' ).count(), 1, 'Signed in, the default address is chosen' );
+		await context.clearCookies();
+		await page.goto( plan.signin + '?redirect_to=' + encodeURIComponent( 'https://example.com/' ) );
+		assert.ok( ! /example\.com/.test( await page.locator( 'form.login input[name="redirect"]' ).inputValue().catch( () => '' ) ), 'Another site is never a return address' );
+		console.log( 'Sign in returned to the checkout' );
+	} finally {
+		await context.close();
+	}
+}
+
+( async () => {
+	let passed = 0;
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( { ...( engine === 'chromium' ? launch : { headless: true } ),
+			...( process.env[ engine.toUpperCase() + '_PATH' ] && { executablePath: process.env[ engine.toUpperCase() + '_PATH' ] } ) } );
+		try {
+			if ( engine === 'chromium' ) await signIn( browser );
+			for ( const lang of [ 'en', 'ar' ] ) {
+				for ( const width of [ 390, 1440 ] ) {
+					console.log( engine, lang, width );
+					await exercise( browser, lang, width, engine === 'chromium' && lang === 'en' && width === 1440 );
+					passed++;
+				}
+			}
+		} finally {
+			await browser.close();
+		}
+	}
+	console.log( passed + ' combinations passed' );
+} )().catch( ( e ) => { console.error( e ); process.exitCode = 1; } );
