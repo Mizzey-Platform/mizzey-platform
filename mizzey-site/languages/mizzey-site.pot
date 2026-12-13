@@ -6343,3 +6343,270 @@ msgstr ""
 msgctxt "discount row and its code"
 msgid "%1$s, %2$s"
 msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter your full name."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Choose the kind of place."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter the street or compound name."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter the villa or house number."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter the building number."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter the office number."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter the apartment number."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter a mobile number with 10 digits after +20."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Full name"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Kind of place"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Villa or house number"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Building number"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Office number"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Apartment number"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Nearest landmark"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Mobile number"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "and"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the name of the field.
+#, php-format
+msgid "One field needs your attention: %s."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: 1: the names before the last, joined by the list separator. 2: the last name.
+#, php-format
+msgctxt "the last two names in a list"
+msgid "%1$s and %2$s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "between names in a list"
+msgid ", "
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Two"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Three"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Four"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Five"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Six"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Seven"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Eight"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Nine"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Ten"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: 1: how many fields, in words. 2: their names.
+#, php-format
+msgid "%1$s fields need your attention: %2$s."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "The checkout: the secure header, the steps and the address."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Address"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Shipping"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Payment"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Review"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Secure checkout"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Continue as guest"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "No account needed. You can create one after your order."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Contact"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Add a new address"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Continue to shipping"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Saved addresses"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "floor"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "apartment"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "If there is no street name, write the compound name"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "A shop, a mosque, a school"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "(optional)"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Required. The courier calls this number."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "We send your order confirmation here. Signed-in shoppers use their account email."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "The list follows the governorate you chose. Compounds are in it."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Choose a delivery address."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Change"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the villa or house number.
+#, php-format
+msgid "Villa %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the floor.
+#, php-format
+msgid "floor %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the office number.
+#, php-format
+msgid "office %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: %s: the apartment number.
+#, php-format
+msgid "apartment %s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: 1: the building number. 2: the street.
+#, php-format
+msgctxt "building number and street"
+msgid "%1$s %2$s"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "between the parts of an address"
+msgid ", "
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout page title"
+msgid "Checkout"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "checkout"
+msgid "District or neighbourhood"
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "checkout"
+msgid "Floor"
+msgstr ""

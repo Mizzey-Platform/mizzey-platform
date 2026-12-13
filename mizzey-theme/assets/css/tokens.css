@@ -437,6 +437,36 @@
 	--mizzey-type-latin-cart-total-phone-line-height: 1.4210526315789473;
 	--mizzey-type-latin-cart-total-phone-letter-spacing: 0;
 	--mizzey-type-latin-cart-total-phone: var(--mizzey-type-latin-cart-total-phone-font-weight) var(--mizzey-type-latin-cart-total-phone-font-size)/var(--mizzey-type-latin-cart-total-phone-line-height) var(--mizzey-type-latin-cart-total-phone-font-family);
+	--mizzey-type-latin-checkout-title-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-checkout-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-checkout-title-font-size: 1.9375rem;
+	--mizzey-type-latin-checkout-title-line-height: 1.2581;
+	--mizzey-type-latin-checkout-title-letter-spacing: -0.02em;
+	--mizzey-type-latin-checkout-title: var(--mizzey-type-latin-checkout-title-font-weight) var(--mizzey-type-latin-checkout-title-font-size)/var(--mizzey-type-latin-checkout-title-line-height) var(--mizzey-type-latin-checkout-title-font-family);
+	--mizzey-type-latin-checkout-section-title-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-checkout-section-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-checkout-section-title-font-size: 1.1875rem;
+	--mizzey-type-latin-checkout-section-title-line-height: 1.3158;
+	--mizzey-type-latin-checkout-section-title-letter-spacing: 0;
+	--mizzey-type-latin-checkout-section-title: var(--mizzey-type-latin-checkout-section-title-font-weight) var(--mizzey-type-latin-checkout-section-title-font-size)/var(--mizzey-type-latin-checkout-section-title-line-height) var(--mizzey-type-latin-checkout-section-title-font-family);
+	--mizzey-type-latin-checkout-section-title-desktop-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-checkout-section-title-desktop-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-checkout-section-title-desktop-font-size: 1.25rem;
+	--mizzey-type-latin-checkout-section-title-desktop-line-height: 1.4;
+	--mizzey-type-latin-checkout-section-title-desktop-letter-spacing: 0;
+	--mizzey-type-latin-checkout-section-title-desktop: var(--mizzey-type-latin-checkout-section-title-desktop-font-weight) var(--mizzey-type-latin-checkout-section-title-desktop-font-size)/var(--mizzey-type-latin-checkout-section-title-desktop-line-height) var(--mizzey-type-latin-checkout-section-title-desktop-font-family);
+	--mizzey-type-latin-checkout-input-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-checkout-input-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-checkout-input-font-size: 1rem;
+	--mizzey-type-latin-checkout-input-line-height: 1.5;
+	--mizzey-type-latin-checkout-input-letter-spacing: 0;
+	--mizzey-type-latin-checkout-input: var(--mizzey-type-latin-checkout-input-font-weight) var(--mizzey-type-latin-checkout-input-font-size)/var(--mizzey-type-latin-checkout-input-line-height) var(--mizzey-type-latin-checkout-input-font-family);
+	--mizzey-type-latin-checkout-choice-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-checkout-choice-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-checkout-choice-font-size: 1rem;
+	--mizzey-type-latin-checkout-choice-line-height: 1.5;
+	--mizzey-type-latin-checkout-choice-letter-spacing: 0;
+	--mizzey-type-latin-checkout-choice: var(--mizzey-type-latin-checkout-choice-font-weight) var(--mizzey-type-latin-checkout-choice-font-size)/var(--mizzey-type-latin-checkout-choice-line-height) var(--mizzey-type-latin-checkout-choice-font-family);
 	--mizzey-type-arabic-display-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-display-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-display-font-size: clamp(1.75rem, 1.0768rem + 2.7619vw, 3.5625rem);
@@ -775,6 +805,36 @@
 	--mizzey-type-arabic-cart-total-phone-line-height: 1.4285714285714286;
 	--mizzey-type-arabic-cart-total-phone-letter-spacing: 0;
 	--mizzey-type-arabic-cart-total-phone: var(--mizzey-type-arabic-cart-total-phone-font-weight) var(--mizzey-type-arabic-cart-total-phone-font-size)/var(--mizzey-type-arabic-cart-total-phone-line-height) var(--mizzey-type-arabic-cart-total-phone-font-family);
+	--mizzey-type-arabic-checkout-title-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-checkout-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-checkout-title-font-size: 2.0625rem;
+	--mizzey-type-arabic-checkout-title-line-height: 1.2727;
+	--mizzey-type-arabic-checkout-title-letter-spacing: -0.02em;
+	--mizzey-type-arabic-checkout-title: var(--mizzey-type-arabic-checkout-title-font-weight) var(--mizzey-type-arabic-checkout-title-font-size)/var(--mizzey-type-arabic-checkout-title-line-height) var(--mizzey-type-arabic-checkout-title-font-family);
+	--mizzey-type-arabic-checkout-section-title-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-checkout-section-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-checkout-section-title-font-size: 1.25rem;
+	--mizzey-type-arabic-checkout-section-title-line-height: 1.4;
+	--mizzey-type-arabic-checkout-section-title-letter-spacing: 0;
+	--mizzey-type-arabic-checkout-section-title: var(--mizzey-type-arabic-checkout-section-title-font-weight) var(--mizzey-type-arabic-checkout-section-title-font-size)/var(--mizzey-type-arabic-checkout-section-title-line-height) var(--mizzey-type-arabic-checkout-section-title-font-family);
+	--mizzey-type-arabic-checkout-section-title-desktop-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-checkout-section-title-desktop-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-checkout-section-title-desktop-font-size: 1.3125rem;
+	--mizzey-type-arabic-checkout-section-title-desktop-line-height: 1.4286;
+	--mizzey-type-arabic-checkout-section-title-desktop-letter-spacing: 0;
+	--mizzey-type-arabic-checkout-section-title-desktop: var(--mizzey-type-arabic-checkout-section-title-desktop-font-weight) var(--mizzey-type-arabic-checkout-section-title-desktop-font-size)/var(--mizzey-type-arabic-checkout-section-title-desktop-line-height) var(--mizzey-type-arabic-checkout-section-title-desktop-font-family);
+	--mizzey-type-arabic-checkout-input-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-checkout-input-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-checkout-input-font-size: 1rem;
+	--mizzey-type-arabic-checkout-input-line-height: 1.5;
+	--mizzey-type-arabic-checkout-input-letter-spacing: 0;
+	--mizzey-type-arabic-checkout-input: var(--mizzey-type-arabic-checkout-input-font-weight) var(--mizzey-type-arabic-checkout-input-font-size)/var(--mizzey-type-arabic-checkout-input-line-height) var(--mizzey-type-arabic-checkout-input-font-family);
+	--mizzey-type-arabic-checkout-choice-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-checkout-choice-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-checkout-choice-font-size: 1rem;
+	--mizzey-type-arabic-checkout-choice-line-height: 1.5;
+	--mizzey-type-arabic-checkout-choice-letter-spacing: 0;
+	--mizzey-type-arabic-checkout-choice: var(--mizzey-type-arabic-checkout-choice-font-weight) var(--mizzey-type-arabic-checkout-choice-font-size)/var(--mizzey-type-arabic-checkout-choice-line-height) var(--mizzey-type-arabic-checkout-choice-font-family);
 	--mizzey-space-1: 0.25rem;
 	--mizzey-space-2: 0.5rem;
 	--mizzey-space-3: 0.75rem;
@@ -1036,6 +1096,7 @@
 	--mizzey-control-cart-empty-text: 420px;
 	--mizzey-control-cart-empty-text-phone: 320px;
 	--mizzey-control-cart-start: 200px;
+	--mizzey-control-checkout-steps: 520px;
 	--mizzey-breakpoint-phone: 320px;
 	--mizzey-breakpoint-tablet: 600px;
 	--mizzey-breakpoint-desktop: 1024px;
@@ -1424,6 +1485,36 @@
 	--mizzey-type-cart-total-phone-line-height: var(--mizzey-type-latin-cart-total-phone-line-height);
 	--mizzey-type-cart-total-phone-letter-spacing: var(--mizzey-type-latin-cart-total-phone-letter-spacing);
 	--mizzey-type-cart-total-phone: var(--mizzey-type-latin-cart-total-phone);
+	--mizzey-type-checkout-title-font-family: var(--mizzey-type-latin-checkout-title-font-family);
+	--mizzey-type-checkout-title-font-weight: var(--mizzey-type-latin-checkout-title-font-weight);
+	--mizzey-type-checkout-title-font-size: var(--mizzey-type-latin-checkout-title-font-size);
+	--mizzey-type-checkout-title-line-height: var(--mizzey-type-latin-checkout-title-line-height);
+	--mizzey-type-checkout-title-letter-spacing: var(--mizzey-type-latin-checkout-title-letter-spacing);
+	--mizzey-type-checkout-title: var(--mizzey-type-latin-checkout-title);
+	--mizzey-type-checkout-section-title-font-family: var(--mizzey-type-latin-checkout-section-title-font-family);
+	--mizzey-type-checkout-section-title-font-weight: var(--mizzey-type-latin-checkout-section-title-font-weight);
+	--mizzey-type-checkout-section-title-font-size: var(--mizzey-type-latin-checkout-section-title-font-size);
+	--mizzey-type-checkout-section-title-line-height: var(--mizzey-type-latin-checkout-section-title-line-height);
+	--mizzey-type-checkout-section-title-letter-spacing: var(--mizzey-type-latin-checkout-section-title-letter-spacing);
+	--mizzey-type-checkout-section-title: var(--mizzey-type-latin-checkout-section-title);
+	--mizzey-type-checkout-section-title-desktop-font-family: var(--mizzey-type-latin-checkout-section-title-desktop-font-family);
+	--mizzey-type-checkout-section-title-desktop-font-weight: var(--mizzey-type-latin-checkout-section-title-desktop-font-weight);
+	--mizzey-type-checkout-section-title-desktop-font-size: var(--mizzey-type-latin-checkout-section-title-desktop-font-size);
+	--mizzey-type-checkout-section-title-desktop-line-height: var(--mizzey-type-latin-checkout-section-title-desktop-line-height);
+	--mizzey-type-checkout-section-title-desktop-letter-spacing: var(--mizzey-type-latin-checkout-section-title-desktop-letter-spacing);
+	--mizzey-type-checkout-section-title-desktop: var(--mizzey-type-latin-checkout-section-title-desktop);
+	--mizzey-type-checkout-input-font-family: var(--mizzey-type-latin-checkout-input-font-family);
+	--mizzey-type-checkout-input-font-weight: var(--mizzey-type-latin-checkout-input-font-weight);
+	--mizzey-type-checkout-input-font-size: var(--mizzey-type-latin-checkout-input-font-size);
+	--mizzey-type-checkout-input-line-height: var(--mizzey-type-latin-checkout-input-line-height);
+	--mizzey-type-checkout-input-letter-spacing: var(--mizzey-type-latin-checkout-input-letter-spacing);
+	--mizzey-type-checkout-input: var(--mizzey-type-latin-checkout-input);
+	--mizzey-type-checkout-choice-font-family: var(--mizzey-type-latin-checkout-choice-font-family);
+	--mizzey-type-checkout-choice-font-weight: var(--mizzey-type-latin-checkout-choice-font-weight);
+	--mizzey-type-checkout-choice-font-size: var(--mizzey-type-latin-checkout-choice-font-size);
+	--mizzey-type-checkout-choice-line-height: var(--mizzey-type-latin-checkout-choice-line-height);
+	--mizzey-type-checkout-choice-letter-spacing: var(--mizzey-type-latin-checkout-choice-letter-spacing);
+	--mizzey-type-checkout-choice: var(--mizzey-type-latin-checkout-choice);
 }
 
 :root:lang(ar) {
@@ -1765,6 +1856,36 @@
 	--mizzey-type-cart-total-phone-line-height: var(--mizzey-type-arabic-cart-total-phone-line-height);
 	--mizzey-type-cart-total-phone-letter-spacing: var(--mizzey-type-arabic-cart-total-phone-letter-spacing);
 	--mizzey-type-cart-total-phone: var(--mizzey-type-arabic-cart-total-phone);
+	--mizzey-type-checkout-title-font-family: var(--mizzey-type-arabic-checkout-title-font-family);
+	--mizzey-type-checkout-title-font-weight: var(--mizzey-type-arabic-checkout-title-font-weight);
+	--mizzey-type-checkout-title-font-size: var(--mizzey-type-arabic-checkout-title-font-size);
+	--mizzey-type-checkout-title-line-height: var(--mizzey-type-arabic-checkout-title-line-height);
+	--mizzey-type-checkout-title-letter-spacing: var(--mizzey-type-arabic-checkout-title-letter-spacing);
+	--mizzey-type-checkout-title: var(--mizzey-type-arabic-checkout-title);
+	--mizzey-type-checkout-section-title-font-family: var(--mizzey-type-arabic-checkout-section-title-font-family);
+	--mizzey-type-checkout-section-title-font-weight: var(--mizzey-type-arabic-checkout-section-title-font-weight);
+	--mizzey-type-checkout-section-title-font-size: var(--mizzey-type-arabic-checkout-section-title-font-size);
+	--mizzey-type-checkout-section-title-line-height: var(--mizzey-type-arabic-checkout-section-title-line-height);
+	--mizzey-type-checkout-section-title-letter-spacing: var(--mizzey-type-arabic-checkout-section-title-letter-spacing);
+	--mizzey-type-checkout-section-title: var(--mizzey-type-arabic-checkout-section-title);
+	--mizzey-type-checkout-section-title-desktop-font-family: var(--mizzey-type-arabic-checkout-section-title-desktop-font-family);
+	--mizzey-type-checkout-section-title-desktop-font-weight: var(--mizzey-type-arabic-checkout-section-title-desktop-font-weight);
+	--mizzey-type-checkout-section-title-desktop-font-size: var(--mizzey-type-arabic-checkout-section-title-desktop-font-size);
+	--mizzey-type-checkout-section-title-desktop-line-height: var(--mizzey-type-arabic-checkout-section-title-desktop-line-height);
+	--mizzey-type-checkout-section-title-desktop-letter-spacing: var(--mizzey-type-arabic-checkout-section-title-desktop-letter-spacing);
+	--mizzey-type-checkout-section-title-desktop: var(--mizzey-type-arabic-checkout-section-title-desktop);
+	--mizzey-type-checkout-input-font-family: var(--mizzey-type-arabic-checkout-input-font-family);
+	--mizzey-type-checkout-input-font-weight: var(--mizzey-type-arabic-checkout-input-font-weight);
+	--mizzey-type-checkout-input-font-size: var(--mizzey-type-arabic-checkout-input-font-size);
+	--mizzey-type-checkout-input-line-height: var(--mizzey-type-arabic-checkout-input-line-height);
+	--mizzey-type-checkout-input-letter-spacing: var(--mizzey-type-arabic-checkout-input-letter-spacing);
+	--mizzey-type-checkout-input: var(--mizzey-type-arabic-checkout-input);
+	--mizzey-type-checkout-choice-font-family: var(--mizzey-type-arabic-checkout-choice-font-family);
+	--mizzey-type-checkout-choice-font-weight: var(--mizzey-type-arabic-checkout-choice-font-weight);
+	--mizzey-type-checkout-choice-font-size: var(--mizzey-type-arabic-checkout-choice-font-size);
+	--mizzey-type-checkout-choice-line-height: var(--mizzey-type-arabic-checkout-choice-line-height);
+	--mizzey-type-checkout-choice-letter-spacing: var(--mizzey-type-arabic-checkout-choice-letter-spacing);
+	--mizzey-type-checkout-choice: var(--mizzey-type-arabic-checkout-choice);
 }
 
 .mizzey-type--display {
@@ -2075,6 +2196,31 @@
 .mizzey-type--cart-total-phone {
 	font: var(--mizzey-type-cart-total-phone);
 	letter-spacing: var(--mizzey-type-cart-total-phone-letter-spacing);
+}
+
+.mizzey-type--checkout-title {
+	font: var(--mizzey-type-checkout-title);
+	letter-spacing: var(--mizzey-type-checkout-title-letter-spacing);
+}
+
+.mizzey-type--checkout-section-title {
+	font: var(--mizzey-type-checkout-section-title);
+	letter-spacing: var(--mizzey-type-checkout-section-title-letter-spacing);
+}
+
+.mizzey-type--checkout-section-title-desktop {
+	font: var(--mizzey-type-checkout-section-title-desktop);
+	letter-spacing: var(--mizzey-type-checkout-section-title-desktop-letter-spacing);
+}
+
+.mizzey-type--checkout-input {
+	font: var(--mizzey-type-checkout-input);
+	letter-spacing: var(--mizzey-type-checkout-input-letter-spacing);
+}
+
+.mizzey-type--checkout-choice {
+	font: var(--mizzey-type-checkout-choice);
+	letter-spacing: var(--mizzey-type-checkout-choice-letter-spacing);
 }
 
 @media (prefers-reduced-motion: reduce) {

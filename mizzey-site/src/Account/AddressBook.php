@@ -114,20 +114,23 @@ final class AddressBook
      *
      * @param array<string,mixed> $input
      */
-    public static function add(int $userId, array $input): string|\WP_Error
+    public static function add(int $userId, array $input, array $skip = []): string|\WP_Error
     {
-        return self::locked($userId, static fn () => self::addUnlocked($userId, $input));
+        return self::locked($userId, static fn () => self::addUnlocked($userId, $input, $skip));
     }
 
-    /** @param array<string,mixed> $input */
-    private static function addUnlocked(int $userId, array $input): string|\WP_Error
+    /**
+     * @param array<string,mixed> $input
+     * @param list<string>        $skip Parts the caller does not ask for (the checkout's one-word name has no last name).
+     */
+    private static function addUnlocked(int $userId, array $input, array $skip = []): string|\WP_Error
     {
         $book = self::all($userId);
         if (count($book) >= self::CAPACITY) {
             /* translators: %d: the most addresses a book holds. */
             return new \WP_Error('mizzey_address_full', sprintf(__('Your address book holds up to %d addresses.', 'mizzey-site'), self::CAPACITY), ['status' => 409]);
         }
-        $address = self::clean($input);
+        $address = self::clean($input, $skip);
         if ($address instanceof \WP_Error) {
             return $address;
         }
@@ -148,21 +151,60 @@ final class AddressBook
         return $address['id'];
     }
 
-    /** @param array<string,mixed> $input */
+    /**
+     * Edits an address. A one-word name is a whole name, as at the checkout (spec 074), so the last name may be empty.
+     *
+     * @param array<string,mixed> $input
+     */
     public static function edit(int $userId, string $id, array $input): true|\WP_Error
     {
-        return self::locked($userId, static fn () => self::editUnlocked($userId, $id, $input));
+        return self::locked($userId, static fn () => self::editUnlocked($userId, $id, $input, ['last_name']));
     }
 
-    /** @param array<string,mixed> $input */
-    private static function editUnlocked(int $userId, string $id, array $input): true|\WP_Error
+    /**
+     * The checkout's address joins the book (specs/074): an entry with the same address is kept as it is, a correction
+     * in the same checkout changes the entry that checkout wrote ($wrote), anything else is added. Read and written
+     * under the book's lock.
+     *
+     * @param array<string,mixed> $input
+     * @param list<string>        $skip
+     * @return array{id:string,wrote:bool}|\WP_Error
+     */
+    public static function keep(int $userId, array $input, string $wrote, array $skip = []): array|\WP_Error
+    {
+        return self::locked($userId, static function () use ($userId, $input, $wrote, $skip) {
+            $book = self::all($userId);
+            $parts = array_diff(self::FIELDS, ['phone']);
+            foreach ($book as $entry) {
+                $same = true;
+                foreach ($parts as $part) {
+                    $same = $same && (string) ($entry[$part] ?? '') === (string) ($input[$part] ?? '');
+                }
+                if ($same) {
+                    return ['id' => (string) $entry['id'], 'wrote' => false];
+                }
+            }
+            if ('' !== $wrote && null !== self::find($book, $wrote)) {
+                $done = self::editUnlocked($userId, $wrote, $input, $skip);
+                return true === $done ? ['id' => $wrote, 'wrote' => true] : $done;
+            }
+            $id = self::addUnlocked($userId, $input, $skip);
+            return is_string($id) ? ['id' => $id, 'wrote' => true] : $id;
+        });
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @param list<string>        $skip
+     */
+    private static function editUnlocked(int $userId, string $id, array $input, array $skip = []): true|\WP_Error
     {
         $book  = self::all($userId);
         $index = self::find($book, $id);
         if ($index === null) {
             return self::missing();
         }
-        $address = self::clean($input);
+        $address = self::clean($input, $skip);
         if ($address instanceof \WP_Error) {
             return $address;
         }
@@ -256,10 +298,13 @@ final class AddressBook
      * An address with only its known fields, trimmed, the mobile number in its Egyptian form and the governorate one of
      * Egypt's; or what is wrong with it.
      *
+     * The checkout's Address step (specs/074) uses the same rules; it passes the parts it asks for differently in $skip.
+     *
      * @param array<string,mixed> $input
+     * @param list<string>        $skip required parts the caller checks itself
      * @return array<string,mixed>|\WP_Error
      */
-    private static function clean(array $input): array|\WP_Error
+    public static function clean(array $input, array $skip = []): array|\WP_Error
     {
         $address = [];
         foreach (self::FIELDS as $field) {
@@ -270,7 +315,7 @@ final class AddressBook
         if (! in_array($address['place'], [EgyptianAddress::APARTMENTS, EgyptianAddress::VILLA, EgyptianAddress::OFFICE], true)) {
             $address['place'] = '';
         }
-        $required = $address['place'] === EgyptianAddress::VILLA ? self::REQUIRED : array_merge(self::REQUIRED, self::STACKED);
+        $required = array_diff($address['place'] === EgyptianAddress::VILLA ? self::REQUIRED : array_merge(self::REQUIRED, self::STACKED), $skip);
         $address['floor'] = EgyptianAddress::floor($address['floor']);
         if ($address['place'] === EgyptianAddress::VILLA) {
             $address['floor']     = '';
@@ -325,6 +370,17 @@ final class AddressBook
     private static function copyToWooCommerce(int $userId, array $address): void
     {
         $customer = new \WC_Customer($userId);
+        self::fill($customer, $address);
+        $customer->save();
+    }
+
+    /**
+     * Writes an address into a customer, the account's or the checkout session's (specs/074), without saving it.
+     *
+     * @param array<string,mixed> $address
+     */
+    public static function fill(\WC_Customer $customer, array $address): void
+    {
         foreach (['billing', 'shipping'] as $type) {
             $fields = $type === 'shipping' ? ['first_name', 'last_name', 'phone', 'state', 'city', 'address_1', 'country'] : ['first_name', 'last_name', 'state', 'city', 'address_1', 'country'];
             foreach ($fields as $field) {
@@ -341,7 +397,6 @@ final class AddressBook
         $line = EgyptianAddress::line((string) ($address['place'] ?? ''), (string) ($address['building'] ?? ''), (string) ($address['floor'] ?? ''), (string) ($address['apartment'] ?? ''));
         $customer->set_billing_address_2($line);
         $customer->set_shipping_address_2($line);
-        $customer->save();
     }
 
     /** @param list<array<string,mixed>> $book */

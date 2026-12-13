@@ -80,6 +80,8 @@ require_once __DIR__ . '/inc/search.php';
 require_once __DIR__ . '/inc/mini-cart.php';
 // The cart page (spec 072).
 require_once __DIR__ . '/inc/cart-page.php';
+// The checkout page (spec 074).
+require_once __DIR__ . '/inc/checkout-page.php';
 // Store pages that change in place, the header staying (spec 071, slice 1).
 require_once __DIR__ . '/inc/navigation.php';
 
