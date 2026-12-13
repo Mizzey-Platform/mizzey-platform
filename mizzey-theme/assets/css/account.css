@@ -371,6 +371,11 @@
 	font: var(--mizzey-type-body-strong);
 }
 
+/* A step that answers in place is brought up to 16 under the sticky header (account.js allows for the header). */
+.woocommerce:has(:is([data-mizzey-auth], [data-mizzey-code], [data-mizzey-confirmed], [data-mizzey-profile])) {
+	scroll-margin-block-start: var(--mizzey-space-4);
+}
+
 /* Terms */
 .mizzey-auth__terms {
 	display: grid;
@@ -406,9 +411,11 @@
 	border-color: var(--mizzey-color-role-danger);
 }
 
+/* The error sits 4 under the label's 44 row, as C1-Sign-Up-Flow draws it. */
 .mizzey-auth__terms .mizzey-field__message {
 	display: block;
 	min-block-size: 0;
+	margin-block-start: var(--mizzey-space-1);
 	padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3));
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-label);

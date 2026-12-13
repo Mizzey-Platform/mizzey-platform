@@ -215,7 +215,7 @@ run(
 		$check(
 			1 === preg_match( '/<h1[^>]*>Set a new password<\/h1>/', $form['body'] ) && false !== strpos( $form['body'], 'For the account' ) && false !== strpos( $form['body'], esc_html( $email ) )
 				&& 1 === substr_count( $panel, 'type="password"' ) && false !== strpos( $panel, 'name="password_1"' ) && false === strpos( $panel, 'name="password_2"' )
-				&& false !== strpos( $panel, 'data-mizzey-auth-show' ) && false !== strpos( $panel, 'Use a password you don' ) && false !== strpos( $panel, 'Save new password' )
+				&& false !== strpos( $panel, 'data-mizzey-auth-show' ) && false !== strpos( $panel, 'At least 10 characters. A few words together work well.' ) && false !== strpos( $panel, 'Save new password' )
 				&& two_factor_field( $panel, 'reset_key' ) === (string) $key && '' !== two_factor_field( $panel, 'woocommerce-reset-password-nonce' ),
 			'a valid link opens "Set a new password" for that account with one password field, its Show button, the helper and Save new password, on WooCommerce\'s key and nonce'
 		);

@@ -323,7 +323,7 @@ run(
 			}
 			$words = 'en' === $lang
 				? array( 'title' => 'Check your email', 'wrong' => 'That code is not right. You have 4 tries left.', 'sent' => 'We sent a new code. The earlier code no longer works.', 'expired' => 'This code has expired. A code works for 10 minutes.', 'locked' => 'Too many wrong codes. You can try again in', 'ready' => 'Your account is ready' )
-				: array( 'title' => 'تفقّد بريدك الإلكتروني', 'wrong' => 'الرمز غير صحيح. بقيت 4 محاولات.', 'sent' => 'أرسلنا رمزًا جديدًا. لم يعد الرمز السابق صالحًا.', 'expired' => 'انتهت صلاحية هذا الرمز. يعمل الرمز لمدة 10 دقائق.', 'locked' => 'محاولات خاطئة كثيرة. يمكنك المحاولة مرة أخرى بعد', 'ready' => 'حسابك جاهز' );
+				: array( 'title' => 'تحقّق من بريدك', 'wrong' => 'الرمز غير صحيح. بقيت 4 محاولات.', 'sent' => 'أرسلنا رمزًا جديدًا. لم يعد الرمز السابق صالحًا.', 'expired' => 'انتهت صلاحية هذا الرمز. يعمل الرمز لمدة 10 دقائق.', 'locked' => 'محاولات خاطئة كثيرة. يمكنك المحاولة مرة أخرى بعد', 'ready' => 'حسابك جاهز' );
 			$account = sign_in_account_url( $lang );
 
 			// FR-001: Create an account holds the registration and shows the code step; no account exists.

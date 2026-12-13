@@ -273,12 +273,21 @@ run(
 				),
 			);
 		}
-		\WpOrg\Requests\Requests::request_multiple( $requests, array( 'timeout' => 30, 'follow_redirects' => false ) );
+		$answers = \WpOrg\Requests\Requests::request_multiple( $requests, array( 'timeout' => 30, 'follow_redirects' => false ) );
 		$holders = 0;
-		foreach ( array( $five, $six ) as $made_one ) {
-			$holders += PhoneSignIn::normalise( $shared ) === PhoneSignIn::normalise( t163_meta( (int) $made_one['user']->ID, 'billing_phone' ) ) ? 1 : 0;
+		$refused = 0;
+		$codes   = array();
+		foreach ( array( $five, $six ) as $n => $made_one ) {
+			$kept     = PhoneSignIn::normalise( $shared ) === PhoneSignIn::normalise( t163_meta( (int) $made_one['user']->ID, 'billing_phone' ) );
+			$holders += $kept ? 1 : 0;
+			$answer   = $answers[ $n ] ?? null;
+			$codes[]  = $answer instanceof \WpOrg\Requests\Response ? (int) $answer->status_code : 0;
+			$refused += ( ! $kept && $answer instanceof \WpOrg\Requests\Response && false !== strpos( (string) $answer->body, esc_html( CompleteProfile::takenMessage() ) ) ) ? 1 : 0;
 		}
-		$check( 1 === $holders, 'two new accounts posting the same number at once: exactly one keeps it (' . $holders . ' kept it)' );
+		$check(
+			1 === $holders && 1 === $refused && ! in_array( 0, $codes, true ),
+			'two new accounts posting the same number at once: exactly one keeps it and the other is answered with the taken-number sentence (' . $holders . ' kept it, ' . $refused . ' refused, statuses ' . implode( ' and ', $codes ) . ')'
+		);
 
 		// R7: the step in Arabic: an account made on the Arabic account page sees the step and its refusal in Arabic.
 		$ar_account = sign_in_account_url( 'ar' );

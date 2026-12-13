@@ -250,7 +250,7 @@ const policies = ( root ) => {
 			panel( tab.dataset.mizzeyPolicyTab ).hidden = ! on;
 		} );
 		if ( focus ) {
-			tabs[ kinds.indexOf( kind ) ].focus();
+			tabs[ kinds.indexOf( kind ) ].focus( { focusVisible: ! pointer } );
 		}
 		say();
 		window.requestAnimationFrame( reached );
@@ -1118,8 +1118,15 @@ const swap = ( answer, history ) => {
 	if ( target ) {
 		target.focus( { preventScroll: true, focusVisible: ! pointer } );
 	}
-	if ( next.getBoundingClientRect().top < 0 ) {
-		next.scrollIntoView( { block: 'start' } );
+	// The header stays on top of the page (sticky), so the step is brought up to just under it, not under it. Going up
+	// shows the whole header again (header-lazy.js), so its full height is allowed for, with the step's scroll margin.
+	const bar = document.querySelector( '.mizzey-header' );
+	const part = bar ? bar.closest( '.wp-block-template-part' ) : null;
+	const room = part && 'sticky' === window.getComputedStyle( part ).position ? part.offsetHeight : 0;
+	const top = next.getBoundingClientRect().top;
+	if ( top < room ) {
+		const margin = parseFloat( window.getComputedStyle( next ).scrollMarginTop ) || 0;
+		window.scrollTo( { top: Math.max( 0, window.scrollY + top - room - margin ), behavior: 'instant' } );
 	}
 };
 

@@ -6755,3 +6755,23 @@ msgstr ""
 msgctxt "password strength"
 msgid "Good"
 msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name so we know who the order is for."
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name"
+msgstr ""
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your phone number so you can sign in with it."
+msgstr ""
+
+#: mizzey-site/src/Accounts/DisplayName.php
+msgid "Mizzey customer"
+msgstr ""
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "Nothing was saved. You can add your details in My account at any time."
+msgstr ""
