@@ -807,6 +807,21 @@
 	}
 }
 
+/* 1440 and up (the C1-Sign-In board): the panel keeps its own height and stays one gap under the whole header
+   while the form column scrolls. account.js measures the header into --mizzey-auth-header and adds is-sticky only
+   when the window holds the whole panel; otherwise the panel scrolls with the page. Sticking is not a motion, so
+   reduced motion needs nothing more. */
+@media (min-width: 1440px) {
+	.mizzey-auth > .mizzey-auth__aside {
+		align-self: start;
+	}
+
+	.mizzey-auth.is-sticky > .mizzey-auth__aside {
+		position: sticky;
+		inset-block-start: calc(var(--mizzey-auth-header, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+	}
+}
+
 /* Passwordless sign-in link (017): the entry under the password form */
 .mizzey-auth__link-row {
 	display: flex;
@@ -1498,7 +1513,7 @@
 	flex: 1;
 	block-size: var(--mizzey-space-1);
 	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-neutral-hairline);
+	background-color: var(--mizzey-color-glow-panel);
 	overflow: hidden;
 }
 
@@ -1545,7 +1560,7 @@
 
 .mizzey-strength__tick {
 	display: inline-flex;
-	color: var(--mizzey-color-neutral-hairline);
+	color: var(--mizzey-color-neutral-muted);
 	transition: color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 }
 

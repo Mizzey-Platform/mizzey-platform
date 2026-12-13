@@ -17,6 +17,7 @@
 	--mizzey-color-glow-top: #E9EEF9;
 	--mizzey-color-glow-lower: #F4F6FC;
 	--mizzey-color-glow-panel: #DFE5F6;
+	--mizzey-color-glow-accent: rgba(255,106,74,.28);
 	--mizzey-color-neutral-muted: #5B6480;
 	--mizzey-color-neutral-hairline: rgba(38,59,115,.08);
 	--mizzey-color-neutral-scrim: rgba(16,24,48,.48);
@@ -467,6 +468,84 @@
 	--mizzey-type-latin-checkout-choice-line-height: 1.5;
 	--mizzey-type-latin-checkout-choice-letter-spacing: 0;
 	--mizzey-type-latin-checkout-choice: var(--mizzey-type-latin-checkout-choice-font-weight) var(--mizzey-type-latin-checkout-choice-font-size)/var(--mizzey-type-latin-checkout-choice-line-height) var(--mizzey-type-latin-checkout-choice-font-family);
+	--mizzey-type-latin-wishlist-dialog-title-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-dialog-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-wishlist-dialog-title-font-size: 1.1875rem;
+	--mizzey-type-latin-wishlist-dialog-title-line-height: 1.3157894736842106;
+	--mizzey-type-latin-wishlist-dialog-title-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-dialog-title: var(--mizzey-type-latin-wishlist-dialog-title-font-weight) var(--mizzey-type-latin-wishlist-dialog-title-font-size)/var(--mizzey-type-latin-wishlist-dialog-title-line-height) var(--mizzey-type-latin-wishlist-dialog-title-font-family);
+	--mizzey-type-latin-wishlist-hint-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-hint-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-wishlist-hint-font-size: 0.8125rem;
+	--mizzey-type-latin-wishlist-hint-line-height: 1.5384615384615385;
+	--mizzey-type-latin-wishlist-hint-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-hint: var(--mizzey-type-latin-wishlist-hint-font-weight) var(--mizzey-type-latin-wishlist-hint-font-size)/var(--mizzey-type-latin-wishlist-hint-line-height) var(--mizzey-type-latin-wishlist-hint-font-family);
+	--mizzey-type-latin-wishlist-error-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-error-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-wishlist-error-font-size: 0.75rem;
+	--mizzey-type-latin-wishlist-error-line-height: 1.5;
+	--mizzey-type-latin-wishlist-error-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-error: var(--mizzey-type-latin-wishlist-error-font-weight) var(--mizzey-type-latin-wishlist-error-font-size)/var(--mizzey-type-latin-wishlist-error-line-height) var(--mizzey-type-latin-wishlist-error-font-family);
+	--mizzey-type-latin-wishlist-price-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-price-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-wishlist-price-font-size: 1.375rem;
+	--mizzey-type-latin-wishlist-price-line-height: 1.2727272727272727;
+	--mizzey-type-latin-wishlist-price-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-price: var(--mizzey-type-latin-wishlist-price-font-weight) var(--mizzey-type-latin-wishlist-price-font-size)/var(--mizzey-type-latin-wishlist-price-line-height) var(--mizzey-type-latin-wishlist-price-font-family);
+	--mizzey-type-latin-wishlist-price-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-price-phone-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-wishlist-price-phone-font-size: 1.125rem;
+	--mizzey-type-latin-wishlist-price-phone-line-height: 1.3333333333333333;
+	--mizzey-type-latin-wishlist-price-phone-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-price-phone: var(--mizzey-type-latin-wishlist-price-phone-font-weight) var(--mizzey-type-latin-wishlist-price-phone-font-size)/var(--mizzey-type-latin-wishlist-price-phone-line-height) var(--mizzey-type-latin-wishlist-price-phone-font-family);
+	--mizzey-type-latin-wishlist-name-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-name-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-wishlist-name-font-size: 1rem;
+	--mizzey-type-latin-wishlist-name-line-height: 1.5;
+	--mizzey-type-latin-wishlist-name-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-name: var(--mizzey-type-latin-wishlist-name-font-weight) var(--mizzey-type-latin-wishlist-name-font-size)/var(--mizzey-type-latin-wishlist-name-line-height) var(--mizzey-type-latin-wishlist-name-font-family);
+	--mizzey-type-latin-wishlist-name-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-name-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-wishlist-name-phone-font-size: 0.875rem;
+	--mizzey-type-latin-wishlist-name-phone-line-height: 1.4285714285714286;
+	--mizzey-type-latin-wishlist-name-phone-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-name-phone: var(--mizzey-type-latin-wishlist-name-phone-font-weight) var(--mizzey-type-latin-wishlist-name-phone-font-size)/var(--mizzey-type-latin-wishlist-name-phone-line-height) var(--mizzey-type-latin-wishlist-name-phone-font-family);
+	--mizzey-type-latin-wishlist-move-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-move-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-wishlist-move-font-size: 1rem;
+	--mizzey-type-latin-wishlist-move-line-height: 1.5;
+	--mizzey-type-latin-wishlist-move-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-move: var(--mizzey-type-latin-wishlist-move-font-weight) var(--mizzey-type-latin-wishlist-move-font-size)/var(--mizzey-type-latin-wishlist-move-line-height) var(--mizzey-type-latin-wishlist-move-font-family);
+	--mizzey-type-latin-wishlist-move-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-move-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-wishlist-move-phone-font-size: 0.875rem;
+	--mizzey-type-latin-wishlist-move-phone-line-height: 1.7142857142857142;
+	--mizzey-type-latin-wishlist-move-phone-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-move-phone: var(--mizzey-type-latin-wishlist-move-phone-font-weight) var(--mizzey-type-latin-wishlist-move-phone-font-size)/var(--mizzey-type-latin-wishlist-move-phone-line-height) var(--mizzey-type-latin-wishlist-move-phone-font-family);
+	--mizzey-type-latin-wishlist-lead-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-lead-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-wishlist-lead-font-size: 1rem;
+	--mizzey-type-latin-wishlist-lead-line-height: 1.5;
+	--mizzey-type-latin-wishlist-lead-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-lead: var(--mizzey-type-latin-wishlist-lead-font-weight) var(--mizzey-type-latin-wishlist-lead-font-size)/var(--mizzey-type-latin-wishlist-lead-line-height) var(--mizzey-type-latin-wishlist-lead-font-family);
+	--mizzey-type-latin-wishlist-lead-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-lead-phone-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-wishlist-lead-phone-font-size: 0.875rem;
+	--mizzey-type-latin-wishlist-lead-phone-line-height: 1.5714285714285714;
+	--mizzey-type-latin-wishlist-lead-phone-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-lead-phone: var(--mizzey-type-latin-wishlist-lead-phone-font-weight) var(--mizzey-type-latin-wishlist-lead-phone-font-size)/var(--mizzey-type-latin-wishlist-lead-phone-line-height) var(--mizzey-type-latin-wishlist-lead-phone-font-family);
+	--mizzey-type-latin-wishlist-title-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-title-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-wishlist-title-phone-font-size: 1.4375rem;
+	--mizzey-type-latin-wishlist-title-phone-line-height: 1.2608695652173914;
+	--mizzey-type-latin-wishlist-title-phone-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-title-phone: var(--mizzey-type-latin-wishlist-title-phone-font-weight) var(--mizzey-type-latin-wishlist-title-phone-font-size)/var(--mizzey-type-latin-wishlist-title-phone-line-height) var(--mizzey-type-latin-wishlist-title-phone-font-family);
+	--mizzey-type-latin-wishlist-empty-text-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-wishlist-empty-text-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-wishlist-empty-text-font-size: 1rem;
+	--mizzey-type-latin-wishlist-empty-text-line-height: 1.5;
+	--mizzey-type-latin-wishlist-empty-text-letter-spacing: 0;
+	--mizzey-type-latin-wishlist-empty-text: var(--mizzey-type-latin-wishlist-empty-text-font-weight) var(--mizzey-type-latin-wishlist-empty-text-font-size)/var(--mizzey-type-latin-wishlist-empty-text-line-height) var(--mizzey-type-latin-wishlist-empty-text-font-family);
 	--mizzey-type-arabic-display-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-display-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-display-font-size: clamp(1.75rem, 1.0768rem + 2.7619vw, 3.5625rem);
@@ -835,6 +914,84 @@
 	--mizzey-type-arabic-checkout-choice-line-height: 1.5;
 	--mizzey-type-arabic-checkout-choice-letter-spacing: 0;
 	--mizzey-type-arabic-checkout-choice: var(--mizzey-type-arabic-checkout-choice-font-weight) var(--mizzey-type-arabic-checkout-choice-font-size)/var(--mizzey-type-arabic-checkout-choice-line-height) var(--mizzey-type-arabic-checkout-choice-font-family);
+	--mizzey-type-arabic-wishlist-dialog-title-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-dialog-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-wishlist-dialog-title-font-size: 1.1875rem;
+	--mizzey-type-arabic-wishlist-dialog-title-line-height: 1.3157894736842106;
+	--mizzey-type-arabic-wishlist-dialog-title-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-dialog-title: var(--mizzey-type-arabic-wishlist-dialog-title-font-weight) var(--mizzey-type-arabic-wishlist-dialog-title-font-size)/var(--mizzey-type-arabic-wishlist-dialog-title-line-height) var(--mizzey-type-arabic-wishlist-dialog-title-font-family);
+	--mizzey-type-arabic-wishlist-hint-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-hint-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-wishlist-hint-font-size: 0.875rem;
+	--mizzey-type-arabic-wishlist-hint-line-height: 1.5714285714285714;
+	--mizzey-type-arabic-wishlist-hint-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-hint: var(--mizzey-type-arabic-wishlist-hint-font-weight) var(--mizzey-type-arabic-wishlist-hint-font-size)/var(--mizzey-type-arabic-wishlist-hint-line-height) var(--mizzey-type-arabic-wishlist-hint-font-family);
+	--mizzey-type-arabic-wishlist-error-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-error-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-wishlist-error-font-size: 0.75rem;
+	--mizzey-type-arabic-wishlist-error-line-height: 1.5;
+	--mizzey-type-arabic-wishlist-error-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-error: var(--mizzey-type-arabic-wishlist-error-font-weight) var(--mizzey-type-arabic-wishlist-error-font-size)/var(--mizzey-type-arabic-wishlist-error-line-height) var(--mizzey-type-arabic-wishlist-error-font-family);
+	--mizzey-type-arabic-wishlist-price-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-price-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-wishlist-price-font-size: 1.375rem;
+	--mizzey-type-arabic-wishlist-price-line-height: 1.2727272727272727;
+	--mizzey-type-arabic-wishlist-price-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-price: var(--mizzey-type-arabic-wishlist-price-font-weight) var(--mizzey-type-arabic-wishlist-price-font-size)/var(--mizzey-type-arabic-wishlist-price-line-height) var(--mizzey-type-arabic-wishlist-price-font-family);
+	--mizzey-type-arabic-wishlist-price-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-price-phone-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-wishlist-price-phone-font-size: 1.125rem;
+	--mizzey-type-arabic-wishlist-price-phone-line-height: 1.3333333333333333;
+	--mizzey-type-arabic-wishlist-price-phone-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-price-phone: var(--mizzey-type-arabic-wishlist-price-phone-font-weight) var(--mizzey-type-arabic-wishlist-price-phone-font-size)/var(--mizzey-type-arabic-wishlist-price-phone-line-height) var(--mizzey-type-arabic-wishlist-price-phone-font-family);
+	--mizzey-type-arabic-wishlist-name-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-name-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-wishlist-name-font-size: 1rem;
+	--mizzey-type-arabic-wishlist-name-line-height: 1.5;
+	--mizzey-type-arabic-wishlist-name-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-name: var(--mizzey-type-arabic-wishlist-name-font-weight) var(--mizzey-type-arabic-wishlist-name-font-size)/var(--mizzey-type-arabic-wishlist-name-line-height) var(--mizzey-type-arabic-wishlist-name-font-family);
+	--mizzey-type-arabic-wishlist-name-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-name-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-wishlist-name-phone-font-size: 0.875rem;
+	--mizzey-type-arabic-wishlist-name-phone-line-height: 1.4285714285714286;
+	--mizzey-type-arabic-wishlist-name-phone-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-name-phone: var(--mizzey-type-arabic-wishlist-name-phone-font-weight) var(--mizzey-type-arabic-wishlist-name-phone-font-size)/var(--mizzey-type-arabic-wishlist-name-phone-line-height) var(--mizzey-type-arabic-wishlist-name-phone-font-family);
+	--mizzey-type-arabic-wishlist-move-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-move-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-wishlist-move-font-size: 1rem;
+	--mizzey-type-arabic-wishlist-move-line-height: 1.5;
+	--mizzey-type-arabic-wishlist-move-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-move: var(--mizzey-type-arabic-wishlist-move-font-weight) var(--mizzey-type-arabic-wishlist-move-font-size)/var(--mizzey-type-arabic-wishlist-move-line-height) var(--mizzey-type-arabic-wishlist-move-font-family);
+	--mizzey-type-arabic-wishlist-move-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-move-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-wishlist-move-phone-font-size: 0.875rem;
+	--mizzey-type-arabic-wishlist-move-phone-line-height: 1.7142857142857142;
+	--mizzey-type-arabic-wishlist-move-phone-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-move-phone: var(--mizzey-type-arabic-wishlist-move-phone-font-weight) var(--mizzey-type-arabic-wishlist-move-phone-font-size)/var(--mizzey-type-arabic-wishlist-move-phone-line-height) var(--mizzey-type-arabic-wishlist-move-phone-font-family);
+	--mizzey-type-arabic-wishlist-lead-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-lead-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-wishlist-lead-font-size: 1rem;
+	--mizzey-type-arabic-wishlist-lead-line-height: 1.5;
+	--mizzey-type-arabic-wishlist-lead-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-lead: var(--mizzey-type-arabic-wishlist-lead-font-weight) var(--mizzey-type-arabic-wishlist-lead-font-size)/var(--mizzey-type-arabic-wishlist-lead-line-height) var(--mizzey-type-arabic-wishlist-lead-font-family);
+	--mizzey-type-arabic-wishlist-lead-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-lead-phone-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-wishlist-lead-phone-font-size: 0.875rem;
+	--mizzey-type-arabic-wishlist-lead-phone-line-height: 1.5714285714285714;
+	--mizzey-type-arabic-wishlist-lead-phone-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-lead-phone: var(--mizzey-type-arabic-wishlist-lead-phone-font-weight) var(--mizzey-type-arabic-wishlist-lead-phone-font-size)/var(--mizzey-type-arabic-wishlist-lead-phone-line-height) var(--mizzey-type-arabic-wishlist-lead-phone-font-family);
+	--mizzey-type-arabic-wishlist-title-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-title-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-wishlist-title-phone-font-size: 1.5625rem;
+	--mizzey-type-arabic-wishlist-title-phone-line-height: 1.28;
+	--mizzey-type-arabic-wishlist-title-phone-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-title-phone: var(--mizzey-type-arabic-wishlist-title-phone-font-weight) var(--mizzey-type-arabic-wishlist-title-phone-font-size)/var(--mizzey-type-arabic-wishlist-title-phone-line-height) var(--mizzey-type-arabic-wishlist-title-phone-font-family);
+	--mizzey-type-arabic-wishlist-empty-text-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-wishlist-empty-text-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-wishlist-empty-text-font-size: 1.0625rem;
+	--mizzey-type-arabic-wishlist-empty-text-line-height: 1.5294117647058822;
+	--mizzey-type-arabic-wishlist-empty-text-letter-spacing: 0;
+	--mizzey-type-arabic-wishlist-empty-text: var(--mizzey-type-arabic-wishlist-empty-text-font-weight) var(--mizzey-type-arabic-wishlist-empty-text-font-size)/var(--mizzey-type-arabic-wishlist-empty-text-line-height) var(--mizzey-type-arabic-wishlist-empty-text-font-family);
 	--mizzey-space-1: 0.25rem;
 	--mizzey-space-2: 0.5rem;
 	--mizzey-space-3: 0.75rem;
@@ -883,6 +1040,7 @@
 	--mizzey-motion-duration-10: 1100ms;
 	--mizzey-motion-duration-reduced: 0ms;
 	--mizzey-motion-duration-account-card: 300ms;
+	--mizzey-motion-duration-account-drop: 400ms;
 	--mizzey-motion-easing-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--mizzey-motion-easing-in: cubic-bezier(0.3, 0, 1, 1);
 	--mizzey-motion-easing-travel: cubic-bezier(0.3, 0.1, 0.2, 1);
@@ -1097,6 +1255,26 @@
 	--mizzey-control-cart-empty-text-phone: 320px;
 	--mizzey-control-cart-start: 200px;
 	--mizzey-control-checkout-steps: 520px;
+	--mizzey-control-wishlist-heart-inline-phone: 64px;
+	--mizzey-control-wishlist-heart-block-phone: 53px;
+	--mizzey-control-wishlist-heart-inline: 96px;
+	--mizzey-control-wishlist-heart-block: 80px;
+	--mizzey-control-wishlist-empty-heart-inline-phone: 112px;
+	--mizzey-control-wishlist-empty-heart-block-phone: 94px;
+	--mizzey-control-wishlist-empty-heart-inline: 140px;
+	--mizzey-control-wishlist-empty-heart-block: 117px;
+	--mizzey-control-wishlist-empty: 640px;
+	--mizzey-control-wishlist-empty-text: 360px;
+	--mizzey-control-wishlist-card-well: 200px;
+	--mizzey-control-wishlist-card-picture: 176px;
+	--mizzey-control-wishlist-card-well-phone: 124px;
+	--mizzey-control-wishlist-card-picture-phone: 104px;
+	--mizzey-control-wishlist-card-heart-icon-phone: 22px;
+	--mizzey-control-wishlist-error-icon: 16px;
+	--mizzey-control-wishlist-dialog: 440px;
+	--mizzey-control-wishlist-sheet-thumb: 64px;
+	--mizzey-control-wishlist-sheet-picture: 52px;
+	--mizzey-control-wishlist-sheet-handle: 40px;
 	--mizzey-breakpoint-phone: 320px;
 	--mizzey-breakpoint-tablet: 600px;
 	--mizzey-breakpoint-desktop: 1024px;
@@ -1515,6 +1693,84 @@
 	--mizzey-type-checkout-choice-line-height: var(--mizzey-type-latin-checkout-choice-line-height);
 	--mizzey-type-checkout-choice-letter-spacing: var(--mizzey-type-latin-checkout-choice-letter-spacing);
 	--mizzey-type-checkout-choice: var(--mizzey-type-latin-checkout-choice);
+	--mizzey-type-wishlist-dialog-title-font-family: var(--mizzey-type-latin-wishlist-dialog-title-font-family);
+	--mizzey-type-wishlist-dialog-title-font-weight: var(--mizzey-type-latin-wishlist-dialog-title-font-weight);
+	--mizzey-type-wishlist-dialog-title-font-size: var(--mizzey-type-latin-wishlist-dialog-title-font-size);
+	--mizzey-type-wishlist-dialog-title-line-height: var(--mizzey-type-latin-wishlist-dialog-title-line-height);
+	--mizzey-type-wishlist-dialog-title-letter-spacing: var(--mizzey-type-latin-wishlist-dialog-title-letter-spacing);
+	--mizzey-type-wishlist-dialog-title: var(--mizzey-type-latin-wishlist-dialog-title);
+	--mizzey-type-wishlist-hint-font-family: var(--mizzey-type-latin-wishlist-hint-font-family);
+	--mizzey-type-wishlist-hint-font-weight: var(--mizzey-type-latin-wishlist-hint-font-weight);
+	--mizzey-type-wishlist-hint-font-size: var(--mizzey-type-latin-wishlist-hint-font-size);
+	--mizzey-type-wishlist-hint-line-height: var(--mizzey-type-latin-wishlist-hint-line-height);
+	--mizzey-type-wishlist-hint-letter-spacing: var(--mizzey-type-latin-wishlist-hint-letter-spacing);
+	--mizzey-type-wishlist-hint: var(--mizzey-type-latin-wishlist-hint);
+	--mizzey-type-wishlist-error-font-family: var(--mizzey-type-latin-wishlist-error-font-family);
+	--mizzey-type-wishlist-error-font-weight: var(--mizzey-type-latin-wishlist-error-font-weight);
+	--mizzey-type-wishlist-error-font-size: var(--mizzey-type-latin-wishlist-error-font-size);
+	--mizzey-type-wishlist-error-line-height: var(--mizzey-type-latin-wishlist-error-line-height);
+	--mizzey-type-wishlist-error-letter-spacing: var(--mizzey-type-latin-wishlist-error-letter-spacing);
+	--mizzey-type-wishlist-error: var(--mizzey-type-latin-wishlist-error);
+	--mizzey-type-wishlist-price-font-family: var(--mizzey-type-latin-wishlist-price-font-family);
+	--mizzey-type-wishlist-price-font-weight: var(--mizzey-type-latin-wishlist-price-font-weight);
+	--mizzey-type-wishlist-price-font-size: var(--mizzey-type-latin-wishlist-price-font-size);
+	--mizzey-type-wishlist-price-line-height: var(--mizzey-type-latin-wishlist-price-line-height);
+	--mizzey-type-wishlist-price-letter-spacing: var(--mizzey-type-latin-wishlist-price-letter-spacing);
+	--mizzey-type-wishlist-price: var(--mizzey-type-latin-wishlist-price);
+	--mizzey-type-wishlist-price-phone-font-family: var(--mizzey-type-latin-wishlist-price-phone-font-family);
+	--mizzey-type-wishlist-price-phone-font-weight: var(--mizzey-type-latin-wishlist-price-phone-font-weight);
+	--mizzey-type-wishlist-price-phone-font-size: var(--mizzey-type-latin-wishlist-price-phone-font-size);
+	--mizzey-type-wishlist-price-phone-line-height: var(--mizzey-type-latin-wishlist-price-phone-line-height);
+	--mizzey-type-wishlist-price-phone-letter-spacing: var(--mizzey-type-latin-wishlist-price-phone-letter-spacing);
+	--mizzey-type-wishlist-price-phone: var(--mizzey-type-latin-wishlist-price-phone);
+	--mizzey-type-wishlist-name-font-family: var(--mizzey-type-latin-wishlist-name-font-family);
+	--mizzey-type-wishlist-name-font-weight: var(--mizzey-type-latin-wishlist-name-font-weight);
+	--mizzey-type-wishlist-name-font-size: var(--mizzey-type-latin-wishlist-name-font-size);
+	--mizzey-type-wishlist-name-line-height: var(--mizzey-type-latin-wishlist-name-line-height);
+	--mizzey-type-wishlist-name-letter-spacing: var(--mizzey-type-latin-wishlist-name-letter-spacing);
+	--mizzey-type-wishlist-name: var(--mizzey-type-latin-wishlist-name);
+	--mizzey-type-wishlist-name-phone-font-family: var(--mizzey-type-latin-wishlist-name-phone-font-family);
+	--mizzey-type-wishlist-name-phone-font-weight: var(--mizzey-type-latin-wishlist-name-phone-font-weight);
+	--mizzey-type-wishlist-name-phone-font-size: var(--mizzey-type-latin-wishlist-name-phone-font-size);
+	--mizzey-type-wishlist-name-phone-line-height: var(--mizzey-type-latin-wishlist-name-phone-line-height);
+	--mizzey-type-wishlist-name-phone-letter-spacing: var(--mizzey-type-latin-wishlist-name-phone-letter-spacing);
+	--mizzey-type-wishlist-name-phone: var(--mizzey-type-latin-wishlist-name-phone);
+	--mizzey-type-wishlist-move-font-family: var(--mizzey-type-latin-wishlist-move-font-family);
+	--mizzey-type-wishlist-move-font-weight: var(--mizzey-type-latin-wishlist-move-font-weight);
+	--mizzey-type-wishlist-move-font-size: var(--mizzey-type-latin-wishlist-move-font-size);
+	--mizzey-type-wishlist-move-line-height: var(--mizzey-type-latin-wishlist-move-line-height);
+	--mizzey-type-wishlist-move-letter-spacing: var(--mizzey-type-latin-wishlist-move-letter-spacing);
+	--mizzey-type-wishlist-move: var(--mizzey-type-latin-wishlist-move);
+	--mizzey-type-wishlist-move-phone-font-family: var(--mizzey-type-latin-wishlist-move-phone-font-family);
+	--mizzey-type-wishlist-move-phone-font-weight: var(--mizzey-type-latin-wishlist-move-phone-font-weight);
+	--mizzey-type-wishlist-move-phone-font-size: var(--mizzey-type-latin-wishlist-move-phone-font-size);
+	--mizzey-type-wishlist-move-phone-line-height: var(--mizzey-type-latin-wishlist-move-phone-line-height);
+	--mizzey-type-wishlist-move-phone-letter-spacing: var(--mizzey-type-latin-wishlist-move-phone-letter-spacing);
+	--mizzey-type-wishlist-move-phone: var(--mizzey-type-latin-wishlist-move-phone);
+	--mizzey-type-wishlist-lead-font-family: var(--mizzey-type-latin-wishlist-lead-font-family);
+	--mizzey-type-wishlist-lead-font-weight: var(--mizzey-type-latin-wishlist-lead-font-weight);
+	--mizzey-type-wishlist-lead-font-size: var(--mizzey-type-latin-wishlist-lead-font-size);
+	--mizzey-type-wishlist-lead-line-height: var(--mizzey-type-latin-wishlist-lead-line-height);
+	--mizzey-type-wishlist-lead-letter-spacing: var(--mizzey-type-latin-wishlist-lead-letter-spacing);
+	--mizzey-type-wishlist-lead: var(--mizzey-type-latin-wishlist-lead);
+	--mizzey-type-wishlist-lead-phone-font-family: var(--mizzey-type-latin-wishlist-lead-phone-font-family);
+	--mizzey-type-wishlist-lead-phone-font-weight: var(--mizzey-type-latin-wishlist-lead-phone-font-weight);
+	--mizzey-type-wishlist-lead-phone-font-size: var(--mizzey-type-latin-wishlist-lead-phone-font-size);
+	--mizzey-type-wishlist-lead-phone-line-height: var(--mizzey-type-latin-wishlist-lead-phone-line-height);
+	--mizzey-type-wishlist-lead-phone-letter-spacing: var(--mizzey-type-latin-wishlist-lead-phone-letter-spacing);
+	--mizzey-type-wishlist-lead-phone: var(--mizzey-type-latin-wishlist-lead-phone);
+	--mizzey-type-wishlist-title-phone-font-family: var(--mizzey-type-latin-wishlist-title-phone-font-family);
+	--mizzey-type-wishlist-title-phone-font-weight: var(--mizzey-type-latin-wishlist-title-phone-font-weight);
+	--mizzey-type-wishlist-title-phone-font-size: var(--mizzey-type-latin-wishlist-title-phone-font-size);
+	--mizzey-type-wishlist-title-phone-line-height: var(--mizzey-type-latin-wishlist-title-phone-line-height);
+	--mizzey-type-wishlist-title-phone-letter-spacing: var(--mizzey-type-latin-wishlist-title-phone-letter-spacing);
+	--mizzey-type-wishlist-title-phone: var(--mizzey-type-latin-wishlist-title-phone);
+	--mizzey-type-wishlist-empty-text-font-family: var(--mizzey-type-latin-wishlist-empty-text-font-family);
+	--mizzey-type-wishlist-empty-text-font-weight: var(--mizzey-type-latin-wishlist-empty-text-font-weight);
+	--mizzey-type-wishlist-empty-text-font-size: var(--mizzey-type-latin-wishlist-empty-text-font-size);
+	--mizzey-type-wishlist-empty-text-line-height: var(--mizzey-type-latin-wishlist-empty-text-line-height);
+	--mizzey-type-wishlist-empty-text-letter-spacing: var(--mizzey-type-latin-wishlist-empty-text-letter-spacing);
+	--mizzey-type-wishlist-empty-text: var(--mizzey-type-latin-wishlist-empty-text);
 }
 
 :root:lang(ar) {
@@ -1886,6 +2142,84 @@
 	--mizzey-type-checkout-choice-line-height: var(--mizzey-type-arabic-checkout-choice-line-height);
 	--mizzey-type-checkout-choice-letter-spacing: var(--mizzey-type-arabic-checkout-choice-letter-spacing);
 	--mizzey-type-checkout-choice: var(--mizzey-type-arabic-checkout-choice);
+	--mizzey-type-wishlist-dialog-title-font-family: var(--mizzey-type-arabic-wishlist-dialog-title-font-family);
+	--mizzey-type-wishlist-dialog-title-font-weight: var(--mizzey-type-arabic-wishlist-dialog-title-font-weight);
+	--mizzey-type-wishlist-dialog-title-font-size: var(--mizzey-type-arabic-wishlist-dialog-title-font-size);
+	--mizzey-type-wishlist-dialog-title-line-height: var(--mizzey-type-arabic-wishlist-dialog-title-line-height);
+	--mizzey-type-wishlist-dialog-title-letter-spacing: var(--mizzey-type-arabic-wishlist-dialog-title-letter-spacing);
+	--mizzey-type-wishlist-dialog-title: var(--mizzey-type-arabic-wishlist-dialog-title);
+	--mizzey-type-wishlist-hint-font-family: var(--mizzey-type-arabic-wishlist-hint-font-family);
+	--mizzey-type-wishlist-hint-font-weight: var(--mizzey-type-arabic-wishlist-hint-font-weight);
+	--mizzey-type-wishlist-hint-font-size: var(--mizzey-type-arabic-wishlist-hint-font-size);
+	--mizzey-type-wishlist-hint-line-height: var(--mizzey-type-arabic-wishlist-hint-line-height);
+	--mizzey-type-wishlist-hint-letter-spacing: var(--mizzey-type-arabic-wishlist-hint-letter-spacing);
+	--mizzey-type-wishlist-hint: var(--mizzey-type-arabic-wishlist-hint);
+	--mizzey-type-wishlist-error-font-family: var(--mizzey-type-arabic-wishlist-error-font-family);
+	--mizzey-type-wishlist-error-font-weight: var(--mizzey-type-arabic-wishlist-error-font-weight);
+	--mizzey-type-wishlist-error-font-size: var(--mizzey-type-arabic-wishlist-error-font-size);
+	--mizzey-type-wishlist-error-line-height: var(--mizzey-type-arabic-wishlist-error-line-height);
+	--mizzey-type-wishlist-error-letter-spacing: var(--mizzey-type-arabic-wishlist-error-letter-spacing);
+	--mizzey-type-wishlist-error: var(--mizzey-type-arabic-wishlist-error);
+	--mizzey-type-wishlist-price-font-family: var(--mizzey-type-arabic-wishlist-price-font-family);
+	--mizzey-type-wishlist-price-font-weight: var(--mizzey-type-arabic-wishlist-price-font-weight);
+	--mizzey-type-wishlist-price-font-size: var(--mizzey-type-arabic-wishlist-price-font-size);
+	--mizzey-type-wishlist-price-line-height: var(--mizzey-type-arabic-wishlist-price-line-height);
+	--mizzey-type-wishlist-price-letter-spacing: var(--mizzey-type-arabic-wishlist-price-letter-spacing);
+	--mizzey-type-wishlist-price: var(--mizzey-type-arabic-wishlist-price);
+	--mizzey-type-wishlist-price-phone-font-family: var(--mizzey-type-arabic-wishlist-price-phone-font-family);
+	--mizzey-type-wishlist-price-phone-font-weight: var(--mizzey-type-arabic-wishlist-price-phone-font-weight);
+	--mizzey-type-wishlist-price-phone-font-size: var(--mizzey-type-arabic-wishlist-price-phone-font-size);
+	--mizzey-type-wishlist-price-phone-line-height: var(--mizzey-type-arabic-wishlist-price-phone-line-height);
+	--mizzey-type-wishlist-price-phone-letter-spacing: var(--mizzey-type-arabic-wishlist-price-phone-letter-spacing);
+	--mizzey-type-wishlist-price-phone: var(--mizzey-type-arabic-wishlist-price-phone);
+	--mizzey-type-wishlist-name-font-family: var(--mizzey-type-arabic-wishlist-name-font-family);
+	--mizzey-type-wishlist-name-font-weight: var(--mizzey-type-arabic-wishlist-name-font-weight);
+	--mizzey-type-wishlist-name-font-size: var(--mizzey-type-arabic-wishlist-name-font-size);
+	--mizzey-type-wishlist-name-line-height: var(--mizzey-type-arabic-wishlist-name-line-height);
+	--mizzey-type-wishlist-name-letter-spacing: var(--mizzey-type-arabic-wishlist-name-letter-spacing);
+	--mizzey-type-wishlist-name: var(--mizzey-type-arabic-wishlist-name);
+	--mizzey-type-wishlist-name-phone-font-family: var(--mizzey-type-arabic-wishlist-name-phone-font-family);
+	--mizzey-type-wishlist-name-phone-font-weight: var(--mizzey-type-arabic-wishlist-name-phone-font-weight);
+	--mizzey-type-wishlist-name-phone-font-size: var(--mizzey-type-arabic-wishlist-name-phone-font-size);
+	--mizzey-type-wishlist-name-phone-line-height: var(--mizzey-type-arabic-wishlist-name-phone-line-height);
+	--mizzey-type-wishlist-name-phone-letter-spacing: var(--mizzey-type-arabic-wishlist-name-phone-letter-spacing);
+	--mizzey-type-wishlist-name-phone: var(--mizzey-type-arabic-wishlist-name-phone);
+	--mizzey-type-wishlist-move-font-family: var(--mizzey-type-arabic-wishlist-move-font-family);
+	--mizzey-type-wishlist-move-font-weight: var(--mizzey-type-arabic-wishlist-move-font-weight);
+	--mizzey-type-wishlist-move-font-size: var(--mizzey-type-arabic-wishlist-move-font-size);
+	--mizzey-type-wishlist-move-line-height: var(--mizzey-type-arabic-wishlist-move-line-height);
+	--mizzey-type-wishlist-move-letter-spacing: var(--mizzey-type-arabic-wishlist-move-letter-spacing);
+	--mizzey-type-wishlist-move: var(--mizzey-type-arabic-wishlist-move);
+	--mizzey-type-wishlist-move-phone-font-family: var(--mizzey-type-arabic-wishlist-move-phone-font-family);
+	--mizzey-type-wishlist-move-phone-font-weight: var(--mizzey-type-arabic-wishlist-move-phone-font-weight);
+	--mizzey-type-wishlist-move-phone-font-size: var(--mizzey-type-arabic-wishlist-move-phone-font-size);
+	--mizzey-type-wishlist-move-phone-line-height: var(--mizzey-type-arabic-wishlist-move-phone-line-height);
+	--mizzey-type-wishlist-move-phone-letter-spacing: var(--mizzey-type-arabic-wishlist-move-phone-letter-spacing);
+	--mizzey-type-wishlist-move-phone: var(--mizzey-type-arabic-wishlist-move-phone);
+	--mizzey-type-wishlist-lead-font-family: var(--mizzey-type-arabic-wishlist-lead-font-family);
+	--mizzey-type-wishlist-lead-font-weight: var(--mizzey-type-arabic-wishlist-lead-font-weight);
+	--mizzey-type-wishlist-lead-font-size: var(--mizzey-type-arabic-wishlist-lead-font-size);
+	--mizzey-type-wishlist-lead-line-height: var(--mizzey-type-arabic-wishlist-lead-line-height);
+	--mizzey-type-wishlist-lead-letter-spacing: var(--mizzey-type-arabic-wishlist-lead-letter-spacing);
+	--mizzey-type-wishlist-lead: var(--mizzey-type-arabic-wishlist-lead);
+	--mizzey-type-wishlist-lead-phone-font-family: var(--mizzey-type-arabic-wishlist-lead-phone-font-family);
+	--mizzey-type-wishlist-lead-phone-font-weight: var(--mizzey-type-arabic-wishlist-lead-phone-font-weight);
+	--mizzey-type-wishlist-lead-phone-font-size: var(--mizzey-type-arabic-wishlist-lead-phone-font-size);
+	--mizzey-type-wishlist-lead-phone-line-height: var(--mizzey-type-arabic-wishlist-lead-phone-line-height);
+	--mizzey-type-wishlist-lead-phone-letter-spacing: var(--mizzey-type-arabic-wishlist-lead-phone-letter-spacing);
+	--mizzey-type-wishlist-lead-phone: var(--mizzey-type-arabic-wishlist-lead-phone);
+	--mizzey-type-wishlist-title-phone-font-family: var(--mizzey-type-arabic-wishlist-title-phone-font-family);
+	--mizzey-type-wishlist-title-phone-font-weight: var(--mizzey-type-arabic-wishlist-title-phone-font-weight);
+	--mizzey-type-wishlist-title-phone-font-size: var(--mizzey-type-arabic-wishlist-title-phone-font-size);
+	--mizzey-type-wishlist-title-phone-line-height: var(--mizzey-type-arabic-wishlist-title-phone-line-height);
+	--mizzey-type-wishlist-title-phone-letter-spacing: var(--mizzey-type-arabic-wishlist-title-phone-letter-spacing);
+	--mizzey-type-wishlist-title-phone: var(--mizzey-type-arabic-wishlist-title-phone);
+	--mizzey-type-wishlist-empty-text-font-family: var(--mizzey-type-arabic-wishlist-empty-text-font-family);
+	--mizzey-type-wishlist-empty-text-font-weight: var(--mizzey-type-arabic-wishlist-empty-text-font-weight);
+	--mizzey-type-wishlist-empty-text-font-size: var(--mizzey-type-arabic-wishlist-empty-text-font-size);
+	--mizzey-type-wishlist-empty-text-line-height: var(--mizzey-type-arabic-wishlist-empty-text-line-height);
+	--mizzey-type-wishlist-empty-text-letter-spacing: var(--mizzey-type-arabic-wishlist-empty-text-letter-spacing);
+	--mizzey-type-wishlist-empty-text: var(--mizzey-type-arabic-wishlist-empty-text);
 }
 
 .mizzey-type--display {
@@ -2223,6 +2557,71 @@
 	letter-spacing: var(--mizzey-type-checkout-choice-letter-spacing);
 }
 
+.mizzey-type--wishlist-dialog-title {
+	font: var(--mizzey-type-wishlist-dialog-title);
+	letter-spacing: var(--mizzey-type-wishlist-dialog-title-letter-spacing);
+}
+
+.mizzey-type--wishlist-hint {
+	font: var(--mizzey-type-wishlist-hint);
+	letter-spacing: var(--mizzey-type-wishlist-hint-letter-spacing);
+}
+
+.mizzey-type--wishlist-error {
+	font: var(--mizzey-type-wishlist-error);
+	letter-spacing: var(--mizzey-type-wishlist-error-letter-spacing);
+}
+
+.mizzey-type--wishlist-price {
+	font: var(--mizzey-type-wishlist-price);
+	letter-spacing: var(--mizzey-type-wishlist-price-letter-spacing);
+}
+
+.mizzey-type--wishlist-price-phone {
+	font: var(--mizzey-type-wishlist-price-phone);
+	letter-spacing: var(--mizzey-type-wishlist-price-phone-letter-spacing);
+}
+
+.mizzey-type--wishlist-name {
+	font: var(--mizzey-type-wishlist-name);
+	letter-spacing: var(--mizzey-type-wishlist-name-letter-spacing);
+}
+
+.mizzey-type--wishlist-name-phone {
+	font: var(--mizzey-type-wishlist-name-phone);
+	letter-spacing: var(--mizzey-type-wishlist-name-phone-letter-spacing);
+}
+
+.mizzey-type--wishlist-move {
+	font: var(--mizzey-type-wishlist-move);
+	letter-spacing: var(--mizzey-type-wishlist-move-letter-spacing);
+}
+
+.mizzey-type--wishlist-move-phone {
+	font: var(--mizzey-type-wishlist-move-phone);
+	letter-spacing: var(--mizzey-type-wishlist-move-phone-letter-spacing);
+}
+
+.mizzey-type--wishlist-lead {
+	font: var(--mizzey-type-wishlist-lead);
+	letter-spacing: var(--mizzey-type-wishlist-lead-letter-spacing);
+}
+
+.mizzey-type--wishlist-lead-phone {
+	font: var(--mizzey-type-wishlist-lead-phone);
+	letter-spacing: var(--mizzey-type-wishlist-lead-phone-letter-spacing);
+}
+
+.mizzey-type--wishlist-title-phone {
+	font: var(--mizzey-type-wishlist-title-phone);
+	letter-spacing: var(--mizzey-type-wishlist-title-phone-letter-spacing);
+}
+
+.mizzey-type--wishlist-empty-text {
+	font: var(--mizzey-type-wishlist-empty-text);
+	letter-spacing: var(--mizzey-type-wishlist-empty-text-letter-spacing);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--mizzey-motion-duration-3: var(--mizzey-motion-duration-reduced);
@@ -2234,6 +2633,7 @@
 		--mizzey-motion-duration-9: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-10: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-card: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-account-drop: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-list: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-grid: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-max: var(--mizzey-motion-duration-reduced);

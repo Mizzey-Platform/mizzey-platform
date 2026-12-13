@@ -93,7 +93,8 @@ function inner_head(): string
     $codeStep = 'edit-account' === current_section() && null !== \MizzeySite\Theme\AccountProfile\step();
     return element('header', ['class' => 'mizzey-account__head'],
         element('nav', ['class' => 'mizzey-account__crumbs', 'aria-label' => __('Breadcrumb', 'mizzey-site')], $crumbs)
-        . ($codeStep ? '' : element('h1', ['class' => 'mizzey-account__title'], esc_html($title))));
+        // The Wishlist's banner holds its title (C1-Wishlist), so no second one stands here.
+        . ($codeStep || 'wishlist' === current_section() ? '' : element('h1', ['class' => 'mizzey-account__title'], esc_html($title))));
 }
 
 /** The hub never accepts an order or customer id from the request. */
@@ -121,13 +122,14 @@ function profile_notice(\WP_User $customer): string
     $name = '' === trim((string) $customer->first_name);
     $phone = '' === trim((string) get_user_meta($customer->ID, 'billing_phone', true));
     if (! $name && ! $phone) { return ''; }
-    $title = $name && $phone ? __('Add your name and phone number', 'mizzey-site')
-        : ($name ? __('Add your name', 'mizzey-site') : __('Add your phone number', 'mizzey-site'));
-    $body = $name && $phone ? __('So we can greet you and you can sign in with your phone.', 'mizzey-site')
-        : ($name ? __('So we can greet you.', 'mizzey-site') : __('So you can sign in with your phone.', 'mizzey-site'));
-    return element('div', ['data-mizzey-profile-missing' => true], \MizzeySite\Theme\Components\notice([
-        'type' => 'info', 'title' => $title, 'text' => $body, 'close' => false,
-        'action' => ['label' => $name && $phone ? __('Add them', 'mizzey-site') : ($name ? __('Add name', 'mizzey-site') : __('Add phone number', 'mizzey-site')), 'url' => wc_get_account_endpoint_url('edit-account')]]));
+    // One sentence and its action (specs/069, the C1-Account board); the link opens Profile with the cursor in the
+    // missing field (the phone first, account.js reads the part after '#').
+    $text = $name && $phone ? __('Add your name and phone number, so we can greet you and you can sign in with your phone.', 'mizzey-site')
+        : ($name ? __('Add your name, so we can greet you.', 'mizzey-site') : __('Add your phone number, so you can sign in with it.', 'mizzey-site'));
+    return element('div', ['class' => 'mizzey-hub__note-card', 'data-mizzey-profile-missing' => true], \MizzeySite\Theme\Components\notice([
+        'type' => 'info', 'text' => $text, 'close' => false,
+        'action' => ['label' => $name && $phone ? __('Add them', 'mizzey-site') : ($name ? __('Add name', 'mizzey-site') : __('Add phone number', 'mizzey-site')),
+            'url' => wc_get_account_endpoint_url('edit-account') . '#' . ($phone ? 'billing_phone' : 'account_first_name')]]));
 }
 
 function page_head(\WP_User $customer, ?\WC_Order $latest): string
@@ -226,8 +228,9 @@ function thumbnail(\WC_Product|false $product): string
 function empty_orders(): string
 {
     return element('section', ['class' => implode(' ', ['mizzey-hub__tile', 'mizzey-hub__empty']), 'aria-labelledby' => 'mizzey-first-order'],
-        // The lifestyle picture is one of the missing blobs in the board export. Keep its box, using the store's image glyph.
-        element('span', ['class' => 'mizzey-hub__empty-art', 'aria-hidden' => 'true'], \MizzeySite\Theme\Icons\icon('image'))
+        // The drawn picture (the C1-Account board's first-order picture), at the drawn height and twice it; decorative.
+        sprintf('<img class="mizzey-hub__empty-art" src="%1$s" srcset="%1$s 400w, %2$s 800w" sizes="(min-width: 1024px) 320px, 100vw" alt="" width="400" height="200" loading="lazy" decoding="async">',
+            esc_url(get_theme_file_uri('assets/images/first-order-400.webp')), esc_url(get_theme_file_uri('assets/images/first-order-800.webp')))
         . element('div', ['class' => 'mizzey-hub__empty-text'], element('h2', ['id' => 'mizzey-first-order'], esc_html__('Your first order will show here', 'mizzey-site'))
         . element('p', [], esc_html__('After you order, this is where its status, its pictures and its tracking live.', 'mizzey-site'))
         . button(['label' => __('Start shopping', 'mizzey-site'), 'url' => wc_get_page_permalink('shop')])));
@@ -343,6 +346,7 @@ function assets(): void
         // The list as the Wishlist page draws it (specs/069 FR-014): its grid lives in the page's stylesheet.
         $page = get_theme_file_path('assets/css/page.css');
         wp_enqueue_style('mizzey-page', get_theme_file_uri('assets/css/page.css'), ['mizzey-header'], is_file($page) ? (string) filemtime($page) : null);
+        \MizzeySite\Theme\PageTitle\wishlist_script();
     }
     $js = get_theme_file_path('assets/js/account-hub.js');
     wp_enqueue_script_module('mizzey-theme/account-hub', get_theme_file_uri('assets/js/account-hub.js'), [], is_file($js) ? (string) filemtime($js) : false);

@@ -481,12 +481,12 @@ function switch_control(array $args): string
 function notice(array $args): string
 {
     $type  = (string) ($args['type'] ?? 'info');
-    $icons = ['cart' => 'cart', 'success' => 'check', 'info' => 'help', 'warning' => 'alert', 'error' => 'alert'];
+    $icons = ['cart' => 'cart', 'success' => 'check', 'info' => 'info', 'warning' => 'alert', 'error' => 'alert'];
     $text = esc_html((string) $args['text']);
     if (isset($args['title'])) {
         $text = element('strong', [], esc_html((string) $args['title'])) . ('' === $text ? '' : element('span', [], $text));
     }
-    $inner = element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon($icons[$type] ?? 'help', ['size' => 20]))
+    $inner = element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon($icons[$type] ?? 'info', ['size' => 20]))
         . element('span', ['class' => 'mizzey-notice__text'], $text);
     if (isset($args['action'])) {
         $url = esc_url((string) $args['action']['url']);
@@ -534,7 +534,7 @@ function strip(array $args): string
 function sitewide(array $args): string
 {
     $warning = 'warning' === ($args['type'] ?? 'info');
-    $inner   = icon($warning ? 'alert' : 'help', ['size' => 20])
+    $inner   = icon($warning ? 'alert' : 'info', ['size' => 20])
         . element('span', ['class' => 'mizzey-notice__text'], esc_html((string) $args['text']));
     if (isset($args['link'])) {
         $inner .= element('a', ['class' => 'mizzey-notice__action', 'href' => esc_url((string) $args['link']['url'])], esc_html((string) $args['link']['label']));

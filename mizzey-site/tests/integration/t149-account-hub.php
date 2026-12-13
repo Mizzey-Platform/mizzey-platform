@@ -114,6 +114,9 @@ run(
                 $check('' !== $strip && 1 === substr_count($strip, 'aria-current="page"')
                     && 1 === preg_match('/<a\s[^>]*href="' . preg_quote(esc_url(wc_get_account_endpoint_url('dashboard')), '/') . '"[^>]*aria-current="page"/', $strip),
                     "$locale: the Overview carries the section links with Overview current");
+                // The Wishlist tab reads المفضلة in Arabic, as the hub's tile does.
+                $check(str_contains($strip, 'ar' === $locale ? '>المفضلة<' : '>Wishlist<') && ! str_contains($strip, 'قائمة الأمنيات'),
+                    "$locale: the Wishlist tab carries the store's word for the wishlist");
                 foreach (['orders', 'edit-address', 'wishlist', 'edit-account'] as $endpoint) {
                     $check(str_contains($strip, 'href="' . esc_url(wc_get_account_endpoint_url($endpoint)) . '"'), "$locale: the Overview links to $endpoint");
                 }
@@ -152,6 +155,9 @@ run(
                 $check(str_contains($empty, 'ar' === $locale ? 'سيظهر طلبك الأول هنا' : 'Your first order will show here')
                     && str_contains($empty, 'ar' === $locale ? 'ابدأ التسوق' : 'Start shopping')
                     && ! str_contains($empty, 'data-order-id='), "$locale: no orders renders the new-customer state");
+                // The drawn first-order picture, at the drawn size and twice it.
+                $check(1 === preg_match('~<img class="mizzey-hub__empty-art" src="[^"]+/assets/images/first-order-400\.webp" srcset="[^"]+/first-order-400\.webp 400w, [^"]+/first-order-800\.webp 800w" sizes="[^"]+" alt="" width="400" height="200" loading="lazy" decoding="async">~', $empty)
+                    && ! str_contains($empty, 'mizzey-hub__empty-art" aria-hidden'), "$locale: the empty Orders tile shows the first-order picture");
                 foreach (['en_US' => ['Nothing saved yet.', 'No orders yet.', 'No address yet.'],
                     'ar' => ['لم تحفظ شيئًا بعد.', 'لا توجد طلبات بعد.', 'لا يوجد عنوان بعد.']][$locale] as $word) {
                     $check(str_contains($empty, $word), "$locale: empty route includes $word");

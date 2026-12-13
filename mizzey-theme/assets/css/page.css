@@ -105,19 +105,582 @@
 	}
 }
 
-/* The saved products on the Wishlist page: the cards, two to a row on a phone, five from 1024. */
+/* The Wishlist (specs/015-wishlist, the C1-Wishlist board): the banner with the title and the count, the cards two to a row
+   on a phone and four from 1024, each with Move to cart at its foot, the guest's card, the empty card and the pages. */
+.mizzey-wishlist {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-wishlist__banner {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mizzey-space-3);
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-tile);
+	background: var(--mizzey-gradient-panel);
+	overflow: hidden;
+}
+
+.mizzey-wishlist__intro {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	gap: var(--mizzey-space-1);
+	min-inline-size: 0;
+}
+
+.mizzey-wishlist__heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--mizzey-space-2);
+}
+
+.mizzey-wishlist__title,
+.mizzey-wishlist__empty-title {
+	margin: 0;
+	font: var(--mizzey-type-wishlist-title-phone);
+}
+
+.mizzey-wishlist__count {
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-account-meta);
+	white-space: nowrap;
+}
+
+.mizzey-wishlist__lead {
+	margin: 0;
+	font: var(--mizzey-type-wishlist-lead-phone);
+}
+
+.mizzey-wishlist__heart {
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-wishlist-heart-inline-phone);
+	block-size: var(--mizzey-control-wishlist-heart-block-phone);
+	color: var(--mizzey-color-role-accent);
+	filter: drop-shadow(0 var(--mizzey-space-2) var(--mizzey-space-3) var(--mizzey-color-glow-accent));
+}
+
 .mizzey-wishlist__list {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--mizzey-space-3);
+	align-items: stretch;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
+.mizzey-wishlist__item {
+	display: flex;
+	min-inline-size: 0;
+}
+
+/* The Wishlist's card as C1-Wishlist draws it (the shared card elsewhere is untouched): the picture 104 in a 124 well
+   on a phone, 176 in 200 from 1024; the heart's icon 4 (8 from 1024) in from the well's corner; the name, then the price with its one
+   line under it (the options or the stock), then the struck price's row, then Move to cart. Every card keeps every
+   row, so a row of cards stands even. */
+.mizzey-wishlist__item > .mizzey-card {
+	--mizzey-wishlist-price-row: calc(var(--mizzey-type-wishlist-price-phone-font-size) * var(--mizzey-type-wishlist-price-phone-line-height));
+	--mizzey-wishlist-line-row: calc(var(--mizzey-type-caption-font-size) * var(--mizzey-type-caption-line-height));
+	--mizzey-wishlist-well: var(--mizzey-control-wishlist-card-well-phone);
+	--mizzey-wishlist-picture: var(--mizzey-control-wishlist-card-picture-phone);
+	--mizzey-wishlist-heart-icon: var(--mizzey-control-wishlist-card-heart-icon-phone);
+	--mizzey-wishlist-heart-gap: var(--mizzey-space-1);
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	padding: var(--mizzey-space-3);
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__well {
+	aspect-ratio: auto;
+	block-size: var(--mizzey-wishlist-well);
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__well .mizzey-card__image {
+	inset-block: calc((var(--mizzey-wishlist-well) - var(--mizzey-wishlist-picture)) / 2) !important;
+	block-size: var(--mizzey-wishlist-picture) !important;
+	max-block-size: var(--mizzey-wishlist-picture) !important;
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__heart {
+	inset-block-start: calc(var(--mizzey-wishlist-heart-gap) - (var(--mizzey-control-target-min) - var(--mizzey-wishlist-heart-icon)) / 2);
+	inset-inline-end: calc(var(--mizzey-wishlist-heart-gap) - (var(--mizzey-control-target-min) - var(--mizzey-wishlist-heart-icon)) / 2);
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__heart svg {
+	inline-size: var(--mizzey-wishlist-heart-icon);
+	block-size: var(--mizzey-wishlist-heart-icon);
+}
+
+/* Out of stock is said only by the line under the price, never by a badge on the picture. */
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__tag,
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__from {
+	display: none;
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__name {
+	margin-block-start: var(--mizzey-space-2);
+	margin-inline: 0;
+	font: var(--mizzey-type-wishlist-name-phone);
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__foot {
+	block-size: calc(var(--mizzey-wishlist-price-row) + var(--mizzey-wishlist-line-row));
+	margin-block-start: var(--mizzey-space-2);
+	padding-inline-start: 0;
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__prices {
+	grid-template-rows: var(--mizzey-wishlist-price-row) var(--mizzey-wishlist-line-row) auto;
+}
+
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__price {
+	font: var(--mizzey-type-wishlist-price-phone);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The struck price and its tag take the third row, under the line, whatever the line says. */
+.mizzey-wishlist .mizzey-wishlist__item > .mizzey-card .mizzey-card__old,
+.mizzey-wishlist .mizzey-wishlist__item > .mizzey-card .mizzey-sale-tag {
+	grid-row: 3;
+	align-self: center;
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+}
+
+.mizzey-wishlist .mizzey-wishlist__item > .mizzey-card .mizzey-card__old {
+	grid-column: 1;
+}
+
+.mizzey-wishlist .mizzey-wishlist__item > .mizzey-card .mizzey-sale-tag {
+	grid-column: 2;
+}
+
+/* The options line keeps the struck price's row in the flow and shows in the line under the price; the stock, "Added"
+   or the number in the cart takes that line instead. */
+.mizzey-wishlist__item > .mizzey-card .mizzey-card__meta {
+	order: 1;
+	align-items: flex-start;
+	block-size: calc(var(--mizzey-space-5) + var(--mizzey-space-1) / 2);
+	margin: 0;
+	line-height: var(--mizzey-wishlist-line-row);
+	transform: translateY(calc(var(--mizzey-wishlist-line-row) * -1));
+}
+
+.mizzey-wishlist__item > .mizzey-card:is(.has-line, .is-added, .has-qty) .mizzey-card__meta {
+	visibility: hidden;
+}
+
+/* The card's own quick add gives way to Move to cart; its options sheet stays, opened by Move to cart. */
+.mizzey-wishlist .mizzey-card__action {
+	display: none;
+}
+
+.mizzey-wishlist__foot {
+	order: 2;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	justify-content: flex-end;
+	padding-block-start: var(--mizzey-space-3);
+}
+
+/* The move failed: the line 20 under the price rows, Move to cart straight under it. */
+.mizzey-wishlist__foot:has(.mizzey-wishlist__error:not([hidden])) {
+	padding-block-start: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+}
+
+.mizzey-wishlist__move.mizzey-button {
+	inline-size: 100%;
+	min-inline-size: 0;
+	block-size: var(--mizzey-control-target-min);
+	padding-inline: var(--mizzey-space-3);
+	font: var(--mizzey-type-wishlist-move-phone);
+}
+
+.mizzey-wishlist__move:disabled {
+	background-color: var(--mizzey-color-role-surface-quiet);
+	color: var(--mizzey-color-role-text-muted);
+	cursor: default;
+}
+
+.mizzey-wishlist__move:disabled::after,
+.mizzey-wishlist__move[aria-busy="true"]::after {
+	opacity: 0;
+}
+
+/* The sheet opened by Move to cart: the line naming the option still to choose (C1-Wishlist, moved_to_cart step 1). */
+.mizzey-wishlist__choose {
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-account-meta);
+}
+
+.mizzey-wishlist__error {
+	display: flex;
+	align-items: flex-start;
+	gap: calc(var(--mizzey-space-3) / 2);
+	margin: 0;
+	font: var(--mizzey-type-wishlist-error);
+}
+
+.mizzey-wishlist__error[hidden] {
+	display: none;
+}
+
+.mizzey-wishlist__error svg {
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-wishlist-error-icon);
+	block-size: var(--mizzey-control-wishlist-error-icon);
+	color: var(--mizzey-color-role-danger);
+}
+
+/* The card's place after the move: the confirmation, with View cart. */
+.mizzey-wishlist__moved {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: var(--mizzey-space-2);
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-color-role-surface-quiet);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+	outline: 0;
+}
+
+.mizzey-wishlist__moved-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-notice-icon);
+	block-size: var(--mizzey-control-notice-icon);
+	border-radius: var(--mizzey-radius-sm);
+	background: var(--mizzey-color-role-surface);
+	color: var(--mizzey-color-role-success);
+}
+
+.mizzey-wishlist__moved-title {
+	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+.mizzey-wishlist__moved-name {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+	overflow-wrap: anywhere;
+}
+
+.mizzey-wishlist__moved-link,
+.mizzey-wishlist__guest-links a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	margin-block: calc(var(--mizzey-space-3) / -2) 0;
+	color: var(--mizzey-color-role-link);
+	font: var(--mizzey-type-label);
+	text-underline-offset: var(--mizzey-border-indicator);
+	white-space: nowrap;
+}
+
+/* A guest's list is kept for the visit only. */
+.mizzey-wishlist__guest {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-3);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-2), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+}
+
+.mizzey-wishlist__guest-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-notice-icon);
+	block-size: var(--mizzey-control-notice-icon);
+	border-radius: var(--mizzey-radius-sm);
+	background: var(--mizzey-color-role-surface-quiet);
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-wishlist__guest-text {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-inline-size: 0;
+	padding-block-start: calc(var(--mizzey-space-3) / 2);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-wishlist__guest-links {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--mizzey-space-4);
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+}
+
+/* Nothing saved: the card centred at 640. */
+.mizzey-wishlist__empty {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	inline-size: 100%;
+	max-inline-size: var(--mizzey-control-wishlist-empty);
+	margin-inline: auto;
+	padding: var(--mizzey-space-7) var(--mizzey-space-5);
+	border-radius: var(--mizzey-radius-tile);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+	text-align: center;
+}
+
+.mizzey-wishlist__empty-heart {
+	inline-size: var(--mizzey-control-wishlist-empty-heart-inline-phone);
+	block-size: var(--mizzey-control-wishlist-empty-heart-block-phone);
+	color: var(--mizzey-color-role-accent);
+	filter: drop-shadow(0 var(--mizzey-space-2) var(--mizzey-space-3) var(--mizzey-color-glow-accent));
+}
+
+.mizzey-wishlist__empty-title {
+	margin-block-start: var(--mizzey-space-2);
+	outline: 0;
+}
+
+.mizzey-wishlist__empty-text {
+	max-inline-size: var(--mizzey-control-wishlist-empty-text);
+	margin: 0 0 var(--mizzey-space-3);
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-wishlist-empty-text);
+}
+
+/* The View cart link's 44 target reaches 6 past its line above and below. */
+.mizzey-wishlist__moved-link.mizzey-wishlist__moved-link {
+	margin-block: calc(var(--mizzey-space-3) / -2);
+}
+
+/* The banner or the empty card is the page's first thing on a phone: 16 under the section links for the banner, 24 for
+   the empty card, with no empty head row between. */
+@media (max-width: 1023px) {
+	.mizzey-account:has(.mizzey-wishlist) > .mizzey-account__head {
+		display: none;
+	}
+
+	.mizzey-account .mizzey-wishlist:has(.mizzey-wishlist__empty) {
+		margin-block-start: var(--mizzey-space-2);
+	}
+}
+
+/* The options for a product moved from the Wishlist (C1-Wishlist, moved_to_cart step 1): no quantity, Move to cart the
+   full width at 52, the line naming the option still to choose 16 above it, the product 64 in its 64 frame. */
+.mizzey-wishlist .mizzey-card-picker .mizzey-stepper {
+	display: none;
+}
+
+.mizzey-wishlist .mizzey-card-picker .mizzey-card-picker__add {
+	flex: 1 1 100%;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-button-regular);
+}
+
+.mizzey-wishlist .mizzey-card-picker__product {
+	align-items: flex-start;
+}
+
+.mizzey-wishlist .mizzey-card-picker__thumb {
+	inline-size: var(--mizzey-control-wishlist-sheet-thumb);
+	block-size: var(--mizzey-control-wishlist-sheet-thumb);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+.mizzey-wishlist .mizzey-card-picker__image {
+	inline-size: var(--mizzey-control-wishlist-sheet-picture);
+	block-size: var(--mizzey-control-wishlist-sheet-picture);
+}
+
+.mizzey-wishlist .mizzey-card-picker__group {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-wishlist .mizzey-card-picker .mizzey-wishlist__choose {
+	margin-block: 0 var(--mizzey-space-4);
+	font: var(--mizzey-type-wishlist-hint);
+}
+
+.mizzey-wishlist .mizzey-card-picker.mizzey-overlay--sheet .mizzey-overlay__header {
+	padding-block: var(--mizzey-space-4) var(--mizzey-space-1);
+}
+
+.mizzey-wishlist .mizzey-card-picker .mizzey-overlay__handle {
+	inline-size: var(--mizzey-control-wishlist-sheet-handle);
+	block-size: var(--mizzey-space-1);
+}
+
+.mizzey-wishlist .mizzey-card-picker.mizzey-overlay--sheet .mizzey-overlay__body {
+	padding-block-end: 0;
+}
+
+.mizzey-wishlist .mizzey-card-picker .mizzey-overlay__footer {
+	padding-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-wishlist .mizzey-card-picker.mizzey-overlay--sheet .mizzey-overlay__footer {
+	padding-block-end: max(var(--mizzey-space-5), env(safe-area-inset-bottom));
+}
+
+.mizzey-wishlist__pages {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+}
+
+.mizzey-wishlist__showing {
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-account-meta);
+}
+
 @media (min-width: 1024px) {
+	.mizzey-wishlist {
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-wishlist__banner {
+		padding: calc(var(--mizzey-space-6) - var(--mizzey-space-1)) var(--mizzey-space-7);
+	}
+
+	.mizzey-wishlist__heart {
+		inline-size: var(--mizzey-control-wishlist-heart-inline);
+		block-size: var(--mizzey-control-wishlist-heart-block);
+	}
+
+	.mizzey-wishlist__empty-heart {
+		inline-size: var(--mizzey-control-wishlist-empty-heart-inline);
+		block-size: var(--mizzey-control-wishlist-empty-heart-block);
+	}
+
+	.mizzey-wishlist__heading {
+		column-gap: var(--mizzey-space-4);
+	}
+
+	.mizzey-wishlist__title {
+		font: var(--mizzey-type-account-inner-heading);
+		letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
+	}
+
+	.mizzey-wishlist__count,
+	.mizzey-wishlist__lead {
+		font: var(--mizzey-type-wishlist-lead);
+	}
+
+	/* 8 from the breadcrumb to the banner, 24 to the empty card. */
+	.mizzey-account:has(.mizzey-wishlist__banner) > .mizzey-account__head {
+		margin-block-end: calc(var(--mizzey-space-2) - var(--mizzey-space-6));
+	}
+
+	.mizzey-account:has(.mizzey-wishlist__empty) > .mizzey-account__head {
+		margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-6));
+	}
+
 	.mizzey-wishlist__list {
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: var(--mizzey-space-4);
+	}
+
+	.mizzey-wishlist__item > .mizzey-card {
+		--mizzey-wishlist-price-row: calc(var(--mizzey-type-wishlist-price-font-size) * var(--mizzey-type-wishlist-price-line-height));
+		--mizzey-wishlist-line-row: calc(var(--mizzey-type-wishlist-hint-font-size) * var(--mizzey-type-wishlist-hint-line-height));
+		--mizzey-wishlist-well: var(--mizzey-control-wishlist-card-well);
+		--mizzey-wishlist-picture: var(--mizzey-control-wishlist-card-picture);
+		--mizzey-wishlist-heart-icon: var(--mizzey-control-icon);
+		--mizzey-wishlist-heart-gap: var(--mizzey-space-2);
+		padding: var(--mizzey-space-4);
+		border-radius: var(--mizzey-radius-tile);
+	}
+
+	.mizzey-wishlist__item > .mizzey-card .mizzey-card__name {
+		margin-block-start: var(--mizzey-space-3);
+		font: var(--mizzey-type-wishlist-name);
+	}
+
+	.mizzey-wishlist__item > .mizzey-card .mizzey-card__foot {
+		margin-block-start: var(--mizzey-space-3);
+	}
+
+	.mizzey-wishlist__item > .mizzey-card .mizzey-card__price {
+		font: var(--mizzey-type-wishlist-price);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.mizzey-wishlist__item > .mizzey-card :is(.mizzey-card__meta, .mizzey-card__line) {
+		font: var(--mizzey-type-wishlist-hint);
+	}
+
+	.mizzey-wishlist__move.mizzey-button {
+		block-size: var(--mizzey-control-target-preferred);
+		font: var(--mizzey-type-wishlist-move);
+	}
+
+	/* From 1024 the options open as the drawn dialog in the middle of the window over the scrim, not by the card. */
+	.mizzey-wishlist .mizzey-card-picker.is-popover::backdrop {
+		background-color: var(--mizzey-color-role-scrim);
+	}
+
+	.mizzey-wishlist .mizzey-card-picker.is-popover .mizzey-overlay__panel,
+	.mizzey-wishlist .mizzey-card-picker.is-popover.is-upward .mizzey-overlay__panel {
+		inset: 0;
+		block-size: fit-content;
+		max-block-size: calc(100% - var(--mizzey-space-6));
+		inline-size: var(--mizzey-control-wishlist-dialog);
+		margin: auto;
+		padding: var(--mizzey-space-5);
+		border-radius: var(--mizzey-radius-tile);
+		box-shadow: var(--mizzey-elevation-4);
+	}
+
+	.mizzey-wishlist .mizzey-card-picker.is-popover .mizzey-overlay__header {
+		display: flex;
+		padding: 0;
+		margin-block: calc(var(--mizzey-space-2) * -1) var(--mizzey-space-2);
+		margin-inline-end: calc(var(--mizzey-space-2) * -1);
+	}
+
+	.mizzey-wishlist .mizzey-card-picker.is-popover .mizzey-overlay__title {
+		font: var(--mizzey-type-wishlist-dialog-title);
+	}
+
+	.mizzey-wishlist .mizzey-card-picker.is-popover .mizzey-overlay__footer {
+		padding: var(--mizzey-space-4) 0 0;
+	}
+
+	.mizzey-wishlist__moved {
+		padding: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	}
+
+	.mizzey-wishlist__empty {
+		padding: var(--mizzey-space-8) var(--mizzey-space-5);
+	}
+}
+
+@media (min-width: 1440px) {
+	.mizzey-wishlist__list {
+		gap: var(--mizzey-space-5);
 	}
 }

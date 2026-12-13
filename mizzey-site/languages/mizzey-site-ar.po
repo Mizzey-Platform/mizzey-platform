@@ -104,23 +104,14 @@ msgstr "راجع الحقول المحددة."
 msgid "Your email stays %s until you confirm the new one."
 msgstr "يبقى بريدك %s حتى تأكيد البريد الجديد."
 
-msgid "Add your name and phone number"
-msgstr "أضف اسمك ورقم هاتفك"
+msgid "Add your name and phone number, so we can greet you and you can sign in with your phone."
+msgstr "أضف اسمك ورقم هاتفك، لنعرف كيف نرحّب بك ولتسجّل الدخول برقم هاتفك."
 
-msgid "Add your name"
-msgstr "أضف اسمك"
+msgid "Add your name, so we can greet you."
+msgstr "أضف اسمك، لنعرف كيف نرحّب بك."
 
-msgid "Add your phone number"
-msgstr "أضف رقم هاتفك"
-
-msgid "So we can greet you and you can sign in with your phone."
-msgstr "لنعرف كيف نرحّب بك، ولتسجّل الدخول برقم هاتفك."
-
-msgid "So we can greet you."
-msgstr "لنعرف كيف نرحّب بك."
-
-msgid "So you can sign in with your phone."
-msgstr "لتسجّل الدخول برقم هاتفك."
+msgid "Add your phone number, so you can sign in with it."
+msgstr "أضف رقم هاتفك، لتسجّل الدخول به."
 
 msgid "Add them"
 msgstr "أضف البيانات"
@@ -287,21 +278,21 @@ msgstr "تسجيل الدخول"
 
 #: mizzey-site/src/Wishlist/Wishlist.php
 msgid "This item is not in your wishlist."
-msgstr "هذا المنتج غير موجود في قائمة أمنياتك."
+msgstr "هذا المنتج غير موجود في المفضلة."
 
 #: mizzey-site/src/Wishlist/Wishlist.php
 msgid "This item is out of stock, so it stays in your wishlist."
-msgstr "هذا المنتج غير متوفر حاليًا، لذلك يبقى في قائمة أمنياتك."
+msgstr "هذا المنتج غير متوفر حاليًا، لذلك يبقى في المفضلة."
 
 #: mizzey-site/src/Wishlist/Wishlist.php
 msgid "This item could not be added to your cart, so it stays in your wishlist."
-msgstr "تعذّرت إضافة هذا المنتج إلى سلتك، لذلك يبقى في قائمة أمنياتك."
+msgstr "تعذّرت إضافة هذا المنتج إلى سلتك، لذلك يبقى في المفضلة."
 
 #. translators: %s: the cart's reason for refusing the item.
 #: mizzey-site/src/Wishlist/Wishlist.php
 #, php-format
 msgid "%s It stays in your wishlist."
-msgstr "%s يبقى المنتج في قائمة أمنياتك."
+msgstr "%s يبقى المنتج في المفضلة."
 
 #: mizzey-site/src/Wishlist/WishlistRoutes.php
 msgid "This product could not be found."
@@ -609,7 +600,7 @@ msgstr "تتبّع شحنتك"
 
 #: mizzey-site/src/Account/AccountPages.php
 msgid "Wishlist"
-msgstr "قائمة الأمنيات"
+msgstr "المفضلة"
 
 #: mizzey-site/src/Invoices/InvoiceSettings.php
 msgid "Invoices"
@@ -1378,7 +1369,7 @@ msgstr "رأس الموقع"
 
 #: mizzey-theme/inc/header.php
 msgid "The store header: logo, search, language, account, wishlist, cart and the category menus."
-msgstr "رأس المتجر: الشعار والبحث واللغة والحساب وقائمة الأمنيات والسلة وقوائم الأقسام."
+msgstr "رأس المتجر: الشعار والبحث واللغة والحساب والمفضلة والسلة وقوائم الأقسام."
 
 # Spec 066, slice 3: the footer, the announcement strip and the consent banner's look (K-4).
 #: mizzey-theme/inc/footer.php
@@ -5083,10 +5074,6 @@ msgstr "الإجازات: السطر \"%s\" ليس تاريخًا، لذلك ل�
 msgid "Video address: \"%s\" is not a web address, so nothing is changed. Write a whole address, with https://."
 msgstr "عنوان الفيديو: \"%s\" ليس عنوان ويب، لذلك لم يتغير شيء. اكتب عنوانًا كاملًا يبدأ بـ https://."
 
-#: mizzey-site/src/Wishlist/WishlistPage.php
-msgid "Nothing is saved yet. Press the heart on a product to keep it here."
-msgstr "لا توجد منتجات محفوظة بعد. اضغط القلب على أي منتج لتحفظه هنا."
-
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Facebook"
 msgstr "Facebook"
@@ -6832,3 +6819,52 @@ msgstr "الحي"
 msgctxt "checkout"
 msgid "Floor"
 msgstr "الطابق"
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Couldn’t move it. Please try again."
+msgstr "تعذّر نقله. حاول مرة أخرى."
+
+#. translators: %s: the name of a product option in lower case, for example "size".
+#: mizzey-site/src/Wishlist/WishlistPage.php
+#, php-format
+msgid "Choose the %s to move it to your cart."
+msgstr "اختر %s لنقله إلى السلة."
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Move to cart"
+msgstr "نقل إلى السلة"
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Moved to your cart"
+msgstr "نُقل إلى سلتك"
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Save a product with the heart on its card or its page, and it will wait for you here."
+msgstr "احفظ أي منتج بالضغط على القلب في بطاقته أو صفحته، وسيبقى بانتظارك هنا."
+
+#. translators: 1: the first item shown, 2: the last item shown, 3: the number of saved items.
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Showing %1$s-%2$s of %3$s saved item"
+msgid_plural "Showing %1$s-%2$s of %3$s saved items"
+msgstr[0] "عرض %1$s-%2$s من %3$s منتجات محفوظة"
+msgstr[1] "عرض %1$s-%2$s من %3$s منتج محفوظ"
+msgstr[2] "عرض %1$s-%2$s من %3$s منتجين محفوظين"
+msgstr[3] "عرض %1$s-%2$s من %3$s منتجات محفوظة"
+msgstr[4] "عرض %1$s-%2$s من %3$s منتجًا محفوظًا"
+msgstr[5] "عرض %1$s-%2$s من %3$s منتج محفوظ"
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Sign in or create an account to keep it. What you saved here moves into your account, without duplicates."
+msgstr "سجّل الدخول أو أنشئ حسابًا لتحتفظ بها. ما حفظته هنا ينتقل إلى حسابك دون تكرار."
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Things worth coming back for. They wait here until you’re ready."
+msgstr "أشياء تستحق العودة إليها. تبقى هنا إلى أن تقرر."
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Your wishlist is empty"
+msgstr "قائمة المفضلة فارغة"
+
+#: mizzey-site/src/Wishlist/WishlistPage.php
+msgid "Your wishlist is kept for this visit only."
+msgstr "تُحفظ مفضلتك لهذه الزيارة فقط."

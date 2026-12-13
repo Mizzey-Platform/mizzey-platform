@@ -14,6 +14,7 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\PendingRegistration;
@@ -38,6 +39,20 @@ function t148_plant( string $email ): string {
 	$hold['code']      = $record;
 	( new \ReflectionMethod( PendingRegistration::class, 'write' ) )->invoke( null, $email, $hold );
 	WindowCounter::forget( (string) ( new \ReflectionMethod( EmailCode::class, 'key' ) )->invoke( null, 'sent', $email ) );
+	// The card counts the wait from the step this browser keeps in its WooCommerce session (CodeStep::SESSION), so the
+	// wait is opened there too; the hold alone would leave Send a new code hidden for the first minute.
+	global $wpdb;
+	$table = $wpdb->prefix . 'woocommerce_sessions';
+	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT session_key, session_value FROM {$table} WHERE session_value LIKE %s", '%' . $wpdb->esc_like( $email ) . '%' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+	foreach ( $rows as $row ) {
+		$data = maybe_unserialize( $row->session_value );
+		$step = is_array( $data ) ? maybe_unserialize( $data[ CodeStep::SESSION ] ?? null ) : null;
+		if ( is_array( $step ) && $email === ( $step['email'] ?? '' ) ) {
+			$step['at']                = time() - $wait - 1;
+			$data[ CodeStep::SESSION ] = maybe_serialize( $step );
+			$wpdb->update( $table, array( 'session_value' => maybe_serialize( $data ) ), array( 'session_key' => $row->session_key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+	}
 	return $code;
 }
 

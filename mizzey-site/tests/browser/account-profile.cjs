@@ -71,8 +71,23 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                 return (await page.locator('[data-mizzey-profile-missing] a').first().textContent()).trim();
             };
             assert.equal(await hubLink(), fixture.labels.both, 'hub notice: both missing');
+            // Account fixes 6: one sentence (no bold title), the action at 500, the width of the hub's column, and a link
+            // to the phone field (the focus itself is checked in account-unit.cjs: this user's Profile shows the code step).
+            const note = await page.locator('[data-mizzey-profile-missing]').evaluate((holder) => {
+                const card = holder.querySelector('.mizzey-notice'), action = holder.querySelector('.mizzey-notice__action');
+                return { titles: holder.querySelectorAll('strong').length, weight: getComputedStyle(action).fontWeight,
+                    width: Math.round(card.getBoundingClientRect().width), column: Math.round(holder.parentElement.getBoundingClientRect().width),
+                    hash: new URL(action.href).hash };
+            });
+            assert.deepEqual([note.titles, note.weight, note.width, note.hash], [0, '500', note.column, '#billing_phone'], 'note card: one sentence, 500, column width, phone link');
             let documents = 0;
             page.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++; });
+            // Account fixes 1 (13 December 2026): the save is posted to the form's own address, never to the hidden
+            // field named "action" ("/edit-account/[object HTMLInputElement]").
+            // In Arabic the form's address carries WPML's slug (edit-account-ar) while this page was opened by the
+            // English one; both reach the same endpoint.
+            const posts = [];
+            page.on('request', (request) => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname); });
             await page.goto(fixture.url);
             await page.locator('[data-mizzey-code-enhanced]').waitFor();
             await shot('code-default');
@@ -147,7 +162,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                 assert.equal(title.weight, '900');
                 if (en) assert.equal(title.type, '28px/34px 900', 'title 28/34 900');
                 assert.equal(gap(title, form), 16, 'title 16 above the form');
-                assert.deepEqual([form.padding, form.shadow], ['0px', 'none'], 'the form stands on the page, no card');
+                assert.deepEqual([form.padding, form.shadow, form.background], ['0px', 'none', 'rgba(0, 0, 0, 0)'], 'the form stands on the page, no card and no white slab');
                 const gutters = await page.locator('.mizzey-profile__form').evaluate((element) => {
                     const rect = element.getBoundingClientRect();
                     return [Math.round(rect.left), Math.round(document.documentElement.clientWidth - rect.right)];
@@ -177,10 +192,17 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             assert.equal((await page.locator('.mizzey-auth__member-name').first().textContent()).trim(), 'Browser Nour Hassan', 'the name replaces the email');
             assert.equal(await page.locator('#account_first_name').inputValue(), 'Browser Nour');
             assert.equal(documents, 1, 'save answers in place');
+            assert.ok(posts.length > 0 && posts.every((address) => /\/edit-account(-ar)?\/$/.test(address)), 'saved to the form address: ' + posts.join(', '));
             assert.equal(await page.locator('[name="save_account_details"]').evaluate((button) => getComputedStyle(button).transform), 'none', 'no stuck pressed state');
             assert.equal(await page.locator('[data-mizzey-profile] [aria-live="polite"]').count(), 1, 'one polite live region');
             const focus = await page.evaluate(() => ({ ring: getComputedStyle(document.activeElement).outlineStyle, visible: document.activeElement.matches(':focus-visible') }));
             assert.equal(focus.visible, false, 'tap does not leave a focus ring');
+            // Account fixes 3: the rule list starts below the new password's helper line (no overlap), and a rule not yet
+            // met shows its tick in the muted text colour, not the 0.08 hairline.
+            await page.locator('#password_1').fill('a');
+            const newHelper = await box('#password_1-message'), rules = await box('.mizzey-strength__rules');
+            assert.ok(rules.top >= newHelper.bottom, 'rule list below the helper line: ' + rules.top + ' < ' + newHelper.bottom);
+            assert.equal((await box('.mizzey-strength__rule:not(.is-met) .mizzey-strength__tick')).color, MUTED, 'unmet tick visible');
             await page.locator('#password_1').fill('New155Password!');
             assert.equal(await page.locator('.mizzey-strength .is-met').count(), 3, 'shared strength rules tick');
             await page.locator('#password_2').fill('New155Password!');

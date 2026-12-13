@@ -17,6 +17,7 @@ use MizzeySite\Account\AddressForm;
 use function MizzeySite\Theme\AccountAddresses\address_form;
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_storefront.php';
 
 run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-place forms'), function (Scenario $s): bool {
     $ok = true;
@@ -236,6 +237,18 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
             if ($switched) { restore_previous_locale(); }
         }
     }
+    // WPML also serves the English endpoint slug under /ar/: the Arabic page reached that way is still titled
+    // "العناوين" in the tab and in its heading, as under its own Arabic slug.
+    $reader = wp_insert_user(['user_login' => 't153-title-' . wp_rand(), 'user_pass' => $password, 'role' => 'customer']);
+    if (is_wp_error($reader)) { throw new \RuntimeException('t153 title customer refused.'); }
+    $s->track_user($reader);
+    $arabic = wp_remote_get(home_url('/ar/my-account/edit-address/'), ['timeout' => 60, 'redirection' => 0,
+        'cookies' => [LOGGED_IN_COOKIE => wp_generate_auth_cookie($reader, time() + HOUR_IN_SECONDS, 'logged_in')]]);
+    $arabicBody = (string) wp_remote_retrieve_body($arabic);
+    storefront_refuse_shell(home_url('/ar/my-account/edit-address/'), (int) wp_remote_retrieve_response_code($arabic), $arabicBody);
+    preg_match('#<title>([^<]*)</title>#', $arabicBody, $tab);
+    $check(200 === (int) wp_remote_retrieve_response_code($arabic) && str_starts_with(html_entity_decode((string) ($tab[1] ?? ''), ENT_QUOTES), 'العناوين')
+        && 1 === preg_match('#<h1[^>]*>\s*العناوين\s*</h1>#u', $arabicBody), 'Arabic Addresses under the English slug: the tab and the heading say العناوين (' . ($tab[1] ?? 'no title') . ')');
     // Authenticating fixtures use core session cookies; the browser tests the address requests, not the sign-in flow.
     $plan = ['entries' => [], 'address' => ['address_1' => str_repeat('Al Nakheel Street ', 9)] + $address, 'foreignId' => $foreignId];
     foreach (['chromium', 'webkit'] as $engine) {
