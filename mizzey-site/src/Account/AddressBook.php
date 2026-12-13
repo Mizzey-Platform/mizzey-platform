@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Account;
 
 use MizzeySite\Accounts\PhoneSignIn;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 
 defined('ABSPATH') || exit;
@@ -312,6 +313,10 @@ final class AddressBook
             $value           = isset($input[$field]) && is_scalar($input[$field]) ? sanitize_text_field((string) $input[$field]) : '';
             $address[$field] = mb_substr($value, 0, self::LENGTHS[$field] ?? 80);
         }
+        // "My area is not listed" chosen but nothing typed yet: the district is still to be given.
+        if ($address['district'] === AddressDirectory::UNLISTED) {
+            $address['district'] = '';
+        }
         if (! in_array($address['place'], [EgyptianAddress::APARTMENTS, EgyptianAddress::VILLA, EgyptianAddress::OFFICE], true)) {
             $address['place'] = '';
         }
@@ -345,6 +350,8 @@ final class AddressBook
             return new \WP_Error($code, $errors[$first], ['status' => 400, 'field' => $first, 'fields' => $errors]);
         }
         $address['country'] = 'EG';
+        // A district typed by the shopper is kept as typed, flagged for staff (the store's address list, SHIP-08).
+        $address['unlisted'] = AddressDirectory::listed($address['state'], $address['city'], $address['district']) ? '' : '1';
 
         return $address;
     }

@@ -1,0 +1,90 @@
+<?php
+
+/**
+ * @package MizzeySite
+ */
+
+declare(strict_types=1);
+
+namespace MizzeySite\Address;
+
+defined('ABSPATH') || exit;
+
+/**
+ * Bosta's district list, read through its official plugin (`bosta_get_zoning()`, which caches Bosta's answer in the
+ * `bosta_zoning` transient). The only place in the store that calls it: every reader uses `AddressDirectory`.
+ *
+ * Register ids: SHIP-08, CHK-01. See specs/041-bosta and specs/050-egyptian-address.
+ */
+final class BostaZoningSource implements DirectorySource
+{
+    public function id(): string
+    {
+        return 'bosta';
+    }
+
+    public function available(): bool
+    {
+        return function_exists('bosta_get_zoning');
+    }
+
+    public function fetch(): array
+    {
+        if (! $this->available()) {
+            return [];
+        }
+        $zoning = bosta_get_zoning();
+
+        return is_array($zoning) ? self::normalise($zoning) : [];
+    }
+
+    /**
+     * The courier's list (governorates with `cityCode`, `cityName`, `cityOtherName`, `dropOffAvailability` and their
+     * `districts`, each with `zoneName`, `zoneOtherName`, `districtName`, `districtOtherName` and ids) in the
+     * directory's shape: governorate code => English and Arabic name, whether the courier delivers there, the courier's
+     * codes, and its cities (the courier's zones) by English name, each with its districts by English name. A row
+     * without a code or an English name is left out.
+     *
+     * @param array<int|string,mixed> $zoning
+     * @return array<string,array<string,mixed>>
+     */
+    public static function normalise(array $zoning): array
+    {
+        $text = static fn ($value): string => is_scalar($value) ? trim((string) $value) : '';
+        $out  = [];
+        foreach ($zoning as $row) {
+            if (! is_array($row) || $text($row['cityCode'] ?? '') === '' || $text($row['cityName'] ?? '') === '') {
+                continue;
+            }
+            $code      = $text($row['cityCode']);
+            $out[$code] = [
+                'code'     => $code,
+                'en'       => $text($row['cityName']),
+                'ar'       => $text($row['cityOtherName'] ?? ''),
+                'delivers' => ! empty($row['dropOffAvailability']),
+                'courier'  => ['bosta' => array_filter(['cityId' => $text($row['_id'] ?? ''), 'cityCode' => $code], 'strlen')],
+                'cities'   => [],
+            ];
+            foreach ((array) ($row['districts'] ?? []) as $district) {
+                $city = is_array($district) ? $text($district['zoneName'] ?? '') : '';
+                $name = is_array($district) ? $text($district['districtName'] ?? '') : '';
+                if ($city === '' || $name === '') {
+                    continue;
+                }
+                $out[$code]['cities'][$city] ??= [
+                    'en'        => $city,
+                    'ar'        => $text($district['zoneOtherName'] ?? ''),
+                    'courier'   => ['bosta' => array_filter(['zoneId' => $text($district['zoneId'] ?? '')], 'strlen')],
+                    'districts' => [],
+                ];
+                $out[$code]['cities'][$city]['districts'][$name] = [
+                    'en'      => $name,
+                    'ar'      => $text($district['districtOtherName'] ?? ''),
+                    'courier' => ['bosta' => array_filter(['districtId' => $text($district['districtId'] ?? '')], 'strlen')],
+                ];
+            }
+        }
+
+        return $out;
+    }
+}

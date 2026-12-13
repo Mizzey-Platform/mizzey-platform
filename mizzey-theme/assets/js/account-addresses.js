@@ -56,7 +56,7 @@
         pending = true;
         const payload = new FormData(form);
         payload.set('mizzey_address_refresh', '1');
-        payload.set('district', '');
+        if (changed !== 'district') { payload.set('district', ''); }
         if (changed === 'state') { payload.set('city', ''); }
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
@@ -67,21 +67,23 @@
             const result = await answer.json();
             const next = parse(result.html);
             if (!answer.ok && next?.querySelector('.mizzey-addresses__error')) {
-                form.elements[changed].value = changed === 'state' ? form.dataset.addressState : form.dataset.addressCity;
+                form.elements[changed].value = { state: form.dataset.addressState, city: form.dataset.addressCity }[changed] ?? '';
                 failure(form, next.querySelector('.mizzey-addresses__error').textContent);
                 return;
             }
             if (!answer.ok || !next?.querySelector('[data-field="city"]')) { throw new Error('Location choices unavailable'); }
             if (request !== locationRequest) { return; }
-            for (const name of ['city', 'district']) {
-                if (name === changed) { continue; }
+            // "My area is not listed" swaps only the district for a typed field.
+            for (const name of changed === 'district' ? ['district'] : ['city', 'district']) {
+                if (name === changed && changed !== 'district') { continue; }
                 root.querySelector(`[data-field="${name}"]`).replaceWith(next.querySelector(`[data-field="${name}"]`));
             }
+            if (changed === 'district') { form.elements.district?.focus(); }
             form.dataset.addressState = form.elements.state.value;
             form.dataset.addressCity = form.elements.city.value;
         } catch (error) {
             if (error.name !== 'AbortError' && request === locationRequest) {
-                form.elements[changed].value = changed === 'state' ? form.dataset.addressState : form.dataset.addressCity;
+                form.elements[changed].value = { state: form.dataset.addressState, city: form.dataset.addressCity }[changed] ?? '';
                 failure(form);
             }
         } finally {
@@ -197,6 +199,9 @@
         if (root.contains(event.target) && event.target.name === 'place') { place(); }
         if (root.contains(event.target) && event.target.matches('select') && ['state', 'city'].includes(event.target.name)) {
             locationReady = refreshLocations(event.target.form, event.target.name);
+        }
+        if (root.contains(event.target) && event.target.matches('select[name="district"]') && event.target.value === '__unlisted') {
+            locationReady = refreshLocations(event.target.form, 'district');
         }
     });
     document.addEventListener('click', (event) => {

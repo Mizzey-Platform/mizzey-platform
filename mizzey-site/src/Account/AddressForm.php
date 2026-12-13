@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Account;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Security\WindowCounter;
 
 defined('ABSPATH') || exit;
@@ -135,28 +136,12 @@ final class AddressForm
         }
     }
 
-    /** Cached carrier names for selects and all account readers; English values remain courier identities. */
+    /**
+     * City and district choices for selects and all account readers, from the store's address list (never the courier
+     * directly); English values remain the courier's identities.
+     */
     public static function locations(array $values): array
     {
-        static $zoning = null;
-        $zoning ??= function_exists('bosta_get_zoning') ? (array) bosta_get_zoning() : [];
-        $out = ['city' => [], 'district' => []];
-        $state = $values['state'] ?? '';
-        $states = (array) WC()->countries->get_states('EG');
-        foreach ($zoning as $governorate) {
-            $matches = (string) ($governorate['cityCode'] ?? '') === $state
-                || in_array($states[$state] ?? null, [$governorate['cityName'] ?? '', $governorate['cityOtherName'] ?? ''], true);
-            if (! $matches) { continue; }
-            foreach ($governorate['districts'] ?? [] as $district) {
-                $city = (string) ($district['zoneName'] ?? '');
-                $name = (string) ($district['districtName'] ?? '');
-                if ('' === $city || '' === $name) { continue; }
-                $out['city'][$city] = is_rtl() ? ($district['zoneOtherName'] ?? $city) : $city;
-                if ($city === ($values['city'] ?? '')) {
-                    $out['district'][$name] = is_rtl() ? ($district['districtOtherName'] ?? $name) : $name;
-                }
-            }
-        }
-        return $out;
+        return AddressDirectory::locations($values);
     }
 }

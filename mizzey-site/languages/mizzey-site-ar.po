@@ -6108,6 +6108,20 @@ msgstr "اختر مدينة"
 msgid "Choose a city first."
 msgstr "اختر المدينة أولاً."
 
+#. translators: %s: the district or neighbourhood of the delivery address.
+#: mizzey-site/src/Address/CourierAddress.php
+#, php-format
+msgid "District: %s"
+msgstr "الحي: %s"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "My area is not listed"
+msgstr "منطقتي غير موجودة في القائمة"
+
+#: mizzey-theme/inc/account-addresses.php
+msgid "Type your district or neighbourhood."
+msgstr "اكتب اسم الحي أو المنطقة."
+
 #: mizzey-theme/inc/account-addresses.php
 msgid "Choose a district"
 msgstr "اختر حياً"

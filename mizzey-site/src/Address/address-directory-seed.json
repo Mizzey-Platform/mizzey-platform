@@ -1,0 +1,43 @@
+[
+ {
+  "cityCode": "EG-01",
+  "cityName": "Cairo",
+  "cityOtherName": "القاهرة",
+  "dropOffAvailability": true,
+  "districts": [
+   {
+    "zoneName": "Cairo",
+    "zoneOtherName": "القاهرة",
+    "districtName": "Nasr City",
+    "districtOtherName": "مدينة نصر"
+   },
+   {
+    "zoneName": "Cairo",
+    "zoneOtherName": "القاهرة",
+    "districtName": "Long district",
+    "districtOtherName": "حي طويل الاسم بجوار الحديقة المركزية في التجمع الخامس بالقاهرة الجديدة"
+   }
+  ]
+ },
+ {
+  "cityCode": "EG-02",
+  "cityName": "Alexandria",
+  "cityOtherName": "الإسكندرية",
+  "dropOffAvailability": true,
+  "districts": []
+ },
+ {
+  "cityCode": "EG-12",
+  "cityName": "Giza",
+  "cityOtherName": "الجيزة",
+  "dropOffAvailability": true,
+  "districts": [
+   {
+    "zoneName": "Sheikh Zayed",
+    "zoneOtherName": "الشيخ زايد",
+    "districtName": "District 2",
+    "districtOtherName": "الحي الثاني"
+   }
+  ]
+ }
+]

@@ -11,6 +11,7 @@ namespace MizzeySite\Theme\AccountAddresses;
 
 use MizzeySite\Account\AddressBook;
 use MizzeySite\Account\AddressForm;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
@@ -244,13 +245,19 @@ function form_field(string $key, string $label, array $state): string
         $choices = AddressForm::locations($state['values']);
         $parent = 'city' === $key ? 'state' : 'city';
         $freeDistrict = 'district' === $key && [] === $choices['city'] && '' !== ($state['values']['state'] ?? '');
-        if ($freeDistrict) {
+        // "My area is not listed": the district is typed, and the address is kept with a flag staff can see.
+        $typedDistrict = 'district' === $key && AddressDirectory::UNLISTED === $value;
+        if ($typedDistrict) {
+            $value = '';
+            $attrs['disabled'] = '' === ($state['values']['city'] ?? '');
+        } elseif ($freeDistrict) {
             $attrs['disabled'] = '' === ($state['values']['city'] ?? '');
         } elseif ([] !== $choices['city'] || '' === ($state['values'][$parent] ?? '')) {
             $placeholder = 'city' === $key ? __('Choose a city', 'mizzey-site') : __('Choose a district', 'mizzey-site');
             $options = ['' => $placeholder] + $choices[$key];
             // Old free-text addresses remain editable without losing their original parts.
             if ('' !== $value && ! isset($options[$value])) { $options[$value] = $value; }
+            if ('district' === $key && '' !== ($state['values']['city'] ?? '')) { $options[AddressDirectory::UNLISTED] = __('My area is not listed', 'mizzey-site'); }
             $attrs['disabled'] = '' === ($state['values'][$parent] ?? '');
         }
     }
@@ -268,7 +275,7 @@ function form_field(string $key, string $label, array $state): string
         'phone' => __('For the courier, on the day of delivery.', 'mizzey-site'),
         'landmark' => __('A nearby place that helps the courier find you.', 'mizzey-site'),
         'city' => empty($state['values']['state']) ? __('Choose a governorate first.', 'mizzey-site') : '',
-        'district' => empty($state['values']['city']) ? __('Choose a city first.', 'mizzey-site') : '',
+        'district' => empty($state['values']['city']) ? __('Choose a city first.', 'mizzey-site') : (isset($typedDistrict) && $typedDistrict ? __('Type your district or neighbourhood.', 'mizzey-site') : ''),
         default => '',
     };
     return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],

@@ -51,6 +51,8 @@ run(
 		$old_zoning = get_transient( 'bosta_zoning' );
 		set_transient( 'bosta_zoning', require __DIR__ . '/fixtures/t153-zoning.php', HOUR_IN_SECONDS );
 		WC()->countries->load_country_states();
+		// The store's own address list is what the form reads (SHIP-08): the same fixture.
+		( require __DIR__ . '/fixtures/address-directory.php' )( $s );
 		$s->on_finish(
 			static function () use ( $old_zoning ): void {
 				if ( false === $old_zoning ) {
