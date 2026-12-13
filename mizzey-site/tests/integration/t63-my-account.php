@@ -162,11 +162,12 @@ run(
 		remove_filter( 'woocommerce_is_account_page', $on_account );
 		$check( array( 'pending', 'processing', 'preparing', 'shipped' ) === $steps && false !== strpos( $html, 'BST-55210' ) && false !== strpos( $html, 'Bosta' ), 'ACCT-07 the order view shows the carrier and tracking number and each status the order entered, in order (' . implode( ',', $steps ) . ')' );
 
-		// ACCT-08: the account menu opens the storefront's one Wishlist page (IA-11), not a second route under the account.
+		// ACCT-08: the account menu has the Wishlist after Orders. Since specs/069 slice 8 the Wishlist lives inside My Account
+		// (the account endpoint is registered), and its address stays the one Wishlist address.
 		$menu     = array_keys( (array) apply_filters( 'woocommerce_account_menu_items', array( 'dashboard' => 'Dashboard', 'orders' => 'Orders', 'customer-logout' => 'Log out' ) ) );
 		$wish_url = wc_get_account_endpoint_url( AccountPages::WISHLIST );
 		$vars     = (array) apply_filters( 'woocommerce_get_query_vars', array() );
-		$check( array( 'dashboard', 'orders', AccountPages::WISHLIST, 'customer-logout' ) === $menu && untrailingslashit( home_url( '/wishlist' ) ) === untrailingslashit( $wish_url ) && ! isset( $vars[ AccountPages::WISHLIST ] ), 'ACCT-08 the account menu has a Wishlist item after Orders, opening the storefront\'s Wishlist page (' . $wish_url . ')' );
+		$check( array( 'dashboard', 'orders', AccountPages::WISHLIST, 'customer-logout' ) === $menu && untrailingslashit( home_url( '/wishlist' ) ) === untrailingslashit( $wish_url ) && isset( $vars[ AccountPages::WISHLIST ] ), 'ACCT-08 the account menu has a Wishlist item after Orders, opening the Wishlist inside My Account (' . $wish_url . ')' );
 
 		return $ok;
 	}
