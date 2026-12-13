@@ -217,7 +217,8 @@ async function withScript(browser, plan) {
 	await page.keyboard.type(fresh, { delay: 30 });
 	await page.waitForSelector('[data-mizzey-confirmed]', { timeout: 20000 });
 	row.confirmLoads = count.loads - before;
-	row.focusConfirmed = await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-mizzey-focus'));
+	// C1-Account-Motion-Additions: First name of Complete your profile holds the focus.
+	row.focusConfirmed = await page.evaluate(() => !!document.activeElement && document.activeElement.id === 'mizzey_first_name' && !!document.activeElement.closest('[data-mizzey-confirmed]'));
 	row.history = await page.evaluate(() => history.length);
 
 	// The header's account link turns signed in once the flight lands.

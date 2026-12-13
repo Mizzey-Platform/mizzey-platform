@@ -19,6 +19,7 @@ namespace MizzeySite\Tests\Integration;
 use Automattic\WooCommerce\StoreApi\Utilities\CartTokenUtils;
 use MizzeySite\Accounts\CodeOutcome;
 use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\MarketingConsent;
@@ -29,6 +30,7 @@ use MizzeySite\Accounts\VerificationOnRegistration;
 use MizzeySite\Promotions\WelcomeDiscount;
 use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Stock\FixtureStockSource;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_catalogue.php';
@@ -298,6 +300,13 @@ run(
 		$source = (string) file_get_contents( ( new \ReflectionClass( CodeStep::class ) )->getFileName() );
 		$check( 1 === preg_match( "/'kept'\\s*=>\\s*\\[([^\\]]*)\\]/", $source, $kept_keys ) && false === strpos( $kept_keys[1], 'password' ), 'FR-006 what intercept() keeps for the form never names the password' );
 
+		// The guest's cart needs a stock answer: the staging stock fixture answers from the product's own stock fields (no
+		// ERP is bound on the test site), switched back to what it was when the scenario ends.
+		$fixture_before = get_option( FixtureStockSource::OPTION );
+		$s->on_finish( static function () use ( $fixture_before ) {
+			update_option( FixtureStockSource::OPTION, $fixture_before );
+		} );
+		update_option( FixtureStockSource::OPTION, 'yes' );
 		$product = $s->simple_product( 't145 serum', '300', null );
 		// Translated, as the store's products are: an Arabic page keeps in the cart only a product it has in Arabic.
 		catalogue_as_english( $product->get_id() );
@@ -406,7 +415,9 @@ run(
 			$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && '' === trim( $user->first_name . ' ' . $user->last_name ) && null === PendingRegistration::held( $email ), "FR-002 [{$lang}] the right code creates the verified customer from the held values, with no name (Complete your profile asks it)" );
 			$check( sign_in_has_session( $done ), "FR-002 [{$lang}] and signs them in" );
 			$check( false !== $user && [] !== array_intersect( $serum, t145_cart( $done['cookies'] ) ), "FR-002 [{$lang}] the guest's cart comes into the account, as at every sign-in (" . implode( ',', t145_cart( $done['cookies'] ) ) . ' / ' . implode( ',', $serum ) . ')' );
-			$check( false !== strpos( $done['body'], $words['ready'] ) && 1 === preg_match( '/<a[^>]*href="' . preg_quote( esc_url( $return ), '/' ) . '"[^>]*>/', $done['body'] ) && false !== strpos( $done['body'], 'data-mizzey-confirmed' ), "FR-002 [{$lang}] the confirmed moment is shown, leading to the address the shopper was going to" );
+			// The confirmed moment leads on through Complete your profile, which carries the return address (13 December 2026).
+			$onward = 1 === preg_match( '/<form[^>]*data-mizzey-profile-step.*?name="' . CompleteProfile::RETURN . '" value="([^"]*)"/s', $done['body'], $carried ) ? html_entity_decode( $carried[1] ) : '';
+			$check( false !== strpos( $done['body'], $words['ready'] ) && $return === $onward && false !== strpos( $done['body'], 'data-mizzey-confirmed' ), "FR-002 [{$lang}] the confirmed moment is shown, leading to the address the shopper was going to ({$onward})" );
 			$after = t145_http( 'GET', $account, array(), $done['cookies'] );
 			$check( false === strpos( $after['body'], 'data-mizzey-confirmed' ), "FR-002 [{$lang}] the confirmed moment is shown once" );
 			$replay = t145_step( $url, $step, 'confirm', $code );
@@ -529,7 +540,7 @@ run(
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
 		}
-		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '[data-mizzey-focus]' === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, its title taking the focus (' . ( $done['json']['kind'] ?? $done['status'] ) . ')' );
+		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '#' . CompleteProfile::FIRST === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, First name of Complete your profile taking the focus as C1-Account-Motion-Additions draws (' . ( $done['json']['kind'] ?? $done['status'] ) . ' ' . ( $done['json']['focus'] ?? '' ) . ')' );
 		$next = sign_in_in_place( 'GET', $account, array(), $done['cookies'] );
 		$check( 'navigate' === ( $next['json']['kind'] ?? '' ) && ! isset( $next['json']['html'] ), 'In place: once shown, a signed-in account page answers only the address to open' );
 		// The owner's ruling of 7 December 2026: the header's account link swaps at the confirmed moment, from the answer.
@@ -578,7 +589,9 @@ run(
 			'a password under ten characters'                       => array( 'Ab1!xy', 'length' ),
 			'a ten-character run of digits (score under 3)'          => array( '1234567890', 'weak' ),
 			'a common phrase (score under 3)'                        => array( 'password123', 'weak' ),
-			'the word mizzey with digits'                            => array( 'mizzey2026!!', 'weak' ),
+			// zxcvbn itself scores "mizzey2026!!" 3 with the word counted against it (1.0001e8 guesses), so the browser's
+			// meter calls it Good; one character shorter it scores 2 and is refused.
+			'the word mizzey with digits'                            => array( 'mizzey2026!', 'weak' ),
 		);
 		foreach ( $refusals as $label => [ $bad, $kind ] ) {
 			$weakling = $fresh( 'weak' );

@@ -92,8 +92,11 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await page.locator('[data-mizzey-code-enhanced]').waitFor();
             await shot('code-default');
             const codeGeometry = await measure('.mizzey-code-step');
-            // Item 11: no name yet, so the member card prints the email.
-            assert.equal((await page.locator('.mizzey-auth__member-name').first().textContent()).trim(), fixture.email, 'member card prints the email');
+            // No name yet: the member card shows "Member since" only, never the email (the owner's ruling of 13 December 2026).
+            const memberCard = page.locator('.mizzey-auth__member').first();
+            assert.equal(await memberCard.locator('.mizzey-auth__member-name').count(), 0, 'member card without a name prints no name line');
+            assert.ok(!(await memberCard.textContent()).includes(fixture.email), 'member card never prints the email');
+            assert.equal(await memberCard.locator('.mizzey-hub__since').count(), 1, 'member card shows Member since');
             // Items 4, 5, 6 and 9: the eyebrow in the card, no page title above it, the kept-email line, radius 24, one line each.
             const card = await box('.mizzey-code-step'), eyebrow = await box('.mizzey-code-step__eyebrow'), title = await box('.mizzey-code-step__title');
             const stays = await box('.mizzey-code-step__stays');
@@ -194,17 +197,18 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             assert.equal(documents, 1, 'save answers in place');
             assert.ok(posts.length > 0 && posts.every((address) => /\/edit-account(-ar)?\/$/.test(address)), 'saved to the form address: ' + posts.join(', '));
             assert.equal(await page.locator('[name="save_account_details"]').evaluate((button) => getComputedStyle(button).transform), 'none', 'no stuck pressed state');
-            assert.equal(await page.locator('[data-mizzey-profile] [aria-live="polite"]').count(), 1, 'one polite live region');
+            // One polite region for the form's attention count; the password meter's words speak in their own region.
+            assert.equal(await page.locator('[data-mizzey-profile] [aria-live="polite"]:not(.mizzey-strength__words)').count(), 1, 'one polite live region');
             const focus = await page.evaluate(() => ({ ring: getComputedStyle(document.activeElement).outlineStyle, visible: document.activeElement.matches(':focus-visible') }));
             assert.equal(focus.visible, false, 'tap does not leave a focus ring');
-            // Account fixes 3: the rule list starts below the new password's helper line (no overlap), and a rule not yet
-            // met shows its tick in the muted text colour, not the 0.08 hairline.
+            // The four-segment meter replaces the rule list (sign-up, 13 December 2026): it starts below the new
+            // password's helper line (no overlap), a short password reads Weak, and one the rule accepts reads Good or better.
             await page.locator('#password_1').fill('a');
-            const newHelper = await box('#password_1-message'), rules = await box('.mizzey-strength__rules');
-            assert.ok(rules.top >= newHelper.bottom, 'rule list below the helper line: ' + rules.top + ' < ' + newHelper.bottom);
-            assert.equal((await box('.mizzey-strength__rule:not(.is-met) .mizzey-strength__tick')).color, MUTED, 'unmet tick visible');
+            await page.locator('#password_1-strength[data-level="weak"]').waitFor();
+            const newHelper = await box('#password_1-message'), meter = await box('#password_1-strength');
+            assert.ok(meter.top >= newHelper.bottom, 'meter below the helper line: ' + meter.top + ' < ' + newHelper.bottom);
             await page.locator('#password_1').fill('New155Password!');
-            assert.equal(await page.locator('.mizzey-strength .is-met').count(), 3, 'shared strength rules tick');
+            assert.ok(['good', 'strong'].includes(await page.locator('#password_1-strength').getAttribute('data-level')), 'shared password rule met');
             await page.locator('#password_2').fill('New155Password!');
             await page.locator('#password_current').fill(fixture.password);
             await shot('password-default');
@@ -227,7 +231,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             for (const id of ['password_current', 'password_1', 'password_2']) {
                 assert.equal(await page.locator('#' + id).evaluate((field) => field.defaultValue), '', 'no password in the returned markup');
             }
-            assert.equal(await page.locator('.mizzey-strength .is-met').count(), 3, 'strength reflects the restored value');
+            assert.ok(['good', 'strong'].includes(await page.locator('#password_1-strength').getAttribute('data-level')), 'strength reflects the restored value');
             await page.keyboard.press('Tab');
             assert.equal(await page.evaluate(() => document.activeElement.matches(':focus-visible')), true, 'keyboard has ring');
             assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'keyboard ring is drawn');

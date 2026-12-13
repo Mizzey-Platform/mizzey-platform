@@ -48,14 +48,16 @@ const loadZxcvbn = ( src ) => {
 	}
 	return zxcvbnLoading;
 };
-// The words of an email address, as PasswordRules::words() splits them: the address, its local part and its parts.
+// The words of an email address, as PasswordRules::words() splits them: the address, its local part, the local part's
+// pieces around a + - or _, and its parts.
 const emailWords = ( value ) => {
 	const email = value.trim().toLowerCase();
 	if ( ! email.includes( '@' ) ) {
 		return [];
 	}
 	const local = email.split( '@' )[ 0 ];
-	return [ email, local, ...local.split( /[^\p{L}\p{N}]+/u ).filter( ( part ) => part.length >= 3 ) ];
+	const long = ( part ) => part.length >= 3;
+	return [ email, local, ...local.split( /[+\-_]+/ ).filter( long ), ...local.split( /[^\p{L}\p{N}]+/u ).filter( long ) ];
 };
 const LEVELS = [ 'weak', 'weak', 'fair', 'good', 'strong' ];
 const level = ( score, value, min ) => ( [ ...value ].length < min ? 'weak' : LEVELS[ Math.max( 0, Math.min( 4, score ) ) ] );
@@ -84,6 +86,9 @@ const strength = ( box, messages ) => {
 	let score = null;
 	const update = () => {
 		const value = input.value;
+		if ( null === score && window.zxcvbn ) {
+			score = window.zxcvbn;
+		}
 		if ( '' === value || null === score ) {
 			box.hidden = true;
 			box.dataset.level = '';
@@ -120,6 +125,11 @@ const strength = ( box, messages ) => {
 	input.addEventListener( 'input', update );
 	if ( typedEmail ) {
 		typedEmail.addEventListener( 'input', update );
+	}
+	// A form answered in place gets back the new password the shopper typed: once zxcvbn is loaded, the meter scores
+	// it straight away instead of waiting for another focus.
+	if ( '' !== input.value ) {
+		update();
 	}
 };
 

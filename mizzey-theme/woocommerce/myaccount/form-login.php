@@ -19,6 +19,7 @@ use function MizzeySite\Theme\Account\finished;
 use function MizzeySite\Theme\Account\finished_card;
 use function MizzeySite\Theme\Account\layout_close;
 use function MizzeySite\Theme\Account\layout_open;
+use function MizzeySite\Theme\Account\policies_dialog;
 use function MizzeySite\Theme\Account\email_in_use;
 use function MizzeySite\Theme\Account\field_errors;
 use function MizzeySite\Theme\Account\form_hook;

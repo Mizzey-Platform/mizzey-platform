@@ -41,6 +41,16 @@ function t144_under( string $body, string $field ): string {
 	return trim( html_entity_decode( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[1] ) ), ENT_QUOTES ) );
 }
 
+/**
+ * Clears the recovery counters of the account and of this machine, which reaches the site as 127.0.0.1 or as ::1
+ * depending on how the host name resolves.
+ */
+function t144_forget( int $id ): void {
+	foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+		RecoveryLimiter::forget( $id, $address );
+	}
+}
+
 /** The page a reset link opens: WooCommerce moves the key into its cookie, then shows the form. */
 function t144_open_link( \WP_User $user, string $key ): array {
 	$link = add_query_arg( array( 'key' => $key, 'id' => $user->ID ), wc_get_account_endpoint_url( 'lost-password' ) );
@@ -90,6 +100,8 @@ run(
 
 		// The request, validation.
 		$nonce = two_factor_field( $panel, 'woocommerce-lost-password-nonce' );
+		// Earlier runs from this machine may have used up the address's requests: start from none.
+		t144_forget( (int) $id );
 		$wrong = two_factor_http( 'POST', $lost, array( 'user_login' => 'not-an-email', 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
 		$text  = t144_notice( $wrong['body'] );
 		$check(
@@ -114,7 +126,7 @@ run(
 		);
 		$other = two_factor_http( 'GET', $sent['location'] ?: $lost );
 		$check( false === strpos( $other['body'], esc_html( $email ) ), 'another browser opening the confirmation address does not see the email asked for' );
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// The request, an address with no account: the same answer as for a known one, so the form never tells.
 		$ghost     = "{$tag}-nobody@example.invalid";
@@ -127,7 +139,7 @@ run(
 		);
 		$again = two_factor_http( 'GET', $none['location'] ?: $lost, array(), $none['cookies'] );
 		$check( false === strpos( $again['body'], esc_html( $ghost ) ) && 1 === preg_match( '/<h1[^>]*>Check your email<\/h1>/', $again['body'] ), 'the address asked for is shown once: opening the confirmation again in the same browser no longer names it' );
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// A username is refused like any other text that is not an email, whether or not an account has it.
 		clean_user_cache( (int) $id );
@@ -143,7 +155,7 @@ run(
 				&& (string) get_userdata( (int) $id )->user_activation_key === $stamp_before,
 			'a username is refused with the drawn correction under the field and no summary, the same whether an account has it or not, and no link is made (' . implode( ' / ', $by_name ) . ')'
 		);
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Case does not tell: a mixed-case known address and a mixed-case unknown one read the same, once the typed address is set aside.
 		$leads = array();
@@ -156,7 +168,7 @@ run(
 			$leads[0] === $leads[1] && false !== strpos( $leads[0], '{typed}' ) && false === stripos( $leads[0], $email ),
 			'a mixed-case known address and a mixed-case unknown one get the same confirmation, naming only what was typed (' . implode( ' / ', $leads ) . ')'
 		);
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Only the real account is sent a mail: WooCommerce's own sending, run in this process with the mail trapped.
 		$mails  = array();
@@ -193,7 +205,7 @@ run(
 				&& array() === $asked[ $ghost ]['mails'] && false !== strpos( $asked[ $ghost ]['to'], 'reset-link-sent=true' ),
 			'WooCommerce still sends the real account its one mail; the address with no account gets none and is sent on to the same confirmation (' . count( $asked[ $email ]['mails'] ) . ' and ' . count( $asked[ $ghost ]['mails'] ) . ' mails)'
 		);
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Set a new password, valid link: one password field.
 		$key   = get_password_reset_key( $user );
@@ -295,7 +307,7 @@ run(
 			'in Arabic, the page after a reset reads "Your password has been changed" and "Sign in with your new password." in Arabic (' . $ar_done['status'] . ')'
 		);
 
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Review item 5 (run E, 8 December 2026): the same rule and message wherever WooCommerce sets a password.
 		$weakness = static fn ( $errors ): bool => $errors instanceof \WP_Error && in_array( PasswordRules::CODE, $errors->get_error_codes(), true ) && in_array( $errors->get_error_message( PasswordRules::CODE ), PasswordRules::messages(), true );

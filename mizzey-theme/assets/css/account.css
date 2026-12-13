@@ -2014,7 +2014,7 @@
 		justify-content: center;
 		gap: var(--mizzey-space-7);
 		box-sizing: border-box;
-		block-size: var(--mizzey-control-profile-panel);
+		block-size: var(--mizzey-control-profile-step-panel);
 		padding: var(--mizzey-space-8) var(--mizzey-space-7);
 		border-radius: var(--mizzey-radius-tile);
 		background: var(--mizzey-gradient-panel);

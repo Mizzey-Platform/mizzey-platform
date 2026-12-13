@@ -81,7 +81,7 @@ final class PasswordRules
 
     /**
      * The words counted against a password: "mizzey", and each detail given, whole and in parts (an email address also
-     * as the part before the @, a name as each word, a phone number as its digits).
+     * as the part before the @ and its pieces around a + - or _, a name as each word, a phone number as its digits).
      *
      * @param list<string> $inputs
      * @return list<string>
@@ -96,7 +96,14 @@ final class PasswordRules
             }
             $words[] = $input;
             if (str_contains($input, '@')) {
-                $words[] = strstr($input, '@', true);
+                $local   = (string) strstr($input, '@', true);
+                $words[] = $local;
+                // A tag or prefix on the address ("nour.hassan+shop", "shop-nour.hassan") leaves the name part whole.
+                foreach ((array) preg_split('/[+\-_]+/', $local) as $piece) {
+                    if (is_string($piece) && strlen($piece) >= 3) {
+                        $words[] = $piece;
+                    }
+                }
             }
             foreach ((array) preg_split('/[^\p{L}\p{Nd}]+/u', $input) as $part) {
                 if (is_string($part) && strlen($part) >= 3) {
@@ -122,9 +129,20 @@ final class PasswordRules
     {
         $own = [];
         if ($user instanceof \WP_User) {
-            $own = [$user->user_email, (string) $user->first_name, (string) $user->last_name, (string) get_user_meta($user->ID, 'billing_phone', true)];
+            $own = [$user->user_email, (string) $user->first_name, (string) $user->last_name, self::fullName((string) $user->first_name, (string) $user->last_name), (string) get_user_meta($user->ID, 'billing_phone', true)];
         }
         return array_values(array_filter(array_map('strval', array_merge($own, $more)), static fn (string $one): bool => '' !== trim($one)));
+    }
+
+    /**
+     * A first and last name written as one word ("zoyabelkadi"), so a password built on the whole name is matched as one
+     * guess rather than two. Empty unless both are given.
+     */
+    public static function fullName(string $first, string $last): string
+    {
+        $first = trim($first);
+        $last  = trim($last);
+        return '' !== $first && '' !== $last ? (string) preg_replace('/\s+/u', '', $first . $last) : '';
     }
 
     /** The message under the password field for what a password does not meet ('length' or 'weak'). */
@@ -213,7 +231,7 @@ final class PasswordRules
             return;
         }
         $saved = is_object($user) && isset($user->ID) ? get_userdata((int) $user->ID) : wp_get_current_user();
-        $more  = [self::posted('account_email'), self::posted('account_first_name'), self::posted('account_last_name')];
+        $more  = [self::posted('account_email'), self::posted('account_first_name'), self::posted('account_last_name'), self::fullName(self::posted('account_first_name'), self::posted('account_last_name'))];
         self::judge($errors, $password, self::inputs($saved instanceof \WP_User ? $saved : null, $more));
     }
 
@@ -233,6 +251,9 @@ final class PasswordRules
             static fn ($one): string => is_string($one) ? $one : '',
             [$billing['email'] ?? '', $billing['first_name'] ?? '', $billing['last_name'] ?? '', $billing['phone'] ?? '']
         )));
+        if (is_string($billing['first_name'] ?? null) && is_string($billing['last_name'] ?? null)) {
+            self::$checkoutInputs[] = self::fullName($billing['first_name'], $billing['last_name']);
+        }
     }
 
     /**
@@ -251,7 +272,7 @@ final class PasswordRules
         $password = self::$checkout ?? (isset($_POST['create-account'], $_POST['password']) && is_string($_POST['password']) ? (string) wp_unslash($_POST['password']) : '');
         // phpcs:enable
         if ($errors instanceof \WP_Error && '' !== $password) {
-            $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::posted('billing_phone')];
+            $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::fullName(self::posted('billing_first_name'), self::posted('billing_last_name')), self::posted('billing_phone')];
             self::judge($errors, $password, self::inputs(null, array_merge($inputs, [is_string($email) ? $email : ''])));
         }
         return $errors;
