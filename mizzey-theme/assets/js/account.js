@@ -726,8 +726,15 @@ const step = ( code ) => {
 	if ( input && size > 0 ) {
 		code.setAttribute( 'data-mizzey-code-enhanced', '' );
 		// The full row's ring is the keyboard's only (K-5): marked as a key brings the focus, gone on a tap.
-		input.addEventListener( 'focus', () => code.toggleAttribute( 'data-mizzey-key', ! pointer ) );
+		input.addEventListener( 'focus', () => code.toggleAttribute( 'data-mizzey-key', ! pointer && 'Tab' === lastKey ) );
 		input.addEventListener( 'pointerdown', () => code.removeAttribute( 'data-mizzey-key' ) );
+		// Typing is not moving the focus: once a digit is typed the row's ring goes, so a wrong code kept in the row
+		// (and focused again by the answer) shows the red boxes only. Tab back in rings it again.
+		input.addEventListener( 'keydown', ( event ) => {
+			if ( 'Tab' !== event.key && ! event.shiftKey ) {
+				code.removeAttribute( 'data-mizzey-key' );
+			}
+		} );
 	}
 
 	// Arabic-Indic and Eastern Arabic-Indic digits read as the same digits, as the server reads them.
@@ -1222,8 +1229,11 @@ let pointer = false;
 document.addEventListener( 'pointerdown', () => {
 	pointer = true;
 }, true );
-document.addEventListener( 'keydown', () => {
+// The last key pressed: the code row is ringed only when Tab brought the focus, not when the page gives it back.
+let lastKey = '';
+document.addEventListener( 'keydown', ( event ) => {
 	pointer = false;
+	lastKey = event.key;
 }, true );
 
 // The address the card stands at, without the part after '#', to tell a step of history from a jump on the page.

@@ -1161,9 +1161,9 @@
 }
 
 /* A full row kept (six digits, so no box is next): the keyboard's focus rings the row, a tap's does not (K-5; a text
-   field matches :focus-visible after a tap too, so account.js marks the keyboard's focus). Never on a wrong code or
-   while checking: the red boxes or the check say it, and the focus the page gives back after the answer is no Tab */
-.mizzey-code[data-mizzey-code-enhanced][data-mizzey-key]:not(.mizzey-code--wrong, .is-checking) .mizzey-code__boxes:has(.mizzey-code__input:focus):not(:has(.is-active)) {
+   field matches :focus-visible after a tap too, so account.js marks the keyboard's focus, and unmarks it as soon as a
+   digit is typed: the focus the page gives back after an answer is no Tab). Never while checking */
+.mizzey-code[data-mizzey-code-enhanced][data-mizzey-key]:not(.is-checking) .mizzey-code__boxes:has(.mizzey-code__input:focus):not(:has(.is-active)) {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 	border-radius: var(--mizzey-radius-sm);
@@ -2021,7 +2021,7 @@
 .mizzey-confirmed__caret {
 	display: inline-block;
 	inline-size: var(--mizzey-border-control);
-	block-size: 1em;
+	block-size: var(--mizzey-space-5);
 	margin-inline-start: calc(var(--mizzey-space-1) / 2);
 	vertical-align: text-bottom;
 	background: currentColor;
