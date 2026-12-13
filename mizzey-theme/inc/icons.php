@@ -87,6 +87,8 @@ function shapes(): array
         'close'        => '<path d="M6 6l12 12M18 6 6 18"/>',
         'back'         => '<path d="M14.5 6l-6 6 6 6"/>',
         'fwd'          => '<path d="M9.5 6l6 6-6 6"/>',
+        // The arrow on the terms popup's next-tab button (C1 board); mirrored in Arabic by its stylesheet.
+        'arrow'        => '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
         'down'         => '<path d="M6 9.5l6 6 6-6"/>',
         'up'           => '<path d="M6 14.5l6-6 6 6"/>',
         'plus'         => '<path d="M12 5.5v13M5.5 12h13"/>',

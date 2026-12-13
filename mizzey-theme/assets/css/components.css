@@ -366,6 +366,29 @@
 	color: var(--mizzey-color-role-text);
 }
 
+/* A short note beside the label (field() 'note'), wrapping under it on the phone. */
+.mizzey-field__label--note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--mizzey-space-2);
+}
+
+.mizzey-field__note {
+	flex-basis: 100%;
+	order: 3;
+	font: var(--mizzey-type-caption);
+	font-weight: var(--mizzey-font-weight-regular);
+	color: var(--mizzey-color-neutral-muted);
+}
+
+@media (min-width: 1024px) {
+	.mizzey-field__note {
+		flex-basis: auto;
+		order: 0;
+	}
+}
+
 .mizzey-field__box {
 	position: relative;
 	display: block;

@@ -6639,3 +6639,119 @@ msgstr ""
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Your wishlist is kept for this visit only."
 msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Terms and conditions"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "End of the terms and conditions"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "End of the privacy policy"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Terms and privacy"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Read to the end of both to agree"
+msgstr ""
+
+#. translators: %s: how many of the two texts were read to the end (0, 1 or 2).
+#: mizzey-theme/inc/account.php
+msgid "%s of 2 read"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Add another word or a few more characters."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Getting there. A longer password is stronger."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Good. One more word makes it strong."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Strong password."
+msgstr ""
+
+#. translators: %s: the password's strength, such as Fair.
+#: mizzey-theme/inc/account.php
+msgid "Password strength: %s"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Terms and conditions read. Now the privacy policy."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "You have read both."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "a tab of the terms popup read to the end"
+msgid "read"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "So you can sign in with your phone."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Save and continue"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Skip for now"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Your account is ready."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Complete your profile"
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgid "Add your name and phone number now, or later. Checkout will ask for both."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "At least 10 characters. A few words together work well."
+msgstr ""
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Read the terms and the privacy policy"
+msgstr ""
+
+#: mizzey-site/src/Accounts/PasswordRules.php
+msgid "Use at least 10 characters."
+msgstr ""
+
+#: mizzey-site/src/Accounts/PasswordRules.php
+msgid "This password is easy to guess. Add another word or a few more characters."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "This number is already used by another account. Use a different number."
+msgstr ""
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "Your profile is saved."
+msgstr ""
+
+#: mizzey-site/src/Accounts/RegistrationForm.php
+msgid "Tick the box to agree before you create your account."
+msgstr ""
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Good"
+msgstr ""

@@ -24,66 +24,103 @@ const heading = ( scope ) => {
 	}
 };
 
-// The password rules the server applies (PasswordRules.php), checked as the shopper types: each true when met.
-const runs = [ '0123456789012345678901234567890', 'abcdefghijklmnopqrstuvwxyz' ];
-const rules = ( value, list ) => {
-	const lower = value.toLowerCase();
-	const usual = list.includes( lower ) || /^(.)\1+$/u.test( lower ) || runs.some( ( run ) => run.includes( lower ) );
-	return {
-		length: [ ...value ].length >= 8,
-		mix: /\p{L}/u.test( value ) && /\p{Nd}/u.test( value ),
-		common: ! usual,
-	};
+// The password meter (the owner's ruling of 13 December 2026, as C1-Sign-Up-Flow draws it): four segments, the level
+// word and one hint line. WordPress's own zxcvbn script loads on the field's first focus, never with the page, and
+// scores the password with the words the server counts against it (PasswordRules.php): "mizzey", the account's email,
+// name and phone, and on Create an account the email typed. Shorter than the minimum is Weak whatever the score.
+let zxcvbnLoading = null;
+const loadZxcvbn = ( src ) => {
+	if ( window.zxcvbn ) {
+		return Promise.resolve( window.zxcvbn );
+	}
+	if ( ! zxcvbnLoading ) {
+		zxcvbnLoading = new Promise( ( resolve, reject ) => {
+			const script = document.createElement( 'script' );
+			script.src = src;
+			script.async = true;
+			script.onload = () => ( window.zxcvbn ? resolve( window.zxcvbn ) : reject( new Error( 'zxcvbn' ) ) );
+			script.onerror = () => {
+				zxcvbnLoading = null;
+				reject( new Error( 'zxcvbn' ) );
+			};
+			document.head.appendChild( script );
+		} );
+	}
+	return zxcvbnLoading;
 };
-const met = ( value, list ) => Object.values( rules( value, list ) ).every( Boolean );
-// The common passwords the server sends with the rule list under a field.
-const common = ( input ) => {
-	const box = input.id ? document.getElementById( input.id + '-strength' ) : null;
-	try {
-		return JSON.parse( ( box && box.dataset.common ) || '[]' );
-	} catch ( e ) {
+// The words of an email address, as PasswordRules::words() splits them: the address, its local part and its parts.
+const emailWords = ( value ) => {
+	const email = value.trim().toLowerCase();
+	if ( ! email.includes( '@' ) ) {
 		return [];
 	}
+	const local = email.split( '@' )[ 0 ];
+	return [ email, local, ...local.split( /[^\p{L}\p{N}]+/u ).filter( ( part ) => part.length >= 3 ) ];
 };
-
-// Password strength under a new password (the owner's ruling of 7 December 2026): a bar and the rule list, each rule
-// ticked (and faded, account.css) once met. Without this script the list is a plain list of the rules.
+const LEVELS = [ 'weak', 'weak', 'fair', 'good', 'strong' ];
+const level = ( score, value, min ) => ( [ ...value ].length < min ? 'weak' : LEVELS[ Math.max( 0, Math.min( 4, score ) ) ] );
 const strength = ( box, messages ) => {
 	const input = document.getElementById( box.dataset.mizzeyStrength );
 	if ( ! input ) {
 		return;
 	}
-	const list = common( input );
-	const meter = box.querySelector( '[data-mizzey-strength-meter]' );
-	const level = box.querySelector( '[data-mizzey-strength-level]' );
-	const items = [ ...box.querySelectorAll( '[data-rule]' ) ];
+	let words = [];
+	try {
+		words = JSON.parse( box.dataset.words || '[]' );
+	} catch ( e ) {
+		words = [];
+	}
+	const min = parseInt( box.dataset.min || '10', 10 );
+	const form = input.form;
+	const typedEmail = form ? form.querySelector( 'input[type="email"], input[name="email"]' ) : null;
+	const bar = box.querySelector( '[data-mizzey-strength-bar]' );
+	const word = box.querySelector( '[data-mizzey-strength-level]' );
+	const hint = box.querySelector( '[data-mizzey-strength-hint]' );
+	const segments = [ ...box.querySelectorAll( '.mizzey-strength__segment' ) ];
 	const described = ( input.getAttribute( 'aria-describedby' ) || '' ).split( /\s+/ ).filter( Boolean );
 	if ( ! described.includes( box.id ) ) {
 		input.setAttribute( 'aria-describedby', [ ...described, box.id ].join( ' ' ) );
 	}
+	let score = null;
 	const update = () => {
-		const now = rules( input.value, list );
-		items.forEach( ( item ) => {
-			const on = '' !== input.value && !! now[ item.dataset.rule ];
-			item.classList.toggle( 'is-met', on );
-			const said = item.querySelector( '[data-mizzey-strength-met]' );
-			if ( said ) {
-				said.textContent = on ? ( messages.met || '' ) + ' ' : '';
-			}
-		} );
-		const score = '' === input.value ? 0 : Object.values( now ).filter( Boolean ).length;
-		const word = [ 'weak', 'weak', 'fair', 'strong' ][ score ];
-		box.dataset.level = '' === input.value ? '' : word;
-		box.style.setProperty( '--mizzey-strength', String( '' === input.value ? 0 : Math.max( score, 1 ) / 3 ) );
-		if ( meter ) {
-			meter.hidden = '' === input.value;
+		const value = input.value;
+		if ( '' === value || null === score ) {
+			box.hidden = true;
+			box.dataset.level = '';
+			return;
 		}
-		if ( level ) {
-			level.textContent = ( messages.strength || {} )[ word ] || '';
+		const now = level( score( value, [ ...words, ...( typedEmail ? emailWords( typedEmail.value ) : [] ) ] ).score, value, min );
+		const filled = { weak: 1, fair: 2, good: 3, strong: 4 }[ now ];
+		box.hidden = false;
+		box.dataset.level = now;
+		segments.forEach( ( segment, i ) => segment.classList.toggle( 'is-on', i < filled ) );
+		const name = ( messages.strength || {} )[ now ] || '';
+		if ( bar ) {
+			bar.setAttribute( 'aria-label', ( messages.bar || '%s' ).replace( '%s', name ) );
+		}
+		if ( word ) {
+			word.textContent = name;
+		}
+		if ( hint ) {
+			hint.textContent = ( messages.hints || {} )[ now ] || '';
 		}
 	};
+	input.addEventListener(
+		'focus',
+		() => {
+			loadZxcvbn( box.dataset.script )
+				.then( ( zxcvbn ) => {
+					score = zxcvbn;
+					update();
+				} )
+				.catch( () => {} );
+		},
+		{ once: true }
+	);
 	input.addEventListener( 'input', update );
-	update();
+	if ( typedEmail ) {
+		typedEmail.addEventListener( 'input', update );
+	}
 };
 
 // Closes an overlay as Esc does: ui.js plays its way out, or it closes at once when ui.js is not there.
@@ -95,100 +132,165 @@ const shut = ( dialog ) => {
 	}
 };
 
-// The terms and the privacy policy are opened before agreeing (the owner's ruling of 7 December 2026): the links open
-// each page's text in the design system's overlay (a sheet on the phone, a dialog from 1024 px), whose I agree turns
-// active at the end of the text. Agreeing to the first opens the other; agreeing to both ticks the box. Ticking the box
-// before both are read opens the first unread one. Without this script the links open the pages and the box is a box.
+// The terms and the privacy policy in one popup with two tabs (the owner's ruling of 13 December 2026, as
+// C1-Terms-Popup draws it). The one link and pressing the consent box open it; I agree turns active only once the end
+// of both tabs was reached, ticks the box and closes; the close button, Escape and the scrim close without agreeing.
+// What was read is remembered while the page is open. The dialog traps the focus (showModal) and gives it back to
+// what opened it. Without this script the link opens the terms page and the box is a normal box.
 const policies = ( root ) => {
 	const box = root.querySelector( 'input[name="mizzey_terms"]' );
-	const links = [ ...root.querySelectorAll( 'a[data-mizzey-policy]' ) ];
-	const kinds = links.map( ( link ) => link.dataset.mizzeyPolicy ).filter( ( kind ) => document.getElementById( 'mizzey-policy-' + kind ) );
-	if ( ! box || ! kinds.length || ! window.HTMLDialogElement ) {
+	const dialog = document.getElementById( 'mizzey-policies' );
+	if ( ! box || ! dialog || ! window.HTMLDialogElement ) {
 		return;
 	}
-	const read = new Set( box.checked ? kinds : [] );
+	let messages = {};
+	try {
+		messages = JSON.parse( root.dataset.messages || '{}' ).policies || {};
+	} catch ( e ) {
+		messages = {};
+	}
 	const wide = window.matchMedia( '(min-width: 1024px)' );
-	const popup = ( kind ) => document.getElementById( 'mizzey-policy-' + kind );
+	const tabs = [ ...dialog.querySelectorAll( '[data-mizzey-policy-tab]' ) ];
+	const kinds = tabs.map( ( tab ) => tab.dataset.mizzeyPolicyTab );
+	const panel = ( kind ) => dialog.querySelector( '[data-mizzey-policy-text="' + kind + '"]' );
+	const agree = dialog.querySelector( '[data-mizzey-policy-agree]' );
+	const next = dialog.querySelector( '[data-mizzey-policy-next]' );
+	const status = dialog.querySelector( '[data-mizzey-policy-status]' );
+	const count = dialog.querySelector( '[data-mizzey-policy-count]' );
+	const progress = dialog.querySelector( '[data-mizzey-policy-progress]' );
+	const close = dialog.querySelector( '.mizzey-overlay__header button' );
+	const read = new Set( box.checked ? kinds : [] );
+	let current = kinds[ 0 ];
 	let back = null;
-	const reached = ( dialog ) => {
-		const text = dialog.querySelector( '[data-mizzey-policy-text]' );
-		const agree = dialog.querySelector( '[data-mizzey-policy-agree]' );
-		if ( text && agree && agree.disabled && text.scrollHeight - text.scrollTop - text.clientHeight <= 2 ) {
-			agree.disabled = false;
+	const say = () => {
+		const done = read.size;
+		const all = kinds.every( ( kind ) => read.has( kind ) );
+		if ( status ) {
+			status.textContent = all ? messages.both || '' : read.has( 'terms' ) ? messages.terms || '' : messages.start || '';
+		}
+		if ( count ) {
+			count.textContent = ( messages.count || [] )[ done ] || '';
+		}
+		tabs.forEach( ( tab ) => {
+			const on = read.has( tab.dataset.mizzeyPolicyTab );
+			tab.classList.toggle( 'is-read', on );
+			const said = tab.querySelector( '[data-mizzey-policy-read]' );
+			if ( said ) {
+				said.textContent = on ? ', ' + ( messages.read || '' ) : '';
+			}
+		} );
+		if ( agree ) {
+			agree.disabled = ! all;
+		}
+		if ( next ) {
+			next.hidden = all || ! read.has( current ) || current === kinds[ kinds.length - 1 ];
+		}
+		dialog.dataset.read = String( done );
+	};
+	// How far down the open tab the reader is, for the line under the tabs; the end reached marks the tab read.
+	const reached = () => {
+		const text = panel( current );
+		if ( ! text ) {
+			return;
+		}
+		const room = text.scrollHeight - text.clientHeight;
+		const share = room <= 2 ? 1 : Math.min( 1, text.scrollTop / room );
+		if ( progress ) {
+			progress.style.inlineSize = ( share * 100 ).toFixed( 1 ) + '%';
+		}
+		if ( share >= 1 || room - text.scrollTop <= 2 ) {
+			if ( ! read.has( current ) ) {
+				read.add( current );
+				say();
+			}
 		}
 	};
-	const show = ( kind, from ) => {
-		const dialog = popup( kind );
-		if ( ! dialog || dialog.open ) {
+	const select = ( kind, focus ) => {
+		current = kind;
+		tabs.forEach( ( tab ) => {
+			const on = tab.dataset.mizzeyPolicyTab === kind;
+			tab.setAttribute( 'aria-selected', on ? 'true' : 'false' );
+			tab.tabIndex = on ? 0 : -1;
+			panel( tab.dataset.mizzeyPolicyTab ).hidden = ! on;
+		} );
+		if ( focus ) {
+			tabs[ kinds.indexOf( kind ) ].focus();
+		}
+		say();
+		window.requestAnimationFrame( reached );
+	};
+	const show = ( from ) => {
+		if ( dialog.open ) {
 			return;
 		}
 		dialog.classList.toggle( 'mizzey-overlay--dialog', wide.matches );
 		dialog.classList.toggle( 'mizzey-overlay--sheet', ! wide.matches );
-		back = from || back;
+		dialog.classList.toggle( 'mizzey-overlay--sheet-full', ! wide.matches );
+		back = from;
 		dialog.showModal();
-		window.requestAnimationFrame( () => reached( dialog ) );
+		select( current, false );
 	};
-	kinds.forEach( ( kind ) => {
-		const dialog = popup( kind );
-		const text = dialog.querySelector( '[data-mizzey-policy-text]' );
-		const agree = dialog.querySelector( '[data-mizzey-policy-agree]' );
-		const close = dialog.querySelector( '.mizzey-overlay__header button' );
-		if ( text ) {
-			text.addEventListener( 'scroll', () => reached( dialog ), { passive: true } );
-		}
-		// The page's own close and scrim actions do not reach a card swapped in place, so they are set here too.
-		if ( close ) {
-			close.addEventListener( 'click', () => shut( dialog ) );
-		}
-		dialog.addEventListener( 'click', ( event ) => {
-			if ( event.target === dialog ) {
-				shut( dialog );
+	kinds.forEach( ( kind ) => panel( kind ).addEventListener( 'scroll', reached, { passive: true } ) );
+	tabs.forEach( ( tab, i ) => {
+		tab.addEventListener( 'click', () => select( tab.dataset.mizzeyPolicyTab, false ) );
+		tab.addEventListener( 'keydown', ( event ) => {
+			const rtl = 'rtl' === getComputedStyle( tab ).direction;
+			const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -i, End: tabs.length - 1 - i }[ event.key ];
+			if ( undefined === step ) {
+				return;
 			}
+			event.preventDefault();
+			select( kinds[ ( i + step + kinds.length ) % kinds.length ], true );
 		} );
-		dialog.addEventListener( 'close', () => {
-			if ( back && ! kinds.some( ( other ) => popup( other ).open ) ) {
-				back.focus( { focusVisible: ! pointer } );
-				back = null;
-			}
-		} );
-		if ( agree ) {
-			agree.addEventListener( 'click', () => {
-				read.add( kind );
-				const next = kinds.find( ( other ) => ! read.has( other ) );
-				if ( next ) {
-					shut( dialog );
-					show( next );
-					return;
-				}
-				box.checked = true;
-				box.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-				back = box;
-				shut( dialog );
-			} );
+	} );
+	if ( next ) {
+		next.addEventListener( 'click', () => select( next.dataset.mizzeyPolicyNext, true ) );
+	}
+	// The page's own close and scrim actions do not reach a card swapped in place, so they are set here too.
+	if ( close ) {
+		close.addEventListener( 'click', () => shut( dialog ) );
+	}
+	dialog.addEventListener( 'click', ( event ) => {
+		if ( event.target === dialog ) {
+			shut( dialog );
 		}
 	} );
-	links.forEach( ( link ) => {
-		const kind = link.dataset.mizzeyPolicy;
-		if ( ! kinds.includes( kind ) ) {
-			return;
+	dialog.addEventListener( 'close', () => {
+		if ( back ) {
+			back.focus( { focusVisible: ! pointer } );
+			back = null;
 		}
+	} );
+	if ( agree ) {
+		agree.addEventListener( 'click', () => {
+			if ( ! kinds.every( ( kind ) => read.has( kind ) ) ) {
+				return;
+			}
+			box.checked = true;
+			box.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			back = box;
+			shut( dialog );
+		} );
+	}
+	root.querySelectorAll( 'a[data-mizzey-policies]' ).forEach( ( link ) => {
 		link.setAttribute( 'aria-haspopup', 'dialog' );
-		link.setAttribute( 'aria-controls', 'mizzey-policy-' + kind );
+		link.setAttribute( 'aria-controls', 'mizzey-policies' );
 		link.addEventListener( 'click', ( event ) => {
 			if ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) {
 				return;
 			}
 			event.preventDefault();
-			show( kind, link );
+			show( link );
 		} );
 	} );
+	// Pressing the box opens the popup; I agree ticks it. A ticked box unticks as a normal box.
 	box.addEventListener( 'click', ( event ) => {
-		const unread = kinds.find( ( kind ) => ! read.has( kind ) );
-		if ( box.checked && unread ) {
+		if ( box.checked ) {
 			event.preventDefault();
-			show( unread, box );
+			show( box );
 		}
 	} );
+	say();
 };
 
 const card = ( root ) => {
@@ -219,7 +321,6 @@ const card = ( root ) => {
 			}
 		} );
 		say( '' );
-		showName();
 		const url = new URL( window.location.href );
 		url.searchParams.set( 'tab', name );
 		window.history.replaceState( null, '', url );
@@ -255,60 +356,6 @@ const card = ( root ) => {
 			input.type = visible ? 'text' : 'password';
 			button.textContent = visible ? button.dataset.hide : show;
 			button.setAttribute( 'aria-pressed', visible ? 'true' : 'false' );
-		} );
-	} );
-
-	// The name the shopper types appears on the member card on Create an account; any other tab shows "Your name"
-	// (the owner's ruling of 7 December 2026).
-	const name = root.querySelector( 'input[name="mizzey_name"]' );
-	const cardName = root.querySelector( '[data-mizzey-auth-card-name]' );
-	const registering = () => {
-		const panel = root.querySelector( '#mizzey-auth-register' );
-		return !! panel && ! panel.hidden;
-	};
-	function showName() {
-		if ( name && cardName ) {
-			cardName.textContent = ( registering() && name.value.trim() ) || cardName.dataset.mizzeyAuthCardName;
-		}
-	}
-	if ( name && cardName ) {
-		name.addEventListener( 'input', showName );
-		showName();
-	}
-
-	// The email as typed, under the name on the card (the owner's ruling of 8 December 2026); empty until typed.
-	const email = root.querySelector( 'form[data-mizzey-auth-form="register"] input[name="email"]' );
-	const cardEmail = root.querySelector( '[data-mizzey-auth-card-email]' );
-	if ( email && cardEmail ) {
-		const showEmail = () => {
-			cardEmail.textContent = email.value.trim();
-		};
-		email.addEventListener( 'input', showEmail );
-		showEmail();
-	}
-
-	// Name and phone fold under one quiet row (the owner's ruling of 8 December 2026). Open from the start when either
-	// has a value or an error, so nothing typed is hidden; without script they show open.
-	root.querySelectorAll( '[data-mizzey-auth-more]' ).forEach( ( more ) => {
-		const toggle = more.querySelector( '.mizzey-auth__more-toggle' );
-		const fields = toggle && document.getElementById( toggle.getAttribute( 'aria-controls' ) );
-		if ( ! fields ) {
-			return;
-		}
-		const inputs = [ ...fields.querySelectorAll( 'input:not([type="hidden"])' ) ];
-		const set = ( on ) => {
-			toggle.setAttribute( 'aria-expanded', on ? 'true' : 'false' );
-			fields.hidden = ! on;
-		};
-		set( inputs.some( ( input ) => '' !== input.value.trim() || 'true' === input.getAttribute( 'aria-invalid' ) ) );
-		toggle.parentElement.hidden = false;
-		toggle.addEventListener( 'click', () => {
-			const on = 'true' !== toggle.getAttribute( 'aria-expanded' );
-			set( on );
-			// From the keyboard the first field takes the focus; after a tap it stays on the row, with no ring.
-			if ( on && ! pointer && inputs[ 0 ] ) {
-				inputs[ 0 ].focus();
-			}
 		} );
 	} );
 
@@ -385,7 +432,14 @@ const card = ( root ) => {
 			return '' === value ? messages.login : '';
 		}
 		// A new password meets the rules the server applies (PasswordRules.php).
-		const weak = ( value ) => ( met( value, common( input ) ) ? '' : messages.weak || '' );
+		// Short is said at once; weaker than Good once the meter has scored it (account.js loads zxcvbn on focus).
+		const weak = ( value ) => {
+			if ( [ ...value ].length < 10 ) {
+				return messages.short || '';
+			}
+			const meter = document.getElementById( input.id + '-strength' );
+			return meter && [ 'weak', 'fair' ].includes( meter.dataset.level ) ? messages.weak || '' : '';
+		};
 		if ( 'password' === input.name ) {
 			if ( '' !== input.value ) {
 				return 'register' === form.dataset.mizzeyAuthForm ? weak( input.value ) : '';
@@ -721,6 +775,163 @@ const fly = ( moment ) => {
 			).finished.then( () => ghost.remove(), () => ghost.remove() ).then( landed );
 		}, ms( '--mizzey-motion-duration-8' ) );
 	}
+};
+
+// Complete your profile (C1-Account-Motion-Additions 5.3): the name prints on the sealed card as it is typed, "Your
+// name" when both boxes are empty; nothing typed in the phone box moves the card. On Save and continue or Skip for
+// now the card leaves for the header's account icon (fly), and My account opens. Under reduced motion the name just
+// appears and nothing flies.
+const profileStep = ( moment ) => {
+	const form = moment.querySelector( 'form[data-mizzey-profile-step]' );
+	const cardName = moment.querySelector( '[data-mizzey-auth-card-name]' );
+	if ( ! form || ! cardName ) {
+		return;
+	}
+	const first = form.querySelector( '#mizzey_first_name' );
+	const last = form.querySelector( '#mizzey_last_name' );
+	const print = () => {
+		const typed = [ first, last ].map( ( input ) => ( input ? input.value.trim() : '' ) ).filter( Boolean ).join( ' ' );
+		cardName.textContent = typed || cardName.dataset.mizzeyAuthCardName;
+		cardName.classList.toggle( 'is-empty', '' === typed );
+	};
+	[ first, last ].forEach( ( input ) => input && input.addEventListener( 'input', print ) );
+	if ( ! window.fetch || ! window.AbortController ) {
+		// Without fetch the form is posted as a page (the server's redirect to My account); the card still flies.
+		form.addEventListener( 'submit', () => fly( moment ) );
+		return;
+	}
+	profileInPlace( moment, form );
+};
+
+// The alert icon of a field's message and a notice (icons.php 'alert'), for messages written in place.
+const ALERT = '<svg class="mizzey-icon mizzey-icon--alert" viewBox="0 0 24 24" width="%d" height="%d" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5v.01"/></svg>';
+const alertIcon = ( size ) => ALERT.replace( /%d/g, String( size ) );
+
+// One field marked as the server refused it (components.php field()): the red border and icon, the message in Ink
+// under the box with its red icon; the typed value stays. An empty text takes the mark away (a field with a helper
+// line is not used here: the profile step's phone note sits beside its label).
+const markField = ( input, text ) => {
+	const field = input.closest( '.mizzey-field' );
+	const message = field ? field.querySelector( '#' + CSS.escape( input.id + '-message' ) ) : null;
+	if ( ! field || ! message ) {
+		return;
+	}
+	const on = '' !== text;
+	field.classList.toggle( 'is-error', on );
+	field.classList.toggle( 'mizzey-field--status', on );
+	if ( on ) {
+		input.setAttribute( 'aria-invalid', 'true' );
+	} else {
+		input.removeAttribute( 'aria-invalid' );
+	}
+	let status = field.querySelector( '.mizzey-field__status' );
+	if ( on && ! status ) {
+		status = document.createElement( 'span' );
+		status.className = 'mizzey-field__status';
+		status.setAttribute( 'aria-hidden', 'true' );
+		status.innerHTML = alertIcon( 24 );
+		input.after( status );
+	} else if ( ! on && status ) {
+		status.remove();
+	}
+	message.className = 'mizzey-field__message';
+	message.textContent = '';
+	if ( on ) {
+		const mark = document.createElement( 'span' );
+		mark.className = 'mizzey-field__message-icon';
+		mark.setAttribute( 'aria-hidden', 'true' );
+		mark.innerHTML = alertIcon( 16 );
+		const words = document.createElement( 'span' );
+		words.className = 'mizzey-field__message-text';
+		words.textContent = text;
+		message.append( mark, words );
+	}
+};
+
+// Complete your profile in place (the owner's rule of 7 December 2026): Save and continue and Skip for now are sent
+// with fetch to the same handler (CompleteProfile), marked by the in-place header. A refused number or the limit is
+// written in the step, nothing typed is lost; a saved or skipped step lets the card fly, then My account opens with
+// the notice the server queued. A failed fetch posts the form as a page, as it is without script; no answer in 15
+// seconds asks for the page again, so nothing is sent twice.
+const profileInPlace = ( moment, form ) => {
+	let busy = false;
+	form.addEventListener( 'submit', ( event ) => {
+		if ( event.defaultPrevented ) {
+			return;
+		}
+		event.preventDefault();
+		if ( busy ) {
+			return;
+		}
+		busy = true;
+		const submitter = event.submitter || form.querySelector( 'button[type="submit"]' );
+		const fields = new FormData( form );
+		if ( submitter && submitter.name ) {
+			fields.append( submitter.name, submitter.value );
+		}
+		const action = form.getAttribute( 'action' );
+		const address = action ? new URL( action, window.location.href ).href : window.location.href;
+		form.setAttribute( 'aria-busy', 'true' );
+		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
+			form.removeAttribute( 'aria-busy' );
+			if ( answer && 'navigate' === answer.kind && 'string' === typeof answer.address ) {
+				fly( moment );
+				landing.then( () => window.location.assign( answer.address ) );
+				return;
+			}
+			busy = false;
+			const errors = ( answer && answer.errors ) || {};
+			const old = form.querySelector( '[data-mizzey-profile-notice]' );
+			if ( old ) {
+				old.remove();
+			}
+			let first = null;
+			[ ...form.elements ].forEach( ( input ) => {
+				if ( ! input.name || ! input.id || 'hidden' === input.type || 'BUTTON' === input.tagName ) {
+					return;
+				}
+				const text = 'string' === typeof errors[ input.name ] ? errors[ input.name ] : '';
+				markField( input, text );
+				if ( text && ! first ) {
+					first = input;
+				}
+			} );
+			if ( 'string' === typeof errors.form && '' !== errors.form ) {
+				const notice = document.createElement( 'div' );
+				notice.className = 'mizzey-auth__notice mizzey-auth__notice--error';
+				notice.setAttribute( 'role', 'alert' );
+				notice.dataset.mizzeyProfileNotice = '';
+				const mark = document.createElement( 'span' );
+				mark.className = 'mizzey-auth__notice-icon';
+				mark.setAttribute( 'aria-hidden', 'true' );
+				mark.innerHTML = alertIcon( 20 );
+				const words = document.createElement( 'div' );
+				words.className = 'mizzey-auth__notice-text';
+				words.textContent = errors.form;
+				notice.append( mark, words );
+				const anchor = form.querySelector( '.mizzey-profile-step__names' ) || form.firstElementChild;
+				form.insertBefore( notice, anchor );
+			} else if ( first ) {
+				// The field takes the focus; its message is read with it (aria-describedby).
+				first.focus( { preventScroll: false } );
+			}
+		}, ( failed ) => {
+			form.removeAttribute( 'aria-busy' );
+			if ( failed && 'AbortError' === failed.name ) {
+				window.location.replace( place( window.location.href ) );
+				return;
+			}
+			if ( submitter && submitter.name ) {
+				const pressed = document.createElement( 'input' );
+				pressed.type = 'hidden';
+				pressed.name = submitter.name;
+				pressed.value = submitter.value;
+				form.append( pressed );
+			}
+			fly( moment );
+			HTMLFormElement.prototype.submit.call( form );
+		} );
+	} );
 };
 
 // In place (the owner's rule of 7 December 2026): the card's forms are sent with fetch to the same address and the same
@@ -1060,7 +1271,7 @@ const enhance = ( scope ) => {
 	find( '.mizzey-auth' ).forEach( stick );
 	find( '[data-mizzey-auth]' ).forEach( card );
 	find( '[data-mizzey-code]' ).forEach( step );
-	find( '[data-mizzey-confirmed]' ).forEach( fly );
+	find( '[data-mizzey-confirmed]' ).forEach( profileStep );
 	if ( ! window.fetch || ! window.AbortController ) {
 		return;
 	}

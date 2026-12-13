@@ -5,7 +5,8 @@
     "license": "GPL-2.0-or-later",
     "require": {
         "php": ">=8.3",
-        "mpdf/mpdf": "8.3.1"
+        "mpdf/mpdf": "8.3.1",
+        "bjeavons/zxcvbn-php": "1.4.2"
     },
     "config": {
         "vendor-dir": "lib",

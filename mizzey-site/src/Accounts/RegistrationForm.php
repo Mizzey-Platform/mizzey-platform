@@ -11,20 +11,21 @@ namespace MizzeySite\Accounts;
 defined('ABSPATH') || exit;
 
 /**
- * The two fields the Create an account tab adds to WooCommerce's registration form (specs/068 slice 3): the optional
- * name and the required terms box. The theme only prints them; this class owns what they mean.
+ * The field the Create an account tab adds to WooCommerce's registration form (specs/068 slice 3): the required terms
+ * box. The form asks only the email, the password and the terms (the owner's ruling of 13 December 2026, item 1); the
+ * name and the phone are asked after the account is made (CompleteProfile). The theme only prints the box; this class
+ * owns what it means.
  *
  * The terms box is checked by the server, so a registration posted without it (a request that skips the browser) is
  * refused with the drawn message and makes no account. The check runs only for WooCommerce's registration form
  * (`woocommerce_process_registration_errors`), not for accounts made at the checkout or by Google, where the box is not
- * offered. The consent is kept on the account (CONSENT_META) with the time and each policy's version. The name is kept as plain text, cut to NAME_MAX characters, as the account's first name; name() gives the
- * same value to a held registration (PendingRegistration's `first_name`).
+ * offered. The consent is kept on the account (CONSENT_META) with the time and each policy's version. clean() gives a name as
+ * plain text, cut to NAME_MAX characters, for the step that asks it.
  *
  * Register ids: AUTH-01, AUTH-14. See specs/068-email-code-sign-in.
  */
 final class RegistrationForm
 {
-    public const NAME     = 'mizzey_name';
     public const TERMS    = 'mizzey_terms';
     public const NAME_MAX = 60;
 
@@ -42,7 +43,6 @@ final class RegistrationForm
         add_filter('woocommerce_process_registration_errors', [self::class, 'terms'], 10, 1);
         // Last, so the terms box and the signup check (AUTH-15) have had their say.
         add_filter('woocommerce_process_registration_errors', [self::class, 'checked'], PHP_INT_MAX, 4);
-        add_action('woocommerce_created_customer', [self::class, 'save'], 20, 1);
     }
 
     /**
@@ -95,7 +95,7 @@ final class RegistrationForm
     /** The drawn message for a registration without the terms box. */
     public static function termsMessage(): string
     {
-        return __('To create an account, agree to the terms and conditions and the privacy policy.', 'mizzey-site');
+        return __('Tick the box to agree before you create your account.', 'mizzey-site');
     }
 
     /**
@@ -142,35 +142,10 @@ final class RegistrationForm
         return $page . '@' . $post->post_modified_gmt;
     }
 
-    /** The name posted with the registration form, as plain text and at most NAME_MAX characters, or ''. */
-    public static function name(): string
-    {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the registration form's nonce.
-        if (! isset($_POST[self::NAME]) || ! is_string($_POST[self::NAME])) {
-            return '';
-        }
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- as above.
-        return self::clean(wp_unslash($_POST[self::NAME]));
-    }
-
     /** A name as plain text: tags and line breaks removed, spaces trimmed, cut to NAME_MAX characters. */
     public static function clean(string $raw): string
     {
         $name = sanitize_text_field($raw);
         return trim(function_exists('mb_substr') ? mb_substr($name, 0, self::NAME_MAX) : substr($name, 0, self::NAME_MAX));
-    }
-
-    /** @param mixed $customerId */
-    public static function save($customerId): void
-    {
-        $id = (int) $customerId;
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the registration form's nonce.
-        if ($id <= 0 || ! isset($_POST['woocommerce-register-nonce'])) {
-            return;
-        }
-        $name = self::name();
-        if ('' !== $name) {
-            update_user_meta($id, 'first_name', $name);
-        }
     }
 }

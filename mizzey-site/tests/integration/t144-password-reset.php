@@ -234,7 +234,7 @@ run(
 		clean_user_cache( (int) $id );
 		$still = get_user_by( 'id', (int) $id );
 		$check(
-			200 === $weak['status'] && '' === t144_notice( $weak['body'] ) && PasswordRules::message() === t144_under( $weak['body'], 'password_1' ) && $still && ! wp_check_password( '12345678', $still->user_pass, (int) $id ),
+			200 === $weak['status'] && '' === t144_notice( $weak['body'] ) && PasswordRules::message( 'length' ) === t144_under( $weak['body'], 'password_1' ) && $still && ! wp_check_password( '12345678', $still->user_pass, (int) $id ),
 			'a weak new password ("12345678") is refused with the rules\' message under the field, and the password is not changed (' . $weak['status'] . ' "' . t144_under( $weak['body'], 'password_1' ) . '")'
 		);
 
@@ -298,7 +298,7 @@ run(
 		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
 
 		// Review item 5 (run E, 8 December 2026): the same rule and message wherever WooCommerce sets a password.
-		$weakness = static fn ( $errors ): bool => $errors instanceof \WP_Error && in_array( PasswordRules::CODE, $errors->get_error_codes(), true ) && PasswordRules::message() === $errors->get_error_message( PasswordRules::CODE );
+		$weakness = static fn ( $errors ): bool => $errors instanceof \WP_Error && in_array( PasswordRules::CODE, $errors->get_error_codes(), true ) && in_array( $errors->get_error_message( PasswordRules::CODE ), PasswordRules::messages(), true );
 		$was_post = $_POST;
 		// Edit account: WooCommerce's account details form, with its slashed new password.
 		$verdicts = array();
@@ -344,6 +344,50 @@ run(
 		$fine_slashed  = $weakness( PasswordRules::registration( new \WP_Error(), '', wp_slash( 'Pw1-' . str_repeat( '\\', 2 ) . 'kq9z' ) ) );
 		update_option( 'woocommerce_registration_generate_password', $was_generate );
 		$check( $short_slashed && $only_slashes && ! $fine_slashed, 'Review item 7: a 7-character password with backslashes is too short though its slashed copy is 11, slashes alone are refused, and a strong one with backslashes is kept' );
+
+		// The owner's ruling of 13 December 2026, item 6: at least 10 characters and a zxcvbn score of 3 or more, with the
+		// account's own email, name and phone and the word "mizzey" counted against it, and no composition rule.
+		update_option( 'woocommerce_registration_generate_password', 'no' );
+		$under = static fn ( string $password, string $email = '' ): array => PasswordRules::registration( new \WP_Error(), '', $password, $email )->get_error_messages( PasswordRules::CODE );
+		$cases = array(
+			'nine characters'          => array( 'kq9-zx7-w', '', array( PasswordRules::message( 'length' ) ) ),
+			'ten easy characters'      => array( 'password12', '', array( PasswordRules::message( 'weak' ) ) ),
+			'a phrase of plain words'  => array( 'purple lamp river', '', array() ),
+			'no digit is needed'       => array( 'correct horse battery', '', array() ),
+			'the word mizzey'          => array( 'Mizzey2026!', '', array( PasswordRules::message( 'weak' ) ) ),
+			'the email counts against' => array( 'nour.hassan1', "{$tag}-nour.hassan@example.invalid", array( PasswordRules::message( 'weak' ) ) ),
+		);
+		$wrong = array();
+		foreach ( $cases as $name => $case ) {
+			if ( $under( $case[0], $case[1] ) !== $case[2] ) {
+				$wrong[] = $name;
+			}
+		}
+		// The same password is fine for one account and refused for the account whose name it holds (edit account).
+		$named = get_user_by( 'id', (int) $id );
+		$was_names = array( get_user_meta( (int) $id, 'first_name', true ), get_user_meta( (int) $id, 'last_name', true ) );
+		update_user_meta( (int) $id, 'first_name', 'Zoya' );
+		update_user_meta( (int) $id, 'last_name', 'Belkadi' );
+		clean_user_cache( (int) $id );
+		$_POST  = array( 'password_1' => 'zoyabelkadi1', 'password_2' => 'zoyabelkadi1' );
+		$errors = new \WP_Error();
+		$named  = get_user_by( 'id', (int) $id );
+		do_action_ref_array( 'woocommerce_save_account_details_errors', array( &$errors, &$named ) );
+		$own_name = $weakness( $errors ) && array() === $under( 'zoyabelkadi1' );
+		update_user_meta( (int) $id, 'first_name', $was_names[0] );
+		update_user_meta( (int) $id, 'last_name', $was_names[1] );
+		clean_user_cache( (int) $id );
+		$_POST = $was_post;
+		update_option( 'woocommerce_registration_generate_password', $was_generate );
+		$check( array() === $wrong, 'ruling 6: under 10 characters gets "Use at least 10 characters.", a guessable password and one built on "mizzey" or the email are refused, and plain-word phrases with no digit pass (wrong: ' . implode( ', ', $wrong ) . ')' );
+		$check( $own_name, 'ruling 6: "zoyabelkadi1" passes for a stranger but is refused on edit account for the account named Zoya Belkadi' );
+		// A password saved before the rule keeps working: signing in judges nothing.
+		$old = wp_insert_user( array( 'user_login' => "{$tag}-oldpw", 'user_email' => "{$tag}-oldpw@example.invalid", 'user_pass' => '12345678' ) );
+		if ( is_int( $old ) ) {
+			$s->track_user( $old );
+		}
+		$signed = is_int( $old ) ? wp_authenticate( "{$tag}-oldpw@example.invalid", '12345678' ) : null;
+		$check( $signed instanceof \WP_User, 'ruling 6: an account whose password was saved before the rule ("12345678") still signs in' );
 		return $ok;
 	}
 );

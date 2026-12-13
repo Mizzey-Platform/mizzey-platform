@@ -83,14 +83,16 @@ final class CodeStep
             return $errors;
         }
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the registration form's nonce.
-        $phone   = isset($_POST[PhoneSignIn::FIELD]) && is_string($_POST[PhoneSignIn::FIELD]) ? sanitize_text_field(wp_unslash($_POST[PhoneSignIn::FIELD])) : '';
         $consent = isset($_POST[MarketingConsent::FIELD]) && is_string($_POST[MarketingConsent::FIELD]) && 'yes' === sanitize_text_field(wp_unslash($_POST[MarketingConsent::FIELD]));
         $return  = isset($_POST['redirect']) && is_string($_POST['redirect']) ? esc_url_raw(wp_unslash($_POST['redirect'])) : AccountAccess::returnTo();
         // phpcs:enable
         // Only an address on this site is held and returned to.
         $return  = (string) wp_validate_redirect($return, '');
         $address = (string) sanitize_email(is_string($email) ? $email : '');
-        $name    = RegistrationForm::name();
+        // Create account asks only the email, the password and the terms (the owner's ruling of 13 December 2026, item
+        // 1): a name or phone posted with it is not taken. Both are asked after the account is made (CompleteProfile).
+        $name    = '';
+        $phone   = '';
         $step    = self::step();
         $token   = PendingRegistration::hold([
             'email'      => $address,

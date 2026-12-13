@@ -12,6 +12,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\MarketingConsent;
@@ -60,9 +61,9 @@ function t143_fresh_network(): void {
 	}
 }
 
-/** The address Start shopping leads to on the confirmed moment, or ''. */
+/** The return the Complete your profile step carries after the confirmed moment (Save and Skip lead there), or ''. */
 function t143_onward( string $body ): string {
-	return 1 === preg_match( '/<div class="mizzey-confirmed"[^>]*>.*?<a[^>]*href="([^"]*)"/s', $body, $m ) ? html_entity_decode( $m[1] ) : '';
+	return 1 === preg_match( '/<div class="mizzey-confirmed mizzey-confirmed--profile"[^>]*>.*?<form[^>]*data-mizzey-profile-step.*?name="' . CompleteProfile::RETURN . '" value="([^"]*)"/s', $body, $m ) ? html_entity_decode( $m[1] ) : '';
 }
 
 /** Whether a panel's opening tag is hidden. */
@@ -132,8 +133,8 @@ run(
 		);
 		$box = preg_match( '/name="' . MarketingConsent::FIELD . '"[^>]*>/', $create, $m ) ? $m[0] : '';
 		$check(
-			false !== strpos( $create, 'name="' . PhoneSignIn::FIELD . '"' ) && '' !== $box && false === stripos( $box, 'checked' ) && false === stripos( $box, 'required' ),
-			'017\'s mobile number field and its unticked, optional consent box are in the Create an account tab'
+			false === strpos( $create, 'name="' . PhoneSignIn::FIELD . '"' ) && false === strpos( $create, 'name="mizzey_name"' ) && false === strpos( $create, 'data-mizzey-auth-more' ) && false === strpos( $create, 'Add your name and phone' ) && '' !== $box && false === stripos( $box, 'checked' ) && false === stripos( $box, 'required' ),
+			'Create an account asks no name and no phone (no fold, no fields), and keeps the unticked, optional news box (ruling 1, 13 December 2026)'
 		);
 		// The drawn terms line links WooCommerce's privacy page, so WooCommerce's own privacy text is not printed again.
 		$privacy = function_exists( 'wc_privacy_policy_page_id' ) ? (int) wc_privacy_policy_page_id() : 0;
@@ -146,14 +147,14 @@ run(
 			'no error summary (the owner\'s ruling of 7 December 2026): no summary template, and one empty polite region that says how many fields need attention'
 		);
 		$check(
-			1 === preg_match( '/<div[^>]*data-mizzey-strength="reg_password"[^>]*>.*?data-mizzey-strength-meter.*?<li[^>]*data-rule="length".*?<li[^>]*data-rule="mix".*?<li[^>]*data-rule="common"/s', $create ),
-			'the new password on Create an account carries the strength bar and the three rules (length, letters and numbers, not common)'
+			1 === preg_match( '/<div[^>]*data-mizzey-strength="reg_password"[^>]*>.*?data-mizzey-strength-bar.*?(?:mizzey-strength__segment.*?){4}data-mizzey-strength-level.*?data-mizzey-strength-hint/s', $create ),
+			'the new password on Create an account carries the strength meter: four segments, the level and the hint (C1-Sign-Up-Flow)'
 		);
-		$policies = (int) preg_match_all( '/<button(?=[^>]*data-mizzey-policy-agree="(?:terms|privacy)")(?=[^>]*\bdisabled\b)[^>]*>/', $body );
 		$expected = count( array_filter( array( function_exists( 'wc_terms_and_conditions_page_id' ) ? (int) wc_terms_and_conditions_page_id() : 0, $privacy ), static fn ( int $p ): bool => $p > 0 && 'publish' === get_post_status( $p ) ) );
+		$agree    = (int) preg_match_all( '/<button(?=[^>]*data-mizzey-policy-agree)(?=[^>]*\bdisabled\b)[^>]*>/', $body );
 		$check(
-			2 === $expected && 2 === $policies && false !== strpos( $body, 'id="mizzey-policy-terms"' ) && false !== strpos( $body, 'id="mizzey-policy-privacy"' ) && 2 === substr_count( $body, 'Read to the end to agree.' ),
-			'the terms and the privacy policy each have their popup with "I agree" disabled until the end of the text is read (' . $policies . ' of ' . $expected . ' published pages)'
+			2 === $expected && 1 === substr_count( $body, 'id="mizzey-policies"' ) && 1 === $agree && false !== strpos( $body, 'id="mizzey-policies-tab-terms"' ) && false !== strpos( $body, 'id="mizzey-policies-tab-privacy"' ) && false !== strpos( $body, 'Read to the end of both to agree' ),
+			'one terms popup with a tab for the terms and one for the privacy policy, and "I agree" disabled until the end of both is read (' . $agree . ' button, ' . $expected . ' published pages)'
 		);
 		// WooCommerce's strength meter binds to form.register #reg_password, draws its own meter and disables Create an
 		// account until the password is "strong": not on the board, so it is not loaded on the card.
@@ -239,7 +240,7 @@ run(
 		$bare    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
 		$refused = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
 		$check(
-			false === get_user_by( 'email', $email ) && '' === t143_notice( $refused['body'] ) && 'To create an account, agree to the terms and conditions and the privacy policy.' === t143_under( $refused['body'], 'reg_mizzey_terms' ) && ! t143_hidden( $refused['body'], 'register' ),
+			false === get_user_by( 'email', $email ) && '' === t143_notice( $refused['body'] ) && 'Tick the box to agree before you create your account.' === t143_under( $refused['body'], 'reg_mizzey_terms' ) && ! t143_hidden( $refused['body'], 'register' ),
 			'a registration posted without the terms box is refused by the server with the drawn message under the box and no summary, on the Create an account tab'
 		);
 		sign_in_forget( array( $email ) );
@@ -248,15 +249,21 @@ run(
 		$s->on_finish( static function (): void { t143_fresh_network(); } );
 		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', 80 );
 		$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$made  = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::NAME => $name, RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
+		$made  = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
 		// specs/068 FR-001: the card holds the registration and sends a code; the account is made when it is confirmed.
 		$s->on_finish( static function () use ( $email ) { PendingRegistration::forget( $email ); EmailCode::forgetAddress( $email ); } );
 		$made  = t143_confirm( $made, $email );
 		$user  = get_user_by( 'email', $email );
 		$kept  = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
+		$check( '' === $kept, 'Create an account makes the account with no name: the name is asked on Complete your profile (ruling 2)' );
+		// The name typed on Complete your profile is kept as plain text and cut to NAME_MAX characters.
+		$step_nonce = two_factor_field( $made['body'], CompleteProfile::NONCE );
+		$saved      = two_factor_http( 'POST', $account, array( CompleteProfile::NONCE => $step_nonce, CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => $name ), $made['cookies'] );
+		clean_user_cache( $user ? (int) $user->ID : 0 );
+		$kept = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
 		$check(
-			0 === strpos( $kept, 'Noor Hassan x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept ),
-			'the name typed on Create an account is kept as the first name, as plain text and cut to ' . RegistrationForm::NAME_MAX . ' characters ("' . $kept . '")'
+			'' !== $step_nonce && 0 === strpos( $kept, 'Noor Hassan x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept ),
+			'the name typed on Complete your profile is kept as the first name, as plain text and cut to ' . RegistrationForm::NAME_MAX . ' characters ("' . $kept . '", ' . $saved['status'] . ')'
 		);
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
@@ -281,7 +288,7 @@ run(
 		$again    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
 		$no_terms = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
 		$check(
-			'To create an account, agree to the terms and conditions and the privacy policy.' === t143_under( $no_terms['body'], 'reg_mizzey_terms' ) && false === strpos( $no_terms['body'], 'An account already uses this email address.' ),
+			'Tick the box to agree before you create your account.' === t143_under( $no_terms['body'], 'reg_mizzey_terms' ) && false === strpos( $no_terms['body'], 'An account already uses this email address.' ),
 			'an email that has an account, posted without the terms box, keeps the terms message under the box and does not say the email has an account'
 		);
 		$again    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );

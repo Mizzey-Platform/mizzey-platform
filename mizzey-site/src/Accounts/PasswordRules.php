@@ -11,141 +11,210 @@ namespace MizzeySite\Accounts;
 defined('ABSPATH') || exit;
 
 /**
- * The password rules of the account card (specs/068, the owner's ruling of 7 December 2026, item 4): at least MIN
- * characters, at least one letter and one number, and not a common password. The server applies them to WooCommerce's
- * registration form, its reset password form, its edit-account form, the order confirmation's account (AUTH-11) and
- * the checkout's account (the Store API's `customer_password`); the theme shows the same rules live under the field.
+ * The password rule for a new or changed password (specs/068; the owner's ruling of 13 December 2026, replacing the
+ * letters-and-numbers rule of 7 December): at least MIN characters, and a zxcvbn score of at least SCORE, where the
+ * account's own email address, name and phone number and the word "mizzey" count against the password. No composition
+ * rule: a long phrase of plain words passes. A password saved before the rule keeps working (only new ones are judged).
  *
- * The mechanism is this class, on the server. WooCommerce's minimum strength setting
- * (`woocommerce_min_password_strength`) is only enforced in the browser by the zxcvbn meter, which a request that skips
- * the browser never meets, and WordPress has no password rule of its own (`wp_check_password` only compares a hash).
- * The common list is a short embedded list of the passwords most often leaked that would otherwise pass the other
- * rules, compared without case; nothing is sent anywhere.
+ * The server is the authority. It applies the rule to WooCommerce's registration form, its reset password form, its
+ * edit-account form, the order confirmation's account (AUTH-11) and the checkout's account (the Store API's
+ * `customer_password`). The score is zxcvbn's, from the PHP port bundled in `lib/` (bjeavons/zxcvbn-php, MIT, a library
+ * inside our code, D-24); the theme shows the same score live with WordPress's own copy of zxcvbn, loaded on the first
+ * focus of the field. WooCommerce's minimum strength setting is only enforced in the browser, which a request that
+ * skips the browser never meets. Nothing is sent anywhere.
  *
  * Register ids: AUTH-01, AUTH-14. See specs/068-email-code-sign-in.
  */
 final class PasswordRules
 {
-    public const MIN  = 8;
-    public const CODE = 'mizzey_password_weak';
+    public const MIN   = 10;
+    public const SCORE = 3;
+    public const CODE  = 'mizzey_password_weak';
 
-    /**
-     * Common passwords that meet the length and the letter and number rules, compared without case; the theme checks
-     * the same list as the shopper types.
-     */
-    public const COMMON = [
-        'password1', 'password12', 'password123', 'password1234', 'passw0rd', 'p@ssw0rd', 'p@ssword1', 'qwerty123',
-        'qwerty12', 'qwerty1234', 'qwertyuiop1', 'abc12345', 'abcd1234', 'abc123456', 'a1b2c3d4', '1q2w3e4r', '1q2w3e4r5t',
-        'q1w2e3r4', 'q1w2e3r4t5', 'zaq12wsx', '1qaz2wsx', 'iloveyou1', 'welcome1', 'welcome123', 'letmein1', 'admin123',
-        'admin1234', 'administrator1', 'monkey123', 'dragon123', 'football1', 'baseball1', 'sunshine1', 'princess1',
-        'master123', 'shadow123', 'superman1', 'trustno1a', 'test1234', 'test12345', 'pass1234', 'pass12345', 'user1234',
-        'login123', 'changeme1', 'secret123', 'mizzey123', 'mizzey1234', 'egypt123', 'cairo123', 'football123', 'aa123456',
-        'asd12345', 'asdf1234', 'zxcv1234', '12345abc', '123456abc', '123456a', '1234567a', '12345678a', 'a12345678',
-        'a123456789', '123qwe123', '123qweasd', 'qwe12345', 'qweasd123', 'love1234', 'iloveyou123',
-    ];
+    /** Judged only to this length: a longer password is long enough, and zxcvbn's work grows with the length. */
+    private const JUDGED = 100;
 
     public static function register(): void
     {
         // Before the code step (PHP_INT_MAX) holds the registration.
-        add_filter('woocommerce_process_registration_errors', [self::class, 'registration'], 10, 3);
-        add_action('validate_password_reset', [self::class, 'reset'], 10, 1);
-        add_action('woocommerce_save_account_details_errors', [self::class, 'details'], 10, 1);
+        add_filter('woocommerce_process_registration_errors', [self::class, 'registration'], 10, 4);
+        add_action('validate_password_reset', [self::class, 'reset'], 10, 2);
+        add_action('woocommerce_save_account_details_errors', [self::class, 'details'], 10, 2);
         add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'checkout'], 10, 2);
-        add_filter('woocommerce_registration_errors', [self::class, 'created'], 10, 1);
+        add_filter('woocommerce_registration_errors', [self::class, 'created'], 10, 3);
     }
 
     /** The password a Store API checkout gives for its new account, kept for created() in the same request. */
     private static ?string $checkout = null;
 
+    /** The details of the account a Store API checkout gives, kept with its password. @var list<string> */
+    private static array $checkoutInputs = [];
+
     /**
-     * The rules a password does not meet, by name: 'length', 'mix' (a letter and a number), 'common'. Empty when it
-     * meets all three.
+     * What a password does not meet, by name: 'length' (fewer than MIN characters) or 'weak' (a zxcvbn score under
+     * SCORE). Empty when it meets the rule. `$inputs` are the account's own details (email, name, phone).
+     *
+     * @param list<string> $inputs
+     * @return list<string>
+     */
+    public static function failed(string $password, array $inputs = []): array
+    {
+        $length = function_exists('mb_strlen') ? mb_strlen($password) : strlen($password);
+        if ($length < self::MIN) {
+            return ['length'];
+        }
+        return self::score($password, $inputs) < self::SCORE ? ['weak'] : [];
+    }
+
+    /**
+     * zxcvbn's score of a password, 0 to 4, with the account's own details and "mizzey" counted against it.
+     *
+     * @param list<string> $inputs
+     */
+    public static function score(string $password, array $inputs = []): int
+    {
+        require_once dirname(__DIR__, 2) . '/lib/autoload.php';
+        $judged = function_exists('mb_substr') ? mb_substr($password, 0, self::JUDGED) : substr($password, 0, self::JUDGED);
+        $result = (new \ZxcvbnPhp\Zxcvbn())->passwordStrength($judged, self::words($inputs));
+        return (int) ($result['score'] ?? 0);
+    }
+
+    /**
+     * The words counted against a password: "mizzey", and each detail given, whole and in parts (an email address also
+     * as the part before the @, a name as each word, a phone number as its digits).
+     *
+     * @param list<string> $inputs
+     * @return list<string>
+     */
+    public static function words(array $inputs): array
+    {
+        $words = ['mizzey'];
+        foreach ($inputs as $input) {
+            $input = strtolower(trim((string) $input));
+            if ('' === $input) {
+                continue;
+            }
+            $words[] = $input;
+            if (str_contains($input, '@')) {
+                $words[] = strstr($input, '@', true);
+            }
+            foreach ((array) preg_split('/[^\p{L}\p{Nd}]+/u', $input) as $part) {
+                if (is_string($part) && strlen($part) >= 3) {
+                    $words[] = $part;
+                }
+            }
+            $digits = (string) preg_replace('/\D+/', '', $input);
+            if (strlen($digits) >= 6) {
+                $words[] = $digits;
+            }
+        }
+        return array_values(array_unique(array_filter($words, 'is_string')));
+    }
+
+    /**
+     * An account's own details, for words(): its email address, first and last name and saved phone number, and any
+     * newly posted values given in `$more`.
+     *
+     * @param list<string> $more
+     * @return list<string>
+     */
+    public static function inputs(?\WP_User $user, array $more = []): array
+    {
+        $own = [];
+        if ($user instanceof \WP_User) {
+            $own = [$user->user_email, (string) $user->first_name, (string) $user->last_name, (string) get_user_meta($user->ID, 'billing_phone', true)];
+        }
+        return array_values(array_filter(array_map('strval', array_merge($own, $more)), static fn (string $one): bool => '' !== trim($one)));
+    }
+
+    /** The message under the password field for what a password does not meet ('length' or 'weak'). */
+    public static function message(string $failed = 'weak'): string
+    {
+        return 'length' === $failed
+            ? __('Use at least 10 characters.', 'mizzey-site')
+            : __('This password is easy to guess. Add another word or a few more characters.', 'mizzey-site');
+    }
+
+    /**
+     * Every message the rule gives, for matching a refusal back to its field.
      *
      * @return list<string>
      */
-    public static function failed(string $password): array
+    public static function messages(): array
     {
-        $failed = [];
-        $length = function_exists('mb_strlen') ? mb_strlen($password) : strlen($password);
-        if ($length < self::MIN) {
-            $failed[] = 'length';
-        }
-        if (1 !== preg_match('/\p{L}/u', $password) || 1 !== preg_match('/\p{Nd}/u', $password)) {
-            $failed[] = 'mix';
-        }
-        if (self::common($password)) {
-            $failed[] = 'common';
-        }
-        return $failed;
+        return [self::message('length'), self::message('weak')];
     }
 
-    /** Whether a password is on the common list, or is one character repeated, or a run such as 12345678. */
-    public static function common(string $password): bool
+    /** Adds the refusal for a password that does not meet the rule. @param list<string> $inputs */
+    private static function judge(\WP_Error $errors, string $password, array $inputs): void
     {
-        $lower = function_exists('mb_strtolower') ? mb_strtolower($password) : strtolower($password);
-        if (in_array($lower, self::COMMON, true)) {
-            return true;
+        $failed = self::failed($password, $inputs);
+        if ([] !== $failed) {
+            $errors->add(self::CODE, self::message($failed[0]));
         }
-        return 1 === preg_match('/^(.)\1+$/u', $lower) || false !== strpos('0123456789012345678901234567890', $lower)
-            || false !== strpos('abcdefghijklmnopqrstuvwxyz', $lower);
     }
 
-    /** The message under the password field when a password does not meet the rules. */
-    public static function message(): string
+    /** A posted field as typed, or ''. */
+    private static function posted(string $name): string
     {
-        return __('Choose a stronger password: at least 8 characters, with letters and numbers, and not a common password.', 'mizzey-site');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read only; the form's own handler verified its nonce.
+        return isset($_POST[$name]) && is_string($_POST[$name]) ? (string) wp_unslash($_POST[$name]) : '';
     }
 
     /**
-     * Refuses a registration whose password does not meet the rules. An empty password is left to WooCommerce's own
-     * check, and a password WooCommerce generates is not judged.
+     * Refuses a registration whose password does not meet the rule, judged against the email address given. An empty
+     * password is left to WooCommerce's own check, and a password WooCommerce generates is not judged.
      *
      * @param mixed $errors
      * @param mixed $username
      * @param mixed $password
+     * @param mixed $email
      * @return mixed
      */
-    public static function registration($errors, $username = '', $password = '')
+    public static function registration($errors, $username = '', $password = '', $email = '')
     {
         if (! $errors instanceof \WP_Error || 'yes' === get_option('woocommerce_registration_generate_password')) {
             return $errors;
         }
         // WooCommerce passes the posted password slashed: judged as typed.
         $password = is_string($password) ? (string) wp_unslash($password) : '';
-        if ('' !== $password && [] !== self::failed($password)) {
-            $errors->add(self::CODE, self::message());
+        if ('' !== $password) {
+            self::judge($errors, $password, self::inputs(null, [is_string($email) ? $email : '', is_string($username) ? $username : '']));
         }
         return $errors;
     }
 
     /**
-     * Refuses a new password on WooCommerce's reset form that does not meet the rules. An empty one is left to
-     * WooCommerce's own check.
+     * Refuses a new password on WooCommerce's reset form that does not meet the rule, judged against the account's own
+     * details. An empty one is left to WooCommerce's own check.
      *
      * @param mixed $errors
+     * @param mixed $user
      */
-    public static function reset($errors): void
+    public static function reset($errors, $user = null): void
     {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the reset form's nonce.
-        $password = isset($_POST['password_1']) && is_string($_POST['password_1']) ? (string) wp_unslash($_POST['password_1']) : '';
-        if ($errors instanceof \WP_Error && '' !== $password && [] !== self::failed($password)) {
-            $errors->add(self::CODE, self::message());
+        $password = self::posted('password_1');
+        if ($errors instanceof \WP_Error && '' !== $password) {
+            self::judge($errors, $password, self::inputs($user instanceof \WP_User ? $user : null));
         }
     }
 
     /**
-     * Refuses a new password on WooCommerce's edit-account form that does not meet the rules. No new password (the
-     * form saved without one) is left alone.
+     * Refuses a new password on WooCommerce's edit-account form that does not meet the rule, judged against the
+     * account's details as saved and as posted. No new password (the form saved without one) is left alone.
      *
      * @param mixed $errors
+     * @param mixed $user
      */
-    public static function details($errors): void
+    public static function details($errors, $user = null): void
     {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the form's nonce.
-        $password = isset($_POST['password_1']) && is_string($_POST['password_1']) ? (string) wp_unslash($_POST['password_1']) : '';
-        if ($errors instanceof \WP_Error && '' !== $password && [] !== self::failed($password)) {
-            $errors->add(self::CODE, self::message());
+        $password = self::posted('password_1');
+        if (! $errors instanceof \WP_Error || '' === $password) {
+            return;
         }
+        $saved = is_object($user) && isset($user->ID) ? get_userdata((int) $user->ID) : wp_get_current_user();
+        $more  = [self::posted('account_email'), self::posted('account_first_name'), self::posted('account_last_name')];
+        self::judge($errors, $password, self::inputs($saved instanceof \WP_User ? $saved : null, $more));
     }
 
     /**
@@ -158,6 +227,12 @@ final class PasswordRules
     {
         $given          = $request instanceof \WP_REST_Request ? $request->get_param('customer_password') : null;
         self::$checkout = is_string($given) && '' !== $given ? $given : null;
+        $billing        = $request instanceof \WP_REST_Request ? $request->get_param('billing_address') : null;
+        $billing        = is_array($billing) ? $billing : [];
+        self::$checkoutInputs = array_values(array_filter(array_map(
+            static fn ($one): string => is_string($one) ? $one : '',
+            [$billing['email'] ?? '', $billing['first_name'] ?? '', $billing['last_name'] ?? '', $billing['phone'] ?? '']
+        )));
     }
 
     /**
@@ -166,15 +241,18 @@ final class PasswordRules
      * password WooCommerce generates is not judged.
      *
      * @param mixed $errors
+     * @param mixed $username
+     * @param mixed $email
      * @return mixed
      */
-    public static function created($errors)
+    public static function created($errors, $username = '', $email = '')
     {
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the form's nonce.
         $password = self::$checkout ?? (isset($_POST['create-account'], $_POST['password']) && is_string($_POST['password']) ? (string) wp_unslash($_POST['password']) : '');
         // phpcs:enable
-        if ($errors instanceof \WP_Error && '' !== $password && [] !== self::failed($password)) {
-            $errors->add(self::CODE, self::message());
+        if ($errors instanceof \WP_Error && '' !== $password) {
+            $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::posted('billing_phone')];
+            self::judge($errors, $password, self::inputs(null, array_merge($inputs, [is_string($email) ? $email : ''])));
         }
         return $errors;
     }

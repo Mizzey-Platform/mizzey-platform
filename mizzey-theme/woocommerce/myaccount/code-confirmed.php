@@ -3,8 +3,8 @@
 /**
  * The confirmed moment of Create an account (specs/068, slice 4, FR-002), shown once on the signed-in account page in
  * place of WooCommerce's my-account.php, right after the right code: the seal is pressed on the member card, the
- * card goes into the account icon of the header (account.js; nothing moves under reduced motion), then the words.
- * Start shopping leads to the page the shopper was going to. MizzeySite\Theme\Account\confirmed_template() picks it.
+ * card glides to the top and Complete your profile rises under it (the owner's ruling of 13 December 2026; nothing
+ * moves under reduced motion). Save and continue or Skip for now leads to My account (CompleteProfile). MizzeySite\Theme\Account\confirmed_template() picks it.
  *
  * Register ids: AUTH-05, AUTH-08. See specs/068-email-code-sign-in, slice 4.
  *
@@ -17,7 +17,11 @@ use function MizzeySite\Theme\Account\confirmed_card;
 
 defined('ABSPATH') || exit;
 
+// The moment once, right after the code; again after a refused Complete your profile, with the values typed.
 $mizzey_moment = class_exists(MizzeySite\Accounts\CodeStep::class) ? MizzeySite\Accounts\CodeStep::confirmed() : null;
+if (null === $mizzey_moment && class_exists(MizzeySite\Accounts\CompleteProfile::class)) {
+    $mizzey_moment = MizzeySite\Accounts\CompleteProfile::moment();
+}
 if (null === $mizzey_moment) {
     return;
 }

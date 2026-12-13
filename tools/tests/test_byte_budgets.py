@@ -42,6 +42,8 @@ sends; KB is 1024 bytes):
   Its stylesheet comes with the header on every page that has one (counted on home, product and listing); its script
   is imported by header.js on the first press of the cart control, so no page carries it up front and it is counted
   on its own budget only.
+- **Password meter**: WordPress's own zxcvbn.min.js (specs/068), fetched on the first focus of a password field, so
+  in no page's load; counted on its own budget (406 KB with the runtime) because the meter is ours to load.
 
 Not counted: WordPress's and WooCommerce's own assets, which this repository does not ship, the web fonts (their
 own budget), and the content images staff upload.
@@ -66,6 +68,11 @@ SITE = ROOT / "mizzey-site"
 KB = 1024
 RUNTIME = Path("wp-includes/js/dist/script-modules/interactivity/index.min.js")
 RUNTIME_RECORDED = 16070  # gzip bytes of the runtime at WordPress 7.1.5, measured 25 November 2026
+# The password meter on Create an account and the new-password forms loads WordPress's own zxcvbn.min.js on the first
+# focus of the password field (specs/068, the owner's ruling of 13 December 2026): 822,237 bytes, 398,719 gzip, at
+# WordPress 7.2, measured 13 December 2026. It is a core file, so it is read from the install like the runtime.
+ZXCVBN = Path("wp-includes/js/zxcvbn.min.js")
+ZXCVBN_RECORDED = 398719
 
 BUDGETS = {
     "every page": {"styles": 40 * KB, "scripts": 45 * KB, "images": 0},
@@ -94,6 +101,8 @@ BUDGETS = {
     # 2.5 KB of styles and 3.0 KB of script (as shipped, without comments) plus the runtime, with a small margin.
     # WooCommerce's checkout block is not counted.
     "checkout page": {"styles": 4 * KB, "scripts": 21 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, district list): 3.3 KB
+    # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
+    "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
 
 
@@ -121,13 +130,17 @@ def gz(data: bytes) -> int:
     return len(gzip.compress(data, 9))
 
 
-def runtime_size() -> tuple[int, str]:
+def core_size(path: Path, recorded: int) -> tuple[int, str]:
     roots = [Path(os.environ["MIZZEY_WP_PATH"])] if os.environ.get("MIZZEY_WP_PATH") else []
     roots += [d / "app" / "wp" for d in ROOT.parents]
     for root in roots:
-        if (root / RUNTIME).is_file():
-            return gz((root / RUNTIME).read_bytes()), str(root / RUNTIME)
-    return RUNTIME_RECORDED, "recorded"
+        if (root / path).is_file():
+            return gz((root / path).read_bytes()), str(root / path)
+    return recorded, "recorded"
+
+
+def runtime_size() -> tuple[int, str]:
+    return core_size(RUNTIME, RUNTIME_RECORDED)
 
 
 def template_files() -> dict[str, dict[str, list[Path]]]:
@@ -217,6 +230,7 @@ def totals() -> dict[str, dict[str, int]]:
     for template, kinds in template_files().items():
         out[template] = {kind: sum(gz(sent(p)) for p in files) for kind, files in kinds.items()}
         out[template]["scripts"] += runtime
+    out["password meter"] = {"styles": 0, "scripts": core_size(ZXCVBN, ZXCVBN_RECORDED)[0] + runtime, "images": 0}
     return out
 
 
