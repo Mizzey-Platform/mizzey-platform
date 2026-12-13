@@ -19,14 +19,16 @@ defined('ABSPATH') || exit;
  * - **Stored** in the `mizzey_address_directory` option (not autoloaded) with its format version, its source and the
  *   time it was last refreshed.
  * - **Refreshed** daily (WP-Cron) and on demand from WooCommerce, Settings, Shipping, Address list, from a source
- *   (`DirectorySource`; Bosta's district list today). A failed or empty answer, or one with fewer governorates than
- *   the stored copy unless staff confirm it, never replaces the copy. Each result is logged (`mizzey-address-list`)
- *   and kept for the settings screen.
+ *   (`DirectorySource`; Bosta's district list today). A failed answer, one with no governorates, cities or districts,
+ *   or one that drops more than a tenth of the stored governorates, cities or districts unless staff confirm it,
+ *   never replaces the copy. Each result is logged (`mizzey-address-list`) and kept for the settings screen; it says
+ *   updated only when the copy was written.
  * - **Seeded** from the bundled list when nothing is stored and no source answers.
  * - **Not listed**: a district the shopper types is kept as typed; an order whose district is not in the list is
  *   flagged (`_mizzey_district_unlisted`) so staff see it on the order.
- * - **Governorates**: when the courier's plugin no longer supplies Egypt's governorates, the stored list does, with
- *   the same codes, so saved addresses keep their governorate.
+ * - **Governorates**: always the stored list's, with the courier's codes as keys, so saved addresses keep their
+ *   governorate whether the courier's plugin is on, off, or answers nothing. Where the courier's plugin has named a
+ *   governorate, its name stays (the plugin sends that name to the courier as the city).
  *
  * Register ids: SHIP-08, CHK-01. See specs/041-bosta and specs/050-egyptian-address.
  */
@@ -42,7 +44,13 @@ final class AddressDirectory
     /** On an order: its district is not in the list (typed by the shopper, or since removed). */
     public const FLAG = '_mizzey_district_unlisted';
 
+    /** A refresh may drop at most this share of any total without staff confirming it. */
+    public const MAX_DROP = 0.10;
+
     private static bool $loading = false;
+
+    /** @var array<string,mixed>|false|null The stored copy for this request: null until read, false when none. */
+    private static array|false|null $memo = null;
 
     public static function register(): void
     {
@@ -50,6 +58,15 @@ final class AddressDirectory
         add_action('init', [self::class, 'schedule']);
         add_filter('woocommerce_states', [self::class, 'states'], 20);
         add_action('woocommerce_before_order_object_save', [self::class, 'flagOrder'], 20, 1);
+        foreach (['add_option_', 'update_option_', 'delete_option_'] as $hook) {
+            add_action($hook . self::OPTION, [self::class, 'forget']);
+        }
+    }
+
+    /** Forgets the copy read for this request, so the next read sees the option as it is now. */
+    public static function forget(): void
+    {
+        self::$memo = null;
     }
 
     public static function schedule(): void
@@ -62,24 +79,48 @@ final class AddressDirectory
     public static function scheduled(): void
     {
         self::refresh(self::source());
+        CourierAddress::payloadCheck(true);
     }
 
-    public static function source(): DirectorySource
+    /** @param bool $fresh ask the courier itself, not its plugin's cached copy (staff's Refresh now) */
+    public static function source(bool $fresh = false): DirectorySource
     {
-        $source = apply_filters('mizzey_address_directory_source', new BostaZoningSource());
+        $source = apply_filters('mizzey_address_directory_source', new BostaZoningSource($fresh), $fresh);
 
-        return $source instanceof DirectorySource ? $source : new BostaZoningSource();
+        return $source instanceof DirectorySource ? $source : new BostaZoningSource($fresh);
     }
 
     /** @return array{version:int,source:string,refreshed:int,governorates:array<string,array<string,mixed>>}|null */
     public static function stored(): ?array
     {
-        $stored = get_option(self::OPTION, null);
-        if (! is_array($stored) || ($stored['version'] ?? null) !== self::VERSION || empty($stored['governorates']) || ! is_array($stored['governorates'])) {
-            return null;
+        if (self::$memo === null) {
+            // Read once a request: the list is large (several hundred KB once unserialised).
+            $stored     = get_option(self::OPTION, null);
+            $valid      = is_array($stored) && ($stored['version'] ?? null) === self::VERSION && ! empty($stored['governorates']) && is_array($stored['governorates']);
+            self::$memo = $valid ? $stored : false;
         }
 
-        return $stored;
+        return self::$memo === false ? null : self::$memo;
+    }
+
+    /**
+     * How many governorates, cities and districts a list holds.
+     *
+     * @param array<string,array<string,mixed>> $governorates
+     * @return array{governorates:int,cities:int,districts:int}
+     */
+    public static function size(array $governorates): array
+    {
+        $size = ['governorates' => count($governorates), 'cities' => 0, 'districts' => 0];
+        foreach ($governorates as $governorate) {
+            $cities = (array) ($governorate['cities'] ?? []);
+            $size['cities'] += count($cities);
+            foreach ($cities as $city) {
+                $size['districts'] += count((array) ($city['districts'] ?? []));
+            }
+        }
+
+        return $size;
     }
 
     /**
@@ -108,33 +149,69 @@ final class AddressDirectory
     }
 
     /**
-     * Replaces the stored copy with the source's answer when it is sane: not empty, and at least as many governorates
-     * as the stored copy unless staff confirm the smaller list. Otherwise the copy stays.
+     * Replaces the stored copy with the source's answer when it is sane: no total (governorates, cities, districts) at
+     * zero, and none smaller than the stored copy's by more than a tenth unless staff confirm. Otherwise the copy
+     * stays. A source that cannot be reached says so by throwing.
      *
-     * @return array{status:string,source:string,count:int,previous:int,at:int}
+     * Statuses: updated, unavailable (no source), unreachable (the source did not answer), empty (a zero total),
+     * smaller (a drop over a tenth, not confirmed), failed (the copy could not be written).
+     *
+     * @return array{status:string,source:string,count:int,previous:int,size:array<string,int>,before:array<string,int>,at:int}
      */
     public static function refresh(DirectorySource $source, bool $confirmed = false): array
     {
-        $previous = count(self::stored()['governorates'] ?? []);
-        $fresh    = $source->available() ? $source->fetch() : [];
-        $status   = match (true) {
-            ! $source->available() => 'unavailable',
-            $fresh === [] => 'empty',
-            count($fresh) < $previous && ! $confirmed => 'smaller',
-            default => 'updated',
-        };
-        if ($status === 'updated') {
-            $value = ['version' => self::VERSION, 'source' => $source->id(), 'refreshed' => time(), 'governorates' => $fresh];
-            if (false === get_option(self::OPTION, false)) {
-                add_option(self::OPTION, $value, '', false);
-            } else {
-                update_option(self::OPTION, $value, false);
+        self::forget();
+        $before = self::size(self::stored()['governorates'] ?? []);
+        $fresh  = [];
+        $status = '';
+        if (! $source->available()) {
+            $status = 'unavailable';
+        } else {
+            try {
+                $fresh = $source->fetch();
+            } catch (\RuntimeException $unreachable) {
+                $status = 'unreachable';
             }
         }
-        $result = ['status' => $status, 'source' => $source->id(), 'count' => count($fresh), 'previous' => $previous, 'at' => time()];
+        $size = self::size($fresh);
+        if ($status === '') {
+            $dropped = false;
+            foreach ($size as $total => $count) {
+                $dropped = $dropped || $count < $before[$total] * (1 - self::MAX_DROP);
+            }
+            $status = match (true) {
+                in_array(0, $size, true) => 'empty',
+                $dropped && ! $confirmed => 'smaller',
+                default => 'updated',
+            };
+        }
+        if ($status === 'updated') {
+            $value   = ['version' => self::VERSION, 'source' => $source->id(), 'refreshed' => time(), 'governorates' => $fresh];
+            $written = false === get_option(self::OPTION, false) ? add_option(self::OPTION, $value, '', false) : update_option(self::OPTION, $value, false);
+            self::forget();
+            // update_option() also answers false when the value was already stored: what counts is what is stored now.
+            if (! $written && get_option(self::OPTION, null) !== $value) {
+                $status = 'failed';
+            }
+        }
+        $result = ['status' => $status, 'source' => $source->id(), 'count' => $size['governorates'], 'previous' => $before['governorates'], 'size' => $size, 'before' => $before, 'at' => time()];
         update_option(self::RESULT, $result, false);
         if (function_exists('wc_get_logger')) {
-            wc_get_logger()->log($status === 'updated' ? 'info' : 'warning', sprintf('Address list refresh from %s: %s (%d governorates, %d stored before).', $source->id(), $status, $result['count'], $previous), ['source' => self::LOG_SOURCE]);
+            wc_get_logger()->log(
+                $status === 'updated' ? 'info' : 'warning',
+                sprintf(
+                    'Address list refresh from %s: %s (%d governorates, %d cities, %d districts; %d, %d, %d stored before).',
+                    $source->id(),
+                    $status,
+                    $size['governorates'],
+                    $size['cities'],
+                    $size['districts'],
+                    $before['governorates'],
+                    $before['cities'],
+                    $before['districts']
+                ),
+                ['source' => self::LOG_SOURCE]
+            );
         }
 
         return $result;
@@ -188,35 +265,68 @@ final class AddressDirectory
     }
 
     /**
-     * Whether the governorate, city and district are in the list. A governorate the list has no cities for offers
-     * nothing to choose from (its city and district are always typed), so its addresses are not flagged.
+     * The list's entry for a district, found by its English name (the stored value) or its Arabic name, in a city found
+     * the same way; null when it is not in the list.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function district(string $state, string $city, string $district): ?array
+    {
+        $find = static function (array $places, string $name): ?array {
+            if ($name === '') {
+                return null;
+            }
+            if (isset($places[$name]) && is_array($places[$name])) {
+                return $places[$name];
+            }
+            foreach ($places as $place) {
+                if (is_array($place) && ($place['ar'] ?? '') !== '' && $place['ar'] === $name) {
+                    return $place;
+                }
+            }
+
+            return null;
+        };
+        $place = $find((array) (self::governorate($state)['cities'] ?? []), trim($city));
+
+        return $place === null ? null : $find((array) ($place['districts'] ?? []), trim($district));
+    }
+
+    /**
+     * Whether the governorate, city and district are in the list, by their English or Arabic names. A governorate the
+     * list has no cities for offers nothing to choose from (its city and district are always typed), so its addresses
+     * are not flagged.
      */
     public static function listed(string $state, string $city, string $district): bool
     {
         // The same cities the form offers: those with districts.
         $cities = array_filter((array) (self::governorate($state)['cities'] ?? []), static fn ($place): bool => ! empty($place['districts']));
 
-        return $cities === [] || isset($cities[$city]['districts'][$district]);
+        return $cities === [] || self::district($state, $city, $district) !== null;
     }
 
     /**
-     * Egypt's governorates from the stored list when the courier's plugin does not supply them (it is switched off or
-     * replaced): the same codes the plugin used, so a saved address keeps its governorate. With the plugin on, its
-     * own list is left exactly as it is.
+     * Egypt's governorates, always from the stored list (it runs after the courier's plugin, which fills them from
+     * its own cache and leaves them empty when that cache has expired and the courier does not answer). The keys are
+     * the courier's governorate codes. A governorate the courier's plugin named keeps that name, which the plugin
+     * sends to the courier as the city; the others take the list's name in the page's language.
      *
      * @param mixed $states
      * @return mixed
      */
     public static function states($states)
     {
-        if (! is_array($states) || has_filter('woocommerce_states', 'bosta_custom_woocommerce_states') !== false) {
+        if (! is_array($states)) {
             return $states;
         }
-        $egypt = [];
+        $courier = is_array($states['EG'] ?? null) ? $states['EG'] : [];
+        $egypt   = [];
         foreach (self::governorates() as $code => $governorate) {
-            if (! empty($governorate['delivers'])) {
-                $egypt[(string) $code] = is_rtl() && $governorate['ar'] !== '' ? $governorate['ar'] : $governorate['en'];
+            if (empty($governorate['delivers'])) {
+                continue;
             }
+            $named                 = (string) ($courier[(string) $code] ?? '');
+            $egypt[(string) $code] = $named !== '' ? $named : (is_rtl() && (string) ($governorate['ar'] ?? '') !== '' ? (string) $governorate['ar'] : (string) $governorate['en']);
         }
         if ($egypt !== []) {
             $states['EG'] = $egypt;

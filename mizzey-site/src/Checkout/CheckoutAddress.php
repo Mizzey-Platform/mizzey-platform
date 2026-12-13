@@ -6,6 +6,7 @@ namespace MizzeySite\Checkout;
 
 use MizzeySite\Account\AddressBook;
 use MizzeySite\Account\AddressForm;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
 
@@ -277,6 +278,8 @@ final class CheckoutAddress
                 }
             }
         }
+        // "My area is not listed" (as in the account's form): a typed district is kept as typed and the order is flagged.
+        $unlisted = '1' === $text('district_unlisted');
         $clean = AddressBook::clean($book, ['last_name']);
         $errors = [];
         if ($clean instanceof \WP_Error) {
@@ -292,7 +295,7 @@ final class CheckoutAddress
         if ('' !== $book['city'] && [] !== $places['city'] && ! isset($places['city'][$book['city']])) {
             $errors['city'] = self::message('city', $book['place']);
         }
-        if ('' !== $book['district'] && [] !== $places['district'] && ! isset($places['district'][$book['district']])) {
+        if ('' !== $book['district'] && [] !== $places['district'] && ! isset($places['district'][$book['district']]) && ! $unlisted) {
             $errors['district'] = self::message('district', $book['place']);
         }
         $email = $text('email');
@@ -522,7 +525,7 @@ final class CheckoutAddress
             $selected = sanitize_key($posted['address_id']);
         }
         // With saved addresses, Add a new address opens an empty form; a guest or an empty book starts from the checkout.
-        $values = [] !== $posted ? self::posted($posted) : ([] !== $book ? array_fill_keys(self::FIELDS, '') : self::saved());
+        $values = [] !== $posted ? self::posted($posted) : ([] !== $book ? array_fill_keys(self::FIELDS, '') + ['district_unlisted' => ''] : self::saved());
         $user = $userId > 0 ? get_userdata($userId) : null;
         $answer = self::$answer && 200 !== self::$answer['status'] ? self::$answer['body'] : [];
 
@@ -629,22 +632,30 @@ final class CheckoutAddress
             // The villa number is the building number of a villa: the form shows it again in the villa field.
             $values['building'] = sanitize_text_field((string) $posted['villa']);
         }
+        $values['district_unlisted'] = '1' === ($posted['district_unlisted'] ?? '') ? '1' : '';
 
         return $values;
     }
 
-    /** The checkout customer's address, so Back shows the step as it was left. @return array<string,string> */
+    /**
+     * The checkout customer's address, so Back shows the step as it was left. A district the list does not hold was
+     * typed under "My area is not listed" (here or in the address book), and is shown and checked that way again.
+     *
+     * @return array<string,string>
+     */
     private static function saved(): array
     {
-        $values = array_fill_keys(self::FIELDS, '');
+        $values = array_fill_keys(self::FIELDS, '') + ['district_unlisted' => ''];
         $customer = function_exists('WC') ? WC()->customer : null;
         if (! $customer instanceof \WC_Customer || '' === $customer->get_shipping_address_1()) {
             return $values;
         }
         $meta = static fn (string $key): string => (string) $customer->get_meta("_wc_shipping/$key");
         $phone = (string) $customer->get_billing_phone();
+        $district = $meta(EgyptianAddress::DISTRICT);
+        $unlisted = '' !== $district && ! AddressDirectory::listed($customer->get_shipping_state(), $customer->get_shipping_city(), $district);
 
-        return [
+        return ['district_unlisted' => $unlisted ? '1' : '',
             'full_name' => trim($customer->get_shipping_first_name() . ' ' . $customer->get_shipping_last_name()),
             'state' => $customer->get_shipping_state(), 'city' => $customer->get_shipping_city(),
             'district' => $meta(EgyptianAddress::DISTRICT), 'place' => $meta(EgyptianAddress::PLACE) ?: EgyptianAddress::APARTMENTS,

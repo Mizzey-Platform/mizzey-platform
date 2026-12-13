@@ -15,7 +15,9 @@ defined('ABSPATH') || exit;
 /**
  * The address list in WooCommerce, Settings, Shipping, Address list: its size, where it came from, the last refresh
  * and its result, and a Refresh button (SHIP-08, CHK-01). The button is checked for capability and nonce and is
- * rate limited; a smaller list replaces the stored one only when staff tick the confirmation.
+ * rate limited; it asks the courier itself, not its plugin's cached copy; a list that drops more than a tenth of the
+ * governorates, cities or districts replaces the stored one only when staff tick the confirmation. The screen warns
+ * staff when the courier's plugin is on but no longer has the functions that build what it sends to the courier.
  *
  * The order screen says when the customer typed a district that is not in the list, so staff can check it.
  */
@@ -60,16 +62,7 @@ final class AddressDirectoryAdmin
     /** @return array{governorates:int,cities:int,districts:int} */
     public static function size(array $governorates): array
     {
-        $size = ['governorates' => count($governorates), 'cities' => 0, 'districts' => 0];
-        foreach ($governorates as $governorate) {
-            $cities = (array) ($governorate['cities'] ?? []);
-            $size['cities'] += count($cities);
-            foreach ($cities as $city) {
-                $size['districts'] += count((array) ($city['districts'] ?? []));
-            }
-        }
-
-        return $size;
+        return AddressDirectory::size($governorates);
     }
 
     /** @return array<string,string> */
@@ -78,8 +71,10 @@ final class AddressDirectoryAdmin
         return [
             'updated'     => __('Updated', 'mizzey-site'),
             'unavailable' => __('Not refreshed: the courier list could not be reached. The stored list was kept.', 'mizzey-site'),
-            'empty'       => __('Not refreshed: the courier sent an empty list. The stored list was kept.', 'mizzey-site'),
-            'smaller'     => __('Not refreshed: the new list has fewer governorates. The stored list was kept until staff confirm.', 'mizzey-site'),
+            'unreachable' => __('Not refreshed: the courier could not be reached. The stored list was kept.', 'mizzey-site'),
+            'empty'       => __('Not refreshed: the courier sent a list with no governorates, cities or districts. The stored list was kept.', 'mizzey-site'),
+            'smaller'     => __('Not refreshed: the new list has more than a tenth fewer governorates, cities or districts. The stored list was kept until staff confirm.', 'mizzey-site'),
+            'failed'      => __('Not refreshed: the new list could not be saved. The stored list was kept.', 'mizzey-site'),
             'limited'     => __('Not refreshed: too many refreshes in a short time. Please wait a few minutes.', 'mizzey-site'),
         ];
     }
@@ -96,6 +91,17 @@ final class AddressDirectoryAdmin
         $when   = static fn (int $time): string => $time > 0 ? wp_date((string) get_option('date_format') . ' ' . (string) get_option('time_format'), $time) : __('Never', 'mizzey-site');
         $labels = self::statuses();
 
+        $missing = CourierAddress::payloadCheck();
+        if ($missing !== []) {
+            printf(
+                '<div class="notice notice-warning inline"><p>%s</p></div>',
+                esc_html(sprintf(
+                    /* translators: %s: the names of the courier plugin's missing functions. */
+                    __('The courier plugin is on, but it no longer has %s. Orders may reach the courier without their district or landmark. Check the courier plugin after its update.', 'mizzey-site'),
+                    implode(', ', $missing)
+                ))
+            );
+        }
         wp_nonce_field(self::NONCE, self::NONCE . '_nonce');
         printf('<h2>%s</h2><p>%s</p>', esc_html__('Address list', 'mizzey-site'), esc_html__('The governorates, cities and districts the address form and the checkout offer. The store keeps its own copy, refreshed every day from the courier, so the form works even when the courier cannot be reached.', 'mizzey-site'));
         echo '<table class="form-table"><tbody>';
@@ -114,7 +120,7 @@ final class AddressDirectoryAdmin
         printf(
             '<p><label><input type="checkbox" name="%s" value="1" /> %s</label></p><p><button type="submit" class="button" name="%s" value="1">%s</button></p>',
             esc_attr(self::CONFIRM),
-            esc_html__('Replace the stored list even if the new one has fewer governorates', 'mizzey-site'),
+            esc_html__('Replace the stored list even if the new one has more than a tenth fewer governorates, cities or districts', 'mizzey-site'),
             esc_attr(self::BUTTON),
             esc_html__('Refresh now', 'mizzey-site')
         );
@@ -142,7 +148,8 @@ final class AddressDirectoryAdmin
             $result = ['status' => 'limited'];
         } else {
             WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
-            $result = AddressDirectory::refresh(AddressDirectory::source(), ! empty($_POST[self::CONFIRM]));
+            // Staff ask now: the courier itself, not the copy its plugin keeps for a day.
+            $result = AddressDirectory::refresh(AddressDirectory::source(true), ! empty($_POST[self::CONFIRM]));
         }
         if (class_exists('\WC_Admin_Settings')) {
             $message = self::statuses()[(string) $result['status']] ?? (string) $result['status'];

@@ -30,17 +30,20 @@ def load():
 
 
 ZONING = [
-    {"_id": "c1", "cityCode": "EG-01", "cityName": "Cairo", "cityOtherName": "القاهرة", "dropOffAvailability": True,
+    {"_id": "c1", "cityId": "g1", "cityCode": "EG-01", "cityName": "Cairo", "cityOtherName": "القاهرة", "dropOffAvailability": True,
      "pickupAvailability": True, "sector": 1,
      "districts": [{"zoneId": "z1", "zoneName": "Nasr City", "zoneOtherName": "مدينة نصر", "districtId": "d1",
                     "districtName": "It's 7th District", "districtOtherName": "الحي السابع",
-                    "dropOffAvailability": True, "pickupAvailability": False}]},
+                    "dropOffAvailability": True, "pickupAvailability": False},
+                   {"zoneId": "z1", "zoneName": "Nasr City", "zoneOtherName": "مدينة نصر", "districtId": "d2",
+                    "districtName": "It's 7th District\t", "districtOtherName": "الحي السابع ",
+                    "dropOffAvailability": True}]},
     {"_id": "c2", "cityCode": "EG-02", "cityName": "Alexandria", "cityOtherName": "الإسكندرية",
      "dropOffAvailability": False, "districts": []},
 ]
 
 
-IDS = {"_id", "zoneId", "districtId"}
+IDS = {"_id", "cityId", "zoneId", "districtId"}
 
 
 class AddressSeedTest(unittest.TestCase):
@@ -61,6 +64,13 @@ class AddressSeedTest(unittest.TestCase):
             self.assertFalse(IDS & set(governorate))
             for district in governorate["districts"]:
                 self.assertFalse(IDS & set(district))
+
+    def test_seed_trims_names_and_keeps_a_district_once(self) -> None:
+        # The live list carries "...(10th of Ramadan)\t" next to the same name without the tab (EG-10).
+        districts = self.seed.keep(ZONING)[0]["districts"]
+        self.assertEqual([d["districtName"] for d in districts], ["It's 7th District"])
+        self.assertEqual(self.seed.keep([{"cityCode": " EG-09 ", "cityName": "Giza\t", "districts": []}])[0],
+                         {"cityCode": "EG-09", "cityName": "Giza", "districts": []})
 
     def test_seed_reads_the_parity_export_and_a_bare_list(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -93,7 +103,20 @@ class AddressSeedTest(unittest.TestCase):
             self.assertTrue(governorate["cityCode"] and governorate["cityName"])
             self.assertIsInstance(governorate["districts"], list)
         self.assertEqual(seed, self.seed.keep(seed))
-        self.assertNotRegex(SEED.read_text(encoding="utf-8"), r'"(_id|zoneId|districtId)"')
+        self.assertNotRegex(SEED.read_text(encoding="utf-8"), r'"(_id|cityId|zoneId|districtId)"')
+
+    def test_bundled_seed_is_the_real_list_names_only(self) -> None:
+        # Ruling 4: the real names-only list, every governorate the courier serves, not a test fixture.
+        seed = json.loads(SEED.read_text(encoding="utf-8"))
+        codes = {governorate["cityCode"] for governorate in seed}
+        self.assertGreaterEqual(len(codes), 27)
+        self.assertGreater(sum(len(governorate["districts"]) for governorate in seed), 1000)
+        for governorate in seed:
+            self.assertFalse(IDS & set(governorate), governorate["cityCode"])
+            self.assertTrue(governorate.get("cityOtherName"), governorate["cityCode"])
+            for district in governorate["districts"]:
+                self.assertFalse(IDS & set(district), district)
+                self.assertTrue(district["zoneName"] and district["districtName"], district)
 
 
 if __name__ == "__main__":

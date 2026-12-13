@@ -18,12 +18,16 @@ defined('ABSPATH') || exit;
  *
  * - **A district from the list** is sent as the courier's district id: the id the store's list holds for it is put
  *   where the Bosta plugin reads it (`_billing_area` on the order). The list holds ids only after a refresh from the
- *   courier; a names-only list (the bundled seed) sends none. A district staff chose in the plugin's own order field
- *   is never overwritten.
+ *   courier; a names-only list (the bundled seed) sends none. A district typed in Arabic that the list holds is that
+ *   district. A district staff chose in the plugin's own order field is kept in the store's own order meta and is
+ *   never overwritten: not by the list, and not by the plugin's own order form, which shows no choice (it reads the
+ *   post meta, empty with WooCommerce's order tables) and so posts an empty area on every Update.
  * - **A district the courier cannot place** (typed by the customer, or with no id yet) **and the landmark** are added
  *   to the notes the plugin sends, after the customer's own note: "District: X. Landmark: Y." Only the plugin's
  *   payload sees this; the order, its emails and slips keep the customer's note and the composed second line as
- *   they are.
+ *   they are. The notes are capped at NOTES_MAX characters, the customer's own note shortened first.
+ * - **The plugin changed**: when the courier's plugin is on but either function that builds its payload is gone, the
+ *   daily refresh logs it and the Address list screen tells staff.
  */
 final class CourierAddress
 {
@@ -33,8 +37,14 @@ final class CourierAddress
     /** The id this class put in AREA, so a staff choice is told apart and kept. */
     public const SET = '_mizzey_courier_area';
 
+    /** The district id staff chose in the plugin's own order field, kept so the plugin's empty posts cannot erase it. */
+    public const STAFF = '_mizzey_courier_area_staff';
+
+    /** The longest notes sent to the courier, in characters. */
+    public const NOTES_MAX = 500;
+
     /** The plugin functions whose notes are the courier's. */
-    private const PAYLOAD = ['bosta_format_order_payload', 'bosta_format_updated_order'];
+    public const PAYLOAD = ['bosta_format_order_payload', 'bosta_format_updated_order'];
 
     public static function register(): void
     {
@@ -45,9 +55,29 @@ final class CourierAddress
     /** The courier's district id for a listed district, or '' (not listed, or the list has no ids yet). */
     public static function districtId(string $state, string $city, string $district): string
     {
-        $item = AddressDirectory::governorate($state)['cities'][$city]['districts'][$district] ?? [];
+        $item = AddressDirectory::district($state, $city, $district) ?? [];
 
         return (string) ($item['courier']['bosta']['districtId'] ?? '');
+    }
+
+    /**
+     * The payload functions missing from the courier's plugin while it is on; [] when it is off or has them all.
+     *
+     * @param bool         $log   write a warning to the address list's log when any is missing
+     * @param list<string> $names the functions to look for (the plugin's payload functions)
+     * @return list<string>
+     */
+    public static function payloadCheck(bool $log = false, array $names = self::PAYLOAD): array
+    {
+        if (! function_exists('bosta_get_zoning')) {
+            return [];
+        }
+        $missing = array_values(array_filter($names, static fn (string $name): bool => ! function_exists($name)));
+        if ($log && $missing !== [] && function_exists('wc_get_logger')) {
+            wc_get_logger()->warning('The courier plugin is on but has no ' . implode(', ', $missing) . ': the district and the landmark may not reach the courier.', ['source' => AddressDirectory::LOG_SOURCE]);
+        }
+
+        return $missing;
     }
 
     /** @param mixed $order */
@@ -59,8 +89,18 @@ final class CourierAddress
         $id      = self::districtId($order->get_billing_state('edit'), $order->get_billing_city('edit'), self::part($order, EgyptianAddress::DISTRICT));
         $ours    = (string) $order->get_meta(self::SET, true, 'edit');
         $current = (string) $order->get_meta(self::AREA, true, 'edit');
+        $staff   = (string) $order->get_meta(self::STAFF, true, 'edit');
         if ($current !== '' && $current !== $ours) {
-            return; // chosen by staff in the plugin's own field
+            // Chosen by staff in the plugin's own field: kept, and remembered.
+            if ($current !== $staff) {
+                $order->update_meta_data(self::STAFF, $current);
+            }
+            return;
+        }
+        if ($current === '' && $staff !== '') {
+            // The plugin's order form posted an empty area: staff's choice is put back.
+            $order->update_meta_data(self::AREA, $staff);
+            return;
         }
         if ($id !== '') {
             $order->update_meta_data(self::AREA, $id);
@@ -83,9 +123,21 @@ final class CourierAddress
         if (! $order instanceof \WC_Order || ! self::forCourier()) {
             return $note;
         }
-        $extra = self::extra($order);
+        return self::capped((string) $note, self::extra($order));
+    }
 
-        return $extra === '' ? $note : trim(trim((string) $note) . ' ' . $extra);
+    /** The customer's note then the extra, within NOTES_MAX characters: the customer's note is shortened first. */
+    public static function capped(string $note, string $extra): string
+    {
+        $note = trim($note);
+        if ($extra === '') {
+            return mb_substr($note, 0, self::NOTES_MAX);
+        }
+        $extra = mb_substr($extra, 0, self::NOTES_MAX);
+        $room  = self::NOTES_MAX - mb_strlen($extra) - 1;
+        $note  = $room > 0 ? trim(mb_substr($note, 0, $room)) : '';
+
+        return trim($note . ' ' . $extra);
     }
 
     /** "District: X. Landmark: Y.", in the order's language; '' when the courier has it all. */

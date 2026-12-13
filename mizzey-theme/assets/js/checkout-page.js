@@ -93,11 +93,23 @@ if (form) {
 
     // The district is a search box over the city's districts (and compounds): type to narrow, arrows to move,
     // Enter to choose, Escape to close. The list shows what was typed in regular weight and the rest in bold.
+    // "My area is not listed" ends the list and always shows: chosen, the district is typed and kept as typed.
     const district = (() => {
         const input = form.elements.district;
         const popup = form.querySelector('[data-checkout-popup]');
         const list = popup?.querySelector('[role="listbox"]');
+        const unlisted = form.querySelector('[data-checkout-unlisted]');
+        const line = document.getElementById('mizzey-checkout-district-message');
         let active = -1;
+        const typing = (yes) => {
+            if (unlisted) { unlisted.value = yes ? '1' : ''; }
+            if (!line) { return; }
+            const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
+            line.dataset.hint = yes ? line.dataset.unlistedHint ?? '' : '';
+            if (error) { return; }
+            line.textContent = line.dataset.hint;
+            line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
+        };
         const options = () => [...list.querySelectorAll('[role="option"]')].filter((item) => !item.hidden);
         const open = (yes) => {
             popup.hidden = !yes;
@@ -127,28 +139,46 @@ if (form) {
             const typed = input.value.trim();
             for (const item of list.querySelectorAll('[role="option"]')) {
                 item.dataset.label ??= item.textContent;
+                if ('unlisted' in item.dataset) { continue; }
                 item.hidden = typed !== '' && !item.dataset.label.toLocaleLowerCase().includes(typed.toLocaleLowerCase());
                 paint(item, typed);
             }
             move(-1);
         };
         const choose = (item) => {
+            if ('unlisted' in item.dataset) {
+                // Whatever was typed stays: it is the district, as the shopper wrote it.
+                typing(true);
+                open(false);
+                input.focus();
+                return;
+            }
+            typing(false);
             input.value = item.dataset.label ?? item.textContent;
             open(false);
             if (touched.has('district')) { check('district'); }
         };
         const fill = (entries) => {
-            list.replaceChildren(...Object.entries(entries).map(([value, label], at) => {
-                const item = document.createElement('li');
-                item.className = 'mizzey-checkout__option';
-                item.id = `${list.id}-${at}`;
-                item.setAttribute('role', 'option');
-                item.setAttribute('aria-selected', 'false');
-                item.dataset.value = value;
-                item.dataset.label = label;
-                item.textContent = label;
-                return item;
-            }));
+            const item = (value, label, id) => {
+                const option = document.createElement('li');
+                option.className = 'mizzey-checkout__option';
+                option.id = id;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', 'false');
+                option.dataset.value = value;
+                option.dataset.label = label;
+                option.textContent = label;
+                return option;
+            };
+            const items = Object.entries(entries).map(([value, label], at) => item(value, label, `${list.id}-${at}`));
+            if (items.length && line?.dataset.unlistedLabel) {
+                const last = item('__unlisted', line.dataset.unlistedLabel, `${list.id}-unlisted`);
+                last.classList.add('mizzey-checkout__option--unlisted');
+                last.dataset.unlisted = '';
+                items.push(last);
+            }
+            list.replaceChildren(...items);
+            typing(false);
             input.disabled = list.children.length === 0;
             open(false);
         };

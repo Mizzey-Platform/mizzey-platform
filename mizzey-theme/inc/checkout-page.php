@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Theme\Checkout;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
 
@@ -299,9 +300,16 @@ function district(array $districts, array $v, string $error): string
     foreach ($districts as $value => $name) {
         $options .= element('li', ['class' => 'mizzey-checkout__option', 'role' => 'option', 'id' => $id . '-option-' . $index++, 'aria-selected' => 'false', 'data-value' => (string) $value], esc_html($name));
     }
+    // "My area is not listed", last, as in the account's address form: the district is then typed, and kept as typed.
+    $notListed = __('My area is not listed', 'mizzey-site');
+    $typing = __('Type your district or neighbourhood.', 'mizzey-site');
+    if ([] !== $districts) {
+        $options .= element('li', ['class' => implode(' ', ['mizzey-checkout__option', 'mizzey-checkout__option--unlisted']), 'role' => 'option', 'id' => $id . '-option-unlisted', 'aria-selected' => 'false', 'data-value' => AddressDirectory::UNLISTED, 'data-unlisted' => ''], esc_html($notListed));
+    }
+    $unlisted = '1' === (string) ($v['district_unlisted'] ?? '') && [] !== $districts;
     $shown = (string) ($districts[(string) $v['district']] ?? $v['district']);
     $waiting = [] === $districts;
-    $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : '';
+    $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : ($unlisted ? $typing : '');
     $control = sprintf('<input%s>', \MizzeySite\Theme\Components\attributes([
         'type' => 'text', 'class' => 'mizzey-field__control', 'id' => $id, 'name' => 'district', 'value' => $shown,
         'placeholder' => __('Choose a district', 'mizzey-site'), 'autocomplete' => 'address-level3', 'disabled' => $waiting,
@@ -320,5 +328,9 @@ function district(array $districts, array $v, string $error): string
             . element('span', ['class' => 'mizzey-checkout__chevron', 'aria-hidden' => 'true'], icon('down'))
             . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
             . $popup)
-        . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site')], '' !== $error ? said($error) : esc_html($hint)));
+        . sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'hidden', 'name' => 'district_unlisted', 'value' => $unlisted ? '1' : '', 'data-checkout-unlisted' => '']))
+        . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site'), 'data-unlisted-hint' => $typing, 'data-unlisted-label' => $notListed], '' !== $error ? said($error) : esc_html($hint))
+        . ([] === $districts ? '' : element('noscript', [], element('label', ['class' => 'mizzey-checkout__unlisted'],
+            sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'checkbox', 'name' => 'district_unlisted', 'value' => '1', 'checked' => $unlisted]))
+            . ' ' . esc_html($notListed)))));
 }
