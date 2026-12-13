@@ -763,3 +763,130 @@ body:has(.mizzey-cart-bar) {
 		display: none;
 	}
 }
+
+/* ---- Codes (C1 to C5): the toggle, the field with Apply, the applied chip. */
+
+.mizzey-cart__code {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-2);
+}
+
+.mizzey-cart__code-toggle {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: var(--mizzey-space-1);
+	min-block-size: var(--mizzey-control-target-preferred);
+	padding-inline: var(--mizzey-space-4);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-1);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-medium);
+	cursor: pointer;
+}
+
+.mizzey-cart__code-toggle[hidden],
+.mizzey-cart__code-form[hidden] {
+	display: none;
+}
+
+.mizzey-cart__code-form {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-2);
+	margin: 0;
+}
+
+.mizzey-cart__code-field {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.mizzey-cart__code-field input,
+.mizzey-cart__code-chip bdi {
+	unicode-bidi: isolate;
+}
+
+.mizzey-cart__code-apply {
+	flex: none;
+	min-inline-size: calc(var(--mizzey-space-4) * 6);
+	block-size: var(--mizzey-control-field);
+	margin-block-start: var(--mizzey-space-5);
+}
+
+.mizzey-cart__code-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-control-target-preferred);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-cart__code-chip {
+	display: inline-flex;
+	align-items: center;
+	block-size: var(--mizzey-control-chip);
+	padding-inline: var(--mizzey-space-4) 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-on-primary);
+	font: var(--mizzey-type-label);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-cart__code-chip:focus {
+	outline: none;
+}
+
+.mizzey-cart__code-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	margin-block: calc(var(--mizzey-space-1) * -1);
+	border-radius: var(--mizzey-radius-pill);
+	color: inherit;
+}
+
+.mizzey-cart :is(.mizzey-cart__code-toggle, .mizzey-cart__code-remove):focus-visible,
+.mizzey-cart__code-chip:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-cart__code-apply[aria-busy="true"] .mizzey-loader {
+	color: currentcolor;
+}
+
+.mizzey-cart__sum--code bdi,
+.mizzey-cart__sum--offer dt {
+	unicode-bidi: isolate;
+}
+
+/* A flex label would drop the space in "Discount, SAVE10". */
+.mizzey-cart__sum--code dt {
+	display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-cart__code-toggle,
+	.mizzey-cart__code-remove {
+		transition: none;
+	}
+}
+
+@media (scripting: none) {
+	.mizzey-cart__code-toggle {
+		display: none;
+	}
+
+	.mizzey-cart__code-form[hidden] {
+		display: flex;
+	}
+}

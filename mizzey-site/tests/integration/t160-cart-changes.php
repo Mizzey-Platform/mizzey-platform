@@ -4,6 +4,8 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Cart\CartLimits;
 use MizzeySite\Cart\PopularNow;
+use MizzeySite\Promotions\AutomaticPromotions;
+use MizzeySite\Promotions\PromotionSettings;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Security\WindowCounter;
 
@@ -45,19 +47,56 @@ run(
 			// B1: a page view between a removal and its Undo.
 			$plan[ $lang ]['product'] = get_permalink( $plan[ $lang ]['next'] );
 		}
+		// Slice 3: the codes of this run (C2 to C5), deleted when it finishes.
+		$gift    = $s->simple_product( "$tag Gift", '120', null );
+		$coupons = array();
+		$coupon  = static function ( string $name, array $props ) use ( &$coupons, $tag ): string {
+			$item = new \WC_Coupon();
+			$item->set_props( array( 'code' => "$tag-$name", 'discount_type' => 'fixed_cart', 'amount' => 100 ) + $props );
+			$coupons[] = $item->save();
+			return wc_strtoupper( "$tag-$name" );
+		};
+		$codes = array(
+			'ok'      => $coupon( 'ok', array() ),
+			'expired' => $coupon( 'expired', array( 'date_expires' => time() - DAY_IN_SECONDS ) ),
+			'items'   => $coupon( 'items', array( 'product_ids' => array( $popular->get_id() ) ) ),
+			'used'    => $coupon( 'used', array( 'usage_limit' => 1, 'usage_count' => 1 ) ),
+			'minimum' => $coupon( 'minimum', array( 'minimum_amount' => '100000' ) ),
+			'missing' => wc_strtoupper( "$tag-none" ),
+		);
+		$sitepress->make_duplicate( $gift->get_id(), 'ar' );
+		$gift_ar = (int) apply_filters( 'wpml_object_id', $gift->get_id(), 'product', false, 'ar' );
+		$s->track_post( $gift_ar );
+		// C5: an automatic offer for the gift only, so the other flows keep their totals.
+		$auto = $coupon( 'auto', array( 'amount' => 50, 'description' => 'Welcome offer', 'product_ids' => array( $gift->get_id(), $gift_ar ), 'discount_type' => 'fixed_product' ) );
+		update_post_meta( wc_get_coupon_id_by_code( $auto ), PromotionSettings::AUTOMATIC, 'yes' );
+		AutomaticPromotions::forget();
+		$plan['codes'] = $codes;
+		$plan['en']['gift'] = $gift->get_id();
+		$plan['ar']['gift'] = $gift_ar;
 		$file = wp_tempnam( 't160-plan' );
 		// Only this run's guest sessions and the local browser's address counters.
 		$before = array();
 		foreach ( array( '127.0.0.1', '::1' ) as $address ) {
-			$key = CartLimits::key( 'address', $address );
-			$before[ $key ] = WindowCounter::read( $key, time(), 60 );
+			foreach ( array( 'address' => 60, 'code_address_60' => 60, 'code_address_3600' => 3600 ) as $kind => $length ) {
+				$key = CartLimits::key( $kind, $address );
+				$before[ $key ] = WindowCounter::read( $key, time(), $length );
+			}
 		}
-		$s->on_finish( static function () use ( $file, &$out, $before ): void {
+		$s->on_finish( static function () use ( $file, &$out, $before, &$coupons ): void {
 			wp_delete_file( $file );
+			foreach ( $coupons as $id ) {
+				delete_post_meta( $id, PromotionSettings::AUTOMATIC );
+				wp_delete_post( $id, true );
+			}
+			AutomaticPromotions::forget();
 			foreach ( $out ?? array() as $line ) {
 				if ( preg_match( '/^session (t_[a-zA-Z0-9]+)$/', $line, $m ) ) {
 					WC()->session->delete_session( $m[1] );
 					WindowCounter::forget( CartLimits::key( 'session', $m[1] ) );
+					foreach ( array( 60, 3600 ) as $length ) {
+						WindowCounter::forget( CartLimits::key( "code_session_{$length}", $m[1] ) );
+					}
 				}
 			}
 			foreach ( $before as $key => $counter ) {

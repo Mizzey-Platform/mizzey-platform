@@ -1,4 +1,4 @@
-/** Cart screens, 072 slice 2. WooCommerce owns the lines, the server renders all money. */
+/** Cart screens, 072 slices 2 and 3. WooCommerce owns the lines, the server renders all money. */
 import 'mizzey-theme/stepper';
 
 const root = document.querySelector( '.mizzey-cart' );
@@ -102,7 +102,7 @@ function paint( page ) {
 }
 
 async function write( action, body ) {
-	const store = action === 'update-item' || action === 'remove-item';
+	const store = /^(update-item|remove-item|apply-coupon|remove-coupon)$/.test( action );
 	const headers = { 'Content-Type': 'application/json', 'X-Mizzey-Cart': '1', 'X-WP-Nonce': words.restNonce };
 	if ( store ) {
 		headers.Nonce = words.nonce;
@@ -163,7 +163,7 @@ function change( action, body, success, failure ) {
 				paint( page );
 				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root, count: page.count, cart: { items_count: page.count, items: page.items } } } ) );
 			}
-			failure( failed.code === 'mizzey_cart_limit' && failed.said ? failed.said : words.failed );
+			failure( /^mizzey_(cart_limit|code_refused)$/.test( failed.code ) && failed.said ? failed.said : words.failed );
 			return;
 		}
 		remembered( false );
@@ -226,6 +226,60 @@ function remove( line, move = false ) {
 	} );
 }
 
+/** The code form open, with the field in the state the server would draw (C1 to C3). */
+function openCode( value = '', message = '' ) {
+	const form = root.querySelector( '.mizzey-cart__code-form' );
+	const toggle = root.querySelector( '.mizzey-cart__code-toggle' );
+	if ( ! form ) return null;
+	if ( toggle ) {
+		toggle.hidden = true;
+		toggle.setAttribute( 'aria-expanded', 'true' );
+	}
+	form.hidden = false;
+	if ( message ) {
+		const field = template( 'code-refused' ).firstElementChild;
+		field.querySelector( '.mizzey-field__message-text' ).textContent = message;
+		form.querySelector( '.mizzey-cart__code-field' ).replaceWith( field );
+	}
+	const input = form.querySelector( 'input[name="coupon_code"]' );
+	if ( value ) input.value = value;
+	focus( input );
+	return input;
+}
+
+/** C2 to C4: the code answers in place; the old totals stay until the new ones are back. */
+function applyCode( form ) {
+	const input = form.querySelector( 'input[name="coupon_code"]' );
+	const code = input.value.trim();
+	const apply = form.querySelector( '.mizzey-cart__code-apply' );
+	if ( ! code || apply.disabled ) return;
+	const label = apply.innerHTML;
+	apply.disabled = true;
+	apply.setAttribute( 'aria-busy', 'true' );
+	apply.replaceChildren( template( 'applying' ) );
+	const done = () => {
+		apply.disabled = false;
+		apply.removeAttribute( 'aria-busy' );
+		apply.innerHTML = label;
+	};
+	change( 'apply-coupon', { code }, () => {
+		done();
+		focus( root.querySelector( '.mizzey-cart__code-chip' ) );
+		status.textContent = words.applied + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
+	}, ( message ) => {
+		done();
+		openCode( code, message );
+		status.textContent = message;
+	} );
+}
+
+function removeCode( link ) {
+	change( 'remove-coupon', { code: link.dataset.code }, () => {
+		focus( root.querySelector( '.mizzey-cart__code-toggle' ) );
+		status.textContent = words.codeRemoved + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
+	}, ( message ) => refuse( link.closest( '.mizzey-cart__code' ), message ) );
+}
+
 function quantity( line, button ) {
 	const key = line.dataset.key;
 	const number = line.querySelector( '.mizzey-cart__qty' );
@@ -239,7 +293,9 @@ function quantity( line, button ) {
 		number.hidden = true;
 		change( 'update-item', { key, quantity }, () => {
 			saving = false;
-			status.textContent = words.changed + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
+			// A code that stopped applying is said on the code row (C3), and here.
+			const dropped = root.querySelector( '.mizzey-cart__code-field.is-error .mizzey-field__message-text' );
+			status.textContent = words.changed + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText + ( dropped ? ' ' + dropped.textContent : '' );
 		}, ( message ) => {
 			saving = false;
 			const row = lineFor( key );
@@ -267,6 +323,11 @@ if ( root && status ) {
 	home();
 	root.addEventListener( 'submit', ( event ) => {
 		const button = event.submitter;
+		if ( event.target.matches( '.mizzey-cart__code-form' ) ) {
+			event.preventDefault();
+			applyCode( event.target );
+			return;
+		}
 		// Without SubmitEvent.submitter the browser sends the form itself, as with no script.
 		if ( ! event.target.matches( '.mizzey-cart__form' ) || ! button ) return;
 		event.preventDefault();
@@ -281,6 +342,16 @@ if ( root && status ) {
 	} );
 
 	root.addEventListener( 'click', ( event ) => {
+		if ( event.target.closest( '.mizzey-cart__code-toggle' ) ) {
+			openCode();
+			return;
+		}
+		const code = event.target.closest( 'a.mizzey-cart__code-remove' );
+		if ( code && ! event.ctrlKey && ! event.metaKey && ! event.shiftKey ) {
+			event.preventDefault();
+			removeCode( code );
+			return;
+		}
 		const link = event.target.closest( 'a.mizzey-cart__link' );
 		if ( ! link || event.ctrlKey || event.metaKey || event.shiftKey ) return;
 		event.preventDefault();

@@ -14,6 +14,9 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Cart\CartLimits;
+use MizzeySite\Promotions\AutomaticPromotions;
+use MizzeySite\Promotions\Combination;
+use MizzeySite\Promotions\PromotionSettings;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Wishlist\Wishlist;
 use MizzeySite\Wishlist\WishlistRoutes;
@@ -326,8 +329,11 @@ run(
 			WC()->session->set( 'mizzey_cart_order', null );
 			Wishlist::guest()->write( array() );
 		} );
-		$send = static function ( string $route, array $params = array(), bool $auth = true ) {
+		$send = static function ( string $route, array $params = array(), bool $auth = true, array $headers = array() ) {
 			$r = new \WP_REST_Request( 'POST', '/' . $route );
+			foreach ( $headers as $name => $value ) {
+				$r->set_header( $name, $value );
+			}
 			if ( $auth ) {
 				$r->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
 				$r->set_header( 'X-Mizzey-Nonce', str_contains( $route, 'wishlist' ) ? WishlistRoutes::nonce() : wp_create_nonce( 'woocommerce-cart' ) );
@@ -478,6 +484,186 @@ run(
 					$r = wp_remote_post( $url, array( 'timeout' => 30, 'body' => $body ) ); // storefront-guard: exempt, cart write endpoints, not storefront pages.
 					$check( 429 === wp_remote_retrieve_response_code( $r ) && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0
 						&& str_contains( (string) wp_remote_retrieve_body( $r ), 'mizzey_cart_limit' ), "B2 {$name} refuses with 429 and Retry-After" );
+				}
+			} finally {
+				foreach ( $loop as $bucket => $counter ) {
+					if ( $counter['count'] && $counter['until'] > time() ) {
+						WindowCounter::write( $bucket, $counter['count'], $counter['until'] );
+					} else {
+						WindowCounter::forget( $bucket );
+					}
+				}
+			}
+		}
+
+		// Slice 3, codes (AC-3, FR-002, FR-012, C1 to C5). Coupons of this run only, deleted when it finishes.
+		foreach ( array( $session, $network ) as $bucket ) {
+			WindowCounter::forget( $bucket );
+		}
+		$code_keys = array();
+		foreach ( array( 'session' => WC()->session->get_customer_id(), 'address' => $_SERVER['REMOTE_ADDR'] ) as $kind => $identity ) {
+			foreach ( array( MINUTE_IN_SECONDS, HOUR_IN_SECONDS ) as $window ) {
+				$code_keys[ "{$kind}{$window}" ] = CartLimits::key( "code_{$kind}_{$window}", (string) $identity );
+			}
+		}
+		$coupons = array();
+		$s->on_finish(
+			static function () use ( &$coupons, $code_keys ): void {
+				foreach ( $coupons as $id ) {
+					wp_delete_post( $id, true );
+				}
+				foreach ( $code_keys as $key ) {
+					WindowCounter::forget( $key );
+				}
+				WC()->cart->remove_coupons();
+			}
+		);
+		$coupon = static function ( string $name, array $props = array() ) use ( &$coupons, $tag ): string {
+			$c = new \WC_Coupon();
+			$c->set_code( strtolower( "{$tag}{$name}" ) );
+			$c->set_props( $props + array( 'discount_type' => 'fixed_cart', 'amount' => 100 ) );
+			$c->save();
+			$coupons[] = $c->get_id();
+			return $c->get_code();
+		};
+		$ok_code   = $coupon( 'ok' );
+		$old_code  = $coupon( 'old', array( 'date_expires' => time() - DAY_IN_SECONDS ) );
+		$item_code = $coupon( 'items', array( 'product_ids' => array( $extra->get_id() ) ) );
+		$used_code = $coupon( 'used', array( 'usage_limit' => 1, 'usage_count' => 1 ) );
+		$solo_code = $coupon( 'solo', array( 'individual_use' => true ) );
+		$min_code  = $coupon( 'min', array( 'minimum_amount' => '700' ) );
+		$apply     = static fn ( string $code, array $headers = array() ) => $send( 'wc/store/v1/cart/apply-coupon', array( 'code' => $code ), true, $headers );
+		$said      = static fn ( $response ): string => (string) ( $response->get_data()['message'] ?? '' );
+		$cart      = t159_cart( array( array( $serum->get_id(), 2 ) ) );
+		$total     = $cart->get_total( 'edit' );
+		$unchanged = static fn (): bool => $total === WC()->cart->get_total( 'edit' ) && array() === WC()->cart->get_applied_coupons();
+		$drawn     = array(
+			'not found'   => array( "{$tag}nothing", 'We could not find this code. Check it and try again. Your total has not changed.' ),
+			'expired'     => array( $old_code, 'This code has expired. Your total has not changed.' ),
+			'not here'    => array( $item_code, 'This code does not apply to the items in your cart. Your total has not changed.' ),
+			'used up'     => array( $used_code, 'This code has been used the maximum number of times. Your total has not changed.' ),
+		);
+		foreach ( $drawn as $state => [ $code, $sentence ] ) {
+			$r = $apply( $code );
+			$check( 400 === $r->get_status() && 'mizzey_code_refused' === ( $r->get_data()['code'] ?? '' ) && $sentence === $said( $r ) && $unchanged(), "C3 {$state}: the Store API refuses with the drawn sentence and the total does not change ({$said( $r )})" );
+		}
+		t159_cart( array( array( $serum->get_id(), 1 ) ) );
+		$r = $apply( $min_code );
+		$check( 400 === $r->get_status() && str_starts_with( $said( $r ), 'Your order needs to reach ' ) && str_contains( $said( $r ), '700' ) && str_ends_with( $said( $r ), 'to use this code. Your total has not changed.' ) && array() === WC()->cart->get_applied_coupons(), "C3 minimum not met names the minimum ({$said( $r )})" );
+		t159_cart( array( array( $serum->get_id(), 2 ) ) );
+		$r = $apply( strtoupper( $ok_code ), array( 'X-Mizzey-Cart' => '1' ) );
+		$html = (string) ( $r->get_data()['mizzey_page']['html'] ?? '' );
+		$check( 200 === $r->get_status() && array( $ok_code ) === WC()->cart->get_applied_coupons() && str_contains( t159_text( $html ), 'Code applied' ), 'C2 a valid code applies in place and the answer carries the repainted summary' );
+		$check( str_contains( $html, '<bdi dir="ltr">' . strtoupper( $ok_code ) . '</bdi>' ) && str_contains( $html, 'aria-label="Remove code ' . strtoupper( $ok_code ) . '"' ) && ! str_contains( $html, 'Have a code?' ), 'C2 the code row: the code left to right, its saving, Remove, and no "Have a code?"' );
+		$check( (bool) preg_match( '~<dt>Discount, <bdi dir="ltr">' . strtoupper( $ok_code ) . '</bdi></dt><dd>.*?100~s', $html ), 'C2 the sum row "Discount, CODE" with its amount' );
+		$r = $apply( $ok_code );
+		$check( 400 === $r->get_status() && 'This code is already applied. Your total has not changed.' === $said( $r ), 'C3 a code applied twice says so in our words' );
+		$check( 200 === $send( 'wc/store/v1/cart/remove-coupon', array( 'code' => $ok_code ) )->get_status() && array() === WC()->cart->get_applied_coupons(), 'C2 Remove takes the code off' );
+		// With combining off (the default) a new code replaces the one held (#290, BR-004); staff can turn it on, and
+		// then a code held for use alone refuses the next one.
+		$combine = get_option( Combination::OPTION, 'no' );
+		update_option( Combination::OPTION, 'yes' );
+		try {
+			$check( 200 === $apply( $solo_code )->get_status(), 'C4 fixture: a code that is used alone' );
+			$r = $apply( $ok_code );
+			$check( 400 === $r->get_status() && 'This code cannot be used with another offer in your cart. Your total has not changed.' === $said( $r ) && array( $solo_code ) === WC()->cart->get_applied_coupons(), "C4 cannot be combined ({$said( $r )})" );
+			$check( 200 === $send( 'wc/store/v1/cart/remove-coupon', array( 'code' => $solo_code ) )->get_status(), 'C4 fixture removed' );
+		} finally {
+			update_option( Combination::OPTION, $combine );
+		}
+		$errors = array(
+			\WC_Coupon::E_WC_COUPON_NOT_EXIST            => 'not found',
+			\WC_Coupon::E_WC_COUPON_INVALID_FILTERED     => 'not found',
+			\WC_Coupon::E_WC_COUPON_EXPIRED              => 'expired',
+			\WC_Coupon::E_WC_COUPON_NOT_APPLICABLE       => 'not here',
+			\WC_Coupon::E_WC_COUPON_NOT_VALID_SALE_ITEMS => 'not here',
+			\WC_Coupon::E_WC_COUPON_EXCLUDED_PRODUCTS    => 'not here',
+			\WC_Coupon::E_WC_COUPON_EXCLUDED_CATEGORIES  => 'not here',
+			\WC_Coupon::E_WC_COUPON_USAGE_LIMIT_REACHED  => 'used up',
+		);
+		foreach ( $errors as $number => $state ) {
+			$check( $drawn[ $state ][1] === apply_filters( 'woocommerce_coupon_error', 'Raw WooCommerce text', $number, new \WC_Coupon( $ok_code ) ), "C3 WooCommerce's error {$number} reads as {$state}" );
+		}
+		$check( 'This code cannot be used with another offer in your cart. Your total has not changed.' === apply_filters( 'woocommerce_coupon_error', 'Raw', \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY, new \WC_Coupon( $ok_code ) ), 'C4 error 104 reads as cannot be combined' );
+		$check( 'This code cannot be used.' === apply_filters( 'woocommerce_coupon_error', 'Raw', 999, null ), 'C3 an unknown error falls back to "This code cannot be used."' );
+		$ar = t159_in( 'ar', static fn () => $said( $apply( "{$tag}nothing" ) ) );
+		$check( 'لم نجد هذا الكود. تحقق منه وحاول مرة أخرى. لم يتغير الإجمالي.' === $ar, "K-4 the refusal in Arabic ({$ar})" );
+
+		// The edge case: a code that stops applying after a quantity change is reported on the code row.
+		$check( 200 === $apply( $min_code )->get_status(), 'Edge fixture: the minimum is met with two' );
+		$key  = (string) array_key_first( WC()->cart->get_cart() );
+		$r    = $send( 'wc/store/v1/cart/update-item', array( 'key' => $key, 'quantity' => 1 ), true, array( 'X-Mizzey-Cart' => '1' ) );
+		// Without the bidi isolates that keep the code and the amount left to right in Arabic.
+		$text = (string) preg_replace( '/[\x{2066}-\x{2069}]/u', '', t159_text( (string) ( $r->get_data()['mizzey_page']['html'] ?? '' ) ) );
+		$check( 200 === $r->get_status() && array() === WC()->cart->get_applied_coupons() && str_contains( $text, strtoupper( $min_code ) . ' was removed because your order is now below' ) && str_contains( $text, '700' ), "Edge a code that stops applying is reported on the code row ({$text})" );
+		$text = t159_text( t159_in( 'en_US', static fn () => page() ) );
+		$check( ! str_contains( $text, 'was removed because' ), 'Edge the note is said once' );
+
+		// C1 and the no-script form; C5 an automatic offer beside "Have a code?"; Arabic.
+		$cart = t159_cart( array( array( $serum->get_id(), 2 ) ) );
+		$html = t159_in( 'en_US', static fn () => page() );
+		$check( str_contains( $html, 'aria-expanded="false"' ) && str_contains( t159_text( $html ), 'Have a code?' ) && str_contains( $html, 'name="coupon_code"' ) && str_contains( $html, 'name="apply_coupon"' ) && str_contains( $html, 'name="woocommerce-cart-nonce"' ), 'C1 "Have a code?" with the field as a plain form WooCommerce handles' );
+		// C5: the store's automatic promotion (PROMO-11), named in its description.
+		$auto_code = $coupon( 'auto', array( 'amount' => 150, 'description' => 'Welcome offer' ) );
+		update_post_meta( wc_get_coupon_id_by_code( $auto_code ), PromotionSettings::AUTOMATIC, 'yes' );
+		AutomaticPromotions::forget();
+		try {
+			t159_cart( array( array( $serum->get_id(), 2 ) ) );
+			$html = t159_in( 'en_US', static fn () => page() );
+		} finally {
+			WC()->cart->remove_coupons();
+			delete_post_meta( wc_get_coupon_id_by_code( $auto_code ), PromotionSettings::AUTOMATIC );
+			AutomaticPromotions::forget();
+		}
+		$check( (bool) preg_match( '~<dt>Welcome offer</dt><dd>.*?150~s', $html ) && str_contains( t159_text( $html ), 'Have a code?' ) && ! str_contains( $html, 'mizzey-cart__code-chip' ), 'C5 an automatic offer has its own row and "Have a code?" stays' );
+		t159_cart( array( array( $serum->get_id(), 2 ) ) );
+		WC()->cart->apply_coupon( $ok_code );
+		wc_clear_notices();
+		$ar = t159_in( 'ar', static fn () => page() );
+		$check( str_contains( t159_text( $ar ), 'تم تطبيق الكود' ) && str_contains( $ar, '<bdi dir="ltr">' . strtoupper( $ok_code ) . '</bdi>' ) && str_contains( $ar, 'الخصم، <bdi dir="ltr">' ), 'K-2 Arabic: the code row and its sum row keep the code left to right' );
+		WC()->cart->remove_coupons();
+
+		// FR-012: failed code attempts have their own tighter windows, on every path.
+		t159_cart( array( array( $serum->get_id(), 2 ) ) );
+		for ( $i = 0; $i < 10; $i++ ) {
+			$apply( "{$tag}wrong{$i}" );
+		}
+		$check( 10 === WindowCounter::read( $code_keys[ 'session' . MINUTE_IN_SECONDS ], time(), MINUTE_IN_SECONDS )['count'] && 10 === WindowCounter::read( $code_keys[ 'address' . HOUR_IN_SECONDS ], time(), HOUR_IN_SECONDS )['count'], 'FR-012 each failed attempt counts once in the session and address windows' );
+		foreach ( array( "{$tag}wrong", $ok_code ) as $code ) {
+			$r = $apply( $code );
+			$check( 429 === $r->get_status() && (int) ( $r->get_headers()['Retry-After'] ?? 0 ) > 0 && 'Please wait a minute before changing your cart again.' === $said( $r ) && array() === WC()->cart->get_applied_coupons(), "FR-012 the 11th code attempt is refused with 429 and Retry-After ({$code})" );
+		}
+		$check( 200 === $send( 'wc/store/v1/cart/update-item', array( 'key' => (string) array_key_first( WC()->cart->get_cart() ), 'quantity' => 1 ) )->get_status(), 'FR-012 the code windows do not hold other cart changes' );
+		foreach ( $code_keys as $bucket ) {
+			WindowCounter::forget( $bucket );
+		}
+		$form = static function ( string $code ): array {
+			wc_clear_notices();
+			$_POST    = array( 'woocommerce-cart-nonce' => wp_create_nonce( 'woocommerce-cart' ), 'apply_coupon' => '1', 'coupon_code' => $code );
+			$_REQUEST = $_POST;
+			CartLimits::form();
+			\WC_Form_Handler::update_cart_action();
+			$_REQUEST = $_POST = array();
+			return wp_list_pluck( wc_get_notices( 'error' ), 'notice' );
+		};
+		$notes = $form( "{$tag}nothing" );
+		$check( in_array( $drawn['not found'][1], $notes, true ) && 1 === WindowCounter::read( $code_keys[ 'address' . MINUTE_IN_SECONDS ], time(), MINUTE_IN_SECONDS )['count'], 'FR-012 no script: a failed code says our sentence and counts once' );
+		WindowCounter::write( $code_keys[ 'session' . MINUTE_IN_SECONDS ], 99, time() + 55 );
+		$notes = $form( $ok_code );
+		$check( in_array( 'Please wait a minute before changing your cart again.', $notes, true ) && array() === WC()->cart->get_applied_coupons(), 'FR-012 no script: over the code window, the form is refused before WooCommerce' );
+		WindowCounter::forget( $code_keys[ 'session' . MINUTE_IN_SECONDS ] );
+		wc_clear_notices();
+		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			$loop = array();
+			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+				$bucket          = CartLimits::key( 'code_address_' . MINUTE_IN_SECONDS, $address );
+				$loop[ $bucket ] = WindowCounter::read( $bucket, time(), MINUTE_IN_SECONDS );
+				WindowCounter::write( $bucket, 99, time() + 55 );
+			}
+			try {
+				foreach ( array( 'wc-ajax=apply_coupon' => array( add_query_arg( 'wc-ajax', 'apply_coupon', home_url( '/' ) ), array( 'coupon_code' => $ok_code ) ), 'admin-ajax woocommerce_apply_coupon' => array( admin_url( 'admin-ajax.php' ), array( 'coupon_code' => $ok_code, 'action' => 'woocommerce_apply_coupon' ) ) ) as $name => [ $url, $body ] ) {
+					$r = wp_remote_post( $url, array( 'timeout' => 30, 'body' => $body ) ); // storefront-guard: exempt, cart write endpoints, not storefront pages.
+					$check( 429 === wp_remote_retrieve_response_code( $r ) && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0 && str_contains( (string) wp_remote_retrieve_body( $r ), 'mizzey_cart_limit' ), "FR-012 {$name} over the code window refuses with 429 and Retry-After" );
 				}
 			} finally {
 				foreach ( $loop as $bucket => $counter ) {

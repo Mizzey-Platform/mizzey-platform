@@ -6209,3 +6209,99 @@ msgstr ""
 #: mizzey-site/src/Cart/CartLimits.php
 msgid "Please wait a minute before changing your cart again."
 msgstr ""
+
+#. translators: 1: the discount code, 2: the smallest order total the code needs
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "%1$s was removed because your order is now below %2$s. Your total has been updated."
+msgstr ""
+
+#. translators: %s: the discount code
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "%s no longer applies to your cart and was removed. Your total has been updated."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+#: mizzey-theme/inc/cart-page.php
+msgid "Code applied"
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+#: mizzey-theme/inc/cart-page.php
+msgid "Code removed."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "Please enter a code."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code cannot be used with another offer in your cart."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code cannot be used."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code does not apply to the items in your cart."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code has been used the maximum number of times."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code has expired."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is already applied."
+msgstr ""
+
+#. translators: %s: the largest order total the code allows
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "This code is for orders up to %s."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "We could not find this code. Check it and try again."
+msgstr ""
+
+#. translators: %s: the smallest order total the code needs
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "Your order needs to reach %s to use this code."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "Your total has not changed."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Apply"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Applying"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Discount code"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Have a code?"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Offer"
+msgstr ""
+
+#. translators: %s: the discount code
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Remove code %s"
+msgstr ""

@@ -6467,3 +6467,94 @@ msgstr "تم تحديث سلتك."
 #: mizzey-site/src/Cart/CartLimits.php
 msgid "Please wait a minute before changing your cart again."
 msgstr "يرجى الانتظار دقيقة قبل تعديل سلتك مرة أخرى."
+
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "%1$s was removed because your order is now below %2$s. Your total has been updated."
+msgstr "تمت إزالة %1$s لأن طلبك أصبح أقل من %2$s. تم تحديث الإجمالي."
+
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "%s no longer applies to your cart and was removed. Your total has been updated."
+msgstr "لم يعد %s ينطبق على سلتك وتمت إزالته. تم تحديث الإجمالي."
+
+#: mizzey-site/src/Cart/CartChanges.php
+#: mizzey-theme/inc/cart-page.php
+msgid "Code applied"
+msgstr "تم تطبيق الكود"
+
+#: mizzey-site/src/Cart/CartChanges.php
+#: mizzey-theme/inc/cart-page.php
+msgid "Code removed."
+msgstr "تمت إزالة الكود."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "Please enter a code."
+msgstr "يُرجى إدخال الكود."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code cannot be used with another offer in your cart."
+msgstr "لا يمكن استخدام هذا الكود مع عرض آخر في سلتك."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code cannot be used."
+msgstr "لا يمكن استخدام هذا الكود."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code does not apply to the items in your cart."
+msgstr "هذا الكود لا ينطبق على المنتجات في سلتك."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code has been used the maximum number of times."
+msgstr "تم استخدام هذا الكود الحد الأقصى من المرات."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code has expired."
+msgstr "انتهت صلاحية هذا الكود."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "This code is already applied."
+msgstr "هذا الكود مطبّق بالفعل."
+
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "This code is for orders up to %s."
+msgstr "هذا الكود للطلبات حتى %s."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "We could not find this code. Check it and try again."
+msgstr "لم نجد هذا الكود. تحقق منه وحاول مرة أخرى."
+
+#: mizzey-site/src/Cart/CartChanges.php
+#, php-format
+msgid "Your order needs to reach %s to use this code."
+msgstr "يجب أن يصل طلبك إلى %s لاستخدام هذا الكود."
+
+#: mizzey-site/src/Cart/CartChanges.php
+msgid "Your total has not changed."
+msgstr "لم يتغير الإجمالي."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Apply"
+msgstr "تطبيق"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Applying"
+msgstr "جارٍ التطبيق"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Discount code"
+msgstr "كود الخصم"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Have a code?"
+msgstr "لديك كود خصم؟"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Offer"
+msgstr "عرض"
+
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Remove code %s"
+msgstr "إزالة الكود %s"
