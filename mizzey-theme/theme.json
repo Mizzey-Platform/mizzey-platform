@@ -598,6 +598,11 @@
 					"size": "var(--mizzey-type-account-language-label-font-size)"
 				},
 				{
+					"slug": "type-account-member-since-alone",
+					"name": "Account Member Since Alone",
+					"size": "var(--mizzey-type-account-member-since-alone-font-size)"
+				},
+				{
 					"slug": "type-account-member-since",
 					"name": "Account Member Since",
 					"size": "var(--mizzey-type-account-member-since-font-size)"

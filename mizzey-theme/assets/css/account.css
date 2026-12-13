@@ -298,21 +298,14 @@
 	inset-inline-end: calc(var(--mizzey-auth-show-room) - var(--mizzey-space-3));
 }
 
-/* A field's error is clearly marked (the owner's ruling of 7 December 2026, over the board's Ink): the error icon, then
-   the words in Danger at the medium weight, in place of a helper line too. */
+/* A field's error on every account form (the owner's ruling of 13 December 2026, over the boards that still draw red
+   words): the red icon and the red border (components.css), then the words in Ink at the regular weight, in place of a
+   helper line too. */
 :is(.mizzey-auth, .mizzey-profile) .mizzey-field.is-error :is(.mizzey-field__message, .mizzey-field__helper),
 .mizzey-auth__terms .mizzey-field__message:not(:empty) {
 	display: flex;
 	align-items: flex-start;
 	gap: var(--mizzey-space-1);
-	color: var(--mizzey-color-role-danger);
-	font-weight: var(--mizzey-font-weight-medium);
-}
-
-/* Create account as C1-Sign-Up-Flow draws it: the words in Ink at the regular weight; the alert icon and the field's
-   border stay red. */
-.mizzey-auth__form[data-mizzey-auth-form="register"] .mizzey-field.is-error :is(.mizzey-field__message, .mizzey-field__helper),
-.mizzey-auth__form[data-mizzey-auth-form="register"] .mizzey-auth__terms .mizzey-field__message:not(:empty) {
 	color: var(--mizzey-color-role-text);
 	font-weight: var(--mizzey-font-weight-regular);
 }
@@ -727,8 +720,8 @@
 		align-content: center;
 		justify-items: center;
 		box-sizing: border-box;
-		/* At least 520 high as drawn, the card and its two lines centred in it (the same panel as Complete your profile). */
-		min-block-size: var(--mizzey-control-profile-step-panel);
+		/* At least 520 high as drawn, the card and its two lines centred in it. */
+		min-block-size: var(--mizzey-control-sign-in-panel);
 		padding: var(--mizzey-space-8) var(--mizzey-space-7);
 		border-radius: var(--mizzey-radius-tile);
 		background: var(--mizzey-gradient-panel);
@@ -1547,7 +1540,7 @@
 	margin-block-end: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
 }
 
-/* A refused field on the sign-up and profile steps: Ink words, a red icon and a red border (components.css). */
+/* A refused field on every account form: Ink words, a red icon and a red border (components.css). */
 :is(.mizzey-confirmed, [data-mizzey-auth]) .mizzey-field.is-error .mizzey-field__message-icon {
 	color: var(--mizzey-color-role-danger);
 }
@@ -1827,7 +1820,8 @@
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__header {
 	block-size: var(--mizzey-space-8);
-	padding: 0 var(--mizzey-space-2) 0 calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	padding-block: 0;
+	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1)) var(--mizzey-space-2);
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__title {
@@ -1922,7 +1916,7 @@
 
 .mizzey-confirmed--profile .mizzey-confirmed__since {
 	font: var(--mizzey-type-account-member-since);
-	opacity: 1;
+	opacity: var(--mizzey-opacity-member-since);
 }
 
 .mizzey-confirmed--profile .mizzey-auth__member-mark {

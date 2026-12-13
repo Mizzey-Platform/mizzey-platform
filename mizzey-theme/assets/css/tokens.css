@@ -105,8 +105,8 @@
 	--mizzey-type-latin-panel-title: var(--mizzey-type-latin-panel-title-font-weight) var(--mizzey-type-latin-panel-title-font-size)/var(--mizzey-type-latin-panel-title-line-height) var(--mizzey-type-latin-panel-title-font-family);
 	--mizzey-type-latin-policies-title-phone-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-policies-title-phone-font-weight: var(--mizzey-font-weight-black);
-	--mizzey-type-latin-policies-title-phone-font-size: 1.3125rem;
-	--mizzey-type-latin-policies-title-phone-line-height: 1.5714;
+	--mizzey-type-latin-policies-title-phone-font-size: 1.25rem;
+	--mizzey-type-latin-policies-title-phone-line-height: 1.4;
 	--mizzey-type-latin-policies-title-phone-letter-spacing: 0;
 	--mizzey-type-latin-policies-title-phone: var(--mizzey-type-latin-policies-title-phone-font-weight) var(--mizzey-type-latin-policies-title-phone-font-size)/var(--mizzey-type-latin-policies-title-phone-line-height) var(--mizzey-type-latin-policies-title-phone-font-family);
 	--mizzey-type-latin-policies-heading-font-family: var(--mizzey-font-family-latin);
@@ -354,6 +354,12 @@
 	--mizzey-type-latin-account-language-label-line-height: 1.4285714285714286;
 	--mizzey-type-latin-account-language-label-letter-spacing: 0;
 	--mizzey-type-latin-account-language-label: var(--mizzey-type-latin-account-language-label-font-weight) var(--mizzey-type-latin-account-language-label-font-size)/var(--mizzey-type-latin-account-language-label-line-height) var(--mizzey-type-latin-account-language-label-font-family);
+	--mizzey-type-latin-account-member-since-alone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-account-member-since-alone-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-account-member-since-alone-font-size: 0.875rem;
+	--mizzey-type-latin-account-member-since-alone-line-height: 1.5714;
+	--mizzey-type-latin-account-member-since-alone-letter-spacing: 0;
+	--mizzey-type-latin-account-member-since-alone: var(--mizzey-type-latin-account-member-since-alone-font-weight) var(--mizzey-type-latin-account-member-since-alone-font-size)/var(--mizzey-type-latin-account-member-since-alone-line-height) var(--mizzey-type-latin-account-member-since-alone-font-family);
 	--mizzey-type-latin-account-member-since-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-account-member-since-font-weight: var(--mizzey-font-weight-regular);
 	--mizzey-type-latin-account-member-since-font-size: 0.75rem;
@@ -626,8 +632,8 @@
 	--mizzey-type-arabic-panel-title: var(--mizzey-type-arabic-panel-title-font-weight) var(--mizzey-type-arabic-panel-title-font-size)/var(--mizzey-type-arabic-panel-title-line-height) var(--mizzey-type-arabic-panel-title-font-family);
 	--mizzey-type-arabic-policies-title-phone-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-policies-title-phone-font-weight: var(--mizzey-font-weight-black);
-	--mizzey-type-arabic-policies-title-phone-font-size: 1.3125rem;
-	--mizzey-type-arabic-policies-title-phone-line-height: 1.5714;
+	--mizzey-type-arabic-policies-title-phone-font-size: 1.25rem;
+	--mizzey-type-arabic-policies-title-phone-line-height: 1.4;
 	--mizzey-type-arabic-policies-title-phone-letter-spacing: 0;
 	--mizzey-type-arabic-policies-title-phone: var(--mizzey-type-arabic-policies-title-phone-font-weight) var(--mizzey-type-arabic-policies-title-phone-font-size)/var(--mizzey-type-arabic-policies-title-phone-line-height) var(--mizzey-type-arabic-policies-title-phone-font-family);
 	--mizzey-type-arabic-policies-heading-font-family: var(--mizzey-font-family-arabic);
@@ -842,6 +848,12 @@
 	--mizzey-type-arabic-account-language-label-line-height: 1.4285714285714286;
 	--mizzey-type-arabic-account-language-label-letter-spacing: 0;
 	--mizzey-type-arabic-account-language-label: var(--mizzey-type-arabic-account-language-label-font-weight) var(--mizzey-type-arabic-account-language-label-font-size)/var(--mizzey-type-arabic-account-language-label-line-height) var(--mizzey-type-arabic-account-language-label-font-family);
+	--mizzey-type-arabic-account-member-since-alone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-account-member-since-alone-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-account-member-since-alone-font-size: 0.875rem;
+	--mizzey-type-arabic-account-member-since-alone-line-height: 1.5714;
+	--mizzey-type-arabic-account-member-since-alone-letter-spacing: 0;
+	--mizzey-type-arabic-account-member-since-alone: var(--mizzey-type-arabic-account-member-since-alone-font-weight) var(--mizzey-type-arabic-account-member-since-alone-font-size)/var(--mizzey-type-arabic-account-member-since-alone-line-height) var(--mizzey-type-arabic-account-member-since-alone-font-family);
 	--mizzey-type-arabic-account-member-since-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-member-since-font-weight: var(--mizzey-font-weight-regular);
 	--mizzey-type-arabic-account-member-since-font-size: 0.75rem;
@@ -1360,6 +1372,7 @@
 	--mizzey-control-wishlist-sheet-picture: 52px;
 	--mizzey-control-wishlist-sheet-handle: 40px;
 	--mizzey-control-profile-panel-top: 152px;
+	--mizzey-control-sign-in-panel: 520px;
 	--mizzey-control-profile-step-panel: 520px;
 	--mizzey-control-profile-card-compact: 96px;
 	--mizzey-control-strength-segment: 6px;
@@ -1670,6 +1683,12 @@
 	--mizzey-type-account-language-label-line-height: var(--mizzey-type-latin-account-language-label-line-height);
 	--mizzey-type-account-language-label-letter-spacing: var(--mizzey-type-latin-account-language-label-letter-spacing);
 	--mizzey-type-account-language-label: var(--mizzey-type-latin-account-language-label);
+	--mizzey-type-account-member-since-alone-font-family: var(--mizzey-type-latin-account-member-since-alone-font-family);
+	--mizzey-type-account-member-since-alone-font-weight: var(--mizzey-type-latin-account-member-since-alone-font-weight);
+	--mizzey-type-account-member-since-alone-font-size: var(--mizzey-type-latin-account-member-since-alone-font-size);
+	--mizzey-type-account-member-since-alone-line-height: var(--mizzey-type-latin-account-member-since-alone-line-height);
+	--mizzey-type-account-member-since-alone-letter-spacing: var(--mizzey-type-latin-account-member-since-alone-letter-spacing);
+	--mizzey-type-account-member-since-alone: var(--mizzey-type-latin-account-member-since-alone);
 	--mizzey-type-account-member-since-font-family: var(--mizzey-type-latin-account-member-since-font-family);
 	--mizzey-type-account-member-since-font-weight: var(--mizzey-type-latin-account-member-since-font-weight);
 	--mizzey-type-account-member-since-font-size: var(--mizzey-type-latin-account-member-since-font-size);
@@ -2161,6 +2180,12 @@
 	--mizzey-type-account-language-label-line-height: var(--mizzey-type-arabic-account-language-label-line-height);
 	--mizzey-type-account-language-label-letter-spacing: var(--mizzey-type-arabic-account-language-label-letter-spacing);
 	--mizzey-type-account-language-label: var(--mizzey-type-arabic-account-language-label);
+	--mizzey-type-account-member-since-alone-font-family: var(--mizzey-type-arabic-account-member-since-alone-font-family);
+	--mizzey-type-account-member-since-alone-font-weight: var(--mizzey-type-arabic-account-member-since-alone-font-weight);
+	--mizzey-type-account-member-since-alone-font-size: var(--mizzey-type-arabic-account-member-since-alone-font-size);
+	--mizzey-type-account-member-since-alone-line-height: var(--mizzey-type-arabic-account-member-since-alone-line-height);
+	--mizzey-type-account-member-since-alone-letter-spacing: var(--mizzey-type-arabic-account-member-since-alone-letter-spacing);
+	--mizzey-type-account-member-since-alone: var(--mizzey-type-arabic-account-member-since-alone);
 	--mizzey-type-account-member-since-font-family: var(--mizzey-type-arabic-account-member-since-font-family);
 	--mizzey-type-account-member-since-font-weight: var(--mizzey-type-arabic-account-member-since-font-weight);
 	--mizzey-type-account-member-since-font-size: var(--mizzey-type-arabic-account-member-since-font-size);
@@ -2635,6 +2660,11 @@
 .mizzey-type--account-language-label {
 	font: var(--mizzey-type-account-language-label);
 	letter-spacing: var(--mizzey-type-account-language-label-letter-spacing);
+}
+
+.mizzey-type--account-member-since-alone {
+	font: var(--mizzey-type-account-member-since-alone);
+	letter-spacing: var(--mizzey-type-account-member-since-alone-letter-spacing);
 }
 
 .mizzey-type--account-member-since {

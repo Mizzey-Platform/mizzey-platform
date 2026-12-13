@@ -1320,7 +1320,9 @@ const stick = ( main ) => {
 			return;
 		}
 		const top = header ? Math.round( header.getBoundingClientRect().height ) : 0;
-		const gap = parseFloat( getComputedStyle( main ).getPropertyValue( '--mizzey-space-5' ) ) || 24;
+		// The token is in rem: turn it into pixels, or the panel sticks in a window that cannot hold it.
+		const space = getComputedStyle( main ).getPropertyValue( '--mizzey-space-5' ).trim();
+		const gap = ( parseFloat( space ) * ( space.endsWith( 'rem' ) ? parseFloat( getComputedStyle( document.documentElement ).fontSize ) : 1 ) ) || 24;
 		if ( header ) {
 			main.style.setProperty( '--mizzey-auth-header', top + 'px' );
 		}
