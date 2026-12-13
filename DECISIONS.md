@@ -2562,3 +2562,27 @@ them is client-confirmed.** They add no register row, change no fee, stage or da
 Known limits, recorded rather than built: two saves to the wishlist made within one slow request and followed at once
 by leaving the page may keep only the first; a listing whose script fails to load keeps its long filters closed; on
 Windows an Arabic line may move 2 to 3 px when its font arrives; the maintenance page waits for a filter in CoreX.
+
+## 2026-12-14 - D-41: the owner's rulings of 7 to 14 December 2026 on the Stage 3 build
+
+**Status: the owner's rulings in chat, 7 to 14 December 2026. They are working defaults for the build; none of them
+is client-confirmed.** They add no register row, change no fee, stage or date, and are not Change Requests. Where a
+ruling departs from a closed board, the ruling wins and the board is not redrawn.
+
+| Question | Ruling (the owner's, with its date) |
+|---|---|
+| Page loads (7 Dec) | None where the work can answer in place: forms, tabs and steps answer in place, moving between pages included; a full page load only as the fallback without script. Every tap shows at once that it is working |
+| Errors on a form (7 Dec, 13 Dec) | No error summary above a form; each error under its field, as Ink text with a red icon and a red field border |
+| Terms and privacy at sign-up (7 Dec, 13 Dec) | Read in a popup with two tabs; "I agree" works only after both are read to the end, and ticks the box; pressing the box opens the popup. The server still requires and records consent |
+| Passwords (7 Dec, 13 Dec, 14 Dec) | At least 10 characters, judged by strength (zxcvbn score 3 or more) with "mizzey" and the account's own email, name and phone counted against; no composition rules; on registration, reset, edit account and checkout. A live four-segment meter; red for Weak, amber for Fair, green for Good and Strong (14 Dec, departs from the board's single colour). The server's score decides |
+| Sign-up (13 Dec) | Email, password and consent only; the email code first, then "Complete your profile" (name and phone), which can be skipped and returns the shopper where they were going. A card with no name shows "Member since" only; no part of the email is ever shown as a name |
+| Keep me signed in (7 Dec) | On the sign-in form, unticked by default |
+| My Account (7 Dec) | The Wishlist opens inside My Account; the header's account icon opens a small menu with Sign out; the first pill is "Overview"; the greeting uses the first name or a plain "Hello"; the Overview shows the section links like every inner page |
+| Profile (13 Dec) | Three cards, each with its own Save; "Set a password" for an account made with Google or Apple; one switch for news |
+| Delivery country (13 Dec) | Egypt only: the country is not asked |
+| The address list (13 Dec) | The store keeps its own copy of the governorates, cities and districts in English and Arabic, refreshed from the courier when it answers and never emptied by a bad answer; a shopper whose area is not listed types it; the courier reads every saved address. No map pin for now |
+| Pickers (14 Dec) | Governorate, city and district use the one drawn searchable picker; the browser's own list only without script |
+| Mobile number (14 Dec) | The "+20" stays outside the field; the field holds the number from "10", and a typed or pasted 0, +20 or 0020 is removed as the shopper types; the server corrects the same way |
+| The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)" |
+| Placing an order (14 Dec) | The store's checks (address, delivery, payment method, terms, limits, the amount from the server) run on every placement however it arrives, with one order per attempt; no test-only way around them |
+| Signing in from checkout (14 Dec) | The sign-in page returns the shopper to checkout; the guest's cart comes with them and joins any cart the account already had (CART-18); a signed-in shopper sees no choice |
