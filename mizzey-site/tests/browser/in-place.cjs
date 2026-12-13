@@ -65,11 +65,16 @@ async function fillRegister(page, plan, email, row) {
 		const dialog = page.locator('#mizzey-policies[open]');
 		await dialog.waitFor({ state: 'visible', timeout: 10000 });
 		const agree = dialog.locator('[data-mizzey-policy-agree]');
-		const scrolled = (kind) => dialog.locator('[data-mizzey-policy-text="' + kind + '"]').evaluate((text) => {
-			const overflows = text.scrollHeight - text.clientHeight > 2;
-			text.scrollTop = text.scrollHeight;
-			return overflows;
-		});
+		// A tab change lets the old text fade out first (board 5.5), so the new text is scrolled once it shows.
+		const scrolled = async (kind) => {
+			const panel = dialog.locator('[data-mizzey-policy-text="' + kind + '"]');
+			await panel.waitFor({ state: 'visible', timeout: 10000 });
+			return panel.evaluate((text) => {
+				const overflows = text.scrollHeight - text.clientHeight > 2;
+				text.scrollTop = text.scrollHeight;
+				return overflows;
+			});
+		};
 		// I agree waits for the end of both texts; a text that fits is already at its end.
 		const termsOverflows = await scrolled('terms');
 		row.policies.push({ id: 'terms', overflows: termsOverflows, disabledBefore: true });
@@ -237,6 +242,8 @@ async function withScript(browser, plan) {
 	const stepLoads = count.loads;
 	await page.fill('#mizzey_first_name', 'Noor');
 	await page.fill('#mizzey_profile_phone', plan.heldPhone);
+	// The card prints the name a letter at a time, about 40 ms a letter (board 5.3), so it is read once printed.
+	await page.waitForFunction(() => 'Noor' === document.querySelector('[data-mizzey-auth-card-name]').innerText.trim(), null, { timeout: 3000 }).catch(() => null);
 	row.cardLive = (await page.locator('[data-mizzey-auth-card-name]').first().innerText()).trim();
 	await page.click('form[data-mizzey-profile-step] button[value="save"]');
 	await page.waitForSelector('#mizzey_profile_phone[aria-invalid="true"]', { timeout: 15000 }).catch(() => null);

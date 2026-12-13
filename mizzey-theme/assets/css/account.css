@@ -1161,8 +1161,9 @@
 }
 
 /* A full row kept (six digits, so no box is next): the keyboard's focus rings the row, a tap's does not (K-5; a text
-   field matches :focus-visible after a tap too, so account.js marks the keyboard's focus) */
-.mizzey-code[data-mizzey-code-enhanced][data-mizzey-key] .mizzey-code__boxes:has(.mizzey-code__input:focus):not(:has(.is-active)) {
+   field matches :focus-visible after a tap too, so account.js marks the keyboard's focus). Never on a wrong code or
+   while checking: the red boxes or the check say it, and the focus the page gives back after the answer is no Tab */
+.mizzey-code[data-mizzey-code-enhanced][data-mizzey-key]:not(.mizzey-code--wrong, .is-checking) .mizzey-code__boxes:has(.mizzey-code__input:focus):not(:has(.is-active)) {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 	border-radius: var(--mizzey-radius-sm);
@@ -1506,6 +1507,21 @@
 	background-color: var(--mizzey-color-role-primary);
 }
 
+/* The owner's ruling of 14 December: the level is said by colour too, not only by length. A password the rule refuses
+   is red (Weak) or amber (Fair); one it accepts is green (Good, Strong). The level word takes the same colour, each
+   at least 4.5:1 on white. */
+.mizzey-strength[data-level="weak"] { --mizzey-strength-tone: var(--mizzey-color-feedback-danger); }
+.mizzey-strength[data-level="fair"] { --mizzey-strength-tone: var(--mizzey-color-feedback-warning); }
+.mizzey-strength:is([data-level="good"], [data-level="strong"]) { --mizzey-strength-tone: var(--mizzey-color-feedback-success); }
+
+.mizzey-strength[data-level] .mizzey-strength__segment.is-on {
+	background-color: var(--mizzey-strength-tone, var(--mizzey-color-role-primary));
+}
+
+.mizzey-strength[data-level] .mizzey-strength__level {
+	color: var(--mizzey-strength-tone, var(--mizzey-color-role-text));
+}
+
 .mizzey-strength__words {
 	display: flex;
 	flex-wrap: wrap;
@@ -1610,6 +1626,7 @@
 	color: var(--mizzey-color-neutral-muted);
 	font: var(--mizzey-type-body-strong);
 	cursor: pointer;
+	transition: color var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out);
 	-webkit-tap-highlight-color: transparent;
 }
 
@@ -1651,6 +1668,72 @@
 
 .mizzey-policies__tick .mizzey-icon {
 	stroke-width: 3.5;
+}
+
+/* C1-Account-Motion-Additions 5.6 (the label colours of 5.5 cross by the tab's transition): a tab just
+   read grows its tick from 60% and draws it in 200 ms; with both read, I agree fills from its quiet tint to Indigo
+   (200 to 520 ms, the label white half way), then one soft ring leaves it, once (520 to about 900 ms). */
+.mizzey-policies__tab.is-fresh .mizzey-policies__tick {
+	animation: mizzey-policies-grow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) both;
+}
+
+.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
+	stroke-dasharray: 24;
+	stroke-dashoffset: 24;
+	animation: mizzey-draw var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) forwards;
+}
+
+#mizzey-policies [data-mizzey-policy-agree].is-ready {
+	animation:
+		mizzey-policies-fill var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-4) both,
+		mizzey-policies-ring var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-4) + var(--mizzey-motion-duration-6));
+}
+
+@keyframes mizzey-policies-grow {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+
+@keyframes mizzey-policies-fill {
+	0% {
+		background-color: var(--mizzey-color-indigo-50);
+		color: var(--mizzey-color-neutral-muted);
+	}
+
+	50% {
+		color: var(--mizzey-color-role-on-primary);
+	}
+}
+
+@keyframes mizzey-policies-ring {
+	0% {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--mizzey-color-role-primary) 35%, transparent);
+	}
+
+	100% {
+		box-shadow: 0 0 0 var(--mizzey-space-3) transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	/*
+	 * Reduced motion: the ready moment is a 200 ms fade (board 5.6), no grow and no ring. It has to win over the
+	 * .mizzey-auth rule above that stops every animation, so it carries !important and the id.
+	 */
+	#mizzey-policies .mizzey-policies__tab.is-fresh .mizzey-policies__tick {
+		animation: mizzey-confirmed-appear var(--mizzey-motion-duration-account-fade) linear both !important;
+	}
+
+	#mizzey-policies [data-mizzey-policy-agree].is-ready {
+		animation: mizzey-policies-fill var(--mizzey-motion-duration-account-fade) linear both !important;
+	}
+
+	.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
 }
 
 .mizzey-policies__progress {
@@ -1934,6 +2017,16 @@
 	opacity: 0.55;
 }
 
+/* The caret that follows the name as it prints (account.js profileStep). */
+.mizzey-confirmed__caret {
+	display: inline-block;
+	inline-size: var(--mizzey-border-control);
+	block-size: 1em;
+	margin-inline-start: calc(var(--mizzey-space-1) / 2);
+	vertical-align: text-bottom;
+	background: currentColor;
+}
+
 .mizzey-confirmed__step {
 	display: flex;
 	flex-direction: column;
@@ -1945,12 +2038,71 @@
 	align-items: flex-start;
 }
 
-.mizzey-confirmed--profile .mizzey-confirmed__step > * {
-	animation: mizzey-confirmed-rise var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-10) both;
+/* C1-Account-Motion-Additions 5.3, through sign-up: the card turns over (0 to 350 ms); the seal is pressed and "Member
+   since" appears (350 to 800 ms); then the step rises 12 px, the words first, then each field and the buttons 40 ms
+   after the one before (800 to about 1,400 ms). Reduced motion: all of it simply appears (the rule above). */
+.mizzey-confirmed--profile .mizzey-confirmed__card {
+	animation: mizzey-confirmed-flip var(--mizzey-motion-duration-account-flip) var(--mizzey-motion-easing-out) both;
 }
 
-.mizzey-confirmed--profile .mizzey-confirmed__step > * + * {
-	animation-delay: calc(var(--mizzey-motion-duration-10) + var(--mizzey-motion-duration-1) / 2);
+.mizzey-confirmed--profile .mizzey-confirmed__seal {
+	animation: mizzey-confirmed-seal var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-account-flip) both;
+}
+
+.mizzey-confirmed--profile .mizzey-confirmed__seal::after {
+	animation-delay: calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-5));
+}
+
+.mizzey-confirmed--profile .mizzey-confirmed__since {
+	animation: mizzey-confirmed-appear var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-account-flip) both;
+}
+
+.mizzey-confirmed--profile .mizzey-confirmed__words,
+.mizzey-confirmed--profile .mizzey-profile-step__names > .mizzey-field,
+.mizzey-confirmed--profile .mizzey-profile-step > .mizzey-field,
+.mizzey-confirmed--profile .mizzey-profile-step__actions {
+	animation: mizzey-confirmed-rise var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7)) both;
+}
+
+.mizzey-confirmed--profile .mizzey-profile-step__names > .mizzey-field:first-child {
+	animation-delay: calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7) + var(--mizzey-motion-stagger-list));
+}
+
+.mizzey-confirmed--profile .mizzey-profile-step__names > .mizzey-field + .mizzey-field {
+	animation-delay: calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7) + var(--mizzey-motion-stagger-list) * 2);
+}
+
+.mizzey-confirmed--profile .mizzey-profile-step > .mizzey-field {
+	animation-delay: calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7) + var(--mizzey-motion-stagger-list) * 3);
+}
+
+.mizzey-confirmed--profile .mizzey-profile-step__actions {
+	animation-delay: calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7) + var(--mizzey-motion-stagger-list) * 4);
+}
+
+/* C1-Account-Motion-Additions 5.4, Save and continue answered (account.js saved()): the white tick draws in 320 ms
+   where the loader was, and each field changed takes the 4 px Indigo ring in 120 ms, holds it to 320 ms and lets it
+   fade by 900 ms. */
+.mizzey-profile-step .mizzey-button.is-saved .mizzey-button__tick {
+	inline-size: var(--mizzey-control-icon);
+	block-size: var(--mizzey-control-icon);
+	color: var(--mizzey-color-role-on-primary);
+}
+
+.mizzey-profile-step .mizzey-button.is-saved .mizzey-button__tick path {
+	stroke-dasharray: 24;
+	stroke-dashoffset: 24;
+	animation: mizzey-draw var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) forwards;
+}
+
+.mizzey-profile-step input.is-saved {
+	animation: mizzey-confirmed-saved var(--mizzey-motion-duration-9) var(--mizzey-motion-easing-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-profile-step .mizzey-button.is-saved .mizzey-button__tick path {
+		stroke-dashoffset: 0;
+	}
 }
 
 .mizzey-confirmed__ready {
@@ -2030,6 +2182,35 @@
 	min-inline-size: 0;
 	padding-inline: var(--mizzey-space-3);
 	color: var(--mizzey-color-role-primary);
+}
+
+/* The turn: the card narrows to an edge and opens again, signed (the board's 0.12 middle frame). */
+@keyframes mizzey-confirmed-flip {
+	0% {
+		transform: none;
+	}
+
+	50% {
+		transform: scaleX(0.12);
+	}
+
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes mizzey-confirmed-appear {
+	from {
+		opacity: 0;
+	}
+}
+
+/* The saved ring: in by 120 ms of 900, held to 320, gone by 900. */
+@keyframes mizzey-confirmed-saved {
+	13%,
+	36% {
+		box-shadow: 0 0 0 var(--mizzey-space-1) var(--mizzey-color-role-primary);
+	}
 }
 
 @keyframes mizzey-confirmed-rise {

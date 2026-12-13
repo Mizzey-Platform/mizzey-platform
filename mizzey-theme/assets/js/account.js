@@ -24,6 +24,43 @@ const heading = ( scope ) => {
 	}
 };
 
+// One dot of the i-dot loader (components.php loader()).
+const idot = () => {
+	const svg = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
+	svg.setAttribute( 'class', 'mizzey-loader__dot' );
+	svg.setAttribute( 'viewBox', '680 406.75 73.5 63.25' );
+	svg.setAttribute( 'fill', 'currentColor' );
+	svg.setAttribute( 'focusable', 'false' );
+	svg.setAttribute( 'aria-hidden', 'true' );
+	const path = document.createElementNS( 'http://www.w3.org/2000/svg', 'path' );
+	path.setAttribute( 'd', 'M692.62,406.81h48.33c8.47,0,14.5,8.22,11.96,16.3l-11.92,38c-1.64,5.23-6.49,8.79-11.97,8.79h-24.75c-5.52,0-10.38-3.6-12-8.87l-11.65-38C678.15,414.97,684.18,406.81,692.62,406.81Z' );
+	svg.append( path );
+	return svg;
+};
+
+// A button with `data-mizzey-busy` while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then
+// waiting"; C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by the busy word, and
+// it keeps its width. Gives back a function that puts the words back.
+const waiting = ( button ) => {
+	if ( ! button || undefined === button.dataset.mizzeyBusy || 'true' === button.getAttribute( 'aria-busy' ) ) {
+		return () => {};
+	}
+	const resting = [ ...button.childNodes ];
+	button.style.minInlineSize = button.getBoundingClientRect().width + 'px';
+	const loader = document.createElement( 'span' );
+	loader.className = 'mizzey-loader';
+	loader.setAttribute( 'role', 'img' );
+	loader.setAttribute( 'aria-label', button.dataset.mizzeyBusy );
+	loader.append( idot(), idot(), idot() );
+	button.replaceChildren( loader );
+	button.setAttribute( 'aria-busy', 'true' );
+	return () => {
+		button.replaceChildren( ...resting );
+		button.removeAttribute( 'aria-busy' );
+		button.style.minInlineSize = '';
+	};
+};
+
 // The password meter (the owner's ruling of 13 December 2026, as C1-Sign-Up-Flow draws it): four segments, the level
 // word and one hint line. WordPress's own zxcvbn script loads on the field's first focus, never with the page, and
 // scores the password with the words the server counts against it (PasswordRules.php): "mizzey", the account's email,
@@ -257,23 +294,96 @@ const policies = ( root ) => {
 		if ( share >= 1 || room - text.scrollTop <= 2 ) {
 			if ( ! read.has( current ) ) {
 				read.add( current );
+				const before = count ? count.textContent : '';
 				say();
+				fresh( current, before );
 			}
 		}
 	};
+	const tokens = () => getComputedStyle( document.documentElement );
+	const ms = ( name ) => parseFloat( tokens().getPropertyValue( name ) ) || 0;
+	const still = () => window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	// A tab just read (C1-Account-Motion-Additions 5.6): its tick grows from 60% and draws, the count rolls to the new
+	// number; with both read, the sentence changes and I agree fills to Indigo, then lets one soft ring go, once
+	// (account.css). Reduced motion: the tick, the sentence and the button fade in together in 200 ms.
+	const fresh = ( kind, before ) => {
+		const tab = tabs[ kinds.indexOf( kind ) ];
+		tab.classList.add( 'is-fresh' );
+		if ( count && count.animate && ! still() && before !== count.textContent ) {
+			count.animate(
+				[ { opacity: 0, transform: 'translateY(var(--mizzey-space-2))' }, { opacity: 1, transform: 'none' } ],
+				{ duration: ms( '--mizzey-motion-duration-4' ), easing: tokens().getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out' }
+			);
+		}
+		if ( kinds.every( ( one ) => read.has( one ) ) && agree ) {
+			agree.classList.add( 'is-ready' );
+			if ( status && status.animate ) {
+				status.animate( [ { opacity: 0 }, { opacity: 1 } ], still()
+					? { duration: ms( '--mizzey-motion-duration-account-fade' ) }
+					: { duration: ms( '--mizzey-motion-duration-6' ), delay: ms( '--mizzey-motion-duration-4' ), fill: 'backwards' } );
+			}
+		}
+	};
+	// The tab change (C1-Account-Motion-Additions 5.5): the indicator glides to the new tab in 450 ms, stretching to
+	// 135% on the way, the label colours cross, the old text fades out in 120 ms and the new one fades in, from the top
+	// of its own scroll, by 450 ms. Reduced motion: the indicator is simply under the new tab and the texts cross-fade
+	// in 200 ms. A browser that cannot move the indicator lets it jump.
+	let turning = null;
+	const showPanel = () => kinds.forEach( ( one ) => {
+		panel( one ).hidden = one !== current;
+	} );
+	const glide = ( from, to ) => {
+		const dx = from.getBoundingClientRect().left - to.getBoundingClientRect().left;
+		const timing = { duration: ms( '--mizzey-motion-duration-7' ), easing: tokens().getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out', pseudoElement: '::after' };
+		try {
+			to.animate( [ { transform: 'translateX(' + dx + 'px)' }, { transform: 'none' } ], timing );
+			to.animate( [ { scale: '1 1' }, { scale: '1.35 1', offset: 0.4 }, { scale: '1 1' } ], { ...timing, easing: 'linear' } );
+		} catch ( e ) {
+			// The indicator jumps.
+		}
+	};
 	const select = ( kind, focus ) => {
+		const before = current;
 		current = kind;
 		tabs.forEach( ( tab ) => {
 			const on = tab.dataset.mizzeyPolicyTab === kind;
 			tab.setAttribute( 'aria-selected', on ? 'true' : 'false' );
 			tab.tabIndex = on ? 0 : -1;
-			panel( tab.dataset.mizzeyPolicyTab ).hidden = ! on;
 		} );
 		if ( focus ) {
 			tabs[ kinds.indexOf( kind ) ].focus( { focusVisible: ! pointer } );
 		}
 		say();
-		window.requestAnimationFrame( reached );
+		if ( turning ) {
+			turning.cancel();
+			turning = null;
+		}
+		const change = dialog.open && before !== kind && panel( before ).animate;
+		if ( ! change || still() ) {
+			showPanel();
+			if ( change ) {
+				panel( kind ).animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-account-fade' ) } );
+			}
+			window.requestAnimationFrame( reached );
+			return;
+		}
+		glide( tabs[ kinds.indexOf( before ) ], tabs[ kinds.indexOf( kind ) ] );
+		const out = panel( before ).hidden ? null : panel( before );
+		turning = out ? out.animate( [ { opacity: 1 }, { opacity: 0 } ], { duration: ms( '--mizzey-motion-duration-2' ), fill: 'forwards' } ) : null;
+		const turned = () => {
+			if ( out ) {
+				turning = null;
+				out.getAnimations().forEach( ( one ) => one.cancel() );
+			}
+			showPanel();
+			panel( current ).animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-4' ), delay: ms( '--mizzey-motion-duration-2' ), fill: 'backwards' } );
+			window.requestAnimationFrame( reached );
+		};
+		if ( turning ) {
+			turning.finished.then( turned, () => {} );
+		} else {
+			turned();
+		}
 	};
 	const show = ( from ) => {
 		if ( dialog.open ) {
@@ -312,6 +422,11 @@ const policies = ( root ) => {
 		}
 	} );
 	dialog.addEventListener( 'close', () => {
+		// The moments of 5.6 play once: opened again, the popup stands still.
+		tabs.forEach( ( tab ) => tab.classList.remove( 'is-fresh' ) );
+		if ( agree ) {
+			agree.classList.remove( 'is-ready' );
+		}
 		if ( back ) {
 			back.focus( { focusVisible: ! pointer } );
 			back = null;
@@ -702,18 +817,6 @@ const step = ( code ) => {
 	draw();
 
 	// Checking: Confirm shows the i-dots and the busy word once the browser has read the form.
-	const idot = () => {
-		const svg = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
-		svg.setAttribute( 'class', 'mizzey-loader__dot' );
-		svg.setAttribute( 'viewBox', '680 406.75 73.5 63.25' );
-		svg.setAttribute( 'fill', 'currentColor' );
-		svg.setAttribute( 'focusable', 'false' );
-		svg.setAttribute( 'aria-hidden', 'true' );
-		const path = document.createElementNS( 'http://www.w3.org/2000/svg', 'path' );
-		path.setAttribute( 'd', 'M692.62,406.81h48.33c8.47,0,14.5,8.22,11.96,16.3l-11.92,38c-1.64,5.23-6.49,8.79-11.97,8.79h-24.75c-5.52,0-10.38-3.6-12-8.87l-11.65-38C678.15,414.97,684.18,406.81,692.62,406.81Z' );
-		svg.append( path );
-		return svg;
-	};
 	const resting = confirm ? [ ...confirm.childNodes ].map( ( node ) => node.cloneNode( true ) ) : [];
 	code.addEventListener( 'submit', ( event ) => {
 		if ( ! confirm || ( event.submitter && event.submitter !== confirm ) || sent ) {
@@ -853,12 +956,62 @@ const profileStep = ( moment ) => {
 	}
 	const first = form.querySelector( '#mizzey_first_name' );
 	const last = form.querySelector( '#mizzey_last_name' );
-	const print = () => {
-		const typed = [ first, last ].map( ( input ) => ( input ? input.value.trim() : '' ) ).filter( Boolean ).join( ' ' );
-		cardName.textContent = typed || cardName.dataset.mizzeyAuthCardName;
-		cardName.classList.toggle( 'is-empty', '' === typed );
+	// Letter by letter, each about 40 ms behind its key (stagger-list), with a caret after the last one while a name
+	// box has the focus; a letter taken away goes at once. Reduced motion: the name just appears, with no caret.
+	const words = document.createTextNode( cardName.textContent );
+	const caret = document.createElement( 'span' );
+	caret.className = 'mizzey-confirmed__caret';
+	cardName.replaceChildren( words );
+	let shown = '';
+	let target = '';
+	let timer = 0;
+	const behind = () => parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-stagger-list' ) ) || 0;
+	const draw = () => {
+		words.data = shown || cardName.dataset.mizzeyAuthCardName;
+		cardName.classList.toggle( 'is-empty', '' === shown );
+		const typing = '' !== shown && [ first, last ].includes( document.activeElement ) && behind() > 0;
+		if ( typing && ! caret.isConnected ) {
+			cardName.append( caret );
+		} else if ( ! typing && caret.isConnected ) {
+			caret.remove();
+		}
 	};
-	[ first, last ].forEach( ( input ) => input && input.addEventListener( 'input', print ) );
+	const step = () => {
+		timer = 0;
+		if ( shown !== target ) {
+			shown = target.slice( 0, shown.length + 1 );
+			draw();
+		}
+		if ( shown !== target ) {
+			timer = window.setTimeout( step, behind() );
+		}
+	};
+	const print = () => {
+		target = [ first, last ].map( ( input ) => ( input ? input.value.trim() : '' ) ).filter( Boolean ).join( ' ' );
+		let same = 0;
+		while ( same < shown.length && shown[ same ] === target[ same ] ) {
+			same++;
+		}
+		shown = shown.slice( 0, same );
+		draw();
+		if ( 0 === behind() ) {
+			shown = target;
+			draw();
+		} else if ( ! timer && shown !== target ) {
+			timer = window.setTimeout( step, behind() );
+		}
+	};
+	// A name already there (a page asked for again) is shown at once.
+	target = [ first, last ].map( ( input ) => ( input ? input.value.trim() : '' ) ).filter( Boolean ).join( ' ' );
+	shown = target;
+	draw();
+	[ first, last ].forEach( ( input ) => {
+		if ( input ) {
+			input.addEventListener( 'input', print );
+			input.addEventListener( 'focus', draw );
+			input.addEventListener( 'blur', () => window.setTimeout( draw ) );
+		}
+	} );
 	if ( ! window.fetch || ! window.AbortController ) {
 		// Without fetch the form is posted as a page (the server's redirect to My account); the card still flies.
 		form.addEventListener( 'submit', () => fly( moment ) );
@@ -912,6 +1065,55 @@ const markField = ( input, text ) => {
 	}
 };
 
+// Save and continue answered (C1-Account-Motion-Additions 5.4): the loader gives way to a white tick that draws in
+// 320 ms, the fields changed take the 4 px Indigo ring in 120 ms that fades from 320 to 900 ms (account.css), and
+// "Your profile is saved." arrives from the top at 320 ms. Under reduced motion the tick and the notice fade in
+// together in 200 ms and nothing else moves. Skip for now and a save with nothing in it simply leave. Gives back how
+// long to wait before the card flies.
+const saved = ( form, button, notice, kept ) => {
+	const template = form.querySelector( 'template[data-mizzey-profile-saved]' );
+	const words = template ? template.content.textContent.trim() : '';
+	if ( ! button || undefined === button.dataset.mizzeyBusy || '' === words || words !== String( notice || '' ).trim() ) {
+		return 0;
+	}
+	const tokens = getComputedStyle( document.documentElement );
+	const ms = ( name ) => parseFloat( tokens.getPropertyValue( name ) ) || 0;
+	const still = window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	const tick = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
+	tick.setAttribute( 'class', 'mizzey-button__tick' );
+	tick.setAttribute( 'viewBox', '0 0 24 24' );
+	tick.setAttribute( 'aria-hidden', 'true' );
+	tick.setAttribute( 'focusable', 'false' );
+	tick.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+	button.replaceChildren( tick );
+	button.classList.add( 'is-saved' );
+	if ( still && tick.animate ) {
+		tick.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-account-fade' ) } );
+	}
+	kept.forEach( ( before, field ) => {
+		if ( field.value !== before ) {
+			field.classList.add( 'is-saved' );
+		}
+	} );
+	const arrive = still ? 0 : ms( '--mizzey-motion-duration-6' );
+	const shown = template.content.firstElementChild.cloneNode( true );
+	shown.dataset.mizzeyProfileNotice = '';
+	const old = form.querySelector( '[data-mizzey-profile-notice]' );
+	if ( old ) {
+		old.remove();
+	}
+	form.insertBefore( shown, form.querySelector( '.mizzey-profile-step__names' ) || form.firstElementChild );
+	if ( shown.animate ) {
+		shown.animate(
+			still ? [ { opacity: 0 }, { opacity: 1 } ] : [ { opacity: 0, transform: 'translateY(calc(-1 * var(--mizzey-space-3)))' }, { opacity: 1, transform: 'none' } ],
+			{ duration: still ? ms( '--mizzey-motion-duration-account-fade' ) : ms( '--mizzey-motion-duration-account-card' ), delay: arrive, fill: 'backwards', easing: tokens.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out' }
+		);
+	}
+	// The flight starts 600 ms after the answer (fly), while the ring fades; under reduced motion nothing flies, and My
+	// account opens once the fade is over.
+	return still ? ms( '--mizzey-motion-duration-account-fade' ) : 0;
+};
+
 // Complete your profile in place (the owner's rule of 7 December 2026): Save and continue and Skip for now are sent
 // with fetch to the same handler (CompleteProfile), marked by the in-place header. A refused number or the limit is
 // written in the step, nothing typed is lost; a saved or skipped step lets the card fly, then My account opens with
@@ -936,13 +1138,19 @@ const profileInPlace = ( moment, form ) => {
 		const action = form.getAttribute( 'action' );
 		const address = action ? new URL( action, window.location.href ).href : window.location.href;
 		form.setAttribute( 'aria-busy', 'true' );
+		const kept = new Map( [ ...form.elements ].filter( ( field ) => 'INPUT' === field.tagName && 'hidden' !== field.type ).map( ( field ) => [ field, field.defaultValue ] ) );
+		const rest = waiting( submitter );
 		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
 			form.removeAttribute( 'aria-busy' );
 			if ( answer && 'navigate' === answer.kind && 'string' === typeof answer.address ) {
-				fly( moment );
-				landing.then( () => window.location.assign( answer.address ) );
+				const after = saved( form, submitter, answer.notice, kept );
+				window.setTimeout( () => {
+					fly( moment );
+					landing.then( () => window.location.assign( answer.address ) );
+				}, after );
 				return;
 			}
+			rest();
 			busy = false;
 			const errors = ( answer && answer.errors ) || {};
 			const old = form.querySelector( '[data-mizzey-profile-notice]' );
@@ -1187,6 +1395,8 @@ const inPlace = ( form, options = {} ) => {
 		if ( submitter && submitter.name ) {
 			fields.append( submitter.name, submitter.value );
 		}
+		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back.
+		shownAgain.add( waiting( submitter ) );
 		// The attribute, never form.action: a field named "action" (the profile form has one) hides that property.
 		const action = form.getAttribute( 'action' );
 		const address = action ? new URL( action, window.location.href ).href : window.location.href;

@@ -1007,7 +1007,7 @@ function confirmed_card(array $moment): string
     $actions = element(
         'div',
         ['class' => 'mizzey-profile-step__actions'],
-        element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--primary', 'name' => CompleteProfile::CHOICE, 'value' => 'save'], element('span', ['class' => 'mizzey-button__label'], esc_html__('Save and continue', 'mizzey-site')))
+        element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--primary', 'name' => CompleteProfile::CHOICE, 'value' => 'save', 'data-mizzey-busy' => __('Updating', 'mizzey-site')], element('span', ['class' => 'mizzey-button__label'], esc_html__('Save and continue', 'mizzey-site')))
         . element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--text', 'name' => CompleteProfile::CHOICE, 'value' => 'skip', 'formnovalidate' => true], element('span', ['class' => 'mizzey-button__label'], esc_html__('Skip for now', 'mizzey-site')))
     );
     $form = sprintf(
@@ -1026,6 +1026,8 @@ function confirmed_card(array $moment): string
         . ('' !== $form_error ? element('div', ['data-mizzey-profile-notice' => true], notice('error', esc_html($form_error))) : '')
         . $fields
         . $actions
+        // Shown in place by account.js once Save and continue is answered (C1-Account-Motion-Additions 5.4).
+        . element('template', ['data-mizzey-profile-saved' => true], notice('success', esc_html(CompleteProfile::savedMessage())))
         . '</form>';
     // The desktop board: the card in its panel on the start half with its two lines, the step in a white card on the
     // end; the phone board: the compact card above the step, without the panel's lines (account.css).

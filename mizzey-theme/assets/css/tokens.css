@@ -1137,6 +1137,8 @@
 	--mizzey-motion-duration-reduced: 0ms;
 	--mizzey-motion-duration-account-card: 300ms;
 	--mizzey-motion-duration-account-drop: 400ms;
+	--mizzey-motion-duration-account-flip: 350ms;
+	--mizzey-motion-duration-account-fade: 200ms;
 	--mizzey-motion-easing-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--mizzey-motion-easing-in: cubic-bezier(0.3, 0, 1, 1);
 	--mizzey-motion-easing-travel: cubic-bezier(0.3, 0.1, 0.2, 1);
@@ -2874,6 +2876,7 @@
 		--mizzey-motion-duration-10: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-card: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-drop: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-account-flip: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-list: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-grid: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-max: var(--mizzey-motion-duration-reduced);

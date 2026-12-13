@@ -251,7 +251,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 					<input type="hidden" name="redirect" value="<?php echo esc_url($mizzey_return); ?>" />
 				<?php endif; ?>
 				<?php wp_nonce_field('woocommerce-register', 'woocommerce-register-nonce'); ?>
-				<button type="submit" class="<?php echo esc_attr(implode(' ', ['mizzey-button', 'mizzey-button--primary', 'mizzey-button--block', 'woocommerce-form-register__submit'])); ?>" name="register" value="<?php esc_attr_e('Register', 'woocommerce'); ?>"><span class="mizzey-button__label"><?php esc_html_e('Create account', 'mizzey-site'); ?></span></button>
+				<button type="submit" class="<?php echo esc_attr(implode(' ', ['mizzey-button', 'mizzey-button--primary', 'mizzey-button--block', 'woocommerce-form-register__submit'])); ?>" name="register" value="<?php esc_attr_e('Register', 'woocommerce'); ?>" data-mizzey-busy="<?php esc_attr_e('Updating', 'mizzey-site'); ?>"><span class="mizzey-button__label"><?php esc_html_e('Create account', 'mizzey-site'); ?></span></button>
 				<?php form_hook('woocommerce_register_form_end'); ?>
 			</form>
 		</section>
