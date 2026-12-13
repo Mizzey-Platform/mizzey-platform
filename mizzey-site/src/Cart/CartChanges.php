@@ -29,6 +29,9 @@ final class CartChanges
     /** @var array<string, int> the last WooCommerce error number of each code in this request */
     private static array $reasons = [];
 
+    /** The code WooCommerce's cart last refused because an individual-use code is held ("cannot be combined"). */
+    private static ?string $combining = null;
+
     /** Whether this Store API request asks for the cart page's fragment, which says a dropped code on its code row. */
     private static bool $fragment = false;
 
@@ -45,6 +48,20 @@ final class CartChanges
         add_action('woocommerce_removed_coupon', [self::class, 'codeRemoved']);
         add_filter('rest_pre_dispatch', [self::class, 'fragment'], 5, 3);
         add_filter('rest_request_after_callbacks', [self::class, 'fragmentDone'], 30);
+        add_filter('woocommerce_apply_with_individual_use_coupon', [self::class, 'combining'], PHP_INT_MAX, 2);
+    }
+
+    /**
+     * WooCommerce raises "cannot be combined" on the code it holds, not on the code being applied: remembered here,
+     * last, so codeError() settles the attempt of the code that was refused.
+     *
+     * @param mixed $allow
+     * @param mixed $applying
+     */
+    public static function combining($allow, $applying = null)
+    {
+        self::$combining = ! $allow && $applying instanceof \WC_Coupon ? $applying->get_code() : null;
+        return $allow;
     }
 
     /** An amount kept left to right inside a sentence, in plain text. */
@@ -148,10 +165,16 @@ final class CartChanges
         if ('' !== $code) {
             self::$reasons[$code] = $number;
         }
-        // The first refusal of the shopper's own code settles its attempt; automatic promotions are checked on their own.
+        // The tried code's own refusal settles its attempt (CartLimits::settle() ignores any other code's); automatic
+        // promotions are checked on their own. "Cannot be combined" is raised on the held code, for the code refused.
         $automatic = $coupon && class_exists(PromotionSettings::class) && PromotionSettings::automatic($coupon);
-        if (! $automatic && (! class_exists(AutomaticPromotions::class) || ! AutomaticPromotions::busy())) {
-            CartLimits::settle(self::failed($number));
+        if (! class_exists(AutomaticPromotions::class) || ! AutomaticPromotions::busy()) {
+            if (\WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY === $number && null !== self::$combining) {
+                CartLimits::settle(self::$combining, false);
+                self::$combining = null;
+            } elseif (! $automatic) {
+                CartLimits::settle($code, self::failed($number));
+            }
         }
         return self::sentence($number, $coupon);
     }
@@ -214,12 +237,10 @@ final class CartChanges
         if ('' === $route || ! function_exists('WC')) {
             return $response;
         }
-        // POST cart/coupons checks that the code exists before its handler runs: that answer is a wrong code too.
-        if (is_wp_error($response) && 'apply' === $route && 'rest_invalid_param' === $response->get_error_code()) {
-            $response = new \WP_REST_Response(['code' => 'woocommerce_rest_cart_coupon_error'], 400);
-        }
+        // The code this request tried: any answer settles its attempt, and only its own.
+        $tried = (string) CartLimits::tried($request['code']);
         if (! $response instanceof \WP_REST_Response) {
-            CartLimits::settle(false);
+            CartLimits::settle($tried, false);
             return $response;
         }
         $data = $response->get_data();
@@ -227,10 +248,10 @@ final class CartChanges
         $refused = $response->get_status() >= 400 && 429 !== $response->get_status()
             && in_array($error, 'apply' === $route ? ['woocommerce_rest_cart_coupon_error'] : ['woocommerce_rest_cart_coupon_error', 'woocommerce_rest_cart_coupon_invalid_code'], true);
         if (! $refused) {
-            CartLimits::settle(false);
+            CartLimits::settle($tried, false);
             return $response;
         }
-        $code = wc_format_coupon_code(wp_unslash((string) $request['code']));
+        $code = $tried;
         if ('remove' === $route) {
             $limited = CartLimits::removal($request);
             if ($limited) {
@@ -250,7 +271,7 @@ final class CartChanges
             } else {
                 $number = \WC_Coupon::E_WC_COUPON_ALREADY_APPLIED_INDIV_USE_ONLY;
             }
-            CartLimits::settle(self::failed($number));
+            CartLimits::settle($tried, self::failed($number));
         }
         $response->set_data(['code' => 'mizzey_code_refused', 'message' => self::sentence($number, $coupon), 'data' => ['status' => $response->get_status()]]);
         return $response;

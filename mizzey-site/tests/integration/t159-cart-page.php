@@ -814,6 +814,106 @@ run(
 		WC()->cart->apply_coupon( $ok_code );
 		$check( 200 === $remove( $ok_code )->get_status() && array() === WC()->cart->get_applied_coupons(), 'B2 over the code window an applied code can still be removed' );
 
+		// Batch: WordPress validates every sub-request before any filter runs, so the code's existence check is gone
+		// from the coupon routes, and a batch is charged as one change and never answers for a code.
+		foreach ( array_merge( $code_keys, array( $session, $network ) ) as $bucket ) {
+			WindowCounter::forget( $bucket );
+		}
+		$validates = static function ( string $code ): bool {
+			foreach ( rest_get_server()->get_routes()['/wc/store/v1/cart/coupons'] ?? array() as $handler ) {
+				if ( ! empty( $handler['methods']['POST'] ) ) {
+					$r = new \WP_REST_Request( 'POST', '/wc/store/v1/cart/coupons' );
+					$r->set_body_params( array( 'code' => $code ) );
+					$r->set_attributes( $handler );
+					return true === $r->has_valid_params();
+				}
+			}
+			return false;
+		};
+		$check( $validates( $ok_code ) && $validates( "{$tag}nothing" ), 'Batch: validating POST cart/coupons never tests that a code exists' );
+		$batch = static function ( string $route, array $codes ) use ( $send ) {
+			$requests = array();
+			foreach ( $codes as $code ) {
+				$requests[] = array( 'method' => 'POST', 'path' => '/wc/store/v1/cart/coupons', 'body' => array( 'code' => $code ) );
+			}
+			return $send( $route, array( 'validation' => 'require-all-validate', 'requests' => $requests ) );
+		};
+		$real_codes  = array_slice( array_merge( ...array_fill( 0, 4, array( $ok_code, $old_code, $item_code, $used_code, $solo_code, $min_code, $few_code ) ) ), 0, 25 );
+		$wrong_codes = array_map( static fn ( int $i ): string => "{$tag}guess{$i}", range( 1, 25 ) );
+		$cart_count  = static fn (): int => WindowCounter::read( $session, time(), MINUTE_IN_SECONDS )['count'];
+		foreach ( array( 'wc/store/v1/batch', 'batch/v1' ) as $i => $route ) {
+			$real  = $batch( $route, $real_codes );
+			$wrong = $batch( $route, $wrong_codes );
+			$check( 400 === $real->get_status() && 'mizzey_code_refused' === ( $real->get_data()['code'] ?? '' ) && $real->get_status() === $wrong->get_status() && $real->get_data() === $wrong->get_data() && ! isset( $real->get_data()['responses'] ),
+				"Batch {$route}: 25 codes in require-all-validate reveal nothing, real and wrong answer alike ({$real->get_status()} {$said( $real )})" );
+			$check( 2 * ( $i + 1 ) === $cart_count() && 0 === $counted() && array() === WC()->cart->get_applied_coupons(), "Batch {$route}: each batch is charged once as a cart change and applies nothing ({$cart_count()})" );
+		}
+		$r = $send( 'wc/store/v1/batch', array( 'requests' => array( array( 'method' => 'POST', 'path' => '/wc/store/v1/cart/update-item', 'headers' => array( 'Nonce' => wp_create_nonce( 'wc_store_api' ) ), 'body' => array( 'key' => (string) array_key_first( WC()->cart->get_cart() ), 'quantity' => 2 ) ) ) ) );
+		$check( 207 === $r->get_status() && 200 === ( $r->get_data()['responses'][0]['status'] ?? 0 ) && 6 === $cart_count(), "Batch: a batch without a code still runs, charged as the batch and its change ({$r->get_status()} {$cart_count()})" );
+		WindowCounter::write( $session, 60, time() + 55 );
+		foreach ( array( 'wc/store/v1/batch', 'batch/v1' ) as $route ) {
+			$r = $batch( $route, $wrong_codes );
+			$check( 429 === $r->get_status() && (int) ( $r->get_headers()['Retry-After'] ?? 0 ) > 0, "Batch {$route}: over the cart window the batch is refused with 429 ({$r->get_status()})" );
+		}
+		WindowCounter::forget( $session );
+
+		// The failed-code refund belongs to the tried code: a held code refused while the cart is recalculated
+		// (classic checkout's update totals beside apply_coupon) does not give the guess back before it is judged.
+		foreach ( $code_keys as $bucket ) {
+			WindowCounter::forget( $bucket );
+		}
+		t159_cart( array( array( $serum->get_id(), 2 ) ) );
+		WC()->cart->apply_coupon( $min_code );
+		$held = array( $min_code ) === WC()->cart->get_applied_coupons();
+		WC()->cart->set_quantity( (string) array_key_first( WC()->cart->get_cart() ), 1 );
+		wc_clear_notices();
+		$_POST    = array( 'woocommerce-cart-nonce' => wp_create_nonce( 'woocommerce-cart' ), 'apply_coupon' => '1', 'coupon_code' => "{$tag}guess", 'woocommerce_checkout_update_totals' => '1' );
+		$_REQUEST = $_POST;
+		CartLimits::form();
+		WC()->cart->check_cart_coupons();
+		\WC_Form_Handler::update_cart_action();
+		$_REQUEST = $_POST = array();
+		wc_clear_notices();
+		$check( $held && array() === WC()->cart->get_applied_coupons() && 1 === $counted(), "Refund: a held code dropped by a recalculation does not give back the guess's attempt ({$counted()})" );
+		WC()->cart->remove_coupons();
+
+		// With combining on, "cannot be combined" on the no-script form and AJAX gives the attempt back, as the Store API
+		// does, though WooCommerce raises it on the held code rather than on the code refused: a held offer kept from
+		// stepping aside (the automatic flag skips the old first-refusal rule), and a shopper's own individual-use code.
+		$combine   = get_option( Combination::OPTION, 'no' );
+		$solo_auto = $coupon( 'soloauto', array( 'amount' => 50, 'individual_use' => true ) );
+		$stays     = static fn ( $allow, $applying, $held ) => $held instanceof \WC_Coupon && $solo_auto === wc_format_coupon_code( $held->get_code() ) ? false : $allow;
+		$combined  = 'This code cannot be used with another offer in your cart. Your total has not changed.';
+		update_option( Combination::OPTION, 'yes' );
+		update_post_meta( wc_get_coupon_id_by_code( $solo_auto ), PromotionSettings::AUTOMATIC, 'yes' );
+		AutomaticPromotions::forget();
+		add_filter( 'woocommerce_apply_with_individual_use_coupon', $stays, 15, 3 );
+		try {
+			foreach ( array( 'a held automatic offer' => $solo_auto, 'a held individual-use code' => $solo_code ) as $case => $held_code ) {
+				foreach ( $code_keys as $bucket ) {
+					WindowCounter::forget( $bucket );
+				}
+				t159_cart( array( array( $serum->get_id(), 2 ) ) );
+				if ( $solo_code === $held_code ) {
+					WC()->cart->remove_coupons();
+					WC()->cart->apply_coupon( $solo_code );
+				}
+				$held  = array( $held_code ) === WC()->cart->get_applied_coupons();
+				$notes = $form( $ok_code );
+				$check( $held && in_array( $combined, $notes, true ) && 0 === $counted() && array( $held_code ) === WC()->cart->get_applied_coupons(), "Refund: no script, cannot be combined with {$case} gives the attempt back ({$counted()} " . implode( ' | ', $notes ) . ')' );
+				$ajax( $ok_code );
+				$check( 0 === $counted() && array( $held_code ) === WC()->cart->get_applied_coupons(), "Refund: AJAX, cannot be combined with {$case} gives the attempt back ({$counted()})" );
+				$ajax( "{$tag}nothing" );
+				$check( 1 === $counted(), "Refund: beside {$case} a wrong code still counts" );
+			}
+		} finally {
+			remove_filter( 'woocommerce_apply_with_individual_use_coupon', $stays, 15 );
+			WC()->cart->remove_coupons();
+			delete_post_meta( wc_get_coupon_id_by_code( $solo_auto ), PromotionSettings::AUTOMATIC );
+			update_option( Combination::OPTION, $combine );
+			AutomaticPromotions::forget();
+		}
+
 		// S5 (owner): a wait longer than a minute says "Please try again later.", in both languages.
 		WindowCounter::forget( $code_keys[ 'session' . MINUTE_IN_SECONDS ] );
 		WindowCounter::write( $code_keys[ 'session' . HOUR_IN_SECONDS ], CartLimits::CODE_HOUR, time() + 1800 );

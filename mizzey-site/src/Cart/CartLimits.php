@@ -20,10 +20,13 @@ final class CartLimits
     public const CODE_HOUR = 30;
 
     /**
-     * The session one code attempt of this request was charged to on entry, until it is settled: given back when the
-     * code applies or is refused for a reason that is not a failed code, kept when it is (CartChanges::codeError).
+     * The session one code attempt of this request was charged to on entry, and the code tried, as WooCommerce formats
+     * it, until it is settled: given back when that code applies or is refused for a reason that is not a failed code,
+     * kept otherwise (CartChanges::codeError). Another code's refusal, as a held code's during a recalculation, keeps it.
+     *
+     * @var array{session: string, code: string}|null
      */
-    private static ?string $charged = null;
+    private static ?array $charged = null;
 
     public static function register(): void
     {
@@ -37,6 +40,64 @@ final class CartLimits
             }
         }
         add_action('woocommerce_applied_coupon', [self::class, 'applied']);
+        add_filter('rest_endpoints', [self::class, 'endpoints']);
+    }
+
+    /**
+     * WordPress validates every sub-request of a batch before any filter runs and answers each in turn, so a check
+     * that a code exists in a route's arguments tells real codes apart for free. Only its type is checked here; the
+     * handler's own refusal, reworded and counted, is the one answer (CartChanges::codeRefusal()).
+     */
+    public static function endpoints($endpoints)
+    {
+        if (! is_array($endpoints)) {
+            return $endpoints;
+        }
+        foreach ($endpoints as $route => $handlers) {
+            if (! is_array($handlers) || ! str_starts_with((string) $route, '/wc/store')) {
+                continue;
+            }
+            foreach ($handlers as $i => $handler) {
+                foreach (is_array($handler) && is_array($handler['args'] ?? null) ? $handler['args'] : [] as $name => $arg) {
+                    $check = is_array($arg) ? ($arg['validate_callback'] ?? null) : null;
+                    if (is_array($check) && 'coupon_exists' === ($check[1] ?? null)) {
+                        $endpoints[$route][$i]['args'][$name]['validate_callback'] = 'rest_validate_request_arg';
+                    }
+                }
+            }
+        }
+        return $endpoints;
+    }
+
+    /**
+     * A code as WooCommerce formats what the shopper sent (wc_format_coupon_code(wp_unslash())), null when nothing
+     * was sent: WooCommerce does not try an empty code.
+     */
+    public static function tried($value): ?string
+    {
+        return is_scalar($value) && '' !== trim((string) $value) ? (string) wc_format_coupon_code(wp_unslash((string) $value)) : null;
+    }
+
+    /**
+     * Whether two codes are the same code once WooCommerce has formatted them, however often each was formatted on
+     * its way (the cart and WC_Coupon format again). A code that does not settle is never the same: its charge stays.
+     */
+    private static function same(string $a, string $b): bool
+    {
+        $a = self::steady($a);
+        return null !== $a && '' !== $a && $a === self::steady($b);
+    }
+
+    private static function steady(string $code): ?string
+    {
+        for ($i = 0; $i < 4; $i++) {
+            $next = (string) wc_format_coupon_code($code);
+            if ($next === $code) {
+                return $code;
+            }
+            $code = $next;
+        }
+        return null;
     }
 
     public static function key(string $kind, string $identity): string
@@ -61,15 +122,16 @@ final class CartLimits
 
     /**
      * Seconds to wait, 0 when the change may run. A code attempt also checks the code windows and is charged to them
-     * at once, so no two attempts pass on one free place. Without $cart only the code windows are checked.
+     * at once, so no two attempts pass on one free place; $code is the code tried, null when the change tries none.
+     * Without $cart only the code windows are checked.
      */
-    private static function wait(string $session, bool $code = false, bool $cart = true): int
+    private static function wait(string $session, ?string $code = null, bool $cart = true): int
     {
         $limits = $cart ? [self::key('address', RecoveryLimiter::address()) => [self::ADDRESS, MINUTE_IN_SECONDS]] : [];
         if ($cart && '' !== $session) {
             $limits = [self::key('session', $session) => [self::SESSION, MINUTE_IN_SECONDS]] + $limits;
         }
-        if ($code) {
+        if (null !== $code) {
             foreach (self::codeWindows($session) as $key => $length) {
                 $limits[$key] = [MINUTE_IN_SECONDS === $length ? self::CODE_MINUTE : self::CODE_HOUR, $length];
             }
@@ -88,8 +150,8 @@ final class CartLimits
                 foreach ($windows as $key => $window) {
                     WindowCounter::write($key, $window['count'] + 1, $window['until']);
                 }
-                if ($code) {
-                    self::$charged = $session;
+                if (null !== $code) {
+                    self::$charged = ['session' => $session, 'code' => $code];
                 }
             }
             return $retry;
@@ -110,15 +172,15 @@ final class CartLimits
     }
 
     /**
-     * Settles the code attempt charged on entry, once: kept when the refusal is a failed code, given back otherwise.
-     * Nothing happens when this request was not charged.
+     * Settles the code attempt charged on entry, once, on the tried code's own answer: kept when the refusal is a
+     * failed code, given back otherwise. Nothing happens when this request was not charged or $code is another code.
      */
-    public static function settle(bool $failed): void
+    public static function settle(string $code, bool $failed): void
     {
-        if (null === self::$charged) {
+        if (null === self::$charged || ! self::same($code, self::$charged['code'])) {
             return;
         }
-        $session = self::$charged;
+        $session = self::$charged['session'];
         self::$charged = null;
         if ($failed) {
             return;
@@ -136,10 +198,10 @@ final class CartLimits
     }
 
     /** A code the shopper applied gives its attempt back. Automatic promotions apply under their own flag. */
-    public static function applied(): void
+    public static function applied($code = ''): void
     {
         if (! class_exists(AutomaticPromotions::class) || ! AutomaticPromotions::busy()) {
-            self::settle(false);
+            self::settle((string) $code, false);
         }
     }
 
@@ -180,7 +242,7 @@ final class CartLimits
     public static function removal(\WP_REST_Request $request): ?\WP_REST_Response
     {
         $session = self::restSession($request);
-        $wait = self::wait($session, true, false);
+        $wait = self::wait($session, (string) self::tried($request['code']), false);
         self::$charged = null;
         return $wait ? self::limited($wait) : null;
     }
@@ -193,13 +255,39 @@ final class CartLimits
             : __('Please wait a minute before changing your cart again.', 'mizzey-site');
     }
 
+    /** Whether a batch carries any coupon route, however it is spelt: such a batch is refused whole. */
+    private static function batchCodes(\WP_REST_Request $request): bool
+    {
+        $requests = $request->get_param('requests');
+        foreach (is_array($requests) ? $requests : [] as $sub) {
+            $path = is_array($sub) && is_scalar($sub['path'] ?? null) ? rawurldecode((string) $sub['path']) : '';
+            if (false !== stripos($path, 'coupon')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function rest($response, $server, \WP_REST_Request $request)
     {
-        if ($response !== null || ! function_exists('WC') || in_array($request->get_method(), ['GET', 'HEAD', 'OPTIONS'], true)
-            || ! preg_match('~^/(?:wc/store/(?:v1/)?cart(?:/.*)?|mizzey/v1/(?:cart/(?:remove-all|undo)|wishlist/from-cart|wishlist/items/\d+/cart))/?$~i', $request->get_route())) {
+        if ($response !== null || ! function_exists('WC') || in_array($request->get_method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             return $response;
         }
-        $wait = self::wait(self::restSession($request), 'apply' === self::codeRoute($request));
+        // A batch is one cart change, and one that carries a code never answers for it (validation runs before this
+        // filter reaches its sub-requests): the same refusal whatever the codes, uncounted, as it says nothing.
+        if (preg_match('~^/(?:wc/store(?:/v1)?/batch|batch/v1)/?$~i', $request->get_route())) {
+            $wait = self::wait(self::restSession($request));
+            if ($wait) {
+                return self::limited($wait);
+            }
+            return self::batchCodes($request)
+                ? new \WP_REST_Response(['code' => 'mizzey_code_refused', 'message' => CartChanges::sentence(0), 'data' => ['status' => 400]], 400)
+                : $response;
+        }
+        if (! preg_match('~^/(?:wc/store/(?:v1/)?cart(?:/.*)?|mizzey/v1/(?:cart/(?:remove-all|undo)|wishlist/from-cart|wishlist/items/\d+/cart))/?$~i', $request->get_route())) {
+            return $response;
+        }
+        $wait = self::wait(self::restSession($request), 'apply' === self::codeRoute($request) ? self::tried($request['code']) : null);
         return $wait ? self::limited($wait) : $response;
     }
 
@@ -213,7 +301,8 @@ final class CartLimits
             wc_load_cart();
         }
         $session = (string) WC()->session?->get_customer_id();
-        $wait = self::wait($session, str_ends_with((string) current_action(), 'apply_coupon'));
+        // Charged only when WooCommerce's handler will try the code (it skips an empty one).
+        $wait = self::wait($session, str_ends_with((string) current_action(), 'apply_coupon') ? self::tried($_POST['coupon_code'] ?? null) : null); // phpcs:ignore WordPress.Security.NonceVerification
         if ($wait) {
             header(sprintf('%s: %d', 'Retry-After', $wait));
             wp_send_json(['code' => 'mizzey_cart_limit', 'message' => self::message($wait)], 429);
@@ -228,7 +317,7 @@ final class CartLimits
         }
         $session = (string) WC()->session->get_customer_id();
         // Charged only when WooCommerce's form handler will try the code (the same test it makes).
-        $wait = self::wait($session, ! empty($_POST['apply_coupon']) && ! empty($_POST['coupon_code'])); // phpcs:ignore WordPress.Security.NonceVerification
+        $wait = self::wait($session, ! empty($_POST['apply_coupon']) && ! empty($_POST['coupon_code']) ? self::tried($_POST['coupon_code']) : null); // phpcs:ignore WordPress.Security.NonceVerification
         // A page cannot carry 429 here: WordPress sets the status of the page it renders. The notice says the same.
         if (! $wait) {
             return;
