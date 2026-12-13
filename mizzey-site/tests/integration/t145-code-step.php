@@ -21,6 +21,7 @@ use MizzeySite\Accounts\CodeOutcome;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\MarketingConsent;
 use MizzeySite\Accounts\PendingRegistration;
@@ -197,6 +198,7 @@ run(
 		$emails   = array();
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$s->on_finish( static function () use ( &$emails, $networks ) {
 			foreach ( $emails as $email ) {
@@ -215,6 +217,7 @@ run(
 			}
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
+				PasswordRules::forgetNetwork( $network );
 			}
 		} );
 		$tag    = 't145' . wp_rand( 1000, 9999 );
@@ -316,6 +319,7 @@ run(
 			// Each language starts with the network limit clear, as a fresh shopper's would be.
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
+				PasswordRules::forgetNetwork( $network );
 			}
 			$words = 'en' === $lang
 				? array( 'title' => 'Check your email', 'wrong' => 'That code is not right. You have 4 tries left.', 'sent' => 'We sent a new code. The earlier code no longer works.', 'expired' => 'This code has expired. A code works for 10 minutes.', 'locked' => 'Too many wrong codes. You can try again in', 'ready' => 'Your account is ready' )
@@ -428,6 +432,7 @@ run(
 		// browser's changes nothing (FR-006).
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$email   = $fresh( 'en-csrf' );
 		$step    = t145_register( 'en', $email, 'Nour Hassan', $return );
@@ -456,6 +461,7 @@ run(
 		// sent once the limit clears (FR-001, FR-004).
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$email = $fresh( 'en-limited' );
 		t145_limit_address( $email );
@@ -491,6 +497,7 @@ run(
 		// them, marked in place, answer JSON with the card the full page would show; the same handlers, nonces and limits.
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$account  = sign_in_account_url( 'en' );
 		$email    = $fresh( 'en-place' );
@@ -563,6 +570,7 @@ run(
 		// anyway has them ignored, so the account is made without either; Complete your profile asks them (t149).
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$holder = t145_phone( 'holder-' . wp_generate_password( 8, false ) );
 		if ( $user ) {
@@ -618,6 +626,7 @@ run(
 		$_SERVER['REMOTE_ADDR'] = '192.0.2.145';
 		$net                    = (string) ( new \ReflectionMethod( EmailCode::class, 'network' ) )->invoke( null );
 		EmailCode::forgetNetwork( $net );
+		PasswordRules::forgetNetwork( $net );
 		// Item 1: the phone-in-use answer is counted per network address, 10 in 15 minutes; the 11th reads as any invalid number.
 		$answers = array();
 		for ( $i = 1; $i <= EmailCode::PER_NETWORK + 1; $i++ ) {
@@ -629,6 +638,7 @@ run(
 			'Review item 1: ten phone-in-use lookups from one network address are answered, the 11th gets the generic invalid-phone error (' . implode( ', ', array_unique( $answers ) ) . ')'
 		);
 		EmailCode::forgetNetwork( $net );
+		PasswordRules::forgetNetwork( $net );
 		// Item 2: past the network send limit, a refused request writes no hold row.
 		$rows    = static function (): int {
 			global $wpdb;
@@ -643,6 +653,7 @@ run(
 		$refused = PendingRegistration::hold( array( 'email' => $spent, 'password' => 'Pw1-' . wp_generate_password( 18, false ) ) );
 		$check( is_string( $refused ) && $before === $rows() && null === PendingRegistration::held( $spent ), "Review item 2: past the network send limit the request is answered as held, and the hold rows stay {$before} (now " . $rows() . ')' );
 		EmailCode::forgetNetwork( $net );
+		PasswordRules::forgetNetwork( $net );
 		if ( null === $was_address ) {
 			unset( $_SERVER['REMOTE_ADDR'] );
 		} else {
@@ -654,6 +665,7 @@ run(
 		// Item 6: a code step with no hold it owns never says "sent": Send a new code shows the expired state and the button.
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$orphan = $fresh( 'orphan' );
 		$step   = t145_register( 'en', $orphan, 'Nour Hassan', $return );

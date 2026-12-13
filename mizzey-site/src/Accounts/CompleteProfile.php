@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 /**
  * "Complete your profile", the short step straight after a new account is made (the owner's ruling of 13 December
  * 2026, item 2; board C1-Sign-Up-Flow): the first and last name and the phone number, with Save and continue or Skip
- * for now. Both lead to My account.
+ * for now. Both go on to the page the visitor came from (a product or the cart), else My account.
  *
  * The step's form is printed on the confirmed moment (the theme's code-confirmed template) and posts to the account
  * page, in place (fetch, an X-Mizzey-In-Place request answered with JSON) or as a normal form without script. The
@@ -55,6 +55,12 @@ final class CompleteProfile
     public static function savedMessage(): string
     {
         return __('Your profile is saved.', 'mizzey-site');
+    }
+
+    /** The notice after Save and continue with every field empty: nothing was saved. */
+    public static function nothingMessage(): string
+    {
+        return __('Nothing was saved. You can add your details in My account at any time.', 'mizzey-site');
     }
 
     /**
@@ -126,6 +132,11 @@ final class CompleteProfile
             self::refuse(['values' => self::values($first, $last, $phone), 'errors' => [self::PHONE => $error]]);
             return;
         }
+        if ('' === $first && '' === $last && '' === $phone) {
+            // Save and continue with every field empty saves nothing and says so, then goes on.
+            self::finish(self::onward(), self::nothingMessage());
+            return;
+        }
         self::names($id, $first, $last);
         self::finish(self::onward(), self::savedMessage());
     }
@@ -157,6 +168,8 @@ final class CompleteProfile
             $customer->set_last_name($last);
         }
         $customer->save();
+        // The display name WordPress made from the email follows the saved name (DisplayName).
+        DisplayName::follow($id);
     }
 
     /**

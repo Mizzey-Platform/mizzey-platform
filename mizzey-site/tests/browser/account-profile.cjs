@@ -79,7 +79,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                     width: Math.round(card.getBoundingClientRect().width), column: Math.round(holder.parentElement.getBoundingClientRect().width),
                     hash: new URL(action.href).hash };
             });
-            assert.deepEqual([note.titles, note.weight, note.width, note.hash], [0, '500', note.column, '#billing_phone'], 'note card: one sentence, 500, column width, phone link');
+            assert.deepEqual([note.titles, note.weight, note.width, note.hash], [0, '500', note.column, '#account_first_name'], 'note card: one sentence, 500, column width, the name prompt first');
             let documents = 0;
             page.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++; });
             // Account fixes 1 (13 December 2026): the save is posted to the form's own address, never to the hidden

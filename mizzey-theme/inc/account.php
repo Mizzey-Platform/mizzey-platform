@@ -429,15 +429,21 @@ function password_field(array $args, bool $focus = false): string
  * it): four segments, the level word and one hint line. account.js loads WordPress's own zxcvbn script on the
  * field's first focus (never on page load) and scores the password with the same words the server counts against it
  * (PasswordRules::words): "mizzey", and the signed-in account's email, name and phone; account.js adds the email typed
- * on Create an account. The server decides (PasswordRules); without script the field's helper says the rule.
+ * on Create an account and the names typed on Profile. On the reset page the owner of the link is given (its key
+ * checked); its words are printed without the email address itself. The meter only guides: the server's score decides
+ * (PasswordRules); without script the field's helper says the rule.
  */
-function strength(string $for): string
+function strength(string $for, ?\WP_User $owner = null): string
 {
     if (! class_exists(PasswordRules::class)) {
         return '';
     }
-    $user  = is_user_logged_in() ? wp_get_current_user() : null;
+    $user  = $owner ?? (is_user_logged_in() ? wp_get_current_user() : null);
     $words = PasswordRules::words(PasswordRules::inputs($user instanceof \WP_User && $user->ID > 0 ? $user : null));
+    if (null !== $owner) {
+        // Words only: never the address itself on a page opened by a link.
+        $words = array_values(array_filter($words, static fn (string $word): bool => ! str_contains($word, '@')));
+    }
     $bars  = '';
     for ($i = 0; $i < 4; $i++) {
         $bars .= element('span', ['class' => 'mizzey-strength__segment']);
@@ -725,6 +731,7 @@ function messages(): string
             'read'  => _x('read', 'a tab of the terms popup read to the end', 'mizzey-site'),
         ],
         'email'    => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),
+        'signupEmail' => __('Enter an email address in the format name@example.com.', 'mizzey-site'),
         'login'    => __('Enter your email address or mobile number.', 'mizzey-site'),
         'password' => __('Enter your password.', 'mizzey-site'),
         'choose'   => __('Choose a password.', 'mizzey-site'),

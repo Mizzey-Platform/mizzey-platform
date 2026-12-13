@@ -272,7 +272,6 @@
 }
 
 .mizzey-auth__form > .mizzey-field + .mizzey-field,
-.mizzey-auth__more-fields > .mizzey-field + .mizzey-field,
 .mizzey-auth__form > .mizzey-field + .mizzey-auth__forgot,
 .mizzey-auth__card form.mizzey-auth__form > .mizzey-field + .form-row {
 	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
@@ -400,32 +399,6 @@
 
 .mizzey-auth__terms .mizzey-auth__read {
 	font: var(--mizzey-type-label);
-}
-
-/* Name and phone, folded under one quiet row in the link style (the owner's ruling of 8 December 2026); open, the
-   fields keep the form's rhythm. The row shows with script only. */
-.mizzey-auth__more,
-.mizzey-auth__more-fields {
-	display: grid;
-	gap: var(--mizzey-space-4);
-}
-
-.mizzey-auth__more-row {
-	margin: 0;
-}
-
-.mizzey-auth__more-row[hidden],
-.mizzey-auth__more-fields[hidden] {
-	display: none;
-}
-
-.mizzey-auth__more-toggle {
-	padding: 0;
-	border: 0;
-	background: none;
-	text-align: start;
-	text-decoration-line: underline;
-	cursor: pointer;
 }
 
 /* Not ticked: the box in Danger, the message in Ink under the label's words. */

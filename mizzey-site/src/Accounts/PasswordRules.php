@@ -10,6 +10,9 @@ namespace MizzeySite\Accounts;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\WindowCounter;
+
 /**
  * The password rule for a new or changed password (specs/068; the owner's ruling of 13 December 2026, replacing the
  * letters-and-numbers rule of 7 December): at least MIN characters, and a zxcvbn score of at least SCORE, where the
@@ -19,7 +22,8 @@ defined('ABSPATH') || exit;
  * The server is the authority. It applies the rule to WooCommerce's registration form, its reset password form, its
  * edit-account form, the order confirmation's account (AUTH-11) and the checkout's account (the Store API's
  * `customer_password`). The score is zxcvbn's, from the PHP port bundled in `lib/` (bjeavons/zxcvbn-php, MIT, a library
- * inside our code, D-24); the theme shows the same score live with WordPress's own copy of zxcvbn, loaded on the first
+ * inside our code, D-24); the theme shows a guide to it live with WordPress's own copy of zxcvbn (the two ports can differ
+ * on a few passwords; the server's score decides), loaded on the first
  * focus of the field. WooCommerce's minimum strength setting is only enforced in the browser, which a request that
  * skips the browser never meets. Nothing is sent anywhere.
  *
@@ -31,17 +35,29 @@ final class PasswordRules
     public const SCORE = 3;
     public const CODE  = 'mizzey_password_weak';
 
-    /** Judged only to this length: a longer password is long enough, and zxcvbn's work grows with the length. */
-    private const JUDGED = 100;
+    /**
+     * Judged only to this length, here and in the theme's meter: a longer password is long enough, and zxcvbn's work
+     * grows steeply with the length (a crafted 100-character password took 30 seconds; review of 13 December 2026).
+     */
+    public const JUDGED = 40;
+
+    /** Registration posts scored per network address in one window, and the window in seconds. */
+    public const ADDRESS_POSTS  = 20;
+    public const ADDRESS_WINDOW = 600;
+
+    /** The refusal when an address has posted too many registrations in the window. */
+    public const LIMITED = 'mizzey_registration_limited';
 
     public static function register(): void
     {
-        // Before the code step (PHP_INT_MAX) holds the registration.
-        add_filter('woocommerce_process_registration_errors', [self::class, 'registration'], 10, 4);
+        // After the signup check and the terms box (priority 10), so a post they refuse is never scored, and before the
+        // code step (PHP_INT_MAX) holds the registration.
+        add_filter('woocommerce_process_registration_errors', [self::class, 'registration'], 20, 4);
         add_action('validate_password_reset', [self::class, 'reset'], 10, 2);
         add_action('woocommerce_save_account_details_errors', [self::class, 'details'], 10, 2);
         add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'checkout'], 10, 2);
-        add_filter('woocommerce_registration_errors', [self::class, 'created'], 10, 3);
+        // After the signup routes' guard (999) and before the token is spent (PHP_INT_MAX).
+        add_filter('woocommerce_registration_errors', [self::class, 'created'], 1000, 3);
     }
 
     /** The password a Store API checkout gives for its new account, kept for created() in the same request. */
@@ -191,12 +207,16 @@ final class PasswordRules
      */
     public static function registration($errors, $username = '', $password = '', $email = '')
     {
-        if (! $errors instanceof \WP_Error || 'yes' === get_option('woocommerce_registration_generate_password')) {
+        if (! $errors instanceof \WP_Error || $errors->has_errors() || 'yes' === get_option('woocommerce_registration_generate_password')) {
             return $errors;
         }
         // WooCommerce passes the posted password slashed: judged as typed.
         $password = is_string($password) ? (string) wp_unslash($password) : '';
         if ('' !== $password) {
+            if (! self::admitted()) {
+                $errors->add(self::LIMITED, __('Too many sign-ups from your connection. Please wait a few minutes and try again.', 'mizzey-site'));
+                return $errors;
+            }
             self::judge($errors, $password, self::inputs(null, [is_string($email) ? $email : '', is_string($username) ? $username : '']));
         }
         return $errors;
@@ -212,7 +232,7 @@ final class PasswordRules
     public static function reset($errors, $user = null): void
     {
         $password = self::posted('password_1');
-        if ($errors instanceof \WP_Error && '' !== $password) {
+        if ($errors instanceof \WP_Error && ! $errors->has_errors() && '' !== $password) {
             self::judge($errors, $password, self::inputs($user instanceof \WP_User ? $user : null));
         }
     }
@@ -227,12 +247,53 @@ final class PasswordRules
     public static function details($errors, $user = null): void
     {
         $password = self::posted('password_1');
-        if (! $errors instanceof \WP_Error || '' === $password) {
+        if (! $errors instanceof \WP_Error || $errors->has_errors() || '' === $password) {
             return;
         }
         $saved = is_object($user) && isset($user->ID) ? get_userdata((int) $user->ID) : wp_get_current_user();
         $more  = [self::posted('account_email'), self::posted('account_first_name'), self::posted('account_last_name'), self::fullName(self::posted('account_first_name'), self::posted('account_last_name'))];
         self::judge($errors, $password, self::inputs($saved instanceof \WP_User ? $saved : null, $more));
+    }
+
+    /**
+     * Counts a registration post against its network address and answers whether it may be scored: at most
+     * ADDRESS_POSTS in ADDRESS_WINDOW seconds. The count is read and raised under one database lock (as RecoveryLimiter
+     * does), kept in the database (WindowCounter), and fails closed when the lock is not free. A refused post does not
+     * count. A request with no address (the command line) is not counted.
+     */
+    private static function admitted(): bool
+    {
+        $address = RecoveryLimiter::address();
+        if ('' === $address) {
+            return true;
+        }
+        global $wpdb;
+        $lock = substr('mizzey_registration_' . $wpdb->prefix, 0, 64);
+        if ('1' !== (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, RecoveryLimiter::LOCK_WAIT))) {
+            return false;
+        }
+        try {
+            $key = self::addressKey($address);
+            $now = time();
+            if (WindowCounter::read($key, $now, self::ADDRESS_WINDOW)['count'] >= self::ADDRESS_POSTS) {
+                return false;
+            }
+            WindowCounter::raise($key, $now, self::ADDRESS_WINDOW);
+            return true;
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    /** Removes an address's registration count. The scenarios use it to leave the runtime as they found it. */
+    public static function forgetNetwork(string $address): void
+    {
+        WindowCounter::forget(self::addressKey($address));
+    }
+
+    private static function addressKey(string $address): string
+    {
+        return 'mizzey_registration_' . substr(wp_hash('address|' . $address), 0, 32);
     }
 
     /**
@@ -271,7 +332,7 @@ final class PasswordRules
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the form's nonce.
         $password = self::$checkout ?? (isset($_POST['create-account'], $_POST['password']) && is_string($_POST['password']) ? (string) wp_unslash($_POST['password']) : '');
         // phpcs:enable
-        if ($errors instanceof \WP_Error && '' !== $password) {
+        if ($errors instanceof \WP_Error && ! $errors->has_errors() && '' !== $password) {
             $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::fullName(self::posted('billing_first_name'), self::posted('billing_last_name')), self::posted('billing_phone')];
             self::judge($errors, $password, self::inputs(null, array_merge($inputs, [is_string($email) ? $email : ''])));
         }

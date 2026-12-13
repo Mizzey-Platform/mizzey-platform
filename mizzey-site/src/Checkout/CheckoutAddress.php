@@ -528,7 +528,8 @@ final class CheckoutAddress
 
         return [
             'guest' => 0 === $userId,
-            'name' => $user ? trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name : '',
+            // The saved name only, never the display name, which WordPress makes from the email (DisplayName).
+            'name' => $user ? trim($user->first_name . ' ' . $user->last_name) : '',
             'email' => $user ? (string) $user->user_email : '',
             'book' => $book,
             'selected' => $selected,

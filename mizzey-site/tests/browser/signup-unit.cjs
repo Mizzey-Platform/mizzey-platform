@@ -86,7 +86,7 @@ window.zxcvbn = function ( value, inputs ) {
 	};
 	// A page of the card; `requests` collects what the browser asked for.
 	const open = async ( options = {} ) => {
-		const page = await browser.newPage( { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } );
+		const page = await browser.newPage( { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', javaScriptEnabled: false !== options.script } );
 		const requests = [];
 		await page.route( ORIGIN + '/**', ( route ) => {
 			const url = new URL( route.request().url() );
@@ -241,9 +241,14 @@ window.zxcvbn = function ( value, inputs ) {
 			assert.match( await page.locator( '#tab-terms [data-mizzey-policy-read]' ).textContent(), /read/ );
 			await page.close();
 		} );
-		await check( 'popup: a form with no script behaviour is a plain box and link (the link keeps its address)', async () => {
-			const { page } = await open();
+		await check( 'popup: without script the form is a plain box and link (the link keeps its address and opens the page)', async () => {
+			// Review R7: this really runs with script switched off, so nothing of account.js can stand in.
+			const { page, requests } = await open( { script: false } );
 			assert.equal( await page.getAttribute( '#read', 'href' ), ORIGIN + '/terms/' );
+			assert.equal( await page.isEnabled( '#reg_mizzey_terms' ), true, 'the box can be ticked without the popup' );
+			assert.equal( await page.locator( '#mizzey-policies[open]' ).count(), 0 );
+			await Promise.all( [ page.waitForURL( ORIGIN + '/terms/' ), page.click( '#read' ) ] );
+			assert.equal( requests.includes( '/account.js' ), false, 'no script was run' );
 			await page.close();
 		} );
 

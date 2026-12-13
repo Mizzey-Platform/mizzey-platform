@@ -359,7 +359,8 @@ final class CodeStep
     {
         // WooCommerce's own words, each its own statement, so the store-words reader keeps the two text domains apart.
         if ('registration-error-invalid-email' === $code) {
-            return __('Please provide a valid email address.', 'woocommerce');
+            // C1-Sign-Up-Flow's sentence, the same as the meter's form shows before it posts.
+            return __('Enter an email address in the format name@example.com.', 'mizzey-site');
         }
         if ('registration-error-email-exists' === $code) {
             // Word for word as wc_create_new_customer() writes it, so RegistrationForm::inUseNotice() still finds it.

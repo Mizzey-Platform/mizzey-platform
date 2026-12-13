@@ -6,7 +6,7 @@ Our own code's third-party libraries, committed so the release pack carries them
 |---|---|---|---|
 | mpdf/mpdf | 8.3.1 | Renders the invoice PDF (specs/023-invoice), shaping Arabic correctly | GPL-2.0-only |
 | setasign/fpdi, psr/log, psr/http-message, myclabs/deep-copy, paragonie/random_compat, mpdf/psr-* | as in `../composer.lock` | mPDF's own dependencies | MIT |
-| bjeavons/zxcvbn-php | 1.4.2 | Judges a new password's strength on the server (specs/068, the rule of 13 December 2026), the same zxcvbn score the page shows | MIT |
+| bjeavons/zxcvbn-php | 1.4.2 | Judges a new password's strength on the server (specs/068, the rule of 13 December 2026), scored with the same zxcvbn method the page's meter uses; the meter only guides, the server's score decides | MIT |
 | symfony/polyfill-mbstring | 1.44.1 | zxcvbn-php's own dependency (only used where PHP lacks mbstring) | MIT |
 
 ## Rebuilding

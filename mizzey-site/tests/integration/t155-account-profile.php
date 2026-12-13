@@ -9,6 +9,7 @@ use MizzeySite\Accounts\CodeOutcome;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\EmailChange;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\PhoneSignIn;
 use MizzeySite\Accounts\Profile;
 use MizzeySite\Accounts\VerificationOnRegistration;
@@ -135,6 +136,7 @@ function t155_forget_network(): void
 {
     foreach (T155_LOOPBACK as $address) {
         EmailCode::forgetNetwork($address);
+        PasswordRules::forgetNetwork($address);
     }
 }
 
@@ -317,7 +319,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $check(1 === preg_match('~<title>([^<]*)</title>~', $page['body'], $tab) && str_starts_with(html_entity_decode($tab[1], ENT_QUOTES, 'UTF-8'), t155_say($lang, 'Profile and password'))
                 && str_contains($page['body'], '<h1 class="mizzey-account__title">' . $heading . '</h1>'), "$lang: tab title matches the h1");
             $hub = t155_http(sign_in_account_url($lang), $cookies);
-            $check(str_contains($hub['body'], 'data-mizzey-profile-missing') && t155_say($lang, 'Add them') === t155_hub_link($hub['body']), "$lang: missing name and phone notice, link Add them");
+            $check(str_contains($hub['body'], 'data-mizzey-profile-missing') && t155_say($lang, 'Add your name') === t155_hub_link($hub['body']) && 2 === substr_count($hub['body'], 'mizzey-notice__action'), "$lang: missing name and phone, two prompts, the first Add your name");
             $fields = t155_fields($page['body'], $email);
             if ('en' === $lang) { t155_limits($url, $cookies, $user->ID, $check); }
             $outside = two_factor_http('POST', $url, $fields, $cookies,
@@ -440,7 +442,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 $before = get_user_meta($user->ID, $missing, true);
                 delete_user_meta($user->ID, $missing);
                 $hub = t155_http(sign_in_account_url($lang), $cookies);
-                $label = t155_say($lang, 'first_name' === $missing ? 'Add name' : 'Add phone number');
+                $label = t155_say($lang, 'first_name' === $missing ? 'Add your name' : 'Add phone number');
                 $check(str_contains($hub['body'], 'data-mizzey-profile-missing') && $label === t155_hub_link($hub['body']), "$lang: notice for missing $missing alone names it");
                 update_user_meta($user->ID, $missing, $before);
             }
@@ -566,7 +568,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                     $target = 't155-browser-' . $browserUser->ID . '@example.invalid'; $ownedEmails[] = $target;
                     t155_seed($browserUser->ID, $target);
                     $lane = ['url' => $url, 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'password' => $browserPassword, 'email' => $browserUser->user_email,
-                        'hub' => sign_in_account_url($lang), 'labels' => ['both' => t155_say($lang, 'Add them'), 'phone' => t155_say($lang, 'Add phone number')],
+                        'hub' => sign_in_account_url($lang), 'labels' => ['both' => t155_say($lang, 'Add your name'), 'phone' => t155_say($lang, 'Add phone number')],
                         'cookie' => ['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($browserUser->ID, $expires, 'logged_in', $session), 'url' => home_url('/')], 'states' => []];
                     foreach (['expired', 'locked'] as $state) {
                         [$stateUser] = two_factor_user($s, 'customer');

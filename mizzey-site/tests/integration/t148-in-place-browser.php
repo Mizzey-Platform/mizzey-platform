@@ -17,6 +17,7 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Accounts\PhoneSignIn;
@@ -146,6 +147,7 @@ run(
 		$networks = array( '127.0.0.1', '::1' );
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$stamp  = gmdate( 'His' ) . wp_rand( 100, 999 );
 		$emails = array(
@@ -171,6 +173,7 @@ run(
 			}
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
+				PasswordRules::forgetNetwork( $network );
 			}
 		} );
 		// An account that holds a mobile number, so Complete your profile can be refused it (ruling 2).

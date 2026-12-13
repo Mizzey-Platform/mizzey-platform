@@ -15,6 +15,7 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Accounts\PhoneSignIn;
@@ -32,6 +33,7 @@ require_once __DIR__ . '/_two_factor.php';
 function t163_fresh_network(): void {
 	foreach ( array( '127.0.0.1', '::1' ) as $network ) {
 		EmailCode::forgetNetwork( $network );
+		PasswordRules::forgetNetwork( $network );
 	}
 }
 
@@ -216,6 +218,87 @@ run(
 		$check( 403 === $elsewhere['status'] && array( 'kind' => 'refused' ) === $elsewhere['json'] && '' === t163_meta( $four_id, 'first_name' ), 'in place, a post from another site is refused with 403 and saves nothing' );
 		$nonce_in_place = t163_post( $account, $four['page'], array( CompleteProfile::FIRST => 'Nope', CompleteProfile::NONCE => 'wrong' ), array(), true );
 		$check( 'navigate' === ( $nonce_in_place['json']['kind'] ?? '' ) && $my === ( $nonce_in_place['json']['address'] ?? '' ) && '' === t163_meta( $four_id, 'first_name' ), 'in place, a wrong nonce opens My account and saves nothing' );
+
+		// R2: the display name follows the saved name, and a nameless account never shows any part of its email.
+		clean_user_cache( $id );
+		$check( 'Noor Hassan' === get_userdata( $id )->display_name, 'after Save and continue the display name follows the saved name ("' . get_userdata( $id )->display_name . '")' );
+		$four_user = get_userdata( $four_id );
+		$local     = strtolower( (string) strtok( (string) $four_user->user_email, '@' ) );
+		$home      = two_factor_http( 'GET', $my, array(), $four['page']['cookies'] );
+		$named     = 1 === preg_match( '/class="mizzey-header__account-name"[^>]*>([^<]*)</', $home['body'], $head ) ? html_entity_decode( $head[1] ) : null;
+		$tab       = 1 === preg_match( '/mizzey-tabbar__account\b.*?class="mizzey-tabbar__label"[^>]*>([^<]*)</s', $home['body'], $bar ) ? html_entity_decode( $bar[1] ) : null;
+		$pieces    = array_filter( preg_split( '/[^a-z0-9]+/', $local ), static fn ( $p ) => strlen( $p ) >= 3 );
+		$leaks     = static function ( ?string $text ) use ( $pieces ): bool {
+			foreach ( $pieces as $piece ) {
+				if ( null !== $text && false !== stripos( $text, $piece ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		$check(
+			200 === $home['status'] && 'Account' === $named && 'Account' === $tab && ! $leaks( $named ) && ! $leaks( $tab ),
+			'a nameless account\'s header and tab bar read "Account" and hold no part of its email (' . var_export( $named, true ) . ', ' . var_export( $tab, true ) . ')'
+		);
+		$check( 'Mizzey customer' === \MizzeySite\Accounts\DisplayName::author( $four_user ), 'a nameless account\'s review author falls back to "Mizzey customer"' );
+
+		// R8: Save and continue with every field empty saves nothing, says so and goes on.
+		$empty = t163_post( $account, $four['page'], array( CompleteProfile::FIRST => '', CompleteProfile::LAST => '', CompleteProfile::PHONE => '' ), array(), true );
+		$check(
+			'navigate' === ( $empty['json']['kind'] ?? '' ) && $my === ( $empty['json']['address'] ?? '' ) && CompleteProfile::nothingMessage() === ( $empty['json']['notice'] ?? '' ) && CompleteProfile::savedMessage() !== ( $empty['json']['notice'] ?? '' ),
+			'Save and continue with every field empty says nothing was saved and goes on (' . ( $empty['json']['notice'] ?? '' ) . ')'
+		);
+
+		// R7: two new accounts post the same number at the same moment: exactly one keeps it.
+		$five   = $made( 'five' );
+		$six    = $made( 'six' );
+		$shared = $phone( 'shared' );
+		$cookie = static function ( array $jar ): string {
+			$parts = array();
+			foreach ( $jar as $c ) {
+				$parts[] = ( $c instanceof \WP_Http_Cookie ? $c->name . '=' . $c->value : '' );
+			}
+			return implode( '; ', array_filter( $parts ) );
+		};
+		$requests = array();
+		foreach ( array( $five, $six ) as $n => $made_one ) {
+			$requests[ $n ] = array(
+				'url'     => $account,
+				'type'    => 'POST',
+				'headers' => array( 'Cookie' => $cookie( $made_one['page']['cookies'] ) ),
+				'data'    => array(
+					CompleteProfile::NONCE  => two_factor_field( $made_one['page']['body'], CompleteProfile::NONCE ),
+					CompleteProfile::CHOICE => 'save',
+					CompleteProfile::PHONE  => $shared,
+				),
+			);
+		}
+		\WpOrg\Requests\Requests::request_multiple( $requests, array( 'timeout' => 30, 'follow_redirects' => false ) );
+		$holders = 0;
+		foreach ( array( $five, $six ) as $made_one ) {
+			$holders += PhoneSignIn::normalise( $shared ) === PhoneSignIn::normalise( t163_meta( (int) $made_one['user']->ID, 'billing_phone' ) ) ? 1 : 0;
+		}
+		$check( 1 === $holders, 'two new accounts posting the same number at once: exactly one keeps it (' . $holders . ' kept it)' );
+
+		// R7: the step in Arabic: an account made on the Arabic account page sees the step and its refusal in Arabic.
+		$ar_account = sign_in_account_url( 'ar' );
+		t163_fresh_network();
+		$ar_email = sign_in_email( $tag . '-ar' );
+		$emails[] = $ar_email;
+		$ar       = t163_account( $ar_account, $ar_email, '' );
+		if ( $ar['user'] ) {
+			$s->track_user( (int) $ar['user']->ID );
+			$own = (int) get_user_meta( (int) $ar['user']->ID, WelcomeDiscount::USER_META, true );
+			if ( $own > 0 ) {
+				$s->on_finish( static function () use ( $own ) { wp_delete_post( $own, true ); } );
+			}
+		}
+		$ar_refused = $ar['user'] ? t163_post( $ar_account, $ar['page'], array( CompleteProfile::PHONE => $number ), array( 'Accept-Language' => 'ar' ), true ) : array();
+		$check(
+			null !== $ar['user'] && false !== strpos( $ar['page']['body'], 'lang="ar"' ) && false !== strpos( $ar['page']['body'], 'التخطي الآن' )
+				&& 'refused' === ( $ar_refused['json']['kind'] ?? '' ) && 1 === preg_match( '/\p{Arabic}/u', (string) ( $ar_refused['json']['errors'][ CompleteProfile::PHONE ] ?? '' ) ),
+			'on the Arabic page the step reads in Arabic and a taken number is refused in Arabic (' . ( $ar_refused['json']['errors'][ CompleteProfile::PHONE ] ?? '' ) . ')'
+		);
 
 		return $ok;
 	}

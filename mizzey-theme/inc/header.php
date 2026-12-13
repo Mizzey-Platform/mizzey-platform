@@ -120,7 +120,9 @@ function data(array $attributes): array
     $tree   = $plugin ? \MizzeySite\Storefront\HeaderData::categories() : [];
     $links  = class_exists('MizzeySite\\Storefront\\HeaderMenu') ? \MizzeySite\Storefront\HeaderMenu::links((int) ($attributes['menu'] ?? 0)) : [];
     $user   = wp_get_current_user();
-    $name   = $user->exists() ? trim((string) ($user->first_name ?: $user->display_name)) : '';
+    // Never a display name made from the email address (DisplayName): a nameless account gets the plain label.
+    $name   = ! $user->exists() ? '' : (class_exists('MizzeySite\\Accounts\\DisplayName') ? \MizzeySite\Accounts\DisplayName::greeting($user) : trim((string) $user->first_name));
+    $label  = '' !== $name || ! $user->exists() ? $name : __('Account', 'mizzey-site');
 
     return [
         'style'    => $style,
@@ -130,7 +132,8 @@ function data(array $attributes): array
         'search'   => (array) ($header['search'] ?? ['url' => home_url('/'), 'parameter' => 's', 'post_type' => 'product']),
         'cart'     => (array) ($header['cart'] ?? ['count' => 0, 'url' => '']),
         'wishlist' => (array) ($header['wishlist'] ?? ['count' => 0, 'url' => '']),
-        'account'  => ['url' => (string) ($header['account']['url'] ?? ''), 'name' => $name],
+        // 'name' is the greeting, empty when signed out; signed in with no name it is the plain "Account" label.
+        'account'  => ['url' => (string) ($header['account']['url'] ?? ''), 'name' => $label],
         'language' => language(),
         'help'     => help((string) ('ar' === \MizzeySite\Theme\Footer\language() && '' !== trim((string) ($attributes['helpUrlAr'] ?? '')) ? $attributes['helpUrlAr'] : ($attributes['helpUrl'] ?? ''))),
         'links'    => $links,

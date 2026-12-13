@@ -5319,7 +5319,7 @@ msgstr "أرسل لي الرابط"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Check your email"
-msgstr "تفقّد بريدك الإلكتروني"
+msgstr "تحقّق من بريدك"
 
 #: mizzey-theme/woocommerce/myaccount/form-lost-password.php
 msgid "Enter the email address of your account and we’ll send you a link to set a new password."
@@ -5578,7 +5578,7 @@ msgstr "جارٍ التحقق"
 #. translators: %s: the time left before a new code can be asked for, such as 0:42.
 #: mizzey-theme/inc/account.php
 msgid "Send a new code in %s"
-msgstr "إرسال رمز جديد بعد %s"
+msgstr "إرسال رمز جديد خلال %s"
 
 #: mizzey-theme/inc/account.php
 msgid "Send a new code"
@@ -5586,7 +5586,7 @@ msgstr "أرسل رمزًا جديدًا"
 
 #: mizzey-theme/inc/account.php
 msgid "Use a different email"
-msgstr "استخدم بريدًا إلكترونيًا آخر"
+msgstr "استخدام بريد آخر"
 
 #. translators: %s: the time left before a code can be tried again, such as 14:32.
 #: mizzey-theme/inc/account.php
@@ -6887,7 +6887,7 @@ msgstr "الشروط والخصوصية"
 
 #: mizzey-theme/inc/account.php
 msgid "Read to the end of both to agree"
-msgstr "اقرأ النصين حتى النهاية لتوافق"
+msgstr "اقرأ الاثنين حتى النهاية للموافقة"
 
 #. translators: %s: how many of the two texts were read to the end (0, 1 or 2).
 #: mizzey-theme/inc/account.php
@@ -6904,7 +6904,7 @@ msgstr "اقتربت. كلمة المرور الأطول أقوى."
 
 #: mizzey-theme/inc/account.php
 msgid "Good. One more word makes it strong."
-msgstr "جيدة. كلمة أخرى تجعلها قوية."
+msgstr "جيدة. كلمة إضافية تجعلها قوية."
 
 #: mizzey-theme/inc/account.php
 msgid "Strong password."
@@ -6930,7 +6930,7 @@ msgstr "مقروءة"
 
 #: mizzey-theme/inc/account.php
 msgid "So you can sign in with your phone."
-msgstr "لتسجّل الدخول برقم هاتفك."
+msgstr "لتسجيل الدخول برقم هاتفك."
 
 #: mizzey-theme/inc/account.php
 msgid "Save and continue"
@@ -6938,7 +6938,7 @@ msgstr "حفظ ومتابعة"
 
 #: mizzey-theme/inc/account.php
 msgid "Skip for now"
-msgstr "تخطَّ الآن"
+msgstr "التخطي الآن"
 
 #: mizzey-theme/inc/account.php
 msgid "Your account is ready."
@@ -6950,7 +6950,7 @@ msgstr "أكمل ملفك الشخصي"
 
 #: mizzey-theme/inc/account.php
 msgid "Add your name and phone number now, or later. Checkout will ask for both."
-msgstr "أضف اسمك ورقم هاتفك الآن أو لاحقًا. سيُطلب الاثنان عند إتمام الشراء."
+msgstr "أضف اسمك ورقم هاتفك الآن أو لاحقًا. سنطلبهما عند إتمام الشراء."
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "At least 10 characters. A few words together work well."
@@ -6978,9 +6978,29 @@ msgstr "حُفظ ملفك الشخصي."
 
 #: mizzey-site/src/Accounts/RegistrationForm.php
 msgid "Tick the box to agree before you create your account."
-msgstr "ضع علامة في المربع لتوافق قبل إنشاء حسابك."
+msgstr "ضع علامة للموافقة قبل إنشاء حسابك."
 
 #: mizzey-theme/inc/account.php
 msgctxt "password strength"
 msgid "Good"
 msgstr "جيدة"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name so we know who the order is for."
+msgstr "أضف اسمك لنعرف لمن الطلب."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name"
+msgstr "أضف اسمك"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your phone number so you can sign in with it."
+msgstr "أضف رقم هاتفك لتسجّل الدخول به."
+
+#: mizzey-site/src/Accounts/DisplayName.php
+msgid "Mizzey customer"
+msgstr "عميل ميزي"
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "Nothing was saved. You can add your details in My account at any time."
+msgstr "لم يُحفظ شيء. يمكنك إضافة بياناتك في حسابي في أي وقت."

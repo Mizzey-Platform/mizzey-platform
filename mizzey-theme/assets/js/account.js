@@ -48,17 +48,32 @@ const loadZxcvbn = ( src ) => {
 	}
 	return zxcvbnLoading;
 };
-// The words of an email address, as PasswordRules::words() splits them: the address, its local part, the local part's
-// pieces around a + - or _, and its parts.
-const emailWords = ( value ) => {
-	const email = value.trim().toLowerCase();
-	if ( ! email.includes( '@' ) ) {
+// The words of one typed value, split as PasswordRules::words() splits them: the whole value; for an email its local
+// part and the local part's pieces around a + - or _; the parts of the whole value between letters and digits (3 bytes
+// or more, as PHP's strlen counts); and its digits when there are 6 or more. The meter only guides: the server's score
+// decides.
+const bytes = ( text ) => new TextEncoder().encode( text ).length;
+const inputWords = ( value ) => {
+	const input = String( value || '' ).trim().toLowerCase();
+	if ( '' === input ) {
 		return [];
 	}
-	const local = email.split( '@' )[ 0 ];
-	const long = ( part ) => part.length >= 3;
-	return [ email, local, ...local.split( /[+\-_]+/ ).filter( long ), ...local.split( /[^\p{L}\p{N}]+/u ).filter( long ) ];
+	const long = ( part ) => bytes( part ) >= 3;
+	const found = [ input ];
+	if ( input.includes( '@' ) ) {
+		const local = input.split( '@' )[ 0 ];
+		found.push( local, ...local.split( /[+\-_]+/ ).filter( long ) );
+	}
+	found.push( ...input.split( /[^\p{L}\p{Nd}]+/u ).filter( long ) );
+	const digits = input.replace( /\D+/g, '' );
+	if ( digits.length >= 6 ) {
+		found.push( digits );
+	}
+	return found;
 };
+const emailWords = ( value ) => ( String( value || '' ).includes( '@' ) ? inputWords( value ) : [] );
+// The server scores only the first 40 characters (PasswordRules::JUDGED); so does the meter.
+const JUDGED = 40;
 const LEVELS = [ 'weak', 'weak', 'fair', 'good', 'strong' ];
 const level = ( score, value, min ) => ( [ ...value ].length < min ? 'weak' : LEVELS[ Math.max( 0, Math.min( 4, score ) ) ] );
 const strength = ( box, messages ) => {
@@ -75,6 +90,8 @@ const strength = ( box, messages ) => {
 	const min = parseInt( box.dataset.min || '10', 10 );
 	const form = input.form;
 	const typedEmail = form ? form.querySelector( 'input[type="email"], input[name="email"]' ) : null;
+	// Profile: the names typed in the same form count too, as PasswordRules::details() counts them.
+	const typedNames = form ? [ ...form.querySelectorAll( 'input[name="account_first_name"], input[name="account_last_name"]' ) ] : [];
 	const bar = box.querySelector( '[data-mizzey-strength-bar]' );
 	const word = box.querySelector( '[data-mizzey-strength-level]' );
 	const hint = box.querySelector( '[data-mizzey-strength-hint]' );
@@ -94,9 +111,13 @@ const strength = ( box, messages ) => {
 			box.dataset.level = '';
 			return;
 		}
-		const now = level( score( value, [ ...words, ...( typedEmail ? emailWords( typedEmail.value ) : [] ) ] ).score, value, min );
+		const names = typedNames.map( ( field ) => field.value.trim() ).filter( Boolean );
+		const typed = [ ...( typedEmail ? emailWords( typedEmail.value ) : [] ), ...names.flatMap( inputWords ), ...( names.length > 1 ? inputWords( names.join( '' ).replace( /\s+/gu, '' ) ) : [] ) ];
+		const now = level( score( [ ...value ].slice( 0, JUDGED ).join( '' ), [ ...words, ...typed ] ).score, value, min );
 		const filled = { weak: 1, fair: 2, good: 3, strong: 4 }[ now ];
-		box.hidden = false;
+		// In the error state the field's error line speaks alone (C1-Sign-Up-Flow): the meter hides, its level still
+		// kept for the form's own check.
+		box.hidden = 'true' === input.getAttribute( 'aria-invalid' );
 		box.dataset.level = now;
 		segments.forEach( ( segment, i ) => segment.classList.toggle( 'is-on', i < filled ) );
 		const name = ( messages.strength || {} )[ now ] || '';
@@ -125,6 +146,11 @@ const strength = ( box, messages ) => {
 	input.addEventListener( 'input', update );
 	if ( typedEmail ) {
 		typedEmail.addEventListener( 'input', update );
+	}
+	typedNames.forEach( ( field ) => field.addEventListener( 'input', update ) );
+	// Marked or cleared by any path (the form's own check, an answer in place): the meter follows at once.
+	if ( window.MutationObserver ) {
+		new MutationObserver( update ).observe( input, { attributes: true, attributeFilter: [ 'aria-invalid' ] } );
 	}
 	// A form answered in place gets back the new password the shopper typed: once zxcvbn is loaded, the meter scores
 	// it straight away instead of waiting for another focus.
@@ -436,7 +462,8 @@ const card = ( root ) => {
 		}
 		const value = input.value.trim();
 		if ( 'email' === input.type ) {
-			return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test( value ) ? '' : messages.email;
+			// Create an account words it as C1-Sign-Up-Flow draws it; the sign-in card keeps its own sentence.
+			return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test( value ) ? '' : ( 'register' === form.dataset.mizzeyAuthForm && messages.signupEmail ? messages.signupEmail : messages.email );
 		}
 		if ( 'username' === input.name && 'sign-in' === form.dataset.mizzeyAuthForm ) {
 			return '' === value ? messages.login : '';
@@ -468,6 +495,13 @@ const card = ( root ) => {
 			input.addEventListener( 'change', () => {
 				if ( 'true' === input.getAttribute( 'aria-invalid' ) ) {
 					mark( input, problem( input, form ) || '' );
+				}
+			} );
+			// After a refused submit, a value that now passes clears the red border, aria-invalid and the message as it
+			// is typed; a new error waits for the next change or submit.
+			input.addEventListener( 'input', () => {
+				if ( 'true' === input.getAttribute( 'aria-invalid' ) && '' === ( problem( input, form ) || '' ) ) {
+					mark( input, '' );
 				}
 			} );
 		} );

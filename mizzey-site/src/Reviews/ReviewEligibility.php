@@ -161,7 +161,8 @@ final class ReviewEligibility
         // The review is the signed-in customer's, under their own name and email, not one the request makes up.
         $user                             = wp_get_current_user();
         $prepared['user_id']              = $user->ID;
-        $prepared['comment_author']       = $user->display_name;
+        // Never a display name made from the email address: "Mizzey customer" until a name is saved (DisplayName).
+        $prepared['comment_author']       = \MizzeySite\Accounts\DisplayName::author($user);
         $prepared['comment_author_email'] = $user->user_email;
 
         return $prepared;

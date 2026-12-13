@@ -48,6 +48,7 @@ function t144_under( string $body, string $field ): string {
 function t144_forget( int $id ): void {
 	foreach ( array( '127.0.0.1', '::1' ) as $address ) {
 		RecoveryLimiter::forget( $id, $address );
+		PasswordRules::forgetNetwork( $address );
 	}
 }
 
@@ -400,6 +401,83 @@ run(
 		}
 		$signed = is_int( $old ) ? wp_authenticate( "{$tag}-oldpw@example.invalid", '12345678' ) : null;
 		$check( $signed instanceof \WP_User, 'ruling 6: an account whose password was saved before the rule ("12345678") still signs in' );
+
+		// Review of 13 December 2026, R1: scoring cost. Only the first PasswordRules::JUDGED characters are scored, so the
+		// slowest string found (30 s at 100 characters before) is judged in under a second.
+		update_option( 'woocommerce_registration_generate_password', 'no' );
+		// Timed in a child PHP with Xdebug off, as a live server runs (Xdebug's develop mode here makes it three times slower).
+		$worst = substr( str_repeat( '4@8({[<3691!|1|70$5+7%2z', 5 ), 0, 100 );
+		$code  = sprintf(
+			'<?php define("ABSPATH", "/"); require %s; $s = microtime(true); MizzeySite\\Accounts\\PasswordRules::failed(%s, array(%s)); echo microtime(true) - $s;',
+			var_export( ( new \ReflectionClass( PasswordRules::class ) )->getFileName(), true ),
+			var_export( $worst, true ),
+			var_export( "{$tag}-worst@example.invalid", true )
+		);
+		$file = wp_tempnam( 't144-worst.php' );
+		file_put_contents( $file, $code );
+		$took = (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' -d xdebug.mode=off ' . escapeshellarg( $file ) );
+		wp_delete_file( $file );
+		$check( 100 === strlen( $worst ) && is_numeric( trim( $took ) ) && (float) $took < 1.0, sprintf( 'R1: the worst 100-character password from the review is scored in under 1 s (%s s, the first %d characters judged)', trim( $took ), PasswordRules::JUDGED ) );
+		// A post already refused (the signup check, the terms box) is never scored.
+		$refused = new \WP_Error( 'mizzey_terms', 'refused' );
+		$started = microtime( true );
+		PasswordRules::registration( $refused, '', 'password12', "{$tag}-refused@example.invalid" );
+		PasswordRules::reset( $refused, null );
+		PasswordRules::created( $refused, '', "{$tag}-refused@example.invalid" );
+		$check( array() === $refused->get_error_messages( PasswordRules::CODE ), 'R1: a registration, reset or new account already refused by another check is not scored (no password message added)' );
+		// Registration posts are counted per network address before scoring: 20 in 10 minutes, the 21st is refused unscored.
+		$was_address              = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']   = '198.51.100.144';
+		$address                  = \MizzeySite\Security\RecoveryLimiter::address();
+		PasswordRules::forgetNetwork( $address );
+		$limited = array();
+		for ( $i = 1; $i <= PasswordRules::ADDRESS_POSTS + 1; $i++ ) {
+			$limited[ $i ] = PasswordRules::registration( new \WP_Error(), '', 'purple lamp river', "{$tag}-limit@example.invalid" )->get_error_codes();
+		}
+		PasswordRules::forgetNetwork( $address );
+		if ( null === $was_address ) {
+			unset( $_SERVER['REMOTE_ADDR'] );
+		} else {
+			$_SERVER['REMOTE_ADDR'] = $was_address;
+		}
+		update_option( 'woocommerce_registration_generate_password', $was_generate );
+		$check(
+			'' !== $address && array() === $limited[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $limited[ PasswordRules::ADDRESS_POSTS + 1 ],
+			'R1: 20 registration posts from one address in 10 minutes are scored and the 21st is refused before scoring (address ' . $address . ')'
+		);
+		// R3: the meter and the server agree. One list is scored by WordPress's zxcvbn.min.js (the meter, in node) and by
+		// the PHP port (the server), with the same words and the same 40 characters. The agreement rate is recorded; it fails
+		// only when a password the server accepts would be blocked by the meter.
+		$list   = array( 'password1234', 'mizzey123456', 'noor.hassan2026', 'Tr0ub4dor&3xx', 'correct horse battery staple', 'qwertyuiop12', '1111111111', 'Abcdefgh1234', 'blue-lamp-river-77', 'n00r.h4ssan!!', 'Summer2026!!', 'kitchen window rain', 'zxcvbnm,./12', 'MizzeyShop2026', 'p@ssw0rd2026', 'ilovemymom123', 'gr33n-T3a-cup-9', 'hassan-noor-1990', '4@8({[<3691!|1|70$5+7%2z', 'سلامعليكم12345', 'قهوة الصباح جميلة', 'letmein!letmein', 'aaaaaaaaaaaaaaaaaaaa', 'Cairo-Nile-1987', 'orange tiger lamp 4', str_repeat( 'x9!K', 15 ) );
+		$inputs = array( 'noor.hassan+shop@example.com', 'Noor', 'Hassan', 'NoorHassan' );
+		$words  = PasswordRules::words( $inputs );
+		$dir    = trailingslashit( get_temp_dir() ) . 't144-meter-' . wp_rand( 1000, 9999 );
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/list.json', wp_json_encode( array( 'list' => $list, 'words' => $words, 'judged' => PasswordRules::JUDGED ) ) );
+		file_put_contents( $dir . '/meter.js', "const z = require(process.argv[2]); const d = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));\nprocess.stdout.write(JSON.stringify(d.list.map((p) => z([...p].slice(0, d.judged).join(''), d.words).score)));\n" );
+		$zx     = ABSPATH . WPINC . '/js/zxcvbn.min.js';
+		$out    = (string) shell_exec( 'node ' . escapeshellarg( $dir . '/meter.js' ) . ' ' . escapeshellarg( $zx ) . ' ' . escapeshellarg( $dir . '/list.json' ) . ' 2>&1' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
+		@unlink( $dir . '/meter.js' );
+		@unlink( $dir . '/list.json' );
+		@rmdir( $dir );
+		$meter  = json_decode( trim( $out ), true );
+		$agree  = 0;
+		$blocked = array();
+		if ( is_array( $meter ) && count( $meter ) === count( $list ) ) {
+			foreach ( $list as $i => $password ) {
+				$server_ok = array() === PasswordRules::failed( $password, $inputs );
+				$meter_ok  = mb_strlen( $password ) >= PasswordRules::MIN && (int) $meter[ $i ] >= 3;
+				$agree    += $server_ok === $meter_ok ? 1 : 0;
+				if ( $server_ok && ! $meter_ok ) {
+					$blocked[] = $password;
+				}
+			}
+		}
+		$check(
+			is_array( $meter ) && count( $meter ) === count( $list ) && array() === $blocked,
+			sprintf( 'R3: meter and server agree on %d of %d passwords; none the server accepts is blocked by the meter%s', $agree, count( $list ), array() === $blocked ? '' : ' (blocked: ' . implode( ', ', $blocked ) . ')' ) . ( is_array( $meter ) ? '' : ' (node: ' . substr( $out, 0, 200 ) . ')' )
+		);
+
 		return $ok;
 	}
 );
