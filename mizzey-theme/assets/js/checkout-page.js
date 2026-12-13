@@ -16,6 +16,8 @@ if (form) {
         return input instanceof HTMLElement ? input : document.getElementById(`mizzey-checkout-${name.replace('_', '-')}`);
     };
 
+    // The alerts an error takes, as the server draws them: 24 inside a typed box at its end, 20 before the sentence.
+    const icons = form.querySelector('[data-checkout-icons]')?.content;
     const show = (name, message) => {
         const input = node(name);
         if (!(input instanceof HTMLElement)) { return; }
@@ -23,9 +25,22 @@ if (form) {
         const line = document.getElementById(`${input.id}-message`);
         field.classList.toggle('is-error', Boolean(message));
         if (message) { input.setAttribute('aria-invalid', 'true'); } else { input.removeAttribute('aria-invalid'); }
+        const box = input.tagName === 'INPUT' && !input.getAttribute('role') ? input.closest('.mizzey-field__box') : null;
+        if (box && icons) {
+            box.querySelector('.mizzey-field__status')?.remove();
+            if (message) { box.insertBefore(icons.querySelector('.mizzey-field__status').cloneNode(true), box.querySelector('.mizzey-field__line')); }
+            field.classList.toggle('mizzey-field--status', Boolean(message));
+        }
         if (line) {
             line.dataset.hint ??= line.textContent;
-            line.textContent = message || line.dataset.hint;
+            if (message) {
+                const words = document.createElement('span');
+                words.className = 'mizzey-field__message-text';
+                words.textContent = message;
+                line.replaceChildren(...(icons ? [icons.querySelector('.mizzey-field__message-icon').cloneNode(true)] : []), words);
+            } else {
+                line.textContent = line.dataset.hint;
+            }
             line.className = message || !line.dataset.hint ? 'mizzey-field__message' : 'mizzey-field__helper';
         }
     };

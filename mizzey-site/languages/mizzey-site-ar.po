@@ -6669,6 +6669,18 @@ msgid "One field needs your attention: %s."
 msgstr "حقل واحد يحتاج إلى مراجعة: %s."
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
+#. translators: 1: the names before the last, joined by the list separator. 2: the last name.
+#, php-format
+msgctxt "the last two names in a list"
+msgid "%1$s and %2$s"
+msgstr "%1$s و%2$s"
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
+msgctxt "between names in a list"
+msgid ", "
+msgstr "، "
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Two"
 msgstr "اثنان"
 

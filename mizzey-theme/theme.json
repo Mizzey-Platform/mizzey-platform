@@ -661,6 +661,31 @@
 					"slug": "type-cart-total-phone",
 					"name": "Cart Total Phone",
 					"size": "var(--mizzey-type-cart-total-phone-font-size)"
+				},
+				{
+					"slug": "type-checkout-title",
+					"name": "Checkout Title",
+					"size": "var(--mizzey-type-checkout-title-font-size)"
+				},
+				{
+					"slug": "type-checkout-section-title",
+					"name": "Checkout Section Title",
+					"size": "var(--mizzey-type-checkout-section-title-font-size)"
+				},
+				{
+					"slug": "type-checkout-section-title-desktop",
+					"name": "Checkout Section Title Desktop",
+					"size": "var(--mizzey-type-checkout-section-title-desktop-font-size)"
+				},
+				{
+					"slug": "type-checkout-input",
+					"name": "Checkout Input",
+					"size": "var(--mizzey-type-checkout-input-font-size)"
+				},
+				{
+					"slug": "type-checkout-choice",
+					"name": "Checkout Choice",
+					"size": "var(--mizzey-type-checkout-choice-font-size)"
 				}
 			]
 		},

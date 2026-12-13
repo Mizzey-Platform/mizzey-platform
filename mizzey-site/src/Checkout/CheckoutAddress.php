@@ -450,7 +450,15 @@ final class CheckoutAddress
     public static function summary(array $parts, string $place = ''): string
     {
         $names = array_map(static fn (string $part): string => self::label($part, $place), $parts);
-        $list = wp_sprintf('%l', $names);
+        // Our own joining words, not core's "%l": Arabic writes its "and" on the next word ("والبريد"), not apart.
+        $last = (string) array_pop($names);
+        $list = [] === $names ? $last : sprintf(
+            /* translators: 1: the names before the last, joined by the list separator. 2: the last name. */
+            _x('%1$s and %2$s', 'the last two names in a list', 'mizzey-site'),
+            implode(_x(', ', 'between names in a list', 'mizzey-site'), $names),
+            $last
+        );
+        $names[] = $last;
         if (1 === count($names)) {
             /* translators: %s: the name of the field. */
             return sprintf(__('One field needs your attention: %s.', 'mizzey-site'), $list);

@@ -226,6 +226,7 @@ run(
 		$ar = CheckoutAddress::summary( array( 'full_name', 'phone', 'email' ) );
 		restore_previous_locale();
 		$check( ! str_contains( $ar, ' and ' ) && ! str_contains( $ar, ', ' ) && str_contains( $ar, ' و' ), 'finding 14: the Arabic summary lists with Arabic words: ' . $ar );
+		$check( 1 === preg_match( '/\sو\S/u', $ar ) && ! str_contains( $ar, ' و ' ), 'UI 4: the Arabic "and" joins the last name as Arabic writes it: ' . $ar );
 
 		// Finding 12: Edit on a saved address opens that address's own form and comes back to the checkout.
 		$edit = CheckoutAddress::editUrl( $home );

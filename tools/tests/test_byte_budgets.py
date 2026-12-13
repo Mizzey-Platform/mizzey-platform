@@ -93,7 +93,7 @@ BUDGETS = {
     # Spec 074 slice 1: the checkout's own files (its secure header and Address step), measured 13 December 2026 at
     # 2.5 KB of styles and 3.0 KB of script (as shipped, without comments) plus the runtime, with a small margin.
     # WooCommerce's checkout block is not counted.
-    "checkout page": {"styles": 3 * KB, "scripts": 21 * KB, "images": 0},
+    "checkout page": {"styles": 4 * KB, "scripts": 21 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, district list): 3.3 KB
 }
 
 

@@ -1,10 +1,19 @@
 /* The checkout page (specs/074 slice 1; C1-Checkout-Desktop, C1-Checkout-Phone, ck-address). Phone first; the form
    column is 732 wide from 1024, as drawn. The steps after Address are WooCommerce's block, its own contact and address
-   sections hidden because the Address step wrote them. */
+   sections hidden because the Address step wrote them. Type is the unprefixed tokens, so Arabic reads in its own
+   sizes (Tajawal) as drawn. */
 
 .mizzey-checkout {
 	color: var(--mizzey-color-role-text);
 }
+
+/* The page's wash is centred at the foot of the secure header, as drawn (52 on a phone, 72 from 1024). */
+body:has(.mizzey-checkout) {
+	background-image: radial-gradient(var(--mizzey-control-glow-top-inline) var(--mizzey-control-glow-top-block) at 50% var(--mizzey-control-header-phone), var(--mizzey-color-glow-top), transparent);
+}
+
+/* WooCommerce gives every label on its pages a bottom margin; none of ours takes it. */
+:root .mizzey-checkout label { margin: 0; }
 
 /* The secure header runs across the page: 52 tall on a phone, 72 from 1024, white over the page's wash. */
 .mizzey-checkout__head {
@@ -21,14 +30,14 @@
 	box-sizing: border-box;
 	inline-size: 100%;
 	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-space-3) * 2);
-	min-block-size: var(--mizzey-control-button-regular);
+	min-block-size: var(--mizzey-control-header-phone);
 	margin-inline: auto;
 	padding-inline: var(--mizzey-space-3);
 }
 
 .mizzey-checkout__logo { display: flex; align-items: center; flex-shrink: 0; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-primary); text-decoration: none; }
 .mizzey-checkout__logo-image { display: block; inline-size: auto; block-size: var(--mizzey-control-logo-phone); object-fit: contain; }
-.mizzey-checkout__logo-text { font: var(--mizzey-type-h3-compact); }
+.mizzey-checkout__logo-text { font: var(--mizzey-type-h3-compact); text-decoration: none; }
 
 .mizzey-checkout__head-end,
 .mizzey-checkout__secure,
@@ -44,14 +53,15 @@
 
 .mizzey-checkout__link {
 	min-block-size: var(--mizzey-control-target-min);
-	padding-inline: var(--mizzey-space-1);
+	padding-inline: var(--mizzey-space-2);
 	color: var(--mizzey-color-role-primary);
 	font-weight: var(--mizzey-font-weight-medium);
 	text-decoration: none;
 }
 
-.mizzey-checkout__link[lang="ar"] { font-family: var(--mizzey-font-family-arabic); font-size: var(--mizzey-type-arabic-body-font-size); }
-.mizzey-checkout__link[lang="en"] { font-family: var(--mizzey-font-family-latin); }
+/* The other language's name is set in that language's type: English 16/24, Arabic 17/24. */
+.mizzey-checkout__link[lang="ar"] { font: var(--mizzey-type-arabic-checkout-choice); font-size: var(--mizzey-type-arabic-body-font-size); }
+.mizzey-checkout__link[lang="en"] { font: var(--mizzey-type-latin-checkout-choice); }
 .mizzey-checkout__help { justify-content: center; min-inline-size: var(--mizzey-control-target-min); }
 
 /* The form column: the phone's full width, then 7 of the 12 columns at the page's start (732 at 1440). */
@@ -59,13 +69,24 @@
 	box-sizing: border-box;
 	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
 	margin-inline: auto;
-	padding: 0 var(--mizzey-layout-margin-phone) var(--mizzey-space-8);
+	padding: 0 var(--mizzey-layout-margin-phone) var(--mizzey-space-4);
 }
 
 .mizzey-checkout__main { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
-.mizzey-checkout__steps { max-inline-size: calc(var(--mizzey-control-button-regular) * 10); padding-block: var(--mizzey-space-4) var(--mizzey-space-2); }
 
-/* As drawn: the current step is an outlined disc with its label in black, the others muted. */
+/* The steps, as drawn: four equal steps with no gap, a 24 disc over a 12/18 label, a 2 px connector from disc centre
+   to disc centre; the current one outlined in the primary with its label in black, the others muted. */
+.mizzey-checkout__steps { max-inline-size: var(--mizzey-control-checkout-steps); padding-block: var(--mizzey-space-4) var(--mizzey-space-1); }
+.mizzey-checkout .mizzey-steps { gap: 0; }
+.mizzey-checkout .mizzey-steps__step { font: var(--mizzey-type-caption); }
+.mizzey-checkout .mizzey-steps__step.is-current { font-weight: var(--mizzey-font-weight-black); }
+
+.mizzey-checkout .mizzey-steps__dot {
+	inline-size: var(--mizzey-control-choice);
+	block-size: var(--mizzey-control-choice);
+	font: var(--mizzey-font-weight-medium) var(--mizzey-type-latin-caption-font-size)/1 var(--mizzey-font-family-numeric);
+}
+
 .mizzey-checkout .mizzey-steps__step.is-current .mizzey-steps__dot {
 	background-color: var(--mizzey-color-brand-white);
 	color: var(--mizzey-color-role-primary);
@@ -73,8 +94,17 @@
 	font-weight: var(--mizzey-font-weight-black);
 }
 
-.mizzey-checkout .mizzey-steps__step { font-size: var(--mizzey-type-latin-caption-font-size); line-height: 1.5; }
-.mizzey-checkout .mizzey-steps__step.is-current { font-weight: var(--mizzey-font-weight-black); }
+.mizzey-checkout .mizzey-steps__step.is-todo .mizzey-steps__dot { box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-border-control); }
+
+@container (max-width: 599px) {
+	.mizzey-checkout .mizzey-steps__line + .mizzey-steps__step::before {
+		inset-block-start: calc((var(--mizzey-control-choice) - var(--mizzey-border-control)) / 2);
+		inset-inline: -50% 50%;
+		background-color: var(--mizzey-color-indigo-200);
+	}
+
+	.mizzey-checkout .mizzey-steps__line + .mizzey-steps__step:not(.is-todo)::before { background-color: var(--mizzey-color-role-primary); }
+}
 
 /* The phone draws no title; it stays for screen readers. */
 .mizzey-checkout__title {
@@ -87,6 +117,10 @@
 }
 
 @media (min-width: 1024px) {
+	body:has(.mizzey-checkout) {
+		background-image: radial-gradient(var(--mizzey-control-glow-top-inline) var(--mizzey-control-glow-top-block) at 50% var(--mizzey-control-header-desktop), var(--mizzey-color-glow-top), transparent);
+	}
+
 	.mizzey-checkout__head-inner {
 		gap: var(--mizzey-space-4);
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
@@ -102,10 +136,11 @@
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		column-gap: var(--mizzey-layout-gutter-desktop);
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
-		padding: var(--mizzey-space-2) var(--mizzey-layout-margin-desktop) var(--mizzey-space-8);
+		padding: var(--mizzey-space-2) var(--mizzey-layout-margin-desktop) var(--mizzey-space-4);
 	}
 
 	.mizzey-checkout__main { grid-column: span 7; }
+	.mizzey-checkout__steps { padding-block-end: var(--mizzey-space-2); }
 
 	.mizzey-checkout__title {
 		position: static;
@@ -114,12 +149,13 @@
 		overflow: visible;
 		clip-path: none;
 		margin: var(--mizzey-space-2) 0 var(--mizzey-space-1);
-		font-size: var(--mizzey-type-latin-account-inner-heading-font-size);
-		font-weight: var(--mizzey-font-weight-black);
-		line-height: 1.2581;
-		letter-spacing: -0.02em;
+		font: var(--mizzey-type-checkout-title);
+		letter-spacing: var(--mizzey-type-checkout-title-letter-spacing);
 	}
 }
+
+/* Continue as guest or Sign in, the note 8 under them. */
+.mizzey-checkout__who { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
 
 .mizzey-checkout__pills {
 	display: grid;
@@ -134,10 +170,9 @@
 	min-block-size: var(--mizzey-control-target-preferred);
 	padding-inline: var(--mizzey-space-3);
 	border-radius: var(--mizzey-radius-pill);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	box-shadow: var(--mizzey-elevation-field);
 	color: var(--mizzey-color-role-text);
-	font: var(--mizzey-type-latin-label);
-	font-weight: var(--mizzey-font-weight-medium);
+	font: var(--mizzey-type-form-label);
 	text-decoration: none;
 	background: var(--mizzey-color-role-surface);
 }
@@ -161,21 +196,27 @@
 }
 
 .mizzey-checkout__note,
-.mizzey-checkout .mizzey-field__helper { color: var(--mizzey-color-role-text-muted); }
-.mizzey-checkout__note { margin: 0; font: var(--mizzey-type-latin-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout .mizzey-field__helper,
+.mizzey-checkout__optional { color: var(--mizzey-color-role-text-muted); }
+.mizzey-checkout__note { margin: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 
-/* As drawn: the label sits 4 above its box, and an empty message line takes no room until it has words. */
-.mizzey-checkout .mizzey-field__message:empty { display: none; }
-.mizzey-checkout .mizzey-field__label { margin: 0; padding: 0; }
-.mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-1); }
+/* Fields as drawn: the label 4 above its box, 16/24 text, the sentence under it 13/20 (14/22 in Arabic), and an empty
+   sentence line takes no room until it has words. */
+.mizzey-checkout .mizzey-field__label { margin: 0; padding: 0; font: var(--mizzey-type-form-label); }
+.mizzey-checkout .mizzey-field__control { font: var(--mizzey-type-checkout-input); }
+.mizzey-checkout .mizzey-field__message,
+.mizzey-checkout .mizzey-field__helper { min-block-size: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout :is(.mizzey-field__message, .mizzey-field__helper):empty { display: none; }
+.mizzey-checkout__optional { font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+
+/* A field's error: the 24 alert inside the box at its end, a 20 alert before the sentence. */
+.mizzey-checkout .mizzey-field__message-icon { padding-block-start: calc((var(--mizzey-type-form-label-line-height) * var(--mizzey-type-form-label-font-size) - var(--mizzey-control-icon-dense)) / 2); color: var(--mizzey-color-role-danger); }
+.mizzey-checkout .mizzey-field__message-icon svg { inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
 
 .mizzey-checkout__section,
-.mizzey-checkout__closed {
-	border-radius: var(--mizzey-radius-card);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
-}
+.mizzey-checkout__closed { border-radius: var(--mizzey-radius-card); }
 
-.mizzey-checkout__section { padding: var(--mizzey-space-4); background: var(--mizzey-color-role-surface); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline), var(--mizzey-elevation-1); }
+.mizzey-checkout__section { padding: var(--mizzey-space-4); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
 
 .mizzey-checkout__closed {
 	display: flex;
@@ -184,17 +225,19 @@
 	min-block-size: var(--mizzey-control-field);
 	padding-inline: var(--mizzey-space-4);
 	background: var(--mizzey-color-glow-lower);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
 	color: var(--mizzey-color-role-text-muted);
 }
 
 .mizzey-checkout__section-head { display: flex; align-items: center; gap: var(--mizzey-space-3); }
-.mizzey-checkout__section-title { margin: 0; font-size: var(--mizzey-type-latin-account-address-title-font-size); font-weight: var(--mizzey-font-weight-black); line-height: 1.3158; }
+.mizzey-checkout__section-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
 
 @media (min-width: 1024px) {
 	.mizzey-checkout__section { padding: var(--mizzey-space-5); }
-	.mizzey-checkout__section-title { font: var(--mizzey-type-latin-h3-compact); }
+	.mizzey-checkout__section-title { font: var(--mizzey-type-checkout-section-title-desktop); }
 }
-.mizzey-checkout__closed-title { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-latin-body-strong); }
+
+.mizzey-checkout__closed-title { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-action); }
 
 .mizzey-checkout__number {
 	display: inline-grid;
@@ -202,43 +245,47 @@
 	box-sizing: border-box;
 	inline-size: var(--mizzey-control-choice);
 	block-size: var(--mizzey-control-choice);
-	border: var(--mizzey-border-control) solid currentcolor;
+	border: var(--mizzey-border-control) solid var(--mizzey-color-role-border-control);
 	border-radius: 50%;
-	font-size: var(--mizzey-type-latin-caption-font-size);
-	font-weight: var(--mizzey-font-weight-black);
+	font: var(--mizzey-font-weight-medium) var(--mizzey-type-latin-caption-font-size)/1 var(--mizzey-font-family-numeric);
 }
 
-.mizzey-checkout__number.is-current { color: var(--mizzey-color-role-primary); }
+.mizzey-checkout__number.is-current { border-color: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-black); }
 
 /* The Address step once done: one line with the chosen address and a Change link, as the shipping board draws it. */
-.mizzey-checkout__section.is-done { padding-block: var(--mizzey-space-2); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-checkout__section.is-done { padding-block: var(--mizzey-space-2); }
 .mizzey-checkout__done { display: flex; align-items: center; gap: var(--mizzey-space-3); }
 .mizzey-checkout__number.is-done { border-color: var(--mizzey-color-role-primary); background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); }
 .mizzey-checkout__done-text { flex: 1; min-inline-size: 0; }
-.mizzey-checkout__done-title { margin: 0; font: var(--mizzey-type-latin-body-strong); }
-.mizzey-checkout__done-line { overflow: hidden; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
-.mizzey-checkout__change { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); margin-inline-start: auto; padding-inline: var(--mizzey-space-2); color: var(--mizzey-color-role-link); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-medium); }
+.mizzey-checkout__done-title { margin: 0; font: var(--mizzey-type-form-action); }
+.mizzey-checkout__done-line { overflow: hidden; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+.mizzey-checkout__change { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); margin-inline-start: auto; padding-inline: var(--mizzey-space-2); color: var(--mizzey-color-role-link); font: var(--mizzey-type-form-label); }
 @media (min-width: 1024px) { .mizzey-checkout__section.is-done { padding: var(--mizzey-space-2) var(--mizzey-space-4); } }
 
 .mizzey-checkout__form,
-.mizzey-checkout__fields,
-.mizzey-checkout__book {
+.mizzey-checkout__fields {
 	display: flex;
 	flex-direction: column;
 	gap: var(--mizzey-space-3);
 }
 
 .mizzey-checkout__form { margin-block-start: var(--mizzey-space-4); }
+/* Phone: the last saved card sits 16 above Continue (the desktop board draws 12). */
+@media (max-width: 1023.98px) { .mizzey-checkout__book ~ .mizzey-checkout__fields[hidden] ~ [data-checkout-continue] { margin-block-start: var(--mizzey-space-1); } }
 .mizzey-checkout [hidden] { display: none; }
 
 .mizzey-checkout__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--mizzey-space-3) var(--mizzey-space-2); }
 .mizzey-checkout__three { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--mizzey-space-2); font-variant-numeric: tabular-nums; }
 
+/* Selects and the closed district: a 24 chevron 16 from the end, the text clear of it (56). */
 .mizzey-checkout__select .mizzey-field__box { position: relative; }
 .mizzey-checkout__select select { appearance: none; inline-size: 100%; padding-inline-end: var(--mizzey-space-8); }
-.mizzey-checkout__chevron { position: absolute; inset-block-start: var(--mizzey-space-4); inset-inline-end: var(--mizzey-space-4); pointer-events: none; }
+.mizzey-checkout__chevron { position: absolute; inset-block-start: var(--mizzey-space-4); inset-inline-end: var(--mizzey-space-4); display: flex; pointer-events: none; }
 
-.mizzey-checkout__place { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+/* The kind of place: chips 4 under the label, 44 high, 8 apart. */
+.mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-1); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+/* A legend sits outside the fieldset's flex flow, so it carries the 4 itself. */
+.mizzey-checkout .mizzey-checkout__place > .mizzey-field__label { padding-block-end: var(--mizzey-space-1); }
 .mizzey-checkout__chips { display: flex; flex-wrap: wrap; gap: var(--mizzey-space-2); }
 .mizzey-checkout__chip { position: relative; display: flex; }
 .mizzey-checkout__chip input { position: absolute; opacity: 0; }
@@ -249,107 +296,163 @@
 	min-block-size: var(--mizzey-control-target-min);
 	padding-inline: var(--mizzey-space-4);
 	border-radius: var(--mizzey-radius-pill);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
-	font-weight: var(--mizzey-font-weight-medium);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-field);
+	font: var(--mizzey-type-checkout-choice);
 }
 
 .mizzey-checkout__chip input:checked + span { background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); box-shadow: none; }
 .mizzey-checkout__chip input:focus-visible + span { outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus); outline-offset: var(--mizzey-focus-offset); }
 
-/* The +20 is its own box beside the number, as drawn; it reads left to right in Arabic too. */
-.mizzey-checkout__phone .mizzey-field__box { display: flex; gap: var(--mizzey-space-2); }
-.mizzey-checkout__phone .mizzey-field__control { flex: 1; min-inline-size: 0; }
+/* The +20 is its own box on the left of the number, as drawn, in Arabic too; the number's error line and alert sit
+   under and inside the number only. */
+.mizzey-checkout__phone .mizzey-field__box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--mizzey-space-2); direction: ltr; }
+.mizzey-checkout__phone .mizzey-field__control { grid-area: 1 / 2; min-inline-size: 0; text-align: start; }
+.mizzey-checkout__phone :is(.mizzey-field__status, .mizzey-field__line) { grid-area: 1 / 2; }
+.mizzey-checkout .mizzey-field.mizzey-checkout__phone.mizzey-field--status .mizzey-field__control { padding-inline: var(--mizzey-space-4) calc(var(--mizzey-space-4) * 2 + var(--mizzey-control-icon)); }
 
 .mizzey-checkout__prefix {
 	display: inline-grid;
+	grid-area: 1 / 1;
 	place-items: center;
-	order: -1;
 	box-sizing: border-box;
 	min-block-size: var(--mizzey-control-field);
 	padding-inline: var(--mizzey-space-4);
 	border: var(--mizzey-border-field) solid var(--mizzey-color-indigo-200);
 	border-radius: var(--mizzey-radius-field);
 	background: var(--mizzey-color-indigo-50);
-	font-weight: var(--mizzey-font-weight-medium);
+	font: var(--mizzey-type-latin-checkout-choice);
 }
 
-/* District: a search box with its list under it, the list's hint at the bottom. */
+/* District: a search box whose list opens under it in the page's flow, pushing what follows down. Closed it reads
+   like the other choices; open, the search glass is at its start and the chevron goes. */
 .mizzey-checkout__district .mizzey-field__box { position: relative; }
-.mizzey-checkout__district .mizzey-field__control { inline-size: 100%; padding-inline-end: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-1)); }
-/* Closed it reads like the other choices; open, the search glass appears at its start as drawn. */
-.mizzey-checkout__search { position: absolute; inset-block-start: var(--mizzey-control-icon-small); inset-inline-start: var(--mizzey-space-4); display: none; color: var(--mizzey-color-role-text-muted); pointer-events: none; }
+.mizzey-checkout__district .mizzey-field__control { inline-size: 100%; padding-inline-end: var(--mizzey-space-8); }
+.mizzey-checkout__district .mizzey-field__line { inset-block: calc(var(--mizzey-control-field) - var(--mizzey-border-control)) auto; }
+.mizzey-checkout__search { position: absolute; inset-block-start: var(--mizzey-space-4); inset-inline-start: var(--mizzey-space-4); display: none; color: var(--mizzey-color-role-text-muted); pointer-events: none; }
 .mizzey-checkout__district:has([aria-expanded="true"]) .mizzey-checkout__search { display: flex; }
-.mizzey-checkout__district .mizzey-field__control[aria-expanded="true"] { padding-inline-start: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-1)); }
+.mizzey-checkout__district:has([aria-expanded="true"]) .mizzey-checkout__chevron { display: none; }
+.mizzey-checkout__district .mizzey-field__control[aria-expanded="true"] { padding-inline-start: var(--mizzey-space-8); }
 
 .mizzey-checkout__popup {
-	position: absolute;
-	z-index: 2;
-	inset-inline: 0;
-	inset-block-start: calc(100% + var(--mizzey-space-1));
+	margin-block-start: var(--mizzey-space-1);
 	overflow: hidden;
 	border-radius: var(--mizzey-radius-field);
 	background: var(--mizzey-color-role-surface);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline), var(--mizzey-elevation-2);
+	box-shadow: var(--mizzey-elevation-3);
 }
 
-.mizzey-checkout__options { max-block-size: calc(var(--mizzey-control-option) * 6); margin: 0; padding: var(--mizzey-space-1) 0; overflow-y: auto; list-style: none; }
+.mizzey-checkout__options { max-block-size: calc(var(--mizzey-control-option) * 6); margin: 0; padding: var(--mizzey-space-2); overflow-y: auto; list-style: none; }
 
 .mizzey-checkout__option {
 	display: flex;
 	align-items: center;
 	min-block-size: var(--mizzey-control-target-min);
-	padding-inline: var(--mizzey-space-4);
-	font-weight: var(--mizzey-font-weight-medium);
+	box-sizing: border-box;
+	padding: var(--mizzey-space-2) var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-sm);
+	font: var(--mizzey-type-checkout-input);
+	font-weight: var(--mizzey-font-weight-bold);
 	cursor: pointer;
 }
 
 .mizzey-checkout__option mark { background: none; color: inherit; font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-checkout__option:is([aria-selected="true"], :hover) { background: var(--mizzey-color-indigo-50); }
-.mizzey-checkout__popup-hint { margin: 0; padding: var(--mizzey-space-2) var(--mizzey-space-4) var(--mizzey-space-3); box-shadow: inset 0 var(--mizzey-border-hairline) 0 var(--mizzey-color-neutral-hairline); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-latin-label); }
+.mizzey-checkout__option[aria-selected="true"] { background: var(--mizzey-color-indigo-50); }
+@media (hover: hover) { .mizzey-checkout__option:hover { background: var(--mizzey-color-indigo-50); } }
+.mizzey-checkout__popup-hint { margin: 0; padding: var(--mizzey-space-4); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 
+/* The one alert on Continue: one sentence 13/20 in ink on the danger wash, a 20 alert before it. */
 .mizzey-checkout__alert {
 	display: flex;
+	align-items: flex-start;
 	gap: var(--mizzey-space-2);
-	padding: var(--mizzey-space-3) var(--mizzey-space-4);
-	border-radius: var(--mizzey-radius-field);
+	padding: var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-sm);
 	background: var(--mizzey-color-feedback-danger-bg);
-	color: var(--mizzey-color-role-danger);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-form-label);
 }
 
+.mizzey-checkout__alert > svg { flex: none; margin-block-start: calc((var(--mizzey-type-form-label-line-height) * var(--mizzey-type-form-label-font-size) - var(--mizzey-control-icon-dense)) / 2); color: var(--mizzey-color-role-danger); }
 .mizzey-checkout__alert:focus { outline: none; }
 
-.mizzey-checkout__contact { padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); }
+/* Signed in: who the order is for, above the Address card. */
+.mizzey-checkout__contact { display: flex; flex-direction: column; gap: var(--mizzey-border-control); padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); }
 .mizzey-checkout__contact p { margin: 0; }
+.mizzey-checkout__contact-title { font: var(--mizzey-type-form-label); }
+.mizzey-checkout__contact-name { font: var(--mizzey-type-checkout-input); }
+.mizzey-checkout__contact-email { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+
+/* Saved addresses, 8 apart: a 24 radio, the name 16/24/500 and its Default tag, the lines 13/20 muted, Edit. */
+.mizzey-checkout__book { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
 
 .mizzey-checkout__saved {
 	display: flex;
+	align-items: flex-start;
 	justify-content: space-between;
 	gap: var(--mizzey-space-3);
-	padding: var(--mizzey-space-4);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
 	border-radius: var(--mizzey-radius-card);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-field);
 }
 
 .mizzey-checkout__saved.is-selected { background: var(--mizzey-color-indigo-50); box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
-.mizzey-checkout__saved-choice { display: grid; grid-template-columns: auto 1fr; gap: var(--mizzey-space-1) var(--mizzey-space-3); }
-.mizzey-checkout__saved-lines { display: flex; flex-direction: column; grid-column: 2; color: var(--mizzey-color-role-text-muted); }
-.mizzey-checkout__tag { margin-inline-start: var(--mizzey-space-2); padding-inline: var(--mizzey-space-2); border-radius: var(--mizzey-radius-pill); background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); font-size: var(--mizzey-type-latin-caption-font-size); }
-.mizzey-checkout__edit { color: var(--mizzey-color-role-link); }
+.mizzey-checkout__saved-choice { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 var(--mizzey-space-3); min-inline-size: 0; cursor: pointer; }
+.mizzey-checkout__saved-choice .mizzey-radio__dot { grid-row: span 2; }
+.mizzey-checkout__saved-name { display: flex; align-items: center; gap: var(--mizzey-space-2); font: var(--mizzey-type-checkout-choice); }
+.mizzey-checkout__saved-lines { display: flex; flex-direction: column; grid-column: 2; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__tag { display: inline-flex; align-items: center; block-size: var(--mizzey-control-badge); padding-inline: var(--mizzey-space-2); border-radius: var(--mizzey-radius-pill); background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); font: var(--mizzey-type-caption); }
 
-[data-checkout-continue] { min-block-size: var(--mizzey-control-button-regular); margin-block-start: var(--mizzey-space-1); box-shadow: var(--mizzey-elevation-glow-primary); }
-.mizzey-checkout__logo-text { text-decoration: none; }
+.mizzey-checkout__edit {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	margin-block: calc((var(--mizzey-control-icon) - var(--mizzey-control-target-min)) / 2);
+	padding-inline: var(--mizzey-space-2);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-form-label);
+	text-decoration: underline;
+}
+
+/* Add a new address: 72 high, the radio, a 24 plus and the words at the start. */
+.mizzey-checkout__saved.is-new { align-items: center; justify-content: flex-start; min-block-size: calc(var(--mizzey-control-target-preferred) + var(--mizzey-space-3) * 2); box-sizing: border-box; cursor: pointer; }
+.mizzey-checkout__saved.is-new .mizzey-checkout__saved-name { gap: var(--mizzey-space-3); color: var(--mizzey-color-role-text); }
+
+[data-checkout-continue] { min-block-size: var(--mizzey-control-button-regular); box-shadow: var(--mizzey-elevation-glow-primary); font: var(--mizzey-type-checkout-choice); }
+[data-checkout-continue] .mizzey-button__label { font: inherit; }
 
 /* The Address step wrote the contact and the address: the block keeps shipping, payment, review and Place order. */
 .mizzey-checkout__rest :is(.wp-block-woocommerce-checkout-contact-information-block, .wp-block-woocommerce-checkout-shipping-address-block, .wp-block-woocommerce-checkout-billing-address-block, .wp-block-woocommerce-checkout-express-payment-block) { display: none; }
 
+/* Cookie settings stays on the checkout (the consent rules), as the site's small muted footer link, centred under the
+   content with the drawn 56 below it. */
+body:has(.mizzey-checkout) .mizzey-cookie-settings { margin: 0; padding-block-end: var(--mizzey-space-8); text-align: center; }
+
+body:has(.mizzey-checkout) .mizzey-cookie-settings a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	padding-inline: var(--mizzey-space-2);
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-form-label);
+	font-weight: var(--mizzey-font-weight-regular);
+	text-decoration: none;
+}
+
+@media (hover: hover) { body:has(.mizzey-checkout) .mizzey-cookie-settings a:hover { text-decoration: underline; } }
+
 /* No ring after a tap; the keyboard's focus stays visible. */
-.mizzey-checkout :focus:not(:focus-visible) { outline: none; }
+.mizzey-checkout :focus:not(:focus-visible),
+body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) { outline: none; }
 
 @media (max-width: 599px) {
 	.mizzey-checkout__pair { grid-template-columns: 1fr; }
 	/* As drawn on a phone: building and floor side by side, the apartment number under them at half width. */
 	.mizzey-checkout__three { grid-template-columns: 1fr 1fr; }
 	.mizzey-checkout__help-text { display: none; }
+	.mizzey-checkout__link { padding-inline: var(--mizzey-space-1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
