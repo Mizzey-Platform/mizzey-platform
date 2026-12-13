@@ -100,6 +100,13 @@ const strength = ( box, messages ) => {
 	if ( ! described.includes( box.id ) ) {
 		input.setAttribute( 'aria-describedby', [ ...described, box.id ].join( ' ' ) );
 	}
+	// Create an account draws the meter before a key is typed (C1-Sign-Up-Flow): four empty segments and the field's
+	// helper as its words, in place of the helper line under the field (CSS hides that line while the meter shows).
+	const helper = box.closest( '[data-mizzey-auth-form="register"]' ) && input.closest( '.mizzey-field' ) ? input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__helper' ) : null;
+	const idle = helper ? helper.textContent.trim() : '';
+	if ( idle ) {
+		box.dataset.ready = '';
+	}
 	let score = null;
 	const update = () => {
 		const value = input.value;
@@ -107,8 +114,20 @@ const strength = ( box, messages ) => {
 			score = window.zxcvbn;
 		}
 		if ( '' === value || null === score ) {
-			box.hidden = true;
+			box.hidden = ! idle || 'true' === input.getAttribute( 'aria-invalid' );
 			box.dataset.level = '';
+			segments.forEach( ( segment ) => segment.classList.remove( 'is-on' ) );
+			if ( bar ) {
+				bar.setAttribute( 'aria-label', '' );
+			}
+			if ( word ) {
+				word.textContent = '';
+			}
+			if ( hint ) {
+				// The field's own helper already describes the input: the copy is for the eye only.
+				hint.textContent = idle;
+				hint.setAttribute( 'aria-hidden', 'true' );
+			}
 			return;
 		}
 		const names = typedNames.map( ( field ) => field.value.trim() ).filter( Boolean );
@@ -129,6 +148,7 @@ const strength = ( box, messages ) => {
 		}
 		if ( hint ) {
 			hint.textContent = ( messages.hints || {} )[ now ] || '';
+			hint.removeAttribute( 'aria-hidden' );
 		}
 	};
 	input.addEventListener(
@@ -154,7 +174,7 @@ const strength = ( box, messages ) => {
 	}
 	// A form answered in place gets back the new password the shopper typed: once zxcvbn is loaded, the meter scores
 	// it straight away instead of waiting for another focus.
-	if ( '' !== input.value ) {
+	if ( '' !== input.value || idle ) {
 		update();
 	}
 };

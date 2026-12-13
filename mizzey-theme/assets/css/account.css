@@ -65,7 +65,7 @@
 	overflow: hidden;
 	border-radius: var(--mizzey-radius-card);
 	background: var(--mizzey-gradient-deep);
-	color: var(--mizzey-color-brand-cream);
+	color: var(--mizzey-color-role-on-member);
 }
 
 .mizzey-auth__member-mark {
@@ -307,6 +307,14 @@
 	gap: var(--mizzey-space-1);
 	color: var(--mizzey-color-role-danger);
 	font-weight: var(--mizzey-font-weight-medium);
+}
+
+/* Create account as C1-Sign-Up-Flow draws it: the words in Ink at the regular weight; the alert icon and the field's
+   border stay red. */
+.mizzey-auth__form[data-mizzey-auth-form="register"] .mizzey-field.is-error :is(.mizzey-field__message, .mizzey-field__helper),
+.mizzey-auth__form[data-mizzey-auth-form="register"] .mizzey-auth__terms .mizzey-field__message:not(:empty) {
+	color: var(--mizzey-color-role-text);
+	font-weight: var(--mizzey-font-weight-regular);
 }
 
 .mizzey-auth__show {
@@ -718,6 +726,9 @@
 		display: grid;
 		align-content: center;
 		justify-items: center;
+		box-sizing: border-box;
+		/* At least 520 high as drawn, the card and its two lines centred in it (the same panel as Complete your profile). */
+		min-block-size: var(--mizzey-control-profile-step-panel);
 		padding: var(--mizzey-space-8) var(--mizzey-space-7);
 		border-radius: var(--mizzey-radius-tile);
 		background: var(--mizzey-gradient-panel);
@@ -1311,7 +1322,7 @@
 	overflow: hidden;
 	border-radius: var(--mizzey-radius-card);
 	background: var(--mizzey-gradient-deep);
-	color: var(--mizzey-color-brand-cream);
+	color: var(--mizzey-color-role-on-member);
 	text-align: start;
 	box-shadow: var(--mizzey-elevation-member);
 }
@@ -1516,6 +1527,24 @@
 
 .mizzey-strength__hint {
 	color: var(--mizzey-color-neutral-muted);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/*
+ * Create an account (C1-Sign-Up-Flow): the meter sits in the field, its bar 8 under the input and its words 6 under the
+ * bar, and the terms 68 under the input in every state. While the meter shows, it carries the helper's words and the
+ * helper line gives way; a refused password shows its error line alone, the same space kept.
+ */
+.mizzey-auth__form[data-mizzey-auth-form="register"] > .mizzey-field:not(.is-error):has(+ .mizzey-strength[data-ready]:not([hidden])) .mizzey-field__helper {
+	display: none;
+}
+
+.mizzey-auth__form[data-mizzey-auth-form="register"] > .mizzey-strength[data-ready] {
+	margin-block: calc(var(--mizzey-space-1) - var(--mizzey-space-4)) calc(var(--mizzey-space-1) + var(--mizzey-space-2));
+}
+
+.mizzey-auth__form[data-mizzey-auth-form="register"] > .mizzey-field:has(+ .mizzey-strength[data-ready][hidden]) {
+	margin-block-end: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
 }
 
 /* A refused field on the sign-up and profile steps: Ink words, a red icon and a red border (components.css). */
@@ -1562,15 +1591,17 @@
 	flex: 1;
 	flex-direction: column;
 	min-block-size: 0;
+	padding: 0;
 	color: var(--mizzey-color-role-text);
 }
 
+/* The board's hairline runs under the two tabs only, inset with them. */
 .mizzey-policies__tabs {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	flex: none;
-	padding-inline: var(--mizzey-space-7);
-	box-shadow: inset 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-neutral-hairline-strong);
+	margin-inline: var(--mizzey-space-7);
+	border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-hairline-strong);
 }
 
 .mizzey-policies__tab {
@@ -1611,6 +1642,7 @@
 .mizzey-policies__tick {
 	display: none;
 	flex: none;
+	order: 1;
 	align-items: center;
 	justify-content: center;
 	inline-size: var(--mizzey-control-icon-dense);
@@ -1667,6 +1699,29 @@
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	padding: var(--mizzey-space-2) var(--mizzey-space-7) var(--mizzey-space-8);
+	scrollbar-color: auto;
+	scrollbar-width: auto;
+}
+
+/* The board's thumb: 4 px of Indigo 200, 6 px in from the edge, no track. */
+.mizzey-policies__panel::-webkit-scrollbar {
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
+	background: transparent;
+}
+
+.mizzey-policies__panel::-webkit-scrollbar-thumb {
+	border: calc(var(--mizzey-space-2) - var(--mizzey-border-control)) solid transparent;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-indigo-200);
+	background-clip: padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+	.mizzey-policies__panel {
+		scrollbar-color: var(--mizzey-color-indigo-200) transparent;
+		scrollbar-width: thin;
+	}
 }
 
 .mizzey-policies__panel[hidden],
@@ -1679,8 +1734,7 @@
 }
 
 .mizzey-policies__text {
-	font: var(--mizzey-type-body);
-	line-height: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+	font: var(--mizzey-type-policies-text);
 }
 
 .mizzey-policies__text > :first-child {
@@ -1689,16 +1743,12 @@
 
 .mizzey-policies__text h2 {
 	margin: var(--mizzey-space-5) 0 var(--mizzey-space-2);
-	font-size: calc(var(--mizzey-space-5) - var(--mizzey-border-control));
-	font-weight: var(--mizzey-font-weight-black);
-	line-height: calc(var(--mizzey-space-6) - var(--mizzey-border-control));
+	font: var(--mizzey-type-policies-heading);
 }
 
 .mizzey-policies__text h3 {
 	margin: var(--mizzey-space-4) 0 var(--mizzey-space-1);
-	font-size: calc(var(--mizzey-space-4) + var(--mizzey-border-hairline));
-	font-weight: var(--mizzey-font-weight-bold);
-	line-height: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+	font: var(--mizzey-type-policies-subheading);
 }
 
 .mizzey-policies__end {
@@ -1732,9 +1782,7 @@
 	gap: var(--mizzey-space-2);
 	margin: 0;
 	color: var(--mizzey-color-role-text);
-	font-size: calc(var(--mizzey-space-4) - var(--mizzey-border-hairline));
-	font-weight: var(--mizzey-font-weight-medium);
-	line-height: calc(var(--mizzey-space-5) - var(--mizzey-border-control));
+	font: var(--mizzey-type-policies-status);
 }
 
 .mizzey-policies__status > .mizzey-icon {
@@ -1757,7 +1805,8 @@
 	transform: scaleX(-1);
 }
 
-/* The phone: a full-height sheet with its handle, the close button at the start and no visible title. */
+/* The phone (au-terms-popup, phone 390): a full-height sheet with its handle, the title at the start and the close
+   button at the end, the two footer buttons side by side. */
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel {
 	block-size: calc(100% - var(--mizzey-overlay-policies-sheet-top));
 	max-block-size: none;
@@ -1777,27 +1826,24 @@
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__header {
-	justify-content: flex-start;
 	block-size: var(--mizzey-space-8);
-	padding: var(--mizzey-space-3) var(--mizzey-space-2) 0;
+	padding: 0 var(--mizzey-space-2) 0 calc(var(--mizzey-space-5) - var(--mizzey-space-1));
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__title {
-	position: absolute;
-	inline-size: var(--mizzey-border-hairline);
-	block-size: var(--mizzey-border-hairline);
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
+	font: var(--mizzey-type-policies-title-phone);
+	letter-spacing: 0;
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-policies__tabs {
-	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	margin-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-policies__tab {
 	gap: var(--mizzey-space-1);
-	font-size: calc(var(--mizzey-space-4) - var(--mizzey-border-control));
+	padding-inline: var(--mizzey-border-control);
+	font: var(--mizzey-type-policies-tab-phone);
+	white-space: nowrap;
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-policies__panel {
@@ -1805,18 +1851,20 @@
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer {
-	flex-direction: column;
-	align-items: stretch;
-	gap: var(--mizzey-space-3);
+	flex-wrap: wrap;
+	gap: var(--mizzey-space-3) var(--mizzey-space-2);
 	padding: var(--mizzey-space-3) var(--mizzey-space-4) max(calc(var(--mizzey-space-6) + var(--mizzey-border-control)), env(safe-area-inset-bottom));
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-policies__status {
-	font-size: calc(var(--mizzey-space-4) - var(--mizzey-border-control));
+	flex: 1 0 100%;
+	font: var(--mizzey-type-policies-status-phone);
 }
 
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer .mizzey-button {
-	inline-size: 100%;
+	flex: 1 1 0;
+	min-inline-size: 0;
+	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
 }
 
 /*
@@ -1828,7 +1876,8 @@
 	align-items: stretch;
 	gap: 0;
 	max-inline-size: none;
-	padding: var(--mizzey-space-5) var(--mizzey-space-4) var(--mizzey-space-7);
+	/* The page's own 16 px gutter is the board's side margin, so the card, the fields and the buttons run 358 wide. */
+	padding: var(--mizzey-space-5) 0 var(--mizzey-space-7);
 	text-align: start;
 }
 
@@ -1864,6 +1913,7 @@
 .mizzey-confirmed--profile .mizzey-confirmed__who {
 	inset-block-end: var(--mizzey-space-3);
 	inset-inline: var(--mizzey-space-4) var(--mizzey-space-6);
+	gap: 0;
 }
 
 .mizzey-confirmed--profile .mizzey-confirmed__name {
@@ -1936,16 +1986,42 @@
 }
 
 .mizzey-profile-step {
+	/* As drawn: 16 from the fields to the buttons on the phone, 24 on the desktop. */
+	--mizzey-profile-step-section: var(--mizzey-space-4);
 	display: flex;
 	flex-direction: column;
-	gap: var(--mizzey-space-4);
+	gap: var(--mizzey-space-1);
 	margin: 0;
+}
+
+/* Fields as drawn: label, 4, the field, 4, a 20 px line for the note or the error (kept when empty, so a refused
+   number never moves the buttons more than its own words), then 4 to the next field. */
+.mizzey-profile-step .mizzey-field__label {
+	margin: 0;
+}
+
+.mizzey-profile-step .mizzey-field__message:empty {
+	display: block;
+	min-block-size: 1lh;
+}
+
+/* The refused number: the alert icon 16 from the end, the value kept clear of it (52 at the end). */
+.mizzey-profile-step .mizzey-field--status .mizzey-field__control {
+	padding-inline-end: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-3));
+}
+
+.mizzey-profile-step .mizzey-field--status:dir(rtl) .mizzey-field__control:dir(ltr) {
+	padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-3)) var(--mizzey-space-4);
+}
+
+[data-mizzey-profile-notice] {
+	margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-1));
 }
 
 .mizzey-profile-step__names {
 	display: flex;
 	flex-direction: column;
-	gap: var(--mizzey-space-4);
+	gap: var(--mizzey-space-1);
 }
 
 .mizzey-profile-step__actions {
@@ -1953,6 +2029,7 @@
 	flex-direction: column;
 	align-items: stretch;
 	gap: var(--mizzey-space-2);
+	margin-block-start: calc(var(--mizzey-profile-step-section) - var(--mizzey-space-1));
 }
 
 .mizzey-profile-step__actions .mizzey-button--text {
@@ -2011,6 +2088,7 @@
 	.mizzey-confirmed__caption-title {
 		margin: 0;
 		font: var(--mizzey-type-panel-title);
+		letter-spacing: var(--mizzey-type-panel-title-letter-spacing);
 		color: var(--mizzey-color-role-text);
 	}
 
@@ -2028,27 +2106,38 @@
 		border-radius: var(--mizzey-radius-member);
 	}
 
+	/* The profile card as drawn at 1440: everything 28 in from the card's edges. */
+	.mizzey-confirmed--profile .mizzey-confirmed__card {
+		--mizzey-profile-card-inset: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+	}
+
 	.mizzey-confirmed--profile .mizzey-confirmed__label {
-		inset-block-start: var(--mizzey-control-confirmed-inset);
-		inset-inline-start: var(--mizzey-control-confirmed-inset);
+		inset-block-start: var(--mizzey-profile-card-inset);
+		inset-inline-start: var(--mizzey-profile-card-inset);
 		font: var(--mizzey-type-member-label);
 		letter-spacing: var(--mizzey-type-member-label-letter-spacing);
 	}
 
 	.mizzey-confirmed--profile .mizzey-confirmed__seal {
-		inset-block-start: var(--mizzey-control-confirmed-inset);
-		inset-inline-end: var(--mizzey-control-confirmed-inset);
+		inset-block-start: var(--mizzey-profile-card-inset);
+		inset-inline-end: var(--mizzey-profile-card-inset);
 		inline-size: var(--mizzey-control-member-dot-inline);
 		block-size: var(--mizzey-control-member-dot-block);
 	}
 
 	.mizzey-confirmed--profile .mizzey-confirmed__who {
-		inset-block-end: var(--mizzey-control-confirmed-inset);
-		inset-inline: var(--mizzey-control-confirmed-inset);
+		inset-block-end: var(--mizzey-profile-card-inset);
+		inset-inline: var(--mizzey-profile-card-inset);
+		gap: calc(var(--mizzey-space-1) / 2);
 	}
 
 	.mizzey-confirmed--profile .mizzey-confirmed__name {
-		font: var(--mizzey-type-confirmed-name);
+		font: var(--mizzey-type-member-name);
+	}
+
+	.mizzey-confirmed--profile .mizzey-confirmed__since {
+		font: var(--mizzey-type-member-label);
+		font-weight: var(--mizzey-font-weight-regular);
 	}
 
 	.mizzey-confirmed--profile .mizzey-auth__member-mark {
@@ -2073,6 +2162,10 @@
 	.mizzey-confirmed--profile .mizzey-confirmed__title {
 		font: var(--mizzey-type-card-title);
 		letter-spacing: var(--mizzey-type-card-title-letter-spacing);
+	}
+
+	.mizzey-profile-step {
+		--mizzey-profile-step-section: var(--mizzey-space-5);
 	}
 
 	.mizzey-profile-step__names {
