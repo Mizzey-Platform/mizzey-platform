@@ -41,6 +41,38 @@ final class CartLimits
         }
         add_action('woocommerce_applied_coupon', [self::class, 'applied']);
         add_filter('rest_endpoints', [self::class, 'endpoints']);
+        // WooCommerce's shareable checkout link (CheckoutLink, template_redirect at 10) applies ?coupon= too.
+        add_action('template_redirect', [self::class, 'checkoutLink'], 5);
+    }
+
+    /**
+     * The checkout link's code is charged as the form's is, and settled the same way (applied or refused for a reason
+     * that is not a failed code gives it back). Over the windows the link answers 429 and WooCommerce never serves it.
+     * Charged only when WooCommerce will try the code: coupons on, a code sent and a product to add.
+     */
+    public static function checkoutLink(): void
+    {
+        if (! get_query_var('checkout-link') || ! function_exists('WC') || ! WC()->session || ! wc_coupons_enabled()) {
+            return;
+        }
+        $code = self::tried($_GET['coupon'] ?? null); // phpcs:ignore WordPress.Security.NonceVerification
+        $products = array_filter(explode(',', wc_clean(wp_unslash((string) ($_GET['products'] ?? '')))), // phpcs:ignore WordPress.Security.NonceVerification
+            static fn (string $line): bool => absint(explode(':', $line)[0]) > 0 && (! str_contains($line, ':') || absint(explode(':', $line)[1]) > 0));
+        if (null === $code || [] === $products) {
+            return;
+        }
+        $wait = self::wait((string) WC()->session->get_customer_id(), $code);
+        if ($wait) {
+            header(sprintf('%s: %d', 'Retry-After', $wait));
+            wp_die(esc_html(self::message($wait)), '', ['response' => 429]);
+        }
+        // No product could be added: WooCommerce sends the shopper back without trying the code, which gives it back.
+        add_filter('wp_redirect', static function ($location) use ($code) {
+            if (WC()->cart && WC()->cart->is_empty()) {
+                self::settle($code, false);
+            }
+            return $location;
+        }, 0);
     }
 
     /**
@@ -255,17 +287,24 @@ final class CartLimits
             : __('Please wait a minute before changing your cart again.', 'mizzey-site');
     }
 
-    /** Whether a batch carries any coupon route, however it is spelt: such a batch is refused whole. */
-    private static function batchCodes(\WP_REST_Request $request): bool
+    /**
+     * The batch's sub-request paths that reach the Store API, however they are spelt: every one of a Store API batch,
+     * those naming the Store API in a core batch. Core batches of the block editor (widgets, menus) carry none.
+     *
+     * @return string[]
+     */
+    private static function batchStore(\WP_REST_Request $request): array
     {
+        $paths = [];
+        $store = (bool) preg_match('~^/wc/store~i', $request->get_route());
         $requests = $request->get_param('requests');
         foreach (is_array($requests) ? $requests : [] as $sub) {
             $path = is_array($sub) && is_scalar($sub['path'] ?? null) ? rawurldecode((string) $sub['path']) : '';
-            if (false !== stripos($path, 'coupon')) {
-                return true;
+            if ($store || false !== stripos($path, 'wc/store')) {
+                $paths[] = $path;
             }
         }
-        return false;
+        return $paths;
     }
 
     public static function rest($response, $server, \WP_REST_Request $request)
@@ -273,14 +312,19 @@ final class CartLimits
         if ($response !== null || ! function_exists('WC') || in_array($request->get_method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             return $response;
         }
-        // A batch is one cart change, and one that carries a code never answers for it (validation runs before this
-        // filter reaches its sub-requests): the same refusal whatever the codes, uncounted, as it says nothing.
+        // A Store API batch, or a core one carrying a Store API request, is one cart change, and one that carries a code
+        // never answers for it (validation runs before this filter reaches its sub-requests): the same refusal whatever
+        // the codes, uncounted, as it says nothing.
         if (preg_match('~^/(?:wc/store(?:/v1)?/batch|batch/v1)/?$~i', $request->get_route())) {
+            $store = self::batchStore($request);
+            if ([] === $store && ! preg_match('~^/wc/store~i', $request->get_route())) {
+                return $response;
+            }
             $wait = self::wait(self::restSession($request));
             if ($wait) {
                 return self::limited($wait);
             }
-            return self::batchCodes($request)
+            return array_filter($store, static fn (string $path): bool => false !== stripos($path, 'coupon')) !== []
                 ? new \WP_REST_Response(['code' => 'mizzey_code_refused', 'message' => CartChanges::sentence(0), 'data' => ['status' => 400]], 400)
                 : $response;
         }

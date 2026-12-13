@@ -81,6 +81,9 @@ run(
 			foreach ( array( 'address' => 60, 'code_address_60' => 60, 'code_address_3600' => 3600 ) as $kind => $length ) {
 				$key = CartLimits::key( $kind, $address );
 				$before[ $key ] = WindowCounter::read( $key, time(), $length );
+				// The run starts with empty address windows (put back when it finishes): attempts left by an earlier run
+				// that was stopped before its clean-up would otherwise fill the hour window part way through.
+				WindowCounter::forget( $key );
 			}
 		}
 		$s->on_finish( static function () use ( $file, &$out, $before, &$coupons ): void {

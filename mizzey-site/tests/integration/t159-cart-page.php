@@ -856,6 +856,12 @@ run(
 			$check( 429 === $r->get_status() && (int) ( $r->get_headers()['Retry-After'] ?? 0 ) > 0, "Batch {$route}: over the cart window the batch is refused with 429 ({$r->get_status()})" );
 		}
 		WindowCounter::forget( $session );
+		// The block editor's own batches (widgets, menus) carry no store request: neither charged nor refused, even when
+		// a path names a coupon.
+		WindowCounter::forget( $network );
+		$editor = $send( 'batch/v1', array( 'requests' => array( array( 'method' => 'POST', 'path' => '/wp/v2/coupon-notes', 'body' => array( 'title' => 'x' ) ), array( 'method' => 'POST', 'path' => '/wp/v2/widgets', 'body' => array( 'id_base' => 'block' ) ) ) ) );
+		$check( 207 === $editor->get_status() && isset( $editor->get_data()['responses'] ) && 0 === $cart_count() && 0 === WindowCounter::read( $network, time(), MINUTE_IN_SECONDS )['count'],
+			"Batch batch/v1 with only wp/v2 requests is untouched: answered by WordPress, no cart window charged ({$editor->get_status()} {$cart_count()})" );
 
 		// The failed-code refund belongs to the tried code: a held code refused while the cart is recalculated
 		// (classic checkout's update totals beside apply_coupon) does not give the guess back before it is judged.
@@ -938,6 +944,82 @@ run(
 				}
 			} finally {
 				foreach ( $loop as $bucket => $counter ) {
+					if ( $counter['count'] && $counter['until'] > time() ) {
+						WindowCounter::write( $bucket, $counter['count'], $counter['until'] );
+					} else {
+						WindowCounter::forget( $bucket );
+					}
+				}
+			}
+		}
+
+		// WooCommerce's shareable checkout link applies ?coupon= on template_redirect: charged and settled as the form is.
+		$check( false !== has_action( 'template_redirect', array( CartLimits::class, 'checkoutLink' ) ) && has_action( 'template_redirect', array( CartLimits::class, 'checkoutLink' ) ) < 10, 'Checkout link: the code check runs before WooCommerce serves the link' );
+		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			$loop = array();
+			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+				foreach ( array( MINUTE_IN_SECONDS, HOUR_IN_SECONDS ) as $length ) {
+					$bucket          = CartLimits::key( "code_address_{$length}", $address );
+					$loop[ $bucket ] = array( $length, WindowCounter::read( $bucket, time(), $length ) );
+					WindowCounter::forget( $bucket );
+				}
+			}
+			$fixture_was = get_option( FixtureStockSource::OPTION );
+			update_option( FixtureStockSource::OPTION, 'yes' );
+			$link = static function ( string $code, bool $pretty = false ) use ( $serum ) {
+				$args = array( 'products' => $serum->get_id() . ':1', 'coupon' => $code );
+				$url  = $pretty ? add_query_arg( $args, home_url( '/checkout-link/' ) ) : add_query_arg( array( 'checkout-link' => 'true' ) + $args, home_url( '/' ) );
+				return wp_remote_get( $url, array( 'timeout' => 30, 'redirection' => 0 ) ); // storefront-guard: exempt, the checkout link applies a code.
+			};
+			$link_count = static function () use ( $loop ): int {
+				$sum = 0;
+				foreach ( $loop as $bucket => [ $length ] ) {
+					$sum += MINUTE_IN_SECONDS === $length ? WindowCounter::read( $bucket, time(), $length )['count'] : 0;
+				}
+				return $sum;
+			};
+			$guests = array();
+			$link_cart = static function ( $r ) use ( &$guests ): array {
+				parse_str( (string) wp_parse_url( (string) wp_remote_retrieve_header( $r, 'location' ), PHP_URL_QUERY ), $query );
+				$token = (string) ( $query['session'] ?? '' );
+				if ( '' === $token ) {
+					return array();
+				}
+				$guests[] = (string) ( \Automattic\WooCommerce\StoreApi\Utilities\CartTokenUtils::get_cart_token_payload( $token )['user_id'] ?? '' );
+				$cart = json_decode( (string) wp_remote_retrieve_body( wp_remote_get( rest_url( 'wc/store/v1/cart' ), array( 'timeout' => 30, 'headers' => array( 'Cart-Token' => $token ) ) ) ), true ); // storefront-guard: exempt, reads the link's cart.
+				return wp_list_pluck( (array) ( $cart['coupons'] ?? array() ), 'code' );
+			};
+			try {
+				foreach ( array( false, true, false ) as $i => $pretty ) {
+					$r = $link( "{$tag}linkguess{$i}", $pretty );
+					$link_cart( $r );
+				}
+				$wrong_counted = $link_count();
+				$check( 3 === $wrong_counted && 302 === wp_remote_retrieve_response_code( $r ), "Checkout link: each wrong code counts once in the address window, pretty and plain links alike ({$wrong_counted})" );
+				$r       = $link( strtoupper( $ok_code ) );
+				$applied = $link_cart( $r );
+				$check( 3 === $link_count() && in_array( $ok_code, $applied, true ), 'Checkout link: a right code still applies and gives its attempt back (' . $link_count() . ' ' . implode( ',', $applied ) . ')' );
+				$r = $link( $min_code );
+				$link_cart( $r );
+				$check( 3 === $link_count(), 'Checkout link: a code refused for its minimum gives its attempt back (' . $link_count() . ')' );
+				foreach ( $loop as $bucket => [ $length ] ) {
+					if ( MINUTE_IN_SECONDS === $length ) {
+						WindowCounter::write( $bucket, CartLimits::CODE_MINUTE, time() + 55 );
+					}
+				}
+				$r     = $link( strtoupper( $ok_code ) );
+				$held  = wp_remote_retrieve_response_code( $r );
+				$check( 429 === $held && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0 && str_contains( (string) wp_remote_retrieve_body( $r ), 'Please wait a minute before changing your cart again.' ) && '' === (string) wp_remote_retrieve_header( $r, 'location' ),
+					"Checkout link: over the code window the link is refused with 429 and Retry-After, and nothing is applied ({$held})" );
+			} finally {
+				update_option( FixtureStockSource::OPTION, $fixture_was );
+				foreach ( array_filter( $guests ) as $guest ) {
+					WC()->session->delete_session( $guest );
+					foreach ( array( 'session', 'code_session_' . MINUTE_IN_SECONDS, 'code_session_' . HOUR_IN_SECONDS ) as $kind ) {
+						WindowCounter::forget( CartLimits::key( $kind, $guest ) );
+					}
+				}
+				foreach ( $loop as $bucket => [ $length, $counter ] ) {
 					if ( $counter['count'] && $counter['until'] > time() ) {
 						WindowCounter::write( $bucket, $counter['count'], $counter['until'] );
 					} else {
