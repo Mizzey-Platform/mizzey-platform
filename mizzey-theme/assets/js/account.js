@@ -74,7 +74,7 @@ const strength = ( box, messages ) => {
 		const score = '' === input.value ? 0 : Object.values( now ).filter( Boolean ).length;
 		const word = [ 'weak', 'weak', 'fair', 'strong' ][ score ];
 		box.dataset.level = '' === input.value ? '' : word;
-		box.style.setProperty( '--mizzey-strength', String( score / 3 ) );
+		box.style.setProperty( '--mizzey-strength', String( '' === input.value ? 0 : Math.max( score, 1 ) / 3 ) );
 		if ( meter ) {
 			meter.hidden = '' === input.value;
 		}

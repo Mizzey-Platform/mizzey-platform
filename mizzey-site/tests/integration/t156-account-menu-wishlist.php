@@ -12,6 +12,7 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\I18n\LanguageSetup;
 use MizzeySite\Storefront\ProductCard;
 use MizzeySite\Wishlist\Wishlist;
+use MizzeySite\Wishlist\WishlistPage;
 use MizzeySite\Orders\CustomerStatus;
 use function MizzeySite\Theme\AccountHub\sections;
 
@@ -313,7 +314,7 @@ run(
             // moves to the cart in place, and an empty list shows the drawn empty card.
             $title = 'ar' === $lang ? 'المفضلة' : 'Wishlist';
             $saved = 'ar' === $lang ? 'منتجان محفوظان' : '2 saved items';
-            $check(1 === substr_count($inside['body'], '<h1') && 1 === preg_match('#class="mizzey-wishlist__banner".*?<h1[^>]*>' . preg_quote($title, '#') . '</h1>\s*<span class="mizzey-wishlist__count"[^>]*>' . preg_quote($saved, '#') . '</span>#s', $inside['body']), "{$lang} WISH-04 the banner holds the one title and the count ({$saved})");
+            $check(1 === substr_count((string) preg_replace('#<template\b.*?</template>#s', '', $inside['body']), '<h1') && 1 === preg_match('#class="mizzey-wishlist__banner".*?<h1[^>]*>' . preg_quote($title, '#') . '</h1>\s*<span class="mizzey-wishlist__count"[^>]*>' . preg_quote($saved, '#') . '</span>#s', $inside['body']), "{$lang} WISH-04 the banner holds the one title (the empty card waits in a template for the last removal) and the count ({$saved})");
             $check(2 === substr_count($inside['body'], 'data-mizzey-wishlist-move="') && str_contains($inside['body'], 'data-mizzey-wishlist="') && str_contains($inside['body'], 'data-nonce="'), "{$lang} WISH-04 each saved card carries Move to cart, answered in place by the page's script");
             $empty = t156_get($place, $customers['nameless'])['body'];
             $check(str_contains($empty, 'mizzey-wishlist__empty') && 1 === preg_match('#<h1(?=[^>]*\btabindex="-1")[^>]*>' . preg_quote('ar' === $lang ? 'قائمة المفضلة فارغة' : 'Your wishlist is empty', '#') . '</h1>#', $empty) && ! str_contains($empty, 'data-mizzey-wishlist-move="'), "{$lang} WISH-04 an empty list shows the drawn empty card with its title");
@@ -325,7 +326,7 @@ run(
             if ('en' === $lang) {
                 // C1-Wishlist moved_to_cart step 1: the sheet says Move to cart, is off, nothing is chosen, and a line names the option.
                 $sheet = preg_match('#<li class="mizzey-wishlist__item">(?:(?!<li class="mizzey-wishlist__item">).)*?data-mizzey-wishlist-move="' . $sized->get_id() . '"[^>]*>#s', $theirs, $hit) ? $hit[0] : '';
-                $check('' !== $sheet && 1 === preg_match('#<button(?=[^>]*\bdisabled\b)[^>]*mizzey-card-picker__add[^>]*>\s*<span class="mizzey-card-picker__label">Move to cart</span>#', $sheet) && ! str_contains($sheet, 'aria-checked="true"') && str_contains($sheet, '&quot;chosen&quot;:{}') && str_contains($sheet, '>Choose a size to move it to your cart.</p>') && str_contains($sheet, 'data-variable="1"'), "{$lang} WISH-04 the options sheet opened by Move to cart says Move to cart, off until a size is chosen");
+                $check('' !== $sheet && 1 === preg_match('#<button(?=[^>]*\bdisabled\b)[^>]*mizzey-card-picker__add[^>]*>\s*<span class="mizzey-card-picker__label">Move to cart</span>#', $sheet) && ! str_contains($sheet, 'aria-checked="true"') && str_contains($sheet, '&quot;chosen&quot;:{}') && str_contains($sheet, '>Choose the size to move it to your cart.</p>') && str_contains($sheet, 'data-variable="1"'), "{$lang} WISH-04 the options sheet opened by Move to cart says Move to cart, off until a size is chosen");
                 $elsewhere = ProductCard::block($sized->get_id());
                 $check(str_contains($elsewhere, '<span class="mizzey-card-picker__label">Add to cart</span>') && str_contains($elsewhere, 'aria-checked="true"') && ! str_contains($elsewhere, 'mizzey-wishlist__choose'), "{$lang} WISH-04 the same sheet elsewhere keeps its first choice and Add to cart");
             }
@@ -343,6 +344,33 @@ run(
             preg_match('#data-mizzey-required="sign-in".*?<a\b[^>]*href="([^"]*)"#s', $card['body'], $signIn);
             $back = (string) (wp_parse_args((string) wp_parse_url(html_entity_decode((string) ($signIn[1] ?? ''), ENT_QUOTES), PHP_URL_QUERY))['redirect_to'] ?? '');
             $check(200 === $card['code'] && in_array($back, [$place, $store], true) && ! str_contains($card['body'], esc_html($products['guest']->get_name())), "{$lang} FR-014 the account's Wishlist signed out shows the sign-in card, which returns to the list ({$back})");
+
+            // C1-Wishlist long_content: more than one page (24 a page). Page 2 at /wishlist/2/ inside My Account and at
+            // ?list-page=2 on the storefront page; a page past the end shows the last page, never an empty list.
+            if ('en' === $lang) {
+                $many = [];
+                for ($n = 0; $n < WishlistPage::PER_PAGE + 1; $n++) {
+                    $many[] = $s->simple_product('t156 many ' . $n . ' ' . wp_generate_password(6, false), '120.00', null)->get_id();
+                }
+                $last = esc_html(get_the_title(end($many)));
+                $was  = get_user_meta($customers['owner'], Wishlist::META, true);
+                update_user_meta($customers['owner'], Wishlist::META, $many);
+                $showing = 'Showing 25-25 of 25 saved items';
+                $second  = static fn (string $body): bool => str_contains($body, $showing) && str_contains($body, $last) && 1 === substr_count($body, 'data-mizzey-wishlist-move="') && 1 === preg_match('#aria-label="Page 2"[^>]*aria-current="page"#', $body);
+                $two = t156_get($place . '2/', $customers['owner']);
+                $check(200 === $two['code'] && $second($two['body']), "en WISH-04 /wishlist/2/ inside My Account shows page 2, its one card and Page 2 current ({$two['code']})");
+                $first = t156_get($place, $customers['owner'])['body'];
+                $check(WishlistPage::PER_PAGE === substr_count($first, 'data-mizzey-wishlist-move="') && str_contains($first, 'Showing 1-24 of 25 saved items') && ! str_contains($first, $last), 'en WISH-04 page 1 shows the first 24 and the numbers');
+                $past = t156_get($place . '9/', $customers['owner']);
+                $check(200 === $past['code'] && $second($past['body']), "en WISH-04 a page past the end (/wishlist/9/) shows the last page ({$past['code']})");
+                update_user_meta($customers['owner'], Wishlist::META, $was);
+                $listed = implode(',', $many);
+                $guestMany = $listed . '|' . $expires . '|' . $sign->invoke(Wishlist::guest(), $listed, $expires);
+                $guestTwo = t156_get(add_query_arg('list-page', 2, $store), 0, $guestMany);
+                $check(200 === $guestTwo['code'] && $second($guestTwo['body']), "en WISH-04 the storefront page's ?list-page=2 shows page 2 ({$guestTwo['code']})");
+                $guestPast = t156_get(add_query_arg('list-page', 99, $store), 0, $guestMany);
+                $check(200 === $guestPast['code'] && $second($guestPast['body']), "en WISH-04 ?list-page=99 shows the last page ({$guestPast['code']})");
+            }
 
             $plan['languages'][$lang] = ['home' => $home, 'account' => $account, 'orders' => $orders, 'place' => $place, 'store' => $store, 'words' => array_merge(array_slice($words, 1), [$signOut]), 'title' => 'Nour', 'email' => (string) get_userdata($customers['owner'])->user_email, 'moving' => $moving, 'mine' => $mine];
         }
