@@ -93,16 +93,44 @@
             }
         }
     };
-    const fold = async (element) => {
+    const fold = async (element, step = 5) => {
         if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
         const tokens = getComputedStyle(document.documentElement);
         const animation = element.animate([
             { blockSize: `${element.getBoundingClientRect().height}px` }, { blockSize: '0' }
-        ], { duration: parseFloat(tokens.getPropertyValue('--mizzey-motion-duration-5')),
+        ], { duration: parseFloat(tokens.getPropertyValue(`--mizzey-motion-duration-${step}`)),
             easing: tokens.getPropertyValue('--mizzey-motion-easing-out').trim() });
         element.style.overflow = 'hidden';
         try { await animation.finished; }
         finally { animation.cancel(); element.style.removeProperty('overflow'); }
+    };
+    // Motion 4.5 (C1-Motion-Moments, address saved), after the form has folded (0 to 450 ms): the list opens a gap
+    // where the card belongs (to 900), the card drops into it (to 1,300), the notice arrives (to 1,600), and the
+    // "Saved" tick fades 2 seconds later. Reduced motion: simply the final state, the tick kept.
+    const SAVED_TICK_HOLD = 2000; // ms, board 4.5: the "Saved" tick fades after 2 seconds.
+    const arrive = () => {
+        const card = root.querySelector('[data-address-saved]');
+        if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+        const tokens = getComputedStyle(document.documentElement);
+        const time = (step) => parseFloat(tokens.getPropertyValue(`--mizzey-motion-duration-${step}`));
+        const easing = tokens.getPropertyValue('--mizzey-motion-easing-out').trim();
+        const gap = time(7);
+        const drop = time(7);
+        card.style.animation = 'none';
+        card.animate([
+            { blockSize: '0px', overflow: 'hidden', opacity: 0 },
+            { blockSize: `${card.getBoundingClientRect().height}px`, overflow: 'hidden', opacity: 0 }
+        ], { duration: gap, easing });
+        card.animate([
+            { opacity: 0, transform: `translateY(calc(${tokens.getPropertyValue('--mizzey-space-4').trim()} * -1))` },
+            { opacity: 1, transform: 'none' }
+        ], { duration: drop, delay: gap, easing, fill: 'backwards' });
+        root.querySelector('.mizzey-addresses__notice')?.animate([{ opacity: 0 }, { opacity: 1 }],
+            { duration: time(6), delay: gap + drop, easing, fill: 'backwards' });
+        const tick = card.querySelector('.mizzey-addresses__saved');
+        tick?.animate([{ opacity: 1 }, { opacity: 0 }],
+            { duration: time(7), delay: gap + drop + time(6) + SAVED_TICK_HOLD, easing, fill: 'forwards' })
+            .finished.then(() => { tick.hidden = true; }, () => {});
     };
     const show = (next, title) => {
         root.replaceWith(next);
@@ -116,6 +144,7 @@
         if (crumb) { crumb.textContent = heading.textContent; }
         place();
         notices();
+        arrive();
         focus(root.querySelector('[aria-invalid="true"]') || root.querySelector('.mizzey-addresses__notice, .mizzey-addresses__error') || heading);
     };
     const parse = (html) => {
@@ -240,7 +269,7 @@
                 // Back reopens the form through GET with its saved values; it never repeats the POST.
                 const deleting = payload.get('mizzey_address_action') === 'delete';
                 const leaving = deleting ? root.querySelector(`[data-address-id="${payload.get('address_id')}"]`) : form;
-                await fold(leaving);
+                await fold(leaving, deleting ? 5 : 7);
                 const target = local(result.url);
                 history[target.href === location.href ? 'replaceState' : 'pushState']({ ...history.state, mizzeyAddresses: true }, '', target);
                 viewURL = location.href;

@@ -211,6 +211,10 @@ echo json_encode([
   'busy' => C\button(['label' => 'Add', 'busy' => true]),
   'icon' => C\button(['icon' => 'heart', 'label' => 'Wishlist', 'variant' => 'icon']),
   'notice' => C\notice(['type' => 'error', 'text' => 'Could <not> save', 'action' => ['label' => 'Try again', 'url' => 'javascript:alert(1)']]),
+  'info_notice' => C\notice(['type' => 'info', 'text' => 'Note']),
+  'info_sitewide' => C\sitewide(['type' => 'info', 'text' => 'Note']),
+  'info_icon' => \MizzeySite\Theme\Icons\icon('info', ['size' => 20]),
+  'help_icon' => \MizzeySite\Theme\Icons\icon('help', ['size' => 20]),
   'field' => C\field(['id' => 'f1', 'label' => 'Name', 'error' => 'Enter "a" name']),
   'loader' => C\loader(),
   'empty' => C\empty_state(['icon' => 'cart', 'title' => 'Empty', 'text' => 'Nothing']),
@@ -243,6 +247,12 @@ class Helpers(unittest.TestCase):
         self.assertIn("Could &lt;not&gt; save", self.out["notice"])
         self.assertNotIn("javascript:", self.out["notice"])
         self.assertIn("Enter &quot;a&quot; name", self.out["field"])
+
+    def test_info_notice_draws_the_circled_i_not_a_question_mark(self) -> None:
+        # Account fixes 5 (13 December 2026): C1-Notices and C1-Account draw information as the circled i.
+        for key in ("info_notice", "info_sitewide"):
+            self.assertIn(self.out["info_icon"], self.out[key], key)
+            self.assertNotIn(self.out["help_icon"], self.out[key], key)
 
     def test_states_and_names_are_announced(self) -> None:
         self.assertIn('aria-busy="true"', self.out["busy"])

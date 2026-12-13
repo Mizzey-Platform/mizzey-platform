@@ -807,6 +807,19 @@
 	}
 }
 
+/* 1440 and up (owner's comments, 13 Dec 2026): the panel keeps its own height and stays under the header while the form
+   column scrolls; sticking is not a motion, so reduced motion needs nothing more. */
+@media (min-width: 1440px) {
+	.mizzey-auth {
+		align-items: start;
+	}
+
+	.mizzey-auth > .mizzey-auth__aside {
+		position: sticky;
+		inset-block-start: calc(var(--mizzey-control-header-desktop) + var(--mizzey-space-5));
+	}
+}
+
 /* Passwordless sign-in link (017): the entry under the password form */
 .mizzey-auth__link-row {
 	display: flex;
@@ -1498,7 +1511,7 @@
 	flex: 1;
 	block-size: var(--mizzey-space-1);
 	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-neutral-hairline);
+	background-color: var(--mizzey-color-glow-panel);
 	overflow: hidden;
 }
 
@@ -1545,7 +1558,7 @@
 
 .mizzey-strength__tick {
 	display: inline-flex;
-	color: var(--mizzey-color-neutral-hairline);
+	color: var(--mizzey-color-neutral-muted);
 	transition: color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 }
 

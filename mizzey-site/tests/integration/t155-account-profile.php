@@ -312,6 +312,10 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $page = t155_http($url, $cookies);
             $check(1 === substr_count($page['body'], 'name="save_account_details"')
                 && str_contains($page['body'], 'name="billing_phone"') && str_contains($page['body'], 'data-mizzey-strength'), "$lang: one Save, phone and the shared password rules");
+            // Account fixes 4: the browser tab names the page as its h1 does, in both languages.
+            $heading = esc_html(t155_say($lang, 'Profile and password'));
+            $check(1 === preg_match('~<title>([^<]*)</title>~', $page['body'], $tab) && str_starts_with(html_entity_decode($tab[1], ENT_QUOTES, 'UTF-8'), t155_say($lang, 'Profile and password'))
+                && str_contains($page['body'], '<h1 class="mizzey-account__title">' . $heading . '</h1>'), "$lang: tab title matches the h1");
             $hub = t155_http(sign_in_account_url($lang), $cookies);
             $check(str_contains($hub['body'], 'data-mizzey-profile-missing') && t155_say($lang, 'Add them') === t155_hub_link($hub['body']), "$lang: missing name and phone notice, link Add them");
             $fields = t155_fields($page['body'], $email);

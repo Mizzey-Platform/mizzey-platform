@@ -1097,6 +1097,16 @@
 	--mizzey-control-cart-empty-text-phone: 320px;
 	--mizzey-control-cart-start: 200px;
 	--mizzey-control-checkout-steps: 520px;
+	--mizzey-control-wishlist-heart-inline-phone: 64px;
+	--mizzey-control-wishlist-heart-block-phone: 53px;
+	--mizzey-control-wishlist-heart-inline: 96px;
+	--mizzey-control-wishlist-heart-block: 80px;
+	--mizzey-control-wishlist-empty-heart-inline-phone: 112px;
+	--mizzey-control-wishlist-empty-heart-block-phone: 94px;
+	--mizzey-control-wishlist-empty-heart-inline: 140px;
+	--mizzey-control-wishlist-empty-heart-block: 117px;
+	--mizzey-control-wishlist-empty: 640px;
+	--mizzey-control-wishlist-empty-text: 360px;
 	--mizzey-breakpoint-phone: 320px;
 	--mizzey-breakpoint-tablet: 600px;
 	--mizzey-breakpoint-desktop: 1024px;

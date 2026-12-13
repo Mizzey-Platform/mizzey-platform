@@ -147,3 +147,12 @@ function assets(): void
     wp_dequeue_script('wc-account-i18n');
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets', 25);
+
+// The browser tab names the page as its heading does (account fixes 4): "Profile and password", never WooCommerce's
+// "Account details".
+add_filter('document_title_parts', static function (array $parts): array {
+    if (is_user_logged_in() && function_exists('is_account_page') && is_account_page() && is_wc_endpoint_url('edit-account')) {
+        $parts['title'] = __('Profile and password', 'mizzey-site');
+    }
+    return $parts;
+});

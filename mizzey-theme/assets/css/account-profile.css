@@ -1,6 +1,6 @@
 /* C1-Account: one form, one save. The new phone field follows the names (owner, 8 December 2026). */
 .mizzey-profile { --mizzey-type-label: var(--mizzey-type-latin-form-label); --mizzey-type-label-font-size: var(--mizzey-type-latin-form-label-font-size); --mizzey-type-label-line-height: var(--mizzey-type-latin-form-label-line-height); --mizzey-type-input: var(--mizzey-type-latin-input); display: grid; gap: var(--mizzey-space-4); min-inline-size: 0; }
-.mizzey-profile__form { display: grid; gap: var(--mizzey-space-5); margin: 0; background: var(--mizzey-color-role-surface); }
+.mizzey-profile__form { display: grid; gap: var(--mizzey-space-5); margin: 0; }
 .mizzey-profile__group { display: grid; gap: var(--mizzey-space-3); align-content: start; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .mizzey-profile__group h2 { margin: 0; padding: 0; font: var(--mizzey-type-account-order-heading); }
 .mizzey-profile__group h2 span { margin-inline-start: var(--mizzey-space-2); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
@@ -14,7 +14,8 @@
 .mizzey-profile .mizzey-code-step__title { font: var(--mizzey-type-panel-title); }
 .mizzey-profile__form > .mizzey-button { justify-self: start; }
 .mizzey-profile__group--password { border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-indigo-100); padding-block-start: var(--mizzey-space-5); }
-.mizzey-profile .mizzey-strength { margin-block-start: calc(var(--mizzey-space-2) * -1); }
+/* The rules follow the new password's helper line at the fields' own 4 (the line is never overlapped). */
+.mizzey-profile .mizzey-strength { margin-block-start: 0; }
 .mizzey-profile [data-mizzey-focus]:focus { outline: none; }
 /* The email change's code step (C1-Account): the page's name as the card's eyebrow, and the line on the kept email. */
 .mizzey-code-step__eyebrow { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); }
@@ -41,3 +42,15 @@
 .mizzey-profile input[dir="ltr"] { font: var(--mizzey-type-latin-input); unicode-bidi: isolate; }
 
 .mizzey-profile .mizzey-field__message:empty, .mizzey-profile .mizzey-field__helper:empty { min-block-size: 1lh; }
+
+/* Motion 4.6 (C1-Motion-Moments, profile and password saved; account.js savedMoment): the words give way to a white
+   tick that draws itself, and each changed field glows once with a soft Indigo ring. Reduced motion never starts it. */
+.mizzey-profile .mizzey-button.is-saved { position: relative; }
+.mizzey-profile .mizzey-button.is-saved .mizzey-button__label { visibility: hidden; }
+.mizzey-profile .mizzey-button.is-saved .mizzey-button__tick { position: absolute; inset: 0; inline-size: var(--mizzey-control-icon); block-size: var(--mizzey-control-icon); margin: auto; color: var(--mizzey-color-role-on-primary); }
+.mizzey-profile .mizzey-button.is-saved .mizzey-button__tick path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mizzey-draw var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) forwards; }
+.mizzey-profile input.is-saved { animation: mizzey-profile-saved var(--mizzey-motion-duration-10) var(--mizzey-motion-easing-out); }
+@keyframes mizzey-profile-saved { 35% { box-shadow: 0 0 0 var(--mizzey-space-1) var(--mizzey-color-glow-panel); } }
+@media (prefers-reduced-motion: reduce) {
+    .mizzey-profile input.is-saved, .mizzey-profile .mizzey-button.is-saved .mizzey-button__tick path { animation: none; stroke-dashoffset: 0; }
+}

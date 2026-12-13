@@ -68,6 +68,9 @@
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-mark .mizzey-zz { inline-size: var(--mizzey-control-offer-media-phone); block-size: var(--mizzey-control-offer-media-phone); }
 
 .mizzey-hub__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mizzey-space-4); }
+/* The note to add a name or phone: the width of the hub's column, its action at weight 500 (account fixes 6). */
+.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; }
+.mizzey-hub__note-card .mizzey-notice__action { font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-hub__tile {
 	position: relative;
 	display: flex;
@@ -112,7 +115,7 @@
 .mizzey-hub__link { position: relative; z-index: 2; display: inline-flex; align-items: center; align-self: start; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-link); font: var(--mizzey-type-account-link); text-underline-offset: var(--mizzey-border-indicator); }
 .mizzey-hub__empty h2 { margin: 0; font: var(--mizzey-type-latin-h3-compact); font-family: inherit; letter-spacing: var(--mizzey-type-panel-title-letter-spacing); }
 .mizzey-hub__empty { gap: var(--mizzey-space-4); }
-.mizzey-hub__empty-art { display: flex; align-items: center; justify-content: center; inline-size: 100%; block-size: var(--mizzey-control-card-rail-desktop); flex-shrink: 0; border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-text-muted); }
+.mizzey-hub__empty-art { display: block; inline-size: 100%; block-size: var(--mizzey-control-card-rail-desktop); flex-shrink: 0; object-fit: cover; object-position: 62% 60%; border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-quiet); }
 .mizzey-hub__empty-text { display: flex; flex-direction: column; align-items: start; gap: var(--mizzey-space-2); min-inline-size: 0; }
 .mizzey-hub__empty p { margin: 0; color: var(--mizzey-color-role-text-muted); }
 .mizzey-hub__empty .mizzey-button { inline-size: 100%; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-latin-button); font-family: inherit; }

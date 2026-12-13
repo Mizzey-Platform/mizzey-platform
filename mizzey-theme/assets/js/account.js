@@ -905,7 +905,9 @@ const inPlace = ( form, options = {} ) => {
 		if ( submitter && submitter.name ) {
 			fields.append( submitter.name, submitter.value );
 		}
-		const address = form.getAttribute( 'action' ) ? form.action : window.location.href;
+		// The attribute, never form.action: a field named "action" (the profile form has one) hides that property.
+		const action = form.getAttribute( 'action' );
+		const address = action ? new URL( action, window.location.href ).href : window.location.href;
 		const kept = options.keep ? options.keep( form ) : null;
 		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
 			swap( answer, 'push' );
@@ -946,17 +948,64 @@ const link = ( form ) => inPlace( form );
 const codeStep = ( form ) => inPlace( form );
 const reset = ( form ) => inPlace( form );
 const confirmLink = ( form ) => inPlace( form );
+// Motion 4.6 (C1-Motion-Moments, profile and password saved): the button's words turn into a white tick that draws
+// itself, the changed fields take a soft Indigo ring that fades (account-profile.css), and the words come back with
+// the success notice. Reduced motion: simply the final state, the notice and no ring.
+const SAVED_WORDS_BACK = 1000; // ms, board 4.6: the tick holds from 0 to 1,000 ms, the words are back by 1,300.
+const savedMoment = ( form, changed ) => {
+	if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+		return;
+	}
+	changed.forEach( ( name ) => {
+		const field = form.elements.namedItem( name );
+		if ( field && field.classList ) {
+			field.classList.add( 'is-saved' );
+			field.addEventListener( 'animationend', () => field.classList.remove( 'is-saved' ), { once: true } );
+		}
+	} );
+	const notice = form.querySelector( '[data-mizzey-profile-success]' );
+	if ( notice ) {
+		notice.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: 300, delay: SAVED_WORDS_BACK, fill: 'backwards', easing: 'ease-out' } );
+	}
+	const button = form.querySelector( 'button[type="submit"]' );
+	if ( ! button ) {
+		return;
+	}
+	const tick = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
+	tick.setAttribute( 'class', 'mizzey-button__tick' );
+	tick.setAttribute( 'viewBox', '0 0 24 24' );
+	tick.setAttribute( 'aria-hidden', 'true' );
+	tick.setAttribute( 'focusable', 'false' );
+	tick.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+	button.append( tick );
+	button.classList.add( 'is-saved' );
+	window.setTimeout( () => {
+		button.classList.remove( 'is-saved' );
+		tick.remove();
+	}, SAVED_WORDS_BACK );
+};
+
 // Profile: the server never sends a password back. After a refused answer the two new passwords the customer typed
 // are put back from memory, unless the server marked them; the current password is typed again.
 const profile = ( form ) => inPlace( form, {
 	recover: true,
-	keep: ( sent ) => [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
+	keep: ( sent ) => ( {
+		passwords: [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
+		changed: [ ...sent.elements ].filter( ( field ) => field.name && 'hidden' !== field.type && 'INPUT' === field.tagName && field.value !== field.defaultValue ).map( ( field ) => field.name ),
+	} ),
 	restore: ( kept ) => {
 		const next = document.querySelector( '[data-mizzey-auth-form="profile"]' );
-		if ( ! next || next.querySelector( '[data-mizzey-profile-success]' ) ) {
+		if ( ! next ) {
 			return;
 		}
-		kept.forEach( ( [ name, value ] ) => {
+		if ( next.querySelector( '[data-mizzey-profile-success]' ) ) {
+			// A refused new email shows its notice here too, as an error: no saved moment for it.
+			if ( ! next.querySelector( '[data-mizzey-profile-success] .mizzey-notice--error' ) ) {
+				savedMoment( next, kept.changed );
+			}
+			return;
+		}
+		kept.passwords.forEach( ( [ name, value ] ) => {
 			const input = next.elements.namedItem( name );
 			if ( input && '' !== value && 'true' !== input.getAttribute( 'aria-invalid' ) ) {
 				input.value = value;
@@ -987,3 +1036,15 @@ const enhance = ( scope ) => {
 };
 
 enhance( document.body );
+
+// A link to one Profile field (the Overview's note: "#billing_phone") puts the cursor in it once the page opens
+// (account fixes 6). Only a field of the profile form, and never over a field the server marked.
+const linkedField = () => {
+	const id = decodeURIComponent( window.location.hash.slice( 1 ) );
+	const form = document.querySelector( 'form[data-mizzey-auth-form="profile"]' );
+	const field = id && form ? form.querySelector( 'input#' + CSS.escape( id ) ) : null;
+	if ( field && ! form.querySelector( '[aria-invalid="true"], [data-mizzey-focus]' ) ) {
+		field.focus( { preventScroll: false } );
+	}
+};
+linkedField();
