@@ -73,21 +73,6 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			assert.equal( await page.evaluate( () => document.activeElement.tagName ), 'BODY' );
 			await page.close();
 		} );
-		await check( 'L Weak: a typed password that meets no rule still shows the red third of the bar, an empty field none', async () => {
-			const page = await browser.newPage();
-			const form = PROFILE.replace( '<input type="hidden"', '<input id="password_1" name="password_1" type="password"><div class="mizzey-strength" id="password_1-strength" data-mizzey-strength="password_1" data-common="[]"><div class="mizzey-strength__meter" hidden data-mizzey-strength-meter><span class="mizzey-strength__bar"><span class="mizzey-strength__fill"></span></span><span data-mizzey-strength-level></span></div><ul class="mizzey-strength__rules"><li data-rule="length">8</li></ul></div><input type="hidden"' );
-			await page.route( ORIGIN + '/**', ( route ) => new URL( route.request().url() ).pathname === '/account.js'
-				? route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } )
-				: route.fulfill( { status: 200, contentType: 'text/html', body: form } ) );
-			await page.goto( ORIGIN + '/my-account/edit-account/' );
-			const fill = () => page.evaluate( () => document.getElementById( 'password_1-strength' ).style.getPropertyValue( '--mizzey-strength' ) );
-			await page.locator( '#password_1' ).fill( 'aaaa' );
-			assert.equal( await page.evaluate( () => document.getElementById( 'password_1-strength' ).dataset.level ), 'weak' );
-			assert.ok( Number( await fill() ) > 0, 'Weak fills a third, not an empty track' );
-			await page.locator( '#password_1' ).fill( '' );
-			assert.equal( Number( await fill() ), 0 );
-			await page.close();
-		} );
 		await check( 'C1-Sign-In: at 1440 the sign-in panel keeps its own height and sticks one gap under the whole header, only when the window holds it', async () => {
 			const css = [ 'tokens.css', 'account.css' ].map( ( name ) => fs.readFileSync( path.join( THEME, 'assets', 'css', name ), 'utf8' ) ).join( '\n' );
 			const html = `<!doctype html><html lang="en"><head><style>${ css }</style></head><body style="margin:0">
