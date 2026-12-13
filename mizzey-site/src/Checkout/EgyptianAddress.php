@@ -61,6 +61,32 @@ final class EgyptianAddress
         add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'fromCheckout'], 5, 2);
         add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'payingOrder'], 10, 2);
         add_filter('woocommerce_validate_phone', [self::class, 'validPhone'], 10, 3);
+        // The store sells and delivers in Egypt only (owner, 13 December 2026): Egypt is the one country on every
+        // address, whatever the selling-location settings say, so no form offers a country and the Store API refuses
+        // an order to any other.
+        add_filter('woocommerce_countries_allowed_countries', [self::class, 'egyptOnly']);
+        add_filter('woocommerce_countries_shipping_countries', [self::class, 'egyptOnly']);
+        add_filter('default_checkout_billing_country', [self::class, 'egypt']);
+        add_filter('default_checkout_shipping_country', [self::class, 'egypt']);
+    }
+
+    /**
+     * @param mixed $countries
+     * @return array<string,string>
+     */
+    public static function egyptOnly($countries): array
+    {
+        $name = is_array($countries) && isset($countries['EG']) ? (string) $countries['EG'] : '';
+        if ($name === '' && function_exists('WC') && WC()->countries) {
+            $name = (string) (WC()->countries->get_countries()['EG'] ?? 'Egypt');
+        }
+
+        return ['EG' => $name !== '' ? $name : 'Egypt'];
+    }
+
+    public static function egypt(): string
+    {
+        return 'EG';
     }
 
     /**

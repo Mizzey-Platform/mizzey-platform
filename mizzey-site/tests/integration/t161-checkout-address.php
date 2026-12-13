@@ -112,6 +112,13 @@ run(
 		$check( 'Mona' === $added['first_name'] && '' === $added['last_name'], 'a one-word name is saved as typed' );
 		$egypt = WC()->countries->get_country_locale()['EG'] ?? array();
 		$check( false === ( $egypt['last_name']['required'] ?? true ), 'ruling 5: the checkout block asks no last name, so a one-word name places an order' );
+		// Egypt only (owner, 13 December 2026): no other country is offered or accepted, whatever the settings say.
+		$was_allowed = get_option( 'woocommerce_allowed_countries' );
+		update_option( 'woocommerce_allowed_countries', 'all' );
+		$check( array_keys( WC()->countries->get_allowed_countries() ) === array( 'EG' ), 'Egypt is the only country the store sells to' );
+		$check( array_keys( WC()->countries->get_shipping_countries() ) === array( 'EG' ), 'Egypt is the only country the store delivers to' );
+		$check( 'EG' === apply_filters( 'default_checkout_billing_country', 'US', 'billing_country' ), 'a new checkout address starts in Egypt' );
+		update_option( 'woocommerce_allowed_countries', $was_allowed );
 
 		// The nonce: no nonce, no change.
 		$refused = CheckoutAddress::submit( array( 'address_id' => $work, '_mizzey_checkout' => 'wrong' ) );
