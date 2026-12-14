@@ -7089,3 +7089,7 @@ msgstr ""
 msgctxt "delivery cost inside a sentence"
 msgid "free"
 msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php:164
+msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
+msgstr ""
