@@ -91,7 +91,7 @@
     .mizzey-order__head { order: 3; }
     .mizzey-order { order: 4; display: grid; grid-template-columns: minmax(0, 1fr) var(--mizzey-control-account-order-summary); gap: var(--mizzey-space-5); align-items: start; margin-block-start: var(--mizzey-space-2); }
     .mizzey-order__main { display: flex; flex-direction: column; gap: var(--mizzey-space-5); min-inline-size: 0; }
-    .mizzey-order__summary { position: sticky; inset-block-start: var(--mizzey-space-5); }
+    .mizzey-order__summary { position: sticky; inset-block-start: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5)); transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out); }
     .mizzey-order__panel { padding: var(--mizzey-space-5); }
     .mizzey-order__panel .mizzey-button { align-self: start; inline-size: auto; }
     .mizzey-order__status .mizzey-button { inline-size: 100%; }

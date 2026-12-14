@@ -28,6 +28,9 @@ defined('ABSPATH') || exit;
  */
 final class CartStock
 {
+    /** The notice data that names the product whose stock could not be confirmed, so the cart can group those notices. */
+    public const UNCONFIRMED = 'mizzey_unconfirmed';
+
     public static function register(): void
     {
         add_action('woocommerce_check_cart_items', [self::class, 'check'], 20);
@@ -39,8 +42,8 @@ final class CartStock
         if (! $cart instanceof \WC_Cart) {
             return;
         }
-        foreach (self::problems($cart, StockGateway::make()) as $message) {
-            wc_add_notice($message, 'error');
+        foreach (self::findings($cart, StockGateway::make()) as [$message, $unconfirmed]) {
+            wc_add_notice($message, 'error', null === $unconfirmed ? [] : [self::UNCONFIRMED => $unconfirmed]);
         }
     }
 
@@ -50,6 +53,16 @@ final class CartStock
      * @return list<string>
      */
     public static function problems(\WC_Cart $cart, StockGateway $gateway): array
+    {
+        return array_map(static fn (array $finding): string => $finding[0], self::findings($cart, $gateway));
+    }
+
+    /**
+     * The problems with, for stock the source could not confirm, the product's name (null for the others).
+     *
+     * @return list<array{0: string, 1: ?string}>
+     */
+    private static function findings(\WC_Cart $cart, StockGateway $gateway): array
     {
         $wanted = [];
         $names  = [];
@@ -83,13 +96,13 @@ final class CartStock
             }
             if (! $answer->isKnown()) {
                 /* translators: %s: product name. */
-                $problems[] = sprintf(__('We could not confirm that %s is in stock. Please try again in a few minutes.', 'mizzey-site'), $name);
+                $problems[] = [sprintf(__('We could not confirm that %s is in stock. Please try again in a few minutes.', 'mizzey-site'), $name), $name];
             } elseif (! $answer->sellable($quantity)) {
-                $problems[] = (int) $answer->quantity > 0
+                $problems[] = [(int) $answer->quantity > 0
                     /* translators: %s: product name. */
                     ? sprintf(__('We do not have that many of %s. Please lower the quantity in your cart.', 'mizzey-site'), $name)
                     /* translators: %s: product name. */
-                    : sprintf(__('%s is out of stock. Please remove it from your cart.', 'mizzey-site'), $name);
+                    : sprintf(__('%s is out of stock. Please remove it from your cart.', 'mizzey-site'), $name), null];
             }
         }
 

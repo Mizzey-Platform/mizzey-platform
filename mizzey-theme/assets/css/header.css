@@ -1257,6 +1257,18 @@ button.mizzey-header__account {
 	transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 }
 
+/* Where the header's visible foot sits, for the panels that stick under it (the sign-in panel, the cart's and the
+   order's summaries, the product gallery, the profile panel). header-lazy.js, which tucks the header, measures it from
+   the first scroll or once the page has loaded; until then, and without script, the desktop header's whole height:
+   the bar and the category row, plus the strip. */
+:root {
+	--mizzey-header-visible-bottom: calc(var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row));
+}
+
+:root:has(.wp-block-template-part > .mizzey-announcement) {
+	--mizzey-header-visible-bottom: calc(var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row) + var(--mizzey-control-strip-desktop));
+}
+
 .wp-block-template-part.is-tucked:has(> .mizzey-header) {
 	inset-block-start: calc(var(--mizzey-tuck, var(--mizzey-control-strip-phone)) * -1);
 }

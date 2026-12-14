@@ -57,6 +57,19 @@
 	margin-block-start: var(--mizzey-space-4);
 }
 
+/* Two or more products whose stock could not be confirmed: one notice, the lead sentence and then their names. */
+.mizzey-cart__notices .mizzey-notice__text > p {
+	margin: 0;
+}
+
+.mizzey-cart__unconfirmed {
+	display: grid;
+	gap: var(--mizzey-space-1);
+	margin-block: var(--mizzey-space-2) 0;
+	padding-inline-start: var(--mizzey-space-5);
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
 .mizzey-cart__grid {
 	margin-block-start: 0;
 }
@@ -573,7 +586,8 @@ body:has(.mizzey-cart-bar) {
 
 	.mizzey-cart__summary {
 		position: sticky;
-		inset-block-start: calc(var(--mizzey-control-header-desktop) + var(--mizzey-space-5));
+		inset-block-start: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+		transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;

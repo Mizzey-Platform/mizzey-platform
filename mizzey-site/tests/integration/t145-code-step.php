@@ -355,6 +355,11 @@ run(
 			$check( 'wrong' === t145_state( $wrong['body'], 'data-mizzey-code-notice' ) && 1 === preg_match( '/<input[^>]*aria-invalid="true"/', $wrong['body'] ) && false === strpos( $wrong['went'], $code ), "FR-006 [{$lang}] the wrong state is marked for the script and assistive technology, and no code is in the address" );
 			$short = t145_step( $url, $wrong, 'confirm', '12' );
 			$check( t145_on_step( $short['body'] ) && 'malformed' === t145_state( $short['body'], 'data-mizzey-code-notice' ) && ! sign_in_account_exists( $email ), "FR-006 [{$lang}] fewer than six digits asks for the 6-digit code" );
+			// Confirm refused with the boxes short or empty turns them red, as a wrong code does (14 December finding 2).
+			$empty = t145_step( $url, $short, 'confirm', '' );
+			foreach ( array( 'short' => $short, 'empty' => $empty ) as $which => $answer ) {
+				$check( t145_on_step( $answer['body'] ) && 'malformed' === t145_state( $answer['body'], 'data-mizzey-code-notice' ) && 1 === preg_match( '/class="mizzey-code [^"]*mizzey-code--wrong/', $answer['body'] ) && 1 === preg_match( '/<input[^>]*aria-invalid="true"/', $answer['body'] ) && '' !== t145_notice( $answer['body'] ), "FR-006 [{$lang}] Confirm with the boxes {$which} turns them red with the 6-digit sentence" );
+			}
 
 			// Send a new code inside the wait: the same answer, no new code.
 			$before = PendingRegistration::held( $email )['code']['hash'] ?? '';

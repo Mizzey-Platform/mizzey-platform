@@ -123,7 +123,8 @@
 	/* The gallery stays in view beside the buying area, whatever its length. */
 	.mizzey-gallery {
 		position: sticky;
-		inset-block-start: var(--mizzey-space-5);
+		inset-block-start: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+		transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 	}
 }
 

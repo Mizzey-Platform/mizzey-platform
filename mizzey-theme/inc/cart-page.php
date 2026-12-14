@@ -35,6 +35,7 @@ namespace MizzeySite\Theme\CartPage;
 
 use MizzeySite\Account\AccountPages;
 use MizzeySite\Cart\CartChanges;
+use MizzeySite\Cart\CartStock;
 use MizzeySite\Cart\FreeShippingProgress;
 use MizzeySite\Cart\PopularNow;
 use MizzeySite\Promotions\AutomaticPromotions;
@@ -203,7 +204,17 @@ function notices(): string
     }
     $html = '';
     foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
-        foreach ((array) wc_get_notices($kind) as $said) {
+        $all = (array) wc_get_notices($kind);
+        // Two or more products whose stock could not be confirmed: one notice that names them, in place of the first.
+        $unconfirmed = array_filter($all, static fn ($said): bool => is_array($said) && '' !== (string) ($said['data'][CartStock::UNCONFIRMED] ?? ''));
+        if (count($unconfirmed) > 1) {
+            $all = array_diff_key($all, array_slice($unconfirmed, 1, null, true));
+        }
+        foreach ($all as $at => $said) {
+            if (count($unconfirmed) > 1 && array_key_first($unconfirmed) === $at) {
+                $html .= unconfirmed(array_map(static fn (array $one): string => (string) $one['data'][CartStock::UNCONFIRMED], $unconfirmed));
+                continue;
+            }
             $raw  = (string) (is_array($said) ? ($said['notice'] ?? '') : $said);
             $args = ['type' => $type, 'close' => false];
             // A link in the notice (WooCommerce's "Undo?") becomes the notice's own action.
@@ -218,6 +229,23 @@ function notices(): string
     }
     wc_clear_notices();
     return $html;
+}
+
+/**
+ * The products whose stock could not be confirmed, in one notice: a lead sentence, then their names as a list.
+ *
+ * @param list<string> $names
+ */
+function unconfirmed(array $names): string
+{
+    $items = implode('', array_map(static fn (string $name): string => element('li', [], esc_html($name)), $names));
+    $text  = element('div', ['class' => 'mizzey-notice__text'], element('p', [], esc_html__('We could not confirm that these items are in stock. Please try again in a few minutes.', 'mizzey-site'))
+        . element('ul', ['class' => 'mizzey-cart__unconfirmed'], $items));
+    // The site's notice with its text part given the list, which a notice's one line of text cannot hold.
+    $html  = notice(['type' => 'error', 'close' => false, 'text' => '']);
+    $empty = element('span', ['class' => 'mizzey-notice__text'], '');
+    $at    = strpos($html, $empty);
+    return false === $at ? $html : substr_replace($html, $text, $at, strlen($empty));
 }
 
 function contents(\WC_Cart $cart, string $notices): string

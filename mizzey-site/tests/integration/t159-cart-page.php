@@ -382,7 +382,36 @@ run(
 			remove_filter( StockGateway::SOURCE_FILTER, $source, 99 );
 			$check( 'silent' === $kind ? 200 === $status && $cart->get_cart_item( $keys[1] ) : 409 === $status && ! $cart->get_cart_item( $keys[1] ), "7 Undo with the stock source {$kind}" );
 		}
+		// 14 December finding 3: the stock recheck still adds one notice per product it could not confirm (fail closed),
+		// each naming its product in the notice's data; the cart page shows two or more of them as one notice.
+		wc_clear_notices();
+		add_filter( StockGateway::SOURCE_FILTER, $silent, 99 );
+		\MizzeySite\Cart\CartStock::check();
+		remove_filter( StockGateway::SOURCE_FILTER, $silent, 99 );
+		$said = (array) wc_get_notices( 'error' );
+		$check( count( $said ) > 0 && count( $said ) === count( array_filter( $said, static fn ( $one ): bool => '' !== (string) ( $one['data'][ \MizzeySite\Cart\CartStock::UNCONFIRMED ] ?? '' ) && str_contains( (string) $one['notice'], (string) $one['data'][ \MizzeySite\Cart\CartStock::UNCONFIRMED ] ) ) ), 'finding 3 with the stock source silent, each line\'s notice still appears and names its product in its data' );
 		remove_filter( StockGateway::ATTEMPTS_FILTER, $one, 99 );
+		$grouped = static function ( array $names, string $other ): string {
+			wc_clear_notices();
+			foreach ( $names as $name ) {
+				wc_add_notice( sprintf( __( 'We could not confirm that %s is in stock. Please try again in a few minutes.', 'mizzey-site' ), $name ), 'error', array( \MizzeySite\Cart\CartStock::UNCONFIRMED => $name ) );
+			}
+			if ( '' !== $other ) {
+				wc_add_notice( $other, 'error' );
+			}
+			return \MizzeySite\Theme\CartPage\notices();
+		};
+		$leads = array(
+			'en_US' => 'We could not confirm that these items are in stock. Please try again in a few minutes.',
+			'ar'    => 'لم نتمكن من التأكد من توفر هذه المنتجات في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق.',
+		);
+		foreach ( $leads as $locale => $lead ) {
+			$many = t159_in( $locale, static fn () => $grouped( array( "{$tag} Serum", "{$tag} Candle & Co" ), "{$tag} Lamp is out of stock. Please remove it from your cart." ) );
+			$check( 2 === substr_count( $many, 'class="mizzey-notice ' ) && str_contains( t159_text( $many ), $lead ) && 1 === preg_match( '#<ul class="mizzey-cart__unconfirmed"><li>' . preg_quote( "{$tag} Serum", '#' ) . '</li><li>' . preg_quote( esc_html( "{$tag} Candle & Co" ), '#' ) . '</li></ul>#', $many ) && str_contains( $many, "{$tag} Lamp is out of stock." ), "finding 3 [{$locale}] two products not confirmed show one notice, a lead sentence and their names as a list; another stock notice stays its own" );
+			$single = t159_in( $locale, static fn () => $grouped( array( "{$tag} Serum" ), '' ) );
+			$check( 1 === substr_count( $single, 'class="mizzey-notice ' ) && ! str_contains( $single, 'mizzey-cart__unconfirmed' ) && str_contains( t159_text( $single ), "{$tag} Serum" ), "finding 3 [{$locale}] one product not confirmed keeps its own sentence" );
+		}
+		wc_clear_notices();
 		$cart->add_to_cart( $serum->get_id(), 1 );
 		$keys = array_keys( $cart->get_cart() );
 		$moved = $send( $move, array( 'key' => $keys[0] ) );

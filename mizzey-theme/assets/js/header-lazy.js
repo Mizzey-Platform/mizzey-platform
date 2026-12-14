@@ -147,6 +147,38 @@ function account() {
 	}
 }
 
+/* The header's visible foot, for the panels that stick under it (the sign-in panel, the cart's and the order's
+   summaries, the product gallery, the profile panel): --mizzey-header-visible-bottom on the root, where the header
+   settles, so a panel moves with it. Whole, its height; tucked, the foot of the bar and the category row less the
+   strip slid away. Followed as it tucks (its class and --mizzey-tuck), changes size or its fonts arrive, once a frame
+   at most. Until this starts, header.css holds the whole header's height, and only this module tucks it. */
+function publish( part ) {
+	let frame = 0;
+	let last = '';
+	const measure = () => {
+		frame = 0;
+		let bottom = part.offsetHeight;
+		if ( part.classList.contains( 'is-tucked' ) ) {
+			const top = part.getBoundingClientRect().top;
+			const rest = [ ...part.querySelectorAll( '.mizzey-header__bar, .mizzey-header__row' ) ].map( ( el ) => el.getBoundingClientRect().bottom - top );
+			bottom = Math.max( 0, ...rest ) - ( parseFloat( part.style.getPropertyValue( '--mizzey-tuck' ) ) || 0 );
+		}
+		const value = Math.round( bottom ) + 'px';
+		if ( value !== last ) {
+			last = value;
+			document.documentElement.style.setProperty( '--mizzey-header-visible-bottom', value );
+		}
+	};
+	const soon = () => ( frame = frame || requestAnimationFrame( measure ) );
+	measure();
+	new MutationObserver( soon ).observe( part, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
+	if ( window.ResizeObserver ) {
+		new ResizeObserver( soon ).observe( part );
+	}
+	addEventListener( 'resize', soon, { passive: true } );
+	document.fonts?.ready.then( soon );
+}
+
 export function tuck( root ) {
 	account();
 	const part = root.closest( '.wp-block-template-part' );
@@ -157,6 +189,7 @@ export function tuck( root ) {
 	const strip = part.querySelector( '.mizzey-announcement' );
 	const measure = () => part.style.setProperty( '--mizzey-tuck', `${ strip ? strip.offsetHeight : 0 }px` );
 	measure();
+	publish( part );
 	addEventListener( 'resize', measure, { passive: true } );
 	let last = 0;
 	const update = () => {
