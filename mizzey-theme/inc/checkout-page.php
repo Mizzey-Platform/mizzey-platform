@@ -59,7 +59,7 @@ function register(): void
     ]);
 }
 
-/** The page's own steps; the order received and order pay pages stay WooCommerce's. */
+/** The page's own steps; the order received page is its own (order-received.php), order pay stays WooCommerce's. */
 function ours(): bool
 {
     return function_exists('is_checkout') && is_checkout() && ! is_wc_endpoint_url('order-received') && ! is_wc_endpoint_url('order-pay');
@@ -67,7 +67,8 @@ function ours(): bool
 
 function assets(): void
 {
-    if (! ours() && ! (is_wc_endpoint_url('order-received') && null !== CheckoutPayment::returned())) {
+    // The order received page draws the checkout header and the card return frames from this stylesheet and script.
+    if (! ours() && ! is_wc_endpoint_url('order-received')) {
         return;
     }
     $script = 'assets/js/checkout-page.js';
@@ -97,10 +98,10 @@ function render(): string
     // WooCommerce's checkout (the empty cart, order received, order pay) only where it is shown: rendering its block
     // loads its checkout scripts, which the page's own steps must not carry.
     $woo = static fn (): string => do_blocks((string) get_post_field('post_content', (int) wc_get_page_id('checkout')));
-    // The card return page, while the order is not paid (C1 ck-payment-failed); a paid order keeps WooCommerce's page.
-    $returned = function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received') ? CheckoutPayment::returned() : null;
-    if (null !== $returned) {
-        return returned($returned);
+    // The order received page (slice 4): Order confirmed, payment pending, the card return frames while the order is
+    // unpaid, and the revisit gate, each only to whom WooCommerce shows the order.
+    if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received')) {
+        return \MizzeySite\Theme\OrderReceived\page();
     }
     if (! ours() || (function_exists('WC') && WC()->cart && WC()->cart->is_empty())) {
         return $woo();
@@ -231,13 +232,14 @@ function refusal(): array
 }
 
 /** The secure header: the logo, Secure checkout, the other language and Help, across the page as drawn. */
-function head(): string
+function head(bool $secure = true): string
 {
     $logo = \MizzeySite\Theme\Header\logo(0);
     $image = $logo['id'] > 0 ? wp_get_attachment_image($logo['id'], 'medium', false, ['class' => 'mizzey-checkout__logo-image', 'alt' => $logo['alt'], 'loading' => 'eager']) : element('span', ['class' => 'mizzey-checkout__logo-text'], esc_html($logo['alt']));
     $language = \MizzeySite\Theme\Header\language();
     $help = help_url();
-    $end = element('span', ['class' => 'mizzey-checkout__secure'], icon('lock', ['size' => 20]) . element('span', [], esc_html__('Secure checkout', 'mizzey-site')))
+    // Order confirmed draws no Secure checkout (C1-Order-Confirmed): the language and Help only.
+    $end = ($secure ? element('span', ['class' => 'mizzey-checkout__secure'], icon('lock', ['size' => 20]) . element('span', [], esc_html__('Secure checkout', 'mizzey-site'))) : '')
         . ($language ? element('a', ['class' => 'mizzey-checkout__link', 'href' => esc_url($language['url']), 'lang' => $language['code'], 'hreflang' => $language['code']], esc_html($language['name'])) : '')
         . ('' !== $help ? element('a', ['class' => 'mizzey-checkout__link' . ' mizzey-checkout__help', 'href' => esc_url($help)], icon('help', ['size' => 24]) . element('span', ['class' => 'mizzey-checkout__help-text'], esc_html__('Help', 'mizzey-site'))) : '');
 
