@@ -128,8 +128,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    Place order.
 2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
    points to the items and total, repeated in the phone Review. Order notes (optional) grows as the shopper types.
-   Both policies open from their links. Without agreement the checkbox carries its message and Place order stays
-   disabled. With all steps complete and consent given, the button is live (terms_unticked, ready).
+   Both policies open from their links. Without agreement the checkbox carries its message and Place order is
+   refused with the focus on the box (the board's terms_unticked draws the button live; the board governs, 14 Dec). With all steps complete and consent given, the button is live (terms_unticked, ready).
 3. **Given** Place order, **Then** the button locks and shows the three marks named "Placing your order" with
    `aria-busy`. A known submit failure keeps the completed rows, Change and the total and allows another try
    (placing, server_error). An accepted cash order goes straight to confirmation.
