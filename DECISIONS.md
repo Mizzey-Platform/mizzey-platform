@@ -2592,8 +2592,16 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens |
 | Placing an order (14 Dec) | The store's checks (address, delivery, payment method, terms, limits, the amount from the server) run on every placement however it arrives, with one order per attempt; no test-only way around them |
 | Signing in from checkout (14 Dec) | The sign-in page returns the shopper to checkout; the guest's cart comes with them and joins any cart the account already had (CART-18); a signed-in shopper sees no choice |
+| A refused code (14 Dec) | Confirm with an empty or short code turns the code boxes red and keeps the digits typed |
+| Panels while scrolling (14 Dec) | The side panels stay under the header while it is tucked and scroll with the page when taller than the window |
+| The terms box at Place order (14 Dec) | Place order stays live without the tick, as the board draws it (terms_unticked); pressing it shows the message at the box. The spec's "stays disabled" follows the board |
+| Comments and the main line (14 Dec) | The owner's comments are worked on the side, in parallel, with their own builder and branch; the contracted Stage 3 line (checkout) never waits on them |
+| Waiting buttons (14 Dec) | Every button that waits on the store shows the drawn i-dot loader named by its busy word, keeps its width and ignores a second press |
 
 Recorded limits, not defects to fix in these slices: WooCommerce's own new-account email still greets by the
 username until the order and account emails slice; the sign-up tests leave guest sessions and a few old test
 accounts that share a phone on the test site, cleared by hand until a test helper does it; the address refresh runs
-by schedule, so a refused courier answer leaves the last good copy in place until the next good one.
+by schedule, so a refused courier answer leaves the last good copy in place until the next good one. The whole
+checkout page carries more script than the 45 KB rule allows (our own code about 49 KB with the runtime, plus
+WooCommerce's classic checkout scripts and plugins' scripts); the rule stands and the page is taken under it in the
+speed review.
