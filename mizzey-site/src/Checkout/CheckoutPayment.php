@@ -568,7 +568,7 @@ final class CheckoutPayment
     {
         $id = function_exists('get_query_var') ? absint(get_query_var('order-received')) : 0;
         $order = $id > 0 ? wc_get_order($id) : null;
-        $key = isset($_GET['key']) ? sanitize_text_field(wp_unslash((string) $_GET['key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $key = isset($_GET['key']) && is_string($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if (! $order instanceof \WC_Order || '' === $key || ! hash_equals($order->get_order_key(), $key) || PayTabsProvider::ID !== $order->get_payment_method() || ! $order->needs_payment()) {
             return null;
         }
@@ -652,7 +652,8 @@ final class CheckoutPayment
         }
         $order = self::returned();
         $gateway = (WC()->payment_gateways()->payment_gateways())[PayTabsProvider::ID] ?? null;
-        if (null === $order || ! $gateway instanceof \WC_Payment_Gateway) {
+        // Only a visitor the order page shows in full may pay it again (the key alone is not enough after the grace).
+        if (null === $order || 'full' !== OrderReceived::access($order) || ! $gateway instanceof \WC_Payment_Gateway) {
             return self::refuse(400, __('This order can no longer be paid here.', 'mizzey-site'));
         }
         // The same checks as Place order: the shared limit and the method (the terms were agreed when it was placed;

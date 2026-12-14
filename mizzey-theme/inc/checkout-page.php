@@ -95,7 +95,7 @@ function assets(): void
 
 function render(): string
 {
-    // WooCommerce's checkout (the empty cart, order received, order pay) only where it is shown: rendering its block
+    // WooCommerce's checkout (the empty cart, order pay) only where it is shown: rendering its block
     // loads its checkout scripts, which the page's own steps must not carry.
     $woo = static fn (): string => do_blocks((string) get_post_field('post_content', (int) wc_get_page_id('checkout')));
     // The order received page (slice 4): Order confirmed, payment pending, the card return frames while the order is
@@ -932,7 +932,7 @@ function returned(\WC_Order $order): string
 
     return element('div', ['class' => 'mizzey-checkout mizzey-return', 'data-return' => $outcome],
         head()
-        . element('main', ['class' => 'mizzey-return__page'],
+        . element('div', ['class' => 'mizzey-return__page'],
             element('div', ['class' => 'mizzey-return__card is-' . $outcome, 'data-return-frame' => ''],
                 element('span', ['class' => 'mizzey-return__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 32]))
                 . element('h1', ['class' => 'mizzey-return__title'], esc_html($frame[0]))

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Marketing;
 
+use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Promotions\WelcomeDiscount;
 
@@ -250,14 +251,14 @@ final class Events
         return $items;
     }
 
-    /** The purchase, once, when the order on its confirmation page is confirmed. */
+    /**
+     * The purchase, once, when its confirmation page draws the confirmed frame to a visitor with full access: never on
+     * the gate, the closed frame, an ended or pending order, or an in-place answer (Check again, a form sent in place).
+     */
     public static function purchase(): ?array
     {
-        $id    = absint(get_query_var('order-received'));
-        $order = $id > 0 ? wc_get_order($id) : null;
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the order key is the confirmation page's own check.
-        $key = isset($_GET['key']) ? sanitize_text_field(wp_unslash((string) $_GET['key'])) : '';
-        if (! $order instanceof \WC_Order || $key === '' || ! hash_equals($order->get_order_key(), $key)) {
+        $order = OrderReceived::order();
+        if (! $order instanceof \WC_Order || OrderReceived::inPlace() || 'confirmed' !== OrderReceived::frame($order)) {
             return null;
         }
         if ($order->has_status(['pending', 'on-hold', 'failed', 'cancelled', 'checkout-draft'])) {

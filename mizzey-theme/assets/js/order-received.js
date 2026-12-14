@@ -37,13 +37,18 @@ function copy( button ) {
 }
 
 async function send( form, submitter ) {
+    // One request at a time: a second tap while the first is answered sends nothing.
+    if ( form.hasAttribute( 'aria-busy' ) ) {
+        return;
+    }
     const data = new FormData( form );
     if ( submitter?.name ) {
         data.append( submitter.name, submitter.value );
     }
     form.setAttribute( 'aria-busy', 'true' );
     try {
-        const response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin' } );
+        // Marked in place: the answer neither spends the first view nor counts the purchase.
+        const response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Mizzey-In-Place': '1' } } );
         const page = new DOMParser().parseFromString( await response.text(), 'text/html' );
         const next = page.querySelector( '[data-received]' );
         if ( ! next ) {

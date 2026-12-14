@@ -18,6 +18,8 @@ use Automattic\WooCommerce\Blocks\BlockTypes\OrderConfirmation\CreateAccount;
 use Automattic\WooCommerce\Blocks\BlockTypes\OrderConfirmation\Status;
 use Corex\Boot;
 use Corex\Http\ClientAddress;
+use MizzeySite\Accounts\InPlace;
+use MizzeySite\Orders\StatusModel;
 use MizzeySite\Security\SignupRoutes;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Signups\SignupService;
@@ -36,6 +38,10 @@ final class OrderReceived
     public const SEEN = '_mizzey_received_seen';
     public const VERIFY = 'mizzey_received_verify';
     public const OFFER = 'mizzey_offer';
+    /** Each line's regular price for one, as the cart showed it when the order was placed (AC-8: prices as ordered). */
+    public const REGULAR = '_mizzey_regular_price';
+    /** The page's own form fields: a post carrying one is a revisit, any other post (a payment page's return) is not. */
+    private const OWN = [self::VERIFY, self::OFFER, 'create-account', '_mizzey_retry'];
 
     /**
      * What the posted form came back with, for the frame drawn in answer.
@@ -46,9 +52,58 @@ final class OrderReceived
 
     private static ?bool $first = null;
 
+    /** The order whose email the revisit gate accepted on this request, under its limit. */
+    private static ?int $verified = null;
+
+    /** Whether this request's gate post was counted already (one try a post). */
+    private static bool $checked = false;
+
     public static function register(): void
     {
+        // Before anything reads the posted email: WooCommerce's rule would accept it uncounted.
+        add_action('wp', [self::class, 'guard'], 0);
         add_action('template_redirect', [self::class, 'handle'], 8);
+        add_action('template_redirect', [self::class, 'headers'], 999);
+        add_action('woocommerce_checkout_create_order_line_item', [self::class, 'regular'], 10, 4);
+    }
+
+    public static function here(): bool
+    {
+        return function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received');
+    }
+
+    /** A request the page answers in place (a fetch): it never spends the first view or the purchase. */
+    public static function inPlace(): bool
+    {
+        return '1' === ($_SERVER[InPlace::HEADER] ?? '');
+    }
+
+    /**
+     * The frame the order and the visitor call for: 'missing' (no such order for this key), 'none' or 'verify' (not
+     * shown), 'return' (the card return frames), 'ended' (cancelled, refunded, failed or returned), 'pending' (a card
+     * payment being confirmed) or 'confirmed' (paid, or cash on delivery as placed).
+     */
+    public static function frame(?\WC_Order $order): string
+    {
+        if (! $order instanceof \WC_Order) {
+            return 'missing';
+        }
+        $access = self::access($order);
+        if ('full' !== $access) {
+            return $access;
+        }
+        if (null !== CheckoutPayment::returned()) {
+            return 'return';
+        }
+        if ($order->has_status(['cancelled', 'refunded', 'failed', StatusModel::DELIVERY_FAILED])) {
+            return 'ended';
+        }
+        $cash = CheckoutPayment::COD === $order->get_payment_method();
+        if ($order->has_status(['on-hold', 'pending'])) {
+            return $cash ? 'confirmed' : 'pending';
+        }
+
+        return $cash || $order->is_paid() ? 'confirmed' : 'pending';
     }
 
     /** The order the address names, when its key is right; nothing else is read from it before the access check. */
@@ -56,8 +111,9 @@ final class OrderReceived
     {
         $id = function_exists('get_query_var') ? absint(get_query_var('order-received')) : 0;
         $order = $id > 0 ? wc_get_order($id) : null;
-        $key = isset($_GET['key']) ? sanitize_text_field(wp_unslash((string) $_GET['key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the order key is the page's own check.
-        if (! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() || '' === $key || ! hash_equals($order->get_order_key(), $key)) {
+        $key = isset($_GET['key']) && is_string($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the order key is the page's own check.
+        if (! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() || '' === $key || ! hash_equals($order->get_order_key(), $key)
+            || $order->has_status(['checkout-draft', 'trash'])) {
             return null;
         }
 
@@ -65,8 +121,9 @@ final class OrderReceived
     }
 
     /**
-     * 'full' when WooCommerce's rule shows the order; 'verify' for a guest order it would show once the order's email is
-     * given; 'none' otherwise (a customer's order seen by anyone else). Fails closed if the rule cannot be read.
+     * 'full' when WooCommerce's rule shows the order, or the gate accepted its email on this request under the limit;
+     * 'verify' for a guest order not yet shown; 'none' otherwise (a customer's order seen by anyone else). WooCommerce
+     * never sees a posted email (guard()), so its rule cannot be asked uncounted. Fails closed if it cannot be read.
      */
     public static function access(\WC_Order $order): string
     {
@@ -81,28 +138,51 @@ final class OrderReceived
             return 'full';
         }
 
-        return 0 === $order->get_user_id() && 'yes' === get_option('woocommerce_enable_guest_checkout') ? 'verify' : 'none';
+        if (0 === $order->get_user_id() && 'yes' === get_option('woocommerce_enable_guest_checkout')) {
+            return self::$verified === $order->get_id() ? 'full' : 'verify';
+        }
+
+        return 'none';
     }
 
-    /** True once, on the first full view of the order right after it is placed (no form posted): the success motion. */
+    /**
+     * True once, on the first full view of the order right after it is placed: the success motion. A post of the page's
+     * own forms is a revisit; a payment page returning by POST is not. An in-place request spends nothing.
+     */
     public static function first(\WC_Order $order): bool
     {
         if (null !== self::$first) {
             return self::$first;
         }
         self::$first = false;
-        if ('' === (string) $order->get_meta(self::SEEN)) {
-            self::$first = 'POST' !== ($_SERVER['REQUEST_METHOD'] ?? 'GET');
-            $order->update_meta_data(self::SEEN, (string) time());
-            $order->save_meta_data();
+        if (self::inPlace() || '' !== (string) $order->get_meta(self::SEEN)) {
+            return false;
         }
+        self::$first = ! self::posted();
+        $order->update_meta_data(self::SEEN, (string) time());
+        $order->save_meta_data();
 
         return self::$first;
     }
 
+    /** Whether the request posts one of the page's own forms. */
+    private static function posted(): bool
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '')) {
+            return false;
+        }
+        foreach (self::OWN as $name) {
+            if (isset($_POST[$name])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only which form was posted.
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
-     * The offer of an account after the order (US6.4): 'offer' for a guest's order whose email has no account,
-     * 'exists' when it has one, '' when there is nothing to offer.
+     * The offer of an account after the order (US6.4): 'offer' for a guest's order whose email has no account, '' when
+     * there is nothing to offer (an email with an account included: the page says nothing about it).
      */
     public static function offer(\WC_Order $order): string
     {
@@ -110,22 +190,72 @@ final class OrderReceived
             return '';
         }
 
-        return email_exists($order->get_billing_email()) ? 'exists' : 'offer';
+        return email_exists($order->get_billing_email()) ? '' : 'offer';
+    }
+
+    /**
+     * Every post to the page loses its email before anything reads it; only the gate's own post, counted, checks it.
+     */
+    public static function guard(): void
+    {
+        // A key that is not one string is no key: WooCommerce's own cart clearing would fail on it (a 500).
+        if (self::here() && isset($_GET['key']) && ! is_string($_GET['key'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            unset($_GET['key'], $_REQUEST['key']);
+        }
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! self::here() || ! array_key_exists('email', $_POST)) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            return;
+        }
+        $email = $_POST['email']; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked in verify().
+        unset($_POST['email'], $_REQUEST['email']);
+        $order = isset($_POST[self::VERIFY]) ? self::order() : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if ($order instanceof \WC_Order) {
+            self::verify($order, $email);
+        }
+    }
+
+    /** The page is never stored, by the browser or on the way: it can hold the order and its address. */
+    public static function headers(): void
+    {
+        if (! self::here() || headers_sent()) {
+            return;
+        }
+        nocache_headers();
+        header('Cache-Control:no-store,no-cache,must-revalidate,max-age=0,private', true);
+        header('Pragma:no-cache', true);
+    }
+
+    /** The regular price for one of each line, kept on the line when the order is placed (cash and card alike). */
+    public static function regular(mixed $item, mixed $key, mixed $values, mixed $order): void
+    {
+        $product = is_array($values) ? ($values['data'] ?? null) : null;
+        if (! $item instanceof \WC_Order_Item_Product || ! $product instanceof \WC_Product) {
+            return;
+        }
+        $regular = (float) $product->get_regular_price();
+        if ($regular <= 0) {
+            return;
+        }
+        $args = ['qty' => 1, 'price' => $regular];
+        $taxed = WC()->cart instanceof \WC_Cart ? WC()->cart->display_prices_including_tax() : 'incl' === get_option('woocommerce_tax_display_cart');
+        $item->add_meta_data(self::REGULAR, wc_format_decimal($taxed ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args)), true);
     }
 
     /** The posted forms of the page, answered before it is drawn (cookies may be set). */
     public static function handle(): void
     {
-        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! function_exists('is_wc_endpoint_url') || ! is_wc_endpoint_url('order-received')) {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! self::here()) {
             return;
         }
         $order = self::order();
         if (! $order instanceof \WC_Order) {
             return;
         }
-        // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce's rule and its account creation verify their nonces.
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- the gate and WooCommerce's account creation verify their nonces.
         if (isset($_POST[self::VERIFY])) {
-            self::verify($order);
+            // Answered in guard(); a gate post without an email is a malformed one.
+            if (! self::$checked) {
+                self::verify($order, '');
+            }
         } elseif ('decline' === ($_POST[self::OFFER] ?? '')) {
             self::$said['offer'] = 'declined';
         } elseif (isset($_POST['create-account'])) {
@@ -134,20 +264,27 @@ final class OrderReceived
         // phpcs:enable
     }
 
-    /** The revisit gate: a malformed email under the field, any other miss one neutral notice, every try counted. */
-    private static function verify(\WC_Order $order): void
+    /**
+     * The revisit gate: a malformed email under the field, any other miss one neutral notice, every try counted. At the
+     * limit even the right email is refused, with the same neutral notice as order tracking's limit. The match ignores
+     * case, as email addresses are typed.
+     */
+    private static function verify(\WC_Order $order, mixed $posted): void
     {
-        $email = sanitize_email(wp_unslash((string) ($_POST['email'] ?? ''))); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        self::$checked = true;
         if (! self::allowed()) {
-            // At the limit even the right email is refused, with the same neutral notice as order tracking's limit; WooCommerce's
-            // rule must not see the email.
-            unset($_POST['email']);
             self::$said['notice'] = __('We couldn’t find an order with these details.', 'mizzey-site');
             return;
         }
+        $email = is_string($posted) ? sanitize_email(wp_unslash($posted)) : '';
         if (! is_email($email)) {
-            unset($_POST['email']);
             self::$said['email_error'] = __('Enter the email address you used for the order.', 'mizzey-site');
+            return;
+        }
+        $nonce = isset($_POST['_wpnonce']) && is_string($_POST['_wpnonce']) ? sanitize_key(wp_unslash($_POST['_wpnonce'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified here.
+        $billing = (string) $order->get_billing_email();
+        if (false !== wp_verify_nonce($nonce, 'wc_verify_email') && '' !== $billing && 0 === strcasecmp($email, $billing)) {
+            self::$verified = $order->get_id();
             return;
         }
         if ('full' !== self::access($order)) {
@@ -162,7 +299,12 @@ final class OrderReceived
             return;
         }
         self::$said['offer'] = 'open';
-        $password = (string) wp_unslash($_POST['password'] ?? ''); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a password is used as typed.
+        // phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a password is used as typed; WooCommerce verifies the nonce.
+        if (isset($_POST['password']) && ! is_string($_POST['password'])) {
+            unset($_POST['password']);
+        }
+        $password = (string) wp_unslash($_POST['password'] ?? '');
+        // phpcs:enable
         $generated = filter_var(get_option('woocommerce_registration_generate_password', 'no'), FILTER_VALIDATE_BOOLEAN);
         if (! $generated && '' === $password) {
             self::$said['password_error'] = __('Choose a password.', 'mizzey-site');
@@ -172,12 +314,16 @@ final class OrderReceived
             self::$said['password_error'] = __('Use at least 8 characters.', 'mizzey-site');
             return;
         }
+        // The account is made for the order's own email: the posted one was removed in guard().
+        $_POST['email'] = $order->get_billing_email();
         try {
             $make = new \ReflectionMethod(CreateAccount::class, 'process_form_post');
             $make->setAccessible(true);
             $made = SignupRoutes::insideOrderReceived(static fn () => $make->invoke((new \ReflectionClass(CreateAccount::class))->newInstanceWithoutConstructor(), $order));
         } catch (Throwable) {
             $made = null;
+        } finally {
+            unset($_POST['email']);
         }
         if (is_int($made) && $made > 0) {
             self::$said['offer'] = 'done';

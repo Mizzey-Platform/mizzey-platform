@@ -14,7 +14,9 @@ namespace MizzeySite\Theme\OrderReceived;
 
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Orders\CustomerStatus;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Security\SignupCheck;
 
 use function MizzeySite\Theme\CartPage\continue_url;
@@ -58,20 +60,25 @@ function assets(): void
 function page(): string
 {
     $order = OrderReceived::order();
-    $access = $order ? OrderReceived::access($order) : 'none';
-    if ($order && 'full' === $access && null !== CheckoutPayment::returned()) {
-        return returned($order);
+    // The plugin's frame (the purchase event asks the same): no tick and no "paid" for an order that is neither.
+    $frame = OrderReceived::frame($order);
+    if (! $order instanceof \WC_Order || 'missing' === $frame) {
+        return shell('missing', '', element('section', ['class' => 'mizzey-received__card'], missing()));
     }
-    if (! $order || 'none' === $access) {
-        return shell('none', '', element('section', ['class' => 'mizzey-received__card'], closed()));
+    switch ($frame) {
+        case 'return':
+            return returned($order);
+        case 'none':
+            return shell('none', '', element('section', ['class' => 'mizzey-received__card'], closed($order)));
+        case 'verify':
+            return shell('verify', '', element('section', ['class' => 'mizzey-received__card'], gate($order)));
+        case 'ended':
+            return shell('ended', '', element('section', ['class' => 'mizzey-received__card'], ended($order)));
+        case 'pending':
+            return shell('pending', '', confirmed($order, true));
     }
-    if ('verify' === $access) {
-        return shell('verify', '', element('section', ['class' => 'mizzey-received__card'], gate($order)));
-    }
-    $pending = PayTabsProvider::ID === $order->get_payment_method() && $order->has_status(['on-hold', 'pending']);
-    $first = ! $pending && OrderReceived::first($order);
 
-    return shell($pending ? 'pending' : 'confirmed', $first ? ' is-first' : '', confirmed($order, $pending));
+    return shell('confirmed', OrderReceived::first($order) ? ' is-first' : '', confirmed($order, false));
 }
 
 /** The secure header, the column, the policy links and the copyright, as drawn. */
@@ -83,10 +90,17 @@ function shell(string $frame, string $class, string $content): string
         . footer());
 }
 
-/** The order the address names, for a visitor it is not shown to: no number, no detail. */
-function closed(): string
+/** No order under this address and key (a wrong key, a draft, a binned order): the same neutral answer for each. */
+function missing(): string
 {
-    $sign_in = wc_get_page_permalink('myaccount');
+    return element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('We couldn’t find an order with these details.', 'mizzey-site'))
+        . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site'));
+}
+
+/** The order the address names, for a visitor it is not shown to: no number, no detail. Sign in comes back here. */
+function closed(\WC_Order $order): string
+{
+    $sign_in = add_query_arg('redirect_to', rawurlencode($order->get_checkout_order_received_url()), wc_get_page_permalink('myaccount'));
 
     return element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('Sign in to see this order', 'mizzey-site'))
         . element('p', [], esc_html__('This order is saved in an account. Sign in with that account to see it.', 'mizzey-site'))
@@ -112,6 +126,17 @@ function gate(\WC_Order $order): string
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url($sign_in)], esc_html__('Sign in instead', 'mizzey-site')));
 }
 
+/** A cancelled, refunded or failed order: its status and its one sentence, the number, nothing that says confirmed. */
+function ended(\WC_Order $order): string
+{
+    $status = CustomerStatus::get((string) $order->get_status());
+
+    return element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html((string) $status['label']))
+        . element('p', [], esc_html((string) $status['line']))
+        . number((string) $order->get_order_number())
+        . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site'));
+}
+
 /** Order confirmed (default, paid) or payment pending, from the order's own lines, address and method (FR-009). */
 function confirmed(\WC_Order $order, bool $pending): string
 {
@@ -134,12 +159,20 @@ function confirmed(\WC_Order $order, bool $pending): string
     // A guest tracks on the Track your order page (IA-21) in this language; a signed-in customer on the order itself.
     $tracking = get_page_by_path('track-your-order');
     $tracking = $tracking ? (int) apply_filters('wpml_object_id', $tracking->ID, 'page', true) : 0;
-    $track = is_user_logged_in() ? $order->get_view_order_url() : ($tracking > 0 ? (string) get_permalink($tracking) : wc_get_page_permalink('myaccount'));
+    $track = owner($order) ? $order->get_view_order_url() : ($tracking > 0 ? (string) get_permalink($tracking) : wc_get_page_permalink('myaccount'));
     $actions = element('div', ['class' => 'mizzey-received__actions'],
         element('a', ['class' => classes('mizzey-button', 'mizzey-button--primary', 'mizzey-button--large', 'mizzey-received__track'), 'href' => esc_url($track), 'data-received-track' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Track your order', 'mizzey-site')))
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site')));
 
     return $hero . items($order) . $cards . $actions . account($order);
+}
+
+/** Whether the order is the signed-in customer's own (a guest order is nobody's account). */
+function owner(\WC_Order $order): bool
+{
+    $customer = (int) $order->get_customer_id();
+
+    return $customer > 0 && $customer === get_current_user_id();
 }
 
 /** The number panel, with Copy order number (FR-011): only the displayed number is copied. */
@@ -159,16 +192,19 @@ function number(string $number): string
 function items(\WC_Order $order): string
 {
     $lines = '';
-    $saved = (float) $order->get_total_discount();
+    $saved = $sum = 0.0;
+    // As the order was placed: the price paid and the regular price stored then, never the product's price today.
+    $taxed = 'incl' === get_option('woocommerce_tax_display_cart');
     foreach ($order->get_items() as $item) {
         if (! $item instanceof \WC_Order_Item_Product) {
             continue;
         }
         $qty = max(1, (int) $item->get_quantity());
-        $paid = (float) $item->get_subtotal();
+        $paid = (float) $order->get_line_subtotal($item, $taxed);
         $each = $paid / $qty;
+        $sum += $paid;
         $product = $item->get_product();
-        $regular = $product ? (float) $product->get_regular_price() : 0.0;
+        $regular = (float) $item->get_meta(OrderReceived::REGULAR);
         $saved += $regular > $each ? ($regular - $each) * $qty : 0.0;
         $image = $product ? $product->get_image('woocommerce_thumbnail', ['class' => 'mizzey-received__item-img', 'alt' => '']) : '';
         $meta = implode(', ', array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data()));
@@ -189,19 +225,40 @@ function items(\WC_Order $order): string
                     /* translators: %s: how many of the item were ordered, as in "2" */
                     . element('span', ['class' => 'mizzey-received__qty'], sprintf(esc_html__('Qty %s', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html((string) $qty)))))));
     }
-    $shipping = (float) $order->get_shipping_total();
-    $row = static fn (string $label, string $value, string $class = ''): string => element('div', ['class' => 'mizzey-received__row' . $class], element('span', [], esc_html($label)) . element('span', ['class' => 'mizzey-received__amount'], $value));
+    $saved = round($saved, wc_get_price_decimals());
+    $shipping = (float) $order->get_shipping_total() + ($taxed ? (float) $order->get_shipping_tax() : 0.0);
+    // $label is markup already escaped.
+    $row = static fn (string $label, string $value, string $class = ''): string => element('div', ['class' => 'mizzey-received__row' . $class], element('span', [], $label) . element('span', ['class' => 'mizzey-received__amount'], $value));
+    // Each code on its own row and each automatic promotion as "Offer", as checkout showed them.
+    $automatic = class_exists(AutomaticPromotions::class) ? AutomaticPromotions::automaticCodes() : [];
+    $codes = '';
+    foreach ($order->get_items('coupon') as $coupon) {
+        if (! $coupon instanceof \WC_Order_Item_Coupon) {
+            continue;
+        }
+        $amount = (float) $coupon->get_discount() + ($taxed ? (float) $coupon->get_discount_tax() : 0.0);
+        if ($amount <= 0) {
+            continue;
+        }
+        $code = (string) $coupon->get_code();
+        $label = in_array(wc_format_coupon_code($code), $automatic, true)
+            ? esc_html__('Offer', 'mizzey-site')
+            /* translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated. */
+            : sprintf(esc_html_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), esc_html__('Discount', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html(wc_strtoupper($code))));
+        $codes .= $row($label, money($amount, true));
+    }
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__items'), 'aria-labelledby' => 'mizzey-received-items'],
         element('h2', ['class' => 'mizzey-received__card-title', 'id' => 'mizzey-received-items'], esc_html__('What you ordered', 'mizzey-site'))
         . element('div', ['class' => 'mizzey-received__lines'], $lines)
         . element('div', ['class' => 'mizzey-received__rule'])
         . element('div', ['class' => 'mizzey-received__rows'],
-            $row(__('Subtotal', 'mizzey-site'), money((float) $order->get_subtotal()))
-            . ($saved > 0 ? $row(__('Saved on offers', 'mizzey-site'), money($saved, true)) : '')
-            . $row(__('Delivery', 'mizzey-site'), $shipping > 0 ? money($shipping) : esc_html__('Free', 'mizzey-site'))
+            $row(esc_html__('Subtotal', 'mizzey-site'), money($sum + $saved))
+            . ($saved > 0 ? $row(esc_html__('Saved on offers', 'mizzey-site'), money($saved, true)) : '')
+            . $codes
+            . $row(esc_html__('Delivery', 'mizzey-site'), $shipping > 0 ? money($shipping) : esc_html__('Free', 'mizzey-site'))
             . element('div', ['class' => 'mizzey-received__rule'])
-            . $row(__('Total', 'mizzey-site'), money((float) $order->get_total()), ' mizzey-received__row--total')));
+            . $row(esc_html__('Total', 'mizzey-site'), money((float) $order->get_total()), ' mizzey-received__row--total')));
 }
 
 function address(\WC_Order $order): string
@@ -222,7 +279,7 @@ function payment(\WC_Order $order, bool $pending, bool $card): string
     $method = $order->get_shipping_method();
     if ($pending) {
         [$title, $line] = [esc_html__('Card · being confirmed', 'mizzey-site'), esc_html__('No delivery estimate until the payment is confirmed', 'mizzey-site')];
-    } elseif ($card) {
+    } elseif ($card && $order->is_paid()) {
         /* translators: %s: the amount paid, as in "EGP 10,540" */
         [$title, $line] = [esc_html__('Paid by card', 'mizzey-site'), sprintf(esc_html__('%s paid on the secure payment page', 'mizzey-site'), $total)];
     } elseif (CheckoutPayment::COD === $order->get_payment_method()) {
@@ -246,6 +303,10 @@ function account(\WC_Order $order): string
     $state = (string) ($said['offer'] ?? '');
     // The account just made signs the shopper in: its answer comes before the signed-in note.
     if (is_user_logged_in() && 'done' !== $state) {
+        // Only the customer's own order is said to be in their account; a guest's order offers nothing here.
+        if (! owner($order)) {
+            return '';
+        }
         return element('section', ['class' => 'mizzey-received__quiet'],
             element('p', ['class' => 'mizzey-received__quiet-title'], esc_html__('This order is saved in your account.', 'mizzey-site'))
             . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(wc_get_account_endpoint_url('orders'))], esc_html__('View your orders', 'mizzey-site')));
@@ -262,15 +323,6 @@ function account(\WC_Order $order): string
     }
     $offer = OrderReceived::offer($order);
     $url = esc_url($order->get_checkout_order_received_url());
-    if ('exists' === $offer) {
-        $sign_in = add_query_arg('redirect_to', rawurlencode($order->get_checkout_order_received_url()), wc_get_page_permalink('myaccount'));
-        return element('section', ['class' => 'mizzey-received__quiet', 'data-received-offer' => 'exists'],
-            element('p', ['class' => 'mizzey-received__quiet-title'], esc_html__('You already have an account', 'mizzey-site'))
-            /* translators: %s: the order's email address */
-            . element('p', ['class' => 'mizzey-received__quiet-text'], sprintf(esc_html__('An account exists for %s. Sign in to see this order with your others.', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html($order->get_billing_email()))))
-            . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url($sign_in)], esc_html__('Sign in', 'mizzey-site'))
-            . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(wc_lostpassword_url())], esc_html__('Forgot your password?', 'mizzey-site')));
-    }
     if ('offer' !== $offer) {
         return '';
     }
