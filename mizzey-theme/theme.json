@@ -403,6 +403,11 @@
 					"size": "var(--mizzey-type-policies-heading-font-size)"
 				},
 				{
+					"slug": "type-policies-heading-phone",
+					"name": "Policies Heading Phone",
+					"size": "var(--mizzey-type-policies-heading-phone-font-size)"
+				},
+				{
 					"slug": "type-policies-subheading",
 					"name": "Policies Subheading",
 					"size": "var(--mizzey-type-policies-subheading-font-size)"

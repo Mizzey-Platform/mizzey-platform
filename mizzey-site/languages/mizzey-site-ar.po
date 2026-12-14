@@ -6888,7 +6888,7 @@ msgstr "اقرأ الاثنين حتى النهاية للموافقة"
 #. translators: %s: how many of the two texts were read to the end (0, 1 or 2).
 #: mizzey-theme/inc/account.php
 msgid "%s of 2 read"
-msgstr "قرأت %s من 2"
+msgstr "قُرئ %s من 2"
 
 #: mizzey-theme/inc/account.php
 msgid "Add another word or a few more characters."
@@ -6913,11 +6913,11 @@ msgstr "قوة كلمة المرور: %s"
 
 #: mizzey-theme/inc/account.php
 msgid "Terms and conditions read. Now the privacy policy."
-msgstr "قرأت الشروط والأحكام. الآن سياسة الخصوصية."
+msgstr "تمت قراءة الشروط والأحكام. الآن سياسة الخصوصية."
 
 #: mizzey-theme/inc/account.php
 msgid "You have read both."
-msgstr "قرأت النصين كليهما."
+msgstr "تمت قراءة الاثنين."
 
 #. translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read").
 #: mizzey-theme/inc/account.php

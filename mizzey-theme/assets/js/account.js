@@ -293,7 +293,10 @@ const policies = ( root ) => {
 		if ( progress ) {
 			progress.style.inlineSize = ( share * 100 ).toFixed( 1 ) + '%';
 		}
-		if ( share >= 1 || room - text.scrollTop <= 2 ) {
+		const end = share >= 1 || room - text.scrollTop <= 2;
+		// At the end the fade goes, so the end marker shows whole, 24 above the footer (au-terms-popup).
+		text.parentElement.classList.toggle( 'is-end', end );
+		if ( end ) {
 			if ( ! read.has( current ) ) {
 				read.add( current );
 				const before = count ? count.textContent : '';
@@ -393,13 +396,24 @@ const policies = ( root ) => {
 			turned();
 		}
 	};
+	// The dialog on desktop, the sheet below it; an open popup follows the width (a resize or a rotation), so I agree
+	// stays inside the panel.
+	const fit = () => {
+		dialog.classList.toggle( 'mizzey-overlay--dialog', wide.matches );
+		dialog.classList.toggle( 'mizzey-overlay--sheet', ! wide.matches );
+		dialog.classList.toggle( 'mizzey-overlay--sheet-full', ! wide.matches );
+	};
+	wide.addEventListener( 'change', () => {
+		if ( dialog.open ) {
+			fit();
+			window.requestAnimationFrame( reached );
+		}
+	} );
 	const show = ( from ) => {
 		if ( dialog.open ) {
 			return;
 		}
-		dialog.classList.toggle( 'mizzey-overlay--dialog', wide.matches );
-		dialog.classList.toggle( 'mizzey-overlay--sheet', ! wide.matches );
-		dialog.classList.toggle( 'mizzey-overlay--sheet-full', ! wide.matches );
+		fit();
 		back = from;
 		dialog.showModal();
 		select( current, false );
@@ -1159,7 +1173,7 @@ const saved = ( form, button, notice, kept ) => {
 // Complete your profile in place (the owner's rule of 7 December 2026): Save and continue and Skip for now are sent
 // with fetch to the same handler (CompleteProfile), marked by the in-place header. A refused number or the limit is
 // written in the step, nothing typed is lost; a saved or skipped step lets the card fly, then My account opens with
-// the notice the server queued. A failed fetch posts the form as a page, as it is without script; no answer in 15
+// its answer in the toast (CompleteProfile keeps it for the next page). A failed fetch posts the form as a page, as it is without script; no answer in 15
 // seconds asks for the page again, so nothing is sent twice.
 const profileInPlace = ( moment, form ) => {
 	let busy = false;

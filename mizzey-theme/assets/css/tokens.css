@@ -105,8 +105,8 @@
 	--mizzey-type-latin-panel-title: var(--mizzey-type-latin-panel-title-font-weight) var(--mizzey-type-latin-panel-title-font-size)/var(--mizzey-type-latin-panel-title-line-height) var(--mizzey-type-latin-panel-title-font-family);
 	--mizzey-type-latin-policies-title-phone-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-policies-title-phone-font-weight: var(--mizzey-font-weight-black);
-	--mizzey-type-latin-policies-title-phone-font-size: 1.25rem;
-	--mizzey-type-latin-policies-title-phone-line-height: 1.4;
+	--mizzey-type-latin-policies-title-phone-font-size: 1.3125rem;
+	--mizzey-type-latin-policies-title-phone-line-height: 1.571429;
 	--mizzey-type-latin-policies-title-phone-letter-spacing: 0;
 	--mizzey-type-latin-policies-title-phone: var(--mizzey-type-latin-policies-title-phone-font-weight) var(--mizzey-type-latin-policies-title-phone-font-size)/var(--mizzey-type-latin-policies-title-phone-line-height) var(--mizzey-type-latin-policies-title-phone-font-family);
 	--mizzey-type-latin-policies-heading-font-family: var(--mizzey-font-family-latin);
@@ -115,6 +115,12 @@
 	--mizzey-type-latin-policies-heading-line-height: 1.3636;
 	--mizzey-type-latin-policies-heading-letter-spacing: 0;
 	--mizzey-type-latin-policies-heading: var(--mizzey-type-latin-policies-heading-font-weight) var(--mizzey-type-latin-policies-heading-font-size)/var(--mizzey-type-latin-policies-heading-line-height) var(--mizzey-type-latin-policies-heading-font-family);
+	--mizzey-type-latin-policies-heading-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-heading-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-policies-heading-phone-font-size: 1.25rem;
+	--mizzey-type-latin-policies-heading-phone-line-height: 1.4;
+	--mizzey-type-latin-policies-heading-phone-letter-spacing: 0;
+	--mizzey-type-latin-policies-heading-phone: var(--mizzey-type-latin-policies-heading-phone-font-weight) var(--mizzey-type-latin-policies-heading-phone-font-size)/var(--mizzey-type-latin-policies-heading-phone-line-height) var(--mizzey-type-latin-policies-heading-phone-font-family);
 	--mizzey-type-latin-policies-subheading-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-policies-subheading-font-weight: var(--mizzey-font-weight-bold);
 	--mizzey-type-latin-policies-subheading-font-size: 1.0625rem;
@@ -632,8 +638,8 @@
 	--mizzey-type-arabic-panel-title: var(--mizzey-type-arabic-panel-title-font-weight) var(--mizzey-type-arabic-panel-title-font-size)/var(--mizzey-type-arabic-panel-title-line-height) var(--mizzey-type-arabic-panel-title-font-family);
 	--mizzey-type-arabic-policies-title-phone-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-policies-title-phone-font-weight: var(--mizzey-font-weight-black);
-	--mizzey-type-arabic-policies-title-phone-font-size: 1.25rem;
-	--mizzey-type-arabic-policies-title-phone-line-height: 1.4;
+	--mizzey-type-arabic-policies-title-phone-font-size: 1.3125rem;
+	--mizzey-type-arabic-policies-title-phone-line-height: 1.571429;
 	--mizzey-type-arabic-policies-title-phone-letter-spacing: 0;
 	--mizzey-type-arabic-policies-title-phone: var(--mizzey-type-arabic-policies-title-phone-font-weight) var(--mizzey-type-arabic-policies-title-phone-font-size)/var(--mizzey-type-arabic-policies-title-phone-line-height) var(--mizzey-type-arabic-policies-title-phone-font-family);
 	--mizzey-type-arabic-policies-heading-font-family: var(--mizzey-font-family-arabic);
@@ -642,6 +648,12 @@
 	--mizzey-type-arabic-policies-heading-line-height: 1.3636;
 	--mizzey-type-arabic-policies-heading-letter-spacing: 0;
 	--mizzey-type-arabic-policies-heading: var(--mizzey-type-arabic-policies-heading-font-weight) var(--mizzey-type-arabic-policies-heading-font-size)/var(--mizzey-type-arabic-policies-heading-line-height) var(--mizzey-type-arabic-policies-heading-font-family);
+	--mizzey-type-arabic-policies-heading-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-heading-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-policies-heading-phone-font-size: 1.25rem;
+	--mizzey-type-arabic-policies-heading-phone-line-height: 1.4;
+	--mizzey-type-arabic-policies-heading-phone-letter-spacing: 0;
+	--mizzey-type-arabic-policies-heading-phone: var(--mizzey-type-arabic-policies-heading-phone-font-weight) var(--mizzey-type-arabic-policies-heading-phone-font-size)/var(--mizzey-type-arabic-policies-heading-phone-line-height) var(--mizzey-type-arabic-policies-heading-phone-font-family);
 	--mizzey-type-arabic-policies-subheading-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-policies-subheading-font-weight: var(--mizzey-font-weight-bold);
 	--mizzey-type-arabic-policies-subheading-font-size: 1.0625rem;
@@ -1446,6 +1458,12 @@
 	--mizzey-type-policies-heading-line-height: var(--mizzey-type-latin-policies-heading-line-height);
 	--mizzey-type-policies-heading-letter-spacing: var(--mizzey-type-latin-policies-heading-letter-spacing);
 	--mizzey-type-policies-heading: var(--mizzey-type-latin-policies-heading);
+	--mizzey-type-policies-heading-phone-font-family: var(--mizzey-type-latin-policies-heading-phone-font-family);
+	--mizzey-type-policies-heading-phone-font-weight: var(--mizzey-type-latin-policies-heading-phone-font-weight);
+	--mizzey-type-policies-heading-phone-font-size: var(--mizzey-type-latin-policies-heading-phone-font-size);
+	--mizzey-type-policies-heading-phone-line-height: var(--mizzey-type-latin-policies-heading-phone-line-height);
+	--mizzey-type-policies-heading-phone-letter-spacing: var(--mizzey-type-latin-policies-heading-phone-letter-spacing);
+	--mizzey-type-policies-heading-phone: var(--mizzey-type-latin-policies-heading-phone);
 	--mizzey-type-policies-subheading-font-family: var(--mizzey-type-latin-policies-subheading-font-family);
 	--mizzey-type-policies-subheading-font-weight: var(--mizzey-type-latin-policies-subheading-font-weight);
 	--mizzey-type-policies-subheading-font-size: var(--mizzey-type-latin-policies-subheading-font-size);
@@ -1976,6 +1994,12 @@
 	--mizzey-type-policies-heading-line-height: var(--mizzey-type-arabic-policies-heading-line-height);
 	--mizzey-type-policies-heading-letter-spacing: var(--mizzey-type-arabic-policies-heading-letter-spacing);
 	--mizzey-type-policies-heading: var(--mizzey-type-arabic-policies-heading);
+	--mizzey-type-policies-heading-phone-font-family: var(--mizzey-type-arabic-policies-heading-phone-font-family);
+	--mizzey-type-policies-heading-phone-font-weight: var(--mizzey-type-arabic-policies-heading-phone-font-weight);
+	--mizzey-type-policies-heading-phone-font-size: var(--mizzey-type-arabic-policies-heading-phone-font-size);
+	--mizzey-type-policies-heading-phone-line-height: var(--mizzey-type-arabic-policies-heading-phone-line-height);
+	--mizzey-type-policies-heading-phone-letter-spacing: var(--mizzey-type-arabic-policies-heading-phone-letter-spacing);
+	--mizzey-type-policies-heading-phone: var(--mizzey-type-arabic-policies-heading-phone);
 	--mizzey-type-policies-subheading-font-family: var(--mizzey-type-arabic-policies-subheading-font-family);
 	--mizzey-type-policies-subheading-font-weight: var(--mizzey-type-arabic-policies-subheading-font-weight);
 	--mizzey-type-policies-subheading-font-size: var(--mizzey-type-arabic-policies-subheading-font-size);
@@ -2462,6 +2486,11 @@
 .mizzey-type--policies-heading {
 	font: var(--mizzey-type-policies-heading);
 	letter-spacing: var(--mizzey-type-policies-heading-letter-spacing);
+}
+
+.mizzey-type--policies-heading-phone {
+	font: var(--mizzey-type-policies-heading-phone);
+	letter-spacing: var(--mizzey-type-policies-heading-phone-letter-spacing);
 }
 
 .mizzey-type--policies-subheading {

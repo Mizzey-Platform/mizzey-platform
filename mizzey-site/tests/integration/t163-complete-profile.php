@@ -82,6 +82,17 @@ function t163_post( string $account, array $page, array $fields, array $headers 
 		: two_factor_http( 'POST', $account, $fields, $page['cookies'], $headers );
 }
 
+/** The words of the account toast a page shows on arrival (Save and continue's answer), or null. */
+function t163_toast( string $body ): ?string {
+	return 1 === preg_match( '/class="mizzey-account-toasts"[^>]*>\s*<div class="mizzey-notice\b.*?class="mizzey-notice__text"[^>]*>([^<]*)</s', $body, $m ) ? html_entity_decode( $m[1], ENT_QUOTES ) : null;
+}
+
+/** How often the words appear outside the account toast and its template: a WooCommerce notice would be one. */
+function t163_elsewhere( string $body, string $words ): int {
+	$rest = (string) preg_replace( '#<div class="mizzey-account-toasts".*?</template>#s', '', $body );
+	return substr_count( $rest, esc_html( $words ) );
+}
+
 /** A saved value of the account, read fresh. */
 function t163_meta( int $id, string $key ): string {
 	clean_user_cache( $id );
@@ -158,6 +169,14 @@ run(
 		$check(
 			'Noor' === t163_meta( $id, 'first_name' ) && 'Hassan' === t163_meta( $id, 'last_name' ) && PhoneSignIn::normalise( $number ) === PhoneSignIn::normalise( t163_meta( $id, 'billing_phone' ) ) && $orders === $saved['location'],
 			'Save and continue keeps the names and the number and leads back to Orders, the page the shopper began on (' . $saved['status'] . ' ' . $saved['location'] . ')'
+		);
+		// Item 5: on arrival the return page shows "Your profile is saved." in the store's toast, printed by the server so it
+		// shows without script, once, and never as WooCommerce's notice box as well.
+		$back  = two_factor_http( 'GET', $orders, array(), $one['page']['cookies'] );
+		$again = two_factor_http( 'GET', $orders, array(), $one['page']['cookies'] );
+		$check(
+			CompleteProfile::savedMessage() === t163_toast( $back['body'] ) && 0 === t163_elsewhere( $back['body'], CompleteProfile::savedMessage() ) && null === t163_toast( $again['body'] ),
+			'without script, the return page shows the saved toast once, and no WooCommerce notice with it (' . var_export( t163_toast( $back['body'] ), true ) . ', then ' . var_export( t163_toast( $again['body'] ), true ) . ')'
 		);
 		// The return through the step: the checkout, My account by default, never another site or the shop.
 		$returns = array(
@@ -247,6 +266,13 @@ run(
 		$check(
 			'navigate' === ( $empty['json']['kind'] ?? '' ) && $my === ( $empty['json']['address'] ?? '' ) && CompleteProfile::nothingMessage() === ( $empty['json']['notice'] ?? '' ) && CompleteProfile::savedMessage() !== ( $empty['json']['notice'] ?? '' ),
 			'Save and continue with every field empty says nothing was saved and goes on (' . ( $empty['json']['notice'] ?? '' ) . ')'
+		);
+		// Item 5, in place: no WooCommerce notice is queued for the answer; My account shows the toast on arrival, once.
+		$landed = two_factor_http( 'GET', $my, array(), $four['page']['cookies'] );
+		$later  = two_factor_http( 'GET', $my, array(), $four['page']['cookies'] );
+		$check(
+			CompleteProfile::nothingMessage() === t163_toast( $landed['body'] ) && 0 === t163_elsewhere( $landed['body'], CompleteProfile::nothingMessage() ) && null === t163_toast( $later['body'] ),
+			'in place, My account shows "Nothing was saved..." in the toast on arrival, once, with no WooCommerce notice (' . var_export( t163_toast( $landed['body'] ), true ) . ')'
 		);
 
 		// R7: two new accounts post the same number at the same moment: exactly one keeps it.

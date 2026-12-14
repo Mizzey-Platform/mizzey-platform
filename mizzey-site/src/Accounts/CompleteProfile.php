@@ -23,6 +23,11 @@ defined('ABSPATH') || exit;
  * account signs in with it, under the same number lock as the phone claim. A refused number saves nothing and gives the
  * form back with the typed names; Skip for now saves the typed names and never a phone.
  *
+ * Save and continue's answer ("Your profile is saved.", or "Nothing was saved...") is kept for the account as a word
+ * and shown once on the page it leads to, worded in that page's language, in the store's toast (C1-Notices): printed
+ * by the server, so it shows without script too, and taken up by the theme's toast script when there is script. No
+ * WooCommerce notice is queued for it.
+ *
  * Register ids: AUTH-01, AUTH-14. See specs/068-email-code-sign-in.
  */
 final class CompleteProfile
@@ -36,6 +41,12 @@ final class CompleteProfile
     /** The page the visitor began on (specs/068 AC-4), carried through the step; checked again when posted. */
     public const RETURN = 'mizzey_profile_return';
 
+    /** The account's answer waiting for the next page: "saved" or "nothing". */
+    public const SAID = '_mizzey_profile_said';
+
+    /** The answer this page shows on arrival, taken from the account (one of SAID's words), or ''. */
+    private static string $arrived = '';
+
     /** The refused form of this request: its typed values and the message for each field. @var array{values: array<string, string>, errors: array<string, string>}|null */
     private static ?array $refused = null;
 
@@ -43,6 +54,50 @@ final class CompleteProfile
     {
         // Before the in-place answer (template_redirect, PHP_INT_MAX), after WooCommerce has signed the request in.
         add_action('template_redirect', [self::class, 'handle'], 5);
+        add_action('template_redirect', [self::class, 'arrive'], 20);
+        add_action('wp_enqueue_scripts', [self::class, 'script'], 20);
+        add_action('wp_footer', [self::class, 'toast']);
+    }
+
+    /** On a page opened (not an in-place answer), takes the account's waiting answer, so it is shown once. */
+    public static function arrive(): void
+    {
+        $id = get_current_user_id();
+        if ($id <= 0 || 'GET' !== ($_SERVER['REQUEST_METHOD'] ?? '') || InPlace::asked() || is_admin()) {
+            return;
+        }
+        $said = (string) get_user_meta($id, self::SAID, true);
+        if ('' === $said) {
+            return;
+        }
+        delete_user_meta($id, self::SAID);
+        self::$arrived = in_array($said, ['saved', 'nothing'], true) ? $said : '';
+    }
+
+    /** The theme's toast script, for a page that shows the answer. */
+    public static function script(): void
+    {
+        if ('' !== self::$arrived && function_exists('wp_enqueue_script_module')) {
+            wp_enqueue_script_module('mizzey-theme/toast');
+        }
+    }
+
+    /**
+     * The answer in the store's toast, standing at the foot as the others do: shown as printed without script, and
+     * taken up by the toast script (its life, its close control, its swipe) when there is script.
+     */
+    public static function toast(): void
+    {
+        if ('' === self::$arrived || ! function_exists('MizzeySite\Theme\Components\notice')) {
+            return;
+        }
+        $text  = 'saved' === self::$arrived ? self::savedMessage() : self::nothingMessage();
+        $strip = static fn (string $html): string => (string) preg_replace('/\sdata-wp-interactive="[^"]*"/', '', $html, 1);
+        $shown = $strip(\MizzeySite\Theme\Components\notice(['type' => 'success', 'text' => $text, 'close' => false, 'announce' => false]));
+        $whole = $strip(\MizzeySite\Theme\Components\notice(['type' => 'success', 'text' => $text, 'life' => true, 'announce' => false]));
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built by the theme's notice(), which escapes.
+        echo '<div class="mizzey-account-toasts" aria-live="polite" data-static>' . $shown . '</div>'
+            . '<template id="mizzey-account-toast-said">' . $whole . '</template>';
     }
 
     /** The drawn sentence for a phone number another account signs in with. */
@@ -212,11 +267,15 @@ final class CompleteProfile
         // Without script the account page prints the step again with the message (the theme's confirmed template).
     }
 
-    /** Leads to My account, with the notice when there is one: JSON in place, a redirect otherwise. */
+    /**
+     * Leads to the next page, the answer kept for it when there is one (shown there in the toast, never as a WooCommerce
+     * notice): JSON in place, a redirect otherwise.
+     */
     private static function finish(string $address, string $notice): void
     {
-        if ('' !== $notice && function_exists('wc_add_notice')) {
-            wc_add_notice($notice, 'success');
+        $id = get_current_user_id();
+        if ('' !== $notice && $id > 0) {
+            update_user_meta($id, self::SAID, $notice === self::savedMessage() ? 'saved' : 'nothing');
         }
         if (InPlace::asked()) {
             self::answer(['kind' => 'navigate', 'address' => $address, 'notice' => $notice], 200);

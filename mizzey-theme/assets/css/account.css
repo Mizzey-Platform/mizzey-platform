@@ -1073,6 +1073,7 @@
 	position: relative;
 	display: flex;
 	justify-self: stretch;
+	max-inline-size: 100%;
 	gap: var(--mizzey-space-2);
 }
 
@@ -1081,7 +1082,10 @@
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
+	/* The six boxes keep their drawn width and shrink together only where the screen is narrower than the row (320) */
+	flex: 0 1 var(--mizzey-control-code-box);
 	inline-size: var(--mizzey-control-code-box);
+	min-inline-size: 0;
 	block-size: var(--mizzey-control-field);
 	border-radius: var(--mizzey-radius-sm);
 	background: var(--mizzey-color-brand-white);
@@ -1768,6 +1772,12 @@
 	block-size: var(--mizzey-space-8);
 	background: linear-gradient(to bottom, color-mix(in srgb, var(--mizzey-color-role-surface-raised) 0%, transparent), var(--mizzey-color-role-surface-raised));
 	pointer-events: none;
+	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+/* Scrolled to the end: no fade, the end marker whole and 24 above the footer, as drawn. */
+.mizzey-policies__panels.is-end::after {
+	opacity: 0;
 }
 
 .mizzey-policies__panel {
@@ -1775,10 +1785,11 @@
 	min-block-size: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: var(--mizzey-space-2) var(--mizzey-space-7) var(--mizzey-space-8);
+	padding: var(--mizzey-space-2) var(--mizzey-space-7) var(--mizzey-space-5);
 	scrollbar-color: auto;
 	scrollbar-width: auto;
 }
+
 
 /* The board's thumb: 4 px of Indigo 200, 6 px in from the edge, no track. */
 .mizzey-policies__panel::-webkit-scrollbar {
@@ -1868,6 +1879,8 @@
 }
 
 .mizzey-policies__count {
+	/* "n of 2 read" stays on one line (S4). */
+	white-space: nowrap;
 	font-weight: var(--mizzey-font-weight-regular);
 	color: var(--mizzey-color-neutral-muted);
 }
@@ -1928,6 +1941,34 @@
 	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
 }
 
+/*
+ * A drawn scrollbar sits inside the end inset, so the text column keeps the board's width: the panel's width less
+ * the two insets (600 in the dialog, 350 on the sheet), with or without a scrollbar taking room.
+ */
+#mizzey-policies .mizzey-overlay__panel {
+	container-type: inline-size;
+	--mizzey-policies-inset: var(--mizzey-space-7);
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel {
+	--mizzey-policies-inset: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+}
+
+#mizzey-policies .mizzey-policies__text,
+#mizzey-policies .mizzey-policies__end {
+	max-inline-size: calc(100cqi - var(--mizzey-policies-inset) * 2);
+}
+
+@supports selector(::-webkit-scrollbar) {
+	#mizzey-policies .mizzey-overlay__panel .mizzey-policies__panel {
+		padding-inline-end: calc(var(--mizzey-policies-inset) - var(--mizzey-space-4));
+	}
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__text h2 {
+	font: var(--mizzey-type-policies-heading-phone);
+}
+
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer {
 	flex-wrap: wrap;
 	gap: var(--mizzey-space-3) var(--mizzey-space-2);
@@ -1939,10 +1980,14 @@
 	font: var(--mizzey-type-policies-status-phone);
 }
 
+/* Equal halves while both labels fit; a longer label (the Arabic "سياسة الخصوصية") takes its own width and the other
+   button the rest. Never an ellipsis. */
 #mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer .mizzey-button {
 	flex: 1 1 0;
-	min-inline-size: 0;
+	min-inline-size: max-content;
 	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	white-space: nowrap;
+	text-overflow: clip;
 }
 
 /*
