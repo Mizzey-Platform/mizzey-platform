@@ -133,7 +133,7 @@ function data(array $attributes): array
         'cart'     => (array) ($header['cart'] ?? ['count' => 0, 'url' => '']),
         'wishlist' => (array) ($header['wishlist'] ?? ['count' => 0, 'url' => '']),
         // 'name' is the greeting, empty when signed out; signed in with no name it is the plain "Account" label.
-        'account'  => ['url' => (string) ($header['account']['url'] ?? ''), 'name' => $label],
+        'account'  => ['url' => (string) ($header['account']['url'] ?? ''), 'name' => $label, 'nameless' => '' === $name && $user->exists()],
         'language' => language(),
         'help'     => help((string) ('ar' === \MizzeySite\Theme\Footer\language() && '' !== trim((string) ($attributes['helpUrlAr'] ?? '')) ? $attributes['helpUrlAr'] : ($attributes['helpUrl'] ?? ''))),
         'links'    => $links,
@@ -399,7 +399,8 @@ function account_link(array $d): string
             'button',
             ['type' => 'button', 'class' => classes('mizzey-header__account', 'mizzey-header__account--named'), 'aria-expanded' => 'false', 'aria-controls' => ACCOUNT_MENU, 'popovertarget' => ACCOUNT_MENU, 'data-url' => $url],
             icon('userf')
-            . element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Account', 'mizzey-site') . ': ')
+            // A nameless account's label is already "Account": it is said once, not "Account: Account".
+            . (empty($d['account']['nameless']) ? element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Account', 'mizzey-site') . ': ') : '')
             . element('span', ['class' => 'mizzey-header__account-name'], esc_html($d['account']['name']))
         ),
         __('Account', 'mizzey-site')

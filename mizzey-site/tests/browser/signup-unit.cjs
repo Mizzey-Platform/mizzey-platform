@@ -19,6 +19,9 @@ const MESSAGES = {
 	strength: { weak: 'Weak', fair: 'Fair', good: 'Good', strong: 'Strong' },
 	hints: { weak: 'Add another word.', fair: 'Getting there.', good: 'Good. One more word.', strong: 'Strong password.' },
 	bar: 'Password strength: %s',
+	short: 'Use at least 10 characters.',
+	weak: 'Choose a stronger password.',
+	choose: 'Choose a password.',
 	policies: {
 		start: 'Read to the end of both to agree',
 		terms: 'Terms read. Now the privacy policy.',
@@ -318,6 +321,208 @@ window.zxcvbn = function ( value, inputs ) {
 			const before = calls.length;
 			await page.fill( '#reg_email', 'other@example.com' );
 			assert.ok( ( await page.evaluate( () => window.__zxcvbnCalls.length ) ) > before );
+			await page.close();
+		} );
+		// Pass D item 8: the browser blocks Create account only on length; the level is shown, the server decides.
+		const submitWith = async ( password ) => {
+			const { page } = await open();
+			await page.fill( '#reg_email', 'nour@example.com' );
+			await page.focus( '#reg_password' );
+			await page.waitForFunction( () => !! window.zxcvbn );
+			await page.fill( '#reg_password', password );
+			await page.evaluate( () => {
+				document.getElementById( 'reg_mizzey_terms' ).checked = true;
+			} );
+			const posted = page.waitForRequest( ( request ) => 'POST' === request.method(), { timeout: 1500 } ).then( () => true, () => false );
+			await page.click( 'button[name="register"]' );
+			const sent = await posted;
+			const field = sent ? null : await page.evaluate( () => ( {
+				invalid: document.getElementById( 'reg_password' ).getAttribute( 'aria-invalid' ),
+				text: document.querySelector( '.woocommerce' ).textContent,
+			} ) );
+			await page.close();
+			return { sent, field };
+		};
+		await check( 'item 8: Create account with a long password the meter calls Weak is sent; the server decides', async () => {
+			const weak = await submitWith( 'weakpassword1' );
+			assert.equal( weak.sent, true, 'a 13-character password at level Weak is posted, not blocked in the browser' );
+			const fair = await submitWith( 'fairpassword1' );
+			assert.equal( fair.sent, true, 'a password at level Fair is posted, not blocked in the browser' );
+		} );
+		await check( 'item 8: Create account with a password under ten characters is blocked in the browser and the field is marked', async () => {
+			const short = await submitWith( 'good1' );
+			assert.equal( short.sent, false, 'a 5-character password is not posted' );
+			assert.equal( short.field.invalid, 'true', 'the password field is marked' );
+		} );
+		const tops = ( page ) => page.evaluate( () => ( {
+			terms: document.getElementById( 'panel-terms' ).scrollTop,
+			privacy: document.getElementById( 'panel-privacy' ).scrollTop,
+		} ) );
+		const halfway = ( page, id ) => page.evaluate( ( id ) => {
+			const text = document.getElementById( 'panel-' + id );
+			text.scrollTop = Math.round( ( text.scrollHeight - text.clientHeight ) / 2 );
+		}, id );
+		await check( 'item 6: the text starts at the top when the tab changes and when the popup opens, and the read ticks stay', async () => {
+			const { page } = await open();
+			await page.click( '#read' );
+			await toEnd( page, 'terms' );
+			await page.waitForFunction( () => ! document.getElementById( 'next' ).hidden );
+			await page.click( '#tab-privacy' );
+			await page.waitForTimeout( 100 );
+			assert.equal( ( await tops( page ) ).privacy, 0, 'privacy opens at its top' );
+			await halfway( page, 'privacy' );
+			await page.click( '#tab-terms' );
+			await page.waitForTimeout( 100 );
+			assert.equal( ( await tops( page ) ).terms, 0, 'the terms, read to the end before, open at their top' );
+			assert.equal( ( await state( page ) ).count, '1 of 2 read', 'the tick of the terms stays' );
+			await halfway( page, 'terms' );
+			await page.click( '#policies-close' );
+			await page.click( '#read' );
+			await page.waitForTimeout( 100 );
+			assert.equal( ( await tops( page ) ).terms, 0, 'opened again, the text is at its top' );
+			assert.equal( ( await state( page ) ).count, '1 of 2 read', 'and the tick stays' );
+			await page.close();
+		} );
+		await check( 'item 6: with motion, two fast clicks inside the fade leave the chosen text shown at full opacity and at its top', async () => {
+			const { page } = await open();
+			await page.emulateMedia( { reducedMotion: 'no-preference' } );
+			await page.addStyleTag( { content: ':root{--mizzey-motion-duration-2:120ms;--mizzey-motion-duration-4:320ms;--mizzey-motion-duration-7:450ms}' } );
+			await page.click( '#read' );
+			await halfway( page, 'terms' );
+			for ( const order of [ [ 'privacy', 'terms' ], [ 'privacy', 'privacy' ], [ 'terms', 'privacy' ] ] ) {
+				await page.click( '#tab-' + order[ 0 ] );
+				await page.waitForTimeout( 40 );
+				await page.click( '#tab-' + order[ 1 ] );
+				await page.waitForTimeout( 900 );
+				const shown = await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-policies__panel' ) ].filter( ( one ) => ! one.hidden ).map( ( one ) => [ one.dataset.mizzeyPolicyText, getComputedStyle( one ).opacity, one.scrollTop ] ) );
+				assert.deepEqual( shown, [ [ order[ 1 ], '1', 0 ] ], order.join( ' then ' ) );
+			}
+			await page.close();
+		} );
+		// Complete your profile, answered "saved" (item 7): the notice arrives at 320 ms and takes its room then, not before.
+		const PROFILE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>:root{--mizzey-motion-duration-6:320ms;--mizzey-motion-duration-account-card:300ms;--mizzey-motion-duration-7:450ms;--mizzey-motion-duration-8:600ms}</style></head><body><a class="mizzey-header__account" href="#" style="display:inline-block;inline-size:24px;block-size:24px">A</a><div class="woocommerce">
+<section data-mizzey-confirmed><div class="mizzey-confirmed__card"><span data-mizzey-auth-card-name="Your name">Your name</span></div>
+<form class="mizzey-profile-step" method="post" action="${ ORIGIN }/my-account/" novalidate data-mizzey-in-place data-mizzey-profile-step>
+<div class="mizzey-profile-step__names"><input id="mizzey_first_name" name="first" value=""><input id="mizzey_last_name" name="last" value=""></div>
+<p id="below">Below the names</p>
+<button type="submit" name="choice" value="save" data-mizzey-busy="Updating"><span>Save and continue</span></button>
+<template data-mizzey-profile-saved><div class="mizzey-notice" style="block-size:48px">Your profile is saved.</div></template>
+</form></section></div><script src="/account.js"></script></body></html>`;
+		await check( 'item 7: the saved notice takes its room when it arrives (320 ms), so nothing below it moves before; item 10: Back resets Save', async () => {
+			const page = await browser.newPage( { viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' } );
+			await page.route( ORIGIN + '/**', ( route ) => {
+				const url = new URL( route.request().url() );
+				if ( '/account.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
+				}
+				if ( 'POST' === route.request().method() ) {
+					return route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { kind: 'navigate', address: ORIGIN + '/stay/', notice: 'Your profile is saved.' } ) } );
+				}
+				if ( '/stay/' === url.pathname ) {
+					// My account answers late, so the card is still there to measure.
+					return new Promise( ( done ) => setTimeout( done, 2500 ) ).then( () => route.fulfill( { status: 200, contentType: 'text/html', body: '<p>My account</p>' } ) ).catch( () => {} );
+				}
+				return route.fulfill( { status: 200, contentType: 'text/html', body: PROFILE_PAGE } );
+			} );
+			await page.goto( ORIGIN + '/my-account/' );
+			await page.fill( '#mizzey_first_name', 'Nour' );
+			const top = () => page.evaluate( () => Math.round( document.getElementById( 'below' ).getBoundingClientRect().top ) );
+			const start = await top();
+			await page.evaluate( () => {
+				window.__moved = null;
+				const below = document.getElementById( 'below' );
+				const was = below.getBoundingClientRect().top;
+				const t0 = performance.now();
+				const watch = () => {
+					if ( null === window.__moved && below.getBoundingClientRect().top !== was ) {
+						window.__moved = performance.now() - window.__sent;
+					}
+					if ( performance.now() - t0 < 3000 ) {
+						requestAnimationFrame( watch );
+					}
+				};
+				requestAnimationFrame( watch );
+				new MutationObserver( () => {
+					if ( document.querySelector( 'button[value="save"].is-saved' ) && ! window.__sent ) {
+						window.__sent = performance.now();
+					}
+				} ).observe( document.body, { subtree: true, attributes: true, attributeFilter: [ 'class' ] } );
+			} );
+			await page.click( 'button[value="save"]' );
+			await page.waitForTimeout( 500 );
+			const moved = await page.evaluate( () => window.__moved );
+			assert.ok( ( await top() ) > start, 'the notice is in the form' );
+			assert.ok( null !== moved && moved >= 280, 'the text below moved at ' + moved + ' ms after the answer, not before the notice arrives' );
+			// Item 10: Back to this page kept by the browser (pageshow, persisted): Save and continue is a button again.
+			const back = await page.evaluate( () => {
+				window.dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) );
+				const button = document.querySelector( 'button[value="save"]' );
+				return { words: button.textContent.trim(), busy: button.getAttribute( 'aria-busy' ), saved: button.classList.contains( 'is-saved' ), form: document.querySelector( 'form' ).getAttribute( 'aria-busy' ) };
+			} );
+			assert.deepEqual( back, { words: 'Save and continue', busy: null, saved: false, form: null }, 'item 10: Back resets the busy button' );
+			await page.close();
+		} );
+		// The code step after a wrong code (S1, S14): the row keeps the refused code, red, and focused by the answer.
+		const CODE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div class="woocommerce">
+<form class="mizzey-code mizzey-code--default mizzey-code--wrong" method="post" action="${ ORIGIN }/my-account/" data-mizzey-code>
+<label for="mizzey-code-input">6-digit code</label>
+<div class="mizzey-code__boxes" dir="ltr"><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span>
+<input type="text" id="mizzey-code-input" class="mizzey-code__input" name="mizzey_code" value="111111" inputmode="numeric" aria-invalid="true" style="inline-size:240px"></div>
+<button type="submit" name="mizzey_code_do" value="confirm">Confirm</button>
+</form></div><script src="/account.js"></script></body></html>`;
+		const codePage = async () => {
+			const opened = await open( { html: CODE_PAGE } );
+			const posts = [];
+			opened.page.on( 'request', ( request ) => {
+				if ( 'POST' === request.method() ) {
+					posts.push( request.url() + ' ' + ( request.postData() || '' ).slice( 0, 300 ) );
+				}
+			} );
+			return { ...opened, posts };
+		};
+		const row = ( page ) => page.evaluate( () => ( {
+			value: document.getElementById( 'mizzey-code-input' ).value,
+			boxes: [ ...document.querySelectorAll( '.mizzey-code__box' ) ].map( ( box ) => box.textContent ).join( '' ),
+			codeKey: document.querySelector( '.mizzey-code' ).hasAttribute( 'data-mizzey-code-key' ),
+		} ) );
+		await check( 'S1: the code row is ringed by its own mark, set only when Tab brought the focus, never by the form mark the header sets', async () => {
+			const { page } = await codePage();
+			await page.click( '#mizzey-code-input' );
+			// header.js marks the form a focus is in (data-mizzey-key): the code row must not read it.
+			await page.evaluate( () => document.querySelector( '.mizzey-code' ).setAttribute( 'data-mizzey-key', '' ) );
+			assert.equal( ( await row( page ) ).codeKey, false, 'a click does not mark the row' );
+			await page.keyboard.type( '9' );
+			await page.focus( 'button[value="confirm"]' );
+			await page.keyboard.press( 'Shift+Tab' );
+			assert.equal( await page.evaluate( () => document.activeElement.id ), 'mizzey-code-input' );
+			assert.equal( ( await row( page ) ).codeKey, true, 'Tab onto the row marks it' );
+			const css = fs.readFileSync( path.join( THEME, 'assets', 'css', 'account.css' ), 'utf8' );
+			assert.match( css, /\.mizzey-code\[data-mizzey-code-enhanced\]\[data-mizzey-code-key\]/, 'the ring rule reads the row\'s own mark' );
+			assert.doesNotMatch( css, /\.mizzey-code\[[^\n{]*\[data-mizzey-key\]/, 'no code rule reads the form mark' );
+			await page.close();
+		} );
+		await check( 'S14: after a wrong code, the next digit typed after a click in the row starts a new code from the first box', async () => {
+			const { page, posts } = await codePage();
+			await page.click( '.mizzey-code__boxes', { position: { x: 200, y: 8 } } );
+			await page.keyboard.type( '2' );
+			assert.deepEqual( await row( page ), { value: '2', boxes: '2', codeKey: false } );
+			assert.equal( posts.length, 0, 'nothing is sent' );
+			await page.keyboard.type( '34567' );
+			await page.waitForTimeout( 200 );
+			// The in-place answer posts the form (multipart); the stand-in page is no answer, so the form then posts itself.
+			const codes = posts.map( ( body ) => ( body.match( /mizzey_code(?:=|"\r\n\r\n)(\d*)/ ) || [] )[ 1 ] );
+			assert.ok( codes.length > 0 && codes.every( ( sent ) => '234567' === sent ), 'the new code is sent, the refused one never: ' + codes.join( ', ' ) );
+			await page.close();
+		} );
+		await check( 'S14: the same wrong code is never sent again (typed or pasted back), so it never costs a try', async () => {
+			const { page, posts } = await codePage();
+			await page.click( '#mizzey-code-input' );
+			await page.keyboard.press( 'Control+A' );
+			await page.keyboard.press( 'Backspace' );
+			await page.keyboard.type( '111111' );
+			await page.waitForTimeout( 200 );
+			assert.deepEqual( posts, [], 'the refused code typed again is not sent' );
+			assert.equal( await page.evaluate( () => document.querySelector( '.mizzey-code' ).classList.contains( 'mizzey-code--wrong' ) ), true, 'it stays marked wrong' );
 			await page.close();
 		} );
 		await check( 'meter: with no connection to the script the form still works and the meter stays hidden', async () => {

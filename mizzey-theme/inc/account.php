@@ -728,6 +728,8 @@ function messages(): string
             'terms' => __('Terms and conditions read. Now the privacy policy.', 'mizzey-site'),
             'both'  => __('You have read both.', 'mizzey-site'),
             'count' => [policies_count(0), policies_count(1), policies_count(2)],
+            /* translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read"). */
+            'comma' => _x(', ', 'before read on a tab of the terms popup', 'mizzey-site'),
             'read'  => _x('read', 'a tab of the terms popup read to the end', 'mizzey-site'),
         ],
         'email'    => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),

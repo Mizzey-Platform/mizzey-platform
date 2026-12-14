@@ -33,13 +33,19 @@ final class DisplayName
         add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'followOrder'], 20, 1);
     }
 
-    /** Whether a display name is empty, the login, or any part of the email address. */
+    /**
+     * Whether a display name is empty, the login, the whole email or the whole part before the @ (any case). A name
+     * the shopper chose ("Nour", "Nour Hassan") is never a leak, even when the email holds it.
+     */
     public static function leaks(string $display, \WP_User $user): bool
     {
-        $display = strtolower(trim($display));
+        $display = mb_strtolower(trim($display));
+        $email   = mb_strtolower(trim((string) $user->user_email));
+        $at      = strrpos($email, '@');
         return '' === $display
-            || strtolower((string) $user->user_login) === $display
-            || str_contains(strtolower((string) $user->user_email), $display);
+            || mb_strtolower(trim((string) $user->user_login)) === $display
+            || $email === $display
+            || (false !== $at && substr($email, 0, $at) === $display);
     }
 
     /** Sets the display name to the saved first and last name when it still leaks the login or the email. */
@@ -88,6 +94,12 @@ final class DisplayName
             return $display;
         }
         $name = trim(trim((string) $user->first_name) . ' ' . trim((string) $user->last_name));
-        return '' !== $name ? $name : __('Mizzey customer', 'mizzey-site');
+        return '' !== $name ? $name : self::placeholder();
+    }
+
+    /** The one name shown for an account with no name, worded when it is shown, in the page's language. */
+    public static function placeholder(): string
+    {
+        return __('Mizzey customer', 'mizzey-site');
     }
 }

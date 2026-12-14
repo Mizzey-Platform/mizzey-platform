@@ -12,6 +12,7 @@ defined('ABSPATH') || exit;
 
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Signups\SignupService;
 
 /**
  * The password rule for a new or changed password (specs/068; the owner's ruling of 13 December 2026, replacing the
@@ -36,8 +37,10 @@ final class PasswordRules
     public const CODE  = 'mizzey_password_weak';
 
     /**
-     * Judged only to this length, here and in the theme's meter: a longer password is long enough, and zxcvbn's work
-     * grows steeply with the length (a crafted 100-character password took 30 seconds; review of 13 December 2026).
+     * Only the first this many characters are judged, here and in the theme's meter, because zxcvbn's work grows
+     * steeply with the length (a crafted 100-character password took 30 seconds; review of 13 December 2026). So a
+     * weak start cannot be fixed by adding characters after it, and the meter gives no "add characters" hint from
+     * this length on.
      */
     public const JUDGED = 40;
 
@@ -256,9 +259,9 @@ final class PasswordRules
     }
 
     /**
-     * Counts a registration post against its network address and answers whether it may be scored: at most
-     * ADDRESS_POSTS in ADDRESS_WINDOW seconds. The count is read and raised under one database lock (as RecoveryLimiter
-     * does), kept in the database (WindowCounter), and fails closed when the lock is not free. A refused post does not
+     * Counts a registration post, or an account made at the checkout, against its network (IPv6 by /64) and answers
+     * whether it may be scored: at most ADDRESS_POSTS in ADDRESS_WINDOW seconds. The count is read and raised under one
+     * database lock (as RecoveryLimiter does), kept in the database (WindowCounter), and fails closed when the lock is not free. A refused post does not
      * count. A request with no address (the command line) is not counted.
      */
     private static function admitted(): bool
@@ -285,15 +288,19 @@ final class PasswordRules
         }
     }
 
-    /** Removes an address's registration count. The scenarios use it to leave the runtime as they found it. */
+    /**
+     * Removes the registration count of an address's network (any address of an IPv6 /64 clears that /64). The
+     * scenarios use it to leave the runtime as they found it.
+     */
     public static function forgetNetwork(string $address): void
     {
         WindowCounter::forget(self::addressKey($address));
     }
 
+    /** Keyed on the network, as TrackOrder does: an IPv6 client is counted by its /64, which one host usually holds. */
     private static function addressKey(string $address): string
     {
-        return 'mizzey_registration_' . substr(wp_hash('address|' . $address), 0, 32);
+        return 'mizzey_registration_' . substr(wp_hash('address|' . SignupService::network($address)), 0, 32);
     }
 
     /**
@@ -333,6 +340,11 @@ final class PasswordRules
         $password = self::$checkout ?? (isset($_POST['create-account'], $_POST['password']) && is_string($_POST['password']) ? (string) wp_unslash($_POST['password']) : '');
         // phpcs:enable
         if ($errors instanceof \WP_Error && ! $errors->has_errors() && '' !== $password) {
+            // The same per-network limit as the registration form, before any scoring.
+            if (! self::admitted()) {
+                $errors->add(self::LIMITED, __('Too many sign-ups from your connection. Please wait a few minutes and try again.', 'mizzey-site'));
+                return $errors;
+            }
             $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::fullName(self::posted('billing_first_name'), self::posted('billing_last_name')), self::posted('billing_phone')];
             self::judge($errors, $password, self::inputs(null, array_merge($inputs, [is_string($email) ? $email : ''])));
         }

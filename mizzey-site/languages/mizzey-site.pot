@@ -2760,10 +2760,6 @@ msgstr ""
 msgid "out of 5"
 msgstr ""
 
-#: mizzey-site/src/Storefront/ProductReviews.php
-msgid "A customer"
-msgstr ""
-
 #: mizzey-site/src/Storefront/ProductDetails.php
 #, php-format
 msgid "%d star"
@@ -6692,6 +6688,12 @@ msgstr ""
 
 #: mizzey-theme/inc/account.php
 msgid "You have read both."
+msgstr ""
+
+#. translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read").
+#: mizzey-theme/inc/account.php
+msgctxt "before read on a tab of the terms popup"
+msgid ", "
 msgstr ""
 
 #: mizzey-theme/inc/account.php

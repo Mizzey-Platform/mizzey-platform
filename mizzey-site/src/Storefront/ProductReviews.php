@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Storefront;
 
+use MizzeySite\Accounts\DisplayName;
 use MizzeySite\Reviews\RatingFigures;
 use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Reviews\ReviewPhotos;
@@ -179,21 +180,24 @@ final class ProductReviews
     }
 
     /**
-     * The name shown: the first name and the initial of the last, as drawn ("Mariam H."), from the account when the
-     * reviewer has one, else from the name given with the review.
+     * The name shown: the first name and the initial of the last, as drawn ("Mariam H."). A review by an account takes
+     * them from the account only: with no first name (or no account any more) it shows "Mizzey customer" whole, worded
+     * in the page's language, and never words from comment_author, which may hold the email's local part. A review
+     * with no account takes them from the name given with it.
      */
     private static function name(\WP_Comment $comment): string
     {
-        $user  = (int) $comment->user_id > 0 ? get_userdata((int) $comment->user_id) : false;
-        $first = $user ? trim((string) $user->first_name) : '';
-        $last  = $user ? trim((string) $user->last_name) : '';
-        if ($first === '') {
+        if ((int) $comment->user_id > 0) {
+            $user  = get_userdata((int) $comment->user_id);
+            $first = $user ? trim((string) $user->first_name) : '';
+            $last  = $user ? trim((string) $user->last_name) : '';
+        } else {
             $words = preg_split('/\s+/u', trim((string) $comment->comment_author)) ?: [];
             $first = (string) array_shift($words);
             $last  = (string) array_pop($words);
         }
         if ($first === '') {
-            return __('A customer', 'mizzey-site');
+            return DisplayName::placeholder();
         }
 
         return $last !== '' ? $first . ' ' . mb_substr($last, 0, 1) . '.' : $first;

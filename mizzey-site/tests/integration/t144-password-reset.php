@@ -435,6 +435,37 @@ run(
 			$limited[ $i ] = PasswordRules::registration( new \WP_Error(), '', 'purple lamp river', "{$tag}-limit@example.invalid" )->get_error_codes();
 		}
 		PasswordRules::forgetNetwork( $address );
+		// Pass D item 4: the count is per network (IPv6 by /64, as TrackOrder), and an account made at the checkout or
+		// the order confirmation (created()) shares it before scoring.
+		$posts_from = static function ( string $ip, int $times, callable $post ): array {
+			$_SERVER['REMOTE_ADDR'] = $ip;
+			$codes = array();
+			for ( $i = 1; $i <= $times; $i++ ) {
+				$codes[ $i ] = $post()->get_error_codes();
+			}
+			return $codes;
+		};
+		$register = static fn () => PasswordRules::registration( new \WP_Error(), '', 'purple lamp river', "{$tag}-net@example.invalid" );
+		PasswordRules::forgetNetwork( '2001:db8:144:1::1' );
+		PasswordRules::forgetNetwork( '2001:db8:144:2::1' );
+		$first64  = $posts_from( '2001:db8:144:1::1', PasswordRules::ADDRESS_POSTS, $register );
+		$same64   = $posts_from( '2001:db8:144:1:ffff::9', 1, $register );
+		$other64  = $posts_from( '2001:db8:144:2::1', 1, $register );
+		PasswordRules::forgetNetwork( '2001:db8:144:1:abcd::7' );
+		$forgotten = $posts_from( '2001:db8:144:1::1', 1, $register );
+		PasswordRules::forgetNetwork( '2001:db8:144:1::1' );
+		PasswordRules::forgetNetwork( '2001:db8:144:2::1' );
+		$net_ok = array() === $first64[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $same64[1] && array() === $other64[1] && array() === $forgotten[1];
+		$_POST['create-account'] = '1';
+		$_POST['password']       = 'purple lamp river';
+		$create  = static fn () => PasswordRules::created( new \WP_Error(), '', "{$tag}-made@example.invalid" );
+		PasswordRules::forgetNetwork( '198.51.100.145' );
+		$made    = $posts_from( '198.51.100.145', PasswordRules::ADDRESS_POSTS + 1, $create );
+		$_POST['password'] = 'password12';
+		$weak_limited      = $posts_from( '198.51.100.145', 1, $create );
+		PasswordRules::forgetNetwork( '198.51.100.145' );
+		unset( $_POST['create-account'], $_POST['password'] );
+		$made_ok = array() === $made[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $made[ PasswordRules::ADDRESS_POSTS + 1 ] && array( PasswordRules::LIMITED ) === $weak_limited[1];
 		if ( null === $was_address ) {
 			unset( $_SERVER['REMOTE_ADDR'] );
 		} else {
@@ -445,6 +476,8 @@ run(
 			'' !== $address && array() === $limited[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $limited[ PasswordRules::ADDRESS_POSTS + 1 ],
 			'R1: 20 registration posts from one address in 10 minutes are scored and the 21st is refused before scoring (address ' . $address . ')'
 		);
+		$check( $net_ok, 'item 4: IPv6 registrations count per /64: after 20 from 2001:db8:144:1::1, one from 2001:db8:144:1:ffff::9 is refused, 2001:db8:144:2::1 is not, and forgetting any address of the /64 clears it (' . wp_json_encode( array( $same64[1], $other64[1], $forgotten[1] ) ) . ')' );
+		$check( $made_ok, 'item 4: an account made at the checkout or the order confirmation counts against the same per-network limit before scoring: the 21st is refused, and a weak password past the limit gets only the limit (' . wp_json_encode( array( $made[ PasswordRules::ADDRESS_POSTS + 1 ], $weak_limited[1] ) ) . ')' );
 		// R3: the meter and the server agree. One list is scored by WordPress's zxcvbn.min.js (the meter, in node) and by
 		// the PHP port (the server), with the same words and the same 40 characters. The agreement rate is recorded; it fails
 		// only when a password the server accepts would be blocked by the meter.

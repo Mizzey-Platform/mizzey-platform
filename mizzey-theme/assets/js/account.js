@@ -184,7 +184,9 @@ const strength = ( box, messages ) => {
 			word.textContent = name;
 		}
 		if ( hint ) {
-			hint.textContent = ( messages.hints || {} )[ now ] || '';
+			// From 40 characters on, more characters change nothing (only the first 40 are judged): no "add characters".
+			const long = 'weak' === now && [ ...value ].length >= JUDGED;
+			hint.textContent = long ? '' : ( messages.hints || {} )[ now ] || '';
 			hint.removeAttribute( 'aria-hidden' );
 		}
 	};
@@ -269,7 +271,7 @@ const policies = ( root ) => {
 			tab.classList.toggle( 'is-read', on );
 			const said = tab.querySelector( '[data-mizzey-policy-read]' );
 			if ( said ) {
-				said.textContent = on ? ', ' + ( messages.read || '' ) : '';
+				said.textContent = on ? ( 'string' === typeof messages.comma ? messages.comma : ', ' ) + ( messages.read || '' ) : '';
 			}
 		} );
 		if ( agree ) {
@@ -329,9 +331,15 @@ const policies = ( root ) => {
 	// of its own scroll, by 450 ms. Reduced motion: the indicator is simply under the new tab and the texts cross-fade
 	// in 200 ms. A browser that cannot move the indicator lets it jump.
 	let turning = null;
-	const showPanel = () => kinds.forEach( ( one ) => {
-		panel( one ).hidden = one !== current;
-	} );
+	// Each text a tab brings in starts from its top (5.5); a tab read before keeps its tick.
+	const showPanel = ( top ) => {
+		kinds.forEach( ( one ) => {
+			panel( one ).hidden = one !== current;
+		} );
+		if ( top ) {
+			panel( current ).scrollTop = 0;
+		}
+	};
 	const glide = ( from, to ) => {
 		const dx = from.getBoundingClientRect().left - to.getBoundingClientRect().left;
 		const timing = { duration: ms( '--mizzey-motion-duration-7' ), easing: tokens().getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out', pseudoElement: '::after' };
@@ -360,7 +368,7 @@ const policies = ( root ) => {
 		}
 		const change = dialog.open && before !== kind && panel( before ).animate;
 		if ( ! change || still() ) {
-			showPanel();
+			showPanel( before !== kind || panel( kind ).hidden );
 			if ( change ) {
 				panel( kind ).animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-account-fade' ) } );
 			}
@@ -375,7 +383,7 @@ const policies = ( root ) => {
 				turning = null;
 				out.getAnimations().forEach( ( one ) => one.cancel() );
 			}
-			showPanel();
+			showPanel( true );
 			panel( current ).animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-4' ), delay: ms( '--mizzey-motion-duration-2' ), fill: 'backwards' } );
 			window.requestAnimationFrame( reached );
 		};
@@ -395,6 +403,8 @@ const policies = ( root ) => {
 		back = from;
 		dialog.showModal();
 		select( current, false );
+		// Opened again, the text is at its top too.
+		panel( current ).scrollTop = 0;
 	};
 	kinds.forEach( ( kind ) => panel( kind ).addEventListener( 'scroll', reached, { passive: true } ) );
 	tabs.forEach( ( tab, i ) => {
@@ -604,7 +614,10 @@ const card = ( root ) => {
 			return '' === value ? messages.login : '';
 		}
 		// A new password meets the rules the server applies (PasswordRules.php).
-		// Short is said at once; weaker than Good once the meter has scored it (account.js loads zxcvbn on focus).
+		// Short is said at once. Create an account blocks only on length: its meter shows the level, but the meter and
+		// the server's scorer can differ, so the server decides and its refusal comes back in place under the field.
+		// The reset form also blocks a password the meter has scored weaker than Good (account.js loads zxcvbn on focus).
+		const short = ( value ) => ( [ ...value ].length < 10 ? messages.short || '' : '' );
 		const weak = ( value ) => {
 			if ( [ ...value ].length < 10 ) {
 				return messages.short || '';
@@ -614,7 +627,7 @@ const card = ( root ) => {
 		};
 		if ( 'password' === input.name ) {
 			if ( '' !== input.value ) {
-				return 'register' === form.dataset.mizzeyAuthForm ? weak( input.value ) : '';
+				return 'register' === form.dataset.mizzeyAuthForm ? short( input.value ) : '';
 			}
 			return 'register' === form.dataset.mizzeyAuthForm ? messages.choose : messages.password;
 		}
@@ -725,14 +738,15 @@ const step = ( code ) => {
 	let sent = false;
 	if ( input && size > 0 ) {
 		code.setAttribute( 'data-mizzey-code-enhanced', '' );
-		// The full row's ring is the keyboard's only (K-5): marked as a key brings the focus, gone on a tap.
-		input.addEventListener( 'focus', () => code.toggleAttribute( 'data-mizzey-key', ! pointer && 'Tab' === lastKey ) );
-		input.addEventListener( 'pointerdown', () => code.removeAttribute( 'data-mizzey-key' ) );
+		// The full row's ring is the keyboard's only (K-5): marked as a key brings the focus, gone on a tap. The row has
+		// its own mark: header.js marks any form a focus is in (data-mizzey-key), which would ring it after a tap too.
+		input.addEventListener( 'focus', () => code.toggleAttribute( 'data-mizzey-code-key', ! pointer && 'Tab' === lastKey ) );
+		input.addEventListener( 'pointerdown', () => code.removeAttribute( 'data-mizzey-code-key' ) );
 		// Typing is not moving the focus: once a digit is typed the row's ring goes, so a wrong code kept in the row
 		// (and focused again by the answer) shows the red boxes only. Tab back in rings it again.
 		input.addEventListener( 'keydown', ( event ) => {
 			if ( 'Tab' !== event.key && ! event.shiftKey ) {
-				code.removeAttribute( 'data-mizzey-key' );
+				code.removeAttribute( 'data-mizzey-code-key' );
 			}
 		} );
 	}
@@ -753,6 +767,9 @@ const step = ( code ) => {
 		return 1 === six.length ? six[ 0 ] : '';
 	};
 	let previous = input ? western( input.value ).replace( /\D/g, '' ).slice( 0, size ) : '';
+	// The code the server refused, kept in the row: it is never sent again (it would cost a try), and the next digit
+	// typed starts a new code from the first box, wherever the click or the tap left the caret.
+	let refused = code.classList.contains( 'mizzey-code--wrong' ) && size === previous.length ? previous : '';
 
 	const draw = () => {
 		const digits = input.value;
@@ -764,13 +781,17 @@ const step = ( code ) => {
 	const fill = ( digits ) => {
 		input.value = digits;
 		previous = digits;
-		// The red of a wrong code goes once the shopper types again.
-		if ( code.classList.contains( 'mizzey-code--wrong' ) ) {
+		// The red of a wrong code goes once the shopper types again, and stays on the refused code itself.
+		const again = '' !== refused && digits === refused;
+		if ( again ) {
+			code.classList.add( 'mizzey-code--wrong' );
+			input.setAttribute( 'aria-invalid', 'true' );
+		} else if ( code.classList.contains( 'mizzey-code--wrong' ) ) {
 			code.classList.remove( 'mizzey-code--wrong' );
 			input.removeAttribute( 'aria-invalid' );
 		}
 		draw();
-		if ( size === digits.length && ! sent && confirm && ! confirm.disabled ) {
+		if ( size === digits.length && ! again && ! sent && confirm && ! confirm.disabled ) {
 			if ( 'function' === typeof code.requestSubmit ) {
 				code.requestSubmit( confirm );
 			} else {
@@ -784,6 +805,17 @@ const step = ( code ) => {
 		const text = western( input.value );
 		if ( /^[\d\s\u00A0\u200E\u200F-]*$/.test( text ) ) {
 			const digits = text.replace( /\D/g, '' );
+			// Typed into the refused code: what was added (before the caret) is the start of the new code.
+			if ( '' !== refused && previous === refused && digits.length > size ) {
+				const added = text.length - refused.length;
+				const end = null === input.selectionEnd ? text.length : input.selectionEnd;
+				const fresh = text.slice( Math.max( 0, end - added ), end ).replace( /\D/g, '' );
+				if ( '' !== fresh && fresh.length < size ) {
+					fill( fresh );
+					input.setSelectionRange( fresh.length, fresh.length );
+					return;
+				}
+			}
 			if ( digits.length <= size ) {
 				fill( digits );
 				return;
@@ -1109,13 +1141,16 @@ const saved = ( form, button, notice, kept ) => {
 	if ( old ) {
 		old.remove();
 	}
-	form.insertBefore( shown, form.querySelector( '.mizzey-profile-step__names' ) || form.firstElementChild );
-	if ( shown.animate ) {
-		shown.animate(
-			still ? [ { opacity: 0 }, { opacity: 1 } ] : [ { opacity: 0, transform: 'translateY(calc(-1 * var(--mizzey-space-3)))' }, { opacity: 1, transform: 'none' } ],
-			{ duration: still ? ms( '--mizzey-motion-duration-account-fade' ) : ms( '--mizzey-motion-duration-account-card' ), delay: arrive, fill: 'backwards', easing: tokens.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out' }
-		);
-	}
+	// Put in when it arrives (320 ms), so the fields below make room for it then, not at the answer.
+	window.setTimeout( () => {
+		form.insertBefore( shown, form.querySelector( '.mizzey-profile-step__names' ) || form.firstElementChild );
+		if ( shown.animate ) {
+			shown.animate(
+				still ? [ { opacity: 0 }, { opacity: 1 } ] : [ { opacity: 0, transform: 'translateY(calc(-1 * var(--mizzey-space-3)))' }, { opacity: 1, transform: 'none' } ],
+				{ duration: still ? ms( '--mizzey-motion-duration-account-fade' ) : ms( '--mizzey-motion-duration-account-card' ), easing: tokens.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out' }
+			);
+		}
+	}, arrive );
 	// The flight starts 600 ms after the answer (fly), while the ring fades; under reduced motion nothing flies, and My
 	// account opens once the fade is over.
 	return still ? ms( '--mizzey-motion-duration-account-fade' ) : 0;
@@ -1128,6 +1163,14 @@ const saved = ( form, button, notice, kept ) => {
 // seconds asks for the page again, so nothing is sent twice.
 const profileInPlace = ( moment, form ) => {
 	let busy = false;
+	let undo = () => {};
+	// Back to this page kept by the browser after a save: the step is ready to be sent again.
+	shownAgain.add( () => {
+		undo();
+		undo = () => {};
+		busy = false;
+		form.removeAttribute( 'aria-busy' );
+	} );
 	form.addEventListener( 'submit', ( event ) => {
 		if ( event.defaultPrevented ) {
 			return;
@@ -1147,6 +1190,14 @@ const profileInPlace = ( moment, form ) => {
 		form.setAttribute( 'aria-busy', 'true' );
 		const kept = new Map( [ ...form.elements ].filter( ( field ) => 'INPUT' === field.tagName && 'hidden' !== field.type ).map( ( field ) => [ field, field.defaultValue ] ) );
 		const rest = waiting( submitter );
+		undo = () => {
+			rest();
+			if ( submitter ) {
+				submitter.classList.remove( 'is-saved' );
+			}
+			form.querySelectorAll( '.is-saved' ).forEach( ( field ) => field.classList.remove( 'is-saved' ) );
+			form.querySelectorAll( '[data-mizzey-profile-notice]' ).forEach( ( notice ) => notice.remove() );
+		};
 		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
 			form.removeAttribute( 'aria-busy' );
 			if ( answer && 'navigate' === answer.kind && 'string' === typeof answer.address ) {

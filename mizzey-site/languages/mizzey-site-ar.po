@@ -2522,7 +2522,7 @@ msgstr "هذه الصفحة مفتوحة منذ وقت طويل. أعد تحمي
 
 #: mizzey-site/src/Signups/SignupService.php
 msgid "Too many sign-ups from your connection. Please wait a few minutes and try again."
-msgstr "اشتراكات كثيرة من اتصالك. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
+msgstr "محاولات إنشاء حسابات كثيرة من اتصالك. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
 
 #: mizzey-site/src/Signups/WelcomeEmail.php
 msgid "Sign-up welcome"
@@ -3195,10 +3195,6 @@ msgstr "تقييمك"
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "out of 5"
 msgstr "من 5"
-
-#: mizzey-site/src/Storefront/ProductReviews.php
-msgid "A customer"
-msgstr "عميل"
 
 #: mizzey-site/src/Storefront/ProductDetails.php
 #, php-format
@@ -6922,6 +6918,12 @@ msgstr "قرأت الشروط والأحكام. الآن سياسة الخصوص
 #: mizzey-theme/inc/account.php
 msgid "You have read both."
 msgstr "قرأت النصين كليهما."
+
+#. translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read").
+#: mizzey-theme/inc/account.php
+msgctxt "before read on a tab of the terms popup"
+msgid ", "
+msgstr "، "
 
 #: mizzey-theme/inc/account.php
 msgctxt "a tab of the terms popup read to the end"
