@@ -2367,6 +2367,11 @@ msgstr "صفحة الفئة: البانر والفلاتر والترتيب وا
 msgid "Updating"
 msgstr "جارٍ التحديث"
 
+#. The busy word of Save address while it waits for the store.
+#: mizzey-theme/inc/account-addresses.php:225
+msgid "Saving"
+msgstr "جارٍ الحفظ"
+
 #: mizzey-theme/inc/listing.php:145
 msgid "Breadcrumb"
 msgstr "مسار التنقل"

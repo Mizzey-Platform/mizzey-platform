@@ -148,7 +148,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 					<input type="hidden" name="redirect" value="<?php echo esc_url($mizzey_return); ?>" />
 				<?php endif; ?>
 				<?php wp_nonce_field('woocommerce-login', 'woocommerce-login-nonce'); ?>
-				<button type="submit" class="<?php echo esc_attr(implode(' ', ['mizzey-button', 'mizzey-button--primary', 'mizzey-button--block', 'woocommerce-form-login__submit'])); ?>" name="login" value="<?php esc_attr_e('Log in', 'woocommerce'); ?>"><span class="mizzey-button__label"><?php esc_html_e('Sign in', 'mizzey-site'); ?></span></button>
+				<button type="submit" class="<?php echo esc_attr(implode(' ', ['mizzey-button', 'mizzey-button--primary', 'mizzey-button--block', 'woocommerce-form-login__submit'])); ?>" name="login" value="<?php esc_attr_e('Log in', 'woocommerce'); ?>" data-mizzey-busy="<?php esc_attr_e('Checking', 'mizzey-site'); ?>"><span class="mizzey-button__label"><?php esc_html_e('Sign in', 'mizzey-site'); ?></span></button>
 				<?php form_hook('woocommerce_login_form_end'); ?>
 			</form>
 			<?php if (class_exists(MizzeySite\Accounts\SignInLink::class)) : ?>
@@ -178,7 +178,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				<form method="post" class="mizzey-auth__form" action="<?php echo esc_url(add_query_arg('mode', 'link', tab_url('sign-in'))); ?>" data-mizzey-auth-form="link">
 					<?php echo field(['id' => 'mizzey_link_email', 'name' => 'mizzey_link_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_link['email'], 'required' => true, 'error' => 'invalid' === $mizzey_link['state'] ? __('Enter a valid email address, for example name@example.com.', 'mizzey-site') : '']); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 					<?php wp_nonce_field('mizzey-link', 'mizzey-link-nonce', false); ?>
-					<?php echo button(['label' => __('Email me a link', 'mizzey-site'), 'block' => true, 'type' => 'submit']); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+					<?php echo button(['label' => __('Email me a link', 'mizzey-site'), 'block' => true, 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Sending', 'mizzey-site')]]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				</form>
 			<?php endif; ?>
 		</section>

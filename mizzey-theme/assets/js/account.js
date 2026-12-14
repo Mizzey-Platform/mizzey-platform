@@ -1470,8 +1470,13 @@ const inPlace = ( form, options = {} ) => {
 		if ( submitter && submitter.name ) {
 			fields.append( submitter.name, submitter.value );
 		}
-		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back.
-		shownAgain.add( waiting( submitter ) );
+		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back and
+		// can be sent again.
+		const rest = waiting( submitter );
+		shownAgain.add( () => {
+			rest();
+			busy = false;
+		} );
 		// The attribute, never form.action: a field named "action" (the profile form has one) hides that property.
 		const action = form.getAttribute( 'action' );
 		const address = action ? new URL( action, window.location.href ).href : window.location.href;
@@ -1483,9 +1488,12 @@ const inPlace = ( form, options = {} ) => {
 			}
 		}, ( failed ) => {
 			if ( options.recover ) {
-				// The change may have been saved: the page as it now stands, asked for in place, shows whether it was.
-				busy = false;
-				ask( place( address ), { method: 'GET' } ).then( ( answer ) => swap( answer, 'replace' ), () => window.location.replace( place( address ) ) );
+				// The change may have been saved: the page as it now stands, asked for in place, shows whether it was. The
+				// form stays busy until that page arrives, so nothing is sent twice meanwhile.
+				ask( place( address ), { method: 'GET' } ).then( ( answer ) => {
+					busy = false;
+					swap( answer, 'replace' );
+				}, () => window.location.replace( place( address ) ) );
 				return;
 			}
 			// No answer in time: the request may have reached the server, so it is never sent twice. The page is asked
