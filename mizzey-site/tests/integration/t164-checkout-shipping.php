@@ -288,6 +288,21 @@ run(
 			);
 		}
 		do_action( 'wpml_switch_language', 'en' );
+		// The browser's requests come from this machine's own address, whose code and checkout counters outlive a run
+		// (the hour window): each run starts the browser with them cleared, the real limits unchanged.
+		$address = $_SERVER['REMOTE_ADDR'] ?? null;
+		foreach ( array( '127.0.0.1', '::1' ) as $local ) {
+			$_SERVER['REMOTE_ADDR'] = $local;
+			WindowCounter::forget( CheckoutAddress::key( true ) );
+			foreach ( array( MINUTE_IN_SECONDS, HOUR_IN_SECONDS ) as $window ) {
+				WindowCounter::forget( CartLimits::key( "code_address_{$window}", \MizzeySite\Security\RecoveryLimiter::address() ) );
+			}
+		}
+		if ( null === $address ) {
+			unset( $_SERVER['REMOTE_ADDR'] );
+		} else {
+			$_SERVER['REMOTE_ADDR'] = $address;
+		}
 		$file = wp_tempnam( 't164-plan' );
 		file_put_contents( $file, wp_json_encode( $plan ) );
 		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/checkout-shipping.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );

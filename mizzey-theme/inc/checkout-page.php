@@ -70,6 +70,9 @@ function assets(): void
     // The governorate, city and district picker, shared with My Account's address form (owner ruling, 14 December 2026).
     wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
     wp_enqueue_style('mizzey-address-picker', get_theme_file_uri('assets/css/address-picker.css'), ['mizzey-header'], (string) filemtime(get_theme_file_path('assets/css/address-picker.css')));
+    // Back and Forward between the steps stay in place: a plain script, run while the page is read and so ahead of the
+    // interactivity router's module, takes the steps' own history entries before the router can reload the page.
+    wp_enqueue_script('mizzey-checkout-history', get_theme_file_uri('assets/js/checkout-history.js'), [], (string) filemtime(get_theme_file_path('assets/js/checkout-history.js')), ['in_footer' => true]);
     // The phone field with the +20 box corrects as it is typed and takes only an Egyptian mobile (the owner's rulings
     // of 14 December 2026); the page imports its rule, so the module is loaded once, through the import map.
     wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));

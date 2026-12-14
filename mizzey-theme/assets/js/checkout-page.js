@@ -586,13 +586,10 @@ if (form) {
         }
     });
 
-    // Back returns to the Address step as it was left, without sending it again. The steps are this page's own history
-    // entries, so the WordPress interactivity router, which reloads the page for an entry it did not make, is kept out
-    // of them (a capture listener on the window runs before the router's).
-    window.addEventListener('popstate', (event) => {
-        if (event.state && typeof event.state === 'object' && 'step' in event.state) { event.stopImmediatePropagation(); }
-        state(asked());
-    }, true);
+    // Back returns to the Address step as it was left, without sending it again. The steps' own history entries come
+    // as mizzey:checkout-step (the page takes them before the interactivity router, which would reload the page).
+    window.addEventListener('popstate', () => { state(asked()); });
+    window.addEventListener('mizzey:checkout-step', () => { state(asked()); });
     ready();
 }
 

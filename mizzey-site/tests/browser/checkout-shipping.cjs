@@ -90,7 +90,6 @@ async function exercise( browser, lang, width ) {
 
 		// The address, then the Shipping step in place: radio cards, the cheapest chosen, Continue to payment.
 		await address( page, lang, width, tap );
-		urls.push( 'MARKA' );
 		const cards = page.locator( '[data-checkout-shipping] input[name="rate"]' );
 		assert.ok( await cards.count() >= 1, 'At least one method' );
 		assert.equal( await page.locator( '[data-checkout-shipping] input[name="rate"]:checked' ).count(), 1 );
@@ -115,7 +114,6 @@ async function exercise( browser, lang, width ) {
 			if ( phone ) await noRing( page );
 		}
 
-		urls.push( 'MARKR' );
 		// The code: wrong, then the good one, then removed; each in place.
 		if ( phone && await summary.isHidden() ) await tap( page.locator( '[data-checkout-disclosure]' ) );
 		await tap( page.locator( '.mizzey-checkout__summary .mizzey-cart__code-toggle' ) );
@@ -135,17 +133,13 @@ async function exercise( browser, lang, width ) {
 		await answered;
 		await page.locator( '.mizzey-checkout__summary .mizzey-cart__code-chip' ).waitFor( { state: 'detached' } );
 
-		urls.push( 'MARKC' + await page.evaluate( () => history.length + location.search + JSON.stringify( history.state ) ) );
 		// No note card on Shipping (it is on Review); Change returns to Address in place and back keeps the step.
 		assert.equal( await page.locator( '[data-checkout-shipping] textarea' ).count(), 0, 'Shipping carries no note' );
 		await tap( page.locator( '[data-checkout-change]' ) );
 		assert.ok( await page.locator( '[data-checkout-shipping]' ).isHidden() && await page.locator( '[data-checkout-steps="address"]' ).isVisible() );
-		urls.push( 'H' + await page.evaluate( () => history.length + location.search + JSON.stringify( history.state ) ) );
 		await page.goBack();
 		await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 
-		await page.waitForTimeout( 1500 );
-		urls.push( 'MARKB' + await page.evaluate( () => performance.getEntriesByType( 'navigation' )[ 0 ].type + history.length + location.search + JSON.stringify( history.state ) ) );
 		// Continue to payment: the Payment step opens in place.
 		await tap( page.locator( '[data-checkout-to-payment]' ) );
 		await page.locator( '[data-checkout-payment]' ).waitFor( { state: 'visible' } );
