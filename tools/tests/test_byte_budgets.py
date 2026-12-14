@@ -111,8 +111,9 @@ BUDGETS = {
     # shipped) plus the runtime as recorded (24.9 KB in all).
     # specs/074 S9: every file the checkout page enqueues, read from checkout-page.php (address picker, cart and checkout
     # styles; address picker, history, phone and checkout scripts). Measured 14 December 2026 after slices 2 and 3:
-    # styles 9,349 B (9.13 KB), scripts 27,908 B (27.25 KB); each budget is that total rounded up to a whole KB plus 1 KB.
-    "checkout page": {"styles": 11 * KB, "scripts": 29 * KB, "images": 0},
+    # styles 9,349 B (9.13 KB), scripts 27,908 B (27.25 KB). The scripts budget is that total rounded up to a whole KB plus
+    # 1 KB; the styles budget is 10 KB, set by the main session's review (the first whole KB above the measure).
+    "checkout page": {"styles": 10 * KB, "scripts": 29 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }

@@ -336,9 +336,9 @@ if (form) {
         for (const button of root.querySelectorAll('[data-checkout-place]')) {
             if (button.matches('[aria-busy="true"]')) { continue; }
             button.disabled = !on;
-            // The "Finish the steps" sentence describes the button only while it is shown.
-            if (button.hasAttribute('aria-describedby')) { button.dataset.describedby = button.getAttribute('aria-describedby'); }
-            if (on) { button.removeAttribute('aria-describedby'); } else if (button.dataset.describedby) { button.setAttribute('aria-describedby', button.dataset.describedby); }
+            // The "Finish the steps" sentence describes the button only while it is shown, whichever way the page was drawn.
+            const wait = button.dataset.checkoutWait;
+            if (on || !wait) { button.removeAttribute('aria-describedby'); } else { button.setAttribute('aria-describedby', wait); }
         }
         for (const wait of root.querySelectorAll('.mizzey-checkout__wait, .mizzey-checkout-bar__wait')) { wait.hidden = on; }
     };
@@ -443,6 +443,14 @@ if (form) {
                     if (line && name) { line.textContent = name.textContent; }
                     root.dataset.method = body.method;
                     go('review', body.url);
+                    return;
+                }
+                // No delivery option chosen: the Shipping step opens and says it there, as the page without script does.
+                if (body.state === 'shipping') {
+                    const url = new URL(location.href);
+                    url.searchParams.set('step', 'shipping');
+                    go('shipping', url.toString());
+                    say(root.querySelector('[data-checkout-shipping]'), body.message || messages.failed);
                     return;
                 }
                 say(root.querySelector('[data-checkout-payment]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
@@ -572,6 +580,20 @@ if (form) {
         if (!on) { ready(); }
     };
     let placing = false;
+    // A Place order answer lost on the way (S12): until the store says whether the order was made, every next step asks it
+    // first, so a cash order whose answer was lost goes to its page and is never placed twice.
+    let lost = false;
+    // The order this session's cart was placed as: its page, '' when none was made, null when the store did not answer.
+    const placedOrder = () => fetch(local(root.dataset.placed), { credentials: 'same-origin', cache: 'no-store' })
+        .then((a) => (a.ok ? a.json() : Promise.reject(new Error(String(a.status)))))
+        .then((b) => String(b.url ?? ''))
+        .catch(() => null);
+    const offline = () => problem({ state: 'offline', title: '', text: messages.offline || messages.failed });
+    window.addEventListener('online', async () => {
+        if (!lost || placing) { return; }
+        const url = await placedOrder();
+        if (url && !placing) { placing = true; location.assign(url); }
+    });
     root.querySelector('[data-checkout-place-form]')?.addEventListener('submit', (event) => event.preventDefault());
     // Place order, in place: the Store API checkout with the address the server holds, the method and the terms.
     // The server checks every step again and works out the amount; the page only shows what it answers.
@@ -592,6 +614,12 @@ if (form) {
         busy(true);
         let leaving = false;
         try {
+            if (lost) {
+                const url = await placedOrder();
+                if (url) { leaving = true; location.assign(url); return; }
+                if (url === null) { offline(); return; }
+                lost = false;
+            }
             // The addresses the server holds, read without drawing the summary again: the waiting button stays as it is.
             const held = await fetch(local(root.dataset.cart), { credentials: 'same-origin', cache: 'no-store', headers: { Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' } });
             root.dataset.storeNonce = held.headers.get('Nonce') ?? root.dataset.storeNonce;
@@ -624,11 +652,13 @@ if (form) {
                 if (url) { location.assign(url); }
                 return;
             }
+            if (frame.state === 'busy' || body.code === 'woocommerce_rest_cart_empty') {
+                // Another tab is placing this cart, or an order already emptied it: that order, if made, is the way on.
+                const url = await placedOrder();
+                if (url) { leaving = true; location.assign(url); return; }
+            }
             parts(body);
             if (frame.state === 'busy') {
-                // Another tab is placing this cart: its order, if made, is the way on; otherwise the frame says so.
-                const placed = await fetch(root.dataset.placed).then((a) => a.json()).catch(() => ({}));
-                if (placed.url) { leaving = true; location.assign(placed.url); return; }
                 problem({ state: 'server_error', title: frame.title ?? '', text: frame.text || messages.failed });
                 return;
             }
@@ -641,10 +671,11 @@ if (form) {
             if (frame.state === 'limited') { problem({ state: 'limited', title: '', text: frame.text || messages.wait }); return; }
             problem(frame.state ? frame : { state: 'server_error', title: '', text: body.message || messages.failed });
         } catch {
-            // A lost answer: go to the order if it was made.
-            const placed = await fetch(root.dataset.placed).then((a) => a.json()).catch(() => ({}));
-            if (placed.url) { leaving = true; location.assign(placed.url); return; }
-            problem({ state: 'server_error', title: '', text: messages.failed });
+            // A lost answer: the order, if it was made; otherwise the page stays and says the connection was lost.
+            lost = true;
+            const url = await placedOrder();
+            if (url) { leaving = true; location.assign(url); return; }
+            offline();
         } finally {
             placing = leaving;
             if (!leaving) { busy(false); }
@@ -710,13 +741,23 @@ if (back) {
         if (button.disabled) { return; }
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
+        let answer;
         try {
-            const answer = await fetch(retry.action, { method: 'POST', body: new FormData(retry), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
-            const body = await answer.json();
-            if (body.ok && body.url) { location.assign(body.url); return; }
-            retry.submit();
+            answer = await fetch(retry.action, { method: 'POST', body: new FormData(retry), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
         } catch {
+            // No answer at all: the form posts as it would without script.
             retry.submit();
+            return;
         }
+        // The server answered: a refusal (the limit, the stock, an expired page) is said here, never posted a second time.
+        const body = await answer.json().catch(() => ({}));
+        if (body.ok && body.url) { location.assign(body.url); return; }
+        const said = back.querySelector('[data-return-said]');
+        if (said) {
+            said.textContent = body.message || retry.dataset.failed || '';
+            said.hidden = false;
+        }
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
     });
 }

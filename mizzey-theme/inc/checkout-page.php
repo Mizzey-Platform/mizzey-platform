@@ -160,6 +160,8 @@ function render(): string
     $messages['codeRemoved'] = __('Code removed.', 'mizzey-site');
     /* translators: %s: the order number, as in "#10482" */
     $messages['saved'] = __('Your order is saved: %s', 'mizzey-site');
+    // Place order's answer was lost: the page asks for the order before anything is sent again.
+    $messages['offline'] = __('We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice.', 'mizzey-site');
     $cart = WC()->cart;
 
     // The form column at the page's start, the order summary beside it (on the phone: the disclosure above, the bar below).
@@ -194,6 +196,12 @@ function refusal(): array
         return ['shipping', [], []];
     }
     if (isset($_POST['_mizzey_payment']) && $refused(CheckoutPayment::$answer)) {
+        $body = (array) CheckoutPayment::$answer['body'];
+        // No delivery option chosen: the Shipping step opens and says it there.
+        if ('shipping' === ($body['state'] ?? '')) {
+            return ['shipping', ['state' => 'shipping', 'title' => '', 'text' => (string) ($body['message'] ?? ''), 'lines' => []], []];
+        }
+
         return ['payment', [], []];
     }
     if (isset($_POST['_mizzey_place']) && $refused(CheckoutPayment::$answer)) {
@@ -675,7 +683,7 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
 function place(bool $ready = false): string
 {
     return element('div', ['class' => 'mizzey-checkout__place'],
-        classed_button(button(['label' => __('Place order', 'mizzey-site'), 'size' => 'large', 'block' => true, 'disabled' => ! $ready, 'type' => 'submit', 'attrs' => ['aria-describedby' => $ready ? null : 'mizzey-checkout-wait', 'data-checkout-place' => '', 'form' => 'mizzey-checkout-place-form']]), 'mizzey-checkout__place-button')
+        classed_button(button(['label' => __('Place order', 'mizzey-site'), 'size' => 'large', 'block' => true, 'disabled' => ! $ready, 'type' => 'submit', 'attrs' => ['aria-describedby' => $ready ? null : 'mizzey-checkout-wait', 'data-checkout-wait' => 'mizzey-checkout-wait', 'data-checkout-place' => '', 'form' => 'mizzey-checkout-place-form']]), 'mizzey-checkout__place-button')
         . element('p', ['class' => 'mizzey-checkout__wait', 'id' => 'mizzey-checkout-wait', 'hidden' => $ready], esc_html__('Finish the steps to place your order.', 'mizzey-site')));
 }
 
@@ -686,8 +694,8 @@ function bar(\WC_Cart $cart, bool $ready = false): string
         element('span', ['class' => 'mizzey-checkout-bar__sum'],
             element('span', ['class' => 'mizzey-checkout-bar__label'], esc_html__('Total', 'mizzey-site'))
             . element('span', ['class' => 'mizzey-checkout-bar__amount'], money(total($cart))))
-        . classed_button(button(['label' => __('Place order', 'mizzey-site'), 'disabled' => ! $ready, 'type' => 'submit', 'attrs' => ['data-checkout-place' => '', 'form' => 'mizzey-checkout-place-form']]), 'mizzey-checkout-bar__place')
-        . element('p', ['class' => 'mizzey-checkout-bar__wait', 'hidden' => $ready], esc_html__('Finish the steps to place your order.', 'mizzey-site')));
+        . classed_button(button(['label' => __('Place order', 'mizzey-site'), 'disabled' => ! $ready, 'type' => 'submit', 'attrs' => ['aria-describedby' => $ready ? null : 'mizzey-checkout-bar-wait', 'data-checkout-wait' => 'mizzey-checkout-bar-wait', 'data-checkout-place' => '', 'form' => 'mizzey-checkout-place-form']]), 'mizzey-checkout-bar__place')
+        . element('p', ['class' => 'mizzey-checkout-bar__wait', 'id' => 'mizzey-checkout-bar-wait', 'hidden' => $ready], esc_html__('Finish the steps to place your order.', 'mizzey-site')));
 }
 
 /** The phone's disclosure above the steps: "Order summary, N items" and the total; it opens the summary in place. */
@@ -786,7 +794,7 @@ function payment(bool $shown, string $named = ''): string
 {
     $methods = CheckoutPayment::methods();
     $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '3') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-payment-title', 'tabindex' => '-1'], esc_html__('Payment', 'mizzey-site')));
-    $said = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'] && isset($_POST['_mizzey_payment']) ? (string) (CheckoutPayment::$answer['body']['message'] ?? '') : $named; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+    $said = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'] && isset($_POST['_mizzey_payment']) && 'shipping' !== (CheckoutPayment::$answer['body']['state'] ?? '') ? (string) (CheckoutPayment::$answer['body']['message'] ?? '') : $named; // phpcs:ignore WordPress.Security.NonceVerification.Missing
     $said = '' !== $said ? element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'data-checkout-said' => ''], said($said)) : '';
     $cards = '';
     foreach ($methods as $m) {
@@ -869,14 +877,16 @@ function handoff(): string
 function returned(\WC_Order $order): string
 {
     $outcome = CheckoutPayment::outcome($order);
-    $retry = static fn (string $label): string => element('form', ['class' => 'mizzey-return__form', 'method' => 'post', 'action' => esc_url($order->get_checkout_order_received_url()), 'data-return-retry' => ''],
+    $retry = static fn (string $label): string => element('form', ['class' => 'mizzey-return__form', 'method' => 'post', 'action' => esc_url($order->get_checkout_order_received_url()), 'data-return-retry' => '', 'data-failed' => __('That did not work. Please try again.', 'mizzey-site')],
         element('input', ['type' => 'hidden', 'name' => '_mizzey_retry', 'value' => wp_create_nonce(CheckoutPayment::RETRY)])
         . button(['label' => $label, 'type' => 'submit', 'size' => 'large', 'block' => true]));
     /* translators: 1: the order number, as in "10482"; 2: the order's status, as in "Pending payment" */
     $status = sprintf(__('Order #%1$s · Status: %2$s', 'mizzey-site'), $order->get_order_number(), wc_get_order_status_name($order->get_status()));
     $other = element('a', ['class' => 'mizzey-return__link', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url()))], esc_html__('Choose another method', 'mizzey-site'));
     $cart = element('a', ['class' => 'mizzey-return__link', 'href' => esc_url(wc_get_cart_url())], esc_html__('Go to your cart', 'mizzey-site'));
-    $said = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'] ? element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert'], esc_html((string) (CheckoutPayment::$answer['body']['message'] ?? ''))) : '';
+    // A refused Try again or Pay now says why here: filled by the server without script, in place with it.
+    $refused = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'];
+    $said = element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'data-return-said' => '', 'hidden' => ! $refused], $refused ? esc_html((string) (CheckoutPayment::$answer['body']['message'] ?? '')) : '');
     if ('failed' === $outcome) {
         // Another method only when the Payment step has one that can take a payment now (FR-006).
         $frame = CheckoutPayment::another(PayTabsProvider::ID)

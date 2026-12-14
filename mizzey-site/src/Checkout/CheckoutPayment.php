@@ -160,7 +160,11 @@ final class CheckoutPayment
             return self::refuse(403, __('Your session has expired. Refresh the page and try again.', 'mizzey-site'));
         }
         if (! CheckoutShipping::ready()) {
-            return self::refuse(400, __('Choose a delivery option.', 'mizzey-site'));
+            // Said in the Shipping step, where the choice is made, with script or without.
+            $refused = self::refuse(400, __('Choose a delivery option.', 'mizzey-site'));
+            $refused['body']['state'] = 'shipping';
+
+            return $refused;
         }
         $method = isset($input['method']) && is_scalar($input['method']) ? sanitize_key((string) $input['method']) : '';
         if (! in_array(true, array_column(self::methods(), 'usable'), true)) {
@@ -592,7 +596,7 @@ final class CheckoutPayment
             if (PaymentEvent::FAILED === $event['outcome']) {
                 return 'failed';
             }
-            if ('C' === (string) ($event['status'] ?? '')) {
+            if (PayTabsProvider::CANCELLED === (string) ($event['status'] ?? '')) {
                 return 'cancelled';
             }
         }
@@ -716,7 +720,9 @@ final class CheckoutPayment
             return null;
         }
         $order = wc_get_order((int) ($placed['id'] ?? 0));
-        if (! $order instanceof \WC_Order || $order->has_status(['checkout-draft', 'cancelled', 'trash'])) {
+        // The order must be the one made from the cart kept with it: an id alone names no order of this session's.
+        if (! $order instanceof \WC_Order || $order->has_status(['checkout-draft', 'cancelled', 'trash'])
+            || ! $order->has_cart_hash((string) ($placed['cart'] ?? ''))) {
             return null;
         }
         // A placed order empties the cart, except a card order not paid yet, which keeps it: a cart with lines is a

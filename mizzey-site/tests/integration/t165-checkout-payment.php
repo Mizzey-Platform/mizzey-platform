@@ -244,8 +244,7 @@ run(
 		[ $status, $body ] = $place( array(), CheckoutPayment::COD );
 		$check( 400 === $status && 'payment' === ( $body['mizzey_checkout']['state'] ?? '' ) && ! isset( $body['order_id'] ), 'S4 a method other than the one chosen on the Payment step is refused at Place order (' . $status . ' ' . $why( $body ) . ')' );
 		$check( null === CheckoutPayment::placedUrl(), 'S12 nothing placed yet in this session: no order to go to after a lost answer' );
-		$js = (string) file_get_contents( dirname( __DIR__, 3 ) . '/mizzey-theme/assets/js/checkout-page.js' );
-		$check( str_contains( $js, 'payment_method: root.dataset.method,' ), 'S4 the page sends the method the server kept (data-method), not the hidden Payment form\'s radio' );
+		// S4 in the browser: the Place order request carries the method Review shows, whatever the hidden Payment form holds.
 
 		// Every placement on this site is checked, not only the page's own: no X-Mizzey-Checkout header, a bad address.
 		$bad = array( 'shipping_address' => array( 'city' => 'Nowhere Town' ), 'billing_address' => array( 'city' => 'Nowhere Town' ) );
@@ -305,7 +304,7 @@ run(
 		$check( $made && 360.0 === (float) ( $sale['cart_amount'] ?? 0 ) && 360.0 === (float) $made->get_total(), 'the amount sent to the payment page is the server total, 360 (300 and 60 delivery): ' . wp_json_encode( $sale['cart_amount'] ?? null ) );
 		$check( $made && str_starts_with( $made->get_customer_note(), 'Ring twice' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $made->get_customer_note() ) && 1 === substr_count( $made->get_customer_note(), 'Ring twice' ), 'the note Place order sends goes on the order once, without markup, capped at ' . CheckoutShipping::NOTE_MAX );
 		$check( '' === CheckoutShipping::note(), 'card order placed: the kept note is cleared' );
-		$check( $made && $made->get_checkout_order_received_url() === CheckoutPayment::placedUrl() && str_contains( $js, 'dataset.placed' ), 'S12 an answer lost after the card order was made: the page is sent to that order, not offered a second placement' );
+		$check( $made && $made->get_checkout_order_received_url() === CheckoutPayment::placedUrl(), 'S12 an answer lost after the card order was made: the page is sent to that order, not offered a second placement' );
 		[ $status2, $body2 ] = $place();
 		$check( 200 === $status2 && $first > 0 && $first === (int) ( $body2['order_id'] ?? 0 ), 'Place order pressed again for the same cart makes no second order (the same order ' . $first . ' and ' . ( $body2['order_id'] ?? '' ) . '); two at the same moment make one order (the HTTP checks below)' );
 
@@ -330,6 +329,11 @@ run(
 			unset( $_POST['respStatus'] );
 			$made = $verify( 'C' );
 			$check( 'cancelled' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Pay now' ), 'S6 cancelled only from the store\'s own query to PayTabs: Pay now and the order status (' . $gate . ')' );
+			// N3: the staff payment panel names the cancelled attempt as cancelled, not pending.
+			ob_start();
+			\MizzeySite\Payments\PaymentRecord::panel( $made );
+			$row = preg_match( '~<tr><td>[^<]*</td><td>[^<]*</td><td>([^<]*)</td><td>[^<]*</td><td>' . preg_quote( $latest(), '~' ) . '</td>~', (string) ob_get_clean(), $cells ) ? $cells[1] : '';
+			$check( 'cancelled' === $row, 'N3 the staff payment panel shows the attempt the shopper cancelled as cancelled (' . $row . ')' );
 			$made = $verify( 'D' );
 			$page = \MizzeySite\Theme\Checkout\returned( $made );
 			$check( 'failed' === CheckoutPayment::outcome( $made ) && $made->needs_payment() && str_contains( $page, 'The payment did not go through' ) && str_contains( $page, 'Try again' ) && str_contains( $page, 'Choose another method' ), 'B1 a declined card recorded through the gate shows "The payment did not go through", the order still payable (' . $made->get_status() . ')' );
@@ -412,6 +416,27 @@ run(
 			$unticked = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' ) );
 			$fine = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'on' ) );
 			$check( 'mizzey_checkout_terms' === ( $unticked['code'] ?? '' ) && null === $fine && false !== has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) && has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) < has_action( 'woocommerce_before_pay_action', array( OrderStock::class, 'beforePay' ) ), 'S5 the classic pay form: terms asked and unticked refused, ticked passes, checked before the stock is held' );
+			// S5 through the pay form's own action: an unticked box goes back to the order's pay page with the sentence, no stock held.
+			$held = PaymentGate::freshOrder( $made->get_id() )->get_meta( OrderStock::RECORD, true );
+			$kept_post = $_POST;
+			$_POST = array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' );
+			wc_clear_notices();
+			$went = '';
+			$stop = static function ( $location ) use ( &$went ) {
+				$went = (string) $location;
+				throw new \RuntimeException( 'redirected' );
+			};
+			add_filter( 'wp_redirect', $stop, PHP_INT_MAX );
+			try {
+				do_action( 'woocommerce_before_pay_action', $made );
+			} catch ( \RuntimeException $e ) {
+				unset( $e );
+			}
+			remove_filter( 'wp_redirect', $stop, PHP_INT_MAX );
+			$_POST = $kept_post;
+			$said = wp_list_pluck( wc_get_notices( 'error' ), 'notice' );
+			wc_clear_notices();
+			$check( $went === $made->get_checkout_payment_url() && in_array( (string) ( $unticked['message'] ?? '-' ), $said, true ) && $held === PaymentGate::freshOrder( $made->get_id() )->get_meta( OrderStock::RECORD, true ), 'S5 the refused pay form returns to the order\'s pay page with the sentence, and no stock is held (' . $went . ')' );
 			$unlimit();
 			unset( $_GET['key'] );
 			set_query_var( 'order-received', '' );
@@ -521,6 +546,24 @@ run(
 		$check( $cod_order && $cod_order->get_checkout_order_received_url() === CheckoutPayment::placedUrl(), 'S12 cash on delivery placed and the cart emptied: a lost answer still finds the order' );
 		$cart->add_to_cart( $product->get_id(), 1 );
 		$check( null === CheckoutPayment::placedUrl(), 'S12 a new cart: the earlier order is not offered for it' );
+		// N1: a kept id whose order was not made from the kept cart names no order, with lines in the cart or none.
+		$kept_cart = $cart->get_cart_hash();
+		$kept_placed = WC()->session->get( CheckoutPayment::PLACED );
+		$stranger = wc_create_order( array( 'status' => 'pending' ) );
+		$stranger->set_payment_method( PayTabsProvider::ID );
+		$stranger->set_cart_hash( 'not-this-cart' );
+		$stranger->save();
+		$s->track_order( $stranger->get_id() );
+		WC()->session->set( CheckoutPayment::PLACED, array( 'id' => $stranger->get_id(), 'cart' => $kept_cart, 'at' => time() ) );
+		$with_lines = CheckoutPayment::placedUrl();
+		$kept_lines = $cart->get_cart_for_session();
+		$cart->empty_cart( false );
+		$no_lines = CheckoutPayment::placedUrl();
+		foreach ( $kept_lines as $line ) {
+			$cart->add_to_cart( (int) $line['product_id'], (int) $line['quantity'], (int) ( $line['variation_id'] ?? 0 ) );
+		}
+		WC()->session->set( CheckoutPayment::PLACED, $kept_placed );
+		$check( null === $with_lines && null === $no_lines && $cart->get_cart_contents_count() > 0, 'N1 an order not made from the kept cart is never offered, with lines in the cart or none' );
 		$refresh();
 		WC()->session->set( 'store_api_draft_order', null );
 		$unlimit();
@@ -635,6 +678,39 @@ run(
 		$check( $ns_order && 'Call on arrival' === $ns_order->get_customer_note(), '[HTTP] no script: the posted note is on the one order, once' );
 		$check( array() !== $jar && 1 === count( $made_ns ) && in_array( 303, $codes, true ), '[HTTP] no script: the steps post (' . implode( ', ', $steps ) . '), and two Place order posts at the same moment make one order, one redirect to the order received page (' . implode( ', ', $codes ) . '; ' . count( $made_ns ) . ' order)' );
 
+		// S12 over HTTP: the lookup a page makes after a lost Place order answer (checkout?mizzey_placed=1).
+		$lookup = static function ( array $cookies ) use ( $checkout ): array {
+			$r = wp_remote_get( add_query_arg( 'mizzey_placed', '1', $checkout ), array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $cookies ) ); // storefront-guard: exempt, a JSON answer, not a page.
+			$body = is_wp_error( $r ) ? null : json_decode( (string) wp_remote_retrieve_body( $r ), true );
+			return array( is_array( $body ) && array_key_exists( 'url', $body ) ? (string) $body['url'] : null, is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_header( $r, 'cache-control' ) );
+		};
+		$session_of = static function ( array $cookies ): string {
+			foreach ( $cookies as $name => $value ) {
+				if ( str_starts_with( (string) $name, 'wp_woocommerce_session_' ) ) {
+					return (string) explode( '|', urldecode( (string) $value ) )[0];
+				}
+			}
+			return '';
+		};
+		[ $own_url, $own_cache ] = $lookup( $jar );
+		$check( $ns_order && $own_url === $ns_order->get_checkout_order_received_url() && str_contains( $own_cache, 'no-store' ), '[HTTP] S12 the session that placed the order finds it, the answer never cached (' . $own_url . '; ' . $own_cache . ')' );
+		[ $other_url ] = $lookup( array() );
+		$check( '' === $other_url, '[HTTP] S12 another visitor\'s lookup names no order (' . var_export( $other_url, true ) . ')' );
+		// The same session 31 minutes later: the kept order is too old to be offered.
+		global $wpdb;
+		$sessions = $wpdb->prefix . 'woocommerce_sessions';
+		$ns_id = $session_of( $jar );
+		$stored = maybe_unserialize( (string) $wpdb->get_var( $wpdb->prepare( "SELECT session_value FROM {$sessions} WHERE session_key = %s", $ns_id ) ) ); // phpcs:ignore WordPress.DB
+		$kept = is_array( $stored ) ? maybe_unserialize( $stored[ CheckoutPayment::PLACED ] ?? '' ) : null;
+		if ( is_array( $kept ) ) {
+			$kept['at'] = (int) $kept['at'] - 31 * MINUTE_IN_SECONDS;
+			$stored[ CheckoutPayment::PLACED ] = maybe_serialize( $kept );
+			$wpdb->update( $sessions, array( 'session_value' => maybe_serialize( $stored ) ), array( 'session_key' => $ns_id ) ); // phpcs:ignore WordPress.DB
+			wp_cache_delete( \WC_Cache_Helper::get_cache_prefix( WC_SESSION_CACHE_GROUP ) . $ns_id, WC_SESSION_CACHE_GROUP );
+		}
+		[ $old_url ] = $lookup( $jar );
+		$check( is_array( $kept ) && '' === $old_url, '[HTTP] S12 the guest who placed it, 31 minutes later: no order offered (' . var_export( $old_url, true ) . ')' );
+
 		$unlimit( true );
 		// The browser: checkout-payment.cjs on mizzey.local.
 		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
@@ -647,7 +723,28 @@ run(
 		$coupon->set_discount_type( 'percent' );
 		$coupon->set_amount( 10 );
 		$coupon->save();
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS' );
+		// N8: a guest whose card payment failed, at the shared checkout limit, presses Try again (the browser part): the
+		// refusal is said in place, and the press is sent once. Primed at the limit, the request is refused before any
+		// payment page is asked for.
+		$retry_jar = $jar_of( array(), wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'body' => array() ) ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
+		$retry_order = wc_create_order( array( 'status' => 'pending' ) );
+		$retry_order->set_billing_email( "{$tag}-retry@example.invalid" );
+		$retry_order->set_payment_method( PayTabsProvider::ID );
+		$retry_order->add_product( $product, 1 );
+		$retry_order->calculate_totals();
+		$retry_order->save();
+		$retry_order->update_status( 'failed' );
+		$s->track_order( $retry_order->get_id() );
+		$retry_key = 'checkout_address_' . substr( wp_hash( 'checkout|' . $session_of( $retry_jar ) ), 0, 24 );
+		WindowCounter::forget( $retry_key );
+		for ( $i = 0; $i < CheckoutAddress::LIMIT; $i++ ) {
+			WindowCounter::raise( $retry_key, time(), 10 * MINUTE_IN_SECONDS );
+		}
+		$retry_cookies = array();
+		foreach ( $retry_jar as $name => $value ) {
+			$retry_cookies[] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
+		}
+		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ) );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
 			$plan[ $lang ] = array(
@@ -667,6 +764,14 @@ run(
 		}
 		$check( 0 === $code && in_array( '8 combinations passed', $out, true ), 'the browser: 8 combinations' );
 		$check( in_array( '2 no-script checks passed', $out, true ), 'the browser without script: a refused post comes back on its step, its sentence shown (Chromium and WebKit)' );
+		$check( in_array( '2 refused retries said in place', $out, true ) && CheckoutAddress::LIMIT === WindowCounter::read( $retry_key, time(), 10 * MINUTE_IN_SECONDS )['count'], 'N8 a refused Try again is said in place, without a page load, sent once (Chromium and WebKit); the shared limit is left where it was, at its ceiling' );
+		WindowCounter::forget( $retry_key );
+		// SF1: the Place order answers lost in the browser made real cash orders; they go with the run.
+		foreach ( array( 'en', 'ar' ) as $lang ) {
+			foreach ( array( 390, 1440 ) as $width ) {
+				$orders_for( "payment-{$lang}{$width}@example.com" );
+			}
+		}
 
 		return $ok;
 	}
