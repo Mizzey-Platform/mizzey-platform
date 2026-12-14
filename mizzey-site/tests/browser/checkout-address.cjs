@@ -1,7 +1,7 @@
 /**
  * Spec 074 slice 1, driven by t161: the Address step in a real browser. Chromium and WebKit with touch, 390 and 1440,
- * English and Arabic. The step answers in place, the district search box works with the keyboard, the checkout block
- * behind the step receives the address, Back returns to the step, an order is placed (once), and Sign in comes back
+ * English and Arabic. The step answers in place, the district search box works with the keyboard, the server keeps the
+ * address (the Shipping step follows), Back returns to the step, an order is placed (once, slice 3's steps), and Sign in comes back
  * to the checkout.
  */
 const fs = require( 'node:fs' );
@@ -61,7 +61,6 @@ async function exercise( browser, lang, width, place ) {
 		// The short secure header, and Help from the main header's own setting.
 		assert.match( await page.locator( '.mizzey-checkout__secure' ).innerText(), lang === 'ar' ? /.+/ : /Secure checkout/ );
 		if ( plan[ lang ].help ) assert.equal( await page.locator( '.mizzey-checkout__help' ).getAttribute( 'href' ), plan[ lang ].help );
-		assert.equal( await page.locator( '.mizzey-checkout__rest' ).isHidden(), true, 'The block waits behind the Address step' );
 		// Every fillable field carries its autofill purpose.
 		for ( const [ id, purpose ] of [ [ 'full-name', 'name' ], [ 'state', 'address-level1' ], [ 'city', 'address-level2' ], [ 'district', 'address-level3' ], [ 'address-1', 'address-line1' ], [ 'building', 'address-line2' ], [ 'phone', 'tel-national' ], [ 'email', 'email' ] ] ) {
 			assert.equal( await page.getAttribute( '#mizzey-checkout-' + id, 'autocomplete' ), purpose, id );
@@ -73,15 +72,17 @@ async function exercise( browser, lang, width, place ) {
 			assert.deepEqual( issues, [], 'axe ' + JSON.stringify( issues ) );
 		}
 
-		// An empty Continue answers in place with the summary and marks the fields.
+		// An empty Continue answers in place and marks the fields. No error summary box (owner ruling, 7 December
+		// 2026): one sentence under each field, and the first field in error takes the focus, so a screen reader
+		// hears its name and, through aria-describedby, its sentence.
 		await tap( page.locator( '[data-checkout-continue]' ) );
-		await page.locator( '[data-checkout-alert]:visible' ).waitFor();
-		assert.ok( await page.locator( '[data-checkout-form] [aria-invalid="true"]' ).count() > 3 );
-		// Finding 4: the attribute says true; finding 7: the alert is the one sentence, no links.
+		await page.waitForFunction( () => document.querySelectorAll( '[data-checkout-form] [aria-invalid="true"]' ).length > 3 );
+		// Finding 4: the attribute says true.
 		assert.equal( await page.getAttribute( '#mizzey-checkout-full-name', 'aria-invalid' ), 'true' );
-		assert.equal( await page.locator( '[data-checkout-alert] a' ).count(), 0, 'The alert holds no links' );
-		const sentence = ( await page.locator( '[data-checkout-alert-text]' ).innerText() ).trim();
-		assert.match( sentence, lang === 'ar' ? /^حقول تحتاج إلى مراجعة \(.+\): .+\.$/ : /^\w+ fields need your attention: .+ and .+\.$/, sentence );
+		assert.equal( await page.locator( '[data-checkout-alert]' ).isVisible(), false, 'no summary box over the form' );
+		assert.equal( await page.evaluate( () => document.activeElement?.id ), 'mizzey-checkout-full-name', 'the first field in error takes the focus' );
+		const described = await page.getAttribute( '#mizzey-checkout-full-name', 'aria-describedby' );
+		assert.ok( described && ( await page.locator( '#' + described.split( ' ' ).pop() ).innerText() ).trim().length > 0, 'the focused field names its sentence' );
 		if ( phone ) await noRing( page );
 
 		// The governorate leads the cities, the city leads the districts.
@@ -208,10 +209,10 @@ async function exercise( browser, lang, width, place ) {
 			assert.deepEqual( ring, [ true, true, true ], 'Keyboard focus is visible on Continue' );
 		}
 
-		// Continue answers in place, moves to Shipping and fills the checkout block behind it.
+		// Continue answers in place, moves to Shipping and saves the address the order will take.
 		const before = loads;
 		await tap( page.locator( '[data-checkout-continue]' ) );
-		await page.locator( '.mizzey-checkout__rest' ).waitFor( { state: 'visible' } );
+		await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 		assert.equal( loads - before, 0, 'Continue loaded a new document' );
 		assert.match( page.url(), /step=shipping/ );
 		if ( phone ) await noRing( page );
@@ -223,10 +224,15 @@ async function exercise( browser, lang, width, place ) {
 			return [ state( document ), state( fresh ) ];
 		} );
 		assert.deepEqual( drawn[ 0 ], drawn[ 1 ], 'In place matches the reload' );
-		assert.deepEqual( drawn[ 0 ].slice( 0, 4 ), [ true, false, false, true ] );
-		assert.match( drawn[ 0 ][ 4 ], /14 Al Nakheel Street/ );
-		await page.waitForFunction( () => window.wp?.data?.select( 'wc/store/cart' )?.getCustomerData?.().shippingAddress?.address_1 === '14 Al Nakheel Street' );
-		const customer = await page.evaluate( () => window.wp.data.select( 'wc/store/cart' ).getCustomerData() );
+		// Slice 3: four step lines (Address, Shipping, Payment, Review), then the done step and the open step.
+		assert.deepEqual( drawn[ 0 ].slice( 0, 6 ), [ true, false, true, true, false, true ] );
+		assert.match( drawn[ 0 ][ 6 ], /14 Al Nakheel Street/ );
+		// The order takes the address the server holds: the Store API cart reads it back.
+		const customer = await page.evaluate( async ( rest ) => {
+			const cart = await ( await fetch( rest, { credentials: 'same-origin' } ) ).json();
+			return { shippingAddress: cart.shipping_address, billingAddress: cart.billing_address };
+		}, plan.rest );
+		assert.equal( customer.shippingAddress.address_1, '14 Al Nakheel Street' );
 		assert.equal( customer.shippingAddress.city, plan.city );
 		assert.equal( customer.billingAddress.email, 'checkout-' + lang + width + '@example.com' );
 
@@ -240,7 +246,7 @@ async function exercise( browser, lang, width, place ) {
 		assert.equal( await page.inputValue( '#mizzey-checkout-full-name' ), 'Mona' );
 		assert.ok( await page.locator( '[data-checkout-done]' ).isHidden() && await page.locator( '[data-checkout-steps="address"]' ).isVisible(), 'Back restores the open step' );
 		await page.goForward();
-		await page.locator( '.mizzey-checkout__rest' ).waitFor( { state: 'visible' } );
+		await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 		// Change on the done step opens the Address step in place; Back returns to the done step.
 		await page.waitForLoadState( 'load' );
 		await tap( page.locator( '[data-checkout-change]' ) );
@@ -248,18 +254,21 @@ async function exercise( browser, lang, width, place ) {
 		assert.match( page.url(), /step=address/ );
 		assert.ok( await page.locator( '[data-checkout-done]' ).isHidden() && await page.locator( '[data-checkout-steps="address"]' ).isVisible(), 'Change opens the Address step' );
 		await page.goBack();
-		await page.locator( '.mizzey-checkout__rest' ).waitFor( { state: 'visible' } );
+		await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 		assert.ok( await page.locator( '[data-checkout-done]' ).isVisible(), 'Back returns to the done step' );
 
 		if ( place ) {
-			// Place order through the block with the address from our step.
-			await page.locator( '.wc-block-components-shipping-rates-control input[type=radio], .wc-block-components-radio-control__input' ).first().waitFor( { state: 'attached' } ).catch( () => {} );
-			const cod = page.locator( 'input[value="cod"]' );
-			if ( await cod.count() ) await cod.check( { force: true } );
-			await page.click( '.wc-block-components-checkout-place-order-button' );
+			// Slice 3: Continue to payment, cash on delivery, Continue to review, the terms box, then Place order.
+			await tap( page.locator( '[data-checkout-to-payment]' ) );
+			await page.locator( '[data-checkout-payment]' ).waitFor( { state: 'visible' } );
+			await tap( page.locator( 'label.mizzey-checkout__method:has(input[name="method"][value="cod"])' ) );
+			await tap( page.locator( '[data-checkout-to-review]' ) );
+			await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
+			await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+			await tap( page.locator( '[data-checkout-place]:visible' ).first() );
 			await page.waitForURL( /order-received\/(\d+)/, { timeout: 30000 } ).catch( async ( error ) => {
-				const notices = await page.locator( '.wc-block-components-notice-banner, .wc-block-components-validation-error' ).allInnerTexts();
-				throw new Error( 'Place order: ' + JSON.stringify( notices ) + ' ' + error.message.split( '\n' )[ 0 ] );
+				const said = await page.locator( '[data-checkout-problem], [data-checkout-terms-message], .mizzey-checkout__said' ).allInnerTexts();
+				throw new Error( 'Place order: ' + JSON.stringify( said ) + ' ' + error.message.split( '\n' )[ 0 ] );
 			} );
 			console.log( 'order ' + page.url().match( /order-received\/(\d+)/ )[ 1 ] );
 		}

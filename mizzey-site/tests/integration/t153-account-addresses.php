@@ -138,6 +138,13 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
     $invalid = AddressForm::change(['phone' => '', 'state' => '', 'address_1' => ''] + $valid);
     $fields = is_wp_error($invalid) ? $invalid->get_error_data()['fields'] ?? [] : [];
     $check(isset($fields['phone'], $fields['state'], $fields['address_1']) && $before === AddressBook::all($users['owner']), 'all field errors answer together without a partial write');
+    // The owner's ruling of 14 December 2026: the one normaliser (CustomerKey::phone) on this write too.
+    foreach (['+2001016999700', '+20 10 1699 9700', '0020 10 1699 9700', '10 1699 9700'] as $spelling) {
+        $cleaned = AddressBook::clean(['phone' => $spelling] + $address);
+        $check(is_array($cleaned) && '01016999700' === $cleaned['phone'], "phone ruling: $spelling is kept as 01016999700");
+    }
+    $wrongPhone = AddressBook::clean(['phone' => '13 1699 9700'] + $address);
+    $check(is_wp_error($wrongPhone) && isset($wrongPhone->get_error_data()['fields']['phone']), 'phone ruling: a number that is not an Egyptian mobile is refused');
     $typed = ['first_name' => '<b>Still typed</b>', 'phone' => '', 'state' => '', 'address_1' => ''] + $address;
     $form = address_form(['view' => 'add', 'id' => '', 'values' => $typed, 'errors' => $fields]);
     $dom = new \DOMDocument();

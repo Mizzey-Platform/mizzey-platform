@@ -67,12 +67,14 @@ function t60_order( Scenario $s, array $lines ): \WC_Order {
 
 /** A Store API checkout body in the Egyptian structure. */
 function t60_body( string $email, ?string $district ): array {
-	$address = array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Tahrir Street', 'city' => 'Cairo', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '01000000000', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS, EgyptianAddress::BUILDING => '5', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '12' );
+	// A city and district from the store's address list (specs/074): Qasr ElNile, Garden City in Cairo.
+	$address = array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Tahrir Street', 'city' => 'Qasr ElNile', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '01000000000', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS, EgyptianAddress::BUILDING => '5', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '12' );
 	if ( null !== $district ) {
 		$address[ EgyptianAddress::DISTRICT ] = $district;
 		$address[ EgyptianAddress::LANDMARK ] = 'Next to the metro';
 	}
-	return array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod', 'customer_note' => 'Ring twice' );
+	// Place order carries the terms agreement the checkout guard asks for (specs/074, CheckoutPayment::TERMS).
+	return array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod', 'customer_note' => 'Ring twice', 'payment_data' => array( array( 'key' => 'mizzey_terms', 'value' => 'yes' ) ) );
 }
 
 run(
@@ -636,7 +638,7 @@ run(
 			'url'     => rest_url( 'wc/store/v1/checkout' ),
 			'type'    => 'POST',
 			'headers' => $auth4 + array( 'Content-Type' => 'application/json' ),
-			'data'    => (string) wp_json_encode( t60_body( $twice_email, 'Dokki' ) ),
+			'data'    => (string) wp_json_encode( t60_body( $twice_email, 'Garden City' ) ),
 			'cookies' => $jar,
 		);
 		// The Requests library alone skips WordPress's http_api_curl hook; it is run here as WordPress runs it, so a host
@@ -650,7 +652,7 @@ run(
 		$hooks->register( 'curl.before_multi_add', $bridge );
 		$hooks->register( 'curl.before_send', $bridge );
 		$presses = \WpOrg\Requests\Requests::request_multiple( array( $one_press, $one_press ), array( 'timeout' => 60, 'hooks' => $hooks ) );
-		$again   = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), t60_body( $twice_email, 'Dokki' ), $auth4, $cart4['cookies'] );
+		$again   = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), t60_body( $twice_email, 'Garden City' ), $auth4, $cart4['cookies'] );
 		wp_cache_flush();
 		$twice_orders = wc_get_orders( array( 'billing_email' => $twice_email, 'status' => array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ), 'limit' => 10, 'return' => 'ids' ) );
 		foreach ( $twice_orders as $twice_id ) {

@@ -26,10 +26,11 @@ require_once __DIR__ . '/_sign_in.php';
 /** A Store API checkout body: a full Egyptian address, with the parts given. */
 function t90_body( string $email, array $parts ): array {
 	$address = array_merge(
-		array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Dar Misr Al Andalus, 70 Building', 'city' => 'New Cairo', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '01000000090', EgyptianAddress::DISTRICT => 'Third Settlement', EgyptianAddress::LANDMARK => 'Behind the club' ),
+		array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Dar Misr Al Andalus, 70 Building', 'city' => 'New Cairo', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '01000000090', EgyptianAddress::DISTRICT => '3rd Settlement', EgyptianAddress::LANDMARK => 'Behind the club' ), // a listed city and district (specs/074)
 		$parts
 	);
-	return array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod', 'customer_note' => 'Call on arrival' );
+	// Place order carries the terms agreement the checkout guard asks for (specs/074, CheckoutPayment::TERMS).
+	return array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod', 'customer_note' => 'Call on arrival', 'payment_data' => array( array( 'key' => 'mizzey_terms', 'value' => 'yes' ) ) );
 }
 
 run(
@@ -111,6 +112,16 @@ run(
 		$zone->add_location( 'EG', 'country' );
 		$zone->save();
 		$s->on_finish( static function () use ( $zone ) { $zone->delete(); } );
+		// Another test's leftover zone for Egypt must not match first: every other zone moves below this one, as t60 does.
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( (int) $existing['id'] !== $zone->get_id() ) {
+				$moved = new \WC_Shipping_Zone( (int) $existing['id'] );
+				$order = $moved->get_zone_order();
+				$moved->set_zone_order( $order + 1000 );
+				$moved->save();
+				$s->on_finish( static function () use ( $moved, $order ) { $moved->set_zone_order( $order ); $moved->save(); } );
+			}
+		}
 		$flat = $zone->add_shipping_method( 'flat_rate' );
 		update_option( "woocommerce_flat_rate_{$flat}_settings", array( 'enabled' => 'yes', 'title' => 'Flat', 'cost' => '50', 'tax_status' => 'none' ) );
 		\WC_Cache_Helper::get_transient_version( 'shipping', true );

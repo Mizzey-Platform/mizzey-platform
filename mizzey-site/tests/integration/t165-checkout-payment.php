@@ -1,0 +1,472 @@
+<?php
+/** Spec 074 slice 3: Payment, Review, Place order and recovery. Run through run.py --only t165 on the disposable local site. */
+namespace MizzeySite\Tests\Integration;
+
+use MizzeySite\Checkout\CheckoutAddress;
+use MizzeySite\Checkout\CheckoutPayment;
+use MizzeySite\Checkout\CheckoutShipping;
+use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\WindowCounter;
+use MizzeySite\Stock\FixtureStockSource;
+
+require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_sign_in.php';
+
+run(
+	new Scenario( 't165-checkout-payment', '074 slice 3: the Payment and Review steps, Place order and its recovery frames' ),
+	static function ( Scenario $s ): bool {
+		global $sitepress;
+		do_action( 'wpml_switch_language', 'en' );
+		wc_load_cart();
+		$ok = true;
+		$check = static function ( bool $pass, string $line ) use ( $s, &$ok ): void {
+			$s->note( ( $pass ? 'ok   ' : 'FAIL ' ) . $line );
+			$ok = $ok && $pass;
+		};
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
+		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes', 'woocommerce_enable_guest_checkout' => 'yes', 'woocommerce_calc_taxes' => 'no' ) );
+		$tag = 't165-' . wp_rand( 100000, 999999 );
+		$product = $s->simple_product( "$tag Serum", '300', null );
+		$sitepress->make_duplicate( $product->get_id(), 'ar' );
+		$s->track_post( (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', false, 'ar' ) );
+
+		// Egypt, one method: Standard 60. Other zones move after it for the scenario.
+		$egypt = new \WC_Shipping_Zone();
+		$egypt->set_zone_name( "$tag Egypt" );
+		$egypt->set_zone_order( 0 );
+		$egypt->add_location( 'EG', 'country' );
+		$egypt->save();
+		$standard = $egypt->add_shipping_method( 'flat_rate' );
+		$option = "woocommerce_flat_rate_{$standard}_settings";
+		update_option( $option, array( 'enabled' => 'yes', 'title' => 'Standard delivery', 'cost' => '60', 'tax_status' => 'none' ) );
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( (int) $existing['id'] !== $egypt->get_id() ) {
+				$moved = new \WC_Shipping_Zone( (int) $existing['id'] );
+				$order = $moved->get_zone_order();
+				$moved->set_zone_order( $order + 1000 );
+				$moved->save();
+				$s->on_finish( static function () use ( $moved, $order ) { $moved->set_zone_order( $order ); $moved->save(); } );
+			}
+		}
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+
+		// PayTabs as the test keys would make it, every request answered here: no sandbox call leaves this process.
+		$key = 'T165SK' . wp_generate_password( 30, false );
+		$profile = (string) wp_rand( 100000000, 999999999 ) . '165';
+		$endpoint = 'https://payments.example.invalid';
+		$provider = PayTabsProvider::with( $profile, $key, $endpoint );
+		$configured = true;
+		$providers = static function () use ( &$configured, $provider ): array {
+			return $configured ? array( $provider ) : array();
+		};
+		$sales = array();
+		$failure = '';
+		$stub = static function ( $pre, $args, $url ) use ( $endpoint, &$sales, &$failure ) {
+			if ( ! str_starts_with( (string) $url, $endpoint . '/' ) ) {
+				return $pre;
+			}
+			$body = json_decode( (string) $args['body'], true );
+			if ( 'network' === $failure ) {
+				return new \WP_Error( 'http_request_failed', 'cURL error 7: refused' );
+			}
+			$ref = 'T165' . wp_generate_password( 18, false );
+			$sales[ $ref ] = $body;
+			return array( 'body' => wp_json_encode( array( 'tran_ref' => $ref, 'redirect_url' => $endpoint . '/pay/' . $ref ) ), 'response' => array( 'code' => 200 ), 'headers' => array(), 'cookies' => array() );
+		};
+		add_filter( 'mizzey_payment_providers', $providers, PHP_INT_MAX );
+		add_filter( 'pre_http_request', $stub, PHP_INT_MAX, 3 );
+		add_filter( 'pre_wp_mail', '__return_true' );
+		$gateways = WC()->payment_gateways()->payment_gateways();
+		$card = $gateways[ PayTabsProvider::ID ] ?? null;
+		$cod = $gateways[ CheckoutPayment::COD ] ?? null;
+		$was = array( $card ? $card->enabled : null, $cod ? $cod->enabled : null );
+		$s->on_finish( static function () use ( $egypt, $option, $providers, $stub, $card, $cod, $was ) {
+			$egypt->delete();
+			delete_option( $option );
+			\WC_Cache_Helper::get_transient_version( 'shipping', true );
+			remove_filter( 'mizzey_payment_providers', $providers, PHP_INT_MAX );
+			remove_filter( 'pre_http_request', $stub, PHP_INT_MAX );
+			remove_filter( 'pre_wp_mail', '__return_true' );
+			if ( $card ) {
+				$card->enabled = $was[0];
+			}
+			if ( $cod ) {
+				$cod->enabled = $was[1];
+			}
+			WC()->cart->empty_cart( false );
+			WC()->session->set( CheckoutPayment::CHOSEN, null );
+			WC()->session->set( 'store_api_draft_order', null );
+			WindowCounter::forget( CheckoutAddress::key() );
+		} );
+		if ( ! $card || ! $cod ) {
+			$check( false, 'the card and the cash on delivery gateways are registered' );
+			return false;
+		}
+
+		$cart = WC()->cart;
+		$cart->empty_cart( false );
+		$cart->add_to_cart( $product->get_id(), 1 );
+		$refresh = static function () use ( $cart ): void {
+			WC()->session->set( 'shipping_for_package_0', null );
+			$cart->calculate_shipping();
+			$cart->calculate_totals();
+		};
+		$address = array(
+			'full_name' => 'Mona Adel', 'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
+			'place' => 'apartment', 'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3',
+			'apartment' => '8', 'landmark' => '', 'phone' => '1001234567', 'email' => "$tag@example.invalid",
+		);
+		$placed = CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
+		$refresh();
+		$rate = CheckoutShipping::options()['methods'][0]['id'] ?? '';
+		$chose = CheckoutShipping::submit( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
+		$refresh();
+		$check( 200 === $placed['status'] && 200 === $chose['status'] && CheckoutShipping::ready(), 'the Address and Shipping steps complete first' );
+
+		// Payment methods from settings: card only, then card and cash on delivery; one that cannot take a payment dimmed.
+		$card->enabled = 'yes';
+		$cod->enabled = 'no';
+		$ids = array_column( CheckoutPayment::methods(), 'id' );
+		$panel = \MizzeySite\Theme\Checkout\payment( true );
+		$check( array( PayTabsProvider::ID ) === $ids && 1 === substr_count( $panel, 'type="radio"' ) && ! str_contains( $panel, 'Cash on delivery' ), 'card only: the step offers the card alone' );
+		$cod->enabled = 'yes';
+		$methods = CheckoutPayment::methods();
+		$check( array( PayTabsProvider::ID, CheckoutPayment::COD ) === array_column( $methods, 'id' ) && $methods[0]['chosen'], 'with cash on delivery: card then cash on delivery, the card chosen first' );
+		$panel = \MizzeySite\Theme\Checkout\payment( true );
+		$check( str_contains( $panel, 'role="radiogroup"' ) && str_contains( $panel, 'Continue to review' ) && str_contains( $panel, 'You enter the card on the secure payment page' ), 'ck-payment-method: radio cards and Continue to review' );
+		$configured = false;
+		$panel = \MizzeySite\Theme\Checkout\payment( true );
+		$check( ! CheckoutPayment::usable( PayTabsProvider::ID ) && str_contains( $panel, 'is-unavailable' ) && str_contains( $panel, 'Not available at the moment.' ), 'a card gateway with no keys is dimmed and cannot be chosen' );
+		$cod->enabled = 'no';
+		$panel = \MizzeySite\Theme\Checkout\payment( true );
+		$none = CheckoutPayment::submit( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => PayTabsProvider::ID ) );
+		$check( str_contains( $panel, 'Payment isn’t available at the moment.' ) && 400 === $none['status'] && ! CheckoutPayment::ready(), 'no method can take a payment: the notice, and Continue to review is refused' );
+		$configured = true;
+		$cod->enabled = 'yes';
+
+		// Continue to review: nonce, method, then the Review step.
+		$nonce = wp_create_nonce( CheckoutPayment::NONCE );
+		$forged = CheckoutPayment::submit( array( '_mizzey_payment' => 'nope', 'method' => PayTabsProvider::ID ) );
+		$empty = CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => 'bacs' ) );
+		$check( 403 === $forged['status'] && 400 === $empty['status'] && 'Choose a payment method.' === ( $empty['body']['message'] ?? '' ), 'a wrong nonce and a method not offered are refused' );
+		$review = CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => PayTabsProvider::ID ) );
+		$check( 200 === $review['status'] && str_contains( (string) $review['body']['url'], 'step=review' ) && CheckoutPayment::ready(), 'Continue to review keeps the method and moves to Review' );
+		$step = \MizzeySite\Theme\Checkout\review( true );
+		$check( str_contains( $step, 'name="terms"' ) && str_contains( $step, 'I agree to the terms and conditions and the privacy policy.' ) && str_contains( \MizzeySite\Theme\Checkout\place( true ), 'data-checkout-place' ), 'ck-review-place-order: the terms box and Place order' );
+		// The order note (the owner's ruling of 14 December 2026): on Review, in the Place order form, before the terms box, closed.
+		$form_at = strpos( $step, 'id="mizzey-checkout-place-form"' );
+		$note_at = strpos( $step, 'name="note"' );
+		$check( false !== $form_at && false !== $note_at && $form_at < $note_at && $note_at < strpos( $step, 'name="terms"' ) && str_contains( $step, 'for="mizzey-checkout-note"' ) && str_contains( $step, 'Order notes' ) && str_contains( $step, '(optional)' ), 'ck-review-place-order: the drawn note, "Order notes (optional)" and its field, in the Place order form before the terms box' );
+		$check( ! str_contains( $step . \MizzeySite\Theme\Checkout\shipping( true ), 'Add a note to your order' ), 'WooCommerce\'s own note never shows on the steps' );
+
+		// The Shipping done line, as the board draws it: name, the time staff gave, the cost.
+		$line_free = \MizzeySite\Theme\Checkout\method_line( array( 'name' => 'Standard', 'cost' => 0.0, 'days' => '2 to 4 days' ) );
+		$line_paid = \MizzeySite\Theme\Checkout\method_line( array( 'name' => 'Standard delivery', 'cost' => 60.0, 'days' => '' ) );
+		$check( 'Standard, estimated 2 to 4 days, free' === $line_free && str_starts_with( $line_paid, 'Standard delivery, ' ) && str_contains( $line_paid, '60' ) && str_contains( \MizzeySite\Theme\Checkout\shipping( true ), 'data-checkout-line="' ), 'the Shipping done line follows the board: "' . $line_free . '" and "' . $line_paid . '"' );
+
+		// Place order through the Store API, as the page sends it.
+		$place = static function ( array $change = array(), string $method = '', bool $page = true ) {
+			$read = rest_do_request( new \WP_REST_Request( 'GET', '/wc/store/v1/cart' ) )->get_data();
+			$body = array(
+				'billing_address'  => $read['billing_address'] ?? array(),
+				'shipping_address' => $read['shipping_address'] ?? array(),
+				'payment_method'   => '' !== $method ? $method : PayTabsProvider::ID,
+				'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) ),
+			);
+			$body = array_replace_recursive( $body, $change );
+			$r = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+			$r->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
+			if ( $page ) {
+				$r->set_header( 'X-Mizzey-Checkout', '1' );
+			}
+			$r->set_header( 'Content-Type', 'application/json' );
+			$r->set_body( (string) wp_json_encode( $body ) );
+			$answer = rest_do_request( $r );
+			return array( $answer->get_status(), (array) $answer->get_data() );
+		};
+		// What a refusal was: its code, and the parameters WooCommerce named when it refused the request itself.
+		$why = static function ( array $body ): string {
+			$params = (array) ( $body['data']['params'] ?? array() );
+			return (string) ( $body['code'] ?? '' ) . ( array() !== $params ? ' ' . (string) wp_json_encode( $params ) : '' );
+		};
+		[ $status, $body ] = $place( array( 'payment_data' => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'no' ) ) ) );
+		$check( 400 === $status && 'terms' === ( $body['mizzey_checkout']['state'] ?? '' ), 'terms not ticked: refused on the server too (' . $why( $body ) . ')' );
+		[ $status, $body ] = $place( array( 'shipping_address' => array( 'address_1' => '' ), 'billing_address' => array( 'address_1' => '' ) ) );
+		$check( 400 === $status && 'mizzey_checkout_address' === ( $body['code'] ?? '' ) && 'address' === ( $body['mizzey_checkout']['state'] ?? '' ), 'Place order checks the address again on the server: an address emptied after the step is refused (' . $why( $body ) . ')' );
+		CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
+		$refresh();
+		[ $status, $body ] = $place( array(), 'bacs' );
+		$check( 400 === $status && 'payment' === ( $body['mizzey_checkout']['state'] ?? '' ), 'a method the Payment step does not offer is refused (' . $why( $body ) . ')' );
+
+		// Every placement on this site is checked, not only the page's own: no X-Mizzey-Checkout header, a bad address.
+		$bad = array( 'shipping_address' => array( 'city' => 'Nowhere Town' ), 'billing_address' => array( 'city' => 'Nowhere Town' ) );
+		[ $status, $body ] = $place( $bad, '', false );
+		$check( 400 === $status && 'mizzey_checkout_address' === ( $body['code'] ?? '' ) && ! isset( $body['mizzey_checkout'] ), 'a Store API checkout without the page header is checked too: a bad address is refused (' . $status . ' ' . $why( $body ) . ')' );
+		CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
+		$refresh();
+		[ $status, $body ] = $place( array( 'payment_data' => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'no' ) ) ), '', false );
+		$check( 400 === $status && 'mizzey_checkout_terms' === ( $body['code'] ?? '' ), 'without the page header the terms are required too (' . ( $body['code'] ?? '' ) . ')' );
+		[ $status, $body ] = $place( array(), 'bacs', false );
+		// A gateway that is not enabled at all WooCommerce refuses itself, before the guard; an enabled one the step does not offer, the guard.
+		$check( 400 === $status && in_array( $body['code'] ?? '', array( 'mizzey_checkout_payment', 'woocommerce_rest_checkout_payment_method_disabled' ), true ), 'without the page header a method the Payment step does not offer is refused (' . $why( $body ) . ')' );
+
+		// WooCommerce's classic checkout runs the same checks.
+		$errors = new \WP_Error();
+		do_action( 'woocommerce_after_checkout_validation', array( 'payment_method' => PayTabsProvider::ID, 'terms' => 1 ), $errors );
+		$check( ! $errors->has_errors(), 'the classic checkout: every step holds, no error added' );
+		$errors = new \WP_Error();
+		do_action( 'woocommerce_after_checkout_validation', array( 'payment_method' => PayTabsProvider::ID, 'terms' => 0 ), $errors );
+		$check( in_array( 'mizzey_checkout_terms', $errors->get_error_codes(), true ), 'the classic checkout: terms not ticked is refused' );
+		WC()->customer->set_shipping_city( 'Nowhere Town' );
+		WC()->customer->set_billing_city( 'Nowhere Town' );
+		$errors = new \WP_Error();
+		do_action( 'woocommerce_after_checkout_validation', array( 'payment_method' => PayTabsProvider::ID, 'terms' => 1 ), $errors );
+		$check( in_array( 'mizzey_checkout_address', $errors->get_error_codes(), true ), 'the classic checkout: a bad address is refused' );
+		CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
+		$refresh();
+		$check( CheckoutShipping::ready(), 'the address put back for the placements that follow' );
+
+		// The card: one order, the amount the server works out, the handoff frame.
+		$sales = array();
+		[ $status, $body ] = $place( array( 'customer_note' => '<b>Ring twice</b> ' . str_repeat( 'a', 1200 ) ) );
+		$first = (int) ( $body['order_id'] ?? 0 );
+		if ( $first > 0 ) {
+			$s->track_order( $first );
+		}
+		$made = wc_get_order( $first );
+		$sale = (array) ( array_values( $sales )[0] ?? array() );
+		$check( 200 === $status && 'handoff' === ( $body['mizzey_checkout']['state'] ?? '' ) && str_starts_with( (string) ( $body['mizzey_checkout']['url'] ?? '' ), $endpoint . '/pay/' ), 'ck-payment-handoff: the card order hands off to the secure payment page (' . $status . ' ' . ( $body['code'] ?? '' ) . ')' );
+		$check( $made && 360.0 === (float) ( $sale['cart_amount'] ?? 0 ) && 360.0 === (float) $made->get_total(), 'the amount sent to the payment page is the server total, 360 (300 and 60 delivery): ' . wp_json_encode( $sale['cart_amount'] ?? null ) );
+		$check( $made && str_starts_with( $made->get_customer_note(), 'Ring twice' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $made->get_customer_note() ) && 1 === substr_count( $made->get_customer_note(), 'Ring twice' ), 'the note Place order sends goes on the order once, without markup, capped at ' . CheckoutShipping::NOTE_MAX );
+		$check( '' === CheckoutShipping::note(), 'card order placed: the kept note is cleared' );
+		[ $status2, $body2 ] = $place();
+		$check( 200 === $status2 && $first > 0 && $first === (int) ( $body2['order_id'] ?? 0 ), 'Place order pressed again for the same cart makes no second order (the same order ' . $first . ' and ' . ( $body2['order_id'] ?? '' ) . '); two at the same moment make one order (the HTTP checks below)' );
+
+		// The return page while unpaid: failed, cancelled, unknown; the cart kept.
+		if ( $made ) {
+			$check( 'unknown' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Check again' ), 'no confirmed result yet: Check again, and no second payment' );
+			$_POST['respStatus'] = 'C';
+			$check( 'cancelled' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Pay now' ), 'cancelled on the payment page: Pay now and the order status' );
+			unset( $_POST['respStatus'] );
+			$made->update_status( 'failed' );
+			$page = \MizzeySite\Theme\Checkout\returned( $made );
+			$check( 'failed' === CheckoutPayment::outcome( $made ) && str_contains( $page, 'Try again' ) && str_contains( $page, 'Choose another method' ), 'ck-payment-failed: Try again and Choose another method' );
+			$check( $cart->get_cart_contents_count() > 0, 'the cart is kept while the card order is unpaid' );
+		}
+
+		// A payment page that does not answer: the provider frame, nothing charged.
+		WC()->session->set( 'store_api_draft_order', null );
+		$failure = 'network';
+		[ $status, $body ] = $place();
+		$failure = '';
+		$check( 400 === $status && in_array( $body['mizzey_checkout']['state'] ?? '', array( 'provider_unavailable', 'timeout' ), true ), 'ck-payment-handoff provider_unavailable: ' . ( $body['mizzey_checkout']['state'] ?? '' ) );
+		if ( isset( $body['order_id'] ) ) {
+			$s->track_order( (int) $body['order_id'] );
+		}
+
+		// The frames each refusal maps to.
+		$map = array(
+			'mizzey_checkout_busy'                     => 'busy',
+			'mizzey_checkout_limited'                  => 'limited',
+			'mizzey_stock_not_reserved'                => 'cannot_validate',
+			'woocommerce_rest_payment_error'           => 'provider_unavailable',
+			'something_else'                           => 'server_error',
+		);
+		foreach ( $map as $code => $state ) {
+			$check( $state === CheckoutPayment::failure( $code, '' )['state'], "$code shows $state" );
+		}
+		// WooCommerce's own refusals before the guard go back to the step that fixes them; any other bad request does not.
+		$check( 'address' === CheckoutPayment::failure( 'rest_invalid_param', '', array(), array( 'params' => array( 'shipping_address' => 'x' ) ) )['state'] && 'server_error' === CheckoutPayment::failure( 'rest_invalid_param', '', array(), array( 'params' => array( 'payment_data' => 'x' ) ) )['state'], 'an address WooCommerce refuses shows the address frame, another bad parameter does not' );
+		$check( 'payment' === CheckoutPayment::failure( 'woocommerce_rest_checkout_payment_method_disabled', '' )['state'], 'a payment method WooCommerce refuses shows the payment frame' );
+		CheckoutPayment::$timedOut = true;
+		$check( 'timeout' === CheckoutPayment::failure( 'woocommerce_rest_payment_error', '' )['state'], 'a payment page that did not open in time shows timeout' );
+		CheckoutPayment::$timedOut = false;
+		$product->set_stock_status( 'outofstock' );
+		$product->save();
+		$short = CheckoutPayment::failure( 'woocommerce_rest_product_out_of_stock', '' );
+		$check( 'item_unavailable' === $short['state'] && in_array( 'unavailable', $short['lines'], true ), 'ck-stock-failure: an item out of stock marks its line' );
+		$summary = \MizzeySite\Theme\Checkout\summary( $cart, $short['lines'], true );
+		$check( str_contains( $summary, 'is-gone' ) && str_contains( $summary, 'This item is out of stock.' ) && ! preg_match( '/\b\d+ (left|in stock)\b/i', wp_strip_all_tags( $summary ) ), 'the summary marks the line, and says no stock number' );
+		$product->set_stock_status( 'instock' );
+		$product->save();
+
+		// Without script: the Review step's form posts, the server places through the same checkout and guard.
+		$step = \MizzeySite\Theme\Checkout\review( true );
+		$check( str_contains( $step, 'id="mizzey-checkout-place-form"' ) && str_contains( $step, 'method="post"' ) && str_contains( $step, 'name="_mizzey_place"' ) && str_contains( \MizzeySite\Theme\Checkout\place( true ), 'form="mizzey-checkout-place-form"' ), 'no script: Place order submits the Review form to the server' );
+		$plain = array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ) );
+		$forged = CheckoutPayment::place( array( '_mizzey_place' => 'nope', 'terms' => 'yes' ) );
+		$unticked = CheckoutPayment::place( $plain );
+		$check( 403 === $forged['status'] && 400 === $unticked['status'] && 'terms' === ( $unticked['body']['frame']['state'] ?? '' ), 'no script: a wrong nonce is refused, and terms not ticked comes back as the terms frame' );
+		$boxed = \MizzeySite\Theme\Checkout\review( true, (string) ( $unticked['body']['frame']['text'] ?? 'x' ) );
+		$check( str_contains( $boxed, 'aria-invalid="true"' ), 'no script: the page shows the terms box in error' );
+		CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => PayTabsProvider::ID ) );
+		WC()->session->set( 'store_api_draft_order', null );
+		$failure = 'network';
+		$down = CheckoutPayment::place( $plain + array( 'terms' => 'yes' ) );
+		$failure = '';
+		if ( (int) WC()->session->get( 'store_api_draft_order' ) > 0 ) {
+			$s->track_order( (int) WC()->session->get( 'store_api_draft_order' ) );
+		}
+		$shown = \MizzeySite\Theme\Checkout\problem( (array) ( $down['body']['frame'] ?? array() ) );
+		$check( $down['status'] >= 400 && in_array( $down['body']['frame']['state'] ?? '', array( 'provider_unavailable', 'timeout' ), true ) && str_contains( $shown, esc_html( (string) ( $down['body']['frame']['title'] ?? 'missing' ) ) ) && str_contains( $shown, 'data-checkout-problem="' . ( $down['body']['frame']['state'] ?? 'x' ) . '"' ), 'no script: a refusal renders its frame as the page (' . ( $down['body']['frame']['state'] ?? '' ) . ')' );
+		WC()->session->set( 'store_api_draft_order', null );
+		$sales = array();
+		$handed = CheckoutPayment::place( $plain + array( 'terms' => 'yes', 'note' => 'Call on arrival' ) );
+		$check( 200 === $handed['status'] && str_starts_with( (string) ( $handed['body']['url'] ?? '' ), $endpoint . '/pay/' ) && 1 === count( $sales ), 'no script, card: one order, and the redirect goes to the secure payment page' );
+		$draft = (int) WC()->session->get( 'store_api_draft_order' );
+		if ( $draft > 0 ) {
+			$s->track_order( $draft );
+		}
+		$check( $draft > 0 && 'Call on arrival' === wc_get_order( $draft )->get_customer_note() && '' === CheckoutShipping::note(), 'no script: the Review form carries the note to the order, then the kept note is cleared' );
+
+		// Cash on delivery: placed, no payment page.
+		CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => CheckoutPayment::COD ) );
+		WC()->session->set( 'store_api_draft_order', null );
+		[ $status, $body ] = $place( array( 'customer_note' => 'Leave with the doorman' ), CheckoutPayment::COD );
+		$check( '' === CheckoutShipping::note() && str_contains( \MizzeySite\Theme\Checkout\note(), '></textarea>' ), 'cash on delivery placed: the next checkout in this session starts with an empty note' );
+		if ( isset( $body['order_id'] ) ) {
+			$s->track_order( (int) $body['order_id'] );
+		}
+		$check( 200 === $status && 'placed' === ( $body['mizzey_checkout']['state'] ?? '' ) && str_contains( (string) ( $body['mizzey_checkout']['url'] ?? '' ), 'order-received' ), 'cash on delivery: the order is placed and goes to the order received page' );
+		$cart->add_to_cart( $product->get_id(), 1 );
+		$refresh();
+		WC()->session->set( 'store_api_draft_order', null );
+		CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => CheckoutPayment::COD ) );
+		$cod_place = CheckoutPayment::place( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival' ) );
+		$check( '' === CheckoutShipping::note(), 'no script, cash on delivery placed: the kept note is cleared' );
+		$check( 200 === $cod_place['status'] && str_contains( (string) ( $cod_place['body']['url'] ?? '' ), 'order-received' ), 'no script, cash on delivery: placed, and the redirect goes to the order received page (' . $cod_place['status'] . ')' );
+		if ( preg_match( '/order-received\/(\d+)/', (string) ( $cod_place['body']['url'] ?? '' ), $m ) ) {
+			$s->track_order( (int) $m[1] );
+		}
+
+		switch_to_locale( 'ar' );
+		$ar = \MizzeySite\Theme\Checkout\payment( true ) . \MizzeySite\Theme\Checkout\review( true ) . \MizzeySite\Theme\Checkout\handoff();
+		$frame = CheckoutPayment::failure( 'something_else', '' );
+		restore_previous_locale();
+		$check( ! str_contains( $ar, 'Continue to review' ) && ! str_contains( $ar, 'Taking you to the secure payment page' ) && ! str_contains( $ar, 'I agree to the terms' ) && 'We couldn’t place your order.' !== $frame['title'], 'Arabic: the steps, the handoff and the frames are translated' );
+
+		// Over HTTP, as other processes send it. The site the requests reach: cash on delivery on, so a method can take a
+		// payment without the card's keys (the card's stub lives only in this process).
+		sign_in_options( $s, array( 'woocommerce_cod_settings' => array_merge( (array) get_option( 'woocommerce_cod_settings', array() ), array( 'enabled' => 'yes' ) ) ) );
+		$orders_for = static function ( string $email ) use ( $s ): array {
+			wp_cache_flush();
+			$ids = wc_get_orders( array( 'billing_email' => $email, 'status' => array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ), 'limit' => 10, 'return' => 'ids' ) );
+			foreach ( $ids as $id ) {
+				$s->track_order( (int) $id );
+			}
+			return $ids;
+		};
+		$at_once = static function ( array $one ): array {
+			// WordPress's http_api_curl hook run for each handle, as t60 does, so a host that routes its own requests keeps doing so.
+			$hooks  = new \WpOrg\Requests\Hooks();
+			$bridge = static function ( &$handle ) use ( $one ): void {
+				do_action_ref_array( 'http_api_curl', array( &$handle, array( 'method' => 'POST' ), $one['url'] ) );
+			};
+			$hooks->register( 'curl.before_multi_add', $bridge );
+			$hooks->register( 'curl.before_send', $bridge );
+			$presses = \WpOrg\Requests\Requests::request_multiple( array( $one, $one ), array( 'timeout' => 90, 'hooks' => $hooks, 'follow_redirects' => false ) );
+			return array_map( static fn ( $r ) => $r instanceof \WpOrg\Requests\Response ? (int) $r->status_code : 0, $presses );
+		};
+		$jar_of = static function ( array $jar, $answer ): array {
+			foreach ( (array) ( is_array( $answer ) && isset( $answer['cookies'] ) ? $answer['cookies'] : array() ) as $cookie ) {
+				if ( $cookie instanceof \WP_Http_Cookie ) {
+					$jar[ $cookie->name ] = $cookie->value;
+				}
+			}
+			return $jar;
+		};
+		$http_address = static function ( string $email, string $city ): array {
+			return array(
+				'first_name' => 'Mona', 'last_name' => 'Adel', 'address_1' => '14 Al Nakheel Street', 'city' => $city, 'state' => 'EG-02', 'country' => 'EG', 'postcode' => '',
+				'email' => $email, 'phone' => '01001234567', EgyptianAddress::DISTRICT => 'Abu Yousef', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS,
+				EgyptianAddress::BUILDING => '14', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '8', EgyptianAddress::LANDMARK => '',
+			);
+		};
+
+		// A Store API client that never sends the page's header: the guard holds, and two placements at once make one order.
+		$api_email = "{$tag}-api@example.invalid";
+		$store = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ), null );
+		$auth = array( 'Cart-Token' => sign_in_header( $store, 'cart-token' ), 'Nonce' => sign_in_header( $store, 'nonce' ) );
+		$added = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $product->get_id(), 'quantity' => 1 ), $auth, $store['cookies'] );
+		$good = $http_address( $api_email, 'Abu Yousef' );
+		$customer = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/update-customer' ), array( 'billing_address' => $good, 'shipping_address' => $good ), $auth, $added['cookies'] );
+		$rate_id = (string) ( $customer['data']['shipping_rates'][0]['shipping_rates'][0]['rate_id'] ?? $rate );
+		$selected = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/select-shipping-rate' ), array( 'package_id' => 0, 'rate_id' => $rate_id ), $auth, $customer['cookies'] );
+		$terms = array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) );
+		$wrong = $http_address( $api_email, 'Nowhere Town' );
+		$refused = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), array( 'billing_address' => $wrong, 'shipping_address' => $wrong, 'payment_method' => CheckoutPayment::COD, 'payment_data' => $terms ), $auth, $selected['cookies'] );
+		$check( 400 === $refused['status'] && 'mizzey_checkout_address' === ( $refused['data']['code'] ?? '' ) && array() === $orders_for( $api_email ), '[HTTP] a Store API checkout without the page header and with a bad address is refused, no order (' . $refused['status'] . ' ' . ( $refused['data']['code'] ?? '' ) . ')' );
+		$one = array(
+			'url'     => rest_url( 'wc/store/v1/checkout' ),
+			'type'    => 'POST',
+			'headers' => $auth + array( 'Content-Type' => 'application/json' ),
+			'data'    => (string) wp_json_encode( array( 'billing_address' => $good, 'shipping_address' => $good, 'payment_method' => CheckoutPayment::COD, 'payment_data' => $terms ) ),
+			'cookies' => $jar_of( array(), $selected ),
+		);
+		$codes = $at_once( $one );
+		$made_api = $orders_for( $api_email );
+		$check( 1 === count( $made_api ) && in_array( 200, $codes, true ), '[HTTP] two Store API placements sent at the same moment, without the page header, make one order (' . implode( ', ', $codes ) . '; ' . count( $made_api ) . ' order)' );
+
+		// Without script, over HTTP: the step forms post to the checkout page, then two Place order posts at once.
+		$ns_email = "{$tag}-ns@example.invalid";
+		$checkout = (string) wc_get_checkout_url();
+		$origin = (string) home_url();
+		$jar = array();
+		$visit = wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'body' => array() ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
+		$jar = $jar_of( $jar, $visit );
+		$form = static function ( array $fields ) use ( &$jar, $jar_of, $checkout, $origin ) {
+			$r = wp_remote_post( $checkout, array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar, 'headers' => array( 'Origin' => $origin ), 'body' => $fields ) ); // storefront-guard: exempt, a step form post answered with a redirect.
+			$jar = $jar_of( $jar, $r );
+			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
+		};
+		$steps = array(
+			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email ) ) ),
+			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) ),
+			$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) ),
+		);
+		$pairs = array();
+		foreach ( $jar as $name => $value ) {
+			$pairs[] = $name . '=' . $value;
+		}
+		$press = array(
+			'url'     => $checkout,
+			'type'    => 'POST',
+			'headers' => array( 'Origin' => $origin, 'Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => implode( '; ', $pairs ) ),
+			'data'    => array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival' ),
+		);
+		$codes = $at_once( $press );
+		$made_ns = $orders_for( $ns_email );
+		$ns_order = wc_get_order( (int) ( $made_ns[0] ?? 0 ) );
+		$check( $ns_order && 'Call on arrival' === $ns_order->get_customer_note(), '[HTTP] no script: the posted note is on the one order, once' );
+		$check( array() !== $jar && 1 === count( $made_ns ) && in_array( 303, $codes, true ), '[HTTP] no script: the steps post (' . implode( ', ', $steps ) . '), and two Place order posts at the same moment make one order, one redirect to the order received page (' . implode( ', ', $codes ) . '; ' . count( $made_ns ) . ' order)' );
+
+		// The browser: checkout-payment.cjs on mizzey.local.
+		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			$check( false, 'the browser part needs mizzey.local' );
+			return false;
+		}
+		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef' );
+		foreach ( array( 'en', 'ar' ) as $lang ) {
+			do_action( 'wpml_switch_language', $lang );
+			$plan[ $lang ] = array(
+				'product'  => (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', true, $lang ),
+				'checkout' => (string) apply_filters( 'wpml_permalink', wc_get_checkout_url(), $lang ),
+				'district' => (string) ( CheckoutAddress::choices( 'EG-02', 'Abu Yousef' )['district']['Abu Yousef'] ?? 'Abu Yousef' ),
+			);
+		}
+		do_action( 'wpml_switch_language', 'en' );
+		$file = wp_tempnam( 't165-plan' );
+		file_put_contents( $file, wp_json_encode( $plan ) );
+		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/checkout-payment.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
+		unlink( $file );
+		foreach ( $out as $line ) {
+			$s->note( $line );
+		}
+		$check( 0 === $code && in_array( '8 combinations passed', $out, true ), 'the browser: 8 combinations' );
+
+		return $ok;
+	}
+);

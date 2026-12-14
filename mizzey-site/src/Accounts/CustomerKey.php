@@ -51,21 +51,44 @@ final class CustomerKey
         return strtr($text, $map);
     }
 
-    /** The Egyptian mobile form of a number, or null when it is not one. */
+    /**
+     * The Egyptian mobile form of a number (`01` and nine digits), or null when it is not one. The one normaliser every
+     * write uses (the checkout, the address book, the Profile, Complete your profile, sign-in by phone). It reads the
+     * national number a field with the +20 box holds (`10 1699 9700`), and corrects as the field does (the owner's
+     * ruling of 14 December 2026): separators go, then a leading +20, 0020 or 20 when a mobile follows, then a leading 0.
+     */
     public static function phone(string $phone): ?string
     {
         // Separators, and the direction marks and isolates (U+200E, U+200F, U+061C, U+202A to U+202E, U+2066 to U+2069).
         $digits = preg_replace('/[\s\-().\x{00A0}\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', self::digits($phone)) ?? '';
+        $mobile = '/^0?1[0125][0-9]{8}$/';
         if (str_starts_with($digits, '+20')) {
-            $digits = '0' . substr($digits, 3);
+            $digits = substr($digits, 3);
         } elseif (str_starts_with($digits, '0020')) {
-            $digits = '0' . substr($digits, 4);
-        } elseif (preg_match('/^201[0125][0-9]{8}$/', $digits) === 1) {
+            $digits = substr($digits, 4);
+        } elseif (str_starts_with($digits, '20') && preg_match($mobile, substr($digits, 2)) === 1) {
             // The country code with its plus lost (a search box, a pasted number).
-            $digits = '0' . substr($digits, 2);
+            $digits = substr($digits, 2);
+        }
+        if (preg_match($mobile, $digits) !== 1) {
+            return null;
         }
 
-        return preg_match('/^01[0125][0-9]{8}$/', $digits) === 1 ? $digits : null;
+        return '0' . ltrim($digits, '0');
+    }
+
+    /**
+     * A number as a phone field with the +20 box shows it: the national number without its leading 0, grouped 2-4-4
+     * (`10 1699 9700`). What is not an Egyptian mobile is given back as typed, for the shopper to correct.
+     */
+    public static function national(string $phone): string
+    {
+        $normal = self::phone($phone);
+        if (null === $normal) {
+            return $phone;
+        }
+
+        return substr($normal, 1, 2) . ' ' . substr($normal, 3, 4) . ' ' . substr($normal, 7);
     }
 
     /** The mailbox an email reaches, as a key: lower case, no `+tag`, and Gmail's dots and domain folded. */

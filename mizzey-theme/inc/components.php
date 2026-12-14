@@ -257,10 +257,11 @@ function chip(array $args): string
  * @param array{id: string, label: string, name?: string, type?: string, value?: string, placeholder?: string,
  *              helper?: string, error?: string, ok?: bool, disabled?: bool, multiline?: bool,
  *              autocomplete?: string, inputmode?: string, required?: bool, autofocus?: bool,
- *              modifier?: string, inside?: string, dir?: string, note?: string} $args `modifier` adds one class
- *              to the field; `inside` is escaped markup placed in the box after the control, such as a Show button; `dir` sets the
- *              box's direction where its type does not (a text box that takes an email address); `note` is a short
- *              line printed beside the label, smaller and muted, as the C1 board draws for the phone number.
+ *              modifier?: string, inside?: string, dir?: string, note?: string, phone?: bool} $args `modifier` adds
+ *              one class to the field; `inside` is escaped markup placed in the box after the control, such as a Show
+ *              button; `dir` sets the box's direction where its type does not (a text box that takes an email address);
+ *              `note` is a short line printed beside the label, smaller and muted, as the C1 board draws for the phone
+ *              number; `phone` marks a mobile number field with the +20 box for the shared script (assets/js/phone.js).
  */
 function field(array $args): string
 {
@@ -282,19 +283,20 @@ function field(array $args): string
     }
 
     $control = [
-        'class'            => 'mizzey-field__control',
-        'id'               => $id,
-        'name'             => (string) ($args['name'] ?? $id),
-        'placeholder'      => isset($args['placeholder']) ? (string) $args['placeholder'] : null,
-        'autocomplete'     => $args['autocomplete'] ?? null,
-        'inputmode'        => $args['inputmode'] ?? null,
+        'class'             => 'mizzey-field__control',
+        'id'                => $id,
+        'name'              => (string) ($args['name'] ?? $id),
+        'placeholder'       => isset($args['placeholder']) ? (string) $args['placeholder'] : null,
+        'autocomplete'      => $args['autocomplete'] ?? null,
+        'inputmode'         => $args['inputmode'] ?? null,
         // Numbers, addresses and codes read left to right in both languages.
-        'dir'              => in_array($args['dir'] ?? '', ['ltr', 'rtl'], true) ? (string) $args['dir'] : (in_array($args['type'] ?? 'text', ['tel', 'email', 'url'], true) ? 'ltr' : null),
-        'required'         => ! empty($args['required']),
-        'disabled'         => ! empty($args['disabled']),
-        'autofocus'        => ! empty($args['autofocus']),
-        'aria-invalid'     => '' === $error ? null : 'true',
-        'aria-describedby' => $id . '-message',
+        'dir'               => in_array($args['dir'] ?? '', ['ltr', 'rtl'], true) ? (string) $args['dir'] : (in_array($args['type'] ?? 'text', ['tel', 'email', 'url'], true) ? 'ltr' : null),
+        'required'          => ! empty($args['required']),
+        'disabled'          => ! empty($args['disabled']),
+        'autofocus'         => ! empty($args['autofocus']),
+        'aria-invalid'      => '' === $error ? null : 'true',
+        'aria-describedby'  => $id . '-message',
+        'data-mizzey-phone' => ! empty($args['phone']),
     ];
     $input = ! empty($args['multiline'])
         ? element('textarea', $control, esc_html((string) ($args['value'] ?? '')))

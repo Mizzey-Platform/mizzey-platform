@@ -1,0 +1,620 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MizzeySite\Checkout;
+
+use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
+
+/**
+ * The checkout's Payment and Review steps and Place order (specs/074 slice 3).
+ *
+ * Payment lists the methods WooCommerce has switched on (the hosted card page, and cash on delivery when staff turn it
+ * on), Continue to review keeps the choice in the session. Place order is the Store API checkout; before WooCommerce
+ * takes the payment this class runs the address, delivery, method and terms checks again on the server, so a forged
+ * request cannot skip a step. Its refusals, and WooCommerce's, come back to the page as one of the drawn recovery
+ * frames. The card return page (order received, not paid) says what happened and offers the way on.
+ */
+final class CheckoutPayment
+{
+    public const NONCE = 'mizzey_checkout_payment';
+    public const RETRY = 'mizzey_checkout_retry';
+    public const PLACE = 'mizzey_checkout_place';
+    /** The session key of the method chosen on the Payment step. */
+    public const CHOSEN = 'mizzey_checkout_method';
+    /** The Store API payment_data key the Review step's terms box sends. */
+    public const TERMS = 'mizzey_terms';
+    public const COD = 'cod';
+
+    /** @var array{status:int,headers:array<string,string>,body:array<string,mixed>}|null The no-script answer, for the page. */
+    public static ?array $answer = null;
+    /** Whether the payment page's request timed out during this request. */
+    public static bool $timedOut = false;
+
+    public static function register(): void
+    {
+        add_action('template_redirect', [self::class, 'handle'], 5);
+        add_action('template_redirect', [self::class, 'retry'], 6);
+        add_action('template_redirect', [self::class, 'placeHandle'], 7);
+        add_action('woocommerce_after_checkout_validation', [self::class, 'classic'], 5, 2);
+        add_action('woocommerce_checkout_process', [self::class, 'classicOnce'], 1);
+        add_action('shutdown', [self::class, 'classicRelease'], 30);
+        add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'guard'], 5, 2);
+        add_filter('rest_request_after_callbacks', [self::class, 'answer'], 30, 3);
+        add_action('http_api_debug', [self::class, 'watch'], 10, 5);
+        add_filter('woocommerce_should_clear_cart_after_payment', [self::class, 'keepCart'], 10, 1);
+    }
+
+    /**
+     * The methods the Payment step shows, in the drawn order: the card, then cash on delivery. A method staff switched
+     * off is not shown; one switched on that cannot take a payment now is shown dimmed.
+     *
+     * @return list<array{id:string,name:string,line:string,usable:bool,chosen:bool}>
+     */
+    public static function methods(): array
+    {
+        $gateways = function_exists('WC') ? WC()->payment_gateways()->payment_gateways() : [];
+        $drawn = [
+            PayTabsProvider::ID => [__('Card', 'mizzey-site'), __('You enter the card on the secure payment page', 'mizzey-site')],
+            self::COD => [__('Cash on delivery', 'mizzey-site'), __('Pay in cash when your order arrives', 'mizzey-site')],
+        ];
+        $out = [];
+        foreach ($drawn as $id => [$name, $line]) {
+            $gateway = $gateways[$id] ?? null;
+            if (! $gateway instanceof \WC_Payment_Gateway || 'yes' !== $gateway->enabled) {
+                continue;
+            }
+            $out[] = ['id' => $id, 'name' => $name, 'line' => $line, 'usable' => (bool) $gateway->is_available(), 'chosen' => false];
+        }
+        $chosen = self::chosen($out);
+        foreach ($out as $i => $method) {
+            $out[$i]['chosen'] = $method['id'] === $chosen;
+        }
+
+        return $out;
+    }
+
+    /** Whether a method id is one the Payment step offers and can take a payment now. */
+    public static function usable(string $id): bool
+    {
+        foreach (self::methods() as $method) {
+            if ($method['id'] === $id) {
+                return $method['usable'];
+            }
+        }
+
+        return false;
+    }
+
+    /** The Review step may open: delivery is ready and the method kept on the Payment step can take a payment. */
+    public static function ready(): bool
+    {
+        $kept = function_exists('WC') && WC()->session ? (string) WC()->session->get(self::CHOSEN, '') : '';
+
+        return CheckoutShipping::ready() && '' !== $kept && self::usable($kept);
+    }
+
+    /** The method the session keeps, else the first usable one. @param list<array{id:string,usable:bool}> $methods */
+    private static function chosen(array $methods): string
+    {
+        $kept = function_exists('WC') && WC()->session ? (string) WC()->session->get(self::CHOSEN, '') : '';
+        foreach ($methods as $method) {
+            if ($method['usable'] && $method['id'] === $kept) {
+                return $kept;
+            }
+        }
+        foreach ($methods as $method) {
+            if ($method['usable']) {
+                return $method['id'];
+            }
+        }
+
+        return '';
+    }
+
+    public static function handle(): void
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! isset($_POST['_mizzey_payment']) || ! function_exists('is_checkout') || ! is_checkout()) {
+            return;
+        }
+        nocache_headers();
+        $input = (array) wp_unslash($_POST); // phpcs:ignore WordPress.Security.NonceVerification -- submit() verifies the nonce.
+        $answer = self::submit($input);
+        if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+            foreach ($answer['headers'] as $name => $value) {
+                header($name . ': ' . $value);
+            }
+            wp_send_json($answer['body'], $answer['status']);
+        }
+        self::$answer = $answer;
+        if (200 === $answer['status']) {
+            wp_safe_redirect((string) $answer['body']['url'], 303);
+            exit;
+        }
+        status_header($answer['status']);
+    }
+
+    /**
+     * Continue to review: the method, checked against the methods that can take a payment now.
+     *
+     * @param array<string,mixed> $input
+     * @return array{status:int,headers:array<string,string>,body:array<string,mixed>}
+     */
+    public static function submit(array $input): array
+    {
+        $retry = CheckoutAddress::limited();
+        if (null !== $retry) {
+            return self::refuse(429, __('Too many changes in a short time. Please wait a few minutes and try again.', 'mizzey-site'), ['Retry-After' => (string) $retry]);
+        }
+        if (! CheckoutAddress::sameOrigin() || ! wp_verify_nonce((string) ($input['_mizzey_payment'] ?? ''), self::NONCE)) {
+            return self::refuse(403, __('Your session has expired. Refresh the page and try again.', 'mizzey-site'));
+        }
+        if (! CheckoutShipping::ready()) {
+            return self::refuse(400, __('Choose a delivery option.', 'mizzey-site'));
+        }
+        $method = isset($input['method']) && is_scalar($input['method']) ? sanitize_key((string) $input['method']) : '';
+        if (! in_array(true, array_column(self::methods(), 'usable'), true)) {
+            return self::refuse(400, __('Payment isn’t available at the moment.', 'mizzey-site'));
+        }
+        if (! self::usable($method)) {
+            return self::refuse(400, __('Choose a payment method.', 'mizzey-site'));
+        }
+        WC()->session->set(self::CHOSEN, $method);
+        WC()->session->set('chosen_payment_method', $method);
+
+        return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'method' => $method, 'url' => add_query_arg('step', 'review', wc_get_checkout_url())]];
+    }
+
+    /**
+     * Place order, on the server, before WooCommerce takes the payment: the limit, the address checks the Address step
+     * ran, the delivery, the method and the terms, again. Every Store API checkout of this site is checked, whoever
+     * sends it, so a forged request or another client cannot skip a step. The amount is never read from the request:
+     * WooCommerce works it out from the cart.
+     *
+     * @param mixed $order
+     * @param mixed $request
+     * @throws RouteException When a step does not hold.
+     */
+    public static function guard($order, $request): void
+    {
+        if (! $request instanceof \WP_REST_Request) {
+            return;
+        }
+        $method = sanitize_key((string) $request->get_param('payment_method'));
+        $agreed = self::agreed((array) $request->get_param('payment_data'));
+        // Paying an order that already exists (Pay now): its address and delivery were checked when it was placed and
+        // live on the order, not in this visitor's session, so only the limit, the method and the terms apply here.
+        $refused = 1 === preg_match('#^/wc/store(?:/v1)?/checkout/\d+#', (string) $request->get_route())
+            ? self::refusal($method, $agreed, false)
+            : self::refusal($method, $agreed);
+        if (null !== $refused) {
+            throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status']);
+        }
+    }
+
+    /**
+     * The same checks for WooCommerce's classic checkout (wc-ajax=checkout), so no placement on this site skips them.
+     *
+     * @param array<string,mixed> $data
+     * @param mixed $errors
+     */
+    public static function classic($data, $errors): void
+    {
+        if (! $errors instanceof \WP_Error) {
+            return;
+        }
+        $data = (array) $data;
+        $agreed = ! empty($data['terms']) || (isset($_POST[self::TERMS]) && 'yes' === $_POST[self::TERMS]); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
+        $refused = self::refusal(sanitize_key((string) ($data['payment_method'] ?? '')), $agreed);
+        if (null !== $refused) {
+            $errors->add($refused['code'], $refused['message'], ['status' => $refused['status']]);
+        }
+    }
+
+    /** The classic checkout's lock on the cart, while it is held. */
+    private static ?string $classicHeld = null;
+
+    /**
+     * The classic checkout under the lock the Store API checkout takes (CheckoutOnce, the same name for the same cart
+     * session), so two presses, or one of each kind sent at once, make one order: the second waits for the first, then
+     * is refused.
+     */
+    public static function classicOnce(): void
+    {
+        $id = function_exists('WC') && WC()->session ? (string) WC()->session->get_customer_id() : '';
+        if ('' === $id || null !== self::$classicHeld) {
+            return;
+        }
+        global $wpdb;
+        $name = self::lockName($id);
+        if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $name))) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            if (1 === (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $name, 30))) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            }
+            throw new \Exception(esc_html__('Your order is already being placed.', 'mizzey-site'));
+        }
+        self::$classicHeld = $name;
+    }
+
+    /** The lock CheckoutOnce takes for a cart session (its name, kept in step with CheckoutOnce::before). */
+    public static function lockName(string $session): string
+    {
+        global $wpdb;
+
+        return substr('mz_checkout_' . md5($wpdb->prefix . 'session-' . $session), 0, 64);
+    }
+
+    public static function classicRelease(): void
+    {
+        if (null === self::$classicHeld) {
+            return;
+        }
+        global $wpdb;
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::$classicHeld)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        self::$classicHeld = null;
+    }
+
+    /**
+     * What stops a placement, in the order the steps come, or null when every step holds.
+     *
+     * @return array{code:string,message:string,status:int}|null
+     */
+    public static function refusal(string $method, bool $agreed, bool $delivery = true): ?array
+    {
+        $retry = CheckoutAddress::limited();
+        if (null !== $retry) {
+            return ['code' => 'mizzey_checkout_limited', 'message' => __('Too many changes in a short time. Please wait a few minutes and try again.', 'mizzey-site'), 'status' => 429];
+        }
+        if ($delivery && 'shipping' !== CheckoutAddress::step()) {
+            return ['code' => 'mizzey_checkout_address', 'message' => __('Check your delivery address, then place your order again.', 'mizzey-site'), 'status' => 400];
+        }
+        if ($delivery && ! CheckoutShipping::ready()) {
+            return ['code' => 'mizzey_checkout_shipping', 'message' => __('Choose a delivery option.', 'mizzey-site'), 'status' => 400];
+        }
+        if (! self::usable($method)) {
+            return ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
+        }
+        if (! $agreed) {
+            return ['code' => 'mizzey_checkout_terms', 'message' => __('To place your order, agree to the terms and conditions and the privacy policy.', 'mizzey-site'), 'status' => 400];
+        }
+
+        return null;
+    }
+
+    /** Place order without a script: the Review step's form posts here (C1 ck-review-place-order). */
+    public static function placeHandle(): void
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! isset($_POST['_mizzey_place']) || ! function_exists('is_checkout') || ! is_checkout()) {
+            return;
+        }
+        nocache_headers();
+        $answer = self::place((array) wp_unslash($_POST)); // phpcs:ignore WordPress.Security.NonceVerification -- place() verifies the nonce.
+        if (200 === $answer['status']) {
+            // The one real navigation: the secure payment page (its host checked by the gateway) or the order received page.
+            wp_redirect((string) $answer['body']['url'], 303); // phpcs:ignore WordPress.Security.SafeRedirect
+            exit;
+        }
+        self::$answer = $answer;
+        status_header($answer['status']);
+    }
+
+    /**
+     * Place order from the no-script form: the same Store API checkout the page sends in place, so the same guard,
+     * the same lock on the cart (CheckoutOnce) and the same frames. The address is the one the server holds, the
+     * method the one kept on the Payment step, the terms the box as posted.
+     *
+     * @param array<string,mixed> $input
+     * @return array{status:int,headers:array<string,string>,body:array<string,mixed>}
+     */
+    public static function place(array $input): array
+    {
+        if (! CheckoutAddress::sameOrigin() || ! wp_verify_nonce((string) ($input['_mizzey_place'] ?? ''), self::PLACE)) {
+            return self::refuse(403, __('Your session has expired. Refresh the page and try again.', 'mizzey-site'));
+        }
+        // The address as the Store API reads it from the server's customer, as the page's script sends it.
+        $cart = (array) rest_do_request(new \WP_REST_Request('GET', '/wc/store/v1/cart'))->get_data();
+        $request = new \WP_REST_Request('POST', '/wc/store/v1/checkout');
+        $request->set_header('Nonce', wp_create_nonce('wc_store_api'));
+        $request->set_header('X-Mizzey-Checkout', '1');
+        $request->set_header('Content-Type', 'application/json');
+        $request->set_body((string) wp_json_encode([
+            'billing_address' => (array) ($cart['billing_address'] ?? []),
+            'shipping_address' => (array) ($cart['shipping_address'] ?? []),
+            'payment_method' => (string) WC()->session->get(self::CHOSEN, ''),
+            'payment_data' => [['key' => self::TERMS, 'value' => 'yes' === ($input['terms'] ?? '') ? 'yes' : 'no']],
+            // The Review step's order note; CheckoutShipping keeps it and puts it on the order once.
+            'customer_note' => isset($input['note']) && is_scalar($input['note']) ? (string) $input['note'] : '',
+        ]));
+        $response = rest_do_request($request);
+        $body = (array) $response->get_data();
+        $frame = (array) ($body['mizzey_checkout'] ?? []);
+        if ($response->get_status() < 300 && '' !== (string) ($frame['url'] ?? '')) {
+            return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => (string) $frame['url'], 'state' => (string) ($frame['state'] ?? '')]];
+        }
+        $frame += self::failure((string) ($body['code'] ?? ''), (string) ($body['message'] ?? ''));
+
+        return ['status' => max(400, $response->get_status()), 'headers' => [], 'body' => ['ok' => false, 'message' => (string) ($frame['text'] ?? ''), 'frame' => $frame]];
+    }
+
+    /** Whether the Store API payment data carries the ticked terms box. @param array<mixed> $data */
+    public static function agreed(array $data): bool
+    {
+        foreach ($data as $pair) {
+            if (is_array($pair) && self::TERMS === ($pair['key'] ?? '') && 'yes' === ($pair['value'] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The checkout page's Place order answer: a refusal becomes a drawn frame (its state, title, text, the lines it
+     * marks and the summary drawn again); success keeps WooCommerce's answer with the frame for the payment page.
+     *
+     * @param mixed $response
+     * @param mixed $handler
+     * @return mixed
+     */
+    public static function answer($response, $handler, \WP_REST_Request $request)
+    {
+        if ('POST' !== $request->get_method() || ! preg_match('#^/wc/store(?:/v\d+)?/checkout/?$#', $request->get_route()) || '1' !== (string) $request->get_header('X-Mizzey-Checkout')) {
+            return $response;
+        }
+        if (is_wp_error($response)) {
+            $data = (array) $response->get_error_data();
+            $frame = self::failure((string) $response->get_error_code(), (string) $response->get_error_message(), $response->get_error_codes(), $data);
+            $out = new \WP_REST_Response(['code' => $response->get_error_code(), 'message' => $frame['text'], 'mizzey_checkout' => $frame + self::parts($frame['lines'])], (int) ($data['status'] ?? 400));
+            if ('limited' === $frame['state'] && ! empty($data['headers']['Retry-After'])) {
+                $out->header('Retry-After', (string) $data['headers']['Retry-After']);
+            }
+
+            return $out;
+        }
+        // The Store API answers its own refusals, the guard's included, as a response with the error in its body
+        // (code, message, data, additional_errors), not as a WP_Error: those get the same frame.
+        if ($response instanceof \WP_REST_Response && $response->get_status() >= 400) {
+            $body = (array) $response->get_data();
+            $code = (string) ($body['code'] ?? '');
+            if ('' === $code) {
+                return $response;
+            }
+            $codes = array_merge([$code], array_map(static fn ($extra): string => (string) (((array) $extra)['code'] ?? ''), (array) ($body['additional_errors'] ?? [])));
+            $frame = self::failure($code, (string) ($body['message'] ?? ''), array_values(array_filter($codes)), (array) ($body['data'] ?? []));
+            $body['message'] = $frame['text'];
+            $body['mizzey_checkout'] = $frame + self::parts($frame['lines']);
+            $response->set_data($body);
+
+            return $response;
+        }
+        if ($response instanceof \WP_REST_Response && $response->get_status() < 300) {
+            $body = (array) $response->get_data();
+            $result = (array) ($body['payment_result'] ?? []);
+            $id = (int) ($body['order_id'] ?? 0);
+            $order = $id > 0 ? wc_get_order($id) : null;
+            $body['mizzey_checkout'] = [
+                'state' => PayTabsProvider::ID === ($body['payment_method'] ?? '') && 'success' === ($result['payment_status'] ?? '') ? 'handoff' : 'placed',
+                'order' => $order instanceof \WC_Order ? $order->get_order_number() : '',
+                'url' => (string) ($result['redirect_url'] ?? ''),
+            ];
+            $response->set_data($body);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Which frame a refused Place order shows.
+     *
+     * @param list<string|int> $codes
+     * @param array<string,mixed> $data the error data (a refused address names its params)
+     * @return array{state:string,title:string,text:string,lines:array<string,string>}
+     */
+    public static function failure(string $code, string $message, array $codes = [], array $data = []): array
+    {
+        // WooCommerce refuses some placements before the guard sees them: an address its own checks reject, and a
+        // payment method that is not available. They go back to the step that fixes them, as the guard's own do.
+        $params = array_keys((array) ($data['params'] ?? []));
+        if ('rest_invalid_param' === $code && [] !== array_intersect($params, ['billing_address', 'shipping_address'])) {
+            return self::frame('address', '', __('Check your delivery address, then place your order again.', 'mizzey-site'));
+        }
+        if (in_array($code, ['woocommerce_rest_checkout_payment_method_disabled', 'woocommerce_rest_checkout_missing_payment_method'], true)) {
+            return self::frame('payment', '', __('Choose a payment method.', 'mizzey-site'));
+        }
+        $codes = array_map('strval', [] === $codes ? [$code] : $codes);
+        $stock = [] !== array_filter($codes, static fn (string $c): bool => str_contains($c, 'stock') || str_contains($c, 'not_purchasable') || str_contains($c, 'too_many_in_cart'));
+        if ('mizzey_checkout_busy' === $code) {
+            return self::frame('busy', '', $message);
+        }
+        if ('mizzey_checkout_limited' === $code) {
+            return self::frame('limited', '', $message);
+        }
+        foreach (['mizzey_checkout_address' => 'address', 'mizzey_checkout_shipping' => 'shipping', 'mizzey_checkout_payment' => 'payment', 'mizzey_checkout_terms' => 'terms'] as $ours => $state) {
+            if ($ours === $code) {
+                return self::frame($state, '', $message);
+            }
+        }
+        if ($stock) {
+            $lines = self::short();
+            if ([] === $lines && 'mizzey_stock_not_reserved' === $code) {
+                return self::frame('cannot_validate', '', __('We could not confirm that this is in stock. Please try again in a few minutes. Nothing has been charged, and your cart is kept.', 'mizzey-site'));
+            }
+            $gone = in_array('unavailable', $lines, true);
+
+            return self::frame(
+                $gone ? 'item_unavailable' : 'quantity_unavailable',
+                __('Your order hasn’t been placed.', 'mizzey-site'),
+                $gone
+                    ? __('One item is no longer available. Nothing has been charged. Remove it in your cart, then place your order again.', 'mizzey-site')
+                    : __('We can’t confirm the quantity you chose for one item. Nothing has been charged. Change it in your cart, then place your order again.', 'mizzey-site'),
+                $lines
+            );
+        }
+        if ('woocommerce_rest_payment_error' === $code) {
+            $again = __('Nothing has been charged, and your details are kept. Try again, or choose another payment method.', 'mizzey-site');
+            if (self::$timedOut) {
+                return self::frame('timeout', __('Secure payment didn’t open in time.', 'mizzey-site'), $again);
+            }
+            $busy = __('Too many payment attempts. Please wait a few minutes and try again.', 'mizzey-site');
+
+            return self::frame('provider_unavailable', __('Secure payment isn’t available right now.', 'mizzey-site'), $busy === $message ? $busy : $again);
+        }
+
+        return self::frame('server_error', __('We couldn’t place your order.', 'mizzey-site'), __('Something went wrong on our side. Nothing has been charged, and your details are kept. Please try again.', 'mizzey-site'));
+    }
+
+    /**
+     * The cart lines the stock cannot cover: 'unavailable' (out of stock, or no longer sold) or 'quantity' (fewer than
+     * chosen), from WooCommerce's stock and the stock record the refused order kept. No figure is ever given.
+     *
+     * @return array<string,string> cart item key => kind
+     */
+    public static function short(): array
+    {
+        $cart = function_exists('WC') ? WC()->cart : null;
+        if (! $cart instanceof \WC_Cart) {
+            return [];
+        }
+        $refused = [];
+        $draft = WC()->session ? wc_get_order((int) WC()->session->get('store_api_draft_order', 0)) : null;
+        if ($draft instanceof \WC_Order) {
+            foreach (OrderStock::record($draft) as $itemId => $entry) {
+                $item = $draft->get_item((int) $itemId);
+                if ('refused' === ($entry['state'] ?? '') && $item instanceof \WC_Order_Item_Product) {
+                    $refused[] = (int) ($item->get_variation_id() ?: $item->get_product_id());
+                }
+            }
+        }
+        $lines = [];
+        foreach ($cart->get_cart() as $key => $item) {
+            $product = $item['data'] ?? null;
+            if (! $product instanceof \WC_Product) {
+                continue;
+            }
+            if (! $product->is_purchasable() || ! $product->is_in_stock()) {
+                $lines[(string) $key] = 'unavailable';
+            } elseif (($product->managing_stock() && ! $product->has_enough_stock((int) $item['quantity'])) || in_array($product->get_id(), $refused, true)) {
+                $lines[(string) $key] = 'quantity';
+            }
+        }
+
+        return $lines;
+    }
+
+    /** @param array<string,string> $lines @return array{state:string,title:string,text:string,lines:array<string,string>} */
+    private static function frame(string $state, string $title, string $text, array $lines = []): array
+    {
+        return ['state' => $state, 'title' => $title, 'text' => $text, 'lines' => $lines];
+    }
+
+    /** The summary and bar drawn again, when the theme draws them, the short lines marked. @param array<string,string> $lines @return array<string,string> */
+    private static function parts(array $lines): array
+    {
+        $cart = function_exists('WC') ? WC()->cart : null;
+        $parts = (array) apply_filters('mizzey_checkout_parts', [], $cart, $lines);
+
+        return array_map('strval', $parts);
+    }
+
+    /**
+     * A request to the payment page that timed out (cURL error 28) is a timeout, not an outage.
+     *
+     * @param mixed $response
+     */
+    /** Whether a transport error message is a cURL timeout (error 28). */
+    private static function timedOut(string $message): bool
+    {
+        return str_contains(strtolower($message), 'timed') || (str_contains($message, 'cURL') && str_contains($message, '28'));
+    }
+
+    public static function watch($response, $context = '', $class = '', $args = [], $url = ''): void
+    {
+        if (is_wp_error($response) && str_contains((string) $url, '/payment/request') && self::timedOut($response->get_error_message())) {
+            self::$timedOut = true;
+        }
+    }
+
+    /**
+     * The card return page: the order the address names, when it is this shopper's unpaid card order.
+     */
+    public static function returned(): ?\WC_Order
+    {
+        $id = function_exists('get_query_var') ? absint(get_query_var('order-received')) : 0;
+        $order = $id > 0 ? wc_get_order($id) : null;
+        $key = isset($_GET['key']) ? sanitize_text_field(wp_unslash((string) $_GET['key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if (! $order instanceof \WC_Order || '' === $key || ! hash_equals($order->get_order_key(), $key) || PayTabsProvider::ID !== $order->get_payment_method() || ! $order->needs_payment()) {
+            return null;
+        }
+
+        return $order;
+    }
+
+    /**
+     * What the card return page says: 'failed', 'cancelled' (the shopper left the payment page) or 'unknown' (no
+     * confirmed result yet). Paid orders keep WooCommerce's page.
+     */
+    public static function outcome(\WC_Order $order): string
+    {
+        if ($order->has_status('failed')) {
+            return 'failed';
+        }
+        $said = isset($_POST['respStatus']) && is_scalar($_POST['respStatus']) ? strtoupper(sanitize_key((string) $_POST['respStatus'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read only, the order is queried for its result.
+
+        return 'C' === $said ? 'cancelled' : 'unknown';
+    }
+
+    /** The cart stays while a card order is unpaid, so the shopper can try again or pay another way. */
+    public static function keepCart($clear)
+    {
+        return null !== self::returned() ? false : $clear;
+    }
+
+    /** Try again and Pay now: the same order, a new payment page, under the payment page's own limit. */
+    public static function retry(): void
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! isset($_POST['_mizzey_retry'])) {
+            return;
+        }
+        nocache_headers();
+        $answer = self::again((array) wp_unslash($_POST)); // phpcs:ignore WordPress.Security.NonceVerification -- again() verifies the nonce.
+        if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+            wp_send_json($answer['body'], $answer['status']);
+        }
+        if (200 === $answer['status']) {
+            wp_redirect((string) $answer['body']['url'], 303); // phpcs:ignore WordPress.Security.SafeRedirect -- the gateway checked the payment page's host.
+            exit;
+        }
+        self::$answer = $answer;
+        status_header($answer['status']);
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array{status:int,headers:array<string,string>,body:array<string,mixed>}
+     */
+    public static function again(array $input): array
+    {
+        if (! CheckoutAddress::sameOrigin() || ! wp_verify_nonce((string) ($input['_mizzey_retry'] ?? ''), self::RETRY)) {
+            return self::refuse(403, __('Your session has expired. Refresh the page and try again.', 'mizzey-site'));
+        }
+        $order = self::returned();
+        $gateway = (WC()->payment_gateways()->payment_gateways())[PayTabsProvider::ID] ?? null;
+        if (null === $order || ! $gateway instanceof \WC_Payment_Gateway) {
+            return self::refuse(400, __('This order can no longer be paid here.', 'mizzey-site'));
+        }
+        $result = (array) $gateway->process_payment($order->get_id());
+        wc_clear_notices();
+        if ('success' !== ($result['result'] ?? '') || '' === (string) ($result['redirect'] ?? '')) {
+            return self::refuse(503, __('Secure payment isn’t available right now.', 'mizzey-site'));
+        }
+
+        return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => (string) $result['redirect']]];
+    }
+
+    /** @return array{status:int,headers:array<string,string>,body:array<string,mixed>} */
+    private static function refuse(int $status, string $message, array $headers = []): array
+    {
+        return ['status' => $status, 'headers' => $headers, 'body' => ['ok' => false, 'message' => $message]];
+    }
+}

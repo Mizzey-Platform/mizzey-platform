@@ -426,3 +426,233 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
    back to the list); without script it is the way to say so. */
 .mizzey-checkout__unlisted { margin-block-start: var(--mizzey-space-2); }
 @media (scripting: enabled) { .mizzey-checkout__unlisted:not(:has(:checked)) { display: none; } }
+
+/* ---- Slice 2: the Shipping step, the order summary, the code, the note, the phone's disclosure and bar. */
+.mizzey-checkout__shipping-form { display: flex; flex-direction: column; gap: var(--mizzey-space-3); margin-block-start: var(--mizzey-space-4); }
+.mizzey-checkout__methods { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
+
+/* A method: a 72 card, 12 by 16, radius 20; chosen, the indigo wash and a 2 brand ring inside. */
+.mizzey-checkout__method {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	box-sizing: border-box;
+	min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-5));
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.mizzey-checkout__method:has(:checked) { background: var(--mizzey-color-indigo-50); box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
+.mizzey-checkout__method-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.mizzey-checkout__method-dot {
+	flex-shrink: 0;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-choice);
+	block-size: var(--mizzey-control-choice);
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-border-control);
+}
+.mizzey-checkout__method:has(:checked) .mizzey-checkout__method-dot { box-shadow: inset 0 0 0 calc(var(--mizzey-control-choice) * 7 / 24) var(--mizzey-color-role-primary); }
+/* The ring only for the keyboard (no ring after a tap). */
+.mizzey-checkout__method:has(:focus-visible) { outline: var(--mizzey-border-control) solid var(--mizzey-color-role-focus, var(--mizzey-color-role-primary)); outline-offset: var(--mizzey-border-control); }
+.mizzey-checkout__method-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
+.mizzey-checkout__method-name { font: var(--mizzey-type-checkout-input); font-weight: var(--mizzey-font-weight-medium); }
+.mizzey-checkout__method-estimate,
+.mizzey-checkout__method-free s,
+.mizzey-checkout__waiting,
+.mizzey-checkout__later,
+.mizzey-checkout__wait,
+.mizzey-checkout__free { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__method-price { flex-shrink: 0; color: var(--mizzey-color-role-primary); font: var(--mizzey-type-checkout-input); font-weight: var(--mizzey-font-weight-bold); }
+.mizzey-checkout__method-free { display: inline-flex; align-items: baseline; gap: var(--mizzey-space-2); }
+.mizzey-checkout__waiting { margin: 0; }
+.mizzey-checkout__free { display: flex; align-items: center; gap: var(--mizzey-space-2); margin: 0; }
+.mizzey-checkout__free svg { flex-shrink: 0; color: var(--mizzey-color-role-success); }
+
+/* No method for the zone: the notice 12 by 16, radius 16, a 32 tile in the warning wash, Contact us 44 high. */
+.mizzey-checkout__no-method {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-control-field);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-feedback-warning-bg);
+}
+.mizzey-checkout__no-method-icon { display: inline-grid; place-items: center; inline-size: calc(var(--mizzey-control-choice) + var(--mizzey-space-2)); block-size: calc(var(--mizzey-control-choice) + var(--mizzey-space-2)); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-feedback-warning-bg); color: var(--mizzey-color-role-warning); }
+.mizzey-checkout__no-method-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; font: var(--mizzey-type-form-label); }
+.mizzey-checkout__no-method-text span { font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__contact-link { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-link); font: var(--mizzey-type-form-label); }
+
+/* The order note on Review (the owner's ruling of 14 December 2026), as drawn: the label 4 above three rows, 104
+   high, 16 inside; 16 under it before the terms box. */
+.mizzey-checkout__order-note { display: flex; flex-direction: column; gap: var(--mizzey-space-1); margin-block-end: var(--mizzey-space-4); }
+.mizzey-checkout__order-note-label { font: var(--mizzey-type-form-label); }
+/* The board draws 8 between the sentence and the note, where the step's other parts sit 16 apart. */
+.mizzey-checkout__review-intro + .mizzey-checkout__place-form { margin-block-start: calc(var(--mizzey-space-2) - var(--mizzey-space-4)); }
+.mizzey-checkout__order-note-field {
+	display: block;
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: calc(var(--mizzey-control-field) * 2 - var(--mizzey-space-2));
+	min-block-size: calc(var(--mizzey-control-field) * 2 - var(--mizzey-space-2));
+	padding: var(--mizzey-space-4);
+	border: 0;
+	border-radius: var(--mizzey-radius-field);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	font: var(--mizzey-type-checkout-input);
+	resize: vertical;
+}
+.mizzey-checkout__order-note-field:focus { outline: none; box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
+.mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
+
+/* The order summary: the lines (56 tiles), the code, the totals, Place order waiting. */
+.mizzey-checkout__summary {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-4);
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+}
+.mizzey-checkout__summary-title { margin: 0; font: var(--mizzey-type-cart-summary-title); }
+.mizzey-checkout__lines { display: flex; flex-direction: column; gap: var(--mizzey-space-3); margin: 0; padding: 0; list-style: none; }
+.mizzey-checkout__line { display: flex; align-items: center; gap: var(--mizzey-space-3); }
+.mizzey-checkout__line-tile { display: grid; flex-shrink: 0; place-items: center; inline-size: var(--mizzey-control-cart-tile-phone); block-size: var(--mizzey-control-cart-tile-phone); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-indigo-50); }
+.mizzey-checkout__line-image { max-inline-size: var(--mizzey-control-cart-tile-image-phone); max-block-size: var(--mizzey-control-cart-tile-image-phone); inline-size: auto; block-size: auto; object-fit: contain; }
+.mizzey-checkout__line-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
+.mizzey-checkout__line-name { overflow: hidden; font: var(--mizzey-type-form-label); text-overflow: ellipsis; white-space: nowrap; }
+.mizzey-checkout__line-qty { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
+.mizzey-checkout__line-price { flex-shrink: 0; font: var(--mizzey-type-form-label); font-variant-numeric: tabular-nums; }
+.mizzey-checkout__later,
+.mizzey-checkout__wait { margin: 0; }
+.mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-2); text-align: center; }
+.mizzey-checkout .mizzey-button[disabled] { background: var(--mizzey-color-indigo-50); color: var(--mizzey-color-role-text-muted); box-shadow: none; cursor: not-allowed; }
+
+/* The phone's disclosure: one 48 row, "Order summary, N items" and the total; it opens the summary in place. */
+.mizzey-checkout__disclosure {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--mizzey-control-button-regular);
+	margin-block-start: var(--mizzey-space-2);
+	padding-inline: var(--mizzey-space-4);
+	border: 0;
+	border-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-form-label);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.mizzey-checkout__disclosure:focus:not(:focus-visible) { outline: none; }
+.mizzey-checkout__disclosure-label { flex: 1; text-align: start; }
+.mizzey-checkout__disclosure-total { color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-bold); }
+.mizzey-checkout__disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mizzey-checkout__summary-host { margin-block-start: var(--mizzey-space-3); }
+
+/* The phone's fixed bar: the total over Place order, waiting, and why. */
+.mizzey-checkout-bar {
+	position: fixed;
+	z-index: 19;
+	inset-inline: 0;
+	inset-block-end: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--mizzey-space-2) var(--mizzey-space-3);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4) var(--mizzey-space-5);
+	border-start-start-radius: var(--mizzey-radius-card);
+	border-start-end-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-bar-up);
+}
+.mizzey-checkout-bar__sum { display: flex; flex-direction: column; }
+.mizzey-checkout-bar__label { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
+.mizzey-checkout-bar__amount { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-price); white-space: nowrap; }
+.mizzey-checkout-bar__place { flex: 1; }
+.mizzey-checkout-bar__wait { flex-basis: 100%; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
+
+@media (max-width: 1023.98px) {
+	.mizzey-checkout__page { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
+	/* Collapsed on the phone until the disclosure opens it; Place order lives in the bar. */
+	.mizzey-checkout__page { display: flex; flex-direction: column; }
+	.mizzey-checkout__disclosure-host { order: -2; }
+	.mizzey-checkout__summary-host { order: -1; }
+	.mizzey-checkout:not(.is-summary-open) .mizzey-checkout__summary-host { display: none; }
+	.mizzey-checkout__summary .mizzey-checkout__place { display: none; }
+}
+
+/* Without a script the disclosure cannot open: the summary stays shown below the steps. */
+@media (scripting: none) {
+	.mizzey-checkout__disclosure-host { display: none; }
+	.mizzey-checkout:not(.is-summary-open) .mizzey-checkout__summary-host { display: block; }
+}
+
+@media (min-width: 1024px) {
+	.mizzey-checkout__disclosure-host,
+	.mizzey-checkout__bar-host { display: none; }
+	.mizzey-checkout__summary-host { grid-column: span 5; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
+	.mizzey-checkout__summary { padding: var(--mizzey-space-5); }
+	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile); block-size: var(--mizzey-control-cart-tile); }
+	.mizzey-checkout__disclosure-host { grid-column: 1 / -1; }
+}
+
+/* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). */
+.mizzey-checkout__method.is-unavailable { opacity: 0.5; cursor: not-allowed; }
+.mizzey-checkout__method.is-unavailable .mizzey-checkout__method-input { cursor: not-allowed; }
+.mizzey-checkout__payment-form, .mizzey-checkout__review { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
+
+/* Review (C1 ck-review-place-order): the intro, the terms box with its message, and the two legal links. */
+.mizzey-checkout__review-intro { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+.mizzey-checkout__terms { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
+.mizzey-checkout__terms-label { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); cursor: pointer; }
+.mizzey-checkout__terms-box { flex: none; inline-size: var(--mizzey-control-choice); block-size: var(--mizzey-control-choice); margin: 0; accent-color: var(--mizzey-color-role-primary); }
+.mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { outline: var(--mizzey-border-control) solid var(--mizzey-color-role-danger); outline-offset: var(--mizzey-border-control); }
+.mizzey-checkout__terms .mizzey-field__message:empty { display: none; }
+.mizzey-checkout__terms .mizzey-field__message { color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__legal { display: flex; flex-wrap: wrap; gap: var(--mizzey-space-4); margin: 0; }
+.mizzey-checkout__legal-link { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-label); }
+
+/* A line Place order could not cover: its reason in red, an item gone greyed (C1 ck-stock-failure). */
+.mizzey-checkout__line-why { display: inline-flex; align-items: center; gap: var(--mizzey-space-1); color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__line-why svg { flex: none; }
+.mizzey-checkout__line.is-gone :is(.mizzey-checkout__line-tile, .mizzey-checkout__line-name, .mizzey-checkout__line-price) { opacity: 0.5; }
+
+/* The recovery frame above the steps (C1 ck-validation, ck-stock-failure, ck-erp-unavailable, ck-payment-handoff). */
+.mizzey-checkout__problem { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-feedback-danger-bg); color: var(--mizzey-color-role-text); }
+.mizzey-checkout__problem[hidden] { display: none; }
+.mizzey-checkout__problem:focus { outline: none; }
+.mizzey-checkout__problem-icon { flex: none; color: var(--mizzey-color-role-danger); }
+.mizzey-checkout__problem-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--mizzey-space-1); min-inline-size: 0; }
+.mizzey-checkout__problem-title { font: var(--mizzey-type-form-action); }
+.mizzey-checkout__problem-title:empty { display: none; }
+.mizzey-checkout__problem-body { margin: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__problem-link { margin-block-start: var(--mizzey-space-1); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-action); }
+
+/* The secure payment page is opening (C1 ck-payment-handoff): the page gives way to this frame until the browser leaves. */
+.mizzey-checkout__handoff { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-3); padding: var(--mizzey-space-8) var(--mizzey-space-4); text-align: center; }
+.mizzey-checkout__handoff[hidden] { display: none; }
+.mizzey-checkout__handoff-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
+.mizzey-checkout__handoff-text, .mizzey-checkout__handoff-order { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+.mizzey-checkout.is-handoff :is(.mizzey-checkout__page, .mizzey-checkout__bar-host) { display: none; }
+
+/* The card return page while the order is not paid (C1 ck-payment-failed): one centred card. */
+.mizzey-return__page { display: grid; place-items: center; padding: var(--mizzey-space-8) var(--mizzey-space-4); }
+.mizzey-return__card { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-3); inline-size: 100%; max-inline-size: calc(var(--mizzey-space-8) * 14); padding: var(--mizzey-space-6) var(--mizzey-space-4); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); text-align: center; }
+.mizzey-return__card[hidden] { display: none; }
+.mizzey-return__icon { display: inline-grid; place-items: center; color: var(--mizzey-color-role-danger); }
+.mizzey-return__card.is-unknown .mizzey-return__icon { color: var(--mizzey-color-role-warning); }
+.mizzey-return__title { margin: 0; font: var(--mizzey-type-cart-title); }
+.mizzey-return__text { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+.mizzey-return__status { margin: 0; font: var(--mizzey-type-form-label); }
+.mizzey-return__actions, .mizzey-return__form { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
+.mizzey-return__link { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-action); }

@@ -205,7 +205,7 @@ final class CheckoutAddress
         if ('' === $chosen && [] !== $book) {
             // A signed-in shopper with saved addresses chooses one of them or Add a new address.
             $message = __('Choose a delivery address.', 'mizzey-site');
-            return ['status' => 400, 'headers' => [], 'body' => ['ok' => false, 'errors' => ['address_id' => $message], 'summary' => $message, 'message' => $message]];
+            return ['status' => 400, 'headers' => [], 'body' => ['ok' => false, 'errors' => ['address_id' => $message], 'message' => $message]];
         }
         $kept = '';
         if ('' !== $chosen && 'new' !== $chosen) {
@@ -222,9 +222,10 @@ final class CheckoutAddress
         } else {
             $address = self::check($input, 0 === $userId);
             if ($address instanceof \WP_Error) {
+                // No summary box (the owner's ruling of 7 December 2026): one sentence under each field, the first
+                // field in error takes the focus; the message is the first field's sentence, for a caller without the page.
                 $fields = $address->get_error_data()['fields'];
-                $summary = self::summary(array_keys($fields), (string) ($input['place'] ?? ''));
-                return ['status' => 400, 'headers' => [], 'body' => ['ok' => false, 'errors' => $fields, 'summary' => $summary, 'message' => $summary]];
+                return ['status' => 400, 'headers' => [], 'body' => ['ok' => false, 'errors' => $fields, 'message' => (string) reset($fields)]];
             }
             if ($userId > 0) {
                 $kept = self::keep($userId, $address);
@@ -294,7 +295,7 @@ final class CheckoutAddress
             $clean = null;
         }
         if (null === $phone) {
-            $errors['phone'] = self::message('phone', $book['place']);
+            $errors['phone'] = self::message(self::network($text('phone')) ? 'phone_network' : 'phone');
         }
         if ('' !== $book['city'] && [] !== $places['city'] && ! isset($places['city'][$book['city']])) {
             $errors['city'] = self::message('city', $book['place']);
@@ -333,25 +334,44 @@ final class CheckoutAddress
     }
 
     /**
-     * A mobile number in its stored form (01xxxxxxxxx), from the ten digits after +20, the eleven with the leading 0,
-     * +20 or 0020 before it, in Western or Arabic-Indic digits; null when it is not an Egyptian mobile number.
+     * A mobile number in its stored form (01xxxxxxxxx), from the ten digits after +20 or any spelling the one
+     * normaliser reads (CustomerKey::phone); null when it is not an Egyptian mobile number.
      */
     public static function mobile(string $typed): ?string
     {
-        $phone = \MizzeySite\Accounts\CustomerKey::phone($typed);
-        if (null === $phone && '' !== trim($typed)) {
-            $phone = \MizzeySite\Accounts\CustomerKey::phone('0' . trim($typed));
-        }
-
-        return $phone;
+        return \MizzeySite\Accounts\CustomerKey::phone($typed);
     }
 
-    /** A stored mobile number as the page shows it: +20 100 123 4567. */
+    /**
+     * Typed digits that are no Egyptian mobile network whatever their length: a landline (02 and the rest) or a
+     * prefix other than 10, 11, 12 or 15, read as phone.js reads it (+20, 0020 or 20 and a leading 0 dropped).
+     */
+    public static function network(string $typed): bool
+    {
+        $digits = (string) preg_replace('/\D/', '', \MizzeySite\Accounts\CustomerKey::digits($typed));
+        if (str_starts_with($digits, '0020')) {
+            $digits = substr($digits, 4);
+        } elseif (str_starts_with($digits, '20')) {
+            $digits = substr($digits, 2);
+        }
+        $digits = ltrim($digits, '0');
+
+        if (strlen($digits) < 2) {
+            return '' !== $digits && '1' !== $digits && '2' !== $digits;
+        }
+
+        return 1 !== preg_match('/^1[0125]/', $digits);
+    }
+
+    /**
+     * A stored mobile number as the page shows it, grouped as the field with the +20 box groups it: +20 10 1699 9700
+     * (the owner's ruling of 14 December 2026). A number that is not an Egyptian mobile shows as stored.
+     */
     public static function grouped(string $phone): string
     {
-        $digits = str_starts_with($phone, '0') ? substr($phone, 1) : $phone;
+        $phone = trim($phone);
 
-        return '' === $digits ? '' : '+20 ' . trim(substr($digits, 0, 3) . ' ' . substr($digits, 3, 3) . ' ' . substr($digits, 6));
+        return null === \MizzeySite\Accounts\CustomerKey::phone($phone) ? $phone : '+20 ' . \MizzeySite\Accounts\CustomerKey::national($phone);
     }
 
     /**
@@ -424,6 +444,8 @@ final class CheckoutAddress
             'floor' => __('Enter the floor.', 'mizzey-site'),
             'apartment' => EgyptianAddress::OFFICE === $place ? __('Enter the office number.', 'mizzey-site') : __('Enter the apartment number.', 'mizzey-site'),
             'phone' => __('Enter a mobile number with 10 digits after +20.', 'mizzey-site'),
+            // Egyptian mobile only (the owner's ruling of 14 December 2026): a landline or another prefix.
+            'phone_network' => __('Enter a mobile number that starts with 10, 11, 12 or 15 after +20.', 'mizzey-site'),
             'email' => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),
             default => '',
         };
@@ -447,33 +469,6 @@ final class CheckoutAddress
             'email' => __('Email address', 'mizzey-site'),
             default => '',
         };
-    }
-
-    /**
-     * The one alert on Continue: how many parts need attention and which.
-     *
-     * @param list<string> $parts
-     */
-    public static function summary(array $parts, string $place = ''): string
-    {
-        $names = array_map(static fn (string $part): string => self::label($part, $place), $parts);
-        // Our own joining words, not core's "%l": Arabic writes its "and" on the next word ("والبريد"), not apart.
-        $last = (string) array_pop($names);
-        $list = [] === $names ? $last : sprintf(
-            /* translators: 1: the names before the last, joined by the list separator. 2: the last name. */
-            _x('%1$s and %2$s', 'the last two names in a list', 'mizzey-site'),
-            implode(_x(', ', 'between names in a list', 'mizzey-site'), $names),
-            $last
-        );
-        $names[] = $last;
-        if (1 === count($names)) {
-            /* translators: %s: the name of the field. */
-            return sprintf(__('One field needs your attention: %s.', 'mizzey-site'), $list);
-        }
-        $words = [2 => __('Two', 'mizzey-site'), 3 => __('Three', 'mizzey-site'), 4 => __('Four', 'mizzey-site'), 5 => __('Five', 'mizzey-site'), 6 => __('Six', 'mizzey-site'), 7 => __('Seven', 'mizzey-site'), 8 => __('Eight', 'mizzey-site'), 9 => __('Nine', 'mizzey-site'), 10 => __('Ten', 'mizzey-site')];
-
-        /* translators: 1: how many fields, in words. 2: their names. */
-        return sprintf(__('%1$s fields need your attention: %2$s.', 'mizzey-site'), $words[count($names)] ?? number_format_i18n(count($names)), $list);
     }
 
     /**
@@ -543,7 +538,6 @@ final class CheckoutAddress
             'values' => $values,
             'line' => self::line(self::saved()),
             'errors' => (array) ($answer['errors'] ?? []),
-            'summary' => (string) ($answer['summary'] ?? ''),
             'notice' => isset($answer['errors']) ? '' : (string) ($answer['message'] ?? ''),
         ];
     }
@@ -559,8 +553,8 @@ final class CheckoutAddress
         return 'checkout_address_' . substr(wp_hash('checkout|' . $id), 0, 24);
     }
 
-    /** Seconds to wait, or null and the post counted. */
-    private static function limited(): ?int
+    /** Seconds to wait, or null and the post counted. The Shipping step (CheckoutShipping) counts in the same limit. */
+    public static function limited(): ?int
     {
         global $wpdb;
         // The read and the raise run under one database lock, so posts sent at once cannot pass the limit together.
@@ -670,7 +664,7 @@ final class CheckoutAddress
         ];
     }
 
-    private static function sameOrigin(): bool
+    public static function sameOrigin(): bool
     {
         if (! isset($_SERVER['HTTP_ORIGIN'])) {
             return true;

@@ -103,7 +103,13 @@ BUDGETS = {
     # WooCommerce's checkout block is not counted.
     # Owner ruling 14 December 2026: the governorate and the city are the district's drawn picker too, now its own
     # pair of files shared with My Account; measured at 4.0 KB of styles and 5.8 KB of script plus the runtime.
-    "checkout page": {"styles": 5 * KB, "scripts": 23 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, address pickers)
+    # Slice 2 (13 December 2026): the Shipping step, the order summary, the note, the phone's disclosure and bar, and
+    # the cart's own stylesheet for the discount code and the summary rows (072, reused, never copied).
+    # Slice 3 (13 December 2026): the Payment and Review steps, Place order in place with its recovery frames, the
+    # handoff frame and the card return page.
+    # Measured 14 December 2026 with slices 2 and 3 on the address pickers: 8.9 KB of styles and 9.2 KB of script (as
+    # shipped) plus the runtime as recorded (24.9 KB in all).
+    "checkout page": {"styles": 9 * KB, "scripts": 25 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, address pickers)
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -223,7 +229,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     # The Address step's governorate, city and district picker is its own pair of files (address-picker), shared with My Account.
-    checkout = {"styles": [THEME / "assets" / "css" / "checkout-page.css", THEME / "assets" / "css" / "address-picker.css"], "scripts": [THEME / "assets" / "js" / "checkout-page.js", THEME / "assets" / "js" / "address-picker.js"], "images": []}
+    checkout = {"styles": [THEME / "assets" / "css" / "checkout-page.css", THEME / "assets" / "css" / "address-picker.css", THEME / "assets" / "css" / "cart-page.css"], "scripts": [THEME / "assets" / "js" / "checkout-page.js", THEME / "assets" / "js" / "address-picker.js"], "images": []}
     return {"checkout page": checkout, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 

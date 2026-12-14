@@ -60,10 +60,14 @@ run(
 		$check( 'Enter the villa or house number.' === ( $vf['building'] ?? '' ), 'a villa asks its villa or house number' );
 		$villa_good = CheckoutAddress::check( array( 'place' => 'villa', 'villa' => '9', 'floor' => '', 'apartment' => '' ) + $good, true );
 		$check( is_array( $villa_good ) && '' === $villa_good['floor'], 'a complete villa passes' );
-		$check(
-			'Two fields need your attention: Villa or house number and Mobile number.' === CheckoutAddress::summary( array_keys( $vf ), 'villa' ),
-			'the summary names every field, as drawn'
-		);
+		// No error summary box (owner ruling, 7 December 2026): each field keeps its own sentence, no list of fields.
+		$check( ! method_exists( CheckoutAddress::class, 'summary' ) && array( 'building', 'phone' ) === array_keys( $vf ), 'ruling 7 December: no summary, one sentence for each field in error' );
+		if ( function_exists( '\MizzeySite\Theme\Checkout\first_error' ) ) {
+			$focus = \MizzeySite\Theme\Checkout\first_error( '<input id="a"><select id="b" aria-invalid="true"></select><input id="c" aria-invalid="true">' );
+			$check( '<input id="a"><select autofocus id="b" aria-invalid="true"></select><input id="c" aria-invalid="true">' === $focus, 'ruling 7 December: without script the first field in error takes the focus' );
+			$group = \MizzeySite\Theme\Checkout\first_error( '<div role="radiogroup" aria-invalid="true"><input type="radio" id="p"></div>' );
+			$check( str_contains( $group, '<input autofocus type="radio" id="p">' ), 'ruling 7 December: a group in error gives the focus to its first choice' );
+		}
 		$stranger = CheckoutAddress::check( array( 'district' => 'Nowhere at all' ) + $good, true );
 		$check( is_wp_error( $stranger ) && isset( $stranger->get_error_data()['fields']['district'] ), 'a district outside the city is refused' );
 		// "My area is not listed" (as in the account's form): the district is typed, kept as typed and flagged.
@@ -207,13 +211,17 @@ run(
 		$refused = CheckoutAddress::submit( array( 'address_id' => $work, '_mizzey_checkout' => 'wrong' ) );
 		$check( 403 === $refused['status'], 'a wrong nonce is refused' );
 
-		// A guest continues; errors come back with the summary; no script posts and lands on Shipping.
+		// A guest continues; errors come back field by field, no summary; no script posts and lands on Shipping.
 		wp_set_current_user( 0 );
 		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
 		WC()->customer->set_shipping_address_1( '' );
 		$check( 'address' === CheckoutAddress::step(), 'with no address yet, the Address step is open' );
 		$wrong = CheckoutAddress::submit( array( 'phone' => '12', '_mizzey_checkout' => $nonce ) + $good );
-		$check( 400 === $wrong['status'] && 'One field needs your attention: Mobile number.' === $wrong['body']['summary'], 'a guest error answers in place with the summary' );
+		$check( 400 === $wrong['status'] && array( 'phone' => 'Enter a mobile number with 10 digits after +20.' ) === $wrong['body']['errors'] && ! isset( $wrong['body']['summary'] ), 'a guest error answers in place under the field, no summary' );
+		$landline = CheckoutAddress::submit( array( 'phone' => '0223456789', '_mizzey_checkout' => $nonce ) + $good );
+		$check( 400 === $landline['status'] && 'Enter a mobile number that starts with 10, 11, 12 or 15 after +20.' === ( $landline['body']['errors']['phone'] ?? '' ), 'ruling 14 December: a landline is refused with the mobile network sentence' );
+		$thirteen = CheckoutAddress::submit( array( 'phone' => '01312345678', '_mizzey_checkout' => $nonce ) + $good );
+		$check( 400 === $thirteen['status'] && 'Enter a mobile number that starts with 10, 11, 12 or 15 after +20.' === ( $thirteen['body']['errors']['phone'] ?? '' ), 'ruling 14 December: a 13 prefix is refused' );
 		$right = CheckoutAddress::submit( array( '_mizzey_checkout' => $nonce ) + $good );
 		$check( 200 === $right['status'] && 'mona@example.com' === WC()->customer->get_billing_email() && '01001234567' === WC()->customer->get_billing_phone(), 'a guest address and email fill the checkout' );
 		$check( str_contains( (string) $right['body']['url'], 'step=shipping' ), 'the answer moves to Shipping' );
@@ -237,7 +245,7 @@ run(
 		wp_set_current_user( $user );
 		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
 		$unchosen = CheckoutAddress::submit( array( '_mizzey_checkout' => $nonce ) + $good );
-		$check( 400 === $unchosen['status'] && array( 'address_id' => 'Choose a delivery address.' ) === $unchosen['body']['errors'] && 'Choose a delivery address.' === $unchosen['body']['summary'], 'finding 1: no address chosen is refused with one message tied to the choice' );
+		$check( 400 === $unchosen['status'] && array( 'address_id' => 'Choose a delivery address.' ) === $unchosen['body']['errors'] && ! isset( $unchosen['body']['summary'] ), 'finding 1: no address chosen is refused with one message tied to the choice' );
 		$open = CheckoutAddress::page( array() );
 		$check( '' === $open['values']['full_name'] && '' === $open['values']['address_1'] && '' === $open['values']['place'], 'finding 1 and UI 19: Add a new address opens an empty form, no kind of place chosen' );
 
@@ -276,7 +284,33 @@ run(
 			$check( '01001234567' === CheckoutAddress::mobile( $spelling ), "finding 5: $spelling is the mobile 01001234567" );
 		}
 		$check( null === CheckoutAddress::mobile( '0100123456' ) && null === CheckoutAddress::mobile( '02123456789' ), 'finding 5: a short number or a landline is refused' );
-		$check( '+20 100 123 4567' === CheckoutAddress::grouped( '01001234567' ), 'UI 2: the saved line shows +20 100 123 4567' );
+		$check( '+20 10 0123 4567' === CheckoutAddress::grouped( '01001234567' ), 'UI 2: the saved line shows +20 10 0123 4567' );
+		// The owner's ruling of 14 December 2026: the saved line groups the mobile as the field does (CustomerKey::national).
+		$check( '+20 10 1699 9700' === CheckoutAddress::grouped( '01016999700' ) && '+20 10 1699 9700' === CheckoutAddress::grouped( '+20 10 1699 9700' ), 'phone ruling: the saved line shows +20 10 1699 9700' );
+		$check( '' === CheckoutAddress::grouped( '' ) && '0223456789' === CheckoutAddress::grouped( '0223456789' ), 'phone ruling: no number shows nothing, a number that is not a mobile shows as stored' );
+
+		// The owner's ruling of 14 December 2026: the field with the +20 box holds the national number; every spelling
+		// typed or pasted is corrected by the one normaliser and stored in the one canonical form.
+		foreach ( array( '010 1699 9700', '+20 10 1699 9700', '0020 10 1699 9700', '+2001016999700', '10 1699 9700', '١٠ ١٦٩٩ ٩٧٠٠' ) as $spelling ) {
+			$check( '01016999700' === CheckoutAddress::mobile( $spelling ) && '10 1699 9700' === \MizzeySite\Accounts\CustomerKey::national( $spelling ), "phone ruling: $spelling is stored 01016999700 and shown 10 1699 9700" );
+		}
+		$check( null === CheckoutAddress::mobile( '13 1699 9700' ) && null === CheckoutAddress::mobile( '+20 10 1699 970' ), 'phone ruling: what is not an Egyptian mobile after correction is refused' );
+		// As a guest: a signed-in shopper with saved addresses opens Add a new address empty (finding 1), so the saved
+		// number opening in the field is the guest's form, and a submit without a chosen address is refused before the phone.
+		wp_set_current_user( 0 );
+		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
+		$pasted = CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );
+		$check( 200 === $pasted['status'] && '01016999700' === WC()->customer->get_billing_phone() && '01016999700' === WC()->customer->get_shipping_phone(), 'phone ruling: a pasted +2001016999700 is saved as 01016999700' );
+		$refused_phone = CheckoutAddress::submit( array( 'phone' => '13 1699 9700', '_mizzey_checkout' => $nonce ) + $good );
+		$check( 400 === $refused_phone['status'] && 'Enter a mobile number with 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
+		CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );
+		$form = \MizzeySite\Theme\Checkout\fields( CheckoutAddress::page( array() ) );
+		$check( (bool) preg_match( '/<input[^>]*name="phone"[^>]*>/', $form, $phone_input ) && str_contains( $phone_input[0], 'value="10 1699 9700"' ) && str_contains( $phone_input[0], 'data-mizzey-phone' ) && ! str_contains( $phone_input[0], 'maxlength' ), 'phone ruling: the saved number opens as 10 1699 9700 in the field the shared script corrects' );
+		wp_set_current_user( $user );
+		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
 
 		// Finding 11: Arabic compound first names stay whole; the account form accepts a one-word name.
 		$check( array( 'عبد الرحمن', 'أحمد' ) === CheckoutAddress::name( 'عبد الرحمن أحمد' ) && array( 'أبو بكر', 'سالم' ) === CheckoutAddress::name( 'أبو بكر سالم' ) && array( 'Mona', 'Adel' ) === CheckoutAddress::name( 'Mona Adel' ), 'finding 11: the name split keeps compound first names' );
@@ -287,11 +321,7 @@ run(
 		$office_line = CheckoutAddress::street( array( 'place' => 'office', 'building' => '5', 'address_1' => 'Nile Street', 'floor' => '2', 'apartment' => '4' ) );
 		$villa_line = CheckoutAddress::street( array( 'place' => 'villa', 'building' => '27', 'address_1' => 'Palm Street', 'floor' => '', 'apartment' => '' ) );
 		$check( str_contains( $office_line, 'office 4' ) && str_contains( $office_line, '5 Nile Street' ) && str_starts_with( $villa_line, 'Villa 27' ), 'finding 14: the saved line says office for an office and villa for a villa, with the number: ' . $office_line . ' / ' . $villa_line );
-		switch_to_locale( 'ar' );
-		$ar = CheckoutAddress::summary( array( 'full_name', 'phone', 'email' ) );
-		restore_previous_locale();
-		$check( ! str_contains( $ar, ' and ' ) && ! str_contains( $ar, ', ' ) && str_contains( $ar, ' و' ), 'finding 14: the Arabic summary lists with Arabic words: ' . $ar );
-		$check( 1 === preg_match( '/\sو\S/u', $ar ) && ! str_contains( $ar, ' و ' ), 'UI 4: the Arabic "and" joins the last name as Arabic writes it: ' . $ar );
+		// Finding 14 and UI 4 (the Arabic list in the summary) went with the summary (owner ruling, 7 December 2026).
 
 		// Finding 12: Edit on a saved address opens that address's own form and comes back to the checkout.
 		$edit = CheckoutAddress::editUrl( $home );
@@ -304,7 +334,9 @@ run(
 			return false;
 		}
 		global $sitepress;
-		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes', 'woocommerce_enable_guest_checkout' => 'yes' ) );
+		// Cash on delivery on for the place path (the browser places an order with it), put back as it was after.
+		$cod_settings = array_merge( (array) get_option( 'woocommerce_cod_settings', array() ), array( 'enabled' => 'yes' ) );
+		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes', 'woocommerce_enable_guest_checkout' => 'yes', 'woocommerce_cod_settings' => $cod_settings ) );
 		$tag = 't161-' . wp_rand( 100000, 999999 );
 		$product = $s->simple_product( "$tag Serum", '300', null );
 		$sitepress->make_duplicate( $product->get_id(), 'ar' );

@@ -103,8 +103,9 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    (069). "Add a new address" opens the form below its radio (saved_address_selected, new_address).
 5. **Given** a bad email, **When** the field is left, **Then** the message appears below it and clears on correction.
    No errors before use or while first typing. On Continue, missing building (villa number on desktop's specimen)
-   and a bad mobile give a single alert naming both and a linked message at each field, including the ten digits
-   after +20 (ck-validation field_error, summary_error).
+   and a bad mobile give a linked message at each field, including the ten digits after +20, and the first field in
+   error takes focus. No error summary box (owner ruling, 7 December 2026, over ck-validation summary_error). The
+   mobile is Egyptian only: 10, 11, 12 or 15 and eight more digits after +20 (owner ruling, 14 December 2026).
 
 ### User Story 2 - Shipping and the order summary (Priority: High)
 
@@ -203,7 +204,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 - **FR-003**: Address MUST use 050's one address and 069's book. The empty and dependent specimens govern:
   Governorate, then City, then searchable District, each limited to its parent. Filled inputs are display only.
   Check the choices and required parts on the server. Link each invalid field to its message, set `aria-invalid`
-  and focus the error summary on submission (AC-1, AC-6).
+  and on submission focus the first field in error, whose message a screen reader then hears. No error summary box
+  (owner ruling, 7 December 2026) (AC-1, AC-6).
 - **FR-004**: Shipping MUST use 041's actual rates, estimates where available and free delivery rule. An address,
   rate or code change MUST refresh the applicable choices and totals together. Hold Place order until they agree
   with the server and the shopper has reviewed any changed charge (AC-2, AC-3).
