@@ -7094,6 +7094,18 @@ msgstr "ملاحظات الطلب"
 msgid "Anything the courier should know?"
 msgstr "هل هناك ما يجب أن يعرفه مندوب التوصيل؟"
 
+#. translators: %s: how many characters are left in the order note, for example 100.
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "%s characters left."
+msgstr "الأحرف المتبقية: %s."
+
+#. translators: %s: the longest an order note can be, for example 1,000.
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "You have reached the limit of %s characters."
+msgstr "بلغت الحد الأقصى وهو %s حرف."
+
 #: mizzey-theme/inc/checkout-page.php
 msgid "After the delivery address"
 msgstr "بعد إدخال عنوان التوصيل"

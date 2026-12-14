@@ -402,7 +402,7 @@ function fields(array $page): string
         $chips .= element('label', ['class' => 'mizzey-checkout__chip'], sprintf('<input type="radio" name="place" value="%s"%s>', esc_attr($value), $place === $value ? ' checked' : '') . element('span', [], esc_html($label)));
     }
     // Villa or house replaces the number group only (specs/074): the street stays for every kind of place.
-    $out .= element('fieldset', ['class' => 'mizzey-checkout__place' . ('' !== $place_error ? ' is-error' : ''), 'id' => 'mizzey-checkout-place', 'role' => 'radiogroup', 'aria-invalid' => '' !== $place_error ? 'true' : null, 'aria-describedby' => 'mizzey-checkout-place-message'],
+    $out .= element('fieldset', ['class' => 'mizzey-checkout__kind' . ('' !== $place_error ? ' is-error' : ''), 'id' => 'mizzey-checkout-place', 'role' => 'radiogroup', 'aria-invalid' => '' !== $place_error ? 'true' : null, 'aria-describedby' => 'mizzey-checkout-place-message'],
             element('legend', ['class' => 'mizzey-field__label'], esc_html(CheckoutAddress::label('place'))) . element('div', ['class' => 'mizzey-checkout__chips'], $chips)
             . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-place-message'], said($place_error)))
         . $text('address_1', ['helper' => __('If there is no street name, write the compound name', 'mizzey-site'), 'autocomplete' => 'address-line1'])
@@ -569,7 +569,23 @@ function note(): string
 {
     return element('div', ['class' => 'mizzey-checkout__order-note', 'data-checkout-note' => ''],
         element('label', ['class' => 'mizzey-checkout__order-note-label', 'for' => 'mizzey-checkout-note'], esc_html__('Order notes', 'mizzey-site') . ' ' . element('span', ['class' => 'mizzey-checkout__optional'], esc_html__('(optional)', 'mizzey-site')))
-        . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::note())));
+        . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::note()))
+        . note_count());
+}
+
+/** The note's count, "N/1,000" at the end under the field; the script shows it, so without script it is absent. */
+function note_count(): string
+{
+    $max = CheckoutShipping::NOTE_MAX;
+    $near = $max - 100;
+
+    return element('span', ['class' => 'mizzey-checkout__note-count', 'id' => 'mizzey-checkout-note-count', 'dir' => 'ltr', 'hidden' => true, 'data-checkout-note-count' => '', 'data-near-at' => (string) $near,
+        /* translators: %s: how many characters are left in the order note, for example 100. */
+        'data-near' => sprintf(__('%s characters left.', 'mizzey-site'), number_format($max - $near)),
+        /* translators: %s: the longest an order note can be, for example 1,000. */
+        'data-limit' => sprintf(__('You have reached the limit of %s characters.', 'mizzey-site'), number_format($max))],
+        esc_html(number_format(mb_strlen(CheckoutShipping::note())) . '/' . number_format($max)))
+        . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-note-said' => ''], '');
 }
 
 /** @return array{0:string,1:string,2:string} The Delivery row's value, its class, and the sentence under it. */
