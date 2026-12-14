@@ -668,8 +668,8 @@ function link_confirmation(): string
     if (is_user_logged_in() || ! class_exists(SignInLink::class) || SignInLink::opened()[0] <= 0) {
         return '';
     }
-    $submit = '<button type="submit" class="mizzey-button mizzey-button--primary mizzey-button--block">'
-        . element('span', ['class' => 'mizzey-button__label'], esc_html__('Sign in', 'mizzey-site')) . '</button>';
+    $submit = element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--primary mizzey-button--block', 'data-mizzey-busy' => __('Checking', 'mizzey-site')],
+        element('span', ['class' => 'mizzey-button__label'], esc_html__('Sign in', 'mizzey-site')));
     return notice(
         'info',
         sprintf(

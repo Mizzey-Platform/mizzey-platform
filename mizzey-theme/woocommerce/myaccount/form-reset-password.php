@@ -79,7 +79,7 @@ echo layout_open(); // phpcs:ignore WordPress.Security.EscapeOutput -- built fro
 		<input type="hidden" name="<?php echo esc_attr(MizzeySite\Accounts\PasswordResetForm::ONE); ?>" value="1" />
 		<?php endif; ?>
 		<?php wp_nonce_field('reset_password', 'woocommerce-reset-password-nonce'); ?>
-		<?php echo button(['label' => __('Save new password', 'mizzey-site'), 'type' => 'submit', 'block' => true]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+		<?php echo button(['label' => __('Save new password', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-mizzey-busy' => __('Updating', 'mizzey-site')]]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 	</form>
 </section>
 <?php

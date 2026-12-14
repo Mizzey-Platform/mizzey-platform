@@ -101,7 +101,7 @@ function lookup_form(array $answer): string
         . wp_nonce_field(TrackOrder::NONCE, TrackOrder::NONCE_FIELD, false, false)
         . element('p', ['class' => 'mizzey-tracking__required'], esc_html__('All fields are required unless marked optional.', 'mizzey-site'))
         . element('div', ['class' => 'mizzey-tracking__fields'], $fields)
-        . button(['label' => __('Track order', 'mizzey-site'), 'type' => 'submit', 'block' => true]));
+        . button(['label' => __('Track order', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-mizzey-busy' => __('Checking', 'mizzey-site')]]));
     return element('div', ['class' => 'mizzey-tracking__form'], $head
         . element('div', ['data-mizzey-tracking-notice' => true], $answer['failed'] ? failure_notice() : '')
         . $form . element('p', ['class' => 'mizzey-tracking__account'], esc_html__('Have an account?', 'mizzey-site')

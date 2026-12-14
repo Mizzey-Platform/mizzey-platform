@@ -83,7 +83,7 @@ else :
 			<?php do_action('woocommerce_lostpassword_form'); ?>
 			<input type="hidden" name="wc_reset_password" value="true" />
 			<?php wp_nonce_field('lost_password', 'woocommerce-lost-password-nonce'); ?>
-			<?php echo button(['label' => __('Send reset link', 'mizzey-site'), 'type' => 'submit', 'block' => true]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+			<?php echo button(['label' => __('Send reset link', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-mizzey-busy' => __('Sending', 'mizzey-site')]]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 		</form>
 	</section>
     <?php
