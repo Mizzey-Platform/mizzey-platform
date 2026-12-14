@@ -91,20 +91,25 @@ async function registerOnAccountPage(browser, plan, lang) {
 		await page.fill('form.register input[name="password"]', plan.password);
 	}
 	// The Create an account tab asks for the terms box (specs/068 slice 3); the server refuses a registration without it.
-	// Since the sign-in rulings of 7 Dec 2026 the box is ticked by I agree in the terms and the privacy policy, each
-	// read to its end, in turn.
-	await page.click('form.register a[data-mizzey-policy]');
-	for (let i = 0; i < 2; i += 1) {
-		const dialog = page.locator('dialog[id^="mizzey-policy-"][open]');
-		await dialog.waitFor({ state: 'visible', timeout: 10000 });
-		const id = await dialog.getAttribute('id');
-		await dialog.locator('[data-mizzey-policy-text]').evaluate((text) => {
+	// Since the sign-in rulings of 7 and 13 Dec 2026 the box is ticked by I agree in the one popup, whose two tabs (the
+	// terms, the privacy policy) are each read to their end; in-place.cjs checks the popup itself.
+	await page.click('form.register a[data-mizzey-policies]');
+	const dialog = page.locator('#mizzey-policies[open]');
+	await dialog.waitFor({ state: 'visible', timeout: 10000 });
+	const toEnd = async (kind) => {
+		const panel = dialog.locator('[data-mizzey-policy-text="' + kind + '"]');
+		await panel.waitFor({ state: 'visible', timeout: 10000 });
+		await panel.evaluate((text) => {
 			text.scrollTop = text.scrollHeight;
 		});
-		await page.waitForFunction((sel) => !document.querySelector(sel).disabled, '#' + id + ' [data-mizzey-policy-agree]', { timeout: 10000 });
-		await dialog.locator('[data-mizzey-policy-agree]').click();
-		await page.waitForFunction((sel) => !document.querySelector(sel).open, '#' + id, { timeout: 10000 });
-	}
+	};
+	await toEnd('terms');
+	const next = dialog.locator('[data-mizzey-policy-next]');
+	await ((await next.isVisible()) ? next : dialog.locator('[data-mizzey-policy-tab="privacy"]')).click();
+	await toEnd('privacy');
+	await page.waitForFunction(() => !document.querySelector('#mizzey-policies [data-mizzey-policy-agree]').disabled, null, { timeout: 10000 });
+	await dialog.locator('[data-mizzey-policy-agree]').click();
+	await page.waitForFunction(() => !document.getElementById('mizzey-policies').open, null, { timeout: 10000 });
 	await wait(4000);
 	// Keyboard submission, with Enter in the password field. A pointer click on the button submitted nothing in the
 	// observed headless run; this case does not establish that pointer submission works.
