@@ -71,15 +71,18 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                 return (await page.locator('[data-mizzey-profile-missing] a').first().textContent()).trim();
             };
             assert.equal(await hubLink(), fixture.labels.both, 'hub notice: both missing');
-            // Account fixes 6: one sentence (no bold title), the action at 500, the width of the hub's column, and a link
-            // to the phone field (the focus itself is checked in account-unit.cjs: this user's Profile shows the code step).
+            // Account fixes 6: one sentence (no bold title), the action at 500, and a link to the phone field (the focus
+            // itself is checked in account-unit.cjs: this user's Profile shows the code step). Sign-up review S2 (the
+            // C1-Sign-Up-Flow board): the white card takes the width of the hub's column, and each tinted row fills the
+            // card inside its padding.
             const note = await page.locator('[data-mizzey-profile-missing]').evaluate((holder) => {
-                const card = holder.querySelector('.mizzey-notice'), action = holder.querySelector('.mizzey-notice__action');
+                const row = holder.querySelector('.mizzey-notice'), action = holder.querySelector('.mizzey-notice__action');
+                const cs = getComputedStyle(holder), inner = holder.getBoundingClientRect().width - parseFloat(cs.paddingInlineStart) - parseFloat(cs.paddingInlineEnd);
                 return { titles: holder.querySelectorAll('strong').length, weight: getComputedStyle(action).fontWeight,
-                    width: Math.round(card.getBoundingClientRect().width), column: Math.round(holder.parentElement.getBoundingClientRect().width),
-                    hash: new URL(action.href).hash };
+                    card: Math.round(holder.getBoundingClientRect().width), column: Math.round(holder.parentElement.getBoundingClientRect().width),
+                    row: Math.round(row.getBoundingClientRect().width), inner: Math.round(inner), hash: new URL(action.href).hash };
             });
-            assert.deepEqual([note.titles, note.weight, note.width, note.hash], [0, '500', note.column, '#account_first_name'], 'note card: one sentence, 500, column width, the name prompt first');
+            assert.deepEqual([note.titles, note.weight, note.card, note.row, note.hash], [0, '500', note.column, note.inner, '#account_first_name'], 'note card: one sentence, 500, the card at column width, the row inside its padding, the name prompt first');
             let documents = 0;
             page.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++; });
             // Account fixes 1 (13 December 2026): the save is posted to the form's own address, never to the hidden

@@ -88,6 +88,11 @@ function t59_store( array $cookies = array() ): array {
 run(
 	new Scenario( 't59-cart', 'CART-01 to CART-18: the cart' ),
 	function ( Scenario $s ): bool {
+		// The scenario makes accounts from this machine: the registration limit's counter for 127.0.0.1 and ::1 (counted
+		// by its /64) starts clear, so the runs before it never refuse a sign-up here.
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			\MizzeySite\Accounts\PasswordRules::forgetNetwork( $network );
+		}
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
 			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );

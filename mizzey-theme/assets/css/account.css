@@ -14,8 +14,9 @@
 }
 
 /* Arabic on the card keeps the board's tighter lines: labels and notices 14/22, running lines, links and buttons 17/26, typed
-   text 17/24. Scoped to the card so the rest of the Arabic site keeps its own type. */
-.mizzey-auth:lang(ar) {
+   text 17/24. Scoped to the card, and to the Complete your profile step that follows it (the same sizes), so the rest
+   of the Arabic site keeps its own type. */
+:is(.mizzey-auth, .mizzey-confirmed--profile):lang(ar) {
 	--mizzey-type-label: var(--mizzey-type-arabic-form-label);
 	--mizzey-type-label-line-height: var(--mizzey-type-arabic-form-label-line-height);
 	--mizzey-type-notice: var(--mizzey-type-arabic-form-label);
@@ -31,7 +32,7 @@
 }
 
 /* An address or a mobile number is typed in Latin characters, so its field uses the Latin input type */
-.mizzey-auth:lang(ar) input[dir="ltr"] {
+:is(.mizzey-auth, .mizzey-confirmed--profile):lang(ar) input[dir="ltr"] {
 	--mizzey-type-input: var(--mizzey-type-latin-input);
 	--mizzey-type-input-line-height: var(--mizzey-type-latin-input-line-height);
 }
@@ -1073,6 +1074,8 @@
 	position: relative;
 	display: flex;
 	justify-self: stretch;
+	/* No automatic minimum, so the form's column (and the boxes in it) can be narrower than the drawn row at 320 */
+	min-inline-size: 0;
 	max-inline-size: 100%;
 	gap: var(--mizzey-space-2);
 }
@@ -1536,6 +1539,11 @@
 .mizzey-strength__level {
 	font-weight: var(--mizzey-font-weight-bold);
 	color: var(--mizzey-color-role-text);
+}
+
+/* No level yet (nothing typed): the helper starts at the field's start, with no gap kept for the empty level */
+.mizzey-strength__level:empty {
+	display: none;
 }
 
 .mizzey-strength__hint {
@@ -2031,6 +2039,9 @@
 	inset-inline-end: var(--mizzey-space-4);
 	inline-size: var(--mizzey-space-4);
 	block-size: calc(var(--mizzey-space-4) - var(--mizzey-border-control));
+	/* The board's plain dot, as on the other member cards: no halo and no inner ring */
+	border-radius: 50% 50% 46% 46%;
+	box-shadow: none;
 }
 
 .mizzey-confirmed--profile .mizzey-confirmed__who {
@@ -2304,6 +2315,8 @@
 		gap: calc(var(--mizzey-space-1) + var(--mizzey-border-control));
 		max-inline-size: calc(var(--mizzey-space-9) * 5);
 		text-align: center;
+		/* Wrapped as on Create account (.mizzey-auth p), so the line breaks where the board breaks it */
+		text-wrap: pretty;
 	}
 
 	.mizzey-confirmed__caption-title {
