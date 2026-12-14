@@ -68,6 +68,19 @@ run(
 			}
 			return array( $code, $body );
 		};
+		// The site sees this machine as 127.0.0.1 or ::1: the email checks' counters for both, cleared before and after.
+		$loopback = static function (): array {
+			$held = $_SERVER['REMOTE_ADDR'] ?? null;
+			$keys = array();
+			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+				$_SERVER['REMOTE_ADDR'] = $address;
+				$keys[] = OrderReceived::counter();
+			}
+			if ( null === $held ) { unset( $_SERVER['REMOTE_ADDR'] ); } else { $_SERVER['REMOTE_ADDR'] = $held; }
+			return $keys;
+		};
+		array_map( array( WindowCounter::class, 'forget' ), $loopback() );
+		$s->on_finish( static fn () => array_map( array( WindowCounter::class, 'forget' ), $loopback() ) );
 		$field = static function ( string $body, string $name ): string {
 			return preg_match( '/name="' . preg_quote( $name, '/' ) . '"[^>]*value="([^"]*)"/', $body, $m ) ? html_entity_decode( $m[1] ) : '';
 		};
@@ -82,6 +95,7 @@ run(
 		$check( storefront_shows( $body, 'Cash on delivery' ) && storefront_shows( $body, '14 Al Nakheel Street' ) && storefront_shows( $body, 'Qty 2' ) && storefront_shows( $body, 'Track your order' ) && storefront_shows( $body, 'Continue shopping' ), 'FR-009 the order\'s own lines, address, method and the two actions' );
 		$check( str_contains( $body, 'data-received-copy' ) && str_contains( $body, 'data-received-number="' . $cod->get_order_number() . '"' ), 'FR-011 Copy order number copies the displayed number' );
 		$check( str_contains( $body, 'data-received-offer' ) && storefront_shows( $body, 'Save your details, create an account' ), 'US6.4 a guest is offered the account' );
+		$check( (bool) preg_match( '~<a [^>]*href="[^"]*/track-your-order/"[^>]*data-received-track~', $body ), 'US6.1 a guest\'s Track your order goes to the tracking page' );
 		$check( storefront_shows( $body, 'We’ll email you when it ships.' ) && 0 === preg_match( '/in stock|left in stock|\bstock\b/i', wp_strip_all_tags( $body ) ), 'the shipping line in email wording; never a stock number' );
 		$check( str_contains( $body, 'mizzey-received is-first' ), 'FR-010 the success motion plays on the first visit' );
 		$purchase = 'purchase-' . $cod->get_id();
@@ -133,12 +147,15 @@ run(
 		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'We couldn’t find an order with these details.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'US6.5 another email: one neutral notice, the gate kept' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ) && storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'mizzey-received is-first' ), 'US6.5 the right email: the order, as it is now, without the success motion' );
-		$limit = OrderReceived::counter();
-		for ( $i = 0; $i < OrderReceived::LIMIT; $i++ ) {
-			WindowCounter::raise( $limit, time(), OrderReceived::WINDOW );
+		$limits = $loopback();
+		foreach ( $limits as $limit ) {
+			WindowCounter::forget( $limit );
+			for ( $i = 0; $i < OrderReceived::LIMIT; $i++ ) {
+				WindowCounter::raise( $limit, time(), OrderReceived::WINDOW );
+			}
 		}
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
-		WindowCounter::forget( $limit );
+		array_map( array( WindowCounter::class, 'forget' ), $limits );
 		$check( str_contains( $body, 'data-received="verify"' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'FR-014 email checks are limited: at the limit even the right email is refused' );
 
 		// US6.4 the offer: a missing and a short password said under the field; then the account, the order linked.
@@ -150,7 +167,8 @@ run(
 		$check( storefront_shows( $body, 'Choose a password.' ) && str_contains( $body, 'aria-invalid="true"' ), 'US6.4 no password: said under the field' );
 		[ , $body ] = $fetch( $offer->get_checkout_order_received_url(), $buyer, $post + array( 'password' => 'short' ) );
 		$check( storefront_shows( $body, 'Use at least 8 characters.' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'US6.4 a short password: said under the field, no account' );
-		$post[ SignupCheck::FIELD_TOKEN ] = $field( $body, SignupCheck::FIELD_TOKEN );
+		// The token is the page's own kind, issued as if the form had been open for ten seconds (a fresh one is refused).
+		$post[ SignupCheck::FIELD_TOKEN ] = SignupCheck::issue( 'order-received', time() - 10 );
 		$post['_wpnonce'] = $field( $body, '_wpnonce' );
 		[ , $body ] = $fetch( $offer->get_checkout_order_received_url(), $buyer, $post + array( 'password' => 'T167-a-good-pass' ) );
 		$user = get_user_by( 'email', $offer->get_billing_email() );
@@ -175,10 +193,16 @@ run(
 			foreach ( array( 'chromium', 'webkit' ) as $engine ) {
 				foreach ( array( 390, 1440 ) as $width ) {
 					$order = $make( CheckoutPayment::COD, 'processing' );
-					$plan['cases'][] = array( 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'number' => $order->get_order_number(), 'url' => (string) apply_filters( 'wpml_permalink', $order->get_checkout_order_received_url(), $lang ) );
+					// The address WooCommerce builds in that language: WCML translates the endpoint (order-received-ar).
+					do_action( 'wpml_switch_language', $lang );
+					$url = $order->get_checkout_order_received_url();
+					do_action( 'wpml_switch_language', 'en' );
+					$plan['cases'][] = array( 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'number' => $order->get_order_number(), 'url' => $url );
 				}
 			}
 		}
+		$quiet = $make( CheckoutPayment::COD, 'processing' );
+		$plan['quiet'] = array( 'width' => 1440, 'url' => $quiet->get_checkout_order_received_url() );
 		$file = wp_tempnam( 't167-plan' );
 		file_put_contents( $file, wp_json_encode( $plan ) );
 		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/order-received.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );

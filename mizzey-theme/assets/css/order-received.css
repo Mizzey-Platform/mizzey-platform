@@ -2,7 +2,8 @@
    first: a 358 column with the cards and the offer stacked; from 1024 a 720 column with the two detail cards side by
    side. The secure header and its wash are the checkout's (checkout-page.css). */
 
-body:has(.mizzey-received) { display: flex; flex-direction: column; min-block-size: 100vh; }
+html:has(.mizzey-received) { block-size: 100%; }
+body:has(.mizzey-received) { display: flex; flex-direction: column; min-block-size: 100%; }
 body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-direction: column; }
 .mizzey-received { display: flex; flex: 1; flex-direction: column; }
 
@@ -12,30 +13,28 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 	flex-direction: column;
 	gap: var(--mizzey-space-5);
 	inline-size: 100%;
-	max-inline-size: calc(358px + 2 * var(--mizzey-layout-margin-phone));
+	max-inline-size: calc(var(--mizzey-control-received-column-phone) + 2 * var(--mizzey-layout-margin-phone));
 	margin-inline: auto;
 	padding: var(--mizzey-space-6) var(--mizzey-layout-margin-phone);
 }
 
 /* The hero: the ZZ and the disc, the heading, the sentence and the number. */
 .mizzey-received__hero { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.mizzey-received__art { position: relative; display: block; inline-size: 100%; max-inline-size: 300px; block-size: 200px; }
+.mizzey-received__art { position: relative; display: block; inline-size: 100%; max-inline-size: var(--mizzey-control-received-art-inline-phone); block-size: var(--mizzey-control-received-art-block-phone); }
 .mizzey-received__zz { position: absolute; inset-inline: 0; inset-block-start: calc(-1 * var(--mizzey-space-5)); aspect-ratio: 1; color: var(--mizzey-color-role-primary); opacity: .08; }
 .mizzey-received__zz svg { display: block; inline-size: 100%; block-size: 100%; }
 .mizzey-received__disc {
 	position: absolute;
-	inset-block-start: 50%;
-	inset-inline-start: 50%;
+	inset: 0;
 	display: grid;
 	place-items: center;
-	inline-size: 80px;
-	block-size: 80px;
-	margin-block-start: -40px;
-	margin-inline-start: -40px;
+	inline-size: var(--mizzey-control-received-disc);
+	block-size: var(--mizzey-control-received-disc);
+	margin: auto;
 	border-radius: var(--mizzey-radius-pill);
 	background: var(--mizzey-color-role-primary);
 	color: var(--mizzey-color-role-on-primary);
-	box-shadow: 0 0 0 var(--mizzey-space-3) color-mix(in srgb, var(--mizzey-color-role-primary) 8%, transparent), 0 6px var(--mizzey-space-4) color-mix(in srgb, var(--mizzey-color-role-primary) 22%, transparent);
+	box-shadow: 0 0 0 var(--mizzey-space-3) color-mix(in srgb, var(--mizzey-color-role-primary) 8%, transparent), var(--mizzey-elevation-glow-primary);
 }
 .mizzey-received__disc.is-quiet { background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); box-shadow: none; }
 .mizzey-received__tick path { stroke-dasharray: 24; stroke-dashoffset: 0; }
@@ -44,11 +43,12 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received[data-received="pending"] .mizzey-received__title { margin-block-start: var(--mizzey-space-2); }
 .mizzey-received__title:focus { outline: none; }
 .mizzey-received__status { margin: var(--mizzey-space-1) 0 0; font: var(--mizzey-type-label); color: var(--mizzey-color-role-text-muted); }
-.mizzey-received__intro { max-inline-size: 560px; margin: var(--mizzey-space-2) 0 var(--mizzey-space-5); font: var(--mizzey-type-body); color: var(--mizzey-color-role-text-muted); }
-.mizzey-received[data-received="pending"] .mizzey-received__intro { max-inline-size: 440px; }
+.mizzey-received__intro { max-inline-size: var(--mizzey-control-received-intro); margin: var(--mizzey-space-2) 0 var(--mizzey-space-5); font: var(--mizzey-type-body); color: var(--mizzey-color-role-text-muted); }
+.mizzey-received[data-received="pending"] .mizzey-received__intro { max-inline-size: var(--mizzey-control-received-intro-pending); }
 
 .mizzey-received__number { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-1); align-self: stretch; padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-quiet); }
-.mizzey-received__overline { font: var(--mizzey-type-caption); font-weight: var(--mizzey-font-weight-medium); letter-spacing: .08em; text-transform: uppercase; color: var(--mizzey-color-role-text-muted); }
+/* The overline is tracked .08em on the board: the wide label tracking (.06em) by four thirds. */
+.mizzey-received__overline { font: var(--mizzey-type-caption); font-weight: var(--mizzey-font-weight-medium); letter-spacing: calc(var(--mizzey-type-latin-label-wide-letter-spacing) * 4 / 3); text-transform: uppercase; color: var(--mizzey-color-role-text-muted); }
 .mizzey-received__number-row { position: relative; display: inline-flex; align-items: center; gap: var(--mizzey-space-1); }
 .mizzey-received__number-value { font: var(--mizzey-type-cart-title-phone); font-family: var(--mizzey-font-family-numeric); color: var(--mizzey-color-role-primary); user-select: all; }
 .mizzey-received__copy { position: relative; display: grid; place-items: center; inline-size: var(--mizzey-control-target-min); block-size: var(--mizzey-control-target-min); padding: 0; border: 0; border-radius: var(--mizzey-radius-pill); background: transparent; color: var(--mizzey-color-role-primary); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out); }
@@ -59,15 +59,15 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__copy.is-copied .mizzey-received__copy-tick { opacity: 1; }
 .mizzey-received__copy:focus:not(:focus-visible) { outline: none; }
 .mizzey-received__copied:empty { display: none; }
-.mizzey-received__copied { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 1; padding: var(--mizzey-space-1) var(--mizzey-space-2); border-radius: var(--mizzey-radius-xs); background: var(--mizzey-color-indigo-700); color: var(--mizzey-color-role-on-primary); font: var(--mizzey-type-label); white-space: nowrap; }
+.mizzey-received__copied { position: absolute; inset-block-start: calc(100% + var(--mizzey-control-received-copied-offset)); inset-inline-end: 0; z-index: 1; padding: var(--mizzey-space-1) var(--mizzey-space-2); border-radius: var(--mizzey-radius-xs); background: var(--mizzey-color-indigo-700); color: var(--mizzey-color-role-on-primary); font: var(--mizzey-type-label); white-space: nowrap; }
 
 /* The cards: what you ordered, the two details, and the quiet notes. */
 .mizzey-received__card { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--mizzey-space-4); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
 .mizzey-received__card-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
 .mizzey-received__lines, .mizzey-received__rows { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
 .mizzey-received__item { display: flex; gap: var(--mizzey-space-3); }
-.mizzey-received__item-image { flex: none; display: grid; place-items: center; inline-size: 56px; block-size: 56px; border-radius: var(--mizzey-radius-sm); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
-.mizzey-received__item-img { inline-size: 44px; block-size: 44px; object-fit: contain; }
+.mizzey-received__item-image { flex: none; display: grid; place-items: center; inline-size: var(--mizzey-control-received-thumb); block-size: var(--mizzey-control-received-thumb); border-radius: var(--mizzey-radius-sm); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-received__item-img { inline-size: var(--mizzey-control-target-min); block-size: var(--mizzey-control-target-min); object-fit: contain; }
 .mizzey-received__item-body { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
 .mizzey-received__item-name { display: -webkit-box; overflow: hidden; font: var(--mizzey-type-label); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mizzey-received__item-meta, .mizzey-received__each, .mizzey-received__muted, .mizzey-received__quiet-text { font: var(--mizzey-type-cart-meta); color: var(--mizzey-color-role-text-muted); }
@@ -86,7 +86,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__detail-title { display: flex; align-items: center; gap: var(--mizzey-space-2); margin: 0 0 var(--mizzey-space-1); font: var(--mizzey-type-body); font-weight: var(--mizzey-font-weight-black); }
 
 .mizzey-received__actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-1); text-align: center; }
-.mizzey-received__track { box-shadow: var(--mizzey-elevation-glow-primary); }
+.mizzey-received__track { block-size: var(--mizzey-control-button-regular); box-shadow: var(--mizzey-elevation-glow-primary); }
 .mizzey-received__link { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--mizzey-control-target-min); padding: 0; border: 0; background: none; font: var(--mizzey-type-body); font-weight: var(--mizzey-font-weight-medium); color: var(--mizzey-color-role-primary); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mizzey-received__link:focus:not(:focus-visible), .mizzey-received a:focus:not(:focus-visible), .mizzey-received button:focus:not(:focus-visible) { outline: none; }
 @media (hover: hover) { .mizzey-received__link:hover { text-decoration: underline; } }
@@ -111,8 +111,8 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__copyright { margin: 0; font: var(--mizzey-type-cart-meta); color: var(--mizzey-color-role-text-muted); }
 
 @media (min-width: 1024px) {
-	.mizzey-received__page { max-inline-size: 720px; padding: var(--mizzey-space-8) 0; box-sizing: content-box; }
-	.mizzey-received__art { max-inline-size: 360px; block-size: 272px; }
+	.mizzey-received__page { max-inline-size: var(--mizzey-control-received-column); padding: var(--mizzey-space-8) 0; box-sizing: content-box; }
+	.mizzey-received__art { max-inline-size: var(--mizzey-control-received-art-inline); block-size: var(--mizzey-control-received-art-block); }
 	.mizzey-received__title { margin-block-start: var(--mizzey-space-6); font: var(--mizzey-type-account-heading); letter-spacing: -.02em; }
 	.mizzey-received__number-value { font: var(--mizzey-type-panel-title); font-family: var(--mizzey-font-family-numeric); }
 	.mizzey-received[data-received="pending"] .mizzey-received__number-value { font: var(--mizzey-type-cart-title-phone); font-family: var(--mizzey-font-family-numeric); }
@@ -120,7 +120,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 	.mizzey-received__row--total { font: var(--mizzey-type-cart-summary-title); font-weight: var(--mizzey-font-weight-black); }
 	.mizzey-received__details { grid-template-columns: 1fr 1fr; }
 	.mizzey-received__actions { align-items: center; }
-	.mizzey-received__track { min-inline-size: 320px; }
+	.mizzey-received__track { block-size: var(--mizzey-control-button-large); min-inline-size: var(--mizzey-control-received-track); }
 	.mizzey-received__offer-head { flex-direction: row; align-items: center; }
 	.mizzey-received__offer-text { flex: 1; }
 	.mizzey-received__foot { padding-inline: var(--mizzey-layout-margin-desktop); }
@@ -128,17 +128,17 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 
 /* 4.10 Order confirmed, the first visit only: the ZZ rises 16 and fades in over 560, the disc pops at 200 over 360 and
    its tick draws over 320, then the heading, the sentence and the number rise 8 over 240 at 700, 740 and 780. */
-.mizzey-received.is-first .mizzey-received__zz { animation: mizzey-received-zz 560ms var(--mizzey-motion-easing-out) both; }
-.mizzey-received.is-first .mizzey-received__disc.is-done { animation: mizzey-received-disc 360ms var(--mizzey-motion-easing-pop) var(--mizzey-motion-duration-4) both; }
+.mizzey-received.is-first .mizzey-received__zz { animation: mizzey-received-zz var(--mizzey-motion-duration-received-zz) var(--mizzey-motion-easing-out) both; }
+.mizzey-received.is-first .mizzey-received__disc.is-done { animation: mizzey-received-disc var(--mizzey-motion-duration-received-disc) var(--mizzey-motion-easing-pop) var(--mizzey-motion-duration-4) both; }
 .mizzey-received.is-first .mizzey-received__tick path { animation: mizzey-received-tick var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-4) both; }
-.mizzey-received.is-first .mizzey-received__rise { animation: mizzey-received-rise var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out) 700ms both; }
-.mizzey-received.is-first .mizzey-received__intro { animation-delay: 740ms; }
-.mizzey-received.is-first .mizzey-received__number { animation-delay: 780ms; }
+.mizzey-received.is-first .mizzey-received__rise { animation: mizzey-received-rise var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-received-rise-1) both; }
+.mizzey-received.is-first .mizzey-received__intro { animation-delay: var(--mizzey-motion-duration-received-rise-2); }
+.mizzey-received.is-first .mizzey-received__number { animation-delay: var(--mizzey-motion-duration-received-rise-3); }
 
-@keyframes mizzey-received-zz { from { opacity: 0; transform: translateY(16px); } to { opacity: .08; transform: none; } }
+@keyframes mizzey-received-zz { from { opacity: 0; transform: translateY(var(--mizzey-space-4)); } to { opacity: .08; transform: none; } }
 @keyframes mizzey-received-disc { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes mizzey-received-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
-@keyframes mizzey-received-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mizzey-received-rise { from { opacity: 0; transform: translateY(var(--mizzey-space-2)); } to { opacity: 1; transform: none; } }
 
 /* Reduced motion: the finished frame at once, the ZZ at its rest, the tick drawn. */
 @media (prefers-reduced-motion: reduce) {
