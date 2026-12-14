@@ -116,20 +116,30 @@ function hub(): string
         . profile_notice($customer) . element('div', ['class' => 'mizzey-hub__grid'], $tiles));
 }
 
-/** Customers who skipped signup's folded fields can complete them here (owner, 8 December 2026). */
+/**
+ * After Skip for now, My account asks for what is missing (C1-Sign-Up-Flow): one prompt for the name and one for the
+ * phone number, each only while that value is missing. Each link opens Profile with the cursor in its field
+ * (account.js reads the part after '#').
+ */
 function profile_notice(\WP_User $customer): string
 {
-    $name = '' === trim((string) $customer->first_name);
-    $phone = '' === trim((string) get_user_meta($customer->ID, 'billing_phone', true));
-    if (! $name && ! $phone) { return ''; }
-    // One sentence and its action (specs/069, the C1-Account board); the link opens Profile with the cursor in the
-    // missing field (the phone first, account.js reads the part after '#').
-    $text = $name && $phone ? __('Add your name and phone number, so we can greet you and you can sign in with your phone.', 'mizzey-site')
-        : ($name ? __('Add your name, so we can greet you.', 'mizzey-site') : __('Add your phone number, so you can sign in with it.', 'mizzey-site'));
-    return element('div', ['class' => 'mizzey-hub__note-card', 'data-mizzey-profile-missing' => true], \MizzeySite\Theme\Components\notice([
-        'type' => 'info', 'text' => $text, 'close' => false,
-        'action' => ['label' => $name && $phone ? __('Add them', 'mizzey-site') : ($name ? __('Add name', 'mizzey-site') : __('Add phone number', 'mizzey-site')),
-            'url' => wc_get_account_endpoint_url('edit-account') . '#' . ($phone ? 'billing_phone' : 'account_first_name')]]));
+    $prompts = [];
+    if ('' === trim((string) $customer->first_name)) {
+        $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
+    }
+    if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
+        $prompts[] = ['text' => __('Add your phone number so you can sign in with it.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
+    }
+    if ([] === $prompts) {
+        return '';
+    }
+    $url = wc_get_account_endpoint_url('edit-account');
+    return element('div', ['class' => 'mizzey-hub__note-card', 'data-mizzey-profile-missing' => true], implode('', array_map(
+        static fn (array $prompt): string => \MizzeySite\Theme\Components\notice([
+            'type' => 'info', 'text' => $prompt['text'], 'close' => false,
+            'action' => ['label' => $prompt['label'], 'url' => $url . '#' . $prompt['field']]]),
+        $prompts
+    )));
 }
 
 function page_head(\WP_User $customer, ?\WC_Order $latest): string

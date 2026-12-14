@@ -393,6 +393,46 @@
 					"size": "var(--mizzey-type-panel-title-font-size)"
 				},
 				{
+					"slug": "type-policies-title-phone",
+					"name": "Policies Title Phone",
+					"size": "var(--mizzey-type-policies-title-phone-font-size)"
+				},
+				{
+					"slug": "type-policies-heading",
+					"name": "Policies Heading",
+					"size": "var(--mizzey-type-policies-heading-font-size)"
+				},
+				{
+					"slug": "type-policies-heading-phone",
+					"name": "Policies Heading Phone",
+					"size": "var(--mizzey-type-policies-heading-phone-font-size)"
+				},
+				{
+					"slug": "type-policies-subheading",
+					"name": "Policies Subheading",
+					"size": "var(--mizzey-type-policies-subheading-font-size)"
+				},
+				{
+					"slug": "type-policies-text",
+					"name": "Policies Text",
+					"size": "var(--mizzey-type-policies-text-font-size)"
+				},
+				{
+					"slug": "type-policies-status",
+					"name": "Policies Status",
+					"size": "var(--mizzey-type-policies-status-font-size)"
+				},
+				{
+					"slug": "type-policies-status-phone",
+					"name": "Policies Status Phone",
+					"size": "var(--mizzey-type-policies-status-phone-font-size)"
+				},
+				{
+					"slug": "type-policies-tab-phone",
+					"name": "Policies Tab Phone",
+					"size": "var(--mizzey-type-policies-tab-phone-font-size)"
+				},
+				{
 					"slug": "type-form-label",
 					"name": "Form Label",
 					"size": "var(--mizzey-type-form-label-font-size)"
@@ -561,6 +601,11 @@
 					"slug": "type-account-language-label",
 					"name": "Account Language Label",
 					"size": "var(--mizzey-type-account-language-label-font-size)"
+				},
+				{
+					"slug": "type-account-member-since-alone",
+					"name": "Account Member Since Alone",
+					"size": "var(--mizzey-type-account-member-since-alone-font-size)"
 				},
 				{
 					"slug": "type-account-member-since",

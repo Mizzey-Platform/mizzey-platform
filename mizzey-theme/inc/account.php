@@ -23,6 +23,7 @@ namespace MizzeySite\Theme\Account;
 
 use MizzeySite\Accounts\AccountAccess;
 use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\LinkRequestForm;
 use MizzeySite\Accounts\PasswordResetForm;
@@ -100,12 +101,8 @@ function field_errors(): array
         'reg_email'         => [$woo_email],
         'reg_password'      => array_merge(
             [$woo_password],
-            class_exists(PasswordRules::class) ? [PasswordRules::message()] : []
+            class_exists(PasswordRules::class) ? array_values(PasswordRules::messages()) : []
         ),
-        'reg_billing_phone' => [
-            __('Please enter a mobile number such as 01012345678.', 'mizzey-site'),
-            __('This mobile number is already used by another account.', 'mizzey-site'),
-        ],
     ];
     $found = [];
     $all   = wc_get_notices();
@@ -200,8 +197,8 @@ function reset_error(): string
     // phpcs:enable
     if ('' === $typed) {
         $message = __('Choose a password.', 'mizzey-site');
-    } elseif (class_exists(PasswordRules::class) && [] !== PasswordRules::failed($typed)) {
-        $message = PasswordRules::message();
+    } elseif (class_exists(PasswordRules::class) && [] !== ($failed = PasswordRules::failed($typed, PasswordRules::inputs(reset_link()['user'])))) {
+        $message = PasswordRules::message($failed[0]);
     } else {
         $message = __('This password can’t be used. Choose another one.', 'mizzey-site');
     }
@@ -298,8 +295,8 @@ function member_name(\WP_User $member): string
 
 /**
  * The member card: the brand's deep gradient, "Mizzey member", the name, the ZZ. A signed-in member (account pages)
- * shows their name and "Member since"; on the sign-in card it shows the name as typed on Create an account, else
- * "Your name" (string, including empty). With an email (Create an account, the owner's ruling of 8 December 2026),
+ * shows their name and "Member since", or "Member since" only without a name (the owner's ruling of 13 December
+ * 2026); on the sign-in card it shows "Your name" (string, including empty). With an email (Create an account, the owner's ruling of 8 December 2026),
  * the address as typed stacks under the name, left to right in both languages and empty until typed; the stylesheet
  * shows it on Create an account only.
  */
@@ -308,9 +305,10 @@ function member_card(\WP_User|string $member = '', ?string $email = null): strin
     if ($member instanceof \WP_User) {
         /* translators: %s: the month and year the account was created. */
         $since = sprintf(__('Member since %s', 'mizzey-site'), wp_date(_x('F Y', 'account member date', 'mizzey-site'), (int) strtotime($member->user_registered . ' UTC')));
+        // No name yet: "Member since" only (the owner's ruling of 13 December 2026), never the email in its place.
+        $name    = member_name($member);
         $details = element('span', ['class' => 'mizzey-auth__member-details'],
-            // No name yet: the email, as Concept A draws it; the name takes its place once it is in the profile.
-            element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto'], esc_html('' !== member_name($member) ? member_name($member) : $member->user_email))
+            ('' !== $name ? element('span', ['class' => 'mizzey-auth__member-name', 'dir' => 'auto'], esc_html($name)) : '')
             . element('span', ['class' => 'mizzey-hub__since'], esc_html($since)));
     } else {
         $name = trim($member);
@@ -427,74 +425,148 @@ function password_field(array $args, bool $focus = false): string
 }
 
 /**
- * The password rules under a new password field (the owner's ruling of 7 December 2026): the strength bar, shown by
- * account.js as the shopper types, and the rule list the server applies (PasswordRules), each rule ticked off as it is
- * met. Without script the list is plain text under the field.
+ * The password meter under a new password field (the owner's ruling of 13 December 2026, as C1-Sign-Up-Flow draws
+ * it): four segments, the level word and one hint line. account.js loads WordPress's own zxcvbn script on the
+ * field's first focus (never on page load) and scores the password with the same words the server counts against it
+ * (PasswordRules::words): "mizzey", and the signed-in account's email, name and phone; account.js adds the email typed
+ * on Create an account and the names typed on Profile. On the reset page the owner of the link is given (its key
+ * checked); its words are printed without the email address itself. The meter only guides: the server's score decides
+ * (PasswordRules); without script the field's helper says the rule.
  */
-function strength(string $for): string
+function strength(string $for, ?\WP_User $owner = null): string
 {
     if (! class_exists(PasswordRules::class)) {
         return '';
     }
-    $rules = [
-        'length' => __('At least 8 characters', 'mizzey-site'),
-        'mix'    => __('Letters and numbers', 'mizzey-site'),
-        'common' => __('Not a common password', 'mizzey-site'),
-    ];
-    $items = '';
-    foreach ($rules as $rule => $label) {
-        $items .= element(
-            'li',
-            ['class' => 'mizzey-strength__rule', 'data-rule' => $rule],
-            element('span', ['class' => 'mizzey-strength__tick', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
-            . element('span', ['class' => 'mizzey-visually-hidden', 'data-mizzey-strength-met' => true], '')
-            . element('span', [], esc_html($label))
-        );
+    $user  = $owner ?? (is_user_logged_in() ? wp_get_current_user() : null);
+    $words = PasswordRules::words(PasswordRules::inputs($user instanceof \WP_User && $user->ID > 0 ? $user : null));
+    if (null !== $owner) {
+        // Words only: never the address itself on a page opened by a link.
+        $words = array_values(array_filter($words, static fn (string $word): bool => ! str_contains($word, '@')));
+    }
+    $bars  = '';
+    for ($i = 0; $i < 4; $i++) {
+        $bars .= element('span', ['class' => 'mizzey-strength__segment']);
     }
     return element(
         'div',
         [
             'class'                => 'mizzey-strength',
             'id'                   => $for . '-strength',
+            'hidden'               => true,
             'data-mizzey-strength' => $for,
-            'data-common'          => (string) wp_json_encode(PasswordRules::COMMON),
+            'data-script'          => includes_url('js/zxcvbn.min.js'),
+            'data-words'           => (string) wp_json_encode(array_values($words)),
+            'data-min'             => (string) PasswordRules::MIN,
         ],
-        element(
-            'div',
-            ['class' => 'mizzey-strength__meter', 'hidden' => true, 'data-mizzey-strength-meter' => true],
-            element('span', ['class' => 'mizzey-strength__bar', 'aria-hidden' => 'true'], element('span', ['class' => 'mizzey-strength__fill']))
-            . element('span', ['class' => 'mizzey-strength__level', 'data-mizzey-strength-level' => true], '')
+        element('span', ['class' => 'mizzey-strength__bar', 'role' => 'img', 'aria-label' => '', 'data-mizzey-strength-bar' => true], $bars)
+        . element(
+            'span',
+            ['class' => 'mizzey-strength__words', 'aria-live' => 'polite'],
+            element('span', ['class' => 'mizzey-strength__level', 'data-mizzey-strength-level' => true], '')
+            . element('span', ['class' => 'mizzey-strength__hint', 'data-mizzey-strength-hint' => true], '')
         )
-        . element('ul', ['class' => 'mizzey-strength__rules', 'aria-label' => __('Your password needs', 'mizzey-site')], $items)
     );
 }
 
 /**
- * The terms and the privacy policy in a popup on Create an account (the owner's ruling of 7 December 2026): the page's
- * text, and I agree, which account.js makes active once the end of the text is reached. The links that open them are
- * plain links to the pages, so without script they open the pages and the box is a normal box. A bottom sheet on the
- * phone and a dialog on desktop: account.js picks the kind when it opens one. An empty string with no published page.
+ * The terms and the privacy policy in one popup on Create an account (the owner's ruling of 13 December 2026, as
+ * C1-Terms-Popup draws it): two tabs, each with its page's text and an end marker, the reading line under the tabs,
+ * the status, the button to the next tab and I agree, which account.js enables only once the end of both tabs was
+ * reached. I agree ticks the consent box; closing, Escape or the scrim close without agreeing. The link that opens it
+ * is a plain link to the terms page (and a no-script link to the privacy page), so without script the pages open and
+ * the box is a normal box. A full-height sheet on the phone, a dialog on desktop (account.js picks the kind). An empty
+ * string unless both pages are published.
  */
-function policy_dialog(string $kind, int $page): string
+function policies_dialog(int $terms, int $privacy): string
 {
-    $post = $page > 0 ? get_post($page) : null;
-    if (! $post instanceof \WP_Post || 'publish' !== $post->post_status) {
-        return '';
+    $pages = [];
+    foreach (['terms' => $terms, 'privacy' => $privacy] as $kind => $id) {
+        $post = $id > 0 ? get_post($id) : null;
+        if (! $post instanceof \WP_Post || 'publish' !== $post->post_status) {
+            return '';
+        }
+        $pages[$kind] = $post;
     }
-    $text = wp_kses_post(wpautop(do_blocks((string) $post->post_content)));
-    return \MizzeySite\Theme\Components\overlay([
-        'id'     => 'mizzey-policy-' . $kind,
-        'kind'   => 'sheet',
-        'title'  => get_the_title($post),
-        'close'  => true,
-        'body'   => element('div', ['class' => 'mizzey-auth__policy-text', 'tabindex' => '0', 'data-mizzey-policy-text' => true], $text),
-        'footer' => element(
-            'p',
-            ['class' => 'mizzey-auth__policy-hint', 'id' => 'mizzey-policy-' . $kind . '-hint', 'data-mizzey-policy-hint' => true],
-            esc_html__('Read to the end to agree.', 'mizzey-site')
+    $labels = [
+        'terms'   => __('Terms and conditions', 'mizzey-site'),
+        'privacy' => __('Privacy policy', 'mizzey-site'),
+    ];
+    $ends = [
+        'terms'   => __('End of the terms and conditions', 'mizzey-site'),
+        'privacy' => __('End of the privacy policy', 'mizzey-site'),
+    ];
+    $tabs   = '';
+    $panels = '';
+    foreach ($pages as $kind => $post) {
+        $first   = 'terms' === $kind;
+        $tabs   .= element(
+            'button',
+            [
+                'type'                   => 'button',
+                'role'                   => 'tab',
+                'class'                  => 'mizzey-policies__tab',
+                'id'                     => 'mizzey-policies-tab-' . $kind,
+                'aria-controls'          => 'mizzey-policies-' . $kind,
+                'aria-selected'          => $first ? 'true' : 'false',
+                'tabindex'               => $first ? '0' : '-1',
+                'data-mizzey-policy-tab' => $kind,
+            ],
+            element('span', ['class' => 'mizzey-policies__tick', 'aria-hidden' => 'true'], icon('tick', ['size' => 12]))
+            . element('span', [], esc_html($labels[$kind]))
+            . element('span', ['class' => 'mizzey-visually-hidden', 'data-mizzey-policy-read' => true], '')
+        );
+        $panels .= element(
+            'div',
+            [
+                'role'                    => 'tabpanel',
+                'class'                   => 'mizzey-policies__panel',
+                'id'                      => 'mizzey-policies-' . $kind,
+                'aria-labelledby'         => 'mizzey-policies-tab-' . $kind,
+                'tabindex'                => '0',
+                'hidden'                  => ! $first,
+                'data-mizzey-policy-text' => $kind,
+            ],
+            element('div', ['class' => 'mizzey-policies__text'], wp_kses_post(wpautop(do_blocks((string) $post->post_content))))
+            . element(
+                'p',
+                ['class' => 'mizzey-policies__end', 'data-mizzey-policy-end' => true],
+                element('span', ['class' => 'mizzey-policies__rule', 'aria-hidden' => 'true']) . esc_html($ends[$kind]) . element('span', ['class' => 'mizzey-policies__rule', 'aria-hidden' => 'true'])
+            )
+        );
+    }
+    $body = element('div', ['class' => 'mizzey-policies__tabs', 'role' => 'tablist', 'aria-label' => __('Terms and privacy', 'mizzey-site')], $tabs)
+        . element('div', ['class' => 'mizzey-policies__progress', 'aria-hidden' => 'true'], element('span', ['class' => 'mizzey-policies__progress-fill', 'data-mizzey-policy-progress' => true]))
+        . element('div', ['class' => 'mizzey-policies__panels'], $panels);
+    $footer = element(
+        'p',
+        ['class' => 'mizzey-policies__status', 'id' => 'mizzey-policies-status', 'aria-live' => 'polite'],
+        icon('info', ['size' => 20])
+        . element(
+            'span',
+            [],
+            element('span', ['data-mizzey-policy-status' => true], esc_html__('Read to the end of both to agree', 'mizzey-site'))
+            . ' '
+            . element('span', ['class' => 'mizzey-policies__count', 'data-mizzey-policy-count' => true], esc_html(policies_count(0)))
         )
-            . button(['label' => __('I agree', 'mizzey-site'), 'block' => true, 'disabled' => true, 'attrs' => ['data-mizzey-policy-agree' => $kind, 'aria-describedby' => 'mizzey-policy-' . $kind . '-hint']]),
+    )
+        . button(['label' => $labels['privacy'], 'variant' => 'secondary', 'trailing_icon' => 'arrow', 'attrs' => ['hidden' => true, 'data-mizzey-policy-next' => 'privacy']])
+        . button(['label' => __('I agree', 'mizzey-site'), 'disabled' => true, 'attrs' => ['data-mizzey-policy-agree' => true, 'aria-describedby' => 'mizzey-policies-status']]);
+    return \MizzeySite\Theme\Components\overlay([
+        'id'     => 'mizzey-policies',
+        'kind'   => 'dialog',
+        'title'  => __('Terms and privacy', 'mizzey-site'),
+        'close'  => true,
+        'body'   => $body,
+        'footer' => $footer,
     ]);
+}
+
+/** "n of 2 read", the popup's count of tabs read to the end. */
+function policies_count(int $read): string
+{
+    /* translators: %s: how many of the two texts were read to the end (0, 1 or 2). */
+    return sprintf(__('%s of 2 read', 'mizzey-site'), number_format_i18n($read));
 }
 
 /**
@@ -633,19 +705,39 @@ function messages(): string
             static fn (int $n): string => sprintf(_n('%s field needs your attention.', '%s fields need your attention.', $n, 'mizzey-site'), number_format_i18n($n)),
             range(1, 9)
         )),
+        // The meter's four levels (C1-Sign-Up-Flow): the word, its one hint line, and the bar's name.
         'strength' => [
             'weak'   => _x('Weak', 'password strength', 'mizzey-site'),
             'fair'   => _x('Fair', 'password strength', 'mizzey-site'),
+            'good'   => _x('Good', 'password strength', 'mizzey-site'),
             'strong' => _x('Strong', 'password strength', 'mizzey-site'),
         ],
-        // Read before a rule of the password list once it is met.
-        'met'      => _x('Done:', 'a password rule that is met', 'mizzey-site'),
-        'weak'     => class_exists(PasswordRules::class) ? PasswordRules::message() : '',
+        'hints'    => [
+            'weak'   => __('Add another word or a few more characters.', 'mizzey-site'),
+            'fair'   => __('Getting there. A longer password is stronger.', 'mizzey-site'),
+            'good'   => __('Good. One more word makes it strong.', 'mizzey-site'),
+            'strong' => __('Strong password.', 'mizzey-site'),
+        ],
+        /* translators: %s: the password's strength, such as Fair. */
+        'bar'      => __('Password strength: %s', 'mizzey-site'),
+        'short'    => class_exists(PasswordRules::class) ? PasswordRules::message('length') : '',
+        'weak'     => class_exists(PasswordRules::class) ? PasswordRules::message('weak') : '',
+        // The terms popup's status line (C1-Terms-Popup).
+        'policies' => [
+            'start' => __('Read to the end of both to agree', 'mizzey-site'),
+            'terms' => __('Terms and conditions read. Now the privacy policy.', 'mizzey-site'),
+            'both'  => __('You have read both.', 'mizzey-site'),
+            'count' => [policies_count(0), policies_count(1), policies_count(2)],
+            /* translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read"). */
+            'comma' => _x(', ', 'before read on a tab of the terms popup', 'mizzey-site'),
+            'read'  => _x('read', 'a tab of the terms popup read to the end', 'mizzey-site'),
+        ],
         'email'    => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),
+        'signupEmail' => __('Enter an email address in the format name@example.com.', 'mizzey-site'),
         'login'    => __('Enter your email address or mobile number.', 'mizzey-site'),
         'password' => __('Enter your password.', 'mizzey-site'),
         'choose'   => __('Choose a password.', 'mizzey-site'),
-        'terms'    => __('To create an account, agree to the terms and conditions and the privacy policy.', 'mizzey-site'),
+        'terms'    => class_exists(RegistrationForm::class) ? RegistrationForm::termsMessage() : '',
     ]);
 }
 
@@ -846,7 +938,8 @@ function code_card(array $state, bool $announce = true): string
 /** Whether the signed-in account page opens on the confirmed moment (specs/068 slice 4, FR-002). */
 function confirmed_template(string $template, string $name): string
 {
-    if ('myaccount/my-account.php' !== $name || ! class_exists(CodeStep::class) || null === CodeStep::confirmed()) {
+    $refused = class_exists(CompleteProfile::class) && null !== CompleteProfile::refused();
+    if ('myaccount/my-account.php' !== $name || ! class_exists(CodeStep::class) || (! $refused && null === CodeStep::confirmed())) {
         return $template;
     }
     $own = get_theme_file_path('woocommerce/myaccount/code-confirmed.php');
@@ -855,15 +948,22 @@ function confirmed_template(string $template, string $name): string
 add_filter('wc_get_template', __NAMESPACE__ . '\\confirmed_template', 10, 2);
 
 /**
- * The confirmed moment, as au-email-code "confirmed" draws it: the member card with the seal pressed on it and the
- * date, the words, and Start shopping, which leads to the page the shopper was going to.
+ * The confirmed moment and the Complete your profile step after it (the owner's ruling of 13 December 2026, as
+ * C1-Sign-Up-Flow and C1-Account-Motion-Additions 5.3 draw them): the member card with the seal pressed on it and the
+ * date, "Your account is ready.", then the step: first and last name, the phone, Save and continue and Skip for now,
+ * both to My account, or to the page the visitor began on (specs/068 AC-4). The name prints on the card as it is
+ * typed (account.js); Skip keeps a name typed. A refused
+ * phone prints its one sentence under the field, with the typed values kept (CompleteProfile::refused()).
  *
  * @param array{return: string, name: string, since: string, notice?: string} $moment
  */
 function confirmed_card(array $moment): string
 {
-    $name = '' !== trim($moment['name']) ? $moment['name'] : __('Your name', 'mizzey-site');
-    $card = element(
+    $refused = class_exists(CompleteProfile::class) ? CompleteProfile::refused() : null;
+    $values  = $refused['values'] ?? [];
+    $errors  = $refused['errors'] ?? [];
+    $typed   = trim($moment['name']);
+    $card    = element(
         'div',
         ['class' => 'mizzey-confirmed__card', 'aria-hidden' => 'true'],
         element('span', ['class' => 'mizzey-auth__member-mark'], zz())
@@ -872,23 +972,94 @@ function confirmed_card(array $moment): string
         . element(
             'span',
             ['class' => 'mizzey-confirmed__who'],
-            element('span', ['class' => 'mizzey-confirmed__name'], esc_html($name))
+            element('span', ['class' => 'mizzey-confirmed__name' . ('' === $typed ? ' is-empty' : ''), 'data-mizzey-auth-card-name' => esc_attr__('Your name', 'mizzey-site')], esc_html('' !== $typed ? $typed : __('Your name', 'mizzey-site')))
             /* translators: %s: the month and year the account was made, such as December 2026. */
             . ('' !== $moment['since'] ? element('span', ['class' => 'mizzey-confirmed__since'], esc_html(sprintf(__('Member since %s', 'mizzey-site'), $moment['since']))) : '')
         )
     );
-    return element(
+    if (! class_exists(CompleteProfile::class)) {
+        return element('div', ['class' => 'mizzey-confirmed', 'data-mizzey-confirmed' => true], $card);
+    }
+    $first = (string) ($values[CompleteProfile::FIRST] ?? '');
+    $last  = (string) ($values[CompleteProfile::LAST] ?? '');
+    if (null === $refused && '' !== $typed) {
+        $user  = wp_get_current_user();
+        $first = (string) $user->first_name;
+        $last  = (string) $user->last_name;
+    }
+    $form_error = (string) ($errors['form'] ?? '');
+    $fields = element(
         'div',
-        ['class' => 'mizzey-confirmed', 'data-mizzey-confirmed' => true],
+        ['class' => 'mizzey-profile-step__names'],
+        field(['id' => CompleteProfile::FIRST, 'label' => __('First name', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $first, 'autofocus' => true])
+        . field(['id' => CompleteProfile::LAST, 'label' => __('Last name', 'mizzey-site'), 'autocomplete' => 'family-name', 'value' => $last])
+    )
+        . field([
+            'id'           => 'mizzey_profile_phone',
+            'name'         => CompleteProfile::PHONE,
+            'type'         => 'tel',
+            'label'        => __('Phone number', 'mizzey-site'),
+            'note'         => __('So you can sign in with your phone.', 'mizzey-site'),
+            'placeholder'  => '+20',
+            'autocomplete' => 'tel',
+            'inputmode'    => 'tel',
+            'value'        => (string) ($values[CompleteProfile::PHONE] ?? ''),
+            'error'        => (string) ($errors[CompleteProfile::PHONE] ?? ''),
+        ]);
+    $actions = element(
+        'div',
+        ['class' => 'mizzey-profile-step__actions'],
+        element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--primary', 'name' => CompleteProfile::CHOICE, 'value' => 'save', 'data-mizzey-busy' => __('Updating', 'mizzey-site')], element('span', ['class' => 'mizzey-button__label'], esc_html__('Save and continue', 'mizzey-site')))
+        . element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--text', 'name' => CompleteProfile::CHOICE, 'value' => 'skip', 'formnovalidate' => true], element('span', ['class' => 'mizzey-button__label'], esc_html__('Skip for now', 'mizzey-site')))
+    );
+    $form = sprintf(
+        '<form%s>',
+        attributes([
+            'class'                   => 'mizzey-profile-step',
+            'method'                  => 'post',
+            'action'                  => '',
+            'novalidate'              => true,
+            'data-mizzey-in-place'    => true,
+            'data-mizzey-profile-step' => true,
+        ])
+    )
+        . wp_nonce_field(CompleteProfile::ACTION, CompleteProfile::NONCE, false, false)
+        . sprintf('<input%s />', attributes(['type' => 'hidden', 'name' => CompleteProfile::RETURN, 'value' => esc_url_raw($moment['return'])]))
+        . ('' !== $form_error ? element('div', ['data-mizzey-profile-notice' => true], notice('error', esc_html($form_error))) : '')
+        . $fields
+        . $actions
+        // Shown in place by account.js once Save and continue is answered (C1-Account-Motion-Additions 5.4).
+        . element('template', ['data-mizzey-profile-saved' => true], notice('success', esc_html(CompleteProfile::savedMessage())))
+        . '</form>';
+    // The desktop board: the card in its panel on the start half with its two lines, the step in a white card on the
+    // end; the phone board: the compact card above the step, without the panel's lines (account.css).
+    $panel = element(
+        'div',
+        ['class' => 'mizzey-confirmed__panel'],
         $card
         . element(
             'div',
-            ['class' => 'mizzey-confirmed__words'],
-            element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html__('Your account is ready', 'mizzey-site'))
-            . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('You are signed in. Welcome to Mizzey.', 'mizzey-site'))
-            . ('' !== ($moment['notice'] ?? '') ? element('p', ['class' => 'mizzey-confirmed__text'], esc_html($moment['notice'])) : '')
+            ['class' => 'mizzey-confirmed__caption'],
+            element('p', ['class' => 'mizzey-confirmed__caption-title'], esc_html__('Your Mizzey card', 'mizzey-site'))
+            . element('p', ['class' => 'mizzey-confirmed__caption-text'], esc_html__('Orders, addresses and your wishlist, in one place.', 'mizzey-site'))
         )
-        . button(['label' => __('Start shopping', 'mizzey-site'), 'block' => true, 'url' => $moment['return']])
+    );
+    return element(
+        'div',
+        ['class' => 'mizzey-confirmed mizzey-confirmed--profile', 'data-mizzey-confirmed' => true],
+        $panel
+        . element(
+            'div',
+            ['class' => 'mizzey-confirmed__step'],
+            element(
+                'div',
+                ['class' => 'mizzey-confirmed__words'],
+                element('p', ['class' => 'mizzey-confirmed__ready'], element('span', ['class' => 'mizzey-confirmed__ready-mark', 'aria-hidden' => 'true'], icon('tick', ['size' => 12])) . esc_html__('Your account is ready.', 'mizzey-site'))
+                . element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1'], esc_html__('Complete your profile', 'mizzey-site'))
+                . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('Add your name and phone number now, or later. Checkout will ask for both.', 'mizzey-site'))
+            )
+            . $form
+        )
     );
 }
 

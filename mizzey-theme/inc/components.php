@@ -257,9 +257,10 @@ function chip(array $args): string
  * @param array{id: string, label: string, name?: string, type?: string, value?: string, placeholder?: string,
  *              helper?: string, error?: string, ok?: bool, disabled?: bool, multiline?: bool,
  *              autocomplete?: string, inputmode?: string, required?: bool, autofocus?: bool,
- *              modifier?: string, inside?: string, dir?: string} $args `modifier` adds one class to the field;
- *              `inside` is escaped markup placed in the box after the control, such as a Show button; `dir` sets the
- *              box's direction where its type does not (a text box that takes an email address).
+ *              modifier?: string, inside?: string, dir?: string, note?: string} $args `modifier` adds one class
+ *              to the field; `inside` is escaped markup placed in the box after the control, such as a Show button; `dir` sets the
+ *              box's direction where its type does not (a text box that takes an email address); `note` is a short
+ *              line printed beside the label, smaller and muted, as the C1 board draws for the phone number.
  */
 function field(array $args): string
 {
@@ -317,7 +318,13 @@ function field(array $args): string
     return element(
         'div',
         ['class' => implode(' ', $classes)],
-        element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html((string) $args['label']))
+        element(
+            'label',
+            ['class' => 'mizzey-field__label' . (empty($args['note']) ? '' : ' mizzey-field__label--note'), 'for' => $id],
+            empty($args['note'])
+                ? esc_html((string) $args['label'])
+                : element('span', ['class' => 'mizzey-field__label-text'], esc_html((string) $args['label'])) . element('span', ['class' => 'mizzey-field__note'], esc_html((string) $args['note']))
+        )
         . element('span', ['class' => 'mizzey-field__box'], $input . $status . (string) ($args['inside'] ?? '') . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']))
         . $message
     );

@@ -187,6 +187,8 @@ require_once __DIR__ . '/src/Accounts/PendingRegistration.php';
 require_once __DIR__ . '/src/Accounts/EmailChange.php';
 require_once __DIR__ . '/src/Accounts/RegistrationForm.php';
 require_once __DIR__ . '/src/Accounts/PasswordRules.php';
+require_once __DIR__ . '/src/Accounts/CompleteProfile.php';
+require_once __DIR__ . '/src/Accounts/DisplayName.php';
 require_once __DIR__ . '/src/Accounts/PasswordResetForm.php';
 require_once __DIR__ . '/src/Accounts/AccountAccess.php';
 require_once __DIR__ . '/src/Accounts/TrackOrder.php';
@@ -516,6 +518,8 @@ MizzeySite\Accounts\PhoneSignIn::register();
 // The Create an account tab's name and terms box: the server refuses a registration without the terms (specs/068).
 MizzeySite\Accounts\RegistrationForm::register();
 MizzeySite\Accounts\PasswordRules::register();
+MizzeySite\Accounts\CompleteProfile::register();
+MizzeySite\Accounts\DisplayName::register();
 // The drawn reset screens: one password field, the address on the confirmation, expired told from used (specs/068).
 MizzeySite\Accounts\PasswordResetForm::register();
 // The card's sign-in link request: answered before the page is drawn, then redirected, so a refresh sends nothing (specs/068).

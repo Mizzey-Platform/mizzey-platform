@@ -123,7 +123,7 @@ function profile_field(string $name): string
     $helpers = ['account_first_name' => __('Optional', 'mizzey-site'), 'account_last_name' => __('Optional', 'mizzey-site'),
         'billing_phone' => __('Optional', 'mizzey-site'), 'account_display_name' => __('Shown with your reviews.', 'mizzey-site'),
         'account_email' => __('You sign in with it, and we send your order emails to it.', 'mizzey-site'),
-        'password_1' => __('Use a password you don’t use on other sites.', 'mizzey-site')];
+        'password_1' => __('At least 10 characters. A few words together work well.', 'mizzey-site')];
     $errors = Profile::errors();
     // A password is never sent back in the page, after any answer; the in-place script restores the two new ones.
     $value = $password ? '' : (Profile::posted() ? Profile::value($name) : (Profile::kept($name) ?? (string) ($saved[$name] ?? '')));

@@ -366,6 +366,29 @@
 	color: var(--mizzey-color-role-text);
 }
 
+/* A short note beside the label (field() 'note'), wrapping under it on the phone. */
+.mizzey-field__label--note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--mizzey-space-2);
+}
+
+.mizzey-field__note {
+	flex-basis: 100%;
+	order: 3;
+	font: var(--mizzey-type-caption);
+	font-weight: var(--mizzey-font-weight-regular);
+	color: var(--mizzey-color-neutral-muted);
+}
+
+@media (min-width: 1024px) {
+	.mizzey-field__note {
+		flex-basis: auto;
+		order: 0;
+	}
+}
+
 .mizzey-field__box {
 	position: relative;
 	display: block;
@@ -1154,7 +1177,7 @@ span.mizzey-catimg.is-empty {
    in, a bar coming or going moving it in 200 ms; from 1024 wide at the bottom end, 24 from both edges and above the
    cookie bar, and not shown under an open overlay. 16 of travel up in 500 ms, and out downward. */
 .mizzey-cart-toasts, .mizzey-card-toasts,
-.mizzey-buy-toasts {
+.mizzey-buy-toasts, .mizzey-account-toasts {
 	--mizzey-toast-from: var(--mizzey-space-4);
 	position: fixed;
 	z-index: 100;
@@ -1169,18 +1192,18 @@ span.mizzey-catimg.is-empty {
 
 /* The product page keeps its buy bar's room from the start (product/buy/style.css): until the bar is up, the toast does
    not. */
-body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) {
+body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-account-toasts) {
 	--mizzey-bottom-bar: 0px;
 }
 
-:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice {
+:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-account-toasts) .mizzey-notice {
 	overflow: visible;
 	pointer-events: auto;
 	animation: mizzey-toast-arrive calc(var(--mizzey-motion-duration-4) * 2.5) var(--mizzey-motion-easing-out) both;
 }
 
 /* Stood in another place, or on its way out: it does not arrive again. */
-:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice:is(.is-settled, .is-leaving) {
+:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-account-toasts) .mizzey-notice:is(.is-settled, .is-leaving) {
 	animation: none;
 }
 
@@ -1190,15 +1213,31 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-cart-toasts, .mizzey-car
 
 @media (min-width: 1024px) {
 	.mizzey-cart-toasts, .mizzey-card-toasts,
-	.mizzey-buy-toasts {
+	.mizzey-buy-toasts, .mizzey-account-toasts {
 		inset-block-end: calc(var(--mizzey-consent-space, 0px) + var(--mizzey-space-5));
 		inset-inline: auto var(--mizzey-space-5);
 		inline-size: var(--mizzey-control-notice-inline);
 		align-items: flex-end;
 	}
 
-	:root:has(dialog[open]) :is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) {
+	:root:has(dialog[open]) :is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-account-toasts) {
 		display: none;
+	}
+}
+
+/* Save and continue's answer as the server printed it (CompleteProfile), shown on arrival: without script it arrives as
+   the others do and, its life (5 s) over, leaves downward; the toast script takes it up otherwise. */
+.mizzey-account-toasts[data-static] .mizzey-notice {
+	animation:
+		mizzey-toast-arrive calc(var(--mizzey-motion-duration-4) * 2.5) var(--mizzey-motion-easing-out) both,
+		mizzey-toast-gone var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-in) var(--mizzey-motion-life-toast) forwards;
+}
+
+@keyframes mizzey-toast-gone {
+	to {
+		opacity: 0;
+		transform: translateY(var(--mizzey-toast-from));
+		visibility: hidden;
 	}
 }
 
@@ -2177,7 +2216,7 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-cart-toasts, .mizzey-car
 	.mizzey-loader__dot,
 	.mizzey-skeleton,
 	.mizzey-notice,
-	:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts) .mizzey-notice,
+	:is(.mizzey-cart-toasts, .mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-account-toasts) .mizzey-notice,
 	.mizzey-notice__life,
 	.mizzey-field.is-error .mizzey-field__box,
 	.mizzey-field.is-error .mizzey-field__message,

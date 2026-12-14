@@ -24,7 +24,7 @@ const DRAG = 8;
 // A keyboard takes at least this much of the screen; the browser's own bars never do.
 const KEYBOARD = 150;
 
-const REGIONS = '.mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-cart-toasts';
+const REGIONS = '.mizzey-card-toasts, .mizzey-buy-toasts, .mizzey-cart-toasts, .mizzey-account-toasts';
 // The foot of a sheet or a drawer, which a toast stands over.
 const FEET = '.mizzey-minicart__foot:not([hidden]), .mizzey-overlay__footer, .mizzey-listing__show';
 
@@ -335,3 +335,15 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	}
 	wait( region );
 }
+
+/* Save and continue's answer, printed by the server on the page it leads to (mizzey-site's CompleteProfile): taken up as
+   the toast it is, with its life, its close control and its swipe. */
+document.querySelectorAll( '.mizzey-account-toasts[data-static]' ).forEach( ( region ) => {
+	const printed = region.querySelector( '.mizzey-notice__text' );
+	const text = printed ? printed.textContent : '';
+	region.removeAttribute( 'data-static' );
+	region.replaceChildren();
+	if ( text ) {
+		show( 'account', 'said', text );
+	}
+} );

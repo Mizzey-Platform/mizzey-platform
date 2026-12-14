@@ -83,14 +83,16 @@ final class CodeStep
             return $errors;
         }
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the registration form's nonce.
-        $phone   = isset($_POST[PhoneSignIn::FIELD]) && is_string($_POST[PhoneSignIn::FIELD]) ? sanitize_text_field(wp_unslash($_POST[PhoneSignIn::FIELD])) : '';
         $consent = isset($_POST[MarketingConsent::FIELD]) && is_string($_POST[MarketingConsent::FIELD]) && 'yes' === sanitize_text_field(wp_unslash($_POST[MarketingConsent::FIELD]));
         $return  = isset($_POST['redirect']) && is_string($_POST['redirect']) ? esc_url_raw(wp_unslash($_POST['redirect'])) : AccountAccess::returnTo();
         // phpcs:enable
         // Only an address on this site is held and returned to.
         $return  = (string) wp_validate_redirect($return, '');
         $address = (string) sanitize_email(is_string($email) ? $email : '');
-        $name    = RegistrationForm::name();
+        // Create account asks only the email, the password and the terms (the owner's ruling of 13 December 2026, item
+        // 1): a name or phone posted with it is not taken. Both are asked after the account is made (CompleteProfile).
+        $name    = '';
+        $phone   = '';
         $step    = self::step();
         $token   = PendingRegistration::hold([
             'email'      => $address,
@@ -357,7 +359,8 @@ final class CodeStep
     {
         // WooCommerce's own words, each its own statement, so the store-words reader keeps the two text domains apart.
         if ('registration-error-invalid-email' === $code) {
-            return __('Please provide a valid email address.', 'woocommerce');
+            // C1-Sign-Up-Flow's sentence, the same as the meter's form shows before it posts.
+            return __('Enter an email address in the format name@example.com.', 'mizzey-site');
         }
         if ('registration-error-email-exists' === $code) {
             // Word for word as wc_create_new_customer() writes it, so RegistrationForm::inUseNotice() still finds it.

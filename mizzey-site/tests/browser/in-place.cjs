@@ -49,38 +49,47 @@ async function counted(context) {
 }
 
 /**
- * Fills the Create an account form; the scenario's plan names the fields. With script on, the terms and the privacy
- * policy are opened, read to the end and agreed to, which ticks the box (the owner's ruling of 7 December 2026); the
- * row notes whether I agree was disabled before the end. Without script the box is ticked.
+ * Fills the Create an account form: the email, the password and the terms (the owner's ruling of 13 December 2026: no
+ * name, no phone). With script on, the one popup is opened by its link, both tabs are read to the end and I agree ticks
+ * the box; the row notes whether I agree was disabled before the end. Without script the box is ticked.
  */
 async function fillRegister(page, plan, email, row) {
 	await page.fill('form.register input[name="email"]', email);
-	await openFold(page);
 	if (await page.locator('form.register input[name="password"]').count()) {
 		await page.fill('form.register input[name="password"]', plan.password);
 	}
-	if (await page.locator('form.register input[name="' + plan.phone + '"]').count()) {
-		await page.fill('form.register input[name="' + plan.phone + '"]', plan.phones[email]);
-	}
 	if (row) {
+		row.popups = await page.locator('#mizzey-policies').count();
 		row.policies = [];
-		await page.click('form.register a[data-mizzey-policy]');
-		for (let i = 0; i < 2; i += 1) {
-			const dialog = page.locator('dialog[id^="mizzey-policy-"][open]');
-			await dialog.waitFor({ state: 'visible', timeout: 10000 });
-			const id = await dialog.getAttribute('id');
-			const agree = dialog.locator('[data-mizzey-policy-agree]');
-			const before = await agree.isDisabled();
-			// I agree is enabled at once when the whole text fits: the shopper is already at its end.
-			const overflows = await dialog.locator('[data-mizzey-policy-text]').evaluate((text) => text.scrollHeight - text.clientHeight > 2);
-			await dialog.locator('[data-mizzey-policy-text]').evaluate((text) => {
+		await page.click('form.register a[data-mizzey-policies]');
+		const dialog = page.locator('#mizzey-policies[open]');
+		await dialog.waitFor({ state: 'visible', timeout: 10000 });
+		const agree = dialog.locator('[data-mizzey-policy-agree]');
+		// A tab change lets the old text fade out first (board 5.5), so the new text is scrolled once it shows.
+		const scrolled = async (kind) => {
+			const panel = dialog.locator('[data-mizzey-policy-text="' + kind + '"]');
+			await panel.waitFor({ state: 'visible', timeout: 10000 });
+			return panel.evaluate((text) => {
+				const overflows = text.scrollHeight - text.clientHeight > 2;
 				text.scrollTop = text.scrollHeight;
+				return overflows;
 			});
-			await page.waitForFunction((sel) => !document.querySelector(sel).disabled, '#' + id + ' [data-mizzey-policy-agree]', { timeout: 10000 });
-			row.policies.push({ id, disabledBefore: before, overflows });
-			await agree.click();
-			await page.waitForFunction((sel) => !document.querySelector(sel).open, '#' + id, { timeout: 10000 });
+		};
+		// I agree waits for the end of both texts; a text that fits is already at its end.
+		const termsOverflows = await scrolled('terms');
+		row.policies.push({ id: 'terms', overflows: termsOverflows, disabledBefore: true });
+		const next = dialog.locator('[data-mizzey-policy-next]');
+		if (await next.isVisible()) {
+			row.agreeDisabledAfterTerms = await agree.isDisabled();
+			await next.click();
+		} else {
+			await dialog.locator('[data-mizzey-policy-tab="privacy"]').click();
 		}
+		const privacyOverflows = await scrolled('privacy');
+		row.policies.push({ id: 'privacy', overflows: privacyOverflows, disabledBefore: row.agreeDisabledAfterTerms === true });
+		await page.waitForFunction(() => !document.querySelector('#mizzey-policies [data-mizzey-policy-agree]').disabled, null, { timeout: 10000 });
+		await agree.click();
+		await page.waitForFunction(() => !document.getElementById('mizzey-policies').open, null, { timeout: 10000 });
 		row.boxTicked = await page.locator('form.register input[name="' + plan.terms + '"]').isChecked();
 	} else {
 		await page.check('form.register input[name="' + plan.terms + '"]');
@@ -89,21 +98,20 @@ async function fillRegister(page, plan, email, row) {
 	await wait(4000);
 }
 
-/** Opens the name and phone row when it is folded (script on); without script the fields are already open. */
-async function openFold(page) {
-	const toggle = page.locator('form.register .mizzey-auth__more-toggle');
-	if ((await toggle.count()) && (await toggle.isVisible()) && 'false' === (await toggle.getAttribute('aria-expanded'))) {
-		await toggle.click();
-	}
-}
-
-/** The rules of the strength list ticked for a password typed. */
+/** What the meter shows for a password typed: its level, filled segments, word and hint. */
 async function ticked(page, field, value) {
 	await page.fill('#' + field, '');
 	await page.type('#' + field, value, { delay: 5 });
+	await page.waitForFunction((id) => document.querySelector('[data-mizzey-strength="' + id + '"]').dataset.level !== '', field, { timeout: 15000 });
 	return page.evaluate((id) => {
 		const box = document.querySelector('[data-mizzey-strength="' + id + '"]');
-		return { met: [...box.querySelectorAll('[data-rule].is-met')].map((item) => item.dataset.rule).sort(), level: box.dataset.level };
+		return {
+			level: box.dataset.level,
+			on: box.querySelectorAll('.mizzey-strength__segment.is-on').length,
+			word: box.querySelector('[data-mizzey-strength-level]').textContent.trim(),
+			hint: box.querySelector('[data-mizzey-strength-hint]').textContent.trim(),
+			hidden: box.hidden,
+		};
 	}, field);
 }
 
@@ -125,6 +133,12 @@ async function withScript(browser, plan) {
 	const row = { email: plan.emails.script };
 	const context = await browser.newContext();
 	const { page, count } = await counted(context);
+	const zxcvbnRequests = [];
+	page.on('request', (request) => {
+		if (request.url().includes('zxcvbn')) {
+			zxcvbnRequests.push(request.url());
+		}
+	});
 	await page.goto(plan.account, { waitUntil: 'domcontentloaded' });
 	const start = count.loads;
 
@@ -134,14 +148,13 @@ async function withScript(browser, plan) {
 	row.tabLoads = count.loads - start;
 	row.tabAddress = new URL(page.url()).searchParams.get('tab');
 
-	// The member card shows the name typed on Create an account, and "Your name" on any other tab.
-	const cardName = () => page.locator('[data-mizzey-auth-card-name]').first().innerText();
-	await openFold(page);
-	await page.fill('form.register input[name="mizzey_name"]', 'Noor Hassan');
-	row.nameTyped = (await cardName()).trim();
+	// Create an account asks no name and no phone (the owner's ruling of 13 December 2026); the card says "Your name".
+	row.noNameFields = (await page.locator('form.register input[name="mizzey_name"], form.register input[name="' + plan.phone + '"], [data-mizzey-auth-more]').count());
+	await page.fill('form.register input[name="email"]', 'someone.typed@example.test');
+	row.cardName = (await page.locator('[data-mizzey-auth-card-name]').first().innerText()).trim();
+	row.cardNameDefault = await page.locator('[data-mizzey-auth-card-name]').first().getAttribute('data-mizzey-auth-card-name');
+	row.cardEmailLine = await page.locator('[data-mizzey-auth-card-email]').count();
 	await page.click('[data-mizzey-auth-tab="sign-in"]');
-	row.nameOther = (await cardName()).trim();
-	row.nameDefault = await page.locator('[data-mizzey-auth-card-name]').first().getAttribute('data-mizzey-auth-card-name');
 	await page.click('[data-mizzey-auth-tab="register"]');
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	row.reloadTab = await page.locator('form.register').isVisible();
@@ -154,9 +167,11 @@ async function withScript(browser, plan) {
 	row.attentionLive = await page.locator('[data-mizzey-auth-attention]').first().getAttribute('aria-live');
 	row.attentionLoads = count.loads - before;
 
-	// The strength list ticks each rule as it is met.
+	// The meter: zxcvbn is not asked for before the field is first focused, then four levels with a hint each.
+	row.zxcvbnBeforeFocus = zxcvbnRequests.length;
 	row.strengthShort = await ticked(page, 'reg_password', 'qzvkwpj');
-	row.strengthLetters = await ticked(page, 'reg_password', 'qzvkwpjx');
+	row.zxcvbnAfterFocus = zxcvbnRequests.length;
+	row.strengthPlain = await ticked(page, 'reg_password', 'passwordpassword');
 	row.strengthFull = await ticked(page, 'reg_password', plan.password);
 
 	// The keyboard focus ring shows (Tab from the password field).
@@ -207,7 +222,8 @@ async function withScript(browser, plan) {
 	await page.keyboard.type(fresh, { delay: 30 });
 	await page.waitForSelector('[data-mizzey-confirmed]', { timeout: 20000 });
 	row.confirmLoads = count.loads - before;
-	row.focusConfirmed = await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-mizzey-focus'));
+	// C1-Account-Motion-Additions: First name of Complete your profile holds the focus.
+	row.focusConfirmed = await page.evaluate(() => !!document.activeElement && document.activeElement.id === 'mizzey_first_name' && !!document.activeElement.closest('[data-mizzey-confirmed]'));
 	row.history = await page.evaluate(() => history.length);
 
 	// The header's account link turns signed in once the flight lands.
@@ -215,6 +231,39 @@ async function withScript(browser, plan) {
 		.waitForSelector('.mizzey-header__account--named', { state: 'attached', timeout: 15000 })
 		.then(() => true, () => false);
 	row.headerLoads = count.loads - before;
+
+	// Complete your profile (ruling 2): name and phone, in place. A phone another account holds is refused with one
+	// sentence under the field and the typed name stays; Skip for now saves the name and leads to My account.
+	const step = page.locator('form[data-mizzey-profile-step]');
+	row.stepShown = await step.isVisible();
+	row.stepFields = await page.evaluate(() => [...document.querySelectorAll('form[data-mizzey-profile-step] input:not([type="hidden"])')].map((i) => i.name));
+	row.stepReturn = await page.locator('form[data-mizzey-profile-step] input[name="' + plan.profileReturn + '"]').count();
+	row.stepSkip = await page.locator('form[data-mizzey-profile-step] button[value="skip"]').count();
+	const stepLoads = count.loads;
+	await page.fill('#mizzey_first_name', 'Noor');
+	await page.fill('#mizzey_profile_phone', plan.heldPhone);
+	// The card prints the name a letter at a time, about 40 ms a letter (board 5.3), so it is read once printed.
+	await page.waitForFunction(() => 'Noor' === document.querySelector('[data-mizzey-auth-card-name]').innerText.trim(), null, { timeout: 3000 }).catch(() => null);
+	row.cardLive = (await page.locator('[data-mizzey-auth-card-name]').first().innerText()).trim();
+	await page.click('form[data-mizzey-profile-step] button[value="save"]');
+	await page.waitForSelector('#mizzey_profile_phone[aria-invalid="true"]', { timeout: 15000 }).catch(() => null);
+	row.refused = await page.evaluate(() => {
+		const phone = document.getElementById('mizzey_profile_phone');
+		const field = phone.closest('.mizzey-field');
+		const message = field.querySelector('.mizzey-field__message');
+		return {
+			invalid: phone.getAttribute('aria-invalid') === 'true',
+			message: message.innerText.trim(),
+			messageColor: getComputedStyle(message.querySelector('.mizzey-field__message-text') || message).color,
+			border: getComputedStyle(phone).borderTopColor,
+			name: document.getElementById('mizzey_first_name').value,
+			phone: phone.value,
+		};
+	});
+	row.refusedLoads = count.loads - stepLoads;
+	await page.fill('#mizzey_profile_phone', '');
+	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null), page.click('form[data-mizzey-profile-step] button[value="skip"]')]);
+	row.skipAddress = page.url();
 	await context.close();
 	return row;
 }
@@ -356,167 +405,6 @@ async function touched(shared) {
 	return row;
 }
 
-/** The fold's geometry and state, read in the page. */
-function foldState() {
-	const form = document.querySelector('form.register');
-	const more = form.querySelector('[data-mizzey-auth-more]');
-	const rowP = more.querySelector('.mizzey-auth__more-row');
-	const toggle = more.querySelector('.mizzey-auth__more-toggle');
-	const fields = document.getElementById(toggle.getAttribute('aria-controls'));
-	const box = (el) => el.getBoundingClientRect();
-	const submit = form.querySelector('[type="submit"][name="register"]');
-	const before = more.previousElementSibling;
-	const style = getComputedStyle(toggle);
-	const field = (id) => document.getElementById(id).closest('.mizzey-field') || document.getElementById(id);
-	const state = {
-		label: toggle.innerText.trim(),
-		expanded: toggle.getAttribute('aria-expanded'),
-		fieldsHidden: fields.hidden && box(fields).height === 0,
-		rowShown: !rowP.hidden && box(rowP).height > 0,
-		linkLook: style.textDecorationLine.includes('underline') && style.backgroundColor === 'rgba(0, 0, 0, 0)',
-		toggleHeight: Math.round(box(toggle).height),
-		gapAbove: Math.round(box(rowP).top - box(before).bottom),
-		gapToSubmit: Math.round(box(submit).top - box(more).bottom),
-	};
-	if (!fields.hidden) {
-		const name = box(field('reg_mizzey_name'));
-		const phone = box(field('reg_billing_phone'));
-		state.fields = [...fields.querySelectorAll('input:not([type="hidden"])')].map((input) => input.id);
-		state.toggleToName = Math.round(name.top - box(rowP).bottom);
-		state.nameToPhone = Math.round(phone.top - name.bottom);
-		state.phoneToSubmit = Math.round(box(submit).top - phone.bottom);
-	}
-	return state;
-}
-
-/** The focused element and whether it shows a ring. */
-function focusState() {
-	const el = document.activeElement;
-	const style = getComputedStyle(el);
-	return {
-		active: el.classList.contains('mizzey-auth__more-toggle') ? 'toggle' : el.id || el.tagName,
-		activeTag: el.tagName.toLowerCase(),
-		expanded: document.querySelector('.mizzey-auth__more-toggle').getAttribute('aria-expanded'),
-		ring: el.matches(':focus-visible'),
-		outline: style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth) || 0,
-	};
-}
-
-/** The member card's email line. */
-function cardState() {
-	const line = document.querySelector('[data-mizzey-auth-card-email]');
-	const card = document.querySelector('.mizzey-auth__member');
-	if (!line || !card) {
-		return { shown: false };
-	}
-	const style = getComputedStyle(line);
-	const box = card.getBoundingClientRect();
-	const lineBox = line.getBoundingClientRect();
-	const name = document.querySelector('[data-mizzey-auth-card-name]').getBoundingClientRect();
-	return {
-		shown: box.width > 0 && box.height > 0 && style.display !== 'none',
-		email: line.textContent,
-		cut: line.scrollWidth > line.clientWidth,
-		overflow: style.textOverflow,
-		direction: style.direction,
-		bidi: style.unicodeBidi,
-		size: style.fontSize,
-		line: style.lineHeight,
-		height: Math.round(lineBox.height),
-		nameToEmail: Math.round(lineBox.top - name.bottom),
-		card: { width: Math.round(box.width), height: Math.round(box.height) },
-	};
-}
-
-/**
- * The folded name and phone row (the owner's ruling of 8 December 2026), in Chromium and in WebKit with touch, at 390
- * and 1440, in English and Arabic: closed at first, opened from the keyboard onto Your name, after a click or a tap
- * the focus stays on the row with no ring; the card's email line as typed. Then, in Chromium, a phone in use: the
- * answer keeps the row open on the error.
- */
-async function folded(shared, plan) {
-	const out = { views: [] };
-	const long = 'a.very.long.address.for.the.member.card.' + 'x'.repeat(30) + '@example.test';
-	for (const engine of ['chromium', 'webkit']) {
-		const browser = 'chromium' === engine ? await shared.pw.chromium.launch(shared.launch) : await shared.pw.webkit.launch({ headless: true });
-		try {
-			for (const width of [390, 1440]) {
-				for (const lang of ['en', 'ar']) {
-					const view = { engine, width, lang };
-					try {
-						const context = await browser.newContext({ hasTouch: 'webkit' === engine, viewport: { width, height: 900 } });
-						const page = await context.newPage();
-						const base = 'ar' === lang ? plan.accountAr : plan.account;
-						await page.goto(base + (base.includes('?') ? '&' : '?') + 'tab=register', { waitUntil: 'domcontentloaded' });
-						await page.waitForSelector('form.register .mizzey-auth__more-row:not([hidden])', { timeout: 10000 });
-						view.start = await page.evaluate(foldState);
-						view.card = await page.evaluate(cardState);
-						view.card.empty = view.card.email;
-						const toggle = page.locator('form.register .mizzey-auth__more-toggle');
-						if ('chromium' === engine) {
-							await toggle.focus();
-							await page.keyboard.press('Enter');
-							await wait(150);
-							view.keyboard = await page.evaluate(focusState);
-							view.open = await page.evaluate(foldState);
-							await toggle.click();
-							await toggle.click();
-							await wait(150);
-							view.click = await page.evaluate(focusState);
-						} else {
-							await toggle.tap();
-							await wait(200);
-							view.tap = await page.evaluate(focusState);
-							view.open = await page.evaluate(foldState);
-						}
-						await page.fill('form.register input[name="email"]', long);
-						Object.assign(view.card, await page.evaluate(cardState), { empty: view.card.empty, typed: long });
-						await page.click('[data-mizzey-auth-tab="sign-in"]');
-						await wait(150);
-						view.card.otherTab = await page.evaluate(() => getComputedStyle(document.querySelector('[data-mizzey-auth-card-email]')).display);
-						await page.click('[data-mizzey-auth-tab="register"]');
-						await context.close();
-					} catch (error) {
-						view.error = String(error && error.message ? error.message : error).slice(0, 300);
-					}
-					out.views.push(view);
-				}
-			}
-			if ('chromium' === engine) {
-				const context = await browser.newContext();
-				const page = await context.newPage();
-				await page.goto(plan.account + (plan.account.includes('?') ? '&' : '?') + 'tab=register', { waitUntil: 'domcontentloaded' });
-				// A value typed then the tab changed: the row stays open.
-				await openFold(page);
-				await page.fill('form.register input[name="mizzey_name"]', 'Noor');
-				await page.click('[data-mizzey-auth-tab="sign-in"]');
-				await page.click('[data-mizzey-auth-tab="register"]');
-				out.reload = await page.evaluate(focusState);
-				// A phone already in use: the answer comes back with the row open on the error.
-				const phone = plan.phones[plan.emails.script];
-				plan.phones[plan.emails.fold] = phone;
-				await fillRegister(page, plan, plan.emails.fold, {});
-				const answered = page.waitForResponse((response) => response.request().method() === 'POST', { timeout: 20000 });
-				await page.click('form.register [type="submit"][name="register"]');
-				await answered;
-				await page.waitForSelector('#reg_billing_phone[aria-invalid="true"]', { state: 'attached', timeout: 15000 }).catch(() => null);
-				await wait(400);
-				out.kept = await page.evaluate(() => ({
-					expanded: document.querySelector('.mizzey-auth__more-toggle').getAttribute('aria-expanded'),
-					phoneError: document.getElementById('reg_billing_phone').getAttribute('aria-invalid') === 'true' && document.getElementById('reg_billing_phone').getBoundingClientRect().height > 0,
-					message: (document.getElementById('reg_billing_phone').closest('.mizzey-field') || document.body).innerText.trim().slice(0, 200),
-					attention: [...document.querySelectorAll('[data-mizzey-auth-attention]')].map((n) => n.innerText.trim()).join(''),
-					notices: [...document.querySelectorAll('.mizzey-auth__notice-text')].filter((n) => n.innerText.trim() !== '').length,
-				}));
-				await context.close();
-			}
-		} finally {
-			await browser.close();
-		}
-	}
-	return out;
-}
-
 async function withoutScript(browser, plan) {
 	const row = { email: plan.emails.plain };
 	const context = await browser.newContext({ javaScriptEnabled: false });
@@ -524,12 +412,12 @@ async function withoutScript(browser, plan) {
 	await page.goto(plan.account, { waitUntil: 'domcontentloaded' });
 	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('[data-mizzey-auth-tab="register"]')]);
 	row.tab = new URL(page.url()).searchParams.get('tab');
-	row.fold = await page.evaluate(() => {
-		const name = document.getElementById('reg_mizzey_name');
-		const phone = document.getElementById('reg_billing_phone');
-		const shown = (el) => !!el && el.getBoundingClientRect().height > 0;
-		return { rowHidden: !shown(document.querySelector('.mizzey-auth__more-row')), fieldsShown: shown(name) && shown(phone) };
-	});
+	// Without script the box and the two links are a normal form (ruling 5): the box is not ticked by a popup.
+	row.noscript = await page.evaluate(() => ({
+		box: !!document.querySelector('form.register input[name="mizzey_terms"]'),
+		links: [...document.querySelectorAll('form.register a[href]')].filter((a) => /terms|privacy/i.test(a.getAttribute('href'))).length,
+		name: document.querySelectorAll('form.register input[name="mizzey_name"]').length,
+	}));
 	await fillRegister(page, plan, row.email, null);
 	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('form.register [type="submit"][name="register"]')]);
 	row.step = await page.locator('[data-mizzey-code]').count();
@@ -567,9 +455,6 @@ async function withoutScript(browser, plan) {
 		} catch (error) {
 			results.touch = { error: String(error && error.message ? error.message : error).slice(0, 400) };
 		}
-	}
-	if (shared) {
-		results.fold = await folded(shared, plan).catch((error) => ({ error: String(error && error.stack ? error.stack : error).slice(0, 600) }));
 	}
 	process.stdout.write('RESULT ' + JSON.stringify(results) + '\n');
 	input.close();

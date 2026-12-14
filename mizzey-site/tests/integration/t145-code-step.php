@@ -19,7 +19,9 @@ namespace MizzeySite\Tests\Integration;
 use Automattic\WooCommerce\StoreApi\Utilities\CartTokenUtils;
 use MizzeySite\Accounts\CodeOutcome;
 use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\MarketingConsent;
 use MizzeySite\Accounts\PendingRegistration;
@@ -29,6 +31,7 @@ use MizzeySite\Accounts\VerificationOnRegistration;
 use MizzeySite\Promotions\WelcomeDiscount;
 use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Stock\FixtureStockSource;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_catalogue.php';
@@ -50,12 +53,15 @@ function t145_follow( string $method, string $url, array $fields, array $cookies
 	return $then + array( 'went' => $first['location'] );
 }
 
-/** The fields Create an account posts, with the nonce and the signup token from the form's page. */
+/**
+ * The fields Create an account posts, with the nonce and the signup token from the form's page. The card asks only the
+ * email, the password, the terms and the news box (the owner's ruling of 13 December 2026); `$name` is no longer posted
+ * and stays in the signature so each call reads as before.
+ */
 function t145_fields( string $account, string $body, string $email, string $name, string $return, string $password = '' ): array {
 	return array(
 		'email'                      => $email,
 		'password'                   => '' !== $password ? $password : 'Pw1-' . wp_generate_password( 18, false ),
-		RegistrationForm::NAME       => $name,
 		RegistrationForm::TERMS      => 'yes',
 		'redirect'                   => $return,
 		'woocommerce-register-nonce' => two_factor_field( $body, 'woocommerce-register-nonce' ),
@@ -63,7 +69,6 @@ function t145_fields( string $account, string $body, string $email, string $name
 		'register'                   => 'Register',
 		'mizzey_signup_token'        => SignupCheck::issue( 'account', time() - 10 ),
 		'mizzey_signup_extra'        => '',
-		PhoneSignIn::FIELD           => t145_phone( $email ),
 		MarketingConsent::FIELD      => 'yes',
 	);
 }
@@ -193,6 +198,7 @@ run(
 		$emails   = array();
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$s->on_finish( static function () use ( &$emails, $networks ) {
 			foreach ( $emails as $email ) {
@@ -211,6 +217,7 @@ run(
 			}
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
+				PasswordRules::forgetNetwork( $network );
 			}
 		} );
 		$tag    = 't145' . wp_rand( 1000, 9999 );
@@ -296,6 +303,13 @@ run(
 		$source = (string) file_get_contents( ( new \ReflectionClass( CodeStep::class ) )->getFileName() );
 		$check( 1 === preg_match( "/'kept'\\s*=>\\s*\\[([^\\]]*)\\]/", $source, $kept_keys ) && false === strpos( $kept_keys[1], 'password' ), 'FR-006 what intercept() keeps for the form never names the password' );
 
+		// The guest's cart needs a stock answer: the staging stock fixture answers from the product's own stock fields (no
+		// ERP is bound on the test site), switched back to what it was when the scenario ends.
+		$fixture_before = get_option( FixtureStockSource::OPTION );
+		$s->on_finish( static function () use ( $fixture_before ) {
+			update_option( FixtureStockSource::OPTION, $fixture_before );
+		} );
+		update_option( FixtureStockSource::OPTION, 'yes' );
 		$product = $s->simple_product( 't145 serum', '300', null );
 		// Translated, as the store's products are: an Arabic page keeps in the cart only a product it has in Arabic.
 		catalogue_as_english( $product->get_id() );
@@ -305,10 +319,11 @@ run(
 			// Each language starts with the network limit clear, as a fresh shopper's would be.
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
+				PasswordRules::forgetNetwork( $network );
 			}
 			$words = 'en' === $lang
 				? array( 'title' => 'Check your email', 'wrong' => 'That code is not right. You have 4 tries left.', 'sent' => 'We sent a new code. The earlier code no longer works.', 'expired' => 'This code has expired. A code works for 10 minutes.', 'locked' => 'Too many wrong codes. You can try again in', 'ready' => 'Your account is ready' )
-				: array( 'title' => 'تفقّد بريدك الإلكتروني', 'wrong' => 'الرمز غير صحيح. بقيت 4 محاولات.', 'sent' => 'أرسلنا رمزًا جديدًا. لم يعد الرمز السابق صالحًا.', 'expired' => 'انتهت صلاحية هذا الرمز. يعمل الرمز لمدة 10 دقائق.', 'locked' => 'محاولات خاطئة كثيرة. يمكنك المحاولة مرة أخرى بعد', 'ready' => 'حسابك جاهز' );
+				: array( 'title' => 'تحقّق من بريدك', 'wrong' => 'الرمز غير صحيح. بقيت 4 محاولات.', 'sent' => 'أرسلنا رمزًا جديدًا. لم يعد الرمز السابق صالحًا.', 'expired' => 'انتهت صلاحية هذا الرمز. يعمل الرمز لمدة 10 دقائق.', 'locked' => 'محاولات خاطئة كثيرة. يمكنك المحاولة مرة أخرى بعد', 'ready' => 'حسابك جاهز' );
 			$account = sign_in_account_url( $lang );
 
 			// FR-001: Create an account holds the registration and shows the code step; no account exists.
@@ -360,8 +375,8 @@ run(
 
 			// Use a different email: the hold ends, the form comes back with the values, never the password.
 			$back = t145_step( $url, $expired, 'cancel' );
-			$check( null === PendingRegistration::held( $email ) && ! t145_on_step( $back['body'] ) && false !== strpos( $back['body'], 'value="' . esc_attr( $email ) . '"' ) && false !== strpos( $back['body'], 'value="Nour Hassan"' ) && 1 !== preg_match( '/<input[^>]*type="password"[^>]*value="[^"]+"/', $back['body'] ), "FR-006 [{$lang}] Use a different email ends the hold and returns to the form with the values kept, not the password" );
-			$check( 1 === preg_match( '/<input(?=[^>]*\sid="reg_billing_phone")(?=[^>]*\svalue="' . t145_phone( $email ) . '")[^>]*>/', $back['body'] ) && 1 === preg_match( '/<input[^>]*name="' . preg_quote( MarketingConsent::FIELD, '/' ) . '"[^>]*checked/', $back['body'] ), "FR-006 [{$lang}] Use a different email (board) returns the phone number and the news box as they were typed" );
+			$check( null === PendingRegistration::held( $email ) && ! t145_on_step( $back['body'] ) && false !== strpos( $back['body'], 'value="' . esc_attr( $email ) . '"' ) && 1 !== preg_match( '/<input[^>]*type="password"[^>]*value="[^"]+"/', $back['body'] ), "FR-006 [{$lang}] Use a different email ends the hold and returns to the form with the values kept, not the password" );
+			$check( false === strpos( $back['body'], 'reg_billing_phone' ) && false === strpos( $back['body'], 'reg_mizzey_name' ) && 1 === preg_match( '/<input[^>]*name="' . preg_quote( MarketingConsent::FIELD, '/' ) . '"[^>]*checked/', $back['body'] ), "FR-006 [{$lang}] Use a different email (board) returns the news box as it was typed, and the form asks no name or phone" );
 			$check( 1 === preg_match( '/tab=register/', $back['went'] ) && false !== strpos( $back['went'], rawurlencode( $return ) ), "[{$lang}] it returns to the Create an account tab, keeping the return address" );
 			// Started again inside the wait, the new hold has no code yet: the earlier code finds nothing, shown as expired.
 			$again   = t145_register( $lang, $email, 'Nour Hassan', $return, $back['cookies'] );
@@ -401,10 +416,12 @@ run(
 			if ( $user ) {
 				$s->track_user( (int) $user->ID );
 			}
-			$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && 'Nour Hassan' === trim( $user->first_name . ' ' . $user->last_name ) && null === PendingRegistration::held( $email ), "FR-002 [{$lang}] the right code creates the verified customer from the held values" );
+			$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && '' === trim( $user->first_name . ' ' . $user->last_name ) && null === PendingRegistration::held( $email ), "FR-002 [{$lang}] the right code creates the verified customer from the held values, with no name (Complete your profile asks it)" );
 			$check( sign_in_has_session( $done ), "FR-002 [{$lang}] and signs them in" );
-			$check( false !== $user && 'Nour Hassan' === trim( $user->first_name . ' ' . $user->last_name ) && [] !== array_intersect( $serum, t145_cart( $done['cookies'] ) ), "FR-002 [{$lang}] the guest's cart comes into the account, as at every sign-in (" . implode( ',', t145_cart( $done['cookies'] ) ) . ' / ' . implode( ',', $serum ) . ')' );
-			$check( false !== strpos( $done['body'], $words['ready'] ) && 1 === preg_match( '/<a[^>]*href="' . preg_quote( esc_url( $return ), '/' ) . '"[^>]*>/', $done['body'] ) && false !== strpos( $done['body'], 'data-mizzey-confirmed' ), "FR-002 [{$lang}] the confirmed moment is shown, leading to the address the shopper was going to" );
+			$check( false !== $user && [] !== array_intersect( $serum, t145_cart( $done['cookies'] ) ), "FR-002 [{$lang}] the guest's cart comes into the account, as at every sign-in (" . implode( ',', t145_cart( $done['cookies'] ) ) . ' / ' . implode( ',', $serum ) . ')' );
+			// The confirmed moment leads on through Complete your profile, which carries the return address (13 December 2026).
+			$onward = 1 === preg_match( '/<form[^>]*data-mizzey-profile-step.*?name="' . CompleteProfile::RETURN . '" value="([^"]*)"/s', $done['body'], $carried ) ? html_entity_decode( $carried[1] ) : '';
+			$check( false !== strpos( $done['body'], $words['ready'] ) && $return === $onward && false !== strpos( $done['body'], 'data-mizzey-confirmed' ), "FR-002 [{$lang}] the confirmed moment is shown, leading to the address the shopper was going to ({$onward})" );
 			$after = t145_http( 'GET', $account, array(), $done['cookies'] );
 			$check( false === strpos( $after['body'], 'data-mizzey-confirmed' ), "FR-002 [{$lang}] the confirmed moment is shown once" );
 			$replay = t145_step( $url, $step, 'confirm', $code );
@@ -415,6 +432,7 @@ run(
 		// browser's changes nothing (FR-006).
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$email   = $fresh( 'en-csrf' );
 		$step    = t145_register( 'en', $email, 'Nour Hassan', $return );
@@ -443,6 +461,7 @@ run(
 		// sent once the limit clears (FR-001, FR-004).
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$email = $fresh( 'en-limited' );
 		t145_limit_address( $email );
@@ -478,6 +497,7 @@ run(
 		// them, marked in place, answer JSON with the card the full page would show; the same handlers, nonces and limits.
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$account  = sign_in_account_url( 'en' );
 		$email    = $fresh( 'en-place' );
@@ -527,7 +547,7 @@ run(
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
 		}
-		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '[data-mizzey-focus]' === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, its title taking the focus (' . ( $done['json']['kind'] ?? $done['status'] ) . ')' );
+		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '#' . CompleteProfile::FIRST === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, First name of Complete your profile taking the focus as C1-Account-Motion-Additions draws (' . ( $done['json']['kind'] ?? $done['status'] ) . ' ' . ( $done['json']['focus'] ?? '' ) . ')' );
 		$next = sign_in_in_place( 'GET', $account, array(), $done['cookies'] );
 		$check( 'navigate' === ( $next['json']['kind'] ?? '' ) && ! isset( $next['json']['html'] ), 'In place: once shown, a signed-in account page answers only the address to open' );
 		// The owner's ruling of 7 December 2026: the header's account link swaps at the confirmed moment, from the answer.
@@ -546,34 +566,67 @@ run(
 			'The account keeps the consent given at registration (' . RegistrationForm::CONSENT_META . '): the time and each policy\'s version (' . wp_json_encode( $consent ) . ')'
 		);
 
-		// One account per mobile number (the owner's ruling of 7 December 2026, item 6): a number another account holds is
-		// refused under its field, in either spelling, and nothing is held.
-		$holder = $user ? PhoneSignIn::normalise( (string) get_user_meta( (int) $user->ID, 'billing_phone', true ) ) : null;
-		foreach ( array( 'local' => (string) $holder, '+20' => '+20' . substr( (string) $holder, 1 ) ) as $spelling => $number ) {
-			$other = $fresh( 'phone-' . ( 'local' === $spelling ? 'local' : 'intl' ) );
-			$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-			$taken = two_factor_http( 'POST', $account, array( PhoneSignIn::FIELD => $number ) + t145_fields( $account, $form['body'], $other, 'Nour Hassan', $return ), $form['cookies'] );
+		// Create account asks no name and no phone (the owner's ruling of 13 December 2026, item 1): a request that posts them
+		// anyway has them ignored, so the account is made without either; Complete your profile asks them (t149).
+		foreach ( $networks as $network ) {
+			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
+		}
+		$holder = t145_phone( 'holder-' . wp_generate_password( 8, false ) );
+		if ( $user ) {
+			// A number the account holds, for the lookup-limit check below.
+			update_user_meta( (int) $user->ID, 'billing_phone', $holder );
+		}
+		$extra = $fresh( 'extras' );
+		$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$sent  = t145_follow( 'POST', $account, array( PhoneSignIn::FIELD => $holder, 'mizzey_name' => 'Nour Hassan' ) + t145_fields( $account, $form['body'], $extra, 'Nour Hassan', $return ), $form['cookies'] );
+		$code  = t145_plant( $extra );
+		$made  = '' !== $code ? t145_step( (string) $sent['went'], $sent, 'confirm', $code ) : $sent;
+		$extra_user = get_user_by( 'email', $extra );
+		if ( $extra_user ) {
+			$s->track_user( (int) $extra_user->ID );
+		}
+		$check(
+			false !== $extra_user && '' === trim( $extra_user->first_name . ' ' . $extra_user->last_name ) && '' === (string) get_user_meta( (int) $extra_user->ID, 'billing_phone', true ) && PhoneSignIn::holder( $holder ) !== (int) $extra_user->ID,
+			'A name and a phone number posted with Create account are ignored: the account has neither, and the number stays with its holder'
+		);
+		PendingRegistration::forget( $extra );
+		// The password rule (the owner's ruling of 13 December 2026, item 6): ten characters and a zxcvbn score of 3, the
+		// email and "mizzey" counted against it, no composition rule. A refusal holds nothing and makes no account.
+		$refusals = array(
+			'a password under ten characters'                       => array( 'Ab1!xy', 'length' ),
+			'a ten-character run of digits (score under 3)'          => array( '1234567890', 'weak' ),
+			'a common phrase (score under 3)'                        => array( 'password123', 'weak' ),
+			// zxcvbn itself scores "mizzey2026!!" 3 with the word counted against it (1.0001e8 guesses), so the browser's
+			// meter calls it Good; one character shorter it scores 2 and is refused.
+			'the word mizzey with digits'                            => array( 'mizzey2026!', 'weak' ),
+		);
+		foreach ( $refusals as $label => [ $bad, $kind ] ) {
+			$weakling = $fresh( 'weak' );
+			$form     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+			$weak     = two_factor_http( 'POST', $account, t145_fields( $account, $form['body'], $weakling, 'Nour Hassan', $return, $bad ), $form['cookies'] );
 			$check(
-				null !== $holder && '' === $taken['location'] && null === PendingRegistration::held( $other ) && ! sign_in_account_exists( $other )
-					&& 1 === preg_match( '/<span class="mizzey-field__message" id="reg_billing_phone-message">.*?This mobile number is already used by another account\./s', $taken['body'] ) && false === strpos( t145_notice( $taken['body'] ), 'This mobile number' ),
-				"A mobile number another account holds ({$spelling} spelling) is refused under reg_billing_phone, with no notice, nothing held and no account"
+				'' === $weak['location'] && null === PendingRegistration::held( $weakling ) && ! sign_in_account_exists( $weakling )
+					&& 1 === preg_match( '/<span class="mizzey-field__message" id="reg_password-message">.*?' . preg_quote( esc_html( \MizzeySite\Accounts\PasswordRules::message( $kind ) ), '/' ) . '/s', $weak['body'] ),
+				"The password rule refuses {$label} under the password field, with nothing held and no account"
 			);
 		}
-		// A weak password (the owner's ruling of 7 December 2026, item 4) is refused before anything is held.
-		$weakling = $fresh( 'weak' );
-		$form     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$weak     = two_factor_http( 'POST', $account, t145_fields( $account, $form['body'], $weakling, 'Nour Hassan', $return, '12345678' ), $form['cookies'] );
-		$check(
-			'' === $weak['location'] && null === PendingRegistration::held( $weakling ) && ! sign_in_account_exists( $weakling )
-				&& 1 === preg_match( '/<span class="mizzey-field__message" id="reg_password-message">.*?' . preg_quote( esc_html( \MizzeySite\Accounts\PasswordRules::message() ), '/' ) . '/s', $weak['body'] ),
-			'A weak password ("12345678") is refused under the password field, with nothing held and no account'
-		);
+		$own_email = $fresh( 'own-email' );
+		$form      = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$own       = two_factor_http( 'POST', $account, t145_fields( $account, $form['body'], $own_email, 'Nour Hassan', $return, strstr( $own_email, '@', true ) . '2026' ), $form['cookies'] );
+		$check( '' === $own['location'] && null === PendingRegistration::held( $own_email ) && ! sign_in_account_exists( $own_email ), 'The password rule counts the account\'s own email against the password: the part before the @ with a year is refused' );
+		$phrase_email = $fresh( 'phrase' );
+		$form         = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$phrase       = two_factor_http( 'POST', $account, t145_fields( $account, $form['body'], $phrase_email, 'Nour Hassan', $return, 'plum river sandal moon' ), $form['cookies'] );
+		$check( '' !== $phrase['went'] && null !== PendingRegistration::held( $phrase_email ), 'No composition rule: a long phrase of plain lowercase words is accepted and held' );
+		PendingRegistration::forget( $phrase_email );
 
 		// The review's should-fix items (run E, 8 December 2026), in this process from a network address of the test's own.
 		$was_address            = $_SERVER['REMOTE_ADDR'] ?? null;
 		$_SERVER['REMOTE_ADDR'] = '192.0.2.145';
 		$net                    = (string) ( new \ReflectionMethod( EmailCode::class, 'network' ) )->invoke( null );
 		EmailCode::forgetNetwork( $net );
+		PasswordRules::forgetNetwork( $net );
 		// Item 1: the phone-in-use answer is counted per network address, 10 in 15 minutes; the 11th reads as any invalid number.
 		$answers = array();
 		for ( $i = 1; $i <= EmailCode::PER_NETWORK + 1; $i++ ) {
@@ -585,6 +638,7 @@ run(
 			'Review item 1: ten phone-in-use lookups from one network address are answered, the 11th gets the generic invalid-phone error (' . implode( ', ', array_unique( $answers ) ) . ')'
 		);
 		EmailCode::forgetNetwork( $net );
+		PasswordRules::forgetNetwork( $net );
 		// Item 2: past the network send limit, a refused request writes no hold row.
 		$rows    = static function (): int {
 			global $wpdb;
@@ -599,48 +653,19 @@ run(
 		$refused = PendingRegistration::hold( array( 'email' => $spent, 'password' => 'Pw1-' . wp_generate_password( 18, false ) ) );
 		$check( is_string( $refused ) && $before === $rows() && null === PendingRegistration::held( $spent ), "Review item 2: past the network send limit the request is answered as held, and the hold rows stay {$before} (now " . $rows() . ')' );
 		EmailCode::forgetNetwork( $net );
+		PasswordRules::forgetNetwork( $net );
 		if ( null === $was_address ) {
 			unset( $_SERVER['REMOTE_ADDR'] );
 		} else {
 			$_SERVER['REMOTE_ADDR'] = $was_address;
 		}
 
-		// Item 4: two pending sign-ups with the same number; whichever confirms second is made without it, and told so.
-		foreach ( array( 'first-wins', 'second-wins' ) as $order ) {
-			foreach ( $networks as $network ) {
-				EmailCode::forgetNetwork( $network );
-			}
-			$shared = '0109' . str_pad( (string) wp_rand( 0, 9999999 ), 7, '0', STR_PAD_LEFT );
-			$pair   = array();
-			foreach ( array( 'a', 'b' ) as $who ) {
-				$address        = $fresh( 'shared-' . $order . '-' . $who );
-				$form           = t145_http( 'GET', add_query_arg( 'tab', 'register', $account ), array(), array() );
-				$pair[ $who ]   = array( 'email' => $address, 'step' => t145_follow( 'POST', $account, array( PhoneSignIn::FIELD => $shared ) + t145_fields( $account, $form['body'], $address, 'Nour Hassan', $return ), $form['cookies'] ) );
-			}
-			$turns = 'first-wins' === $order ? array( 'a', 'b' ) : array( 'b', 'a' );
-			$seen  = array();
-			foreach ( $turns as $who ) {
-				$code         = t145_plant( $pair[ $who ]['email'] );
-				$seen[ $who ] = t145_step( (string) $pair[ $who ]['step']['went'], $pair[ $who ]['step'], 'confirm', $code );
-			}
-			$winner = get_user_by( 'email', $pair[ $turns[0] ]['email'] );
-			$loser  = get_user_by( 'email', $pair[ $turns[1] ]['email'] );
-			foreach ( array( $winner, $loser ) as $made ) {
-				if ( $made ) {
-					$s->track_user( (int) $made->ID );
-				}
-			}
-			$told = 'The mobile number you gave is already used by another account, so we did not add it to yours.';
-			$check(
-				false !== $winner && false !== $loser && PhoneSignIn::holder( $shared ) === (int) $winner->ID && '' === (string) get_user_meta( (int) $loser->ID, PhoneSignIn::FIELD, true )
-					&& false !== strpos( $seen[ $turns[1] ]['body'], 'Your account is ready' ) && 1 === substr_count( $seen[ $turns[1] ]['body'], $told ) && false === strpos( $seen[ $turns[0] ]['body'], $told ),
-				"Review item 4 ({$order}): the second to confirm a shared number is made without it and told in one sentence on the confirmed step; the first keeps it"
-			);
-		}
+		// Item 4 (two pending sign-ups with one number) is gone with the phone field: Create account holds no number.
 
 		// Item 6: a code step with no hold it owns never says "sent": Send a new code shows the expired state and the button.
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$orphan = $fresh( 'orphan' );
 		$step   = t145_register( 'en', $orphan, 'Nour Hassan', $return );

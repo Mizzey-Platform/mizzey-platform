@@ -29,6 +29,11 @@ function t42_account( string $lang ): string {
 run(
 	new Scenario( 't42-two-factor-sign-in', 'ADM-131: with two-factor in force, a password alone gives no session' ),
 	function ( Scenario $s ): bool {
+		// The scenario makes accounts from this machine: the registration limit's counter for 127.0.0.1 and ::1 (counted
+		// by its /64) starts clear, so the runs before it never refuse a sign-up here.
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			\MizzeySite\Accounts\PasswordRules::forgetNetwork( $network );
+		}
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
 			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );

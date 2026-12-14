@@ -92,7 +92,7 @@ final class ReviewEligibility
             wp_die(esc_html(self::message($reason)), esc_html__('Review not accepted', 'mizzey-site'), ['response' => 403, 'back_link' => true]);
         }
 
-        return $data;
+        return self::authored($data, $userId);
     }
 
     /**
@@ -117,7 +117,25 @@ final class ReviewEligibility
         // A review of a product, as WooCommerce counts reviews for the average.
         $prepared['comment_type'] = 'review';
 
-        return $prepared;
+        return self::authored($prepared, $userId);
+    }
+
+    /**
+     * A signed-in reviewer's review is kept under DisplayName::author(), never a display name made from the email
+     * address (WordPress fills comment_author with the display name, which is the email's local part until a name is
+     * saved), as checkWooRest() does.
+     *
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private static function authored(array $data, int $userId): array
+    {
+        $user = $userId > 0 ? get_userdata($userId) : false;
+        if ($user instanceof \WP_User) {
+            $data['comment_author'] = \MizzeySite\Accounts\DisplayName::author($user);
+        }
+
+        return $data;
     }
 
     /**
@@ -161,7 +179,8 @@ final class ReviewEligibility
         // The review is the signed-in customer's, under their own name and email, not one the request makes up.
         $user                             = wp_get_current_user();
         $prepared['user_id']              = $user->ID;
-        $prepared['comment_author']       = $user->display_name;
+        // Never a display name made from the email address: "Mizzey customer" until a name is saved (DisplayName).
+        $prepared['comment_author']       = \MizzeySite\Accounts\DisplayName::author($user);
         $prepared['comment_author_email'] = $user->user_email;
 
         return $prepared;

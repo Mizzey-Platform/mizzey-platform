@@ -33,6 +33,8 @@ if (! function_exists('MizzeySite\Theme\Account\layout_open')) {
 $mizzey_login   = isset($args['login']) ? (string) $args['login'] : '';
 $mizzey_key     = isset($args['key']) ? (string) $args['key'] : '';
 $mizzey_user    = '' !== $mizzey_login ? get_user_by('login', $mizzey_login) : false;
+// The link's owner, for the meter's words (R3), only when the key is still good for that login.
+$mizzey_owner   = $mizzey_user instanceof WP_User && '' !== $mizzey_key && ! is_wp_error(check_password_reset_key($mizzey_key, $mizzey_login)) ? $mizzey_user : null;
 $mizzey_email   = $mizzey_user instanceof WP_User ? (string) $mizzey_user->user_email : '';
 $mizzey_error   = reset_error();
 $mizzey_notices = notices('woocommerce_before_reset_password_form');
@@ -62,12 +64,12 @@ echo layout_open(); // phpcs:ignore WordPress.Security.EscapeOutput -- built fro
 				'label'        => __('New password', 'mizzey-site'),
 				'autocomplete' => 'new-password',
 				'required'     => true,
-				'helper'       => __('Use a password you don’t use on other sites.', 'mizzey-site'),
+				'helper'       => __('At least 10 characters. A few words together work well.', 'mizzey-site'),
 				'error'        => $mizzey_error,
 			],
 			true
 		);
-		echo strength('password_1'); // phpcs:ignore WordPress.Security.EscapeOutput -- the function escapes.
+		echo strength('password_1', $mizzey_owner); // phpcs:ignore WordPress.Security.EscapeOutput -- the function escapes.
 		?>
 		<input type="hidden" name="reset_key" value="<?php echo esc_attr($mizzey_key); ?>" />
 		<input type="hidden" name="reset_login" value="<?php echo esc_attr($mizzey_login); ?>" />

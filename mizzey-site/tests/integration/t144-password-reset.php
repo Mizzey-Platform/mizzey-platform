@@ -41,6 +41,17 @@ function t144_under( string $body, string $field ): string {
 	return trim( html_entity_decode( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[1] ) ), ENT_QUOTES ) );
 }
 
+/**
+ * Clears the recovery counters of the account and of this machine, which reaches the site as 127.0.0.1 or as ::1
+ * depending on how the host name resolves.
+ */
+function t144_forget( int $id ): void {
+	foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+		RecoveryLimiter::forget( $id, $address );
+		PasswordRules::forgetNetwork( $address );
+	}
+}
+
 /** The page a reset link opens: WooCommerce moves the key into its cookie, then shows the form. */
 function t144_open_link( \WP_User $user, string $key ): array {
 	$link = add_query_arg( array( 'key' => $key, 'id' => $user->ID ), wc_get_account_endpoint_url( 'lost-password' ) );
@@ -90,6 +101,8 @@ run(
 
 		// The request, validation.
 		$nonce = two_factor_field( $panel, 'woocommerce-lost-password-nonce' );
+		// Earlier runs from this machine may have used up the address's requests: start from none.
+		t144_forget( (int) $id );
 		$wrong = two_factor_http( 'POST', $lost, array( 'user_login' => 'not-an-email', 'wc_reset_password' => 'true', 'woocommerce-lost-password-nonce' => $nonce, '_wp_http_referer' => wp_parse_url( $lost, PHP_URL_PATH ) ), $ask['cookies'] );
 		$text  = t144_notice( $wrong['body'] );
 		$check(
@@ -114,7 +127,7 @@ run(
 		);
 		$other = two_factor_http( 'GET', $sent['location'] ?: $lost );
 		$check( false === strpos( $other['body'], esc_html( $email ) ), 'another browser opening the confirmation address does not see the email asked for' );
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// The request, an address with no account: the same answer as for a known one, so the form never tells.
 		$ghost     = "{$tag}-nobody@example.invalid";
@@ -127,7 +140,7 @@ run(
 		);
 		$again = two_factor_http( 'GET', $none['location'] ?: $lost, array(), $none['cookies'] );
 		$check( false === strpos( $again['body'], esc_html( $ghost ) ) && 1 === preg_match( '/<h1[^>]*>Check your email<\/h1>/', $again['body'] ), 'the address asked for is shown once: opening the confirmation again in the same browser no longer names it' );
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// A username is refused like any other text that is not an email, whether or not an account has it.
 		clean_user_cache( (int) $id );
@@ -143,7 +156,7 @@ run(
 				&& (string) get_userdata( (int) $id )->user_activation_key === $stamp_before,
 			'a username is refused with the drawn correction under the field and no summary, the same whether an account has it or not, and no link is made (' . implode( ' / ', $by_name ) . ')'
 		);
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Case does not tell: a mixed-case known address and a mixed-case unknown one read the same, once the typed address is set aside.
 		$leads = array();
@@ -156,7 +169,7 @@ run(
 			$leads[0] === $leads[1] && false !== strpos( $leads[0], '{typed}' ) && false === stripos( $leads[0], $email ),
 			'a mixed-case known address and a mixed-case unknown one get the same confirmation, naming only what was typed (' . implode( ' / ', $leads ) . ')'
 		);
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Only the real account is sent a mail: WooCommerce's own sending, run in this process with the mail trapped.
 		$mails  = array();
@@ -193,7 +206,7 @@ run(
 				&& array() === $asked[ $ghost ]['mails'] && false !== strpos( $asked[ $ghost ]['to'], 'reset-link-sent=true' ),
 			'WooCommerce still sends the real account its one mail; the address with no account gets none and is sent on to the same confirmation (' . count( $asked[ $email ]['mails'] ) . ' and ' . count( $asked[ $ghost ]['mails'] ) . ' mails)'
 		);
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Set a new password, valid link: one password field.
 		$key   = get_password_reset_key( $user );
@@ -202,7 +215,7 @@ run(
 		$check(
 			1 === preg_match( '/<h1[^>]*>Set a new password<\/h1>/', $form['body'] ) && false !== strpos( $form['body'], 'For the account' ) && false !== strpos( $form['body'], esc_html( $email ) )
 				&& 1 === substr_count( $panel, 'type="password"' ) && false !== strpos( $panel, 'name="password_1"' ) && false === strpos( $panel, 'name="password_2"' )
-				&& false !== strpos( $panel, 'data-mizzey-auth-show' ) && false !== strpos( $panel, 'Use a password you don' ) && false !== strpos( $panel, 'Save new password' )
+				&& false !== strpos( $panel, 'data-mizzey-auth-show' ) && false !== strpos( $panel, 'At least 10 characters. A few words together work well.' ) && false !== strpos( $panel, 'Save new password' )
 				&& two_factor_field( $panel, 'reset_key' ) === (string) $key && '' !== two_factor_field( $panel, 'woocommerce-reset-password-nonce' ),
 			'a valid link opens "Set a new password" for that account with one password field, its Show button, the helper and Save new password, on WooCommerce\'s key and nonce'
 		);
@@ -234,7 +247,7 @@ run(
 		clean_user_cache( (int) $id );
 		$still = get_user_by( 'id', (int) $id );
 		$check(
-			200 === $weak['status'] && '' === t144_notice( $weak['body'] ) && PasswordRules::message() === t144_under( $weak['body'], 'password_1' ) && $still && ! wp_check_password( '12345678', $still->user_pass, (int) $id ),
+			200 === $weak['status'] && '' === t144_notice( $weak['body'] ) && PasswordRules::message( 'length' ) === t144_under( $weak['body'], 'password_1' ) && $still && ! wp_check_password( '12345678', $still->user_pass, (int) $id ),
 			'a weak new password ("12345678") is refused with the rules\' message under the field, and the password is not changed (' . $weak['status'] . ' "' . t144_under( $weak['body'], 'password_1' ) . '")'
 		);
 
@@ -295,10 +308,10 @@ run(
 			'in Arabic, the page after a reset reads "Your password has been changed" and "Sign in with your new password." in Arabic (' . $ar_done['status'] . ')'
 		);
 
-		RecoveryLimiter::forget( (int) $id, '127.0.0.1' );
+		t144_forget( (int) $id );
 
 		// Review item 5 (run E, 8 December 2026): the same rule and message wherever WooCommerce sets a password.
-		$weakness = static fn ( $errors ): bool => $errors instanceof \WP_Error && in_array( PasswordRules::CODE, $errors->get_error_codes(), true ) && PasswordRules::message() === $errors->get_error_message( PasswordRules::CODE );
+		$weakness = static fn ( $errors ): bool => $errors instanceof \WP_Error && in_array( PasswordRules::CODE, $errors->get_error_codes(), true ) && in_array( $errors->get_error_message( PasswordRules::CODE ), PasswordRules::messages(), true );
 		$was_post = $_POST;
 		// Edit account: WooCommerce's account details form, with its slashed new password.
 		$verdicts = array();
@@ -344,6 +357,160 @@ run(
 		$fine_slashed  = $weakness( PasswordRules::registration( new \WP_Error(), '', wp_slash( 'Pw1-' . str_repeat( '\\', 2 ) . 'kq9z' ) ) );
 		update_option( 'woocommerce_registration_generate_password', $was_generate );
 		$check( $short_slashed && $only_slashes && ! $fine_slashed, 'Review item 7: a 7-character password with backslashes is too short though its slashed copy is 11, slashes alone are refused, and a strong one with backslashes is kept' );
+
+		// The owner's ruling of 13 December 2026, item 6: at least 10 characters and a zxcvbn score of 3 or more, with the
+		// account's own email, name and phone and the word "mizzey" counted against it, and no composition rule.
+		update_option( 'woocommerce_registration_generate_password', 'no' );
+		$under = static fn ( string $password, string $email = '' ): array => PasswordRules::registration( new \WP_Error(), '', $password, $email )->get_error_messages( PasswordRules::CODE );
+		$cases = array(
+			'nine characters'          => array( 'kq9-zx7-w', '', array( PasswordRules::message( 'length' ) ) ),
+			'ten easy characters'      => array( 'password12', '', array( PasswordRules::message( 'weak' ) ) ),
+			'a phrase of plain words'  => array( 'purple lamp river', '', array() ),
+			'no digit is needed'       => array( 'correct horse battery', '', array() ),
+			'the word mizzey'          => array( 'Mizzey2026!', '', array( PasswordRules::message( 'weak' ) ) ),
+			'the email counts against' => array( 'nour.hassan1', "{$tag}-nour.hassan@example.invalid", array( PasswordRules::message( 'weak' ) ) ),
+		);
+		$wrong = array();
+		foreach ( $cases as $name => $case ) {
+			if ( $under( $case[0], $case[1] ) !== $case[2] ) {
+				$wrong[] = $name;
+			}
+		}
+		// The same password is fine for one account and refused for the account whose name it holds (edit account).
+		$named = get_user_by( 'id', (int) $id );
+		$was_names = array( get_user_meta( (int) $id, 'first_name', true ), get_user_meta( (int) $id, 'last_name', true ) );
+		update_user_meta( (int) $id, 'first_name', 'Zoya' );
+		update_user_meta( (int) $id, 'last_name', 'Belkadi' );
+		clean_user_cache( (int) $id );
+		$_POST  = array( 'password_1' => 'zoyabelkadi1', 'password_2' => 'zoyabelkadi1' );
+		$errors = new \WP_Error();
+		$named  = get_user_by( 'id', (int) $id );
+		do_action_ref_array( 'woocommerce_save_account_details_errors', array( &$errors, &$named ) );
+		$own_name = $weakness( $errors ) && array() === $under( 'zoyabelkadi1' );
+		update_user_meta( (int) $id, 'first_name', $was_names[0] );
+		update_user_meta( (int) $id, 'last_name', $was_names[1] );
+		clean_user_cache( (int) $id );
+		$_POST = $was_post;
+		update_option( 'woocommerce_registration_generate_password', $was_generate );
+		$check( array() === $wrong, 'ruling 6: under 10 characters gets "Use at least 10 characters.", a guessable password and one built on "mizzey" or the email are refused, and plain-word phrases with no digit pass (wrong: ' . implode( ', ', $wrong ) . ')' );
+		$check( $own_name, 'ruling 6: "zoyabelkadi1" passes for a stranger but is refused on edit account for the account named Zoya Belkadi' );
+		// A password saved before the rule keeps working: signing in judges nothing.
+		$old = wp_insert_user( array( 'user_login' => "{$tag}-oldpw", 'user_email' => "{$tag}-oldpw@example.invalid", 'user_pass' => '12345678' ) );
+		if ( is_int( $old ) ) {
+			$s->track_user( $old );
+		}
+		$signed = is_int( $old ) ? wp_authenticate( "{$tag}-oldpw@example.invalid", '12345678' ) : null;
+		$check( $signed instanceof \WP_User, 'ruling 6: an account whose password was saved before the rule ("12345678") still signs in' );
+
+		// Review of 13 December 2026, R1: scoring cost. Only the first PasswordRules::JUDGED characters are scored, so the
+		// slowest string found (30 s at 100 characters before) is judged in under a second.
+		update_option( 'woocommerce_registration_generate_password', 'no' );
+		// Timed in a child PHP with Xdebug off, as a live server runs (Xdebug's develop mode here makes it three times slower).
+		$worst = substr( str_repeat( '4@8({[<3691!|1|70$5+7%2z', 5 ), 0, 100 );
+		$code  = sprintf(
+			'<?php define("ABSPATH", "/"); require %s; $s = microtime(true); MizzeySite\\Accounts\\PasswordRules::failed(%s, array(%s)); echo microtime(true) - $s;',
+			var_export( ( new \ReflectionClass( PasswordRules::class ) )->getFileName(), true ),
+			var_export( $worst, true ),
+			var_export( "{$tag}-worst@example.invalid", true )
+		);
+		$file = wp_tempnam( 't144-worst.php' );
+		file_put_contents( $file, $code );
+		$took = (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' -d xdebug.mode=off ' . escapeshellarg( $file ) );
+		wp_delete_file( $file );
+		$check( 100 === strlen( $worst ) && is_numeric( trim( $took ) ) && (float) $took < 1.0, sprintf( 'R1: the worst 100-character password from the review is scored in under 1 s (%s s, the first %d characters judged)', trim( $took ), PasswordRules::JUDGED ) );
+		// A post already refused (the signup check, the terms box) is never scored.
+		$refused = new \WP_Error( 'mizzey_terms', 'refused' );
+		$started = microtime( true );
+		PasswordRules::registration( $refused, '', 'password12', "{$tag}-refused@example.invalid" );
+		PasswordRules::reset( $refused, null );
+		PasswordRules::created( $refused, '', "{$tag}-refused@example.invalid" );
+		$check( array() === $refused->get_error_messages( PasswordRules::CODE ), 'R1: a registration, reset or new account already refused by another check is not scored (no password message added)' );
+		// Registration posts are counted per network address before scoring: 20 in 10 minutes, the 21st is refused unscored.
+		$was_address              = $_SERVER['REMOTE_ADDR'] ?? null;
+		$_SERVER['REMOTE_ADDR']   = '198.51.100.144';
+		$address                  = \MizzeySite\Security\RecoveryLimiter::address();
+		PasswordRules::forgetNetwork( $address );
+		$limited = array();
+		for ( $i = 1; $i <= PasswordRules::ADDRESS_POSTS + 1; $i++ ) {
+			$limited[ $i ] = PasswordRules::registration( new \WP_Error(), '', 'purple lamp river', "{$tag}-limit@example.invalid" )->get_error_codes();
+		}
+		PasswordRules::forgetNetwork( $address );
+		// Pass D item 4: the count is per network (IPv6 by /64, as TrackOrder), and an account made at the checkout or
+		// the order confirmation (created()) shares it before scoring.
+		$posts_from = static function ( string $ip, int $times, callable $post ): array {
+			$_SERVER['REMOTE_ADDR'] = $ip;
+			$codes = array();
+			for ( $i = 1; $i <= $times; $i++ ) {
+				$codes[ $i ] = $post()->get_error_codes();
+			}
+			return $codes;
+		};
+		$register = static fn () => PasswordRules::registration( new \WP_Error(), '', 'purple lamp river', "{$tag}-net@example.invalid" );
+		PasswordRules::forgetNetwork( '2001:db8:144:1::1' );
+		PasswordRules::forgetNetwork( '2001:db8:144:2::1' );
+		$first64  = $posts_from( '2001:db8:144:1::1', PasswordRules::ADDRESS_POSTS, $register );
+		$same64   = $posts_from( '2001:db8:144:1:ffff::9', 1, $register );
+		$other64  = $posts_from( '2001:db8:144:2::1', 1, $register );
+		PasswordRules::forgetNetwork( '2001:db8:144:1:abcd::7' );
+		$forgotten = $posts_from( '2001:db8:144:1::1', 1, $register );
+		PasswordRules::forgetNetwork( '2001:db8:144:1::1' );
+		PasswordRules::forgetNetwork( '2001:db8:144:2::1' );
+		$net_ok = array() === $first64[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $same64[1] && array() === $other64[1] && array() === $forgotten[1];
+		$_POST['create-account'] = '1';
+		$_POST['password']       = 'purple lamp river';
+		$create  = static fn () => PasswordRules::created( new \WP_Error(), '', "{$tag}-made@example.invalid" );
+		PasswordRules::forgetNetwork( '198.51.100.145' );
+		$made    = $posts_from( '198.51.100.145', PasswordRules::ADDRESS_POSTS + 1, $create );
+		$_POST['password'] = 'password12';
+		$weak_limited      = $posts_from( '198.51.100.145', 1, $create );
+		PasswordRules::forgetNetwork( '198.51.100.145' );
+		unset( $_POST['create-account'], $_POST['password'] );
+		$made_ok = array() === $made[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $made[ PasswordRules::ADDRESS_POSTS + 1 ] && array( PasswordRules::LIMITED ) === $weak_limited[1];
+		if ( null === $was_address ) {
+			unset( $_SERVER['REMOTE_ADDR'] );
+		} else {
+			$_SERVER['REMOTE_ADDR'] = $was_address;
+		}
+		update_option( 'woocommerce_registration_generate_password', $was_generate );
+		$check(
+			'' !== $address && array() === $limited[ PasswordRules::ADDRESS_POSTS ] && array( PasswordRules::LIMITED ) === $limited[ PasswordRules::ADDRESS_POSTS + 1 ],
+			'R1: 20 registration posts from one address in 10 minutes are scored and the 21st is refused before scoring (address ' . $address . ')'
+		);
+		$check( $net_ok, 'item 4: IPv6 registrations count per /64: after 20 from 2001:db8:144:1::1, one from 2001:db8:144:1:ffff::9 is refused, 2001:db8:144:2::1 is not, and forgetting any address of the /64 clears it (' . wp_json_encode( array( $same64[1], $other64[1], $forgotten[1] ) ) . ')' );
+		$check( $made_ok, 'item 4: an account made at the checkout or the order confirmation counts against the same per-network limit before scoring: the 21st is refused, and a weak password past the limit gets only the limit (' . wp_json_encode( array( $made[ PasswordRules::ADDRESS_POSTS + 1 ], $weak_limited[1] ) ) . ')' );
+		// R3: the meter and the server agree. One list is scored by WordPress's zxcvbn.min.js (the meter, in node) and by
+		// the PHP port (the server), with the same words and the same 40 characters. The agreement rate is recorded; it fails
+		// only when a password the server accepts would be blocked by the meter.
+		$list   = array( 'password1234', 'mizzey123456', 'noor.hassan2026', 'Tr0ub4dor&3xx', 'correct horse battery staple', 'qwertyuiop12', '1111111111', 'Abcdefgh1234', 'blue-lamp-river-77', 'n00r.h4ssan!!', 'Summer2026!!', 'kitchen window rain', 'zxcvbnm,./12', 'MizzeyShop2026', 'p@ssw0rd2026', 'ilovemymom123', 'gr33n-T3a-cup-9', 'hassan-noor-1990', '4@8({[<3691!|1|70$5+7%2z', 'سلامعليكم12345', 'قهوة الصباح جميلة', 'letmein!letmein', 'aaaaaaaaaaaaaaaaaaaa', 'Cairo-Nile-1987', 'orange tiger lamp 4', str_repeat( 'x9!K', 15 ) );
+		$inputs = array( 'noor.hassan+shop@example.com', 'Noor', 'Hassan', 'NoorHassan' );
+		$words  = PasswordRules::words( $inputs );
+		$dir    = trailingslashit( get_temp_dir() ) . 't144-meter-' . wp_rand( 1000, 9999 );
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/list.json', wp_json_encode( array( 'list' => $list, 'words' => $words, 'judged' => PasswordRules::JUDGED ) ) );
+		file_put_contents( $dir . '/meter.js', "const z = require(process.argv[2]); const d = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));\nprocess.stdout.write(JSON.stringify(d.list.map((p) => z([...p].slice(0, d.judged).join(''), d.words).score)));\n" );
+		$zx     = ABSPATH . WPINC . '/js/zxcvbn.min.js';
+		$out    = (string) shell_exec( 'node ' . escapeshellarg( $dir . '/meter.js' ) . ' ' . escapeshellarg( $zx ) . ' ' . escapeshellarg( $dir . '/list.json' ) . ' 2>&1' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
+		@unlink( $dir . '/meter.js' );
+		@unlink( $dir . '/list.json' );
+		@rmdir( $dir );
+		$meter  = json_decode( trim( $out ), true );
+		$agree  = 0;
+		$blocked = array();
+		if ( is_array( $meter ) && count( $meter ) === count( $list ) ) {
+			foreach ( $list as $i => $password ) {
+				$server_ok = array() === PasswordRules::failed( $password, $inputs );
+				$meter_ok  = mb_strlen( $password ) >= PasswordRules::MIN && (int) $meter[ $i ] >= 3;
+				$agree    += $server_ok === $meter_ok ? 1 : 0;
+				if ( $server_ok && ! $meter_ok ) {
+					$blocked[] = $password;
+				}
+			}
+		}
+		$check(
+			is_array( $meter ) && count( $meter ) === count( $list ) && array() === $blocked,
+			sprintf( 'R3: meter and server agree on %d of %d passwords; none the server accepts is blocked by the meter%s', $agree, count( $list ), array() === $blocked ? '' : ' (blocked: ' . implode( ', ', $blocked ) . ')' ) . ( is_array( $meter ) ? '' : ' (node: ' . substr( $out, 0, 200 ) . ')' )
+		);
+
 		return $ok;
 	}
 );

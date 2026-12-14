@@ -2522,7 +2522,7 @@ msgstr "هذه الصفحة مفتوحة منذ وقت طويل. أعد تحمي
 
 #: mizzey-site/src/Signups/SignupService.php
 msgid "Too many sign-ups from your connection. Please wait a few minutes and try again."
-msgstr "اشتراكات كثيرة من اتصالك. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
+msgstr "محاولات إنشاء حسابات كثيرة من اتصالك. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى."
 
 #: mizzey-site/src/Signups/WelcomeEmail.php
 msgid "Sign-up welcome"
@@ -3195,10 +3195,6 @@ msgstr "تقييمك"
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "out of 5"
 msgstr "من 5"
-
-#: mizzey-site/src/Storefront/ProductReviews.php
-msgid "A customer"
-msgstr "عميل"
 
 #: mizzey-site/src/Storefront/ProductDetails.php
 #, php-format
@@ -5319,7 +5315,7 @@ msgstr "أرسل لي الرابط"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Check your email"
-msgstr "تفقّد بريدك الإلكتروني"
+msgstr "تحقّق من بريدك"
 
 #: mizzey-theme/woocommerce/myaccount/form-lost-password.php
 msgid "Enter the email address of your account and we’ll send you a link to set a new password."
@@ -5578,7 +5574,7 @@ msgstr "جارٍ التحقق"
 #. translators: %s: the time left before a new code can be asked for, such as 0:42.
 #: mizzey-theme/inc/account.php
 msgid "Send a new code in %s"
-msgstr "إرسال رمز جديد بعد %s"
+msgstr "إرسال رمز جديد خلال %s"
 
 #: mizzey-theme/inc/account.php
 msgid "Send a new code"
@@ -5586,7 +5582,7 @@ msgstr "أرسل رمزًا جديدًا"
 
 #: mizzey-theme/inc/account.php
 msgid "Use a different email"
-msgstr "استخدم بريدًا إلكترونيًا آخر"
+msgstr "استخدام بريد آخر"
 
 #. translators: %s: the time left before a code can be tried again, such as 14:32.
 #: mizzey-theme/inc/account.php
@@ -6868,3 +6864,145 @@ msgstr "قائمة المفضلة فارغة"
 #: mizzey-site/src/Wishlist/WishlistPage.php
 msgid "Your wishlist is kept for this visit only."
 msgstr "تُحفظ مفضلتك لهذه الزيارة فقط."
+
+#: mizzey-theme/inc/account.php
+msgid "Terms and conditions"
+msgstr "الشروط والأحكام"
+
+#: mizzey-theme/inc/account.php
+msgid "End of the terms and conditions"
+msgstr "نهاية الشروط والأحكام"
+
+#: mizzey-theme/inc/account.php
+msgid "End of the privacy policy"
+msgstr "نهاية سياسة الخصوصية"
+
+#: mizzey-theme/inc/account.php
+msgid "Terms and privacy"
+msgstr "الشروط والخصوصية"
+
+#: mizzey-theme/inc/account.php
+msgid "Read to the end of both to agree"
+msgstr "اقرأ الاثنين حتى النهاية للموافقة"
+
+#. translators: %s: how many of the two texts were read to the end (0, 1 or 2).
+#: mizzey-theme/inc/account.php
+msgid "%s of 2 read"
+msgstr "قُرئ %s من 2"
+
+#: mizzey-theme/inc/account.php
+msgid "Add another word or a few more characters."
+msgstr "أضف كلمة أخرى أو بضعة أحرف."
+
+#: mizzey-theme/inc/account.php
+msgid "Getting there. A longer password is stronger."
+msgstr "اقتربت. كلمة المرور الأطول أقوى."
+
+#: mizzey-theme/inc/account.php
+msgid "Good. One more word makes it strong."
+msgstr "جيدة. كلمة إضافية تجعلها قوية."
+
+#: mizzey-theme/inc/account.php
+msgid "Strong password."
+msgstr "كلمة مرور قوية."
+
+#. translators: %s: the password's strength, such as Fair.
+#: mizzey-theme/inc/account.php
+msgid "Password strength: %s"
+msgstr "قوة كلمة المرور: %s"
+
+#: mizzey-theme/inc/account.php
+msgid "Terms and conditions read. Now the privacy policy."
+msgstr "تمت قراءة الشروط والأحكام. الآن سياسة الخصوصية."
+
+#: mizzey-theme/inc/account.php
+msgid "You have read both."
+msgstr "تمت قراءة الاثنين."
+
+#. translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read").
+#: mizzey-theme/inc/account.php
+msgctxt "before read on a tab of the terms popup"
+msgid ", "
+msgstr "، "
+
+#: mizzey-theme/inc/account.php
+msgctxt "a tab of the terms popup read to the end"
+msgid "read"
+msgstr "مقروءة"
+
+#: mizzey-theme/inc/account.php
+msgid "So you can sign in with your phone."
+msgstr "لتسجيل الدخول برقم هاتفك."
+
+#: mizzey-theme/inc/account.php
+msgid "Save and continue"
+msgstr "حفظ ومتابعة"
+
+#: mizzey-theme/inc/account.php
+msgid "Skip for now"
+msgstr "التخطي الآن"
+
+#: mizzey-theme/inc/account.php
+msgid "Your account is ready."
+msgstr "حسابك جاهز."
+
+#: mizzey-theme/inc/account.php
+msgid "Complete your profile"
+msgstr "أكمل ملفك الشخصي"
+
+#: mizzey-theme/inc/account.php
+msgid "Add your name and phone number now, or later. Checkout will ask for both."
+msgstr "أضف اسمك ورقم هاتفك الآن أو لاحقًا. سنطلبهما عند إتمام الشراء."
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "At least 10 characters. A few words together work well."
+msgstr "10 أحرف على الأقل. بضع كلمات معًا خيار جيد."
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Read the terms and the privacy policy"
+msgstr "اقرأ الشروط وسياسة الخصوصية"
+
+#: mizzey-site/src/Accounts/PasswordRules.php
+msgid "Use at least 10 characters."
+msgstr "استخدم 10 أحرف على الأقل."
+
+#: mizzey-site/src/Accounts/PasswordRules.php
+msgid "This password is easy to guess. Add another word or a few more characters."
+msgstr "يسهل تخمين كلمة المرور هذه. أضف كلمة أخرى أو بضعة أحرف."
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "This number is already used by another account. Use a different number."
+msgstr "هذا الرقم مستخدم في حساب آخر. استخدم رقمًا مختلفًا."
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "Your profile is saved."
+msgstr "حُفظ ملفك الشخصي."
+
+#: mizzey-site/src/Accounts/RegistrationForm.php
+msgid "Tick the box to agree before you create your account."
+msgstr "ضع علامة للموافقة قبل إنشاء حسابك."
+
+#: mizzey-theme/inc/account.php
+msgctxt "password strength"
+msgid "Good"
+msgstr "جيدة"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name so we know who the order is for."
+msgstr "أضف اسمك لنعرف لمن الطلب."
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your name"
+msgstr "أضف اسمك"
+
+#: mizzey-theme/inc/account-hub.php
+msgid "Add your phone number so you can sign in with it."
+msgstr "أضف رقم هاتفك لتسجّل الدخول به."
+
+#: mizzey-site/src/Accounts/DisplayName.php
+msgid "Mizzey customer"
+msgstr "عميل ميزي"
+
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "Nothing was saved. You can add your details in My account at any time."
+msgstr "لم يُحفظ شيء. يمكنك إضافة بياناتك في حسابي في أي وقت."

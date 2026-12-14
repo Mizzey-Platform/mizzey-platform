@@ -63,14 +63,26 @@
 /* A Latin name keeps its own direction (dir="auto") but sits on the card's reading side, as the label does. */
 [dir="rtl"] :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-name:dir(ltr) { text-align: end; }
 .mizzey-hub__since { font: var(--mizzey-type-account-member-since); opacity: var(--mizzey-opacity-member-since); white-space: nowrap; }
+/* No name yet (C1-Sign-Up-Flow): "Member since" takes the name's place, 14/22 bold at full strength. */
+:is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-details > .mizzey-hub__since:only-child { font: var(--mizzey-type-account-member-since-alone); opacity: 1; }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-dot { inset-block-start: var(--mizzey-space-4); inset-inline-end: var(--mizzey-space-4); inline-size: var(--mizzey-space-4); block-size: calc(var(--mizzey-space-4) - var(--mizzey-border-control)); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-mark { inset-block-start: auto; inset-block-end: calc(var(--mizzey-control-minicart-tile) * -1); inset-inline-end: calc(var(--mizzey-space-5) * -1); }
 :is(.mizzey-hub, .mizzey-account-nav) .mizzey-auth__member-mark .mizzey-zz { inline-size: var(--mizzey-control-offer-media-phone); block-size: var(--mizzey-control-offer-media-phone); }
 
 .mizzey-hub__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mizzey-space-4); }
 /* The note to add a name or phone: the width of the hub's column, its action at weight 500 (specs/069, the C1-Account board). */
-.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; }
-.mizzey-hub__note-card .mizzey-notice__action { font-weight: var(--mizzey-font-weight-medium); }
+/* C1-Sign-Up-Flow, My account after a skip: a white card holding one tinted row a prompt, a white icon tile, the
+   words 15/24 500 and a white pill. No phone board: below the desktop width the pill goes under the words. */
+.mizzey-hub__note-card { display: grid; gap: var(--mizzey-space-3); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; min-block-size: 0; border-radius: var(--mizzey-radius-card); background-color: var(--mizzey-color-indigo-50); box-shadow: none; font: var(--mizzey-type-account-summary); font-weight: var(--mizzey-font-weight-medium); }
+.mizzey-hub__note-card .mizzey-notice__icon { background-color: var(--mizzey-color-role-surface-raised); }
+.mizzey-hub__note-card .mizzey-notice__action { margin-block: 0; padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-space-1)); border-radius: var(--mizzey-radius-pill); background-color: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); text-decoration: none; }
+@media (max-width: 1023px) {
+	.mizzey-hub__note-card .mizzey-notice { flex-wrap: wrap; row-gap: var(--mizzey-space-2); }
+	.mizzey-hub__note-card .mizzey-notice__text { flex-basis: calc(100% - var(--mizzey-control-notice-icon) - var(--mizzey-space-3)); }
+	.mizzey-hub__note-card .mizzey-notice__action { margin-inline-start: calc(var(--mizzey-control-notice-icon) + var(--mizzey-space-3)); }
+}
+@media (min-width: 1024px) { .mizzey-hub__note-card { padding: var(--mizzey-space-5); } }
 .mizzey-hub__tile {
 	position: relative;
 	display: flex;

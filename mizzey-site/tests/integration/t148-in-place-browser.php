@@ -15,7 +15,9 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\CodeStep;
+use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Accounts\PhoneSignIn;
@@ -145,13 +147,14 @@ run(
 		$networks = array( '127.0.0.1', '::1' );
 		foreach ( $networks as $network ) {
 			EmailCode::forgetNetwork( $network );
+			PasswordRules::forgetNetwork( $network );
 		}
 		$stamp  = gmdate( 'His' ) . wp_rand( 100, 999 );
 		$emails = array(
 			'script' => 't148-script-' . $stamp . '@example.test',
 			'plain'  => 't148-plain-' . $stamp . '@example.test',
 			'still'  => 't148-still-' . $stamp . '@example.test',
-			'fold'   => 't148-fold-' . $stamp . '@example.test',
+			'holder' => 't148-holder-' . $stamp . '@example.test',
 		);
 		$s->on_finish( static function () use ( $emails, $networks ) {
 			foreach ( $emails as $email ) {
@@ -170,11 +173,15 @@ run(
 			}
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
+				PasswordRules::forgetNetwork( $network );
 			}
 		} );
-		$phones = array();
-		foreach ( $emails as $email ) {
-			$phones[ $email ] = '010' . str_pad( (string) ( crc32( $email ) % 100000000 ), 8, '0', STR_PAD_LEFT );
+		// An account that holds a mobile number, so Complete your profile can be refused it (ruling 2).
+		$held_phone = '010' . str_pad( (string) ( crc32( $emails['holder'] ) % 100000000 ), 8, '0', STR_PAD_LEFT );
+		$holder_id  = wp_insert_user( array( 'user_login' => 't148-holder-' . $stamp, 'user_email' => $emails['holder'], 'user_pass' => wp_generate_password( 24 ) ) );
+		if ( is_int( $holder_id ) ) {
+			$s->track_user( $holder_id );
+			update_user_meta( $holder_id, 'billing_phone', $held_phone );
 		}
 
 		$got = t148_browser(
@@ -185,7 +192,8 @@ run(
 				'password' => 'Pw1-' . wp_generate_password( 18, false ),
 				'newPassword' => 'Pw2-' . wp_generate_password( 18, false ),
 				'phone'    => PhoneSignIn::FIELD,
-				'phones'   => $phones,
+				'heldPhone' => $held_phone,
+				'profileReturn' => CompleteProfile::RETURN,
 				'terms'    => RegistrationForm::TERMS,
 			)
 		);
@@ -218,45 +226,64 @@ run(
 		$s->note( 'touch: ' . wp_json_encode( $touch ) );
 		$policies = $on['policies'] ?? array();
 		$check(
-			// I agree waits for the end of a text that scrolls; a text that fits is already at its end.
-			2 === count( $policies ) && array_column( $policies, 'overflows' ) === array_column( $policies, 'disabledBefore' )
-				&& in_array( true, array_column( $policies, 'overflows' ), true ) && true === ( $on['boxTicked'] ?? false ),
-			'the terms and the privacy policy open in turn, I agree is disabled until the end of a text that scrolls, and agreeing to both ticks the box (' . wp_json_encode( $policies ) . ')'
+			// One window, two texts: I agree waits for the end of both (a text that fits is already at its end).
+			1 === ( $on['popups'] ?? 0 ) && 2 === count( $policies ) && true === ( $on['boxTicked'] ?? false ) && in_array( true, array_column( $policies, 'overflows' ), true )
+				&& ( ! ( $policies[0]['overflows'] ?? false ) || true === ( $on['agreeDisabledAfterTerms'] ?? false ) ),
+			'one popup holds the terms and the privacy policy in two tabs, I agree stays disabled after the terms alone, and reading both ends ticks the box (' . wp_json_encode( $policies ) . ')'
 		);
 		$check( 0 === ( $on['attentionLoads'] ?? -1 ) && 'polite' === ( $on['attentionLive'] ?? '' ) && 1 === preg_match( '/\d/', (string) ( $on['attention'] ?? '' ) ) && false !== strpos( (string) ( $on['attention'] ?? '' ), 'attention' ), 'a submit with problems says once, politely, how many fields need attention, and loads nothing ("' . ( $on['attention'] ?? '' ) . '")' );
+		$meter = array( $on['strengthShort'] ?? array(), $on['strengthPlain'] ?? array(), $on['strengthFull'] ?? array() );
 		$check(
-			array( 'common' ) === ( $on['strengthShort']['met'] ?? null ) && array( 'common', 'length' ) === ( $on['strengthLetters']['met'] ?? null ) && array( 'common', 'length', 'mix' ) === ( $on['strengthFull']['met'] ?? null ) && 'strong' === ( $on['strengthFull']['level'] ?? '' ),
-			'the strength list ticks each rule as it is met, and a password meeting all three reads Strong'
+			0 === ( $on['zxcvbnBeforeFocus'] ?? -1 ) && ( $on['zxcvbnAfterFocus'] ?? 0 ) >= 1
+				&& 'weak' === ( $meter[0]['level'] ?? '' ) && 1 === ( $meter[0]['on'] ?? 0 ) && 'Weak' === ( $meter[0]['word'] ?? '' )
+				&& 'weak' === ( $meter[1]['level'] ?? '' )
+				&& 'strong' === ( $meter[2]['level'] ?? '' ) && 4 === ( $meter[2]['on'] ?? 0 ) && 'Strong' === ( $meter[2]['word'] ?? '' )
+				&& '' !== ( $meter[0]['hint'] ?? '' ) && '' !== ( $meter[2]['hint'] ?? '' ) && ( $meter[0]['hint'] ?? '' ) !== ( $meter[2]['hint'] ?? '' ),
+			'the password meter is loaded on the first focus only, a short or plain password reads Weak and a long mixed one Strong, each with its own hint line (' . wp_json_encode( $meter ) . ')'
 		);
-		$check( 'Noor Hassan' === ( $on['nameTyped'] ?? '' ) && '' !== ( $on['nameDefault'] ?? '' ) && ( $on['nameDefault'] ?? '' ) === ( $on['nameOther'] ?? null ), 'the member card shows the name typed on Create an account, and "Your name" again on another tab' );
+		$check(
+			0 === ( $on['noNameFields'] ?? -1 ) && '' !== ( $on['cardName'] ?? '' ) && ( $on['cardName'] ?? '' ) === ( $on['cardNameDefault'] ?? null ) && 0 === ( $on['cardEmailLine'] ?? -1 ),
+			'Create an account has no name or phone field and no fold, and the member card still says "Your name" whatever is typed (ruling 1, 3)'
+		);
 		$check( true === ( $on['headerSwapped'] ?? false ) && 0 === ( $on['headerLoads'] ?? -1 ), 'after the confirmed moment the header\'s account link turns signed in, with no load' );
 		$check( true === ( $on['keyboardRing']['visible'] ?? false ) && 0 !== strpos( (string) ( $on['keyboardRing']['outline'] ?? 'none' ), 'none' ), 'the keyboard focus ring shows (' . wp_json_encode( $on['keyboardRing'] ?? null ) . ')' );
 		$check( 0 === ( $after['resetLoads'] ?? -1 ) && false !== strpos( (string) ( $after['resetNotice'] ?? '' ), 'Your password has been changed' ), 'a new password is set in place, the card answering with its notice' );
 		$check( true === ( $after['linkInPlace'] ?? false ) && true === ( $after['linkSignedIn'] ?? false ), 'the sign-in link\'s confirmation is sent in place and signs the shopper in, opening the page normally' );
 		$check( 0 === ( $still['animations'] ?? -1 ) && 0 === ( $still['ghost'] ?? -1 ) && true === ( $still['headerSwapped'] ?? false ), 'under reduced motion nothing moves on the confirmed moment and the header turns signed in at once' );
 		$check( 1 === ( $slow['loads'] ?? 0 ) && ( $slow['ms'] ?? 0 ) >= 15000 && 1 === ( $slow['posts'] ?? 0 ) && 1 === ( $slow['gets'] ?? 0 ) && 1 === ( $slow['form'] ?? 0 ), 'an answer in place that takes more than 15 seconds is never posted twice: the page is asked for again by GET (' . ( $slow['ms'] ?? 0 ) . ' ms, ' . ( $slow['posts'] ?? 0 ) . ' POST, ' . ( $slow['gets'] ?? 0 ) . ' GET)' );
-		// The owner's ruling of 8 December 2026: name and phone fold under one quiet row; the card stacks the email.
-		$fold  = $got['fold'] ?? array();
-		$views = $fold['views'] ?? array();
-		$s->note( 'fold: ' . wp_json_encode( $fold ) );
-		$s->note( 'fold without script: ' . wp_json_encode( $off['fold'] ?? null ) );
-		$check( 8 === count( $views ), 'the fold is checked in Chromium and WebKit with touch, at 390 and 1440, in English and Arabic (' . count( $views ) . ' views)' );
-		$closed = array_filter( $views, static fn ( $v ) => 'false' === ( $v['start']['expanded'] ?? '' ) && true === ( $v['start']['fieldsHidden'] ?? null ) && true === ( $v['start']['rowShown'] ?? null ) && ( $v['start']['linkLook'] ?? false ) );
-		$check( 8 === count( $closed ), 'Create an account starts with name and phone folded under one row in the link style (' . count( $closed ) . ' of 8)' );
-		$words = array_filter( $views, static fn ( $v ) => ( 'ar' === ( $v['lang'] ?? '' ) ? 'أضف اسمك ورقم هاتفك (اختياري)' : 'Add your name and phone (optional)' ) === ( $v['start']['label'] ?? '' ) );
-		$check( 8 === count( $words ), 'the row reads "Add your name and phone (optional)", in Arabic "أضف اسمك ورقم هاتفك (اختياري)" (' . count( $words ) . ' of 8)' );
-		$keys = array_filter( $views, static fn ( $v ) => 'chromium' !== ( $v['engine'] ?? '' ) || ( 'true' === ( $v['keyboard']['expanded'] ?? '' ) && 'reg_mizzey_name' === ( $v['keyboard']['active'] ?? '' ) && 'true' === ( $v['click']['expanded'] ?? '' ) && 'toggle' === ( $v['click']['active'] ?? '' ) && false === ( $v['click']['ring'] ?? true ) ) );
-		$check( 8 === count( $keys ), 'from the keyboard the row opens onto Your name; after a click the focus stays on the row with no ring (' . count( $keys ) . ' of 8)' );
-		$taps2 = array_filter( $views, static fn ( $v ) => 'webkit' !== ( $v['engine'] ?? '' ) || ( 'true' === ( $v['tap']['expanded'] ?? '' ) && 'input' !== ( $v['tap']['activeTag'] ?? '' ) && false === ( $v['tap']['ring'] ?? true ) && 0 === ( $v['tap']['outline'] ?? 1 ) ) );
-		$check( 8 === count( $taps2 ), 'in WebKit with touch a tap opens the row, the focus does not jump to a field and no ring shows (' . count( $taps2 ) . ' of 8)' );
-		$order = array_filter( $views, static fn ( $v ) => array( 'reg_mizzey_name', 'reg_billing_phone' ) === ( $v['open']['fields'] ?? null ) );
-		$check( 8 === count( $order ), 'opened, Your name then Phone number show under the row (' . count( $order ) . ' of 8)' );
-		$cards = array_filter( $views, static fn ( $v ) => ! ( $v['card']['shown'] ?? false ) || ( '' === ( $v['card']['empty'] ?? null ) && ( $v['card']['typed'] ?? '' ) === ( $v['card']['email'] ?? '' ) && true === ( $v['card']['cut'] ?? false ) && 'ltr' === ( $v['card']['direction'] ?? '' ) && 'isolate' === ( $v['card']['bidi'] ?? '' ) && '12px' === ( $v['card']['size'] ?? '' ) && '18px' === ( $v['card']['line'] ?? '' ) && 'none' === ( $v['card']['otherTab'] ?? '' ) ) );
-		$shown = array_filter( $views, static fn ( $v ) => (bool) ( $v['card']['shown'] ?? false ) );
-		$check( 8 === count( $cards ) && count( $shown ) > 0, 'the member card stacks the email as typed under the name, 12/18, cut with an ellipsis, left to right in Arabic too, empty until typed, and not on Sign in (' . count( $cards ) . ' of 8, shown in ' . count( $shown ) . ')' );
-		$check( 'true' === ( $fold['kept']['expanded'] ?? '' ) && true === ( $fold['kept']['phoneError'] ?? false ) && 'true' === ( $fold['reload']['expanded'] ?? '' ), 'the row starts open when the server refuses the phone, and when a value is kept (' . wp_json_encode( array( $fold['kept'] ?? null, $fold['reload'] ?? null ) ) . ')' );
-		$check( '' === ( $fold['kept']['attention'] ?? 'x' ) || 0 === ( $fold['kept']['notices'] ?? 1 ), 'one announcement per answer: an answer with a notice says nothing more (' . wp_json_encode( $fold['kept'] ?? null ) . ')' );
-		$check( true === ( $off['fold']['rowHidden'] ?? false ) && true === ( $off['fold']['fieldsShown'] ?? false ), 'without script the row is not shown and name and phone show open' );
+		// Complete your profile (the owner's ruling of 13 December 2026, item 2), in place.
+		$refused = $on['refused'] ?? array();
+		$check(
+			true === ( $on['stepShown'] ?? false ) && array( 'mizzey_first_name', 'mizzey_last_name', PhoneSignIn::FIELD ) === ( $on['stepFields'] ?? null ) && 1 === ( $on['stepReturn'] ?? 0 ) && 1 === ( $on['stepSkip'] ?? 0 ),
+			'after the confirmed moment Complete your profile shows first name, last name and phone, carries the return address and offers Skip for now (' . wp_json_encode( $on['stepFields'] ?? null ) . ')'
+		);
+		$check( 'Noor' === ( $on['cardLive'] ?? '' ), 'the member card shows the first name as it is typed on Complete your profile (' . ( $on['cardLive'] ?? '' ) . ')' );
+		$check(
+			true === ( $refused['invalid'] ?? false ) && CompleteProfile::takenMessage() === ( $refused['message'] ?? '' ) && 'Noor' === ( $refused['name'] ?? '' ) && $held_phone === ( $refused['phone'] ?? '' ) && 0 === ( $on['refusedLoads'] ?? -1 ),
+			'a phone another account holds is refused in place with the one drawn sentence under the field, and the typed name and number stay (' . wp_json_encode( $refused ) . ')'
+		);
+		// Error text is Ink with a red border and icon, never red text (the closed rule).
+		$rgb = static function ( string $css ): array {
+			return 1 === preg_match( '/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/', $css, $m ) ? array( (int) $m[1], (int) $m[2], (int) $m[3] ) : array( -1, -1, -1 );
+		};
+		$redish = static fn ( array $c ): bool => $c[0] > 150 && $c[1] < 110 && $c[2] < 110;
+		$check(
+			$rgb( (string) ( $refused['messageColor'] ?? '' ) )[0] >= 0 && ! $redish( $rgb( (string) ( $refused['messageColor'] ?? '' ) ) ) && $redish( $rgb( (string) ( $refused['border'] ?? '' ) ) ),
+			'the refusal draws a red border while its text is not red (text ' . ( $refused['messageColor'] ?? '' ) . ', border ' . ( $refused['border'] ?? '' ) . ')'
+		);
+		$kept = get_user_by( 'email', $emails['script'] );
+		if ( $kept ) {
+			clean_user_cache( (int) $kept->ID );
+		}
+		$check(
+			$kept && 'Noor' === (string) get_user_meta( (int) $kept->ID, 'first_name', true ) && '' === (string) get_user_meta( (int) $kept->ID, 'billing_phone', true ) && 0 === strpos( (string) ( $on['skipAddress'] ?? '' ), untrailingslashit( home_url() ) ),
+			'Skip for now after a refused phone saves the typed name, never the phone, and opens My account'
+		);
+		$check(
+			true === ( $off['noscript']['box'] ?? false ) && ( $off['noscript']['links'] ?? 0 ) >= 1,
+			'without script the terms box and the two links to the pages are a normal form (' . wp_json_encode( $off['noscript'] ?? null ) . ')'
+		);
+		$check( 0 === ( $off['noscript']['name'] ?? -1 ), 'without script Create an account still asks no name' );
 		$taps = $touch['taps'] ?? array();
 		$check( 4 === count( $taps ) && array( 0, 0, 0, 0 ) === array_column( $taps, 'outline' ), 'in WebKit with touch, a tap on a field or a button leaves no focus ring (' . wp_json_encode( $touch ) . ')' );
 		return $ok;

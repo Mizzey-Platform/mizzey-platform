@@ -19,6 +19,7 @@ use function MizzeySite\Theme\Account\finished;
 use function MizzeySite\Theme\Account\finished_card;
 use function MizzeySite\Theme\Account\layout_close;
 use function MizzeySite\Theme\Account\layout_open;
+use function MizzeySite\Theme\Account\policies_dialog;
 use function MizzeySite\Theme\Account\email_in_use;
 use function MizzeySite\Theme\Account\field_errors;
 use function MizzeySite\Theme\Account\form_hook;
@@ -26,9 +27,7 @@ use function MizzeySite\Theme\Account\link_request;
 use function MizzeySite\Theme\Account\member_card;
 use function MizzeySite\Theme\Account\messages;
 use function MizzeySite\Theme\Account\notices;
-use function MizzeySite\Theme\Account\optional_label;
 use function MizzeySite\Theme\Account\password_field;
-use function MizzeySite\Theme\Account\policy_dialog;
 use function MizzeySite\Theme\Account\protected_page;
 use function MizzeySite\Theme\Account\providers;
 use function MizzeySite\Theme\Account\required;
@@ -98,10 +97,8 @@ $mizzey_providers = providers();
 // phpcs:disable WordPress.Security.NonceVerification -- values a failed form posted, shown back to the shopper.
 $mizzey_username = isset($_POST['username']) && is_string($_POST['username']) ? wp_unslash($_POST['username']) : '';
 $mizzey_email    = isset($_POST['email']) && is_string($_POST['email']) ? wp_unslash($_POST['email']) : (string) ($mizzey_kept['email'] ?? '');
-$mizzey_name     = isset($_POST['mizzey_name']) && is_string($_POST['mizzey_name']) ? wp_unslash($_POST['mizzey_name']) : (string) ($mizzey_kept['name'] ?? '');
 $mizzey_unagreed = isset($mizzey_errors['reg_mizzey_terms']);
 $mizzey_agreed   = isset($_POST['register'], $_POST['mizzey_terms']) || [] !== $mizzey_kept;
-$mizzey_phone    = isset($_POST['billing_phone']) && is_string($_POST['billing_phone']) ? wp_unslash($_POST['billing_phone']) : (string) ($mizzey_kept['phone'] ?? '');
 // phpcs:enable
 // The drawn terms line links WooCommerce's privacy page; with it there, WooCommerce's own privacy text is not repeated.
 $mizzey_terms_page   = function_exists('wc_terms_and_conditions_page_id') ? (int) wc_terms_and_conditions_page_id() : 0;
@@ -112,8 +109,8 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 <div class="mizzey-auth" id="customer_login" data-mizzey-auth data-messages="<?php echo esc_attr(messages()); ?>">
 	<?php echo status_template(); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 	<aside class="mizzey-auth__aside">
-		<?php // The name typed on Create an account only; any other tab shows "Your name" (the owner's ruling of 7 December 2026), and the email typed under it (8 December). ?>
-		<?php echo member_card('register' === $mizzey_tab ? $mizzey_name : '', $mizzey_open ? $mizzey_email : null); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
+		<?php // The card reads "Your name" and never the email: nothing on these forms prints on it (board C1-Sign-Up-Flow, 13 December 2026). ?>
+		<?php echo member_card(''); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 		<p class="mizzey-auth__aside-title"><?php esc_html_e('Your Mizzey card', 'mizzey-site'); ?></p>
 		<p class="mizzey-auth__aside-text"><?php esc_html_e('Orders, addresses and your wishlist, in one place.', 'mizzey-site'); ?></p>
 	</aside>
@@ -191,36 +188,23 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 		<section class="mizzey-auth__panel" id="mizzey-auth-register"<?php echo $mizzey_tabbed ? ' aria-labelledby="mizzey-auth-tab-register"' : ''; ?><?php echo 'register' === $mizzey_tab ? '' : ' hidden'; ?>>
 			<p class="mizzey-auth__intro"><?php esc_html_e('An email address and a password are all you need.', 'mizzey-site'); ?></p>
 			<?php echo $mizzey_providers; // phpcs:ignore WordPress.Security.EscapeOutput -- as above. ?>
-			<?php echo $mizzey_required; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above. ?>
+			<?php // No "All fields are required" line here: both fields are required, and the news box says Optional itself. ?>
 			<form method="post" class="<?php echo esc_attr(implode(' ', ['woocommerce-form', 'woocommerce-form-register', 'register', 'mizzey-auth__form'])); ?>" data-mizzey-auth-form="register" <?php do_action('woocommerce_register_form_tag'); ?>>
-				<?php
-				// Name and phone are optional (AUTH-14), so they fold under one quiet row after the choices (the owner's
-				// ruling of 8 December 2026); printed here, shown below.
-				$mizzey_more = str_replace(
-					'>' . esc_html_x('Your name', 'register field label', 'mizzey-site') . '</label>',
-					'>' . optional_label(_x('Your name', 'register field label', 'mizzey-site')) . '</label>',
-					field(['id' => 'reg_mizzey_name', 'name' => 'mizzey_name', 'label' => _x('Your name', 'register field label', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $mizzey_name])
-				);
-				?>
 				<?php if ('no' === get_option('woocommerce_registration_generate_username')) : ?>
 					<?php echo field(['id' => 'reg_username', 'name' => 'username', 'label' => __('Username', 'woocommerce'), 'autocomplete' => 'username', 'value' => $mizzey_username, 'required' => true]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php endif; ?>
 				<?php echo field(['id' => 'reg_email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_email, 'required' => true, 'error' => $mizzey_in_use ? __('This email address is already registered.', 'mizzey-site') : ($mizzey_errors['reg_email'] ?? '')]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php if ('no' === get_option('woocommerce_registration_generate_password')) : ?>
-					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('Use a password you don’t use on other sites.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? '']) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('At least 10 characters. A few words together work well.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? '']) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php else : ?>
 					<p class="mizzey-auth__intro"><?php esc_html_e('A link to set a new password will be sent to your email address.', 'woocommerce'); ?></p>
 				<?php endif; ?>
 				<?php
-				// 017's mobile number (AUTH-02), under the name in the fold, printed as the card's field so its error shows under it.
+				// Create account asks only the email, the password and the terms (the owner's ruling of 13 December 2026):
+				// 017's mobile number is asked after the account is made (Complete your profile), so its field is not printed.
 				$mizzey_phone_hook = class_exists(MizzeySite\Accounts\PhoneSignIn::class) ? has_action('woocommerce_register_form_start', [MizzeySite\Accounts\PhoneSignIn::class, 'field']) : false;
 				if (false !== $mizzey_phone_hook) {
 					remove_action('woocommerce_register_form_start', [MizzeySite\Accounts\PhoneSignIn::class, 'field'], (int) $mizzey_phone_hook);
-					$mizzey_more .= str_replace(
-						'>' . esc_html__('Phone number', 'mizzey-site') . '</label>',
-						'>' . optional_label(__('Phone number', 'mizzey-site')) . '</label>',
-						field(['id' => 'reg_billing_phone', 'name' => MizzeySite\Accounts\PhoneSignIn::FIELD, 'type' => 'tel', 'label' => __('Phone number', 'mizzey-site'), 'autocomplete' => 'tel', 'value' => $mizzey_phone, 'error' => $mizzey_errors['reg_billing_phone'] ?? ''])
-					);
 				}
 				do_action('woocommerce_register_form_start');
 				if (false !== $mizzey_phone_hook) {
@@ -234,18 +218,24 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 						<span><?php esc_html_e('I agree to the terms and conditions and the privacy policy.', 'mizzey-site'); ?></span>
 					</label>
 					<span class="mizzey-field__message" id="reg_mizzey_terms-message"><?php if ($mizzey_unagreed) : ?><span class="mizzey-field__message-icon" aria-hidden="true"><?php echo icon('alert', ['size' => 16]); // phpcs:ignore WordPress.Security.EscapeOutput -- a fixed icon. ?></span><span class="mizzey-field__message-text"><?php echo esc_html($mizzey_errors['reg_mizzey_terms']); ?></span><?php endif; ?></span>
-					<span class="mizzey-auth__reads">
-					<?php if ($mizzey_terms_page > 0) : ?>
-						<a class="mizzey-auth__read" href="<?php echo esc_url((string) get_permalink($mizzey_terms_page)); ?>" data-mizzey-policy="terms"><?php esc_html_e('Read the terms and conditions', 'mizzey-site'); ?></a>
-					<?php endif; ?>
-					<?php if ('' !== $mizzey_privacy_url) : ?>
-						<a class="mizzey-auth__read" href="<?php echo esc_url($mizzey_privacy_url); ?>" data-mizzey-policy="privacy"><?php esc_html_e('Read the privacy policy', 'mizzey-site'); ?></a>
-					<?php endif; ?>
-					</span>
 					<?php
-					// Read before agreeing (the owner's ruling of 7 December 2026): each page's text in a popup account.js opens.
-					echo policy_dialog('terms', $mizzey_terms_page) . policy_dialog('privacy', $mizzey_privacy_page); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
+					// One link opens the terms and the privacy policy together, in one window with two tabs (the owner's ruling
+					// of 13 December 2026; board C1-Terms-Popup). Without script it opens the terms page, and the privacy page
+					// is linked from the window's own text and from the page footer.
+					$mizzey_terms_url = $mizzey_terms_page > 0 && 'publish' === get_post_status($mizzey_terms_page) ? (string) get_permalink($mizzey_terms_page) : '';
+					$mizzey_read_url  = '' !== $mizzey_terms_url ? $mizzey_terms_url : $mizzey_privacy_url;
 					?>
+					<?php if ('' !== $mizzey_read_url) : ?>
+						<span class="mizzey-auth__reads">
+							<a class="mizzey-auth__read" href="<?php echo esc_url($mizzey_read_url); ?>" data-mizzey-policies><?php esc_html_e('Read the terms and the privacy policy', 'mizzey-site'); ?></a>
+						</span>
+						<noscript><span class="mizzey-auth__reads">
+							<?php if ('' !== $mizzey_terms_url && '' !== $mizzey_privacy_url) : ?>
+								<a class="mizzey-auth__read" href="<?php echo esc_url($mizzey_privacy_url); ?>"><?php esc_html_e('Read the privacy policy', 'mizzey-site'); ?></a>
+							<?php endif; ?>
+						</span></noscript>
+					<?php endif; ?>
+					<?php echo policies_dialog($mizzey_terms_page, $mizzey_privacy_page); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 				</div>
 				<?php
 				$mizzey_wc_privacy = '' !== $mizzey_privacy_url ? has_action('woocommerce_register_form', 'wc_registration_privacy_policy_text') : false;
@@ -257,18 +247,11 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 					add_action('woocommerce_register_form', 'wc_registration_privacy_policy_text', (int) $mizzey_wc_privacy);
 				}
 				?>
-				<div class="mizzey-auth__more" data-mizzey-auth-more>
-					<?php // A script-only row: without script the fields show open. ?>
-					<p class="mizzey-auth__more-row" hidden><button type="button" class="<?php echo esc_attr(implode(' ', ['mizzey-auth__read', 'mizzey-auth__more-toggle'])); ?>" aria-expanded="true" aria-controls="mizzey-auth-more"><?php esc_html_e('Add your name and phone (optional)', 'mizzey-site'); ?></button></p>
-					<div class="mizzey-auth__more-fields" id="mizzey-auth-more">
-						<?php echo $mizzey_more; // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes; the labels are built from escaped parts. ?>
-					</div>
-				</div>
 				<?php if ('' !== $mizzey_return) : ?>
 					<input type="hidden" name="redirect" value="<?php echo esc_url($mizzey_return); ?>" />
 				<?php endif; ?>
 				<?php wp_nonce_field('woocommerce-register', 'woocommerce-register-nonce'); ?>
-				<button type="submit" class="<?php echo esc_attr(implode(' ', ['mizzey-button', 'mizzey-button--primary', 'mizzey-button--block', 'woocommerce-form-register__submit'])); ?>" name="register" value="<?php esc_attr_e('Register', 'woocommerce'); ?>"><span class="mizzey-button__label"><?php esc_html_e('Create account', 'mizzey-site'); ?></span></button>
+				<button type="submit" class="<?php echo esc_attr(implode(' ', ['mizzey-button', 'mizzey-button--primary', 'mizzey-button--block', 'woocommerce-form-register__submit'])); ?>" name="register" value="<?php esc_attr_e('Register', 'woocommerce'); ?>" data-mizzey-busy="<?php esc_attr_e('Updating', 'mizzey-site'); ?>"><span class="mizzey-button__label"><?php esc_html_e('Create account', 'mizzey-site'); ?></span></button>
 				<?php form_hook('woocommerce_register_form_end'); ?>
 			</form>
 		</section>

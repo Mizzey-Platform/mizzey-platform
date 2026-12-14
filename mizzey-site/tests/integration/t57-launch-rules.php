@@ -80,6 +80,11 @@ function t57_customer( Scenario $s, string $login ): int {
 run(
 	new Scenario( 't57-launch-rules', 'BR-001, BR-002, BR-004, BR-006, BR-008, BR-009, BR-010: the launch business rules' ),
 	function ( Scenario $s ): bool {
+		// The scenario makes accounts from this machine: the registration limit's counter for 127.0.0.1 and ::1 (counted
+		// by its /64) starts clear, so the runs before it never refuse a sign-up here.
+		foreach ( array( '127.0.0.1', '::1' ) as $network ) {
+			\MizzeySite\Accounts\PasswordRules::forgetNetwork( $network );
+		}
 		// Adding to the cart asks the stock source (ERP-03, specs/062): the stand-in answers for this run.
 		$fixture_before = get_option( \MizzeySite\Stock\FixtureStockSource::OPTION );
 		$s->on_finish( static function () use ( $fixture_before ) { update_option( \MizzeySite\Stock\FixtureStockSource::OPTION, $fixture_before ); } );

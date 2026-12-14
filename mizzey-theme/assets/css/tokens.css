@@ -103,6 +103,54 @@
 	--mizzey-type-latin-panel-title-line-height: 1.32;
 	--mizzey-type-latin-panel-title-letter-spacing: -0.01em;
 	--mizzey-type-latin-panel-title: var(--mizzey-type-latin-panel-title-font-weight) var(--mizzey-type-latin-panel-title-font-size)/var(--mizzey-type-latin-panel-title-line-height) var(--mizzey-type-latin-panel-title-font-family);
+	--mizzey-type-latin-policies-title-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-title-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-policies-title-phone-font-size: 1.3125rem;
+	--mizzey-type-latin-policies-title-phone-line-height: 1.571429;
+	--mizzey-type-latin-policies-title-phone-letter-spacing: 0;
+	--mizzey-type-latin-policies-title-phone: var(--mizzey-type-latin-policies-title-phone-font-weight) var(--mizzey-type-latin-policies-title-phone-font-size)/var(--mizzey-type-latin-policies-title-phone-line-height) var(--mizzey-type-latin-policies-title-phone-font-family);
+	--mizzey-type-latin-policies-heading-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-heading-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-policies-heading-font-size: 1.375rem;
+	--mizzey-type-latin-policies-heading-line-height: 1.3636;
+	--mizzey-type-latin-policies-heading-letter-spacing: 0;
+	--mizzey-type-latin-policies-heading: var(--mizzey-type-latin-policies-heading-font-weight) var(--mizzey-type-latin-policies-heading-font-size)/var(--mizzey-type-latin-policies-heading-line-height) var(--mizzey-type-latin-policies-heading-font-family);
+	--mizzey-type-latin-policies-heading-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-heading-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-policies-heading-phone-font-size: 1.25rem;
+	--mizzey-type-latin-policies-heading-phone-line-height: 1.4;
+	--mizzey-type-latin-policies-heading-phone-letter-spacing: 0;
+	--mizzey-type-latin-policies-heading-phone: var(--mizzey-type-latin-policies-heading-phone-font-weight) var(--mizzey-type-latin-policies-heading-phone-font-size)/var(--mizzey-type-latin-policies-heading-phone-line-height) var(--mizzey-type-latin-policies-heading-phone-font-family);
+	--mizzey-type-latin-policies-subheading-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-subheading-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-policies-subheading-font-size: 1.0625rem;
+	--mizzey-type-latin-policies-subheading-line-height: 1.5294;
+	--mizzey-type-latin-policies-subheading-letter-spacing: 0;
+	--mizzey-type-latin-policies-subheading: var(--mizzey-type-latin-policies-subheading-font-weight) var(--mizzey-type-latin-policies-subheading-font-size)/var(--mizzey-type-latin-policies-subheading-line-height) var(--mizzey-type-latin-policies-subheading-font-family);
+	--mizzey-type-latin-policies-text-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-text-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-latin-policies-text-font-size: 1rem;
+	--mizzey-type-latin-policies-text-line-height: 1.625;
+	--mizzey-type-latin-policies-text-letter-spacing: 0;
+	--mizzey-type-latin-policies-text: var(--mizzey-type-latin-policies-text-font-weight) var(--mizzey-type-latin-policies-text-font-size)/var(--mizzey-type-latin-policies-text-line-height) var(--mizzey-type-latin-policies-text-font-family);
+	--mizzey-type-latin-policies-status-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-status-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-policies-status-font-size: 0.9375rem;
+	--mizzey-type-latin-policies-status-line-height: 1.4667;
+	--mizzey-type-latin-policies-status-letter-spacing: 0;
+	--mizzey-type-latin-policies-status: var(--mizzey-type-latin-policies-status-font-weight) var(--mizzey-type-latin-policies-status-font-size)/var(--mizzey-type-latin-policies-status-line-height) var(--mizzey-type-latin-policies-status-font-family);
+	--mizzey-type-latin-policies-status-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-status-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-policies-status-phone-font-size: 0.875rem;
+	--mizzey-type-latin-policies-status-phone-line-height: 1.5714;
+	--mizzey-type-latin-policies-status-phone-letter-spacing: 0;
+	--mizzey-type-latin-policies-status-phone: var(--mizzey-type-latin-policies-status-phone-font-weight) var(--mizzey-type-latin-policies-status-phone-font-size)/var(--mizzey-type-latin-policies-status-phone-line-height) var(--mizzey-type-latin-policies-status-phone-font-family);
+	--mizzey-type-latin-policies-tab-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-policies-tab-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-latin-policies-tab-phone-font-size: 0.875rem;
+	--mizzey-type-latin-policies-tab-phone-line-height: 1.7143;
+	--mizzey-type-latin-policies-tab-phone-letter-spacing: 0;
+	--mizzey-type-latin-policies-tab-phone: var(--mizzey-type-latin-policies-tab-phone-font-weight) var(--mizzey-type-latin-policies-tab-phone-font-size)/var(--mizzey-type-latin-policies-tab-phone-line-height) var(--mizzey-type-latin-policies-tab-phone-font-family);
 	--mizzey-type-latin-form-label-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-form-label-font-weight: var(--mizzey-font-weight-medium);
 	--mizzey-type-latin-form-label-font-size: 0.8125rem;
@@ -312,6 +360,12 @@
 	--mizzey-type-latin-account-language-label-line-height: 1.4285714285714286;
 	--mizzey-type-latin-account-language-label-letter-spacing: 0;
 	--mizzey-type-latin-account-language-label: var(--mizzey-type-latin-account-language-label-font-weight) var(--mizzey-type-latin-account-language-label-font-size)/var(--mizzey-type-latin-account-language-label-line-height) var(--mizzey-type-latin-account-language-label-font-family);
+	--mizzey-type-latin-account-member-since-alone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-account-member-since-alone-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-latin-account-member-since-alone-font-size: 0.875rem;
+	--mizzey-type-latin-account-member-since-alone-line-height: 1.5714;
+	--mizzey-type-latin-account-member-since-alone-letter-spacing: 0;
+	--mizzey-type-latin-account-member-since-alone: var(--mizzey-type-latin-account-member-since-alone-font-weight) var(--mizzey-type-latin-account-member-since-alone-font-size)/var(--mizzey-type-latin-account-member-since-alone-line-height) var(--mizzey-type-latin-account-member-since-alone-font-family);
 	--mizzey-type-latin-account-member-since-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-account-member-since-font-weight: var(--mizzey-font-weight-regular);
 	--mizzey-type-latin-account-member-since-font-size: 0.75rem;
@@ -582,6 +636,54 @@
 	--mizzey-type-arabic-panel-title-line-height: 1.32;
 	--mizzey-type-arabic-panel-title-letter-spacing: -0.01em;
 	--mizzey-type-arabic-panel-title: var(--mizzey-type-arabic-panel-title-font-weight) var(--mizzey-type-arabic-panel-title-font-size)/var(--mizzey-type-arabic-panel-title-line-height) var(--mizzey-type-arabic-panel-title-font-family);
+	--mizzey-type-arabic-policies-title-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-title-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-policies-title-phone-font-size: 1.3125rem;
+	--mizzey-type-arabic-policies-title-phone-line-height: 1.571429;
+	--mizzey-type-arabic-policies-title-phone-letter-spacing: 0;
+	--mizzey-type-arabic-policies-title-phone: var(--mizzey-type-arabic-policies-title-phone-font-weight) var(--mizzey-type-arabic-policies-title-phone-font-size)/var(--mizzey-type-arabic-policies-title-phone-line-height) var(--mizzey-type-arabic-policies-title-phone-font-family);
+	--mizzey-type-arabic-policies-heading-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-heading-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-policies-heading-font-size: 1.375rem;
+	--mizzey-type-arabic-policies-heading-line-height: 1.3636;
+	--mizzey-type-arabic-policies-heading-letter-spacing: 0;
+	--mizzey-type-arabic-policies-heading: var(--mizzey-type-arabic-policies-heading-font-weight) var(--mizzey-type-arabic-policies-heading-font-size)/var(--mizzey-type-arabic-policies-heading-line-height) var(--mizzey-type-arabic-policies-heading-font-family);
+	--mizzey-type-arabic-policies-heading-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-heading-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-policies-heading-phone-font-size: 1.25rem;
+	--mizzey-type-arabic-policies-heading-phone-line-height: 1.4;
+	--mizzey-type-arabic-policies-heading-phone-letter-spacing: 0;
+	--mizzey-type-arabic-policies-heading-phone: var(--mizzey-type-arabic-policies-heading-phone-font-weight) var(--mizzey-type-arabic-policies-heading-phone-font-size)/var(--mizzey-type-arabic-policies-heading-phone-line-height) var(--mizzey-type-arabic-policies-heading-phone-font-family);
+	--mizzey-type-arabic-policies-subheading-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-subheading-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-policies-subheading-font-size: 1.0625rem;
+	--mizzey-type-arabic-policies-subheading-line-height: 1.5294;
+	--mizzey-type-arabic-policies-subheading-letter-spacing: 0;
+	--mizzey-type-arabic-policies-subheading: var(--mizzey-type-arabic-policies-subheading-font-weight) var(--mizzey-type-arabic-policies-subheading-font-size)/var(--mizzey-type-arabic-policies-subheading-line-height) var(--mizzey-type-arabic-policies-subheading-font-family);
+	--mizzey-type-arabic-policies-text-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-text-font-weight: var(--mizzey-font-weight-regular);
+	--mizzey-type-arabic-policies-text-font-size: 1rem;
+	--mizzey-type-arabic-policies-text-line-height: 1.625;
+	--mizzey-type-arabic-policies-text-letter-spacing: 0;
+	--mizzey-type-arabic-policies-text: var(--mizzey-type-arabic-policies-text-font-weight) var(--mizzey-type-arabic-policies-text-font-size)/var(--mizzey-type-arabic-policies-text-line-height) var(--mizzey-type-arabic-policies-text-font-family);
+	--mizzey-type-arabic-policies-status-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-status-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-policies-status-font-size: 0.9375rem;
+	--mizzey-type-arabic-policies-status-line-height: 1.4667;
+	--mizzey-type-arabic-policies-status-letter-spacing: 0;
+	--mizzey-type-arabic-policies-status: var(--mizzey-type-arabic-policies-status-font-weight) var(--mizzey-type-arabic-policies-status-font-size)/var(--mizzey-type-arabic-policies-status-line-height) var(--mizzey-type-arabic-policies-status-font-family);
+	--mizzey-type-arabic-policies-status-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-status-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-policies-status-phone-font-size: 0.875rem;
+	--mizzey-type-arabic-policies-status-phone-line-height: 1.5714;
+	--mizzey-type-arabic-policies-status-phone-letter-spacing: 0;
+	--mizzey-type-arabic-policies-status-phone: var(--mizzey-type-arabic-policies-status-phone-font-weight) var(--mizzey-type-arabic-policies-status-phone-font-size)/var(--mizzey-type-arabic-policies-status-phone-line-height) var(--mizzey-type-arabic-policies-status-phone-font-family);
+	--mizzey-type-arabic-policies-tab-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-policies-tab-phone-font-weight: var(--mizzey-font-weight-medium);
+	--mizzey-type-arabic-policies-tab-phone-font-size: 0.875rem;
+	--mizzey-type-arabic-policies-tab-phone-line-height: 1.7143;
+	--mizzey-type-arabic-policies-tab-phone-letter-spacing: 0;
+	--mizzey-type-arabic-policies-tab-phone: var(--mizzey-type-arabic-policies-tab-phone-font-weight) var(--mizzey-type-arabic-policies-tab-phone-font-size)/var(--mizzey-type-arabic-policies-tab-phone-line-height) var(--mizzey-type-arabic-policies-tab-phone-font-family);
 	--mizzey-type-arabic-form-label-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-form-label-font-weight: var(--mizzey-font-weight-medium);
 	--mizzey-type-arabic-form-label-font-size: 0.875rem;
@@ -758,6 +860,12 @@
 	--mizzey-type-arabic-account-language-label-line-height: 1.4285714285714286;
 	--mizzey-type-arabic-account-language-label-letter-spacing: 0;
 	--mizzey-type-arabic-account-language-label: var(--mizzey-type-arabic-account-language-label-font-weight) var(--mizzey-type-arabic-account-language-label-font-size)/var(--mizzey-type-arabic-account-language-label-line-height) var(--mizzey-type-arabic-account-language-label-font-family);
+	--mizzey-type-arabic-account-member-since-alone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-account-member-since-alone-font-weight: var(--mizzey-font-weight-bold);
+	--mizzey-type-arabic-account-member-since-alone-font-size: 0.875rem;
+	--mizzey-type-arabic-account-member-since-alone-line-height: 1.5714;
+	--mizzey-type-arabic-account-member-since-alone-letter-spacing: 0;
+	--mizzey-type-arabic-account-member-since-alone: var(--mizzey-type-arabic-account-member-since-alone-font-weight) var(--mizzey-type-arabic-account-member-since-alone-font-size)/var(--mizzey-type-arabic-account-member-since-alone-line-height) var(--mizzey-type-arabic-account-member-since-alone-font-family);
 	--mizzey-type-arabic-account-member-since-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-member-since-font-weight: var(--mizzey-font-weight-regular);
 	--mizzey-type-arabic-account-member-since-font-size: 0.75rem;
@@ -1041,6 +1149,8 @@
 	--mizzey-motion-duration-reduced: 0ms;
 	--mizzey-motion-duration-account-card: 300ms;
 	--mizzey-motion-duration-account-drop: 400ms;
+	--mizzey-motion-duration-account-flip: 350ms;
+	--mizzey-motion-duration-account-fade: 200ms;
 	--mizzey-motion-easing-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--mizzey-motion-easing-in: cubic-bezier(0.3, 0, 1, 1);
 	--mizzey-motion-easing-travel: cubic-bezier(0.3, 0.1, 0.2, 1);
@@ -1275,6 +1385,11 @@
 	--mizzey-control-wishlist-sheet-thumb: 64px;
 	--mizzey-control-wishlist-sheet-picture: 52px;
 	--mizzey-control-wishlist-sheet-handle: 40px;
+	--mizzey-control-profile-panel-top: 152px;
+	--mizzey-control-sign-in-panel: 520px;
+	--mizzey-control-profile-step-panel: 520px;
+	--mizzey-control-profile-card-compact: 96px;
+	--mizzey-control-strength-segment: 6px;
 	--mizzey-breakpoint-phone: 320px;
 	--mizzey-breakpoint-tablet: 600px;
 	--mizzey-breakpoint-desktop: 1024px;
@@ -1289,6 +1404,9 @@
 	--mizzey-overlay-dialog-wide: 560px;
 	--mizzey-overlay-quick-look: 920px;
 	--mizzey-overlay-quick-look-photo: 400px;
+	--mizzey-overlay-policies: 680px;
+	--mizzey-overlay-policies-block: 720px;
+	--mizzey-overlay-policies-sheet-top: 16px;
 	--mizzey-opacity-member-since: 0.85;
 	--mizzey-opacity-hidden: 0;
 	--mizzey-opacity-visible: 1;
@@ -1328,6 +1446,54 @@
 	--mizzey-type-panel-title-line-height: var(--mizzey-type-latin-panel-title-line-height);
 	--mizzey-type-panel-title-letter-spacing: var(--mizzey-type-latin-panel-title-letter-spacing);
 	--mizzey-type-panel-title: var(--mizzey-type-latin-panel-title);
+	--mizzey-type-policies-title-phone-font-family: var(--mizzey-type-latin-policies-title-phone-font-family);
+	--mizzey-type-policies-title-phone-font-weight: var(--mizzey-type-latin-policies-title-phone-font-weight);
+	--mizzey-type-policies-title-phone-font-size: var(--mizzey-type-latin-policies-title-phone-font-size);
+	--mizzey-type-policies-title-phone-line-height: var(--mizzey-type-latin-policies-title-phone-line-height);
+	--mizzey-type-policies-title-phone-letter-spacing: var(--mizzey-type-latin-policies-title-phone-letter-spacing);
+	--mizzey-type-policies-title-phone: var(--mizzey-type-latin-policies-title-phone);
+	--mizzey-type-policies-heading-font-family: var(--mizzey-type-latin-policies-heading-font-family);
+	--mizzey-type-policies-heading-font-weight: var(--mizzey-type-latin-policies-heading-font-weight);
+	--mizzey-type-policies-heading-font-size: var(--mizzey-type-latin-policies-heading-font-size);
+	--mizzey-type-policies-heading-line-height: var(--mizzey-type-latin-policies-heading-line-height);
+	--mizzey-type-policies-heading-letter-spacing: var(--mizzey-type-latin-policies-heading-letter-spacing);
+	--mizzey-type-policies-heading: var(--mizzey-type-latin-policies-heading);
+	--mizzey-type-policies-heading-phone-font-family: var(--mizzey-type-latin-policies-heading-phone-font-family);
+	--mizzey-type-policies-heading-phone-font-weight: var(--mizzey-type-latin-policies-heading-phone-font-weight);
+	--mizzey-type-policies-heading-phone-font-size: var(--mizzey-type-latin-policies-heading-phone-font-size);
+	--mizzey-type-policies-heading-phone-line-height: var(--mizzey-type-latin-policies-heading-phone-line-height);
+	--mizzey-type-policies-heading-phone-letter-spacing: var(--mizzey-type-latin-policies-heading-phone-letter-spacing);
+	--mizzey-type-policies-heading-phone: var(--mizzey-type-latin-policies-heading-phone);
+	--mizzey-type-policies-subheading-font-family: var(--mizzey-type-latin-policies-subheading-font-family);
+	--mizzey-type-policies-subheading-font-weight: var(--mizzey-type-latin-policies-subheading-font-weight);
+	--mizzey-type-policies-subheading-font-size: var(--mizzey-type-latin-policies-subheading-font-size);
+	--mizzey-type-policies-subheading-line-height: var(--mizzey-type-latin-policies-subheading-line-height);
+	--mizzey-type-policies-subheading-letter-spacing: var(--mizzey-type-latin-policies-subheading-letter-spacing);
+	--mizzey-type-policies-subheading: var(--mizzey-type-latin-policies-subheading);
+	--mizzey-type-policies-text-font-family: var(--mizzey-type-latin-policies-text-font-family);
+	--mizzey-type-policies-text-font-weight: var(--mizzey-type-latin-policies-text-font-weight);
+	--mizzey-type-policies-text-font-size: var(--mizzey-type-latin-policies-text-font-size);
+	--mizzey-type-policies-text-line-height: var(--mizzey-type-latin-policies-text-line-height);
+	--mizzey-type-policies-text-letter-spacing: var(--mizzey-type-latin-policies-text-letter-spacing);
+	--mizzey-type-policies-text: var(--mizzey-type-latin-policies-text);
+	--mizzey-type-policies-status-font-family: var(--mizzey-type-latin-policies-status-font-family);
+	--mizzey-type-policies-status-font-weight: var(--mizzey-type-latin-policies-status-font-weight);
+	--mizzey-type-policies-status-font-size: var(--mizzey-type-latin-policies-status-font-size);
+	--mizzey-type-policies-status-line-height: var(--mizzey-type-latin-policies-status-line-height);
+	--mizzey-type-policies-status-letter-spacing: var(--mizzey-type-latin-policies-status-letter-spacing);
+	--mizzey-type-policies-status: var(--mizzey-type-latin-policies-status);
+	--mizzey-type-policies-status-phone-font-family: var(--mizzey-type-latin-policies-status-phone-font-family);
+	--mizzey-type-policies-status-phone-font-weight: var(--mizzey-type-latin-policies-status-phone-font-weight);
+	--mizzey-type-policies-status-phone-font-size: var(--mizzey-type-latin-policies-status-phone-font-size);
+	--mizzey-type-policies-status-phone-line-height: var(--mizzey-type-latin-policies-status-phone-line-height);
+	--mizzey-type-policies-status-phone-letter-spacing: var(--mizzey-type-latin-policies-status-phone-letter-spacing);
+	--mizzey-type-policies-status-phone: var(--mizzey-type-latin-policies-status-phone);
+	--mizzey-type-policies-tab-phone-font-family: var(--mizzey-type-latin-policies-tab-phone-font-family);
+	--mizzey-type-policies-tab-phone-font-weight: var(--mizzey-type-latin-policies-tab-phone-font-weight);
+	--mizzey-type-policies-tab-phone-font-size: var(--mizzey-type-latin-policies-tab-phone-font-size);
+	--mizzey-type-policies-tab-phone-line-height: var(--mizzey-type-latin-policies-tab-phone-line-height);
+	--mizzey-type-policies-tab-phone-letter-spacing: var(--mizzey-type-latin-policies-tab-phone-letter-spacing);
+	--mizzey-type-policies-tab-phone: var(--mizzey-type-latin-policies-tab-phone);
 	--mizzey-type-form-label-font-family: var(--mizzey-type-latin-form-label-font-family);
 	--mizzey-type-form-label-font-weight: var(--mizzey-type-latin-form-label-font-weight);
 	--mizzey-type-form-label-font-size: var(--mizzey-type-latin-form-label-font-size);
@@ -1537,6 +1703,12 @@
 	--mizzey-type-account-language-label-line-height: var(--mizzey-type-latin-account-language-label-line-height);
 	--mizzey-type-account-language-label-letter-spacing: var(--mizzey-type-latin-account-language-label-letter-spacing);
 	--mizzey-type-account-language-label: var(--mizzey-type-latin-account-language-label);
+	--mizzey-type-account-member-since-alone-font-family: var(--mizzey-type-latin-account-member-since-alone-font-family);
+	--mizzey-type-account-member-since-alone-font-weight: var(--mizzey-type-latin-account-member-since-alone-font-weight);
+	--mizzey-type-account-member-since-alone-font-size: var(--mizzey-type-latin-account-member-since-alone-font-size);
+	--mizzey-type-account-member-since-alone-line-height: var(--mizzey-type-latin-account-member-since-alone-line-height);
+	--mizzey-type-account-member-since-alone-letter-spacing: var(--mizzey-type-latin-account-member-since-alone-letter-spacing);
+	--mizzey-type-account-member-since-alone: var(--mizzey-type-latin-account-member-since-alone);
 	--mizzey-type-account-member-since-font-family: var(--mizzey-type-latin-account-member-since-font-family);
 	--mizzey-type-account-member-since-font-weight: var(--mizzey-type-latin-account-member-since-font-weight);
 	--mizzey-type-account-member-since-font-size: var(--mizzey-type-latin-account-member-since-font-size);
@@ -1810,6 +1982,54 @@
 	--mizzey-type-panel-title-line-height: var(--mizzey-type-arabic-panel-title-line-height);
 	--mizzey-type-panel-title-letter-spacing: var(--mizzey-type-arabic-panel-title-letter-spacing);
 	--mizzey-type-panel-title: var(--mizzey-type-arabic-panel-title);
+	--mizzey-type-policies-title-phone-font-family: var(--mizzey-type-arabic-policies-title-phone-font-family);
+	--mizzey-type-policies-title-phone-font-weight: var(--mizzey-type-arabic-policies-title-phone-font-weight);
+	--mizzey-type-policies-title-phone-font-size: var(--mizzey-type-arabic-policies-title-phone-font-size);
+	--mizzey-type-policies-title-phone-line-height: var(--mizzey-type-arabic-policies-title-phone-line-height);
+	--mizzey-type-policies-title-phone-letter-spacing: var(--mizzey-type-arabic-policies-title-phone-letter-spacing);
+	--mizzey-type-policies-title-phone: var(--mizzey-type-arabic-policies-title-phone);
+	--mizzey-type-policies-heading-font-family: var(--mizzey-type-arabic-policies-heading-font-family);
+	--mizzey-type-policies-heading-font-weight: var(--mizzey-type-arabic-policies-heading-font-weight);
+	--mizzey-type-policies-heading-font-size: var(--mizzey-type-arabic-policies-heading-font-size);
+	--mizzey-type-policies-heading-line-height: var(--mizzey-type-arabic-policies-heading-line-height);
+	--mizzey-type-policies-heading-letter-spacing: var(--mizzey-type-arabic-policies-heading-letter-spacing);
+	--mizzey-type-policies-heading: var(--mizzey-type-arabic-policies-heading);
+	--mizzey-type-policies-heading-phone-font-family: var(--mizzey-type-arabic-policies-heading-phone-font-family);
+	--mizzey-type-policies-heading-phone-font-weight: var(--mizzey-type-arabic-policies-heading-phone-font-weight);
+	--mizzey-type-policies-heading-phone-font-size: var(--mizzey-type-arabic-policies-heading-phone-font-size);
+	--mizzey-type-policies-heading-phone-line-height: var(--mizzey-type-arabic-policies-heading-phone-line-height);
+	--mizzey-type-policies-heading-phone-letter-spacing: var(--mizzey-type-arabic-policies-heading-phone-letter-spacing);
+	--mizzey-type-policies-heading-phone: var(--mizzey-type-arabic-policies-heading-phone);
+	--mizzey-type-policies-subheading-font-family: var(--mizzey-type-arabic-policies-subheading-font-family);
+	--mizzey-type-policies-subheading-font-weight: var(--mizzey-type-arabic-policies-subheading-font-weight);
+	--mizzey-type-policies-subheading-font-size: var(--mizzey-type-arabic-policies-subheading-font-size);
+	--mizzey-type-policies-subheading-line-height: var(--mizzey-type-arabic-policies-subheading-line-height);
+	--mizzey-type-policies-subheading-letter-spacing: var(--mizzey-type-arabic-policies-subheading-letter-spacing);
+	--mizzey-type-policies-subheading: var(--mizzey-type-arabic-policies-subheading);
+	--mizzey-type-policies-text-font-family: var(--mizzey-type-arabic-policies-text-font-family);
+	--mizzey-type-policies-text-font-weight: var(--mizzey-type-arabic-policies-text-font-weight);
+	--mizzey-type-policies-text-font-size: var(--mizzey-type-arabic-policies-text-font-size);
+	--mizzey-type-policies-text-line-height: var(--mizzey-type-arabic-policies-text-line-height);
+	--mizzey-type-policies-text-letter-spacing: var(--mizzey-type-arabic-policies-text-letter-spacing);
+	--mizzey-type-policies-text: var(--mizzey-type-arabic-policies-text);
+	--mizzey-type-policies-status-font-family: var(--mizzey-type-arabic-policies-status-font-family);
+	--mizzey-type-policies-status-font-weight: var(--mizzey-type-arabic-policies-status-font-weight);
+	--mizzey-type-policies-status-font-size: var(--mizzey-type-arabic-policies-status-font-size);
+	--mizzey-type-policies-status-line-height: var(--mizzey-type-arabic-policies-status-line-height);
+	--mizzey-type-policies-status-letter-spacing: var(--mizzey-type-arabic-policies-status-letter-spacing);
+	--mizzey-type-policies-status: var(--mizzey-type-arabic-policies-status);
+	--mizzey-type-policies-status-phone-font-family: var(--mizzey-type-arabic-policies-status-phone-font-family);
+	--mizzey-type-policies-status-phone-font-weight: var(--mizzey-type-arabic-policies-status-phone-font-weight);
+	--mizzey-type-policies-status-phone-font-size: var(--mizzey-type-arabic-policies-status-phone-font-size);
+	--mizzey-type-policies-status-phone-line-height: var(--mizzey-type-arabic-policies-status-phone-line-height);
+	--mizzey-type-policies-status-phone-letter-spacing: var(--mizzey-type-arabic-policies-status-phone-letter-spacing);
+	--mizzey-type-policies-status-phone: var(--mizzey-type-arabic-policies-status-phone);
+	--mizzey-type-policies-tab-phone-font-family: var(--mizzey-type-arabic-policies-tab-phone-font-family);
+	--mizzey-type-policies-tab-phone-font-weight: var(--mizzey-type-arabic-policies-tab-phone-font-weight);
+	--mizzey-type-policies-tab-phone-font-size: var(--mizzey-type-arabic-policies-tab-phone-font-size);
+	--mizzey-type-policies-tab-phone-line-height: var(--mizzey-type-arabic-policies-tab-phone-line-height);
+	--mizzey-type-policies-tab-phone-letter-spacing: var(--mizzey-type-arabic-policies-tab-phone-letter-spacing);
+	--mizzey-type-policies-tab-phone: var(--mizzey-type-arabic-policies-tab-phone);
 	--mizzey-type-form-label-font-family: var(--mizzey-type-arabic-form-label-font-family);
 	--mizzey-type-form-label-font-weight: var(--mizzey-type-arabic-form-label-font-weight);
 	--mizzey-type-form-label-font-size: var(--mizzey-type-arabic-form-label-font-size);
@@ -1986,6 +2206,12 @@
 	--mizzey-type-account-language-label-line-height: var(--mizzey-type-arabic-account-language-label-line-height);
 	--mizzey-type-account-language-label-letter-spacing: var(--mizzey-type-arabic-account-language-label-letter-spacing);
 	--mizzey-type-account-language-label: var(--mizzey-type-arabic-account-language-label);
+	--mizzey-type-account-member-since-alone-font-family: var(--mizzey-type-arabic-account-member-since-alone-font-family);
+	--mizzey-type-account-member-since-alone-font-weight: var(--mizzey-type-arabic-account-member-since-alone-font-weight);
+	--mizzey-type-account-member-since-alone-font-size: var(--mizzey-type-arabic-account-member-since-alone-font-size);
+	--mizzey-type-account-member-since-alone-line-height: var(--mizzey-type-arabic-account-member-since-alone-line-height);
+	--mizzey-type-account-member-since-alone-letter-spacing: var(--mizzey-type-arabic-account-member-since-alone-letter-spacing);
+	--mizzey-type-account-member-since-alone: var(--mizzey-type-arabic-account-member-since-alone);
 	--mizzey-type-account-member-since-font-family: var(--mizzey-type-arabic-account-member-since-font-family);
 	--mizzey-type-account-member-since-font-weight: var(--mizzey-type-arabic-account-member-since-font-weight);
 	--mizzey-type-account-member-since-font-size: var(--mizzey-type-arabic-account-member-since-font-size);
@@ -2252,6 +2478,46 @@
 	letter-spacing: var(--mizzey-type-panel-title-letter-spacing);
 }
 
+.mizzey-type--policies-title-phone {
+	font: var(--mizzey-type-policies-title-phone);
+	letter-spacing: var(--mizzey-type-policies-title-phone-letter-spacing);
+}
+
+.mizzey-type--policies-heading {
+	font: var(--mizzey-type-policies-heading);
+	letter-spacing: var(--mizzey-type-policies-heading-letter-spacing);
+}
+
+.mizzey-type--policies-heading-phone {
+	font: var(--mizzey-type-policies-heading-phone);
+	letter-spacing: var(--mizzey-type-policies-heading-phone-letter-spacing);
+}
+
+.mizzey-type--policies-subheading {
+	font: var(--mizzey-type-policies-subheading);
+	letter-spacing: var(--mizzey-type-policies-subheading-letter-spacing);
+}
+
+.mizzey-type--policies-text {
+	font: var(--mizzey-type-policies-text);
+	letter-spacing: var(--mizzey-type-policies-text-letter-spacing);
+}
+
+.mizzey-type--policies-status {
+	font: var(--mizzey-type-policies-status);
+	letter-spacing: var(--mizzey-type-policies-status-letter-spacing);
+}
+
+.mizzey-type--policies-status-phone {
+	font: var(--mizzey-type-policies-status-phone);
+	letter-spacing: var(--mizzey-type-policies-status-phone-letter-spacing);
+}
+
+.mizzey-type--policies-tab-phone {
+	font: var(--mizzey-type-policies-tab-phone);
+	letter-spacing: var(--mizzey-type-policies-tab-phone-letter-spacing);
+}
+
 .mizzey-type--form-label {
 	font: var(--mizzey-type-form-label);
 	letter-spacing: var(--mizzey-type-form-label-letter-spacing);
@@ -2425,6 +2691,11 @@
 .mizzey-type--account-language-label {
 	font: var(--mizzey-type-account-language-label);
 	letter-spacing: var(--mizzey-type-account-language-label-letter-spacing);
+}
+
+.mizzey-type--account-member-since-alone {
+	font: var(--mizzey-type-account-member-since-alone);
+	letter-spacing: var(--mizzey-type-account-member-since-alone-letter-spacing);
 }
 
 .mizzey-type--account-member-since {
@@ -2634,6 +2905,7 @@
 		--mizzey-motion-duration-10: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-card: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-drop: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-account-flip: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-list: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-grid: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-max: var(--mizzey-motion-duration-reduced);
