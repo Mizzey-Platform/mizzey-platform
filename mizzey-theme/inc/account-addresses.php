@@ -179,7 +179,7 @@ function confirmation(array $a): string
         hidden_fields('delete', $a['id']) . $body . element('p', ['class' => 'mizzey-addresses__request-error', 'role' => 'alert', 'hidden' => true])
         . element('div', ['class' => 'mizzey-addresses__delete-actions'],
             button(['label' => __('Keep address', 'mizzey-site'), 'url' => url(), 'variant' => 'secondary', 'attrs' => ['data-address-keep' => true]])
-            . button(['label' => __('Delete address', 'mizzey-site'), 'type' => 'submit'])));
+            . button(['label' => __('Delete address', 'mizzey-site'), 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Working', 'mizzey-site')]])));
 }
 
 function delete_dialog(array $a): string
@@ -222,7 +222,7 @@ function address_form(array $state): string
         . element('p', ['class' => 'mizzey-addresses__intro'], esc_html__('All fields are required unless marked optional.', 'mizzey-site'))
         . element('div', ['class' => 'mizzey-addresses__fields'], $fields) . element('div', [], $check)
         . element('p', ['class' => 'mizzey-addresses__request-error', 'role' => 'alert', 'hidden' => true])
-        . element('div', ['class' => 'mizzey-addresses__form-actions'], button(['label' => __('Save address', 'mizzey-site'), 'type' => 'submit'])
+        . element('div', ['class' => 'mizzey-addresses__form-actions'], button(['label' => __('Save address', 'mizzey-site'), 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Saving', 'mizzey-site')]])
             . button(['label' => __('Cancel', 'mizzey-site'), 'url' => url(), 'variant' => 'secondary', 'attrs' => ['data-address-nav' => true]]))
         . element('noscript', [], element('button', ['type' => 'submit', 'name' => 'mizzey_address_refresh', 'value' => '1'], esc_html__('Update city and district choices', 'mizzey-site'))));
 }

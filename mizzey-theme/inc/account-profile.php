@@ -105,7 +105,7 @@ function form(): string
         . wp_nonce_field('save_account_details', 'save-account-details-nonce', false, false)
         . '<input type="hidden" name="action" value="save_account_details">'
         . button(['label' => __('Save changes', 'mizzey-site'), 'type' => 'submit',
-            'attrs' => ['name' => 'save_account_details', 'value' => '1']]));
+            'attrs' => ['name' => 'save_account_details', 'value' => '1', 'data-mizzey-busy' => __('Updating', 'mizzey-site')]]));
 }
 
 function profile_field(string $name): string

@@ -14,6 +14,40 @@
         return target;
     };
     const focus = (el) => el?.focus({ focusVisible: !pointer });
+    // The drawn waiting state (C1-Account-Motion-Additions 5.4, as account.js's waiting()): the words give way to the
+    // i-dot loader alone, named by the button's data-mizzey-busy word, and the button keeps its width. Gives back the
+    // function that puts the words back.
+    const idot = () => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        for (const [name, value] of [['class', 'mizzey-loader__dot'], ['viewBox', '680 406.75 73.5 63.25'], ['fill', 'currentColor'], ['focusable', 'false'], ['aria-hidden', 'true']]) {
+            svg.setAttribute(name, value);
+        }
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M692.62,406.81h48.33c8.47,0,14.5,8.22,11.96,16.3l-11.92,38c-1.64,5.23-6.49,8.79-11.97,8.79h-24.75c-5.52,0-10.38-3.6-12-8.87l-11.65-38C678.15,414.97,684.18,406.81,692.62,406.81Z');
+        svg.append(path);
+        return svg;
+    };
+    const waiting = (button) => {
+        if (!button || button.dataset.mizzeyBusy === undefined || button.getAttribute('aria-busy') === 'true') { return () => {}; }
+        const resting = [...button.childNodes];
+        button.style.minInlineSize = `${button.getBoundingClientRect().width}px`;
+        const loader = document.createElement('span');
+        loader.className = 'mizzey-loader';
+        loader.setAttribute('role', 'img');
+        loader.setAttribute('aria-label', button.dataset.mizzeyBusy);
+        loader.append(idot(), idot(), idot());
+        button.replaceChildren(loader);
+        button.setAttribute('aria-busy', 'true');
+        return () => {
+            button.replaceChildren(...resting);
+            button.removeAttribute('aria-busy');
+            button.style.minInlineSize = '';
+        };
+    };
+    let restore = () => {};
+    // Back to a page the browser kept while it was leaving for the checkout: the words return and the form can be sent again.
+    let shown = () => {};
+    addEventListener('pageshow', (event) => { if (event.persisted) { restore(); restore = () => {}; shown(); shown = () => {}; } });
     const notices = () => {
         // Fetched markup is not mounted by the Interactivity API. The CSS life animation owns its clock and pauses.
         const life = root.querySelector('.mizzey-notice__life');
@@ -254,14 +288,22 @@
         pending = true;
         const submit = form.querySelector('[type="submit"]');
         const payload = new FormData(form);
-        submit.disabled = true;
+        // A second press is ignored (pending) rather than refused by a disabled button, so the focus stays on it.
+        restore = waiting(submit);
         form.setAttribute('aria-busy', 'true');
+        let leaving = false;
         try {
             const answer = await fetch(local(form.action), { method: 'POST', body: payload, credentials: 'same-origin',
                 mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const result = await answer.json();
             // An address opened from the checkout goes back to its Address step once saved.
-            if (result.ok && typeof result.return === 'string') { location.assign(local(result.return)); return; }
+            // It stays busy while the next page loads, so a second press sends nothing.
+            if (result.ok && typeof result.return === 'string') {
+                leaving = true;
+                shown = () => { form.removeAttribute('aria-busy'); pending = false; };
+                location.assign(local(result.return));
+                return;
+            }
             const next = typeof result.html === 'string' ? parse(result.html) : null;
             if (!next) { throw new Error('Address answer unavailable'); }
             const dialog = form.closest('dialog');
@@ -288,9 +330,12 @@
         } catch (error) {
             failure(form);
         } finally {
-            submit.disabled = false;
-            form.removeAttribute('aria-busy');
-            pending = false;
+            if (!leaving) {
+                restore();
+                restore = () => {};
+                form.removeAttribute('aria-busy');
+                pending = false;
+            }
         }
     });
     addEventListener('popstate', () => {
