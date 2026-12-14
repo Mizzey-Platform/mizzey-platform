@@ -20,9 +20,12 @@ use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 
+use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
 use function MizzeySite\Theme\CartPage\line_total;
 use function MizzeySite\Theme\CartPage\money;
+use function MizzeySite\Theme\CartPage\options;
+use function MizzeySite\Theme\CartPage\regular_each;
 use function MizzeySite\Theme\CartPage\row;
 use function MizzeySite\Theme\CartPage\totals;
 use function MizzeySite\Theme\Components\button;
@@ -68,9 +71,13 @@ function assets(): void
         return;
     }
     $script = 'assets/js/checkout-page.js';
-    // The governorate, city and district picker, shared with My Account's address form (owner ruling, 14 December 2026).
-    wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
-    wp_enqueue_style('mizzey-address-picker', get_theme_file_uri('assets/css/address-picker.css'), ['mizzey-header'], (string) filemtime(get_theme_file_path('assets/css/address-picker.css')));
+    // The governorate, city and district picker, shared with My Account's address form (owner ruling, 14 December 2026);
+    // the card return page draws no address, so it loads neither.
+    $picker = ours();
+    if ($picker) {
+        wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
+        wp_enqueue_style('mizzey-address-picker', get_theme_file_uri('assets/css/address-picker.css'), ['mizzey-header'], (string) filemtime(get_theme_file_path('assets/css/address-picker.css')));
+    }
     // Back and Forward between the steps stay in place: a plain script, run while the page is read and so ahead of the
     // interactivity router's module, takes the steps' own history entries before the router can reload the page.
     wp_enqueue_script('mizzey-checkout-history', get_theme_file_uri('assets/js/checkout-history.js'), [], (string) filemtime(get_theme_file_path('assets/js/checkout-history.js')), ['in_footer' => true]);
@@ -82,7 +89,7 @@ function assets(): void
     // The discount code and the summary rows are the cart's (072), drawn by its stylesheet; never a second copy.
     $cart = get_theme_file_path('assets/css/cart-page.css');
     wp_register_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($cart) ? (string) filemtime($cart) : null);
-    wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), ['mizzey-address-picker', 'mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
+    wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), $picker ? ['mizzey-address-picker', 'mizzey-cart-page'] : ['mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
 }
 
 function render(): string
@@ -101,15 +108,21 @@ function render(): string
     // A no-script post that failed comes back with what was typed; a plain visit starts from the checkout's customer.
     $posted = 'POST' === ($_SERVER['REQUEST_METHOD'] ?? '') && isset($_POST['_mizzey_checkout']) ? (array) wp_unslash($_POST) : []; // phpcs:ignore WordPress.Security.NonceVerification -- CheckoutAddress verified it.
     $page = CheckoutAddress::page($posted);
-    $asked = sanitize_key((string) ($_GET['step'] ?? '')); // phpcs:ignore WordPress.Security.NonceVerification
+    // A no-script post the server refused comes back on the step it came from, its sentence shown there (S2); every
+    // step form posts to the bare checkout address, so the step is read from the post, never assumed.
+    [$from, $refused, $code] = refusal();
+    $asked = '' !== $from ? $from : sanitize_key((string) ($_GET['step'] ?? '')); // phpcs:ignore WordPress.Security.NonceVerification
     $open = 'shipping' !== CheckoutAddress::step() || ! in_array($asked, ['shipping', 'payment', 'review'], true);
     // Each step opens only once the ones before it hold on the server.
     $step = 'address';
     if (! $open) {
         $step = 'review' === $asked && CheckoutPayment::ready() ? 'review' : (in_array($asked, ['payment', 'review'], true) && CheckoutShipping::ready() ? 'payment' : 'shipping');
     }
-    // A no-script Place order the server refused: its frame drawn on the page (CheckoutPayment::place).
-    $refused = CheckoutPayment::$answer && isset(CheckoutPayment::$answer['body']['frame']) ? (array) CheckoutPayment::$answer['body']['frame'] : [];
+    // A frame that names a step is said in that step; the others (stock, the payment page, an expired form) above them.
+    $named = in_array($refused['state'] ?? '', ['address', 'shipping', 'payment'], true) ? (string) ($refused['text'] ?? '') : '';
+    if ('address' === ($refused['state'] ?? '') && '' === $page['notice']) {
+        $page['notice'] = $named;
+    }
     $labels = [__('Address', 'mizzey-site'), __('Shipping', 'mizzey-site'), __('Payment', 'mizzey-site'), __('Review', 'mizzey-site')];
     $order = ['address', 'shipping', 'payment', 'review'];
     $at = (int) array_search($step, $order, true);
@@ -120,12 +133,12 @@ function render(): string
         $body .= element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => $name, 'hidden' => $name !== $step], steps($labels, $i + 1));
     }
     $body .= element('h1', ['class' => 'mizzey-checkout__title'], esc_html_x('Checkout', 'checkout page title', 'mizzey-site'))
-        . problem($refused)
+        . problem('' === $named ? $refused : [])
         . ($page['guest'] ? who() : contact($page))
         . address($page, $open)
-        . element('div', ['class' => 'mizzey-checkout__shipping-host', 'data-checkout-shipping-host' => ''], shipping('shipping' === $step))
+        . element('div', ['class' => 'mizzey-checkout__shipping-host', 'data-checkout-shipping-host' => ''], shipping('shipping' === $step, 'shipping' === ($refused['state'] ?? '') ? $named : ''))
         . done('shipping', __('Shipping', 'mizzey-site'), shipping_line(), $at < 2)
-        . payment('payment' === $step)
+        . payment('payment' === $step, 'payment' === ($refused['state'] ?? '') ? $named : '')
         . done('payment', __('Payment', 'mizzey-site'), payment_line(), $at < 3)
         . review('review' === $step, 'terms' === ($refused['state'] ?? '') ? (string) $refused['text'] : '');
     // The closed steps after the open one.
@@ -143,6 +156,8 @@ function render(): string
     $messages['code'] = __('Enter a discount code.', 'mizzey-site');
     $messages['terms'] = __('To place your order, agree to the terms and conditions and the privacy policy.', 'mizzey-site');
     $messages['method'] = __('Choose a payment method.', 'mizzey-site');
+    $messages['applied'] = __('Code applied', 'mizzey-site');
+    $messages['codeRemoved'] = __('Code removed.', 'mizzey-site');
     /* translators: %s: the order number, as in "#10482" */
     $messages['saved'] = __('Your order is saved: %s', 'mizzey-site');
     $cart = WC()->cart;
@@ -155,9 +170,56 @@ function render(): string
         . element('div', ['class' => 'mizzey-checkout__page'],
             element('div', ['class' => 'mizzey-checkout__disclosure-host', 'data-checkout-part' => 'disclosure'], disclosure($cart))
             . element('div', ['class' => 'mizzey-checkout__main'], $body)
-            . element('div', ['class' => 'mizzey-checkout__summary-host', 'id' => 'mizzey-checkout-summary', 'data-checkout-part' => 'summary'], summary($cart, (array) ($refused['lines'] ?? []), 'review' === $step)))
+            . element('div', ['class' => 'mizzey-checkout__summary-host', 'id' => 'mizzey-checkout-summary', 'data-checkout-part' => 'summary'], summary($cart, (array) ($refused['lines'] ?? []), 'review' === $step, $step, $code)))
         . element('div', ['class' => 'mizzey-checkout__bar-host', 'data-checkout-part' => 'bar'], bar($cart, 'review' === $step))
+        // What changed in place without moving the focus (a code applied or removed), read out once.
+        . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-live' => ''], '')
         . handoff());
+}
+
+/**
+ * The no-script post the server refused, if any: the step it came from, the Place order frame (an expired form gets
+ * one too, so its sentence shows), and a refused discount code with what was typed.
+ *
+ * @return array{0:string,1:array<string,mixed>,2:array{code:string,error:string}|array{}}
+ */
+function refusal(): array
+{
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- read only to choose the step drawn; the handlers verified the posts.
+    if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '')) {
+        return ['', [], []];
+    }
+    $refused = static fn (?array $answer): bool => null !== $answer && 200 !== (int) $answer['status'];
+    if (isset($_POST['_mizzey_shipping']) && $refused(CheckoutShipping::$answer)) {
+        return ['shipping', [], []];
+    }
+    if (isset($_POST['_mizzey_payment']) && $refused(CheckoutPayment::$answer)) {
+        return ['payment', [], []];
+    }
+    if (isset($_POST['_mizzey_place']) && $refused(CheckoutPayment::$answer)) {
+        $body = (array) CheckoutPayment::$answer['body'];
+        $frame = isset($body['frame']) ? (array) $body['frame'] : ['state' => 'server_error', 'title' => '', 'text' => (string) ($body['message'] ?? ''), 'lines' => []];
+        $state = (string) ($frame['state'] ?? '');
+
+        return [in_array($state, ['address', 'shipping', 'payment'], true) ? $state : 'review', $frame, []];
+    }
+    if (isset($_POST['apply_coupon'])) {
+        $typed = isset($_POST['coupon_code']) && is_scalar($_POST['coupon_code']) ? sanitize_text_field(wp_unslash((string) $_POST['coupon_code'])) : '';
+        $error = '' === trim($typed) ? __('Enter a discount code.', 'mizzey-site') : '';
+        if (function_exists('wc_get_notices')) {
+            foreach ((array) wc_get_notices('error') as $said) {
+                $error = '' !== $error ? $error : trim(html_entity_decode(wp_strip_all_tags((string) (is_array($said) ? ($said['notice'] ?? '') : $said)), ENT_QUOTES, 'UTF-8'));
+            }
+            // The page has no notice area: the code row says it, under the field.
+            wc_clear_notices();
+        }
+        $step = isset($_POST['step']) && is_scalar($_POST['step']) ? sanitize_key((string) $_POST['step']) : '';
+
+        return [$step, [], '' !== $error ? ['code' => $typed, 'error' => $error] : []];
+    }
+    // phpcs:enable
+
+    return ['', [], []];
 }
 
 /** The secure header: the logo, Secure checkout, the other language and Help, across the page as drawn. */
@@ -246,7 +308,7 @@ function first_error(string $html): string
 /** @param array<string,mixed> $page */
 function address(array $page, bool $open): string
 {
-    $head = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => 'mizzey-checkout__number' . ' is-current', 'aria-hidden' => 'true'], '1') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-address'], esc_html__('Address', 'mizzey-site')));
+    $head = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => 'mizzey-checkout__number' . ' is-current', 'aria-hidden' => 'true'], '1') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-address', 'tabindex' => '-1'], esc_html__('Address', 'mizzey-site')));
     // The alert holds only what belongs to no field (an expired session, too many tries). Field errors have no summary
     // box (the owner's ruling of 7 December 2026): one sentence under each field, and the first takes the focus.
     $alert = element('div', ['class' => 'mizzey-checkout__alert', 'role' => 'alert', 'tabindex' => '-1', 'hidden' => '' === $page['notice'], 'data-checkout-alert' => ''], icon('alert', ['size' => 20]) . element('span', ['data-checkout-alert-text' => ''], esc_html($page['notice'])));
@@ -441,11 +503,12 @@ function district(array $districts, array $v, string $error, array $search = [])
  * free delivery with the struck fee, and Continue to payment; the notice when the zone has no method.
  * Choosing a card answers in place (the Store API); the form posts to CheckoutShipping without a script.
  */
-function shipping(bool $shown): string
+function shipping(bool $shown, string $named = ''): string
 {
     $o = CheckoutShipping::options();
-    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '2') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-shipping-title'], esc_html__('Shipping', 'mizzey-site')));
-    $said = CheckoutShipping::$answer && 200 !== CheckoutShipping::$answer['status'] ? said((string) (CheckoutShipping::$answer['body']['message'] ?? '')) : '';
+    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '2') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-shipping-title', 'tabindex' => '-1'], esc_html__('Shipping', 'mizzey-site')));
+    $said = CheckoutShipping::$answer && 200 !== CheckoutShipping::$answer['status'] ? (string) (CheckoutShipping::$answer['body']['message'] ?? '') : $named;
+    $said = '' !== $said ? element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'data-checkout-said' => ''], said($said)) : '';
     if ('none' === $o['state']) {
         $contact = get_page_by_path('contact-us');
         $url = $contact instanceof \WP_Post ? get_permalink((int) apply_filters('wpml_object_id', $contact->ID, 'page', true)) : home_url('/contact-us/');
@@ -528,8 +591,12 @@ function total(\WC_Cart $cart): float
     return 'methods' === CheckoutShipping::options()['state'] ? $total : max(0.0, $total - (float) $cart->get_shipping_total() - (float) $cart->get_shipping_tax());
 }
 
-/** The order summary (C1 order_summary): the lines, the code, Subtotal, the discounts, Delivery, Total, Place order. */
-function summary(\WC_Cart $cart, array $marked = [], bool $ready = false): string
+/**
+ * The order summary (C1 order_summary): the lines, the code, Subtotal, the discounts, Delivery, Total, Place order.
+ *
+ * @param array{code?:string,error?:string} $refused A code a no-script post was refused, said under the field.
+ */
+function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string $step = '', array $refused = []): string
 {
     $t = totals($cart);
     $lines = '';
@@ -541,14 +608,30 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false): strin
         // A line Place order could not cover (C1 ck-stock-failure): its sentence under the name, never a figure.
         $kind = (string) ($marked[(string) $key] ?? '');
         $why = 'unavailable' === $kind ? __('This item is out of stock.', 'mizzey-site') : ('quantity' === $kind ? __('We do not have that many. Please lower the quantity.', 'mizzey-site') : '');
+        // As the board draws a line (US2.2): the name, its options, then the price with the price of one when there
+        // are more than one and any struck old price, and the quantity at the row's end. The cart's own words and rules.
+        $qty = (int) $line['quantity'];
+        $total = line_total($line, $cart);
+        $each = $total / max(1, $qty);
+        $regular = regular_each($product, $cart);
+        $options = options($line);
+        $under = $qty > 1
+            /* translators: %s: the price of one, such as EGP 1,750. */
+            ? element('span', ['class' => 'mizzey-cart__each'], sprintf(esc_html__('%s each', 'mizzey-site'), money($each)))
+            : '';
+        if ($regular > $each + 0.004) {
+            $under .= element('s', ['class' => 'mizzey-cart__was'], element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Was', 'mizzey-site')) . ' ' . money($regular * $qty));
+        }
         $lines .= element('li', ['class' => 'mizzey-checkout__line' . ('' !== $kind ? ' is-short' : '') . ('unavailable' === $kind ? ' is-gone' : '')],
             element('span', ['class' => 'mizzey-checkout__line-tile'], $product->get_image('woocommerce_gallery_thumbnail', ['class' => 'mizzey-checkout__line-image', 'alt' => '', 'loading' => 'lazy']))
             . element('span', ['class' => 'mizzey-checkout__line-text'],
                 element('span', ['class' => 'mizzey-checkout__line-name'], esc_html($product->get_name()))
-                /* translators: %d: how many of this product the order holds */
-                . element('span', ['class' => 'mizzey-checkout__line-qty'], esc_html(sprintf(__('Qty %d', 'mizzey-site'), (int) $line['quantity'])))
-                . ('' !== $why ? element('span', ['class' => 'mizzey-checkout__line-why'], icon('alert', ['size' => 16]) . element('span', [], esc_html($why))) : ''))
-            . element('span', ['class' => 'mizzey-checkout__line-price'], money(line_total($line, $cart))));
+                . ('' !== $options ? element('span', ['class' => 'mizzey-checkout__line-options'], esc_html($options)) : '')
+                . ('' !== $why ? element('span', ['class' => 'mizzey-checkout__line-why'], icon('alert', ['size' => 16]) . element('span', [], esc_html($why))) : '')
+                . element('span', ['class' => 'mizzey-checkout__line-row'],
+                    element('span', ['class' => implode(' ', ['mizzey-cart__prices', 'mizzey-checkout__line-prices'])], element('span', ['class' => implode(' ', ['mizzey-cart__price', 'mizzey-checkout__line-price'])], money($total)) . $under)
+                    /* translators: %d: how many of this product the order holds */
+                    . element('span', ['class' => 'mizzey-checkout__line-qty'], esc_html(sprintf(__('Qty %d', 'mizzey-site'), $qty))))));
     }
     $rows = row(__('Subtotal', 'mizzey-site'), money($t['subtotal']), 'mizzey-cart__sum--subtotal');
     if ($t['saved'] > 0) {
@@ -570,6 +653,14 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false): strin
     $rows .= row(__('Delivery', 'mizzey-site'), $value, $class);
     // The code box is the cart's (072); without a script its form and its remove link come back to the checkout.
     $code = str_replace(esc_url(wc_get_cart_url()), esc_url(wc_get_checkout_url()), codes($cart, $t));
+    // Without a script the code form says which step it came from, so the page comes back on that step (S2).
+    $code = preg_replace('~(<form\b[^>]*class="mizzey-cart__code-form"[^>]*>)~', '$1' . element('input', ['type' => 'hidden', 'name' => 'step', 'value' => $step]), $code, 1) ?? $code;
+    if (isset($refused['error'])) {
+        $code = str_replace(code_field('', ''), code_field(wc_strtoupper((string) $refused['code']), (string) $refused['error']), $code);
+        // The form open with the sentence under its field; "Have a code?" put away, as when it is pressed.
+        $code = preg_replace('~(<form\b[^>]*class="mizzey-cart__code-form"[^>]*?)\shidden~', '$1', $code, 1) ?? $code;
+        $code = preg_replace_callback('~<button\b[^>]*class="mizzey-cart__code-toggle"~', static fn (array $m): string => implode(' ', [$m[0], 'hidden']), $code, 1) ?? $code;
+    }
 
     return element('aside', ['class' => 'mizzey-checkout__summary', 'aria-labelledby' => 'mizzey-checkout-summary-title'],
         element('h2', ['class' => 'mizzey-checkout__summary-title', 'id' => 'mizzey-checkout-summary-title'], esc_html__('Order summary', 'mizzey-site'))
@@ -584,7 +675,7 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false): strin
 function place(bool $ready = false): string
 {
     return element('div', ['class' => 'mizzey-checkout__place'],
-        classed_button(button(['label' => __('Place order', 'mizzey-site'), 'size' => 'large', 'block' => true, 'disabled' => ! $ready, 'type' => 'submit', 'attrs' => ['aria-describedby' => 'mizzey-checkout-wait', 'data-checkout-place' => '', 'form' => 'mizzey-checkout-place-form']]), 'mizzey-checkout__place-button')
+        classed_button(button(['label' => __('Place order', 'mizzey-site'), 'size' => 'large', 'block' => true, 'disabled' => ! $ready, 'type' => 'submit', 'attrs' => ['aria-describedby' => $ready ? null : 'mizzey-checkout-wait', 'data-checkout-place' => '', 'form' => 'mizzey-checkout-place-form']]), 'mizzey-checkout__place-button')
         . element('p', ['class' => 'mizzey-checkout__wait', 'id' => 'mizzey-checkout-wait', 'hidden' => $ready], esc_html__('Finish the steps to place your order.', 'mizzey-site')));
 }
 
@@ -691,11 +782,12 @@ function payment_line(): string
  * payment now dimmed, the notice when none can, and Continue to review. Without script the form posts to
  * CheckoutPayment and the server answers with the same rules.
  */
-function payment(bool $shown): string
+function payment(bool $shown, string $named = ''): string
 {
     $methods = CheckoutPayment::methods();
-    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '3') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-payment-title'], esc_html__('Payment', 'mizzey-site')));
-    $said = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'] && isset($_POST['_mizzey_payment']) ? said((string) (CheckoutPayment::$answer['body']['message'] ?? '')) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '3') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-payment-title', 'tabindex' => '-1'], esc_html__('Payment', 'mizzey-site')));
+    $said = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'] && isset($_POST['_mizzey_payment']) ? (string) (CheckoutPayment::$answer['body']['message'] ?? '') : $named; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+    $said = '' !== $said ? element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'data-checkout-said' => ''], said($said)) : '';
     $cards = '';
     foreach ($methods as $m) {
         $cards .= element('label', ['class' => 'mizzey-checkout__method' . ($m['usable'] ? '' : ' is-unavailable')],
@@ -739,7 +831,7 @@ function legal(): array
 function review(bool $shown, string $unticked = ''): string
 {
     [$terms, $privacy] = legal();
-    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title'], esc_html__('Review', 'mizzey-site')));
+    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title', 'tabindex' => '-1'], esc_html__('Review', 'mizzey-site')));
     $links = ('' !== $terms ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($terms), 'target' => '_blank', 'rel' => 'noopener'], esc_html__('Read the terms and conditions', 'mizzey-site')) : '')
         . ('' !== $privacy ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($privacy), 'target' => '_blank', 'rel' => 'noopener'], esc_html__('Read the privacy policy', 'mizzey-site')) : '');
 
@@ -762,7 +854,7 @@ function review(bool $shown, string $unticked = ''): string
 /** The secure payment page is opening (C1 ck-payment-handoff): the page gives way to this until the browser leaves. */
 function handoff(): string
 {
-    return element('section', ['class' => 'mizzey-checkout__handoff', 'data-checkout-handoff' => '', 'hidden' => true, 'role' => 'status', 'aria-live' => 'polite'],
+    return element('section', ['class' => 'mizzey-checkout__handoff', 'id' => 'mizzey-checkout-handoff', 'tabindex' => '-1', 'data-checkout-handoff' => '', 'hidden' => true, 'role' => 'status', 'aria-live' => 'polite'],
         \MizzeySite\Theme\Components\loader(['label' => __('Working', 'mizzey-site')])
         . element('h2', ['class' => 'mizzey-checkout__handoff-title'], esc_html__('Taking you to the secure payment page', 'mizzey-site'))
         . element('p', ['class' => 'mizzey-checkout__handoff-text'], esc_html__('Keep this page open. It takes a few seconds.', 'mizzey-site'))
@@ -798,8 +890,17 @@ function returned(\WC_Order $order): string
     }
     $verifying = element('div', ['class' => 'mizzey-return__card', 'data-return-verifying' => '', 'hidden' => true, 'role' => 'status'],
         \MizzeySite\Theme\Components\loader(['label' => __('Working', 'mizzey-site')])
-        . element('h1', ['class' => 'mizzey-return__title'], esc_html__('Confirming your payment…', 'mizzey-site'))
-        . element('p', ['class' => 'mizzey-return__text'], esc_html__('We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.', 'mizzey-site')));
+        . element('h1', ['class' => 'mizzey-return__title', 'tabindex' => '-1'], esc_html__('Confirming your payment…', 'mizzey-site'))
+        . element('p', ['class' => 'mizzey-return__text'], esc_html__('We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.', 'mizzey-site'))
+        // The order it is confirming, as drawn (C1 verifying_return, US5.1): its number and its total.
+        . element('dl', ['class' => 'mizzey-return__order', 'data-return-order' => ''],
+            element('div', ['class' => 'mizzey-return__order-part'],
+                element('dt', [], esc_html__('Order', 'mizzey-site'))
+                // The number sign and the number, as the handoff frame writes it; nothing in it to translate.
+                . element('dd', [], esc_html('#' . $order->get_order_number())))
+            . element('div', ['class' => implode(' ', ['mizzey-return__order-part', 'mizzey-return__order-part--total'])],
+                element('dt', [], esc_html__('Total', 'mizzey-site'))
+                . element('dd', [], money((float) $order->get_total())))));
 
     return element('div', ['class' => 'mizzey-checkout mizzey-return', 'data-return' => $outcome],
         head()

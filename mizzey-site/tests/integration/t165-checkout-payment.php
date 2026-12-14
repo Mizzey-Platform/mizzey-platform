@@ -374,6 +374,18 @@ run(
 			CheckoutPayment::$answer = null;
 			$made = $verify( 'C' );
 			$check( 'cancelled' === CheckoutPayment::outcome( $made ), 'the new attempt\'s own result decides the frame: cancelled' );
+			// After a verified cancel, Pay now asks PayTabs for a fresh page; the cancelled one is never handed out again.
+			$before = count( PayTabsProvider::attempts( $made ) );
+			$unlimit();
+			$fresh = CheckoutPayment::again( $retry );
+			$made = PaymentGate::freshOrder( $first );
+			$check( 200 === $fresh['status'] && count( PayTabsProvider::attempts( $made ) ) === $before + 1, 'after a verified cancel (C), Pay now opens a fresh payment page, not the cancelled one (' . $fresh['status'] . ' ' . count( PayTabsProvider::attempts( $made ) ) . '/' . $before . ')' );
+			// A cancel that arrives after a pending answer on the same transaction is recorded: the page shows cancelled.
+			$made = $verify( 'P' );
+			$check( 'unknown' === CheckoutPayment::outcome( $made ), 'a pending answer (P) on the new page: still the verifying frame' );
+			$made = $verify( 'C' );
+			$check( 'cancelled' === CheckoutPayment::outcome( $made ), 'a C that arrives after a P on the same transaction is recorded as cancelled: the cancelled frame, not verifying' );
+			$unlimit();
 
 			// S5: paying the existing order elsewhere: the Store API pay route and the classic pay form run the limit and the terms.
 			$pay = static function ( string $terms ) use ( $made ) {
@@ -626,7 +638,13 @@ run(
 			$check( false, 'the browser part needs mizzey.local' );
 			return false;
 		}
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef' );
+		// A code the browser applies and removes in place (S8), gone again after the run.
+		$coupon = new \WC_Coupon( (int) wc_get_coupon_id_by_code( 't165-focus' ) );
+		$coupon->set_code( 't165-focus' );
+		$coupon->set_discount_type( 'percent' );
+		$coupon->set_amount( 10 );
+		$coupon->save();
+		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS' );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
 			$plan[ $lang ] = array(
@@ -640,10 +658,12 @@ run(
 		file_put_contents( $file, wp_json_encode( $plan ) );
 		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/checkout-payment.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
 		unlink( $file );
+		wp_delete_post( $coupon->get_id(), true );
 		foreach ( $out as $line ) {
 			$s->note( $line );
 		}
 		$check( 0 === $code && in_array( '8 combinations passed', $out, true ), 'the browser: 8 combinations' );
+		$check( in_array( '2 no-script checks passed', $out, true ), 'the browser without script: a refused post comes back on its step, its sentence shown (Chromium and WebKit)' );
 
 		return $ok;
 	}

@@ -69,6 +69,9 @@ final class PayTabsProvider implements PaymentProvider
     /** The highest attempt number an order may reach. */
     public const MAX_ATTEMPTS = 50;
 
+    /** PayTabs' response_status when the shopper cancelled on its page. */
+    public const CANCELLED = 'C';
+
     private const TRAN_REF = '/^[A-Za-z0-9]{1,64}$/D';
 
     /** payment_result.response_status to an outcome. An unfamiliar status leaves the payment pending. */
@@ -195,12 +198,15 @@ final class PayTabsProvider implements PaymentProvider
         return is_array($attempts) ? $attempts : [];
     }
 
-    /** True once PayTabs' final word (approved or not) on this sale is recorded on the order. */
+    /**
+     * True once PayTabs' final word on this sale is recorded on the order: approved, not approved, or cancelled by the
+     * shopper on its page (status C, kept pending in the record), so a cancelled page is never handed out again.
+     */
     public static function finished(\WC_Order $order, string $reference): bool
     {
         foreach (PaymentRecord::events($order) as $event) {
             if ($event['provider'] === self::ID && $event['kind'] === PaymentEvent::PAYMENT && $event['reference'] === $reference
-                && in_array($event['outcome'], [PaymentEvent::SUCCESS, PaymentEvent::FAILED], true)) {
+                && (in_array($event['outcome'], [PaymentEvent::SUCCESS, PaymentEvent::FAILED], true) || self::CANCELLED === (string) ($event['status'] ?? ''))) {
                 return true;
             }
         }

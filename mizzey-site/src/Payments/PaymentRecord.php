@@ -23,6 +23,8 @@ final class PaymentRecord
     public const ATTENTION = '_mizzey_payment_attention';
     /** One row per event key, so a provider reference can be looked up across every order. */
     public const REFERENCE = '_mizzey_payment_ref';
+    /** The provider status of a payment the shopper cancelled on the provider's page (PayTabs' C), recorded as pending. */
+    public const CANCELLED = 'C';
 
     public static function register(): void
     {
@@ -123,17 +125,24 @@ final class PaymentRecord
         return is_array($ids) && $ids !== [] ? (int) $ids[0] : 0;
     }
 
-    /** Under the payment lock, a verified approval supersedes any earlier non-success for that payment. */
+    /**
+     * Under the payment lock, a verified approval supersedes any earlier non-success for that payment, and a final answer
+     * supersedes a pending one: a failure, or a cancel the provider reports while the payment stays pending (its own
+     * status code, PayTabs' C), so a cancel that arrives after a pending answer is not lost.
+     */
     public static function add(\WC_Order $order, PaymentEvent $event): bool
     {
         $events = self::events($order);
         $index  = self::indexOf($events, $event->key());
+        $status = (string) ($event->signed['status'] ?? '');
         if ($index === null) {
             $order->add_meta_data(self::REFERENCE, $event->key(), false);
             $events[] = $event->toArray(time());
         } elseif ($event->kind === PaymentEvent::PAYMENT && $events[$index]['outcome'] !== PaymentEvent::SUCCESS
             && ($event->outcome === PaymentEvent::SUCCESS
-                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::FAILED))) {
+                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::FAILED)
+                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::PENDING
+                    && self::CANCELLED === $status && self::CANCELLED !== (string) ($events[$index]['status'] ?? '')))) {
             $events[$index] = $event->toArray(time());
         } else {
             return false;

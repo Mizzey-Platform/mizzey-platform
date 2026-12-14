@@ -264,6 +264,31 @@ run(
 		$check( str_contains( \MizzeySite\Theme\Checkout\summary( $cart ), 'Not available' ), 'the summary says Delivery is not available' );
 		$check( 400 === CheckoutShipping::submit( array( '_mizzey_shipping' => $nonce, 'rate' => $rate ) )['status'], 'Continue to payment is refused with no method' );
 
+		// US2.2 and the board's summary lines (C1 terms_unticked): the options under the name, the price of one when
+		// the line holds more than one ("EGP 1,750 each"), and the struck old price of a line on offer.
+		$option = static function ( $data, $line ) { return array_merge( (array) $data, array( array( 'key' => 'Size', 'value' => '24 oz' ) ) ); };
+		add_filter( 'woocommerce_get_item_data', $option, 10, 2 );
+		$plain = \MizzeySite\Theme\Checkout\summary( $cart );
+		$product->set_sale_price( '250' );
+		$product->save();
+		$key = (string) array_key_first( $cart->get_cart() );
+		$cart->set_quantity( $key, 2, false );
+		foreach ( $cart->get_cart() as $k => $item ) {
+			$cart->cart_contents[ $k ]['data'] = wc_get_product( $product->get_id() );
+		}
+		$refresh();
+		$offer = $text( \MizzeySite\Theme\Checkout\summary( $cart ) );
+		remove_filter( 'woocommerce_get_item_data', $option, 10 );
+		$product->set_sale_price( '' );
+		$product->save();
+		$cart->set_quantity( $key, 1, false );
+		foreach ( $cart->get_cart() as $k => $item ) {
+			$cart->cart_contents[ $k ]['data'] = wc_get_product( $product->get_id() );
+		}
+		$refresh();
+		$check( str_contains( $plain, 'mizzey-checkout__line-options' ) && str_contains( $text( $plain ), '24 oz' ) && ! str_contains( $text( $plain ), 'each' ) && ! str_contains( $plain, '<s ' ), 'S10 a line shows its options under the name; one of a regular price: no "each", nothing struck' );
+		$check( str_contains( $offer, 'EGP 500' ) && str_contains( $offer, 'EGP 250 each' ) && str_contains( $offer, 'Was EGP 600' ) && str_contains( $offer, 'Qty 2' ), 'S10 two on offer: the line total 500, "EGP 250 each", the struck old price 600 (' . $offer . ')' );
+
 		// Arabic: the step's words.
 		$customer->set_shipping_state( 'EG-02' );
 		$customer->save();

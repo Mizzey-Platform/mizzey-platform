@@ -109,7 +109,10 @@ BUDGETS = {
     # handoff frame and the card return page.
     # Measured 14 December 2026 with slices 2 and 3 on the address pickers: 8.9 KB of styles and 9.2 KB of script (as
     # shipped) plus the runtime as recorded (24.9 KB in all).
-    "checkout page": {"styles": 9 * KB, "scripts": 25 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, address pickers)
+    # specs/074 S9: every file the checkout page enqueues, read from checkout-page.php (address picker, cart and checkout
+    # styles; address picker, history, phone and checkout scripts). Measured 14 December 2026 after slices 2 and 3:
+    # styles 9,349 B (9.13 KB), scripts 27,908 B (27.25 KB); each budget is that total rounded up to a whole KB plus 1 KB.
+    "checkout page": {"styles": 11 * KB, "scripts": 29 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -228,10 +231,21 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     for template in (home, product, listing, terms, search):
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
-    # The Address step's governorate, city and district picker is its own pair of files (address-picker), shared with My Account.
-    checkout = {"styles": [THEME / "assets" / "css" / "checkout-page.css", THEME / "assets" / "css" / "address-picker.css", THEME / "assets" / "css" / "cart-page.css"], "scripts": [THEME / "assets" / "js" / "checkout-page.js", THEME / "assets" / "js" / "address-picker.js"], "images": []}
+    checkout = enqueued(THEME / "inc" / "checkout-page.php")
     return {"checkout page": checkout, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
+
+
+def enqueued(source: Path) -> dict[str, list[Path]]:
+    """Every theme file a page's PHP enqueues or registers (get_theme_file_uri), read from the code, never hand-picked."""
+    found = re.findall(r"get_theme_file_uri\(\s*'(assets/[^']+\.(?:css|js))'\s*\)", source.read_text(encoding="utf-8"))
+    script = re.search(r"\$script\s*=\s*'(assets/[^']+\.js)'", source.read_text(encoding="utf-8"))
+    names = sorted(set(found) | ({script.group(1)} if script else set()))
+    return {
+        "styles": [THEME / name for name in names if name.endswith(".css")],
+        "scripts": [THEME / name for name in names if name.endswith(".js")],
+        "images": [],
+    }
 
 
 def totals() -> dict[str, dict[str, int]]:

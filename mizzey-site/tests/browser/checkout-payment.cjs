@@ -29,6 +29,10 @@ async function noRing( page ) {
 	assert.equal( left, null, 'Touch left a ring ' + JSON.stringify( left ) );
 }
 
+// Which element holds the focus: its id, else its class.
+const focused = ( page ) => page.evaluate( () => document.activeElement?.id || document.activeElement?.className || '' );
+const live = ( page ) => page.locator( '[data-checkout-live]' ).innerText();
+
 async function address( page, lang, width, tap ) {
 	await page.fill( '#mizzey-checkout-full-name', 'Mona Adel' );
 	// The governorate and the city are chosen in their drawn pickers; the selects are the hidden fields behind them.
@@ -76,11 +80,27 @@ async function exercise( browser, lang, width ) {
 		if ( await decline.isVisible() ) await tap( decline );
 		page.on( 'request', ( request ) => { if ( request.isNavigationRequest() && request.frame() === page.mainFrame() ) loads++; } );
 		await address( page, lang, width, tap );
+		// S8: each Continue gives the focus to the new step's heading, which reads it out.
+		assert.equal( await focused( page ), 'mizzey-checkout-shipping-title', 'Continue gives the focus to the Shipping heading' );
+
+		// S8: a method chosen with the keyboard keeps the focus on the radio; the group is not drawn again.
+		if ( ! phone ) {
+			const rates = page.locator( '[data-checkout-shipping] input[name="rate"]' );
+			const group = await page.evaluate( () => { window.mizzeyGroup = document.querySelector( '[data-checkout-shipping] [role="radiogroup"]' ); return Boolean( window.mizzeyGroup ); } );
+			await page.locator( '[data-checkout-shipping] input[name="rate"]:checked' ).focus();
+			const wrote = page.waitForResponse( ( r ) => r.url().includes( 'select-shipping-rate' ), { timeout: 5000 } ).catch( () => null );
+			await page.keyboard.press( 'ArrowDown' );
+			if ( await rates.count() > 1 ) assert.ok( await wrote, 'Choosing another method writes it' );
+			await page.waitForTimeout( 200 );
+			assert.ok( await page.evaluate( () => document.activeElement?.name === 'rate' && document.activeElement.isConnected ), 'The chosen method keeps the focus' );
+			assert.ok( ! group || await page.evaluate( () => window.mizzeyGroup.isConnected ), 'The method group is kept, not drawn again' );
+		}
 
 		// Payment in place: radio cards, one chosen, Continue to review.
 		await tap( page.locator( '[data-checkout-to-payment]' ) );
 		await page.locator( '[data-checkout-payment]' ).waitFor( { state: 'visible' } );
 		assert.match( page.url(), /step=payment/ );
+		assert.equal( await focused( page ), 'mizzey-checkout-payment-title', 'Continue gives the focus to the Payment heading' );
 		assert.ok( await page.locator( '[data-checkout-steps="payment"]' ).isVisible() );
 		const usable = page.locator( '[data-checkout-payment] input[name="method"]:not(:disabled)' );
 		assert.ok( await usable.count() >= 1, 'At least one method can take a payment (t165 switches cash on delivery on)' );
@@ -92,6 +112,15 @@ async function exercise( browser, lang, width ) {
 		await tap( page.locator( '[data-checkout-to-review]' ) );
 		await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
 		assert.match( page.url(), /step=review/ );
+		assert.equal( await focused( page ), 'mizzey-checkout-review-title', 'Continue gives the focus to the Review heading' );
+		if ( phone ) await noRing( page );
+		// S8: on Review Place order is described by nothing hidden ("Finish the steps" is gone).
+		const described = await page.evaluate( () => [ ...document.querySelectorAll( '[data-checkout-place]' ) ].map( ( b ) => {
+			const id = b.getAttribute( 'aria-describedby' );
+			const target = id ? document.getElementById( id ) : null;
+			return ! id || ( target && ! target.closest( '[hidden]' ) ) ? '' : id;
+		} ) );
+		assert.deepEqual( described.filter( Boolean ), [], 'Place order points to no hidden text on Review' );
 		assert.ok( await page.locator( '[data-checkout-done-step="payment"]' ).isVisible(), 'The Payment step is done above Review' );
 		const place = page.locator( '[data-checkout-place]:visible' ).first();
 		assert.ok( await place.isEnabled(), 'Place order can be pressed on Review' );
@@ -102,9 +131,28 @@ async function exercise( browser, lang, width ) {
 		const box = await page.locator( '#mizzey-checkout-note' ).boundingBox();
 		assert.ok( box.height >= 103 && box.height <= 107, 'The field is three rows, about 104 high: ' + box.height );
 		assert.ok( box.y + box.height < ( await page.locator( '[data-checkout-terms]' ).boundingBox() ).y, 'The note sits above the terms box' );
+		// The note grows as it is typed (US3.2).
+		await page.fill( '#mizzey-checkout-note', 'One\nTwo\nThree\nFour\nFive\nSix' );
+		const grown = ( await page.locator( '#mizzey-checkout-note' ).boundingBox() ).height;
+		assert.ok( grown > box.height + 20, 'The note grows with its text: ' + box.height + ' to ' + grown );
 		await page.fill( '#mizzey-checkout-note', 'Ring twice' );
 		assert.equal( await page.locator( '[data-checkout-shipping] textarea' ).count(), 0, 'Shipping carries no note' );
 		assert.equal( await page.getByText( 'Add a note to your order' ).count(), 0, 'WooCommerce\'s own note never shows' );
+
+		// S8: a code applied in place keeps the focus in the summary (on its chip) and says so; removed, on "Have a code?".
+		if ( ! phone && plan.coupon ) {
+			await page.locator( '[data-checkout-part="summary"] .mizzey-cart__code-toggle' ).click();
+			await page.locator( '[data-checkout-part="summary"] input[name="coupon_code"]' ).fill( plan.coupon );
+			await page.keyboard.press( 'Enter' );
+			await page.locator( '[data-checkout-part="summary"] .mizzey-cart__code-chip' ).waitFor();
+			assert.equal( await page.evaluate( () => document.activeElement?.classList.contains( 'mizzey-cart__code-chip' ) ), true, 'The applied code takes the focus' );
+			assert.ok( ( await live( page ) ).trim().length > 0, 'The applied code is said' );
+			const said = await live( page );
+			await page.locator( '[data-checkout-part="summary"] .mizzey-cart__code-remove' ).click();
+			await page.locator( '[data-checkout-part="summary"] .mizzey-cart__code-toggle' ).waitFor();
+			assert.equal( await page.evaluate( () => document.activeElement?.classList.contains( 'mizzey-cart__code-toggle' ) ), true, 'A removed code gives the focus to Have a code?' );
+			assert.notEqual( await live( page ), said, 'The removed code is said' );
+		}
 
 		// Without the terms: the reason under the box, and nothing sent.
 		let sent = 0;
@@ -125,7 +173,17 @@ async function exercise( browser, lang, width ) {
 
 		// A refused Place order: the frame with the way to the cart; a double press sends one request.
 		answer = { status: 409, contentType: 'application/json', body: JSON.stringify( refused ) };
-		await page.evaluate( () => { const button = [ ...document.querySelectorAll( '[data-checkout-place]' ) ].find( ( b ) => b.offsetParent ); button.click(); button.click(); } );
+		const flight = page.waitForRequest( /\/wc\/store(\/v1)?\/checkout(\?|$)/ );
+		await page.evaluate( () => { const button = [ ...document.querySelectorAll( '[data-checkout-place]' ) ].find( ( b ) => b.offsetParent ); window.mizzeyPlace = button; button.focus(); button.click(); button.click(); } );
+		// S3: while the order is being placed, the button stays the same element, busy, with the drawn label, focused.
+		await flight;
+		const during = await page.evaluate( () => {
+			const b = window.mizzeyPlace;
+			const drawn = document.querySelector( '[data-checkout-busy]' ).content.querySelector( '.mizzey-button' ).textContent.trim();
+			return { kept: b.isConnected, busy: b.getAttribute( 'aria-busy' ), label: b.textContent.trim() === drawn, focus: document.activeElement === b };
+		} );
+		assert.deepEqual( during, { kept: true, busy: 'true', label: true, focus: true }, 'Place order stays busy while the order is placed' );
+		if ( lang === 'en' ) assert.match( await page.evaluate( () => window.mizzeyPlace.textContent ), /Placing your order/ );
 		const problem = page.locator( '[data-checkout-problem]' );
 		await problem.waitFor( { state: 'visible' } );
 		assert.equal( sent, 1, 'A double press sends one Place order' );
@@ -141,13 +199,80 @@ async function exercise( browser, lang, width ) {
 		await page.locator( '[data-checkout-handoff]' ).waitFor( { state: 'visible' } );
 		assert.ok( await page.locator( '.mizzey-checkout__page' ).isHidden(), 'The page gives way to the handoff frame' );
 		assert.match( await page.locator( '[data-checkout-handoff-order]' ).innerText(), /10482/ );
+		assert.equal( await focused( page ), 'mizzey-checkout-handoff', 'The handoff frame takes the focus' );
 		assert.equal( loads, 0, 'Every answer came in place' );
 		assert.deepEqual( errors, [] );
+		if ( lang === 'en' && ! phone ) await noScript( browser, context, lang );
 	} catch ( error ) {
 		console.log( lang, width, errors, page.url() );
 		throw error;
 	} finally {
 		await context.close();
+	}
+}
+
+// S2: without a script a refused post comes back on the step it came from, its sentence shown there. The session is
+// the one the script run brought to Review.
+let quiet = 0;
+async function noScript( browser, context, lang ) {
+	const ns = await browser.newContext( { javaScriptEnabled: false, storageState: await context.storageState(), viewport: { width: 1440, height: 900 } } );
+	const page = await ns.newPage();
+	page.setDefaultTimeout( 15000 );
+	// The posts as the form sends them, one field changed where a refusal is wanted.
+	let change = null;
+	await page.route( /^https?:\/\//, async ( route ) => {
+		const request = route.request();
+		if ( ! /^https?:\/\/mizzey\.local\//.test( request.url() ) ) return route.abort();
+		if ( change && request.method() === 'POST' && ( request.postData() || '' ).includes( change[ 0 ] ) ) {
+			return route.continue( { postData: request.postData().replace( change[ 1 ], change[ 2 ] ) } );
+		}
+		return route.continue();
+	} );
+	const base = plan[ lang ].checkout;
+	const at = ( step ) => base + ( base.includes( '?' ) ? '&' : '?' ) + 'step=' + step;
+	const post = async ( locator ) => { await Promise.all( [ page.waitForNavigation(), locator.click() ] ); };
+	try {
+		// Terms not ticked: Place order comes back on Review, the reason under the box.
+		await page.goto( at( 'review' ) );
+		assert.ok( await page.locator( '[data-checkout-review]' ).isVisible(), 'No script: Review opens' );
+		await post( page.locator( '[data-checkout-place]:visible' ).first() );
+		assert.ok( await page.locator( '[data-checkout-review]' ).isVisible(), 'No script: a refused Place order comes back on Review' );
+		assert.ok( await page.locator( '[data-checkout-terms-message]' ).isVisible() && ( await page.locator( '[data-checkout-terms-message]' ).innerText() ).trim().length > 0, 'No script: the terms box says why' );
+		assert.equal( await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).getAttribute( 'aria-invalid' ), 'true' );
+
+		// An expired form: Place order comes back on Review with the sentence shown.
+		change = [ '_mizzey_place', /_mizzey_place=[^&]*/, '_mizzey_place=expired' ];
+		await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+		await post( page.locator( '[data-checkout-place]:visible' ).first() );
+		assert.ok( await page.locator( '[data-checkout-review]' ).isVisible() && await page.locator( '[data-checkout-problem]' ).isVisible(), 'No script: an expired Place order comes back on Review with its sentence' );
+
+		// A refused Continue to payment (no method sent): back on Shipping, the sentence in the step.
+		change = [ '_mizzey_shipping', /(^|&)rate=[^&]*/, '$1rate=' ];
+		await page.goto( at( 'shipping' ) );
+		await post( page.locator( '[data-checkout-to-payment]' ) );
+		const said = page.locator( '[data-checkout-shipping] .mizzey-checkout__said' );
+		assert.ok( await page.locator( '[data-checkout-shipping]' ).isVisible() && await said.isVisible() && ( await said.innerText() ).trim().length > 0, 'No script: a refused Continue comes back on Shipping with its sentence' );
+
+		// A refused Continue to review (an expired form): back on Payment, the sentence in the step.
+		change = [ '_mizzey_payment', /_mizzey_payment=[^&]*/, '_mizzey_payment=expired' ];
+		await page.goto( at( 'payment' ) );
+		await post( page.locator( '[data-checkout-to-review]' ) );
+		const paid = page.locator( '[data-checkout-payment] .mizzey-checkout__said' );
+		assert.ok( await page.locator( '[data-checkout-payment]' ).isVisible() && await paid.isVisible(), 'No script: a refused Continue to review comes back on Payment with its sentence' );
+
+		// The code form names its step; a refused code comes back on that step, the sentence under the field.
+		change = null;
+		await page.goto( at( 'review' ) );
+		assert.equal( await page.locator( '.mizzey-cart__code-form input[name="step"]' ).getAttribute( 'value' ), 'review', 'No script: the code form names its step' );
+		const nonce = await page.locator( '.mizzey-cart__code-form input[name="woocommerce-cart-nonce"]' ).getAttribute( 'value' );
+		const answer = await ns.request.post( base, { form: { 'woocommerce-cart-nonce': nonce, coupon_code: 'NOPE-T165', apply_coupon: '1', step: 'review' } } );
+		await page.setContent( await answer.text() );
+		assert.ok( await page.locator( '[data-checkout-review]' ).isVisible(), 'No script: a refused code comes back on Review' );
+		const field = page.locator( '.mizzey-cart__code-form input[name="coupon_code"]' );
+		assert.ok( await field.isVisible() && 'true' === await field.getAttribute( 'aria-invalid' ), 'No script: the code field shows its error' );
+		quiet++;
+	} finally {
+		await ns.close();
 	}
 }
 
@@ -169,4 +294,5 @@ async function exercise( browser, lang, width ) {
 		}
 	}
 	console.log( passed + ' combinations passed' );
+	console.log( quiet + ' no-script checks passed' );
 } )().catch( ( e ) => { console.error( e ); process.exitCode = 1; } );
