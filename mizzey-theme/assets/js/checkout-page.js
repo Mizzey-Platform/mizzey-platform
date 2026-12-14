@@ -312,9 +312,11 @@ if (form) {
         for (const button of root.querySelectorAll('[data-checkout-place]')) { if (!button.matches('[aria-busy="true"]')) { button.disabled = !on; } }
         for (const wait of root.querySelectorAll('.mizzey-checkout__wait, .mizzey-checkout-bar__wait')) { wait.hidden = on; }
     };
+    // The Address step stays complete once the server has it, even while Change has it open again.
+    let complete = section.classList.contains('is-done');
     const asked = () => {
         const step = new URL(location.href).searchParams.get('step');
-        return order.slice(1).includes(step) && section.classList.contains('is-done') ? step : 'address';
+        return order.slice(1).includes(step) && complete ? step : 'address';
     };
     const go = (step, url) => {
         history.pushState({ step }, '', url);
@@ -459,11 +461,13 @@ if (form) {
             const body = await answer.json();
             if (body.ok) {
                 alert.hidden = true;
+                complete = true;
                 history.pushState({ step: 'shipping' }, '', body.url);
                 section.querySelector('[data-checkout-done-line]').textContent = body.line ?? '';
-                state('shipping');
-                // The steps after Address read the customer again, now holding this address.
+                // The steps after Address read the customer again, now holding this address, so the Shipping step
+                // opens with the methods for it rather than the empty step drawn before the address.
                 await reload(body.customer ?? {});
+                state('shipping');
                 return;
             }
             const names = Object.keys(body.errors ?? {});
@@ -582,10 +586,13 @@ if (form) {
         }
     });
 
-    // Back returns to the Address step as it was left, without sending it again.
-    window.addEventListener('popstate', () => {
+    // Back returns to the Address step as it was left, without sending it again. The steps are this page's own history
+    // entries, so the WordPress interactivity router, which reloads the page for an entry it did not make, is kept out
+    // of them (a capture listener on the window runs before the router's).
+    window.addEventListener('popstate', (event) => {
+        if (event.state && typeof event.state === 'object' && 'step' in event.state) { event.stopImmediatePropagation(); }
         state(asked());
-    });
+    }, true);
     ready();
 }
 

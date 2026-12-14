@@ -451,7 +451,9 @@ final class CheckoutPayment
                 $lines
             );
         }
-        if ('woocommerce_rest_payment_error' === $code) {
+        // The Store API wraps the gateway's own refusal (woocommerce_rest_payment_error) in its checkout error when it
+        // rethrows it, so both mean the payment page could not be opened.
+        if (in_array($code, ['woocommerce_rest_payment_error', 'woocommerce_rest_checkout_process_payment_error'], true)) {
             $again = __('Nothing has been charged, and your details are kept. Try again, or choose another payment method.', 'mizzey-site');
             if (self::$timedOut) {
                 return self::frame('timeout', __('Secure payment didn’t open in time.', 'mizzey-site'), $again);
@@ -492,6 +494,10 @@ final class CheckoutPayment
             if (! $product instanceof \WC_Product) {
                 continue;
             }
+            // The cart holds the product as it was read when the cart loaded; the stock may have changed since (the
+            // refused placement itself can mark it), so the line is judged on the product as it is stored now.
+            $stored = wc_get_product($product->get_id());
+            $product = $stored instanceof \WC_Product ? $stored : $product;
             if (! $product->is_purchasable() || ! $product->is_in_stock()) {
                 $lines[(string) $key] = 'unavailable';
             } elseif (($product->managing_stock() && ! $product->has_enough_stock((int) $item['quantity'])) || in_array($product->get_id(), $refused, true)) {

@@ -301,7 +301,8 @@ run(
 		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
 		$pasted = CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );
 		$check( 200 === $pasted['status'] && '01016999700' === WC()->customer->get_billing_phone() && '01016999700' === WC()->customer->get_shipping_phone(), 'phone ruling: a pasted +2001016999700 is saved as 01016999700' );
-		$refused_phone = CheckoutAddress::submit( array( 'phone' => '13 1699 9700', '_mizzey_checkout' => $nonce ) + $good );
+		// A 13 prefix takes the network sentence (line above, ruling of 14 December); a short mobile takes the length one.
+		$refused_phone = CheckoutAddress::submit( array( 'phone' => '10 1699 970', '_mizzey_checkout' => $nonce ) + $good );
 		$check( 400 === $refused_phone['status'] && 'Enter a mobile number with 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
 		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";

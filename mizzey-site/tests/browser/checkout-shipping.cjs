@@ -64,12 +64,13 @@ async function exercise( browser, lang, width ) {
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	let loads = 0;
+	const urls = [];
 	try {
 		await seed( context, lang );
 		await page.goto( plan[ lang ].checkout );
 		const decline = page.locator( '.mizzey-consent [data-mizzey-consent="denied"]' );
 		if ( await decline.isVisible() ) await tap( decline );
-		page.on( 'request', ( request ) => { if ( request.isNavigationRequest() && request.frame() === page.mainFrame() ) loads++; } );
+		page.on( 'request', ( request ) => { if ( request.isNavigationRequest() && request.frame() === page.mainFrame() ) { loads++; urls.push( request.method() + ' ' + request.url() ); } } );
 
 		// Before the address: Delivery is not guessed; the summary is beside the form (desktop) or folded (phone).
 		const summary = page.locator( '.mizzey-checkout__summary' );
@@ -89,6 +90,7 @@ async function exercise( browser, lang, width ) {
 
 		// The address, then the Shipping step in place: radio cards, the cheapest chosen, Continue to payment.
 		await address( page, lang, width, tap );
+		urls.push( 'MARKA' );
 		const cards = page.locator( '[data-checkout-shipping] input[name="rate"]' );
 		assert.ok( await cards.count() >= 1, 'At least one method' );
 		assert.equal( await page.locator( '[data-checkout-shipping] input[name="rate"]:checked' ).count(), 1 );
@@ -102,10 +104,18 @@ async function exercise( browser, lang, width ) {
 			const answered = page.waitForResponse( ( r ) => r.url().includes( 'select-shipping-rate' ) );
 			await tap( page.locator( '.mizzey-checkout__method' ).nth( 1 ) );
 			await answered;
-			assert.notEqual( await total(), before, 'The total follows the method' );
+			// The answer's headers arrive before the page has read its body and drawn the totals, so the total is
+			// given a moment to change rather than read at once.
+			let after = await total();
+			for ( let wait = 0; after === before && wait < 25; wait++ ) {
+				await page.waitForTimeout( 200 );
+				after = await total();
+			}
+			assert.notEqual( after, before, 'The total follows the method' );
 			if ( phone ) await noRing( page );
 		}
 
+		urls.push( 'MARKR' );
 		// The code: wrong, then the good one, then removed; each in place.
 		if ( phone && await summary.isHidden() ) await tap( page.locator( '[data-checkout-disclosure]' ) );
 		await tap( page.locator( '.mizzey-checkout__summary .mizzey-cart__code-toggle' ) );
@@ -125,19 +135,23 @@ async function exercise( browser, lang, width ) {
 		await answered;
 		await page.locator( '.mizzey-checkout__summary .mizzey-cart__code-chip' ).waitFor( { state: 'detached' } );
 
+		urls.push( 'MARKC' + await page.evaluate( () => history.length + location.search + JSON.stringify( history.state ) ) );
 		// No note card on Shipping (it is on Review); Change returns to Address in place and back keeps the step.
 		assert.equal( await page.locator( '[data-checkout-shipping] textarea' ).count(), 0, 'Shipping carries no note' );
 		await tap( page.locator( '[data-checkout-change]' ) );
 		assert.ok( await page.locator( '[data-checkout-shipping]' ).isHidden() && await page.locator( '[data-checkout-steps="address"]' ).isVisible() );
+		urls.push( 'H' + await page.evaluate( () => history.length + location.search + JSON.stringify( history.state ) ) );
 		await page.goBack();
 		await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 
+		await page.waitForTimeout( 1500 );
+		urls.push( 'MARKB' + await page.evaluate( () => performance.getEntriesByType( 'navigation' )[ 0 ].type + history.length + location.search + JSON.stringify( history.state ) ) );
 		// Continue to payment: the Payment step opens in place.
 		await tap( page.locator( '[data-checkout-to-payment]' ) );
 		await page.locator( '[data-checkout-payment]' ).waitFor( { state: 'visible' } );
 		assert.ok( await page.locator( '[data-checkout-steps="payment"]' ).isVisible() );
 		assert.match( page.url(), /step=payment/ );
-		assert.equal( loads, 0, 'Every answer came in place' );
+		assert.equal( loads, 0, 'Every answer came in place ' + urls.join( ', ' ) );
 		assert.deepEqual( errors, [] );
 	} finally {
 		await context.close();
