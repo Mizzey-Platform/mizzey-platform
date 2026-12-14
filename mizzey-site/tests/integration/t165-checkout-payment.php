@@ -322,6 +322,9 @@ run(
 				return PaymentGate::freshOrder( $first );
 			};
 			$check( 'unknown' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Check again' ), 'no confirmed result yet: Check again, and no second payment' );
+			// US5.1, C1 verifying_return: Confirming your payment shows the order number and its total.
+			$order_box = preg_match( '~<dl class="mizzey-return__order"[^>]*>(.*?)</dl>~s', \MizzeySite\Theme\Checkout\returned( $made ), $box ) ? wp_strip_all_tags( $box[1] ) : '';
+			$check( str_contains( $order_box, '#' . $made->get_order_number() ) && str_contains( $order_box, number_format( (float) $made->get_total() ) ), 'US5.1 the verifying card shows the order number and its total (' . trim( preg_replace( '~\s+~', ' ', $order_box ) ) . ')' );
 			$_POST['respStatus'] = 'C';
 			$check( 'unknown' === CheckoutPayment::outcome( $made ), 'S6 an unsigned respStatus in the return post decides nothing: still the verifying frame' );
 			unset( $_POST['respStatus'] );
