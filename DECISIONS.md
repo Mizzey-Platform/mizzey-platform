@@ -2562,3 +2562,46 @@ them is client-confirmed.** They add no register row, change no fee, stage or da
 Known limits, recorded rather than built: two saves to the wishlist made within one slow request and followed at once
 by leaving the page may keep only the first; a listing whose script fails to load keeps its long filters closed; on
 Windows an Arabic line may move 2 to 3 px when its font arrives; the maintenance page waits for a filter in CoreX.
+
+## 2026-12-14 - D-41: the owner's rulings of 7 to 14 December 2026 on the Stage 3 build
+
+**Status: the owner's rulings in chat, 7 to 14 December 2026. They are working defaults for the build; none of them
+is client-confirmed.** They add no register row, change no fee, stage or date, and are not Change Requests. Where a
+ruling departs from a closed board, the ruling wins and the board is not redrawn.
+
+| Question | Ruling (the owner's, with its date) |
+|---|---|
+| Page loads (7 Dec) | None where the work can answer in place: forms, tabs and steps answer in place, moving between pages included; a full page load only as the fallback without script. Every tap shows at once that it is working |
+| Errors on a form (7 Dec, 13 Dec) | No error summary above a form; each error under its field, as Ink text with a red icon and a red field border |
+| Terms and privacy at sign-up (7 Dec, 13 Dec) | Read in a popup with two tabs; "I agree" works only after both are read to the end, and ticks the box; pressing the box opens the popup. The server still requires and records consent |
+| Passwords (7 Dec, 13 Dec, 14 Dec) | At least 10 characters, judged by strength (zxcvbn score 3 or more) with "mizzey" and the account's own email, name and phone counted against; no composition rules; on registration, reset, edit account and checkout. A live four-segment meter; red for Weak, amber for Fair, green for Good and Strong (14 Dec, departs from the board's single colour). The server's score decides |
+| Sign-up (13 Dec) | Email, password and consent only; the email code first, then "Complete your profile" (name and phone), which can be skipped and returns the shopper where they were going. A card with no name shows "Member since" only; no part of the email is ever shown as a name |
+| The name at sign-up (14 Dec) | Required: "Complete your profile" asks for the first and last name and cannot skip them; the phone stays optional. AUTH-01 asks only for email and password, so this adds a field and departs from nothing contracted |
+| The checkout's frame (14 Dec) | The secure header and no footer, as the board draws it |
+| Bosta (14 Dec) | The account and its mode are the owner's to settle with Bosta; nothing Bosta is switched off. Placing an order never waits on Bosta: a slow or failed courier call leaves the order placed and is retried |
+| Keep me signed in (7 Dec) | On the sign-in form, unticked by default |
+| My Account (7 Dec) | The Wishlist opens inside My Account; the header's account icon opens a small menu with Sign out; the first pill is "Overview"; the greeting uses the first name or a plain "Hello"; the Overview shows the section links like every inner page |
+| Profile (13 Dec) | Three cards, each with its own Save; "Set a password" for an account made with Google or Apple; one switch for news |
+| Delivery country (13 Dec) | Egypt only: the country is not asked |
+| The address list (13 Dec) | The store keeps its own copy of the governorates, cities and districts in English and Arabic, refreshed from the courier when it answers and never emptied by a bad answer; a shopper whose area is not listed types it; the courier reads every saved address. No map pin for now |
+| Pickers (14 Dec) | Governorate, city and district use the one drawn searchable picker; the browser's own list only without script. An Arabic name in the list is shown whole, without the board's regular-weight typed part, because a weight change inside an Arabic word breaks its joined letters in Safari (Arabic for sense) |
+| Mobile number (14 Dec) | The "+20" stays outside the field; the field holds the number from "10", grouped 2-4-4 ("10 1699 9700", departs from the board's 3-3-4), and a typed or pasted 0, +20 or 0020 is removed as the shopper types; the server corrects the same way. Every phone field in the store, not only checkout, and only an Egyptian mobile is taken (10, 11, 12 or 15, then 8 digits), stored as one normal form, so a code can later go to it by SMS |
+| The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)", shown open as drawn; cleared once an order is placed |
+| The terms popup (13 Dec) | The Privacy tab shows no "I agree" until both are read; the policies carry no section numbers |
+| The code row (14 Dec) | No ring after typing or after a wrong code; the ring shows only when Tab brought the focus |
+| Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens |
+| Placing an order (14 Dec) | The store's checks (address, delivery, payment method, terms, limits, the amount from the server) run on every placement however it arrives, with one order per attempt; no test-only way around them |
+| Signing in from checkout (14 Dec) | The sign-in page returns the shopper to checkout; the guest's cart comes with them and joins any cart the account already had (CART-18); a signed-in shopper sees no choice |
+| A refused code (14 Dec) | Confirm with an empty or short code turns the code boxes red and keeps the digits typed |
+| Panels while scrolling (14 Dec) | The side panels stay under the header while it is tucked and scroll with the page when taller than the window |
+| The terms box at Place order (14 Dec) | Place order stays live without the tick, as the board draws it (terms_unticked); pressing it shows the message at the box. The spec's "stays disabled" follows the board |
+| Comments and the main line (14 Dec) | The owner's comments are worked on the side, in parallel, with their own builder and branch; the contracted Stage 3 line (checkout) never waits on them |
+| Waiting buttons (14 Dec) | Every button that waits on the store shows the drawn i-dot loader named by its busy word, keeps its width and ignores a second press |
+
+Recorded limits, not defects to fix in these slices: WooCommerce's own new-account email still greets by the
+username until the order and account emails slice; the sign-up tests leave guest sessions and a few old test
+accounts that share a phone on the test site, cleared by hand until a test helper does it; the address refresh runs
+by schedule, so a refused courier answer leaves the last good copy in place until the next good one. The whole
+checkout page carries more script than the 45 KB rule allows (our own code about 49 KB with the runtime, plus
+WooCommerce's classic checkout scripts and plugins' scripts); the rule stands and the page is taken under it in the
+speed review.
