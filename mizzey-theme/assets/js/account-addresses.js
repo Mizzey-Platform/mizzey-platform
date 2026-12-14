@@ -45,7 +45,9 @@
         };
     };
     let restore = () => {};
-    addEventListener('pageshow', (event) => { if (event.persisted) { restore(); restore = () => {}; } });
+    // Back to a page the browser kept while it was leaving for the checkout: the words return and the form can be sent again.
+    let shown = () => {};
+    addEventListener('pageshow', (event) => { if (event.persisted) { restore(); restore = () => {}; shown(); shown = () => {}; } });
     const notices = () => {
         // Fetched markup is not mounted by the Interactivity API. The CSS life animation owns its clock and pauses.
         const life = root.querySelector('.mizzey-notice__life');
@@ -289,12 +291,19 @@
         // A second press is ignored (pending) rather than refused by a disabled button, so the focus stays on it.
         restore = waiting(submit);
         form.setAttribute('aria-busy', 'true');
+        let leaving = false;
         try {
             const answer = await fetch(local(form.action), { method: 'POST', body: payload, credentials: 'same-origin',
                 mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const result = await answer.json();
             // An address opened from the checkout goes back to its Address step once saved.
-            if (result.ok && typeof result.return === 'string') { location.assign(local(result.return)); return; }
+            // It stays busy while the next page loads, so a second press sends nothing.
+            if (result.ok && typeof result.return === 'string') {
+                leaving = true;
+                shown = () => { form.removeAttribute('aria-busy'); pending = false; };
+                location.assign(local(result.return));
+                return;
+            }
             const next = typeof result.html === 'string' ? parse(result.html) : null;
             if (!next) { throw new Error('Address answer unavailable'); }
             const dialog = form.closest('dialog');
@@ -321,10 +330,12 @@
         } catch (error) {
             failure(form);
         } finally {
-            restore();
-            restore = () => {};
-            form.removeAttribute('aria-busy');
-            pending = false;
+            if (!leaving) {
+                restore();
+                restore = () => {};
+                form.removeAttribute('aria-busy');
+                pending = false;
+            }
         }
     });
     addEventListener('popstate', () => {

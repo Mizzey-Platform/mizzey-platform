@@ -199,6 +199,27 @@ const state = ( page ) => page.evaluate( () => {
 		assert.deepEqual( { busy: back.busy, loader: back.loader, words: back.words }, { busy: null, loader: null, words: 'Save address' } );
 		await context.close();
 	} );
+	await check( 'Back from the browser memory: Sign in can be sent again (pageshow persisted resets the busy guard)', async () => {
+		const { context, page: tab, posts } = await open( browser, 'en', SCENES.auth( rendered( 'en' ), 'signIn' ) );
+		await tab.locator( 'form [type="submit"]' ).first().click();
+		assert.equal( ( await state( tab ) ).busy, 'true' );
+		await tab.evaluate( () => window.dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) );
+		assert.equal( ( await state( tab ) ).busy, null, 'the words are back' );
+		await tab.locator( 'form [type="submit"]' ).first().click();
+		await tab.waitForFunction( () => ! document.querySelector( 'form [aria-busy="true"]' ), null, { timeout: 5000 } );
+		assert.equal( posts.length, 2, 'the press after Back sends the form' );
+		await context.close();
+	} );
+	await check( 'Back from the browser memory: the address form can be sent again', async () => {
+		const { context, page: tab, posts } = await open( browser, 'en', SCENES.save( rendered( 'en' ) ) );
+		await tab.locator( 'form [type="submit"]' ).first().click();
+		await tab.waitForFunction( () => ! document.querySelector( 'form [aria-busy="true"]' ), null, { timeout: 5000 } );
+		await tab.evaluate( () => window.dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) );
+		await tab.locator( 'form [type="submit"]' ).first().click();
+		await tab.waitForFunction( () => ! document.querySelector( 'form [aria-busy="true"]' ), null, { timeout: 5000 } );
+		assert.equal( posts.length, 2, 'a second save is sent' );
+		await context.close();
+	} );
 	const webkit = await loaded.pw.webkit.launch( { headless: true } ).catch( () => null );
 	for ( const lang of [ 'en', 'ar' ] ) {
 		await check( `[${ lang }] WebKit with touch: a tap shows the loader with no focus ring, during and after`, async () => {
