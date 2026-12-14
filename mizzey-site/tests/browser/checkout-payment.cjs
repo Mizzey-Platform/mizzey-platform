@@ -2,8 +2,8 @@
  * Spec 074 slice 3, driven by t165: the Payment and Review steps and Place order's frames in a real browser. Chromium
  * and WebKit with touch, 390 and 1440, English and Arabic. Payment and Review open in place; Place order without the
  * terms says why and sends nothing; a refused Place order shows its frame with the way on; a card order shows the
- * handoff frame; a double press sends one request. The Place order answers are drawn by this script (route), so no
- * order is made and no payment page is called.
+ * handoff frame; a double press sends one request. Those Place order answers are drawn by this script (route). On
+ * the phone runs one cash order is made for real with its answers lost on the way (SF1); no payment page is called.
  */
 const fs = require( 'node:fs' );
 const assert = require( 'node:assert/strict' );
@@ -158,9 +158,11 @@ async function exercise( browser, lang, width ) {
 		let sent = 0;
 		let answer = null;
 		let note = null;
+		let method = null;
 		await page.route( /\/wc\/store(\/v1)?\/checkout(\?|$)/, async ( route ) => {
 			sent++;
 			note = route.request().postDataJSON()?.customer_note ?? null;
+			method = route.request().postDataJSON()?.payment_method ?? null;
 			await new Promise( ( done ) => setTimeout( done, 400 ) );
 			await route.fulfill( answer );
 		} );
@@ -173,6 +175,9 @@ async function exercise( browser, lang, width ) {
 
 		// A refused Place order: the frame with the way to the cart; a double press sends one request.
 		answer = { status: 409, contentType: 'application/json', body: JSON.stringify( refused ) };
+		// S4: the method sent is the one kept at Continue to review, even with another radio checked in the hidden Payment form.
+		const chosen = await page.locator( '[data-checkout-payment-form] input[name="method"]:checked' ).getAttribute( 'value' );
+		await page.evaluate( () => { const other = document.querySelector( '[data-checkout-payment-form] input[name="method"]:not(:checked):not(:disabled)' ); if ( other ) other.checked = true; } );
 		const flight = page.waitForRequest( /\/wc\/store(\/v1)?\/checkout(\?|$)/ );
 		await page.evaluate( () => { const button = [ ...document.querySelectorAll( '[data-checkout-place]' ) ].find( ( b ) => b.offsetParent ); window.mizzeyPlace = button; button.focus(); button.click(); button.click(); } );
 		// S3: while the order is being placed, the button stays the same element, busy, with the drawn label, focused.
@@ -188,6 +193,7 @@ async function exercise( browser, lang, width ) {
 		await problem.waitFor( { state: 'visible' } );
 		assert.equal( sent, 1, 'A double press sends one Place order' );
 		assert.equal( note, 'Ring twice', 'Place order sends the note' );
+		assert.equal( method, chosen, 'Place order sends the method kept at Continue to review, not a radio checked since' );
 		assert.ok( await page.locator( '[data-checkout-problem-cart]' ).isVisible() && await page.locator( '[data-checkout-problem-method]' ).isHidden(), 'The stock frame leads to the cart' );
 		assert.ok( ( await page.locator( '[data-checkout-problem-title]' ).innerText() ).trim().length > 0 );
 		assert.ok( await place.isEnabled(), 'Place order can be pressed again after a refusal' );
@@ -202,6 +208,48 @@ async function exercise( browser, lang, width ) {
 		assert.equal( await focused( page ), 'mizzey-checkout-handoff', 'The handoff frame takes the focus' );
 		assert.equal( loads, 0, 'Every answer came in place' );
 		assert.deepEqual( errors, [] );
+
+		// N4: drawn ready on Review, each Place order is described by its "finish the steps" sentence again once the page
+		// leaves Review.
+		await page.unroute( /\/wc\/store(\/v1)?\/checkout(\?|$)/ );
+		await page.goto( page.url().split( '#' )[ 0 ] );
+		await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
+		await tap( page.locator( '[data-checkout-change-step="payment"]:visible' ).first() );
+		await page.locator( '[data-checkout-payment]' ).waitFor( { state: 'visible' } );
+		const waiting = await page.evaluate( () => [ ...document.querySelectorAll( '[data-checkout-place]' ) ].map( ( b ) => {
+			const target = document.getElementById( b.getAttribute( 'aria-describedby' ) || '' );
+			return Boolean( target && target.textContent.trim() );
+		} ) );
+		assert.ok( waiting.length > 0 && waiting.every( Boolean ), 'Away from Review, each Place order is described by its waiting sentence ' + JSON.stringify( waiting ) );
+
+		if ( phone ) {
+			// SF1: Place order's answer lost on the way. Cash on delivery, so the order is real and no payment page is asked for.
+			await tap( page.locator( `[data-checkout-payment-form] label.mizzey-checkout__method:has(input[value="${ plan.cod }"])` ) );
+			await tap( page.locator( '[data-checkout-to-review]' ) );
+			await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
+			await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+			let asked = 0;
+			page.on( 'request', ( request ) => { if ( request.url().includes( 'mizzey_placed=' ) ) asked++; } );
+			let reach = false;
+			await page.route( /\/wc\/store(\/v1)?\/checkout(\?|$)/, async ( route ) => {
+				if ( route.request().method() !== 'POST' ) return route.continue();
+				// The store gets the request (the second press) or not (the first); the browser never gets the answer.
+				if ( reach ) await route.fetch().catch( () => null );
+				return route.abort();
+			} );
+			const button = page.locator( '[data-checkout-place]:visible' ).first();
+			await tap( button );
+			await page.locator( '[data-checkout-problem]' ).waitFor( { state: 'visible' } );
+			if ( lang === 'en' ) assert.match( await page.locator( '[data-checkout-problem-body]' ).innerText(), /lost the connection/ );
+			assert.equal( asked, 1, 'A lost answer asks once whether the order was made' );
+			assert.ok( await button.isEnabled() && /step=review/.test( page.url() ), 'The page stays on Review, Place order can be pressed again' );
+			// The next press asks first (none was made), sends, and the store makes the order but its answer is lost: the
+			// page goes to that order, never to "We couldn't place your order".
+			reach = true;
+			await tap( button );
+			await page.waitForURL( /key=wc_order_/, { timeout: 30000 } );
+			assert.ok( asked >= 3, 'The lookup ran before the press and after the lost answer (' + asked + ')' );
+		}
 		if ( lang === 'en' && ! phone ) await noScript( browser, context, lang );
 	} catch ( error ) {
 		console.log( lang, width, errors, page.url() );
@@ -270,9 +318,62 @@ async function noScript( browser, context, lang ) {
 		assert.ok( await page.locator( '[data-checkout-review]' ).isVisible(), 'No script: a refused code comes back on Review' );
 		const field = page.locator( '.mizzey-cart__code-form input[name="coupon_code"]' );
 		assert.ok( await field.isVisible() && 'true' === await field.getAttribute( 'aria-invalid' ), 'No script: the code field shows its error' );
+
+		// N5: Continue to review refused for want of a delivery option (the address changed after it was chosen) comes back
+		// on Shipping, the sentence there.
+		await page.goto( at( 'review' ) );
+		const payment = await page.locator( '[data-checkout-payment-form] input[name="_mizzey_payment"]' ).getAttribute( 'value' );
+		const usable = await page.locator( '[data-checkout-payment-form] input[name="method"]:not([disabled])' ).first().getAttribute( 'value' );
+		await page.goto( at( 'address' ) );
+		change = [ '_mizzey_checkout', /address_1=[^&]*/, 'address_1=9+Changed+Street' ];
+		await post( page.locator( '[data-checkout-continue]' ) );
+		change = null;
+		const back = await ns.request.post( base, { form: { _mizzey_payment: payment, method: usable } } );
+		await page.setContent( await back.text() );
+		const ship = page.locator( '[data-checkout-shipping] .mizzey-checkout__said' );
+		assert.ok( await page.locator( '[data-checkout-shipping]' ).isVisible() && /Choose a delivery option/.test( await ship.innerText() ), 'No script: Continue to review without a delivery option comes back on Shipping, said there' );
 		quiet++;
 	} finally {
 		await ns.close();
+	}
+}
+
+// N8: a refused Try again on the card return page answers in place and is sent once. The session t165 hands over is at
+// the shared checkout limit, so the press is refused before any payment page is asked for.
+let retried = 0;
+async function retry( browser ) {
+	const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.addCookies( plan.retry.cookies );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	try {
+		await page.goto( plan.retry.url );
+		// The return page as the theme draws it, put into the page at its own address (t165 says why), and the page's
+		// script run for it, through the page's own import map.
+		await page.evaluate( async ( { html, script } ) => {
+			document.body.insertAdjacentHTML( 'afterbegin', html );
+			await import( script + ( script.includes( '?' ) ? '&' : '?' ) + 'n8=1' );
+		}, { html: plan.retry.html, script: plan.retry.script } );
+		let posts = 0;
+		let loads = 0;
+		const target = plan.retry.url.split( '?' )[ 0 ];
+		page.on( 'request', ( request ) => {
+			if ( request.method() === 'POST' && request.url().split( '?' )[ 0 ] === target ) posts++;
+			if ( request.isNavigationRequest() && request.frame() === page.mainFrame() ) loads++;
+		} );
+		const button = page.locator( '[data-return-retry] button' ).first();
+		await button.click();
+		const said = page.locator( '[data-return-said]' );
+		await said.waitFor( { state: 'visible' } );
+		assert.ok( ( await said.innerText() ).trim().length > 0, 'A refused Try again says why, in place' );
+		await page.waitForTimeout( 800 );
+		assert.equal( posts, 1, 'A refused Try again is sent once' );
+		assert.equal( loads, 0, 'A refused Try again loads no page' );
+		assert.ok( await button.isEnabled(), 'Try again can be pressed again' );
+		retried++;
+	} finally {
+		await context.close();
 	}
 }
 
@@ -282,6 +383,7 @@ async function noScript( browser, context, lang ) {
 		const browser = await pw[ engine ].launch( { ...( engine === 'chromium' ? launch : { headless: true } ),
 			...( process.env[ engine.toUpperCase() + '_PATH' ] && { executablePath: process.env[ engine.toUpperCase() + '_PATH' ] } ) } );
 		try {
+			await retry( browser );
 			for ( const lang of [ 'en', 'ar' ] ) {
 				for ( const width of [ 390, 1440 ] ) {
 					console.log( engine, lang, width );
@@ -295,4 +397,5 @@ async function noScript( browser, context, lang ) {
 	}
 	console.log( passed + ' combinations passed' );
 	console.log( quiet + ' no-script checks passed' );
+	console.log( retried + ' refused retries said in place' );
 } )().catch( ( e ) => { console.error( e ); process.exitCode = 1; } );

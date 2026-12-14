@@ -692,8 +692,17 @@ run(
 			}
 			return '';
 		};
+		// One Place order post, as the page sends one: the session that sent it asks afterwards. (The two posts at once
+		// above both write the same session when they end, so which one's session is kept is WooCommerce's race.)
+		$jar = $jar_of( array(), wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'body' => array() ) ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
+		$own_email = "{$tag}-own@example.invalid";
+		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email ) ) );
+		$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
+		$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
+		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes' ) );
+		$own_order = wc_get_order( (int) ( $orders_for( $own_email )[0] ?? 0 ) );
 		[ $own_url, $own_cache ] = $lookup( $jar );
-		$check( $ns_order && $own_url === $ns_order->get_checkout_order_received_url() && str_contains( $own_cache, 'no-store' ), '[HTTP] S12 the session that placed the order finds it, the answer never cached (' . $own_url . '; ' . $own_cache . ')' );
+		$check( $own_order && $own_url === $own_order->get_checkout_order_received_url() && str_contains( $own_cache, 'no-store' ), '[HTTP] S12 the session that placed the order finds it, the answer never cached (' . $own_code . '; ' . $own_url . '; ' . $own_cache . ')' );
 		[ $other_url ] = $lookup( array() );
 		$check( '' === $other_url, '[HTTP] S12 another visitor\'s lookup names no order (' . var_export( $other_url, true ) . ')' );
 		// The same session 31 minutes later: the kept order is too old to be offered.
@@ -744,7 +753,11 @@ run(
 		foreach ( $retry_jar as $name => $value ) {
 			$retry_cookies[] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
 		}
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ) );
+		// The card return page is drawn here and put into the page at its own address: a real request to the order
+		// received address gets WooCommerce's order confirmation template, not this page (reported with N8). The Try again
+		// post, its answer and the script are the real ones.
+		$retry_html = \MizzeySite\Theme\Checkout\returned( $retry_order );
+		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies, 'html' => $retry_html, 'script' => get_theme_file_uri( 'assets/js/checkout-page.js' ) ) );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
 			$plan[ $lang ] = array(
