@@ -96,12 +96,15 @@ if (form) {
     const district = (() => {
         const input = form.elements.district;
         const list = document.getElementById('mizzey-checkout-district-list');
-        const unlisted = form.querySelector('[data-checkout-unlisted]');
+        // "Not listed" is the box under the field: ticked when chosen from the list, shown only then (the stylesheet).
+        const unlisted = form.elements.district_unlisted;
         const line = document.getElementById('mizzey-checkout-district-message');
-        // The page sends "not listed" from here; the field waits disabled for the script (see district()).
-        if (unlisted) { unlisted.disabled = false; }
+        const status = form.querySelector('[data-checkout-district-status]');
+        unlisted?.closest('.mizzey-checkout__unlisted')?.removeAttribute('hidden');
         const typing = (yes) => {
-            if (unlisted) { unlisted.value = yes ? '1' : ''; }
+            if (unlisted) { unlisted.checked = yes; }
+            input?.toggleAttribute('data-picker-typed', yes);
+            if (status) { status.textContent = ''; }
             if (!line) { return; }
             const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
             line.dataset.hint = yes ? line.dataset.unlistedHint ?? '' : '';
@@ -138,7 +141,21 @@ if (form) {
             // "My area is not listed" answers a district error: the shopper now types it, under the typing hint.
             if (event.detail.unlisted) { show('district', ''); }
             typing(event.detail.unlisted);
+            if (event.detail.unlisted) {
+                // The typed words stay as the district, the caret after them; the status line says what changed.
+                input.focus();
+                input.setSelectionRange(input.value.length, input.value.length);
+                if (status) { requestAnimationFrame(() => { status.textContent = line?.dataset.unlistedHint ?? ''; }); }
+            }
             if (!event.detail.unlisted && touched.has('district')) { check('district'); }
+        });
+        // Unticked, the district is chosen from the list again: the whole list opens on the field.
+        unlisted?.addEventListener('change', () => {
+            typing(unlisted.checked);
+            if (unlisted.checked) { return; }
+            input.focus();
+            input.select();
+            input.dispatchEvent(new Event('mizzey-picker-open'));
         });
         return { fill };
     })();

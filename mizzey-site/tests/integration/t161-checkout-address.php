@@ -77,18 +77,23 @@ run(
 			$listed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => '' ), '' );
 			$typed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => 'Nowhere at all', 'district_unlisted' => '1' ), '' );
 			$check(
-				str_contains( $listed_box, 'data-value="' . AddressDirectory::UNLISTED . '"' ) && str_contains( $listed_box, 'My area is not listed' ) && str_contains( $listed_box, 'name="district_unlisted" value=""' )
-				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1"' ) && str_contains( $typed_box, 'Type your district or neighbourhood.' ),
+				str_contains( $listed_box, 'data-value="' . AddressDirectory::UNLISTED . '"' ) && str_contains( $listed_box, 'My area is not listed' ) && str_contains( $listed_box, 'name="district_unlisted" value="1">' )
+				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1" checked' ) && str_contains( $typed_box, 'Type your district or neighbourhood.' ),
 				'the checkout district ends with "My area is not listed"; chosen, the typed district shows with its helper'
 			);
 			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'My area is not listed' ), 'with no city chosen there is no "not listed" choice' );
-			// Without script only the no-script box sends "not listed" (the script's hidden field waits disabled), so
-			// unticking it works; the saved district is the chosen option, so the list opens whole on it.
+			// "Not listed" is one box under the field, with script and without, so unticking it clears it; chosen, the
+			// field is a typed box (no chevron, no list) and a status line speaks the change. The search glass and the
+			// typed words do not meet: the field takes the picker's control class. The saved district is the chosen
+			// option, so the list opens whole on it.
 			$saved_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef', 'Maadi' => 'Maadi' ), array( 'district' => 'Maadi' ), '' );
 			$check(
-				1 === preg_match( '/<input type="hidden" name="district_unlisted" value="1" disabled data-checkout-unlisted/', $typed_box )
-				&& 1 === preg_match( '/<noscript>.*name="district_unlisted" value="1" checked/s', $typed_box ),
-				'without script the "not listed" box alone sends the choice, so unticking it clears it'
+				1 === substr_count( $typed_box, 'name="district_unlisted"' ) && ! str_contains( $typed_box, '<noscript>' )
+				&& 1 === preg_match( '/<div class="mizzey-checkout__unlisted"><label class="mizzey-check"><input type="checkbox" class="mizzey-check__box" name="district_unlisted" value="1" checked>/', $typed_box )
+				&& 1 === preg_match( '/<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district"[^>]* data-picker-typed>/', $typed_box )
+				&& 1 === preg_match( '/<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district"[^>]* data-picker=""\s*>/', $listed_box )
+				&& str_contains( $typed_box, 'role="status" data-checkout-district-status' ),
+				'"not listed" is one box under the district, ticked when chosen; the typed field and its status line'
 			);
 			$check(
 				1 === preg_match( '/<li class="mizzey-picker__option is-chosen"[^>]*data-value="Maadi"/', $saved_box )

@@ -38,18 +38,21 @@ const page = ( lang, script = true ) => lang === 'account' ? `<!doctype html><ht
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>${ ACCOUNT }
 <script src="/js/address-picker.js" defer></script></body></html>` : `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>
-<main class="mizzey-checkout" style="max-inline-size:480px;padding:16px"><form id="address">
+<main class="mizzey-checkout" data-checkout style="max-inline-size:480px;padding:16px"><form id="address" data-checkout-form>
 ${ select( 'mizzey-checkout-state', 'state', lang === 'ar' ? 'المحافظة' : 'Governorate', GOVERNORATES[ lang ] ) }
 ${ select( 'mizzey-checkout-city', 'city', lang === 'ar' ? 'المدينة' : 'City or area', [ [ '', 'Choose a city' ] ] ) }
 <div class="mizzey-field mizzey-picker mizzey-checkout__district"><label class="mizzey-field__label" for="mizzey-checkout-district">District</label>
 <span class="mizzey-field__box"><span class="mizzey-picker__search" aria-hidden="true">${ ICON }</span>
-<input type="text" class="mizzey-field__control" id="mizzey-checkout-district" name="district" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mizzey-checkout-district-list" data-picker="">
+<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district" name="district" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mizzey-checkout-district-list" data-picker="">
 <span class="mizzey-picker__chevron" aria-hidden="true">${ ICON }</span><span class="mizzey-field__line" aria-hidden="true"></span>
 <div class="mizzey-picker__popup" hidden><ul class="mizzey-picker__options" id="mizzey-checkout-district-list" role="listbox" aria-label="District">
 <li class="mizzey-picker__option" role="option" id="d-0" aria-selected="false" data-value="Maadi" data-search="Maadi|المعادي">Maadi</li>
 <li class="mizzey-picker__option" role="option" id="d-1" aria-selected="false" data-value="Zamalek" data-search="Zamalek|الزمالك">Zamalek</li>
 <li class="mizzey-picker__option mizzey-picker__option--unlisted" role="option" id="d-u" aria-selected="false" data-value="__unlisted" data-unlisted="">My area is not listed</li>
-</ul><p class="mizzey-picker__hint">The list follows the governorate you chose. Compounds are in it.</p></div></span></div>
+</ul><p class="mizzey-picker__hint">The list follows the governorate you chose. Compounds are in it.</p></div></span>
+<span class="mizzey-field__helper" id="mizzey-checkout-district-message" data-hint="" data-parent-hint="Choose a city first." data-unlisted-hint="Type your district or neighbourhood." data-unlisted-label="My area is not listed"></span>
+<div class="mizzey-checkout__unlisted"><label class="mizzey-check"><input type="checkbox" class="mizzey-check__box" name="district_unlisted" value="1"><span class="mizzey-check__tick" aria-hidden="true">${ ICON }</span><span>My area is not listed</span></label></div>
+<span class="mizzey-visually-hidden" role="status" data-checkout-district-status></span></div>
 <button type="submit">Pay</button>
 </form></main>
 <script>
@@ -70,7 +73,7 @@ document.getElementById('address').addEventListener('change', (event) => {
 });
 document.addEventListener('mizzey-picker-choose', (event) => window.changes.push('choose:' + event.detail.value + (event.detail.unlisted ? ':unlisted' : '')));
 </script>
-${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }</body></html>`;
+${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script src="/js/checkout-page.js" defer></script>' : '' }</body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -306,6 +309,103 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }</body><
 			await tab.locator( '#mizzey-address-state-list [data-value="EGC"]' ).click();
 			assert.equal( await tab.locator( '#mizzey-address-state' ).inputValue(), 'EGC' );
 			console.log( '  account', JSON.stringify( { height: field.height, paddingEnd: field.paddingEnd, gap } ) );
+			await tab.context().close();
+		} );
+
+		// The owner's finding (14 December 2026): typed words ran under the search glass. The text starts after the
+		// glass's box and the 16 gap (56 from the start, as the board's search field), in both directions and widths.
+		await pick( 'typed words start after the search glass (governorate, city, district; English and Arabic; 1440 and 390)', async () => {
+			const measured = [];
+			for ( const lang of [ 'en', 'ar' ] ) {
+				for ( const width of [ 1440, 390 ] ) {
+					const tab = await open( chromium, lang, { viewport: { width, height: 900 } } );
+					await tab.locator( '#mizzey-checkout-state-search' ).click();
+					await tab.locator( '#mizzey-checkout-state-list [data-value="EGGZ"]' ).click();
+					for ( const [ id, words ] of [ [ 'mizzey-checkout-state-search', lang === 'ar' ? 'جي' : 'Gi' ], [ 'mizzey-checkout-city-search', lang === 'ar' ? 'الد' : 'Do' ], [ 'mizzey-checkout-district', 'ewfwef' ] ] ) {
+						const input = tab.locator( '#' + id );
+						await input.click();
+						await input.fill( words );
+						assert.equal( await input.getAttribute( 'aria-expanded' ), 'true', id + ' open on ' + words );
+						const gap = await input.evaluate( ( node ) => {
+							const field = node.getBoundingClientRect();
+							const glass = node.closest( '.mizzey-field__box' ).querySelector( '.mizzey-picker__search' ).getBoundingClientRect();
+							const start = parseFloat( getComputedStyle( node ).paddingInlineStart );
+							const rtl = getComputedStyle( node ).direction === 'rtl';
+							return { start, gap: Math.round( rtl ? glass.left - ( field.right - start ) : field.left + start - glass.right ), glass: Math.round( glass.width ) };
+						} );
+						measured.push( [ lang, width, id, gap.start, gap.gap ] );
+						assert.equal( gap.glass, 24, id + ' glass 24' );
+						assert.equal( gap.start, 56, `${ id } ${ lang } ${ width }: the text starts 56 from the start` );
+						assert.equal( gap.gap, 16, `${ id } ${ lang } ${ width }: 16 between the glass and the text` );
+						await input.press( 'Escape' );
+					}
+					await tab.context().close();
+				}
+			}
+			console.log( '  text start', JSON.stringify( measured.filter( ( row ) => row[ 2 ] === 'mizzey-checkout-district' ) ) );
+		} );
+
+		// Finding C: with nothing matching, the list is the "not listed" row and the hint, spaced as the board's hint
+		// line under the last option (16 above its words, 16 plus the list's 8 below and at its sides).
+		await pick( 'no match: only the not-listed row and the hint, with the board spacing', async () => {
+			const tab = await open( chromium, 'en' );
+			const input = tab.locator( '#mizzey-checkout-district' );
+			await input.click();
+			await input.fill( 'ewfwef' );
+			const shown = await tab.locator( '#mizzey-checkout-district-list [role="option"]:visible' ).allTextContents();
+			assert.deepEqual( shown, [ 'My area is not listed' ] );
+			const spacing = await tab.locator( '.mizzey-checkout__district .mizzey-picker__popup' ).evaluate( ( popup ) => {
+				const box = popup.getBoundingClientRect();
+				const row = popup.querySelector( '[data-unlisted]' ).getBoundingClientRect();
+				// The hint's line box: its box less its padding (a text range measures the glyphs, not the 20 line).
+				const hint = popup.querySelector( '.mizzey-picker__hint' );
+				const outer = hint.getBoundingClientRect();
+				const style = getComputedStyle( hint );
+				const words = { top: outer.top + parseFloat( style.paddingTop ), bottom: outer.bottom - parseFloat( style.paddingBottom ), left: outer.left + parseFloat( style.paddingLeft ) };
+				return { above: Math.round( words.top - row.bottom ), below: Math.round( box.bottom - words.bottom ), start: Math.round( words.left - box.left ), rowTop: Math.round( row.top - box.top ), height: Math.round( box.height ) };
+			} );
+			console.log( '  no-match list', JSON.stringify( spacing ) );
+			assert.equal( spacing.rowTop, 8, 'the list padding above the row' );
+			assert.equal( spacing.above, 16, '16 between the row and the hint words' );
+			assert.equal( spacing.below, 24, 'the hint padding and the list padding below' );
+			assert.equal( spacing.start, 24, 'the hint words 24 from the list edge' );
+			await tab.context().close();
+		} );
+
+		// Finding B: "My area is not listed" switches the field to a typed district the shopper can see and hear.
+		await pick( 'not listed: the list closes, the words stay, the box under District is ticked, the hint shows, focus and caret stay, the status speaks; unticking returns to the list', async () => {
+			const tab = await open( chromium, 'en', {}, 'checkout' );
+			const input = tab.locator( '#mizzey-checkout-district' );
+			const flag = tab.locator( 'input[name="district_unlisted"]' );
+			assert.equal( await flag.isVisible(), false, 'the box waits hidden until the shopper chooses it' );
+			await input.click();
+			await input.fill( 'ewfwef' );
+			await tab.locator( '#mizzey-checkout-district-list [data-unlisted]' ).click();
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'false', 'the list closes' );
+			assert.equal( await input.inputValue(), 'ewfwef', 'the typed words are the district' );
+			assert.equal( await flag.isChecked(), true );
+			assert.equal( await tab.locator( '.mizzey-checkout__unlisted .mizzey-check' ).isVisible(), true, 'the ticked box shows under District' );
+			assert.equal( ( await tab.locator( '#mizzey-checkout-district-message' ).textContent() ).trim(), 'Type your district or neighbourhood.' );
+			const caret = await input.evaluate( ( node ) => [ document.activeElement === node, node.selectionStart, node.selectionEnd, node.value.length ] );
+			assert.deepEqual( caret, [ true, 6, 6, 6 ], 'focus in the field, the caret at the end' );
+			await tab.waitForFunction( () => document.querySelector( '[data-checkout-district-status]' ).textContent.trim() !== '' );
+			assert.equal( ( await tab.locator( '[data-checkout-district-status]' ).textContent() ).trim(), 'Type your district or neighbourhood.' );
+			// Typing more is the district, not a search: the list stays shut.
+			await input.press( 'End' );
+			await input.type( ' x' );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'false', 'typing a typed district opens no list' );
+			assert.equal( await input.inputValue(), 'ewfwef x' );
+			// Unticking returns to the list: whole, open, the box gone, the hint cleared.
+			await tab.locator( '.mizzey-checkout__unlisted .mizzey-check' ).click();
+			assert.equal( await flag.isChecked(), false );
+			assert.equal( await input.getAttribute( 'aria-expanded' ), 'true', 'the list opens again' );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-district-list [role="option"]:visible' ).allTextContents(), [ 'Maadi', 'Zamalek', 'My area is not listed' ] );
+			assert.equal( await input.evaluate( ( node ) => document.activeElement === node ), true, 'focus back in the field' );
+			assert.equal( await flag.isVisible(), false );
+			assert.equal( ( await tab.locator( '#mizzey-checkout-district-message' ).textContent() ).trim(), '' );
+			await tab.locator( '#mizzey-checkout-district-list [data-value="Maadi"]' ).click();
+			assert.equal( await input.inputValue(), 'Maadi' );
+			assert.deepEqual( tab.errors, [] );
 			await tab.context().close();
 		} );
 

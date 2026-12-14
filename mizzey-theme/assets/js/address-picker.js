@@ -79,13 +79,18 @@
             handlers.choose?.(item);
             input.dispatchEvent(new CustomEvent('mizzey-picker-choose', { bubbles: true, detail: { value: item.dataset.value ?? '', unlisted } }));
         };
-        input.addEventListener('input', () => { filter(false); open(options().length > 0); });
+        // A district typed by hand ("My area is not listed", data-picker-typed) is a plain text box: no list opens.
+        const typed = () => input.hasAttribute('data-picker-typed');
+        input.addEventListener('input', () => { if (typed()) { return; } filter(false); open(options().length > 0); });
+        // The page asks for the whole list again (the shopper unticked "not listed").
+        input.addEventListener('mizzey-picker-open', () => { filter(true); open(options().length > 0); });
         input.addEventListener('click', () => {
-            if (input.getAttribute('aria-expanded') === 'true') { return; }
+            if (typed() || input.getAttribute('aria-expanded') === 'true') { return; }
             filter(false);
             open(options().length > 0);
         });
         input.addEventListener('keydown', (event) => {
+            if (typed()) { return; }
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 const step = event.key === 'ArrowDown' ? 1 : -1;

@@ -16,6 +16,9 @@
 .mizzey-picker:has([aria-expanded="true"]) .mizzey-picker__search { display: flex; }
 .mizzey-picker:has([aria-expanded="true"]) .mizzey-picker__chevron { display: none; }
 .mizzey-picker [hidden] { display: none; }
+/* A typed district ("My area is not listed") is a plain text box: no list to open, so no chevron. */
+.mizzey-picker .mizzey-picker__control[data-picker-typed] { padding-inline-end: var(--mizzey-space-4); }
+.mizzey-picker:has([data-picker-typed]) .mizzey-picker__chevron { display: none; }
 
 .mizzey-picker__popup {
 	margin-block-start: var(--mizzey-space-1);
@@ -58,4 +61,5 @@
 	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-.mizzey-picker__hint { margin: 0; padding: var(--mizzey-space-4); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+/* As the board's hint line under the last option: 16 above its words, 24 below and at its sides (16 and the list's 8). */
+.mizzey-picker__hint { margin: 0; padding: var(--mizzey-space-2) var(--mizzey-space-5) var(--mizzey-space-5); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }

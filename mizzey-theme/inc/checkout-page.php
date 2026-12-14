@@ -17,6 +17,7 @@ use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
 
 use function MizzeySite\Theme\Components\button;
+use function MizzeySite\Theme\Components\check;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\field;
 use function MizzeySite\Theme\Components\steps;
@@ -326,10 +327,11 @@ function district(array $districts, array $v, string $error, array $search = [])
     $waiting = [] === $districts;
     $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : ($unlisted ? $typing : '');
     $control = sprintf('<input%s>', \MizzeySite\Theme\Components\attributes([
-        'type' => 'text', 'class' => 'mizzey-field__control', 'id' => $id, 'name' => 'district', 'value' => $shown,
+        'type' => 'text', 'class' => implode(' ', ['mizzey-field__control', 'mizzey-picker__control']), 'id' => $id, 'name' => 'district', 'value' => $shown,
         'placeholder' => __('Choose a district', 'mizzey-site'), 'autocomplete' => 'address-level3', 'disabled' => $waiting,
         'role' => 'combobox', 'aria-autocomplete' => 'list', 'aria-expanded' => 'false', 'aria-controls' => $id . '-list',
         'aria-invalid' => '' === $error ? null : 'true', 'aria-describedby' => $id . '-message', 'data-picker' => '',
+        'data-picker-typed' => $unlisted,
     ]));
     $popup = element('div', ['class' => 'mizzey-picker__popup', 'hidden' => true],
         element('ul', ['class' => 'mizzey-picker__options', 'id' => $id . '-list', 'role' => 'listbox', 'aria-label' => CheckoutAddress::label('district')], $options)
@@ -343,11 +345,9 @@ function district(array $districts, array $v, string $error, array $search = [])
             . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down'))
             . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
             . $popup)
-        // The script's copy of "not listed" waits disabled (checkout-page.js turns it on), so without script only the
-        // box below sends it and unticking the box clears it.
-        . sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'hidden', 'name' => 'district_unlisted', 'value' => $unlisted ? '1' : '', 'disabled' => true, 'data-checkout-unlisted' => '']))
         . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site'), 'data-unlisted-hint' => $typing, 'data-unlisted-label' => $notListed], '' !== $error ? said($error) : esc_html($hint))
-        . ([] === $districts ? '' : element('noscript', [], element('label', ['class' => 'mizzey-checkout__unlisted'],
-            sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'checkbox', 'name' => 'district_unlisted', 'value' => '1', 'checked' => $unlisted]))
-            . ' ' . esc_html($notListed)))));
+        // "Not listed", ticked under the field once chosen from the list (unticking it goes back to the list); without
+        // script it is the way to say so. The status line tells a screen reader the field is now typed.
+        . element('div', ['class' => 'mizzey-checkout__unlisted', 'hidden' => [] === $districts], check(['name' => 'district_unlisted', 'label' => $notListed, 'checked' => $unlisted]))
+        . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-district-status' => ''], ''));
 }

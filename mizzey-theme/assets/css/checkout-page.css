@@ -421,3 +421,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-checkout * { transition: none; animation: none; }
 }
+
+/* "My area is not listed" under the district: with script it shows only once chosen from the list (unticking it goes
+   back to the list); without script it is the way to say so. */
+.mizzey-checkout__unlisted { margin-block-start: var(--mizzey-space-2); }
+@media (scripting: enabled) { .mizzey-checkout__unlisted:not(:has(:checked)) { display: none; } }
