@@ -46,6 +46,10 @@
         };
         const paint = (item, typed) => {
             const name = label(item);
+            // An Arabic name shows whole: a regular mark inside the bold name breaks the joining of its letters
+            // (WebKit draws them apart), so the typed-part weight of the board is kept for Latin names only, by the
+            // owner's rule that Arabic is drawn for sense. The match itself is unchanged.
+            if (/[\u0600-\u06ff]/.test(name)) { item.replaceChildren(name); return; }
             const at = typed === '' ? -1 : name.toLocaleLowerCase().indexOf(typed.toLocaleLowerCase());
             if (at < 0) { item.replaceChildren(name); return; }
             const mark = document.createElement('mark');
@@ -97,6 +101,12 @@
             } else if (event.key === 'Enter' && !popup.hidden && options()[active]) {
                 event.preventDefault();
                 choose(options()[active]);
+            } else if (event.key === 'Enter' && handlers.leave && (!popup.hidden || handlers.stale?.())) {
+                // Typed words and nothing active: Enter settles them as leaving the box does (an exact name is the
+                // choice, anything else goes back to it) and does not send the form with the old choice.
+                event.preventDefault();
+                open(false);
+                handlers.leave();
             } else if (event.key === 'Escape' && !popup.hidden) {
                 event.preventDefault();
                 open(false);
@@ -109,7 +119,7 @@
             if (item) { choose(item); }
         });
         input.addEventListener('blur', () => { open(false); handlers.leave?.(); });
-        return { all, label, chosen, choose, filter };
+        return { all, label, chosen, choose, filter, open, options };
     };
 
     // A select's picker: the text box takes the label, the list follows the select's options (a refresh that writes
@@ -141,7 +151,11 @@
         const focused = document.activeElement === select;
         select.classList.add('mizzey-picker__native');
         select.tabIndex = -1;
-        const sync = () => {
+        let ui;
+        const shown = () => (select.value === '' ? '' : select.selectedOptions[0]?.text ?? '');
+        // typing: the select changed under a shopper typing in the box (a list that arrived mid-typing, a mark of
+        // error), so the typed words and the open list stay.
+        const sync = (typing = false) => {
             const items = [...select.options].filter((option) => option.value !== '').map((option, at) => {
                 const item = document.createElement('li');
                 item.className = 'mizzey-picker__option';
@@ -159,11 +173,19 @@
             list.replaceChildren(...items);
             const empty = [...select.options].find((option) => option.value === '');
             input.placeholder = empty?.text ?? '';
-            input.value = select.value === '' ? '' : select.selectedOptions[0]?.text ?? '';
             input.disabled = select.disabled;
             for (const name of ['aria-invalid', 'aria-describedby']) {
                 if (select.hasAttribute(name)) { input.setAttribute(name, select.getAttribute(name)); } else { input.removeAttribute(name); }
             }
+            if (select.required) { input.setAttribute('aria-required', 'true'); } else { input.removeAttribute('aria-required'); }
+            if (typing && ui) {
+                const expanded = input.getAttribute('aria-expanded') === 'true';
+                ui.filter(false);
+                // Open, or typed words that found nothing in the old list: the new list shows what they match.
+                if (expanded || input.value !== shown()) { ui.open(ui.options().length > 0); }
+                return;
+            }
+            input.value = shown();
             if (input.getAttribute('aria-expanded') === 'true') { input.setAttribute('aria-expanded', 'false'); popup.hidden = true; }
         };
         const write = (value) => {
@@ -173,20 +195,22 @@
             select.dispatchEvent(new Event('change', { bubbles: true }));
         };
         sync();
-        picker(input, {
+        ui = picker(input, {
             keep: true,
             choose: (item) => write(item.dataset.value ?? ''),
+            stale: () => input.value !== shown(),
             // Left with words that name a choice exactly, that is the choice; anything else goes back to the choice.
             leave: () => {
                 const typed = fold(input.value);
                 if (typed === '') { write(''); return; }
                 const match = [...list.children].find((item) => fold(item.dataset.label) === typed || (item.dataset.search ?? '').split('|').some((name) => fold(name) === typed));
                 if (match && match.dataset.value !== select.value) { write(match.dataset.value); return; }
-                input.value = select.value === '' ? '' : select.selectedOptions[0]?.text ?? '';
+                input.value = shown();
             },
         });
-        new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-invalid', 'aria-describedby'] });
-        select.addEventListener('mizzey-picker-sync', sync);
+        new MutationObserver(() => sync(document.activeElement === input)).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'required', 'aria-invalid', 'aria-describedby'] });
+        // Something else that sets the select (the browser's autofill, a script) is shown too; sync sends no event.
+        for (const name of ['mizzey-picker-sync', 'change', 'input']) { select.addEventListener(name, () => sync()); }
         if (focused) { input.focus(); }
     };
 

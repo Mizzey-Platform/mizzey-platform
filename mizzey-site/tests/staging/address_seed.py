@@ -6,7 +6,7 @@ The input is what `staging.py parity-export` writes (`{"success": true, "data": 
 `bosta_get_zoning()` returns. The output is the JSON list `MizzeySite\\Address\\SeedSource` loads when nothing is
 stored and no courier is available; by default `mizzey-site/src/Address/address-directory-seed.json`. It is data,
 not code, so the courier's place names are never taken for interface text. Only the
-names (trimmed: the courier's list carries stray tabs and line ends), the governorate codes and the drop-off flags
+names (trimmed, and tabs, line ends and runs of spaces inside made one space, as a form gives a name back), the governorate codes and the drop-off flags
 are kept, and a district named twice in a city once trimmed is kept once: the public repository bundles no courier
 ids (`cityId`, `_id`, `zoneId`, `districtId`), which come only from the live refresh. An empty or malformed list
 writes nothing.
@@ -15,6 +15,7 @@ writes nothing.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -36,7 +37,8 @@ def read(path: Path) -> list:
 
 
 def tidy(value):
-    return value.strip() if isinstance(value, str) else value
+    # One space where the courier wrote tabs, line ends or several spaces, as a form gives a name back.
+    return re.sub(r"[\r\n\t ]+", " ", value).strip() if isinstance(value, str) else value
 
 
 def keep(zoning: list) -> list:

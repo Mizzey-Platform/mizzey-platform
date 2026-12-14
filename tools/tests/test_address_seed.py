@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -71,6 +72,17 @@ class AddressSeedTest(unittest.TestCase):
         self.assertEqual([d["districtName"] for d in districts], ["It's 7th District"])
         self.assertEqual(self.seed.keep([{"cityCode": " EG-09 ", "cityName": "Giza\t", "districts": []}])[0],
                          {"cityCode": "EG-09", "cityName": "Giza", "districts": []})
+
+    def test_seed_names_hold_single_spaces_as_a_form_gives_them_back(self) -> None:
+        # The live list has "Obour Buildings  (Masr ElGedida)" and village names with tabs inside; a form's text comes
+        # back with one space (sanitize_text_field), so the seed holds them that way.
+        district = {"zoneName": "Cairo\t ", "districtName": "Obour Buildings  (Masr\tElGedida)", "districtOtherName": "عرب الحصن  والمسله"}
+        kept = self.seed.keep([{"cityCode": "EG-01", "cityName": "Cairo", "districts": [district]}])[0]["districts"][0]
+        self.assertEqual(kept, {"zoneName": "Cairo", "districtName": "Obour Buildings (Masr ElGedida)", "districtOtherName": "عرب الحصن والمسله"})
+        names = [value for governorate in json.loads(SEED.read_text(encoding="utf-8")) for item in [governorate, *governorate["districts"]]
+                 for value in item.values() if isinstance(value, str)]
+        self.assertTrue(names)
+        self.assertEqual([name for name in names if re.search(r"[\r\n\t]|  ", name) or name != name.strip()], [])
 
     def test_seed_reads_the_parity_export_and_a_bare_list(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

@@ -1823,7 +1823,7 @@
     "zoneName": "Sadfa",
     "zoneOtherName": "صدفا",
     "districtName": "Barba Village",
-    "districtOtherName": "قريه  البربا",
+    "districtOtherName": "قريه البربا",
     "dropOffAvailability": true
    },
    {
@@ -3814,7 +3814,7 @@
     "zoneName": "Edko",
     "zoneOtherName": "ادكو",
     "districtName": "Second Village (Edko)",
-    "districtOtherName": "القرية الثانية  (ادكو)",
+    "districtOtherName": "القرية الثانية (ادكو)",
     "dropOffAvailability": false
    },
    {
@@ -8274,7 +8274,7 @@
     "zoneName": "ElMatareya",
     "zoneOtherName": "المطريه",
     "districtName": "Arab ElHoson - ElMasallah",
-    "districtOtherName": "عرب الحصن  والمسله",
+    "districtOtherName": "عرب الحصن والمسله",
     "dropOffAvailability": true
    },
    {
@@ -8659,7 +8659,7 @@
     "zoneName": "ElShorouk",
     "zoneOtherName": "الشروق",
     "districtName": "AlMotamyez District(ElShorouk)",
-    "districtOtherName": "الحي المتميز  (الشروق)",
+    "districtOtherName": "الحي المتميز (الشروق)",
     "dropOffAvailability": true
    },
    {
@@ -8946,7 +8946,7 @@
     "zoneName": "ElShorouk",
     "zoneOtherName": "الشروق",
     "districtName": "Lacolina ElShorouk (ElShorouk)",
-    "districtOtherName": "كمبوند لاكولينا  (الشروق)",
+    "districtOtherName": "كمبوند لاكولينا (الشروق)",
     "dropOffAvailability": true
    },
    {
@@ -8974,7 +8974,7 @@
     "zoneName": "ElShorouk",
     "zoneOtherName": "الشروق",
     "districtName": "Madinat ElHikestep (ElShorouk)",
-    "districtOtherName": "مدينه الهايكستب  (الشروق)",
+    "districtOtherName": "مدينه الهايكستب (الشروق)",
     "dropOffAvailability": true
    },
    {
@@ -9974,7 +9974,7 @@
    {
     "zoneName": "Masr ElGedida",
     "zoneOtherName": "مصر الجديده",
-    "districtName": "Obour Buildings  (Masr ElGedida)",
+    "districtName": "Obour Buildings (Masr ElGedida)",
     "districtOtherName": "عمارات العبور (مصر الجديده)",
     "dropOffAvailability": true
    },
@@ -21586,51 +21586,51 @@
    },
    {
     "zoneName": "Kilo 45-Ramsis Village",
-    "zoneOtherName": "قريه رمسيس\tالكيلو 45",
+    "zoneOtherName": "قريه رمسيس الكيلو 45",
     "districtName": "Kilo 45-Ramsis Village",
-    "districtOtherName": "قريه رمسيس\tالكيلو 45",
+    "districtOtherName": "قريه رمسيس الكيلو 45",
     "dropOffAvailability": true
    },
    {
     "zoneName": "Kilo 47-Golden betch Village",
-    "zoneOtherName": "قريه جولدن بيتش\tالكيلو 47",
+    "zoneOtherName": "قريه جولدن بيتش الكيلو 47",
     "districtName": "Kilo 47-Golden betch Village",
-    "districtOtherName": "قريه جولدن بيتش\tالكيلو 47",
+    "districtOtherName": "قريه جولدن بيتش الكيلو 47",
     "dropOffAvailability": true
    },
    {
     "zoneName": "Kilo 49-Vienous 1 Village",
-    "zoneOtherName": "قريه فينوس 1\tالكيلو 49",
+    "zoneOtherName": "قريه فينوس 1 الكيلو 49",
     "districtName": "Kilo 49-Vienous 1 Village",
-    "districtOtherName": "قريه فينوس 1\tالكيلو 49",
+    "districtOtherName": "قريه فينوس 1 الكيلو 49",
     "dropOffAvailability": true
    },
    {
     "zoneName": "Kilo 50- Vienous 2 Village",
-    "zoneOtherName": "قريه فينوس 2\tالكيلو 50",
+    "zoneOtherName": "قريه فينوس 2 الكيلو 50",
     "districtName": "Kilo 50- Vienous 2 Village",
-    "districtOtherName": "قريه فينوس 2\tالكيلو 50",
+    "districtOtherName": "قريه فينوس 2 الكيلو 50",
     "dropOffAvailability": true
    },
    {
     "zoneName": "Kilo 50-Hillio beatch Village",
-    "zoneOtherName": "قريه هليو بيتش\tالكيلو 50",
+    "zoneOtherName": "قريه هليو بيتش الكيلو 50",
     "districtName": "Kilo 50-Hillio beatch Village",
-    "districtOtherName": "قريه هليو بيتش\tالكيلو 50",
+    "districtOtherName": "قريه هليو بيتش الكيلو 50",
     "dropOffAvailability": true
    },
    {
     "zoneName": "Kilo 51-Marikya Village",
-    "zoneOtherName": "قريه مراقيا\tالكيلو 51",
+    "zoneOtherName": "قريه مراقيا الكيلو 51",
     "districtName": "Kilo 51-Marikya Village",
-    "districtOtherName": "قريه مراقيا\tالكيلو 51",
+    "districtOtherName": "قريه مراقيا الكيلو 51",
     "dropOffAvailability": true
    },
    {
     "zoneName": "Kilo 52-Iberotel Borg Al Arab Hotel",
-    "zoneOtherName": "فندق ابروتيل برج العرب (هيلتون برج العرب سابقا)        الكيلو 52",
+    "zoneOtherName": "فندق ابروتيل برج العرب (هيلتون برج العرب سابقا) الكيلو 52",
     "districtName": "Kilo 52-Iberotel Borg Al Arab Hotel",
-    "districtOtherName": "فندق ابروتيل برج العرب (هيلتون برج العرب سابقا)        الكيلو 52",
+    "districtOtherName": "فندق ابروتيل برج العرب (هيلتون برج العرب سابقا) الكيلو 52",
     "dropOffAvailability": true
    },
    {
@@ -21761,9 +21761,9 @@
    },
    {
     "zoneName": "Kilo 65-Suez Canal Village",
-    "zoneOtherName": "قريه قناه السويس        الكيلو 65",
+    "zoneOtherName": "قريه قناه السويس الكيلو 65",
     "districtName": "Kilo 65-Suez Canal Village",
-    "districtOtherName": "قريه قناه السويس        الكيلو 65",
+    "districtOtherName": "قريه قناه السويس الكيلو 65",
     "dropOffAvailability": true
    },
    {

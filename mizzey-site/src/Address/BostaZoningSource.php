@@ -77,7 +77,8 @@ final class BostaZoningSource implements DirectorySource
      */
     public static function normalise(array $zoning): array
     {
-        $text = static fn ($value): string => is_scalar($value) ? trim((string) $value) : '';
+        // Names as a form gives them back: the courier's list has doubled spaces and tabs inside some names.
+        $text = static fn ($value): string => AddressDirectory::name($value);
         $out  = [];
         foreach ($zoning as $row) {
             if (! is_array($row) || $text($row['cityCode'] ?? '') === '' || $text($row['cityName'] ?? '') === '') {

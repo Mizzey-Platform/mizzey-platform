@@ -20,6 +20,7 @@ use MizzeySite\Address\BostaZoningSource;
 use MizzeySite\Address\CourierAddress;
 use MizzeySite\Address\DirectorySource;
 use MizzeySite\Address\SeedSource;
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Security\WindowCounter;
 
@@ -276,6 +277,64 @@ run(new Scenario('t162-address-directory', 'SHIP-08, CHK-01: the store keeps its
     $nasrId = CourierAddress::districtId('EG-01', 'Cairo', 'Nasr City');
     $check(str_starts_with($nasrId, 'district-') && '' !== (string) ($stored()['governorates']['EG-01']['cities']['Cairo']['courier']['bosta']['zoneId'] ?? ''),
         'the list keeps the courier district and zone ids from the refresh');
+
+    // Names with doubled spaces or tabs (the courier's list has them): a form's text is cleaned to single spaces, so the
+    // list holds them that way too, and a shopper who picks one is accepted with its id.
+    $names = static function (array $governorates): array {
+        $all = [];
+        foreach ($governorates as $code => $governorate) {
+            array_push($all, (string) $code, (string) $governorate['en'], (string) $governorate['ar']);
+            foreach ((array) $governorate['cities'] as $key => $city) {
+                array_push($all, (string) $key, (string) $city['en'], (string) $city['ar']);
+                foreach ((array) $city['districts'] as $name => $district) {
+                    array_push($all, (string) $name, (string) $district['en'], (string) $district['ar']);
+                }
+            }
+        }
+        return $all;
+    };
+    $seedNames = $names((new SeedSource())->fetch());
+    $changed   = array_values(array_filter($seedNames, static fn (string $name): bool => sanitize_text_field($name) !== $name));
+    $check([] !== $seedNames && [] === $changed, 'every name in the store list from the bundled seed survives a form unchanged: ' . wp_json_encode(array_slice($changed, 0, 3), JSON_UNESCAPED_UNICODE));
+    $raw = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/src/Address/address-directory-seed.json'), true);
+    $rawChanged = [];
+    array_walk_recursive($raw, static function ($value) use (&$rawChanged): void {
+        if (is_string($value) && sanitize_text_field($value) !== $value) { $rawChanged[] = $value; }
+    });
+    $check([] === $rawChanged, 'the bundled seed file holds every name as a form gives it back: ' . wp_json_encode(array_slice($rawChanged, 0, 3), JSON_UNESCAPED_UNICODE));
+    $spaced = $withIds;
+    foreach ($spaced as $g => $governorate) {
+        if ('EG-01' === $governorate['cityCode']) {
+            $spaced[$g]['districts'][] = ['zoneName' => 'Cairo', 'zoneOtherName' => 'القاهرة', 'zoneId' => 'zone-spaced',
+                'districtName' => " Obour Buildings  (Masr\tElGedida) ", 'districtOtherName' => "عرب الحصن  والمسله", 'districtId' => 'district-spaced'];
+        }
+    }
+    $spacedList = BostaZoningSource::normalise($spaced);
+    $check(isset($spacedList['EG-01']['cities']['Cairo']['districts']['Obour Buildings (Masr ElGedida)'])
+        && 'عرب الحصن والمسله' === ($spacedList['EG-01']['cities']['Cairo']['districts']['Obour Buildings (Masr ElGedida)']['ar'] ?? ''),
+        'the courier list is read with its doubled spaces and tabs as single spaces');
+    AddressDirectory::refresh(t162_source(true, $spacedList), true);
+    $post = ['full_name' => 'Mona Adel', 'state' => 'EG-01', 'city' => 'Cairo', 'district' => "Obour Buildings  (Masr ElGedida)", 'place' => 'apartment',
+        'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3', 'apartment' => '8', 'landmark' => '', 'phone' => '1001234567', 'email' => 'mona@example.com'];
+    $atCheckout = CheckoutAddress::check($post, true);
+    $check(! is_wp_error($atCheckout) && 'Obour Buildings (Masr ElGedida)' === $atCheckout['district']
+        && 'district-spaced' === CourierAddress::districtId('EG-01', 'Cairo', $atCheckout['district']),
+        'a checkout with a district whose courier name has doubled spaces is accepted with its id: ' . wp_json_encode(is_wp_error($atCheckout) ? $atCheckout->get_error_data() : $atCheckout, JSON_UNESCAPED_UNICODE));
+    $atAccount = AddressBook::clean(['first_name' => 'Mona', 'last_name' => 'Adel', 'phone' => '01001234567', 'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3', 'apartment' => '8',
+        'place' => 'apartment', 'state' => 'EG-01', 'city' => 'Cairo', 'district' => "عرب الحصن  والمسله"]);
+    $check(! is_wp_error($atAccount) && '' === $atAccount['unlisted'] && 'district-spaced' === CourierAddress::districtId('EG-01', 'Cairo', $atAccount['district']),
+        'My Account keeps the Arabic name with doubled spaces as a listed district with its id: ' . wp_json_encode(is_wp_error($atAccount) ? $atAccount->get_error_data() : $atAccount, JSON_UNESCAPED_UNICODE));
+    // A copy stored before names were cleaned is cleaned when it is read, its ids kept.
+    $old = $stored();
+    $old['version'] = 1;
+    $old['governorates']['EG-01']['cities']['Cairo']['districts'] = ["Obour Buildings  (Masr\tElGedida)" => ['en' => "Obour Buildings  (Masr\tElGedida)", 'ar' => "عرب الحصن  والمسله", 'courier' => ['bosta' => ['districtId' => 'district-spaced']]]]
+        + $old['governorates']['EG-01']['cities']['Cairo']['districts'];
+    unset($old['governorates']['EG-01']['cities']['Cairo']['districts']['Obour Buildings (Masr ElGedida)']);
+    update_option(AddressDirectory::OPTION, $old, false);
+    $check(AddressDirectory::VERSION === ($stored()['version'] ?? null) && 'district-spaced' === CourierAddress::districtId('EG-01', 'Cairo', 'Obour Buildings (Masr ElGedida)')
+        && [] === array_filter($names($stored()['governorates']), static fn (string $name): bool => sanitize_text_field($name) !== $name),
+        'a copy stored before the names were cleaned is read cleaned, with its ids');
+    AddressDirectory::refresh(t162_source(true, $idList), true);
 
     $plugin  = function_exists('bosta_format_address_details') && function_exists('bosta_format_receiver_details') && function_exists('bosta_format_updated_order');
     if (! $plugin) {

@@ -310,8 +310,11 @@ function district(array $districts, array $v, string $error, array $search = [])
     $id = 'mizzey-checkout-district';
     $options = '';
     $index = 0;
+    $unlisted = '1' === (string) ($v['district_unlisted'] ?? '') && [] !== $districts;
     foreach ($districts as $value => $name) {
-        $options .= element('li', ['class' => 'mizzey-picker__option', 'role' => 'option', 'id' => $id . '-option-' . $index++, 'aria-selected' => 'false', 'data-value' => (string) $value, 'data-search' => $search[(string) $value] ?? null], esc_html($name));
+        // The saved district is the chosen one, as the governorate and the city are, so the list opens whole on it.
+        $chosen = ! $unlisted && (string) $value === (string) ($v['district'] ?? '');
+        $options .= element('li', ['class' => 'mizzey-picker__option' . ($chosen ? ' is-chosen' : ''), 'role' => 'option', 'id' => $id . '-option-' . $index++, 'aria-selected' => 'false', 'data-value' => (string) $value, 'data-search' => $search[(string) $value] ?? null], esc_html($name));
     }
     // "My area is not listed", last, as in the account's address form: the district is then typed, and kept as typed.
     $notListed = __('My area is not listed', 'mizzey-site');
@@ -319,7 +322,6 @@ function district(array $districts, array $v, string $error, array $search = [])
     if ([] !== $districts) {
         $options .= element('li', ['class' => implode(' ', ['mizzey-picker__option', 'mizzey-picker__option--unlisted']), 'role' => 'option', 'id' => $id . '-option-unlisted', 'aria-selected' => 'false', 'data-value' => AddressDirectory::UNLISTED, 'data-unlisted' => ''], esc_html($notListed));
     }
-    $unlisted = '1' === (string) ($v['district_unlisted'] ?? '') && [] !== $districts;
     $shown = (string) ($districts[(string) $v['district']] ?? $v['district']);
     $waiting = [] === $districts;
     $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : ($unlisted ? $typing : '');
@@ -341,7 +343,9 @@ function district(array $districts, array $v, string $error, array $search = [])
             . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down'))
             . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
             . $popup)
-        . sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'hidden', 'name' => 'district_unlisted', 'value' => $unlisted ? '1' : '', 'data-checkout-unlisted' => '']))
+        // The script's copy of "not listed" waits disabled (checkout-page.js turns it on), so without script only the
+        // box below sends it and unticking the box clears it.
+        . sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'hidden', 'name' => 'district_unlisted', 'value' => $unlisted ? '1' : '', 'disabled' => true, 'data-checkout-unlisted' => '']))
         . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site'), 'data-unlisted-hint' => $typing, 'data-unlisted-label' => $notListed], '' !== $error ? said($error) : esc_html($hint))
         . ([] === $districts ? '' : element('noscript', [], element('label', ['class' => 'mizzey-checkout__unlisted'],
             sprintf('<input%s>', \MizzeySite\Theme\Components\attributes(['type' => 'checkbox', 'name' => 'district_unlisted', 'value' => '1', 'checked' => $unlisted]))

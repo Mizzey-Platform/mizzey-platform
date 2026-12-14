@@ -135,6 +135,18 @@ async function exercise( browser, lang, width, place ) {
 		assert.equal( await box.getAttribute( 'aria-activedescendant' ), first );
 		await page.keyboard.press( 'Escape' );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+		// A district error, then "My area is not listed": the error goes and the typing hint takes its place.
+		await box.fill( 'x' );
+		await page.locator( '#mizzey-checkout-full-name' ).focus();
+		await box.fill( '' );
+		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-district' ).getAttribute( 'aria-invalid' ) === 'true' );
+		await box.click();
+		await listbox.locator( '[data-unlisted]' ).click();
+		assert.deepEqual( await page.evaluate( () => {
+			const input = document.querySelector( '#mizzey-checkout-district' );
+			const line = document.querySelector( '#mizzey-checkout-district-message' );
+			return [ input.hasAttribute( 'aria-invalid' ), input.closest( '.mizzey-field' ).classList.contains( 'is-error' ), line.className, line.textContent === line.dataset.unlistedHint ];
+		} ), [ false, false, 'mizzey-field__helper', true ], 'not listed clears the district error' );
 		await box.fill( plan[ lang ].district.slice( 0, 4 ) );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true' );
 		await page.keyboard.press( 'ArrowDown' );

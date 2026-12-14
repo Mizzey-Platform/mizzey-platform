@@ -82,6 +82,19 @@ run(
 				'the checkout district ends with "My area is not listed"; chosen, the typed district shows with its helper'
 			);
 			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'My area is not listed' ), 'with no city chosen there is no "not listed" choice' );
+			// Without script only the no-script box sends "not listed" (the script's hidden field waits disabled), so
+			// unticking it works; the saved district is the chosen option, so the list opens whole on it.
+			$saved_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef', 'Maadi' => 'Maadi' ), array( 'district' => 'Maadi' ), '' );
+			$check(
+				1 === preg_match( '/<input type="hidden" name="district_unlisted" value="1" disabled data-checkout-unlisted/', $typed_box )
+				&& 1 === preg_match( '/<noscript>.*name="district_unlisted" value="1" checked/s', $typed_box ),
+				'without script the "not listed" box alone sends the choice, so unticking it clears it'
+			);
+			$check(
+				1 === preg_match( '/<li class="mizzey-picker__option is-chosen"[^>]*data-value="Maadi"/', $saved_box )
+				&& 1 === substr_count( $saved_box, 'is-chosen' ),
+				'the saved district is marked chosen in the checkout list'
+			);
 		} else {
 			$s->note( 'SKIP the checkout markup: the theme is not active' );
 		}

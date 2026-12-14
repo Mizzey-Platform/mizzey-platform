@@ -98,6 +98,8 @@ if (form) {
         const list = document.getElementById('mizzey-checkout-district-list');
         const unlisted = form.querySelector('[data-checkout-unlisted]');
         const line = document.getElementById('mizzey-checkout-district-message');
+        // The page sends "not listed" from here; the field waits disabled for the script (see district()).
+        if (unlisted) { unlisted.disabled = false; }
         const typing = (yes) => {
             if (unlisted) { unlisted.value = yes ? '1' : ''; }
             if (!line) { return; }
@@ -133,6 +135,8 @@ if (form) {
         };
         if (!input || !list) { return { fill: () => {} }; }
         input.addEventListener('mizzey-picker-choose', (event) => {
+            // "My area is not listed" answers a district error: the shopper now types it, under the typing hint.
+            if (event.detail.unlisted) { show('district', ''); }
             typing(event.detail.unlisted);
             if (!event.detail.unlisted && touched.has('district')) { check('district'); }
         });

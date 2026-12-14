@@ -36,7 +36,8 @@ final class AddressDirectory
 {
     public const OPTION     = 'mizzey_address_directory';
     public const RESULT     = 'mizzey_address_directory_result';
-    public const VERSION    = 1;
+    /** 2: names hold single spaces, as a form gives them back (version 1 copies are cleaned when read). */
+    public const VERSION    = 2;
     public const CRON       = 'mizzey_address_directory_refresh';
     public const LOG_SOURCE = 'mizzey-address-list';
     /** The district choice "My area is not listed": the district is then typed. */
@@ -95,12 +96,65 @@ final class AddressDirectory
     {
         if (self::$memo === null) {
             // Read once a request: the list is large (several hundred KB once unserialised).
-            $stored     = get_option(self::OPTION, null);
-            $valid      = is_array($stored) && ($stored['version'] ?? null) === self::VERSION && ! empty($stored['governorates']) && is_array($stored['governorates']);
-            self::$memo = $valid ? $stored : false;
+            $stored = get_option(self::OPTION, null);
+            $usable = is_array($stored) && ! empty($stored['governorates']) && is_array($stored['governorates']);
+            if ($usable && ($stored['version'] ?? null) === 1) {
+                // A copy from before names were cleaned: cleaned once and written back, its courier ids kept.
+                $stored = ['version' => self::VERSION, 'governorates' => self::cleaned($stored['governorates'])] + $stored;
+                update_option(self::OPTION, $stored, false);
+            }
+            self::$memo = $usable && ($stored['version'] ?? null) === self::VERSION ? $stored : false;
         }
 
         return self::$memo === false ? null : self::$memo;
+    }
+
+    /**
+     * A place name as a form gives it back: tabs, line ends and runs of spaces are one space (sanitize_text_field()
+     * does the same to what a shopper sends), so a name the courier wrote with two spaces still matches.
+     */
+    public static function name(mixed $value): string
+    {
+        return is_scalar($value) ? trim((string) preg_replace('/[\r\n\t\x20]+/', ' ', (string) $value)) : '';
+    }
+
+    /**
+     * A stored list with every name, and every city and district key, cleaned by name().
+     *
+     * @param array<string,array<string,mixed>> $governorates
+     * @return array<string,array<string,mixed>>
+     */
+    private static function cleaned(array $governorates): array
+    {
+        $place = static function (array $item): array {
+            foreach (['en', 'ar'] as $language) {
+                if (isset($item[$language])) {
+                    $item[$language] = self::name($item[$language]);
+                }
+            }
+            return $item;
+        };
+        foreach ($governorates as $code => $governorate) {
+            $cities = [];
+            foreach ((array) ($governorate['cities'] ?? []) as $key => $city) {
+                $districts = [];
+                foreach ((array) ($city['districts'] ?? []) as $name => $district) {
+                    $districts[self::name($name)] ??= is_array($district) ? $place($district) : $district;
+                }
+                $city = is_array($city) ? $place($city) : $city;
+                if (is_array($city)) {
+                    $city['districts'] = $districts;
+                }
+                $cities[self::name($key)] ??= $city;
+            }
+            if (is_array($governorate)) {
+                $governorate           = $place($governorate);
+                $governorate['cities'] = $cities;
+            }
+            $governorates[$code] = $governorate;
+        }
+
+        return $governorates;
     }
 
     /**
@@ -318,9 +372,9 @@ final class AddressDirectory
 
             return null;
         };
-        $place = $find((array) (self::governorate($state)['cities'] ?? []), trim($city));
+        $place = $find((array) (self::governorate($state)['cities'] ?? []), self::name($city));
 
-        return $place === null ? null : $find((array) ($place['districts'] ?? []), trim($district));
+        return $place === null ? null : $find((array) ($place['districts'] ?? []), self::name($district));
     }
 
     /**
