@@ -304,6 +304,10 @@ msgstr "تعذّر العثور على هذا المنتج."
 msgid "We could not confirm that %s is in stock. Please try again in a few minutes."
 msgstr "لم نتمكن من التأكد من توفر %s في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق."
 
+#: mizzey-theme/inc/cart-page.php
+msgid "We could not confirm that these items are in stock. Please try again in a few minutes."
+msgstr "لم نتمكن من التأكد من توفر هذه المنتجات في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
 #. translators: %s: product name.
 #: mizzey-site/src/Cart/CartStock.php
 #, php-format

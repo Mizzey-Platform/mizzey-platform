@@ -822,6 +822,8 @@ function code_card(array $state, bool $announce = true): string
     $typed  = (string) ($state['typed'] ?? '');
     $resting = 'default' !== $view;
     $change = 'email_change' === ($state['context'] ?? '');
+    // A code refused (wrong, or Confirm pressed with the boxes empty or short) turns the boxes red until the shopper types.
+    $refused = in_array($kind, ['wrong', 'malformed'], true);
 
     $notice = '';
     if ('locked' === $view) {
@@ -858,7 +860,7 @@ function code_card(array $state, bool $announce = true): string
                     'inputmode'    => 'numeric',
                     'required'     => ! $resting,
                     'disabled'     => $resting,
-                    'aria-invalid' => 'wrong' === $kind ? 'true' : null,
+                    'aria-invalid' => $refused ? 'true' : null,
                     'spellcheck'   => 'false',
                 ])
             )
@@ -894,7 +896,7 @@ function code_card(array $state, bool $announce = true): string
         ? esc_html_x('Use a different email', 'email change', 'mizzey-site') : esc_html__('Use a different email', 'mizzey-site'));
 
     $classes = ['mizzey-code', 'mizzey-code--' . $view];
-    if ('wrong' === $kind) {
+    if ($refused) {
         $classes[] = 'mizzey-code--wrong';
     }
 

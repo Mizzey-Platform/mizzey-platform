@@ -23,6 +23,7 @@ use MizzeySite\Accounts\CompleteProfile;
 use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
+use MizzeySite\Accounts\InPlace;
 use MizzeySite\Accounts\MarketingConsent;
 use MizzeySite\Accounts\PendingRegistration;
 use MizzeySite\Accounts\PhoneSignIn;
@@ -355,6 +356,15 @@ run(
 			$check( 'wrong' === t145_state( $wrong['body'], 'data-mizzey-code-notice' ) && 1 === preg_match( '/<input[^>]*aria-invalid="true"/', $wrong['body'] ) && false === strpos( $wrong['went'], $code ), "FR-006 [{$lang}] the wrong state is marked for the script and assistive technology, and no code is in the address" );
 			$short = t145_step( $url, $wrong, 'confirm', '12' );
 			$check( t145_on_step( $short['body'] ) && 'malformed' === t145_state( $short['body'], 'data-mizzey-code-notice' ) && ! sign_in_account_exists( $email ), "FR-006 [{$lang}] fewer than six digits asks for the 6-digit code" );
+			// Confirm refused with the boxes short or empty turns them red, as a wrong code does (14 December finding 2).
+			$empty = t145_step( $url, $short, 'confirm', '' );
+			foreach ( array( 'short' => $short, 'empty' => $empty ) as $which => $answer ) {
+				$check( t145_on_step( $answer['body'] ) && 'malformed' === t145_state( $answer['body'], 'data-mizzey-code-notice' ) && 1 === preg_match( '/class="mizzey-code [^"]*mizzey-code--wrong/', $answer['body'] ) && 1 === preg_match( '/<input[^>]*aria-invalid="true"/', $answer['body'] ) && '' !== t145_notice( $answer['body'] ), "FR-006 [{$lang}] Confirm with the boxes {$which} turns them red with the 6-digit sentence" );
+				// The in-place answer gives the focus to the code field, the one field marked aria-invalid.
+				$check( '#mizzey-code-input' === InPlace::focus( $answer['body'] ), "FR-006 [{$lang}] after Confirm with the boxes {$which} the focus goes to the code field" );
+			}
+			// A short code keeps its digits in the boxes, as a wrong code does (review 4 of 14 December).
+			$check( 1 === preg_match( '/<input[^>]*id="mizzey-code-input"[^>]*value="12"/', $short['body'] ) && 1 === preg_match( '/<span class="mizzey-code__box"[^>]*>1<\/span><span class="mizzey-code__box"[^>]*>2<\/span>/', $short['body'] ), "FR-006 [{$lang}] a short code keeps the digits typed in the boxes" );
 
 			// Send a new code inside the wait: the same answer, no new code.
 			$before = PendingRegistration::held( $email )['code']['hash'] ?? '';

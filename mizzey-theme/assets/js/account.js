@@ -1589,8 +1589,8 @@ const profile = ( form ) => inPlace( form, {
 } );
 const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink, profile };
 
-// The sign-in panel at 1440 (the C1-Sign-In board) sticks one gap under the whole header, which is measured here
-// because the header's height changes with its rows; it sticks only while the window holds the whole panel.
+// The sign-in panel at 1440 (the C1-Sign-In board) sticks one gap under the header's visible foot (header-lazy.js); it
+// sticks only while the window holds the whole panel under the whole header.
 const stick = ( main ) => {
 	const aside = main.querySelector( ':scope > .mizzey-auth__aside' );
 	if ( ! aside || main.dataset.mizzeyStick ) {
@@ -1608,9 +1608,6 @@ const stick = ( main ) => {
 		// The token is in rem: turn it into pixels, or the panel sticks in a window that cannot hold it.
 		const space = getComputedStyle( main ).getPropertyValue( '--mizzey-space-5' ).trim();
 		const gap = ( parseFloat( space ) * ( space.endsWith( 'rem' ) ? parseFloat( getComputedStyle( document.documentElement ).fontSize ) : 1 ) ) || 24;
-		if ( header ) {
-			main.style.setProperty( '--mizzey-auth-header', top + 'px' );
-		}
 		main.classList.toggle( 'is-sticky', window.innerHeight >= top + gap + aside.offsetHeight + gap );
 	};
 	const watch = window.ResizeObserver ? new ResizeObserver( fit ) : null;

@@ -793,8 +793,8 @@
 }
 
 /* 1440 and up (the C1-Sign-In board): the panel keeps its own height and stays one gap under the whole header
-   while the form column scrolls. account.js measures the header into --mizzey-auth-header and adds is-sticky only
-   when the window holds the whole panel; otherwise the panel scrolls with the page. Sticking is not a motion, so
+   while the form column scrolls, following the header as it tucks (--mizzey-header-visible-bottom, header-lazy.js);
+   account.js adds is-sticky only when the window holds the whole panel; otherwise the panel scrolls with the page. Sticking is not a motion, so
    reduced motion needs nothing more. */
 @media (min-width: 1440px) {
 	.mizzey-auth > .mizzey-auth__aside {
@@ -803,7 +803,8 @@
 
 	.mizzey-auth.is-sticky > .mizzey-auth__aside {
 		position: sticky;
-		inset-block-start: calc(var(--mizzey-auth-header, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+		inset-block-start: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+		transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 	}
 }
 
@@ -1190,8 +1191,14 @@
 	background: var(--mizzey-color-role-primary);
 }
 
-/* A wrong code: every box red with the digits kept, and the row shakes once */
+/* A refused code (wrong, or Confirm with the boxes empty or short): every box red with the digits kept, and the row
+   shakes once */
 .mizzey-code--wrong .mizzey-code__box {
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-feedback-danger);
+}
+
+/* Refused with the boxes empty or short: the box waiting for the next digit stays red too, with its caret */
+.mizzey-code--wrong .mizzey-code__boxes:has(.mizzey-code__input:focus) .mizzey-code__box.is-active {
 	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-feedback-danger);
 }
 
@@ -2295,7 +2302,8 @@
 
 	.mizzey-confirmed--profile .mizzey-confirmed__panel {
 		position: sticky;
-		inset-block-start: var(--mizzey-control-profile-panel-top);
+		inset-block-start: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+		transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 		grid-column: 1 / span 6;
 		display: flex;
 		flex-direction: column;
@@ -2307,6 +2315,12 @@
 		padding: var(--mizzey-space-8) var(--mizzey-space-7);
 		border-radius: var(--mizzey-radius-tile);
 		background: var(--mizzey-gradient-panel);
+	}
+
+	/* Taller than the window holds under the header: it scrolls with the page (header-lazy.js marks it). */
+	.mizzey-confirmed--profile .mizzey-confirmed__panel.is-too-tall {
+		position: relative;
+		inset-block-start: auto;
 	}
 
 	.mizzey-confirmed--profile .mizzey-confirmed__caption {

@@ -525,6 +525,137 @@ window.zxcvbn = function ( value, inputs ) {
 			assert.equal( await page.evaluate( () => document.querySelector( '.mizzey-code' ).classList.contains( 'mizzey-code--wrong' ) ), true, 'it stays marked wrong' );
 			await page.close();
 		} );
+		// 14 December finding 2: Confirm refused with the boxes empty or short answers the code step as a wrong code does,
+		// red boxes and aria-invalid with the 6-digit sentence (t145 proves the server's answer); typing clears the red.
+		// The page carries the theme's tokens and account.css, so the red is read from the boxes as painted.
+		const CSS = [ 'tokens.css', 'account.css' ].map( ( name ) => fs.readFileSync( path.join( THEME, 'assets', 'css', name ), 'utf8' ) ).join( '\n' );
+		const SENTENCE = { en: 'Enter the 6-digit code from the email.', ar: 'أدخل الرمز المكوّن من 6 أرقام الذي وصلك في البريد.' };
+		// The card as code_card() prints it: the digits typed in the boxes; refused, red with the sentence and marked.
+		const codeCard = ( lang, value, refused = true ) => `<div class="woocommerce">
+<form class="mizzey-code mizzey-code--default${ refused ? ' mizzey-code--wrong' : '' }" method="post" action="${ ORIGIN }/my-account/" data-mizzey-code novalidate>
+${ refused ? `<div class="mizzey-notice mizzey-notice--error" role="alert"><p class="mizzey-notice__text">${ SENTENCE[ lang ] }</p></div>` : '' }
+<label class="mizzey-code__label" for="mizzey-code-input">6-digit code</label>
+<div class="mizzey-code__boxes" dir="ltr">${ [ ...Array( 6 ).keys() ].map( ( i ) => `<span class="mizzey-code__box" aria-hidden="true">${ value.charAt( i ) }</span>` ).join( '' ) }
+<input type="text" id="mizzey-code-input" class="mizzey-code__input" name="mizzey_code" value="${ value }" inputmode="numeric" autocomplete="one-time-code" required${ refused ? ' aria-invalid="true"' : '' }></div>
+<button type="submit" name="mizzey_code_do" value="confirm">Confirm</button>
+</form></div>`;
+		const refusedPage = ( lang, value, refused = true ) => `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"></head><body>${ codeCard( lang, value, refused ) }<script src="/account.js"></script></body></html>`;
+		// `options.answer`: the code the server keeps in its refused answer to a posted Confirm (as InPlace answers it,
+		// the focus on the field marked aria-invalid); without it the page itself is the answer.
+		const refusedOpen = async ( engine, lang, value, options = {} ) => {
+			const context = await engine.newContext( { viewport: { width: options.touch ? 390 : 1440, height: 900 }, reducedMotion: 'reduce', hasTouch: !! options.touch } );
+			const page = await context.newPage();
+			const posts = [];
+			page.on( 'request', ( request ) => 'POST' === request.method() && posts.push( request.url() ) );
+			await page.route( ORIGIN + '/**', ( route ) => {
+				const url = new URL( route.request().url() );
+				if ( '/account.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
+				}
+				if ( '/theme.css' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/css', body: CSS } );
+				}
+				if ( 'POST' === route.request().method() && undefined !== options.answer ) {
+					const html = codeCard( lang, options.answer );
+					return route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { kind: 'card', html, notice: SENTENCE[ lang ], focus: '#mizzey-code-input', address: ORIGIN + '/my-account/' } ) } );
+				}
+				return route.fulfill( { status: 200, contentType: 'text/html', body: refusedPage( lang, value, false !== options.refused ) } );
+			} );
+			await page.goto( ORIGIN + '/my-account/' );
+			return { page, context, posts };
+		};
+		// What the shopper sees of the row: how many boxes are painted red, the marks, and the row's focus ring.
+		const painted = ( page ) => page.evaluate( () => {
+			const danger = document.createElement( 'span' );
+			danger.style.color = 'var(--mizzey-color-feedback-danger)';
+			document.body.append( danger );
+			const red = getComputedStyle( danger ).color;
+			danger.remove();
+			const code = document.querySelector( '.mizzey-code' );
+			const boxes = code.querySelector( '.mizzey-code__boxes' );
+			return {
+				red: [ ...code.querySelectorAll( '.mizzey-code__box' ) ].filter( ( box ) => getComputedStyle( box ).boxShadow.includes( red ) ).length,
+				wrong: code.classList.contains( 'mizzey-code--wrong' ),
+				invalid: document.getElementById( 'mizzey-code-input' ).getAttribute( 'aria-invalid' ),
+				ring: getComputedStyle( boxes ).outlineStyle,
+				key: code.hasAttribute( 'data-mizzey-code-key' ),
+			};
+		} );
+		for ( const lang of [ 'en', 'ar' ] ) {
+			await check( `finding 2 [${ lang }]: Confirm refused with the boxes empty or short leaves all six boxes red with the sentence, and typing a digit clears the red`, async () => {
+				const { page, context, posts } = await refusedOpen( browser, lang, '' );
+				assert.equal( await page.locator( '.mizzey-notice__text' ).textContent(), SENTENCE[ lang ] );
+				assert.deepEqual( await painted( page ), { red: 6, wrong: true, invalid: 'true', ring: 'none', key: false }, 'the refused row before any focus' );
+				await page.click( '.mizzey-code__boxes' );
+				assert.equal( ( await painted( page ) ).red, 6, 'focused for typing, the box waiting for a digit stays red too' );
+				await page.keyboard.type( '4' );
+				assert.deepEqual( await painted( page ), { red: 0, wrong: false, invalid: null, ring: 'none', key: false }, 'one digit typed clears the red' );
+				assert.deepEqual( posts, [], 'nothing is sent before six digits' );
+				await context.close();
+			} );
+			await check( `finding 2 [${ lang }]: a wrong code stays red until a digit is typed, then the red clears`, async () => {
+				const { page, context } = await refusedOpen( browser, lang, '111111' );
+				assert.equal( ( await painted( page ) ).red, 6, 'the refused code is red' );
+				await page.click( '#mizzey-code-input' );
+				await page.keyboard.type( '2' );
+				assert.deepEqual( await painted( page ), { red: 0, wrong: false, invalid: null, ring: 'none', key: false } );
+				await context.close();
+			} );
+			await check( `review 4 [${ lang }]: a short code refused keeps its five digits in the boxes, all red, and an edit clears the red`, async () => {
+				const { page, context, posts } = await refusedOpen( browser, lang, '12345' );
+				assert.deepEqual( await row( page ), { value: '12345', boxes: '12345', codeKey: false }, 'the five digits are kept' );
+				assert.equal( ( await painted( page ) ).red, 6, 'the short row is red' );
+				await page.click( '#mizzey-code-input' );
+				await page.keyboard.press( 'End' );
+				await page.keyboard.press( 'Backspace' );
+				assert.deepEqual( await row( page ), { value: '1234', boxes: '1234', codeKey: false } );
+				assert.deepEqual( await painted( page ), { red: 0, wrong: false, invalid: null, ring: 'none', key: false }, 'an edit clears the red' );
+				await page.keyboard.type( '56' );
+				await page.waitForTimeout( 200 );
+				assert.ok( posts.length > 0, 'the sixth digit typed sends the code' );
+				await context.close();
+			} );
+			for ( const typed of [ '', '12345' ] ) {
+				await check( `review 4 [${ lang }]: Confirm with the boxes ${ typed ? 'short' : 'empty' } answers in place with the digits kept, red, and the focus in the code field without a ring after a click`, async () => {
+					const { page, context } = await refusedOpen( browser, lang, typed, { refused: false, answer: typed } );
+					await page.click( 'button[value="confirm"]' );
+					await page.waitForFunction( () => document.querySelector( '.mizzey-code' ).classList.contains( 'mizzey-code--wrong' ) );
+					assert.equal( await page.evaluate( () => document.activeElement.id ), 'mizzey-code-input', 'the focus is in the code field' );
+					assert.deepEqual( await row( page ), { value: typed, boxes: typed, codeKey: false } );
+					assert.deepEqual( await painted( page ), { red: 6, wrong: true, invalid: 'true', ring: 'none', key: false } );
+					await context.close();
+				} );
+			}
+		}
+		const webkit = await loaded.pw.webkit.launch( loaded.launch ).catch( () => null );
+		for ( const lang of [ 'en', 'ar' ] ) {
+			await check( `finding 2 [${ lang }] WebKit with touch: a tap on the refused row brings no focus ring, the red stays until a digit is typed`, async () => {
+				assert.ok( webkit, 'WebKit is installed' );
+				for ( const value of [ '', '111111' ] ) {
+					const { page, context } = await refusedOpen( webkit, lang, value, { touch: true } );
+					await page.locator( '.mizzey-code__boxes' ).tap();
+					assert.equal( await page.evaluate( () => document.activeElement.id ), 'mizzey-code-input', 'the tap focuses the field' );
+					assert.deepEqual( await painted( page ), { red: 6, wrong: true, invalid: 'true', ring: 'none', key: false }, `after a tap (${ value || 'empty' })` );
+					await page.keyboard.type( '5' );
+					assert.deepEqual( await painted( page ), { red: 0, wrong: false, invalid: null, ring: 'none', key: false }, `after a digit (${ value || 'empty' })` );
+					await context.close();
+				}
+			} );
+			await check( `review 4 [${ lang }] WebKit with touch: a tap on Confirm with the boxes short or empty gives the focus to the code field with no ring`, async () => {
+				assert.ok( webkit, 'WebKit is installed' );
+				for ( const typed of [ '', '12345' ] ) {
+					const { page, context } = await refusedOpen( webkit, lang, typed, { touch: true, refused: false, answer: typed } );
+					await page.locator( 'button[value="confirm"]' ).tap();
+					await page.waitForFunction( () => document.querySelector( '.mizzey-code' ).classList.contains( 'mizzey-code--wrong' ) );
+					assert.equal( await page.evaluate( () => document.activeElement.id ), 'mizzey-code-input', `the focus is in the code field (${ typed || 'empty' })` );
+					assert.deepEqual( await painted( page ), { red: 6, wrong: true, invalid: 'true', ring: 'none', key: false }, `after the tap (${ typed || 'empty' })` );
+					await context.close();
+				}
+			} );
+		}
+		if ( webkit ) {
+			await webkit.close();
+		}
 		await check( 'meter: with no connection to the script the form still works and the meter stays hidden', async () => {
 			const page = await browser.newPage();
 			await page.route( ORIGIN + '/**', ( route ) => {

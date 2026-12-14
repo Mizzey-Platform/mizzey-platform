@@ -147,6 +147,49 @@ function account() {
 	}
 }
 
+/* The panels that stick beside the page at 1024 and up (the product gallery, the cart's and the order's summaries, the
+   Complete your profile panel) stick only while the window holds the whole panel under the whole header, with a gap
+   above and below; a taller one is marked is-too-tall and scrolls with the page, so its foot is never cut off. The
+   sign-in panel does the same in account.js. Checked again when a panel or the header changes size, the window is
+   resized, or a panel arrives in place (the profile panel after the code step); only while the window is that wide. */
+const PANELS = '.mizzey-gallery, .mizzey-cart__summary, .mizzey-order__summary, .mizzey-confirmed--profile .mizzey-confirmed__panel';
+
+function fitPanels( part ) {
+	const wide = matchMedia( '(min-width: 1024px)' );
+	const seen = new WeakSet();
+	let frame = 0;
+	const gap = () => {
+		// The token is in rem: turned into pixels, or a panel sticks in a window that cannot hold it.
+		const space = getComputedStyle( part ).getPropertyValue( '--mizzey-space-5' ).trim();
+		return ( parseFloat( space ) * ( space.endsWith( 'rem' ) ? parseFloat( getComputedStyle( document.documentElement ).fontSize ) : 1 ) ) || 24;
+	};
+	const fit = () => {
+		frame = 0;
+		if ( ! wide.matches ) {
+			return;
+		}
+		const panels = document.querySelectorAll( PANELS );
+		if ( ! panels.length ) {
+			return;
+		}
+		const room = innerHeight - part.offsetHeight - 2 * gap();
+		panels.forEach( ( panel ) => {
+			if ( watch && ! seen.has( panel ) ) {
+				seen.add( panel );
+				watch.observe( panel );
+			}
+			panel.classList.toggle( 'is-too-tall', panel.offsetHeight > room );
+		} );
+	};
+	const soon = () => ( frame = frame || requestAnimationFrame( fit ) );
+	const watch = window.ResizeObserver ? new ResizeObserver( soon ) : null;
+	watch?.observe( part );
+	new MutationObserver( soon ).observe( document.querySelector( '.wp-site-blocks' ) || document.body, { childList: true, subtree: true } );
+	addEventListener( 'resize', soon, { passive: true } );
+	wide.addEventListener?.( 'change', soon );
+	fit();
+}
+
 export function tuck( root ) {
 	account();
 	const part = root.closest( '.wp-block-template-part' );
@@ -157,6 +200,7 @@ export function tuck( root ) {
 	const strip = part.querySelector( '.mizzey-announcement' );
 	const measure = () => part.style.setProperty( '--mizzey-tuck', `${ strip ? strip.offsetHeight : 0 }px` );
 	measure();
+	fitPanels( part );
 	addEventListener( 'resize', measure, { passive: true } );
 	let last = 0;
 	const update = () => {
