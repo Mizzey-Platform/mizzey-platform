@@ -2582,7 +2582,15 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | Delivery country (13 Dec) | Egypt only: the country is not asked |
 | The address list (13 Dec) | The store keeps its own copy of the governorates, cities and districts in English and Arabic, refreshed from the courier when it answers and never emptied by a bad answer; a shopper whose area is not listed types it; the courier reads every saved address. No map pin for now |
 | Pickers (14 Dec) | Governorate, city and district use the one drawn searchable picker; the browser's own list only without script |
-| Mobile number (14 Dec) | The "+20" stays outside the field; the field holds the number from "10", and a typed or pasted 0, +20 or 0020 is removed as the shopper types; the server corrects the same way |
-| The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)" |
+| Mobile number (14 Dec) | The "+20" stays outside the field; the field holds the number from "10", grouped 2-4-4 ("10 1699 9700", departs from the board's 3-3-4), and a typed or pasted 0, +20 or 0020 is removed as the shopper types; the server corrects the same way. Applied at checkout; the other phone fields wait for the owner's word |
+| The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)", shown open as drawn; cleared once an order is placed |
+| The terms popup (13 Dec) | The Privacy tab shows no "I agree" until both are read; the policies carry no section numbers |
+| The code row (14 Dec) | No ring after typing or after a wrong code; the ring shows only when Tab brought the focus |
+| Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens |
 | Placing an order (14 Dec) | The store's checks (address, delivery, payment method, terms, limits, the amount from the server) run on every placement however it arrives, with one order per attempt; no test-only way around them |
 | Signing in from checkout (14 Dec) | The sign-in page returns the shopper to checkout; the guest's cart comes with them and joins any cart the account already had (CART-18); a signed-in shopper sees no choice |
+
+Recorded limits, not defects to fix in these slices: WooCommerce's own new-account email still greets by the
+username until the order and account emails slice; the sign-up tests leave guest sessions and a few old test
+accounts that share a phone on the test site, cleared by hand until a test helper does it; the address refresh runs
+by schedule, so a refused courier answer leaves the last good copy in place until the next good one.
