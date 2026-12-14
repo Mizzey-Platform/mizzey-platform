@@ -65,6 +65,8 @@ final class PaymentEvent
             'occurred_at' => $this->occurredAt,
             'channel'     => $this->channel,
             'received_at' => $receivedAt,
+            // The provider's own status code, as it signed it (PayTabs: C when the shopper cancelled on its page).
+            'status'      => (string) ($this->signed['status'] ?? ''),
         ];
     }
 }

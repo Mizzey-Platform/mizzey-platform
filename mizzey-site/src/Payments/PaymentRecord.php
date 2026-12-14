@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Payments;
 
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -123,17 +125,24 @@ final class PaymentRecord
         return is_array($ids) && $ids !== [] ? (int) $ids[0] : 0;
     }
 
-    /** Under the payment lock, a verified approval supersedes any earlier non-success for that payment. */
+    /**
+     * Under the payment lock, a verified approval supersedes any earlier non-success for that payment, and a final answer
+     * supersedes a pending one: a failure, or a cancel the provider reports while the payment stays pending (its own
+     * status code, PayTabs' C), so a cancel that arrives after a pending answer is not lost.
+     */
     public static function add(\WC_Order $order, PaymentEvent $event): bool
     {
         $events = self::events($order);
         $index  = self::indexOf($events, $event->key());
+        $status = (string) ($event->signed['status'] ?? '');
         if ($index === null) {
             $order->add_meta_data(self::REFERENCE, $event->key(), false);
             $events[] = $event->toArray(time());
         } elseif ($event->kind === PaymentEvent::PAYMENT && $events[$index]['outcome'] !== PaymentEvent::SUCCESS
             && ($event->outcome === PaymentEvent::SUCCESS
-                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::FAILED))) {
+                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::FAILED)
+                || ($events[$index]['outcome'] === PaymentEvent::PENDING && $event->outcome === PaymentEvent::PENDING
+                    && self::cancelled($event->provider, $status) && ! self::cancelled($event->provider, (string) ($events[$index]['status'] ?? ''))))) {
             $events[$index] = $event->toArray(time());
         } else {
             return false;
@@ -142,6 +151,23 @@ final class PaymentRecord
         $order->save();
 
         return true;
+    }
+
+    /** A payment the shopper cancelled on the provider's page: PayTabs reports it as its own status (C) while it stays pending. */
+    private static function cancelled(string $provider, string $status): bool
+    {
+        return $provider === PayTabsProvider::ID && $status === PayTabsProvider::CANCELLED;
+    }
+
+    /** What staff read in the Outcome column: a cancelled attempt is named so, not left as pending. */
+    private static function outcome(array $event): string
+    {
+        if (($event['kind'] ?? '') === PaymentEvent::PAYMENT && ($event['outcome'] ?? '') === PaymentEvent::PENDING
+            && self::cancelled((string) ($event['provider'] ?? ''), (string) ($event['status'] ?? ''))) {
+            return 'cancelled';
+        }
+
+        return (string) $event['outcome'];
     }
 
     /** Retire only the resolved flag. The original order note remains part of the history. */
@@ -198,7 +224,7 @@ final class PaymentRecord
             foreach ($events as $event) {
                 echo '<tr><td>' . esc_html(wp_date(get_option('date_format') . ' ' . get_option('time_format'), (int) $event['received_at']))
                     . '</td><td>' . esc_html($event['provider'] . ' ' . $event['kind'])
-                    . '</td><td>' . esc_html((string) $event['outcome'])
+                    . '</td><td>' . esc_html(self::outcome($event))
                     . '</td><td>' . esc_html(number_format(((int) $event['amount']) / 100, 2) . ' ' . $event['currency'])
                     . '</td><td>' . esc_html((string) $event['reference'])
                     . '</td><td>' . esc_html((string) $event['channel']) . '</td></tr>';

@@ -6632,6 +6632,10 @@ msgid "Enter a mobile number with 10 digits after +20."
 msgstr "اكتب رقم موبايل من 10 أرقام بعد +20."
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
+msgid "Enter a mobile number that starts with 10, 11, 12 or 15 after +20."
+msgstr "اكتب رقم موبايل يبدأ بـ 10 أو 11 أو 12 أو 15 بعد +20."
+
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Full name"
 msgstr "الاسم بالكامل"
 
@@ -7024,3 +7028,301 @@ msgstr "عميل ميزي"
 #: mizzey-site/src/Accounts/CompleteProfile.php
 msgid "Nothing was saved. You can add your details in My account at any time."
 msgstr "لم يُحفظ شيء. يمكنك إضافة بياناتك في حسابي في أي وقت."
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+#, php-format
+msgid "Free shipping applies to this order: free delivery on orders over %s."
+msgstr "التوصيل مجاني لهذا الطلب: التوصيل مجاني للطلبات فوق %s."
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+msgid "Free shipping applies to this order."
+msgstr "التوصيل مجاني لهذا الطلب."
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+#, php-format
+msgid "Estimated %1$s, free on orders over %2$s"
+msgstr "يصل خلال %1$s، ومجاني للطلبات فوق %2$s"
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+#, php-format
+msgid "Estimated %s"
+msgstr "يصل خلال %s"
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+#, php-format
+msgid "Free on orders over %s"
+msgstr "مجاني للطلبات فوق %s"
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+msgid "Add your delivery address first."
+msgstr "أضف عنوان التوصيل أولًا."
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+msgid "Choose a delivery option."
+msgstr "اختر طريقة التوصيل."
+
+#: mizzey-site/src/Checkout/CheckoutShipping.php
+msgid "We can’t deliver to this address yet."
+msgstr "لا نوصّل إلى هذا العنوان حتى الآن."
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "There’s no delivery option for %s. Change the address, or contact us and we will help."
+msgstr "لا توجد طريقة توصيل إلى %s. غيّر العنوان، أو تواصل معنا وسنساعدك."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Contact us"
+msgstr "تواصل معنا"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Choose your governorate above to see the delivery options and their cost."
+msgstr "اختر المحافظة في الأعلى لتظهر لك طرق التوصيل وتكلفتها."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Shipping method"
+msgstr "طريقة التوصيل"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Continue to payment"
+msgstr "المتابعة إلى الدفع"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Order notes"
+msgstr "ملاحظات الطلب"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Anything the courier should know?"
+msgstr "هل هناك ما يجب أن يعرفه مندوب التوصيل؟"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "After the delivery address"
+msgstr "بعد إدخال عنوان التوصيل"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Delivery is added once the delivery address is known."
+msgstr "تُضاف تكلفة التوصيل بعد معرفة عنوان التوصيل."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Not available"
+msgstr "غير متاح"
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "Qty %d"
+msgstr "الكمية %d"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Place order"
+msgstr "تأكيد الطلب"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Finish the steps to place your order."
+msgstr "أكمل الخطوات لتأكيد طلبك."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "That did not work. Please try again."
+msgstr "لم ينجح ذلك. حاول مرة أخرى."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Enter a discount code."
+msgstr "أدخل كود الخصم."
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "Order summary, %d item"
+msgid_plural "Order summary, %d items"
+msgstr[0] "ملخص الطلب، لا منتجات"
+msgstr[1] "ملخص الطلب، منتج واحد"
+msgstr[2] "ملخص الطلب، منتجان"
+msgstr[3] "ملخص الطلب، %d منتجات"
+msgstr[4] "ملخص الطلب، %d منتجًا"
+msgstr[5] "ملخص الطلب، %d منتج"
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "You enter the card on the secure payment page"
+msgstr "تُدخل بيانات البطاقة في صفحة الدفع الآمنة"
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Pay in cash when your order arrives"
+msgstr "ادفع نقدًا عند وصول طلبك"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Payment isn’t available at the moment."
+msgstr "الدفع غير متاح في الوقت الحالي."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Choose a payment method."
+msgstr "اختر طريقة الدفع."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Check your delivery address, then place your order again."
+msgstr "راجع عنوان التوصيل، ثم أكمل الطلب مرة أخرى."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "To place your order, agree to the terms and conditions and the privacy policy."
+msgstr "لإتمام طلبك، وافق على الشروط والأحكام وسياسة الخصوصية."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We could not confirm that this is in stock. Please try again in a few minutes. Nothing has been charged, and your cart is kept."
+msgstr "لم نتمكن من التأكد من توفر المنتج. حاول مرة أخرى بعد بضع دقائق. لم يُخصم أي مبلغ، وسلتك محفوظة."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Your order hasn’t been placed."
+msgstr "لم يتم تقديم طلبك."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "One item is no longer available. Nothing has been charged. Remove it in your cart, then place your order again."
+msgstr "أحد المنتجات لم يعد متاحًا. لم يُخصم أي مبلغ. احذفه من سلتك، ثم أكمل الطلب مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We can’t confirm the quantity you chose for one item. Nothing has been charged. Change it in your cart, then place your order again."
+msgstr "لا يمكننا تأكيد الكمية التي اخترتها لأحد المنتجات. لم يُخصم أي مبلغ. غيّرها في سلتك، ثم أكمل الطلب مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Nothing has been charged, and your details are kept. Try again, or choose another payment method."
+msgstr "لم يُخصم أي مبلغ، وبياناتك محفوظة. حاول مرة أخرى، أو اختر طريقة دفع أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Nothing has been charged, and your details are kept. Try again."
+msgstr "لم يُخصم أي مبلغ، وبياناتك محفوظة. حاول مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Secure payment didn’t open in time."
+msgstr "لم تفتح صفحة الدفع الآمنة في الوقت المناسب."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Secure payment isn’t available right now."
+msgstr "الدفع الآمن غير متاح الآن."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We couldn’t place your order."
+msgstr "لم نتمكن من تقديم طلبك."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Something went wrong on our side. Nothing has been charged, and your details are kept. Please try again."
+msgstr "حدث خطأ من جانبنا. لم يُخصم أي مبلغ، وبياناتك محفوظة. حاول مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "This order can no longer be paid here."
+msgstr "لم يعد بالإمكان دفع هذا الطلب من هنا."
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "Your order is saved: %s"
+msgstr "طلبك محفوظ: %s"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "This item is out of stock."
+msgstr "هذا المنتج غير متوفر."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "We do not have that many. Please lower the quantity."
+msgstr "لا تتوفر لدينا هذه الكمية. قلّل الكمية من فضلك."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Go to your cart"
+msgstr "اذهب إلى سلتك"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Choose another payment method"
+msgstr "اختر طريقة دفع أخرى"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Not available at the moment."
+msgstr "غير متاح في الوقت الحالي."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Your cart and your details are kept. Please try again later."
+msgstr "سلتك وبياناتك محفوظة. حاول مرة أخرى لاحقًا."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Place order is blocked until payment is available."
+msgstr "لا يمكن إتمام الطلب حتى يتوفر الدفع."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Continue to review"
+msgstr "المتابعة إلى المراجعة"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Check your address, delivery and payment above, and your items in the summary. Then place your order."
+msgstr "راجع العنوان والتوصيل والدفع في الأعلى، ومنتجاتك في الملخص. ثم أكمل طلبك."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Placing your order"
+msgstr "جارٍ تقديم طلبك"
+
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Taking you to the secure payment page"
+msgstr "ننقلك إلى صفحة الدفع الآمنة"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Keep this page open. It takes a few seconds."
+msgstr "أبقِ هذه الصفحة مفتوحة. يستغرق الأمر بضع ثوانٍ."
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "Order #%1$s · Status: %2$s"
+msgstr "الطلب رقم %1$s · الحالة: %2$s"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Choose another method"
+msgstr "اختر طريقة أخرى"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "The payment did not go through"
+msgstr "لم تتم عملية الدفع"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "No money was taken. Your cart and your address are saved. Try again, or pay another way."
+msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى، أو ادفع بطريقة أخرى."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "No money was taken. Your cart and your address are saved. Try again."
+msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "You cancelled the payment"
+msgstr "ألغيت عملية الدفع"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged."
+msgstr "طلبك محفوظ لكنه غير مدفوع. ادفع الآن لإكماله، أو اتركه: لم يُخصم أي مبلغ."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Pay now"
+msgstr "ادفع الآن"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Check again"
+msgstr "تحقق مرة أخرى"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "We’re still confirming your payment"
+msgstr "ما زلنا نتأكد من دفعتك"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "We haven’t received a confirmed result for this order yet. Please don’t pay again. We’ll email you as soon as it’s confirmed."
+msgstr "لم نتلقَّ نتيجة مؤكدة لهذا الطلب بعد. من فضلك لا تدفع مرة أخرى. سنراسلك بالبريد الإلكتروني فور التأكيد."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Confirming your payment…"
+msgstr "جارٍ تأكيد دفعتك…"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page."
+msgstr "ننتظر تأكيد صفحة الدفع الآمنة. من فضلك لا تدفع مرة أخرى ولا تغلق هذه الصفحة."
+
+#. translators: 1: the delivery method, as in "Standard delivery"; 2: the delivery time staff wrote, as in "2 to 4 days"; 3: its cost, as in "EGP 60" or "free"
+#: mizzey-theme/inc/checkout-page.php
+msgid "%1$s, estimated %2$s, %3$s"
+msgstr "%1$s، خلال %2$s تقريبًا، %3$s"
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "delivery cost inside a sentence"
+msgid "free"
+msgstr "مجانًا"
+
+#: mizzey-theme/inc/checkout-page.php:164
+msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
+msgstr "انقطع الاتصال قبل تأكيد طلبك. تأكّد من اتصالك واضغط «تأكيد الطلب» مرة أخرى، وسنبحث عن طلبك أولًا حتى لا يُسجَّل مرتين."

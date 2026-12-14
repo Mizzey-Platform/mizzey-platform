@@ -103,8 +103,9 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    (069). "Add a new address" opens the form below its radio (saved_address_selected, new_address).
 5. **Given** a bad email, **When** the field is left, **Then** the message appears below it and clears on correction.
    No errors before use or while first typing. On Continue, missing building (villa number on desktop's specimen)
-   and a bad mobile give a single alert naming both and a linked message at each field, including the ten digits
-   after +20 (ck-validation field_error, summary_error).
+   and a bad mobile give a linked message at each field, including the ten digits after +20, and the first field in
+   error takes focus. No error summary box (owner ruling, 7 December 2026, over ck-validation summary_error). The
+   mobile is Egyptian only: 10, 11, 12 or 15 and eight more digits after +20 (owner ruling, 14 December 2026).
 
 ### User Story 2 - Shipping and the order summary (Priority: High)
 
@@ -127,8 +128,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    Place order.
 2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
    points to the items and total, repeated in the phone Review. Order notes (optional) grows as the shopper types.
-   Both policies open from their links. Without agreement the checkbox carries its message and Place order stays
-   disabled. With all steps complete and consent given, the button is live (terms_unticked, ready).
+   Both policies open from their links. Without agreement the checkbox carries its message and Place order is
+   refused with the focus on the box (the board's terms_unticked draws the button live; the board governs, 14 Dec). With all steps complete and consent given, the button is live (terms_unticked, ready).
 3. **Given** Place order, **Then** the button locks and shows the three marks named "Placing your order" with
    `aria-busy`. A known submit failure keeps the completed rows, Change and the total and allows another try
    (placing, server_error). An accepted cash order goes straight to confirmation.
@@ -203,7 +204,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 - **FR-003**: Address MUST use 050's one address and 069's book. The empty and dependent specimens govern:
   Governorate, then City, then searchable District, each limited to its parent. Filled inputs are display only.
   Check the choices and required parts on the server. Link each invalid field to its message, set `aria-invalid`
-  and focus the error summary on submission (AC-1, AC-6).
+  and on submission focus the first field in error, whose message a screen reader then hears. No error summary box
+  (owner ruling, 7 December 2026) (AC-1, AC-6).
 - **FR-004**: Shipping MUST use 041's actual rates, estimates where available and free delivery rule. An address,
   rate or code change MUST refresh the applicable choices and totals together. Hold Place order until they agree
   with the server and the shopper has reviewed any changed charge (AC-2, AC-3).
@@ -311,7 +313,7 @@ Working defaults the owner can overrule. Each uses a drawn part. None adds a scr
 
 | Gap | Working default |
 |---|---|
-| Network lost at Place order or on return | Show the shared C1-Notices offline toast and keep the form. On reconnection check the existing submission first. Resume its order or show A5 if uncertain. Only unlock a fresh submission when none was placed. Never replay automatically |
+| Network lost at Place order or on return | Keep the page and the form; the frame above the steps (the checkout page has no toast region) says the connection was lost and that the next press looks for the order first. Before the next Place order, when the browser is back online, and when the Store API answers that the cart is empty, the page asks the store for the order this session's cart was placed as (only an order made from the kept cart, within 30 minutes) and goes to it when there is one. A fresh submission is sent only when the store answers that none was placed; while it cannot answer, the page stays with the same sentence. Never replay automatically. On the return page a refused Try again or Pay now is said in place; only a request that gets no answer at all posts the form |
 | Card-field error or provider decline detail | Card errors stay on PayTabs. Use failed for a verified refusal, with no guessed reason |
 | Pending checks, timeout, expiry and eventual result | Check once on return under 073, then Check again reads the order on request, without polling. Use the gateway's timeout. On confirmation show paid, on definitive failure show failed. On expiry follow 070's release and offer retry only if still payable and stock can be reserved. An unknown result stays pending |
 | Return after fixing stock in the cart | Use 072's Checkout, refresh the summary, keep valid details and reopen the first incomplete step or Review. Require a fresh Place order |

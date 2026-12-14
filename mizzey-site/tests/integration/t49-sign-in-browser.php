@@ -111,17 +111,6 @@ run(
 					'en' => array( 'url' => sign_in_account_url( 'en' ), 'email' => $fresh( 'br-acct-en' ) ),
 					'ar' => array( 'url' => sign_in_account_url( 'ar' ), 'email' => $fresh( 'br-acct-ar' ) ),
 				),
-				'checkout'      => array(
-					'addToCart' => add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ),
-					'url'       => wc_get_checkout_url(),
-					'email'     => $fresh( 'br-checkout' ),
-					'state'     => 'EG-01',
-					// The district (specs/019) and the kind of place and building (specs/050) are address fields; the block checkout
-					// writes the slash of their keys as a hyphen in the id. A villa needs no floor or apartment.
-					'billing'   => array( 'first_name' => 'Test', 'last_name' => 'Buyer', 'address_1' => '1 Test Street', 'city' => 'Cairo', 'postcode' => '11511', 'phone' => '01000000000', 'mizzey-district' => 'Downtown', 'mizzey-place' => 'villa', 'mizzey-building' => '1' ),
-				),
-				'screenshotDir' => get_temp_dir(),
-				'checkoutTrap'  => array( 'email' => $fresh( 'br-checkout-trap' ) ),
 				'orderReceived' => array( 'url' => $order->get_checkout_order_received_url(), 'email' => $order_email ),
 			)
 		);
@@ -132,13 +121,8 @@ run(
 			if ( 'account' === $row['route'] ) {
 				$check( 1 === (int) $row['tokenField'] && 1 === (int) $row['trapField'] && false === $row['trapVisible'], "AC-2 [{$where}] the form carries the check, its trap hidden from people" );
 			}
-			if ( 'checkout' === $row['route'] ) {
-				$check( true === ( $row['payloadHasCheck'] ?? null ) && true === ( $row['payloadTrapEmpty'] ?? null ) && 200 === ( $row['checkoutStatus'] ?? 0 ), "AC-2 [{$where}] the Store API request carries the check and succeeds" );
-			}
-			if ( 'checkout-trap' === $row['route'] ) {
-				$check( (int) ( $row['trapRendered'] ?? 0 ) > 0 && 'https://spam.example' === ( $row['payloadTrap'] ?? null ) && 400 === ( $row['checkoutStatus'] ?? 0 ) && ! sign_in_account_exists( (string) $row['email'] ), "AC-2 [{$where}] a filled trap reaches the server unchanged and no account is created" );
-				continue;
-			}
+			// The checkout creates no account any more (specs/074: a guest is offered one after the order), so its two
+			// routes left this part; the offer on the order received page below carries the same check.
 			if ( 'order-received' === $row['route'] ) {
 				$check( (int) $row['formFound'] > 0 && (int) $row['tokenField'] > 0, "AC-2 [{$where}] the rendered form carries the check" );
 			}

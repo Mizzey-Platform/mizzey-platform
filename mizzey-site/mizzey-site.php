@@ -247,6 +247,8 @@ require_once __DIR__ . '/src/Checkout/EgyptianAddress.php';
 require_once __DIR__ . '/src/Checkout/OrderStock.php';
 require_once __DIR__ . '/src/Checkout/CheckoutOnce.php';
 require_once __DIR__ . '/src/Checkout/CheckoutAddress.php';
+require_once __DIR__ . '/src/Checkout/CheckoutShipping.php';
+require_once __DIR__ . '/src/Checkout/CheckoutPayment.php';
 require_once __DIR__ . '/src/Wishlist/GuestCookie.php';
 require_once __DIR__ . '/src/Wishlist/Wishlist.php';
 require_once __DIR__ . '/src/Wishlist/RecentlyViewed.php';
@@ -486,6 +488,8 @@ MizzeySite\Cart\PopularNow::register();
 MizzeySite\Checkout\EgyptianAddress::register();
 // The Address step of the checkout, answered in place or by a plain post (specs/074 slice 1).
 MizzeySite\Checkout\CheckoutAddress::register();
+MizzeySite\Checkout\CheckoutShipping::register();
+MizzeySite\Checkout\CheckoutPayment::register();
 MizzeySite\Checkout\OrderStock::register();
 // Place Order pressed twice makes one order (PAY-05): specs/028.
 MizzeySite\Checkout\CheckoutOnce::register();

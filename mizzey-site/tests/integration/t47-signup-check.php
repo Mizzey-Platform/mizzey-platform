@@ -81,9 +81,10 @@ function t47_cart( int $product_id, array $cookies = array() ): array {
 
 /** A Store API checkout body for an email. */
 function t47_checkout_body( string $email, ?bool $create, ?array $signup ): array {
-	// An Egyptian address carries its district (specs/019).
-	$address = array( 'first_name' => 'Test', 'last_name' => 'Buyer', 'address_1' => '1 Test Street', 'city' => 'Cairo', 'postcode' => '11511', 'country' => 'EG', 'state' => 'EG-01', 'email' => $email, 'phone' => '010' . sprintf( '%08d', abs( crc32( $email ) ) % 100000000 ), 'mizzey/district' => 'Downtown', 'mizzey/place' => 'villa', 'mizzey/building' => '1' ); // a phone of its own: orders sharing a phone are one customer (first-order rules)
-	$body    = array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod' );
+	// An Egyptian address carries its district (specs/019), a city and district from the store's list (specs/074).
+	$address = array( 'first_name' => 'Test', 'last_name' => 'Buyer', 'address_1' => '1 Test Street', 'city' => 'Qasr ElNile', 'postcode' => '11511', 'country' => 'EG', 'state' => 'EG-01', 'email' => $email, 'phone' => '010' . sprintf( '%08d', abs( crc32( $email ) ) % 100000000 ), 'mizzey/district' => 'Garden City', 'mizzey/place' => 'villa', 'mizzey/building' => '1' ); // a phone of its own: orders sharing a phone are one customer (first-order rules)
+	// Place order carries the terms agreement the checkout guard asks for (specs/074, CheckoutPayment::TERMS).
+	$body    = array( 'billing_address' => $address, 'shipping_address' => $address, 'payment_method' => 'cod', 'payment_data' => array( array( 'key' => 'mizzey_terms', 'value' => 'yes' ) ) );
 	if ( null !== $create ) {
 		$body['create_account']    = $create;
 		$body['customer_password'] = 'Pw1-' . wp_generate_password( 18, false );
@@ -226,9 +227,28 @@ run(
 		$check( $created <= 1, "AC-2 [account] two concurrent requests with one token create or hold at most one registration ({$created})" );
 
 		// ---- AC-2, the block checkout (Store API) ------------------------------------------------------------
-		$product = $s->simple_product( 't47 virtual item', '50', null );
-		$product->set_virtual( true );
+		// A shipped item and an Egyptian zone with a rate: the checkout places an order only with a delivery option chosen (specs/074).
+		$product = $s->simple_product( 't47 item', '50', null );
 		$product->save();
+		$zone = new \WC_Shipping_Zone();
+		$zone->set_zone_name( 't47 Egypt' );
+		$zone->set_zone_order( 0 );
+		$zone->add_location( 'EG', 'country' );
+		$zone->save();
+		$s->on_finish( static function () use ( $zone ) { $zone->delete(); } );
+		// Another test's leftover zone for Egypt must not match first: every other zone moves below this one, as t60 does.
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( (int) $existing['id'] !== $zone->get_id() ) {
+				$moved = new \WC_Shipping_Zone( (int) $existing['id'] );
+				$order = $moved->get_zone_order();
+				$moved->set_zone_order( $order + 1000 );
+				$moved->save();
+				$s->on_finish( static function () use ( $moved, $order ) { $moved->set_zone_order( $order ); $moved->save(); } );
+			}
+		}
+		$flat = $zone->add_shipping_method( 'flat_rate' );
+		update_option( "woocommerce_flat_rate_{$flat}_settings", array( 'enabled' => 'yes', 'title' => 'Flat', 'cost' => '50', 'tax_status' => 'none' ) );
+		\WC_Cache_Helper::get_transient_version( 'shipping', true );
 		$checkout = rest_url( 'wc/store/v1/checkout' );
 
 		$email  = $fresh( 'co-none' );

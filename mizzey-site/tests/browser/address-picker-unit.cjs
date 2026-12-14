@@ -73,7 +73,7 @@ document.getElementById('address').addEventListener('change', (event) => {
 });
 document.addEventListener('mizzey-picker-choose', (event) => window.changes.push('choose:' + event.detail.value + (event.detail.unlisted ? ':unlisted' : '')));
 </script>
-${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script src="/js/checkout-page.js" defer></script>' : '' }</body></html>`;
+${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js"}}</script><script type="module" src="/js/checkout-page.js"></script>' : '' }</body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
