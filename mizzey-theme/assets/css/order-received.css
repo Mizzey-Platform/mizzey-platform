@@ -116,8 +116,9 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__offer-form, .mizzey-received__gate { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 .mizzey-received__offer-form .mizzey-checkout__said, .mizzey-received__gate .mizzey-checkout__said { margin: 0; }
 .mizzey-received__gate-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
-/* The revisit gate (frames 7 and 6): 23/29 900, its field keeps the message row (components.css), so Show order sits 40 under the input. */
+/* The revisit gate (frames 7 and 6): 23/29 900, its field keeps its 20 message row (the checkout folds an empty one), so Show order sits 40 under the input. */
 .mizzey-received[data-received="verify"] .mizzey-received__gate-title { font: var(--mizzey-type-latin-cart-title-phone); font-family: inherit; }
+.mizzey-received[data-received="verify"] .mizzey-received__gate .mizzey-field__message { display: flex; min-block-size: calc(var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height)); }
 /* On a phone the gate stands on the page, no card: the full 358 column (frame 7, phone). */
 @media (max-width: 1023px) {
 	.mizzey-received[data-received="verify"] .mizzey-received__card { padding: 0; background: none; box-shadow: none; border-radius: 0; }
@@ -133,7 +134,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__copyright { margin: 0; font: var(--mizzey-type-cart-meta); color: var(--mizzey-color-role-text-muted); }
 
 @media (min-width: 1024px) {
-	.mizzey-received__page { max-inline-size: var(--mizzey-control-received-column); padding: var(--mizzey-space-8) 0; box-sizing: content-box; }
+	.mizzey-received__page { max-inline-size: var(--mizzey-control-received-column); gap: var(--mizzey-space-5); padding: var(--mizzey-space-8) 0; box-sizing: content-box; }
 	.mizzey-received__art { max-inline-size: var(--mizzey-control-received-art-inline); block-size: var(--mizzey-control-received-art-block); }
 	.mizzey-received__title { margin-block-start: var(--mizzey-space-6); font: var(--mizzey-type-account-heading); letter-spacing: -.02em; }
 	.mizzey-received__number-value { font: var(--mizzey-type-panel-title); font-family: var(--mizzey-font-family-numeric); }

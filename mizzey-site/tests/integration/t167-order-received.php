@@ -357,6 +357,19 @@ run(
 		update_option( 'site_logo', $image );
 		$product->set_image_id( $image );
 		$product->save();
+		// The header's Help needs an address (the board draws it); a saved header part gives it one, removed after.
+		$header = (int) wp_insert_post(
+			array(
+				'post_type'    => 'wp_template_part',
+				'post_name'    => 'header',
+				'post_title'   => 'Header',
+				'post_status'  => 'publish',
+				'post_content' => get_comment_delimited_block_content( 'mizzey/announcement-strip', array(), '' ) . get_comment_delimited_block_content( 'mizzey/site-header', array( 'helpUrl' => '#' ), '' ),
+			)
+		);
+		wp_set_post_terms( $header, array( get_stylesheet() ), 'wp_theme' );
+		wp_set_post_terms( $header, array( 'header' ), 'wp_template_part_area' );
+		$s->on_finish( static fn () => wp_delete_post( $header, true ) );
 		$plan = array();
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			foreach ( array( 'chromium', 'webkit' ) as $engine ) {

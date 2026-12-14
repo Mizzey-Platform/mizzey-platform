@@ -65,6 +65,8 @@ const measure = ( page ) => page.evaluate( () => {
 		track: box( '[data-received-track]' ),
 		offer: box( '[data-received-offer]' ),
 		links: [ ...document.querySelectorAll( '.mizzey-received__policy' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().height ) ),
+		policy: css( '.mizzey-received__policy' ).textUnderlineOffset,
+		type: [ '.mizzey-received__item-name', '.mizzey-received__price', '.mizzey-received__row--total' ].map( ( sel ) => [ px( css( sel ).fontSize ), px( css( sel ).lineHeight ) ] ),
 		dir: document.documentElement.dir || 'ltr',
 		overflow: document.documentElement.scrollWidth > window.innerWidth,
 		text: document.body.innerText,
@@ -121,6 +123,13 @@ async function exercise( browser, c ) {
 		assert.ok( m.stack.each !== null && m.stack.each >= 0 && Math.abs( m.stack.qty ) <= 2, label + ' each under the price, Qty on the price line ' + JSON.stringify( m.stack ) );
 		assert.equal( m.intro, 'rgb(30, 30, 30)', label + ' sentence in Ink' );
 		assert.deepEqual( m.underline, [ 'underline', '4px' ], label + ' links underlined at rest, offset 4' );
+		assert.equal( m.policy, '3px', label + ' policy links underlined, offset 3' );
+		// The Arabic on this page as drawn: item name 14/22, price 17/26, the total 21/30 at 1440, the number 23/29 on a phone.
+		if ( c.lang === 'ar' ) {
+			assert.deepEqual( m.type.slice( 0, 2 ), [ [ '14px', '22px' ], [ '17px', '26px' ] ], label + ' Arabic item name and price ' + JSON.stringify( m.type ) );
+			if ( ! phone ) assert.deepEqual( m.type[ 2 ], [ '21px', '30px' ], label + ' Arabic total at 1440' );
+			if ( phone ) assert.deepEqual( m.number, [ '23px', '29px' ], label + ' Arabic order number on a phone' );
+		}
 		assert.equal( m.head, phone ? 52 : 72, label + ' header height' );
 		assert.deepEqual( [ m.disc.w, m.disc.h ], [ 80, 80 ], label + ' disc 80' );
 		assert.deepEqual( [ m.art.w, m.art.h ], phone ? [ 280, 176 ] : [ 360, 272 ], label + ' art' );
@@ -250,6 +259,7 @@ async function gate( page, c, label ) {
 			title: [ Math.round( parseFloat( t.fontSize ) ), Math.round( parseFloat( t.lineHeight ) ), t.fontWeight ],
 			text: getComputedStyle( q( '.mizzey-received__gate p' ) ).color,
 			button: Math.round( r( '.mizzey-received__gate button[type="submit"]' ).top - r( '#mizzey-received-email' ).bottom ),
+			message: Math.round( r( '.mizzey-received__gate .mizzey-field__message' ).height ),
 			card: [ card.paddingTop, card.boxShadow ],
 			width: Math.round( r( '.mizzey-received__gate' ).width ),
 			link: getComputedStyle( q( '.mizzey-received__gate .mizzey-received__link' ) ).textDecorationLine,
@@ -260,7 +270,10 @@ async function gate( page, c, label ) {
 	assert.equal( m.frame, 'verify', label + ' the gate' );
 	if ( c.lang === 'en' ) assert.deepEqual( m.title, [ 23, 29, '900' ], label + ' gate title 23/29 900' );
 	assert.equal( m.text, 'rgb(30, 30, 30)', label + ' gate sentence in Ink' );
-	assert.equal( m.button, 40, label + ' Show order 40 under the input' );
+	// The field keeps its empty sentence row (4 + the row + 16), so an error never moves Show order: 40 in English as drawn;
+	// the Arabic row is the checkout's Arabic sentence line (no Arabic gate is drawn).
+	assert.equal( m.button, 4 + m.message + 16, label + ' the sentence row is kept under the input' );
+	if ( c.lang === 'en' ) assert.equal( m.button, 40, label + ' Show order 40 under the input' );
 	if ( phone ) assert.deepEqual( [ m.card[ 0 ], m.card[ 1 ], m.width ], [ '0px', 'none', 358 ], label + ' on a phone the gate stands on the page, 358 wide' );
 	assert.equal( m.link, 'underline', label + ' Sign in instead underlined' );
 }

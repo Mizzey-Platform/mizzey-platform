@@ -435,8 +435,9 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-received .mizzey-checkout__head-inner { gap: var(--mizzey-space-4); padding-inline: var(--mizzey-layout-margin-phone); }
 .mizzey-received .mizzey-checkout__link { padding-inline: var(--mizzey-space-2); }
 .mizzey-received .mizzey-checkout__help { padding-inline: var(--mizzey-space-1); }
+/* The phone Help word is 13/20 in both languages (C1-Order-Confirmed-Phone draws the Arabic at 13 too). */
 @media (max-width: 1023px) {
-	.mizzey-received .mizzey-checkout__help-text { display: inline; font: var(--mizzey-type-label); }
+	.mizzey-received .mizzey-checkout__help-text { display: inline; font: var(--mizzey-type-label); font-size: var(--mizzey-type-latin-label-font-size); line-height: var(--mizzey-type-latin-label-line-height); }
 	.mizzey-received .mizzey-checkout__help svg { inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
 }
 @media (min-width: 1024px) {
