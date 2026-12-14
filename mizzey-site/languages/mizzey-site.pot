@@ -7215,15 +7215,6 @@ msgid "No account created. Your order is unchanged, and its details are in your 
 msgstr ""
 
 #: mizzey-theme/inc/order-received.php
-msgid "You already have an account"
-msgstr ""
-
-#: mizzey-theme/inc/order-received.php
-#, php-format
-msgid "An account exists for %s. Sign in to see this order with your others."
-msgstr ""
-
-#: mizzey-theme/inc/order-received.php
 msgid "Save your details for next time"
 msgstr ""
 
@@ -7241,6 +7232,32 @@ msgstr ""
 
 #: mizzey-theme/inc/order-received.php
 msgid "Set a password and your address is ready next time. Optional."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed summary"
+msgid "Saved on offers"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed button"
+msgid "Track your order"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed footer"
+msgid "Return & refund policy"
+msgstr ""
+
+#. translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza"
+#: mizzey-theme/inc/order-received.php
+msgctxt "city and governorate"
+msgid ", "
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout header"
+msgid "Help"
 msgstr ""
 
 #: mizzey-site/src/Checkout/OrderReceived.php

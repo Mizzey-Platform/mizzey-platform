@@ -3,7 +3,8 @@
  * (Desktop 1440, Phone 390) and C1-Motion-Moments 4.10. Chromium and WebKit with touch, English and Arabic (mirrored).
  * Each case is a fresh cash order seen for the first time: the success motion as drawn and its reduced form, Copy order
  * number with its polite answer, the account offer opened, refused and declined in place with no page load, no ring
- * after a tap and one after the keyboard, and the no-script offer.
+ * after a tap and one after the keyboard, and the no-script offer. With a real custom logo (293 x 100); each case also
+ * measures payment pending (frames 5 and 4) and the guest email check an hour later (frames 7 and 6).
  */
 const fs = require( 'node:fs' );
 const assert = require( 'node:assert/strict' );
@@ -32,7 +33,20 @@ const measure = ( page ) => page.evaluate( () => {
 	const page = q( '.mizzey-received__page' );
 	const pad = getComputedStyle( page );
 	const cards = [ ...document.querySelectorAll( '.mizzey-received__detail' ) ].map( ( el ) => { const r = el.getBoundingClientRect(); return { x: Math.round( r.left ), y: Math.round( r.top ), w: Math.round( r.width ) }; } );
+	const zz = q( '.mizzey-received__zz' );
+	const inner = q( '.mizzey-received__zz .mizzey-zz' );
+	const priceLine = q( '.mizzey-received__price > span' ).getBoundingClientRect();
+	const each = q( '.mizzey-received__each' )?.getBoundingClientRect();
+	const help = q( '.mizzey-checkout__help-text' );
 	return {
+		padTop: pad.paddingTop,
+		logo: box( '.mizzey-checkout__logo-image' ),
+		help: help ? [ px( css( '.mizzey-checkout__help-text' ).fontSize ), px( css( '.mizzey-checkout__help-text' ).lineHeight ), css( '.mizzey-checkout__help-text' ).fontWeight, Math.round( help.getBoundingClientRect().width ) > 0, Math.round( q( '.mizzey-checkout__help svg' )?.getBoundingClientRect().width || 0 ) ] : null,
+		zz: { opacity: Math.round( parseFloat( getComputedStyle( zz ).opacity ) * parseFloat( getComputedStyle( inner ).opacity ) * 100 ) / 100, inner: getComputedStyle( inner ).animationName, w: Math.round( zz.getBoundingClientRect().width ) },
+		img: box( '.mizzey-received__item-img' ),
+		stack: { each: each ? Math.round( each.top - priceLine.bottom ) : null, qty: Math.round( q( '.mizzey-received__qty' ).getBoundingClientRect().top - priceLine.top ) },
+		intro: css( '.mizzey-received__intro' ).color,
+		underline: [ css( '.mizzey-received__actions .mizzey-received__link' ).textDecorationLine, css( '.mizzey-received__actions .mizzey-received__link' ).textUnderlineOffset ],
 		column: Math.round( page.getBoundingClientRect().width - parseFloat( pad.paddingLeft ) - parseFloat( pad.paddingRight ) ),
 		gap: pad.rowGap,
 		head: box( '.mizzey-checkout__head' ).h,
@@ -96,10 +110,20 @@ async function exercise( browser, c ) {
 		assert.equal( m.overflow, false, label + ' no sideways scroll' );
 		assert.equal( m.secure, false, label + ' the header draws no Secure checkout' );
 		assert.equal( m.column, phone ? 358 : 720, label + ' column' );
-		assert.equal( m.gap, '24px', label + ' section gap 24' );
+		// Phone: 40 at the top and 16 between the sections; 1440: 24 between them.
+		assert.equal( m.gap, phone ? '16px' : '24px', label + ' section gap' );
+		if ( phone ) assert.equal( m.padTop, '40px', label + ' top padding 40' );
+		// The custom logo at the board's size: 94 x 32 on a phone, 117 x 40 from 1024.
+		assert.deepEqual( [ m.logo.w, m.logo.h ], phone ? [ 94, 32 ] : [ 117, 40 ], label + ' logo ' + JSON.stringify( m.logo ) );
+		if ( phone ) assert.deepEqual( m.help, [ '13px', '20px', '500', true, 20 ], label + ' Help said on a phone, 13/20 500 with a 20 icon' );
+		assert.deepEqual( m.zz, { opacity: 0.08, inner: 'none', w: phone ? 280 : 360 }, label + ' the ZZ static at .08' );
+		assert.deepEqual( [ m.img.w, m.img.h ], [ 44, 44 ], label + ' the picture contained 44 x 44 in its tile' );
+		assert.ok( m.stack.each !== null && m.stack.each >= 0 && Math.abs( m.stack.qty ) <= 2, label + ' each under the price, Qty on the price line ' + JSON.stringify( m.stack ) );
+		assert.equal( m.intro, 'rgb(30, 30, 30)', label + ' sentence in Ink' );
+		assert.deepEqual( m.underline, [ 'underline', '4px' ], label + ' links underlined at rest, offset 4' );
 		assert.equal( m.head, phone ? 52 : 72, label + ' header height' );
 		assert.deepEqual( [ m.disc.w, m.disc.h ], [ 80, 80 ], label + ' disc 80' );
-		if ( ! phone ) assert.deepEqual( [ m.art.w, m.art.h ], [ 360, 272 ], label + ' art 360 x 272' );
+		assert.deepEqual( [ m.art.w, m.art.h ], phone ? [ 280, 176 ] : [ 360, 272 ], label + ' art' );
 		assert.deepEqual( m.panel, [ '16px', '20px' ], label + ' number panel 16 padding, 20 radius' );
 		assert.deepEqual( m.card, [ '16px', '20px', '16px' ], label + ' card 16 padding, 20 radius, 16 gap' );
 		assert.deepEqual( [ m.copy.w, m.copy.h ], [ 44, 44 ], label + ' Copy is a 44 target' );
@@ -137,6 +161,17 @@ async function exercise( browser, c ) {
 			assert.equal( said, await copy.getAttribute( 'data-copy-failed' ), label + ' a refused copy says so, never Copied' );
 		}
 		assert.equal( await page.locator( '[data-received-copied]' ).getAttribute( 'aria-live' ), 'polite', label + ' polite' );
+		if ( said === copied ) {
+			// The tick in the success green, and Copied centred under the button in either direction.
+			const tip = await page.evaluate( () => {
+				const b = document.querySelector( '[data-received-copy]' ).getBoundingClientRect();
+				const t = document.querySelector( '[data-received-copied]' ).getBoundingClientRect();
+				const tick = getComputedStyle( document.querySelector( '.mizzey-received__copy-tick' ) );
+				return { centre: Math.round( ( t.left + t.width / 2 ) - ( b.left + b.width / 2 ) ), under: Math.round( t.top - b.bottom ), color: tick.color };
+			} );
+			assert.ok( Math.abs( tip.centre ) <= 1 && tip.under >= 0, label + ' Copied centred under Copy ' + JSON.stringify( tip ) );
+			assert.equal( tip.color, 'rgb(36, 123, 71)', label + ' the tick in success green' );
+		}
 		if ( phone ) await noRing( page );
 		await page.waitForTimeout( 1250 );
 		assert.equal( await page.locator( '[data-received-copied]' ).innerText(), '', label + ' reset after 1,100' );
@@ -144,6 +179,7 @@ async function exercise( browser, c ) {
 		// The offer opens, refuses and declines in place.
 		await tap( page.locator( '[data-received-open]' ) );
 		await page.locator( '[data-received-offer-form]' ).waitFor( { state: 'visible' } );
+		if ( phone ) await noRing( page );
 		assert.ok( ( await page.evaluate( () => document.activeElement?.className || '' ) ).includes( 'mizzey-received__offer-title' ), label + ' the opened offer takes the focus' );
 		await tap( page.locator( '[data-received-offer-form] button[type="submit"]:not([name])' ) );
 		await page.locator( '#mizzey-received-password[aria-invalid="true"]' ).waitFor();
@@ -151,6 +187,7 @@ async function exercise( browser, c ) {
 		if ( phone ) await noRing( page );
 		await tap( page.locator( '.mizzey-received__decline' ) );
 		await page.locator( '[data-received-offer="declined"]' ).waitFor();
+		assert.ok( await page.evaluate( () => !! document.activeElement?.closest( '[data-received-offer]' ) ), label + ' the offer\'s answer takes the focus, not the heading' );
 		assert.equal( loads, 0, label + ' no page load for Copy and the offer' );
 		assert.equal( await page.locator( '.mizzey-received.is-first' ).count(), 0, label + ' an answer in place never replays the motion' );
 
@@ -165,10 +202,67 @@ async function exercise( browser, c ) {
 			const ring = await page.evaluate( () => [ !! document.activeElement.closest( '[data-received]' ) && document.activeElement !== document.body, document.activeElement.className, document.activeElement.matches( ':focus-visible' ) ? getComputedStyle( document.activeElement ).outlineStyle : 'not focus-visible' ] );
 			assert.ok( ring[ 0 ] && ! [ 'none', 'not focus-visible' ].includes( ring[ 2 ] ), label + ' a ring after the keyboard ' + JSON.stringify( ring ) );
 		}
+		await pending( page, c, label );
+		await gate( page, c, label );
 		assert.deepEqual( errors, [], label + ' page errors' );
 	} finally {
 		await context.close();
 	}
+}
+
+// Payment pending (frames 5 and 4): the 80 disc alone, the heading 20 under it at 23/29, then 12, 12, 12, and the panel
+// 16 (1440) or 12 (390) above the address card.
+async function pending( page, c, label ) {
+	await page.goto( c.pending );
+	const m = await page.evaluate( () => {
+		const q = ( s ) => document.querySelector( s );
+		const r = ( s ) => q( s ).getBoundingClientRect();
+		const css = getComputedStyle( q( '.mizzey-received__title' ) );
+		return {
+			frame: q( '[data-received]' ).dataset.received,
+			art: !! q( '.mizzey-received__art, .mizzey-received__zz' ),
+			disc: [ Math.round( r( '.mizzey-received__disc' ).width ), Math.round( r( '.mizzey-received__disc' ).height ) ],
+			gaps: [ r( '.mizzey-received__title' ).top - r( '.mizzey-received__disc' ).bottom, r( '.mizzey-received__status' ).top - r( '.mizzey-received__title' ).bottom, r( '.mizzey-received__intro' ).top - r( '.mizzey-received__status' ).bottom, r( '.mizzey-received__number' ).top - r( '.mizzey-received__intro' ).bottom, r( '.mizzey-received__detail' ).top - r( '.mizzey-received__number' ).bottom ].map( Math.round ),
+			title: [ Math.round( parseFloat( css.fontSize ) ), Math.round( parseFloat( css.lineHeight ) ), css.letterSpacing ],
+			intro: getComputedStyle( q( '.mizzey-received__intro' ) ).color,
+		};
+	} );
+	console.log( label, 'pending', JSON.stringify( m ) );
+	const phone = c.width === 390;
+	assert.equal( m.frame, 'pending', label + ' pending frame' );
+	assert.equal( m.art, false, label + ' pending: no art, no ZZ' );
+	assert.deepEqual( m.disc, [ 80, 80 ], label + ' pending disc 80' );
+	assert.deepEqual( m.gaps, [ 20, 12, 12, 12, phone ? 12 : 16 ], label + ' pending spacing' );
+	if ( c.lang === 'en' ) assert.deepEqual( m.title, [ 23, 29, 'normal' ], label + ' pending heading 23/29, no tracking' );
+	assert.equal( m.intro, 'rgb(30, 30, 30)', label + ' pending sentence in Ink' );
+}
+
+// The guest email check an hour later (frames 7 and 6): 23/29 900, Show order 40 under the input, no card on a phone.
+async function gate( page, c, label ) {
+	await page.goto( c.gate );
+	const m = await page.evaluate( () => {
+		const q = ( s ) => document.querySelector( s );
+		const r = ( s ) => q( s ).getBoundingClientRect();
+		const t = getComputedStyle( q( '.mizzey-received__gate-title' ) );
+		const card = getComputedStyle( q( '.mizzey-received__card' ) );
+		return {
+			frame: q( '[data-received]' ).dataset.received,
+			title: [ Math.round( parseFloat( t.fontSize ) ), Math.round( parseFloat( t.lineHeight ) ), t.fontWeight ],
+			text: getComputedStyle( q( '.mizzey-received__gate p' ) ).color,
+			button: Math.round( r( '.mizzey-received__gate button[type="submit"]' ).top - r( '#mizzey-received-email' ).bottom ),
+			card: [ card.paddingTop, card.boxShadow ],
+			width: Math.round( r( '.mizzey-received__gate' ).width ),
+			link: getComputedStyle( q( '.mizzey-received__gate .mizzey-received__link' ) ).textDecorationLine,
+		};
+	} );
+	console.log( label, 'gate', JSON.stringify( m ) );
+	const phone = c.width === 390;
+	assert.equal( m.frame, 'verify', label + ' the gate' );
+	if ( c.lang === 'en' ) assert.deepEqual( m.title, [ 23, 29, '900' ], label + ' gate title 23/29 900' );
+	assert.equal( m.text, 'rgb(30, 30, 30)', label + ' gate sentence in Ink' );
+	assert.equal( m.button, 40, label + ' Show order 40 under the input' );
+	if ( phone ) assert.deepEqual( [ m.card[ 0 ], m.card[ 1 ], m.width ], [ '0px', 'none', 358 ], label + ' on a phone the gate stands on the page, 358 wide' );
+	assert.equal( m.link, 'underline', label + ' Sign in instead underlined' );
 }
 
 // Without script the offer opens by its link and draws its form; Copy stays hidden and the number selectable.

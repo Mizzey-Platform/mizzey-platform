@@ -8,6 +8,8 @@ use MizzeySite\Marketing\Events;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Shipping\DeliveryEstimate;
+use MizzeySite\Storefront\ProductBuy;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
@@ -49,6 +51,7 @@ run(
 			$rate = new \WC_Order_Item_Shipping();
 			$rate->set_method_title( 'Standard delivery' );
 			$rate->set_total( '60' );
+			$rate->add_meta_data( DeliveryEstimate::META, 'Delivered in 2 to 4 days' );
 			$order->add_item( $rate );
 			$order->calculate_totals();
 			$order->save();
@@ -105,6 +108,10 @@ run(
 		$check( (bool) preg_match( '~<a [^>]*href="[^"]*/track-your-order/"[^>]*data-received-track~', $body ), 'US6.1 a guest\'s Track your order goes to the tracking page' );
 		$check( storefront_shows( $body, 'We’ll email you when it ships.' ) && 0 === preg_match( '/in stock|left in stock|\bstock\b/i', wp_strip_all_tags( $body ) ), 'the shipping line in email wording; never a stock number' );
 		$check( str_contains( $body, 'mizzey-received is-first' ), 'FR-010 the success motion plays on the first visit' );
+		$check( (bool) preg_match( '~Standard delivery<br>Delivered in 2 to 4 days~', $body ), 'FR-009 the chosen delivery\'s estimate under the method, as the Shipping step shows it' );
+		$free = ProductBuy::freeDeliveryFrom();
+		$check( null === $free ? ! storefront_shows( $body, 'Free delivery on orders over' ) : storefront_shows( $body, 'Free delivery on orders over' ), 'the free delivery line under Delivery only when the store has the rule (' . ( null === $free ? 'none' : 'set' ) . ')' );
+		$check( ! str_contains( $body, 'signup-check.js' ) && ! str_contains( $body, 'checkout-page.js' ) && ! str_contains( $body, 'checkout-history.js' ) && str_contains( $body, 'checkout-page.css' ), 'page weight: Order confirmed loads the checkout stylesheet, not the steps\' scripts or the block checkout\'s signup check' );
 		$purchase = 'purchase-' . $cod->get_id();
 		$check( 1 === substr_count( $body, '"' . $purchase . '"' ), 'B2 the buyer\'s first full visit fires exactly one purchase' );
 		[ , $again ] = $fetch( $cod->get_checkout_order_received_url(), $jar );
@@ -119,7 +126,7 @@ run(
 		$check( storefront_shows( $body, 'Status: Confirmed' ) && storefront_shows( $body, 'Paid by card' ), 'US6.1 a paid card order reads Status: Confirmed and Paid by card' );
 		$held = $make( PayTabsProvider::ID, 'on-hold' );
 		[ , $body ] = $fetch( $held->get_checkout_order_received_url(), $jar );
-		$check( str_contains( $body, 'data-received="pending"' ) && storefront_shows( $body, 'We’ve received your order' ) && storefront_shows( $body, 'Status: Pending payment' ) && ! str_contains( $body, 'data-received-track' ) && ! str_contains( $body, 'mizzey-received__disc is-done' ), 'US6.2 payment pending: no success mark, estimate or tracking' );
+		$check( str_contains( $body, 'data-received="pending"' ) && storefront_shows( $body, 'We’ve received your order' ) && storefront_shows( $body, 'Status: Pending payment' ) && ! str_contains( $body, 'data-received-track' ) && ! str_contains( $body, 'mizzey-received__disc is-done' ) && ! storefront_shows( $body, 'Delivered in 2 to 4 days' ), 'US6.2 payment pending: no success mark, estimate or tracking' );
 		$failed = $make( PayTabsProvider::ID, 'failed' );
 		[ , $body ] = $fetch( $failed->get_checkout_order_received_url(), $jar );
 		$check( str_contains( $body, 'data-return="failed"' ) && str_contains( $body, 'data-return-retry' ) && ! $woo( $body ), 'N8 an unpaid card order gets the return frame at the real address' );
@@ -327,16 +334,44 @@ run(
 			$check( false, 'the browser part needs mizzey.local' );
 			return false;
 		}
+		// A real custom logo (293 x 100, the board's 117 x 40 and 94 x 32) in the header, and as the product's picture so
+		// the line's image is contained in its tile; both put back after.
+		$logo = array( 'mod' => get_theme_mod( 'custom_logo' ), 'option' => get_option( 'site_logo' ) );
+		$s->on_finish(
+			static function () use ( $logo ): void {
+				false === $logo['mod'] ? remove_theme_mod( 'custom_logo' ) : set_theme_mod( 'custom_logo', $logo['mod'] );
+				false === $logo['option'] ? delete_option( 'site_logo' ) : update_option( 'site_logo', $logo['option'] );
+			}
+		);
+		$canvas = imagecreatetruecolor( 293, 100 );
+		imagefill( $canvas, 0, 0, imagecolorallocate( $canvas, 255, 255, 255 ) );
+		imagefilledrectangle( $canvas, 10, 10, 283, 90, imagecolorallocate( $canvas, 38, 59, 115 ) );
+		ob_start();
+		imagepng( $canvas );
+		$bits = wp_upload_bits( "{$tag}-logo.png", null, (string) ob_get_clean() );
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$image = (int) wp_insert_attachment( array( 'post_title' => "{$tag} logo", 'post_mime_type' => 'image/png', 'post_status' => 'inherit' ), $bits['file'] );
+		wp_update_attachment_metadata( $image, wp_generate_attachment_metadata( $image, $bits['file'] ) );
+		$s->on_finish( static fn () => wp_delete_attachment( $image, true ) );
+		set_theme_mod( 'custom_logo', $image );
+		update_option( 'site_logo', $image );
+		$product->set_image_id( $image );
+		$product->save();
 		$plan = array();
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			foreach ( array( 'chromium', 'webkit' ) as $engine ) {
 				foreach ( array( 390, 1440 ) as $width ) {
 					$order = $make( CheckoutPayment::COD, 'processing' );
+					// A card payment still being confirmed, and a guest's order an hour later (the gate).
+					$pending = $make( PayTabsProvider::ID, 'on-hold' );
+					$gate = $make( CheckoutPayment::COD, 'processing' );
+					$gate->set_date_created( time() - HOUR_IN_SECONDS );
+					$gate->save();
 					// The address WooCommerce builds in that language: WCML translates the endpoint (order-received-ar).
 					do_action( 'wpml_switch_language', $lang );
-					$url = $order->get_checkout_order_received_url();
+					$urls = array_map( static fn ( \WC_Order $o ): string => $o->get_checkout_order_received_url(), array( $order, $pending, $gate ) );
 					do_action( 'wpml_switch_language', 'en' );
-					$plan['cases'][] = array( 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'number' => $order->get_order_number(), 'url' => $url );
+					$plan['cases'][] = array( 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'number' => $order->get_order_number(), 'url' => $urls[0], 'pending' => $urls[1], 'gate' => $urls[2] );
 				}
 			}
 		}

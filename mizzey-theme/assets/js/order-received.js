@@ -58,9 +58,13 @@ async function send( form, submitter ) {
         next.classList.remove( 'is-first' );
         root().replaceWith( document.importNode( next, true ) );
         shown();
-        const focus = root().querySelector( '[data-received-focus], [aria-invalid="true"]' );
+        // The offer's answer takes the focus, not the page heading above it; the gate's answer starts at its heading.
+        const offer = form.hasAttribute( 'data-received-offer-form' ) ? root().querySelector( '[data-received-offer] [data-received-focus]' ) : null;
+        const focus = offer || root().querySelector( '[data-received-focus]' );
         const field = root().querySelector( '[aria-invalid="true"]' );
-        ( field || focus )?.focus();
+        const target = field || focus;
+        target?.focus( { preventScroll: true } );
+        target?.scrollIntoView( { block: 'nearest' } );
     } catch {
         // The page could not answer in place: the plain post gives the same answer.
         form.removeAttribute( 'data-received-form' );

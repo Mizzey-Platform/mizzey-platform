@@ -36,7 +36,8 @@ body:has(.mizzey-checkout) {
 }
 
 .mizzey-checkout__logo { display: flex; align-items: center; flex-shrink: 0; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-primary); text-decoration: none; }
-.mizzey-checkout__logo-image { display: block; inline-size: auto; block-size: var(--mizzey-control-logo-phone); object-fit: contain; }
+/* Scoped as the site header's logo (header.css): WooCommerce's .woocommerce-page img (height auto) loses to it. */
+.mizzey-checkout .mizzey-checkout__logo-image { display: block; inline-size: auto; max-inline-size: none; block-size: var(--mizzey-control-logo-phone); object-fit: contain; }
 .mizzey-checkout__logo-text { font: var(--mizzey-type-h3-compact); text-decoration: none; }
 
 .mizzey-checkout__head-end,
@@ -130,7 +131,7 @@ body:has(.mizzey-checkout) {
 		padding-inline: var(--mizzey-layout-margin-desktop);
 	}
 
-	.mizzey-checkout__logo-image { inline-size: auto; block-size: var(--mizzey-control-logo-desktop); }
+	.mizzey-checkout .mizzey-checkout__logo-image { inline-size: auto; block-size: var(--mizzey-control-logo-desktop); }
 	.mizzey-checkout__head-end { gap: var(--mizzey-space-4); }
 
 	.mizzey-checkout__page {
@@ -427,6 +428,19 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__three { grid-template-columns: 1fr 1fr; }
 	.mizzey-checkout__help-text { display: none; }
 	.mizzey-checkout__link { padding-inline: var(--mizzey-space-1); }
+}
+
+/* Order confirmed's header (C1-Order-Confirmed): the language padded 8 and Help 4 at every width; on a phone 16 from
+   the edges, with the word Help at 13/20 500 beside a 20 icon. The steps' own header is unchanged. */
+.mizzey-received .mizzey-checkout__head-inner { gap: var(--mizzey-space-4); padding-inline: var(--mizzey-layout-margin-phone); }
+.mizzey-received .mizzey-checkout__link { padding-inline: var(--mizzey-space-2); }
+.mizzey-received .mizzey-checkout__help { padding-inline: var(--mizzey-space-1); }
+@media (max-width: 1023px) {
+	.mizzey-received .mizzey-checkout__help-text { display: inline; font: var(--mizzey-type-label); }
+	.mizzey-received .mizzey-checkout__help svg { inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
+}
+@media (min-width: 1024px) {
+	.mizzey-received .mizzey-checkout__head-inner { padding-inline: var(--mizzey-layout-margin-desktop); }
 }
 
 @media (prefers-reduced-motion: reduce) {

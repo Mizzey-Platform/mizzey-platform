@@ -4813,7 +4813,7 @@ msgstr "سياسة الشحن"
 #: mizzey-site/src/Storefront/ErrorPage.php
 #, php-format
 msgid "© %d Mizzey. Mizzey is a registered trademark."
-msgstr "© %d ميزي. ميزي علامة تجارية مسجّلة."
+msgstr "© %d ميزي. ميزي علامة تجارية مسجلة."
 
 #: mizzey-site/src/Storefront/ErrorPage.php
 msgid "Mizzey home"
@@ -7407,7 +7407,7 @@ msgstr "لم يتم النسخ. حدّد الرقم لنسخه."
 
 #: mizzey-theme/inc/order-received.php
 msgid "What you ordered"
-msgstr "ما طلبته"
+msgstr "المنتجات المطلوبة"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Card · being confirmed"
@@ -7425,7 +7425,7 @@ msgstr "تم دفع %s على صفحة الدفع الآمنة"
 #: mizzey-theme/inc/order-received.php
 #, php-format
 msgid "Pay %s in cash when it arrives"
-msgstr "ادفع %s نقدًا عند الاستلام"
+msgstr "يُدفع %s نقدًا عند الوصول"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Payment and delivery"
@@ -7448,15 +7448,6 @@ msgid "No account created. Your order is unchanged, and its details are in your 
 msgstr "لم يتم إنشاء حساب. طلبك كما هو، وتفاصيله في رسالة التأكيد."
 
 #: mizzey-theme/inc/order-received.php
-msgid "You already have an account"
-msgstr "لديك حساب بالفعل"
-
-#: mizzey-theme/inc/order-received.php
-#, php-format
-msgid "An account exists for %s. Sign in to see this order with your others."
-msgstr "يوجد حساب مسجّل بالبريد %s. سجّل الدخول لعرض هذا الطلب مع طلباتك الأخرى."
-
-#: mizzey-theme/inc/order-received.php
 msgid "Save your details for next time"
 msgstr "احفظ بياناتك للمرة القادمة"
 
@@ -7470,11 +7461,37 @@ msgstr "لا، شكرًا"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Save your details, create an account"
-msgstr "احفظ بياناتك وأنشئ حسابًا"
+msgstr "حفظ البيانات وإنشاء حساب"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Set a password and your address is ready next time. Optional."
-msgstr "عيّن كلمة مرور ليكون عنوانك جاهزًا في المرة القادمة. اختياري."
+msgstr "بتعيين كلمة مرور يصبح العنوان جاهزًا في المرة القادمة. اختياري."
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed summary"
+msgid "Saved on offers"
+msgstr "التوفير من العروض"
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed button"
+msgid "Track your order"
+msgstr "تتبّع الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed footer"
+msgid "Return & refund policy"
+msgstr "سياسة الاسترجاع والاسترداد"
+
+#. translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza"
+#: mizzey-theme/inc/order-received.php
+msgctxt "city and governorate"
+msgid ", "
+msgstr "، "
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout header"
+msgid "Help"
+msgstr "مساعدة"
 
 #: mizzey-site/src/Checkout/OrderReceived.php
 msgid "Use at least 8 characters."

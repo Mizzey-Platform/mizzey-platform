@@ -18,6 +18,8 @@ use MizzeySite\Orders\CustomerStatus;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Security\SignupCheck;
+use MizzeySite\Shipping\DeliveryEstimate;
+use MizzeySite\Storefront\ProductBuy;
 
 use function MizzeySite\Theme\CartPage\continue_url;
 use function MizzeySite\Theme\CartPage\money;
@@ -142,11 +144,12 @@ function confirmed(\WC_Order $order, bool $pending): string
 {
     $number = (string) $order->get_order_number();
     $card = PayTabsProvider::ID === $order->get_payment_method();
+    // Payment pending draws the disc alone with the information mark (frames 5 and 4): no art, no ZZ.
     $mark = $pending
-        ? element('span', ['class' => classes('mizzey-received__disc', 'is-quiet')], icon('status-pending', ['size' => 40]))
+        ? element('span', ['class' => classes('mizzey-received__disc', 'is-quiet'), 'role' => 'img', 'aria-label' => __('Order received', 'mizzey-site')], icon('info', ['size' => 40]))
         : element('span', ['class' => classes('mizzey-received__disc', 'is-done')], '<svg class="mizzey-received__tick" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
     $hero = element('div', ['class' => 'mizzey-received__hero'],
-        element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => $pending ? __('Order received', 'mizzey-site') : __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark)
+        ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark))
         . element('h1', ['class' => classes('mizzey-received__title', 'mizzey-received__rise'), 'tabindex' => '-1', 'data-received-focus' => ''], esc_html($pending ? __('We’ve received your order', 'mizzey-site') : __('Thank you, your order is confirmed', 'mizzey-site')))
         . ($pending || $card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site'))) : '')
         . element('p', ['class' => classes('mizzey-received__intro', 'mizzey-received__rise')], esc_html($pending ? __('We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again.', 'mizzey-site') : __('We’ll email you when it ships.', 'mizzey-site')))
@@ -161,7 +164,7 @@ function confirmed(\WC_Order $order, bool $pending): string
     $tracking = $tracking ? (int) apply_filters('wpml_object_id', $tracking->ID, 'page', true) : 0;
     $track = owner($order) ? $order->get_view_order_url() : ($tracking > 0 ? (string) get_permalink($tracking) : wc_get_page_permalink('myaccount'));
     $actions = element('div', ['class' => 'mizzey-received__actions'],
-        element('a', ['class' => classes('mizzey-button', 'mizzey-button--primary', 'mizzey-button--large', 'mizzey-received__track'), 'href' => esc_url($track), 'data-received-track' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Track your order', 'mizzey-site')))
+        element('a', ['class' => classes('mizzey-button', 'mizzey-button--primary', 'mizzey-button--large', 'mizzey-received__track'), 'href' => esc_url($track), 'data-received-track' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html_x('Track your order', 'order confirmed button', 'mizzey-site')))
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site')));
 
     return $hero . items($order) . $cards . $actions . account($order);
@@ -182,10 +185,11 @@ function number(string $number): string
         element('span', ['class' => 'mizzey-received__overline'], esc_html__('Order number', 'mizzey-site'))
         . element('span', ['class' => 'mizzey-received__number-row'],
             element('span', ['class' => 'mizzey-received__number-value', 'dir' => 'ltr', 'data-received-number' => $number], esc_html('#' . $number))
-            . element('button', ['type' => 'button', 'class' => 'mizzey-received__copy', 'aria-label' => __('Copy order number', 'mizzey-site'), 'data-received-copy' => '', 'hidden' => true, 'data-copied' => __('Copied', 'mizzey-site'), 'data-copy-failed' => __('Copy didn’t work. Select the number to copy it.', 'mizzey-site')],
+            . element('span', ['class' => 'mizzey-received__copy-wrap'], element('button', ['type' => 'button', 'class' => 'mizzey-received__copy', 'aria-label' => __('Copy order number', 'mizzey-site'), 'data-received-copy' => '', 'hidden' => true, 'data-copied' => __('Copied', 'mizzey-site'), 'data-copy-failed' => __('Copy didn’t work. Select the number to copy it.', 'mizzey-site')],
                 element('span', ['class' => 'mizzey-received__copy-icon'], icon('copy', ['size' => 20]))
-                . '<svg class="mizzey-received__copy-tick" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')
-            . element('span', ['class' => 'mizzey-received__copied', 'role' => 'status', 'aria-live' => 'polite', 'data-received-copied' => ''], '')));
+                . '<svg class="mizzey-received__copy-tick" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')
+            // Centred under the button in both directions.
+            . element('span', ['class' => 'mizzey-received__copied', 'role' => 'status', 'aria-live' => 'polite', 'data-received-copied' => ''], ''))));
 }
 
 /** What you ordered: each line as ordered, then the breakdown and the total. */
@@ -245,7 +249,7 @@ function items(\WC_Order $order): string
             ? esc_html__('Offer', 'mizzey-site')
             /* translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated. */
             : sprintf(esc_html_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), esc_html__('Discount', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html(wc_strtoupper($code))));
-        $codes .= $row($label, money($amount, true));
+        $codes .= $row($label, less($amount));
     }
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__items'), 'aria-labelledby' => 'mizzey-received-items'],
@@ -254,17 +258,37 @@ function items(\WC_Order $order): string
         . element('div', ['class' => 'mizzey-received__rule'])
         . element('div', ['class' => 'mizzey-received__rows'],
             $row(esc_html__('Subtotal', 'mizzey-site'), money($sum + $saved))
-            . ($saved > 0 ? $row(esc_html__('Saved on offers', 'mizzey-site'), money($saved, true)) : '')
+            . ($saved > 0 ? $row(esc_html_x('Saved on offers', 'order confirmed summary', 'mizzey-site'), less($saved)) : '')
             . $codes
             . $row(esc_html__('Delivery', 'mizzey-site'), $shipping > 0 ? money($shipping) : esc_html__('Free', 'mizzey-site'))
+            . free_delivery()
             . element('div', ['class' => 'mizzey-received__rule'])
             . $row(esc_html__('Total', 'mizzey-site'), money((float) $order->get_total()), ' mizzey-received__row--total')));
+}
+
+/** A saving or a discount as the board writes it, with a plain hyphen: "-EGP 230". */
+function less(float $amount): string
+{
+    return str_replace('−', '-', money($amount, true));
+}
+
+/** The store's free delivery rule under the Delivery row (13/20, muted), only when one is set. */
+function free_delivery(): string
+{
+    $from = class_exists(ProductBuy::class) ? ProductBuy::freeDeliveryFrom() : null;
+    if (null === $from) {
+        return '';
+    }
+
+    /* translators: %s: the order amount that earns free delivery, as in "EGP 1,000" */
+    return element('p', ['class' => 'mizzey-received__free'], sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), money($from)));
 }
 
 function address(\WC_Order $order): string
 {
     $name = trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name());
-    $lines = array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(', ', array_filter([$order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']))]);
+    /* translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza" */
+    $lines = array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']))]);
     $phone = '' !== $order->get_shipping_phone() ? $order->get_shipping_phone() : $order->get_billing_phone();
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__detail')],
@@ -277,6 +301,14 @@ function payment(\WC_Order $order, bool $pending, bool $card): string
 {
     $total = money((float) $order->get_total());
     $method = $order->get_shipping_method();
+    // The chosen rate's delivery estimate on its own line under the method, as the Shipping step shows it.
+    $estimate = '';
+    foreach ($order->get_items('shipping') as $rate) {
+        $estimate = $rate instanceof \WC_Order_Item_Shipping ? trim(wp_strip_all_tags(html_entity_decode((string) $rate->get_meta(DeliveryEstimate::META)))) : '';
+        if ('' !== $estimate) {
+            break;
+        }
+    }
     if ($pending) {
         [$title, $line] = [esc_html__('Card · being confirmed', 'mizzey-site'), esc_html__('No delivery estimate until the payment is confirmed', 'mizzey-site')];
     } elseif ($card && $order->is_paid()) {
@@ -288,7 +320,7 @@ function payment(\WC_Order $order, bool $pending, bool $card): string
     } else {
         [$title, $line] = [esc_html($order->get_payment_method_title()), $total];
     }
-    $line .= ! $pending && '' !== $method ? '<br>' . esc_html($method) : '';
+    $line .= ! $pending && '' !== $method ? '<br>' . esc_html($method) . ('' !== $estimate ? '<br>' . esc_html($estimate) : '') : '';
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__detail')],
         element('h2', ['class' => 'mizzey-received__detail-title'], icon($card ? 'card' : 'cod', ['size' => 20]) . esc_html__('Payment and delivery', 'mizzey-site'))
@@ -357,7 +389,7 @@ function account(\WC_Order $order): string
 function footer(): string
 {
     $links = '';
-    foreach (['shipping-policy' => __('Shipping policy', 'mizzey-site'), 'returns-and-refunds' => __('Return & refund policy', 'mizzey-site'), 'privacy-policy' => __('Privacy policy', 'mizzey-site'), 'terms-and-conditions' => __('Terms & conditions', 'mizzey-site')] as $slug => $label) {
+    foreach (['shipping-policy' => __('Shipping policy', 'mizzey-site'), 'returns-and-refunds' => _x('Return & refund policy', 'order confirmed footer', 'mizzey-site'), 'privacy-policy' => __('Privacy policy', 'mizzey-site'), 'terms-and-conditions' => __('Terms & conditions', 'mizzey-site')] as $slug => $label) {
         $page = get_page_by_path($slug);
         $id = $page ? (int) apply_filters('wpml_object_id', $page->ID, 'page', true) : 0;
         $links .= $id > 0 ? element('a', ['class' => 'mizzey-received__policy', 'href' => esc_url((string) get_permalink($id))], esc_html($label)) : '';
