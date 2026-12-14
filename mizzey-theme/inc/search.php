@@ -157,9 +157,8 @@ function render(array $attributes = [], string $content = '', $block = null): st
         . sprintf('<template id="mizzey-listing-skeleton">%s</template>', ProductCard::skeleton());
 
     return element('div', [
+        // Driven by listing.js through navigation's lifecycle, as the category listing is (specs/071): no store of its own.
         'class'               => 'mizzey-listing mizzey-search alignfull',
-        'data-wp-interactive' => \MizzeySite\Theme\Listing\STORE,
-        'data-wp-init'        => 'callbacks.init',
         'data-count-url'      => esc_url((string) $view['countUrl']),
         'data-base'           => esc_url((string) $view['base']),
         'data-default-sort'   => Listing::defaultSort(),
