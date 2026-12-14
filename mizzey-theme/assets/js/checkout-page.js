@@ -761,3 +761,28 @@ if (back) {
         button.removeAttribute('aria-busy');
     });
 }
+
+// The order note's count: "N/1,000" at the end under the field, in the store's Western digits. It is said politely only
+// as the note nears its limit and at the limit, never on every key. Without script there is no count; maxlength holds.
+{
+    const count = document.querySelector('[data-checkout-note-count]');
+    const field = count ? document.getElementById('mizzey-checkout-note') : null;
+    if (field instanceof HTMLTextAreaElement) {
+        const digits = new Intl.NumberFormat('en-US');
+        const said = document.querySelector('[data-checkout-note-said]');
+        const near = Number(count.dataset.nearAt);
+        let was = field.value.length;
+        const tell = () => {
+            const length = field.value.length;
+            count.textContent = `${digits.format(length)}/${digits.format(field.maxLength)}`;
+            if (said && length >= field.maxLength && was < field.maxLength) { said.textContent = count.dataset.limit ?? ''; }
+            else if (said && length >= near && was < near) { said.textContent = count.dataset.near ?? ''; }
+            else if (said && length < near) { said.textContent = ''; }
+            was = length;
+        };
+        field.setAttribute('aria-describedby', count.id);
+        count.hidden = false;
+        tell();
+        field.addEventListener('input', tell);
+    }
+}

@@ -73,6 +73,8 @@ body:has(.mizzey-checkout) {
 }
 
 .mizzey-checkout__main { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
+/* The step cards sit 12 apart: the Shipping step's host is no card of its own, so it adds no second gap. */
+.mizzey-checkout__shipping-host { display: contents; }
 
 /* The steps, as drawn: four equal steps with no gap, a 24 disc over a 12/18 label, a 2 px connector from disc centre
    to disc centre; the current one outlined in the primary with its label in black, the others muted. */
@@ -253,14 +255,23 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__number.is-current { border-color: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-black); }
 
 /* The Address step once done: one line with the chosen address and a Change link, as the shipping board draws it. */
-.mizzey-checkout__section.is-done { padding-block: var(--mizzey-space-2); }
 .mizzey-checkout__done { display: flex; align-items: center; gap: var(--mizzey-space-3); }
 .mizzey-checkout__number.is-done { border-color: var(--mizzey-color-role-primary); background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); }
 .mizzey-checkout__done-text { flex: 1; min-inline-size: 0; }
 .mizzey-checkout__done-title { margin: 0; font: var(--mizzey-type-form-action); }
 .mizzey-checkout__done-line { overflow: hidden; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
 .mizzey-checkout__change { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); margin-inline-start: auto; padding-inline: var(--mizzey-space-2); color: var(--mizzey-color-role-link); font: var(--mizzey-type-form-label); }
-@media (min-width: 1024px) { .mizzey-checkout__section.is-done { padding: var(--mizzey-space-2) var(--mizzey-space-4); } }
+/* Every done step is the same card (C1 Checkout steps, done): 64 high, 8 by 16, radius 20, white, a hairline, no lift. */
+.mizzey-checkout__section.is-done,
+.mizzey-checkout__done:is(.mizzey-checkout__done--shipping, .mizzey-checkout__done--payment) {
+	box-sizing: border-box;
+	padding: var(--mizzey-space-2) var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
+}
+.mizzey-checkout__section.is-done > .mizzey-checkout__done { min-block-size: var(--mizzey-control-target-preferred); }
+.mizzey-checkout__done:is(.mizzey-checkout__done--shipping, .mizzey-checkout__done--payment) { min-block-size: calc(var(--mizzey-control-field) + var(--mizzey-space-2)); }
 
 .mizzey-checkout__form,
 .mizzey-checkout__fields {
@@ -282,10 +293,10 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__select select { appearance: none; inline-size: 100%; padding-inline-end: var(--mizzey-space-8); }
 .mizzey-checkout .mizzey-picker__option { font: var(--mizzey-type-checkout-input); }
 
-/* The kind of place: chips 4 under the label, 44 high, 8 apart. */
-.mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-1); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+/* The kind of place: chips 4 under the label, 44 high, 8 apart; the label at the start edge like every other label. */
+.mizzey-checkout__kind { display: flex; flex-direction: column; gap: var(--mizzey-space-1); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 /* A legend sits outside the fieldset's flex flow, so it carries the 4 itself. */
-.mizzey-checkout .mizzey-checkout__place > .mizzey-field__label { padding-block-end: var(--mizzey-space-1); }
+.mizzey-checkout .mizzey-checkout__kind > .mizzey-field__label { padding-block-end: var(--mizzey-space-1); }
 .mizzey-checkout__chips { display: flex; flex-wrap: wrap; gap: var(--mizzey-space-2); }
 .mizzey-checkout__chip { position: relative; display: flex; }
 .mizzey-checkout__chip input { position: absolute; opacity: 0; }
@@ -429,7 +440,10 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 
 /* ---- Slice 2: the Shipping step, the order summary, the code, the note, the phone's disclosure and bar. */
 .mizzey-checkout__shipping-form { display: flex; flex-direction: column; gap: var(--mizzey-space-3); margin-block-start: var(--mizzey-space-4); }
-.mizzey-checkout__methods { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
+.mizzey-checkout__methods { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
+/* Continue to payment and Continue to review: 16 under the methods (12 and 4, as drawn), 52 high (Regular). */
+.mizzey-checkout__shipping-form > .mizzey-checkout__continue { margin-block-start: var(--mizzey-space-1); }
+.mizzey-checkout .mizzey-checkout__continue { block-size: var(--mizzey-control-button-regular); }
 
 /* A method: a 72 card, 12 by 16, radius 20; chosen, the indigo wash and a 2 brand ring inside. */
 .mizzey-checkout__method {
@@ -438,7 +452,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	align-items: center;
 	gap: var(--mizzey-space-3);
 	box-sizing: border-box;
-	min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-5));
+	min-block-size: calc(var(--mizzey-control-field) + var(--mizzey-space-4));
 	padding: var(--mizzey-space-3) var(--mizzey-space-4);
 	border-radius: var(--mizzey-radius-card);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
@@ -505,8 +519,10 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	border-radius: var(--mizzey-radius-field);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
 	font: var(--mizzey-type-checkout-input);
-	resize: vertical;
+	resize: none;
 }
+/* The note's count: caption type, muted, at the end edge, 4 under the field like a field's helper sentence. */
+.mizzey-checkout__note-count { align-self: flex-end; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); font-variant-numeric: tabular-nums; }
 .mizzey-checkout__order-note-field:focus { outline: none; box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
 .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
 
@@ -614,6 +630,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__method.is-unavailable { opacity: 0.5; cursor: not-allowed; }
 .mizzey-checkout__method.is-unavailable .mizzey-checkout__method-input { cursor: not-allowed; }
 .mizzey-checkout__payment-form, .mizzey-checkout__review { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
+/* The methods sit 16 under the step's title, as on Shipping. */
+.mizzey-checkout__payment-form { margin-block-start: var(--mizzey-space-4); }
 
 /* Review (C1 ck-review-place-order): the intro, the terms box with its message, and the two legal links. */
 .mizzey-checkout__review-intro { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
