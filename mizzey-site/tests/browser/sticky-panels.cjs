@@ -3,7 +3,9 @@
  * finding of 14 December 2026: they slid under the sticky header). Each panel is scrolled into its stuck place, going
  * down (the header tucks its strip away, header.css) and going up (the strip comes back), with and without the
  * announcement strip, at 1440 and 1024, in English and Arabic; its top must be the header's bottom plus the gap, and
- * the whole panel must be in the window.
+ * the whole panel must be in the window. In a short window (1366 by 650, 1280 by 600) a panel sticks only while the
+ * window holds it under the whole header with a gap above and below (review of 14 December: the gallery's foot was cut
+ * off); a taller one scrolls with the page.
  *
  * The pages are the test site's (MIZZEY_BASE, http://mizzey.local by default), but the theme's and the site plugin's
  * files are served from this checkout, so the check proves the code here whatever branch the site runs. The sign-in
@@ -52,8 +54,8 @@ function local( url ) {
 	return fs.existsSync( file ) ? file : null;
 }
 
-async function open( browser, width, strip ) {
-	const context = await browser.newContext( { viewport: { width, height: 900 } } );
+async function open( browser, width, strip, height = 900 ) {
+	const context = await browser.newContext( { viewport: { width, height } } );
 	await context.route( BASE + '/**', async ( route ) => {
 		const request = route.request();
 		const url = new URL( request.url() );
@@ -74,8 +76,12 @@ async function open( browser, width, strip ) {
 }
 
 // The page's own content gives way to the fixture; its stylesheets are loaded before it is measured.
-async function draw( page, name ) {
-	const fixture = FIXTURES[ name ];
+// `height`: the panel's own height in pixels, in place of the fixture's.
+async function draw( page, name, height = 0 ) {
+	const fixture = { ...FIXTURES[ name ] };
+	if ( height ) {
+		fixture.html = fixture.html.replace( /data-panel style="block-size:\d+px/, `data-panel style="block-size:${ height }px` );
+	}
 	await page.evaluate( async ( { html, css, base } ) => {
 		const blocks = document.querySelector( '.wp-site-blocks' );
 		[ ...blocks.children ].filter( ( el ) => ! el.matches( '.wp-block-template-part' ) ).forEach( ( el ) => el.remove() );
@@ -136,6 +142,27 @@ async function scrolled( page, selector, strip ) {
 	return states;
 }
 
+// A short window: the panel sticks exactly when the window holds it under the whole header (a gap above and below);
+// otherwise it scrolls with the page, and scrolled down it is not held under the header.
+async function fits( page, selector, expected ) {
+	const start = await page.evaluate( ( selector ) => document.querySelector( selector ).getBoundingClientRect().top + scrollY, selector );
+	await page.evaluate( ( y ) => scrollTo( 0, y ), start + 300 );
+	const at = await measure( page, selector );
+	const whole = await page.evaluate( () => document.querySelector( '.wp-block-template-part:has(> .mizzey-header)' ).offsetHeight );
+	const holds = at.window >= whole + at.gap + at.height + at.gap;
+	if ( null !== expected ) {
+		assert.equal( holds, expected, `the fixture is ${ expected ? 'short enough to fit' : 'too tall for' } the window (${ at.height } in ${ at.window })` );
+	}
+	assert.equal( at.sticky, holds, `${ at.height } high in a ${ at.window } window under a ${ whole } header: ${ holds ? 'sticks' : 'scrolls with the page' }` );
+	if ( holds ) {
+		assert.ok( Math.abs( at.top - ( at.header + at.gap ) ) <= 1, `the panel's top ${ at.top } is the header's bottom ${ at.header } plus the gap` );
+		assert.ok( at.bottom <= at.window, `the whole panel is in the window (${ at.bottom } of ${ at.window })` );
+	} else {
+		assert.ok( at.top < at.header, `the panel scrolled on with the page (top ${ at.top }, header ${ at.header })` );
+	}
+	return holds;
+}
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -189,6 +216,38 @@ async function scrolled( page, selector, strip ) {
 							await draw( page, name );
 							await scrolled( page, '[data-panel]', strip );
 						} );
+					}
+					await context.close();
+				}
+			}
+			for ( const [ width, height ] of [ [ 1366, 650 ], [ 1280, 600 ] ] ) {
+				for ( const strip of [ false, true ] ) {
+					const label = `${ language } ${ width }x${ height }${ strip ? ' with the strip' : '' }`;
+					const context = await open( browser, width, strip, height );
+					const page = await context.newPage();
+					const go = async ( address ) => {
+						await page.goto( BASE + address );
+						if ( 'ar' === language ) {
+							await page.goto( await page.evaluate( () => document.querySelector( 'link[hreflang="ar"]' ).href ) );
+						}
+					};
+					await check( `${ label }: the product gallery sticks only when the window holds it`, async () => {
+						await go( PRODUCT );
+						await page.evaluate( () => ( document.querySelector( '.mizzey-gallery' ).parentElement.style.minBlockSize = '3200px' ) );
+						await fits( page, '.mizzey-gallery', false );
+						// The same gallery held to a height the window holds sticks again.
+						await page.evaluate( () => ( document.querySelector( '.mizzey-gallery' ).style.blockSize = '300px' ) );
+						await page.evaluate( () => scrollTo( 0, 0 ) );
+						await fits( page, '.mizzey-gallery', true );
+					} );
+					for ( const [ name, title ] of [ [ 'cart', "the cart's Order summary" ], [ 'order', "the order's summary" ], [ 'profile', 'the Complete your profile panel' ] ] ) {
+						for ( const [ tall, size ] of [ [ true, 700 ], [ false, 300 ] ] ) {
+							await check( `${ label }: ${ title }, ${ size } high, ${ tall ? 'scrolls with the page' : 'sticks' }`, async () => {
+								await go( '/my-account/' );
+								await draw( page, name, size );
+								await fits( page, '[data-panel]', ! tall );
+							} );
+						}
 					}
 					await context.close();
 				}

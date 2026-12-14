@@ -595,6 +595,12 @@ body:has(.mizzey-cart-bar) {
 		margin-block-start: 0;
 	}
 
+	/* Taller than the window holds under the header: it scrolls with the page (header-lazy.js marks it). */
+	.mizzey-cart__summary.is-too-tall {
+		position: relative;
+		inset-block-start: auto;
+	}
+
 	.mizzey-cart .mizzey-products {
 		margin-block-start: var(--mizzey-space-9);
 	}

@@ -2317,6 +2317,12 @@
 		background: var(--mizzey-gradient-panel);
 	}
 
+	/* Taller than the window holds under the header: it scrolls with the page (header-lazy.js marks it). */
+	.mizzey-confirmed--profile .mizzey-confirmed__panel.is-too-tall {
+		position: relative;
+		inset-block-start: auto;
+	}
+
 	.mizzey-confirmed--profile .mizzey-confirmed__caption {
 		display: flex;
 		flex-direction: column;

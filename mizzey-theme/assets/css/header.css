@@ -1257,16 +1257,23 @@ button.mizzey-header__account {
 	transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
 }
 
-/* Where the header's visible foot sits, for the panels that stick under it (the sign-in panel, the cart's and the
-   order's summaries, the product gallery, the profile panel). header-lazy.js, which tucks the header, measures it from
-   the first scroll or once the page has loaded; until then, and without script, the desktop header's whole height:
-   the bar and the category row, plus the strip. */
+/* Where the header's visible foot sits, for the panels that stick under it at 1024 and up (the sign-in panel, the
+   cart's and the order's summaries, the product gallery, the profile panel): shown, the bar and the category row, plus
+   the strip; tucked, the bar and the category row alone (the strip has slid above the window). The tucked value
+   is set on the panels themselves, never on the root: a root property changed on every tuck recalculates the style of
+   the whole page. */
 :root {
 	--mizzey-header-visible-bottom: calc(var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row));
 }
 
 :root:has(.wp-block-template-part > .mizzey-announcement) {
 	--mizzey-header-visible-bottom: calc(var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row) + var(--mizzey-control-strip-desktop));
+}
+
+@media (min-width: 1024px) {
+	.wp-block-template-part.is-tucked ~ * :is(.mizzey-auth__aside, .mizzey-gallery, .mizzey-cart__summary, .mizzey-order__summary, .mizzey-confirmed__panel) {
+		--mizzey-header-visible-bottom: calc(var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row));
+	}
 }
 
 .wp-block-template-part.is-tucked:has(> .mizzey-header) {

@@ -147,36 +147,47 @@ function account() {
 	}
 }
 
-/* The header's visible foot, for the panels that stick under it (the sign-in panel, the cart's and the order's
-   summaries, the product gallery, the profile panel): --mizzey-header-visible-bottom on the root, where the header
-   settles, so a panel moves with it. Whole, its height; tucked, the foot of the bar and the category row less the
-   strip slid away. Followed as it tucks (its class and --mizzey-tuck), changes size or its fonts arrive, once a frame
-   at most. Until this starts, header.css holds the whole header's height, and only this module tucks it. */
-function publish( part ) {
+/* The panels that stick beside the page at 1024 and up (the product gallery, the cart's and the order's summaries, the
+   Complete your profile panel) stick only while the window holds the whole panel under the whole header, with a gap
+   above and below; a taller one is marked is-too-tall and scrolls with the page, so its foot is never cut off. The
+   sign-in panel does the same in account.js. Checked again when a panel or the header changes size, the window is
+   resized, or a panel arrives in place (the profile panel after the code step); only while the window is that wide. */
+const PANELS = '.mizzey-gallery, .mizzey-cart__summary, .mizzey-order__summary, .mizzey-confirmed--profile .mizzey-confirmed__panel';
+
+function fitPanels( part ) {
+	const wide = matchMedia( '(min-width: 1024px)' );
+	const seen = new WeakSet();
 	let frame = 0;
-	let last = '';
-	const measure = () => {
-		frame = 0;
-		let bottom = part.offsetHeight;
-		if ( part.classList.contains( 'is-tucked' ) ) {
-			const top = part.getBoundingClientRect().top;
-			const rest = [ ...part.querySelectorAll( '.mizzey-header__bar, .mizzey-header__row' ) ].map( ( el ) => el.getBoundingClientRect().bottom - top );
-			bottom = Math.max( 0, ...rest ) - ( parseFloat( part.style.getPropertyValue( '--mizzey-tuck' ) ) || 0 );
-		}
-		const value = Math.round( bottom ) + 'px';
-		if ( value !== last ) {
-			last = value;
-			document.documentElement.style.setProperty( '--mizzey-header-visible-bottom', value );
-		}
+	const gap = () => {
+		// The token is in rem: turned into pixels, or a panel sticks in a window that cannot hold it.
+		const space = getComputedStyle( part ).getPropertyValue( '--mizzey-space-5' ).trim();
+		return ( parseFloat( space ) * ( space.endsWith( 'rem' ) ? parseFloat( getComputedStyle( document.documentElement ).fontSize ) : 1 ) ) || 24;
 	};
-	const soon = () => ( frame = frame || requestAnimationFrame( measure ) );
-	measure();
-	new MutationObserver( soon ).observe( part, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
-	if ( window.ResizeObserver ) {
-		new ResizeObserver( soon ).observe( part );
-	}
+	const fit = () => {
+		frame = 0;
+		if ( ! wide.matches ) {
+			return;
+		}
+		const panels = document.querySelectorAll( PANELS );
+		if ( ! panels.length ) {
+			return;
+		}
+		const room = innerHeight - part.offsetHeight - 2 * gap();
+		panels.forEach( ( panel ) => {
+			if ( watch && ! seen.has( panel ) ) {
+				seen.add( panel );
+				watch.observe( panel );
+			}
+			panel.classList.toggle( 'is-too-tall', panel.offsetHeight > room );
+		} );
+	};
+	const soon = () => ( frame = frame || requestAnimationFrame( fit ) );
+	const watch = window.ResizeObserver ? new ResizeObserver( soon ) : null;
+	watch?.observe( part );
+	new MutationObserver( soon ).observe( document.querySelector( '.wp-site-blocks' ) || document.body, { childList: true, subtree: true } );
 	addEventListener( 'resize', soon, { passive: true } );
-	document.fonts?.ready.then( soon );
+	wide.addEventListener?.( 'change', soon );
+	fit();
 }
 
 export function tuck( root ) {
@@ -189,7 +200,7 @@ export function tuck( root ) {
 	const strip = part.querySelector( '.mizzey-announcement' );
 	const measure = () => part.style.setProperty( '--mizzey-tuck', `${ strip ? strip.offsetHeight : 0 }px` );
 	measure();
-	publish( part );
+	fitPanels( part );
 	addEventListener( 'resize', measure, { passive: true } );
 	let last = 0;
 	const update = () => {

@@ -206,13 +206,15 @@ function notices(): string
     foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
         $all = (array) wc_get_notices($kind);
         // Two or more products whose stock could not be confirmed: one notice that names them, in place of the first.
-        $unconfirmed = array_filter($all, static fn ($said): bool => is_array($said) && '' !== (string) ($said['data'][CartStock::UNCONFIRMED] ?? ''));
+        // Without the site plugin there is no such notice to group.
+        $key         = class_exists(CartStock::class) ? CartStock::UNCONFIRMED : '';
+        $unconfirmed = '' === $key ? [] : array_filter($all, static fn ($said): bool => is_array($said) && '' !== (string) ($said['data'][$key] ?? ''));
         if (count($unconfirmed) > 1) {
             $all = array_diff_key($all, array_slice($unconfirmed, 1, null, true));
         }
         foreach ($all as $at => $said) {
             if (count($unconfirmed) > 1 && array_key_first($unconfirmed) === $at) {
-                $html .= unconfirmed(array_map(static fn (array $one): string => (string) $one['data'][CartStock::UNCONFIRMED], $unconfirmed));
+                $html .= unconfirmed(array_map(static fn (array $one): string => (string) $one['data'][$key], $unconfirmed));
                 continue;
             }
             $raw  = (string) (is_array($said) ? ($said['notice'] ?? '') : $said);

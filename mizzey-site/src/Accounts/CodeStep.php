@@ -182,9 +182,10 @@ final class CodeStep
             $driver->finish($step, $outcome);
         }
         $notice = match ($outcome->status) {
-            // The digits the shopper typed stay in the boxes, as drawn (never the code itself).
+            // The digits the shopper typed stay in the boxes, as drawn (never the code itself), for a wrong code and for
+            // one too short alike.
             CodeOutcome::WRONG     => ['kind' => 'wrong', 'tries' => $outcome->triesLeft, 'typed' => preg_match('/^\d{6}$/', trim($input)) ? trim($input) : ''],
-            CodeOutcome::MALFORMED => ['kind' => 'malformed'],
+            CodeOutcome::MALFORMED => ['kind' => 'malformed', 'typed' => preg_match('/^\d{1,5}$/', trim($input)) ? trim($input) : ''],
             default                => ['kind' => ''],
         };
         if (CodeOutcome::INVALID === $outcome->status) {
@@ -254,7 +255,7 @@ final class CodeStep
             'view'   => $view,
             'notice' => $kind,
             'tries'  => (int) ($notice['tries'] ?? 0),
-            'typed'  => 'wrong' === $kind ? (string) ($notice['typed'] ?? '') : '',
+            'typed'  => in_array($kind, ['wrong', 'malformed'], true) ? (string) ($notice['typed'] ?? '') : '',
             'wait'   => 'locked' === $view ? 0 : max(0, (int) $step['at'] + EmailCode::WAIT - $now),
             'locked' => $locked,
             'return' => $step['return'],
