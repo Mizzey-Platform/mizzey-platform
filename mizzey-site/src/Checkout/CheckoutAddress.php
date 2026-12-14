@@ -231,7 +231,12 @@ final class CheckoutAddress
                 $kept = self::keep($userId, $address);
             }
         }
+        // A delivery already chosen for another address is confirmed again, and the payment with it (S11).
+        $before = 'shipping' === self::step() ? self::saved() : null;
         self::apply($address, $userId);
+        if (null !== $before && $before !== self::saved()) {
+            CheckoutShipping::reconfirm();
+        }
         if ($userId > 0 && WC()->session) {
             WC()->session->set(self::SESSION, $kept);
         }

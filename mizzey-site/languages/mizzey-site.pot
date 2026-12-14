@@ -6950,6 +6950,10 @@ msgid "Nothing has been charged, and your details are kept. Try again, or choose
 msgstr ""
 
 #: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Nothing has been charged, and your details are kept. Try again."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
 msgid "Secure payment didn’t open in time."
 msgstr ""
 
@@ -7038,6 +7042,10 @@ msgstr ""
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "No money was taken. Your cart and your address are saved. Try again, or pay another way."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "No money was taken. Your cart and your address are saved. Try again."
 msgstr ""
 
 #: mizzey-theme/inc/checkout-page.php

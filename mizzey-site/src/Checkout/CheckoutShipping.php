@@ -17,6 +17,8 @@ use MizzeySite\Shipping\DeliveryEstimate;
 final class CheckoutShipping
 {
     public const NONCE = 'mizzey_checkout_shipping';
+    /** The session flag: the address changed after the delivery was chosen (reconfirm()). */
+    public const RECONFIRM = 'mizzey_checkout_reconfirm';
     /** The session key of the order note until the order takes it. */
     public const NOTE = 'mizzey_checkout_note';
     public const NOTE_MAX = 1000;
@@ -170,9 +172,25 @@ final class CheckoutShipping
     /** The Payment step may open: the address is complete and the chosen method is offered. */
     public static function ready(): bool
     {
-        $chosen = (string) (((array) (function_exists('WC') && WC()->session ? WC()->session->get('chosen_shipping_methods', []) : []))[0] ?? '');
+        $session = function_exists('WC') ? WC()->session : null;
+        $chosen = (string) (((array) ($session ? $session->get('chosen_shipping_methods', []) : []))[0] ?? '');
 
-        return 'shipping' === CheckoutAddress::step() && self::offered($chosen);
+        return 'shipping' === CheckoutAddress::step() && self::offered($chosen) && ! ($session && $session->get(self::RECONFIRM));
+    }
+
+    /**
+     * The address changed after a delivery was chosen: the delivery and the payment are confirmed again before Review.
+     * WooCommerce picks a rate itself when it works out the cart again, so the flag, not the empty choice, holds it.
+     */
+    public static function reconfirm(): void
+    {
+        if (! function_exists('WC') || ! WC()->session) {
+            return;
+        }
+        WC()->session->set(self::RECONFIRM, true);
+        WC()->session->set('chosen_shipping_methods', null);
+        WC()->session->set(CheckoutPayment::CHOSEN, null);
+        WC()->session->set('chosen_payment_method', null);
     }
 
     public static function note(): string
@@ -282,6 +300,7 @@ final class CheckoutShipping
             return self::refuse(400, __('Choose a delivery option.', 'mizzey-site'));
         }
         WC()->session->set('chosen_shipping_methods', [0 => $rate]);
+        WC()->session->set(self::RECONFIRM, null);
 
         return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => add_query_arg('step', 'payment', wc_get_checkout_url())]];
     }

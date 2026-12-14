@@ -557,7 +557,7 @@ final class PayTabsProvider implements PaymentProvider
             strtoupper($curr),
             is_string($result['transaction_time'] ?? null) ? $result['transaction_time'] : '',
             $channel,
-            ['provider_order' => $cartId, 'cart_id' => $cartId]
+            ['provider_order' => $cartId, 'cart_id' => $cartId, 'status' => strtoupper($status)]
         ));
     }
 

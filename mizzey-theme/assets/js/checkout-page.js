@@ -488,7 +488,7 @@ if (form) {
         box.querySelector('[data-checkout-problem-title]').textContent = frame?.title ?? '';
         box.querySelector('[data-checkout-problem-body]').textContent = frame?.text ?? '';
         box.querySelector('[data-checkout-problem-cart]').hidden = !['item_unavailable', 'quantity_unavailable', 'cannot_validate'].includes(frame?.state);
-        box.querySelector('[data-checkout-problem-method]').hidden = !['provider_unavailable', 'timeout'].includes(frame?.state);
+        box.querySelector('[data-checkout-problem-method]')?.toggleAttribute('hidden', !['provider_unavailable', 'timeout'].includes(frame?.state));
         box.hidden = !frame;
         if (frame) { box.scrollIntoView({ block: 'center' }); box.focus({ preventScroll: true }); }
     };
@@ -534,7 +534,6 @@ if (form) {
             terms()?.focus();
             return;
         }
-        const method = root.querySelector('[data-checkout-payment-form] input[name="method"]:checked')?.value ?? root.dataset.method ?? '';
         placing = true;
         problem(null);
         busy(true);
@@ -545,8 +544,9 @@ if (form) {
                 method: 'POST', credentials: 'same-origin', cache: 'no-store',
                 headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
                 body: JSON.stringify({
+                    // The method Review shows, as the server keeps it (data-method).
                     billing_address: cart.body.billing_address, shipping_address: cart.body.shipping_address,
-                    payment_method: method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }],
+                    payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }],
                     // The Review step's order note; the server cleans it, caps it and puts it on the order once.
                     customer_note: root.querySelector('[data-checkout-place-form] textarea[name="note"]')?.value ?? '',
                 }),
@@ -579,6 +579,9 @@ if (form) {
             if (frame.state === 'limited') { problem({ state: 'limited', title: '', text: frame.text || messages.wait }); return; }
             problem(frame.state ? frame : { state: 'server_error', title: '', text: body.message || messages.failed });
         } catch {
+            // A lost answer: go to the order if it was made.
+            const placed = await fetch(root.dataset.placed).then((a) => a.json()).catch(() => ({}));
+            if (placed.url) { leaving = true; location.assign(placed.url); return; }
             problem({ state: 'server_error', title: '', text: messages.failed });
         } finally {
             placing = leaving;

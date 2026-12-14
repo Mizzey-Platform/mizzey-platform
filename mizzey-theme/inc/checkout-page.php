@@ -18,6 +18,7 @@ use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
 
 use function MizzeySite\Theme\CartPage\codes;
 use function MizzeySite\Theme\CartPage\line_total;
@@ -147,7 +148,9 @@ function render(): string
     $cart = WC()->cart;
 
     // The form column at the page's start, the order summary beside it (on the phone: the disclosure above, the bar below).
-    return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-step' => $step, 'data-messages' => wp_json_encode($messages), 'data-cart' => esc_url(rest_url('wc/store/v1/cart')), 'data-store-nonce' => wp_create_nonce('wc_store_api')],
+    return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-step' => $step, 'data-messages' => wp_json_encode($messages), 'data-cart' => esc_url(rest_url('wc/store/v1/cart')), 'data-store-nonce' => wp_create_nonce('wc_store_api'),
+        // Place order sends the method Review shows (the Payment step's choice), and after a lost answer asks where the order went.
+        'data-method' => (string) WC()->session->get(CheckoutPayment::CHOSEN, ''), 'data-placed' => esc_url(add_query_arg('mizzey_placed', '1', wc_get_checkout_url()))],
         head()
         . element('div', ['class' => 'mizzey-checkout__page'],
             element('div', ['class' => 'mizzey-checkout__disclosure-host', 'data-checkout-part' => 'disclosure'], disclosure($cart))
@@ -624,7 +627,10 @@ function problem(array $frame = []): string
             element('strong', ['class' => 'mizzey-checkout__problem-title', 'data-checkout-problem-title' => ''], $shown ? esc_html((string) ($frame['title'] ?? '')) : '')
             . element('p', ['class' => 'mizzey-checkout__problem-body', 'data-checkout-problem-body' => ''], $shown ? esc_html((string) ($frame['text'] ?? '')) : '')
             . element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(wc_get_cart_url()), 'hidden' => ! in_array($state, ['item_unavailable', 'quantity_unavailable', 'cannot_validate'], true), 'data-checkout-problem-cart' => ''], esc_html__('Go to your cart', 'mizzey-site'))
-            . element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url())), 'hidden' => ! in_array($state, ['provider_unavailable', 'timeout'], true), 'data-checkout-problem-method' => ''], esc_html__('Choose another payment method', 'mizzey-site'))));
+            // The way to another method only when one can take a payment now (FR-006).
+            . (CheckoutPayment::another((string) (WC()->session ? WC()->session->get(CheckoutPayment::CHOSEN, '') : '') ?: PayTabsProvider::ID)
+                ? element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url())), 'hidden' => ! in_array($state, ['provider_unavailable', 'timeout'], true), 'data-checkout-problem-method' => ''], esc_html__('Choose another payment method', 'mizzey-site'))
+                : '')));
 }
 
 /** A done step, as the Address one is drawn: a tick, its title, one line and Change. */
@@ -780,7 +786,10 @@ function returned(\WC_Order $order): string
     $cart = element('a', ['class' => 'mizzey-return__link', 'href' => esc_url(wc_get_cart_url())], esc_html__('Go to your cart', 'mizzey-site'));
     $said = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'] ? element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert'], esc_html((string) (CheckoutPayment::$answer['body']['message'] ?? ''))) : '';
     if ('failed' === $outcome) {
-        $frame = [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again, or pay another way.', 'mizzey-site'), '', $retry(__('Try again', 'mizzey-site')) . $other];
+        // Another method only when the Payment step has one that can take a payment now (FR-006).
+        $frame = CheckoutPayment::another(PayTabsProvider::ID)
+            ? [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again, or pay another way.', 'mizzey-site'), '', $retry(__('Try again', 'mizzey-site')) . $other]
+            : [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again.', 'mizzey-site'), '', $retry(__('Try again', 'mizzey-site'))];
     } elseif ('cancelled' === $outcome) {
         $frame = [__('You cancelled the payment', 'mizzey-site'), __('Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged.', 'mizzey-site'), $status, $retry(__('Pay now', 'mizzey-site')) . $cart];
     } else {

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MizzeySite\Checkout;
 
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
+use MizzeySite\Payments\PaymentEvent;
+use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Stock\StockGateway;
 
 /**
  * The checkout's Payment and Review steps and Place order (specs/074 slice 3).
@@ -26,6 +29,8 @@ final class CheckoutPayment
     /** The Store API payment_data key the Review step's terms box sends. */
     public const TERMS = 'mizzey_terms';
     public const COD = 'cod';
+    /** The session key of the order Place order made last, and the cart it was made for. */
+    public const PLACED = 'mizzey_checkout_placed';
 
     /** @var array{status:int,headers:array<string,string>,body:array<string,mixed>}|null The no-script answer, for the page. */
     public static ?array $answer = null;
@@ -34,6 +39,7 @@ final class CheckoutPayment
 
     public static function register(): void
     {
+        add_action('template_redirect', [self::class, 'placedHandle'], 4);
         add_action('template_redirect', [self::class, 'handle'], 5);
         add_action('template_redirect', [self::class, 'retry'], 6);
         add_action('template_redirect', [self::class, 'placeHandle'], 7);
@@ -44,6 +50,9 @@ final class CheckoutPayment
         add_filter('rest_request_after_callbacks', [self::class, 'answer'], 30, 3);
         add_action('http_api_debug', [self::class, 'watch'], 10, 5);
         add_filter('woocommerce_should_clear_cart_after_payment', [self::class, 'keepCart'], 10, 1);
+        add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'remember'], 10, 1);
+        // Before the order's stock is held (OrderStock::beforePay, 0): a refused payment holds nothing.
+        add_action('woocommerce_before_pay_action', [self::class, 'beforePay'], -10, 1);
     }
 
     /**
@@ -185,9 +194,13 @@ final class CheckoutPayment
         $agreed = self::agreed((array) $request->get_param('payment_data'));
         // Paying an order that already exists (Pay now): its address and delivery were checked when it was placed and
         // live on the order, not in this visitor's session, so only the limit, the method and the terms apply here.
-        $refused = 1 === preg_match('#^/wc/store(?:/v1)?/checkout/\d+#', (string) $request->get_route())
-            ? self::refusal($method, $agreed, false)
-            : self::refusal($method, $agreed);
+        $existing = 1 === preg_match('#^/wc/store(?:/v1)?/checkout/\d+#', (string) $request->get_route());
+        $refused = $existing ? self::refusal($method, $agreed, false) : self::refusal($method, $agreed);
+        // Place order pays with the method Review shows, the one chosen on the Payment step, never another one.
+        $chosen = function_exists('WC') && WC()->session ? (string) WC()->session->get(self::CHOSEN, '') : '';
+        if (null === $refused && ! $existing && '' !== $chosen && $chosen !== $method) {
+            $refused = ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
+        }
         if (null !== $refused) {
             throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status']);
         }
@@ -454,7 +467,10 @@ final class CheckoutPayment
         // The Store API wraps the gateway's own refusal (woocommerce_rest_payment_error) in its checkout error when it
         // rethrows it, so both mean the payment page could not be opened.
         if (in_array($code, ['woocommerce_rest_payment_error', 'woocommerce_rest_checkout_process_payment_error'], true)) {
-            $again = __('Nothing has been charged, and your details are kept. Try again, or choose another payment method.', 'mizzey-site');
+            $chosen = function_exists('WC') && WC()->session ? (string) WC()->session->get(self::CHOSEN, '') : '';
+            $again = self::another('' !== $chosen ? $chosen : PayTabsProvider::ID)
+                ? __('Nothing has been charged, and your details are kept. Try again, or choose another payment method.', 'mizzey-site')
+                : __('Nothing has been charged, and your details are kept. Try again.', 'mizzey-site');
             if (self::$timedOut) {
                 return self::frame('timeout', __('Secure payment didn’t open in time.', 'mizzey-site'), $again);
             }
@@ -558,16 +574,42 @@ final class CheckoutPayment
 
     /**
      * What the card return page says: 'failed', 'cancelled' (the shopper left the payment page) or 'unknown' (no
-     * confirmed result yet). Paid orders keep WooCommerce's page.
+     * confirmed result yet). Paid orders keep WooCommerce's page. Only the verified result of the latest payment page
+     * decides it (PayTabs' answer to the store's own query, or its signed notice, as the payment gate recorded it); what
+     * the browser posts back is never read, so nothing unverified can say "cancelled" or "failed".
      */
     public static function outcome(\WC_Order $order): string
     {
-        if ($order->has_status('failed')) {
-            return 'failed';
+        $attempts = PayTabsProvider::attempts($order);
+        $latest = (string) end($attempts);
+        if ('' === $latest) {
+            return $order->has_status('failed') ? 'failed' : 'unknown';
         }
-        $said = isset($_POST['respStatus']) && is_scalar($_POST['respStatus']) ? strtoupper(sanitize_key((string) $_POST['respStatus'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read only, the order is queried for its result.
+        foreach (PaymentRecord::events($order) as $event) {
+            if (PayTabsProvider::ID !== $event['provider'] || PaymentEvent::PAYMENT !== $event['kind'] || $latest !== $event['reference']) {
+                continue;
+            }
+            if (PaymentEvent::FAILED === $event['outcome']) {
+                return 'failed';
+            }
+            if ('C' === (string) ($event['status'] ?? '')) {
+                return 'cancelled';
+            }
+        }
 
-        return 'C' === $said ? 'cancelled' : 'unknown';
+        return 'unknown';
+    }
+
+    /** Whether the Payment step offers a method, other than the one named, that can take a payment now. */
+    public static function another(string $except): bool
+    {
+        foreach (self::methods() as $method) {
+            if ($method['usable'] && $except !== $method['id']) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** The cart stays while a card order is unpaid, so the shopper can try again or pay another way. */
@@ -609,6 +651,15 @@ final class CheckoutPayment
         if (null === $order || ! $gateway instanceof \WC_Payment_Gateway) {
             return self::refuse(400, __('This order can no longer be paid here.', 'mizzey-site'));
         }
+        // The same checks as Place order: the shared limit and the method (the terms were agreed when it was placed;
+        // this form asks none), then the order's stock held again if it was released, failing closed.
+        $refused = self::refusal(PayTabsProvider::ID, true, false);
+        if (null !== $refused) {
+            return self::refuse($refused['status'], $refused['message']);
+        }
+        if (! OrderStock::reserve($order, StockGateway::make())) {
+            return self::refuse(409, OrderStock::message());
+        }
         $result = (array) $gateway->process_payment($order->get_id());
         wc_clear_notices();
         if ('success' !== ($result['result'] ?? '') || '' === (string) ($result['redirect'] ?? '')) {
@@ -616,6 +667,76 @@ final class CheckoutPayment
         }
 
         return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => (string) $result['redirect']]];
+    }
+
+    /**
+     * WooCommerce's own pay form (order-pay): the shared limit, the method and, when the form asks for them, the terms.
+     *
+     * @param array<string,mixed> $post
+     * @return array{code:string,message:string,status:int}|null
+     */
+    public static function payRefusal(array $post): ?array
+    {
+        $method = sanitize_key((string) ($post['payment_method'] ?? ''));
+
+        return self::refusal($method, empty($post['terms-field']) || ! empty($post['terms']), false);
+    }
+
+    /** @param mixed $order */
+    public static function beforePay($order): void
+    {
+        $refused = self::payRefusal((array) wp_unslash($_POST)); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the pay form's nonce first.
+        if ($order instanceof \WC_Order && null !== $refused) {
+            wc_add_notice($refused['message'], 'error');
+            wp_safe_redirect($order->get_checkout_payment_url());
+            exit;
+        }
+    }
+
+    /**
+     * The order Place order made, kept with the cart it was made for, so an answer lost on the way can still find it.
+     *
+     * @param mixed $order
+     */
+    public static function remember($order): void
+    {
+        if ($order instanceof \WC_Order && function_exists('WC') && WC()->session && WC()->cart) {
+            WC()->session->set(self::PLACED, ['id' => $order->get_id(), 'cart' => WC()->cart->get_cart_hash(), 'at' => time()]);
+        }
+    }
+
+    /**
+     * Where the page goes when Place order's answer was lost: the order received page of the order this session's
+     * cart was placed as (the card return page while unpaid), or null when none was placed for this cart.
+     */
+    public static function placedUrl(): ?string
+    {
+        $placed = function_exists('WC') && WC()->session ? WC()->session->get(self::PLACED) : null;
+        if (! is_array($placed) || time() - (int) ($placed['at'] ?? 0) > 30 * MINUTE_IN_SECONDS) {
+            return null;
+        }
+        $order = wc_get_order((int) ($placed['id'] ?? 0));
+        if (! $order instanceof \WC_Order || $order->has_status(['checkout-draft', 'cancelled', 'trash'])) {
+            return null;
+        }
+        // A placed order empties the cart, except a card order not paid yet, which keeps it: a cart with lines is a
+        // new one unless it is that unpaid order's own.
+        $cart = WC()->cart;
+        if ($cart && ! $cart->is_empty() && ($cart->get_cart_hash() !== (string) ($placed['cart'] ?? '') || ! $order->needs_payment())) {
+            return null;
+        }
+
+        return $order->get_checkout_order_received_url();
+    }
+
+    /** The page asks, after a lost Place order answer, whether the order was made (checkout?mizzey_placed=1). */
+    public static function placedHandle(): void
+    {
+        if (! isset($_GET['mizzey_placed']) || ! function_exists('is_checkout') || ! is_checkout()) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, this session's own order.
+            return;
+        }
+        nocache_headers();
+        wp_send_json(['url' => (string) self::placedUrl()]);
     }
 
     /** @return array{status:int,headers:array<string,string>,body:array<string,mixed>} */

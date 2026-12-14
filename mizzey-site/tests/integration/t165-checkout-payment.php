@@ -6,9 +6,12 @@ use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\OrderStock;
+use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
+use MizzeySite\Stock\StockGateway;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
@@ -64,13 +67,24 @@ run(
 		};
 		$sales = array();
 		$failure = '';
-		$stub = static function ( $pre, $args, $url ) use ( $endpoint, &$sales, &$failure ) {
+		$answers = array();
+		$stub = static function ( $pre, $args, $url ) use ( $endpoint, &$sales, &$failure, &$answers ) {
 			if ( ! str_starts_with( (string) $url, $endpoint . '/' ) ) {
 				return $pre;
 			}
 			$body = json_decode( (string) $args['body'], true );
 			if ( 'network' === $failure ) {
 				return new \WP_Error( 'http_request_failed', 'cURL error 7: refused' );
+			}
+			// The store's own query about a sale: the result the test set for it, as PayTabs would answer.
+			if ( str_ends_with( (string) $url, '/payment/query' ) ) {
+				$ref = (string) ( $body['tran_ref'] ?? '' );
+				$sale = (array) ( $sales[ $ref ] ?? array() );
+				$answer = array(
+					'tran_ref' => $ref, 'cart_id' => $sale['cart_id'] ?? '', 'cart_amount' => $sale['cart_amount'] ?? '', 'cart_currency' => $sale['cart_currency'] ?? '',
+					'tran_type' => 'Sale', 'payment_result' => array( 'response_status' => $answers[ $ref ] ?? 'P', 'transaction_time' => gmdate( 'c' ) ),
+				);
+				return array( 'body' => wp_json_encode( $answer ), 'response' => array( 'code' => 200 ), 'headers' => array(), 'cookies' => array() );
 			}
 			$ref = 'T165' . wp_generate_password( 18, false );
 			$sales[ $ref ] = $body;
@@ -226,6 +240,12 @@ run(
 		$refresh();
 		[ $status, $body ] = $place( array(), 'bacs' );
 		$check( 400 === $status && 'payment' === ( $body['mizzey_checkout']['state'] ?? '' ), 'a method the Payment step does not offer is refused (' . $why( $body ) . ')' );
+		// S4: Place order sends only the method Review shows; one that differs from the step's choice is refused.
+		[ $status, $body ] = $place( array(), CheckoutPayment::COD );
+		$check( 400 === $status && 'payment' === ( $body['mizzey_checkout']['state'] ?? '' ) && ! isset( $body['order_id'] ), 'S4 a method other than the one chosen on the Payment step is refused at Place order (' . $status . ' ' . $why( $body ) . ')' );
+		$check( null === CheckoutPayment::placedUrl(), 'S12 nothing placed yet in this session: no order to go to after a lost answer' );
+		$js = (string) file_get_contents( dirname( __DIR__, 3 ) . '/mizzey-theme/assets/js/checkout-page.js' );
+		$check( str_contains( $js, 'payment_method: root.dataset.method,' ), 'S4 the page sends the method the server kept (data-method), not the hidden Payment form\'s radio' );
 
 		// Every placement on this site is checked, not only the page's own: no X-Mizzey-Checkout header, a bad address.
 		$bad = array( 'shipping_address' => array( 'city' => 'Nowhere Town' ), 'billing_address' => array( 'city' => 'Nowhere Town' ) );
@@ -255,6 +275,23 @@ run(
 		$refresh();
 		$check( CheckoutShipping::ready(), 'the address put back for the placements that follow' );
 
+		// S11: a changed address clears the chosen delivery and payment, so Review cannot open before both are confirmed again.
+		$check( CheckoutPayment::ready(), 'S11 before: delivery and payment chosen, Review may open' );
+		CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array( 'floor' => '5' ) + $address );
+		$refresh();
+		$check( 'shipping' === CheckoutAddress::step() && ! CheckoutShipping::ready() && ! CheckoutPayment::ready() && '' === (string) WC()->session->get( CheckoutPayment::CHOSEN ), 'S11 after the address changed: the delivery and the payment must be confirmed again (Review and Payment closed)' );
+		[ $status, $body ] = $place();
+		$check( 400 === $status && 'shipping' === ( $body['mizzey_checkout']['state'] ?? '' ), 'S11 Place order after the address changed is refused until the delivery is confirmed again (' . $why( $body ) . ')' );
+		CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
+		$refresh();
+		$chose = CheckoutShipping::submit( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
+		$refresh();
+		$check( 200 === $chose['status'] && CheckoutShipping::ready() && ! CheckoutPayment::ready(), 'S11 the delivery confirmed again opens Payment, not yet Review' );
+		CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => PayTabsProvider::ID ) );
+		CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
+		$refresh();
+		$check( CheckoutPayment::ready(), 'S11 the same address sent again keeps the delivery and payment chosen' );
+
 		// The card: one order, the amount the server works out, the handoff frame.
 		$sales = array();
 		[ $status, $body ] = $place( array( 'customer_note' => '<b>Ring twice</b> ' . str_repeat( 'a', 1200 ) ) );
@@ -268,21 +305,102 @@ run(
 		$check( $made && 360.0 === (float) ( $sale['cart_amount'] ?? 0 ) && 360.0 === (float) $made->get_total(), 'the amount sent to the payment page is the server total, 360 (300 and 60 delivery): ' . wp_json_encode( $sale['cart_amount'] ?? null ) );
 		$check( $made && str_starts_with( $made->get_customer_note(), 'Ring twice' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $made->get_customer_note() ) && 1 === substr_count( $made->get_customer_note(), 'Ring twice' ), 'the note Place order sends goes on the order once, without markup, capped at ' . CheckoutShipping::NOTE_MAX );
 		$check( '' === CheckoutShipping::note(), 'card order placed: the kept note is cleared' );
+		$check( $made && $made->get_checkout_order_received_url() === CheckoutPayment::placedUrl() && str_contains( $js, 'dataset.placed' ), 'S12 an answer lost after the card order was made: the page is sent to that order, not offered a second placement' );
 		[ $status2, $body2 ] = $place();
 		$check( 200 === $status2 && $first > 0 && $first === (int) ( $body2['order_id'] ?? 0 ), 'Place order pressed again for the same cart makes no second order (the same order ' . $first . ' and ' . ( $body2['order_id'] ?? '' ) . '); two at the same moment make one order (the HTTP checks below)' );
 
-		// The return page while unpaid: failed, cancelled, unknown; the cart kept.
+		// The return page while unpaid: the frame comes from the verified result of the latest attempt; the cart kept.
 		if ( $made ) {
+			$latest = static function () use ( $first ): string {
+				$refs = PayTabsProvider::attempts( PaymentGate::freshOrder( $first ) );
+				return (string) end( $refs );
+			};
+			$gate = '';
+			$verify = static function ( string $status ) use ( $first, $latest, $provider, &$answers, &$gate ): \WC_Order {
+				$answers[ $latest() ] = $status;
+				$gate = PaymentGate::handle( $provider, PayTabsProvider::QUERY, array( 'order_id' => $first, 'tran_ref' => $latest() ), '' );
+				return PaymentGate::freshOrder( $first );
+			};
 			$check( 'unknown' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Check again' ), 'no confirmed result yet: Check again, and no second payment' );
 			$_POST['respStatus'] = 'C';
-			$check( 'cancelled' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Pay now' ), 'cancelled on the payment page: Pay now and the order status' );
+			$check( 'unknown' === CheckoutPayment::outcome( $made ), 'S6 an unsigned respStatus in the return post decides nothing: still the verifying frame' );
 			unset( $_POST['respStatus'] );
-			$made->update_status( 'failed' );
+			$made = $verify( 'C' );
+			$check( 'cancelled' === CheckoutPayment::outcome( $made ) && str_contains( \MizzeySite\Theme\Checkout\returned( $made ), 'Pay now' ), 'S6 cancelled only from the store\'s own query to PayTabs: Pay now and the order status (' . $gate . ')' );
+			$made = $verify( 'D' );
 			$page = \MizzeySite\Theme\Checkout\returned( $made );
-			$check( 'failed' === CheckoutPayment::outcome( $made ) && str_contains( $page, 'Try again' ) && str_contains( $page, 'Choose another method' ), 'ck-payment-failed: Try again and Choose another method' );
+			$check( 'failed' === CheckoutPayment::outcome( $made ) && $made->needs_payment() && str_contains( $page, 'The payment did not go through' ) && str_contains( $page, 'Try again' ) && str_contains( $page, 'Choose another method' ), 'B1 a declined card recorded through the gate shows "The payment did not go through", the order still payable (' . $made->get_status() . ')' );
 			$check( $cart->get_cart_contents_count() > 0, 'the cart is kept while the card order is unpaid' );
-			// The status above was set by hand, with no payment result recorded, so the order would still pass as an
-			// open payment page for this cart. The cases below each need a new order: this one is closed.
+			// S7: card only, no other method to offer.
+			$cod->enabled = 'no';
+			$page = \MizzeySite\Theme\Checkout\returned( $made );
+			$frame = CheckoutPayment::failure( 'woocommerce_rest_payment_error', '' );
+			$box = \MizzeySite\Theme\Checkout\problem( $frame );
+			$check( str_contains( $page, 'Try again' ) && ! str_contains( $page, 'Choose another method' ) && ! str_contains( $page, 'pay another way' ), 'S7 card only: the failed frame offers Try again and no other method' );
+			$check( ! str_contains( (string) $frame['text'], 'another' ) && ! str_contains( $box, 'data-checkout-problem-method' ), 'S7 card only: the provider frame names no other method and draws no link to one' );
+			$cod->enabled = 'yes';
+			$check( str_contains( (string) CheckoutPayment::failure( 'woocommerce_rest_payment_error', '' )['text'], 'another' ), 'S7 with cash on delivery on, the other method is offered again' );
+
+			// S1: Try again and Pay now go through the same checks as Place order: the shared limit, the stock reservation.
+			set_query_var( 'order-received', $first );
+			$_GET['key'] = $made->get_order_key();
+			$retry = array( '_mizzey_retry' => wp_create_nonce( CheckoutPayment::RETRY ) );
+			$before = count( PayTabsProvider::attempts( $made ) );
+			for ( $i = 0; $i < 200 && null === CheckoutAddress::limited(); $i++ ) {
+				// Exhaust the shared checkout limit.
+			}
+			$limited = CheckoutPayment::again( $retry );
+			$unlimit();
+			$check( 429 === $limited['status'] && count( PayTabsProvider::attempts( PaymentGate::freshOrder( $first ) ) ) === $before, 'S1 Try again under the shared checkout limit is refused (' . $limited['status'] . '), no new payment page' );
+			OrderStock::release( PaymentGate::freshOrder( $first ), StockGateway::make() );
+			$one = static fn () => 1;
+			$silent = static fn () => null;
+			add_filter( StockGateway::ATTEMPTS_FILTER, $one, 99 );
+			add_filter( StockGateway::SOURCE_FILTER, $silent, 99 );
+			$short = CheckoutPayment::again( $retry );
+			remove_filter( StockGateway::SOURCE_FILTER, $silent, 99 );
+			remove_filter( StockGateway::ATTEMPTS_FILTER, $one, 99 );
+			$check( 409 === $short['status'] && OrderStock::message() === ( $short['body']['message'] ?? '' ) && ! preg_match( '/\d/', (string) ( $short['body']['message'] ?? '' ) ) && count( PayTabsProvider::attempts( PaymentGate::freshOrder( $first ) ) ) === $before, 'S1 Try again after the stock was released and cannot be held again: refused, fail closed, no number, no payment page (' . $short['status'] . ')' );
+			$unlimit();
+			$again = CheckoutPayment::again( $retry );
+			$made = PaymentGate::freshOrder( $first );
+			$check( 200 === $again['status'] && str_starts_with( (string) ( $again['body']['url'] ?? '' ), $endpoint . '/pay/' ) && count( PayTabsProvider::attempts( $made ) ) === $before + 1 && OrderStock::active( $made ), 'S1 Try again holds the stock again, then opens a new payment page for the same order (' . $again['status'] . ' ' . count( PayTabsProvider::attempts( $made ) ) . '/' . $before . ' ' . wp_json_encode( OrderStock::active( $made ) ) . ')' );
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+			$_POST = array( '_mizzey_retry' => 'nope' );
+			CheckoutPayment::retry();
+			$check( 403 === ( CheckoutPayment::$answer['status'] ?? 0 ), 'S1 retry(): the no-script Try again answers through the same checks (a forged nonce refused)' );
+			$_POST = array();
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			CheckoutPayment::$answer = null;
+			$made = $verify( 'C' );
+			$check( 'cancelled' === CheckoutPayment::outcome( $made ), 'the new attempt\'s own result decides the frame: cancelled' );
+
+			// S5: paying the existing order elsewhere: the Store API pay route and the classic pay form run the limit and the terms.
+			$pay = static function ( string $terms ) use ( $made ) {
+				$r = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout/' . $made->get_id() );
+				$r->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
+				$r->set_header( 'Content-Type', 'application/json' );
+				$r->set_body( (string) wp_json_encode( array( 'key' => $made->get_order_key(), 'billing_email' => $made->get_billing_email(), 'billing_address' => $made->get_address( 'billing' ), 'payment_method' => PayTabsProvider::ID, 'payment_data' => array( array( 'key' => CheckoutPayment::TERMS, 'value' => $terms ) ) ) ) );
+				$answer = rest_do_request( $r );
+				return array( $answer->get_status(), (array) $answer->get_data() );
+			};
+			$unlimit();
+			[ $status, $body ] = $pay( 'no' );
+			$check( 400 === $status && 'mizzey_checkout_terms' === ( $body['code'] ?? '' ), 'S5 the Store API pay route (checkout/{id}) refuses unticked terms (' . $status . ' ' . $why( $body ) . ')' );
+			for ( $i = 0; $i < 200 && null === CheckoutAddress::limited(); $i++ ) {
+				// Exhaust the shared checkout limit.
+			}
+			[ $status, $body ] = $pay( 'yes' );
+			$classic = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'on' ) );
+			$unlimit();
+			$check( 429 === $status && 429 === ( $classic['status'] ?? 0 ), 'S5 under the shared limit both the Store API pay route and the classic pay form are refused (' . $status . ', ' . ( $classic['status'] ?? 'none' ) . ')' );
+			$unticked = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' ) );
+			$fine = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'on' ) );
+			$check( 'mizzey_checkout_terms' === ( $unticked['code'] ?? '' ) && null === $fine && false !== has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) && has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) < has_action( 'woocommerce_before_pay_action', array( OrderStock::class, 'beforePay' ) ), 'S5 the classic pay form: terms asked and unticked refused, ticked passes, checked before the stock is held' );
+			$unlimit();
+			unset( $_GET['key'] );
+			set_query_var( 'order-received', '' );
+			// The cases below each need a new order: this one is closed.
 			$made->update_status( 'cancelled' );
 		}
 
@@ -384,7 +502,10 @@ run(
 			$s->track_order( (int) $body['order_id'] );
 		}
 		$check( 200 === $status && 'placed' === ( $body['mizzey_checkout']['state'] ?? '' ) && str_contains( (string) ( $body['mizzey_checkout']['url'] ?? '' ), 'order-received' ), 'cash on delivery: the order is placed and goes to the order received page' );
+		$cod_order = wc_get_order( (int) ( $body['order_id'] ?? 0 ) );
+		$check( $cod_order && $cod_order->get_checkout_order_received_url() === CheckoutPayment::placedUrl(), 'S12 cash on delivery placed and the cart emptied: a lost answer still finds the order' );
 		$cart->add_to_cart( $product->get_id(), 1 );
+		$check( null === CheckoutPayment::placedUrl(), 'S12 a new cart: the earlier order is not offered for it' );
 		$refresh();
 		WC()->session->set( 'store_api_draft_order', null );
 		$unlimit();

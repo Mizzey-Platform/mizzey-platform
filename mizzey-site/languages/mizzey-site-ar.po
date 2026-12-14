@@ -7183,6 +7183,10 @@ msgid "Nothing has been charged, and your details are kept. Try again, or choose
 msgstr "لم يُخصم أي مبلغ، وبياناتك محفوظة. حاول مرة أخرى، أو اختر طريقة دفع أخرى."
 
 #: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Nothing has been charged, and your details are kept. Try again."
+msgstr "لم يُخصم أي مبلغ، وبياناتك محفوظة. حاول مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
 msgid "Secure payment didn’t open in time."
 msgstr "لم تفتح صفحة الدفع الآمنة في الوقت المناسب."
 
@@ -7272,6 +7276,10 @@ msgstr "لم تتم عملية الدفع"
 #: mizzey-theme/inc/checkout-page.php
 msgid "No money was taken. Your cart and your address are saved. Try again, or pay another way."
 msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى، أو ادفع بطريقة أخرى."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "No money was taken. Your cart and your address are saved. Try again."
+msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "You cancelled the payment"
