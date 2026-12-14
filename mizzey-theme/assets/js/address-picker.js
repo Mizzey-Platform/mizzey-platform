@@ -84,10 +84,16 @@
         input.addEventListener('keydown', (event) => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
-                if (popup.hidden) { filter(false); open(options().length > 0); return; }
-                const items = options();
                 const step = event.key === 'ArrowDown' ? 1 : -1;
-                move(items.length ? (active + step + items.length) % items.length : -1);
+                if (popup.hidden) {
+                    filter(false);
+                    open(options().length > 0);
+                    // Opened on a choice, the choice is active; with none, the first (ArrowDown) or the last (ArrowUp).
+                    if (active >= 0 || popup.hidden) { return; }
+                }
+                const items = options();
+                const from = active < 0 && step < 0 ? 0 : active;
+                move(items.length ? (from + step + items.length) % items.length : -1);
             } else if (event.key === 'Enter' && !popup.hidden && options()[active]) {
                 event.preventDefault();
                 choose(options()[active]);

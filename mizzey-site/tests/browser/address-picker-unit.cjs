@@ -189,7 +189,9 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }</body><
 			await input.focus();
 			await tab.keyboard.press( 'ArrowDown' );
 			assert.equal( await input.getAttribute( 'aria-expanded' ), 'true' );
-			await tab.keyboard.press( 'ArrowDown' );
+			// Opened with no choice, ArrowDown makes the first option active, as the district box always did.
+			const first = await input.getAttribute( 'aria-activedescendant' );
+			assert.equal( first && await tab.locator( `#${ first }` ).textContent(), 'Cairo', 'ArrowDown makes an option active' );
 			await tab.keyboard.press( 'ArrowDown' );
 			const active = await input.getAttribute( 'aria-activedescendant' );
 			assert.equal( await tab.locator( `#${ active }` ).textContent(), 'Giza' );

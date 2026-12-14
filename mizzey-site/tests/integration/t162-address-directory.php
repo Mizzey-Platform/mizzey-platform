@@ -133,10 +133,11 @@ run(new Scenario('t162-address-directory', 'SHIP-08, CHK-01: the store keeps its
     $check('smaller' === $result['status'] && ['governorates' => 3, 'cities' => 1, 'districts' => 3] === $result['size'] && $stored() === $before,
         'half the cities, with every district kept, is refused unless staff confirm');
 
-    // Updated only when the copy was written; a source that cannot be reached says so and keeps the copy.
+    // Updated only when the copy was written; a source that cannot be reached says so and keeps the copy. The blocked
+    // write carries a list that differs from the stored one: the same list in the same second is already stored.
     $block = static fn ($new, $old) => $old;
     add_filter('pre_update_option_' . AddressDirectory::OPTION, $block, 10, 2);
-    $result = AddressDirectory::refresh(t162_source(true, $fixture), true);
+    $result = AddressDirectory::refresh(t162_source(true, $fewerCities), true);
     remove_filter('pre_update_option_' . AddressDirectory::OPTION, $block, 10);
     $check('failed' === $result['status'] && 'failed' === get_option(AddressDirectory::RESULT)['status'] && $stored() === $before,
         'a refresh whose copy could not be written reports failed, not updated');

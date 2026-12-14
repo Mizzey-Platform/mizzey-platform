@@ -183,7 +183,8 @@ async function scenario(browser, entry, width) {
     await page.locator(`${form} [name="phone"][aria-invalid="true"]`).waitFor();
     assert.equal(await page.locator(`${form} [name="phone"]`).evaluate((el) => el === document.activeElement), true);
     assert.equal(await page.locator(`${form} [name="first_name"]`).inputValue(), plan.address.first_name);
-    const invalid = await page.locator(`${form} [aria-invalid="true"]`).count();
+    // A picker's native select keeps the field's state but is hidden: the shopper's field is the picker's text box.
+    const invalid = await page.locator(`${form} [aria-invalid="true"]:visible`).count();
     assert.equal(await page.locator(`${root} [role="alert"]:visible`).count(), invalid, 'each visible alert is an invalid field; no summary');
     const icons = await page.locator(`${form} [data-field="state"]`).evaluate((el) => {
         const a = el.querySelector('.mizzey-picker__chevron').getBoundingClientRect();
