@@ -3,6 +3,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Account\AddressBook;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
@@ -65,6 +66,43 @@ run(
 		);
 		$stranger = CheckoutAddress::check( array( 'district' => 'Nowhere at all' ) + $good, true );
 		$check( is_wp_error( $stranger ) && isset( $stranger->get_error_data()['fields']['district'] ), 'a district outside the city is refused' );
+		// "My area is not listed" (as in the account's form): the district is typed, kept as typed and flagged.
+		$typed_area = CheckoutAddress::check( array( 'district' => 'Nowhere at all', 'district_unlisted' => '1' ) + $good, true );
+		$check( is_array( $typed_area ) && 'Nowhere at all' === $typed_area['district'] && '1' === $typed_area['unlisted'], 'a district typed under "My area is not listed" is accepted as typed, with the flag' );
+		$typed_blank = CheckoutAddress::check( array( 'district' => '', 'district_unlisted' => '1' ) + $good, true );
+		$check( is_wp_error( $typed_blank ) && array( 'district' ) === array_keys( $typed_blank->get_error_data()['fields'] ), '"My area is not listed" with nothing typed still asks for the district' );
+		$typed_match = CheckoutAddress::check( array( 'district' => 'abu yousef', 'district_unlisted' => '1' ) + $good, true );
+		$check( is_array( $typed_match ) && 'Abu Yousef' === $typed_match['district'] && '' === $typed_match['unlisted'], 'a typed district that is in the list is that district, not flagged' );
+		if ( function_exists( '\MizzeySite\Theme\Checkout\district' ) ) {
+			$listed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => '' ), '' );
+			$typed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => 'Nowhere at all', 'district_unlisted' => '1' ), '' );
+			$check(
+				str_contains( $listed_box, 'data-value="' . AddressDirectory::UNLISTED . '"' ) && str_contains( $listed_box, 'My area is not listed' ) && str_contains( $listed_box, 'name="district_unlisted" value="1">' )
+				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1" checked' ) && str_contains( $typed_box, 'Type your district or neighbourhood.' ),
+				'the checkout district ends with "My area is not listed"; chosen, the typed district shows with its helper'
+			);
+			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'My area is not listed' ), 'with no city chosen there is no "not listed" choice' );
+			// "Not listed" is one box under the field, with script and without, so unticking it clears it; chosen, the
+			// field is a typed box (no chevron, no list) and a status line speaks the change. The search glass and the
+			// typed words do not meet: the field takes the picker's control class. The saved district is the chosen
+			// option, so the list opens whole on it.
+			$saved_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef', 'Maadi' => 'Maadi' ), array( 'district' => 'Maadi' ), '' );
+			$check(
+				1 === substr_count( $typed_box, 'name="district_unlisted"' ) && ! str_contains( $typed_box, '<noscript>' )
+				&& 1 === preg_match( '/<div class="mizzey-checkout__unlisted"><label class="mizzey-check"><input type="checkbox" class="mizzey-check__box" name="district_unlisted" value="1" checked>/', $typed_box )
+				&& 1 === preg_match( '/<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district"[^>]* data-picker-typed>/', $typed_box )
+				&& 1 === preg_match( '/<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district"[^>]* data-picker=""\s*>/', $listed_box )
+				&& str_contains( $typed_box, 'role="status" data-checkout-district-status' ),
+				'"not listed" is one box under the district, ticked when chosen; the typed field and its status line'
+			);
+			$check(
+				1 === preg_match( '/<li class="mizzey-picker__option is-chosen"[^>]*data-value="Maadi"/', $saved_box )
+				&& 1 === substr_count( $saved_box, 'is-chosen' ),
+				'the saved district is marked chosen in the checkout list'
+			);
+		} else {
+			$s->note( 'SKIP the checkout markup: the theme is not active' );
+		}
 		$bad_mail = CheckoutAddress::check( array( 'email' => 'mona@' ) + $good, true );
 		$check( is_wp_error( $bad_mail ) && array( 'email' ) === array_keys( $bad_mail->get_error_data()['fields'] ), 'a broken email is the only problem' );
 		$signed = CheckoutAddress::check( array( 'email' => '' ) + $good, false );
@@ -110,6 +148,33 @@ run(
 		$added = end( $after_book );
 		$check( 200 === $fresh['status'] && $before + 1 === count( $after_book ) && '7 Tahrir Street' === $added['address_1'] && empty( $added['default'] ), 'a new address is saved to the book once, not as the default' );
 		$check( 'Mona' === $added['first_name'] && '' === $added['last_name'], 'a one-word name is saved as typed' );
+
+		// A new address with a typed district continues to Shipping; the order made from it is flagged for staff.
+		$unlisted_new = array( 'address_id' => 'new', 'district' => 'Behind the old mill', 'district_unlisted' => '1', 'address_1' => '9 Mill Street', '_mizzey_checkout' => $nonce ) + $good;
+		$typed_answer = CheckoutAddress::submit( $unlisted_new );
+		$typed_entry = array();
+		foreach ( AddressBook::all( $user ) as $entry ) {
+			if ( '9 Mill Street' === $entry['address_1'] ) {
+				$typed_entry = $entry;
+			}
+		}
+		$check( 200 === $typed_answer['status'] && 'Behind the old mill' === ( $typed_entry['district'] ?? '' ) && '1' === ( $typed_entry['unlisted'] ?? '' ) && 'Behind the old mill' === WC()->customer->get_meta( '_wc_shipping/mizzey/district' ), 'a new address with a typed district is accepted, saved with the flag and fills the checkout' );
+		$check( 'shipping' === CheckoutAddress::step(), 'a new address with a typed district reaches Shipping' );
+		$flagged = wc_create_order();
+		$s->track_order( $flagged->get_id() );
+		$flagged->set_billing_country( 'EG' );
+		$flagged->set_billing_state( WC()->customer->get_shipping_state() );
+		$flagged->set_billing_city( WC()->customer->get_shipping_city() );
+		$flagged->update_meta_data( '_wc_billing/mizzey/district', (string) WC()->customer->get_meta( '_wc_shipping/mizzey/district' ) );
+		$flagged->save();
+		$check( 'yes' === wc_get_order( $flagged->get_id() )->get_meta( AddressDirectory::FLAG ), 'an order to that address is flagged for staff' );
+
+		// A saved address whose district was typed (here in the account's form) is picked at checkout and reaches Shipping.
+		$typed_saved = AddressBook::add( $user, array( 'district' => 'Old Mill Lane', 'address_1' => '11 Mill Street' ) + $book_input );
+		WC()->customer->set_shipping_address_1( '' );
+		$check( 'address' === CheckoutAddress::step(), 'with the checkout address cleared, the Address step is open again' );
+		$picked = CheckoutAddress::submit( array( 'address_id' => (string) $typed_saved, '_mizzey_checkout' => $nonce ) );
+		$check( is_string( $typed_saved ) && 200 === $picked['status'] && 'Old Mill Lane' === WC()->customer->get_meta( '_wc_shipping/mizzey/district' ) && 'shipping' === CheckoutAddress::step(), 'a saved address with a typed district, picked at checkout, reaches Shipping' );
 		$egypt = WC()->countries->get_country_locale()['EG'] ?? array();
 		$check( false === ( $egypt['last_name']['required'] ?? true ), 'ruling 5: the checkout block asks no last name, so a one-word name places an order' );
 		// Egypt only (owner, 13 December 2026): no other country is offered or accepted, whatever the settings say.

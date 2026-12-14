@@ -91,92 +91,72 @@ if (form) {
         if (touched.has(name)) { check(name); }
     });
 
-    // The district is a search box over the city's districts (and compounds): type to narrow, arrows to move,
-    // Enter to choose, Escape to close. The list shows what was typed in regular weight and the rest in bold.
+    // The district is address-picker.js's search box over the city's districts (and compounds). "My area is not
+    // listed" ends the list and always shows: chosen, the district is typed and kept as typed.
     const district = (() => {
         const input = form.elements.district;
-        const popup = form.querySelector('[data-checkout-popup]');
-        const list = popup?.querySelector('[role="listbox"]');
-        let active = -1;
-        const options = () => [...list.querySelectorAll('[role="option"]')].filter((item) => !item.hidden);
-        const open = (yes) => {
-            popup.hidden = !yes;
-            input.setAttribute('aria-expanded', String(yes));
-            if (!yes) { move(-1); }
+        const list = document.getElementById('mizzey-checkout-district-list');
+        // "Not listed" is the box under the field: ticked when chosen from the list, shown only then (the stylesheet).
+        const unlisted = form.elements.district_unlisted;
+        const line = document.getElementById('mizzey-checkout-district-message');
+        const status = form.querySelector('[data-checkout-district-status]');
+        unlisted?.closest('.mizzey-checkout__unlisted')?.removeAttribute('hidden');
+        const typing = (yes) => {
+            if (unlisted) { unlisted.checked = yes; }
+            input?.toggleAttribute('data-picker-typed', yes);
+            if (status) { status.textContent = ''; }
+            if (!line) { return; }
+            const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
+            line.dataset.hint = yes ? line.dataset.unlistedHint ?? '' : '';
+            if (error) { return; }
+            line.textContent = line.dataset.hint;
+            line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
         };
-        const move = (index) => {
-            const items = options();
-            items.forEach((item, at) => item.setAttribute('aria-selected', String(at === index)));
-            active = index;
-            if (items[index]) {
-                input.setAttribute('aria-activedescendant', items[index].id);
-                items[index].scrollIntoView({ block: 'nearest' });
-            } else {
-                input.removeAttribute('aria-activedescendant');
+        const fill = (entries, search = {}) => {
+            const item = (value, label, id) => {
+                const option = document.createElement('li');
+                option.className = 'mizzey-picker__option';
+                option.id = id;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', 'false');
+                option.dataset.value = value;
+                option.dataset.label = label;
+                if (search[value]) { option.dataset.search = search[value]; }
+                option.textContent = label;
+                return option;
+            };
+            const items = Object.entries(entries).map(([value, label], at) => item(value, label, `${list.id}-${at}`));
+            if (items.length && line?.dataset.unlistedLabel) {
+                const last = item('__unlisted', line.dataset.unlistedLabel, `${list.id}-unlisted`);
+                last.classList.add('mizzey-picker__option--unlisted');
+                last.dataset.unlisted = '';
+                items.push(last);
             }
-        };
-        const paint = (item, typed) => {
-            const name = item.dataset.label;
-            const at = typed === '' ? -1 : name.toLocaleLowerCase().indexOf(typed.toLocaleLowerCase());
-            if (at < 0) { item.replaceChildren(name); return; }
-            const mark = document.createElement('mark');
-            mark.textContent = name.slice(at, at + typed.length);
-            item.replaceChildren(name.slice(0, at), mark, name.slice(at + typed.length));
-        };
-        const filter = () => {
-            const typed = input.value.trim();
-            for (const item of list.querySelectorAll('[role="option"]')) {
-                item.dataset.label ??= item.textContent;
-                item.hidden = typed !== '' && !item.dataset.label.toLocaleLowerCase().includes(typed.toLocaleLowerCase());
-                paint(item, typed);
-            }
-            move(-1);
-        };
-        const choose = (item) => {
-            input.value = item.dataset.label ?? item.textContent;
-            open(false);
-            if (touched.has('district')) { check('district'); }
-        };
-        const fill = (entries) => {
-            list.replaceChildren(...Object.entries(entries).map(([value, label], at) => {
-                const item = document.createElement('li');
-                item.className = 'mizzey-checkout__option';
-                item.id = `${list.id}-${at}`;
-                item.setAttribute('role', 'option');
-                item.setAttribute('aria-selected', 'false');
-                item.dataset.value = value;
-                item.dataset.label = label;
-                item.textContent = label;
-                return item;
-            }));
+            list.replaceChildren(...items);
+            typing(false);
             input.disabled = list.children.length === 0;
-            open(false);
         };
         if (!input || !list) { return { fill: () => {} }; }
-        input.addEventListener('input', () => { filter(); open(options().length > 0); });
-        input.addEventListener('click', () => { filter(); open(options().length > 0); });
-        input.addEventListener('keydown', (event) => {
-            const items = options();
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                if (popup.hidden) { filter(); open(items.length > 0); }
-                const step = event.key === 'ArrowDown' ? 1 : -1;
-                move(items.length ? (active + step + items.length) % items.length : -1);
-            } else if (event.key === 'Enter' && !popup.hidden && items[active]) {
-                event.preventDefault();
-                choose(items[active]);
-            } else if (event.key === 'Escape' && !popup.hidden) {
-                event.preventDefault();
-                open(false);
+        input.addEventListener('mizzey-picker-choose', (event) => {
+            // "My area is not listed" answers a district error: the shopper now types it, under the typing hint.
+            if (event.detail.unlisted) { show('district', ''); }
+            typing(event.detail.unlisted);
+            if (event.detail.unlisted) {
+                // The typed words stay as the district, the caret after them; the status line says what changed.
+                input.focus();
+                input.setSelectionRange(input.value.length, input.value.length);
+                if (status) { requestAnimationFrame(() => { status.textContent = line?.dataset.unlistedHint ?? ''; }); }
             }
+            if (!event.detail.unlisted && touched.has('district')) { check('district'); }
         });
-        // A press on an option must not blur the box first.
-        list.addEventListener('mousedown', (event) => event.preventDefault());
-        list.addEventListener('click', (event) => {
-            const item = event.target.closest('[role="option"]');
-            if (item) { choose(item); }
+        // Unticked, the district is chosen from the list again: the whole list opens on the field.
+        unlisted?.addEventListener('change', () => {
+            typing(unlisted.checked);
+            if (unlisted.checked) { return; }
+            input.focus();
+            input.select();
+            input.dispatchEvent(new Event('mizzey-picker-open'));
         });
-        input.addEventListener('blur', () => open(false));
         return { fill };
     })();
 
@@ -214,11 +194,15 @@ if (form) {
         if (changed === 'state') {
             const city = form.elements.city;
             city.length = 1;
-            for (const [value, label] of Object.entries(lists.city)) { city.add(new Option(label, value)); }
+            for (const [value, label] of Object.entries(lists.city)) {
+                const option = new Option(label, value);
+                if (lists.search?.city?.[value]) { option.dataset.search = lists.search.city[value]; }
+                city.add(option);
+            }
             city.disabled = city.length < 2;
             hint('city', city.disabled);
         }
-        district.fill(lists.district);
+        district.fill(lists.district, lists.search?.district);
         hint('district', form.elements.district.disabled);
     };
 
@@ -226,8 +210,14 @@ if (form) {
         const { name } = event.target;
         if (name === 'state' || name === 'city') {
             // A new governorate clears the city and the district; a new city clears the district.
-            if (name === 'state') { form.elements.city.value = ''; }
+            if (name === 'state') {
+                form.elements.city.value = '';
+                form.elements.city.dispatchEvent(new Event('mizzey-picker-sync'));
+            }
             form.elements.district.value = '';
+            // The picker's text box has no name, so its choice is checked here, as leaving a select was.
+            touched.add(name);
+            check(name);
             refresh(name);
         }
         if (name === 'place') {

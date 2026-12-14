@@ -37,6 +37,16 @@ async function savedNotice(page, body = true) {
     return measured;
 }
 
+// The governorate, the city and the district are drawn pickers (owner ruling, 14 December 2026): they are chosen as
+// a shopper does, in the picker's text box and list; without script the select itself.
+async function pick(field, value) {
+    const box = field.locator('xpath=preceding-sibling::input[@role="combobox"]');
+    if (!(await box.count())) { await field.selectOption(value); return; }
+    if (value === '') { await box.fill(''); await box.blur(); return; }
+    await box.click();
+    await field.locator(`xpath=following-sibling::div[contains(@class, "mizzey-picker__popup")]//li[@data-value="${value}"]`).click();
+}
+
 async function dependent(page, key, fallback) {
     const field = page.locator(`${form} [name="${key}"]`);
     const select = await field.evaluate((el) => el.tagName === 'SELECT');
@@ -49,10 +59,10 @@ async function dependent(page, key, fallback) {
     assert.ok(value, `${key} has choices from its parent`);
     if (key === 'city') {
         const response = waitForPost(page);
-        await field.selectOption(value);
+        await pick(field, value);
         await response;
         await page.waitForFunction(() => document.querySelector('[name="district"]')?.options?.length > 1);
-    } else { await field.selectOption(value); }
+    } else { await pick(field, value); }
 }
 
 async function scenario(browser, entry, width) {
@@ -94,7 +104,7 @@ async function scenario(browser, entry, width) {
     assert.equal(await page.locator(`${form} [name="city"] option:checked`).textContent(), 'Old free text city', 'legacy city survives as an option');
     // A free-text city has no dependent carrier choices to fetch on blur.
     let choices = waitForPost(page);
-    await page.locator(`${form} [name="state"]`).selectOption('EG-02');
+    await pick(page.locator(`${form} [name="state"]`), 'EG-02');
     await choices;
     const freeCity = page.locator(`${form} input[name="city"]`);
     await freeCity.waitFor();
@@ -137,7 +147,7 @@ async function scenario(browser, entry, width) {
     }
     await page.locator(`${form} [name="place"]`).selectOption('apartment');
     choices = waitForPost(page);
-    await page.locator(`${form} [name="state"]`).selectOption(plan.address.state);
+    await pick(page.locator(`${form} [name="state"]`), plan.address.state);
     await choices;
     await page.waitForFunction(() => !document.querySelector('[name="city"]')?.disabled);
     await dependent(page, 'city', plan.address.city);
@@ -145,27 +155,27 @@ async function scenario(browser, entry, width) {
     if (entry.lang === 'ar') {
         assert.equal(await page.locator(`${form} [name="city"] option:checked`).textContent(), 'القاهرة');
         assert.equal(await page.locator(`${form} [name="district"] option:checked`).textContent(), 'مدينة نصر');
-        await page.locator(`${form} [name="district"]`).selectOption('Long district');
-        const padding = await page.locator(`${form} [name="district"]`).evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineEnd));
+        await pick(page.locator(`${form} [name="district"]`), 'Long district');
+        const padding = await page.locator(`${form} [data-field="district"] .mizzey-picker__control`).evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineEnd));
         assert.ok(padding >= 56, 'long Arabic district reserves the chevron area at 360');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the selected long Arabic district stays inside the viewport');
     }
     choices = waitForPost(page);
-    await page.locator(`${form} [name="state"]`).selectOption('EG-12');
+    await pick(page.locator(`${form} [name="state"]`), 'EG-12');
     await choices;
     await page.locator(`${form} [name="city"] option[value="Sheikh Zayed"]`).waitFor({ state: 'attached' });
     assert.equal(await page.locator(`${form} [name="city"]`).inputValue(), '');
     assert.equal(await page.locator(`${form} [name="district"]`).inputValue(), '');
     assert.equal(await page.locator(`${form} [name="district"]`).isDisabled(), true);
     choices = waitForPost(page);
-    await page.locator(`${form} [name="state"]`).selectOption(plan.address.state);
+    await pick(page.locator(`${form} [name="state"]`), plan.address.state);
     await choices;
     await page.locator(`${form} [name="city"] option[value="Cairo"]`).waitFor({ state: 'attached' });
     await dependent(page, 'city', plan.address.city);
     await dependent(page, 'district', plan.address.district);
     // The board's invalid governorate puts its two icons side by side.
     choices = waitForPost(page);
-    await page.locator(`${form} [name="state"]`).selectOption('');
+    await pick(page.locator(`${form} [name="state"]`), '');
     await choices;
     let answer = waitForPost(page);
     await page.locator(`${form} [type="submit"]`).click();
@@ -173,17 +183,18 @@ async function scenario(browser, entry, width) {
     await page.locator(`${form} [name="phone"][aria-invalid="true"]`).waitFor();
     assert.equal(await page.locator(`${form} [name="phone"]`).evaluate((el) => el === document.activeElement), true);
     assert.equal(await page.locator(`${form} [name="first_name"]`).inputValue(), plan.address.first_name);
-    const invalid = await page.locator(`${form} [aria-invalid="true"]`).count();
+    // A picker's native select keeps the field's state but is hidden: the shopper's field is the picker's text box.
+    const invalid = await page.locator(`${form} [aria-invalid="true"]:visible`).count();
     assert.equal(await page.locator(`${root} [role="alert"]:visible`).count(), invalid, 'each visible alert is an invalid field; no summary');
     const icons = await page.locator(`${form} [data-field="state"]`).evaluate((el) => {
-        const a = el.querySelector('.mizzey-addresses__chevron').getBoundingClientRect();
+        const a = el.querySelector('.mizzey-picker__chevron').getBoundingClientRect();
         const b = el.querySelector('.mizzey-field__status').getBoundingClientRect();
-        return { gap: Math.max(a.x, b.x) - Math.min(a.right, b.right), padding: parseFloat(getComputedStyle(el.querySelector('select')).paddingInlineEnd) };
+        return { gap: Math.max(a.x, b.x) - Math.min(a.right, b.right), padding: parseFloat(getComputedStyle(el.querySelector('.mizzey-picker__control')).paddingInlineEnd) };
     });
     assert.equal(icons.gap, 8, 'the invalid governorate icons have the board gap');
     assert.equal(icons.padding, 88, 'invalid select text reserves both icons and the shared text gap');
     choices = waitForPost(page);
-    await page.locator(`${form} [name="state"]`).selectOption(plan.address.state);
+    await pick(page.locator(`${form} [name="state"]`), plan.address.state);
     await choices;
     await page.locator(`${form} [name="city"] option[value="Cairo"]`).waitFor({ state: 'attached' });
     await dependent(page, 'city', plan.address.city);

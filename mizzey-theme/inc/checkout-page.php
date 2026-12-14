@@ -12,10 +12,12 @@ declare(strict_types=1);
 
 namespace MizzeySite\Theme\Checkout;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
 
 use function MizzeySite\Theme\Components\button;
+use function MizzeySite\Theme\Components\check;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\field;
 use function MizzeySite\Theme\Components\steps;
@@ -55,9 +57,12 @@ function assets(): void
         return;
     }
     $script = 'assets/js/checkout-page.js';
+    // The governorate, city and district picker, shared with My Account's address form (owner ruling, 14 December 2026).
+    wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
+    wp_enqueue_style('mizzey-address-picker', get_theme_file_uri('assets/css/address-picker.css'), ['mizzey-header'], (string) filemtime(get_theme_file_path('assets/css/address-picker.css')));
     wp_enqueue_script_module('mizzey-theme/checkout-page', get_theme_file_uri($script), [], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/checkout-page.css');
-    wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), ['mizzey-header'], is_file($file) ? (string) filemtime($file) : null);
+    wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), ['mizzey-address-picker'], is_file($file) ? (string) filemtime($file) : null);
 }
 
 function render(): string
@@ -226,6 +231,7 @@ function fields(array $page): string
     $place = in_array($v['place'], [EgyptianAddress::APARTMENTS, EgyptianAddress::VILLA, EgyptianAddress::OFFICE], true) ? (string) $v['place'] : '';
     $place_error = (string) ($e['place'] ?? '');
     $places = CheckoutAddress::choices((string) $v['state'], (string) $v['city']);
+    $names = AddressDirectory::names(['state' => (string) $v['state'], 'city' => (string) $v['city']]);
     $text = static fn (string $part, array $more = []): string => field($more + [
         'id' => 'mizzey-checkout-' . str_replace('_', '-', $part), 'name' => $part, 'label' => CheckoutAddress::label($part, $place),
         'value' => (string) $v[$part], 'error' => (string) ($e[$part] ?? ''),
@@ -233,9 +239,9 @@ function fields(array $page): string
     $states = ['' => __('Choose a governorate', 'mizzey-site')] + (array) WC()->countries->get_states('EG');
     $out = $text('full_name', ['autocomplete' => 'name', 'required' => true])
         . element('div', ['class' => 'mizzey-checkout__pair'],
-            choose('state', CheckoutAddress::label('state'), $states, (string) $v['state'], (string) ($e['state'] ?? ''), '')
-            . choose('city', CheckoutAddress::label('city'), ['' => __('Choose a city', 'mizzey-site')] + $places['city'], (string) $v['city'], (string) ($e['city'] ?? ''), '' === $v['state'] ? __('Choose a governorate first.', 'mizzey-site') : ''))
-        . district($places['district'], $v, (string) ($e['district'] ?? ''))
+            choose('state', CheckoutAddress::label('state'), $states, (string) $v['state'], (string) ($e['state'] ?? ''), '', $names['state'])
+            . choose('city', CheckoutAddress::label('city'), ['' => __('Choose a city', 'mizzey-site')] + $places['city'], (string) $v['city'], (string) ($e['city'] ?? ''), '' === $v['state'] ? __('Choose a governorate first.', 'mizzey-site') : '', $names['city']))
+        . district($places['district'], $v, (string) ($e['district'] ?? ''), $names['district'])
         . element('noscript', [], element('button', ['type' => 'submit', 'name' => 'mizzey_checkout_refresh', 'value' => '1', 'class' => 'mizzey-checkout__refresh'], esc_html__('Update city and district choices', 'mizzey-site')));
     $chips = '';
     foreach ([EgyptianAddress::APARTMENTS => __('Apartment', 'mizzey-site'), EgyptianAddress::VILLA => __('Villa or house', 'mizzey-site'), EgyptianAddress::OFFICE => __('Office', 'mizzey-site')] as $value => $label) {
@@ -268,19 +274,27 @@ function optional(string $field): string
     return (string) preg_replace('~</label>~', ' ' . element('span', ['class' => 'mizzey-checkout__optional'], esc_html__('(optional)', 'mizzey-site')) . '</label>', $field, 1);
 }
 
-/** A native select in the field's frame; the hint says what to choose first while it waits. @param array<string,string> $options */
-function choose(string $part, string $label, array $options, string $selected, string $error, string $hint): string
+/**
+ * A native select in the field's frame, which address-picker.js draws as the district's picker (owner ruling, 14
+ * December 2026) and which stays as it is without script; the hint says what to choose first while it waits.
+ *
+ * @param array<string,string> $options
+ * @param array<string,string> $search both names of each choice, for the picker's search
+ */
+function choose(string $part, string $label, array $options, string $selected, string $error, string $hint, array $search = []): string
 {
     $id = 'mizzey-checkout-' . $part;
     $list = '';
     foreach ($options as $value => $name) {
-        $list .= sprintf('<option value="%s"%s>%s</option>', esc_attr((string) $value), (string) $value === $selected ? ' selected' : '', esc_html($name));
+        $list .= element('option', ['value' => (string) $value, 'selected' => (string) $value === $selected, 'data-search' => $search[(string) $value] ?? null], esc_html($name));
     }
     $message = '' !== $error ? $error : $hint;
 
-    return element('div', ['class' => 'mizzey-field' . ' mizzey-checkout__select' . ('' !== $error ? ' is-error' : '')],
+    return element('div', ['class' => 'mizzey-field mizzey-picker' . ' mizzey-checkout__select' . ('' !== $error ? ' is-error' : '')],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html($label))
-        . element('span', ['class' => 'mizzey-field__box'], element('select', ['class' => 'mizzey-field__control', 'id' => $id, 'name' => $part, 'autocomplete' => 'address-level' . ('state' === $part ? '1' : '2'), 'disabled' => count($options) < 2, 'aria-invalid' => '' !== $error ? 'true' : null, 'aria-describedby' => $id . '-message'], $list) . element('span', ['class' => 'mizzey-checkout__chevron', 'aria-hidden' => 'true'], icon('down')))
+        . element('span', ['class' => 'mizzey-field__box'], element('select', ['class' => 'mizzey-field__control', 'id' => $id, 'name' => $part, 'autocomplete' => 'address-level' . ('state' === $part ? '1' : '2'), 'disabled' => count($options) < 2, 'aria-invalid' => '' !== $error ? 'true' : null, 'aria-describedby' => $id . '-message', 'data-picker' => ''], $list)
+            . element('span', ['class' => 'mizzey-picker__search', 'aria-hidden' => 'true'], icon('search'))
+            . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down')))
         . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null], '' !== $error ? said($error) : esc_html($message)));
 }
 
@@ -290,35 +304,50 @@ function choose(string $part, string $label, array $options, string $selected, s
  *
  * @param array<string,string> $districts
  * @param array<string,mixed>  $v
+ * @param array<string,string> $search both names of each district, for the picker's search
  */
-function district(array $districts, array $v, string $error): string
+function district(array $districts, array $v, string $error, array $search = []): string
 {
     $id = 'mizzey-checkout-district';
     $options = '';
     $index = 0;
+    $unlisted = '1' === (string) ($v['district_unlisted'] ?? '') && [] !== $districts;
     foreach ($districts as $value => $name) {
-        $options .= element('li', ['class' => 'mizzey-checkout__option', 'role' => 'option', 'id' => $id . '-option-' . $index++, 'aria-selected' => 'false', 'data-value' => (string) $value], esc_html($name));
+        // The saved district is the chosen one, as the governorate and the city are, so the list opens whole on it.
+        $chosen = ! $unlisted && (string) $value === (string) ($v['district'] ?? '');
+        $options .= element('li', ['class' => 'mizzey-picker__option' . ($chosen ? ' is-chosen' : ''), 'role' => 'option', 'id' => $id . '-option-' . $index++, 'aria-selected' => 'false', 'data-value' => (string) $value, 'data-search' => $search[(string) $value] ?? null], esc_html($name));
+    }
+    // "My area is not listed", last, as in the account's address form: the district is then typed, and kept as typed.
+    $notListed = __('My area is not listed', 'mizzey-site');
+    $typing = __('Type your district or neighbourhood.', 'mizzey-site');
+    if ([] !== $districts) {
+        $options .= element('li', ['class' => implode(' ', ['mizzey-picker__option', 'mizzey-picker__option--unlisted']), 'role' => 'option', 'id' => $id . '-option-unlisted', 'aria-selected' => 'false', 'data-value' => AddressDirectory::UNLISTED, 'data-unlisted' => ''], esc_html($notListed));
     }
     $shown = (string) ($districts[(string) $v['district']] ?? $v['district']);
     $waiting = [] === $districts;
-    $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : '';
+    $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : ($unlisted ? $typing : '');
     $control = sprintf('<input%s>', \MizzeySite\Theme\Components\attributes([
-        'type' => 'text', 'class' => 'mizzey-field__control', 'id' => $id, 'name' => 'district', 'value' => $shown,
+        'type' => 'text', 'class' => implode(' ', ['mizzey-field__control', 'mizzey-picker__control']), 'id' => $id, 'name' => 'district', 'value' => $shown,
         'placeholder' => __('Choose a district', 'mizzey-site'), 'autocomplete' => 'address-level3', 'disabled' => $waiting,
         'role' => 'combobox', 'aria-autocomplete' => 'list', 'aria-expanded' => 'false', 'aria-controls' => $id . '-list',
-        'aria-invalid' => '' === $error ? null : 'true', 'aria-describedby' => $id . '-message',
+        'aria-invalid' => '' === $error ? null : 'true', 'aria-describedby' => $id . '-message', 'data-picker' => '',
+        'data-picker-typed' => $unlisted,
     ]));
-    $popup = element('div', ['class' => 'mizzey-checkout__popup', 'hidden' => true, 'data-checkout-popup' => ''],
-        element('ul', ['class' => 'mizzey-checkout__options', 'id' => $id . '-list', 'role' => 'listbox', 'aria-label' => CheckoutAddress::label('district')], $options)
-        . element('p', ['class' => 'mizzey-checkout__popup-hint'], esc_html__('The list follows the governorate you chose. Compounds are in it.', 'mizzey-site')));
+    $popup = element('div', ['class' => 'mizzey-picker__popup', 'hidden' => true],
+        element('ul', ['class' => 'mizzey-picker__options', 'id' => $id . '-list', 'role' => 'listbox', 'aria-label' => CheckoutAddress::label('district')], $options)
+        . element('p', ['class' => 'mizzey-picker__hint'], esc_html__('The list follows the governorate you chose. Compounds are in it.', 'mizzey-site')));
 
-    return element('div', ['class' => 'mizzey-field' . ' mizzey-checkout__district' . ('' !== $error ? ' is-error' : ''), 'data-checkout-district' => ''],
+    return element('div', ['class' => 'mizzey-field mizzey-picker' . ' mizzey-checkout__district' . ('' !== $error ? ' is-error' : ''), 'data-checkout-district' => ''],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html(CheckoutAddress::label('district')))
         . element('span', ['class' => 'mizzey-field__box'],
-            element('span', ['class' => 'mizzey-checkout__search', 'aria-hidden' => 'true'], icon('search'))
+            element('span', ['class' => 'mizzey-picker__search', 'aria-hidden' => 'true'], icon('search'))
             . $control
-            . element('span', ['class' => 'mizzey-checkout__chevron', 'aria-hidden' => 'true'], icon('down'))
+            . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down'))
             . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
             . $popup)
-        . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site')], '' !== $error ? said($error) : esc_html($hint)));
+        . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site'), 'data-unlisted-hint' => $typing, 'data-unlisted-label' => $notListed], '' !== $error ? said($error) : esc_html($hint))
+        // "Not listed", ticked under the field once chosen from the list (unticking it goes back to the list); without
+        // script it is the way to say so. The status line tells a screen reader the field is now typed.
+        . element('div', ['class' => 'mizzey-checkout__unlisted', 'hidden' => [] === $districts], check(['name' => 'district_unlisted', 'label' => $notListed, 'checked' => $unlisted]))
+        . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-district-status' => ''], ''));
 }

@@ -27,6 +27,7 @@ final class WordsList
         'assets/product-order.js',
         'src/Account/CustomerRecords.php::panel',
         'src/Account/CustomerRecords.php::save',
+        'src/Address/AddressDirectoryAdmin.php',
         'src/Accounts/GoogleSignIn.php::settings',
         'src/Blocks/SectionLibrary.php',
         'src/Cart/FreeShippingProgress.php::extend',

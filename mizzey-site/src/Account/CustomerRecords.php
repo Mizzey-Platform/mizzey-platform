@@ -125,7 +125,10 @@ final class CustomerRecords
                     (string) ($address['phone'] ?? ''),
                     (string) ($address['address_1'] ?? ''),
                     EgyptianAddress::line((string) ($address['place'] ?? ''), (string) ($address['building'] ?? ''), (string) ($address['floor'] ?? ''), (string) ($address['apartment'] ?? '')),
-                    (string) ($address['district'] ?? ''),
+                    ('1' === (string) ($address['unlisted'] ?? '') && '' !== (string) ($address['district'] ?? ''))
+                        /* translators: %s: the district the customer typed. */
+                        ? sprintf(__('%s (typed, not in the address list)', 'mizzey-site'), (string) $address['district'])
+                        : (string) ($address['district'] ?? ''),
                     (string) ($address['city'] ?? ''),
                     (string) ($states[(string) ($address['state'] ?? '')] ?? ($address['state'] ?? '')),
                     (string) ($address['landmark'] ?? ''),

@@ -35,6 +35,8 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
     set_transient('bosta_zoning', require __DIR__ . '/fixtures/t153-zoning.php', HOUR_IN_SECONDS);
     // WooCommerce keeps the governorates it read for the rest of the request: read them again from the fixture.
     WC()->countries->load_country_states();
+    // The store's own address list is what the form reads (SHIP-08): the same fixture.
+    (require __DIR__ . '/fixtures/address-directory.php')($s);
     $s->on_finish(static function () use ($oldZoning): void {
         if (false === $oldZoning) { delete_transient('bosta_zoning'); }
         else { set_transient('bosta_zoning', $oldZoning, HOUR_IN_SECONDS); }

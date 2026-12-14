@@ -101,7 +101,9 @@ BUDGETS = {
     # Spec 074 slice 1: the checkout's own files (its secure header and Address step), measured 13 December 2026 at
     # 2.5 KB of styles and 3.0 KB of script (as shipped, without comments) plus the runtime, with a small margin.
     # WooCommerce's checkout block is not counted.
-    "checkout page": {"styles": 4 * KB, "scripts": 21 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, district list): 3.3 KB
+    # Owner ruling 14 December 2026: the governorate and the city are the district's drawn picker too, now its own
+    # pair of files shared with My Account; measured at 4.0 KB of styles and 5.8 KB of script plus the runtime.
+    "checkout page": {"styles": 5 * KB, "scripts": 23 * KB, "images": 0},  # the Address step drawn to the boards (saved cards, alert, address pickers)
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -220,7 +222,8 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     for template in (home, product, listing, terms, search):
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
-    checkout = {"styles": [THEME / "assets" / "css" / "checkout-page.css"], "scripts": [THEME / "assets" / "js" / "checkout-page.js"], "images": []}
+    # The Address step's governorate, city and district picker is its own pair of files (address-picker), shared with My Account.
+    checkout = {"styles": [THEME / "assets" / "css" / "checkout-page.css", THEME / "assets" / "css" / "address-picker.css"], "scripts": [THEME / "assets" / "js" / "checkout-page.js", THEME / "assets" / "js" / "address-picker.js"], "images": []}
     return {"checkout page": checkout, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 

@@ -88,9 +88,26 @@ async function exercise( browser, lang, width, place ) {
 		await page.fill( '#mizzey-checkout-full-name', 'Mona' );
 		await page.locator( '#mizzey-checkout-full-name' ).blur();
 		assert.equal( await page.getAttribute( '#mizzey-checkout-full-name', 'aria-invalid' ), null, 'A fixed field drops aria-invalid' );
-		await page.selectOption( '#mizzey-checkout-state', plan.state );
-		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-city' ).options.length > 1 );
-		await page.selectOption( '#mizzey-checkout-city', plan.city );
+		// The governorate and the city are the district's drawn picker (owner ruling, 14 December 2026): chosen in the
+		// text box and its list, the list 44 high a line and the choice marked.
+		const state = page.locator( '#mizzey-checkout-state-search' );
+		assert.equal( await state.getAttribute( 'role' ), 'combobox' );
+		assert.equal( await page.locator( '#mizzey-checkout-state' ).isVisible(), false, 'the select is the hidden field behind the picker' );
+		await state.click();
+		await page.locator( `#mizzey-checkout-state-list [data-value="${ plan.state }"]` ).click();
+		assert.equal( await page.locator( '#mizzey-checkout-state' ).inputValue(), plan.state );
+		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-city' ).options.length > 1 && ! document.querySelector( '#mizzey-checkout-city-search' ).disabled );
+		const city = page.locator( '#mizzey-checkout-city-search' );
+		await city.focus();
+		await page.keyboard.press( 'ArrowDown' );
+		assert.equal( await city.getAttribute( 'aria-expanded' ), 'true' );
+		const option = page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` );
+		assert.equal( await option.evaluate( ( node ) => Math.round( node.getBoundingClientRect().height ) ), 44, 'options 44 high as the district list' );
+		await option.click();
+		assert.equal( await page.locator( '#mizzey-checkout-city' ).inputValue(), plan.city );
+		await city.click();
+		assert.equal( await page.locator( '#mizzey-checkout-city-list .is-chosen' ).getAttribute( 'data-value' ), plan.city, 'the chosen city is marked' );
+		await page.keyboard.press( 'Escape' );
 		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
 		// UI 9: the parent hints go once their parent is chosen.
 		for ( const id of [ 'city', 'district' ] ) {
@@ -118,6 +135,47 @@ async function exercise( browser, lang, width, place ) {
 		assert.equal( await box.getAttribute( 'aria-activedescendant' ), first );
 		await page.keyboard.press( 'Escape' );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+		// A district error, then "My area is not listed": the error goes and the typing hint takes its place.
+		await box.fill( 'x' );
+		await page.locator( '#mizzey-checkout-full-name' ).focus();
+		await box.fill( '' );
+		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-district' ).getAttribute( 'aria-invalid' ) === 'true' );
+		await box.click();
+		await listbox.locator( '[data-unlisted]' ).click();
+		assert.deepEqual( await page.evaluate( () => {
+			const input = document.querySelector( '#mizzey-checkout-district' );
+			const line = document.querySelector( '#mizzey-checkout-district-message' );
+			return [ input.hasAttribute( 'aria-invalid' ), input.closest( '.mizzey-field' ).classList.contains( 'is-error' ), line.className, line.textContent === line.dataset.unlistedHint ];
+		} ), [ false, false, 'mizzey-field__helper', true ], 'not listed clears the district error' );
+		// The owner's finding B: chosen, the list closes, the box under District shows ticked, the field keeps the
+		// focus and is typed (no list opens), and unticking returns to the whole list.
+		const flag = page.locator( '.mizzey-checkout__unlisted .mizzey-check' );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+		assert.ok( await flag.isVisible() && await page.locator( 'input[name="district_unlisted"]' ).isChecked(), 'the not-listed box shows ticked' );
+		assert.equal( await box.evaluate( ( node ) => document.activeElement === node ), true, 'the field keeps the focus' );
+		await box.pressSequentially( 'ewfwef' );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false', 'a typed district opens no list' );
+		assert.equal( await box.inputValue(), 'ewfwef' );
+		await page.waitForFunction( () => document.querySelector( '[data-checkout-district-status]' ).textContent.trim() !== '' );
+		await tap( flag );
+		assert.equal( await page.locator( 'input[name="district_unlisted"]' ).isChecked(), false );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true', 'unticking opens the list again' );
+		assert.equal( await flag.isVisible(), false );
+		// Findings A and C: typed words start 16 after the search glass, and with no match the list is the not-listed
+		// row and the hint, 16 apart.
+		await box.fill( 'ewfwef' );
+		assert.deepEqual( await page.evaluate( () => {
+			const input = document.querySelector( '#mizzey-checkout-district' );
+			const field = input.getBoundingClientRect();
+			const glass = input.closest( '.mizzey-field__box' ).querySelector( '.mizzey-picker__search' ).getBoundingClientRect();
+			const start = parseFloat( getComputedStyle( input ).paddingInlineStart );
+			const rtl = getComputedStyle( input ).direction === 'rtl';
+			const popup = input.closest( '.mizzey-field__box' ).querySelector( '.mizzey-picker__popup' );
+			const shown = [ ...popup.querySelectorAll( '[role=option]' ) ].filter( ( item ) => item.offsetParent );
+			const hint = popup.querySelector( '.mizzey-picker__hint' );
+			const above = hint.getBoundingClientRect().top + parseFloat( getComputedStyle( hint ).paddingTop ) - shown[ shown.length - 1 ].getBoundingClientRect().bottom;
+			return [ start, Math.round( rtl ? glass.left - ( field.right - start ) : field.left + start - glass.right ), shown.length, 'unlisted' in shown[ 0 ].dataset, Math.round( above ) ];
+		} ), [ 56, 16, 1, true, 16 ], 'the words clear the glass; no match leaves the not-listed row and the hint' );
 		await box.fill( plan[ lang ].district.slice( 0, 4 ) );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true' );
 		await page.keyboard.press( 'ArrowDown' );

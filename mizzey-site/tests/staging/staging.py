@@ -541,8 +541,11 @@ def cmd_parity_export(a) -> None:
                          newline="\n")
     say(f"written: {carried} ({', '.join(sorted(sent['files']))}), {settings} and {districts} ({len(zoning)} "
         "governorates)")
+    # The export keeps the courier's ids, so it stays out of the repository. The repository bundles only the names-only
+    # seed that address_seed.py makes from it (mizzey-site/src/Address/address-directory-seed.json).
     say("Copy the three files into ~/mizzey-staging/parity/ on the server. They are WPML's own configuration and "
-        "Bosta's district list: keep them out of this repository.")
+        "Bosta's district list with its ids: keep them out of this repository. Only the names-only seed made from "
+        "the district list by address_seed.py is bundled.")
 
 
 def seed() -> None:

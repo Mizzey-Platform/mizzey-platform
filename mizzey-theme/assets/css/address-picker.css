@@ -1,0 +1,65 @@
+/* The address picker (owner ruling, 14 December 2026): the governorate, the city and the district are one drawn
+   picker on the checkout's Address step and in My Account's address form, as the boards draw the district
+   (ck-address dependent_fields) and C1-Components draw the chosen option. Closed it reads like the other fields, a 24
+   chevron 16 from the end; open, the search glass is at its start and the chevron goes, the list under it in the
+   page's flow. Without script the native select stays. */
+.mizzey-picker .mizzey-field__box { position: relative; }
+.mizzey-picker__native { display: none; }
+.mizzey-picker .mizzey-picker__control { inline-size: 100%; padding-inline-end: var(--mizzey-space-8); text-overflow: ellipsis; }
+.mizzey-picker .mizzey-picker__control[aria-expanded="true"] { padding-inline: var(--mizzey-space-8) var(--mizzey-space-4); }
+.mizzey-picker .mizzey-field__line { inset-block: calc(var(--mizzey-control-field) - var(--mizzey-border-control)) auto; }
+.mizzey-picker__search,
+.mizzey-picker__chevron { position: absolute; inset-block-start: var(--mizzey-space-4); display: flex; color: var(--mizzey-color-role-primary); pointer-events: none; }
+.mizzey-picker__search { display: none; inset-inline-start: var(--mizzey-space-4); }
+.mizzey-picker__chevron { inset-inline-end: var(--mizzey-space-4); }
+.mizzey-picker:has(.mizzey-picker__control:disabled) .mizzey-picker__chevron { color: var(--mizzey-color-role-text-muted); }
+.mizzey-picker:has([aria-expanded="true"]) .mizzey-picker__search { display: flex; }
+.mizzey-picker:has([aria-expanded="true"]) .mizzey-picker__chevron { display: none; }
+.mizzey-picker [hidden] { display: none; }
+/* A typed district ("My area is not listed") is a plain text box: no list to open, so no chevron. */
+.mizzey-picker .mizzey-picker__control[data-picker-typed] { padding-inline-end: var(--mizzey-space-4); }
+.mizzey-picker:has([data-picker-typed]) .mizzey-picker__chevron { display: none; }
+
+.mizzey-picker__popup {
+	margin-block-start: var(--mizzey-space-1);
+	overflow: hidden;
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-3);
+}
+
+.mizzey-picker__options { max-block-size: calc(var(--mizzey-control-option) * 6); margin: 0; padding: var(--mizzey-space-2); overflow-y: auto; list-style: none; }
+
+/* 44 high, 8 by 12 inside, 12 corners; regular until something is typed, then the typed part regular and the rest
+   bold as drawn. The chosen one is medium in the primary ink with a 20 check at its end. */
+.mizzey-picker__option {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-control-option);
+	box-sizing: border-box;
+	padding: var(--mizzey-space-2) var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-sm);
+	font: var(--mizzey-type-input);
+	cursor: pointer;
+}
+
+.mizzey-picker .mizzey-picker__options.is-typed .mizzey-picker__option { font-weight: var(--mizzey-font-weight-bold); }
+.mizzey-picker__option mark { background: none; color: inherit; font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-picker__option[aria-selected="true"] { background: var(--mizzey-color-indigo-50); }
+@media (hover: hover) { .mizzey-picker__option:hover { background: var(--mizzey-color-indigo-50); } }
+.mizzey-picker__options .mizzey-picker__option.is-chosen { color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); }
+
+.mizzey-picker__option.is-chosen::after {
+	content: "";
+	flex: none;
+	inline-size: var(--mizzey-control-icon-dense);
+	block-size: var(--mizzey-control-icon-dense);
+	margin-inline-start: auto;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* As the board's hint line under the last option: 16 above its words, 24 below and at its sides (16 and the list's 8). */
+.mizzey-picker__hint { margin: 0; padding: var(--mizzey-space-2) var(--mizzey-space-5) var(--mizzey-space-5); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
