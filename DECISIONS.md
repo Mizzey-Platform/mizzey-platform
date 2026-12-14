@@ -2581,7 +2581,7 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | Profile (13 Dec) | Three cards, each with its own Save; "Set a password" for an account made with Google or Apple; one switch for news |
 | Delivery country (13 Dec) | Egypt only: the country is not asked |
 | The address list (13 Dec) | The store keeps its own copy of the governorates, cities and districts in English and Arabic, refreshed from the courier when it answers and never emptied by a bad answer; a shopper whose area is not listed types it; the courier reads every saved address. No map pin for now |
-| Pickers (14 Dec) | Governorate, city and district use the one drawn searchable picker; the browser's own list only without script |
+| Pickers (14 Dec) | Governorate, city and district use the one drawn searchable picker; the browser's own list only without script. An Arabic name in the list is shown whole, without the board's regular-weight typed part, because a weight change inside an Arabic word breaks its joined letters in Safari (Arabic for sense) |
 | Mobile number (14 Dec) | The "+20" stays outside the field; the field holds the number from "10", grouped 2-4-4 ("10 1699 9700", departs from the board's 3-3-4), and a typed or pasted 0, +20 or 0020 is removed as the shopper types; the server corrects the same way. Applied at checkout; the other phone fields wait for the owner's word |
 | The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)", shown open as drawn; cleared once an order is placed |
 | The terms popup (13 Dec) | The Privacy tab shows no "I agree" until both are read; the policies carry no section numbers |
