@@ -1,8 +1,10 @@
 <?php
 /**
  * t163, Complete your profile, the step after a new account is made (the owner's ruling of 13 December 2026, item 2;
- * specs/068 AC-4): Save and continue keeps the first name, last name and mobile number; Skip for now keeps the typed
- * name and never the number; a number another account signs in with is refused with one sentence and nothing is saved;
+ * specs/068 AC-4, FR-008): the first and last name are required (the ruling of 14 December 2026), so Save and
+ * continue and Skip for now are refused under each empty name field, in place and without script, while an account made
+ * before the rule still opens My account; Save and continue keeps the names and the mobile number; Skip for now keeps
+ * the typed name and never the number; a number another account signs in with is refused with one sentence and nothing is saved;
  * the step's own limit, its nonce and the origin check hold; and the return address the shopper began on (the checkout,
  * Orders) is followed by both buttons, while an address on another site, or the shop, leads to My account. Over HTTP.
  * Every user it makes is removed when it finishes.
@@ -187,15 +189,49 @@ run(
 			'another site, tricky' => array( '//elsewhere.example/orders', $my ),
 		);
 		foreach ( $returns as $label => [ $carried, $expected ] ) {
-			$go = t163_post( $account, $one['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::RETURN => $carried ) );
+			$go = t163_post( $account, $one['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => 'Noor', CompleteProfile::LAST => 'Hassan', CompleteProfile::RETURN => $carried ) );
 			$check( $expected === $go['location'], "Skip for now follows the return address: {$label} leads to {$expected} (" . $go['location'] . ')' );
 		}
-		$in = t163_post( $account, $one['page'], array( CompleteProfile::FIRST => 'Noor', CompleteProfile::RETURN => $checkout ), array(), true );
+		$in = t163_post( $account, $one['page'], array( CompleteProfile::FIRST => 'Noor', CompleteProfile::LAST => 'Hassan', CompleteProfile::RETURN => $checkout ), array(), true );
 		$check( 'navigate' === ( $in['json']['kind'] ?? '' ) && $checkout === ( $in['json']['address'] ?? '' ) && false !== strpos( $in['headers']['cache-control'] ?? '', 'no-store' ) && 'nosniff' === ( $in['headers']['x-content-type-options'] ?? '' ), 'in place, Save answers JSON with the checkout as the address to open, never stored and not sniffed' );
 
+		// The name is required (the owner's ruling of 14 December 2026, D-41; C1-Sign-Up-Flow 4): either button pressed with
+		// a name field empty is refused with one sentence under each empty name field, the typed values kept, nothing saved,
+		// and the phone not looked at yet. Skip cannot skip the name.
+		$two      = $made( 'two' );
+		$two_id   = (int) $two['user']->ID;
+		$nameless = array();
+		foreach ( array( 'save', 'skip' ) as $choice ) {
+			$nameless[ $choice ] = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => $choice, CompleteProfile::FIRST => '', CompleteProfile::LAST => '  ', CompleteProfile::PHONE => $phone( 'two' ) ), array(), true );
+			$errors              = $nameless[ $choice ]['json']['errors'] ?? array();
+			$check(
+				'refused' === ( $nameless[ $choice ]['json']['kind'] ?? '' ) && array( CompleteProfile::FIRST => 'Enter your first name.', CompleteProfile::LAST => 'Enter your last name.' ) === $errors
+					&& '' === t163_meta( $two_id, 'first_name' ) && '' === t163_meta( $two_id, 'last_name' ) && '' === t163_meta( $two_id, 'billing_phone' ),
+				"in place, {$choice} with both names empty is refused with one sentence under each name field, no phone sentence, and nothing is saved (" . wp_json_encode( $errors ) . ')'
+			);
+		}
+		$half = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => 'Zed' ), array(), true );
+		$check(
+			'refused' === ( $half['json']['kind'] ?? '' ) && array( CompleteProfile::LAST => 'Enter your last name.' ) === ( $half['json']['errors'] ?? array() ) && '' === t163_meta( $two_id, 'first_name' ),
+			'Skip for now with only the first name is refused under the last name and saves nothing (' . wp_json_encode( $half['json']['errors'] ?? array() ) . ')'
+		);
+		$page_typed = $phone( 'two' );
+		$page_nameless = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '', CompleteProfile::LAST => '', CompleteProfile::PHONE => $page_typed ) );
+		$body = $page_nameless['body'];
+		$check(
+			200 === $page_nameless['status'] && '' === $page_nameless['location'] && false !== strpos( $body, esc_html( 'Enter your first name.' ) ) && false !== strpos( $body, esc_html( 'Enter your last name.' ) )
+				&& 1 === preg_match( '/<input[^>]*id="' . CompleteProfile::FIRST . '"[^>]*>/', $body, $first_input ) && false !== strpos( $first_input[0], 'aria-invalid="true"' ) && false !== strpos( $first_input[0], 'autofocus' ) && false !== strpos( $first_input[0], 'required' )
+				&& 1 === preg_match( '/<input[^>]*id="' . CompleteProfile::LAST . '"[^>]*>/', $body, $last_input ) && false === strpos( $last_input[0], 'autofocus' ) && false !== strpos( $last_input[0], 'required' )
+				&& false !== strpos( $body, 'value="' . esc_attr( \MizzeySite\Accounts\CustomerKey::national( $page_typed ) ) . '"' ) && '' === t163_meta( $two_id, 'first_name' ),
+			'without script, Skip with no name prints the step again: the two sentences under the name fields, the first name marked and taking the focus, both names required, the typed phone kept, nothing saved (' . $page_nameless['status'] . ')'
+		);
+		$check(
+			false !== strpos( $two['page']['body'], esc_html__( 'Add your name. The phone number is optional.', 'mizzey-site' ) ) && 1 === preg_match( '/<input[^>]*data-mizzey-phone[^>]*>/', $two['page']['body'] ) && false !== strpos( $two['page']['body'], 'placeholder="10 1234 5678"' ) && false !== strpos( $two['page']['body'], '>+20<' ),
+			'the step reads "Add your name. The phone number is optional." and the phone is the +20 component with the drawn placeholder'
+		);
+
 		// Skip keeps the typed name and never the number.
-		$two  = $made( 'two' );
-		$skip = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '<b>Zed</b> ' . str_repeat( 'x', 80 ), CompleteProfile::PHONE => $phone( 'two' ) ) );
+		$skip = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '<b>Zed</b> ' . str_repeat( 'x', 80 ), CompleteProfile::LAST => 'Ali', CompleteProfile::PHONE => $phone( 'two' ) ) );
 		$kept = t163_meta( (int) $two['user']->ID, 'first_name' );
 		$check(
 			0 === strpos( $kept, 'Zed x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept ) && '' === t163_meta( (int) $two['user']->ID, 'billing_phone' ) && $my === $skip['location'],
@@ -205,16 +241,16 @@ run(
 		// A number another account signs in with: one sentence under the field, the typed values kept, nothing saved.
 		$three   = $made( 'three' );
 		$three_id = (int) $three['user']->ID;
-		$refused = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::PHONE => $number ) );
+		$refused = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::LAST => 'Adel', CompleteProfile::PHONE => $number ) );
 		$check(
 			200 === $refused['status'] && '' === $refused['location'] && false !== strpos( $refused['body'], esc_html( CompleteProfile::takenMessage() ) ) && false !== strpos( $refused['body'], 'value="Mona"' )
 				&& '' === t163_meta( $three_id, 'first_name' ) && '' === t163_meta( $three_id, 'billing_phone' ),
 			'a number another account holds is refused with the drawn sentence, the page shows the typed name again and nothing is saved (' . $refused['status'] . ')'
 		);
 		$spelling = '+20' . substr( (string) PhoneSignIn::normalise( $number ), 1 );
-		$other    = t163_post( $account, $three['page'], array( CompleteProfile::PHONE => $spelling ), array(), true );
+		$other    = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::LAST => 'Adel', CompleteProfile::PHONE => $spelling ), array(), true );
 		$check( 'refused' === ( $other['json']['kind'] ?? '' ) && CompleteProfile::takenMessage() === ( $other['json']['errors'][ CompleteProfile::PHONE ] ?? '' ) && '' === t163_meta( $three_id, 'billing_phone' ), 'in place, the same number in the +20 spelling is refused as JSON with the sentence under the phone field' );
-		$bad = t163_post( $account, $three['page'], array( CompleteProfile::PHONE => '12345' ), array(), true );
+		$bad = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::LAST => 'Adel', CompleteProfile::PHONE => '12345' ), array(), true );
 		$check( 'refused' === ( $bad['json']['kind'] ?? '' ) && 'Please enter a mobile number such as 01012345678.' === ( $bad['json']['errors'][ CompleteProfile::PHONE ] ?? '' ), 'a number that is not an Egyptian mobile number is refused with the mobile number sentence' );
 
 		// The step's own limit: past it nothing is saved and the answer says to wait (it answers 200 with the message, not 429).
@@ -261,19 +297,16 @@ run(
 		);
 		$check( 'Mizzey customer' === \MizzeySite\Accounts\DisplayName::author( $four_user ), 'a nameless account\'s review author falls back to "Mizzey customer"' );
 
-		// R8: Save and continue with every field empty saves nothing, says so and goes on.
+		// R8, now the required name (D-41): Save and continue with every field empty no longer goes on; it is refused under
+		// the two name fields, and My account has no answer waiting for it.
 		$empty = t163_post( $account, $four['page'], array( CompleteProfile::FIRST => '', CompleteProfile::LAST => '', CompleteProfile::PHONE => '' ), array(), true );
-		$check(
-			'navigate' === ( $empty['json']['kind'] ?? '' ) && $my === ( $empty['json']['address'] ?? '' ) && CompleteProfile::nothingMessage() === ( $empty['json']['notice'] ?? '' ) && CompleteProfile::savedMessage() !== ( $empty['json']['notice'] ?? '' ),
-			'Save and continue with every field empty says nothing was saved and goes on (' . ( $empty['json']['notice'] ?? '' ) . ')'
-		);
-		// Item 5, in place: no WooCommerce notice is queued for the answer; My account shows the toast on arrival, once.
 		$landed = two_factor_http( 'GET', $my, array(), $four['page']['cookies'] );
-		$later  = two_factor_http( 'GET', $my, array(), $four['page']['cookies'] );
 		$check(
-			CompleteProfile::nothingMessage() === t163_toast( $landed['body'] ) && 0 === t163_elsewhere( $landed['body'], CompleteProfile::nothingMessage() ) && null === t163_toast( $later['body'] ),
-			'in place, My account shows "Nothing was saved..." in the toast on arrival, once, with no WooCommerce notice (' . var_export( t163_toast( $landed['body'] ), true ) . ')'
+			'refused' === ( $empty['json']['kind'] ?? '' ) && array( CompleteProfile::FIRST, CompleteProfile::LAST ) === array_keys( $empty['json']['errors'] ?? array() ) && null === t163_toast( $landed['body'] ),
+			'Save and continue with every field empty is refused under the two name fields and leaves no toast for My account (' . wp_json_encode( $empty['json'] ?? null ) . ')'
 		);
+		// An account made before the rule, still without a name, keeps using My account: nothing locks it out.
+		$check( 200 === $landed['status'] && false === strpos( $landed['body'], 'data-mizzey-profile-step' ) && '' === t163_meta( $four_id, 'first_name' ), 'a nameless account (made before the rule) opens My account as before, without the step (' . $landed['status'] . ')' );
 
 		// R7: two new accounts post the same number at the same moment: exactly one keeps it.
 		$five   = $made( 'five' );
@@ -295,6 +328,8 @@ run(
 				'data'    => array(
 					CompleteProfile::NONCE  => two_factor_field( $made_one['page']['body'], CompleteProfile::NONCE ),
 					CompleteProfile::CHOICE => 'save',
+					CompleteProfile::FIRST  => 'Same',
+					CompleteProfile::LAST   => 'Moment',
 					CompleteProfile::PHONE  => $shared,
 				),
 			);
@@ -328,11 +363,16 @@ run(
 				$s->on_finish( static function () use ( $own ) { wp_delete_post( $own, true ); } );
 			}
 		}
-		$ar_refused = $ar['user'] ? t163_post( $ar_account, $ar['page'], array( CompleteProfile::PHONE => $number ), array( 'Accept-Language' => 'ar' ), true ) : array();
+		$ar_refused = $ar['user'] ? t163_post( $ar_account, $ar['page'], array( CompleteProfile::FIRST => 'منى', CompleteProfile::LAST => 'عادل', CompleteProfile::PHONE => $number ), array( 'Accept-Language' => 'ar' ), true ) : array();
 		$check(
 			null !== $ar['user'] && false !== strpos( $ar['page']['body'], 'lang="ar"' ) && false !== strpos( $ar['page']['body'], 'التخطي الآن' )
 				&& 'refused' === ( $ar_refused['json']['kind'] ?? '' ) && 1 === preg_match( '/\p{Arabic}/u', (string) ( $ar_refused['json']['errors'][ CompleteProfile::PHONE ] ?? '' ) ),
 			'on the Arabic page the step reads in Arabic and a taken number is refused in Arabic (' . ( $ar_refused['json']['errors'][ CompleteProfile::PHONE ] ?? '' ) . ')'
+		);
+		$ar_nameless = $ar['user'] ? t163_post( $ar_account, $ar['page'], array( CompleteProfile::CHOICE => 'skip' ), array( 'Accept-Language' => 'ar' ), true ) : array();
+		$check(
+			array( CompleteProfile::FIRST => 'أدخل اسمك الأول.', CompleteProfile::LAST => 'أدخل اسم العائلة.' ) === ( $ar_nameless['json']['errors'] ?? null ) && false !== strpos( $ar['page']['body'], 'أضف اسمك. رقم الهاتف اختياري.' ),
+			'in Arabic the lead is the drawn sentence and Skip without a name is refused with the two Arabic sentences (' . wp_json_encode( $ar_nameless['json']['errors'] ?? null, JSON_UNESCAPED_UNICODE ) . ')'
 		);
 
 		return $ok;
