@@ -390,9 +390,9 @@ final class SignupRoutes
 
     public static function enqueue(): void
     {
+        // Only the block checkout: Order confirmed (074) prints its offer form with the token and the trap field itself.
         $checkout = function_exists('is_checkout') && is_checkout() && ! is_wc_endpoint_url('order-received');
-        $received = function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received');
-        if (! $checkout && ! $received) {
+        if (! $checkout) {
             return;
         }
         // Written out, not derived from __FILE__: under the junction the site is mounted through, a derived path can

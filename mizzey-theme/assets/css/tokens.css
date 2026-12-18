@@ -1150,6 +1150,8 @@
 	--mizzey-motion-duration-account-card: 300ms;
 	--mizzey-motion-duration-account-drop: 400ms;
 	--mizzey-motion-duration-account-flip: 350ms;
+	--mizzey-motion-duration-received-zz: 560ms;
+	--mizzey-motion-duration-received-disc: 360ms;
 	--mizzey-motion-duration-account-fade: 200ms;
 	--mizzey-motion-easing-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--mizzey-motion-easing-in: cubic-bezier(0.3, 0, 1, 1);
@@ -1183,6 +1185,8 @@
 	--mizzey-motion-delay-tooltip: 400ms;
 	--mizzey-motion-delay-cart: 300ms;
 	--mizzey-motion-delay-busy: 400ms;
+	--mizzey-motion-delay-received: 700ms;
+	--mizzey-motion-delay-received-disc: 200ms;
 	--mizzey-motion-life-toast: 5000ms;
 	--mizzey-motion-life-strip: 6000ms;
 	--mizzey-motion-life-order-copy: 1000ms;
@@ -1364,6 +1368,16 @@
 	--mizzey-control-cart-empty-text: 420px;
 	--mizzey-control-cart-empty-text-phone: 320px;
 	--mizzey-control-cart-start: 200px;
+	--mizzey-control-received-column: 720px;
+	--mizzey-control-received-art-inline-phone: 280px;
+	--mizzey-control-received-art-block-phone: 176px;
+	--mizzey-control-received-art-inline: 360px;
+	--mizzey-control-received-art-block: 272px;
+	--mizzey-control-received-disc: 80px;
+	--mizzey-control-received-intro: 560px;
+	--mizzey-control-received-intro-pending: 440px;
+	--mizzey-control-received-track: 320px;
+	--mizzey-control-received-copied-offset: 6px;
 	--mizzey-control-checkout-steps: 520px;
 	--mizzey-control-wishlist-heart-inline-phone: 64px;
 	--mizzey-control-wishlist-heart-block-phone: 53px;
@@ -2905,6 +2919,8 @@
 		--mizzey-motion-duration-account-card: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-drop: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-flip: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-received-zz: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-received-disc: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-list: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-grid: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-stagger-max: var(--mizzey-motion-duration-reduced);
@@ -2912,5 +2928,7 @@
 		--mizzey-motion-loop-loader-step: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-loop-pulse: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-loop-breathe: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-delay-received: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-delay-received-disc: var(--mizzey-motion-duration-reduced);
 	}
 }

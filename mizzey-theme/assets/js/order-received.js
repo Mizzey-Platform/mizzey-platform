@@ -1,0 +1,124 @@
+/**
+ * The order received page (specs/074 slice 4). Copy order number (FR-011): the displayed number only, the tick and a
+ * polite "Copied" for 1,100 ms, then reset; a refused clipboard keeps the number selectable and never says Copied. The
+ * revisit gate and the account offer answer in place: the form posts to the same address and the page's own answer
+ * replaces the frame, its heading taking the focus. Without script the same forms post and the page draws the answer.
+ */
+const LIFE = 1100;
+let reset = 0;
+
+const root = () => document.querySelector( '[data-received]' );
+
+function copy( button ) {
+    const number = root()?.querySelector( '[data-received-number]' );
+    const status = root()?.querySelector( '[data-received-copied]' );
+    if ( ! number || ! status ) {
+        return;
+    }
+    const said = ( text ) => {
+        clearTimeout( reset );
+        status.textContent = text;
+        reset = setTimeout( () => {
+            button.classList.remove( 'is-copied' );
+            status.textContent = '';
+        }, LIFE );
+    };
+    const write = navigator.clipboard?.writeText
+        ? navigator.clipboard.writeText( number.dataset.receivedNumber )
+        : Promise.reject( new Error( 'no clipboard' ) );
+    write.then( () => {
+        button.classList.add( 'is-copied' );
+        said( button.dataset.copied );
+    }, () => {
+        // Never a false success: the number stays selectable and the page says so.
+        button.classList.remove( 'is-copied' );
+        said( button.dataset.copyFailed );
+    } );
+}
+
+async function send( form, submitter ) {
+    // One request at a time: a second tap while the first is answered sends nothing.
+    if ( form.hasAttribute( 'aria-busy' ) ) {
+        return;
+    }
+    const data = new FormData( form );
+    if ( submitter?.name ) {
+        data.append( submitter.name, submitter.value );
+    }
+    form.setAttribute( 'aria-busy', 'true' );
+    try {
+        // Marked in place: the answer neither spends the first view nor counts the purchase.
+        const response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Mizzey-In-Place': '1' } } );
+        const page = new DOMParser().parseFromString( await response.text(), 'text/html' );
+        const next = page.querySelector( '[data-received]' );
+        if ( ! next ) {
+            // Answered, but by another page (an unpaid card order's return page after the gate): show it by its address,
+            // never by posting the form a second time.
+            window.location.assign( form.action );
+            return;
+        }
+        // The gate's answer may be the order's first full view: its purchase comes with it, pushed once.
+        for ( const script of page.querySelectorAll( 'script:not([src])' ) ) {
+            // The list is one JSON object; WordPress may add a source comment after it.
+            const list = /^\s*window\.mizzeyEvents=(\{.*\});/s.exec( script.textContent );
+            if ( list ) {
+                try {
+                    window.mizzeyEventsArrived?.( JSON.parse( list[ 1 ] ).events );
+                } catch {
+                    // A malformed list is not pushed.
+                }
+            }
+        }
+        // The answer may be the full order (the gate passed): its first visit motion is not shown again.
+        next.classList.remove( 'is-first' );
+        root().replaceWith( document.importNode( next, true ) );
+        shown();
+        // The offer's answer takes the focus, not the page heading above it; the gate's answer starts at its heading.
+        const offer = form.hasAttribute( 'data-received-offer-form' ) ? root().querySelector( '[data-received-offer] [data-received-focus]' ) : null;
+        const focus = offer || root().querySelector( '[data-received-focus]' );
+        const field = root().querySelector( '[aria-invalid="true"]' );
+        const target = field || focus;
+        target?.focus( { preventScroll: true } );
+        target?.scrollIntoView( { block: 'nearest' } );
+    } catch {
+        // The page could not answer in place: the plain post gives the same answer.
+        form.removeAttribute( 'data-received-form' );
+        form.requestSubmit( submitter );
+    }
+}
+
+document.addEventListener( 'click', ( event ) => {
+    const button = event.target.closest( '[data-received-copy]' );
+    if ( button ) {
+        copy( button );
+        return;
+    }
+    const open = event.target.closest( '[data-received-open]' );
+    if ( open ) {
+        event.preventDefault();
+        const offer = open.closest( '[data-received-offer]' );
+        offer.querySelector( '.mizzey-received__offer-head' ).hidden = true;
+        const form = offer.querySelector( '[data-received-offer-form]' );
+        form.hidden = false;
+        offer.classList.add( 'is-open' );
+        const title = form.querySelector( '.mizzey-received__offer-title' );
+        title.focus();
+    }
+} );
+
+document.addEventListener( 'submit', ( event ) => {
+    const form = event.target.closest( '[data-received-form]' );
+    if ( ! form ) {
+        return;
+    }
+    event.preventDefault();
+    send( form, event.submitter );
+} );
+
+// The copy button needs the script; it shows only where it runs.
+function shown() {
+    for ( const button of document.querySelectorAll( '[data-received-copy]' ) ) {
+        button.hidden = false;
+    }
+}
+shown();

@@ -124,19 +124,33 @@ async function orderReceivedOffer(browser, plan) {
 	const page = await (await browser.newContext()).newPage();
 	const row = { route: 'order-received', email: plan.orderReceived.email };
 	await page.goto(plan.orderReceived.url, { waitUntil: 'networkidle' });
-	const form = page.locator('.wc-block-order-confirmation-create-account form, form.wc-block-order-confirmation-create-account-form').first();
-	await form.waitFor({ timeout: 20000 }).catch(() => {});
+	// The theme's offer (specs/074 slice 4): Create an account opens the form in place, then the password is typed.
+	const form = page.locator('form[data-received-offer-form]').first();
 	row.formFound = await form.count();
-	row.tokenField = await page.locator('input[name="mizzey_signup_token"]').count();
-	const password = page.locator('input[type="password"]').first();
+	row.tokenField = await form.locator('input[name="mizzey_signup_token"]').count();
+	const open = page.locator('[data-received-open]').first();
+	if (await open.count()) {
+		await open.click();
+	}
+	await form.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+	const password = form.locator('#mizzey-received-password');
 	if (await password.count()) {
 		await password.fill(plan.password);
 	}
 	await wait(4000);
-	const submit = form.locator('button[type="submit"], input[type="submit"]').first();
+	// A second tap while the first is answered sends nothing (the form locks while busy).
+	let posts = 0;
+	page.on('request', (request) => {
+		if ('POST' === request.method() && request.url().split('?')[0] === plan.orderReceived.url.split('?')[0]) {
+			posts += 1;
+		}
+	});
+	const submit = form.locator('button[type="submit"]').first();
 	if (await submit.count()) {
-		await clickAndLoad(page, submit);
+		await Promise.all([loadOrAnswer(page), submit.dblclick()]);
 	}
+	row.posts = posts;
+	row.done = await page.locator('[data-received-offer="done"]').count();
 	row.landed = page.url();
 	await page.context().close();
 	return row;

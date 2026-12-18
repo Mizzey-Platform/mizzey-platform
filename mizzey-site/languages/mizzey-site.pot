@@ -7110,3 +7110,164 @@ msgstr ""
 #: mizzey-theme/inc/checkout-page.php:164
 msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
 msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Sign in to see this order"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order is saved in an account. Sign in with that account to see it."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Confirm your email to see this order"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "For your security, enter the email address used for order %s."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Show order"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Sign in instead"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Order received"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Order confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’ve received your order"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Thank you, your order is confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Status: Pending payment"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Status: Confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’re confirming your order. We’ll email you as soon as it’s confirmed."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Refunded"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’ll email you when it ships."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Copy didn’t work. Select the number to copy it."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "What you ordered"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Card · being confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "No delivery estimate until the payment is confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "%s paid on the secure payment page"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Pay %s in cash when it arrives"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Payment and delivery"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order is saved in your account."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "View your orders"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order is in your account, with your details saved for next time."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "No account created. Your order is unchanged, and its details are in your confirmation email."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Save your details for next time"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Choose a password to create your account. We’ll use the details from this order, and the order will be in your account."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "No, thanks"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Save your details, create an account"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Set a password and your address is ready next time. Optional."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed summary"
+msgid "Saved on offers"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed button"
+msgid "Track your order"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed footer"
+msgid "Return & refund policy"
+msgstr ""
+
+#. translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza"
+#: mizzey-theme/inc/order-received.php
+msgctxt "city and governorate"
+msgid ", "
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout header"
+msgid "Help"
+msgstr ""
+
+#: mizzey-site/src/Checkout/OrderReceived.php
+msgid "Use at least 8 characters."
+msgstr ""

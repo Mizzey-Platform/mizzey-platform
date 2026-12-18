@@ -721,7 +721,8 @@ if (back) {
         verifying.hidden = false;
         verifying.querySelector('.mizzey-return__title')?.focus();
         try {
-            const answer = await fetch(check.href, { credentials: 'same-origin', cache: 'no-store' });
+            // Marked in place: a paid answer leaves the first view and the purchase to the page it then opens.
+            const answer = await fetch(check.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Mizzey-In-Place': '1' } });
             const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
             const fresh = page.querySelector('[data-return]');
             if (!fresh) { location.assign(check.href); return; }

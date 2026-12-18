@@ -249,6 +249,7 @@ require_once __DIR__ . '/src/Checkout/CheckoutOnce.php';
 require_once __DIR__ . '/src/Checkout/CheckoutAddress.php';
 require_once __DIR__ . '/src/Checkout/CheckoutShipping.php';
 require_once __DIR__ . '/src/Checkout/CheckoutPayment.php';
+require_once __DIR__ . '/src/Checkout/OrderReceived.php';
 require_once __DIR__ . '/src/Wishlist/GuestCookie.php';
 require_once __DIR__ . '/src/Wishlist/Wishlist.php';
 require_once __DIR__ . '/src/Wishlist/RecentlyViewed.php';
@@ -490,6 +491,8 @@ MizzeySite\Checkout\EgyptianAddress::register();
 MizzeySite\Checkout\CheckoutAddress::register();
 MizzeySite\Checkout\CheckoutShipping::register();
 MizzeySite\Checkout\CheckoutPayment::register();
+// The order received page: who sees the order, the revisit gate and the account offer (specs/074 slice 4).
+MizzeySite\Checkout\OrderReceived::register();
 MizzeySite\Checkout\OrderStock::register();
 // Place Order pressed twice makes one order (PAY-05): specs/028.
 MizzeySite\Checkout\CheckoutOnce::register();

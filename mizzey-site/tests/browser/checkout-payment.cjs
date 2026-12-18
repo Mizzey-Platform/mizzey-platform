@@ -348,13 +348,9 @@ async function retry( browser ) {
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	try {
+		// The real order received address: the theme draws the card return page there, with its own script.
 		await page.goto( plan.retry.url );
-		// The return page as the theme draws it, put into the page at its own address (t165 says why), and the page's
-		// script run for it, through the page's own import map.
-		await page.evaluate( async ( { html, script } ) => {
-			document.body.insertAdjacentHTML( 'afterbegin', html );
-			await import( script + ( script.includes( '?' ) ? '&' : '?' ) + 'n8=1' );
-		}, { html: plan.retry.html, script: plan.retry.script } );
+		await page.locator( '[data-return-retry] button' ).first().waitFor();
 		let posts = 0;
 		let loads = 0;
 		const target = plan.retry.url.split( '?' )[ 0 ];

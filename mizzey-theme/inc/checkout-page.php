@@ -18,6 +18,7 @@ use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 
 use function MizzeySite\Theme\CartPage\code_field;
@@ -59,7 +60,7 @@ function register(): void
     ]);
 }
 
-/** The page's own steps; the order received and order pay pages stay WooCommerce's. */
+/** The page's own steps; the order received page is its own (order-received.php), order pay stays WooCommerce's. */
 function ours(): bool
 {
     return function_exists('is_checkout') && is_checkout() && ! is_wc_endpoint_url('order-received') && ! is_wc_endpoint_url('order-pay');
@@ -67,13 +68,23 @@ function ours(): bool
 
 function assets(): void
 {
-    if (! ours() && ! (is_wc_endpoint_url('order-received') && null !== CheckoutPayment::returned())) {
+    // The order received page draws the checkout header and the card return frames from this stylesheet and script.
+    if (! ours() && ! is_wc_endpoint_url('order-received')) {
+        return;
+    }
+    $file = get_theme_file_path('assets/css/checkout-page.css');
+    // The discount code and the summary rows are the cart's (072), drawn by its stylesheet; never a second copy.
+    $cart = get_theme_file_path('assets/css/cart-page.css');
+    $picker = ours();
+    wp_register_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($cart) ? (string) filemtime($cart) : null);
+    wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), $picker ? ['mizzey-address-picker', 'mizzey-cart-page'] : ['mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
+    // Order confirmed itself needs none of the steps' scripts: only the card return frames there load them.
+    if (! $picker && (! class_exists(OrderReceived::class) || 'return' !== OrderReceived::frame(OrderReceived::order()))) {
         return;
     }
     $script = 'assets/js/checkout-page.js';
     // The governorate, city and district picker, shared with My Account's address form (owner ruling, 14 December 2026);
     // the card return page draws no address, so it loads neither.
-    $picker = ours();
     if ($picker) {
         wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
         wp_enqueue_style('mizzey-address-picker', get_theme_file_uri('assets/css/address-picker.css'), ['mizzey-header'], (string) filemtime(get_theme_file_path('assets/css/address-picker.css')));
@@ -85,22 +96,17 @@ function assets(): void
     // of 14 December 2026); the page imports its rule, so the module is loaded once, through the import map.
     wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));
     wp_enqueue_script_module('mizzey-theme/checkout-page', get_theme_file_uri($script), ['mizzey-theme/phone'], (string) filemtime(get_theme_file_path($script)));
-    $file = get_theme_file_path('assets/css/checkout-page.css');
-    // The discount code and the summary rows are the cart's (072), drawn by its stylesheet; never a second copy.
-    $cart = get_theme_file_path('assets/css/cart-page.css');
-    wp_register_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($cart) ? (string) filemtime($cart) : null);
-    wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), $picker ? ['mizzey-address-picker', 'mizzey-cart-page'] : ['mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
 }
 
 function render(): string
 {
-    // WooCommerce's checkout (the empty cart, order received, order pay) only where it is shown: rendering its block
+    // WooCommerce's checkout (the empty cart, order pay) only where it is shown: rendering its block
     // loads its checkout scripts, which the page's own steps must not carry.
     $woo = static fn (): string => do_blocks((string) get_post_field('post_content', (int) wc_get_page_id('checkout')));
-    // The card return page, while the order is not paid (C1 ck-payment-failed); a paid order keeps WooCommerce's page.
-    $returned = function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received') ? CheckoutPayment::returned() : null;
-    if (null !== $returned) {
-        return returned($returned);
+    // The order received page (slice 4): Order confirmed, payment pending, the card return frames while the order is
+    // unpaid, and the revisit gate, each only to whom WooCommerce shows the order.
+    if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received')) {
+        return \MizzeySite\Theme\OrderReceived\page();
     }
     if (! ours() || (function_exists('WC') && WC()->cart && WC()->cart->is_empty())) {
         return $woo();
@@ -231,15 +237,16 @@ function refusal(): array
 }
 
 /** The secure header: the logo, Secure checkout, the other language and Help, across the page as drawn. */
-function head(): string
+function head(bool $secure = true): string
 {
     $logo = \MizzeySite\Theme\Header\logo(0);
     $image = $logo['id'] > 0 ? wp_get_attachment_image($logo['id'], 'medium', false, ['class' => 'mizzey-checkout__logo-image', 'alt' => $logo['alt'], 'loading' => 'eager']) : element('span', ['class' => 'mizzey-checkout__logo-text'], esc_html($logo['alt']));
     $language = \MizzeySite\Theme\Header\language();
     $help = help_url();
-    $end = element('span', ['class' => 'mizzey-checkout__secure'], icon('lock', ['size' => 20]) . element('span', [], esc_html__('Secure checkout', 'mizzey-site')))
+    // Order confirmed draws no Secure checkout (C1-Order-Confirmed): the language and Help only.
+    $end = ($secure ? element('span', ['class' => 'mizzey-checkout__secure'], icon('lock', ['size' => 20]) . element('span', [], esc_html__('Secure checkout', 'mizzey-site'))) : '')
         . ($language ? element('a', ['class' => 'mizzey-checkout__link', 'href' => esc_url($language['url']), 'lang' => $language['code'], 'hreflang' => $language['code']], esc_html($language['name'])) : '')
-        . ('' !== $help ? element('a', ['class' => 'mizzey-checkout__link' . ' mizzey-checkout__help', 'href' => esc_url($help)], icon('help', ['size' => 24]) . element('span', ['class' => 'mizzey-checkout__help-text'], esc_html__('Help', 'mizzey-site'))) : '');
+        . ('' !== $help ? element('a', ['class' => 'mizzey-checkout__link' . ' mizzey-checkout__help', 'href' => esc_url($help)], icon('help', ['size' => 24]) . element('span', ['class' => 'mizzey-checkout__help-text'], esc_html_x('Help', 'checkout header', 'mizzey-site'))) : '');
 
     return element('header', ['class' => 'mizzey-checkout__head'], element('div', ['class' => 'mizzey-checkout__head-inner'], element('a', ['class' => 'mizzey-checkout__logo', 'href' => esc_url(home_url('/')), 'rel' => 'home'], $image) . element('div', ['class' => 'mizzey-checkout__head-end'], $end)));
 }
@@ -930,7 +937,7 @@ function returned(\WC_Order $order): string
 
     return element('div', ['class' => 'mizzey-checkout mizzey-return', 'data-return' => $outcome],
         head()
-        . element('main', ['class' => 'mizzey-return__page'],
+        . element('div', ['class' => 'mizzey-return__page'],
             element('div', ['class' => 'mizzey-return__card is-' . $outcome, 'data-return-frame' => ''],
                 element('span', ['class' => 'mizzey-return__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 32]))
                 . element('h1', ['class' => 'mizzey-return__title'], esc_html($frame[0]))

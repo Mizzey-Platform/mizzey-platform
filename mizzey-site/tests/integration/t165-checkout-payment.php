@@ -753,11 +753,9 @@ run(
 		foreach ( $retry_jar as $name => $value ) {
 			$retry_cookies[] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
 		}
-		// The card return page is drawn here and put into the page at its own address: a real request to the order
-		// received address gets WooCommerce's order confirmation template, not this page (reported with N8). The Try again
-		// post, its answer and the script are the real ones.
-		$retry_html = \MizzeySite\Theme\Checkout\returned( $retry_order );
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies, 'html' => $retry_html, 'script' => get_theme_file_uri( 'assets/js/checkout-page.js' ) ) );
+		// The card return page at the real order received address (slice 4 draws it there): the page, the Try again post,
+		// its answer and the script are the real ones.
+		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ) );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
 			$plan[ $lang ] = array(

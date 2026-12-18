@@ -694,7 +694,7 @@ msgstr "الخصم"
 msgid "Shipping"
 msgstr "الشحن"
 
-#: mizzey-site/src/Invoices/InvoiceDocument.php
+#: mizzey-site/src/Invoices/InvoiceDocument.php mizzey-theme/inc/order-received.php
 msgid "Refunded"
 msgstr "المبلغ المسترد"
 
@@ -4813,7 +4813,7 @@ msgstr "سياسة الشحن"
 #: mizzey-site/src/Storefront/ErrorPage.php
 #, php-format
 msgid "© %d Mizzey. Mizzey is a registered trademark."
-msgstr "© %d ميزي. ميزي علامة تجارية مسجّلة."
+msgstr "© %d ميزي. ميزي علامة تجارية مسجلة."
 
 #: mizzey-site/src/Storefront/ErrorPage.php
 msgid "Mizzey home"
@@ -7343,3 +7343,160 @@ msgstr "مجانًا"
 #: mizzey-theme/inc/checkout-page.php:164
 msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
 msgstr "انقطع الاتصال قبل تأكيد طلبك. تأكّد من اتصالك واضغط «تأكيد الطلب» مرة أخرى، وسنبحث عن طلبك أولًا حتى لا يُسجَّل مرتين."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Sign in to see this order"
+msgstr "سجّل الدخول لعرض هذا الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order is saved in an account. Sign in with that account to see it."
+msgstr "هذا الطلب محفوظ في حساب. سجّل الدخول بهذا الحساب لعرضه."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Confirm your email to see this order"
+msgstr "أكّد بريدك الإلكتروني لعرض هذا الطلب"
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "For your security, enter the email address used for order %s."
+msgstr "لحمايتك، أدخل البريد الإلكتروني المستخدم في الطلب %s."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Show order"
+msgstr "عرض الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Sign in instead"
+msgstr "سجّل الدخول بدلًا من ذلك"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Order received"
+msgstr "تم استلام الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Order confirmed"
+msgstr "تم تأكيد الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’ve received your order"
+msgstr "استلمنا طلبك"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Thank you, your order is confirmed"
+msgstr "شكرًا لك، تم تأكيد طلبك"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Status: Pending payment"
+msgstr "الحالة: بانتظار الدفع"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Status: Confirmed"
+msgstr "الحالة: مؤكَّد"
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again."
+msgstr "نتحقق من دفعتك مع صفحة الدفع الآمنة، وسنراسلك بالبريد الإلكتروني فور تأكيدها. من فضلك لا تدفع مرة أخرى."
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’re confirming your order. We’ll email you as soon as it’s confirmed."
+msgstr "نتحقق من طلبك، وسنراسلك بالبريد الإلكتروني فور تأكيده."
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’ll email you when it ships."
+msgstr "سنراسلك بالبريد الإلكتروني عند شحن الطلب."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Copy didn’t work. Select the number to copy it."
+msgstr "لم يتم النسخ. حدّد الرقم لنسخه."
+
+#: mizzey-theme/inc/order-received.php
+msgid "What you ordered"
+msgstr "المنتجات المطلوبة"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Card · being confirmed"
+msgstr "بطاقة · جارٍ التأكيد"
+
+#: mizzey-theme/inc/order-received.php
+msgid "No delivery estimate until the payment is confirmed"
+msgstr "لا يوجد موعد توصيل متوقع حتى يتم تأكيد الدفع"
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "%s paid on the secure payment page"
+msgstr "تم دفع %s على صفحة الدفع الآمنة"
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Pay %s in cash when it arrives"
+msgstr "يُدفع %s نقدًا عند الوصول"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Payment and delivery"
+msgstr "الدفع والتوصيل"
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order is saved in your account."
+msgstr "هذا الطلب محفوظ في حسابك."
+
+#: mizzey-theme/inc/order-received.php
+msgid "View your orders"
+msgstr "عرض طلباتك"
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order is in your account, with your details saved for next time."
+msgstr "هذا الطلب في حسابك، وبياناتك محفوظة للمرة القادمة."
+
+#: mizzey-theme/inc/order-received.php
+msgid "No account created. Your order is unchanged, and its details are in your confirmation email."
+msgstr "لم يتم إنشاء حساب. طلبك كما هو، وتفاصيله في رسالة التأكيد."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Save your details for next time"
+msgstr "احفظ بياناتك للمرة القادمة"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Choose a password to create your account. We’ll use the details from this order, and the order will be in your account."
+msgstr "اختر كلمة مرور لإنشاء حسابك. سنستخدم بيانات هذا الطلب، وسيكون الطلب في حسابك."
+
+#: mizzey-theme/inc/order-received.php
+msgid "No, thanks"
+msgstr "لا، شكرًا"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Save your details, create an account"
+msgstr "حفظ البيانات وإنشاء حساب"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Set a password and your address is ready next time. Optional."
+msgstr "بتعيين كلمة مرور يصبح العنوان جاهزًا في المرة القادمة. اختياري."
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed summary"
+msgid "Saved on offers"
+msgstr "التوفير من العروض"
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed button"
+msgid "Track your order"
+msgstr "تتبّع الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgctxt "order confirmed footer"
+msgid "Return & refund policy"
+msgstr "سياسة الاسترجاع والاسترداد"
+
+#. translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza"
+#: mizzey-theme/inc/order-received.php
+msgctxt "city and governorate"
+msgid ", "
+msgstr "، "
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout header"
+msgid "Help"
+msgstr "مساعدة"
+
+#: mizzey-site/src/Checkout/OrderReceived.php
+msgid "Use at least 8 characters."
+msgstr "استخدم 8 أحرف على الأقل."

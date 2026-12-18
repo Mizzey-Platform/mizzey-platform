@@ -125,6 +125,7 @@ run(
 			// routes left this part; the offer on the order received page below carries the same check.
 			if ( 'order-received' === $row['route'] ) {
 				$check( (int) $row['formFound'] > 0 && (int) $row['tokenField'] > 0, "AC-2 [{$where}] the rendered form carries the check" );
+				$check( 1 === (int) ( $row['posts'] ?? 0 ), "S8 [{$where}] a double tap on Create account sends one request (" . (int) ( $row['posts'] ?? 0 ) . ')' );
 			}
 			if ( 'account' === $row['route'] ) {
 				// specs/068 FR-001: the account page's registration is held for its email code, not created at once.
