@@ -42,6 +42,10 @@ final class OrderReceived
     public const REGULAR = '_mizzey_regular_price';
     /** The page's own form fields: a post carrying one is a revisit, any other post (a payment page's return) is not. */
     private const OWN = [self::VERIFY, self::OFFER, 'create-account', '_mizzey_retry'];
+    /** How long the gate's answer lasts in the visitor's WooCommerce session, never past the session's own end. */
+    public const KEPT = 30 * MINUTE_IN_SECONDS;
+    /** The session key of the orders whose email the gate accepted, each with the time its answer ends. */
+    private const SESSION = 'mizzey_received_verified';
 
     /**
      * What the posted form came back with, for the frame drawn in answer.
@@ -62,14 +66,18 @@ final class OrderReceived
     {
         // Before anything reads the posted email: WooCommerce's rule would accept it uncounted.
         add_action('wp', [self::class, 'guard'], 0);
+        add_action('wp', [self::class, 'bounce'], 1);
+        add_action('template_redirect', [self::class, 'elsewhere'], 1);
         add_action('template_redirect', [self::class, 'handle'], 8);
         add_action('template_redirect', [self::class, 'headers'], 999);
         add_action('woocommerce_checkout_create_order_line_item', [self::class, 'regular'], 10, 4);
+        add_filter('woocommerce_hidden_order_itemmeta', [self::class, 'hidden']);
     }
 
+    /** The checkout's order received address only: the same endpoint under another page (the account) is not this page. */
     public static function here(): bool
     {
-        return function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received');
+        return function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received') && function_exists('is_checkout') && is_checkout();
     }
 
     /** A request the page answers in place (a fetch): it never spends the first view or the purchase. */
@@ -99,8 +107,9 @@ final class OrderReceived
             return 'ended';
         }
         $cash = CheckoutPayment::COD === $order->get_payment_method();
+        // Not placed yet, cash or card: received and being confirmed, as the purchase event reads it (no purchase).
         if ($order->has_status(['on-hold', 'pending'])) {
-            return $cash ? 'confirmed' : 'pending';
+            return 'pending';
         }
 
         return $cash || $order->is_paid() ? 'confirmed' : 'pending';
@@ -121,9 +130,10 @@ final class OrderReceived
     }
 
     /**
-     * 'full' when WooCommerce's rule shows the order, or the gate accepted its email on this request under the limit;
-     * 'verify' for a guest order not yet shown; 'none' otherwise (a customer's order seen by anyone else). WooCommerce
-     * never sees a posted email (guard()), so its rule cannot be asked uncounted. Fails closed if it cannot be read.
+     * 'full' when WooCommerce's rule shows the order, or the gate accepted its email under the limit (on this request, or
+     * in this visitor's session within KEPT); 'verify' for a guest order not yet shown; 'none' otherwise (a customer's
+     * order seen by anyone else). WooCommerce never sees a posted email (guard()), so its rule cannot be asked uncounted.
+     * Fails closed if it cannot be read.
      */
     public static function access(\WC_Order $order): string
     {
@@ -139,10 +149,49 @@ final class OrderReceived
         }
 
         if (0 === $order->get_user_id() && 'yes' === get_option('woocommerce_enable_guest_checkout')) {
-            return self::$verified === $order->get_id() ? 'full' : 'verify';
+            return self::passed($order) || isset(self::kept()[$order->get_id()]) ? 'full' : 'verify';
         }
 
         return 'none';
+    }
+
+    /** Whether the gate accepted the order's email on this request (its first full view may be this answer). */
+    public static function passed(\WC_Order $order): bool
+    {
+        return self::$verified === $order->get_id();
+    }
+
+    /**
+     * The orders the gate accepted in this visitor's WooCommerce session, by id, with the time each answer ends; ended
+     * ones are left out.
+     *
+     * @return array<int,int>
+     */
+    private static function kept(): array
+    {
+        $session = self::session();
+        $kept = null !== $session ? $session->get(self::SESSION) : null;
+        $now = time();
+
+        return is_array($kept) ? array_filter(array_map('intval', $kept), static fn (int $until): bool => $until > $now) : [];
+    }
+
+    /** The gate's answer kept in the visitor's session (a guest's session starts here), so Check again, the offer and Try again follow it. */
+    private static function keep(\WC_Order $order): void
+    {
+        $session = self::session();
+        if (null === $session) {
+            return;
+        }
+        if (! $session->has_session() && method_exists($session, 'set_customer_session_cookie')) {
+            $session->set_customer_session_cookie(true);
+        }
+        $session->set(self::SESSION, [$order->get_id() => time() + self::KEPT] + self::kept());
+    }
+
+    private static function session(): ?\WC_Session
+    {
+        return function_exists('WC') && WC()->session instanceof \WC_Session ? WC()->session : null;
     }
 
     /**
@@ -211,6 +260,51 @@ final class OrderReceived
         if ($order instanceof \WC_Order) {
             self::verify($order, $email);
         }
+    }
+
+    /**
+     * Any other post (the payment page returning, cross-site, so without the visitor's cookies) is answered 303 to the
+     * same address: the GET that follows carries the cookies, and nothing posted is read or kept (the payment's result is
+     * the store's own query of the payment page). Nothing is spent on the post: no first view, no purchase.
+     */
+    public static function bounce(): void
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! self::here() || self::posted()) {
+            return;
+        }
+        $home = (array) wp_parse_url(home_url());
+        $origin = ($home['scheme'] ?? 'https') . '://' . ($home['host'] ?? '') . (isset($home['port']) ? ':' . $home['port'] : '');
+        $path = wp_unslash((string) ($_SERVER['REQUEST_URI'] ?? '/')); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- the same address, on the site's own host; wp_safe_redirect sanitises it.
+        nocache_headers();
+        if (wp_safe_redirect($origin . '/' . ltrim($path, '/'), 303, 'Mizzey')) {
+            exit;
+        }
+    }
+
+    /**
+     * The same endpoint under another page (WooCommerce adds it to every page, /my-account/order-received/1/) is not
+     * this page: not found, and never stored.
+     */
+    public static function elsewhere(): void
+    {
+        global $wp_query;
+        if (! function_exists('is_wc_endpoint_url') || ! is_wc_endpoint_url('order-received') || self::here() || ! $wp_query instanceof \WP_Query) {
+            return;
+        }
+        $wp_query->set_404();
+        status_header(404);
+        nocache_headers();
+    }
+
+    /**
+     * The regular price stored on each line is the page's record, not a detail of the line for staff.
+     *
+     * @param mixed $hidden
+     * @return mixed
+     */
+    public static function hidden($hidden)
+    {
+        return is_array($hidden) ? array_merge($hidden, [self::REGULAR]) : $hidden;
     }
 
     /** The page is never stored, by the browser or on the way: it can hold the order and its address. */
@@ -285,6 +379,7 @@ final class OrderReceived
         $billing = (string) $order->get_billing_email();
         if (false !== wp_verify_nonce($nonce, 'wc_verify_email') && '' !== $billing && 0 === strcasecmp($email, $billing)) {
             self::$verified = $order->get_id();
+            self::keep($order);
             return;
         }
         if ('full' !== self::access($order)) {

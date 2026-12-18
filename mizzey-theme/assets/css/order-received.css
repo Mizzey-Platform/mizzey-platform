@@ -70,6 +70,8 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__copy:focus:not(:focus-visible) { outline: none; }
 .mizzey-received__copied:empty { display: none; }
 .mizzey-received__copied { position: absolute; inset-block-start: calc(100% + var(--mizzey-control-received-copied-offset)); inset-inline-start: 50%; transform: translateX(-50%); z-index: 1; padding: var(--mizzey-space-1) var(--mizzey-space-2); border-radius: var(--mizzey-radius-xs); background: var(--mizzey-color-indigo-700); color: var(--mizzey-color-role-on-primary); font: var(--mizzey-type-label); white-space: nowrap; }
+/* inset-inline-start is the right edge in Arabic, so the tip moves back by half its width the other way. */
+[dir="rtl"] .mizzey-received__copied { transform: translateX(50%); }
 
 /* The cards: what you ordered, the two details, and the quiet notes. */
 .mizzey-received__card { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--mizzey-space-4); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }

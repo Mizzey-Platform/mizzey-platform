@@ -7165,6 +7165,14 @@ msgid "We’re confirming your payment with the secure payment page. We’ll ema
 msgstr ""
 
 #: mizzey-theme/inc/order-received.php
+msgid "We’re confirming your order. We’ll email you as soon as it’s confirmed."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Refunded"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
 msgid "We’ll email you when it ships."
 msgstr ""
 

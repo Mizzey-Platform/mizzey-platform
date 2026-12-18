@@ -43,9 +43,10 @@ function classes(string ...$names): string
     return implode(' ', $names);
 }
 
+/** The checkout's order received address only, never the same endpoint under the account. */
 function here(): bool
 {
-    return function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received');
+    return function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received') && function_exists('is_checkout') && is_checkout();
 }
 
 function assets(): void
@@ -61,6 +62,10 @@ function assets(): void
 /** The page: the frame the order and the visitor call for, nothing of the order before access is granted. */
 function page(): string
 {
+    // The same endpoint under another page (the account's) is not this page: nothing of an order is drawn there.
+    if (! here()) {
+        return '';
+    }
     $order = OrderReceived::order();
     // The plugin's frame (the purchase event asks the same): no tick and no "paid" for an order that is neither.
     $frame = OrderReceived::frame($order);
@@ -151,8 +156,11 @@ function confirmed(\WC_Order $order, bool $pending): string
     $hero = element('div', ['class' => 'mizzey-received__hero'],
         ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark))
         . element('h1', ['class' => classes('mizzey-received__title', 'mizzey-received__rise'), 'tabindex' => '-1', 'data-received-focus' => ''], esc_html($pending ? __('We’ve received your order', 'mizzey-site') : __('Thank you, your order is confirmed', 'mizzey-site')))
-        . ($pending || $card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site'))) : '')
-        . element('p', ['class' => classes('mizzey-received__intro', 'mizzey-received__rise')], esc_html($pending ? __('We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again.', 'mizzey-site') : __('We’ll email you when it ships.', 'mizzey-site')))
+        . ($card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site'))) : '')
+        // A cash order not yet placed (pending or on hold) is received and being confirmed, never confirmed or ended.
+        . element('p', ['class' => classes('mizzey-received__intro', 'mizzey-received__rise')], esc_html($pending
+            ? ($card ? __('We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again.', 'mizzey-site') : __('We’re confirming your order. We’ll email you as soon as it’s confirmed.', 'mizzey-site'))
+            : __('We’ll email you when it ships.', 'mizzey-site')))
         . number($number));
 
     $cards = element('div', ['class' => 'mizzey-received__details'], address($order) . payment($order, $pending, $card));
@@ -218,7 +226,8 @@ function items(\WC_Order $order): string
                 esc_html__('%s each', 'mizzey-site'),
                 money($each)
             )) : '')
-            . (1 === $qty && $regular > $each ? element('s', ['class' => 'mizzey-received__was'], money($regular)) : '');
+            // The struck price says "Was" to a screen reader, as the product card does.
+            . (1 === $qty && $regular > $each ? element('s', ['class' => 'mizzey-received__was'], element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Was', 'mizzey-site')) . ' ' . money($regular)) : '');
         $lines .= element('div', ['class' => 'mizzey-received__item'],
             element('span', ['class' => 'mizzey-received__item-image'], wp_kses_post($image))
             . element('span', ['class' => 'mizzey-received__item-body'],
@@ -251,6 +260,18 @@ function items(\WC_Order $order): string
             : sprintf(esc_html_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), esc_html__('Discount', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html(wc_strtoupper($code))));
         $codes .= $row($label, less($amount));
     }
+    // Fees (a charge, or a discount as a negative fee), tax when prices are shown without it, and refunds: the rows
+    // make up the total the order states.
+    $fees = '';
+    foreach ($order->get_fees() as $fee) {
+        $amount = (float) $fee->get_total() + ($taxed ? (float) $fee->get_total_tax() : 0.0);
+        $fees .= 0.0 === $amount ? '' : $row(esc_html($fee->get_name()), $amount < 0 ? less(-$amount) : money($amount));
+    }
+    $taxes = '';
+    foreach ($taxed ? [] : $order->get_tax_totals() as $tax) {
+        $taxes .= (float) $tax->amount > 0 ? $row(esc_html((string) $tax->label), money((float) $tax->amount)) : '';
+    }
+    $refunded = (float) $order->get_total_refunded();
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__items'), 'aria-labelledby' => 'mizzey-received-items'],
         element('h2', ['class' => 'mizzey-received__card-title', 'id' => 'mizzey-received-items'], esc_html__('What you ordered', 'mizzey-site'))
@@ -262,8 +283,11 @@ function items(\WC_Order $order): string
             . $codes
             . $row(esc_html__('Delivery', 'mizzey-site'), $shipping > 0 ? money($shipping) : esc_html__('Free', 'mizzey-site'))
             . free_delivery()
+            . $fees
+            . $taxes
             . element('div', ['class' => 'mizzey-received__rule'])
-            . $row(esc_html__('Total', 'mizzey-site'), money((float) $order->get_total()), ' mizzey-received__row--total')));
+            . $row(esc_html__('Total', 'mizzey-site'), money((float) $order->get_total()), ' mizzey-received__row--total')
+            . ($refunded > 0 ? $row(esc_html__('Refunded', 'mizzey-site'), less($refunded)) : '')));
 }
 
 /** A saving or a discount as the board writes it, with a plain hyphen: "-EGP 230". */
@@ -309,7 +333,7 @@ function payment(\WC_Order $order, bool $pending, bool $card): string
             break;
         }
     }
-    if ($pending) {
+    if ($pending && $card) {
         [$title, $line] = [esc_html__('Card · being confirmed', 'mizzey-site'), esc_html__('No delivery estimate until the payment is confirmed', 'mizzey-site')];
     } elseif ($card && $order->is_paid()) {
         /* translators: %s: the amount paid, as in "EGP 10,540" */
@@ -369,7 +393,6 @@ function account(\WC_Order $order): string
         . element('input', ['type' => 'hidden', 'name' => '_wpnonce', 'value' => wp_create_nonce('wc_create_account')])
         . SignupCheck::fields('order-received')
         // The order's email, shown and never edited: the account is made for the address the order was placed with.
-        . element('input', ['type' => 'hidden', 'name' => 'email', 'value' => $order->get_billing_email()])
         . field(['id' => 'mizzey-received-account-email', 'name' => 'mizzey_received_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'value' => $order->get_billing_email(), 'disabled' => true])
         . field(['id' => 'mizzey-received-password', 'name' => 'password', 'type' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'error' => $error])
         . button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'secondary', 'block' => true])

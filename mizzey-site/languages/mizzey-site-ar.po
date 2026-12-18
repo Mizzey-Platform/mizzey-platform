@@ -694,7 +694,7 @@ msgstr "الخصم"
 msgid "Shipping"
 msgstr "الشحن"
 
-#: mizzey-site/src/Invoices/InvoiceDocument.php
+#: mizzey-site/src/Invoices/InvoiceDocument.php mizzey-theme/inc/order-received.php
 msgid "Refunded"
 msgstr "المبلغ المسترد"
 
@@ -7396,6 +7396,10 @@ msgstr "الحالة: مؤكَّد"
 #: mizzey-theme/inc/order-received.php
 msgid "We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again."
 msgstr "نتحقق من دفعتك مع صفحة الدفع الآمنة، وسنراسلك بالبريد الإلكتروني فور تأكيدها. من فضلك لا تدفع مرة أخرى."
+
+#: mizzey-theme/inc/order-received.php
+msgid "We’re confirming your order. We’ll email you as soon as it’s confirmed."
+msgstr "نتحقق من طلبك، وسنراسلك بالبريد الإلكتروني فور تأكيده."
 
 #: mizzey-theme/inc/order-received.php
 msgid "We’ll email you when it ships."

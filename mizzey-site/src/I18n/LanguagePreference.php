@@ -157,7 +157,7 @@ final class LanguagePreference
      */
     public static function translationUrl(string $code): ?string
     {
-        $url = self::accountEndpointUrl($code);
+        $url = self::endpointUrl($code);
         if ($url === null) {
             $languages = apply_filters('wpml_active_languages', null, ['skip_missing' => 1]);
             $url = is_array($languages) && isset($languages[$code]['url']) && empty($languages[$code]['missing']) ? (string) $languages[$code]['url'] : '';
@@ -173,30 +173,31 @@ final class LanguagePreference
     }
 
     /**
-     * An account page with an endpoint (an order, the addresses, the account details) in another language: WPML's
-     * switcher points at the account's home for these, so the same endpoint and value are built in that language.
-     * Null when this is not such a page.
+     * An account page with an endpoint (an order, the addresses, the account details), or the checkout's order received
+     * page, in another language: WPML's switcher points at the page's home for these, so the same endpoint and value are
+     * built in that language (the order's key stays in the query). Null when this is not such a page.
      */
-    private static function accountEndpointUrl(string $code): ?string
+    private static function endpointUrl(string $code): ?string
     {
-        if (! function_exists('is_account_page') || ! is_account_page() || ! WC()->query instanceof \WC_Query) {
+        if (! function_exists('is_account_page') || ! function_exists('is_checkout') || ! WC()->query instanceof \WC_Query) {
             return null;
         }
         $endpoint = (string) WC()->query->get_current_endpoint();
-        if ($endpoint === '') {
+        $page = is_account_page() ? 'myaccount' : (is_checkout() && $endpoint === 'order-received' ? 'checkout' : '');
+        if ($endpoint === '' || $page === '') {
             return null;
         }
         $value   = (string) get_query_var($endpoint);
         $current = self::current();
         do_action('wpml_switch_language', $code);
-        $account = (string) wc_get_page_permalink('myaccount');
+        $account = (string) wc_get_page_permalink($page);
         do_action('wpml_switch_language', $current);
         // The endpoint's own name is translated once per request, in the request's language; its name in the other
         // language is WooCommerce's setting (English) or that setting's WPML translation (WooCommerce Multilingual
         // keeps them in the "WP Endpoints" string context, by endpoint).
         // Read as stored: WooCommerce Multilingual filters the option itself into the request's language.
         global $wpdb;
-        $original = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'woocommerce_myaccount_' . str_replace('-', '_', $endpoint) . '_endpoint')); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $original = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'woocommerce_' . $page . '_' . str_replace('-', '_', $endpoint) . '_endpoint')); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $original = $original !== '' ? $original : $endpoint;
         $slug     = (string) apply_filters('wpml_translate_single_string', $original, implode(' ', ['WP', 'Endpoints']), $endpoint, $code); // WooCommerce Multilingual's context for the endpoints' names.
         $slug     = $slug !== '' ? $slug : $original;

@@ -40,6 +40,12 @@
 
 	(config.events || []).forEach(push);
 
+	// A page answered in place outside the router (the order received gate) hands over its answer's events, pushed
+	// once each as a loaded page's are.
+	window.mizzeyEventsArrived = function (events) {
+		(events || []).forEach(push);
+	};
+
 	// GTM maps this event to the pixels' PageView. If Analytics already counts History Change, it must not also
 	// count this event. A quiet refresh and the first document never call this hook.
 	window.mizzeyNavigationPageView = function (page) {

@@ -253,12 +253,14 @@ final class Events
 
     /**
      * The purchase, once, when its confirmation page draws the confirmed frame to a visitor with full access: never on
-     * the gate, the closed frame, an ended or pending order, or an in-place answer (Check again, a form sent in place).
+     * the gate, the closed frame, an ended or pending order, or an in-place answer (Check again, the offer), except the
+     * gate's own answer, which is the first full view a guest's late visit has.
      */
     public static function purchase(): ?array
     {
         $order = OrderReceived::order();
-        if (! $order instanceof \WC_Order || OrderReceived::inPlace() || 'confirmed' !== OrderReceived::frame($order)) {
+        // In place, only the gate's answer counts: it is the first full view a guest's late visit can have.
+        if (! $order instanceof \WC_Order || (OrderReceived::inPlace() && ! OrderReceived::passed($order)) || 'confirmed' !== OrderReceived::frame($order)) {
             return null;
         }
         if ($order->has_status(['pending', 'on-hold', 'failed', 'cancelled', 'checkout-draft'])) {

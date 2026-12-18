@@ -77,7 +77,10 @@ async function exercise( browser, c ) {
 	const phone = c.width === 390;
 	const context = await browser.newContext( { viewport: { width: c.width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
 	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
-	if ( c.engine === 'chromium' ) await context.grantPermissions( [ 'clipboard-read', 'clipboard-write' ], { origin: new URL( c.url ).origin } );
+	// mizzey.local is not a secure context, so the clipboard is stubbed: it records what was written, or refuses on __refuse.
+	await context.addInitScript( () => {
+		Object.defineProperty( navigator, 'clipboard', { configurable: true, value: { writeText: ( text ) => window.__refuse ? Promise.reject( new Error( 'refused' ) ) : ( window.__copied = String( text ), Promise.resolve() ) } } );
+	} );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	const errors = [];
@@ -162,28 +165,29 @@ async function exercise( browser, c ) {
 		const copy = page.locator( '[data-received-copy]' );
 		await tap( copy );
 		const said = await page.locator( '[data-received-copied]' ).innerText();
-		const copied = await copy.getAttribute( 'data-copied' );
-		if ( said === copied ) {
-			assert.ok( await copy.evaluate( ( el ) => el.classList.contains( 'is-copied' ) ), label + ' the tick' );
-			if ( c.engine === 'chromium' ) assert.equal( await page.evaluate( () => navigator.clipboard.readText() ), String( c.number ), label + ' copied the number' );
-		} else {
-			assert.equal( said, await copy.getAttribute( 'data-copy-failed' ), label + ' a refused copy says so, never Copied' );
-		}
+		assert.equal( said, await copy.getAttribute( 'data-copied' ), label + ' Copied' );
+		assert.ok( await copy.evaluate( ( el ) => el.classList.contains( 'is-copied' ) ), label + ' the tick' );
+		assert.equal( await page.evaluate( () => window.__copied ), String( c.number ), label + ' copied the number' );
 		assert.equal( await page.locator( '[data-received-copied]' ).getAttribute( 'aria-live' ), 'polite', label + ' polite' );
-		if ( said === copied ) {
-			// The tick in the success green, and Copied centred under the button in either direction.
-			const tip = await page.evaluate( () => {
-				const b = document.querySelector( '[data-received-copy]' ).getBoundingClientRect();
-				const t = document.querySelector( '[data-received-copied]' ).getBoundingClientRect();
-				const tick = getComputedStyle( document.querySelector( '.mizzey-received__copy-tick' ) );
-				return { centre: Math.round( ( t.left + t.width / 2 ) - ( b.left + b.width / 2 ) ), under: Math.round( t.top - b.bottom ), color: tick.color };
-			} );
-			assert.ok( Math.abs( tip.centre ) <= 1 && tip.under >= 0, label + ' Copied centred under Copy ' + JSON.stringify( tip ) );
-			assert.equal( tip.color, 'rgb(36, 123, 71)', label + ' the tick in success green' );
-		}
+		// The tick in the success green, and Copied centred under the button in either direction.
+		const tip = await page.evaluate( () => {
+			const b = document.querySelector( '[data-received-copy]' ).getBoundingClientRect();
+			const t = document.querySelector( '[data-received-copied]' ).getBoundingClientRect();
+			const tick = getComputedStyle( document.querySelector( '.mizzey-received__copy-tick' ) );
+			return { centre: Math.round( ( t.left + t.width / 2 ) - ( b.left + b.width / 2 ) ), under: Math.round( t.top - b.bottom ), color: tick.color };
+		} );
+		assert.ok( Math.abs( tip.centre ) <= 1 && tip.under >= 0, label + ' Copied centred under Copy ' + JSON.stringify( tip ) );
+		assert.equal( tip.color, 'rgb(36, 123, 71)', label + ' the tick in success green' );
 		if ( phone ) await noRing( page );
 		await page.waitForTimeout( 1250 );
 		assert.equal( await page.locator( '[data-received-copied]' ).innerText(), '', label + ' reset after 1,100' );
+		// A refused copy says so, never Copied, and draws no tick.
+		await page.evaluate( () => { window.__refuse = true; } );
+		await tap( copy );
+		assert.equal( await page.locator( '[data-received-copied]' ).innerText(), await copy.getAttribute( 'data-copy-failed' ), label + ' a refused copy says so' );
+		assert.ok( ! await copy.evaluate( ( el ) => el.classList.contains( 'is-copied' ) ), label + ' no tick when refused' );
+		await page.evaluate( () => { window.__refuse = false; } );
+		await page.waitForTimeout( 1250 );
 
 		// The offer opens, refuses and declines in place.
 		await tap( page.locator( '[data-received-open]' ) );
@@ -276,6 +280,33 @@ async function gate( page, c, label ) {
 	if ( c.lang === 'en' ) assert.equal( m.button, 40, label + ' Show order 40 under the input' );
 	if ( phone ) assert.deepEqual( [ m.card[ 0 ], m.card[ 1 ], m.width ], [ '0px', 'none', 358 ], label + ' on a phone the gate stands on the page, 358 wide' );
 	assert.equal( m.link, 'underline', label + ' Sign in instead underlined' );
+	// N-7: the gate passed with script is the order's first full view here, and its purchase reaches the data layer once.
+	if ( c.width !== 1440 || c.engine !== 'chromium' ) return;
+	await page.locator( '#mizzey-received-email' ).fill( c.email );
+	await page.locator( '.mizzey-received__gate button[type="submit"]' ).click();
+	await page.locator( '[data-received="confirmed"]' ).waitFor( { state: 'visible' } );
+	const bought = await page.evaluate( ( id ) => ( window.dataLayer || [] ).filter( ( e ) => e.event === 'purchase' && e.ecommerce && String( e.ecommerce.transaction_id ) === String( id ) ).length, c.gate_id );
+	assert.equal( bought, 1, label + ' the purchase pushed once after the gate' );
+}
+
+// N-2: the gate passed in place on an unpaid card order answers with the card return page, once: one post, no second.
+async function unpaid( browser, c ) {
+	const context = await browser.newContext( { viewport: { width: c.width, height: 900 } } );
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	let posts = 0;
+	page.on( 'request', ( request ) => { if ( request.method() === 'POST' && request.url().split( '?' )[ 0 ] === c.url.split( '?' )[ 0 ] ) posts++; } );
+	try {
+		await page.goto( c.url );
+		await page.locator( '#mizzey-received-email' ).fill( c.email );
+		await page.locator( '.mizzey-received__gate button[type="submit"]' ).click();
+		await page.locator( '[data-return]' ).waitFor( { state: 'visible' } );
+		await page.waitForTimeout( 500 );
+		assert.equal( posts, 1, 'unpaid card order: the gate posts once' );
+	} finally {
+		await context.close();
+	}
 }
 
 // Without script the offer opens by its link and draws its form; Copy stays hidden and the number selectable.
@@ -305,6 +336,7 @@ async function quiet( browser, c ) {
 				passed++;
 			}
 			if ( engine === 'chromium' && plan.quiet ) await quiet( browser, plan.quiet );
+			if ( engine === 'chromium' && plan.unpaid ) await unpaid( browser, plan.unpaid );
 		} finally {
 			await browser.close();
 		}

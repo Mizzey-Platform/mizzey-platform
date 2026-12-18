@@ -23,7 +23,7 @@ function copy( button ) {
             status.textContent = '';
         }, LIFE );
     };
-    const write = window.isSecureContext && navigator.clipboard?.writeText
+    const write = navigator.clipboard?.writeText
         ? navigator.clipboard.writeText( number.dataset.receivedNumber )
         : Promise.reject( new Error( 'no clipboard' ) );
     write.then( () => {
@@ -52,7 +52,22 @@ async function send( form, submitter ) {
         const page = new DOMParser().parseFromString( await response.text(), 'text/html' );
         const next = page.querySelector( '[data-received]' );
         if ( ! next ) {
-            throw new Error( 'no frame' );
+            // Answered, but by another page (an unpaid card order's return page after the gate): show it by its address,
+            // never by posting the form a second time.
+            window.location.assign( form.action );
+            return;
+        }
+        // The gate's answer may be the order's first full view: its purchase comes with it, pushed once.
+        for ( const script of page.querySelectorAll( 'script:not([src])' ) ) {
+            // The list is one JSON object; WordPress may add a source comment after it.
+            const list = /^\s*window\.mizzeyEvents=(\{.*\});/s.exec( script.textContent );
+            if ( list ) {
+                try {
+                    window.mizzeyEventsArrived?.( JSON.parse( list[ 1 ] ).events );
+                } catch {
+                    // A malformed list is not pushed.
+                }
+            }
         }
         // The answer may be the full order (the gate passed): its first visit motion is not shown again.
         next.classList.remove( 'is-first' );
