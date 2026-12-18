@@ -33,7 +33,7 @@ verification of the new address"), the criteria that trace to the rows above. PB
 
 | ID | Scope | Why it matters here |
 |---|---|---|
-| AUTH-02 | P1-L | Phone at registration and phone sign-in: built in 017, shown on the register form as drawn, unchanged here |
+| AUTH-02 | P1-L | Phone at registration and phone sign-in: built in 017; the phone is no longer on the register form, it is asked after the code in "Complete your profile", optional (D-41); phone sign-in unchanged here |
 | AUTH-06, AUTH-09 | P1 | Welcome discount and separate marketing consent: built in 017; with this spec they are applied when the account is confirmed, not before |
 | AUTH-10, AUTH-13 | P1 | Google sign-in, one account per email: 024, unchanged. Google proves the address, so no code is asked |
 | AUTH-11 | P1 | The order confirmation account (password only): unchanged, see open item 2 |
@@ -53,7 +53,7 @@ verification of the new address"), the criteria that trace to the rows above. PB
 
 | # | Criterion | Traces | Status |
 |---|---|---|---|
-| AC-1 | Registration asks for no more than email, password and consent; name and phone are optional; marketing consent is separate and unticked | AUTH-01, AUTH-14 | provisional |
+| AC-1 | Registration asks for no more than email, password and consent; the first and last name are asked right after the code, in "Complete your profile", and are required there; the phone stays optional (D-41); marketing consent is separate and unticked | AUTH-01, AUTH-14 | provisional |
 | AC-2 | Sign-in with email and password succeeds; a failed sign-in does not reveal whether the email exists | AUTH-03 | provisional |
 | AC-3 | The email address of a new account is verified, and the account records whether it is verified | AUTH-05 | provisional |
 | AC-4 | Earlier guest orders under an email are linked to the account only once that email is verified | AUTH-08 | provisional |
@@ -76,19 +76,27 @@ with the welcome discount and any earlier guest orders under that address.
 **Acceptance Scenarios**:
 
 1. **Given** the create-an-account tab, **When** the visitor submits email, password and the terms, **Then** the card
-   stays and the form gives way to the code step: "Check your email", the masked address, six empty boxes, Confirm,
-   and "Send a new code in" with a 60 second countdown (AC-1, AC-3).
+   stays and the form gives way to the code step in place, with no page load: "Check your email", the masked address,
+   six empty boxes, Confirm, and "Send a new code in" with a 60 second countdown (AC-1, AC-3; D-41).
 2. **Given** the code step, **When** the six digits from the email are entered, **Then** the account exists, is
-   verified, is signed in, and the confirmed state shows "Your account is ready" with "Member since" (AC-3).
-3. **Given** guest orders under that address, **When** the code is confirmed, **Then** they are in the account, and
+   verified, is signed in, and the confirmed state shows "Your account is ready" with "Member since" (AC-3). A card
+   with no name shows "Member since" only; no part of the email is shown as a name (D-41).
+3. **Given** the confirmed state, **Then** "Complete your profile" follows: the first and last name are required and
+   cannot be skipped, the phone is optional, and the shopper goes on to where they were going (D-41).
+4. **Given** the terms and privacy link or the consent box, **When** pressed, **Then** a popup with two tabs opens;
+   "I agree" works only after both are read to the end, and ticks the box; the server still requires and records the
+   consent (D-41).
+5. **Given** guest orders under that address, **When** the code is confirmed, **Then** they are in the account, and
    not before (AC-4).
-4. **Given** the visitor came from the checkout, **When** the code is confirmed, **Then** they return to the checkout
-   with every item (US-05-10).
+6. **Given** the visitor came from the checkout, **When** the code is confirmed and the profile step is saved or
+   passed, **Then** they return to the checkout with every item (US-05-10); the guest's cart joins any cart the
+   account already had (CART-18; D-41).
 
 ### User Story 2 - The code step's other states (Priority: High)
 
 1. **Given** a wrong code, **When** Confirm is pressed, **Then** the boxes shake once (not with reduced motion) and the
-   notice says how many tries are left.
+   notice says how many tries are left. Confirm with an empty or short code turns the boxes red and keeps the digits
+   typed; no focus ring shows after typing or after a wrong code, only when Tab brought the focus (D-41).
 2. **Given** five wrong codes, **When** the fifth is refused, **Then** the step waits 15 minutes with the time left,
    and no new code can be sent until then.
 3. **Given** a code older than 10 minutes, **When** it is entered, **Then** it is refused as expired, and a new code
@@ -103,9 +111,18 @@ with the welcome discount and any earlier guest orders under that address.
 1. **Given** an account, **When** the customer signs in with email or phone and password, **Then** they are in; a
    wrong password and an unknown account get the same message (AC-2).
 2. **Given** the sign-in tab, **Then** Google, the password form, "Forgot your password?" and "Email me a sign-in link
-   instead" are offered as drawn, each working as built in 017 and 024.
+   instead" are offered as drawn, each working as built in 017 and 024. The form has "Keep me signed in", unticked by
+   default (D-41).
 3. **Given** a signed-out visitor at a page of the account, **Then** "Sign in to see this page" shows, and signing in
    returns them to that page; a return address on another site is ignored.
+4. **Given** a field with an error on the sign-in or create-an-account form, **Then** there is no error summary above
+   the form; each error shows under its field as Ink text with a red icon and a red field border (D-41).
+5. **Given** a button that waits on the store, **When** pressed, **Then** it shows the drawn i-dot loader named by its
+   busy word, keeps its width and ignores a second press; the form answers in place, and a full page load is only the
+   fallback without script (D-41).
+6. **Given** a visitor sent from the checkout to sign in, **When** signed in, **Then** the sign-in page returns them to
+   the checkout and the guest's cart joins any cart the account already had; a signed-in shopper sees no choice
+   (D-41).
 
 ### User Story 5 - Reset a forgotten password (Priority: High)
 
@@ -153,8 +170,9 @@ with the welcome discount and any earlier guest orders under that address.
 ### Functional Requirements
 
 - **FR-001**: The create-an-account tab MUST NOT create the customer when submitted. It MUST validate the form as
-  WooCommerce does, hold a pending registration (email, the password already hashed, name, phone, consent choice,
-  language, return address), send a code and show the code step (AC-1, AC-3). The plain password is never stored,
+  WooCommerce does (the form asks for email, password and consent only; name and phone come after the code, FR-012,
+  D-41), hold a pending registration (email, the password already hashed, consent choice, language, return address),
+  send a code and show the code step (AC-1, AC-3). The plain password is never stored,
   not even for the 10 minutes: the customer is created with the stored hash.
 - **FR-002**: Confirming the right code MUST create the customer through WooCommerce (so 017's hooks run: consent,
   phone claim, welcome discount), record the email as verified in WooCommerce's own place so its guest order linking
@@ -178,10 +196,14 @@ with the welcome discount and any earlier guest orders under that address.
   MUST be built to C1-Sign-In-Phone and C1-Sign-In-Desktop in their drawn states, on the functions of 017 and 024. The
   provider row shows Google when its client is configured (the "google" case) and nothing when it is not (the "none"
   case). The checkout entry (au-checkout-entry and the guest strip) is built with the checkout screens, which own the
-  checkout templates.
+  checkout templates. Forms and steps answer in place, with a page load only as the fallback without script; every
+  button that waits on the store shows the i-dot loader named by its busy word, keeps its width and ignores a second
+  press; no form has an error summary, each error sits under its field as Ink text with a red icon and a red border;
+  the sign-in form has "Keep me signed in", unticked by default (D-41).
 - **FR-011**: Where the drawn screens need more than presentation, the change MUST be the smallest that serves the
   board and MUST NOT weaken 009's or 017's checks: the terms are required by the server at registration (AUTH-14,
-  "consent"); a password reset does not sign the shopper in (the board's signed-out success state); the reset form has
+  "consent") and recorded, while the screen reads them in a two-tab popup whose "I agree" works only after both are
+  read to the end and ticks the box, and pressing the box opens the popup (D-41); a password reset does not sign the shopper in (the board's signed-out success state); the reset form has
   one password field; the lost-password request answers the same for every address, accepts an email only, and shows
   only what was typed, except that a real account's request over 007's recovery limit is refused plainly, as 007's
   final AC-6 requires (a recorded limit, the same one 007 accepts); a signed-out visitor at an account page gets sy-sign-in-required, and another customer's order
@@ -191,6 +213,14 @@ with the welcome discount and any earlier guest orders under that address.
   `VerificationOnRegistration` retires, while its `verified()` check and Google sign-in's use of it (024) stay. An
   existing unconfirmed account confirms by the code (open item 3).
 - **FR-010**: Every customer-facing word MUST be translatable and translated (FIX-04).
+- **FR-012**: After the code is confirmed, "Complete your profile" MUST ask for the first and last name (both
+  required, not skippable) and the phone (optional, an Egyptian mobile only, with "+20" outside the field), then
+  return the shopper where they were going. A card with no name shows "Member since" only, and no part of the email is
+  ever shown as a name (D-41).
+- **FR-013**: A password MUST have at least 10 characters and a zxcvbn score of 3 or more, with "mizzey" and the
+  account's own email, name and phone counted against it; there are no composition rules. A live four-segment meter
+  shows red for Weak, amber for Fair, green for Good and Strong; the server's score decides. It applies at
+  registration and reset, and equally in edit account and checkout (D-41).
 
 ### Key Entities
 
@@ -267,12 +297,13 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
 
 ### Slice 3: the sign-in screens
 
-- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011. The functions behind the
+- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011, FR-013. The functions behind the
   forms are 017's and 024's; the slice presents them as drawn, and changes behaviour only as FR-011 lists.
 
 ### Slice 4: the code step at registration
 
-- **Rows**: AUTH-05, AUTH-08. **FRs**: FR-001, FR-002, FR-006. The confirmed moment (the seal, the card into the
+- **Rows**: AUTH-05, AUTH-08. **FRs**: FR-001, FR-002, FR-006, FR-012 (the profile step after the confirmed moment).
+  The confirmed moment (the seal, the card into the
   header icon) respects reduced motion.
 
 ### Slice 5: email change by code
@@ -286,7 +317,8 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
   requests per network address in 15 minutes (017's figure for the sign-in link).
 - The account is created when the code is confirmed, not when the form is sent. The board draws the visitor as signed
   in only at the confirmed state, and "Use a different email" needs nothing to undo. Consent, the phone claim and the
-  welcome discount are therefore recorded at confirmation.
+  welcome discount are therefore recorded at confirmation; the name and phone are saved from "Complete your profile"
+  after it (D-41).
 
 ### Open items (settled: the owner left the review to the main session on 3 December 2026, "you review and continue", and items 1 to 4 take their recommended defaults; the owner may still change any of them)
 
