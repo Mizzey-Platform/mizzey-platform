@@ -233,6 +233,31 @@ run(
 		$check( 403 === $elsewhere['status'] && array( 'kind' => 'refused' ) === $elsewhere['json'] && ! sign_in_has_session( $elsewhere ), 'in place, a sign-in from another site is refused with 403 and signs nobody in' );
 		$opened = sign_in_in_place( 'POST', $account, $login_fields( $in_place( $card ), $password ), $card['cookies'] );
 		$check( sign_in_has_session( $opened ) && 'navigate' === ( $opened['json']['kind'] ?? '' ) && 0 === strpos( (string) ( $opened['json']['address'] ?? '' ), untrailingslashit( home_url() ) ) && ! isset( $opened['json']['html'] ), 'in place, a successful sign-in answers the page to open, which the browser opens normally (' . ( $opened['json']['address'] ?? '' ) . ')' );
+		// Keep me signed in (the owner's ruling of 7 December 2026, D-41; C1-Sign-In-Desktop): one box, unticked, under the
+		// password and above "Forgot your password?", posted as WordPress's rememberme. Unticked, the sign-in cookies end
+		// with the browser (no expiry); ticked, they are kept on the device for fourteen days.
+		$card_form = t143_panel( $in_place( $card ), 'sign-in' );
+		$box       = 1 === preg_match( '/<input[^>]*name="rememberme"[^>]*>/', $card_form, $box_tag ) ? $box_tag[0] : '';
+		$check(
+			'' !== $box && false !== strpos( $box, 'type="checkbox"' ) && false !== strpos( $box, 'value="forever"' ) && false === strpos( $box, 'checked' )
+				&& strpos( $card_form, 'name="password"' ) < strpos( $card_form, 'name="rememberme"' ) && strpos( $card_form, 'name="rememberme"' ) < strpos( $card_form, 'mizzey-auth__forgot' ) && false !== strpos( $card_form, '>Keep me signed in<' ),
+			'the sign-in form has the "Keep me signed in" box, unticked, between the password and "Forgot your password?"'
+		);
+		$logged_in = static function ( array $answer ): ?\WP_Http_Cookie {
+			foreach ( sign_in_jar( $answer['cookies'] ) as $c ) {
+				if ( str_starts_with( (string) $c->name, 'wordpress_logged_in_' ) && '' !== trim( (string) $c->value ) && 'deleted' !== $c->value ) {
+					return $c;
+				}
+			}
+			return null;
+		};
+		$short_cookie = $logged_in( $opened );
+		$kept_in      = sign_in_in_place( 'POST', $account, $login_fields( $in_place( $card ), $password ) + array( 'rememberme' => 'forever' ), $card['cookies'] );
+		$long_cookie  = $logged_in( $kept_in );
+		$check(
+			null !== $short_cookie && null === $short_cookie->expires && null !== $long_cookie && null !== $long_cookie->expires && abs( (int) $long_cookie->expires - ( time() + 14 * DAY_IN_SECONDS + 12 * HOUR_IN_SECONDS ) ) < 300,
+			'unticked, the sign-in cookie lasts only for the browser session; ticked, it is kept for fourteen days (' . var_export( $short_cookie ? $short_cookie->expires : 'none', true ) . ' then ' . var_export( $long_cookie ? $long_cookie->expires : 'none', true ) . ')'
+		);
 		$tab = sign_in_in_place( 'GET', add_query_arg( 'tab', 'register', $account ), array(), array() );
 		$check( ! t143_hidden( $in_place( $tab ), 'register' ) && t143_hidden( $in_place( $tab ), 'sign-in' ), 'in place, the Create an account address answers the card on its tab (Back and a reload land on the same tab)' );
 		sign_in_forget( array( "{$tag}-m@example.invalid", "{$tag}-nobody@example.invalid" ) );
@@ -260,7 +285,7 @@ run(
 		$check( '' === $kept, 'Create an account makes the account with no name: the name is asked on Complete your profile (ruling 2)' );
 		// The name typed on Complete your profile is kept as plain text and cut to NAME_MAX characters.
 		$step_nonce = two_factor_field( $made['body'], CompleteProfile::NONCE );
-		$saved      = two_factor_http( 'POST', $account, array( CompleteProfile::NONCE => $step_nonce, CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => $name ), $made['cookies'] );
+		$saved      = two_factor_http( 'POST', $account, array( CompleteProfile::NONCE => $step_nonce, CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => $name, CompleteProfile::LAST => 'Hassan' ), $made['cookies'] );
 		clean_user_cache( $user ? (int) $user->ID : 0 );
 		$kept = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
 		$check(
