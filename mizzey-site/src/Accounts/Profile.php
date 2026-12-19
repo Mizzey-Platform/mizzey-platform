@@ -11,6 +11,10 @@ defined('ABSPATH') || exit;
 /**
  * WooCommerce owns the save. Only the new email waits (069 AC-2, 068 FR-007).
  *
+ * The page is four cards, each its own form with its own Save (C1-Profile-Reorganised): a card changes only its own
+ * fields. guard() puts the saved value in place of every field the posted card does not hold, so a form cannot reach
+ * past its card. The news card never reaches WooCommerce: it records the marketing choice and is answered here.
+ *
  * Before WooCommerce reads anything, guard() checks the nonce and origin, the account, every field's length and the
  * limits, and takes the account's lock (EmailChange) for the rest of the request, so a save never runs beside an email
  * change's request, confirmation or cancel. The save never writes an email: a new one becomes a code request.
@@ -35,8 +39,21 @@ final class Profile
     private const EMAIL_ERROR = 'mizzey_profile_email_error';
     private const FIELDS = ['account_first_name', 'account_last_name', 'billing_phone', 'account_display_name',
         'account_email', 'password_current', 'password_1', 'password_2'];
+    /** The hidden field naming the card a form belongs to, and the fields each card may change. */
+    public const CARD = 'mizzey_profile_card';
+    public const CARDS = ['details' => ['account_first_name', 'account_last_name', 'account_display_name'],
+        'signin' => ['account_email', 'billing_phone'], 'password' => ['password_current', 'password_1', 'password_2'],
+        'news' => []];
+    /** The news switch's field: 'on' or 'off', the state asked for. */
+    public const NEWS = 'mizzey_profile_news';
+    /** Marks an account made by Google sign-in, whose password nobody knows, until a password is set for it. */
+    public const NO_PASSWORD = 'mizzey_no_password';
     private static array $errors = [];
     private static array $kept = [];
+    private static string $card = '';
+    private static bool $newsSaved = false;
+    /** Accounts made, or given an unknown password, during this request (see mark()). */
+    private static array $fresh = [];
     private static string $notice = '';
     private static string $email = '';
     private static ?string $phoneLock = null;
@@ -51,13 +68,46 @@ final class Profile
     {
         add_action('template_redirect', [self::class, 'guard'], -1);
         add_action('woocommerce_save_account_details_errors', [self::class, 'validate'], PHP_INT_MAX, 2);
-        // First and last name are optional (the owner's ruling of 7 December 2026).
+        // First and last name are required on the Personal details card (D-41); the other cards leave them alone.
         add_filter('woocommerce_save_account_details_required_fields', [self::class, 'required']);
         add_action('woocommerce_save_account_details', [self::class, 'saved']);
         add_action('template_redirect', [self::class, 'collect'], 11);
         add_filter('woocommerce_add_success', [self::class, 'nativeSuccess']);
         add_action('shutdown', [self::class, 'unlock']);
+        // An account Google sign-in makes, or whose unproven password it replaces, has no password the shopper knows.
+        add_action('woocommerce_created_customer', [self::class, 'fresh']);
+        add_action('wp_set_password', [self::class, 'passwordSet'], 10, 2);
+        add_action('added_user_meta', [self::class, 'mark'], 10, 3);
+        add_action('updated_user_meta', [self::class, 'mark'], 10, 3);
     }
+
+    public static function fresh(int $id): void { self::$fresh[$id] = true; }
+
+    /** Any password set (a reset, a new one) ends the mark; Google's unknown one marks it again below. */
+    public static function passwordSet(string $password, int $id): void
+    {
+        delete_user_meta($id, self::NO_PASSWORD);
+        self::$fresh[$id] = true;
+    }
+
+    public static function mark(int $metaId, int $id, string $key): void
+    {
+        if (GoogleSignIn::SUBJECT === $key && isset(self::$fresh[$id])) {
+            update_user_meta($id, self::NO_PASSWORD, '1');
+        }
+    }
+
+    /** Whether the account has no password the shopper knows: Profile offers "Set a password", without the current one. */
+    public static function noPassword(int $id): bool
+    {
+        return '1' === (string) get_user_meta($id, self::NO_PASSWORD, true);
+    }
+
+    /** The card this request saved, or ''. */
+    public static function card(): string { return self::$card; }
+
+    /** Whether this request saved the news switch (the line under it says "Saved"). */
+    public static function newsSaved(): bool { return self::$newsSaved; }
 
     public static function value(string $name): string
     {
@@ -97,6 +147,14 @@ final class Profile
         foreach (self::FIELDS as $field) {
             if (isset($_POST[$field]) && ! is_string($_POST[$field])) { $_POST[$field] = ''; }
         }
+        $card = self::value(self::CARD);
+        if (! isset(self::CARDS[$card])) {
+            self::restore($id);
+            self::refuse(self::failed());
+            return;
+        }
+        self::$card = $card;
+        self::keepOthers($id, $card);
         if (self::oversized($id)) {
             self::refuse(self::failed());
             return;
@@ -120,6 +178,33 @@ final class Profile
         $refused = self::admit($actions);
         if ('' !== $refused) {
             self::refuse(CodeStep::noticeMessage($refused));
+            return;
+        }
+        if ('news' === $card) {
+            // Only the marketing choice: WooCommerce saves nothing, the page answers with the switch as now saved.
+            MarketingConsent::record($id, 'on' === self::value(self::NEWS), 'profile');
+            self::$newsSaved = true;
+            unset($_POST['action']);
+            self::unlock();
+        }
+    }
+
+    /** Every field outside the posted card takes its saved value: a card's form changes only its own fields. */
+    private static function keepOthers(int $id, string $card): void
+    {
+        $user = get_userdata($id);
+        if (! $user instanceof \WP_User) { return; }
+        $saved = ['account_first_name' => $user->first_name, 'account_last_name' => $user->last_name,
+            'account_display_name' => $user->display_name, 'account_email' => $user->user_email,
+            'billing_phone' => (string) get_user_meta($id, PhoneSignIn::FIELD, true)];
+        foreach (self::FIELDS as $field) {
+            if (! in_array($field, self::CARDS[$card], true)) {
+                $_POST[$field] = (string) ($saved[$field] ?? '');
+            }
+        }
+        // No current password exists to give: whatever was posted for it is not read.
+        if (self::noPassword($id)) {
+            $_POST['password_current'] = '';
         }
     }
 
@@ -245,7 +330,11 @@ final class Profile
      */
     public static function required(array $fields): array
     {
-        unset($fields['account_first_name'], $fields['account_last_name']);
+        // First and last name are required (D-41) where they are typed, the Personal details card; another card saves
+        // the account's names as they are, even empty (an account made at checkout may have none yet).
+        if (self::$posted && 'details' !== self::$card) {
+            unset($fields['account_first_name'], $fields['account_last_name']);
+        }
 
         return $fields;
     }
@@ -254,6 +343,10 @@ final class Profile
     public static function validate(\WP_Error $errors, object $user): void
     {
         if (! self::$posted || (int) $user->ID !== get_current_user_id()) { return; }
+        $setting = 'password' === self::$card && self::noPassword((int) $user->ID);
+        if ($setting) {
+            self::dropCurrentPassword();
+        }
         self::nativeErrors($errors);
         self::passwordFields();
         self::phoneError();
@@ -261,6 +354,10 @@ final class Profile
             $errors->add('mizzey_profile_fields', __('Check the marked fields.', 'mizzey-site'));
             self::unlock();
             return;
+        }
+        if ($setting && '' !== self::value('password_1')) {
+            // Set a password: no current one to check (WooCommerce refused it for that alone, its notice is gone).
+            $user->user_pass = self::value('password_1');
         }
         $email = isset($user->user_email) ? (string) $user->user_email : '';
         // Never let the native update write an email, the current one included: a value read before the account's lock
@@ -273,14 +370,26 @@ final class Profile
         }
     }
 
+    /** WooCommerce asks for the current password of an account that has none: that notice is not the shopper's. */
+    private static function dropCurrentPassword(): void
+    {
+        $theirs = [__('Please enter your current password.', 'woocommerce'), __('Your current password is incorrect.', 'woocommerce')];
+        $all = wc_get_notices();
+        $all['error'] = array_values(array_filter($all['error'] ?? [], static fn ($notice): bool => ! in_array((string) $notice['notice'], $theirs, true)));
+        WC()->session->set('wc_notices', $all);
+    }
+
     private static function nativeErrors(\WP_Error $errors): void
     {
         $native = [
+            'account_first_name' => __('Enter your first name.', 'mizzey-site'),
+            'account_last_name' => __('Enter your last name.', 'mizzey-site'),
             'account_display_name' => __('Enter your display name.', 'mizzey-site'),
             'account_email' => __('Enter an email address in the format name@example.com.', 'mizzey-site'),
         ];
         foreach ($native as $field => $message) {
-            if ('' === trim(self::value($field))) { self::$errors[$field] = $message; }
+            // Only the posted card's fields are typed; the others carry saved values.
+            if (in_array($field, self::CARDS[self::$card] ?? [], true) && '' === trim(self::value($field))) { self::$errors[$field] = $message; }
         }
         // WooCommerce's own sentences (its text domain, as it queues them), each mapped to its field below.
         $theirs = [
@@ -302,7 +411,7 @@ final class Profile
             $theirs['current'] => ['password_current', __('Enter your current password to change it.', 'mizzey-site')],
             $theirs['wrong'] => ['password_current', __('Your current password isn’t correct.', 'mizzey-site')],
             $theirs['again'] => ['password_2', __('Confirm your new password.', 'mizzey-site')],
-            $theirs['mismatch'] => ['password_2', __('This doesn’t match the new password.', 'mizzey-site')],
+            $theirs['mismatch'] => ['password_2', __('The two passwords don’t match.', 'mizzey-site')],
         ];
         foreach (wc_get_notices('error') as $notice) {
             $text = (string) $notice['notice'];
@@ -310,9 +419,6 @@ final class Profile
             if (isset($known[$text])) {
                 [$field, $message] = $known[$text];
                 self::$errors[$field] ??= $message;
-            } elseif (in_array($id, ['account_first_name', 'account_last_name'], true)) {
-                // Optional here (the filter above removes them); a required-name notice from elsewhere is not ours.
-                continue;
             } elseif (isset($native[$id])) {
                 self::$errors[$id] ??= $native[$id];
             } else {
@@ -335,12 +441,12 @@ final class Profile
         $new = self::value('password_1');
         $confirm = self::value('password_2');
         if ('' === $current && '' === $new && '' === $confirm) { return; }
-        if ('' === $current) { self::$errors['password_current'] = __('Enter your current password to change it.', 'mizzey-site'); }
+        if ('' === $current && ! self::noPassword(get_current_user_id())) { self::$errors['password_current'] = __('Enter your current password to change it.', 'mizzey-site'); }
         if ('' === $new) { self::$errors['password_1'] = __('Choose a password.', 'mizzey-site'); }
         if ('' === $confirm) {
             self::$errors['password_2'] = __('Confirm your new password.', 'mizzey-site');
         } elseif ($new !== $confirm) {
-            self::$errors['password_2'] = __('This doesn’t match the new password.', 'mizzey-site');
+            self::$errors['password_2'] = __('The two passwords don’t match.', 'mizzey-site');
         }
     }
 
@@ -355,7 +461,7 @@ final class Profile
         }
         if (null === $normal || ! EmailCode::lookup()) {
             // Past the lookup limit every number reads as invalid, so the field cannot be used to find accounts.
-            self::$errors[PhoneSignIn::FIELD] = __('Please enter a mobile number such as 01012345678.', 'mizzey-site');
+            self::$errors[PhoneSignIn::FIELD] = __('Enter the 10 digits after +20.', 'mizzey-site');
             return;
         }
         // The same number lock as PhoneSignIn's claim, held until the native save has written its phone.
@@ -368,7 +474,7 @@ final class Profile
         self::$phoneLock = $lock;
         $holder = PhoneSignIn::holder($normal);
         if ((null !== $holder && $holder !== get_current_user_id()) || PhoneSignIn::reserved($normal)) {
-            self::$errors[PhoneSignIn::FIELD] = __('This mobile number is already used by another account.', 'mizzey-site');
+            self::$errors[PhoneSignIn::FIELD] = CompleteProfile::takenMessage();
         }
     }
 
@@ -383,15 +489,18 @@ final class Profile
         self::unlock();
         self::restoreStale();
         $password = '' !== self::value('password_1');
+        if ($password) {
+            delete_user_meta($id, self::NO_PASSWORD);
+        }
+        $kind = $password ? 'password' : ('signin' === self::$card ? 'signin' : 'details');
         if ('' === self::$email) {
-            self::success($password ? 'password' : 'details');
+            self::success($kind);
             return;
         }
         EmailChangeCodeDriver::reset();
         $requested = EmailChange::request($id, self::$email);
-        if ($password || is_wp_error($requested)) {
-            // A changed password is acknowledged too: above the code step, or with the refused email.
-            self::success($password ? 'password' : 'details');
+        if (is_wp_error($requested)) {
+            self::success($kind);
         }
         if (is_wp_error($requested)) {
             $message = 'registration-error-email-exists' === $requested->get_error_code()

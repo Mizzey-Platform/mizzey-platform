@@ -1358,6 +1358,7 @@
 	--mizzey-control-confirmed-inset: clamp(1.375rem, 1.3054rem + 0.2857vw, 1.5625rem);
 	--mizzey-control-confirmed-zz: clamp(11.625rem, 11.0679rem + 2.2857vw, 13.125rem);
 	--mizzey-control-profile-panel: 640px;
+	--mizzey-control-profile-side: 516px;
 	--mizzey-control-email-change-panel: 520px;
 	--mizzey-control-cart-tile: 96px;
 	--mizzey-control-cart-tile-image: 80px;
