@@ -235,10 +235,6 @@ msgstr "رقم الهاتف"
 msgid "Please enter a mobile number such as 01012345678."
 msgstr "يرجى إدخال رقم جوال مثل 01012345678."
 
-#: mizzey-site/src/Accounts/PhoneSignIn.php
-msgid "This mobile number is already used by another account."
-msgstr "رقم الجوال هذا مستخدم في حساب آخر."
-
 #: mizzey-site/src/Accounts/SignInLink.php
 msgid "If an account exists for that email, a sign-in link is on its way."
 msgstr "إذا كان هناك حساب بهذا البريد الإلكتروني، فرابط تسجيل الدخول في طريقه إليك."
@@ -2727,6 +2723,12 @@ msgstr "اشترِ الآن"
 #, php-format
 msgid "Choose a %s to add this to your cart."
 msgstr "اختر %s لإضافة المنتج إلى السلة."
+
+#. translators: %s: the name of the first option not chosen yet, in lower case, for example "flavour".
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid "Choose a %s first."
+msgstr "اختر %s أولًا."
 
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Close photos"
@@ -6634,13 +6636,9 @@ msgstr "اكتب رقم المكتب."
 msgid "Enter the apartment number."
 msgstr "اكتب رقم الشقة."
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number with 10 digits after +20."
-msgstr "اكتب رقم موبايل من 10 أرقام بعد +20."
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number that starts with 10, 11, 12 or 15 after +20."
-msgstr "اكتب رقم موبايل يبدأ بـ 10 أو 11 أو 12 أو 15 بعد +20."
+#: mizzey-site/src/Accounts/PhoneWords.php
+msgid "Enter a mobile number that starts with 10, 11, 12 or 15."
+msgstr "أدخل رقم موبايل يبدأ بـ 10 أو 11 أو 12 أو 15."
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Full name"
@@ -6999,9 +6997,9 @@ msgstr "استخدم 10 أحرف على الأقل."
 msgid "This password is easy to guess. Add another word or a few more characters."
 msgstr "يسهل تخمين كلمة المرور هذه. أضف كلمة أخرى أو بضعة أحرف."
 
-#: mizzey-site/src/Accounts/CompleteProfile.php
-msgid "This number is already used by another account. Use a different number."
-msgstr "هذا الرقم مستخدم في حساب آخر. استخدم رقمًا مختلفًا."
+#: mizzey-site/src/Accounts/PhoneWords.php
+msgid "This number is already used by another account."
+msgstr "هذا الرقم مستخدم في حساب آخر."
 
 #: mizzey-site/src/Accounts/CompleteProfile.php
 msgid "Your profile is saved."
@@ -7501,8 +7499,9 @@ msgid "Emails from Mizzey"
 msgstr "رسائل ميزي"
 
 #: mizzey-theme/inc/account-profile.php
+#: mizzey-site/src/Accounts/PhoneWords.php
 msgid "Enter the 10 digits after +20."
-msgstr "اكتب الأرقام العشرة بعد +20."
+msgstr "أدخل الأرقام العشرة بعد +20."
 
 #: mizzey-theme/inc/account-profile.php
 msgid "How you sign in and where we reach you."

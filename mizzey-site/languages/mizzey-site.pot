@@ -2288,6 +2288,12 @@ msgstr ""
 msgid "Choose a %s to add this to your cart."
 msgstr ""
 
+#. translators: %s: the name of the first option not chosen yet, in lower case, for example "flavour".
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid "Choose a %s first."
+msgstr ""
+
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Close photos"
 msgstr ""
@@ -5622,10 +5628,6 @@ msgstr ""
 msgid "Please enter a mobile number such as 01012345678."
 msgstr ""
 
-#: mizzey-site/src/Accounts/CodeStep.php
-msgid "This mobile number is already used by another account."
-msgstr ""
-
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Add your name and phone (optional)"
 msgstr ""
@@ -6373,12 +6375,8 @@ msgstr ""
 msgid "Enter the apartment number."
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number with 10 digits after +20."
-msgstr ""
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number that starts with 10, 11, 12 or 15 after +20."
+#: mizzey-site/src/Accounts/PhoneWords.php
+msgid "Enter a mobile number that starts with 10, 11, 12 or 15."
 msgstr ""
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
@@ -6766,8 +6764,8 @@ msgstr ""
 msgid "This password is easy to guess. Add another word or a few more characters."
 msgstr ""
 
-#: mizzey-site/src/Accounts/CompleteProfile.php
-msgid "This number is already used by another account. Use a different number."
+#: mizzey-site/src/Accounts/PhoneWords.php
+msgid "This number is already used by another account."
 msgstr ""
 
 #: mizzey-site/src/Accounts/CompleteProfile.php
@@ -7272,6 +7270,7 @@ msgid "Emails from Mizzey"
 msgstr ""
 
 #: mizzey-theme/inc/account-profile.php
+#: mizzey-site/src/Accounts/PhoneWords.php
 msgid "Enter the 10 digits after +20."
 msgstr ""
 

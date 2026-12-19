@@ -116,5 +116,57 @@ echo json_encode($out);
         self.assertEqual(dict(zip(cases, json.loads(done.stdout))), cases)
 
 
+class PhoneSentencesTest(unittest.TestCase):
+    """C1-Components, final round of 19 December 2026: the three sentences under the +20 field, the same wherever the
+    field appears (the checkout, Complete your profile, the Profile). Too short or too long: "Enter the 10 digits after
+    +20."; a wrong start: "Enter a mobile number that starts with 10, 11, 12 or 15."; a number another account holds:
+    "This number is already used by another account." (the second sentence dropped)."""
+
+    DIGITS = "Enter the 10 digits after +20."
+    START = "Enter a mobile number that starts with 10, 11, 12 or 15."
+    TAKEN = "This number is already used by another account."
+
+    RUN = r"""
+define('ABSPATH', __DIR__);
+define('MINUTE_IN_SECONDS', 60);
+function __($text, $domain = 'default') { return $text; }
+require $argv[1] . '/Accounts/CustomerKey.php';
+require $argv[1] . '/Accounts/PhoneWords.php';
+require $argv[1] . '/Checkout/CheckoutAddress.php';
+$out = ['refused' => [], 'taken' => \MizzeySite\Accounts\PhoneWords::taken(),
+    'checkout' => [\MizzeySite\Checkout\CheckoutAddress::message('phone'), \MizzeySite\Checkout\CheckoutAddress::message('phone_network')]];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $typed) {
+    $out['refused'][] = \MizzeySite\Accounts\PhoneWords::refused($typed);
+}
+echo json_encode($out);
+"""
+
+    def test_too_short_too_long_and_wrong_start_have_the_boards_sentences(self) -> None:
+        php = shutil.which("php")
+        if php is None:
+            raise unittest.SkipTest("php is not on PATH")
+        cases = {"10 1699": self.DIGITS, "10 1699 9700 45": self.DIGITS, "+20 10 1699 9700 45": self.DIGITS,
+                 "١٠١٦٩٩٩٧٠٠٤٥": self.DIGITS, "18 1699 9700": self.START, "02 2345 6789": self.START, "abc": self.DIGITS}
+        done = subprocess.run([php, "-r", self.RUN, str(SRC)], input=json.dumps(list(cases)), capture_output=True, text=True, encoding="utf-8")
+        if done.returncode != 0:
+            raise AssertionError(done.stderr or done.stdout)
+        out = json.loads(done.stdout)
+        self.assertEqual(dict(zip(cases, out["refused"])), cases)
+        self.assertEqual(out["taken"], self.TAKEN)
+        self.assertEqual(out["checkout"], [self.DIGITS, self.START])
+
+    def test_no_older_phone_sentence_is_left_where_the_field_appears(self) -> None:
+        older = ["Use a different number.", "Enter a mobile number with 10 digits after +20.",
+                 "Enter a mobile number that starts with 10, 11, 12 or 15 after +20.",
+                 "This mobile number is already used by another account."]
+        files = [p for top in ("mizzey-site/src", "mizzey-theme") for p in (ROOT / top).rglob("*") if p.suffix in (".php", ".js")
+                 and "tests" not in p.parts]
+        for path in files:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for sentence in older:
+                with self.subTest(path=str(path.relative_to(ROOT)), sentence=sentence):
+                    self.assertNotIn(sentence, text)
+
+
 if __name__ == "__main__":
     unittest.main()

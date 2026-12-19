@@ -106,6 +106,9 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    and a bad mobile give a linked message at each field, including the ten digits after +20, and the first field in
    error takes focus. No error summary box (owner ruling, 7 December 2026, over ck-validation summary_error). The
    mobile is Egyptian only: 10, 11, 12 or 15 and eight more digits after +20 (owner ruling, 14 December 2026).
+   Too short or too long reads "Enter the 10 digits after +20.", a wrong start "Enter a mobile number that starts
+   with 10, 11, 12 or 15.", a number another account holds "This number is already used by another account.": one
+   set of sentences (PhoneWords) wherever the +20 field appears (C1-Components, final round of 19 December 2026).
 
 ### User Story 2 - Shipping and the order summary (Priority: High)
 

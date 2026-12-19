@@ -353,19 +353,7 @@ final class CheckoutAddress
      */
     public static function network(string $typed): bool
     {
-        $digits = (string) preg_replace('/\D/', '', \MizzeySite\Accounts\CustomerKey::digits($typed));
-        if (str_starts_with($digits, '0020')) {
-            $digits = substr($digits, 4);
-        } elseif (str_starts_with($digits, '20')) {
-            $digits = substr($digits, 2);
-        }
-        $digits = ltrim($digits, '0');
-
-        if (strlen($digits) < 2) {
-            return '' !== $digits && '1' !== $digits && '2' !== $digits;
-        }
-
-        return 1 !== preg_match('/^1[0125]/', $digits);
+        return \MizzeySite\Accounts\CustomerKey::network($typed);
     }
 
     /**
@@ -448,9 +436,10 @@ final class CheckoutAddress
             'building' => EgyptianAddress::VILLA === $place ? __('Enter the villa or house number.', 'mizzey-site') : __('Enter the building number.', 'mizzey-site'),
             'floor' => __('Enter the floor.', 'mizzey-site'),
             'apartment' => EgyptianAddress::OFFICE === $place ? __('Enter the office number.', 'mizzey-site') : __('Enter the apartment number.', 'mizzey-site'),
-            'phone' => __('Enter a mobile number with 10 digits after +20.', 'mizzey-site'),
+            // The field's sentences, the same wherever it appears (C1-Components, final round of 19 December 2026).
+            'phone' => \MizzeySite\Accounts\PhoneWords::digits(),
             // Egyptian mobile only (the owner's ruling of 14 December 2026): a landline or another prefix.
-            'phone_network' => __('Enter a mobile number that starts with 10, 11, 12 or 15 after +20.', 'mizzey-site'),
+            'phone_network' => \MizzeySite\Accounts\PhoneWords::start(),
             'email' => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),
             default => '',
         };

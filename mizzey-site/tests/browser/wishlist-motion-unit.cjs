@@ -130,6 +130,39 @@ const PAGE = `<!doctype html><html lang="en"><head><style>${ CSS }</style></head
 			assert.equal( told.left, 0, 'the copy is gone once it has landed' );
 			await page.close();
 		} );
+		await check( 'C1-Motion-Moments 4.8 frame 5: the card stays while the picture flies and lands (0 to 800 ms); its place then shows the confirmation, the grid does not close up and no notice comes', async () => {
+			const page = await open( false );
+			const cards = await page.locator( '.mizzey-wishlist__item' ).count();
+			await page.evaluate( () => {
+				window.shown = null;
+				new MutationObserver( () => {
+					if ( ! window.shown && document.querySelector( '.mizzey-wishlist__moved' ) ) {
+						window.shown = performance.now();
+					}
+				} ).observe( document.body, { childList: true, subtree: true } );
+				document.querySelector( '[data-mizzey-wishlist-move="11"]' ).click();
+			} );
+			await page.waitForFunction( () => window.flights.length === 1 );
+			await page.waitForTimeout( 300 );
+			const flying = await page.evaluate( () => ( {
+				moved: document.querySelectorAll( '.mizzey-wishlist__moved' ).length,
+				card: !! document.querySelector( '.mizzey-wishlist__item:first-child .mizzey-card__name' ),
+			} ) );
+			assert.deepEqual( flying, { moved: 0, card: true }, 'frames 2 to 4: the card is still in its place' );
+			await page.waitForSelector( '.mizzey-wishlist__moved', { timeout: 3000 } );
+			const after = await page.evaluate( () => ( {
+				at: window.shown - window.flights[ 0 ].at,
+				told: window.changed[ 0 ] && window.shown - window.changed[ 0 ].at,
+				focus: document.activeElement.classList.contains( 'mizzey-wishlist__moved' ),
+				toasts: document.querySelectorAll( '.mizzey-card-toasts > *' ).length,
+			} ) );
+			assert.ok( after.at >= 790 && after.at < 1000, 'the confirmation comes at 800 ms: ' + after.at );
+			assert.ok( after.told >= 190, 'the count changed first, as the picture landed: ' + after.told );
+			assert.equal( after.focus, true, 'focus moves to the confirmation' );
+			assert.equal( after.toasts, 0, 'no notice comes' );
+			assert.equal( await page.locator( '.mizzey-wishlist__item' ).count(), cards, 'the grid does not close up' );
+			await page.close();
+		} );
 		await check( 'C1-Motion-Moments 4.8, reduced motion: no flight, the count changes at once', async () => {
 			const page = await open( true );
 			await page.locator( '[data-mizzey-wishlist-move="11"]' ).click();

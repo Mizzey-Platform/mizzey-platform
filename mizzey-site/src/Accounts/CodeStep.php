@@ -379,7 +379,7 @@ final class CodeStep
             return __('Please enter a mobile number such as 01012345678.', 'mizzey-site');
         }
         if ('mizzey_phone_in_use' === $code) {
-            return __('This mobile number is already used by another account.', 'mizzey-site');
+            return PhoneWords::taken();
         }
         return __('Your account could not be created. Please try again.', 'mizzey-site');
     }

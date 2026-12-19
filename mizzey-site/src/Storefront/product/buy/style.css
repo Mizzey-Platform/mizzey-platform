@@ -685,6 +685,28 @@
 	color: var(--mizzey-color-role-text-muted);
 }
 
+/* Quick Look's "Choose a flavour first." under the missing group's name: Ink words, the red icon 4 before them and
+   2 down, 8 under the name and 8 over the options (C1-Quick-Look-Options, an incomplete choice). */
+.mizzey-buy__prompt {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	margin: var(--mizzey-space-2) 0 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-buy__prompt[hidden] {
+	display: none;
+}
+
+.mizzey-buy__prompt svg {
+	flex-shrink: 0;
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+	color: var(--mizzey-color-role-danger);
+}
+
 .mizzey-buy__options {
 	display: flex;
 	flex-wrap: wrap;

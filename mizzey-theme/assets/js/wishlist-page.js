@@ -4,8 +4,8 @@
  * Move to cart (WISH-04): one request, POST mizzey/v1/wishlist/items/{id}/cart (the server checks the stock source and
  * limits the requests, CartLimits). A card with options first opens its own options sheet; the sheet's Move to cart then
  * sends the chosen variation in that same request, so nothing else in the cart is ever taken for the move. On success
- * the card's picture flies to the cart (C1-Motion-Moments 4.8), the card's place holds the confirmation with View cart,
- * the count drops and the header's cart count is told as the picture lands ("mizzey-cart-changed"); the mini cart
+ * the card's picture flies to the cart (C1-Motion-Moments 4.8) and the header's cart count is told as it lands
+ * ("mizzey-cart-changed"); at 800 ms the card's place holds the confirmation with View cart and the count drops; the mini cart
  * does not open. A refusal says the server's reason, or the drawn "Couldn't move
  * it", above the card's button, and nothing else changes.
  *
@@ -185,26 +185,40 @@ function mount( root ) {
 		return lifts + flies;
 	}
 
-	/** The card's place holds the confirmation; focus moves to it, so the keyboard is not left on a removed button. */
+	/**
+	 * The card stays while its picture flies and lands (C1-Motion-Moments 4.8, frames 1 to 4); the count changes once as
+	 * it lands, and 200 ms later the card's place holds the confirmation (frame 5, 800 ms). The grid does not close up
+	 * and no notice comes. Focus moves to the confirmation, so the keyboard is not left on a removed button. Under
+	 * reduced motion the confirmation and the count come at once.
+	 */
 	function moved( item ) {
 		const landing = fly( item );
-		const template = root.querySelector( 'template[data-mizzey-wishlist-moved]' );
-		const name = item.querySelector( '.mizzey-card__name' );
-		const done = template.content.firstElementChild.cloneNode( true );
-		done.querySelector( '.mizzey-wishlist__moved-name' ).textContent = name ? name.textContent.trim() : '';
-		item.replaceChildren( done );
-		item.classList.add( 'is-moved' );
-		done.focus( { preventScroll: true } );
-		setTotal( total - 1 );
-		if ( ! root.querySelector( '.mizzey-wishlist__item:not(.is-moved):not([hidden])' ) ) {
-			cleared();
-			done.focus( { preventScroll: true } );
-		}
+		item.dataset.leaving = '1';
 		// No count in the detail: the header asks the server for the cart's count, once, as the picture lands.
 		const tell = () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root } } ) );
+		const confirm = () => {
+			if ( ! live || ! item.isConnected ) {
+				return;
+			}
+			const template = root.querySelector( 'template[data-mizzey-wishlist-moved]' );
+			const name = item.querySelector( '.mizzey-card__name' );
+			const done = template.content.firstElementChild.cloneNode( true );
+			done.querySelector( '.mizzey-wishlist__moved-name' ).textContent = name ? name.textContent.trim() : '';
+			item.replaceChildren( done );
+			item.classList.add( 'is-moved' );
+			delete item.dataset.leaving;
+			done.focus( { preventScroll: true } );
+			setTotal( total - 1 );
+			if ( ! root.querySelector( '.mizzey-wishlist__item:not(.is-moved):not([hidden])' ) ) {
+				cleared();
+				done.focus( { preventScroll: true } );
+			}
+		};
 		if ( landing ) {
 			setTimeout( tell, landing );
+			setTimeout( confirm, landing + ms( root, 'duration-4' ) );
 		} else {
+			confirm();
 			tell();
 		}
 	}
@@ -220,7 +234,7 @@ function mount( root ) {
 	/** One request moves the item; `chosen` is the sheet's variation and options for a card with options. */
 	async function move( item, busy, choice ) {
 		const button = item.querySelector( '[data-mizzey-wishlist-move]' );
-		if ( ! button || busy.getAttribute( 'aria-busy' ) ) {
+		if ( ! button || busy.getAttribute( 'aria-busy' ) || item.dataset.leaving ) {
 			return false;
 		}
 		busy.setAttribute( 'aria-busy', 'true' );

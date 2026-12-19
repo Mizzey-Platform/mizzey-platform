@@ -149,6 +149,12 @@ function refresh( root, ctx ) {
 	let text = '';
 	let kind = 'plain';
 	const missing = ctx.variable && ! done ? ctx.attributes.find( ( a ) => ! ctx.chosen[ a.key ] ) : null;
+	// A group's "Choose a … first." goes once that group is chosen.
+	qa( root, '.mizzey-buy__prompt' ).forEach( ( prompt ) => {
+		if ( ctx.chosen[ prompt.closest( '.mizzey-buy__group' ).dataset.key ] ) {
+			prompt.hidden = true;
+		}
+	} );
 	if ( allOut ) {
 		text = '';
 	} else if ( missing ) {
@@ -630,6 +636,14 @@ async function send( root, ctx, button ) {
 	if ( ! done ) {
 		const first = qa( root, '.mizzey-buy__group' ).find( ( g ) => ! q( g, 'input' ).value );
 		const option = first && q( first, '.mizzey-buy__option' );
+		// Where the fields are shown in another product's place (they print the prompt only there), the sentence sits
+		// under the first missing group and names it, from the attribute's own label ("Choose a flavour first.",
+		// C1-Quick-Look-Options); the product page has no prompt and keeps its drawn message.
+		const prompt = first && q( first, '.mizzey-buy__prompt' );
+		if ( prompt ) {
+			q( prompt, '.mizzey-buy__prompt-text' ).textContent = fill( state.words.chooseFirst, first.dataset.label.toLowerCase() );
+			prompt.hidden = false;
+		}
 		if ( option ) {
 			option.scrollIntoView( { block: 'center', behavior: window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth' } );
 			// After the press: a tap focuses the pressed button after its handlers.
