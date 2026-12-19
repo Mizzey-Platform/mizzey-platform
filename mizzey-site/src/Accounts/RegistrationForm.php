@@ -11,13 +11,13 @@ namespace MizzeySite\Accounts;
 defined('ABSPATH') || exit;
 
 /**
- * The field the Create an account tab adds to WooCommerce's registration form (specs/068 slice 3): the required terms
- * box. The form asks only the email, the password and the terms (the owner's ruling of 13 December 2026, item 1); the
- * name and the phone are asked after the account is made (CompleteProfile). The theme only prints the box; this class
- * owns what it means.
+ * The fields the Create an account tab adds to WooCommerce's registration form (specs/068 slice 3): the first and last
+ * name, both required (the owner's ruling of 19 December 2026, which moved them here from Complete your profile so the
+ * card shows the name at the 5.3 moment), and the required terms box. The phone is still asked after the account is made
+ * (CompleteProfile). The theme only prints the fields; this class owns what they mean.
  *
- * The terms box is checked by the server, so a registration posted without it (a request that skips the browser) is
- * refused with the drawn message and makes no account. The check runs only for WooCommerce's registration form
+ * The names and the terms box are checked by the server, so a registration posted without them (a request that skips
+ * the browser) is refused with the drawn messages and makes no account. The checks run only for WooCommerce's registration form
  * (`woocommerce_process_registration_errors`), not for accounts made at the checkout or by Google, where the box is not
  * offered. The consent is kept on the account (CONSENT_META) with the time and each policy's version. clean() gives a name as
  * plain text, cut to NAME_MAX characters, for the step that asks it.
@@ -40,6 +40,7 @@ final class RegistrationForm
 
     public static function register(): void
     {
+        add_filter('woocommerce_process_registration_errors', [self::class, 'names'], 9, 1);
         add_filter('woocommerce_process_registration_errors', [self::class, 'terms'], 10, 1);
         // Last, so the terms box and the signup check (AUTH-15) have had their say.
         add_filter('woocommerce_process_registration_errors', [self::class, 'checked'], PHP_INT_MAX, 4);
@@ -90,6 +91,54 @@ final class RegistrationForm
             }
         }
         return '';
+    }
+
+    /** The message under an empty first name (Create an account and Complete your profile). */
+    public static function firstMessage(): string
+    {
+        return __('Enter your first name.', 'mizzey-site');
+    }
+
+    /** The message under an empty last name (Create an account and Complete your profile). */
+    public static function lastMessage(): string
+    {
+        return __('Enter your last name.', 'mizzey-site');
+    }
+
+    /**
+     * The first and last name posted with the registration form, each as clean() gives it ('' when not posted).
+     *
+     * @return array{first:string,last:string}
+     */
+    public static function postedNames(): array
+    {
+        $names = [];
+        foreach (['first' => CompleteProfile::FIRST, 'last' => CompleteProfile::LAST] as $part => $key) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the registration form's nonce.
+            $names[$part] = isset($_POST[$key]) && is_string($_POST[$key]) ? self::clean(wp_unslash($_POST[$key])) : '';
+        }
+        return $names;
+    }
+
+    /**
+     * Refuses a registration posted without a first or a last name, each with its own message.
+     *
+     * @param mixed $errors
+     * @return mixed
+     */
+    public static function names($errors)
+    {
+        if (! $errors instanceof \WP_Error) {
+            return $errors;
+        }
+        $names = self::postedNames();
+        if ('' === $names['first']) {
+            $errors->add(CompleteProfile::FIRST, self::firstMessage());
+        }
+        if ('' === $names['last']) {
+            $errors->add(CompleteProfile::LAST, self::lastMessage());
+        }
+        return $errors;
     }
 
     /** The drawn message for a registration without the terms box. */

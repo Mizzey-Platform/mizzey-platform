@@ -5265,8 +5265,8 @@ msgid "Forgot your password?"
 msgstr "نسيت كلمة المرور؟"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
-msgid "An email address and a password are all you need."
-msgstr "كل ما تحتاجه بريد إلكتروني وكلمة مرور."
+msgid "Your name, an email address and a password are all you need."
+msgstr "كل ما تحتاجه اسمك وبريد إلكتروني وكلمة مرور."
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "This email address is already registered."

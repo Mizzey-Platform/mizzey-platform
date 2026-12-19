@@ -294,10 +294,15 @@ final class PendingRegistration
             SignupRoutes::grant('account', $email);
         }
         try {
+            // The names typed on Create an account go on the account and on its WooCommerce billing names.
             $id = wc_create_new_customer($email, '', wp_generate_password(32, true, true), array_filter([
                 'first_name' => (string) $hold['first_name'],
                 'last_name'  => (string) $hold['last_name'],
-                'meta_input' => $phone !== '' ? [PhoneSignIn::FIELD => $phone] : [],
+                'meta_input' => array_filter([
+                    PhoneSignIn::FIELD   => $phone,
+                    'billing_first_name' => (string) $hold['first_name'],
+                    'billing_last_name'  => (string) $hold['last_name'],
+                ], static fn (string $value): bool => $value !== ''),
             ]));
         } finally {
             remove_filter('wp_pre_insert_user_data', $swap, 10);

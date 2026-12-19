@@ -278,6 +278,26 @@
 	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
 }
 
+/* Create an account's first and last name (the owner's ruling of 19 December 2026), drawn as Complete your profile's
+   names: stacked on the phone, 4 apart as two fields are, then 4 to the email; side by side from 1024 px. */
+.mizzey-auth__names {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-1);
+}
+
+.mizzey-auth__form > .mizzey-auth__names + .mizzey-field {
+	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
+}
+
+@media (min-width: 1024px) {
+	.mizzey-auth__names {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: var(--mizzey-space-4);
+	}
+}
+
 /* Keep me signed in (C1-Sign-In-Desktop and Phone): 4 under the password's empty line, a 44 row with the box 10 from
    the top, then Forgot your password? straight under it. */
 .mizzey-auth__form > .mizzey-field + .mizzey-auth__remember {

@@ -136,7 +136,15 @@ run(
 		$box = preg_match( '/name="' . MarketingConsent::FIELD . '"[^>]*>/', $create, $m ) ? $m[0] : '';
 		$check(
 			false === strpos( $create, 'name="' . PhoneSignIn::FIELD . '"' ) && false === strpos( $create, 'name="mizzey_name"' ) && false === strpos( $create, 'data-mizzey-auth-more' ) && false === strpos( $create, 'Add your name and phone' ) && '' !== $box && false === stripos( $box, 'checked' ) && false === stripos( $box, 'required' ),
-			'Create an account asks no name and no phone (no fold, no fields), and keeps the unticked, optional news box (ruling 1, 13 December 2026)'
+			'Create an account asks no phone (no fold, no field), and keeps the unticked, optional news box (ruling 1, 13 December 2026)'
+		);
+		// The owner's ruling of 19 December 2026: first and last name, both required, come before the email.
+		$first_at = strpos( $create, 'name="' . CompleteProfile::FIRST . '"' );
+		$last_at  = strpos( $create, 'name="' . CompleteProfile::LAST . '"' );
+		$check(
+			false !== $first_at && false !== $last_at && $first_at < $last_at && $last_at < (int) strpos( $create, 'name="email"' )
+				&& 1 === preg_match( '/<input[^>]*name="' . CompleteProfile::FIRST . '"[^>]*\srequired/', $create ) && 1 === preg_match( '/<input[^>]*name="' . CompleteProfile::LAST . '"[^>]*\srequired/', $create ),
+			'Create an account asks first name and last name, both required, before the email (the owner\'s ruling of 19 December 2026)'
 		);
 		// The drawn terms line links WooCommerce's privacy page, so WooCommerce's own privacy text is not printed again.
 		$privacy = function_exists( 'wc_privacy_policy_page_id' ) ? (int) wc_privacy_policy_page_id() : 0;
@@ -265,32 +273,45 @@ run(
 		$email = "{$tag}-new@example.invalid";
 		// The terms box is checked by the server: a request that skips the browser without it makes no account.
 		$bare    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$refused = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$refused = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
 		$check(
 			false === get_user_by( 'email', $email ) && '' === t143_notice( $refused['body'] ) && 'Tick the box to agree before you create your account.' === t143_under( $refused['body'], 'reg_mizzey_terms' ) && ! t143_hidden( $refused['body'], 'register' ),
 			'a registration posted without the terms box is refused by the server with the drawn message under the box and no summary, on the Create an account tab'
 		);
+		// The owner's ruling of 19 December 2026: the server refuses a sign-up without both names, each sentence under its
+		// own field, and keeps what was typed; nothing is held and no account is made.
+		$bare      = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$no_names  = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => '', CompleteProfile::LAST => ' ', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$only_last = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => '', CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$check(
+			false === get_user_by( 'email', $email ) && null === PendingRegistration::held( $email ) && ! t143_hidden( $no_names['body'], 'register' )
+				&& 'Enter your first name.' === t143_under( $no_names['body'], 'reg_mizzey_first_name' ) && 'Enter your last name.' === t143_under( $no_names['body'], 'reg_mizzey_last_name' ) && '' === t143_notice( $no_names['body'] )
+				&& false !== strpos( $no_names['body'], 'value="' . esc_attr( $email ) . '"' )
+				&& 'Enter your first name.' === t143_under( $only_last['body'], 'reg_mizzey_first_name' ) && '' === t143_under( $only_last['body'], 'reg_mizzey_last_name' ) && 1 === preg_match( '/name="' . CompleteProfile::LAST . '"[^>]*value="Hassan"|value="Hassan"[^>]*name="' . CompleteProfile::LAST . '"/', $only_last['body'] ),
+			'a sign-up without both names is refused by the server, each sentence under its own field, the typed email and name kept, nothing held (the owner\'s ruling of 19 December 2026)'
+		);
+		sign_in_forget( array( $email ) );
 		sign_in_forget( array( $email ) );
 
 		t143_fresh_network();
 		$s->on_finish( static function (): void { t143_fresh_network(); } );
 		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', 80 );
 		$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$made  = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
+		$made  = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => $name, CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
 		// specs/068 FR-001: the card holds the registration and sends a code; the account is made when it is confirmed.
 		$s->on_finish( static function () use ( $email ) { PendingRegistration::forget( $email ); EmailCode::forgetAddress( $email ); } );
 		$made  = t143_confirm( $made, $email );
 		$user  = get_user_by( 'email', $email );
 		$kept  = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
-		$check( '' === $kept, 'Create an account makes the account with no name: the name is asked on Complete your profile (ruling 2)' );
-		// The name typed on Complete your profile is kept as plain text and cut to NAME_MAX characters.
-		$step_nonce = two_factor_field( $made['body'], CompleteProfile::NONCE );
-		$saved      = two_factor_http( 'POST', $account, array( CompleteProfile::NONCE => $step_nonce, CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => $name, CompleteProfile::LAST => 'Hassan' ), $made['cookies'] );
-		clean_user_cache( $user ? (int) $user->ID : 0 );
-		$kept = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
 		$check(
-			'' !== $step_nonce && 0 === strpos( $kept, 'Noor Hassan x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept ),
-			'the name typed on Complete your profile is kept as the first name, as plain text and cut to ' . RegistrationForm::NAME_MAX . ' characters ("' . $kept . '", ' . $saved['status'] . ')'
+			0 === strpos( $kept, 'Noor Hassan x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept )
+				&& $user && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'last_name', true ) && $kept === (string) get_user_meta( (int) $user->ID, 'billing_first_name', true ) && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'billing_last_name', true ),
+			'the names typed on Create an account are kept when the code is confirmed, as plain text cut to ' . RegistrationForm::NAME_MAX . ' characters, in the account and the billing names (the owner\'s ruling of 19 December 2026; "' . $kept . '")'
+		);
+		// Complete your profile then asks only the phone.
+		$check(
+			'' !== two_factor_field( $made['body'], CompleteProfile::NONCE ) && false === strpos( $made['body'], 'name="' . CompleteProfile::FIRST . '"' ) && false === strpos( $made['body'], 'name="' . CompleteProfile::LAST . '"' ) && false !== strpos( $made['body'], 'name="' . CompleteProfile::PHONE . '"' ),
+			'after Create an account with both names, Complete your profile asks only the phone'
 		);
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
@@ -303,7 +324,7 @@ run(
 
 		// The same email again: the "already registered" notice on the Create an account tab, the field marked.
 		$again = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$twice = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
+		$twice = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
 		$check(
 			! t143_hidden( $twice['body'], 'register' ) && false !== strpos( t143_notice( $twice['body'] ), 'An account already uses this email address.' ) && 1 === preg_match( '/mizzey-field is-error[^"]*"[^>]*>\s*<label[^>]*for="reg_email"/', $twice['body'] ),
 			'registering an email that has an account shows the drawn "already registered" notice and marks the email field, on the Create an account tab'
@@ -313,13 +334,13 @@ run(
 		$bare_post = two_factor_http( 'POST', $account, array( 'register' => '1', 'email' => $email ) );
 		$check( false === strpos( $bare_post['body'], 'An account already uses this email address.' ), 'a registration posted with no nonce and no signup token does not say the email has an account (' . $bare_post['status'] . ')' );
 		$again    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$no_terms = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
+		$no_terms = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $again['cookies'] );
 		$check(
 			'Tick the box to agree before you create your account.' === t143_under( $no_terms['body'], 'reg_mizzey_terms' ) && false === strpos( $no_terms['body'], 'An account already uses this email address.' ),
 			'an email that has an account, posted without the terms box, keeps the terms message under the box and does not say the email has an account'
 		);
 		$again    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$no_token = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register' ), $again['cookies'] );
+		$no_token = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $again['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register' ), $again['cookies'] );
 		$check(
 			false !== strpos( t143_notice( $no_token['body'] ), 'We could not create your account. Please reload the page and try again.' ) && false === strpos( $no_token['body'], 'An account already uses this email address.' ),
 			'an email that has an account, posted without the signup check, keeps the signup check\'s message and does not say the email has an account'
@@ -424,10 +445,10 @@ run(
 		$reg_card     = two_factor_http( 'GET', $register_url );
 		$reg_form     = t143_panel( $reg_card['body'], 'register' );
 		$reg_email    = "{$tag}-back@example.invalid";
-		$registered   = two_factor_http( 'POST', $register_url, array( 'email' => $reg_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => two_factor_field( $reg_form, 'redirect' ), 'woocommerce-register-nonce' => two_factor_field( $reg_form, 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $register_url, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $reg_card['cookies'] );
+		$registered   = two_factor_http( 'POST', $register_url, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $reg_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => two_factor_field( $reg_form, 'redirect' ), 'woocommerce-register-nonce' => two_factor_field( $reg_form, 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $register_url, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $reg_card['cookies'] );
 		$far_email    = "{$tag}-far@example.invalid";
 		$far_card     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
-		$far          = two_factor_http( 'POST', $account, array( 'email' => $far_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => 'https://elsewhere.example/', 'woocommerce-register-nonce' => two_factor_field( $far_card['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $far_card['cookies'] );
+		$far          = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $far_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'redirect' => 'https://elsewhere.example/', 'woocommerce-register-nonce' => two_factor_field( $far_card['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $far_card['cookies'] );
 		// specs/068 FR-001 and FR-002: both registrations are held until their code is confirmed; the confirmed moment
 		// then leads to the return address.
 		$s->on_finish( static function () use ( $reg_email, $far_email ) {

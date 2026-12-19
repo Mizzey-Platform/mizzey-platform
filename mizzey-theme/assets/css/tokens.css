@@ -1149,6 +1149,7 @@
 	--mizzey-motion-duration-10: 1100ms;
 	--mizzey-motion-duration-reduced: 0ms;
 	--mizzey-motion-duration-account-card: 300ms;
+	--mizzey-motion-duration-account-hold: 1200ms;
 	--mizzey-motion-duration-account-drop: 400ms;
 	--mizzey-motion-duration-account-letter: 1500ms;
 	--mizzey-motion-duration-account-flip: 350ms;
@@ -2931,6 +2932,7 @@
 		--mizzey-motion-duration-9: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-10: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-card: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-account-hold: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-drop: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-letter: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-flip: var(--mizzey-motion-duration-reduced);

@@ -127,8 +127,9 @@ const strength = ( box, messages ) => {
 	const min = parseInt( box.dataset.min || '10', 10 );
 	const form = input.form;
 	const typedEmail = form ? form.querySelector( 'input[type="email"], input[name="email"]' ) : null;
-	// Profile: the names typed in the same form count too, as PasswordRules::details() counts them.
-	const typedNames = form ? [ ...form.querySelectorAll( 'input[name="account_first_name"], input[name="account_last_name"]' ) ] : [];
+	// Profile and Create an account: the names typed in the same form count too, as PasswordRules::details() and
+	// PasswordRules::registration() count them.
+	const typedNames = form ? [ ...form.querySelectorAll( 'input[name="account_first_name"], input[name="account_last_name"], input[name="mizzey_first_name"], input[name="mizzey_last_name"]' ) ] : [];
 	const bar = box.querySelector( '[data-mizzey-strength-bar]' );
 	const word = box.querySelector( '[data-mizzey-strength-level]' );
 	const hint = box.querySelector( '[data-mizzey-strength-hint]' );
@@ -626,6 +627,10 @@ const card = ( root ) => {
 			// Create an account words it as C1-Sign-Up-Flow draws it; the sign-in card keeps its own sentence.
 			return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test( value ) ? '' : ( 'register' === form.dataset.mizzeyAuthForm && messages.signupEmail ? messages.signupEmail : messages.email );
 		}
+		// Create an account asks for both names (the owner's ruling of 19 December 2026), each with its own sentence.
+		if ( 'mizzey_first_name' === input.name || 'mizzey_last_name' === input.name ) {
+			return '' === value ? messages[ 'mizzey_first_name' === input.name ? 'first' : 'last' ] || messages.login : '';
+		}
 		if ( 'username' === input.name && 'sign-in' === form.dataset.mizzeyAuthForm ) {
 			return '' === value ? messages.login : '';
 		}
@@ -1080,8 +1085,9 @@ const fly = ( moment, hold = false ) => {
 };
 
 // Signed in (C1-Motion-Moments 4.4c): the sign-in card takes the shopper's first name (none without one) and "Member
-// since" from the answer, fading in from 0 to 400 ms, then the card itself slides into the account entry from 400 to
-// 1,000 ms (carry), and only then does the page open. Reduced motion: the words simply appear and the page opens. Gives
+// since" from the answer, fading in from 0 to 400 ms; the card then holds still until 1,200 ms so the name reads (the
+// owner's ruling of 19 December 2026), slides into the account entry from 1,200 to 1,800 ms (carry), and only then does
+// the page open. Reduced motion: the words simply appear and the page opens. Gives
 // back when to open the page, or null to open it at once. Back to this page kept by the browser shows the card as it was.
 const signedInMoment = ( answer ) => {
 	const member = answer && 'navigate' === answer.kind && answer.member && 'object' === typeof answer.member ? answer.member : null;
@@ -1123,8 +1129,9 @@ const signedInMoment = ( answer ) => {
 	}
 	const fill = tokenMs( '--mizzey-motion-duration-account-drop' );
 	[ first ? name : null, since ].filter( Boolean ).forEach( ( words ) => words.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: fill, easing: token( '--mizzey-motion-easing-out' ) || 'ease-out', fill: 'backwards' } ) );
-	flight = carry( card, fill );
-	return flight ? flight.done : new Promise( ( open ) => window.setTimeout( open, fill ) );
+	const hold = tokenMs( '--mizzey-motion-duration-account-hold' ) || fill;
+	flight = carry( card, hold );
+	return flight ? flight.done : new Promise( ( open ) => window.setTimeout( open, hold ) );
 };
 
 // The letter (C1-Motion-Moments 4.3), on "Check your email" after Forgot your password and the sign-in link: the address

@@ -4788,7 +4788,7 @@ msgid "Forgot your password?"
 msgstr ""
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
-msgid "An email address and a password are all you need."
+msgid "Your name, an email address and a password are all you need."
 msgstr ""
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php

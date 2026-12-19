@@ -265,7 +265,16 @@ run(
 		);
 		$check(
 			0 === ( $on['noNameFields'] ?? -1 ) && '' !== ( $on['cardName'] ?? '' ) && ( $on['cardName'] ?? '' ) === ( $on['cardNameDefault'] ?? null ) && 0 === ( $on['cardEmailLine'] ?? -1 ),
-			'Create an account has no name or phone field and no fold, and the member card still says "Your name" whatever is typed (ruling 1, 3)'
+			'Create an account has no phone field and no fold, and the member card still says "Your name" whatever email is typed (ruling 1, 3)'
+		);
+		$check(
+			array( 'mizzey_first_name*', 'mizzey_last_name*', 'email*', 'password*' ) === array_slice( (array) ( $on['signupFields'] ?? array() ), 0, 4 ),
+			'Create an account asks first name and last name, both required, then email and password (the owner\'s ruling of 19 December 2026; ' . wp_json_encode( $on['signupFields'] ?? null ) . ')'
+		);
+		$signup_names = $on['signupNames'] ?? array();
+		$check(
+			__( 'Enter your first name.', 'mizzey-site' ) === ( $signup_names['first'] ?? '' ) && __( 'Enter your last name.', 'mizzey-site' ) === ( $signup_names['last'] ?? '' ) && true === ( $signup_names['firstInvalid'] ?? false ) && true === ( $signup_names['lastInvalid'] ?? false ),
+			'Create account with no names is refused in place, each name marked with its own sentence under it (' . wp_json_encode( $signup_names ) . ')'
 		);
 		$check( true === ( $on['headerSwapped'] ?? false ) && 0 === ( $on['headerLoads'] ?? -1 ), 'after the confirmed moment the header\'s account link turns signed in, with no load' );
 		$check( true === ( $on['keyboardRing']['visible'] ?? false ) && 0 !== strpos( (string) ( $on['keyboardRing']['outline'] ?? 'none' ), 'none' ), 'the keyboard focus ring shows (' . wp_json_encode( $on['keyboardRing'] ?? null ) . ')' );
@@ -276,18 +285,13 @@ run(
 		// Complete your profile (the owner's ruling of 13 December 2026, item 2), in place.
 		$refused = $on['refused'] ?? array();
 		$check(
-			true === ( $on['stepShown'] ?? false ) && array( 'mizzey_first_name', 'mizzey_last_name', PhoneSignIn::FIELD ) === ( $on['stepFields'] ?? null ) && 1 === ( $on['stepReturn'] ?? 0 ) && 1 === ( $on['stepSkip'] ?? 0 ),
-			'after the confirmed moment Complete your profile shows first name, last name and phone, carries the return address and offers Skip for now (' . wp_json_encode( $on['stepFields'] ?? null ) . ')'
+			true === ( $on['stepShown'] ?? false ) && array( PhoneSignIn::FIELD ) === ( $on['stepFields'] ?? null ) && 1 === ( $on['stepReturn'] ?? 0 ) && 1 === ( $on['stepSkip'] ?? 0 ),
+			'after the confirmed moment Complete your profile asks only the phone (the names came with Create an account, the owner\'s ruling of 19 December 2026), carries the return address and offers Skip for now (' . wp_json_encode( $on['stepFields'] ?? null ) . ')'
 		);
-		$names = $on['namesRefused'] ?? array();
+		$check( 0 === strpos( (string) ( $on['cardLive'] ?? '' ), 'Noor' ), 'the member card on Complete your profile shows the name given on Create an account (' . ( $on['cardLive'] ?? '' ) . ')' );
 		$check(
-			__( 'Enter your first name.', 'mizzey-site' ) === ( $names['first'] ?? '' ) && __( 'Enter your last name.', 'mizzey-site' ) === ( $names['last'] ?? '' ) && false === ( $names['phoneInvalid'] ?? true ) && 'mizzey_first_name' === ( $names['focus'] ?? '' ) && 0 === ( $on['namesLoads'] ?? -1 ),
-			'Save and continue with no name is refused in place under each name field, the first name takes the focus and the empty phone is not marked (' . wp_json_encode( $names ) . ')'
-		);
-		$check( 'Noor' === ( $on['cardLive'] ?? '' ), 'the member card shows the first name as it is typed on Complete your profile (' . ( $on['cardLive'] ?? '' ) . ')' );
-		$check(
-			true === ( $refused['invalid'] ?? false ) && CompleteProfile::takenMessage() === ( $refused['message'] ?? '' ) && 'Noor' === ( $refused['name'] ?? '' ) && CustomerKey::national( $held_phone ) === ( $refused['phone'] ?? '' ) && 0 === ( $on['refusedLoads'] ?? -1 ),
-			'a phone another account holds is refused in place with the one drawn sentence under the field, and the typed name and number stay (' . wp_json_encode( $refused ) . ')'
+			true === ( $refused['invalid'] ?? false ) && CompleteProfile::takenMessage() === ( $refused['message'] ?? '' ) && CustomerKey::national( $held_phone ) === ( $refused['phone'] ?? '' ) && 0 === ( $on['refusedLoads'] ?? -1 ),
+			'a phone another account holds is refused in place with the one drawn sentence under the field, and the typed number stays (' . wp_json_encode( $refused ) . ')'
 		);
 		// Error text is Ink with a red border and icon, never red text (the closed rule).
 		$rgb = static function ( string $css ): array {
@@ -304,13 +308,13 @@ run(
 		}
 		$check(
 			$kept && 'Noor' === (string) get_user_meta( (int) $kept->ID, 'first_name', true ) && 'Hassan' === (string) get_user_meta( (int) $kept->ID, 'last_name', true ) && '' === (string) get_user_meta( (int) $kept->ID, 'billing_phone', true ) && 0 === strpos( (string) ( $on['skipAddress'] ?? '' ), untrailingslashit( home_url() ) ),
-			'Skip for now after a refused phone saves the typed names, never the phone, and opens My account'
+			'the names given on Create an account are kept; Skip for now after a refused phone never saves the phone, and opens My account'
 		);
 		$check(
 			true === ( $off['noscript']['box'] ?? false ) && ( $off['noscript']['links'] ?? 0 ) >= 1,
 			'without script the terms box and the two links to the pages are a normal form (' . wp_json_encode( $off['noscript'] ?? null ) . ')'
 		);
-		$check( 0 === ( $off['noscript']['name'] ?? -1 ), 'without script Create an account still asks no name' );
+		$check( 0 === ( $off['noscript']['name'] ?? -1 ) && 2 === ( $off['noscript']['names'] ?? 0 ), 'without script Create an account asks the first and last name, both required, in the plain form' );
 		$taps = $touch['taps'] ?? array();
 		$check( 5 === count( $taps ) && array( 0, 0, 0, 0, 0 ) === array_column( $taps, 'outline' ), 'in WebKit with touch, a tap on a field, a button or the Keep me signed in box leaves no focus ring (' . wp_json_encode( $touch ) . ')' );
 		// The drawn moments, a frame at a time (board value, then what was measured).
@@ -345,11 +349,11 @@ run(
 			$check(
 				'navigate' === ( $in['kind'] ?? '' ) && 'Nour' === ( $in['member']['name'] ?? '' ) && false !== strpos( (string) ( $in['member']['since'] ?? '' ), gmdate( 'Y' ) )
 					&& ( $in['nameAt'] ?? -1 ) >= 0 && ( $in['nameAt'] ?? 999 ) <= 120 && ( $in['f2name']['opacity'] ?? 0 ) >= 0.95 && ( $in['f2since']['opacity'] ?? 0 ) >= 0.5
-					&& $near( $in['f2']['x'] ?? null, (float) ( $in['f0']['x'] ?? -99 ), 3 ) && ( $in['f3mid']['sx'] ?? 1 ) < 0.95
+					&& $near( $in['f2']['x'] ?? null, (float) ( $in['f0']['x'] ?? -99 ), 3 ) && $near( $in['f2hold']['x'] ?? null, (float) ( $in['f0']['x'] ?? -99 ), 3 ) && ( $in['f2hold']['sx'] ?? 0 ) >= 0.95 && ( $in['f3mid']['sx'] ?? 1 ) < 0.95
 					&& $near( ( $f3['ow'] ?? 0 ) * ( $f3['sx'] ?? 0 ), 110, 10 ) && $near( $f3['angle'] ?? null, 14, 1.5 )
 					&& $near( $f3['x'] ?? null, (float) ( $entry['x'] ?? -99 ), 30 ) && $near( $f3['y'] ?? null, (float) ( $entry['y'] ?? -99 ), 60 )
-					&& ( $in['opensAfter'] ?? 0 ) >= 950 && ( $in['opensAfter'] ?? 9999 ) <= 1400 && 0 === ( $in['backMoves'] ?? -1 ) && 0 === ( $in['reloadMoves'] ?? -1 ),
-				'4.4c, ' . $label . ': the name and "Member since" fill by 400 ms, the card slides into the account entry from 400 to 1,000 ms, then the page opens; Back and a reload play nothing (' . wp_json_encode( $in ) . ')'
+					&& ( $in['opensAfter'] ?? 0 ) >= 1750 && ( $in['opensAfter'] ?? 9999 ) <= 2200 && 0 === ( $in['backMoves'] ?? -1 ) && 0 === ( $in['reloadMoves'] ?? -1 ),
+				'4.4c, ' . $label . ': the name and "Member since" fill by 400 ms, the card holds still to 1,200 ms, slides into the account entry from 1,200 to 1,800 ms, then the page opens (the owner\'s ruling of 19 December 2026); Back and a reload play nothing (' . wp_json_encode( $in ) . ')'
 			);
 		}
 		$still_in = $mo['signInStill'] ?? array();

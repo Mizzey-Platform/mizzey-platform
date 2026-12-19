@@ -237,7 +237,7 @@ run(
 			$counted[ $network ] = array( $key, WindowCounter::read( $key, EmailCode::now(), EmailCode::NETWORK_WINDOW ) );
 			EmailCode::forgetNetwork( $network );
 		}
-		$made   = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		$made   = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $page['cookies'] );
 		// specs/068 FR-001 and FR-002: the registration is held until its email code is confirmed on the code step; the
 		// confirmation makes the account and signs the shopper in. A known code stands in for the one emailed.
 		if ( '' !== $made['location'] && null !== PendingRegistration::held( $email ) ) {

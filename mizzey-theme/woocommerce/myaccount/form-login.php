@@ -97,6 +97,9 @@ $mizzey_providers = providers();
 // phpcs:disable WordPress.Security.NonceVerification -- values a failed form posted, shown back to the shopper.
 $mizzey_username = isset($_POST['username']) && is_string($_POST['username']) ? wp_unslash($_POST['username']) : '';
 $mizzey_email    = isset($_POST['email']) && is_string($_POST['email']) ? wp_unslash($_POST['email']) : (string) ($mizzey_kept['email'] ?? '');
+// The names typed on Create an account (the owner's ruling of 19 December 2026), or kept by Use a different email.
+$mizzey_first    = isset($_POST['mizzey_first_name']) && is_string($_POST['mizzey_first_name']) ? wp_unslash($_POST['mizzey_first_name']) : (string) ($mizzey_kept['first'] ?? '');
+$mizzey_last     = isset($_POST['mizzey_last_name']) && is_string($_POST['mizzey_last_name']) ? wp_unslash($_POST['mizzey_last_name']) : (string) ($mizzey_kept['last'] ?? '');
 $mizzey_unagreed = isset($mizzey_errors['reg_mizzey_terms']);
 $mizzey_agreed   = isset($_POST['register'], $_POST['mizzey_terms']) || [] !== $mizzey_kept;
 // phpcs:enable
@@ -109,7 +112,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 <div class="mizzey-auth" id="customer_login" data-mizzey-auth data-messages="<?php echo esc_attr(messages()); ?>">
 	<?php echo status_template(); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 	<aside class="mizzey-auth__aside">
-		<?php // The card reads "Your name" and never the email: nothing on these forms prints on it (board C1-Sign-Up-Flow, 13 December 2026). ?>
+		<?php // The card reads "Your name" and never the email: nothing typed on these forms prints on it (board C1-Sign-Up-Flow, 13 December 2026); the names typed on Create an account show from the code step on. ?>
 		<?php echo member_card(''); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 		<p class="mizzey-auth__aside-title"><?php esc_html_e('Your Mizzey card', 'mizzey-site'); ?></p>
 		<p class="mizzey-auth__aside-text"><?php esc_html_e('Orders, addresses and your wishlist, in one place.', 'mizzey-site'); ?></p>
@@ -192,13 +195,20 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 
 		<?php if ($mizzey_open) : ?>
 		<section class="mizzey-auth__panel" id="mizzey-auth-register"<?php echo $mizzey_tabbed ? ' aria-labelledby="mizzey-auth-tab-register"' : ''; ?><?php echo 'register' === $mizzey_tab ? '' : ' hidden'; ?>>
-			<p class="mizzey-auth__intro"><?php esc_html_e('An email address and a password are all you need.', 'mizzey-site'); ?></p>
+			<p class="mizzey-auth__intro"><?php esc_html_e('Your name, an email address and a password are all you need.', 'mizzey-site'); ?></p>
 			<?php echo $mizzey_providers; // phpcs:ignore WordPress.Security.EscapeOutput -- as above. ?>
-			<?php // No "All fields are required" line here: both fields are required, and the news box says Optional itself. ?>
+			<?php // No "All fields are required" line here: every field is required, and the news box says Optional itself. ?>
 			<form method="post" class="<?php echo esc_attr(implode(' ', ['woocommerce-form', 'woocommerce-form-register', 'register', 'mizzey-auth__form'])); ?>" data-mizzey-auth-form="register" <?php do_action('woocommerce_register_form_tag'); ?>>
 				<?php if ('no' === get_option('woocommerce_registration_generate_username')) : ?>
 					<?php echo field(['id' => 'reg_username', 'name' => 'username', 'label' => __('Username', 'woocommerce'), 'autocomplete' => 'username', 'value' => $mizzey_username, 'required' => true]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php endif; ?>
+				<?php
+				// The first and last name, required (the owner's ruling of 19 December 2026): side by side from 1024 px,
+				// stacked on the phone, drawn as the Complete your profile step's name fields (C1-Sign-Up-Flow).
+				$mizzey_names = field(['id' => 'reg_mizzey_first_name', 'name' => 'mizzey_first_name', 'label' => __('First name', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $mizzey_first, 'required' => true, 'error' => $mizzey_errors['reg_mizzey_first_name'] ?? ''])
+					. field(['id' => 'reg_mizzey_last_name', 'name' => 'mizzey_last_name', 'label' => __('Last name', 'mizzey-site'), 'autocomplete' => 'family-name', 'value' => $mizzey_last, 'required' => true, 'error' => $mizzey_errors['reg_mizzey_last_name'] ?? '']);
+				echo '<div class="mizzey-auth__names">' . $mizzey_names . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
+				?>
 				<?php echo field(['id' => 'reg_email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_email, 'required' => true, 'error' => $mizzey_in_use ? __('This email address is already registered.', 'mizzey-site') : ($mizzey_errors['reg_email'] ?? '')]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php if ('no' === get_option('woocommerce_registration_generate_password')) : ?>
 					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('At least 10 characters. A few words together work well.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? '']) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>

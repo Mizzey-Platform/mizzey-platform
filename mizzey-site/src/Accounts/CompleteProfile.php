@@ -12,8 +12,10 @@ defined('ABSPATH') || exit;
 
 /**
  * "Complete your profile", the short step straight after a new account is made (the owner's ruling of 13 December
- * 2026, item 2; board C1-Sign-Up-Flow): the first and last name and the phone number, with Save and continue or Skip
- * for now. Both go on to the page the visitor came from (a product or the cart), else My account.
+ * 2026, item 2; board C1-Sign-Up-Flow): the phone number, with Save and continue or Skip for now. Both go on to the page
+ * the visitor came from (a product or the cart), else My account. Create an account asks the first and last name itself
+ * (the owner's ruling of 19 December 2026), so the step asks only the phone; an account without a first or last name
+ * (one made before that ruling, or by Google with none) is asked the names here too, required (asksNames()).
  *
  * The step's form is printed on the confirmed moment (the theme's code-confirmed template) and posts to the account
  * page, in place (fetch, an X-Mizzey-In-Place request answered with JSON) or as a normal form without script. The
@@ -137,9 +139,10 @@ final class CompleteProfile
             return null;
         }
         $values = self::$refused['values'];
+        $name   = self::asksNames($user->ID) ? trim(($values[self::FIRST] ?? '') . ' ' . ($values[self::LAST] ?? '')) : trim((string) $user->first_name . ' ' . (string) $user->last_name);
         return [
             'return' => self::onward(),
-            'name'   => trim(($values[self::FIRST] ?? '') . ' ' . ($values[self::LAST] ?? '')),
+            'name'   => $name,
             'notice' => '',
             'since'  => (string) wp_date(_x('F Y', 'the month and year an account was made', 'mizzey-site'), (int) strtotime($user->user_registered . ' UTC')),
         ];
@@ -173,16 +176,26 @@ final class CompleteProfile
             self::refuse(['values' => self::values($first, $last, $phone), 'errors' => ['form' => CodeStep::noticeMessage('limited' === $admitted ? 'limited' : 'retry')]]);
             return;
         }
-        // The name is required (the owner's ruling of 14 December 2026, D-41): either button with a name field empty is
-        // refused with one sentence under each empty name field, the typed values kept; the phone is not looked at yet.
-        $missing = self::missing($first, $last);
+        // An account with both names (made by Create an account since the owner's ruling of 19 December 2026) is asked
+        // only the phone: a name posted with it is not taken.
+        $asks = self::asksNames($id);
+        if (! $asks) {
+            $first = '';
+            $last  = '';
+        }
+        // Otherwise the name is required (the owner's ruling of 14 December 2026, D-41): either button with a name field
+        // empty is refused with one sentence under each empty name field, the typed values kept; the phone is not
+        // looked at yet.
+        $missing = $asks ? self::missing($first, $last) : [];
         if ([] !== $missing) {
             self::refuse(['values' => self::values($first, $last, $phone), 'errors' => $missing]);
             return;
         }
         if ('skip' === $choice) {
-            // Skip for now saves the name, never a phone.
-            self::names($id, $first, $last);
+            // Skip for now saves the name when it was asked, never a phone.
+            if ($asks) {
+                self::names($id, $first, $last);
+            }
             self::finish(self::onward(), '');
             return;
         }
@@ -191,8 +204,23 @@ final class CompleteProfile
             self::refuse(['values' => self::values($first, $last, $phone), 'errors' => [self::PHONE => $error]]);
             return;
         }
-        self::names($id, $first, $last);
+        if ($asks) {
+            self::names($id, $first, $last);
+        }
         self::finish(self::onward(), self::savedMessage());
+    }
+
+    /**
+     * Whether the step asks this account's first and last name: only when it lacks either (an account made before the
+     * names moved onto Create an account, or by Google with none).
+     */
+    public static function asksNames(int $id): bool
+    {
+        $user = $id > 0 ? get_userdata($id) : false;
+        if (! $user instanceof \WP_User) {
+            return true;
+        }
+        return '' === trim((string) $user->first_name) || '' === trim((string) $user->last_name);
     }
 
     /** A posted name as plain text, or ''. */
@@ -211,10 +239,10 @@ final class CompleteProfile
     {
         $missing = [];
         if ('' === $first) {
-            $missing[self::FIRST] = __('Enter your first name.', 'mizzey-site');
+            $missing[self::FIRST] = RegistrationForm::firstMessage();
         }
         if ('' === $last) {
-            $missing[self::LAST] = __('Enter your last name.', 'mizzey-site');
+            $missing[self::LAST] = RegistrationForm::lastMessage();
         }
         return $missing;
     }

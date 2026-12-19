@@ -22,6 +22,9 @@ const MESSAGES = {
 	short: 'Use at least 10 characters.',
 	weak: 'Choose a stronger password.',
 	choose: 'Choose a password.',
+	login: 'Enter your email address.',
+	first: 'Enter your first name.',
+	last: 'Enter your last name.',
 	policies: {
 		start: 'Read to the end of both to agree',
 		terms: 'Terms read. Now the privacy policy.',
@@ -41,6 +44,8 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
 </style></head><body><div class="woocommerce">
 <div class="mizzey-auth" data-mizzey-auth data-messages='${ JSON.stringify( MESSAGES ).replace( /'/g, '&#39;' ) }'>
 <form class="register" method="post" action="${ ORIGIN }/my-account/" novalidate data-mizzey-auth-form="register">
+<div class="mizzey-auth__names"><div class="mizzey-field"><input id="reg_mizzey_first_name" name="mizzey_first_name" type="text" required><p class="mizzey-field__message" id="reg_mizzey_first_name-message"></p></div>
+<div class="mizzey-field"><input id="reg_mizzey_last_name" name="mizzey_last_name" type="text" required><p class="mizzey-field__message" id="reg_mizzey_last_name-message"></p></div></div>
 <input id="reg_email" name="email" type="email" required>
 <input id="reg_password" name="password" type="password" required>
 <div class="mizzey-strength" id="reg_password-strength" hidden data-mizzey-strength="reg_password" data-script="${ ORIGIN }/zxcvbn.js" data-words='["mizzey"]' data-min="10">
@@ -323,9 +328,49 @@ window.zxcvbn = function ( value, inputs ) {
 			assert.ok( ( await page.evaluate( () => window.__zxcvbnCalls.length ) ) > before );
 			await page.close();
 		} );
+		// The owner's ruling of 19 December 2026: the names typed on the sign-up form count against the password.
+		await check( 'names on sign-up: the typed first and last names count against the password (sent to zxcvbn as user inputs)', async () => {
+			const { page } = await open();
+			await page.fill( '#reg_mizzey_first_name', 'Nour' );
+			await page.fill( '#reg_mizzey_last_name', 'El Sayed' );
+			await page.fill( '#reg_email', 'n@example.com' );
+			await page.focus( '#reg_password' );
+			await page.waitForFunction( () => !! window.zxcvbn );
+			await page.fill( '#reg_password', 'goodpassword1' );
+			const calls = await page.evaluate( () => window.__zxcvbnCalls );
+			const inputs = calls[ calls.length - 1 ].inputs;
+			for ( const word of [ 'nour', 'el sayed', 'nourelsayed' ] ) {
+				assert.ok( inputs.includes( word ), word + ' is counted against the password: ' + JSON.stringify( inputs ) );
+			}
+			// A name typed after the password re-scores it.
+			const before = calls.length;
+			await page.fill( '#reg_mizzey_first_name', 'Mona' );
+			assert.ok( ( await page.evaluate( () => window.__zxcvbnCalls.length ) ) > before );
+			await page.close();
+		} );
+		await check( 'names on sign-up: Create account without the names is blocked in the browser, each name marked with its own sentence under it', async () => {
+			const { page } = await open();
+			await page.fill( '#reg_email', 'nour@example.com' );
+			await page.fill( '#reg_password', 'goodpassword1' );
+			await page.evaluate( () => {
+				document.getElementById( 'reg_mizzey_terms' ).checked = true;
+			} );
+			const posted = page.waitForRequest( ( request ) => 'POST' === request.method(), { timeout: 1500 } ).then( () => true, () => false );
+			await page.click( 'button[name="register"]' );
+			assert.equal( await posted, false, 'nothing is posted without the names' );
+			const seen = await page.evaluate( () => [ 'first', 'last' ].map( ( part ) => ( {
+				invalid: document.getElementById( 'reg_mizzey_' + part + '_name' ).getAttribute( 'aria-invalid' ),
+				text: document.getElementById( 'reg_mizzey_' + part + '_name-message' ).textContent.trim(),
+			} ) ) );
+			assert.deepEqual( seen, [ { invalid: 'true', text: 'Enter your first name.' }, { invalid: 'true', text: 'Enter your last name.' } ] );
+			assert.equal( await page.evaluate( () => document.activeElement.id ), 'reg_mizzey_first_name', 'the focus goes to the first name' );
+			await page.close();
+		} );
 		// Pass D item 8: the browser blocks Create account only on length; the level is shown, the server decides.
 		const submitWith = async ( password ) => {
 			const { page } = await open();
+			await page.fill( '#reg_mizzey_first_name', 'Nour' );
+			await page.fill( '#reg_mizzey_last_name', 'Hassan' );
 			await page.fill( '#reg_email', 'nour@example.com' );
 			await page.focus( '#reg_password' );
 			await page.waitForFunction( () => !! window.zxcvbn );
