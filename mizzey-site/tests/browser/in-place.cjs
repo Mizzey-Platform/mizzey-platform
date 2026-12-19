@@ -489,6 +489,12 @@ async function signedInMoment(browser, plan, email, options) {
 	await page.fill('form[data-mizzey-auth-form="sign-in"] input[name="username"]', email);
 	await page.fill('form[data-mizzey-auth-form="sign-in"] input[name="password"]', plan.password);
 	await watch({ card: '.mizzey-auth__member', name: '.mizzey-auth__member .mizzey-auth__member-name', since: '.mizzey-auth__member .mizzey-hub__since' });
+	// The account entry the card lands in: its centre on the page signed in from.
+	row.entry = await page.evaluate(() => {
+		const entry = [...document.querySelectorAll('.mizzey-header__account, .mizzey-tabbar__account')].find((e) => e.getBoundingClientRect().width > 0);
+		const box = entry ? entry.getBoundingClientRect() : null;
+		return box ? { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2), tab: entry.matches('.mizzey-tabbar__account') } : null;
+	}).catch(() => null);
 	// The answer in place, read as the page reads it (the page leaves right after, so the response body is gone then).
 	let answer = null;
 	await page.exposeFunction('__mizzeyAnswer', (body) => {
@@ -523,12 +529,6 @@ async function signedInMoment(browser, plan, email, options) {
 	row.f3mid = at(frames, start, 700, 'card');
 	row.f3 = at(frames, start, Math.max(0, Math.min(row.opensAfter, 1000) - 20), 'card');
 	row.running = Math.max(0, ...frames.filter((f) => f.at >= start).map((f) => f.running));
-	// The account entry the card lands in: its centre at the end of the slide.
-	row.entry = await page.evaluate(() => {
-		const entry = [...document.querySelectorAll('.mizzey-header__account, .mizzey-tabbar__account')].find((e) => e.getBoundingClientRect().width > 0);
-		const box = entry ? entry.getBoundingClientRect() : null;
-		return box ? { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2), tab: entry.matches('.mizzey-tabbar__account') } : null;
-	}).catch(() => null);
 	row.address = page.url();
 	// Plays once: Back and a reload show no moment.
 	if (!options.still) {
@@ -537,11 +537,14 @@ async function signedInMoment(browser, plan, email, options) {
 		await watch({ card: '.mizzey-auth__member' }).catch(() => null);
 		await wait(1200);
 		const back = frames.slice(count);
-		row.backMoves = back.filter((f) => f.card && (Math.abs(f.card.sx - 1) > 0.02 || f.running > 0)).length;
+		// The flight's own signature (the card shrinking towards 110 wide), not the page's other motion.
+		const flown = back.filter((f) => f.card && f.card.sx < 0.9);
+		row.backMoves = flown.length;
+		row.backSample = flown[0] || back.find((f) => f.running > 0) || null;
 		await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => null);
 		await watch({ card: '.mizzey-auth__member' }).catch(() => null);
 		await wait(1200);
-		row.reloadMoves = frames.slice(count + back.length).filter((f) => f.card && (Math.abs(f.card.sx - 1) > 0.02)).length;
+		row.reloadMoves = frames.slice(count + back.length).filter((f) => f.card && f.card.sx < 0.9).length;
 	}
 	await context.close();
 	return row;
