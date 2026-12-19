@@ -51,6 +51,8 @@ final class Profile
     private static array $errors = [];
     private static array $kept = [];
     private static string $card = '';
+    /** The card the form names, read before the nonce is checked: only where a refusal shows, never what is saved. */
+    private static string $place = '';
     private static bool $newsSaved = false;
     /** Accounts made, or given an unknown password, during this request (see mark()). */
     private static array $fresh = [];
@@ -79,6 +81,13 @@ final class Profile
         add_action('wp_set_password', [self::class, 'passwordSet'], 10, 2);
         add_action('added_user_meta', [self::class, 'mark'], 10, 3);
         add_action('updated_user_meta', [self::class, 'mark'], 10, 3);
+        // The mark is the site's own: never edited as a custom field.
+        add_filter('is_protected_meta', [self::class, 'protectedMeta'], 10, 2);
+    }
+
+    public static function protectedMeta(bool $protected, string $key): bool
+    {
+        return self::NO_PASSWORD === $key ? true : $protected;
     }
 
     public static function fresh(int $id): void { self::$fresh[$id] = true; }
@@ -106,6 +115,9 @@ final class Profile
     /** The card this request saved, or ''. */
     public static function card(): string { return self::$card; }
 
+    /** The card a refusal shows on: the saved card, else the one the form named, else ''. */
+    public static function place(): string { return '' !== self::$card ? self::$card : self::$place; }
+
     /** Whether this request saved the news switch (the line under it says "Saved"). */
     public static function newsSaved(): bool { return self::$newsSaved; }
 
@@ -130,7 +142,9 @@ final class Profile
             unset($all['error']);
             WC()->session->set('wc_notices', $all);
         }
-        // Nothing is read, counted or written before the nonce and origin pass.
+        // Nothing is read, counted or written before the nonce and origin pass; the card's name only places a refusal.
+        $named = self::value(self::CARD);
+        self::$place = isset(self::CARDS[$named]) ? $named : '';
         if (! InPlace::sameOrigin() || ! wp_verify_nonce(self::value('save-account-details-nonce'), 'save_account_details')) {
             // Refused like any form whose page is stale: the form again with the retry notice, nothing saved, and the saved
             // values in it, never the posted ones (another site must not choose what the page shows).
@@ -154,18 +168,26 @@ final class Profile
             return;
         }
         self::$card = $card;
-        self::keepOthers($id, $card);
-        if (self::oversized($id)) {
+        if (self::oversized($id, $card)) {
             self::refuse(self::failed());
             return;
         }
         if (! EmailChange::hold($id)) {
+            self::restore($id);
             self::refuse(CodeStep::noticeMessage('retry'));
             return;
         }
         // Held until the request ends (unlock): the save reads the account fresh, and no email change runs beside it.
         self::$held = $id;
         clean_user_cache($id);
+        // The other cards' values are read under the lock, so a save that waited never writes back older ones.
+        self::keepOthers($id, $card);
+        if ('news' === $card && ! in_array(self::value(self::NEWS), ['on', 'off'], true)) {
+            // The switch asks for on or off; anything else records nothing.
+            self::refuse(self::failed());
+            self::unlock();
+            return;
+        }
         $actions = ['save'];
         if ('' !== self::value('password_current') . self::value('password_1') . self::value('password_2')) {
             $actions[] = 'password';
@@ -199,7 +221,8 @@ final class Profile
             'billing_phone' => (string) get_user_meta($id, PhoneSignIn::FIELD, true)];
         foreach (self::FIELDS as $field) {
             if (! in_array($field, self::CARDS[$card], true)) {
-                $_POST[$field] = (string) ($saved[$field] ?? '');
+                // Slashed as PHP gives $_POST: WooCommerce unslashes what it reads.
+                $_POST[$field] = wp_slash((string) ($saved[$field] ?? ''));
             }
         }
         // No current password exists to give: whatever was posted for it is not read.
@@ -215,12 +238,12 @@ final class Profile
         unset($_POST['action']);
     }
 
-    /** A field longer than it may be refuses the save; the form shows the saved values again, never the long one. */
-    private static function oversized(int $id): bool
+    /** A field of the card longer than it may be refuses the save; the form shows the saved values again, never the long one. */
+    private static function oversized(int $id, string $card): bool
     {
         $long = false;
-        foreach (self::LONGEST as $field => $max) {
-            $long = $long || mb_strlen(self::value($field)) > $max;
+        foreach (self::CARDS[$card] as $field) {
+            $long = $long || mb_strlen(self::value($field)) > self::LONGEST[$field];
         }
         if (! $long) {
             return false;
@@ -238,7 +261,7 @@ final class Profile
             'account_display_name' => $user->display_name, 'account_email' => $user->user_email,
             'billing_phone' => (string) get_user_meta($id, PhoneSignIn::FIELD, true)] : [];
         foreach (array_keys(self::LONGEST) as $field) {
-            $_POST[$field] = (string) ($saved[$field] ?? '');
+            $_POST[$field] = wp_slash((string) ($saved[$field] ?? ''));
         }
     }
 
@@ -349,7 +372,10 @@ final class Profile
         }
         self::nativeErrors($errors);
         self::passwordFields();
-        self::phoneError();
+        if ('signin' === self::$card) {
+            // Only the Sign-in card holds the phone: another card neither judges nor writes it.
+            self::phoneError();
+        }
         if ([] !== self::$errors || '' !== self::$notice) {
             $errors->add('mizzey_profile_fields', __('Check the marked fields.', 'mizzey-site'));
             self::unlock();
@@ -357,7 +383,8 @@ final class Profile
         }
         if ($setting && '' !== self::value('password_1')) {
             // Set a password: no current one to check (WooCommerce refused it for that alone, its notice is gone).
-            $user->user_pass = self::value('password_1');
+            // Raw, as WooCommerce reads password_1 to change a password and WordPress reads it to sign in.
+            $user->user_pass = (string) $_POST['password_1']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing
         }
         $email = isset($user->user_email) ? (string) $user->user_email : '';
         // Never let the native update write an email, the current one included: a value read before the account's lock
@@ -440,7 +467,11 @@ final class Profile
         $current = self::value('password_current');
         $new = self::value('password_1');
         $confirm = self::value('password_2');
-        if ('' === $current && '' === $new && '' === $confirm) { return; }
+        if ('' === $current && '' === $new && '' === $confirm) {
+            // The Password card posted empty: nothing to save, said under the new password.
+            if ('password' === self::$card) { self::$errors['password_1'] = __('Choose a password.', 'mizzey-site'); }
+            return;
+        }
         if ('' === $current && ! self::noPassword(get_current_user_id())) { self::$errors['password_current'] = __('Enter your current password to change it.', 'mizzey-site'); }
         if ('' === $new) { self::$errors['password_1'] = __('Choose a password.', 'mizzey-site'); }
         if ('' === $confirm) {
@@ -481,11 +512,13 @@ final class Profile
     public static function saved(int $id): void
     {
         if (! self::$posted || $id !== get_current_user_id()) { return; }
-        $normal = PhoneSignIn::normalise(trim(self::value(PhoneSignIn::FIELD)));
-        // Through WooCommerce's customer, so its setters and save hooks run; PhoneSignIn's claim follows the saved meta.
-        $customer = new \WC_Customer($id);
-        $customer->set_billing_phone($normal ?? '');
-        $customer->save();
+        if ('signin' === self::$card) {
+            $normal = PhoneSignIn::normalise(trim(self::value(PhoneSignIn::FIELD)));
+            // Through WooCommerce's customer, so its setters and save hooks run; PhoneSignIn's claim follows the saved meta.
+            $customer = new \WC_Customer($id);
+            $customer->set_billing_phone($normal ?? '');
+            $customer->save();
+        }
         self::unlock();
         self::restoreStale();
         $password = '' !== self::value('password_1');

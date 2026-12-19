@@ -76,7 +76,7 @@ function card(string $name, string $content, bool $code = false): string
         $above = answer($kind);
     }
     $refusal = '';
-    if ('' !== Profile::notice() && $name === (Profile::card() ?: 'details')) {
+    if ('' !== Profile::notice() && $name === (Profile::place() ?: 'details')) {
         // A refusal that belongs to no field: the card's own notice, which takes the focus when no field is marked.
         $focus = [] === Profile::errors();
         $refusal = element('div', ['tabindex' => '-1', 'autofocus' => $focus, 'data-mizzey-focus' => $focus,
@@ -125,7 +125,8 @@ function form(string $card, string $fields, string $after = '', bool $save = tru
     return element('form', ['class' => implode(' ', ['woocommerce-EditAccountForm', 'mizzey-profile__form']), 'action' => esc_url(wc_get_account_endpoint_url('edit-account')),
         'method' => 'post', 'novalidate' => true, 'data-mizzey-auth-form' => 'profile', 'data-mizzey-profile-form' => $card],
         $fields
-        . wp_nonce_field('save_account_details', 'save-account-details-nonce', false, false)
+        // Four forms on one page: the nonce field carries no id (wp_nonce_field's would repeat).
+        . element('input', ['type' => 'hidden', 'name' => 'save-account-details-nonce', 'value' => wp_create_nonce('save_account_details')])
         . '<input type="hidden" name="action" value="save_account_details">'
         . element('input', ['type' => 'hidden', 'name' => Profile::CARD, 'value' => $card])
         . ($save || '' !== $after ? element('div', ['class' => 'mizzey-profile__actions'],
@@ -185,7 +186,7 @@ function password(): string
     $none = Profile::noPassword(get_current_user_id());
     $kind = saved();
     $errors = array_intersect_key(Profile::errors(), array_flip(Profile::CARDS['password']));
-    $open = $none || [] !== $errors || ('password' === Profile::card() && '' !== Profile::notice() && 'password' !== $kind)
+    $open = $none || [] !== $errors || ('password' === Profile::place() && '' !== Profile::notice() && 'password' !== $kind)
         || (isset($_GET[OPEN]) && 'open' === $_GET[OPEN] && 'password' !== $kind); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $address = wc_get_account_endpoint_url('edit-account');
     $row = element('div', ['class' => 'mizzey-profile__password-row', 'data-mizzey-profile-closed' => true, 'hidden' => $open],
@@ -197,7 +198,9 @@ function password(): string
     $fields = ($none ? '' : profile_field('password_current')) . profile_field('password_1') . strength('password_1') . profile_field('password_2');
     $text = $none ? __('You signed up with Google, so this account has no password yet. Setting one lets you sign in with your email too.', 'mizzey-site')
         : (Profile::reenter() ? __('Enter your passwords again to change your password.', 'mizzey-site') : __('Use a password you don’t use on other sites.', 'mizzey-site'));
-    $cancel = $none ? '' : button(['label' => __('Cancel', 'mizzey-site'), 'variant' => 'tertiary', 'url' => $address, 'attrs' => ['data-mizzey-profile-cancel' => true]]);
+    // Set a password has nothing to close to: its Cancel clears what was typed (account.js), a link to the page without script.
+    $cancel = button(['label' => __('Cancel', 'mizzey-site'), 'variant' => 'tertiary', 'url' => $address,
+        'attrs' => ['data-mizzey-profile-cancel' => $none ? 'clear' : true]]);
     $openPart = element('div', ['class' => 'mizzey-profile__password-open', 'data-mizzey-profile-opened' => true, 'hidden' => ! $open],
         element('h2', ['id' => 'mizzey-profile-password'], esc_html($none ? __('Set a password', 'mizzey-site') : __('Password', 'mizzey-site')))
         . element('p', array_filter(['class' => 'mizzey-profile__text', 'data-mizzey-profile-reenter' => Profile::reenter() ?: null]), esc_html($text))

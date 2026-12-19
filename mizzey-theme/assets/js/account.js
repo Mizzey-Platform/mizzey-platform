@@ -46,7 +46,9 @@ const waiting = ( button ) => {
 		return () => {};
 	}
 	const resting = [ ...button.childNodes ];
-	button.style.minInlineSize = button.getBoundingClientRect().width + 'px';
+	// The layout width, not the drawn one: a mouse press scales the button down while it is held.
+	const width = parseFloat( window.getComputedStyle( button ).inlineSize );
+	button.style.minInlineSize = ( width > 0 ? width : button.offsetWidth ) + 'px';
 	const loader = document.createElement( 'span' );
 	loader.className = 'mizzey-loader';
 	loader.setAttribute( 'role', 'img' );
@@ -1852,7 +1854,8 @@ const quiet = ( form ) => {
 	}
 };
 
-// Password: "Change password" opens the card in place, Cancel closes it and forgets what was typed.
+// Password: "Change password" opens the card in place, Cancel closes it and forgets what was typed. "Set a password"
+// (an account with none) has nothing to close to: its Cancel only clears what was typed and quiets Save.
 const passwordCard = ( card ) => {
 	const row = card.querySelector( '[data-mizzey-profile-closed]' );
 	const open = card.querySelector( '[data-mizzey-profile-opened]' );
@@ -1872,16 +1875,28 @@ const passwordCard = ( card ) => {
 		event.preventDefault();
 		const form = open.querySelector( 'form' );
 		form && form.reset();
+		form && form.querySelectorAll( 'input' ).forEach( ( input ) => input.dispatchEvent( new Event( 'input', { bubbles: true } ) ) );
 		form && quiet( form );
+		if ( 'clear' === cancel.dataset.mizzeyProfileCancel ) {
+			return;
+		}
 		open.hidden = true;
 		row.hidden = false;
 		opener.focus( { focusVisible: ! pointer } );
 	} );
 };
 
-// Emails from Mizzey: the switch saves as it is pressed. "Saving", then "Saved" with its tick for 3 seconds; without an
-// answer the switch goes back and the line says so.
+// Emails from Mizzey: the switch saves as it is pressed. "Saving", then "Saved" with its tick for 3 seconds, only when
+// the answer's card shows the switch as asked and saved. Otherwise the switch goes back and the line says why: the
+// refusal the answer carries, or, without an answer, that Mizzey could not be reached.
 const NEWS_SAVED_FOR = 3000; // ms, board.
+const newsAnswer = ( html, asked ) => {
+	const card = new DOMParser().parseFromString( html || '', 'text/html' ).querySelector( '[data-mizzey-profile-card="news"]' );
+	const control = card && card.querySelector( '[data-mizzey-profile-news]' );
+	const saved = !! control && control.getAttribute( 'aria-checked' ) === ( 'on' === asked ? 'true' : 'false' ) && !! card.querySelector( '.mizzey-profile__news-tick' );
+	const notice = card && card.querySelector( '[data-mizzey-profile-notice]' );
+	return { saved, refusal: notice ? notice.textContent.replace( /\s+/g, ' ' ).trim() : '' };
+};
 const news = ( form ) => {
 	const control = form.querySelector( '[data-mizzey-profile-news]' );
 	const status = form.querySelector( '[data-mizzey-profile-news-status]' );
@@ -1898,19 +1913,32 @@ const news = ( form ) => {
 		control.setAttribute( 'aria-checked', 'on' === asked ? 'true' : 'false' );
 		window.clearTimeout( timer );
 		status.className = 'mizzey-profile__news-status is-waiting';
-		status.textContent = status.dataset.saving;
+		status.removeAttribute( 'role' );
+		// "Saving": three Indigo dots (1, .6, .3) 6 before the word (C1-Profile-Reorganised).
+		const dots = Object.assign( document.createElement( 'span' ), { className: 'mizzey-profile__news-dots' } );
+		dots.setAttribute( 'aria-hidden', 'true' );
+		dots.append( document.createElement( 'span' ), document.createElement( 'span' ), document.createElement( 'span' ) );
+		status.replaceChildren( dots, Object.assign( document.createElement( 'span' ), { textContent: status.dataset.saving } ) );
+		const refused = ( text ) => {
+			control.setAttribute( 'aria-checked', 'on' === asked ? 'false' : 'true' );
+			status.className = 'mizzey-profile__news-status is-error';
+			status.setAttribute( 'role', 'alert' );
+			status.innerHTML = alertIcon( 16 );
+			status.append( Object.assign( document.createElement( 'span' ), { textContent: text || status.dataset.offline } ) );
+		};
 		const action = form.getAttribute( 'action' );
-		ask( action ? new URL( action, window.location.href ).href : window.location.href, { method: 'POST', body: fields } ).then( () => {
+		ask( action ? new URL( action, window.location.href ).href : window.location.href, { method: 'POST', body: fields } ).then( ( answer ) => {
+			const read = newsAnswer( answer && answer.html, asked );
+			if ( ! read.saved ) {
+				refused( read.refusal );
+				return;
+			}
 			control.value = 'on' === asked ? 'off' : 'on';
 			status.className = 'mizzey-profile__news-status';
 			status.innerHTML = '<svg class="mizzey-profile__news-tick" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 			status.append( Object.assign( document.createElement( 'span' ), { textContent: status.dataset.saved } ) );
 			timer = window.setTimeout( () => { status.textContent = ''; }, NEWS_SAVED_FOR );
-		}, () => {
-			control.setAttribute( 'aria-checked', 'on' === asked ? 'false' : 'true' );
-			status.className = 'mizzey-profile__news-status is-error';
-			status.textContent = status.dataset.offline;
-		} ).finally( () => {
+		}, () => refused( '' ) ).finally( () => {
 			delete form.dataset.busy;
 		} );
 	} );
@@ -1919,6 +1947,7 @@ const news = ( form ) => {
 // Profile: four cards, each its own form. The answer replaces the page's account part; what the other cards held
 // typed is put back, so only the card that was sent changes. The server never sends a password back: after a refused
 // answer the two new passwords are put back from memory, unless the server marked them.
+const PASSWORDS = [ 'password_current', 'password_1', 'password_2' ];
 const profile = ( form ) => {
 	const card = form.dataset.mizzeyProfileForm || '';
 	if ( 'news' === card ) {
@@ -1939,12 +1968,19 @@ const profile = ( form ) => {
 	inPlace( form, {
 		recover: true,
 		keep: ( sent ) => ( {
+			// The Password card stays open when another card saves; its passwords are never carried into the new page.
+			open: 'password' !== card && !! document.querySelector( '[data-mizzey-profile-card="password"] [data-mizzey-profile-opened]:not([hidden])' ),
 			passwords: [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
 			changed: typed( sent ).map( ( field ) => field.name ),
 			others: [ ...document.querySelectorAll( 'form[data-mizzey-profile-form]' ) ].filter( ( other ) => other !== sent )
-				.flatMap( ( other ) => typed( other ).filter( ( field ) => 'password' !== field.type ).map( ( field ) => [ other.dataset.mizzeyProfileForm, field.name, field.value ] ) ),
+				.flatMap( ( other ) => typed( other ).filter( ( field ) => ! PASSWORDS.includes( field.name ) ).map( ( field ) => [ other.dataset.mizzeyProfileForm, field.name, field.value ] ) ),
 		} ),
 		restore: ( kept ) => {
+			const keptOpen = kept.open && document.querySelector( '[data-mizzey-profile-card="password"]' );
+			if ( keptOpen ) {
+				const row = keptOpen.querySelector( '[data-mizzey-profile-closed]' ), opened = keptOpen.querySelector( '[data-mizzey-profile-opened]' );
+				row && opened && ( row.hidden = true, opened.hidden = false );
+			}
 			kept.others.forEach( ( [ name, field, value ] ) => {
 				const other = document.querySelector( `form[data-mizzey-profile-form="${ name }"]` );
 				const input = other && other.elements.namedItem( field );

@@ -23,13 +23,19 @@
 .mizzey-profile .mizzey-button--tertiary { min-inline-size: 0; padding-inline: var(--mizzey-space-3); background: none; box-shadow: none; color: var(--mizzey-color-role-primary); }
 /* Quiet until the card changes (account.js): the soft fill, muted words, no shadow, still focusable. */
 .mizzey-profile .mizzey-button[data-mizzey-profile-save][aria-disabled="true"] { background: var(--mizzey-color-indigo-50); color: var(--mizzey-color-role-text-muted); box-shadow: none; }
+.mizzey-profile .mizzey-button[data-mizzey-profile-save][aria-disabled="true"]::after { content: none; }
+/* A press takes the account's buttons to .96; busy, Save keeps its width and shows the small loader (22 by 5.2: dots 6
+   wide, 2 apart). */
+.mizzey-profile .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed) { transform: scale(var(--mizzey-motion-scale-press-account-action)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-profile .mizzey-button[aria-busy="true"] .mizzey-loader { gap: var(--mizzey-control-loader-gap-small); }
+.mizzey-profile .mizzey-button[aria-busy="true"] .mizzey-loader__dot { inline-size: var(--mizzey-control-loader-dot-small); }
 .mizzey-profile [data-mizzey-focus]:focus { outline: none; }
 
 /* Password, closed: the title and ten dots, "Change password" at the inline end (below the row on a phone). */
 .mizzey-profile__password-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--mizzey-space-4); }
 .mizzey-profile__password-row[hidden], .mizzey-profile__password-open[hidden] { display: none; }
 .mizzey-profile__password-head { display: grid; }
-.mizzey-profile__dots { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); letter-spacing: 0; }
+.mizzey-profile__dots { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); letter-spacing: 0.2em; }
 .mizzey-profile__password-open { display: grid; gap: var(--mizzey-space-4); min-inline-size: 0; }
 /* The meter drawn at rest: its bar 8 under the new password, its words 6 under the bar (in place of the helper line),
    the next label 20 under the words. A refused password shows its error line alone. */
@@ -44,13 +50,23 @@
 .mizzey-profile__news-to { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); overflow-wrap: anywhere; }
 .mizzey-profile .mizzey-profile__switch { flex: none; inline-size: auto; padding: 0; border: 0; background: none; cursor: pointer; }
 .mizzey-profile__news-status { display: flex; align-items: center; gap: var(--mizzey-space-1); min-block-size: 1lh; margin: calc(var(--mizzey-space-4) - var(--mizzey-space-1)) 0 0; color: var(--mizzey-color-role-success); font: var(--mizzey-type-label); }
-.mizzey-profile__news-status.is-error { color: var(--mizzey-color-role-danger); font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-profile__news-status.is-waiting { color: var(--mizzey-color-role-text-muted); }
+.mizzey-profile__news-status.is-error { color: var(--mizzey-color-role-text); font-weight: var(--mizzey-font-weight-regular); }
+/* Not saved: the 16 red alert icon, the words in Ink, 13/20 400. */
+.mizzey-profile__news-status.is-error .mizzey-icon { flex: none; inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); color: var(--mizzey-color-role-danger); }
+.mizzey-profile__news-status.is-waiting { gap: calc(var(--mizzey-space-1) + var(--mizzey-space-1) / 2); color: var(--mizzey-color-role-text-muted); }
+/* "Saving": three 5 by 5 Indigo dots, 3 apart, at 1, .6 and .3; the word 6 after them. */
+.mizzey-profile__news-dots { display: inline-flex; gap: calc(var(--mizzey-space-1) - var(--mizzey-space-1) / 4); }
+.mizzey-profile__news-dots > span { inline-size: calc(var(--mizzey-space-1) + var(--mizzey-space-1) / 4); block-size: calc(var(--mizzey-space-1) + var(--mizzey-space-1) / 4); border-radius: 50%; background: var(--mizzey-color-role-primary); }
+.mizzey-profile__news-dots > span:nth-child(2) { opacity: 0.6; }
+.mizzey-profile__news-dots > span:nth-child(3) { opacity: 0.3; }
 
 /* The saved notices: above Personal or Sign-in at the inline end (400 on desktop), inside the Password card. */
 .mizzey-profile__saved { justify-self: end; inline-size: 100%; max-inline-size: var(--mizzey-control-notice-inline); }
 .mizzey-profile__card .mizzey-profile__saved { justify-self: stretch; max-inline-size: none; }
 [data-mizzey-profile-success] .mizzey-notice { max-inline-size: none; }
+/* Inside the Password card: the icon 12 from the top, the words 6 lower (C1-Profile-Reorganised, align flex-start). */
+.mizzey-profile__card [data-mizzey-profile-success] .mizzey-notice { align-items: flex-start; }
+.mizzey-profile__card [data-mizzey-profile-success] .mizzey-notice__text { padding-block-start: calc(var(--mizzey-space-3) / 2); }
 [data-mizzey-profile-success] .mizzey-notice__text:has(> strong) { display: grid; }
 [data-mizzey-profile-success] .mizzey-notice__text > strong { font-weight: var(--mizzey-font-weight-bold); }
 [data-mizzey-profile-success] .mizzey-notice__text > span { font-weight: var(--mizzey-font-weight-regular); }
@@ -64,6 +80,8 @@
 
 @media (max-width: 1023px) {
     .mizzey-account:has(.mizzey-profile) > .mizzey-account__head { margin-block-end: 0; }
+    /* The phone title 25/33 900 (C1-Profile-Reorganised); Arabic keeps its own scale. */
+    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
     .mizzey-profile__password-row { flex-direction: column; }
 }
 @media (min-width: 1024px) {

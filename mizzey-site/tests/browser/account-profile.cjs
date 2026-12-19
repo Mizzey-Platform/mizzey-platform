@@ -212,7 +212,7 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                 const rail = await box('.mizzey-account-nav');
                 assert.ok(pageTitle.shown && rail.bottom <= pageTitle.top, 'member card and pills above the title');
                 assert.equal(gap(await box('.mizzey-account-nav__links'), pageTitle), 16, 'pills rail 16 above the title');
-                if (en) assert.equal(pageTitle.type, '28px/34px 900', 'title 28/34 900 (C1-Account-Phone)');
+                if (en) assert.equal(pageTitle.type, '25px/33px 900', 'title 25/33 900 (C1-Profile-Reorganised, phone)');
                 assert.equal(await page.locator('.mizzey-account h1').count(), 1, 'one page title');
             } else {
                 assert.equal(await page.locator('.mizzey-account__title').isVisible(), true, 'desktop title above the cards');
@@ -350,6 +350,16 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             }, { times: 1 });
             await switchOf.tap();
             await page.locator('[data-mizzey-profile-news-status].is-waiting').waitFor();
+            // UI review 5: "Saving" follows three 5 by 5 Indigo dots (1, .6, .3), 3 apart, 6 before the word.
+            const saving = await page.locator('[data-mizzey-profile-news-status]').evaluate((status) => {
+                const apart = (a, b) => Math.round(Math.max(a.left, b.left) - Math.min(a.right, b.right));
+                const dots = [...status.querySelectorAll('.mizzey-profile__news-dots > *')], word = status.querySelector(':scope > span:not(.mizzey-profile__news-dots)');
+                const rects = dots.map((dot) => dot.getBoundingClientRect());
+                return { size: rects.map((r) => [Math.round(r.width), Math.round(r.height)]), opacity: dots.map((dot) => getComputedStyle(dot).opacity),
+                    colour: dots.map((dot) => getComputedStyle(dot).backgroundColor)[0], apart: rects.slice(1).map((r, i) => apart(rects[i], r)),
+                    word: word && rects.length ? apart(word.getBoundingClientRect(), status.querySelector('.mizzey-profile__news-dots').getBoundingClientRect()) : null };
+            });
+            assert.deepEqual(saving, { size: [[5, 5], [5, 5], [5, 5]], opacity: ['1', '0.6', '0.3'], colour: 'rgb(38, 59, 115)', apart: [3, 3], word: 6 }, 'Saving: three Indigo dots 6 before the word');
             if (en) assert.equal((await page.locator('[data-mizzey-profile-news-status]').textContent()).trim(), 'Saving');
             await page.locator('[data-mizzey-profile-news-status]:not(.is-waiting) .mizzey-profile__news-tick').waitFor();
             if (en) assert.equal((await page.locator('[data-mizzey-profile-news-status]').textContent()).trim(), 'Saved');
@@ -362,6 +372,35 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await page.locator('[data-mizzey-profile-news]').tap();
             await page.locator('[data-mizzey-profile-news-status] .mizzey-profile__news-tick').waitFor();
             assert.equal(await page.locator('[data-mizzey-profile-news]').getAttribute('aria-checked'), 'false', 'news off again');
+            // Review B2: "Saved" only when the answer's card shows the switch as asked and saved. A refused answer (a stale
+            // nonce, signed out) puts the switch back and says why, under it, as an alert with the red icon.
+            const refusedLine = async (label) => {
+                const status = page.locator('[data-mizzey-profile-news-status]');
+                await page.locator('[data-mizzey-profile-news-status].is-error').waitFor();
+                assert.equal(await page.locator('[data-mizzey-profile-news]').getAttribute('aria-checked'), 'false', label + ': the switch goes back');
+                assert.equal(await status.getAttribute('role'), 'alert', label + ': the line is an alert');
+                assert.equal(await status.locator('.mizzey-profile__news-tick').count(), 0, label + ': no Saved tick');
+                const line = await status.evaluate((element) => {
+                    const icon = element.querySelector('svg'), words = element.querySelector('span'), style = words && getComputedStyle(words);
+                    return { icon: icon ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height), getComputedStyle(icon).color] : null,
+                        text: words ? words.textContent.trim() : '', size: style && style.fontSize, height: style && style.lineHeight, weight: style && style.fontWeight, color: style && style.color };
+                });
+                assert.deepEqual(line.icon && line.icon.slice(0, 2), [16, 16], label + ': the 16 alert icon');
+                assert.deepEqual([line.size, line.height, line.weight], ['13px', '20px', '400'], label + ': the words 13/20 400');
+                assert.notEqual(line.icon[2], line.color, label + ': the icon red, the words Ink');
+                return line.text;
+            };
+            await page.locator(formOf('news') + ' [name="save-account-details-nonce"]').evaluate((input) => { input.value = 'stale'; });
+            await page.locator('[data-mizzey-profile-news]').tap();
+            const staleText = await refusedLine('stale nonce');
+            assert.ok('' !== staleText && staleText !== fixture.offline, 'stale nonce: the refusal the answer carries');
+            const session = await context.cookies();
+            await context.clearCookies();
+            await page.locator('[data-mizzey-profile-news]').tap();
+            assert.equal(await refusedLine('signed out'), fixture.offline, 'signed out: the offline line');
+            await context.addCookies(session);
+            await page.goto(fixture.url);
+            assert.equal(await page.locator('[data-mizzey-profile-news]').getAttribute('aria-checked'), 'false', 'a refused switch saved nothing');
             // Without script a card is an ordinary form: the page answers with the saved notice.
             const plain = await browser.newContext({ viewport: { width: fixture.width, height: 960 }, javaScriptEnabled: false });
             await plain.addCookies(await context.cookies());
@@ -403,6 +442,17 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             assert.equal(documents, loads, 'Cancel closes in place');
             await page.locator('[data-mizzey-profile-open]').tap();
             await opened.waitFor();
+            // Review 5: another card's save keeps the password card open, and no password is carried into it, shown or not.
+            await page.locator('#password_current').fill('Kept155Password!');
+            await page.locator('#password_1').fill('Shown155Password!');
+            await page.locator('.mizzey-field:has(#password_1) .mizzey-auth__show').tap();
+            assert.equal(await page.locator('#password_1').getAttribute('type'), 'text', 'Show shows the new password');
+            await page.locator('#account_display_name').fill('Nour Kept');
+            await send('details');
+            await page.locator('[data-mizzey-profile-opened]').waitFor();
+            assert.equal(await page.locator('[data-mizzey-profile-closed]').isVisible(), false, 'the password card stays open');
+            assert.deepEqual([await page.locator('#password_current').inputValue(), await page.locator('#password_1').inputValue()], ['', ''],
+                'no password carried into the redrawn card');
             await passwords(cardOf('password'), 'password card');
             await page.locator('#password_current').focus();
             await page.keyboard.press('Tab');
@@ -442,6 +492,14 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await send('password');
             await page.locator(cardOf('password') + ' [data-mizzey-profile-success="password"]').waitFor();
             await shot('password-saved');
+            // UI review 10: the notice inside the card, its icon 12 and its title 18 from the top, 70 high on one body line.
+            const inside = await page.locator('[data-mizzey-profile-success="password"] .mizzey-notice').evaluate((notice) => {
+                const top = notice.getBoundingClientRect().top;
+                return { height: Math.round(notice.getBoundingClientRect().height), icon: Math.round(notice.querySelector('.mizzey-notice__icon').getBoundingClientRect().top - top),
+                    title: Math.round(notice.querySelector('strong').getBoundingClientRect().top - top) };
+            });
+            assert.deepEqual([inside.icon, inside.title], [12, 18], 'password notice: icon 12, title 18 from its top');
+            if (en && !phone) assert.equal(inside.height, 70, 'password notice 70 high');
             const passwordTitle = await box('[data-mizzey-profile-success="password"] strong'), passwordBody = await box('[data-mizzey-profile-success="password"] .mizzey-notice__text > span');
             assert.equal(passwordBody.weight, '400', 'password notice body 400'); assert.equal(passwordTitle.weight, '700');
             assert.equal(Math.round(passwordBody.top), Math.round(passwordTitle.bottom), 'password notice body directly under its title');
@@ -452,6 +510,40 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await page.locator('#billing_phone').fill('');
             await send('signin');
             await page.locator('[data-mizzey-profile-success="signin"]').waitFor();
+            // UI review 1, 3, 6: quiet Save has no shadow under it; the +20 number starts at its box's left, 16 inside, in
+            // both languages; the closed password's dots 3.2 apart.
+            const ui = await page.evaluate(() => {
+                const save = document.querySelector('[data-mizzey-profile-form="details"] [data-mizzey-profile-save]'), number = getComputedStyle(document.querySelector('#billing_phone'));
+                return { quiet: save.getAttribute('aria-disabled'), after: getComputedStyle(save, '::after').content, direction: number.direction,
+                    align: ['left', 'start'].includes(number.textAlign) ? 'left' : number.textAlign, inside: number.paddingLeft,
+                    dots: getComputedStyle(document.querySelector('.mizzey-profile__dots')).letterSpacing };
+            });
+            assert.deepEqual(ui, { quiet: 'true', after: 'none', direction: 'ltr', align: 'left', inside: '16px', dots: '3.2px' }, 'quiet Save flat, the number at the left, the dots 3.2 apart');
+            // UI review 12: a pressed Profile button scales to .96 (the account token), quiet Save included (it sends nothing).
+            const quietBox = await saveOf('details').boundingBox();
+            await page.mouse.move(quietBox.x + quietBox.width / 2, quietBox.y + quietBox.height / 2);
+            await page.mouse.down();
+            await page.waitForTimeout(300);
+            const pressed = await saveOf('details').evaluate((button) => getComputedStyle(button).transform);
+            await page.mouse.up();
+            assert.equal(pressed, 'matrix(0.96, 0, 0, 0.96, 0, 0)', 'pressed at .96');
+            // UI review 8, 9: a Save pressed with the mouse keeps its 120 while busy; the loader in it is 22 by 5.2.
+            await page.locator('#account_display_name').fill('Nour Busy');
+            await page.route('**/edit-account*/', async (route) => {
+                const response = await route.fetch();
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                await route.fulfill({ response });
+            }, { times: 1 });
+            const busyBox = await saveOf('details').boundingBox(), busyPage = await page.locator('[data-mizzey-profile]').elementHandle();
+            await page.mouse.click(busyBox.x + busyBox.width / 2, busyBox.y + busyBox.height / 2);
+            await page.locator(formOf('details') + ' [data-mizzey-profile-save][aria-busy="true"]').waitFor();
+            await page.waitForTimeout(400);
+            const busy = await saveOf('details').evaluate((button) => {
+                const tenth = (n) => Math.round(n * 10) / 10, loader = button.querySelector('.mizzey-loader').getBoundingClientRect();
+                return { width: tenth(button.getBoundingClientRect().width), loader: [tenth(loader.width), tenth(loader.height)], dot: tenth(button.querySelector('.mizzey-loader__dot').getBoundingClientRect().width) };
+            });
+            assert.deepEqual(busy, { width: 120, loader: [22, 5.2], dot: 6 }, 'busy Save keeps 120, its loader 22 by 5.2');
+            await page.waitForFunction((old) => !old.isConnected, busyPage);
             // The sign-in card (signed out) keeps the same end room and one Show.
             const guest = await browser.newContext({ viewport: { width: fixture.width, height: 960 }, hasTouch: true });
             const signIn = await guest.newPage();
