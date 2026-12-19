@@ -1346,7 +1346,13 @@ const profileStep = ( moment ) => {
 	if ( ! form || ! cardName ) {
 		return;
 	}
-	typeName( cardName, form.querySelector( '#mizzey_first_name' ), form.querySelector( '#mizzey_last_name' ) );
+	// The name boxes are there only for an account with no name yet; a named account's card keeps the name it was
+	// printed with (the owner's ruling of 19 December 2026: the name is given on Create an account).
+	const first = form.querySelector( '#mizzey_first_name' );
+	const last = form.querySelector( '#mizzey_last_name' );
+	if ( first || last ) {
+		typeName( cardName, first, last );
+	}
 	if ( ! window.fetch || ! window.AbortController ) {
 		// Without fetch the form is posted as a page (the server's redirect to My account); the card still flies.
 		form.addEventListener( 'submit', () => fly( moment ) );

@@ -346,6 +346,16 @@ window.zxcvbn = function ( value, inputs ) {
 			assert.equal( ( await card() ).trim(), 'Your name' );
 			await page.close();
 		} );
+		await check( 'names on sign-up: Complete your profile for a named account keeps the name printed on its card (no name boxes there)', async () => {
+			const html = '<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"></head><body><main class="woocommerce">'
+				+ '<div class="mizzey-confirmed mizzey-confirmed--profile" data-mizzey-confirmed><div class="mizzey-confirmed__card"><span class="mizzey-confirmed__name" data-mizzey-auth-card-name="Your name">Nour Hassan</span></div>'
+				+ '<form class="mizzey-profile-step" method="post" action="/answer" data-mizzey-profile-step><input type="tel" id="mizzey_profile_phone" name="mizzey_profile_phone"><button type="submit">Save</button></form></div>'
+				+ '<script type="module" src="/account.js"></script></main></body></html>';
+			const { page } = await open( { html } );
+			await page.waitForTimeout( 300 );
+			assert.equal( ( await page.textContent( '.mizzey-confirmed__name' ) ).trim(), 'Nour Hassan' );
+			await page.close();
+		} );
 		// The owner's ruling of 19 December 2026: the names typed on the sign-up form count against the password.
 		await check( 'names on sign-up: the typed first and last names count against the password (sent to zxcvbn as user inputs)', async () => {
 			const { page } = await open();

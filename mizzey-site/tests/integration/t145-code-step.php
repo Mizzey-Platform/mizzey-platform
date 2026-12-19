@@ -561,7 +561,7 @@ run(
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
 		}
-		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '#' . CompleteProfile::FIRST === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, First name of Complete your profile taking the focus as C1-Account-Motion-Additions draws (' . ( $done['json']['kind'] ?? $done['status'] ) . ' ' . ( $done['json']['focus'] ?? '' ) . ')' );
+		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '#' . CompleteProfile::PHONE === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, the phone of Complete your profile taking the focus, the names having been given on Create an account (the owner\'s ruling of 19 December 2026; ' . ( $done['json']['kind'] ?? $done['status'] ) . ' ' . ( $done['json']['focus'] ?? '' ) . ')' );
 		$next = sign_in_in_place( 'GET', $account, array(), $done['cookies'] );
 		$check( 'navigate' === ( $next['json']['kind'] ?? '' ) && ! isset( $next['json']['html'] ), 'In place: once shown, a signed-in account page answers only the address to open' );
 		// The owner's ruling of 7 December 2026: the header's account link swaps at the confirmed moment, from the answer.
