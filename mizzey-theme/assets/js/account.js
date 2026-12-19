@@ -46,7 +46,9 @@ const waiting = ( button ) => {
 		return () => {};
 	}
 	const resting = [ ...button.childNodes ];
-	button.style.minInlineSize = button.getBoundingClientRect().width + 'px';
+	// The layout width, not the drawn one: a mouse press scales the button down while it is held.
+	const width = parseFloat( window.getComputedStyle( button ).inlineSize );
+	button.style.minInlineSize = ( width > 0 ? width : button.offsetWidth ) + 'px';
 	const loader = document.createElement( 'span' );
 	loader.className = 'mizzey-loader';
 	loader.setAttribute( 'role', 'img' );
@@ -138,9 +140,10 @@ const strength = ( box, messages ) => {
 	if ( ! described.includes( box.id ) ) {
 		input.setAttribute( 'aria-describedby', [ ...described, box.id ].join( ' ' ) );
 	}
-	// Create an account draws the meter before a key is typed (C1-Sign-Up-Flow): four empty segments and the field's
-	// helper as its words, in place of the helper line under the field (CSS hides that line while the meter shows).
-	const helper = box.closest( '[data-mizzey-auth-form="register"]' ) && input.closest( '.mizzey-field' ) ? input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__helper' ) : null;
+	// Create an account and the Profile's password card draw the meter before a key is typed (C1-Sign-Up-Flow,
+	// C1-Profile-Reorganised): four empty segments and the field's helper as its words, in place of the helper line
+	// under the field (CSS hides that line while the meter shows).
+	const helper = box.closest( '[data-mizzey-auth-form="register"], .mizzey-profile' ) && input.closest( '.mizzey-field' ) ? input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__helper' ) : null;
 	const idle = helper ? helper.textContent.trim() : '';
 	if ( idle ) {
 		box.dataset.ready = '';
@@ -1815,33 +1818,45 @@ const link = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
 const codeStep = ( form ) => inPlace( form, { keep: codeKept, restore: codeFades } );
 const reset = ( form ) => inPlace( form );
 const confirmLink = ( form ) => inPlace( form );
-// Motion 4.6 (C1-Motion-Moments, profile and password saved): the button's words turn into a white tick that draws
-// itself, the changed fields take a soft Indigo ring that fades (account-profile.css), and the words come back with
-// the success notice. Reduced motion: simply the final state, the notice and no ring.
-const SAVED_WORDS_BACK = 1000; // ms, board 4.6: the tick holds from 0 to 1,000 ms, the words are back by 1,300.
-const savedMoment = ( form, changed ) => {
-	if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
-		return;
+// Motion 5.4 (C1-Account-Motion-Additions, a Profile card saved): the word in Save turns into a white tick that draws
+// itself, the changed fields take the soft Indigo ring (account-profile.css), and from 320 ms the saved notice
+// arrives from the top. By 1,500 ms the word is back and Save is quiet again. Reduced motion: no ring and no drawn
+// tick; the tick and the notice fade in over the account fade.
+const SAVED_WORDS_BACK = 1500; // ms, board 5.4.
+const SAVED_NOTICE_AT = 320; // ms, board 5.4: the notice arrives as the tick completes.
+const profileNotice = ( form ) => {
+	const card = form.closest( '[data-mizzey-profile-card]' );
+	if ( ! card ) {
+		return null;
 	}
-	changed.forEach( ( name ) => {
-		const field = form.elements.namedItem( name );
-		if ( field && field.classList ) {
-			field.classList.add( 'is-saved' );
-			field.addEventListener( 'animationend', () => field.classList.remove( 'is-saved' ), { once: true } );
-		}
-	} );
-	const notice = form.querySelector( '[data-mizzey-profile-success]' );
+	const before = card.previousElementSibling;
+	return card.querySelector( '[data-mizzey-profile-success]' ) || ( before && before.matches( '[data-mizzey-profile-success]' ) ? before : null );
+};
+const savedMoment = ( form, changed ) => {
+	const tokens = getComputedStyle( document.documentElement );
+	const reduced = window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	const easing = tokens.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out';
+	const notice = profileNotice( form );
 	if ( notice ) {
-		const tokens = getComputedStyle( document.documentElement );
-		notice.animate( [ { opacity: 0 }, { opacity: 1 } ], {
-			duration: parseFloat( tokens.getPropertyValue( '--mizzey-motion-duration-account-card' ) ) || 0,
-			delay: SAVED_WORDS_BACK,
+		const lift = tokens.getPropertyValue( '--mizzey-space-3' ).trim() || '0.75rem';
+		notice.animate( reduced ? [ { opacity: 0 }, { opacity: 1 } ] : [ { opacity: 0, transform: `translateY(calc(${ lift } * -1))` }, { opacity: 1, transform: 'none' } ], {
+			duration: parseFloat( tokens.getPropertyValue( reduced ? '--mizzey-motion-duration-account-fade' : '--mizzey-motion-duration-6' ) ) || 0,
+			delay: reduced ? 0 : SAVED_NOTICE_AT,
 			fill: 'backwards',
-			easing: tokens.getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out',
+			easing,
 		} );
 	}
-	const button = form.querySelector( 'button[type="submit"]' );
-	if ( ! button ) {
+	if ( ! reduced ) {
+		changed.forEach( ( name ) => {
+			const field = form.elements.namedItem( name );
+			if ( field && field.classList ) {
+				field.classList.add( 'is-saved' );
+				field.addEventListener( 'animationend', () => field.classList.remove( 'is-saved' ), { once: true } );
+			}
+		} );
+	}
+	const button = form.querySelector( '[data-mizzey-profile-save]' );
+	if ( ! button || ! changed.length ) {
 		return;
 	}
 	const tick = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
@@ -1852,41 +1867,184 @@ const savedMoment = ( form, changed ) => {
 	tick.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
 	button.append( tick );
 	button.classList.add( 'is-saved' );
+	button.removeAttribute( 'aria-disabled' );
+	if ( reduced ) {
+		tick.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: parseFloat( tokens.getPropertyValue( '--mizzey-motion-duration-account-fade' ) ) || 0 } );
+	}
 	window.setTimeout( () => {
 		button.classList.remove( 'is-saved' );
 		tick.remove();
+		quiet( form );
 	}, SAVED_WORDS_BACK );
 };
 
-// Profile: the server never sends a password back. After a refused answer the two new passwords the customer typed
-// are put back from memory, unless the server marked them; the current password is typed again.
-const profile = ( form ) => inPlace( form, {
-	recover: true,
-	keep: ( sent ) => ( {
-		passwords: [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
-		changed: [ ...sent.elements ].filter( ( field ) => field.name && 'hidden' !== field.type && 'INPUT' === field.tagName && field.value !== field.defaultValue ).map( ( field ) => field.name ),
-	} ),
-	restore: ( kept ) => {
-		const next = document.querySelector( '[data-mizzey-auth-form="profile"]' );
-		if ( ! next ) {
+// A card's Save is quiet (aria-disabled, the soft fill) until one of its fields differs from what the page brought;
+// pressed while quiet it sends nothing. It stays reachable, so the keyboard still finds it.
+const typed = ( form ) => [ ...form.elements ].filter( ( field ) => field.name && 'INPUT' === field.tagName && 'hidden' !== field.type && field.value !== field.defaultValue );
+const quiet = ( form ) => {
+	const button = form.querySelector( '[data-mizzey-profile-save]' );
+	if ( button && ! button.classList.contains( 'is-saved' ) ) {
+		button.setAttribute( 'aria-disabled', typed( form ).length ? 'false' : 'true' );
+	}
+};
+
+// Password: "Change password" opens the card in place, Cancel closes it and forgets what was typed. "Set a password"
+// (an account with none) has nothing to close to: its Cancel only clears what was typed and quiets Save.
+const passwordCard = ( card ) => {
+	const row = card.querySelector( '[data-mizzey-profile-closed]' );
+	const open = card.querySelector( '[data-mizzey-profile-opened]' );
+	const opener = card.querySelector( '[data-mizzey-profile-open]' );
+	const cancel = card.querySelector( '[data-mizzey-profile-cancel]' );
+	if ( ! row || ! open || ! opener ) {
+		return;
+	}
+	opener.addEventListener( 'click', ( event ) => {
+		event.preventDefault();
+		row.hidden = true;
+		open.hidden = false;
+		const first = open.querySelector( 'input:not([type="hidden"])' );
+		first && first.focus( { focusVisible: ! pointer } );
+	} );
+	cancel && cancel.addEventListener( 'click', ( event ) => {
+		event.preventDefault();
+		const form = open.querySelector( 'form' );
+		form && form.reset();
+		form && form.querySelectorAll( 'input' ).forEach( ( input ) => input.dispatchEvent( new Event( 'input', { bubbles: true } ) ) );
+		form && quiet( form );
+		if ( 'clear' === cancel.dataset.mizzeyProfileCancel ) {
 			return;
 		}
-		if ( next.querySelector( '[data-mizzey-profile-success]' ) ) {
-			// A refused new email shows its notice here too, as an error: no saved moment for it.
-			if ( ! next.querySelector( '[data-mizzey-profile-success] .mizzey-notice--error' ) ) {
-				savedMoment( next, kept.changed );
-			}
+		open.hidden = true;
+		row.hidden = false;
+		opener.focus( { focusVisible: ! pointer } );
+	} );
+};
+
+// Emails from Mizzey: the switch saves as it is pressed. "Saving", then "Saved" with its tick for 3 seconds, only when
+// the answer's card shows the switch as asked and saved. Otherwise the switch goes back and the line says why: the
+// refusal the answer carries, or, without an answer, that Mizzey could not be reached.
+const NEWS_SAVED_FOR = 3000; // ms, board.
+const newsAnswer = ( html, asked ) => {
+	const card = new DOMParser().parseFromString( html || '', 'text/html' ).querySelector( '[data-mizzey-profile-card="news"]' );
+	const control = card && card.querySelector( '[data-mizzey-profile-news]' );
+	const saved = !! control && control.getAttribute( 'aria-checked' ) === ( 'on' === asked ? 'true' : 'false' ) && !! card.querySelector( '.mizzey-profile__news-tick' );
+	const notice = card && card.querySelector( '[data-mizzey-profile-notice]' );
+	return { saved, refusal: notice ? notice.textContent.replace( /\s+/g, ' ' ).trim() : '' };
+};
+const news = ( form ) => {
+	const control = form.querySelector( '[data-mizzey-profile-news]' );
+	const status = form.querySelector( '[data-mizzey-profile-news-status]' );
+	let timer = 0;
+	form.addEventListener( 'submit', ( event ) => {
+		event.preventDefault();
+		if ( ! control || 'true' === form.dataset.busy ) {
 			return;
 		}
-		kept.passwords.forEach( ( [ name, value ] ) => {
-			const input = next.elements.namedItem( name );
-			if ( input && '' !== value && 'true' !== input.getAttribute( 'aria-invalid' ) ) {
-				input.value = value;
-				input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		form.dataset.busy = 'true';
+		const asked = control.value;
+		const fields = new FormData( form );
+		fields.append( control.name, asked );
+		control.setAttribute( 'aria-checked', 'on' === asked ? 'true' : 'false' );
+		window.clearTimeout( timer );
+		status.className = 'mizzey-profile__news-status is-waiting';
+		status.removeAttribute( 'role' );
+		// "Saving": three Indigo dots (1, .6, .3) 6 before the word (C1-Profile-Reorganised).
+		const dots = Object.assign( document.createElement( 'span' ), { className: 'mizzey-profile__news-dots' } );
+		dots.setAttribute( 'aria-hidden', 'true' );
+		dots.append( document.createElement( 'span' ), document.createElement( 'span' ), document.createElement( 'span' ) );
+		status.replaceChildren( dots, Object.assign( document.createElement( 'span' ), { textContent: status.dataset.saving } ) );
+		const refused = ( text ) => {
+			control.setAttribute( 'aria-checked', 'on' === asked ? 'false' : 'true' );
+			status.className = 'mizzey-profile__news-status is-error';
+			status.setAttribute( 'role', 'alert' );
+			status.innerHTML = alertIcon( 16 );
+			status.append( Object.assign( document.createElement( 'span' ), { textContent: text || status.dataset.offline } ) );
+		};
+		const action = form.getAttribute( 'action' );
+		ask( action ? new URL( action, window.location.href ).href : window.location.href, { method: 'POST', body: fields } ).then( ( answer ) => {
+			const read = newsAnswer( answer && answer.html, asked );
+			if ( ! read.saved ) {
+				refused( read.refusal );
+				return;
 			}
+			control.value = 'on' === asked ? 'off' : 'on';
+			status.className = 'mizzey-profile__news-status';
+			status.innerHTML = '<svg class="mizzey-profile__news-tick" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+			status.append( Object.assign( document.createElement( 'span' ), { textContent: status.dataset.saved } ) );
+			timer = window.setTimeout( () => { status.textContent = ''; }, NEWS_SAVED_FOR );
+		}, () => refused( '' ) ).finally( () => {
+			delete form.dataset.busy;
 		} );
-	},
-} );
+	} );
+};
+
+// Profile: four cards, each its own form. The answer replaces the page's account part; what the other cards held
+// typed is put back, so only the card that was sent changes. The server never sends a password back: after a refused
+// answer the two new passwords are put back from memory, unless the server marked them.
+const PASSWORDS = [ 'password_current', 'password_1', 'password_2' ];
+const profile = ( form ) => {
+	const card = form.dataset.mizzeyProfileForm || '';
+	if ( 'news' === card ) {
+		news( form );
+		return;
+	}
+	if ( 'password' === card ) {
+		passwordCard( form.closest( '[data-mizzey-profile-card]' ) );
+	}
+	quiet( form );
+	form.addEventListener( 'input', () => quiet( form ) );
+	form.addEventListener( 'submit', ( event ) => {
+		const button = form.querySelector( '[data-mizzey-profile-save]' );
+		if ( button && 'true' === button.getAttribute( 'aria-disabled' ) ) {
+			event.preventDefault();
+		}
+	} );
+	inPlace( form, {
+		recover: true,
+		keep: ( sent ) => ( {
+			// The Password card stays open when another card saves; its passwords are never carried into the new page.
+			open: 'password' !== card && !! document.querySelector( '[data-mizzey-profile-card="password"] [data-mizzey-profile-opened]:not([hidden])' ),
+			passwords: [ 'password_1', 'password_2' ].map( ( name ) => [ name, ( sent.elements.namedItem( name ) || {} ).value || '' ] ),
+			changed: typed( sent ).map( ( field ) => field.name ),
+			others: [ ...document.querySelectorAll( 'form[data-mizzey-profile-form]' ) ].filter( ( other ) => other !== sent )
+				.flatMap( ( other ) => typed( other ).filter( ( field ) => ! PASSWORDS.includes( field.name ) ).map( ( field ) => [ other.dataset.mizzeyProfileForm, field.name, field.value ] ) ),
+		} ),
+		restore: ( kept ) => {
+			const keptOpen = kept.open && document.querySelector( '[data-mizzey-profile-card="password"]' );
+			if ( keptOpen ) {
+				const row = keptOpen.querySelector( '[data-mizzey-profile-closed]' ), opened = keptOpen.querySelector( '[data-mizzey-profile-opened]' );
+				row && opened && ( row.hidden = true, opened.hidden = false );
+			}
+			kept.others.forEach( ( [ name, field, value ] ) => {
+				const other = document.querySelector( `form[data-mizzey-profile-form="${ name }"]` );
+				const input = other && other.elements.namedItem( field );
+				if ( input ) {
+					input.value = value;
+					quiet( other );
+				}
+			} );
+			const next = document.querySelector( `form[data-mizzey-profile-form="${ card }"]` );
+			if ( ! next ) {
+				return;
+			}
+			const notice = profileNotice( next );
+			if ( notice ) {
+				// A refused new email shows its notice here too, as an error: no saved moment for it.
+				if ( ! notice.querySelector( '.mizzey-notice--error' ) ) {
+					savedMoment( next, kept.changed );
+				}
+				return;
+			}
+			kept.passwords.forEach( ( [ name, value ] ) => {
+				const input = next.elements.namedItem( name );
+				if ( input && '' !== value && 'true' !== input.getAttribute( 'aria-invalid' ) ) {
+					input.value = value;
+					input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+				}
+			} );
+		},
+	} );
+};
 const senders = { 'sign-in': signIn, register, lost: forgot, link, reset, 'confirm-link': confirmLink, profile };
 
 // The sign-in panel at 1440 (the C1-Sign-In board) sticks one gap under the header's visible foot (header-lazy.js); it
@@ -1961,9 +2119,9 @@ const linkedField = () => {
 	} catch ( e ) {
 		return; // A malformed address ("#%"): no field to open.
 	}
-	const form = document.querySelector( 'form[data-mizzey-auth-form="profile"]' );
-	const field = id && form ? form.querySelector( 'input#' + CSS.escape( id ) ) : null;
-	if ( field && ! form.querySelector( '[aria-invalid="true"], [data-mizzey-focus]' ) ) {
+	const page = document.querySelector( '[data-mizzey-profile]' );
+	const field = id && page ? page.querySelector( 'form[data-mizzey-auth-form="profile"] input#' + CSS.escape( id ) ) : null;
+	if ( field && ! page.querySelector( '[aria-invalid="true"], [data-mizzey-focus]' ) ) {
 		// Below the sticky header in every browser (WebKit's own focus scroll does not move the page here).
 		field.focus( { preventScroll: true } );
 		field.scrollIntoView( { block: 'center' } );

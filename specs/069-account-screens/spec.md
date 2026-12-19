@@ -60,7 +60,7 @@ criteria that trace to the rows above. PBIs: #308 (ACCT), #248 (ORD), #307 (trac
 | # | Criterion | Traces | Status |
 |---|---|---|---|
 | AC-1 | A signed-in customer sees an overview of their account: their latest orders with status, and routes to every section | ACCT-01, ACCT-08 | provisional |
-| AC-2 | Profile details and the password can be changed; the current password is required to change it | ACCT-02, ACCT-03 | provisional |
+| AC-2 | Profile details and the password can be changed; the current password is required to change it. An account made with Google that has no password sets one with "Set a password", without a current one | ACCT-02, ACCT-03 | provisional |
 | AC-3 | Addresses can be added, edited, deleted and set as default | ACCT-04 | provisional |
 | AC-4 | The customer's orders are listed with number, date, status and total, and each opens a full breakdown | ACCT-05, ACCT-06 | provisional |
 | AC-5 | An order shows its status in the register's states, never shows a failed or returned order as delivered, and shows each refund and the net paid | ORD-01, ORD-02, ORD-03, ORD-04, ORD-05, ORD-06, ORD-07, ORD-08, ORD-12, ORD-13 | provisional |
@@ -116,8 +116,9 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 
 ### User Story 5 - Profile and password (Priority: High)
 
-1. **Given** Profile and password, **Then** one form holds first name, last name, display name, email and the
-   optional password group, with one Save changes (ac-account-details, ac-password).
+1. **Given** Profile and password, **Then** four cards stand on the page, each its own form: Personal details (first
+   name, last name, display name) and Sign-in details (email, phone) each with its own Save, Emails from Mizzey with
+   one switch saved as it is pressed, and Password with its own Save (ac-account-details, ac-password).
 2. **Given** a wrong current password, **Then** only that field carries a message and is emptied; the new password and
    its confirmation keep their values.
 
@@ -153,7 +154,7 @@ should be easy to reach.
 | Need | Native mechanism | Verdict |
 |---|---|---|
 | Account pages, endpoints, the view-order permission | WooCommerce My Account endpoints | Native: kept as routes; the screens are replaced by the storefront's own components, as the board says ("Not WooCommerce's My Account") |
-| Profile and password save | `save_account_details` | Native, one handler, one Save |
+| Profile and password save | `save_account_details` | Native, one handler; each card posts it with its own Save |
 | Tracking without signing in | `[woocommerce_order_tracking]`, `form-tracking.php` | Native lookup; the label, timeline and tracking block are additions |
 | Address book, progress, shipment fields | 022 (`AddressBook`, `AccountPages`), 021 | Built; presented here |
 | Status labels and their order | 010 | Built; presented here |
@@ -186,8 +187,13 @@ should be easy to reach.
 - **FR-010**: Deleting the default address MUST NOT make another address the default; the book has no default until
   the customer chooses one (owner rule of 20 October 2026, drawn on the board). This replaces 022's behaviour, where the
   first remaining address became the default (AC-3).
-- **FR-011**: Profile and password MUST be one form with one Save, the display name kept with its hint, and the
-  password group optional; the email change step is 068 slice 5's and is kept as it is (AC-2).
+- **FR-011**: Profile MUST be the cards drawn on C1-Profile-Reorganised (D-41, 13 Dec): Personal details, Sign-in
+  details, Emails from Mizzey and Password, each saving on its own with its own Save, quiet until that card changes,
+  and the saved moment 5.4 per card. The server takes only the posted card's fields. "Set a password", without the
+  current one, for an account made with Google that never set one; "Change password" opens in place otherwise. One
+  switch for news emails, recorded as consent. The first and last name are required on Personal details. The display
+  name kept with its hint; the email change step is 068 slice 5's and is kept as it is (AC-2). No phone sign-in
+  wording (D-42).
 - **FR-012**: Every word MUST be translatable and translated, in the board's words (FIX-04).
 - **FR-013**: On desktop widths a signed-in customer's header account control MUST open a menu built from the header's
   More list (its popover, look and behaviour, no new design): the first name or "My account", the six section links
@@ -283,7 +289,9 @@ Slices 2 to 5 need 1. Slice 7 needs 068 slice 5. Slice 8 needs 2 and 071 slices 
 
 ### Slice 7: profile and password
 
-- **Rows**: ACCT-02, ACCT-03. **FRs**: FR-011.
+- **Rows**: ACCT-02, ACCT-03. **FRs**: FR-011. Test first: each card saves only its own fields; empty names are
+  refused on Personal details; "Set a password" saves without a current password and the password signs in, quotes
+  and backslashes included; the news switch records consent only for on or off.
 
 ### Slice 8: the account menu and the Wishlist in My Account
 

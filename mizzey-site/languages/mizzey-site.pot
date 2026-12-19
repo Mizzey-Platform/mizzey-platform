@@ -6791,10 +6791,6 @@ msgstr ""
 msgid "Add your name"
 msgstr ""
 
-#: mizzey-theme/inc/account-hub.php
-msgid "Add your phone number so you can sign in with it."
-msgstr ""
-
 #: mizzey-site/src/Accounts/DisplayName.php
 msgid "Mizzey customer"
 msgstr ""
@@ -7269,4 +7265,61 @@ msgstr ""
 
 #: mizzey-site/src/Checkout/OrderReceived.php
 msgid "Use at least 8 characters."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Emails from Mizzey"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Enter the 10 digits after +20."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "How you sign in and where we reach you."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "News and offers by email"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Order emails are always sent. This switch is only for news."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Personal details"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Save"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+#, php-format
+msgid "Sent to %s"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Set a password"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Shown with your reviews"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Sign-in details"
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "The two passwords don’t match."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "You signed up with Google, so this account has no password yet. Setting one lets you sign in with your email too."
+msgstr ""
+
+#: mizzey-theme/inc/account-profile.php
+msgid "Your name on orders and on your Mizzey card."
 msgstr ""
