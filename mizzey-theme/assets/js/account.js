@@ -1079,7 +1079,7 @@ const alertIcon = ( size ) => ALERT.replace( /%d/g, String( size ) );
 
 // One field marked as the server refused it (components.php field()): the red border and icon, the message in Ink
 // under the box with its red icon; the typed value stays. An empty text takes the mark away and gives a field's helper
-// line back (the profile step's phone: "So you can sign in with your phone.").
+// line back (the profile step's phone helper).
 const markField = ( input, text ) => {
 	const field = input.closest( '.mizzey-field' );
 	const message = field ? field.querySelector( '#' + CSS.escape( input.id + '-message' ) ) : null;

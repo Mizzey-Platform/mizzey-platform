@@ -1010,15 +1010,7 @@ function confirmed_card(array $moment): string
             'name'         => CompleteProfile::PHONE,
             'type'         => 'tel',
             'label'        => __('Phone number', 'mizzey-site'),
-<<<<<<< HEAD
-            'placeholder'  => '+20',
-            'autocomplete' => 'tel',
-            'inputmode'    => 'tel',
-            'value'        => (string) ($values[CompleteProfile::PHONE] ?? ''),
-            'error'        => (string) ($errors[CompleteProfile::PHONE] ?? ''),
-=======
             'note'         => __('Optional', 'mizzey-site'),
-            'helper'       => __('So you can sign in with your phone.', 'mizzey-site'),
             'placeholder'  => '10 1234 5678',
             'autocomplete' => 'tel-national',
             'inputmode'    => 'numeric',
@@ -1028,7 +1020,6 @@ function confirmed_card(array $moment): string
             'value'        => '' === $typed_phone ? '' : CustomerKey::national($typed_phone),
             'error'        => $phone_error,
             'autofocus'    => 'phone' === $focus,
->>>>>>> origin/main
         ]);
     $actions = element(
         'div',
