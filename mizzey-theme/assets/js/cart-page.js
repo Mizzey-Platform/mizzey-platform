@@ -325,6 +325,16 @@ function quantity( line, button ) {
 
 if ( root && status ) {
 	home();
+	// The code's sentence goes as soon as the shopper types again; the field is back at rest.
+	root.addEventListener( 'input', ( event ) => {
+		const input = event.target;
+		if ( ! input.matches?.( '.mizzey-cart__code-form input[name="coupon_code"][aria-invalid="true"]' ) ) return;
+		const box = input.closest( '.mizzey-field' );
+		box.classList.remove( 'is-error', 'mizzey-field--status' );
+		box.querySelector( '.mizzey-field__status' )?.remove();
+		input.removeAttribute( 'aria-invalid' );
+		document.getElementById( input.getAttribute( 'aria-describedby' ) )?.replaceChildren();
+	} );
 	root.addEventListener( 'submit', ( event ) => {
 		const button = event.submitter;
 		if ( event.target.matches( '.mizzey-cart__code-form' ) ) {

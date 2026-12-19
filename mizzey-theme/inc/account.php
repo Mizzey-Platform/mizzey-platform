@@ -1011,7 +1011,6 @@ function confirmed_card(array $moment): string
             'type'         => 'tel',
             'label'        => __('Phone number', 'mizzey-site'),
             'note'         => __('Optional', 'mizzey-site'),
-            'helper'       => __('So you can sign in with your phone.', 'mizzey-site'),
             'placeholder'  => '10 1234 5678',
             'autocomplete' => 'tel-national',
             'inputmode'    => 'numeric',

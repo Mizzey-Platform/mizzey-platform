@@ -23,7 +23,10 @@ if (form) {
     const icons = form.querySelector('[data-checkout-icons]')?.content;
     const show = (name, message) => {
         const input = node(name);
-        if (!(input instanceof HTMLElement)) { return; }
+        if (input instanceof HTMLElement) { mark(input, message); }
+    };
+    // One field in the house error style, as field() draws it (the discount code uses it too), or back to rest.
+    const mark = (input, message) => {
         const field = input.closest('.mizzey-field') ?? input;
         const line = document.getElementById(`${input.id}-message`);
         field.classList.toggle('is-error', Boolean(message));
@@ -392,6 +395,37 @@ if (form) {
     };
     const why = (answer) => (answer.status === 429 ? messages.wait : answer.body?.message || messages.failed);
 
+    // A button while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then waiting";
+    // C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by its busy word, and it
+    // keeps its width. It is never disabled, so the focus stays on it; aria-disabled says a press does nothing now.
+    const resting = new Map();
+    const held = (button) => resting.has(button);
+    const hold = (button, word = button?.dataset.mizzeyBusy) => {
+        if (!button || !word || held(button)) { return; }
+        const loader = root.querySelector('[data-checkout-loader]')?.content.querySelector('.mizzey-loader')?.cloneNode(true);
+        resting.set(button, [...button.childNodes]);
+        button.style.minInlineSize = `${button.getBoundingClientRect().width}px`;
+        if (loader) {
+            loader.setAttribute('aria-label', word);
+            button.replaceChildren(loader);
+        }
+        button.setAttribute('aria-busy', 'true');
+        button.setAttribute('aria-disabled', 'true');
+    };
+    const release = (button) => {
+        if (!held(button)) { return; }
+        button.replaceChildren(...resting.get(button));
+        resting.delete(button);
+        button.removeAttribute('aria-busy');
+        button.removeAttribute('aria-disabled');
+        button.style.minInlineSize = '';
+    };
+    // The code's sentence goes as soon as the shopper types again.
+    root.addEventListener('input', (event) => {
+        const input = event.target;
+        if (input instanceof HTMLInputElement && input.name === 'coupon_code' && input.getAttribute('aria-invalid') === 'true') { mark(input, ''); }
+    });
+
     // Choosing a method answers in place: the server works out delivery and every total again.
     root.addEventListener('change', async (event) => {
         const input = event.target;
@@ -409,7 +443,8 @@ if (form) {
         if (step.matches('[data-checkout-shipping-form]')) {
             event.preventDefault();
             const button = step.querySelector('[data-checkout-to-payment]');
-            if (button) { button.disabled = true; }
+            if (held(button)) { return; }
+            hold(button);
             try {
                 const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
                 const body = await answer.json();
@@ -425,7 +460,7 @@ if (form) {
             } catch {
                 step.submit();
             } finally {
-                if (button) { button.disabled = false; }
+                release(button);
             }
             return;
         }
@@ -433,7 +468,8 @@ if (form) {
         if (step.matches('[data-checkout-payment-form]')) {
             event.preventDefault();
             const button = step.querySelector('[data-checkout-to-review]');
-            if (button) { button.disabled = true; }
+            if (held(button)) { return; }
+            hold(button);
             try {
                 const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
                 const body = await answer.json();
@@ -457,7 +493,7 @@ if (form) {
             } catch {
                 step.submit();
             } finally {
-                if (button) { button.disabled = false; }
+                release(button);
             }
             return;
         }
@@ -465,8 +501,17 @@ if (form) {
         if (step.matches('.mizzey-cart__code-form') && step.closest('[data-checkout-part="summary"]')) {
             event.preventDefault();
             const field = step.querySelector('input[name="coupon_code"]');
+            const apply = step.querySelector('.mizzey-cart__code-apply');
+            if (held(apply)) { return; }
             const code = field?.value.trim() ?? '';
-            if (!code) { say(step, messages.code); field?.focus(); return; }
+            // An empty code is refused here, under the field, and nothing is sent (the form is novalidate, so the
+            // browser's own bubble never shows); without a script the server says the same sentence.
+            if (!code) {
+                if (field) { mark(field, messages.code); field.focus(); }
+                return;
+            }
+            if (field) { mark(field, ''); }
+            hold(apply, messages.applying);
             try {
                 const answer = await write('/apply-coupon', { code });
                 if (answer.ok && !answer.stale) {
@@ -474,7 +519,7 @@ if (form) {
                     announce(messages.applied);
                 }
                 if (!answer.ok && !answer.stale) { say(step, why(answer)); field?.focus(); }
-            } catch { step.submit(); }
+            } catch { step.submit(); } finally { release(apply); }
         }
     });
 
@@ -512,7 +557,8 @@ if (form) {
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const button = form.querySelector('[data-checkout-continue]');
-        button.disabled = true;
+        if (held(button)) { return; }
+        hold(button);
         try {
             const answer = await fetch(local(form.action), { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const body = await answer.json();
@@ -535,7 +581,7 @@ if (form) {
         } catch {
             form.submit();
         } finally {
-            button.disabled = false;
+            release(button);
         }
     });
 
@@ -691,6 +737,7 @@ if (form) {
         if (!event.persisted) { return; }
         placing = false;
         busy(false);
+        for (const button of [...resting.keys()]) { release(button); }
         root.classList.remove('is-handoff');
         const handoff = root.querySelector('[data-checkout-handoff]');
         if (handoff) { handoff.hidden = true; }

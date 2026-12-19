@@ -112,7 +112,7 @@ function render(): string
         'addFailed' => __('This could not be added. Please try again.', 'mizzey-site'),
         'applied' => __('Code applied', 'mizzey-site'),
         'codeRemoved' => __('Code removed.', 'mizzey-site'),
-        'enterCode' => __('Please enter a code.', 'mizzey-site'),
+        'enterCode' => __('Enter a code.', 'mizzey-site'),
     ];
     return page() . messages($config);
 }
@@ -556,7 +556,9 @@ function codes(\WC_Cart $cart, array $t): string
         return element('div', ['class' => implode(' ', ['mizzey-cart__code', 'mizzey-cart__code--applied'])], $chips);
     }
     $open = null !== $dropped;
-    $form = element('form', ['class' => 'mizzey-cart__code-form', 'id' => 'mizzey-cart-code', 'method' => 'post', 'action' => esc_url(wc_get_cart_url()), 'hidden' => ! $open],
+    // novalidate: an empty code is refused under the field by cart-page.js (and checkout-page.js), never by the
+    // browser's own bubble; without a script the server answers with the same field error.
+    $form = element('form', ['class' => 'mizzey-cart__code-form', 'id' => 'mizzey-cart-code', 'method' => 'post', 'action' => esc_url(wc_get_cart_url()), 'novalidate' => true, 'hidden' => ! $open],
         wp_nonce_field('woocommerce-cart', 'woocommerce-cart-nonce', false, false)
         . code_field($open ? wc_strtoupper((string) $dropped['code']) : '', $open ? (string) $dropped['note'] : '')
         . classed(button(['label' => __('Apply', 'mizzey-site'), 'variant' => 'secondary', 'type' => 'submit', 'attrs' => ['name' => 'apply_coupon', 'value' => '1']]), 'mizzey-cart__code-apply'));
