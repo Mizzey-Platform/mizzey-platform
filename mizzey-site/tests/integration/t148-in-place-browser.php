@@ -339,8 +339,9 @@ run(
 		$check(
 			( $card['skipMovesAfter'] ?? -1 ) >= 0 && ( $card['skipMovesAfter'] ?? 999 ) <= 150 && 0 === ( $card['ghosts'] ?? -1 )
 				&& $near( ( $f7['ow'] ?? 0 ) * ( $f7['sx'] ?? 0 ), 110, 8 ) && $near( $f7['angle'] ?? null, 14, 1 )
+				&& ( $card['f7gone'] ?? 1 ) < 0.05
 				&& ( $card['skipOpensAfter'] ?? 0 ) >= 550 && ( $card['skipOpensAfter'] ?? 9999 ) <= 1200 && false !== strpos( (string) ( $card['address'] ?? '' ), 'my-account' ),
-			'5.3 f7: Skip for now moves the card itself at once (no wait, no copy) to 110 wide tilted 14 deg in the account entry, then My account opens (' . wp_json_encode( array( $card['skipMovesAfter'] ?? null, $card['skipOpensAfter'] ?? null, $card['ghosts'] ?? null, $f7, $card['address'] ?? null ) ) . ')'
+			'5.3 f7: Skip for now moves the card itself at once (no wait, no copy) to 110 wide tilted 14 deg in the account entry, goes into the entry, then My account opens (' . wp_json_encode( array( $card['f7gone'] ?? null, $card['skipMovesAfter'] ?? null, $card['skipOpensAfter'] ?? null, $card['ghosts'] ?? null, $f7, $card['address'] ?? null ) ) . ')'
 		);
 		foreach ( array( 'signInEn' => 'English at 390, the Account tab', 'signInAr' => 'Arabic at 1440, the header icon' ) as $key => $label ) {
 			$in    = $mo[ $key ] ?? array();

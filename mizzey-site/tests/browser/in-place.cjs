@@ -633,7 +633,10 @@ async function cardMoment(browser, plan) {
 	row.skipMovesAfter = moved ? moved.at - answer : -1;
 	const opened = navigations.find((n) => n.at >= answer && 'GET' === n.method);
 	row.skipOpensAfter = opened ? opened.at - answer : -1;
-	row.f7 = after.filter((f) => f.card).slice(-1).map((f) => Object.assign({ t: f.at - answer }, f.card))[0] || null;
+	// f7 is the card as it lands, before it goes into the entry (the owner, 19 December 2026: it then shrinks and fades
+	// there, so nothing is left over the header while My account loads); the last frame where it is still fully shown.
+	row.f7 = after.filter((f) => f.card && f.card.opacity >= 0.95).slice(-1).map((f) => Object.assign({ t: f.at - answer }, f.card))[0] || null;
+	row.f7gone = (after.filter((f) => f.card).slice(-1)[0] || { card: {} }).card.opacity;
 	row.ghosts = frames.filter((f) => f.ghost).length;
 	row.address = page.url();
 	await context.close();
