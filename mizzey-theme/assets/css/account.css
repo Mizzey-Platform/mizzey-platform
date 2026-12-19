@@ -1223,8 +1223,9 @@
 	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-feedback-danger);
 }
 
+/* C1-Motion-Moments 4.11: the boxes shake once, 3 px each way, ease-in-out over 300 ms. */
 .mizzey-code--wrong .mizzey-code__boxes {
-	animation: mizzey-code-shake var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out);
+	animation: mizzey-code-shake var(--mizzey-motion-duration-account-shake) var(--mizzey-motion-easing-account-shake);
 }
 
 @keyframes mizzey-code-shake {
@@ -1712,8 +1713,8 @@
 }
 
 /* C1-Account-Motion-Additions 5.6 (the label colours of 5.5 cross by the tab's transition): a tab just
-   read grows its tick from 60% and draws it in 200 ms; with both read, I agree fills from its quiet tint to Indigo
-   (200 to 520 ms, the label white half way), then one soft ring leaves it, once (520 to about 900 ms). */
+   read grows its tick from 60% and draws it in 200 ms; with both read, I agree, not shown before (account.js keeps
+   it hidden), fades in Indigo (200 to 520 ms), then one soft ring leaves it, once (520 to about 900 ms). */
 .mizzey-policies__tab.is-fresh .mizzey-policies__tick {
 	animation: mizzey-policies-grow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) both;
 }
@@ -1726,7 +1727,7 @@
 
 #mizzey-policies [data-mizzey-policy-agree].is-ready {
 	animation:
-		mizzey-policies-fill var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-4) both,
+		mizzey-confirmed-appear var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-4) both,
 		mizzey-policies-ring var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-4) + var(--mizzey-motion-duration-6));
 }
 
@@ -1734,17 +1735,6 @@
 	from {
 		opacity: 0;
 		transform: scale(0.6);
-	}
-}
-
-@keyframes mizzey-policies-fill {
-	0% {
-		background-color: var(--mizzey-color-indigo-50);
-		color: var(--mizzey-color-neutral-muted);
-	}
-
-	50% {
-		color: var(--mizzey-color-role-on-primary);
 	}
 }
 
@@ -1768,7 +1758,7 @@
 	}
 
 	#mizzey-policies [data-mizzey-policy-agree].is-ready {
-		animation: mizzey-policies-fill var(--mizzey-motion-duration-account-fade) linear both !important;
+		animation: mizzey-confirmed-appear var(--mizzey-motion-duration-account-fade) linear both !important;
 	}
 
 	.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
@@ -2330,11 +2320,12 @@
 	}
 }
 
-/* The saved ring: in by 120 ms of 900, held to 320, gone by 900. */
+/* The saved ring (C1-Account-Motion-Additions 5.4): 4 px of Indigo at 14%, in by 120 ms of 900, held to 320, gone
+   by 900. */
 @keyframes mizzey-confirmed-saved {
 	13%,
 	36% {
-		box-shadow: 0 0 0 var(--mizzey-space-1) var(--mizzey-color-role-primary);
+		box-shadow: 0 0 0 var(--mizzey-space-1) color-mix(in srgb, var(--mizzey-color-role-primary) 14%, transparent);
 	}
 }
 
@@ -2493,6 +2484,25 @@
 	.mizzey-strength__segment,
 	.mizzey-policies__progress-fill {
 		transition: none;
+	}
+}
+
+/* The boards' .pr press on the sign-in, code, profile, required-name and terms buttons (C1-Sign-In, C1-Sign-Up-Flow,
+   C1-Account-Motion-Additions, C1-Terms-Popup): scale .96 in 80 ms, released over 450 ms on the account curve. */
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon) {
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
+		color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
+		transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release);
+}
+
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+	transform: scale(var(--mizzey-motion-scale-press-account-action));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+		transform: none;
 	}
 }
 

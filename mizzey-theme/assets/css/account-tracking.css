@@ -49,7 +49,7 @@
 .mizzey-tracking input:focus:not(:focus-visible) ~ .mizzey-field__line { transform: scaleX(0); }
 .mizzey-tracking .mizzey-field:not(.is-error) input:focus:not(:focus-visible) { border-color: var(--mizzey-color-role-border-control); }
 .mizzey-tracking .mizzey-button { transition: transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release); }
-.mizzey-tracking .mizzey-button:active { transform: scale(var(--mizzey-motion-scale-press-button)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-tracking .mizzey-button:active { transform: scale(var(--mizzey-motion-scale-press-account-action)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
 @media (min-width: 1024px) {
     .mizzey-tracking-page .mizzey-page--text .mizzey-tracking { margin-block-end: var(--mizzey-space-9); }
     .mizzey-tracking__crumbs { display: flex; align-items: center; gap: var(--mizzey-space-2); min-block-size: var(--mizzey-control-target-min); margin-block-end: var(--mizzey-space-4); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-latin-form-label); }

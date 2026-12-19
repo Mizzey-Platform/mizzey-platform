@@ -704,6 +704,7 @@ textarea.mizzey-field__control {
 
 .mizzey-check__box:checked ~ .mizzey-check__tick path {
 	stroke-dasharray: 24;
+	stroke-dashoffset: 24;
 	animation: mizzey-draw var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out) both;
 }
 

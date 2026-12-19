@@ -340,6 +340,35 @@
 	color: var(--mizzey-color-role-danger);
 }
 
+/* C1-Motion-Moments 4.8: the copy of the card's picture that lifts off and flies to the cart. A White chip the
+   well's size, radius 20, with the lifted shadow; the image the card's picture size inside it. The script places
+   and moves it (screen coordinates, so measured from the top left in both languages) and never runs it under
+   reduced motion. */
+.mizzey-wishlist__flight {
+	position: fixed;
+	z-index: 1000;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	direction: ltr;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-flight-size);
+	block-size: var(--mizzey-flight-size);
+	translate: var(--mizzey-flight-x, 0) var(--mizzey-flight-y, 0);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-lift);
+	pointer-events: none;
+}
+
+.mizzey-wishlist__flight img {
+	display: block;
+	inline-size: var(--mizzey-flight-picture);
+	block-size: var(--mizzey-flight-picture);
+	object-fit: contain;
+}
+
 /* The card's place after the move: the confirmation, with View cart. */
 .mizzey-wishlist__moved {
 	flex: 1;

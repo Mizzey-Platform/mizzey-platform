@@ -100,9 +100,16 @@
     .mizzey-order__crumbs > [aria-current="page"] { color: var(--mizzey-color-role-text-muted); font-weight: var(--mizzey-font-weight-medium); }
 }
 
-/* Same release and press as the board's .pr; no entrance animation is drawn. */
+/* Same release and press as the board's .pr (.96); no entrance animation is drawn. */
 .mizzey-order__panel .mizzey-button, .mizzey-order__copy { transition: transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release); }
-.mizzey-order__panel .mizzey-button:active, .mizzey-order__copy:active { transform: scale(var(--mizzey-motion-scale-press-button)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-order__panel .mizzey-button:active { transform: scale(var(--mizzey-motion-scale-press-account-action)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+/* C1-Motion-Moments 4.10, copy the order number: pressed to .94 on a 12% Indigo wash (0 to 100 ms), then the copy
+   icon becomes the green tick, drawn, and Copied fades in under it for the second account-order.js keeps it. */
+.mizzey-order__copy:active { transform: scale(var(--mizzey-motion-scale-press-copy)); background: color-mix(in srgb, var(--mizzey-color-role-primary) 12%, transparent); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-order__copy.is-copied .mizzey-icon--check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mizzey-draw var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) forwards; }
+.mizzey-order__copied:not([hidden]) { animation: mizzey-confirmed-appear var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out) both; }
 @media (prefers-reduced-motion: reduce) {
     .mizzey-order__panel .mizzey-button:active, .mizzey-order__copy:active { transform: none; }
+    /* The tick shows whole for the same second, with no drawing. */
+    .mizzey-order__copy.is-copied .mizzey-icon--check path { animation: none; stroke-dashoffset: 0; }
 }
