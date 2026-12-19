@@ -2515,14 +2515,16 @@
 	white-space: nowrap;
 }
 
-/* The card carried (account.js carry()) sits in the top layer as itself: no popover frame, no backdrop. */
+/* The card carried (account.js carry()) sits in the top layer as itself: no popover frame, no backdrop. Its own
+   padding, colour and background stay (the browser's popover padding is undone only where the card has none). */
 .mizzey-auth__member:popover-open,
 .mizzey-confirmed__card:popover-open {
-	overflow: visible;
-	padding: 0;
 	border: 0;
-	color: inherit;
 	pointer-events: none;
+}
+
+.mizzey-confirmed__card:popover-open {
+	padding: 0;
 }
 
 /* C1-Motion-Moments 4.3, the letter (account.js letter()): the envelope drawn 150 by 135 with the address on a white
