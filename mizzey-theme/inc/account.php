@@ -1078,7 +1078,7 @@ function confirmed_card(array $moment): string
                 ['class' => 'mizzey-confirmed__words'],
                 element('p', ['class' => 'mizzey-confirmed__ready'], element('span', ['class' => 'mizzey-confirmed__ready-mark', 'aria-hidden' => 'true'], icon('tick', ['size' => 12])) . esc_html__('Your account is ready.', 'mizzey-site'))
                 . element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1'], esc_html__('Complete your profile', 'mizzey-site'))
-                . element('p', ['class' => 'mizzey-confirmed__text'], $asks_names ? esc_html__('Add your name. The phone number is optional.', 'mizzey-site') : esc_html__('Add your phone number, so you can sign in with it.', 'mizzey-site'))
+                . element('p', ['class' => 'mizzey-confirmed__text'], $asks_names ? esc_html__('Add your name. The phone number is optional.', 'mizzey-site') : esc_html__('Add your phone number so the courier can reach you.', 'mizzey-site'))
             )
             . $form
         )

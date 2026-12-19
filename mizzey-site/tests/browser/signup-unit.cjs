@@ -43,6 +43,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
 [hidden]{display:none!important}
 </style></head><body><div class="woocommerce">
 <div class="mizzey-auth" data-mizzey-auth data-messages='${ JSON.stringify( MESSAGES ).replace( /'/g, '&#39;' ) }'>
+<aside class="mizzey-auth__aside"><div class="mizzey-auth__member" aria-hidden="true"><span class="mizzey-auth__member-name" dir="auto" data-mizzey-auth-card-name="Your name">Your name</span></div></aside>
 <form class="register" method="post" action="${ ORIGIN }/my-account/" novalidate data-mizzey-auth-form="register">
 <div class="mizzey-auth__names"><div class="mizzey-field"><input id="reg_mizzey_first_name" name="mizzey_first_name" type="text" required><p class="mizzey-field__message" id="reg_mizzey_first_name-message"></p></div>
 <div class="mizzey-field"><input id="reg_mizzey_last_name" name="mizzey_last_name" type="text" required><p class="mizzey-field__message" id="reg_mizzey_last_name-message"></p></div></div>
@@ -326,6 +327,23 @@ window.zxcvbn = function ( value, inputs ) {
 			const before = calls.length;
 			await page.fill( '#reg_email', 'other@example.com' );
 			assert.ok( ( await page.evaluate( () => window.__zxcvbnCalls.length ) ) > before );
+			await page.close();
+		} );
+		// The owner's ruling of 19 December 2026: the name typed on Create an account shows on the card (reduced motion
+		// here, so it appears at once), and "Your name" comes back when both boxes are emptied.
+		await check( 'names on sign-up: the first and last name print on the card as they are typed, "Your name" when empty', async () => {
+			const { page } = await open();
+			const card = () => page.textContent( '.mizzey-auth__member-name' );
+			assert.equal( ( await card() ).trim(), 'Your name' );
+			await page.fill( '#reg_mizzey_first_name', 'Nour' );
+			assert.equal( ( await card() ).trim(), 'Nour' );
+			await page.fill( '#reg_mizzey_last_name', 'Hassan' );
+			assert.equal( ( await card() ).trim(), 'Nour Hassan' );
+			await page.fill( '#reg_email', 'n@example.com' );
+			assert.equal( ( await card() ).trim(), 'Nour Hassan', 'the email never prints on the card' );
+			await page.fill( '#reg_mizzey_first_name', '' );
+			await page.fill( '#reg_mizzey_last_name', '' );
+			assert.equal( ( await card() ).trim(), 'Your name' );
 			await page.close();
 		} );
 		// The owner's ruling of 19 December 2026: the names typed on the sign-up form count against the password.

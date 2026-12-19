@@ -167,7 +167,7 @@ run(
 			$user && 'Nour' === t163_meta( (int) $user->ID, 'first_name' ) && 'Hassan' === t163_meta( (int) $user->ID, 'last_name' ) && 'Nour' === t163_meta( (int) $user->ID, 'billing_first_name' ) && 'Hassan' === t163_meta( (int) $user->ID, 'billing_last_name' )
 				&& '' !== two_factor_field( $one['page']['body'], CompleteProfile::NONCE ) && $orders === two_factor_field( $one['page']['body'], CompleteProfile::RETURN )
 				&& false === strpos( $one['page']['body'], 'name="' . CompleteProfile::FIRST . '"' ) && false === strpos( $one['page']['body'], 'name="' . CompleteProfile::LAST . '"' ) && false !== strpos( $one['page']['body'], 'name="' . CompleteProfile::PHONE . '"' ) && false !== strpos( $one['page']['body'], 'value="skip"' )
-				&& false !== strpos( $one['page']['body'], esc_html__( 'Add your phone number, so you can sign in with it.', 'mizzey-site' ) ) && false === strpos( $one['page']['body'], esc_html__( 'Add your name. The phone number is optional.', 'mizzey-site' ) ),
+				&& false !== strpos( $one['page']['body'], esc_html__( 'Add your phone number so the courier can reach you.', 'mizzey-site' ) ) && false === strpos( $one['page']['body'], esc_html__( 'Add your name. The phone number is optional.', 'mizzey-site' ) ),
 			'a new account keeps the names typed on Create an account (account and billing), and its confirmed moment shows the step with only the phone, Skip for now and the return it began on (' . $one['page']['status'] . ')'
 		);
 		if ( ! $user ) {

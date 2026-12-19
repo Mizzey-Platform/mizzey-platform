@@ -1249,18 +1249,10 @@ const codeFades = ( kept ) => {
 	copy.animate( [ { opacity: 1 }, { opacity: 0 } ], { duration: tokenMs( '--mizzey-motion-duration-account-drop' ), fill: 'forwards' } ).finished.then( gone, gone );
 };
 
-// Complete your profile (C1-Account-Motion-Additions 5.3): the name prints on the sealed card as it is typed, "Your
-// name" when both boxes are empty; nothing typed in the phone box moves the card. On Save and continue or Skip for
-// now the card leaves for the header's account icon (fly), and My account opens. Under reduced motion the name just
-// appears and nothing flies.
-const profileStep = ( moment ) => {
-	const form = moment.querySelector( 'form[data-mizzey-profile-step]' );
-	const cardName = moment.querySelector( '[data-mizzey-auth-card-name]' );
-	if ( ! form || ! cardName ) {
-		return;
-	}
-	const first = form.querySelector( '#mizzey_first_name' );
-	const last = form.querySelector( '#mizzey_last_name' );
+// The name typed in the first and last name boxes prints on a member card's name line, "Your name" while both are
+// empty. Used by Complete your profile (5.3) and, by the owner's ruling of 19 December 2026, by Create an account, so
+// the shopper sees their name on the card as they type it.
+const typeName = ( cardName, first, last ) => {
 	// Letter by letter, each about 40 ms behind its key (stagger-list), with a caret after the last one while a name
 	// box has the focus; a letter taken away goes at once. Reduced motion: the name just appears, with no caret.
 	const words = document.createTextNode( cardName.textContent );
@@ -1317,6 +1309,19 @@ const profileStep = ( moment ) => {
 			input.addEventListener( 'blur', () => window.setTimeout( draw ) );
 		}
 	} );
+};
+
+// Complete your profile (C1-Account-Motion-Additions 5.3): the name prints on the sealed card as it is typed, "Your
+// name" when both boxes are empty; nothing typed in the phone box moves the card. On Save and continue or Skip for
+// now the card leaves for the header's account icon (fly), and My account opens. Under reduced motion the name just
+// appears and nothing flies.
+const profileStep = ( moment ) => {
+	const form = moment.querySelector( 'form[data-mizzey-profile-step]' );
+	const cardName = moment.querySelector( '[data-mizzey-auth-card-name]' );
+	if ( ! form || ! cardName ) {
+		return;
+	}
+	typeName( cardName, form.querySelector( '#mizzey_first_name' ), form.querySelector( '#mizzey_last_name' ) );
 	if ( ! window.fetch || ! window.AbortController ) {
 		// Without fetch the form is posted as a page (the server's redirect to My account); the card still flies.
 		form.addEventListener( 'submit', () => fly( moment ) );
@@ -1893,6 +1898,16 @@ const stick = ( main ) => {
 };
 
 // Sets up every part found in the part of the page given.
+// Create an account: the card beside the form shows the first and last name as they are typed (the owner's ruling of
+// 19 December 2026); on the other tabs it keeps "Your name".
+const signUpCard = ( auth ) => {
+	const first = auth.querySelector( '#reg_mizzey_first_name' );
+	const cardName = auth.querySelector( '.mizzey-auth__aside [data-mizzey-auth-card-name]' );
+	if ( first && cardName ) {
+		typeName( cardName, first, auth.querySelector( '#reg_mizzey_last_name' ) );
+	}
+};
+
 const enhance = ( scope ) => {
 	heading( scope );
 	const find = ( selector ) => [ ...( scope.matches( selector ) ? [ scope ] : [] ), ...scope.querySelectorAll( selector ) ];
@@ -1900,6 +1915,7 @@ const enhance = ( scope ) => {
 	find( '[data-mizzey-auth]' ).forEach( card );
 	find( '[data-mizzey-code]' ).forEach( step );
 	find( '[data-mizzey-confirmed]' ).forEach( profileStep );
+	find( '[data-mizzey-auth]' ).forEach( signUpCard );
 	if ( ! window.fetch || ! window.AbortController ) {
 		return;
 	}

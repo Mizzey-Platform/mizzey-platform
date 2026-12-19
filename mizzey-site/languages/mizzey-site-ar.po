@@ -110,8 +110,8 @@ msgstr "أضف اسمك ورقم هاتفك، لنعرف كيف نرحّب بك 
 msgid "Add your name, so we can greet you."
 msgstr "أضف اسمك، لنعرف كيف نرحّب بك."
 
-msgid "Add your phone number, so you can sign in with it."
-msgstr "أضف رقم هاتفك، لتسجّل الدخول به."
+msgid "Add your phone number so the courier can reach you."
+msgstr "أضف رقم هاتفك ليتواصل معك المندوب."
 
 msgid "Add them"
 msgstr "أضف البيانات"

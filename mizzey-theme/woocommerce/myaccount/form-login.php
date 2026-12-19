@@ -112,7 +112,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 <div class="mizzey-auth" id="customer_login" data-mizzey-auth data-messages="<?php echo esc_attr(messages()); ?>">
 	<?php echo status_template(); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 	<aside class="mizzey-auth__aside">
-		<?php // The card reads "Your name" and never the email: nothing typed on these forms prints on it (board C1-Sign-Up-Flow, 13 December 2026); the names typed on Create an account show from the code step on. ?>
+		<?php // The card reads "Your name" and never the email; on Create an account the first and last name print on it as they are typed (the owner's ruling of 19 December 2026, account.js signUpCard()). ?>
 		<?php echo member_card(''); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?>
 		<p class="mizzey-auth__aside-title"><?php esc_html_e('Your Mizzey card', 'mizzey-site'); ?></p>
 		<p class="mizzey-auth__aside-text"><?php esc_html_e('Orders, addresses and your wishlist, in one place.', 'mizzey-site'); ?></p>
