@@ -202,6 +202,8 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout .mizzey-field__helper,
 .mizzey-checkout__optional { color: var(--mizzey-color-role-text-muted); }
 .mizzey-checkout__note { margin: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__joined { display: flex; align-items: flex-start; gap: var(--mizzey-space-2); margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__joined-icon { display: flex; flex: none; margin-block-start: calc(var(--mizzey-space-1) / 2); color: var(--mizzey-color-brand-royal-indigo); }
 
 /* Fields as drawn: the label 4 above its box, 16/24 text, the sentence under it 13/20 (14/22 in Arabic), and an empty
    sentence line takes no room until it has words. */

@@ -7323,3 +7323,112 @@ msgstr ""
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr ""
+
+#: mizzey-site/src/Checkout/OrderReceived.php
+msgid "Too many tries. Wait a few minutes, then try again."
+msgstr ""
+
+#: mizzey-site/src/Checkout/OrderReceived.php
+msgid "That email does not match this order."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s belongs to another account. Sign in with the account that placed it."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order was cancelled"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s was cancelled and will not be delivered."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order was refunded"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "The refund for order %s has been issued."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Your payment did not go through"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s is not paid yet. You can try the payment again."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s was not paid and can no longer be paid."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Status: On hold"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "We will email you when your order ships."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "No delivery estimate until the order is confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "You are signed in. This order and your address are saved in your account."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "No account created."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Your order is confirmed all the same. You can create an account any time from Account."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "No thanks"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Help and contact"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Help & FAQ"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Returns and delivery"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Returns and refunds"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Legal"
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "After your order"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "We added the item from your saved cart: %s."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "We added the %1$d item from your saved cart: %2$s."
+msgid_plural "We added the %1$d items from your saved cart: %2$s."
+msgstr[0] ""
+msgstr[1] ""

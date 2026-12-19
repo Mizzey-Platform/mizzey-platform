@@ -359,15 +359,16 @@ final class OrderReceived
     }
 
     /**
-     * The revisit gate: a malformed email under the field, any other miss one neutral notice, every try counted. At the
-     * limit even the right email is refused, with the same neutral notice as order tracking's limit. The match ignores
-     * case, as email addresses are typed.
+     * The revisit gate: a malformed email under the field, any other miss one notice, every try counted. At the limit
+     * even the right email is refused, said as drawn (C1-Order-Confirmed, 19 December 2026) and Show order goes quiet.
+     * The match ignores case, as email addresses are typed.
      */
     private static function verify(\WC_Order $order, mixed $posted): void
     {
         self::$checked = true;
         if (! self::allowed()) {
-            self::$said['notice'] = __('We couldn’t find an order with these details.', 'mizzey-site');
+            self::$said['notice'] = __('Too many tries. Wait a few minutes, then try again.', 'mizzey-site');
+            self::$said['quiet'] = true;
             return;
         }
         $email = is_string($posted) ? sanitize_email(wp_unslash($posted)) : '';
@@ -383,7 +384,7 @@ final class OrderReceived
             return;
         }
         if ('full' !== self::access($order)) {
-            self::$said['notice'] = __('We couldn’t find an order with these details.', 'mizzey-site');
+            self::$said['notice'] = __('That email does not match this order.', 'mizzey-site');
         }
     }
 
@@ -405,8 +406,8 @@ final class OrderReceived
             self::$said['password_error'] = __('Choose a password.', 'mizzey-site');
             return;
         }
-        if (! $generated && strlen($password) < 8) {
-            self::$said['password_error'] = __('Use at least 8 characters.', 'mizzey-site');
+        if (! $generated && strlen($password) < \MizzeySite\Accounts\PasswordRules::MIN) {
+            self::$said['password_error'] = \MizzeySite\Accounts\PasswordRules::message('length');
             return;
         }
         // The account is made for the order's own email: the posted one was removed in guard().

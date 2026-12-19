@@ -7552,3 +7552,116 @@ msgstr "أنشأت حسابك عبر Google، لذلك لا توجد له كلم
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
+
+#: mizzey-site/src/Checkout/OrderReceived.php
+msgid "Too many tries. Wait a few minutes, then try again."
+msgstr "محاولات كثيرة. انتظر بضع دقائق، ثم حاول مرة أخرى."
+
+#: mizzey-site/src/Checkout/OrderReceived.php
+msgid "That email does not match this order."
+msgstr "هذا البريد الإلكتروني لا يطابق هذا الطلب."
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s belongs to another account. Sign in with the account that placed it."
+msgstr "الطلب %s يخص حسابًا آخر. سجّل الدخول بالحساب الذي قدّمه."
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order was cancelled"
+msgstr "تم إلغاء هذا الطلب"
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s was cancelled and will not be delivered."
+msgstr "أُلغي الطلب %s ولن يتم توصيله."
+
+#: mizzey-theme/inc/order-received.php
+msgid "This order was refunded"
+msgstr "تم استرداد مبلغ هذا الطلب"
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "The refund for order %s has been issued."
+msgstr "تم إصدار استرداد مبلغ الطلب %s."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Your payment did not go through"
+msgstr "لم يتم الدفع"
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s is not paid yet. You can try the payment again."
+msgstr "الطلب %s لم يُدفع بعد. يمكنك محاولة الدفع مرة أخرى."
+
+#: mizzey-theme/inc/order-received.php
+#, php-format
+msgid "Order %s was not paid and can no longer be paid."
+msgstr "الطلب %s لم يُدفع ولم يعد من الممكن دفعه."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Status: On hold"
+msgstr "الحالة: قيد الانتظار"
+
+#: mizzey-theme/inc/order-received.php
+msgid "We will email you when your order ships."
+msgstr "سنرسل لك بريدًا إلكترونيًا عند شحن طلبك."
+
+#: mizzey-theme/inc/order-received.php
+msgid "No delivery estimate until the order is confirmed"
+msgstr "لا يوجد موعد توصيل متوقع حتى يتم تأكيد الطلب"
+
+#: mizzey-theme/inc/order-received.php
+msgid "You are signed in. This order and your address are saved in your account."
+msgstr "تم تسجيل دخولك. هذا الطلب وعنوانك محفوظان في حسابك."
+
+#: mizzey-theme/inc/order-received.php
+msgid "No account created."
+msgstr "لم يتم إنشاء حساب."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Your order is confirmed all the same. You can create an account any time from Account."
+msgstr "طلبك مؤكد على أي حال. يمكنك إنشاء حساب في أي وقت من «الحساب»."
+
+#: mizzey-theme/inc/order-received.php
+msgid "No thanks"
+msgstr "لا، شكرًا"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Help and contact"
+msgstr "المساعدة والتواصل"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Help & FAQ"
+msgstr "المساعدة والأسئلة الشائعة"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Returns and delivery"
+msgstr "الإرجاع والتوصيل"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Returns and refunds"
+msgstr "الإرجاع والاسترداد"
+
+#: mizzey-theme/inc/order-received.php
+msgid "Legal"
+msgstr "قانوني"
+
+#: mizzey-theme/inc/order-received.php
+msgid "After your order"
+msgstr "بعد طلبك"
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "We added the item from your saved cart: %s."
+msgstr "أضفنا المنتج من سلتك المحفوظة: %s."
+
+#: mizzey-theme/inc/checkout-page.php
+#, php-format
+msgid "We added the %1$d item from your saved cart: %2$s."
+msgid_plural "We added the %1$d items from your saved cart: %2$s."
+msgstr[0] "أضفنا %1$d منتج من سلتك المحفوظة: %2$s."
+msgstr[1] "أضفنا المنتج %1$d من سلتك المحفوظة: %2$s."
+msgstr[2] "أضفنا المنتجين من سلتك المحفوظة: %2$s."
+msgstr[3] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
+msgstr[4] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
+msgstr[5] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."

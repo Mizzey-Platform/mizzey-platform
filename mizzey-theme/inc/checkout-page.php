@@ -108,6 +108,10 @@ function render(): string
     if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received')) {
         return \MizzeySite\Theme\OrderReceived\page();
     }
+    // Pay for your order stays WooCommerce's form, with the compact footer after a purchase under it (19 December 2026).
+    if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-pay')) {
+        return $woo() . \MizzeySite\Theme\OrderReceived\footer();
+    }
     if (! ours() || (function_exists('WC') && WC()->cart && WC()->cart->is_empty())) {
         return $woo();
     }
@@ -324,6 +328,30 @@ function first_error(string $html): string
     return substr($html, 0, $at + $tag) . ' autofocus' . substr($html, $at + $tag);
 }
 
+/**
+ * Back from Sign in with the saved cart joined to this one: one quiet note naming the items it added, said once
+ * (C1-Checkout "back from Sign in, the cart joined", 19 December 2026). Never a stock figure.
+ */
+function joined(): string
+{
+    if (! function_exists('WC') || ! WC()->session) {
+        return '';
+    }
+    $names = array_values(array_filter(array_map('strval', (array) WC()->session->get(\MizzeySite\Cart\CartMerge::JOINED, []))));
+    if ([] === $names) {
+        return '';
+    }
+    WC()->session->set(\MizzeySite\Cart\CartMerge::JOINED, null);
+    $count = count($names);
+    $text = 1 === $count
+        /* translators: %s: the product's name */
+        ? sprintf(__('We added the item from your saved cart: %s.', 'mizzey-site'), $names[0])
+        /* translators: 1: how many items, 2: their names, as in "A and B" */
+        : sprintf(_n('We added the %1$d item from your saved cart: %2$s.', 'We added the %1$d items from your saved cart: %2$s.', $count, 'mizzey-site'), $count, wp_sprintf_l('%l', $names));
+
+    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => 'status'], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], esc_html($text)));
+}
+
 /** @param array<string,mixed> $page */
 function address(array $page, bool $open): string
 {
@@ -332,6 +360,7 @@ function address(array $page, bool $open): string
     // box (the owner's ruling of 7 December 2026): one sentence under each field, and the first takes the focus.
     $alert = element('div', ['class' => 'mizzey-checkout__alert', 'role' => 'alert', 'tabindex' => '-1', 'hidden' => '' === $page['notice'], 'data-checkout-alert' => ''], icon('alert', ['size' => 20]) . element('span', ['data-checkout-alert-text' => ''], esc_html($page['notice'])));
     // The done step, as drawn: a tick, the address on one line and Change; Change opens the step again.
+    $head .= joined();
     $done = element('div', ['class' => 'mizzey-checkout__done', 'data-checkout-done' => '', 'hidden' => $open],
         element('span', ['class' => 'mizzey-checkout__number' . ' is-done', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
         . element('div', ['class' => 'mizzey-checkout__done-text'],

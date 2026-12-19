@@ -46,9 +46,26 @@ async function send( form, submitter ) {
         data.append( submitter.name, submitter.value );
     }
     form.setAttribute( 'aria-busy', 'true' );
+    const offline = form.querySelector( '[data-received-offline]' );
+    if ( offline ) {
+        offline.textContent = '';
+    }
+    let response;
     try {
         // Marked in place: the answer neither spends the first view nor counts the purchase.
-        const response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Mizzey-In-Place': '1' } } );
+        response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Mizzey-In-Place': '1' } } );
+    } catch {
+        // Mizzey could not be reached (C1-Notices): said under the button, the form kept as typed, nothing posted.
+        form.removeAttribute( 'aria-busy' );
+        if ( offline ) {
+            offline.textContent = offline.dataset.receivedOffline;
+            return;
+        }
+        form.removeAttribute( 'data-received-form' );
+        form.requestSubmit( submitter );
+        return;
+    }
+    try {
         const page = new DOMParser().parseFromString( await response.text(), 'text/html' );
         const next = page.querySelector( '[data-received]' );
         if ( ! next ) {

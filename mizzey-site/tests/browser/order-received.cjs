@@ -64,8 +64,22 @@ const measure = ( page ) => page.evaluate( () => {
 		cards,
 		track: box( '[data-received-track]' ),
 		offer: box( '[data-received-offer]' ),
-		links: [ ...document.querySelectorAll( '.mizzey-received__policy' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().height ) ),
-		policy: css( '.mizzey-received__policy' ).textUnderlineOffset,
+		// FR-016 the compact after-purchase footer, as drawn on C1-Order-Confirmed (19 December 2026).
+		after: ( () => {
+			const f = document.querySelector( '.mizzey-after' );
+			if ( ! f ) return null;
+			const s = getComputedStyle( f );
+			const legal = document.querySelector( '.mizzey-after__legal' );
+			return {
+				h: Math.round( f.getBoundingClientRect().height ),
+				pad: [ s.paddingTop, s.paddingInlineStart ],
+				radius: s.borderTopLeftRadius,
+				links: [ ...f.querySelectorAll( '.mizzey-after__link' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().height ) ),
+				titles: [ ...f.querySelectorAll( '.mizzey-after__title' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().height ) ),
+				legal: legal ? Math.round( legal.getBoundingClientRect().height ) : 0,
+				bottom: Math.round( f.getBoundingClientRect().bottom - document.documentElement.getBoundingClientRect().bottom ),
+			};
+		} )(),
 		type: [ '.mizzey-received__item-name', '.mizzey-received__price', '.mizzey-received__row--total' ].map( ( sel ) => [ px( css( sel ).fontSize ), px( css( sel ).lineHeight ) ] ),
 		dir: document.documentElement.dir || 'ltr',
 		overflow: document.documentElement.scrollWidth > window.innerWidth,
@@ -126,7 +140,6 @@ async function exercise( browser, c ) {
 		assert.ok( m.stack.each !== null && m.stack.each >= 0 && Math.abs( m.stack.qty ) <= 2, label + ' each under the price, Qty on the price line ' + JSON.stringify( m.stack ) );
 		assert.equal( m.intro, 'rgb(30, 30, 30)', label + ' sentence in Ink' );
 		assert.deepEqual( m.underline, [ 'underline', '4px' ], label + ' links underlined at rest, offset 4' );
-		assert.equal( m.policy, '3px', label + ' policy links underlined, offset 3' );
 		// The Arabic on this page as drawn: item name 14/22, price 17/26, the total 21/30 at 1440, the number 23/29 on a phone.
 		if ( c.lang === 'ar' ) {
 			assert.deepEqual( m.type.slice( 0, 2 ), [ [ '14px', '22px' ], [ '17px', '26px' ] ], label + ' Arabic item name and price ' + JSON.stringify( m.type ) );
@@ -155,7 +168,14 @@ async function exercise( browser, c ) {
 			assert.ok( m.track.w >= 320, label + ' Track your order at least 320' );
 		}
 		assert.equal( m.track.h, phone ? 52 : 56, label + ' Track your order 52 on a phone, 56 from 1024' );
-		assert.ok( m.links.length === 0 || m.links.every( ( h ) => h >= 44 ), label + ' policy links 44' );
+		console.log( label, 'after', JSON.stringify( m.after ) );
+		assert.ok( m.after, label + ' the compact after-purchase footer' );
+		assert.ok( m.after.links.length > 0 && m.after.links.every( ( h ) => h >= 44 ), label + ' footer links 44 ' + m.after.links );
+		assert.ok( m.after.titles.every( ( h ) => h === 32 ), label + ' footer titles 32 ' + m.after.titles );
+		assert.equal( m.after.legal, 56, label + ' footer legal row 56' );
+		// The page's own margin beside it: 16 on a phone, the desktop layout margin (84 at 1440) from 1024.
+		assert.deepEqual( m.after.pad, phone ? [ '24px', '16px' ] : [ '32px', c.width === 1440 ? '84px' : m.after.pad[ 1 ] ], label + ' footer padding ' + m.after.pad );
+		assert.equal( m.after.radius, '24px', label + ' footer top corners 24' );
 		assert.ok( ! /\b\d+\s+(in stock|left)\b/i.test( m.text ) && ! /متبق|في المخزون/.test( m.text ), label + ' never a stock number' );
 
 		let loads = 0;
@@ -282,7 +302,17 @@ async function gate( page, c, label ) {
 	assert.equal( m.link, 'underline', label + ' Sign in instead underlined' );
 	// N-7: the gate passed with script is the order's first full view here, and its purchase reaches the data layer once.
 	if ( c.width !== 1440 || c.engine !== 'chromium' ) return;
+	// C1-Notices: Mizzey out of reach says so under Show order, keeps the email typed and loads nothing.
 	await page.locator( '#mizzey-received-email' ).fill( c.email );
+	await page.context().setOffline( true );
+	await page.locator( '.mizzey-received__gate button[type="submit"]' ).click();
+	const offline = page.locator( '.mizzey-received__offline' );
+	await offline.filter( { hasText: /./ } ).waitFor( { state: 'visible' } );
+	const said = await page.evaluate( () => [ document.querySelector( '.mizzey-received__offline' ).textContent, document.querySelector( '#mizzey-received-email' ).value, document.querySelector( '.mizzey-received__gate' ).hasAttribute( 'aria-busy' ) ] );
+	await page.context().setOffline( false );
+	const sentence = c.lang === 'en' ? 'We could not reach Mizzey. Check your connection and try again.' : await offline.getAttribute( 'data-received-offline' );
+	assert.ok( sentence, label + ' offline: the sentence is carried' );
+	assert.deepEqual( said, [ sentence, c.email, false ], label + ' offline: said under the button, the email kept ' + said );
 	await page.locator( '.mizzey-received__gate button[type="submit"]' ).click();
 	await page.locator( '[data-received="confirmed"]' ).waitFor( { state: 'visible' } );
 	const bought = await page.evaluate( ( id ) => ( window.dataLayer || [] ).filter( ( e ) => e.event === 'purchase' && e.ecommerce && String( e.ecommerce.transaction_id ) === String( id ) ).length, c.gate_id );

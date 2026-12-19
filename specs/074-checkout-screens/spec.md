@@ -245,6 +245,18 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   validated, sanitised and capped on the server under 070. Apply its open-order, cancellation and cash eligibility
   limits. Invisible Turnstile on guest checkout only, with 070's outage rule. Signed-in checkout has no challenge.
   Provider notices keep 073's signature checks.
+- **FR-015**: The final round (19 December 2026) MUST be built as drawn on C1-Order-Confirmed: an ended order says
+  what happened to it by number (cancelled, refunded, or a failed payment with Try again while it can still be
+  paid), and lists what was ordered. A cash order still waiting shows the pending frame, with "Status: On hold" when
+  on hold. The revisit gate reads Sign in to see this order; a wrong email is said as not matching, and at the
+  limit (10 tries a quarter hour, D-42) Show order goes quiet. The account offer's ending says the shopper is signed
+  in, or that no account was created and the order stands.
+- **FR-016**: Order confirmed and Pay for your order MUST carry the compact after-purchase footer as drawn (brand
+  and language, Help and contact, Returns and delivery, Legal, the legal line). The checkout keeps no footer. An
+  in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed.
+- **FR-017**: Back from Sign in with the account's saved cart joined to this one, the Address step MUST say once, in
+  one quiet note, which items the saved cart added, by name and never with a stock figure (C1-Checkout, the cart
+  joined, 19 December 2026).
 
 ### Key Entities
 
@@ -297,6 +309,11 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 
 
 Each slice ships on its own, keeping the working steps it has yet to replace. Slice 3 uses 073. Slice 4 can be
 checked with saved orders. Slice 5 checks the journey together. Both languages ship with every slice.
+
+Final round, 19 December 2026 (branch 074-closed-design): slice 4 adds the ended states, the waiting cash order,
+the gate's final words and quiet limit, the offer's endings (FR-015) and the compact footer with the offline line
+(FR-016). Slice 1 adds the joined-cart note back from Sign in (FR-017). Not yet built from that round: the Pay for
+your order page beyond its footer, and the offer's read-only Mobile and Address rows.
 
 ## Assumptions
 

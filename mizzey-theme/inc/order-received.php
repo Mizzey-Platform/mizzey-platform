@@ -52,11 +52,16 @@ function here(): bool
 
 function assets(): void
 {
-    if (! here()) {
+    // Pay for your order carries this page's footer, and so its stylesheet; none of its script.
+    $pay = function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-pay');
+    if (! here() && ! $pay) {
         return;
     }
     $css = get_theme_file_path('assets/css/order-received.css');
     wp_enqueue_style('mizzey-order-received', get_theme_file_uri('assets/css/order-received.css'), ['mizzey-header'], is_file($css) ? (string) filemtime($css) : null);
+    if ($pay) {
+        return;
+    }
     wp_enqueue_script_module('mizzey-theme/order-received', get_theme_file_uri('assets/js/order-received.js'), [], (string) filemtime(get_theme_file_path('assets/js/order-received.js')));
 }
 
@@ -81,7 +86,7 @@ function page(): string
         case 'verify':
             return shell('verify', '', element('section', ['class' => 'mizzey-received__card'], gate($order)));
         case 'ended':
-            return shell('ended', '', element('section', ['class' => 'mizzey-received__card'], ended($order)));
+            return shell('ended', '', ended($order));
         case 'pending':
             return shell('pending', '', confirmed($order, true));
     }
@@ -111,8 +116,10 @@ function closed(\WC_Order $order): string
     $sign_in = add_query_arg('redirect_to', rawurlencode($order->get_checkout_order_received_url()), wc_get_page_permalink('myaccount'));
 
     return element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('Sign in to see this order', 'mizzey-site'))
-        . element('p', [], esc_html__('This order is saved in an account. Sign in with that account to see it.', 'mizzey-site'))
-        . element('a', ['class' => 'mizzey-button mizzey-button--primary mizzey-button--block', 'href' => esc_url($sign_in)], element('span', ['class' => 'mizzey-button__label'], esc_html__('Sign in', 'mizzey-site')));
+        /* translators: %s: the order number with its sign, as in "#10482" */
+        . element('p', [], sprintf(esc_html__('Order %s belongs to another account. Sign in with the account that placed it.', 'mizzey-site'), element('span', ['class' => 'mizzey-received__digits', 'dir' => 'ltr'], esc_html('#' . $order->get_order_number()))))
+        . element('a', ['class' => 'mizzey-button mizzey-button--primary mizzey-button--block', 'href' => esc_url($sign_in)], element('span', ['class' => 'mizzey-button__label'], esc_html__('Sign in', 'mizzey-site')))
+        . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site'));
 }
 
 /** The revisit gate (revisited_later): the order's email before any detail. */
@@ -122,26 +129,61 @@ function gate(\WC_Order $order): string
     $notice = (string) ($said['notice'] ?? '');
     $sign_in = add_query_arg('redirect_to', rawurlencode($order->get_checkout_order_received_url()), wc_get_page_permalink('myaccount'));
 
-    return element('form', ['class' => 'mizzey-received__gate', 'method' => 'post', 'action' => esc_url($order->get_checkout_order_received_url()), 'novalidate' => true, 'data-received-form' => ''],
-        element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('Confirm your email to see this order', 'mizzey-site'))
+    $quiet = ! empty($said['quiet']);
+
+    // At the limit (FR-014) Show order goes quiet, as drawn: the form says why and takes no more tries on this view.
+    return element('form', ['class' => 'mizzey-received__gate', 'method' => 'post', 'action' => esc_url($order->get_checkout_order_received_url()), 'novalidate' => true, 'data-received-form' => '', 'data-received-quiet' => $quiet ? '' : null],
+        element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('Sign in to see this order', 'mizzey-site'))
         /* translators: %s: the order number with its sign, as in "#10482" */
         . element('p', [], sprintf(esc_html__('For your security, enter the email address used for order %s.', 'mizzey-site'), element('span', ['class' => 'mizzey-received__digits', 'dir' => 'ltr'], esc_html('#' . $order->get_order_number()))))
         . element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'hidden' => '' === $notice], esc_html($notice))
         . element('input', ['type' => 'hidden', 'name' => OrderReceived::VERIFY, 'value' => '1'])
         . element('input', ['type' => 'hidden', 'name' => '_wpnonce', 'value' => wp_create_nonce('wc_verify_email')])
         . field(['id' => 'mizzey-received-email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'required' => true, 'error' => (string) ($said['email_error'] ?? '')])
-        . button(['label' => __('Show order', 'mizzey-site'), 'type' => 'submit', 'block' => true])
+        . button(['label' => __('Show order', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'disabled' => $quiet])
+        . offline()
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url($sign_in)], esc_html__('Sign in instead', 'mizzey-site')));
+}
+
+/** The line under an in-place form's button when Mizzey cannot be reached (C1-Notices): filled by order-received.js. */
+function offline(): string
+{
+    return element('p', ['class' => 'mizzey-received__offline', 'role' => 'status', 'data-received-offline' => __('We could not reach Mizzey. Check your connection and try again.', 'mizzey-site')], '');
 }
 
 /** A cancelled, refunded or failed order: its status and its one sentence, the number, nothing that says confirmed. */
 function ended(\WC_Order $order): string
 {
     $status = CustomerStatus::get((string) $order->get_status());
+    $digits = element('span', ['class' => 'mizzey-received__digits', 'dir' => 'ltr'], esc_html('#' . $order->get_order_number()));
+    $try = '';
+    // C1-Order-Confirmed, 19 December 2026: each ended order says what happened to it, by number, in its own words.
+    if ($order->has_status('cancelled')) {
+        /* translators: %s: the order number with its sign, as in "#10482" */
+        [$title, $line] = [esc_html__('This order was cancelled', 'mizzey-site'), sprintf(esc_html__('Order %s was cancelled and will not be delivered.', 'mizzey-site'), $digits)];
+    } elseif ($order->has_status('refunded')) {
+        /* translators: %s: the order number with its sign, as in "#10482" */
+        [$title, $line] = [esc_html__('This order was refunded', 'mizzey-site'), sprintf(esc_html__('The refund for order %s has been issued.', 'mizzey-site'), $digits)];
+    } elseif ($order->has_status('failed')) {
+        $title = esc_html__('Your payment did not go through', 'mizzey-site');
+        if ($order->needs_payment()) {
+            /* translators: %s: the order number with its sign, as in "#10482" */
+            $line = sprintf(esc_html__('Order %s is not paid yet. You can try the payment again.', 'mizzey-site'), $digits);
+            $try = element('a', ['class' => 'mizzey-button mizzey-button--primary mizzey-button--block', 'href' => esc_url($order->get_checkout_payment_url()), 'data-received-try' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Try again', 'mizzey-site')));
+        } else {
+            /* translators: %s: the order number with its sign, as in "#10482" */
+            $line = sprintf(esc_html__('Order %s was not paid and can no longer be paid.', 'mizzey-site'), $digits);
+        }
+    } else {
+        [$title, $line] = [esc_html((string) $status['label']), esc_html((string) $status['line'])];
+    }
 
-    return element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html((string) $status['label']))
-        . element('p', [], esc_html((string) $status['line']))
-        . number((string) $order->get_order_number())
+    return element('section', ['class' => 'mizzey-received__card'],
+            element('h1', ['class' => 'mizzey-received__gate-title', 'tabindex' => '-1', 'data-received-focus' => ''], $title)
+            . element('p', [], $line)
+            . $try
+            . number((string) $order->get_order_number()))
+        . items($order)
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site'));
 }
 
@@ -167,11 +209,12 @@ function confirmed(\WC_Order $order, bool $pending): string
     $hero = element('div', ['class' => 'mizzey-received__hero'],
         ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark . dots()))
         . element('h1', ['class' => classes('mizzey-received__title', 'mizzey-received__rise'), 'tabindex' => '-1', 'data-received-focus' => ''], esc_html($pending ? __('We’ve received your order', 'mizzey-site') : __('Thank you, your order is confirmed', 'mizzey-site')))
-        . ($card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site'))) : '')
+        . ($card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site')))
+            : ($order->has_status('on-hold') ? element('p', ['class' => 'mizzey-received__status'], esc_html__('Status: On hold', 'mizzey-site')) : ''))
         // A cash order not yet placed (pending or on hold) is received and being confirmed, never confirmed or ended.
         . element('p', ['class' => classes('mizzey-received__intro', 'mizzey-received__rise')], esc_html($pending
             ? ($card ? __('We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again.', 'mizzey-site') : __('We’re confirming your order. We’ll email you as soon as it’s confirmed.', 'mizzey-site'))
-            : __('We’ll email you when it ships.', 'mizzey-site')))
+            : __('We will email you when your order ships.', 'mizzey-site')))
         . number($number));
 
     $cards = element('div', ['class' => 'mizzey-received__details'], address($order) . payment($order, $pending, $card));
@@ -346,6 +389,8 @@ function payment(\WC_Order $order, bool $pending, bool $card): string
     }
     if ($pending && $card) {
         [$title, $line] = [esc_html__('Card · being confirmed', 'mizzey-site'), esc_html__('No delivery estimate until the payment is confirmed', 'mizzey-site')];
+    } elseif ($pending) {
+        [$title, $line] = [esc_html__('Cash on delivery', 'mizzey-site'), esc_html__('No delivery estimate until the order is confirmed', 'mizzey-site')];
     } elseif ($card && $order->is_paid()) {
         /* translators: %s: the amount paid, as in "EGP 10,540" */
         [$title, $line] = [esc_html__('Paid by card', 'mizzey-site'), sprintf(esc_html__('%s paid on the secure payment page', 'mizzey-site'), $total)];
@@ -381,12 +426,13 @@ function account(\WC_Order $order): string
     if ('done' === $state) {
         return element('section', ['class' => 'mizzey-received__quiet', 'data-received-offer' => 'done'],
             element('p', ['class' => 'mizzey-received__quiet-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('Your account is ready.', 'mizzey-site'))
-            . element('p', ['class' => 'mizzey-received__quiet-text'], esc_html__('This order is in your account, with your details saved for next time.', 'mizzey-site'))
-            . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(wc_get_page_permalink('myaccount'))], esc_html__('Go to my account', 'mizzey-site')));
+            . element('p', ['class' => 'mizzey-received__quiet-text'], esc_html__('You are signed in. This order and your address are saved in your account.', 'mizzey-site'))
+            . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(wc_get_account_endpoint_url('orders'))], esc_html__('View your orders', 'mizzey-site')));
     }
     if ('declined' === $state) {
         return element('section', ['class' => 'mizzey-received__quiet', 'data-received-offer' => 'declined'],
-            element('p', ['class' => 'mizzey-received__quiet-text', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('No account created. Your order is unchanged, and its details are in your confirmation email.', 'mizzey-site')));
+            element('p', ['class' => 'mizzey-received__quiet-title', 'tabindex' => '-1', 'data-received-focus' => ''], esc_html__('No account created.', 'mizzey-site'))
+            . element('p', ['class' => 'mizzey-received__quiet-text'], esc_html__('Your order is confirmed all the same. You can create an account any time from Account.', 'mizzey-site')));
     }
     $offer = OrderReceived::offer($order);
     $url = esc_url($order->get_checkout_order_received_url());
@@ -407,7 +453,8 @@ function account(\WC_Order $order): string
         . field(['id' => 'mizzey-received-account-email', 'name' => 'mizzey_received_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'value' => $order->get_billing_email(), 'disabled' => true])
         . field(['id' => 'mizzey-received-password', 'name' => 'password', 'type' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'error' => $error])
         . button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'secondary', 'block' => true])
-        . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No, thanks', 'mizzey-site')));
+        . offline()
+        . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No thanks', 'mizzey-site')));
 
     return element('section', ['class' => 'mizzey-received__offer' . ($open ? ' is-open' : ''), 'data-received-offer' => 'offer'],
         element('div', ['class' => 'mizzey-received__offer-head', 'hidden' => $open],
@@ -419,18 +466,76 @@ function account(\WC_Order $order): string
         . $form);
 }
 
-/** The policy links and the copyright, as the board draws them under the page. */
-function footer(): string
+/** The site footer block's own settings (its Indigo logo, Customer care menu and legal line), or none. */
+function site_footer(): array
 {
-    $links = '';
-    foreach (['shipping-policy' => __('Shipping policy', 'mizzey-site'), 'returns-and-refunds' => _x('Return & refund policy', 'order confirmed footer', 'mizzey-site'), 'privacy-policy' => __('Privacy policy', 'mizzey-site'), 'terms-and-conditions' => __('Terms & conditions', 'mizzey-site')] as $slug => $label) {
-        $page = get_page_by_path($slug);
-        $id = $page ? (int) apply_filters('wpml_object_id', $page->ID, 'page', true) : 0;
-        $links .= $id > 0 ? element('a', ['class' => 'mizzey-received__policy', 'href' => esc_url((string) get_permalink($id))], esc_html($label)) : '';
+    $part = function_exists('get_block_template') ? get_block_template(get_stylesheet() . '//footer', 'wp_template_part') : null;
+    foreach (parse_blocks($part ? (string) $part->content : '') as $block) {
+        if ('mizzey/site-footer' === ($block['blockName'] ?? '')) {
+            return is_array($block['attrs'] ?? null) ? $block['attrs'] : [];
+        }
     }
 
-    return element('footer', ['class' => 'mizzey-received__foot'],
-        element('div', ['class' => 'mizzey-received__policies'], $links)
-        /* translators: %d: the year */
-        . element('p', ['class' => 'mizzey-received__copyright'], esc_html(sprintf(__('© %d Mizzey. Mizzey is a registered trademark.', 'mizzey-site'), (int) wp_date('Y')))));
+    return [];
+}
+
+/** A page by its slug in this language, or none. */
+function page_url(string $slug): string
+{
+    $page = get_page_by_path($slug);
+    $id = $page ? (int) apply_filters('wpml_object_id', $page->ID, 'page', true) : 0;
+
+    return $id > 0 ? (string) get_permalink($id) : '';
+}
+
+/** One column: its title over its links; a column with no link is not drawn. */
+function column(string $title, array $links, string $class = ''): string
+{
+    $items = '';
+    foreach ($links as [$label, $url, $extra]) {
+        $items .= '' !== $url ? element('a', ['class' => 'mizzey-after__link', 'href' => esc_url($url)] + $extra, $label) : '';
+    }
+
+    return '' === $items ? '' : element('nav', ['class' => classes('mizzey-after__column', $class), 'aria-label' => $title], element('h3', ['class' => 'mizzey-after__title'], esc_html($title)) . element('div', ['class' => 'mizzey-after__links'], $items));
+}
+
+/**
+ * The compact footer after a purchase (C1-Order-Confirmed and C1-Pay-For-Order, 19 December 2026): the Indigo logo and
+ * the other language, Help and contact, Returns and delivery, Legal, and the copyright. The checkout itself keeps none.
+ */
+function footer(): string
+{
+    $lang = \MizzeySite\Theme\Footer\language();
+    $site = site_footer();
+    $email = '';
+    $care = \MizzeySite\Theme\Footer\menu_for($site['care'] ?? [], $lang);
+    foreach ($care ? \MizzeySite\Theme\Footer\menu_links($care) : [] as $link) {
+        if ('mailto' === wp_parse_url((string) $link['url'], PHP_URL_SCHEME)) {
+            $email = (string) $link['url'];
+            break;
+        }
+    }
+    $whatsapp = class_exists('MizzeySite\\Storefront\\ContactLinks') ? \MizzeySite\Storefront\ContactLinks::whatsappUrl($lang) : '';
+    $help = column(__('Help and contact', 'mizzey-site'), [
+        [esc_html__('Help & FAQ', 'mizzey-site'), page_url('help'), []],
+        [esc_html__('Contact us', 'mizzey-site'), page_url('contact-us'), []],
+        [esc_html__('Chat on WhatsApp', 'mizzey-site') . element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('(opens in a new tab)', 'mizzey-site')), $whatsapp, ['target' => '_blank', 'rel' => 'noopener noreferrer']],
+        [element('span', ['dir' => 'ltr', 'class' => 'mizzey-after__email'], esc_html(substr($email, 7))), $email, []],
+    ], 'mizzey-after__column--help');
+    $more = column(__('Returns and delivery', 'mizzey-site'), [
+        [esc_html__('Returns and refunds', 'mizzey-site'), page_url('returns-and-refunds'), []],
+        [esc_html__('Shipping policy', 'mizzey-site'), page_url('shipping-policy'), []],
+    ]) . column(__('Legal', 'mizzey-site'), [
+        [esc_html__('Privacy policy', 'mizzey-site'), page_url('privacy-policy'), []],
+        [esc_html__('Terms and conditions', 'mizzey-site'), page_url('terms-and-conditions'), []],
+    ]);
+    $legal = is_array($site['legal'] ?? null) ? trim(wp_strip_all_tags((string) ($site['legal'][$lang] ?? ''))) : '';
+    /* translators: %d: the year */
+    $legal = '' !== $legal ? $legal : sprintf(__('© %d Mizzey. Mizzey is a registered trademark.', 'mizzey-site'), (int) wp_date('Y'));
+
+    return element('footer', ['class' => 'mizzey-after', 'aria-label' => __('After your order', 'mizzey-site')],
+        element('div', ['class' => 'mizzey-after__inner'],
+            element('div', ['class' => 'mizzey-after__brand'], \MizzeySite\Theme\Footer\logo('indigo', (int) ($site['darkLogo'] ?? 0)) . \MizzeySite\Theme\Footer\language_link($lang))
+            . element('div', ['class' => 'mizzey-after__columns'], $help . ('' !== $more ? element('div', ['class' => 'mizzey-after__more'], $more) : ''))
+            . element('p', ['class' => 'mizzey-after__legal'], esc_html($legal))));
 }

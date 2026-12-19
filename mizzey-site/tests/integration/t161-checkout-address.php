@@ -370,10 +370,16 @@ run(
 		$shopper = wp_insert_user( array( 'user_login' => "$tag-shopper", 'user_pass' => $password, 'user_email' => "$tag-shopper@example.com", 'first_name' => 'Mona', 'role' => 'customer' ) );
 		$s->track_user( $shopper );
 		AddressBook::add( $shopper, $book_input + array( 'use_default' => '1' ) );
+		// C1-Checkout "back from Sign in, the cart joined" (19 December 2026): the account's saved cart holds an item the
+		// guest cart does not, so the sign-in from the checkout joins them and the Address step names what was added.
+		$kept = $s->simple_product( "$tag Saved Balm", '120', null );
+		$kept_key = md5( 't161-saved-' . $kept->get_id() );
+		update_user_meta( $shopper, '_woocommerce_persistent_cart_' . get_current_blog_id(), array( 'cart' => array( $kept_key => array( 'key' => $kept_key, 'product_id' => $kept->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => 1, 'data_hash' => wc_get_cart_item_data_hash( $kept ) ) ) ) );
 		$plan = array(
 			'rest' => rest_url( 'wc/store/v1/cart' ), 'signin' => wc_get_page_permalink( 'myaccount' ),
 			'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
 			'user' => array( 'login' => "$tag-shopper", 'password' => $password ),
+			'joined' => 'We added the item from your saved cart: ' . $kept->get_name() . '.',
 		);
 		foreach ( array( 'en' => $product->get_id(), 'ar' => $product_ar ) as $lang => $id ) {
 			do_action( 'wpml_switch_language', $lang );

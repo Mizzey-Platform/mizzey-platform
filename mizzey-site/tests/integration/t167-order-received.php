@@ -31,6 +31,10 @@ run(
 		$sitepress->make_duplicate( $product->get_id(), 'ar' );
 		$s->track_post( (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', false, 'ar' ) );
 
+		// FR-016: the footer's Chat on WhatsApp needs the store's number; one is set for the run, the old one put back after.
+		$number = get_option( \MizzeySite\Storefront\ContactLinks::NUMBER );
+		$s->on_finish( static fn () => false === $number ? delete_option( \MizzeySite\Storefront\ContactLinks::NUMBER ) : update_option( \MizzeySite\Storefront\ContactLinks::NUMBER, $number ) );
+		update_option( \MizzeySite\Storefront\ContactLinks::NUMBER, '201000000000' );
 		// An order as the checkout leaves it: the shopper's address, one line, delivery, the method and its status.
 		$make = static function ( string $method, string $status, int $customer = 0, string $email = '' ) use ( $s, $product, $tag ): \WC_Order {
 			// A draft is made as the Store API makes it; the status guard allows no move into one.
@@ -107,8 +111,9 @@ run(
 		$check( str_contains( $body, 'data-received-offer' ) && storefront_shows( $body, 'Save your details, create an account' ), 'US6.4 a guest is offered the account' );
 		$check( ! str_contains( $body, 'name="email"' ), 'N-3 the offer form carries no hidden email: the account is made for the order\'s own' );
 		$check( (bool) preg_match( '~<a [^>]*href="[^"]*/track-your-order/"[^>]*data-received-track~', $body ), 'US6.1 a guest\'s Track your order goes to the tracking page' );
-		$check( storefront_shows( $body, 'We’ll email you when it ships.' ) && 0 === preg_match( '/in stock|left in stock|\bstock\b/i', wp_strip_all_tags( $body ) ), 'the shipping line in email wording; never a stock number' );
+		$check( storefront_shows( $body, 'We will email you when your order ships.' ) && 0 === preg_match( '/in stock|left in stock|\bstock\b/i', wp_strip_all_tags( $body ) ), 'the shipping line in email wording; never a stock number' );
 		$check( str_contains( $body, 'mizzey-received is-first' ), 'FR-010 the success motion plays on the first visit' );
+		$check( (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $body ) && storefront_shows( $body, 'Help and contact' ) && storefront_shows( $body, 'Returns and delivery' ) && storefront_shows( $body, 'Legal' ) && storefront_shows( $body, 'Chat on WhatsApp' ) && str_contains( $body, '© ' ) && ! str_contains( $body, 'mizzey-received__policy' ), 'FR-016 the compact after-purchase footer: its three columns and the copyright, the old policy row gone' );
 		$check( (bool) preg_match( '~Standard delivery<br>Delivered in 2 to 4 days~', $body ), 'FR-009 the chosen delivery\'s estimate under the method, as the Shipping step shows it' );
 		$free = ProductBuy::freeDeliveryFrom();
 		$check( null === $free ? ! storefront_shows( $body, 'Free delivery on orders over' ) : storefront_shows( $body, 'Free delivery on orders over' ), 'the free delivery line under Delivery only when the store has the rule (' . ( null === $free ? 'none' : 'set' ) . ')' );
@@ -163,7 +168,8 @@ run(
 			$cash = $make( CheckoutPayment::COD, $status );
 			$cash_jar = array();
 			[ , $body ] = $fetch( $cash->get_checkout_order_received_url(), $cash_jar );
-			$check( str_contains( $body, 'data-received="pending"' ) && storefront_shows( $body, 'We’ve received your order' ) && storefront_shows( $body, 'We’re confirming your order. We’ll email you as soon as it’s confirmed.' ) && storefront_shows( $body, 'Cash on delivery' )
+			$check( str_contains( $body, 'data-received="pending"' ) && storefront_shows( $body, 'We’ve received your order' ) && storefront_shows( $body, 'We’re confirming your order. We’ll email you as soon as it’s confirmed.' ) && storefront_shows( $body, 'Cash on delivery' ) && storefront_shows( $body, 'No delivery estimate until the order is confirmed' )
+				&& ( 'on-hold' !== $status || storefront_shows( $body, 'Status: On hold' ) ) && str_contains( $body, 'aria-label="After your order"' )
 				&& ! storefront_shows( $body, 'Thank you, your order is confirmed' ) && ! str_contains( $body, 'mizzey-received__disc is-done' ) && ! storefront_shows( $body, 'Pending payment' ) && ! storefront_shows( $body, 'Card · being confirmed' ) && ! str_contains( $body, 'purchase-' . $cash->get_id() ), "N-6 a {$status} cash order: received and being confirmed, no tick and no purchase" );
 		}
 
@@ -191,13 +197,25 @@ run(
 		}
 
 		// B3 never confirmed or paid for an order that is not: an honest frame for an ended order, nothing for a draft or a bin.
-		foreach ( array( 'cancelled' => 'This order was cancelled.', 'refunded' => 'This order was refunded in full.', 'failed' => 'Your payment didn’t go through, so this order isn’t confirmed.' ) as $status => $line ) {
-			$ended = $make( CheckoutPayment::COD, $status );
+		foreach ( array( 'cancelled' => array( 'This order was cancelled', 'was cancelled and will not be delivered.' ), 'refunded' => array( 'This order was refunded', 'has been issued.' ), 'failed' => array( 'Your payment did not go through', 'is not paid yet. You can try the payment again.' ), 'unpayable' => array( 'Your payment did not go through', 'was not paid and can no longer be paid.' ) ) as $status => [ $title, $line ] ) {
+			$ended = $make( CheckoutPayment::COD, 'unpayable' === $status ? 'failed' : $status );
+			if ( 'unpayable' === $status ) {
+				$ended->set_total( 0 );
+				$ended->save();
+			}
 			$ended_jar = array();
 			[ , $body ] = $fetch( $ended->get_checkout_order_received_url(), $ended_jar );
-			$check( str_contains( $body, 'data-received="ended"' ) && storefront_shows( $body, $line ) && storefront_shows( $body, '#' . $ended->get_order_number() ) && storefront_shows( $body, 'Continue shopping' )
-				&& ! str_contains( $body, 'mizzey-received__disc is-done' ) && ! str_contains( $body, 'is-first' ) && ! storefront_shows( $body, 'Thank you, your order is confirmed' ) && ! storefront_shows( $body, 'Status: Confirmed' ) && ! storefront_shows( $body, 'Paid' ) && ! str_contains( $body, 'purchase-' . $ended->get_id() ), "B3 a {$status} order: the plain frame, no tick, no paid sentence, no purchase" );
+			$check( storefront_shows( $body, 'What you ordered' ) && ( 'failed' === $status ) === str_contains( $body, 'data-received-try' ) && ( 'failed' !== $status || str_contains( $body, esc_url( $ended->get_checkout_payment_url() ) ) ), "B3 a {$status} order shows what was ordered, and Try again only when it can still be paid" );
+			$check( str_contains( $body, 'data-received="ended"' ) && storefront_shows( $body, $title ) && storefront_shows( $body, $line ) && storefront_shows( $body, '#' . $ended->get_order_number() ) && storefront_shows( $body, 'Continue shopping' )
+				&& ! str_contains( $body, 'mizzey-received__disc is-done' ) && ! str_contains( $body, 'is-first' ) && ! storefront_shows( $body, 'Thank you, your order is confirmed' ) && ! storefront_shows( $body, 'Status: Confirmed' ) && ! storefront_shows( $body, 'Paid by card' ) && ! storefront_shows( $body, 'Status: Paid' ) && ! str_contains( $body, 'purchase-' . $ended->get_id() ), "B3 a {$status} order: the plain frame, no tick, no paid sentence, no purchase" );
 		}
+		// FR-016 Pay for your order carries the same compact footer; the checkout itself keeps none.
+		$payable = $make( CheckoutPayment::COD, 'pending' );
+		$pay_jar = array();
+		[ , $pay ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar );
+		$check( (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $pay ) && str_contains( $pay, 'order-received.css' ), 'FR-016 Pay for your order: the compact footer and its stylesheet' );
+		[ , $steps ] = $fetch( wc_get_checkout_url(), $pay_jar );
+		$check( ! str_contains( $steps, 'aria-label="After your order"' ), 'FR-016 the checkout keeps no footer' );
 		$draft = $make( CheckoutPayment::COD, 'checkout-draft' );
 		$binned = $make( CheckoutPayment::COD, 'processing' );
 		$binned_url = $binned->get_checkout_order_received_url();
@@ -302,6 +320,7 @@ run(
 		[ , $body ] = $fetch( $owned->get_checkout_order_received_url(), $other );
 		$check( ! storefront_shows( $body, '14 Al Nakheel Street' ) && ! storefront_shows( $body, 'What you ordered' ) && ! str_contains( $body, $owner_email ), 'AC-8 another visitor with the key sees nothing of a customer\'s order' );
 		$check( ! str_contains( $body, 'purchase-' . $owned->get_id() ) && '' === (string) wc_get_order( $owned->get_id() )->get_meta( Events::TRACKED ) && str_contains( $body, 'redirect_to=' ), 'B2 the closed frame carries no purchase and spends none; its Sign in comes back here' );
+		$check( storefront_shows( $body, 'belongs to another account. Sign in with the account that placed it.' ) && storefront_shows( $body, 'Continue shopping' ), 'the closed frame as drawn: another account, Sign in and Continue shopping' );
 		wp_set_password( 'T167-pass-known-1', (int) $owner );
 		$signed = array();
 		foreach ( sign_in_jar( sign_in_account( 'en', $owner_email, 'T167-pass-known-1' )['cookies'] ) as $cookie ) {
@@ -327,7 +346,7 @@ run(
 		$late->save();
 		$guest = array();
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest );
-		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'Confirm your email to see this order' ) && storefront_shows( $body, 'Sign in instead' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ) && ! storefront_shows( $body, 'What you ordered' ), 'US6.5 a guest later: the gate before any order detail' );
+		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'Sign in to see this order' ) && storefront_shows( $body, 'Show order' ) && storefront_shows( $body, 'Sign in instead' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ) && ! storefront_shows( $body, 'What you ordered' ), 'US6.5 a guest later: the gate before any order detail' );
 		$nonce = $field( $body, '_wpnonce' );
 		$check( ! str_contains( $body, 'purchase-' . $late->get_id() ) && '' === (string) wc_get_order( $late->get_id() )->get_meta( Events::TRACKED ), 'B2 the gate carries no purchase and spends none' );
 		[ $code, $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
@@ -342,7 +361,7 @@ run(
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => 'not-an-email', '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'Enter the email address you used for the order.' ), 'US6.5 a malformed email: the field error under the field' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => 'someone@example.invalid', '_wpnonce' => $nonce ) );
-		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'We couldn’t find an order with these details.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'US6.5 another email: one neutral notice, the gate kept' );
+		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'That email does not match this order.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'US6.5 another email: one neutral notice, the gate kept' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ) && storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'mizzey-received is-first' ), 'US6.5 the right email: the order, as it is now, without the success motion' );
 		// S-1 the gate's answer lasts a while in this visitor's session: the page opened again, Check again and No, thanks.
@@ -351,7 +370,7 @@ run(
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, null, array( 'X-Mizzey-In-Place' => '1' ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ), 'S-1 Check again in place after the gate shows the order' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( 'mizzey_offer' => 'decline' ) );
-		$check( storefront_shows( $body, 'No account created. Your order is unchanged, and its details are in your confirmation email.' ), 'S-1 No, thanks after the gate is answered' );
+		$check( storefront_shows( $body, 'Your order is confirmed all the same. You can create an account any time from Account.' ), 'S-1 No, thanks after the gate is answered' );
 		// B-1 a guest past the grace: the cookie-less return is answered 303, and the GET with this visitor's cookies shows the order.
 		$cookieless = array();
 		[ $code, , $headers ] = $fetch( $late->get_checkout_order_received_url(), $cookieless, array( 'tranRef' => 'TST2612140005', 'respStatus' => 'A' ) );
@@ -387,6 +406,7 @@ run(
 		[ , $bare_after ] = $fetch( $late->get_checkout_order_received_url(), $limited );
 		array_map( array( WindowCounter::class, 'forget' ), $limits );
 		$check( str_contains( $body, 'data-received="verify"' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'FR-014 email checks are limited: at the limit even the right email is refused' );
+		$check( storefront_shows( $body, 'Too many tries. Wait a few minutes, then try again.' ) && str_contains( $body, 'data-received-quiet' ), 'FR-014 at the limit: said, and Show order goes quiet' );
 		$check( 303 === $bare_code && ! storefront_shows( $bare, '14 Al Nakheel Street' ) && str_contains( $bare_after, 'data-received="verify"' ), 'B1 at the limit, guesses without the gate\'s field are refused too' );
 
 		// S3 Try again and Pay now follow the page's rule: a visitor it refuses gets no new payment page.
@@ -416,7 +436,7 @@ run(
 		clearstatcache();
 		$logged = is_file( $log ) && filesize( $log ) > $log_from ? (string) file_get_contents( $log, false, null, $log_from ) : '';
 		$check( ! str_contains( $logged, 'Array to string' ) && ! str_contains( $logged, 'OrderReceived.php' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'key[], email[] and password[] raise no PHP warning and make nothing' );
-		$check( storefront_shows( $body, 'Use at least 8 characters.' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'US6.4 a short password: said under the field, no account' );
+		$check( storefront_shows( $body, 'Use at least 10 characters.' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'US6.4 a short password: said under the field, no account' );
 		// The token is the page's own kind, issued as if the form had been open for ten seconds (a fresh one is refused).
 		$post[ SignupCheck::FIELD_TOKEN ] = SignupCheck::issue( 'order-received', time() - 10 );
 		$post['_wpnonce'] = $field( $body, '_wpnonce' );
@@ -426,12 +446,12 @@ run(
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
 		}
-		$check( storefront_shows( $body, 'Your account is ready.' ) && $user && (int) $fresh->get_customer_id() === (int) $user->ID && 'Sheikh Zayed' === get_user_meta( (int) $user->ID, 'shipping_city', true ), 'US6.4 the account is made, the order linked and the address carried over' );
+		$check( storefront_shows( $body, 'Your account is ready.' ) && storefront_shows( $body, 'You are signed in. This order and your address are saved in your account.' ) && storefront_shows( $body, 'View your orders' ) && $user && (int) $fresh->get_customer_id() === (int) $user->ID && 'Sheikh Zayed' === get_user_meta( (int) $user->ID, 'shipping_city', true ), 'US6.4 the account is made, the order linked and the address carried over' );
 		$decline = $make( CheckoutPayment::COD, 'processing' );
 		$jar = array();
 		$fetch( $decline->get_checkout_order_received_url(), $jar );
 		[ , $body ] = $fetch( $decline->get_checkout_order_received_url(), $jar, array( 'mizzey_offer' => 'decline' ) );
-		$check( storefront_shows( $body, 'No account created. Your order is unchanged, and its details are in your confirmation email.' ) && ! sign_in_account_exists( $decline->get_billing_email() ), 'US6.4 No, thanks: said, nothing made' );
+		$check( storefront_shows( $body, 'Your order is confirmed all the same. You can create an account any time from Account.' ) && ! sign_in_account_exists( $decline->get_billing_email() ), 'US6.4 No, thanks: said, nothing made' );
 
 		// The browser: order-received.cjs on mizzey.local, two fresh cash orders (English and Arabic) and the motion.
 		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {

@@ -293,6 +293,12 @@ async function signIn( browser ) {
 		await page.fill( 'form.login input[name="password"]', plan.user.password );
 		await Promise.all( [ page.waitForURL( ( url ) => url.pathname === new URL( plan.en.checkout ).pathname, { timeout: 20000 } ), page.click( 'form.login [name="login"]' ) ] );
 		assert.equal( await page.locator( '.mizzey-checkout__saved.is-selected input[name="address_id"]:checked' ).count(), 1, 'Signed in, the default address is chosen' );
+		// The saved cart joined this one: one quiet note names the item added (C1-Checkout, 19 December 2026), once.
+		const joined = page.locator( '.mizzey-checkout__joined' );
+		assert.equal( ( await joined.innerText() ).trim(), plan.joined, 'The joined cart names the item added' );
+		assert.equal( await joined.getAttribute( 'role' ), 'status', 'The joined note is a quiet status' );
+		await page.reload();
+		assert.equal( await page.locator( '.mizzey-checkout__joined' ).count(), 0, 'The joined note is said once' );
 		await context.clearCookies();
 		await page.goto( plan.signin + '?redirect_to=' + encodeURIComponent( 'https://example.com/' ) );
 		assert.ok( ! /example\.com/.test( await page.locator( 'form.login input[name="redirect"]' ).inputValue().catch( () => '' ) ), 'Another site is never a return address' );
