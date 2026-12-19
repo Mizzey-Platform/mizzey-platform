@@ -4788,7 +4788,7 @@ msgid "Forgot your password?"
 msgstr ""
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
-msgid "An email address and a password are all you need."
+msgid "Your name, an email address and a password are all you need."
 msgstr ""
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
@@ -6031,7 +6031,7 @@ msgid "Add your name, so we can greet you."
 msgstr ""
 
 #: mizzey-theme/inc/account-hub.php
-msgid "Add your phone number, so you can sign in with it."
+msgid "Add your phone number so the courier can reach you."
 msgstr ""
 
 #: mizzey-theme/inc/account-hub.php
@@ -6789,10 +6789,6 @@ msgstr ""
 
 #: mizzey-theme/inc/account-hub.php
 msgid "Add your name"
-msgstr ""
-
-#: mizzey-theme/inc/account-hub.php
-msgid "Add your phone number so the courier can reach you."
 msgstr ""
 
 #: mizzey-site/src/Accounts/DisplayName.php

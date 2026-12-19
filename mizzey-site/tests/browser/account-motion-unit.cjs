@@ -40,8 +40,12 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 <section class="mizzey-order__panel">${ primary( 'Track order', ' id="track"' ) }</section></div>`,
 	orders: `<div class="mizzey-orders"><div class="mizzey-orders__page-links">${ primary( 'Next', ' id="page-next"' ) }</div></div>`,
 	tracking: `<div class="mizzey-tracking">${ primary( 'Track order', ' id="track-it"' ) }</div>`,
+	sealed: `<div class="mizzey-confirmed mizzey-confirmed--profile" data-mizzey-confirmed><div class="mizzey-confirmed__card" id="sealed"><span class="mizzey-confirmed__label">Mizzey member</span></div></div>`,
 	carried: `<div class="mizzey-auth" style="color:rgb(20,24,40)"><div class="mizzey-auth__member" id="member"><span class="mizzey-auth__member-label">Mizzey member</span><span class="mizzey-auth__member-name">Mona</span></div></div>
 <div class="mizzey-confirmed" style="color:rgb(20,24,40)"><div class="mizzey-confirmed__card" id="ticket"><span>Mona</span></div></div>`,
+	signin: `<header><a class="mizzey-header__account" id="entry" href="/account/" style="display:inline-block;inline-size:40px;block-size:40px">Account</a></header>
+<div class="mizzey-auth" data-mizzey-auth><div class="mizzey-auth__member" id="member"><span class="mizzey-auth__member-label">Mizzey member</span><span class="mizzey-auth__member-name">Your name</span></div>
+<form method="post" action="${ ORIGIN }/signed-in/" data-mizzey-auth-form="sign-in"><input name="username" value="mona@example.com"><button type="submit" id="go" class="mizzey-button mizzey-button--primary"><span class="mizzey-button__label">Sign in</span></button></form></div>`,
 };
 const STYLES = { order: [ 'account-order' ], orders: [ 'account-orders' ], tracking: [ 'account-tracking' ] };
 
@@ -74,6 +78,12 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 			const asset = url.pathname.match( /^\/(css|js)\/([\w-]+\.(?:css|js))$/ );
 			if ( asset ) {
 				return route.fulfill( { status: 200, contentType: 'css' === asset[ 1 ] ? 'text/css' : 'text/javascript', body: fs.readFileSync( path.join( THEME, 'assets', asset[ 1 ], asset[ 2 ] ), 'utf8' ) } );
+			}
+			if ( '/signed-in/' === url.pathname ) {
+				return route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { kind: 'navigate', address: ORIGIN + '/opened/', member: { name: 'Mona', since: 'Member since December 2026' } } ) } );
+			}
+			if ( '/opened/' === url.pathname ) {
+				return route.fulfill( { status: 200, contentType: 'text/html', body: '<!doctype html><title>Opened</title>' } );
 			}
 			if ( url.pathname.startsWith( '/answer/' ) ) {
 				return new Promise( ( done ) => setTimeout( () => done( route.abort() ), 3000 ) );
@@ -321,6 +331,22 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				await tab.close();
 			} );
 		}
+		await check( '5.3 on desktop: the card stays at full size, turned -4 degrees, and only straightens from 800 to 1,400 ms', async () => {
+			const tab = await open( 'sealed' );
+			const at = () => tab.evaluate( () => {
+				const card = document.getElementById( 'sealed' );
+				const style = getComputedStyle( card );
+				return { rotate: style.rotate, width: card.offsetWidth };
+			} );
+			const early = await at();
+			await tab.waitForTimeout( 1600 );
+			const late = await at();
+			assert.equal( early.rotate, '-4deg', 'turned at the start ' + JSON.stringify( early ) );
+			assert.ok( [ 'none', '0deg' ].includes( late.rotate ), 'straight after 1,400 ms ' + JSON.stringify( late ) );
+			assert.ok( Math.abs( early.width - late.width ) < 1, 'no glide: the same size ' + JSON.stringify( [ early, late ] ) );
+			await tab.close();
+		} );
+
 		await check( '4.4c and 5.3 f7: a carried card keeps its own padding, colour and frame in the top layer', async () => {
 			const tab = await open( 'carried' );
 			const keys = [ 'paddingTop', 'paddingLeft', 'color', 'backgroundImage', 'borderTopWidth' ];
@@ -333,6 +359,55 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				}, id );
 				assert.deepEqual( await style( tab, '#' + id, ...keys ), resting, id );
 			}
+			await tab.close();
+		} );
+		// The owner's ruling of 19 December 2026: the name and Member since fill over 0 to 400 ms, the card holds still
+		// until 1,200 ms so the name reads, flies 1,200 to 1,800 ms into the account entry, and the page opens at about 1,800.
+		await check( '4.4c signed in: fill 0 to 400 ms, hold still to 1,200, fly 1,200 to 1,800, go into the entry by 1,960, then open', async () => {
+			const tab = await open( 'signin' );
+			const resting = await tab.evaluate( () => document.getElementById( 'member' ).getBoundingClientRect().toJSON() );
+			const opened = tab.waitForURL( ORIGIN + '/opened/', { timeout: 6000 } ).then( () => Date.now() );
+			const frames = tab.evaluate( () => new Promise( ( resolve ) => {
+				const card = document.getElementById( 'member' );
+				const seen = [];
+				let start = null;
+				new MutationObserver( () => {
+					if ( null === start && card.querySelector( '.mizzey-auth__member-since' ) ) {
+						start = performance.now();
+						// The card as the page is left: what the shopper sees while the next page loads.
+						addEventListener( 'beforeunload', () => sessionStorage.setItem( 'leftAt', String( getComputedStyle( card ).opacity ) ) );
+						[ 500, 1100, 1500 ].forEach( ( at ) => setTimeout( () => {
+							const box = card.getBoundingClientRect();
+							seen.push( { at, x: box.x, y: box.y, width: box.width, name: card.querySelector( '.mizzey-auth__member-name' ).textContent } );
+							if ( 3 === seen.length ) {
+								resolve( seen );
+							}
+						}, at ) );
+					}
+				} ).observe( card, { childList: true, subtree: true } );
+			} ) );
+			const pressed = Date.now();
+			await tab.click( '#go' );
+			const seen = await frames;
+			const [ filled, holding, flying ] = seen;
+			assert.equal( filled.name, 'Mona' );
+			const near = ( a, b ) => Math.abs( a - b ) < 1.5;
+			assert.ok( near( filled.x, resting.x ) && near( filled.y, resting.y ), 'still in place at 500 ms ' + JSON.stringify( [ resting, filled ] ) );
+			assert.ok( near( holding.x, resting.x ) && near( holding.y, resting.y ) && near( holding.width, resting.width ), 'still holding at 1,100 ms ' + JSON.stringify( holding ) );
+			assert.ok( ! near( flying.width, resting.width ), 'flying at 1,500 ms ' + JSON.stringify( flying ) );
+			const after = ( await opened ) - pressed;
+			// Nothing hangs over the header while the next page loads: landed, the card has gone into the entry.
+			const left = Number( await tab.evaluate( () => sessionStorage.getItem( 'leftAt' ) ) );
+			assert.ok( left < 0.05, 'the card has gone into the entry before the page is left (opacity ' + left + ')' );
+			assert.ok( after >= 1750 && after < 2600, 'the page opens at about 1,800 ms (' + after + ')' );
+			await tab.close();
+		} );
+		await check( '4.4c signed in, reduced motion: the page opens at once', async () => {
+			const tab = await open( 'signin', { reduced: true } );
+			const opened = tab.waitForURL( ORIGIN + '/opened/', { timeout: 6000 } ).then( () => Date.now() );
+			const pressed = Date.now();
+			await tab.click( '#go' );
+			assert.ok( ( await opened ) - pressed < 700, 'opens at once' );
 			await tab.close();
 		} );
 		await check( '11 press .96: I agree, once shown', async () => {

@@ -41,16 +41,20 @@ function t163_fresh_network(): void {
 
 /**
  * Makes an account through Create an account and its code step, and answers the confirmed page: its cookies (signed in),
- * its body (with the step's nonce and return field) and the user.
+ * its body (with the step's nonce and return field) and the user. Create an account asks both names (the owner's ruling
+ * of 19 December 2026); `$named = false` empties them in the hold before the code is confirmed, which stands for an
+ * account with no name (made before the change, or by Google with none), the case the step still asks the names for.
  *
  * @return array{page: array, user: ?\WP_User}
  */
-function t163_account( string $account, string $email, string $return ): array {
+function t163_account( string $account, string $email, string $return, bool $named = true ): array {
 	$form = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
 	$held = two_factor_http(
 		'POST',
 		$account,
 		array(
+			CompleteProfile::FIRST       => 'Nour',
+			CompleteProfile::LAST        => 'Hassan',
 			'email'                      => $email,
 			'password'                   => 'Pw1-' . wp_generate_password( 18, false ),
 			RegistrationForm::TERMS      => 'yes',
@@ -70,6 +74,10 @@ function t163_account( string $account, string $email, string $return ): array {
 	$hold = PendingRegistration::held( $email );
 	[ $record, $code ] = EmailCode::issue( PendingRegistration::PURPOSE, $email );
 	$hold['code']      = $record;
+	if ( ! $named ) {
+		$hold['first_name'] = '';
+		$hold['last_name']  = '';
+	}
 	( new \ReflectionMethod( PendingRegistration::class, 'write' ) )->invoke( null, $email, $hold );
 	$done = two_factor_http( 'POST', $held['location'], array( CodeStep::DO => 'confirm', CodeStep::FIELD => $code, CodeStep::NONCE => two_factor_field( $step['body'], CodeStep::NONCE ) ), $step['cookies'] );
 	$page = '' !== $done['location'] ? two_factor_http( 'GET', $done['location'], array(), $done['cookies'] ) : $done;
@@ -127,11 +135,11 @@ run(
 		$checkout = (string) wc_get_checkout_url();
 		$shop     = (string) wc_get_page_permalink( 'shop' );
 		$emails   = array();
-		$made     = static function ( string $label, string $return = '' ) use ( &$emails, $account, $tag, $s ): array {
+		$made     = static function ( string $label, string $return = '', bool $named = true ) use ( &$emails, $account, $tag, $s ): array {
 			t163_fresh_network();
 			$email    = sign_in_email( $tag . '-' . $label );
 			$emails[] = $email;
-			$result   = t163_account( $account, $email, $return );
+			$result   = t163_account( $account, $email, $return, $named );
 			if ( $result['user'] ) {
 				$s->track_user( (int) $result['user']->ID );
 				$own = (int) get_user_meta( (int) $result['user']->ID, WelcomeDiscount::USER_META, true );
@@ -151,13 +159,16 @@ run(
 		} );
 		$phone = static fn ( string $seed ): string => '010' . str_pad( (string) ( crc32( $tag . $seed ) % 100000000 ), 8, '0', STR_PAD_LEFT );
 
-		// The step on the confirmed moment: its fields, the nonce and the return it carries.
+		// The step on the confirmed moment: its fields, the nonce and the return it carries. The names came with Create an
+		// account (the owner's ruling of 19 December 2026), so the step asks only the phone.
 		$one  = $made( 'one', $orders );
 		$user = $one['user'];
 		$check(
-			$user && '' === t163_meta( (int) $user->ID, 'first_name' ) && '' !== two_factor_field( $one['page']['body'], CompleteProfile::NONCE ) && $orders === two_factor_field( $one['page']['body'], CompleteProfile::RETURN )
-				&& false !== strpos( $one['page']['body'], 'name="' . CompleteProfile::FIRST . '"' ) && false !== strpos( $one['page']['body'], 'name="' . CompleteProfile::LAST . '"' ) && false !== strpos( $one['page']['body'], 'name="' . CompleteProfile::PHONE . '"' ) && false !== strpos( $one['page']['body'], 'value="skip"' ),
-			'a new account has no name, and its confirmed moment shows the step with first name, last name, phone, Skip for now and the return it began on (' . $one['page']['status'] . ')'
+			$user && 'Nour' === t163_meta( (int) $user->ID, 'first_name' ) && 'Hassan' === t163_meta( (int) $user->ID, 'last_name' ) && 'Nour' === t163_meta( (int) $user->ID, 'billing_first_name' ) && 'Hassan' === t163_meta( (int) $user->ID, 'billing_last_name' )
+				&& '' !== two_factor_field( $one['page']['body'], CompleteProfile::NONCE ) && $orders === two_factor_field( $one['page']['body'], CompleteProfile::RETURN )
+				&& false === strpos( $one['page']['body'], 'name="' . CompleteProfile::FIRST . '"' ) && false === strpos( $one['page']['body'], 'name="' . CompleteProfile::LAST . '"' ) && false !== strpos( $one['page']['body'], 'name="' . CompleteProfile::PHONE . '"' ) && false !== strpos( $one['page']['body'], 'value="skip"' )
+				&& false !== strpos( $one['page']['body'], esc_html__( 'Add your phone number so the courier can reach you.', 'mizzey-site' ) ) && false === strpos( $one['page']['body'], esc_html__( 'Add your name. The phone number is optional.', 'mizzey-site' ) ),
+			'a new account keeps the names typed on Create an account (account and billing), and its confirmed moment shows the step with only the phone, Skip for now and the return it began on (' . $one['page']['status'] . ')'
 		);
 		if ( ! $user ) {
 			$s->note( 'FAIL  no account was made, the rest cannot run' );
@@ -165,12 +176,16 @@ run(
 		}
 		$id = (int) $user->ID;
 
-		// Save and continue: the names and a valid number are kept, and the shopper goes back to Orders.
+		// Skip for now with nothing typed is not refused when the account has its names.
+		$skip_named = t163_post( $account, $one['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::RETURN => $orders ), array(), true );
+		$check( 'navigate' === ( $skip_named['json']['kind'] ?? '' ) && $orders === ( $skip_named['json']['address'] ?? '' ) && 'Nour' === t163_meta( $id, 'first_name' ), 'in place, Skip for now on an account with its names goes on, nothing asked (' . wp_json_encode( $skip_named['json'] ?? null ) . ')' );
+		// Save and continue: a valid number is kept, and the shopper goes back to Orders. Names posted to a step that
+		// does not ask them are ignored.
 		$number = $phone( 'one' );
-		$saved  = t163_post( $account, $one['page'], array( CompleteProfile::FIRST => 'Noor', CompleteProfile::LAST => 'Hassan', CompleteProfile::PHONE => $number, CompleteProfile::RETURN => $orders ) );
+		$saved  = t163_post( $account, $one['page'], array( CompleteProfile::FIRST => 'Zed', CompleteProfile::LAST => 'Ali', CompleteProfile::PHONE => $number, CompleteProfile::RETURN => $orders ) );
 		$check(
-			'Noor' === t163_meta( $id, 'first_name' ) && 'Hassan' === t163_meta( $id, 'last_name' ) && PhoneSignIn::normalise( $number ) === PhoneSignIn::normalise( t163_meta( $id, 'billing_phone' ) ) && $orders === $saved['location'],
-			'Save and continue keeps the names and the number and leads back to Orders, the page the shopper began on (' . $saved['status'] . ' ' . $saved['location'] . ')'
+			'Nour' === t163_meta( $id, 'first_name' ) && 'Hassan' === t163_meta( $id, 'last_name' ) && PhoneSignIn::normalise( $number ) === PhoneSignIn::normalise( t163_meta( $id, 'billing_phone' ) ) && $orders === $saved['location'],
+			'Save and continue keeps the number, leaves the names given at sign-up as they are, and leads back to Orders, the page the shopper began on (' . $saved['status'] . ' ' . $saved['location'] . ')'
 		);
 		// Item 5: on arrival the return page shows "Your profile is saved." in the store's toast, printed by the server so it
 		// shows without script, once, and never as WooCommerce's notice box as well.
@@ -195,10 +210,11 @@ run(
 		$in = t163_post( $account, $one['page'], array( CompleteProfile::FIRST => 'Noor', CompleteProfile::LAST => 'Hassan', CompleteProfile::RETURN => $checkout ), array(), true );
 		$check( 'navigate' === ( $in['json']['kind'] ?? '' ) && $checkout === ( $in['json']['address'] ?? '' ) && false !== strpos( $in['headers']['cache-control'] ?? '', 'no-store' ) && 'nosniff' === ( $in['headers']['x-content-type-options'] ?? '' ), 'in place, Save answers JSON with the checkout as the address to open, never stored and not sniffed' );
 
+		// An account with no name still gets the required name fields (the owner's rulings of 14 and 19 December 2026).
 		// The name is required (the owner's ruling of 14 December 2026, D-41; C1-Sign-Up-Flow 4): either button pressed with
 		// a name field empty is refused with one sentence under each empty name field, the typed values kept, nothing saved,
 		// and the phone not looked at yet. Skip cannot skip the name.
-		$two      = $made( 'two' );
+		$two      = $made( 'two', '', false );
 		$two_id   = (int) $two['user']->ID;
 		$nameless = array();
 		foreach ( array( 'save', 'skip' ) as $choice ) {
@@ -239,7 +255,7 @@ run(
 		);
 
 		// A number another account signs in with: one sentence under the field, the typed values kept, nothing saved.
-		$three   = $made( 'three' );
+		$three   = $made( 'three', '', false );
 		$three_id = (int) $three['user']->ID;
 		$refused = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::LAST => 'Adel', CompleteProfile::PHONE => $number ) );
 		$check(
@@ -263,7 +279,7 @@ run(
 		);
 
 		// Nonce, sign-in and origin.
-		$four    = $made( 'four' );
+		$four    = $made( 'four', '', false );
 		$four_id = (int) $four['user']->ID;
 		$no_nonce = two_factor_http( 'POST', $account, array( CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => 'Nope', CompleteProfile::NONCE => 'wrong' ), $four['page']['cookies'] );
 		$check( '' === t163_meta( $four_id, 'first_name' ) && $my === $no_nonce['location'], 'a post with a wrong nonce saves nothing and opens My account (' . $no_nonce['status'] . ' ' . $no_nonce['location'] . ')' );
@@ -276,7 +292,7 @@ run(
 
 		// R2: the display name follows the saved name, and a nameless account never shows any part of its email.
 		clean_user_cache( $id );
-		$check( 'Noor Hassan' === get_userdata( $id )->display_name, 'after Save and continue the display name follows the saved name ("' . get_userdata( $id )->display_name . '")' );
+		$check( 'Nour Hassan' === get_userdata( $id )->display_name, 'the display name of an account made with its names is that name ("' . get_userdata( $id )->display_name . '")' );
 		$four_user = get_userdata( $four_id );
 		$local     = strtolower( (string) strtok( (string) $four_user->user_email, '@' ) );
 		$home      = two_factor_http( 'GET', $my, array(), $four['page']['cookies'] );
@@ -355,7 +371,7 @@ run(
 		t163_fresh_network();
 		$ar_email = sign_in_email( $tag . '-ar' );
 		$emails[] = $ar_email;
-		$ar       = t163_account( $ar_account, $ar_email, '' );
+		$ar       = t163_account( $ar_account, $ar_email, '', false );
 		if ( $ar['user'] ) {
 			$s->track_user( (int) $ar['user']->ID );
 			$own = (int) get_user_meta( (int) $ar['user']->ID, WelcomeDiscount::USER_META, true );

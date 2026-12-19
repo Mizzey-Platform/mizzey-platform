@@ -55,12 +55,15 @@ function t145_follow( string $method, string $url, array $fields, array $cookies
 }
 
 /**
- * The fields Create an account posts, with the nonce and the signup token from the form's page. The card asks only the
- * email, the password, the terms and the news box (the owner's ruling of 13 December 2026); `$name` is no longer posted
- * and stays in the signature so each call reads as before.
+ * The fields Create an account posts, with the nonce and the signup token from the form's page: first and last name
+ * (the owner's ruling of 19 December 2026, `$name` split at its first space), the email, the password, the terms and
+ * the news box.
  */
 function t145_fields( string $account, string $body, string $email, string $name, string $return, string $password = '' ): array {
+	$parts = explode( ' ', $name, 2 );
 	return array(
+		CompleteProfile::FIRST       => $parts[0],
+		CompleteProfile::LAST        => $parts[1] ?? '',
 		'email'                      => $email,
 		'password'                   => '' !== $password ? $password : 'Pw1-' . wp_generate_password( 18, false ),
 		RegistrationForm::TERMS      => 'yes',
@@ -387,6 +390,7 @@ run(
 			$back = t145_step( $url, $expired, 'cancel' );
 			$check( null === PendingRegistration::held( $email ) && ! t145_on_step( $back['body'] ) && false !== strpos( $back['body'], 'value="' . esc_attr( $email ) . '"' ) && 1 !== preg_match( '/<input[^>]*type="password"[^>]*value="[^"]+"/', $back['body'] ), "FR-006 [{$lang}] Use a different email ends the hold and returns to the form with the values kept, not the password" );
 			$check( false === strpos( $back['body'], 'reg_billing_phone' ) && false === strpos( $back['body'], 'reg_mizzey_name' ) && 1 === preg_match( '/<input[^>]*name="' . preg_quote( MarketingConsent::FIELD, '/' ) . '"[^>]*checked/', $back['body'] ), "FR-006 [{$lang}] Use a different email (board) returns the news box as it was typed, and the form asks no name or phone" );
+			$check( 1 === preg_match( '/<input[^>]*name="' . CompleteProfile::FIRST . '"[^>]*value="Nour"|value="Nour"[^>]*name="' . CompleteProfile::FIRST . '"/', $back['body'] ) && 1 === preg_match( '/<input[^>]*name="' . CompleteProfile::LAST . '"[^>]*value="Hassan"|value="Hassan"[^>]*name="' . CompleteProfile::LAST . '"/', $back['body'] ), "FR-006 [{$lang}] Use a different email gives back the first and last name typed (the owner's ruling of 19 December 2026)" );
 			$check( 1 === preg_match( '/tab=register/', $back['went'] ) && false !== strpos( $back['went'], rawurlencode( $return ) ), "[{$lang}] it returns to the Create an account tab, keeping the return address" );
 			// Started again inside the wait, the new hold has no code yet: the earlier code finds nothing, shown as expired.
 			$again   = t145_register( $lang, $email, 'Nour Hassan', $return, $back['cookies'] );
@@ -426,7 +430,7 @@ run(
 			if ( $user ) {
 				$s->track_user( (int) $user->ID );
 			}
-			$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && '' === trim( $user->first_name . ' ' . $user->last_name ) && null === PendingRegistration::held( $email ), "FR-002 [{$lang}] the right code creates the verified customer from the held values, with no name (Complete your profile asks it)" );
+			$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && 'Nour Hassan' === trim( $user->first_name . ' ' . $user->last_name ) && 'Nour' === (string) get_user_meta( (int) $user->ID, 'billing_first_name', true ) && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'billing_last_name', true ) && null === PendingRegistration::held( $email ), "FR-002 [{$lang}] the right code creates the verified customer from the held values, with the names typed on Create an account (not the other browser's) as account and billing names (the owner's ruling of 19 December 2026)" );
 			$check( sign_in_has_session( $done ), "FR-002 [{$lang}] and signs them in" );
 			$check( false !== $user && [] !== array_intersect( $serum, t145_cart( $done['cookies'] ) ), "FR-002 [{$lang}] the guest's cart comes into the account, as at every sign-in (" . implode( ',', t145_cart( $done['cookies'] ) ) . ' / ' . implode( ',', $serum ) . ')' );
 			// The confirmed moment leads on through Complete your profile, which carries the return address (13 December 2026).
@@ -557,7 +561,7 @@ run(
 		if ( $user ) {
 			$s->track_user( (int) $user->ID );
 		}
-		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '#' . CompleteProfile::FIRST === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, First name of Complete your profile taking the focus as C1-Account-Motion-Additions draws (' . ( $done['json']['kind'] ?? $done['status'] ) . ' ' . ( $done['json']['focus'] ?? '' ) . ')' );
+		$check( false !== $user && VerificationOnRegistration::verified( (int) $user->ID ) && sign_in_has_session( $done ) && false !== strpos( t145_card( $done ), 'data-mizzey-confirmed' ) && false !== strpos( t145_card( $done ), 'Your account is ready' ) && '#mizzey_profile_phone' === ( $done['json']['focus'] ?? '' ), 'In place: the right code creates the verified customer, signs them in and answers the confirmed moment, the phone of Complete your profile taking the focus, the names having been given on Create an account (the owner\'s ruling of 19 December 2026; ' . ( $done['json']['kind'] ?? $done['status'] ) . ' ' . ( $done['json']['focus'] ?? '' ) . ')' );
 		$next = sign_in_in_place( 'GET', $account, array(), $done['cookies'] );
 		$check( 'navigate' === ( $next['json']['kind'] ?? '' ) && ! isset( $next['json']['html'] ), 'In place: once shown, a signed-in account page answers only the address to open' );
 		// The owner's ruling of 7 December 2026: the header's account link swaps at the confirmed moment, from the answer.
@@ -597,8 +601,8 @@ run(
 			$s->track_user( (int) $extra_user->ID );
 		}
 		$check(
-			false !== $extra_user && '' === trim( $extra_user->first_name . ' ' . $extra_user->last_name ) && '' === (string) get_user_meta( (int) $extra_user->ID, 'billing_phone', true ) && PhoneSignIn::holder( $holder ) !== (int) $extra_user->ID,
-			'A name and a phone number posted with Create account are ignored: the account has neither, and the number stays with its holder'
+			false !== $extra_user && 'Nour Hassan' === trim( $extra_user->first_name . ' ' . $extra_user->last_name ) && '' === (string) get_user_meta( (int) $extra_user->ID, 'billing_phone', true ) && PhoneSignIn::holder( $holder ) !== (int) $extra_user->ID,
+			'A phone number (and the old single name field) posted with Create account are ignored: the account keeps only the first and last name, and the number stays with its holder'
 		);
 		PendingRegistration::forget( $extra );
 		// The password rule (the owner's ruling of 13 December 2026, item 6): ten characters and a zxcvbn score of 3, the

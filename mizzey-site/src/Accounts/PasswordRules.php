@@ -199,7 +199,7 @@ final class PasswordRules
     }
 
     /**
-     * Refuses a registration whose password does not meet the rule, judged against the email address given. An empty
+     * Refuses a registration whose password does not meet the rule, judged against the email address and names given. An empty
      * password is left to WooCommerce's own check, and a password WooCommerce generates is not judged.
      *
      * @param mixed $errors
@@ -220,7 +220,9 @@ final class PasswordRules
                 $errors->add(self::LIMITED, __('Too many sign-ups from your connection. Please wait a few minutes and try again.', 'mizzey-site'));
                 return $errors;
             }
-            self::judge($errors, $password, self::inputs(null, [is_string($email) ? $email : '', is_string($username) ? $username : '']));
+            // The names typed on the same form count too (the owner's ruling of 19 December 2026), as on the profile.
+            $names = RegistrationForm::postedNames();
+            self::judge($errors, $password, self::inputs(null, [is_string($email) ? $email : '', is_string($username) ? $username : '', $names['first'], $names['last'], self::fullName($names['first'], $names['last'])]));
         }
         return $errors;
     }

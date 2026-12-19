@@ -86,6 +86,11 @@ async function registerOnAccountPage(browser, plan, lang) {
 	row.tokenField = await page.locator('form.register input[name="mizzey_signup_token"]').count();
 	row.trapField = await page.locator('form.register input[name="mizzey_signup_extra"]').count();
 	row.trapVisible = row.trapField ? await page.locator('form.register input[name="mizzey_signup_extra"]').isVisible() : null;
+	// Both names are required on Create an account (the owner's ruling of 19 December 2026).
+	if (await page.locator('form.register input[name="mizzey_first_name"]').count()) {
+		await page.fill('form.register input[name="mizzey_first_name"]', 'Nour');
+		await page.fill('form.register input[name="mizzey_last_name"]', 'Hassan');
+	}
 	await page.fill('form.register input[name="email"]', row.email);
 	if (await page.locator('form.register input[name="password"]').count()) {
 		await page.fill('form.register input[name="password"]', plan.password);

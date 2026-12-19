@@ -129,8 +129,9 @@ const strength = ( box, messages ) => {
 	const min = parseInt( box.dataset.min || '10', 10 );
 	const form = input.form;
 	const typedEmail = form ? form.querySelector( 'input[type="email"], input[name="email"]' ) : null;
-	// Profile: the names typed in the same form count too, as PasswordRules::details() counts them.
-	const typedNames = form ? [ ...form.querySelectorAll( 'input[name="account_first_name"], input[name="account_last_name"]' ) ] : [];
+	// Profile and Create an account: the names typed in the same form count too, as PasswordRules::details() and
+	// PasswordRules::registration() count them.
+	const typedNames = form ? [ ...form.querySelectorAll( 'input[name="account_first_name"], input[name="account_last_name"], input[name="mizzey_first_name"], input[name="mizzey_last_name"]' ) ] : [];
 	const bar = box.querySelector( '[data-mizzey-strength-bar]' );
 	const word = box.querySelector( '[data-mizzey-strength-level]' );
 	const hint = box.querySelector( '[data-mizzey-strength-hint]' );
@@ -629,6 +630,10 @@ const card = ( root ) => {
 			// Create an account words it as C1-Sign-Up-Flow draws it; the sign-in card keeps its own sentence.
 			return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test( value ) ? '' : ( 'register' === form.dataset.mizzeyAuthForm && messages.signupEmail ? messages.signupEmail : messages.email );
 		}
+		// Create an account asks for both names (the owner's ruling of 19 December 2026), each with its own sentence.
+		if ( 'mizzey_first_name' === input.name || 'mizzey_last_name' === input.name ) {
+			return '' === value ? messages[ 'mizzey_first_name' === input.name ? 'first' : 'last' ] || messages.login : '';
+		}
 		if ( 'username' === input.name && 'sign-in' === form.dataset.mizzeyAuthForm ) {
 			return '' === value ? messages.login : '';
 		}
@@ -1043,15 +1048,37 @@ const carry = ( card, delay = 0 ) => {
 	const dx = to.left + to.width / 2 - ( box.left + box.width / 2 );
 	const dy = to.top + to.height / 2 - ( box.top + box.height / 2 );
 	const scale = ( tokenPx( '--mizzey-control-account-card-landed-inline' ) || 110 ) / Math.max( width, 1 );
+	const landed = 'translate(' + dx + 'px, ' + dy + 'px) rotate(14deg) scale(' + scale + ')';
 	const flight = card.animate(
 		[
 			{ transform: 'translate(0px, 0px) rotate(' + turned + 'deg) scale(1)' },
-			{ transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(14deg) scale(' + scale + ')' },
+			{ transform: landed },
 		],
 		{ duration: tokenMs( '--mizzey-motion-duration-8' ), delay, easing: token( '--mizzey-motion-easing-travel' ) || 'ease', fill: 'both' }
 	);
+	// Landed, the card goes into the account entry: it shrinks and fades away there and the entry answers with one
+	// small bump, so nothing is left hanging over the header while the next page loads (the owner, 19 December 2026).
+	let away = null;
+	const into = flight.finished.then( () => {
+		away = card.animate(
+			[
+				{ transform: landed, opacity: 1 },
+				{ transform: landed + ' scale(0.3)', opacity: 0 },
+			],
+			{ duration: tokenMs( '--mizzey-motion-duration-3' ) || 160, easing: token( '--mizzey-motion-easing-in' ) || 'ease-in', fill: 'forwards' }
+		);
+		return away.finished;
+	} ).then( () => {
+		entry.animate(
+			[ { transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' } ],
+			{ duration: tokenMs( '--mizzey-motion-duration-4' ) || 200, easing: token( '--mizzey-motion-easing-out' ) || 'ease-out' }
+		);
+	} );
 	const undo = () => {
 		flight.cancel();
+		if ( away ) {
+			away.cancel();
+		}
 		if ( card.matches( ':popover-open' ) ) {
 			card.hidePopover();
 		}
@@ -1063,7 +1090,7 @@ const carry = ( card, delay = 0 ) => {
 		}
 		room.remove();
 	};
-	return { done: flight.finished.then( () => {}, () => {} ), undo };
+	return { done: into.then( () => {}, () => {} ), undo };
 };
 
 // When the card's flight below has landed (the header's account link is swapped then).
@@ -1083,8 +1110,9 @@ const fly = ( moment, hold = false ) => {
 };
 
 // Signed in (C1-Motion-Moments 4.4c): the sign-in card takes the shopper's first name (none without one) and "Member
-// since" from the answer, fading in from 0 to 400 ms, then the card itself slides into the account entry from 400 to
-// 1,000 ms (carry), and only then does the page open. Reduced motion: the words simply appear and the page opens. Gives
+// since" from the answer, fading in from 0 to 400 ms; the card then holds still until 1,200 ms so the name reads (the
+// owner's ruling of 19 December 2026), slides into the account entry from 1,200 to 1,800 ms (carry), and only then does
+// the page open. Reduced motion: the words simply appear and the page opens. Gives
 // back when to open the page, or null to open it at once. Back to this page kept by the browser shows the card as it was.
 const signedInMoment = ( answer ) => {
 	const member = answer && 'navigate' === answer.kind && answer.member && 'object' === typeof answer.member ? answer.member : null;
@@ -1126,8 +1154,9 @@ const signedInMoment = ( answer ) => {
 	}
 	const fill = tokenMs( '--mizzey-motion-duration-account-drop' );
 	[ first ? name : null, since ].filter( Boolean ).forEach( ( words ) => words.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: fill, easing: token( '--mizzey-motion-easing-out' ) || 'ease-out', fill: 'backwards' } ) );
-	flight = carry( card, fill );
-	return flight ? flight.done : new Promise( ( open ) => window.setTimeout( open, fill ) );
+	const hold = tokenMs( '--mizzey-motion-duration-account-hold' ) || fill;
+	flight = carry( card, hold );
+	return flight ? flight.done : new Promise( ( open ) => window.setTimeout( open, hold ) );
 };
 
 // The letter (C1-Motion-Moments 4.3), on "Check your email" after Forgot your password and the sign-in link: the address
@@ -1245,18 +1274,10 @@ const codeFades = ( kept ) => {
 	copy.animate( [ { opacity: 1 }, { opacity: 0 } ], { duration: tokenMs( '--mizzey-motion-duration-account-drop' ), fill: 'forwards' } ).finished.then( gone, gone );
 };
 
-// Complete your profile (C1-Account-Motion-Additions 5.3): the name prints on the sealed card as it is typed, "Your
-// name" when both boxes are empty; nothing typed in the phone box moves the card. On Save and continue or Skip for
-// now the card leaves for the header's account icon (fly), and My account opens. Under reduced motion the name just
-// appears and nothing flies.
-const profileStep = ( moment ) => {
-	const form = moment.querySelector( 'form[data-mizzey-profile-step]' );
-	const cardName = moment.querySelector( '[data-mizzey-auth-card-name]' );
-	if ( ! form || ! cardName ) {
-		return;
-	}
-	const first = form.querySelector( '#mizzey_first_name' );
-	const last = form.querySelector( '#mizzey_last_name' );
+// The name typed in the first and last name boxes prints on a member card's name line, "Your name" while both are
+// empty. Used by Complete your profile (5.3) and, by the owner's ruling of 19 December 2026, by Create an account, so
+// the shopper sees their name on the card as they type it.
+const typeName = ( cardName, first, last ) => {
 	// Letter by letter, each about 40 ms behind its key (stagger-list), with a caret after the last one while a name
 	// box has the focus; a letter taken away goes at once. Reduced motion: the name just appears, with no caret.
 	const words = document.createTextNode( cardName.textContent );
@@ -1313,6 +1334,25 @@ const profileStep = ( moment ) => {
 			input.addEventListener( 'blur', () => window.setTimeout( draw ) );
 		}
 	} );
+};
+
+// Complete your profile (C1-Account-Motion-Additions 5.3): the name prints on the sealed card as it is typed, "Your
+// name" when both boxes are empty; nothing typed in the phone box moves the card. On Save and continue or Skip for
+// now the card leaves for the header's account icon (fly), and My account opens. Under reduced motion the name just
+// appears and nothing flies.
+const profileStep = ( moment ) => {
+	const form = moment.querySelector( 'form[data-mizzey-profile-step]' );
+	const cardName = moment.querySelector( '[data-mizzey-auth-card-name]' );
+	if ( ! form || ! cardName ) {
+		return;
+	}
+	// The name boxes are there only for an account with no name yet; a named account's card keeps the name it was
+	// printed with (the owner's ruling of 19 December 2026: the name is given on Create an account).
+	const first = form.querySelector( '#mizzey_first_name' );
+	const last = form.querySelector( '#mizzey_last_name' );
+	if ( first || last ) {
+		typeName( cardName, first, last );
+	}
 	if ( ! window.fetch || ! window.AbortController ) {
 		// Without fetch the form is posted as a page (the server's redirect to My account); the card still flies.
 		form.addEventListener( 'submit', () => fly( moment ) );
@@ -2044,6 +2084,16 @@ const stick = ( main ) => {
 };
 
 // Sets up every part found in the part of the page given.
+// Create an account: the card beside the form shows the first and last name as they are typed (the owner's ruling of
+// 19 December 2026); on the other tabs it keeps "Your name".
+const signUpCard = ( auth ) => {
+	const first = auth.querySelector( '#reg_mizzey_first_name' );
+	const cardName = auth.querySelector( '.mizzey-auth__aside [data-mizzey-auth-card-name]' );
+	if ( first && cardName ) {
+		typeName( cardName, first, auth.querySelector( '#reg_mizzey_last_name' ) );
+	}
+};
+
 const enhance = ( scope ) => {
 	heading( scope );
 	const find = ( selector ) => [ ...( scope.matches( selector ) ? [ scope ] : [] ), ...scope.querySelectorAll( selector ) ];
@@ -2051,6 +2101,7 @@ const enhance = ( scope ) => {
 	find( '[data-mizzey-auth]' ).forEach( card );
 	find( '[data-mizzey-code]' ).forEach( step );
 	find( '[data-mizzey-confirmed]' ).forEach( profileStep );
+	find( '[data-mizzey-auth]' ).forEach( signUpCard );
 	if ( ! window.fetch || ! window.AbortController ) {
 		return;
 	}
@@ -2077,7 +2128,9 @@ const linkedField = () => {
 	const page = document.querySelector( '[data-mizzey-profile]' );
 	const field = id && page ? page.querySelector( 'form[data-mizzey-auth-form="profile"] input#' + CSS.escape( id ) ) : null;
 	if ( field && ! page.querySelector( '[aria-invalid="true"], [data-mizzey-focus]' ) ) {
-		field.focus( { preventScroll: false } );
+		// Below the sticky header in every browser (WebKit's own focus scroll does not move the page here).
+		field.focus( { preventScroll: true } );
+		field.scrollIntoView( { block: 'center' } );
 	}
 };
 linkedField();

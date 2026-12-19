@@ -89,15 +89,19 @@ final class CodeStep
         // Only an address on this site is held and returned to.
         $return  = (string) wp_validate_redirect($return, '');
         $address = (string) sanitize_email(is_string($email) ? $email : '');
-        // Create account asks only the email, the password and the terms (the owner's ruling of 13 December 2026, item
-        // 1): a name or phone posted with it is not taken. Both are asked after the account is made (CompleteProfile).
-        $name    = '';
+        // Create account asks the first and last name, the email, the password and the terms (the owner's ruling of 19
+        // December 2026; RegistrationForm::names() refused it without both names). The names are carried with the
+        // held sign-up, as the email and password are, and set on the account when the code makes it. A phone posted
+        // with it is not taken: it is asked after the account is made (CompleteProfile).
+        $names   = RegistrationForm::postedNames();
+        $name    = trim($names['first'] . ' ' . $names['last']);
         $phone   = '';
         $step    = self::step();
         $token   = PendingRegistration::hold([
             'email'      => $address,
             'password'   => is_string($password) ? $password : '',
-            'first_name' => $name,
+            'first_name' => $names['first'],
+            'last_name'  => $names['last'],
             'phone'      => $phone,
             'consent'    => $consent,
             'terms'      => RegistrationForm::consent(),
@@ -113,7 +117,7 @@ final class CodeStep
             'token'  => $token,
             'at'     => EmailCode::now(),
             'return' => $return,
-            'kept'   => ['email' => $address, 'name' => $name, 'phone' => $phone, 'consent' => $consent],
+            'kept'   => ['email' => $address, 'name' => $name, 'first' => $names['first'], 'last' => $names['last'], 'phone' => $phone, 'consent' => $consent],
         ]);
         wp_safe_redirect(self::url($return));
         exit;
@@ -266,7 +270,7 @@ final class CodeStep
     /**
      * The form's values kept by Use a different email (never the password), shown once, or an empty array.
      *
-     * @return array{email?: string, name?: string, phone?: string, consent?: bool}
+     * @return array{email?: string, name?: string, first?: string, last?: string, phone?: string, consent?: bool}
      */
     public static function kept(): array
     {

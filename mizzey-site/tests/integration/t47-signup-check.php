@@ -52,6 +52,8 @@ function t47_register( string $lang, string $email, array $extra, ?string $nonce
 	$account = sign_in_account_url( $lang );
 	$form    = two_factor_http( 'GET', $account );
 	$fields  = array(
+		'mizzey_first_name'          => 'Nour', // both names, required on Create an account (the owner's ruling of 19 December 2026)
+		'mizzey_last_name'           => 'Hassan',
 		'email'                      => $email,
 		'password'                   => 'Pw1-' . wp_generate_password( 18, false ),
 		'woocommerce-register-nonce' => $nonce ?? two_factor_field( $form['body'], 'woocommerce-register-nonce' ),
@@ -183,7 +185,7 @@ run(
 		$email   = $fresh( 'acct-fresh' );
 		$account = sign_in_account_url( 'en' );
 		$page    = two_factor_http( 'GET', $account );
-		$r       = two_factor_http( 'POST', $account, array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => sign_in_page_token( $page['body'] )['token'], 'mizzey_signup_extra' => '' ), $page['cookies'] );
+		$r       = two_factor_http( 'POST', $account, array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => sign_in_page_token( $page['body'] )['token'], 'mizzey_signup_extra' => '' ), $page['cookies'] );
 		$check( ! sign_in_account_exists( $email ) && null === PendingRegistration::held( $email ) && false !== strpos( $r['body'], $message_en ), 'AC-2 [account] a token used straight away (under 3 seconds) creates no account and holds nothing' );
 		$email = $fresh( 'acct-nonce' );
 		$r     = t47_register( 'en', $email, array( 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' ), 'bad-nonce' );
@@ -217,7 +219,7 @@ run(
 			$requests[] = array(
 				'url'     => $account,
 				'type'    => 'POST',
-				'data'    => array( 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ),
+				'data'    => array( 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_terms' => 'yes', 'mizzey_signup_token' => $token, 'mizzey_signup_extra' => '' ),
 				'cookies' => $jar,
 			);
 		}
@@ -453,7 +455,7 @@ run(
 			return $error;
 		};
 		add_filter( 'woocommerce_process_registration_errors', $later, 20 );
-		$_POST = array( 'register' => 'Register', 'email' => $later_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => wp_create_nonce( 'woocommerce-register' ), 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' );
+		$_POST = array( 'register' => 'Register', 'mizzey_first_name' => 'Nour', 'mizzey_last_name' => 'Hassan', 'email' => $later_email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'woocommerce-register-nonce' => wp_create_nonce( 'woocommerce-register' ), 'mizzey_signup_token' => t47_token( 'account', 10 ), 'mizzey_signup_extra' => '' );
 		SignupRoutes::processAccountRegistration();
 		$_POST = array();
 		remove_filter( 'woocommerce_process_registration_errors', $later, 20 );

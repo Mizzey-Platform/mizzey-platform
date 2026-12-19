@@ -2624,3 +2624,18 @@ change no fee, stage or date, and are not Change Requests.
 | The price on each order line (#654) | The regular price is stored on the line when the order is placed, so the "Was" price never changes later; hidden from staff screens |
 | Waiting on Continue and Apply (19 Dec) | Each checkout step's Continue and the code's Apply show the drawn i-dot loader with "Checking" or "Applying" |
 | An empty code (19 Dec) | The store's own message under the field ("Enter a code."), never the browser's |
+
+## 2026-12-19 - D-43: the name on Create an account, the Signed in hold, and the closed design
+
+**Status: the owner's rulings in chat on 19 December 2026, and the final design round closed the same day. Working
+defaults for the build; none of them is client-confirmed.** They add no register row, change no fee, stage or date,
+and are not Change Requests.
+
+| Question | Ruling or decision |
+|---|---|
+| Where the name is asked (owner, 19 Dec) | On Create an account itself: the first and last name, both required, printed on the card beside the form as they are typed, so the card carries the name when it is sealed and the store knows what to call the shopper. "Complete your profile" asks only for the phone (optional); only an account with no name yet (a Google account that gave none) is asked the name there. This replaces D-41's name-after-the-code |
+| Signed in (owner, 19 Dec) | The card fills with the name (0 to 400 ms), holds still to 1,200 ms so the name can be read, and flies to the account entry (1,200 to 1,800 ms) |
+| After the card lands (owner, 19 Dec) | It goes into the account entry (it shrinks and fades in 160 ms, the entry answers with one small bump) before the next page opens, so nothing is left over the header while the page loads |
+| A field the page scrolls to (owner, 19 Dec) | Lands below the sticky header, never under it, on every page |
+| The carried card (bug, #660) | Keeps its own padding and colour while it flies |
+| The design (19 Dec) | The final design round is closed: every frame on the approved boards is closed and the store is built to them only. On desktop, the card through sign-up (5.3) keeps its size and only straightens after the seal; it glides to its compact size on the phone only. The footer on Order confirmed and Pay for your order is now drawn (D-42's "to be redrawn") |

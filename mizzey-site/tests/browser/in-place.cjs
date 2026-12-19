@@ -54,6 +54,11 @@ async function counted(context) {
  * the box; the row notes whether I agree was disabled before the end. Without script the box is ticked.
  */
 async function fillRegister(page, plan, email, row) {
+	// Both names are asked on Create an account (the owner's ruling of 19 December 2026).
+	if (await page.locator('form.register input[name="mizzey_first_name"]').count()) {
+		await page.fill('form.register input[name="mizzey_first_name"]', 'Noor');
+		await page.fill('form.register input[name="mizzey_last_name"]', 'Hassan');
+	}
 	await page.fill('form.register input[name="email"]', email);
 	if (await page.locator('form.register input[name="password"]').count()) {
 		await page.fill('form.register input[name="password"]', plan.password);
@@ -148,8 +153,10 @@ async function withScript(browser, plan) {
 	row.tabLoads = count.loads - start;
 	row.tabAddress = new URL(page.url()).searchParams.get('tab');
 
-	// Create an account asks no name and no phone (the owner's ruling of 13 December 2026); the card says "Your name".
+	// Create an account asks the first and last name, both required, and no phone (the owner's rulings of 13 and 19
+	// December 2026); the card says "Your name".
 	row.noNameFields = (await page.locator('form.register input[name="mizzey_name"], form.register input[name="' + plan.phone + '"], [data-mizzey-auth-more]').count());
+	row.signupFields = await page.evaluate(() => [...document.querySelectorAll('form.register input:not([type="hidden"]):not([type="checkbox"])')].filter((i) => i.offsetParent !== null).map((i) => i.name + (i.required ? '*' : '')));
 	await page.fill('form.register input[name="email"]', 'someone.typed@example.test');
 	row.cardName = (await page.locator('[data-mizzey-auth-card-name]').first().innerText()).trim();
 	row.cardNameDefault = await page.locator('[data-mizzey-auth-card-name]').first().getAttribute('data-mizzey-auth-card-name');
@@ -166,6 +173,12 @@ async function withScript(browser, plan) {
 	row.attention = (await page.locator('[data-mizzey-auth-attention]').first().innerText()).trim();
 	row.attentionLive = await page.locator('[data-mizzey-auth-attention]').first().getAttribute('aria-live');
 	row.attentionLoads = count.loads - before;
+	// Each empty name is marked with its own sentence under it (the owner's ruling of 19 December 2026).
+	row.signupNames = await page.evaluate(() => {
+		const said = (id) => (document.getElementById(id + '-message') || { innerText: '' }).innerText.trim();
+		const invalid = (id) => (document.getElementById(id) || { getAttribute: () => '' }).getAttribute('aria-invalid') === 'true';
+		return { first: said('reg_mizzey_first_name'), last: said('reg_mizzey_last_name'), firstInvalid: invalid('reg_mizzey_first_name'), lastInvalid: invalid('reg_mizzey_last_name') };
+	});
 
 	// The meter: zxcvbn is not asked for before the field is first focused, then four levels with a hint each.
 	row.zxcvbnBeforeFocus = zxcvbnRequests.length;
@@ -222,8 +235,9 @@ async function withScript(browser, plan) {
 	await page.keyboard.type(fresh, { delay: 30 });
 	await page.waitForSelector('[data-mizzey-confirmed]', { timeout: 20000 });
 	row.confirmLoads = count.loads - before;
-	// C1-Account-Motion-Additions: First name of Complete your profile holds the focus.
-	row.focusConfirmed = await page.evaluate(() => !!document.activeElement && document.activeElement.id === 'mizzey_first_name' && !!document.activeElement.closest('[data-mizzey-confirmed]'));
+	// C1-Account-Motion-Additions: the first field of Complete your profile holds the focus; the names were given on
+	// Create an account, so that is the phone (the owner's ruling of 19 December 2026).
+	row.focusConfirmed = await page.evaluate(() => !!document.activeElement && document.activeElement.id === 'mizzey_profile_phone' && !!document.activeElement.closest('[data-mizzey-confirmed]'));
 	row.history = await page.evaluate(() => history.length);
 
 	// The header's account link turns signed in once the flight lands.
@@ -232,33 +246,18 @@ async function withScript(browser, plan) {
 		.then(() => true, () => false);
 	row.headerLoads = count.loads - before;
 
-	// Complete your profile (ruling 2): name and phone, in place. A phone another account holds is refused with one
-	// sentence under the field and the typed name stays; Skip for now saves the name and leads to My account.
+	// Complete your profile asks only the phone, in place (the owner's ruling of 19 December 2026): the names came with
+	// Create an account. A phone another account holds is refused with one sentence under the field and the number
+	// stays; Skip for now leads to My account and keeps the names given at sign-up.
 	const step = page.locator('form[data-mizzey-profile-step]');
 	row.stepShown = await step.isVisible();
 	row.stepFields = await page.evaluate(() => [...document.querySelectorAll('form[data-mizzey-profile-step] input:not([type="hidden"])')].map((i) => i.name));
 	row.stepReturn = await page.locator('form[data-mizzey-profile-step] input[name="' + plan.profileReturn + '"]').count();
 	row.stepSkip = await page.locator('form[data-mizzey-profile-step] button[value="skip"]').count();
 	const stepLoads = count.loads;
-	// The name is required (the owner's ruling of 14 December 2026, C1-Sign-Up-Flow 4): Save and continue with both
-	// names empty is refused in place, one sentence under each name field, the first name taking the focus.
-	await page.click('form[data-mizzey-profile-step] button[value="save"]');
-	await page.waitForSelector('#mizzey_last_name[aria-invalid="true"]', { timeout: 15000 }).catch(() => null);
-	row.namesRefused = await page.evaluate(() => {
-		const said = (id) => (document.getElementById(id + '-message') || { innerText: '' }).innerText.trim();
-		return {
-			first: said('mizzey_first_name'),
-			last: said('mizzey_last_name'),
-			phoneInvalid: document.getElementById('mizzey_profile_phone').getAttribute('aria-invalid') === 'true',
-			focus: document.activeElement ? document.activeElement.id : '',
-		};
-	});
-	row.namesLoads = count.loads - stepLoads;
-	await page.fill('#mizzey_first_name', 'Noor');
-	await page.fill('#mizzey_last_name', 'Hassan');
 	await page.fill('#mizzey_profile_phone', plan.heldPhone);
 	// The card prints the name a letter at a time, about 40 ms a letter (board 5.3), so it is read once printed.
-	await page.waitForFunction(() => 'Noor' === document.querySelector('[data-mizzey-auth-card-name]').innerText.trim(), null, { timeout: 3000 }).catch(() => null);
+	await page.waitForFunction(() => 0 === document.querySelector('[data-mizzey-auth-card-name]').innerText.trim().indexOf('Noor'), null, { timeout: 3000 }).catch(() => null);
 	row.cardLive = (await page.locator('[data-mizzey-auth-card-name]').first().innerText()).trim();
 	await page.click('form[data-mizzey-profile-step] button[value="save"]');
 	await page.waitForSelector('#mizzey_profile_phone[aria-invalid="true"]', { timeout: 15000 }).catch(() => null);
@@ -271,7 +270,6 @@ async function withScript(browser, plan) {
 			message: message.innerText.trim(),
 			messageColor: getComputedStyle(message.querySelector('.mizzey-field__message-text') || message).color,
 			border: getComputedStyle(phone).borderTopColor,
-			name: document.getElementById('mizzey_first_name').value,
 			phone: phone.value,
 		};
 	});
@@ -526,8 +524,10 @@ async function signedInMoment(browser, plan, email, options) {
 	row.f2name = at(frames, start, 400, 'name');
 	row.f2since = at(frames, start, 400, 'since');
 	row.f2 = at(frames, start, 400, 'card');
-	row.f3mid = at(frames, start, 700, 'card');
-	row.f3 = at(frames, start, Math.max(0, Math.min(row.opensAfter, 1000) - 20), 'card');
+	// The card holds still until 1,200 ms, then flies until 1,800 ms (the owner's ruling of 19 December 2026).
+	row.f2hold = at(frames, start, 1100, 'card');
+	row.f3mid = at(frames, start, 1500, 'card');
+	row.f3 = at(frames, start, Math.max(0, Math.min(row.opensAfter, 1800) - 20), 'card');
 	row.running = Math.max(0, ...frames.filter((f) => f.at >= start).map((f) => f.running));
 	row.address = page.url();
 	// Plays once: Back and a reload show no moment.
@@ -619,8 +619,7 @@ async function cardMoment(browser, plan) {
 	row.boxes2 = at(frames, start, 200, 'boxes');
 	row.boxesAfter = frames.filter((f) => f.at >= start + 450 && f.boxes && f.boxes.opacity > 0.01).length;
 	row.width = await page.evaluate(() => document.querySelector('[data-mizzey-confirmed]').getBoundingClientRect().width);
-	await page.fill('#mizzey_first_name', 'Nour');
-	await page.fill('#mizzey_last_name', 'Hassan');
+	// The names came with Create an account (the owner's ruling of 19 December 2026), so the step asks only the phone.
 	await wait(600);
 	const count = frames.length;
 	const answered = page.waitForResponse((response) => 'POST' === response.request().method() && !!response.request().headers()['x-mizzey-in-place'], { timeout: 20000 });
@@ -634,7 +633,10 @@ async function cardMoment(browser, plan) {
 	row.skipMovesAfter = moved ? moved.at - answer : -1;
 	const opened = navigations.find((n) => n.at >= answer && 'GET' === n.method);
 	row.skipOpensAfter = opened ? opened.at - answer : -1;
-	row.f7 = after.filter((f) => f.card).slice(-1).map((f) => Object.assign({ t: f.at - answer }, f.card))[0] || null;
+	// f7 is the card as it lands, before it goes into the entry (the owner, 19 December 2026: it then shrinks and fades
+	// there, so nothing is left over the header while My account loads); the last frame where it is still fully shown.
+	row.f7 = after.filter((f) => f.card && f.card.opacity >= 0.95).slice(-1).map((f) => Object.assign({ t: f.at - answer }, f.card))[0] || null;
+	row.f7gone = (after.filter((f) => f.card).slice(-1)[0] || { card: {} }).card.opacity;
 	row.ghosts = frames.filter((f) => f.ghost).length;
 	row.address = page.url();
 	await context.close();
@@ -691,6 +693,7 @@ async function withoutScript(browser, plan) {
 		box: !!document.querySelector('form.register input[name="mizzey_terms"]'),
 		links: [...document.querySelectorAll('form.register a[href]')].filter((a) => /terms|privacy/i.test(a.getAttribute('href'))).length,
 		name: document.querySelectorAll('form.register input[name="mizzey_name"]').length,
+		names: document.querySelectorAll('form.register input[name="mizzey_first_name"][required], form.register input[name="mizzey_last_name"][required]').length,
 	}));
 	await fillRegister(page, plan, row.email, null);
 	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('form.register [type="submit"][name="register"]')]);

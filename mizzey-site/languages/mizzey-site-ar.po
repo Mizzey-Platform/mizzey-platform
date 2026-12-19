@@ -110,8 +110,8 @@ msgstr "أضف اسمك ورقم هاتفك، لنعرف كيف نرحّب بك 
 msgid "Add your name, so we can greet you."
 msgstr "أضف اسمك، لنعرف كيف نرحّب بك."
 
-msgid "Add your phone number, so you can sign in with it."
-msgstr "أضف رقم هاتفك، لتسجّل الدخول به."
+msgid "Add your phone number so the courier can reach you."
+msgstr "أضف رقم هاتفك ليتواصل معك المندوب."
 
 msgid "Add them"
 msgstr "أضف البيانات"
@@ -5265,8 +5265,8 @@ msgid "Forgot your password?"
 msgstr "نسيت كلمة المرور؟"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
-msgid "An email address and a password are all you need."
-msgstr "كل ما تحتاجه بريد إلكتروني وكلمة مرور."
+msgid "Your name, an email address and a password are all you need."
+msgstr "كل ما تحتاجه اسمك وبريد إلكتروني وكلمة مرور."
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "This email address is already registered."
@@ -7023,10 +7023,6 @@ msgstr "أضف اسمك لنعرف لمن الطلب."
 #: mizzey-theme/inc/account-hub.php
 msgid "Add your name"
 msgstr "أضف اسمك"
-
-#: mizzey-theme/inc/account-hub.php
-msgid "Add your phone number so the courier can reach you."
-msgstr "أضف رقم هاتفك ليتواصل معك المندوب."
 
 #: mizzey-site/src/Accounts/DisplayName.php
 msgid "Mizzey customer"

@@ -98,6 +98,8 @@ function field_errors(): array
     $woo_email    = __('Please provide a valid email address.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's own words, matched.
     $woo_password = __('Please create a password for your account.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- as above.
     $fields       = [
+        'reg_mizzey_first_name' => class_exists(RegistrationForm::class) ? [RegistrationForm::firstMessage()] : [],
+        'reg_mizzey_last_name'  => class_exists(RegistrationForm::class) ? [RegistrationForm::lastMessage()] : [],
         'reg_mizzey_terms'  => class_exists(RegistrationForm::class) ? [RegistrationForm::termsMessage()] : [],
         'reg_email'         => [$woo_email],
         'reg_password'      => array_merge(
@@ -739,6 +741,8 @@ function messages(): string
         'password' => __('Enter your password.', 'mizzey-site'),
         'choose'   => __('Choose a password.', 'mizzey-site'),
         'terms'    => class_exists(RegistrationForm::class) ? RegistrationForm::termsMessage() : '',
+        'first'    => class_exists(RegistrationForm::class) ? RegistrationForm::firstMessage() : '',
+        'last'     => class_exists(RegistrationForm::class) ? RegistrationForm::lastMessage() : '',
     ]);
 }
 
@@ -994,15 +998,18 @@ function confirmed_card(array $moment): string
     $first_error = (string) ($errors[CompleteProfile::FIRST] ?? '');
     $last_error  = (string) ($errors[CompleteProfile::LAST] ?? '');
     $phone_error = (string) ($errors[CompleteProfile::PHONE] ?? '');
-    // The first field in error takes the focus; with none, the first name (C1-Sign-Up-Flow 4).
-    $focus = '' !== $first_error ? 'first' : ('' !== $last_error ? 'last' : ('' !== $phone_error ? 'phone' : 'first'));
+    // Create an account asks the names itself (the owner's ruling of 19 December 2026): an account with both is asked
+    // only the phone here; one without (made before the ruling, or by Google with none) is asked the names too.
+    $asks_names = CompleteProfile::asksNames(get_current_user_id());
+    // The first field in error takes the focus; with none, the first field (C1-Sign-Up-Flow 4).
+    $focus = '' !== $first_error ? 'first' : ('' !== $last_error ? 'last' : ('' !== $phone_error || ! $asks_names ? 'phone' : 'first'));
     $typed_phone = (string) ($values[CompleteProfile::PHONE] ?? '');
-    $fields = element(
+    $fields = ($asks_names ? element(
         'div',
         ['class' => 'mizzey-profile-step__names'],
         field(['id' => CompleteProfile::FIRST, 'label' => __('First name', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $first, 'required' => true, 'error' => $first_error, 'autofocus' => 'first' === $focus])
         . field(['id' => CompleteProfile::LAST, 'label' => __('Last name', 'mizzey-site'), 'autocomplete' => 'family-name', 'value' => $last, 'required' => true, 'error' => $last_error, 'autofocus' => 'last' === $focus])
-    )
+    ) : '')
         // The phone is optional, the +20 component (C1-Components): its own box before the number, left to right in
         // Arabic too, the national number grouped 2-4-4 as typed (phone.js), the helper line under it.
         . field([
@@ -1071,7 +1078,7 @@ function confirmed_card(array $moment): string
                 ['class' => 'mizzey-confirmed__words'],
                 element('p', ['class' => 'mizzey-confirmed__ready'], element('span', ['class' => 'mizzey-confirmed__ready-mark', 'aria-hidden' => 'true'], icon('tick', ['size' => 12])) . esc_html__('Your account is ready.', 'mizzey-site'))
                 . element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1'], esc_html__('Complete your profile', 'mizzey-site'))
-                . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('Add your name. The phone number is optional.', 'mizzey-site'))
+                . element('p', ['class' => 'mizzey-confirmed__text'], $asks_names ? esc_html__('Add your name. The phone number is optional.', 'mizzey-site') : esc_html__('Add your phone number so the courier can reach you.', 'mizzey-site'))
             )
             . $form
         )
