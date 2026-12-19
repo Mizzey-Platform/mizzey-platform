@@ -35,7 +35,7 @@
 .mizzey-profile__password-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--mizzey-space-4); }
 .mizzey-profile__password-row[hidden], .mizzey-profile__password-open[hidden] { display: none; }
 .mizzey-profile__password-head { display: grid; }
-.mizzey-profile__dots { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); letter-spacing: 0.2em; }
+.mizzey-profile__dots { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); letter-spacing: calc(var(--mizzey-space-1) * 4 / 5); }
 .mizzey-profile__password-open { display: grid; gap: var(--mizzey-space-4); min-inline-size: 0; }
 /* The meter drawn at rest: its bar 8 under the new password, its words 6 under the bar (in place of the helper line),
    the next label 20 under the words. A refused password shows its error line alone. */
@@ -100,6 +100,8 @@
 
 .mizzey-profile:lang(ar) { --mizzey-type-label: var(--mizzey-type-arabic-form-label); --mizzey-type-label-font-size: var(--mizzey-type-arabic-form-label-font-size); --mizzey-type-label-line-height: var(--mizzey-type-arabic-form-label-line-height); --mizzey-type-input: var(--mizzey-type-arabic-form-input); }
 .mizzey-profile input[dir="ltr"] { font: var(--mizzey-type-latin-input); unicode-bidi: isolate; }
+/* The +20 number starts at its box's left in Arabic too, beside the +20 box (C1-Profile-Reorganised). */
+[dir="rtl"] .mizzey-profile .mizzey-profile-step__phone .mizzey-field__control[dir="ltr"] { text-align: start; }
 
 /* Motion 5.4 (C1-Account-Motion-Additions, saved per card; account.js savedMoment): the word gives way to a white
    tick that draws itself, each changed field glows once with the 14% Indigo ring (mizzey-confirmed-saved, account.css).

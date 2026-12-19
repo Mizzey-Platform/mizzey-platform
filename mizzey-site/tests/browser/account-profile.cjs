@@ -128,9 +128,12 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             await shot('code-typing');
             // Hold the response long enough to inspect the busy state, while the request itself is sent only once.
             await page.route('**/edit-account/', async (route) => {
-                const response = await route.fetch();
-                await new Promise((resolve) => setTimeout(resolve, 500));
-                await route.fulfill({ response });
+                // A page closed while the answer is held (a failed check above) must not hide that check's own error.
+                try {
+                    const response = await route.fetch();
+                    await new Promise((resolve) => setTimeout(resolve, 500));
+                    await route.fulfill({ response });
+                } catch (error) { /* the context closed */ }
             }, { times: 1 });
             await input.fill('111111');
             await page.locator('.mizzey-code.is-checking').waitFor();
@@ -344,9 +347,12 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             const switchOf = page.locator('[data-mizzey-profile-news]');
             assert.equal(await switchOf.getAttribute('aria-checked'), 'false', 'news off to begin with');
             await page.route('**/edit-account*/', async (route) => {
-                const response = await route.fetch();
-                await new Promise((resolve) => setTimeout(resolve, 500));
-                await route.fulfill({ response });
+                // A page closed while the answer is held (a failed check above) must not hide that check's own error.
+                try {
+                    const response = await route.fetch();
+                    await new Promise((resolve) => setTimeout(resolve, 500));
+                    await route.fulfill({ response });
+                } catch (error) { /* the context closed */ }
             }, { times: 1 });
             await switchOf.tap();
             await page.locator('[data-mizzey-profile-news-status].is-waiting').waitFor();
@@ -383,10 +389,11 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
                 const line = await status.evaluate((element) => {
                     const icon = element.querySelector('svg'), words = element.querySelector('span'), style = words && getComputedStyle(words);
                     return { icon: icon ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height), getComputedStyle(icon).color] : null,
-                        text: words ? words.textContent.trim() : '', size: style && style.fontSize, height: style && style.lineHeight, weight: style && style.fontWeight, color: style && style.color };
+                        text: words ? words.textContent.trim() : '', size: style && style.fontSize, height: style && Math.round(parseFloat(style.lineHeight)) + 'px', weight: style && style.fontWeight, color: style && style.color };
                 });
                 assert.deepEqual(line.icon && line.icon.slice(0, 2), [16, 16], label + ': the 16 alert icon');
-                assert.deepEqual([line.size, line.height, line.weight], ['13px', '20px', '400'], label + ': the words 13/20 400');
+                // Arabic keeps its own label scale (14/22).
+                assert.deepEqual([line.size, line.height, line.weight], en ? ['13px', '20px', '400'] : ['14px', '22px', '400'], label + ': the words 13/20 400 (Arabic 14/22)');
                 assert.notEqual(line.icon[2], line.color, label + ': the icon red, the words Ink');
                 return line.text;
             };
@@ -520,6 +527,18 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             });
             assert.deepEqual(ui, { quiet: 'true', after: 'none', direction: 'ltr', align: 'left', inside: '16px', dots: '3.2px' }, 'quiet Save flat, the number at the left, the dots 3.2 apart');
             // UI review 12: a pressed Profile button scales to .96 (the account token), quiet Save included (it sends nothing).
+            // In view and settled first: the mouse presses what is under it (centred, clear of the phone's fixed tab bar).
+            await saveOf('details').evaluate((button) => button.scrollIntoView({ block: 'center' }));
+            const settled = (selector) => {
+                const button = document.querySelector(selector), box = button.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                const moving = document.getAnimations().filter((animation) => 'running' === animation.playState && Infinity !== animation.effect.getComputedTiming().iterations)
+                    .map((animation) => (animation.animationName || animation.transitionProperty || 'animation') + '@' + (animation.effect.target ? animation.effect.target.className : ''));
+                return { hit: button.contains(hit), at: hit ? hit.tagName + '.' + hit.className : 'none', moving };
+            };
+            const pressTarget = formOf('details') + ' [data-mizzey-profile-save]';
+            await page.waitForFunction((selector) => { const button = document.querySelector(selector), box = button.getBoundingClientRect();
+                return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) && document.getAnimations().every((animation) => 'running' !== animation.playState || Infinity === animation.effect.getComputedTiming().iterations); },
+                pressTarget, { timeout: 5000 }).catch(async () => { throw new Error('Save never settled under the mouse: ' + JSON.stringify(await page.evaluate(settled, pressTarget))); });
             const quietBox = await saveOf('details').boundingBox();
             await page.mouse.move(quietBox.x + quietBox.width / 2, quietBox.y + quietBox.height / 2);
             await page.mouse.down();
@@ -530,17 +549,21 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             // UI review 8, 9: a Save pressed with the mouse keeps its 120 while busy; the loader in it is 22 by 5.2.
             await page.locator('#account_display_name').fill('Nour Busy');
             await page.route('**/edit-account*/', async (route) => {
-                const response = await route.fetch();
-                await new Promise((resolve) => setTimeout(resolve, 1500));
-                await route.fulfill({ response });
+                // A page closed while the answer is held (a failed check above) must not hide that check's own error.
+                try {
+                    const response = await route.fetch();
+                    await new Promise((resolve) => setTimeout(resolve, 1500));
+                    await route.fulfill({ response });
+                } catch (error) { /* the context closed */ }
             }, { times: 1 });
+            await saveOf('details').evaluate((button) => button.scrollIntoView({ block: 'center' }));
             const busyBox = await saveOf('details').boundingBox(), busyPage = await page.locator('[data-mizzey-profile]').elementHandle();
             await page.mouse.click(busyBox.x + busyBox.width / 2, busyBox.y + busyBox.height / 2);
             await page.locator(formOf('details') + ' [data-mizzey-profile-save][aria-busy="true"]').waitFor();
             await page.waitForTimeout(400);
             const busy = await saveOf('details').evaluate((button) => {
                 const tenth = (n) => Math.round(n * 10) / 10, loader = button.querySelector('.mizzey-loader').getBoundingClientRect();
-                return { width: tenth(button.getBoundingClientRect().width), loader: [tenth(loader.width), tenth(loader.height)], dot: tenth(button.querySelector('.mizzey-loader__dot').getBoundingClientRect().width) };
+                return { width: tenth(button.getBoundingClientRect().width), loader: [tenth(loader.width), tenth(loader.height)], dot: tenth(parseFloat(getComputedStyle(button.querySelector('.mizzey-loader__dot')).width)) }; // laid out, not mid-pulse
             });
             assert.deepEqual(busy, { width: 120, loader: [22, 5.2], dot: 6 }, 'busy Save keeps 120, its loader 22 by 5.2');
             await page.waitForFunction((old) => !old.isConnected, busyPage);

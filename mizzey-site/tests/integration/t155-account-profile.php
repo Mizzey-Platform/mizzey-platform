@@ -195,10 +195,15 @@ function t155_review(Scenario $s, string $url, string $lang, callable $check): v
     // UI review 7: Set a password has Cancel beside Save, which clears what was typed (closes nothing).
     $check(1 === preg_match('~data-mizzey-profile-form="password".*data-mizzey-profile-save.*data-mizzey-profile-cancel="clear"~s', $setPage),
         "$lang: Set a password has a Cancel that clears");
+    // UI review 11: the Arabic email helper reads as one sentence, no comma.
+    if ('ar' === $lang) {
+        $check(str_contains($setPage, 'تسجّل الدخول به ونرسل إليه رسائل طلباتك.'), 'ar: the email helper without the comma');
+    }
     $fields = t155_fields($setPage, $google->user_email, 'password');
     $fields['password_1'] = $fields['password_2'] = $quoted;
     $answer = t155_http($url, $cookies, $fields, true);
     $cookies = $answer['cookies'];
+    wp_cache_delete($google->ID, 'user_meta'); // The save ran in another process.
     $check(! Profile::noPassword($google->ID) && sign_in_has_session(sign_in_account($lang, $google->user_login, $quoted)),
         "$lang: a password set with quotes signs in with the same password");
     $slashed = 'back\\slash \'q\' "two" 2';
@@ -824,7 +829,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
         $output = []; $code = 0;
         exec('node ' . escapeshellarg(dirname(__DIR__) . '/browser/account-profile.cjs') . ' ' . escapeshellarg($file) . ' 2>&1', $output, $code);
         wp_delete_file($file);
-        $check(0 === $code && str_contains(implode("\n", $output), '"pass":true'), 'browser: ' . implode(' | ', array_slice($output, -12)));
+        $check(0 === $code && str_contains(implode("\n", $output), '"pass":true'), 'browser: ' . implode(' | ', array_merge(array_slice($output, 0, 10), ['...'], array_slice($output, -4))));
         return $ok;
     }
 );

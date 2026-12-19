@@ -32,7 +32,7 @@ msgid "Shown with your reviews."
 msgstr "يظهر مع تقييماتك."
 
 msgid "You sign in with it, and we send your order emails to it."
-msgstr "تسجّل الدخول به، ونرسل إليه رسائل طلباتك."
+msgstr "تسجّل الدخول به ونرسل إليه رسائل طلباتك."
 
 msgid "Change password"
 msgstr "تغيير كلمة المرور"
