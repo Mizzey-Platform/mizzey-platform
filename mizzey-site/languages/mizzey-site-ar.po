@@ -5623,6 +5623,7 @@ msgid "You are signed in. Welcome to Mizzey."
 msgstr "تم تسجيل دخولك. أهلًا بك في ميزي."
 
 #. translators: %s: the month and year the account was made, such as December 2026.
+#: mizzey-site/src/Accounts/InPlace.php
 #: mizzey-theme/inc/account.php
 msgid "Member since %s"
 msgstr "عضو منذ %s"
@@ -5801,6 +5802,7 @@ msgctxt "account order date"
 msgid "j M Y"
 msgstr "j F Y"
 
+#: mizzey-site/src/Accounts/InPlace.php
 #: mizzey-theme/inc/account.php
 msgctxt "account member date"
 msgid "F Y"

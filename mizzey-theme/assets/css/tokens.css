@@ -1150,6 +1150,7 @@
 	--mizzey-motion-duration-reduced: 0ms;
 	--mizzey-motion-duration-account-card: 300ms;
 	--mizzey-motion-duration-account-drop: 400ms;
+	--mizzey-motion-duration-account-letter: 1500ms;
 	--mizzey-motion-duration-account-flip: 350ms;
 	--mizzey-motion-duration-received-zz: 560ms;
 	--mizzey-motion-duration-received-disc: 360ms;
@@ -1407,6 +1408,14 @@
 	--mizzey-control-sign-in-panel: 520px;
 	--mizzey-control-profile-step-panel: 520px;
 	--mizzey-control-profile-card-compact: 96px;
+	--mizzey-control-profile-card-start-inline: 280px;
+	--mizzey-control-profile-card-start-block: 176px;
+	--mizzey-control-profile-card-start-drop: 116px;
+	--mizzey-control-account-card-landed-inline: 110px;
+	--mizzey-control-account-card-landed-block: 69px;
+	--mizzey-control-letter-inline: 150px;
+	--mizzey-control-letter-block: 135px;
+	--mizzey-control-letter-away-inline: 84px;
 	--mizzey-control-strength-segment: 6px;
 	--mizzey-breakpoint-phone: 320px;
 	--mizzey-breakpoint-tablet: 600px;
@@ -2923,6 +2932,7 @@
 		--mizzey-motion-duration-10: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-card: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-drop: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-account-letter: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-account-flip: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-received-zz: var(--mizzey-motion-duration-reduced);
 		--mizzey-motion-duration-received-disc: var(--mizzey-motion-duration-reduced);

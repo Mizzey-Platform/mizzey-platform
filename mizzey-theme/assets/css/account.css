@@ -2505,3 +2505,152 @@
 		transform: none;
 	}
 }
+
+/* C1-Motion-Moments 4.4c, signed in (account.js signedInMoment()): "Member since" fills under the name in its small
+   line (12/18) before the card is carried to the account entry. */
+.mizzey-auth__member-since {
+	display: block;
+	font: var(--mizzey-type-account-member-since);
+	opacity: var(--mizzey-opacity-member-since);
+	white-space: nowrap;
+}
+
+/* The card carried (account.js carry()) sits in the top layer as itself: no popover frame, no backdrop. */
+.mizzey-auth__member:popover-open,
+.mizzey-confirmed__card:popover-open {
+	overflow: visible;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	pointer-events: none;
+}
+
+/* C1-Motion-Moments 4.3, the letter (account.js letter()): the envelope drawn 150 by 135 with the address on a white
+   pill under it (28 high, 12 each side, 12/18 medium, a 1 px Indigo 200 ring, 18 into the envelope), a short trail of
+   three Indigo dots (6, 8 and 10 px at 12, 20 and 30 percent, 10 apart, turned -24 degrees) behind it as it leaves. */
+.mizzey-letter {
+	position: fixed;
+	z-index: 100;
+	inline-size: var(--mizzey-control-letter-inline);
+	block-size: var(--mizzey-control-letter-block);
+	margin: 0;
+	pointer-events: none;
+}
+
+.mizzey-letter .mizzey-auth__envelope {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.mizzey-letter__tag {
+	position: absolute;
+	inset-block-start: calc(100% - var(--mizzey-space-4) - var(--mizzey-border-control));
+	inset-inline: 0;
+	display: flex;
+	align-items: center;
+	inline-size: max-content;
+	block-size: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+	margin-inline: auto;
+	padding-inline: var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-brand-white);
+	box-shadow: 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-indigo-200);
+	font: var(--mizzey-type-account-member-since);
+	font-weight: var(--mizzey-font-weight-medium);
+	color: var(--mizzey-color-brand-royal-indigo);
+	white-space: nowrap;
+}
+
+.mizzey-letter__trail {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline-start: calc(var(--mizzey-space-5) * -1);
+	display: flex;
+	align-items: center;
+	gap: calc(var(--mizzey-space-2) + var(--mizzey-border-control) / 4);
+	opacity: 0;
+	transform: rotate(-24deg);
+}
+
+[dir="rtl"] .mizzey-letter__trail {
+	transform: rotate(24deg);
+}
+
+.mizzey-letter__trail > i {
+	display: block;
+	inline-size: calc(var(--mizzey-space-1) * 1.5);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 12%, transparent);
+}
+
+.mizzey-letter__trail > i:nth-child(2) {
+	inline-size: var(--mizzey-space-2);
+	background: color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 20%, transparent);
+}
+
+.mizzey-letter__trail > i:nth-child(3) {
+	inline-size: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
+	background: color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 30%, transparent);
+}
+
+/* The form as it was, fading where it stood while the letter is made; its address field dashed (board F2). */
+.mizzey-auth .mizzey-auth__card form.mizzey-letter__form {
+	position: fixed;
+	z-index: 1;
+	margin: 0;
+	pointer-events: none;
+}
+
+.mizzey-letter__form input:is([type="email"], [type="text"]) {
+	border-style: dashed;
+}
+
+/* C1-Motion-Moments 4.11 f4: the code boxes as they were, fading where they stood while the seal is pressed. */
+.mizzey-code__boxes.mizzey-code-copy {
+	position: fixed;
+	z-index: 1;
+	margin: 0;
+	pointer-events: none;
+}
+
+/* C1-Account-Motion-Additions 5.3 on the phone, frames 1 to 5: the card arrives as the full card (280 by 176) turned
+   -4 degrees, straightens as it turns over (0 to 350 ms), and after the seal (to 800) glides up to its compact place
+   (800 to 1,400) while the words, then each field, rise. Reduced motion: the rule above (it simply appears). */
+@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+	.mizzey-confirmed--profile .mizzey-confirmed__card {
+		animation:
+			mizzey-confirmed-turn var(--mizzey-motion-duration-account-flip) var(--mizzey-motion-easing-out) both,
+			mizzey-confirmed-glide var(--mizzey-motion-duration-8) var(--mizzey-motion-easing-travel) calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7)) both;
+	}
+}
+
+@keyframes mizzey-confirmed-turn {
+	0% {
+		transform: rotate(-4deg);
+	}
+
+	50% {
+		transform: scaleX(0.12);
+	}
+
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes mizzey-confirmed-glide {
+	from {
+		inline-size: var(--mizzey-control-profile-card-start-inline);
+		block-size: var(--mizzey-control-profile-card-start-block);
+		margin-inline-start: calc((100% - var(--mizzey-control-profile-card-start-inline)) / 2);
+		translate: 0 var(--mizzey-control-profile-card-start-drop);
+	}
+
+	to {
+		inline-size: 100%;
+		block-size: var(--mizzey-control-profile-card-compact);
+		margin-inline-start: 0;
+		translate: none;
+	}
+}

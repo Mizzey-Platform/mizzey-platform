@@ -969,56 +969,277 @@ const step = ( code ) => {
 	}
 };
 
-// The confirmed moment: once the seal is pressed, a copy of the member card goes into the account icon of the header,
-// then the words rise (account.css). The card itself stays, as the board's final state shows it. Nothing moves under
-// reduced motion.
-// When the flight below has landed (the header's account link is swapped then).
+// The motion tokens: a duration or a length as a number (ms, px), an easing as written.
+const token = ( name ) => window.getComputedStyle( document.documentElement ).getPropertyValue( name ).trim();
+const tokenMs = ( name ) => parseFloat( token( name ) ) || 0;
+const tokenPx = ( name ) => {
+	const value = token( name );
+	return ( parseFloat( value ) || 0 ) * ( value.endsWith( 'rem' ) ? parseFloat( window.getComputedStyle( document.documentElement ).fontSize ) || 16 : 1 );
+};
+const moving = () => ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+const shown = ( element ) => {
+	const box = element.getBoundingClientRect();
+	return box.width > 0 && box.height > 0;
+};
+
+// The member card itself (never a copy) carried into the account entry shown, the header's account icon or the tab
+// bar's Account item on a phone (C1-Motion-Moments 4.4b and 4.4c, C1-Account-Motion-Additions 5.3 f7): it leaves its
+// place (an empty box of its size keeps the page still), rides above the page in the top layer so no edge or header
+// hides it, and lands drawn 110 by 69 and turned 14 degrees on the entry, in 600 ms after `delay`. Gives back
+// { done, undo }, or null where it cannot fly (no entry, an old browser): the moment then simply goes on.
+const carry = ( card, delay = 0 ) => {
+	const entry = [ ...document.querySelectorAll( '.mizzey-header__account, .mizzey-tabbar__account' ) ].find( shown );
+	if ( ! card || ! entry || ! card.animate || ! card.showPopover || ! window.DOMMatrixReadOnly ) {
+		return null;
+	}
+	const box = card.getBoundingClientRect();
+	const width = card.offsetWidth;
+	const height = card.offsetHeight;
+	const style = window.getComputedStyle( card );
+	const matrix = style.transform && 'none' !== style.transform ? new DOMMatrixReadOnly( style.transform ) : null;
+	const turned = matrix ? Math.atan2( matrix.b, matrix.a ) * 180 / Math.PI : 0;
+	const room = document.createElement( 'div' );
+	room.className = 'mizzey-carried-room';
+	room.setAttribute( 'aria-hidden', 'true' );
+	Object.assign( room.style, {
+		width: width + 'px',
+		height: height + 'px',
+		marginTop: style.marginTop,
+		marginRight: style.marginRight,
+		marginBottom: style.marginBottom,
+		marginLeft: style.marginLeft,
+		flex: 'none',
+		alignSelf: style.alignSelf,
+	} );
+	const before = card.getAttribute( 'style' );
+	card.before( room );
+	card.popover = 'manual';
+	Object.assign( card.style, {
+		position: 'fixed',
+		inset: 'auto',
+		left: box.left + box.width / 2 - width / 2 + 'px',
+		top: box.top + box.height / 2 - height / 2 + 'px',
+		width: width + 'px',
+		height: height + 'px',
+		minWidth: '0',
+		maxWidth: 'none',
+		minHeight: '0',
+		boxSizing: 'border-box',
+		margin: '0',
+		borderStyle: style.borderTopStyle,
+		borderWidth: style.borderTopWidth,
+		borderColor: style.borderTopColor,
+		overflow: 'hidden',
+		animation: 'none',
+		translate: 'none',
+		transform: 'rotate(' + turned + 'deg)',
+		pointerEvents: 'none',
+	} );
+	card.showPopover();
+	const to = entry.getBoundingClientRect();
+	const dx = to.left + to.width / 2 - ( box.left + box.width / 2 );
+	const dy = to.top + to.height / 2 - ( box.top + box.height / 2 );
+	const scale = ( tokenPx( '--mizzey-control-account-card-landed-inline' ) || 110 ) / Math.max( width, 1 );
+	const flight = card.animate(
+		[
+			{ transform: 'translate(0px, 0px) rotate(' + turned + 'deg) scale(1)' },
+			{ transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(14deg) scale(' + scale + ')' },
+		],
+		{ duration: tokenMs( '--mizzey-motion-duration-8' ), delay, easing: token( '--mizzey-motion-easing-travel' ) || 'ease', fill: 'both' }
+	);
+	const undo = () => {
+		flight.cancel();
+		if ( card.matches( ':popover-open' ) ) {
+			card.hidePopover();
+		}
+		card.removeAttribute( 'popover' );
+		if ( null === before ) {
+			card.removeAttribute( 'style' );
+		} else {
+			card.setAttribute( 'style', before );
+		}
+		room.remove();
+	};
+	return { done: flight.finished.then( () => {}, () => {} ), undo };
+};
+
+// When the card's flight below has landed (the header's account link is swapped then).
 let landing = Promise.resolve();
-const fly = ( moment ) => {
+// Complete your profile left (5.3 f7, drawn as 4.4b): the card itself goes into the account entry, at once on Skip for
+// now and after the 600 ms the saved tick holds on Save and continue (`hold`). Nothing moves under reduced motion.
+const fly = ( moment, hold = false ) => {
 	landing = Promise.resolve();
-	if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+	if ( ! moving() ) {
 		return;
 	}
-	const member = moment.querySelector( '.mizzey-confirmed__card' );
-	const icon = [ ...document.querySelectorAll( '.mizzey-header__account, .mizzey-tabbar__account' ) ].find( ( element ) => {
-		const box = element.getBoundingClientRect();
-		return box.width > 0 && box.height > 0;
-	} );
-	const style = window.getComputedStyle( document.documentElement );
-	const ms = ( name ) => parseFloat( style.getPropertyValue( name ) ) || 0;
-	if ( member && icon && member.animate ) {
-		let landed = () => {};
-		landing = new Promise( ( resolve ) => {
-			landed = resolve;
-		} );
-		window.setTimeout( () => {
-			const from = member.getBoundingClientRect();
-			const to = icon.getBoundingClientRect();
-			const ghost = member.cloneNode( true );
-			ghost.classList.add( 'mizzey-confirmed__ghost' );
-			Object.assign( ghost.style, {
-				position: 'fixed',
-				top: from.top + 'px',
-				left: from.left + 'px',
-				width: from.width + 'px',
-				height: from.height + 'px',
-				margin: '0',
-				zIndex: '60',
-				pointerEvents: 'none',
-			} );
-			document.body.append( ghost );
-			const dx = to.left + to.width / 2 - ( from.left + from.width / 2 );
-			const dy = to.top + to.height / 2 - ( from.top + from.height / 2 );
-			const scale = Math.max( to.width / from.width, 0.05 );
-			ghost.animate(
-				[
-					{ transform: 'none', opacity: 1 },
-					{ transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')', opacity: 0 },
-				],
-				{ duration: ms( '--mizzey-motion-duration-7' ), easing: style.getPropertyValue( '--mizzey-motion-easing-travel' ).trim() || 'ease', fill: 'forwards' }
-			).finished.then( () => ghost.remove(), () => ghost.remove() ).then( landed );
-		}, ms( '--mizzey-motion-duration-8' ) );
+	const flight = carry( moment.querySelector( '.mizzey-confirmed__card' ), hold ? tokenMs( '--mizzey-motion-duration-8' ) : 0 );
+	if ( flight ) {
+		landing = flight.done;
+		shownAgain.add( flight.undo );
 	}
+};
+
+// Signed in (C1-Motion-Moments 4.4c): the sign-in card takes the shopper's first name (none without one) and "Member
+// since" from the answer, fading in from 0 to 400 ms, then the card itself slides into the account entry from 400 to
+// 1,000 ms (carry), and only then does the page open. Reduced motion: the words simply appear and the page opens. Gives
+// back when to open the page, or null to open it at once. Back to this page kept by the browser shows the card as it was.
+const signedInMoment = ( answer ) => {
+	const member = answer && 'navigate' === answer.kind && answer.member && 'object' === typeof answer.member ? answer.member : null;
+	const card = member ? [ ...document.querySelectorAll( '.mizzey-auth .mizzey-auth__member' ) ].find( shown ) : null;
+	const name = card ? card.querySelector( '.mizzey-auth__member-name' ) : null;
+	if ( ! name ) {
+		return null;
+	}
+	const first = String( member.name || '' ).trim();
+	const was = name.textContent;
+	let lines = name.closest( '.mizzey-auth__member-lines' );
+	const made = ! lines;
+	if ( made ) {
+		lines = document.createElement( 'span' );
+		lines.className = 'mizzey-auth__member-lines';
+		name.replaceWith( lines );
+		lines.append( name );
+	}
+	const since = document.createElement( 'span' );
+	since.className = 'mizzey-hub__since mizzey-auth__member-since';
+	since.textContent = String( member.since || '' );
+	name.textContent = first;
+	name.hidden = '' === first;
+	name.after( since );
+	let flight = null;
+	shownAgain.add( () => {
+		if ( flight ) {
+			flight.undo();
+		}
+		since.remove();
+		name.textContent = was;
+		name.hidden = false;
+		if ( made ) {
+			lines.replaceWith( name );
+		}
+	} );
+	if ( ! moving() ) {
+		return null;
+	}
+	const fill = tokenMs( '--mizzey-motion-duration-account-drop' );
+	[ first ? name : null, since ].filter( Boolean ).forEach( ( words ) => words.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: fill, easing: token( '--mizzey-motion-easing-out' ) || 'ease-out', fill: 'backwards' } ) );
+	flight = carry( card, fill );
+	return flight ? flight.done : new Promise( ( open ) => window.setTimeout( open, fill ) );
+};
+
+// The letter (C1-Motion-Moments 4.3), on "Check your email" after Forgot your password and the sign-in link: the address
+// typed folds into a letter as the form fades to a quarter (0 to 400 ms), the letter lifts and tilts (to 900), leaves
+// for the top end corner with a short trail and is gone by 1,500, then the card's words arrive (1,500 to 1,900).
+// Arabic mirrors the way it leaves. Under reduced motion, and without script, the card is simply in its final state.
+const letterKept = ( form ) => {
+	const field = form.querySelector( 'input[name="user_login"], input[name="mizzey_link_email"], input[type="email"]' );
+	return { form: form.cloneNode( true ), box: form.getBoundingClientRect(), field: field ? field.getBoundingClientRect() : null, email: field ? field.value.trim() : '' };
+};
+const letter = ( kept ) => {
+	const next = region();
+	const card = next ? next.querySelector( '.mizzey-auth__card' ) : null;
+	const envelope = card ? card.querySelector( '.mizzey-auth__envelope' ) : null;
+	if ( ! kept || ! kept.field || ! envelope || ! moving() || ! document.body.animate ) {
+		return;
+	}
+	const end = 'rtl' === window.getComputedStyle( card ).direction ? -1 : 1;
+	const all = tokenMs( '--mizzey-motion-duration-account-letter' );
+	const fold = tokenMs( '--mizzey-motion-duration-account-drop' );
+	// The lift ends at 900 ms of the 1,500 (3 of 5).
+	const lift = all * 0.6;
+	const ease = token( '--mizzey-motion-easing-travel' ) || 'ease';
+	// The form as it was, fading where it stood: to a quarter as the address folds, gone as the letter lifts.
+	const form = kept.form;
+	form.querySelectorAll( '[id], [name]' ).forEach( ( node ) => {
+		node.removeAttribute( 'id' );
+		node.removeAttribute( 'name' );
+	} );
+	[ ...form.attributes ].filter( ( attribute ) => /^(id|name|action|method|data-)/.test( attribute.name ) ).forEach( ( attribute ) => form.removeAttribute( attribute.name ) );
+	form.classList.add( 'mizzey-letter__form' );
+	form.inert = true;
+	form.setAttribute( 'aria-hidden', 'true' );
+	Object.assign( form.style, { left: kept.box.left + 'px', top: kept.box.top + 'px', width: kept.box.width + 'px' } );
+	// The letter: the card's own envelope, drawn 150 by 135, with the address on its tag.
+	const sent = document.createElement( 'div' );
+	sent.className = 'mizzey-letter';
+	sent.setAttribute( 'aria-hidden', 'true' );
+	const drawn = envelope.cloneNode( true );
+	drawn.removeAttribute( 'id' );
+	const tag = document.createElement( 'span' );
+	tag.className = 'mizzey-letter__tag';
+	tag.dir = 'ltr';
+	tag.textContent = kept.email;
+	const trail = document.createElement( 'span' );
+	trail.className = 'mizzey-letter__trail';
+	trail.append( document.createElement( 'i' ), document.createElement( 'i' ), document.createElement( 'i' ) );
+	sent.append( trail, drawn, tag );
+	document.body.append( sent );
+	const inline = sent.offsetWidth;
+	const block = sent.offsetHeight;
+	const from = { x: kept.field.left + kept.field.width / 2 - inline / 2, y: kept.field.top + kept.field.height / 2 - block / 2 };
+	Object.assign( sent.style, { left: from.x + 'px', top: from.y + 'px' } );
+	// Away: to the card's top end corner and 40 above it, drawn 84 wide.
+	const target = card.getBoundingClientRect();
+	const away = {
+		x: ( end > 0 ? target.right : target.left ) - ( from.x + inline / 2 ),
+		y: target.top - ( from.y + block / 2 ) - tokenPx( '--mizzey-space-7' ),
+	};
+	const small = ( tokenPx( '--mizzey-control-letter-away-inline' ) || 84 ) / Math.max( inline, 1 );
+	const rise = -tokenPx( '--mizzey-space-3' );
+	const flight = sent.animate(
+		[
+			{ offset: 0, opacity: 0, transform: 'translate(0px, 0px) rotate(0deg) scale(0.6)' },
+			{ offset: fold / all, opacity: 1, transform: 'translate(0px, 0px) rotate(0deg) scale(1)', easing: ease },
+			{ offset: lift / all, opacity: 1, transform: 'translate(0px, ' + rise + 'px) rotate(' + -8 * end + 'deg) scale(1)', easing: ease },
+			{ offset: 0.8, opacity: 1, transform: 'translate(' + away.x * 0.75 + 'px, ' + away.y * 0.75 + 'px) rotate(' + -18 * end + 'deg) scale(' + ( 1 + ( small - 1 ) * 0.75 ) + ')' },
+			{ offset: 1, opacity: 0, transform: 'translate(' + away.x + 'px, ' + away.y + 'px) rotate(' + -18 * end + 'deg) scale(' + small + ')' },
+		],
+		{ duration: all, fill: 'both' }
+	);
+	tag.animate( [ { opacity: 1, offset: 0 }, { opacity: 1, offset: lift / all }, { opacity: 0, offset: 0.75 }, { opacity: 0, offset: 1 } ], { duration: all, fill: 'both' } );
+	trail.animate( [ { opacity: 0, offset: 0 }, { opacity: 0, offset: lift / all }, { opacity: 1, offset: 0.75 }, { opacity: 0, offset: 1 } ], { duration: all, fill: 'both' } );
+	// The card's own words wait for the letter, then arrive.
+	const words = [ ...card.children ].map( ( child ) => child.animate(
+		[ { opacity: 0, transform: 'translateY(' + -rise + 'px)' }, { opacity: 1, transform: 'none' } ],
+		{ duration: fold, delay: all, easing: token( '--mizzey-motion-easing-out' ) || 'ease-out', fill: 'backwards' }
+	) );
+	// The fading form stays inside the card so it keeps the card's own form styles.
+	card.append( form );
+	form.animate( [ { opacity: 1 }, { opacity: 0.25, offset: fold / lift }, { opacity: 0 } ], { duration: lift, fill: 'forwards' } );
+	const clear = () => {
+		sent.remove();
+		form.remove();
+	};
+	flight.finished.then( clear, clear );
+	shownAgain.add( () => {
+		clear();
+		words.forEach( ( word ) => word.cancel() );
+	} );
+};
+
+// The code step confirmed (C1-Motion-Moments 4.11 f4): the code boxes, as they were, fade from 0 to 400 ms while the
+// seal is pressed on the card that takes their place. Nothing under reduced motion.
+const codeKept = ( form ) => {
+	const boxes = form.querySelector( '.mizzey-code__boxes' );
+	return boxes ? { boxes: boxes.cloneNode( true ), box: boxes.getBoundingClientRect() } : null;
+};
+const codeFades = ( kept ) => {
+	const next = region();
+	if ( ! kept || ! next || ! next.querySelector( '[data-mizzey-confirmed]' ) || ! moving() || ! document.body.animate ) {
+		return;
+	}
+	const copy = kept.boxes;
+	copy.querySelectorAll( '[id], [name]' ).forEach( ( node ) => {
+		node.removeAttribute( 'id' );
+		node.removeAttribute( 'name' );
+	} );
+	copy.className = 'mizzey-code__boxes mizzey-code-copy';
+	copy.inert = true;
+	copy.setAttribute( 'aria-hidden', 'true' );
+	Object.assign( copy.style, { left: kept.box.left + 'px', top: kept.box.top + 'px', width: kept.box.width + 'px', height: kept.box.height + 'px' } );
+	document.body.append( copy );
+	const gone = () => copy.remove();
+	copy.animate( [ { opacity: 1 }, { opacity: 0 } ], { duration: tokenMs( '--mizzey-motion-duration-account-drop' ), fill: 'forwards' } ).finished.then( gone, gone );
 };
 
 // Complete your profile (C1-Account-Motion-Additions 5.3): the name prints on the sealed card as it is typed, "Your
@@ -1245,7 +1466,7 @@ const profileInPlace = ( moment, form ) => {
 			if ( answer && 'navigate' === answer.kind && 'string' === typeof answer.address ) {
 				const after = saved( form, submitter, answer.notice, kept );
 				window.setTimeout( () => {
-					fly( moment );
+					fly( moment, !! submitter && submitter.classList.contains( 'is-saved' ) );
 					landing.then( () => window.location.assign( answer.address ) );
 				}, after );
 				return;
@@ -1481,7 +1702,7 @@ window.addEventListener( 'popstate', () => {
 
 // Sends one form in place. The checks above run first: a form they stop is not sent. `options.recover`: a failed
 // answer is never sent again, the page is asked for in place (GET) instead; `options.keep` reads what the form sent
-// and `options.restore` gives it back to the answer's form.
+// and `options.restore` gives it back to the answer's form (or plays the answer's moment with it).
 const inPlace = ( form, options = {} ) => {
 	let busy = false;
 	form.addEventListener( 'submit', ( event ) => {
@@ -1510,9 +1731,18 @@ const inPlace = ( form, options = {} ) => {
 		const address = action ? new URL( action, window.location.href ).href : window.location.href;
 		const kept = options.keep ? options.keep( form ) : null;
 		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
-			swap( answer, 'push' );
-			if ( options.restore ) {
-				options.restore( kept );
+			const show = () => {
+				swap( answer, 'push' );
+				if ( options.restore ) {
+					options.restore( kept );
+				}
+			};
+			// `options.before` plays a moment before the answer is shown (the signed-in card) and says when it ends.
+			const moment = options.before ? options.before( answer ) : null;
+			if ( moment ) {
+				moment.then( show, show );
+			} else {
+				show();
 			}
 		}, ( failed ) => {
 			if ( options.recover ) {
@@ -1544,11 +1774,11 @@ const inPlace = ( form, options = {} ) => {
 };
 
 // One small function per form, so each can join a site-wide page layer later.
-const signIn = ( form ) => inPlace( form );
+const signIn = ( form ) => inPlace( form, { before: signedInMoment } );
 const register = ( form ) => inPlace( form );
-const forgot = ( form ) => inPlace( form );
-const link = ( form ) => inPlace( form );
-const codeStep = ( form ) => inPlace( form );
+const forgot = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
+const link = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
+const codeStep = ( form ) => inPlace( form, { keep: codeKept, restore: codeFades } );
 const reset = ( form ) => inPlace( form );
 const confirmLink = ( form ) => inPlace( form );
 // Motion 4.6 (C1-Motion-Moments, profile and password saved): the button's words turn into a white tick that draws
