@@ -1126,6 +1126,7 @@
 	--mizzey-elevation-3: 0px 4px 12px 3px rgba(38,59,115,.08), 0px 1px 3px 0px rgba(38,59,115,.10);
 	--mizzey-elevation-4: 0px 8px 24px 4px rgba(38,59,115,.10), 0px 2px 6px 0px rgba(38,59,115,.10);
 	--mizzey-elevation-glow-primary: 0px 6px 16px 0px rgba(38,59,115,.22);
+	--mizzey-elevation-lift: 0px 12px 22px 0px rgba(38,59,115,.22), 0px 0px 0px 1px rgba(38,59,115,.08);
 	--mizzey-elevation-1-soft: 0px 1px 2px 0px rgba(38,59,115,.06), 0px 1px 3px 1px rgba(38,59,115,.04);
 	--mizzey-elevation-field: 0px 1px 2px 0px rgba(38,59,115,.06), 0px 1px 3px 1px rgba(38,59,115,.04), 0px 0px 0px 1px #7B84A0;
 	--mizzey-elevation-bar-up: 0px -2px 6px 2px rgba(38,59,115,.06), 0px -1px 2px 0px rgba(38,59,115,.08);
@@ -1177,6 +1178,7 @@
 	--mizzey-motion-scale-pop: 1.25;
 	--mizzey-motion-scale-press-account-action: 0.96;
 	--mizzey-motion-scale-press-copy: 0.94;
+	--mizzey-motion-scale-lift: 1.06;
 	--mizzey-motion-stagger-list: 40ms;
 	--mizzey-motion-stagger-grid: 30ms;
 	--mizzey-motion-stagger-max: 200ms;

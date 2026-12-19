@@ -74,7 +74,7 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				return route.fulfill( { status: 200, contentType: 'css' === asset[ 1 ] ? 'text/css' : 'text/javascript', body: fs.readFileSync( path.join( THEME, 'assets', asset[ 1 ], asset[ 2 ] ), 'utf8' ) } );
 			}
 			if ( url.pathname.startsWith( '/answer/' ) ) {
-				return new Promise( () => {} );
+				return new Promise( ( done ) => setTimeout( () => done( route.abort() ), 3000 ) );
 			}
 			const body = 'function' === typeof BODY[ kind ] ? BODY[ kind ]( options.wrong ) : BODY[ kind ];
 			return route.fulfill( { status: 200, contentType: 'text/html', body: page( kind, body ) } );
@@ -94,6 +94,8 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 		await tab.mouse.down();
 		await tab.waitForTimeout( 250 );
 		const now = await style( tab, selector, 'transform', 'backgroundColor', 'transitionDuration' );
+		// Let go away from it, so the press sends nothing.
+		await tab.mouse.move( 0, 0 );
 		await tab.mouse.up();
 		return now;
 	};
@@ -214,11 +216,12 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 			assert.equal( result.value, '493871' );
 			assert.equal( result.synchronous, '4', 'only the first box at once' );
 			for ( let index = 1; index < 6; index++ ) {
-				const gap = result.at[ index ] - result.at[ index - 1 ];
-				assert.ok( gap >= 30 && gap <= 80, `box ${ index + 1 } follows by about 40 ms: ${ JSON.stringify( result.at ) }` );
+				const late = result.at[ index ] - index * 40;
+				assert.ok( late >= -15 && late <= 40, `box ${ index + 1 } at about ${ index * 40 } ms: ${ JSON.stringify( result.at ) }` );
 			}
 			assert.equal( result.sentBoxes, '493871', 'sent with all six boxes drawn' );
-			assert.ok( result.sent >= result.at[ 5 ], 'sent after the last box' );
+			// The observer notes the last box a moment after the same task sends the form; the boxes at sending prove it.
+			assert.ok( result.sent >= 185, 'sent once the last box is shown, at about 200 ms: ' + result.sent );
 			await tab.close();
 		} );
 		await check( '7 paste, reduced motion: all six boxes at once', async () => {
@@ -307,7 +310,7 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				const index = properties.indexOf( 'transform' );
 				assert.ok( index >= 0, JSON.stringify( resting ) );
 				assert.equal( resting.transitionDuration.split( ', ' )[ index ], '0.45s' );
-				assert.match( resting.transitionTimingFunction, /linear\(0, 0\.033/ );
+				assert.match( resting.transitionTimingFunction, /linear\(0 0%, 0\.033/ );
 				await tab.close();
 			} );
 			await check( `11 press, reduced motion: no scale on ${ kind } ${ selector }`, async () => {

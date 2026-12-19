@@ -1223,8 +1223,9 @@
 	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-feedback-danger);
 }
 
+/* C1-Motion-Moments 4.11: the boxes shake once, 3 px each way, ease-in-out over 300 ms. */
 .mizzey-code--wrong .mizzey-code__boxes {
-	animation: mizzey-code-shake var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out);
+	animation: mizzey-code-shake var(--mizzey-motion-duration-account-shake) var(--mizzey-motion-easing-account-shake);
 }
 
 @keyframes mizzey-code-shake {
@@ -2483,5 +2484,24 @@
 	.mizzey-strength__segment,
 	.mizzey-policies__progress-fill {
 		transition: none;
+	}
+}
+
+/* The boards' .pr press on the sign-in, code, profile, required-name and terms buttons (C1-Sign-In, C1-Sign-Up-Flow,
+   C1-Account-Motion-Additions, C1-Terms-Popup): scale .96 in 80 ms, released over 450 ms on the account curve. */
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon) {
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
+		color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
+		transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release);
+}
+
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+	transform: scale(var(--mizzey-motion-scale-press-account-action));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+		transform: none;
 	}
 }

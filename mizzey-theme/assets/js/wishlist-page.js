@@ -4,8 +4,9 @@
  * Move to cart (WISH-04): one request, POST mizzey/v1/wishlist/items/{id}/cart (the server checks the stock source and
  * limits the requests, CartLimits). A card with options first opens its own options sheet; the sheet's Move to cart then
  * sends the chosen variation in that same request, so nothing else in the cart is ever taken for the move. On success
- * the card's place holds the confirmation with View cart, the count drops and the header's cart count is told
- * ("mizzey-cart-changed"); the mini cart does not open. A refusal says the server's reason, or the drawn "Couldn't move
+ * the card's picture flies to the cart (C1-Motion-Moments 4.8), the card's place holds the confirmation with View cart,
+ * the count drops and the header's cart count is told as the picture lands ("mizzey-cart-changed"); the mini cart
+ * does not open. A refusal says the server's reason, or the drawn "Couldn't move
  * it", above the card's button, and nothing else changes.
  *
  * The heart (WISH-01): the heart empties, the card folds down, the cards after it glide into the gap, the count drops
@@ -139,8 +140,54 @@ function mount( root ) {
 		} );
 	}
 
+	/**
+	 * C1-Motion-Moments 4.8: the card's picture lifts off the card (0 to 200 ms, 1.06), flies straight to the cart
+	 * getting smaller (200 to 600 ms, landing 56 wide) and is gone as it lands. Returns when it lands in ms: 0 under
+	 * reduced motion, or with no picture or no cart on the screen (then nothing flies).
+	 */
+	function fly( item ) {
+		const lifts = ms( root, 'duration-4' );
+		const flies = Math.max( 0, ms( root, 'duration-8' ) - lifts );
+		const well = item.querySelector( '.mizzey-card__well' );
+		const img = well && well.querySelector( 'img.mizzey-card__image' );
+		const cart = [ ...document.querySelectorAll( '.mizzey-header__cart' ) ].find( ( link ) => link.getClientRects().length );
+		if ( ! flies || ! img || ! cart || ! ( img.currentSrc || img.src ) ) {
+			return 0;
+		}
+		const from = well.getBoundingClientRect();
+		const to = cart.getBoundingClientRect();
+		const size = from.height;
+		const picture = img.getBoundingClientRect();
+		const chip = document.createElement( 'div' );
+		chip.className = 'mizzey-wishlist__flight';
+		chip.setAttribute( 'aria-hidden', 'true' );
+		const copy = document.createElement( 'img' );
+		copy.src = img.currentSrc || img.src;
+		copy.alt = '';
+		chip.append( copy );
+		const x0 = from.left + from.width / 2;
+		const y0 = from.top + from.height / 2;
+		chip.style.setProperty( '--mizzey-flight-size', `${ size }px` );
+		chip.style.setProperty( '--mizzey-flight-picture', `${ Math.min( picture.width, picture.height ) || size }px` );
+		chip.style.setProperty( '--mizzey-flight-x', `${ x0 - size / 2 }px` );
+		chip.style.setProperty( '--mizzey-flight-y', `${ y0 - size / 2 }px` );
+		const style = getComputedStyle( root );
+		const lift = parseFloat( style.getPropertyValue( '--mizzey-motion-scale-lift' ) ) || 1;
+		const landing = ( parseFloat( style.getPropertyValue( '--mizzey-control-button-large' ) ) || size ) / size;
+		const dx = to.left + to.width / 2 - x0;
+		const dy = to.top + to.height / 2 - y0;
+		document.body.append( chip );
+		chip.animate( [
+			{ transform: 'translate(0px, 0px) scale(1)', easing: easing( root, 'out' ) },
+			{ transform: `translate(0px, 0px) scale(${ lift })`, offset: lifts / ( lifts + flies ), easing: easing( root, 'travel' ) },
+			{ transform: `translate(${ dx }px, ${ dy }px) scale(${ landing })` },
+		], { duration: lifts + flies, fill: 'forwards' } ).finished.then( () => chip.remove(), () => chip.remove() );
+		return lifts + flies;
+	}
+
 	/** The card's place holds the confirmation; focus moves to it, so the keyboard is not left on a removed button. */
 	function moved( item ) {
+		const landing = fly( item );
 		const template = root.querySelector( 'template[data-mizzey-wishlist-moved]' );
 		const name = item.querySelector( '.mizzey-card__name' );
 		const done = template.content.firstElementChild.cloneNode( true );
@@ -153,8 +200,13 @@ function mount( root ) {
 			cleared();
 			done.focus( { preventScroll: true } );
 		}
-		// No count in the detail: the header asks the server for the cart's count.
-		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root } } ) );
+		// No count in the detail: the header asks the server for the cart's count, once, as the picture lands.
+		const tell = () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root } } ) );
+		if ( landing ) {
+			setTimeout( tell, landing );
+		} else {
+			tell();
+		}
 	}
 
 	function say( item, text ) {
@@ -254,7 +306,8 @@ function mount( root ) {
 		} ).catch( () => false );
 		if ( folds ) {
 			await new Promise( ( done ) => setTimeout( done, empties ) );
-			await item.animate( [ { opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(var(--mizzey-motion-distance-4)) scale(var(--mizzey-motion-scale-press-card))` } ], { duration: folds, easing: easing( root, 'in' ), fill: 'forwards' } ).finished.catch( () => {} );
+			// C1-Motion-Moments 4.9: the card folds down from its top edge (200 to 450 ms).
+			await item.animate( [ { opacity: 1, transform: 'none', transformOrigin: 'top' }, { opacity: 0, transform: 'scaleY(0)', transformOrigin: 'top' } ], { duration: folds, easing: easing( root, 'in' ), fill: 'forwards' } ).finished.catch( () => {} );
 		}
 		if ( ! live ) {
 			return;
