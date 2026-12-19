@@ -75,6 +75,10 @@ function t143_hidden( string $body, string $tab ): bool {
 
 /** The message shown under a field (the owner's ruling of 7 December 2026: no summary, each message under its field). */
 function t143_under( string $body, string $field ): string {
+	// A field with no message has an empty line: the match must not run on into the next field's markup.
+	if ( 1 === preg_match( '/id="' . preg_quote( $field, '/' ) . '-message"[^>]*><\/span>/', $body ) ) {
+		return '';
+	}
 	if ( 1 !== preg_match( '/id="' . preg_quote( $field, '/' ) . '-message"[^>]*>(.*?)<\/span><\/span>/s', $body, $m ) ) {
 		return '';
 	}

@@ -294,8 +294,11 @@ final class PendingRegistration
             SignupRoutes::grant('account', $email);
         }
         try {
-            // The names typed on Create an account go on the account and on its WooCommerce billing names.
-            $id = wc_create_new_customer($email, '', wp_generate_password(32, true, true), array_filter([
+            // The names typed on Create an account go on the account and on its WooCommerce billing names. The login
+            // name is made from the email, as before the names were asked here: WooCommerce would build it from the
+            // names, and a long name (up to 60 characters each) makes a login name WordPress refuses.
+            $login = wc_create_new_customer_username($email);
+            $id = wc_create_new_customer($email, $login, wp_generate_password(32, true, true), array_filter([
                 'first_name' => (string) $hold['first_name'],
                 'last_name'  => (string) $hold['last_name'],
                 'meta_input' => array_filter([
