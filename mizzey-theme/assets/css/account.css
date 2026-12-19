@@ -2647,6 +2647,28 @@
 	}
 }
 
+/* C1-Account-Motion-Additions 5.3 on desktop (final round, 19 December 2026): the card does not glide and does not
+   shrink. It stays in its panel at full size, turned -4 degrees as on the sign-in page (the same way in both
+   languages), and after the seal straightens to 0 (800 to 1,400 ms); the form panel changes beside it. The turn is the
+   card's own rotate, so the flip's transform runs over it untouched. Reduced motion: it simply appears straight. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+	.mizzey-confirmed--profile .mizzey-confirmed__card {
+		animation:
+			mizzey-confirmed-flip var(--mizzey-motion-duration-account-flip) var(--mizzey-motion-easing-out) both,
+			mizzey-confirmed-straighten var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-account-flip) + var(--mizzey-motion-duration-7)) both;
+	}
+}
+
+@keyframes mizzey-confirmed-straighten {
+	from {
+		rotate: -4deg;
+	}
+
+	to {
+		rotate: none;
+	}
+}
+
 @keyframes mizzey-confirmed-turn {
 	0% {
 		transform: rotate(-4deg);

@@ -40,6 +40,7 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 <section class="mizzey-order__panel">${ primary( 'Track order', ' id="track"' ) }</section></div>`,
 	orders: `<div class="mizzey-orders"><div class="mizzey-orders__page-links">${ primary( 'Next', ' id="page-next"' ) }</div></div>`,
 	tracking: `<div class="mizzey-tracking">${ primary( 'Track order', ' id="track-it"' ) }</div>`,
+	sealed: `<div class="mizzey-confirmed mizzey-confirmed--profile" data-mizzey-confirmed><div class="mizzey-confirmed__card" id="sealed"><span class="mizzey-confirmed__label">Mizzey member</span></div></div>`,
 	carried: `<div class="mizzey-auth" style="color:rgb(20,24,40)"><div class="mizzey-auth__member" id="member"><span class="mizzey-auth__member-label">Mizzey member</span><span class="mizzey-auth__member-name">Mona</span></div></div>
 <div class="mizzey-confirmed" style="color:rgb(20,24,40)"><div class="mizzey-confirmed__card" id="ticket"><span>Mona</span></div></div>`,
 	signin: `<header><a class="mizzey-header__account" id="entry" href="/account/" style="display:inline-block;inline-size:40px;block-size:40px">Account</a></header>
@@ -330,6 +331,22 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				await tab.close();
 			} );
 		}
+		await check( '5.3 on desktop: the card stays at full size, turned -4 degrees, and only straightens from 800 to 1,400 ms', async () => {
+			const tab = await open( 'sealed' );
+			const at = () => tab.evaluate( () => {
+				const card = document.getElementById( 'sealed' );
+				const style = getComputedStyle( card );
+				return { rotate: style.rotate, width: card.offsetWidth };
+			} );
+			const early = await at();
+			await tab.waitForTimeout( 1600 );
+			const late = await at();
+			assert.equal( early.rotate, '-4deg', 'turned at the start ' + JSON.stringify( early ) );
+			assert.ok( [ 'none', '0deg' ].includes( late.rotate ), 'straight after 1,400 ms ' + JSON.stringify( late ) );
+			assert.ok( Math.abs( early.width - late.width ) < 1, 'no glide: the same size ' + JSON.stringify( [ early, late ] ) );
+			await tab.close();
+		} );
+
 		await check( '4.4c and 5.3 f7: a carried card keeps its own padding, colour and frame in the top layer', async () => {
 			const tab = await open( 'carried' );
 			const keys = [ 'paddingTop', 'paddingLeft', 'color', 'backgroundImage', 'borderTopWidth' ];
