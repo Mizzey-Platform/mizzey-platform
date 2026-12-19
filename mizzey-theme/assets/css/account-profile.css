@@ -1,56 +1,116 @@
-/* C1-Account: one form, one save. The new phone field follows the names (owner, 8 December 2026). */
-.mizzey-profile { --mizzey-type-label: var(--mizzey-type-latin-form-label); --mizzey-type-label-font-size: var(--mizzey-type-latin-form-label-font-size); --mizzey-type-label-line-height: var(--mizzey-type-latin-form-label-line-height); --mizzey-type-input: var(--mizzey-type-latin-input); display: grid; gap: var(--mizzey-space-4); min-inline-size: 0; }
-.mizzey-profile__form { display: grid; gap: var(--mizzey-space-5); margin: 0; }
-.mizzey-profile__group { display: grid; gap: var(--mizzey-space-3); align-content: start; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-.mizzey-profile__group h2 { margin: 0; padding: 0; font: var(--mizzey-type-account-order-heading); }
-.mizzey-profile__group h2 span { margin-inline-start: var(--mizzey-space-2); color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
-.mizzey-profile__group p { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
-/* "Change password" sits 4 above its line, as the boards draw it ("Your details" keeps 12 to its own). */
-.mizzey-profile__group--password > h2 + p { margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-3)); }
-.mizzey-profile__names, .mizzey-profile__fields { display: grid; gap: var(--mizzey-space-1); }
+/* C1-Profile-Reorganised: four cards, each its own Save. Phone: one column, Personal, Sign-in, Emails, Password, 16
+   apart, 24 inside. From 1024: the left column (Personal, Sign-in, Emails) beside the Password card's 516, 24 apart,
+   32 inside. */
+.mizzey-profile { --mizzey-type-label: var(--mizzey-type-latin-form-label); --mizzey-type-label-font-size: var(--mizzey-type-latin-form-label-font-size); --mizzey-type-label-line-height: var(--mizzey-type-latin-form-label-line-height); --mizzey-type-input: var(--mizzey-type-latin-input); display: grid; gap: var(--mizzey-space-4); align-items: start; min-inline-size: 0; }
+.mizzey-profile__main, .mizzey-profile__side { display: grid; gap: var(--mizzey-space-4); align-content: start; min-inline-size: 0; }
+.mizzey-profile__card { display: grid; gap: var(--mizzey-space-4); align-content: start; min-inline-size: 0; padding: var(--mizzey-space-5); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-profile__card h2 { margin: 0; padding: 0; font: var(--mizzey-type-cart-summary-title); }
+/* The line under a title sits 2 below it; the fields follow 16 below the line. */
+.mizzey-profile__text { margin: calc(var(--mizzey-space-1) / 2 - var(--mizzey-space-4)) 0 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-profile__form { display: grid; gap: var(--mizzey-space-1); margin: 0; min-inline-size: 0; }
+.mizzey-profile__names, .mizzey-profile__fields { display: grid; gap: var(--mizzey-space-1); min-inline-size: 0; }
 .mizzey-profile .mizzey-field__label { margin: 0; }
-.mizzey-profile .mizzey-button { inline-size: 100%; }
-.mizzey-profile .mizzey-code-step { inline-size: 100%; max-inline-size: var(--mizzey-control-email-change-panel); padding: calc(var(--mizzey-space-4) + var(--mizzey-space-1)) var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
-.mizzey-profile .mizzey-code-step__title { font: var(--mizzey-type-panel-title); }
-.mizzey-profile__form > .mizzey-button { justify-self: start; }
-.mizzey-profile__group--password { border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-indigo-100); padding-block-start: var(--mizzey-space-5); }
-/* The rules follow the new password's helper line at the fields' own 4 (the line is never overlapped). */
-.mizzey-profile .mizzey-strength { margin-block-start: 0; }
+.mizzey-profile .mizzey-field__message:empty, .mizzey-profile .mizzey-field__helper:empty { min-block-size: 1lh; }
+/* "Optional" at the label's inline end; the display name's note "Shown with your reviews" 8 after the label. */
+.mizzey-profile .mizzey-field__label:has(> .mizzey-profile__optional) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--mizzey-space-2); }
+.mizzey-profile .mizzey-field__label--note:has(> .mizzey-profile__optional) .mizzey-field__note { flex-basis: 100%; order: 3; }
+.mizzey-profile__optional { margin-inline-start: auto; order: 2; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
+.mizzey-profile .mizzey-profile-step__phone .mizzey-profile__optional { margin-inline-start: 0; font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-profile .mizzey-field__label--note:has(> .mizzey-profile__optional) .mizzey-field__label-text { order: 0; }
+/* Save 20 below the last field's reserved line; Cancel 8 after it. */
+.mizzey-profile__actions { display: flex; flex-wrap: wrap; gap: var(--mizzey-space-2); margin-block-start: calc(var(--mizzey-space-5) - var(--mizzey-space-1) * 2); }
+.mizzey-profile__actions .mizzey-button { min-inline-size: var(--mizzey-control-button-min); }
+.mizzey-profile .mizzey-button--tertiary { min-inline-size: 0; padding-inline: var(--mizzey-space-3); background: none; box-shadow: none; color: var(--mizzey-color-role-primary); }
+/* Quiet until the card changes (account.js): the soft fill, muted words, no shadow, still focusable. */
+.mizzey-profile .mizzey-button[data-mizzey-profile-save][aria-disabled="true"] { background: var(--mizzey-color-indigo-50); color: var(--mizzey-color-role-text-muted); box-shadow: none; }
+.mizzey-profile .mizzey-button[data-mizzey-profile-save][aria-disabled="true"]::after { content: none; }
+/* A press takes the account's buttons to .96; busy, Save keeps its width and shows the small loader (22 by 5.2: dots 6
+   wide, 2 apart). */
+.mizzey-profile .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed) { transform: scale(var(--mizzey-motion-scale-press-account-action)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-profile .mizzey-button[aria-busy="true"] .mizzey-loader { gap: var(--mizzey-control-loader-gap-small); }
+.mizzey-profile .mizzey-button[aria-busy="true"] .mizzey-loader__dot { inline-size: var(--mizzey-control-loader-dot-small); }
 .mizzey-profile [data-mizzey-focus]:focus { outline: none; }
-/* The email change's code step (C1-Account): the page's name as the card's eyebrow, and the line on the kept email. */
-.mizzey-code-step__eyebrow { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); }
-.mizzey-code-step__stays { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-code-note); line-height: calc(var(--mizzey-space-5) - var(--mizzey-space-1) / 2); }
-/* A saved notice: the title in bold, the changed password's line at the regular weight under it. */
+
+/* Password, closed: the title and ten dots, "Change password" at the inline end (below the row on a phone). */
+.mizzey-profile__password-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--mizzey-space-4); }
+.mizzey-profile__password-row[hidden], .mizzey-profile__password-open[hidden] { display: none; }
+.mizzey-profile__password-head { display: grid; }
+.mizzey-profile__dots { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); letter-spacing: calc(var(--mizzey-space-1) * 4 / 5); }
+.mizzey-profile__password-open { display: grid; gap: var(--mizzey-space-4); min-inline-size: 0; }
+/* The meter drawn at rest: its bar 8 under the new password, its words 6 under the bar (in place of the helper line),
+   the next label 20 under the words. A refused password shows its error line alone. */
+.mizzey-profile .mizzey-strength { margin-block-start: 0; }
+.mizzey-profile .mizzey-field:not(.is-error):has(+ .mizzey-strength[data-ready]:not([hidden])) .mizzey-field__helper { display: none; }
+.mizzey-profile .mizzey-strength[data-ready] { margin-block-end: var(--mizzey-space-4); }
+
+/* Emails from Mizzey: the row (44), the switch 52 by 32 at the inline end, the status line (20) 16 under the row. */
+.mizzey-profile__news { display: flex; align-items: center; justify-content: space-between; gap: var(--mizzey-space-4); min-block-size: var(--mizzey-control-button-compact); }
+.mizzey-profile__news-text { display: grid; min-inline-size: 0; }
+.mizzey-profile__news-label { font: var(--mizzey-type-body); }
+.mizzey-profile__news-to { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); overflow-wrap: anywhere; }
+.mizzey-profile .mizzey-profile__switch { flex: none; inline-size: auto; padding: 0; border: 0; background: none; cursor: pointer; }
+.mizzey-profile__news-status { display: flex; align-items: center; gap: var(--mizzey-space-1); min-block-size: 1lh; margin: calc(var(--mizzey-space-4) - var(--mizzey-space-1)) 0 0; color: var(--mizzey-color-role-success); font: var(--mizzey-type-label); }
+.mizzey-profile__news-status.is-error { color: var(--mizzey-color-role-text); font-weight: var(--mizzey-font-weight-regular); }
+/* Not saved: the 16 red alert icon, the words in Ink, 13/20 400. */
+.mizzey-profile__news-status.is-error .mizzey-icon { flex: none; inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); color: var(--mizzey-color-role-danger); }
+.mizzey-profile__news-status.is-waiting { gap: calc(var(--mizzey-space-1) + var(--mizzey-space-1) / 2); color: var(--mizzey-color-role-text-muted); }
+/* "Saving": three 5 by 5 Indigo dots, 3 apart, at 1, .6 and .3; the word 6 after them. */
+.mizzey-profile__news-dots { display: inline-flex; gap: calc(var(--mizzey-space-1) - var(--mizzey-space-1) / 4); }
+.mizzey-profile__news-dots > span { inline-size: calc(var(--mizzey-space-1) + var(--mizzey-space-1) / 4); block-size: calc(var(--mizzey-space-1) + var(--mizzey-space-1) / 4); border-radius: 50%; background: var(--mizzey-color-role-primary); }
+.mizzey-profile__news-dots > span:nth-child(2) { opacity: 0.6; }
+.mizzey-profile__news-dots > span:nth-child(3) { opacity: 0.3; }
+
+/* The saved notices: above Personal or Sign-in at the inline end (400 on desktop), inside the Password card. */
+.mizzey-profile__saved { justify-self: end; inline-size: 100%; max-inline-size: var(--mizzey-control-notice-inline); }
+.mizzey-profile__card .mizzey-profile__saved { justify-self: stretch; max-inline-size: none; }
+[data-mizzey-profile-success] .mizzey-notice { max-inline-size: none; }
+/* Inside the Password card: the icon 12 from the top, the words 6 lower (C1-Profile-Reorganised, align flex-start). */
+.mizzey-profile__card [data-mizzey-profile-success] .mizzey-notice { align-items: flex-start; }
+.mizzey-profile__card [data-mizzey-profile-success] .mizzey-notice__text { padding-block-start: calc(var(--mizzey-space-3) / 2); }
 [data-mizzey-profile-success] .mizzey-notice__text:has(> strong) { display: grid; }
 [data-mizzey-profile-success] .mizzey-notice__text > strong { font-weight: var(--mizzey-font-weight-bold); }
 [data-mizzey-profile-success] .mizzey-notice__text > span { font-weight: var(--mizzey-font-weight-regular); }
-/* Inside the card the saved notice takes the form's width (560 on desktop, C1-Account-Desktop), not a notice's 400. */
-.mizzey-profile__form [data-mizzey-profile-success] .mizzey-notice { max-inline-size: none; }
-/* On a phone the form stands on the white page under the inner head's title (28/34 black, from account-hub.css), 16
-   below it, with the member card and the section pills above in the page's own 16 gutters (C1-Account-Phone); from
-   1024 the form is the card below the title (C1-Account-Desktop). */
+
+/* The email change's code step takes the Sign-in card's place (C1-Account). */
+.mizzey-profile__card--code { padding: 0; background: none; box-shadow: none; }
+.mizzey-profile .mizzey-code-step { inline-size: 100%; max-inline-size: var(--mizzey-control-email-change-panel); padding: calc(var(--mizzey-space-4) + var(--mizzey-space-1)) var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-profile .mizzey-code-step__title { font: var(--mizzey-type-panel-title); }
+.mizzey-code-step__eyebrow { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-label); }
+.mizzey-code-step__stays { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-code-note); line-height: calc(var(--mizzey-space-5) - var(--mizzey-space-1) / 2); }
+
 @media (max-width: 1023px) {
     .mizzey-account:has(.mizzey-profile) > .mizzey-account__head { margin-block-end: 0; }
+    /* The phone title 25/33 900 (C1-Profile-Reorganised); Arabic keeps its own scale. */
+    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+    .mizzey-profile__password-row { flex-direction: column; }
 }
 @media (min-width: 1024px) {
-    .mizzey-profile__form { max-inline-size: var(--mizzey-control-profile-panel); padding: var(--mizzey-space-7); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+    /* The first card 24 under the title (the account column's own gap is 32). */
+    .mizzey-account:has(.mizzey-profile) > .mizzey-account__head { margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-6)); }
+    .mizzey-profile { grid-template-columns: minmax(0, 1fr) var(--mizzey-control-profile-side); gap: var(--mizzey-space-5); }
+    .mizzey-profile__main, .mizzey-profile__side { gap: var(--mizzey-space-5); }
+    .mizzey-profile__main > .mizzey-profile__saved { margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-5)); }
+    .mizzey-profile__card { padding: var(--mizzey-space-6); }
+    .mizzey-profile__names { grid-template-columns: 1fr 1fr; column-gap: var(--mizzey-space-4); }
+    .mizzey-profile__password-row { flex-wrap: nowrap; }
+    .mizzey-profile .mizzey-field__label--note:has(> .mizzey-profile__optional) .mizzey-field__note { flex-basis: auto; order: 1; }
     .mizzey-profile .mizzey-code-step { padding: var(--mizzey-space-7); }
     .mizzey-profile .mizzey-code-step__title { font: var(--mizzey-type-code-title); }
 }
 
 .mizzey-profile:lang(ar) { --mizzey-type-label: var(--mizzey-type-arabic-form-label); --mizzey-type-label-font-size: var(--mizzey-type-arabic-form-label-font-size); --mizzey-type-label-line-height: var(--mizzey-type-arabic-form-label-line-height); --mizzey-type-input: var(--mizzey-type-arabic-form-input); }
 .mizzey-profile input[dir="ltr"] { font: var(--mizzey-type-latin-input); unicode-bidi: isolate; }
+/* The +20 number starts at its box's left in Arabic too, beside the +20 box (C1-Profile-Reorganised). */
+[dir="rtl"] .mizzey-profile .mizzey-profile-step__phone .mizzey-field__control[dir="ltr"] { text-align: start; }
 
-.mizzey-profile .mizzey-field__message:empty, .mizzey-profile .mizzey-field__helper:empty { min-block-size: 1lh; }
-
-/* Motion 4.6 (C1-Motion-Moments, profile and password saved; account.js savedMoment): the words give way to a white
-   tick that draws itself, and each changed field glows once with a soft Indigo ring. Reduced motion never starts it. */
+/* Motion 5.4 (C1-Account-Motion-Additions, saved per card; account.js savedMoment): the word gives way to a white
+   tick that draws itself, each changed field glows once with the 14% Indigo ring (mizzey-confirmed-saved, account.css).
+   Reduced motion: no glow and no drawn tick. */
 .mizzey-profile .mizzey-button.is-saved { position: relative; }
 .mizzey-profile .mizzey-button.is-saved .mizzey-button__label { visibility: hidden; }
 .mizzey-profile .mizzey-button.is-saved .mizzey-button__tick { position: absolute; inset: 0; inline-size: var(--mizzey-control-icon); block-size: var(--mizzey-control-icon); margin: auto; color: var(--mizzey-color-role-on-primary); }
 .mizzey-profile .mizzey-button.is-saved .mizzey-button__tick path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mizzey-draw var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) forwards; }
-.mizzey-profile input.is-saved { animation: mizzey-profile-saved var(--mizzey-motion-duration-10) var(--mizzey-motion-easing-out); }
-@keyframes mizzey-profile-saved { 35% { box-shadow: 0 0 0 var(--mizzey-space-1) var(--mizzey-color-glow-panel); } }
+.mizzey-profile input.is-saved { border-color: var(--mizzey-color-role-primary); animation: mizzey-confirmed-saved var(--mizzey-motion-duration-9) var(--mizzey-motion-easing-out); }
 @media (prefers-reduced-motion: reduce) {
     .mizzey-profile input.is-saved, .mizzey-profile .mizzey-button.is-saved .mizzey-button__tick path { animation: none; stroke-dashoffset: 0; }
 }

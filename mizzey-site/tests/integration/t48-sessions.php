@@ -120,7 +120,7 @@ run(
 		$out = two_factor_http( 'GET', add_query_arg( array( 'action' => 'logout', '_wpnonce' => two_factor_nonce( $user, $one['cookies'], 'log-out' ) ), site_url( 'wp-login.php', 'login' ) ), array(), $one['cookies'] );
 		$check( in_array( $out['status'], array( 302, 200 ), true ) && ! $verify( $one['cookies'] ) && $verify( $two['cookies'] ), 'AC-3 signing out rejects that session\'s cookies; another session continues' );
 
-		// A self-service password change, on the account page's details form, rejects earlier cookies and issues
+		// A self-service password change, on the account page's Password card, rejects earlier cookies and issues
 		// working replacements: the cookie's signature includes part of the password hash.
 		$before  = t48_sign_in( $user->user_login, $password, false );
 		$changer = t48_sign_in( $user->user_login, $password, false );
@@ -135,10 +135,7 @@ run(
 				'save-account-details-nonce' => two_factor_field( $form['body'], 'save-account-details-nonce' ),
 				'_wp_http_referer'           => wp_parse_url( $details, PHP_URL_PATH ),
 				'action'                     => 'save_account_details',
-				'account_first_name'         => 'Test',
-				'account_last_name'          => 'Customer',
-				'account_display_name'       => $user->user_login,
-				'account_email'              => $user->user_email,
+				'mizzey_profile_card'        => 'password',
 				'password_current'           => $password,
 				'password_1'                 => $new,
 				'password_2'                 => $new,

@@ -128,7 +128,7 @@ function profile_notice(\WP_User $customer): string
         $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
     }
     if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
-        $prompts[] = ['text' => __('Add your phone number so you can sign in with it.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
+        $prompts[] = ['text' => __('Add your phone number so the courier can reach you.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
     }
     if ([] === $prompts) {
         return '';

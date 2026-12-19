@@ -9,6 +9,8 @@ use MizzeySite\Accounts\CodeOutcome;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\EmailChange;
 use MizzeySite\Accounts\EmailCode;
+use MizzeySite\Accounts\GoogleSignIn;
+use MizzeySite\Accounts\MarketingConsent;
 use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\PhoneSignIn;
 use MizzeySite\Accounts\Profile;
@@ -44,9 +46,10 @@ function t155_value(string $html, string $name): string
     return '';
 }
 
-function t155_fields(string $html, string $email): array
+/** One card's form as the page posts it (C1-Profile-Reorganised: each card is its own form, named by its card field). */
+function t155_fields(string $html, string $email, string $card = 'details'): array
 {
-    return ['action' => 'save_account_details', 'save_account_details' => 'Save changes',
+    return ['action' => 'save_account_details', 'save_account_details' => '1', Profile::CARD => $card,
         'save-account-details-nonce' => two_factor_field($html, 'save-account-details-nonce'),
         'account_first_name' => 'Nour', 'account_last_name' => 'Hassan', 'account_display_name' => 'Nour H',
         'billing_phone' => '01015515515', 'account_email' => $email,
@@ -81,6 +84,208 @@ function t155_invalid(string $html, string $id): bool
 }
 
 /** On failure, what the page marked: the invalid fields' ids and the form notice. */
+/** Emails from Mizzey: the switch alone saves the news choice, in place and without script, and touches nothing else. */
+function t155_news(string $url, array $cookies, int $id, string $lang, callable $check): void
+{
+    $before = get_userdata($id)->first_name;
+    $page = t155_http($url, $cookies);
+    $news = ['action' => 'save_account_details', 'save-account-details-nonce' => two_factor_field($page['body'], 'save-account-details-nonce'),
+        Profile::CARD => 'news', Profile::NEWS => 'on', 'account_first_name' => 'Smuggled'];
+    $answer = t155_http($url, $cookies, $news, true);
+    clean_user_cache($id);
+    $check(MarketingConsent::given($id) && 'profile' === (get_user_meta($id, MarketingConsent::META, true)['source'] ?? '')
+        && 1 === preg_match('~aria-checked="true"[^>]*name="' . Profile::NEWS . '" value="off"~', $answer['body'])
+        && str_contains($answer['body'], '<span>' . esc_html(t155_say($lang, 'Saved')) . '</span>') && $before === get_userdata($id)->first_name,
+        "$lang: the news switch saves on in place, says Saved and changes nothing else");
+    $news[Profile::NEWS] = 'off';
+    $answer = t155_http($url, $cookies, $news);
+    clean_user_cache($id);
+    $check(! MarketingConsent::given($id) && 1 === preg_match('~aria-checked="false"[^>]*name="' . Profile::NEWS . '" value="on"~', $answer['body'])
+        && 1 === preg_match('~aria-checked="false"~', t155_http($url, $cookies)['body']), "$lang: without script the switch saves off and the page shows it off");
+}
+
+/**
+ * An account Google sign-in made has no password the shopper knows: "Set a password" asks for the new one twice, never
+ * the current one, and the mark ends once it is set. The mark follows Google's own steps (a new customer, then its
+ * subject), and any password set later ends it.
+ */
+function t155_no_password(Scenario $s, string $url, string $lang, callable $check): void
+{
+    [$google] = two_factor_user($s, 'customer');
+    $s->on_finish(static fn () => t155_counters($google->ID));
+    delete_user_meta($google->ID, Profile::NO_PASSWORD);
+    do_action('woocommerce_created_customer', $google->ID, [], false);
+    update_user_meta($google->ID, GoogleSignIn::SUBJECT, 't155-' . $google->ID);
+    $marked = Profile::noPassword($google->ID);
+    $cookies = [t155_cookie($google->ID)];
+    $page = t155_http($url, $cookies);
+    $check($marked && str_contains($page['body'], esc_html(t155_say($lang, 'Set a password'))) && ! str_contains($page['body'], 'id="password_current"')
+        && str_contains($page['body'], esc_html(t155_say($lang, 'You signed up with Google, so this account has no password yet. Setting one lets you sign in with your email too.'))),
+        "$lang: a Google-made account is offered Set a password, without the current one");
+    $fields = t155_fields($page['body'], $google->user_email, 'password');
+    $fields['password_current'] = 'ignored'; $fields['password_1'] = 'Google155Bright!'; $fields['password_2'] = 'Google155Other!';
+    $answer = t155_http($url, $cookies, $fields, true);
+    $check(t155_invalid($answer['body'], 'password_2') && ! t155_invalid($answer['body'], 'password_current')
+        && str_contains($answer['body'], esc_html(t155_say($lang, 'The two passwords don’t match.'))), "$lang: Set a password refuses two passwords that differ, under Confirm");
+    $fields['password_2'] = 'Google155Bright!';
+    $answer = t155_http($url, $cookies, $fields, true);
+    clean_user_cache($google->ID);
+    $check(wp_check_password('Google155Bright!', get_userdata($google->ID)->user_pass, $google->ID) && ! Profile::noPassword($google->ID)
+        && str_contains($answer['body'], esc_html(t155_say($lang, 'Your password is changed.'))), "$lang: Set a password saves without the current one and ends the mark");
+    update_user_meta($google->ID, Profile::NO_PASSWORD, '1');
+    wp_set_password('Google155Reset!', $google->ID);
+    $check(! Profile::noPassword($google->ID), "$lang: any password set ends the mark");
+}
+
+/**
+ * Sends a card's in-place POST while this process holds the account's lock, runs $meanwhile once the request waits on
+ * that lock, then releases it and returns the request's answer body.
+ */
+function t155_while_held(string $url, array $cookies, array $fields, int $id, callable $meanwhile): string
+{
+    global $wpdb;
+    EmailChange::hold($id);
+    $handle = curl_init($url);
+    curl_setopt_array($handle, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($fields), CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 60, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0,
+        // WooCommerce answers the save with a redirect; the page it leads to is the in-place answer.
+        CURLOPT_FOLLOWLOCATION => true, CURLOPT_COOKIEFILE => '',
+        CURLOPT_COOKIE => implode('; ', array_map(static fn ($c): string => $c->name . '=' . $c->value, $cookies)),
+        CURLOPT_HTTPHEADER => ['X-Mizzey-In-Place: 1', 'Accept: application/json']]);
+    $multi = curl_multi_init();
+    curl_multi_add_handle($multi, $handle);
+    $running = 1;
+    $waiting = false;
+    $until = microtime(true) + 20;
+    try {
+        while (! $waiting && $running && microtime(true) < $until) {
+            curl_multi_exec($multi, $running);
+            curl_multi_select($multi, 0.05);
+            foreach ($wpdb->get_results('SHOW FULL PROCESSLIST', ARRAY_A) as $thread) {
+                $waiting = $waiting || (str_contains((string) $thread['Info'], 'GET_LOCK') && str_contains((string) $thread['Info'], "account_$id'"));
+            }
+        }
+        if ($waiting) { $meanwhile(); }
+    } finally {
+        EmailChange::release($id);
+    }
+    do {
+        curl_multi_exec($multi, $running);
+        curl_multi_select($multi, 0.1);
+    } while ($running);
+    $body = (string) curl_multi_getcontent($handle);
+    curl_multi_remove_handle($multi, $handle);
+    curl_multi_close($multi);
+    $data = json_decode($body, true);
+
+    return $waiting ? (string) ($data['html'] ?? '') : 'never waited on the lock';
+}
+
+/** The code review of 19 Dec 2026 (spec 069 FR-011): each finding's own check. */
+function t155_review(Scenario $s, string $url, string $lang, callable $check): void
+{
+    // B1: a password with ' " and \ is hashed as WordPress and WooCommerce read it everywhere else, so it signs in.
+    [$google] = two_factor_user($s, 'customer');
+    $s->on_finish(static fn () => t155_counters($google->ID));
+    do_action('woocommerce_created_customer', $google->ID, [], false);
+    update_user_meta($google->ID, GoogleSignIn::SUBJECT, 't155-quote-' . $google->ID);
+    $cookies = [t155_cookie($google->ID)];
+    $quoted = 'don\'t forget "milk" 1';
+    $setPage = t155_http($url, $cookies)['body'];
+    // UI review 7: Set a password has Cancel beside Save, which clears what was typed (closes nothing).
+    $check(1 === preg_match('~data-mizzey-profile-form="password".*data-mizzey-profile-save.*data-mizzey-profile-cancel="clear"~s', $setPage),
+        "$lang: Set a password has a Cancel that clears");
+    // UI review 11: the Arabic email helper reads as one sentence, no comma.
+    if ('ar' === $lang) {
+        $check(str_contains($setPage, 'تسجّل الدخول به ونرسل إليه رسائل طلباتك.'), 'ar: the email helper without the comma');
+    }
+    $fields = t155_fields($setPage, $google->user_email, 'password');
+    $fields['password_1'] = $fields['password_2'] = $quoted;
+    $answer = t155_http($url, $cookies, $fields, true);
+    $cookies = $answer['cookies'];
+    wp_cache_delete($google->ID, 'user_meta'); // The save ran in another process.
+    $check(! Profile::noPassword($google->ID) && sign_in_has_session(sign_in_account($lang, $google->user_login, $quoted)),
+        "$lang: a password set with quotes signs in with the same password");
+    $slashed = 'back\\slash \'q\' "two" 2';
+    $fields = t155_fields(t155_http($url, $cookies)['body'], $google->user_email, 'password');
+    $fields['password_current'] = $quoted;
+    $fields['password_1'] = $fields['password_2'] = $slashed;
+    $answer = t155_http($url, $cookies, $fields, true);
+    $cookies = $answer['cookies'];
+    $check(sign_in_has_session(sign_in_account($lang, $google->user_login, $slashed)), "$lang: a password changed to one with a backslash and quotes signs in");
+
+    [$user, $password] = two_factor_user($s, 'customer');
+    $id = $user->ID;
+    $s->on_finish(static fn () => t155_counters($id));
+    $cookies = [t155_cookie($id)];
+    $page = t155_http($url, $cookies);
+    // 8: four forms, four nonce fields, no id shared between them.
+    $check(4 === substr_count($page['body'], 'name="save-account-details-nonce"') && 0 === substr_count($page['body'], 'id="save-account-details-nonce"'),
+        "$lang: the four nonce fields share no id");
+    $check(is_protected_meta(Profile::NO_PASSWORD, 'user'), "$lang: the no-password mark is protected meta");
+    // Cards other than Password never change the password, whatever they carry.
+    foreach (['details', 'signin'] as $card) {
+        $carry = t155_fields($page['body'], $user->user_email, $card);
+        $carry['billing_phone'] = '';
+        $carry['password_current'] = $password;
+        $carry['password_1'] = $carry['password_2'] = 'Carried155Password!';
+        t155_http($url, $cookies, $carry, true);
+        clean_user_cache($id);
+        $check(wp_check_password($password, get_userdata($id)->user_pass, $id), "$lang: the $card card carrying passwords changes no password");
+    }
+    // 6: the password card posted empty asks for the password under its field, without script.
+    $empty = t155_fields($page['body'], $user->user_email, 'password');
+    $answer = t155_http($url, $cookies, $empty);
+    $check(t155_invalid($answer['body'], 'password_1') && str_contains($answer['body'], esc_html(t155_say($lang, 'Choose a password.')))
+        && ! str_contains($answer['body'], 'data-mizzey-profile-success') && ! str_contains($answer['body'], 'data-mizzey-profile-notice'),
+        "$lang: an empty password card says Choose a password under the field" . t155_marks($answer['body']));
+    // 8: a stale nonce refuses on the card that was posted, the password card open.
+    $stale = t155_fields($page['body'], $user->user_email, 'password');
+    $stale['save-account-details-nonce'] = 'not-a-nonce';
+    $answer = t155_http($url, $cookies, $stale, true);
+    $check(1 === preg_match('~data-mizzey-profile-card="password"><div[^>]*data-mizzey-profile-notice~', $answer['body'])
+        && ! str_contains($answer['body'], 'data-mizzey-profile-opened hidden'), "$lang: a stale nonce is refused on the password card, open");
+    // 7: the news card carries on or off; anything else writes no consent record.
+    $sentinel = ['given' => false, 'at' => 1, 'source' => 't155'];
+    update_user_meta($id, MarketingConsent::META, $sentinel);
+    foreach (['maybe', null] as $value) {
+        $news = ['action' => 'save_account_details', 'save-account-details-nonce' => two_factor_field($page['body'], 'save-account-details-nonce'), Profile::CARD => 'news'];
+        if (null !== $value) { $news[Profile::NEWS] = $value; }
+        $answer = t155_http($url, $cookies, $news, true);
+        clean_user_cache($id);
+        $check($sentinel === get_user_meta($id, MarketingConsent::META, true) && str_contains($answer['body'], 'data-mizzey-profile-notice')
+            && ! str_contains($answer['body'], '<span>' . esc_html(t155_say($lang, 'Saved')) . '</span>'),
+            "$lang: a news post with " . ($value ?? 'no value') . ' is refused and records nothing');
+    }
+    // 4: only the Sign-in card judges or writes the phone; Personal details saves beside a saved number it would refuse.
+    update_user_meta($id, 'billing_phone', '12345');
+    $details = t155_fields(t155_http($url, $cookies)['body'], $user->user_email);
+    $answer = t155_http($url, $cookies, $details, true);
+    clean_user_cache($id);
+    $check('Nour' === get_userdata($id)->first_name && '12345' === get_user_meta($id, 'billing_phone', true)
+        && str_contains($answer['body'], 'data-mizzey-profile-success="details"'), "$lang: Personal details saves and leaves a saved phone as it is" . t155_marks($answer['body']));
+    // 3: a card reads the other cards' values after the account's lock, so a save that waited never writes old ones back.
+    update_user_meta($id, 'billing_phone', '');
+    $signin = t155_fields(t155_http($url, $cookies)['body'], $user->user_email, 'signin');
+    $signin['billing_phone'] = '';
+    $body = t155_while_held($url, $cookies, $signin, $id, static function () use ($id): void {
+        update_user_meta($id, 'first_name', 'Newer');
+        clean_user_cache($id);
+    });
+    clean_user_cache($id);
+    $check('Newer' === get_userdata($id)->first_name && str_contains($body, 'data-mizzey-profile-success="signin"'),
+        "$lang: a Sign-in save that waited on the lock keeps the name saved meanwhile" . ('' === $body || str_contains($body, 'never') ? " ($body)" : ''));
+    // A verified account with its own password keeps it when it links Google, and is not marked.
+    [$verified, $own] = two_factor_user($s, 'customer');
+    wc_get_container()->get('\\Automattic\\WooCommerce\\Internal\\CustomerEmailVerification\\EmailVerificationService')->mark_verified($verified->ID);
+    // The link comes in a later request than the account was made in (wp_insert_user sets its password in this one).
+    (new \ReflectionProperty(Profile::class, 'fresh'))->setValue(null, []);
+    $linked = GoogleSignIn::account(['sub' => 't155-verified-' . $verified->ID, 'email' => $verified->user_email, 'email_verified' => true, 'hd' => 'example.invalid']);
+    clean_user_cache($verified->ID);
+    $check($linked instanceof \WP_User && $linked->ID === $verified->ID && ! Profile::noPassword($verified->ID)
+        && wp_check_password($own, get_userdata($verified->ID)->user_pass, $verified->ID), "$lang: a verified account that links Google keeps its password and is not marked");
+}
+
 function t155_marks(string $html): string
 {
     preg_match_all('/id="([^"]+)"[^>]*aria-invalid="true"|aria-invalid="true"[^>]*id="([^"]+)"/', $html, $m);
@@ -167,7 +372,7 @@ function t155_limits(string $url, array $cookies, int $id, callable $check): voi
     // The loopback request reaches the site from 127.0.0.1 or ::1, so the network scope fills both addresses' counters.
     $scopes = ['user_' . $id => ['user_' . $id], 'network' => array_map(static fn (string $address): string => 'network_' . wp_hash($address), T155_LOOPBACK)];
     foreach ($scopes as $scope => $keys) {
-        foreach (['save' => $fields, 'password' => $password + $fields, 'send' => ['account_email' => $target] + $fields] as $action => $post) {
+        foreach (['save' => $fields, 'password' => [Profile::CARD => 'password'] + $password + $fields, 'send' => [Profile::CARD => 'signin', 'account_email' => $target] + $fields] as $action => $post) {
             t155_fill($action, $keys);
             $result = t155_http($url, $cookies, $post, true);
             clean_user_cache($id);
@@ -197,7 +402,7 @@ function t155_limits(string $url, array $cookies, int $id, callable $check): voi
     // A wrong current password is a guess: one account has ten tries in the window, the other kinds keep their 60.
     WindowCounter::write("profile_password_user_$id", 10, time() + Profile::WINDOW);
     WindowCounter::write("profile_save_user_$id", 10, time() + Profile::WINDOW);
-    $result = t155_http($url, $cookies, $password + $fields, true);
+    $result = t155_http($url, $cookies, [Profile::CARD => 'password'] + $password + $fields, true);
     $saved = t155_http($url, $cookies, ['account_first_name' => ''] + $fields, true);
     clean_user_cache($id);
     $check(str_contains($result['body'], $limited) && 'Over limit' !== get_userdata($id)->first_name
@@ -312,8 +517,16 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $cookies = [$cookie];
             $url = trailingslashit(sign_in_account_url($lang)) . 'edit-account/';
             $page = t155_http($url, $cookies);
-            $check(1 === substr_count($page['body'], 'name="save_account_details"')
-                && str_contains($page['body'], 'name="billing_phone"') && str_contains($page['body'], 'data-mizzey-strength'), "$lang: one Save, phone and the shared password rules");
+            // C1-Profile-Reorganised: four cards, three with their own Save, the news card a switch alone.
+            $check(3 === substr_count($page['body'], 'name="save_account_details"') && 4 === substr_count($page['body'], 'data-mizzey-profile-card=')
+                && 1 === preg_match('~data-mizzey-profile-card="details".*data-mizzey-profile-card="signin".*data-mizzey-profile-card="news".*data-mizzey-profile-card="password"~s', $page['body'])
+                && str_contains($page['body'], 'role="switch"') && str_contains($page['body'], 'name="' . Profile::NEWS . '"')
+                && str_contains($page['body'], 'name="billing_phone"') && str_contains($page['body'], 'mizzey-profile-step__prefix') && str_contains($page['body'], 'data-mizzey-strength'),
+                "$lang: four cards in the board's order, three Saves, the news switch, the +20 phone and the shared password rules");
+            $check(str_contains($page['body'], 'data-mizzey-profile-closed') && ! str_contains($page['body'], 'data-mizzey-profile-closed hidden')
+                && str_contains($page['body'], 'data-mizzey-profile-opened hidden') && str_contains($page['body'], esc_html(t155_say($lang, 'Change password')))
+                && ! str_contains($page['body'], 'So you can sign in with your phone') && 1 === preg_match('~<input[^>]*name="account_first_name"[^>]*required~', $page['body']),
+                "$lang: the password card closed with Change password, names required, no phone sign-in helper");
             // Account fixes 4: the browser tab names the page as its h1 does, in both languages.
             $heading = esc_html(t155_say($lang, 'Profile and password'));
             $check(1 === preg_match('~<title>([^<]*)</title>~', $page['body'], $tab) && str_starts_with(html_entity_decode($tab[1], ENT_QUOTES, 'UTF-8'), t155_say($lang, 'Profile and password'))
@@ -352,12 +565,28 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             clean_user_cache($user->ID);
             $check('' === get_userdata($user->ID)->first_name && ! str_contains($refused['body'], $large)
                 && str_contains($refused['body'], 'data-mizzey-profile-notice'), "$lang: signed-out and oversized saves refused without reflecting oversized input");
-            $blank = ['account_first_name' => '', 'account_last_name' => '', 'account_display_name' => 'Nameless', 'billing_phone' => ''] + $fields;
+            // D-41: first and last name are required where they are typed, the Personal details card.
+            $blank = ['account_first_name' => '', 'account_last_name' => '', 'account_display_name' => 'Nameless'] + $fields;
             $answer = t155_http($url, $cookies, $blank);
             clean_user_cache($user->ID);
-            $check('Nameless' === get_userdata($user->ID)->display_name && str_contains($answer['body'], 'data-mizzey-profile-success'),
-                "$lang: a customer can save with both names blank");
-            $bad = $fields;
+            $check('Nameless' !== get_userdata($user->ID)->display_name && t155_invalid($answer['body'], 'account_first_name') && t155_invalid($answer['body'], 'account_last_name')
+                && str_contains($answer['body'], esc_html(t155_say($lang, 'Enter your first name.'))) && str_contains($answer['body'], esc_html(t155_say($lang, 'Enter your last name.')))
+                && ! str_contains($answer['body'], 'woocommerce-error'), "$lang: Personal details refuses empty names under each field, no summary");
+            // Each card changes only its own fields: Sign-in saves with the account's names still empty, and what it
+            // posts for another card is not read.
+            $answer = t155_http($url, $cookies, [Profile::CARD => 'signin', 'billing_phone' => '', 'account_first_name' => 'Smuggled', 'account_display_name' => 'Smuggled'] + $fields, true);
+            clean_user_cache($user->ID);
+            $check('' === get_userdata($user->ID)->first_name && 'Smuggled' !== get_userdata($user->ID)->display_name
+                && str_contains($answer['body'], 'data-mizzey-profile-success="signin"'), "$lang: Sign-in saves alone and never writes the names it carried");
+            $answer = t155_http($url, $cookies, ['account_email' => "smuggled-$lang@example.invalid"] + $fields, true);
+            clean_user_cache($user->ID);
+            $check($email === get_userdata($user->ID)->user_email && null === EmailChange::pending($user->ID) && 'Nour' === get_userdata($user->ID)->first_name
+                && 1 === preg_match('~data-mizzey-profile-success="details"[^§]*data-mizzey-profile-card="details"~u', $answer['body']), "$lang: Personal details saves alone, its notice above its card, the email it carried ignored");
+            update_user_meta($user->ID, 'first_name', ''); update_user_meta($user->ID, 'last_name', '');
+            $answer = t155_http($url, $cookies, [Profile::CARD => 'other'] + $fields, true);
+            clean_user_cache($user->ID);
+            $check('' === get_userdata($user->ID)->first_name && str_contains($answer['body'], 'data-mizzey-profile-notice'), "$lang: an unknown card is refused and saves nothing");
+            $bad = [Profile::CARD => 'password'] + $fields;
             $bad['password_current'] = 'Wrong155'; $bad['password_1'] = $bad['password_2'] = 'New155Password!';
             $answer = t155_http($url, $cookies, $bad, true);
             $check('card' === ($answer['json']['kind'] ?? '') && 1 === substr_count($answer['body'], 'aria-invalid="true"')
@@ -372,22 +601,22 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 "$lang: no-script error asks for re-entry without returning the valid current or new password");
             $check(str_contains($answer['body'], 'id="password_1-message"') && str_contains($answer['body'], 'aria-invalid="true"')
                 && ! wp_check_password('Weak155', get_userdata($user->ID)->user_pass, $user->ID), "$lang: no-script weak password refused by server");
-            $bad = $fields; $bad['billing_phone'] = '01115515515';
+            $bad = [Profile::CARD => 'signin'] + $fields; $bad['billing_phone'] = '01115515515';
             $answer = t155_http($url, $cookies, $bad);
             $catalogue = require dirname(__DIR__, 2) . '/languages/mizzey-site-ar.l10n.php';
-            $phoneInUse = 'This mobile number is already used by another account.';
+            $phoneInUse = 'This number is already used by another account. Use a different number.';
             if ('ar' === $lang) { $phoneInUse = $catalogue['messages'][$phoneInUse]; }
             $check(str_contains($answer['body'], 'id="billing_phone-message"') && str_contains($answer['body'], 'aria-invalid="true"')
                 && str_contains($answer['body'], esc_html($phoneInUse)) && PhoneSignIn::holder('01115515515') === $other->ID,
                 "$lang: another customer's phone refused in the same words as sign-up");
-            $bad = $fields; $bad['password_1'] = 'New155Password!'; $bad['password_2'] = 'Different155Password!';
+            $bad = [Profile::CARD => 'password'] + $fields; $bad['password_1'] = 'New155Password!'; $bad['password_2'] = 'Different155Password!';
             $answer = t155_http($url, $cookies, $bad, true);
             $check(2 === substr_count($answer['body'], 'aria-invalid="true"'), "$lang: missing current password and mismatched confirmation both marked");
-            $bad = $fields; $bad['account_first_name'] = ''; $bad['account_email'] = 'not-an-email';
+            $bad = [Profile::CARD => 'signin'] + $fields; $bad['account_first_name'] = ''; $bad['account_email'] = 'not-an-email';
             $answer = t155_http($url, $cookies, $bad);
             $check(1 === substr_count($answer['body'], 'aria-invalid="true"') && t155_invalid($answer['body'], 'account_email')
                 && ! str_contains($answer['body'], 'woocommerce-error'), "$lang: only the invalid email is required, no summary");
-            $bad = $fields; $bad['account_email'] = $other->user_email;
+            $bad = [Profile::CARD => 'signin'] + $fields; $bad['account_email'] = $other->user_email;
             $answer = t155_http($url, $cookies, $bad, true);
             $check(1 === substr_count($answer['body'], 'aria-invalid="true"') && t155_invalid($answer['body'], 'account_email')
                 && str_contains($answer['body'], esc_html(t155_say($lang, 'This email address is already registered.'))), "$lang: an email another account uses is refused at Email with 068's words");
@@ -397,19 +626,22 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && ! t155_invalid($answer['body'], 'account_email') && ! str_contains($answer['body'], 'data-mizzey-profile-notice')
                 && str_contains($answer['body'], esc_html(t155_say($lang, 'Use a name here, not an email address.'))), "$lang: a display name that is an email is marked at Display name, not Email" . t155_marks($answer['body']));
             $fields['user_id'] = $other->ID;
-            $answer = t155_http($url, $cookies, $fields, true);
+            t155_http($url, $cookies, $fields, true);
+            $answer = t155_http($url, $cookies, [Profile::CARD => 'signin'] + $fields, true);
             clean_user_cache($user->ID);
             $saved = get_userdata($user->ID);
             $check('Nour' === $saved->first_name && 'Hassan' === $saved->last_name && 'Nour H' === $saved->display_name
                 && PhoneSignIn::holder('01015515515') === $user->ID && '' === get_userdata($other->ID)->first_name, "$lang: names, display name and sign-in phone saved for the current user only");
             $hub = t155_http(sign_in_account_url($lang), $cookies);
             $check(! str_contains($hub['body'], 'data-mizzey-profile-missing'), "$lang: completion notice disappears");
-            $answer = t155_http($url, $cookies, $blank, true);
+            $answer = t155_http($url, $cookies, [Profile::CARD => 'signin', 'billing_phone' => ''] + $fields, true);
             clean_user_cache($user->ID);
-            $check('' === get_userdata($user->ID)->first_name && '' === get_userdata($user->ID)->last_name
-                && null === PhoneSignIn::holder('01015515515') && str_contains($answer['body'], 'data-mizzey-profile-success'),
-                "$lang: clearing both names and phone saves and releases the sign-in claim");
-            t155_http($url, $cookies, $fields);
+            $check('Nour' === get_userdata($user->ID)->first_name && null === PhoneSignIn::holder('01015515515') && str_contains($answer['body'], 'data-mizzey-profile-success'),
+                "$lang: clearing the optional phone saves and releases the sign-in claim");
+            t155_http($url, $cookies, [Profile::CARD => 'signin'] + $fields);
+            t155_news($url, $cookies, $user->ID, $lang, $check);
+            t155_no_password($s, $url, $lang, $check);
+            t155_review($s, $url, $lang, $check);
             clean_user_cache($user->ID);
             // Finding 1: a customer whose own saved number is held for sign-in by another account still saves.
             [$third, $thirdPassword] = two_factor_user($s, 'customer');
@@ -418,24 +650,29 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $thirdCookies = [t155_cookie($third->ID)];
             $thirdPage = t155_http($url, $thirdCookies);
             $thirdNew = 't155-third-' . $lang . '-' . wp_rand() . '@example.invalid'; $ownedEmails[] = $thirdNew;
-            $thirdFields = t155_fields($thirdPage['body'], $thirdNew);
-            $thirdFields['billing_phone'] = '01115515515'; $thirdFields['account_display_name'] = 'Third ' . $lang;
+            $thirdFields = t155_fields($thirdPage['body'], $thirdNew, 'password');
             $thirdFields['password_current'] = $thirdPassword; $thirdFields['password_1'] = $thirdFields['password_2'] = 'Third155Password!';
             $answer = t155_http($url, $thirdCookies, $thirdFields, true);
+            $thirdCookies = $answer['cookies'];
             clean_user_cache($third->ID);
-            $check('Third ' . $lang === get_userdata($third->ID)->display_name && wp_check_password('Third155Password!', get_userdata($third->ID)->user_pass, $third->ID)
-                && PhoneSignIn::holder('01115515515') === $other->ID && '01115515515' === get_user_meta($third->ID, 'billing_phone', true),
-                "$lang: an unchanged saved phone held by another account is not judged again; name and password save");
-            $check($thirdNew === EmailChange::pending($third->ID) && str_contains($answer['body'], 'data-mizzey-profile-success')
-                && str_contains($answer['body'], '<strong>' . esc_html(t155_say($lang, 'Your password is changed.')) . '</strong><span>' . esc_html(t155_say($lang, 'Use your new password the next time you sign in.')) . '</span>')
-                && str_contains($answer['body'], 'data-mizzey-code'), "$lang: a password and an email changed in one save are both acknowledged");
+            $check(wp_check_password('Third155Password!', get_userdata($third->ID)->user_pass, $third->ID)
+                && 1 === preg_match('~data-mizzey-profile-card="password"><div class="mizzey-profile__saved"[^>]*data-mizzey-profile-success="password"~', $answer['body'])
+                && str_contains($answer['body'], '<strong>' . esc_html(t155_say($lang, 'Your password is changed.')) . '</strong><span>' . esc_html(t155_say($lang, 'Use your new password the next time you sign in.')) . '</span>'),
+                "$lang: the password card saves alone and tells it inside the card");
+            $thirdFields = t155_fields(t155_http($url, $thirdCookies)['body'], $thirdNew, 'signin');
+            $thirdFields['billing_phone'] = '01115515515';
+            $answer = t155_http($url, $thirdCookies, $thirdFields, true);
+            clean_user_cache($third->ID);
+            $check(PhoneSignIn::holder('01115515515') === $other->ID && '01115515515' === get_user_meta($third->ID, 'billing_phone', true)
+                && $thirdNew === EmailChange::pending($third->ID) && str_contains($answer['body'], 'data-mizzey-code') && str_contains($answer['body'], 'data-mizzey-profile-form="details"'),
+                "$lang: an unchanged saved phone held by another account is not judged again; the new email waits for its code in the Sign-in card, the other cards stay");
             EmailChange::cancel($third->ID);
             // The lookup limit (10 in 15 minutes for a network): past it any new number reads as invalid.
             t155_spend('lookup');
             $page = t155_http($url, $cookies);
-            $bad = t155_fields($page['body'], $email); $bad['billing_phone'] = '01215515515';
+            $bad = t155_fields($page['body'], $email, 'signin'); $bad['billing_phone'] = '01215515515';
             $answer = t155_http($url, $cookies, $bad, true);
-            $check(t155_invalid($answer['body'], 'billing_phone') && str_contains($answer['body'], esc_html(t155_say($lang, 'Please enter a mobile number such as 01012345678.')))
+            $check(t155_invalid($answer['body'], 'billing_phone') && str_contains($answer['body'], esc_html(t155_say($lang, 'Enter the 10 digits after +20.')))
                 && '01015515515' === get_user_meta($user->ID, 'billing_phone', true), "$lang: past the lookup limit an unused number reads as invalid");
             t155_forget_network();
             foreach (['first_name', 'billing_phone'] as $missing) {
@@ -447,10 +684,9 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 update_user_meta($user->ID, $missing, $before);
             }
             $fields['account_email'] = $new;
-            $fields['account_first_name'] = 'Changed';
-            $answer = t155_http($url, $cookies, $fields, true);
+            $answer = t155_http($url, $cookies, [Profile::CARD => 'signin'] + $fields, true);
             clean_user_cache($user->ID);
-            $check($email === get_userdata($user->ID)->user_email && 'Changed' === get_userdata($user->ID)->first_name
+            $check($email === get_userdata($user->ID)->user_email && 'Nour' === get_userdata($user->ID)->first_name
                 && $new === EmailChange::pending($user->ID) && str_contains($answer['body'], 'data-mizzey-code'), "$lang: other details save but email waits for its code");
             $outsider = t155_http($url, [new \WP_Http_Cookie(['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($other->ID, time() + HOUR_IN_SECONDS, 'logged_in')])]);
             $check(! str_contains($outsider['body'], CodeStep::mask($new)), "$lang: another account never sees the pending address");
@@ -481,13 +717,13 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $check(null === EmailChange::pending($user->ID) && str_contains($answer['body'], 'name="account_email"')
                 && $email === get_userdata($user->ID)->user_email, "$lang: use a different email cancels in place and retains the old address");
             // Finding 2: a request the limits hold back opens the step as sign-up does, never as expired.
-            $answer = t155_http($url, $cookies, t155_fields($answer['body'], $new), true);
+            $answer = t155_http($url, $cookies, t155_fields($answer['body'], $new, 'signin'), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-state="default"') && ! str_contains($answer['body'], 'data-mizzey-code-state="expired"')
                 && $new === EmailChange::pending($user->ID) && null === EmailChange::record($user->ID)['code'], "$lang: the same address again within 60 seconds opens the step, not expired");
             $answer = t155_http($url, $cookies, t155_code($answer['body'], 'cancel'), true);
             t155_spend('network');
             $limited = 't155-limited-' . $lang . '-' . wp_rand() . '@example.invalid'; $ownedEmails[] = $limited;
-            $answer = t155_http($url, $cookies, t155_fields($answer['body'], $limited), true);
+            $answer = t155_http($url, $cookies, t155_fields($answer['body'], $limited, 'signin'), true);
             $check(str_contains($answer['body'], 'data-mizzey-code-state="default"') && ! str_contains($answer['body'], 'data-mizzey-code-state="expired"')
                 && $limited === EmailChange::pending($user->ID) && null === EmailChange::record($user->ID)['code'], "$lang: the eleventh request from one network opens the step, not expired");
             t155_forget_network();
@@ -546,7 +782,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                 && $new === t155_value($answer['body'], 'account_email') && $new === (new \WC_Customer($user->ID))->get_billing_email()
                 && str_contains($answer['body'], CodeStep::mask($new)) && $new === t155_value(t155_http($url, $second)['body'], 'account_email'),
                 "$lang: no-script confirmation synchronises billing, shows the new address and keeps both sessions");
-            $fields = t155_fields($answer['body'], $new);
+            $fields = t155_fields($answer['body'], $new, 'password');
             $fields['password_current'] = $password; $fields['password_1'] = $fields['password_2'] = 'New155Password!';
             $answer = t155_http($url, $cookies, $fields, true);
             $cookies = $answer['cookies'];
@@ -568,7 +804,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
                     $target = 't155-browser-' . $browserUser->ID . '@example.invalid'; $ownedEmails[] = $target;
                     t155_seed($browserUser->ID, $target);
                     $lane = ['url' => $url, 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'password' => $browserPassword, 'email' => $browserUser->user_email,
-                        'hub' => sign_in_account_url($lang), 'labels' => ['both' => t155_say($lang, 'Add your name'), 'phone' => t155_say($lang, 'Add phone number')],
+                        'hub' => sign_in_account_url($lang), 'offline' => t155_say($lang, 'We could not reach Mizzey. Check your connection and try again.'), 'labels' => ['both' => t155_say($lang, 'Add your name'), 'phone' => t155_say($lang, 'Add phone number')],
                         'cookie' => ['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($browserUser->ID, $expires, 'logged_in', $session), 'url' => home_url('/')], 'states' => []];
                     foreach (['expired', 'locked'] as $state) {
                         [$stateUser] = two_factor_user($s, 'customer');
@@ -593,7 +829,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
         $output = []; $code = 0;
         exec('node ' . escapeshellarg(dirname(__DIR__) . '/browser/account-profile.cjs') . ' ' . escapeshellarg($file) . ' 2>&1', $output, $code);
         wp_delete_file($file);
-        $check(0 === $code && str_contains(implode("\n", $output), '"pass":true'), 'browser: ' . implode(' | ', array_slice($output, -12)));
+        $check(0 === $code && str_contains(implode("\n", $output), '"pass":true'), 'browser: ' . implode(' | ', array_merge(array_slice($output, 0, 10), ['...'], array_slice($output, -4))));
         return $ok;
     }
 );
