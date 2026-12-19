@@ -40,6 +40,8 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 <section class="mizzey-order__panel">${ primary( 'Track order', ' id="track"' ) }</section></div>`,
 	orders: `<div class="mizzey-orders"><div class="mizzey-orders__page-links">${ primary( 'Next', ' id="page-next"' ) }</div></div>`,
 	tracking: `<div class="mizzey-tracking">${ primary( 'Track order', ' id="track-it"' ) }</div>`,
+	carried: `<div class="mizzey-auth" style="color:rgb(20,24,40)"><div class="mizzey-auth__member" id="member"><span class="mizzey-auth__member-label">Mizzey member</span><span class="mizzey-auth__member-name">Mona</span></div></div>
+<div class="mizzey-confirmed" style="color:rgb(20,24,40)"><div class="mizzey-confirmed__card" id="ticket"><span>Mona</span></div></div>`,
 };
 const STYLES = { order: [ 'account-order' ], orders: [ 'account-orders' ], tracking: [ 'account-tracking' ] };
 
@@ -319,6 +321,20 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				await tab.close();
 			} );
 		}
+		await check( '4.4c and 5.3 f7: a carried card keeps its own padding, colour and frame in the top layer', async () => {
+			const tab = await open( 'carried' );
+			const keys = [ 'paddingTop', 'paddingLeft', 'color', 'backgroundImage', 'borderTopWidth' ];
+			for ( const id of [ 'member', 'ticket' ] ) {
+				const resting = await style( tab, '#' + id, ...keys );
+				await tab.evaluate( ( card ) => {
+					const node = document.getElementById( card );
+					node.popover = 'manual';
+					node.showPopover();
+				}, id );
+				assert.deepEqual( await style( tab, '#' + id, ...keys ), resting, id );
+			}
+			await tab.close();
+		} );
 		await check( '11 press .96: I agree, once shown', async () => {
 			const tab = await open( 'popup' );
 			await tab.click( '#read' );
