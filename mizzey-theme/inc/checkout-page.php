@@ -159,7 +159,9 @@ function render(): string
 
     $messages['wait'] = __('Please wait a minute before changing your cart again.', 'mizzey-site');
     $messages['failed'] = __('That did not work. Please try again.', 'mizzey-site');
-    $messages['code'] = __('Enter a discount code.', 'mizzey-site');
+    $messages['code'] = __('Enter a code.', 'mizzey-site');
+    // Apply waits with the cart's word (072); the step buttons carry theirs in data-mizzey-busy.
+    $messages['applying'] = __('Applying', 'mizzey-site');
     $messages['terms'] = __('To place your order, agree to the terms and conditions and the privacy policy.', 'mizzey-site');
     $messages['method'] = __('Choose a payment method.', 'mizzey-site');
     $messages['applied'] = __('Code applied', 'mizzey-site');
@@ -175,6 +177,8 @@ function render(): string
         // Place order sends the method Review shows (the Payment step's choice), and after a lost answer asks where the order went.
         'data-method' => (string) WC()->session->get(CheckoutPayment::CHOSEN, ''), 'data-placed' => esc_url(add_query_arg('mizzey_placed', '1', wc_get_checkout_url()))],
         head()
+        // The i-dot loader a waiting button shows alone, named by its busy word (C1-Account-Motion-Additions 5.4).
+        . element('template', ['data-checkout-loader' => ''], \MizzeySite\Theme\Components\loader())
         . element('div', ['class' => 'mizzey-checkout__page'],
             element('div', ['class' => 'mizzey-checkout__disclosure-host', 'data-checkout-part' => 'disclosure'], disclosure($cart))
             . element('div', ['class' => 'mizzey-checkout__main'], $body)
@@ -219,7 +223,7 @@ function refusal(): array
     }
     if (isset($_POST['apply_coupon'])) {
         $typed = isset($_POST['coupon_code']) && is_scalar($_POST['coupon_code']) ? sanitize_text_field(wp_unslash((string) $_POST['coupon_code'])) : '';
-        $error = '' === trim($typed) ? __('Enter a discount code.', 'mizzey-site') : '';
+        $error = '' === trim($typed) ? __('Enter a code.', 'mizzey-site') : '';
         if (function_exists('wc_get_notices')) {
             foreach ((array) wc_get_notices('error') as $said) {
                 $error = '' !== $error ? $error : trim(html_entity_decode(wp_strip_all_tags((string) (is_array($said) ? ($said['notice'] ?? '') : $said)), ENT_QUOTES, 'UTF-8'));
@@ -345,7 +349,7 @@ function address(array $page, bool $open): string
         $choices .= element('label', ['class' => 'mizzey-checkout__saved' . ' is-new' . ($form_open ? ' is-selected' : '')], sprintf('<input class="mizzey-radio__dot" type="radio" name="address_id" value="new"%s>', $form_open ? ' checked' : '') . element('span', ['class' => 'mizzey-checkout__saved-name'], icon('plus', ['size' => 24]) . esc_html__('Add a new address', 'mizzey-site')));
     }
     $form = element('div', ['class' => 'mizzey-checkout__fields', 'data-checkout-fields' => '', 'hidden' => ! $form_open], fields($page));
-    $button = button(['label' => __('Continue to shipping', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-checkout-continue' => '']]);
+    $button = button(['label' => __('Continue to shipping', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-checkout-continue' => '', 'data-mizzey-busy' => __('Checking', 'mizzey-site')]]);
     $hidden = sprintf('<input type="hidden" name="_mizzey_checkout" value="%s">', esc_attr(wp_create_nonce(CheckoutAddress::NONCE)));
     // The two alerts a sentence set in the page takes: 24 inside the box, 20 before the words.
     $hidden .= element('template', ['data-checkout-icons' => ''], element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert')) . element('span', ['class' => 'mizzey-field__message-icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 20])));
@@ -553,7 +557,7 @@ function shipping(bool $shown, string $named = ''): string
         $free = '' !== $o['free'] ? element('p', ['class' => 'mizzey-checkout__free'], icon('check', ['size' => 20]) . element('span', [], esc_html(wp_strip_all_tags(html_entity_decode($o['free']))))) : '';
         $inner = element('div', ['class' => 'mizzey-checkout__methods', 'role' => 'radiogroup', 'aria-label' => __('Shipping method', 'mizzey-site')], $cards)
             . $free
-            . classed_button(button(['label' => __('Continue to payment', 'mizzey-site'), 'type' => 'submit', 'size' => 'large', 'block' => true, 'attrs' => ['data-checkout-to-payment' => '']]), 'mizzey-checkout__continue');
+            . classed_button(button(['label' => __('Continue to payment', 'mizzey-site'), 'type' => 'submit', 'size' => 'large', 'block' => true, 'attrs' => ['data-checkout-to-payment' => '', 'data-mizzey-busy' => __('Checking', 'mizzey-site')]]), 'mizzey-checkout__continue');
     }
 
     return element('section', ['class' => implode(' ', ['mizzey-checkout__section', 'mizzey-checkout__shipping']), 'data-checkout-shipping' => '', 'aria-labelledby' => 'mizzey-checkout-shipping-title', 'hidden' => ! $shown],
@@ -837,7 +841,7 @@ function payment(bool $shown, string $named = ''): string
                 . element('span', [], esc_html__('Place order is blocked until payment is available.', 'mizzey-site'))));
     } else {
         $inner = element('div', ['class' => 'mizzey-checkout__methods', 'role' => 'radiogroup', 'aria-label' => __('Payment method', 'mizzey-site')], $cards)
-            . classed_button(button(['label' => __('Continue to review', 'mizzey-site'), 'type' => 'submit', 'size' => 'large', 'block' => true, 'attrs' => ['data-checkout-to-review' => '']]), 'mizzey-checkout__continue');
+            . classed_button(button(['label' => __('Continue to review', 'mizzey-site'), 'type' => 'submit', 'size' => 'large', 'block' => true, 'attrs' => ['data-checkout-to-review' => '', 'data-mizzey-busy' => __('Checking', 'mizzey-site')]]), 'mizzey-checkout__continue');
     }
 
     return element('section', ['class' => implode(' ', ['mizzey-checkout__section', 'mizzey-checkout__payment']), 'data-checkout-payment' => '', 'aria-labelledby' => 'mizzey-checkout-payment-title', 'hidden' => ! $shown],

@@ -1001,7 +1001,6 @@ function confirmed_card(array $moment): string
             'name'         => CompleteProfile::PHONE,
             'type'         => 'tel',
             'label'        => __('Phone number', 'mizzey-site'),
-            'note'         => __('So you can sign in with your phone.', 'mizzey-site'),
             'placeholder'  => '+20',
             'autocomplete' => 'tel',
             'inputmode'    => 'tel',

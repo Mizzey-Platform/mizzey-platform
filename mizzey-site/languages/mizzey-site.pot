@@ -6725,10 +6725,6 @@ msgid "read"
 msgstr ""
 
 #: mizzey-theme/inc/account.php
-msgid "So you can sign in with your phone."
-msgstr ""
-
-#: mizzey-theme/inc/account.php
 msgid "Save and continue"
 msgstr ""
 
@@ -6911,8 +6907,9 @@ msgstr ""
 msgid "That did not work. Please try again."
 msgstr ""
 
+#: mizzey-theme/inc/cart-page.php
 #: mizzey-theme/inc/checkout-page.php
-msgid "Enter a discount code."
+msgid "Enter a code."
 msgstr ""
 
 #: mizzey-theme/inc/checkout-page.php

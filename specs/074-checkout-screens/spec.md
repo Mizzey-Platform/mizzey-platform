@@ -232,7 +232,7 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 - **FR-010**: The confirmation column MUST be 720 at 1440 with equal detail cards side by side, 358 at 390 with
   cards and account offer stacked, wrapping footer and no tab bar. The faint ZZ rises 16 and fades in over 560 ms.
   At 200 ms the disc appears over 360 ms and the tick draws over 320 ms. Heading, introduction and number rise 8
-  over 240 ms starting at 700, 740 and 780 ms. No expanding outline pulse. The five dots are a comparison only.
+  over 240 ms starting at 700, 740 and 780 ms. No expanding outline pulse. The five brand dots (owner, 19 December 2026): five of the logo's orange i-dots appear once around the disc from 500 ms and settle, as drawn on "Option: brand dots"; off under reduced motion.
 - **FR-011**: The number panel MUST include Copy order number on both widths (C1-Motion-Moments 4.10). Copy only
   the displayed order number. Rest at 0 ms, press to 100 ms, tick and announced "Copied" to 1,100 ms, then reset.
   Reduced motion shows the tick at once for the same second.
