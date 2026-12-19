@@ -240,7 +240,22 @@ async function withScript(browser, plan) {
 	row.stepReturn = await page.locator('form[data-mizzey-profile-step] input[name="' + plan.profileReturn + '"]').count();
 	row.stepSkip = await page.locator('form[data-mizzey-profile-step] button[value="skip"]').count();
 	const stepLoads = count.loads;
+	// The name is required (the owner's ruling of 14 December 2026, C1-Sign-Up-Flow 4): Save and continue with both
+	// names empty is refused in place, one sentence under each name field, the first name taking the focus.
+	await page.click('form[data-mizzey-profile-step] button[value="save"]');
+	await page.waitForSelector('#mizzey_last_name[aria-invalid="true"]', { timeout: 15000 }).catch(() => null);
+	row.namesRefused = await page.evaluate(() => {
+		const said = (id) => (document.getElementById(id + '-message') || { innerText: '' }).innerText.trim();
+		return {
+			first: said('mizzey_first_name'),
+			last: said('mizzey_last_name'),
+			phoneInvalid: document.getElementById('mizzey_profile_phone').getAttribute('aria-invalid') === 'true',
+			focus: document.activeElement ? document.activeElement.id : '',
+		};
+	});
+	row.namesLoads = count.loads - stepLoads;
 	await page.fill('#mizzey_first_name', 'Noor');
+	await page.fill('#mizzey_last_name', 'Hassan');
 	await page.fill('#mizzey_profile_phone', plan.heldPhone);
 	// The card prints the name a letter at a time, about 40 ms a letter (board 5.3), so it is read once printed.
 	await page.waitForFunction(() => 'Noor' === document.querySelector('[data-mizzey-auth-card-name]').innerText.trim(), null, { timeout: 3000 }).catch(() => null);
@@ -393,7 +408,7 @@ async function touched(shared) {
 			return { tag: el.tagName + (el.name ? '[' + el.name + ']' : ''), visible: el.matches(':focus-visible'), outline: style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth) || 0 };
 		});
 		row.taps = [];
-		for (const target of ['form[data-mizzey-auth-form="sign-in"] input[name="username"]', 'form[data-mizzey-auth-form="sign-in"] [data-mizzey-auth-show]', '[data-mizzey-auth-tab="register"]', 'form.register input[name="email"]']) {
+		for (const target of ['form[data-mizzey-auth-form="sign-in"] input[name="username"]', 'form[data-mizzey-auth-form="sign-in"] [data-mizzey-auth-show]', 'form[data-mizzey-auth-form="sign-in"] input[name="rememberme"]', '[data-mizzey-auth-tab="register"]', 'form.register input[name="email"]']) {
 			await page.tap(target);
 			await wait(150);
 			row.taps.push(await ring());

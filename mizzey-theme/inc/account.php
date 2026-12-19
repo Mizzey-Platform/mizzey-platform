@@ -24,6 +24,7 @@ namespace MizzeySite\Theme\Account;
 use MizzeySite\Accounts\AccountAccess;
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\CompleteProfile;
+use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Accounts\GoogleSignIn;
 use MizzeySite\Accounts\LinkRequestForm;
 use MizzeySite\Accounts\PasswordResetForm;
@@ -990,28 +991,50 @@ function confirmed_card(array $moment): string
         $last  = (string) $user->last_name;
     }
     $form_error = (string) ($errors['form'] ?? '');
+    $first_error = (string) ($errors[CompleteProfile::FIRST] ?? '');
+    $last_error  = (string) ($errors[CompleteProfile::LAST] ?? '');
+    $phone_error = (string) ($errors[CompleteProfile::PHONE] ?? '');
+    // The first field in error takes the focus; with none, the first name (C1-Sign-Up-Flow 4).
+    $focus = '' !== $first_error ? 'first' : ('' !== $last_error ? 'last' : ('' !== $phone_error ? 'phone' : 'first'));
+    $typed_phone = (string) ($values[CompleteProfile::PHONE] ?? '');
     $fields = element(
         'div',
         ['class' => 'mizzey-profile-step__names'],
-        field(['id' => CompleteProfile::FIRST, 'label' => __('First name', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $first, 'autofocus' => true])
-        . field(['id' => CompleteProfile::LAST, 'label' => __('Last name', 'mizzey-site'), 'autocomplete' => 'family-name', 'value' => $last])
+        field(['id' => CompleteProfile::FIRST, 'label' => __('First name', 'mizzey-site'), 'autocomplete' => 'given-name', 'value' => $first, 'required' => true, 'error' => $first_error, 'autofocus' => 'first' === $focus])
+        . field(['id' => CompleteProfile::LAST, 'label' => __('Last name', 'mizzey-site'), 'autocomplete' => 'family-name', 'value' => $last, 'required' => true, 'error' => $last_error, 'autofocus' => 'last' === $focus])
     )
+        // The phone is optional, the +20 component (C1-Components): its own box before the number, left to right in
+        // Arabic too, the national number grouped 2-4-4 as typed (phone.js), the helper line under it.
         . field([
             'id'           => 'mizzey_profile_phone',
             'name'         => CompleteProfile::PHONE,
             'type'         => 'tel',
             'label'        => __('Phone number', 'mizzey-site'),
+<<<<<<< HEAD
             'placeholder'  => '+20',
             'autocomplete' => 'tel',
             'inputmode'    => 'tel',
             'value'        => (string) ($values[CompleteProfile::PHONE] ?? ''),
             'error'        => (string) ($errors[CompleteProfile::PHONE] ?? ''),
+=======
+            'note'         => __('Optional', 'mizzey-site'),
+            'helper'       => __('So you can sign in with your phone.', 'mizzey-site'),
+            'placeholder'  => '10 1234 5678',
+            'autocomplete' => 'tel-national',
+            'inputmode'    => 'numeric',
+            'phone'        => true,
+            'modifier'     => 'mizzey-profile-step__phone',
+            'inside'       => element('span', ['class' => 'mizzey-profile-step__prefix', 'dir' => 'ltr'], '+20'),
+            'value'        => '' === $typed_phone ? '' : CustomerKey::national($typed_phone),
+            'error'        => $phone_error,
+            'autofocus'    => 'phone' === $focus,
+>>>>>>> origin/main
         ]);
     $actions = element(
         'div',
         ['class' => 'mizzey-profile-step__actions'],
         element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--primary', 'name' => CompleteProfile::CHOICE, 'value' => 'save', 'data-mizzey-busy' => __('Updating', 'mizzey-site')], element('span', ['class' => 'mizzey-button__label'], esc_html__('Save and continue', 'mizzey-site')))
-        . element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--text', 'name' => CompleteProfile::CHOICE, 'value' => 'skip', 'formnovalidate' => true], element('span', ['class' => 'mizzey-button__label'], esc_html__('Skip for now', 'mizzey-site')))
+        . element('button', ['type' => 'submit', 'class' => 'mizzey-button mizzey-button--text', 'name' => CompleteProfile::CHOICE, 'value' => 'skip'], element('span', ['class' => 'mizzey-button__label'], esc_html__('Skip for now', 'mizzey-site')))
     );
     $form = sprintf(
         '<form%s>',
@@ -1057,7 +1080,7 @@ function confirmed_card(array $moment): string
                 ['class' => 'mizzey-confirmed__words'],
                 element('p', ['class' => 'mizzey-confirmed__ready'], element('span', ['class' => 'mizzey-confirmed__ready-mark', 'aria-hidden' => 'true'], icon('tick', ['size' => 12])) . esc_html__('Your account is ready.', 'mizzey-site'))
                 . element('h1', ['class' => 'mizzey-confirmed__title', 'tabindex' => '-1'], esc_html__('Complete your profile', 'mizzey-site'))
-                . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('Add your name and phone number now, or later. Checkout will ask for both.', 'mizzey-site'))
+                . element('p', ['class' => 'mizzey-confirmed__text'], esc_html__('Add your name. The phone number is optional.', 'mizzey-site'))
             )
             . $form
         )
@@ -1148,6 +1171,14 @@ function assets(): void
     $js = get_theme_file_path('assets/js/account.js');
     wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), [], is_file($js) ? (string) filemtime($js) : false);
     wp_enqueue_script_module('mizzey-theme/account');
+    // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
+    // and signed out, since the code step answers in place and can bring the step in without a page load.
+    $step = ! is_user_logged_in() || (class_exists(CompleteProfile::class) && class_exists(CodeStep::class)
+        && (null !== CompleteProfile::refused() || null !== CodeStep::confirmed()));
+    if ($step) {
+        $phone = get_theme_file_path('assets/js/phone.js');
+        wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], is_file($phone) ? (string) filemtime($phone) : false);
+    }
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 

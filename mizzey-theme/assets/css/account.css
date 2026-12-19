@@ -278,6 +278,27 @@
 	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
 }
 
+/* Keep me signed in (C1-Sign-In-Desktop and Phone): 4 under the password's empty line, a 44 row with the box 10 from
+   the top, then Forgot your password? straight under it. */
+.mizzey-auth__form > .mizzey-field + .mizzey-auth__remember {
+	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
+}
+
+.mizzey-auth__form > .mizzey-auth__remember {
+	align-items: flex-start;
+	margin-block-end: 0;
+	padding-block: calc((var(--mizzey-control-target-min) - var(--mizzey-control-choice)) / 2);
+	justify-self: start;
+}
+
+.mizzey-auth__remember .mizzey-check__tick {
+	inset-block-start: calc((var(--mizzey-control-target-min) - var(--mizzey-control-icon-dense)) / 2);
+}
+
+.mizzey-auth__form > .mizzey-auth__remember + .mizzey-auth__forgot {
+	margin-block-start: calc(var(--mizzey-space-4) * -1);
+}
+
 /* Fields: the Show button inside the password field, the Optional chip */
 .mizzey-field--password {
 	position: relative;
@@ -2222,6 +2243,46 @@
 
 .mizzey-profile-step .mizzey-field--status:dir(rtl) .mizzey-field__control:dir(ltr) {
 	padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-3)) var(--mizzey-space-4);
+}
+
+/* The phone (C1-Sign-Up-Flow 4): "Optional" beside the label at every width; the +20 component, its own 64 by 56 box
+   on the left of the number, in Arabic too; the helper line under it, the error in its place. */
+.mizzey-profile-step .mizzey-field__label--note .mizzey-field__note {
+	flex-basis: auto;
+	order: 0;
+}
+
+.mizzey-profile-step__phone .mizzey-field__box {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--mizzey-space-2);
+	direction: ltr;
+}
+
+.mizzey-profile-step__phone .mizzey-field__control {
+	grid-area: 1 / 2;
+	min-inline-size: 0;
+	text-align: start;
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-profile-step__phone :is(.mizzey-field__status, .mizzey-field__line) {
+	grid-area: 1 / 2;
+}
+
+.mizzey-profile-step__prefix {
+	display: inline-grid;
+	grid-area: 1 / 1;
+	place-items: center;
+	box-sizing: border-box;
+	inline-size: calc(var(--mizzey-control-field) + var(--mizzey-space-2));
+	min-block-size: var(--mizzey-control-field);
+	border: var(--mizzey-border-field) solid var(--mizzey-color-indigo-200);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-latin-checkout-choice);
+	font-variant-numeric: tabular-nums;
 }
 
 [data-mizzey-profile-notice] {

@@ -1078,8 +1078,8 @@ const ALERT = '<svg class="mizzey-icon mizzey-icon--alert" viewBox="0 0 24 24" w
 const alertIcon = ( size ) => ALERT.replace( /%d/g, String( size ) );
 
 // One field marked as the server refused it (components.php field()): the red border and icon, the message in Ink
-// under the box with its red icon; the typed value stays. An empty text takes the mark away (a field with a helper
-// line is not used here: the profile step's phone note sits beside its label).
+// under the box with its red icon; the typed value stays. An empty text takes the mark away and gives a field's helper
+// line back (the profile step's phone: "So you can sign in with your phone.").
 const markField = ( input, text ) => {
 	const field = input.closest( '.mizzey-field' );
 	const message = field ? field.querySelector( '#' + CSS.escape( input.id + '-message' ) ) : null;
@@ -1104,8 +1104,12 @@ const markField = ( input, text ) => {
 	} else if ( ! on && status ) {
 		status.remove();
 	}
-	message.className = 'mizzey-field__message';
-	message.textContent = '';
+	if ( message.classList.contains( 'mizzey-field__helper' ) ) {
+		message.dataset.mizzeyHelper = message.textContent;
+	}
+	const helper = message.dataset.mizzeyHelper ?? '';
+	message.className = on || '' === helper ? 'mizzey-field__message' : 'mizzey-field__helper';
+	message.textContent = on ? '' : helper;
 	if ( on ) {
 		const mark = document.createElement( 'span' );
 		mark.className = 'mizzey-field__message-icon';

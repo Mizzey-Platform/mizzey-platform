@@ -16,6 +16,7 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\CodeStep;
 use MizzeySite\Accounts\CompleteProfile;
+use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Accounts\EmailCode;
 use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\GoogleSignIn;
@@ -257,9 +258,14 @@ run(
 			true === ( $on['stepShown'] ?? false ) && array( 'mizzey_first_name', 'mizzey_last_name', PhoneSignIn::FIELD ) === ( $on['stepFields'] ?? null ) && 1 === ( $on['stepReturn'] ?? 0 ) && 1 === ( $on['stepSkip'] ?? 0 ),
 			'after the confirmed moment Complete your profile shows first name, last name and phone, carries the return address and offers Skip for now (' . wp_json_encode( $on['stepFields'] ?? null ) . ')'
 		);
+		$names = $on['namesRefused'] ?? array();
+		$check(
+			__( 'Enter your first name.', 'mizzey-site' ) === ( $names['first'] ?? '' ) && __( 'Enter your last name.', 'mizzey-site' ) === ( $names['last'] ?? '' ) && false === ( $names['phoneInvalid'] ?? true ) && 'mizzey_first_name' === ( $names['focus'] ?? '' ) && 0 === ( $on['namesLoads'] ?? -1 ),
+			'Save and continue with no name is refused in place under each name field, the first name takes the focus and the empty phone is not marked (' . wp_json_encode( $names ) . ')'
+		);
 		$check( 'Noor' === ( $on['cardLive'] ?? '' ), 'the member card shows the first name as it is typed on Complete your profile (' . ( $on['cardLive'] ?? '' ) . ')' );
 		$check(
-			true === ( $refused['invalid'] ?? false ) && CompleteProfile::takenMessage() === ( $refused['message'] ?? '' ) && 'Noor' === ( $refused['name'] ?? '' ) && $held_phone === ( $refused['phone'] ?? '' ) && 0 === ( $on['refusedLoads'] ?? -1 ),
+			true === ( $refused['invalid'] ?? false ) && CompleteProfile::takenMessage() === ( $refused['message'] ?? '' ) && 'Noor' === ( $refused['name'] ?? '' ) && CustomerKey::national( $held_phone ) === ( $refused['phone'] ?? '' ) && 0 === ( $on['refusedLoads'] ?? -1 ),
 			'a phone another account holds is refused in place with the one drawn sentence under the field, and the typed name and number stay (' . wp_json_encode( $refused ) . ')'
 		);
 		// Error text is Ink with a red border and icon, never red text (the closed rule).
@@ -276,8 +282,8 @@ run(
 			clean_user_cache( (int) $kept->ID );
 		}
 		$check(
-			$kept && 'Noor' === (string) get_user_meta( (int) $kept->ID, 'first_name', true ) && '' === (string) get_user_meta( (int) $kept->ID, 'billing_phone', true ) && 0 === strpos( (string) ( $on['skipAddress'] ?? '' ), untrailingslashit( home_url() ) ),
-			'Skip for now after a refused phone saves the typed name, never the phone, and opens My account'
+			$kept && 'Noor' === (string) get_user_meta( (int) $kept->ID, 'first_name', true ) && 'Hassan' === (string) get_user_meta( (int) $kept->ID, 'last_name', true ) && '' === (string) get_user_meta( (int) $kept->ID, 'billing_phone', true ) && 0 === strpos( (string) ( $on['skipAddress'] ?? '' ), untrailingslashit( home_url() ) ),
+			'Skip for now after a refused phone saves the typed names, never the phone, and opens My account'
 		);
 		$check(
 			true === ( $off['noscript']['box'] ?? false ) && ( $off['noscript']['links'] ?? 0 ) >= 1,
@@ -285,7 +291,7 @@ run(
 		);
 		$check( 0 === ( $off['noscript']['name'] ?? -1 ), 'without script Create an account still asks no name' );
 		$taps = $touch['taps'] ?? array();
-		$check( 4 === count( $taps ) && array( 0, 0, 0, 0 ) === array_column( $taps, 'outline' ), 'in WebKit with touch, a tap on a field or a button leaves no focus ring (' . wp_json_encode( $touch ) . ')' );
+		$check( 5 === count( $taps ) && array( 0, 0, 0, 0, 0 ) === array_column( $taps, 'outline' ), 'in WebKit with touch, a tap on a field, a button or the Keep me signed in box leaves no focus ring (' . wp_json_encode( $touch ) . ')' );
 		return $ok;
 	}
 );

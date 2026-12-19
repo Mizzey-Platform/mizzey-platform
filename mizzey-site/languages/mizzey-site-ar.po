@@ -6974,8 +6974,12 @@ msgid "Complete your profile"
 msgstr "أكمل ملفك الشخصي"
 
 #: mizzey-theme/inc/account.php
-msgid "Add your name and phone number now, or later. Checkout will ask for both."
-msgstr "أضف اسمك ورقم هاتفك الآن أو لاحقًا. سنطلبهما عند إتمام الشراء."
+msgid "Add your name. The phone number is optional."
+msgstr "أضف اسمك. رقم الهاتف اختياري."
+
+#: mizzey-theme/woocommerce/myaccount/form-login.php
+msgid "Keep me signed in"
+msgstr "إبقاء تسجيل الدخول"
 
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "At least 10 characters. A few words together work well."
@@ -7025,10 +7029,6 @@ msgstr "أضف رقم هاتفك لتسجّل الدخول به."
 #: mizzey-site/src/Accounts/DisplayName.php
 msgid "Mizzey customer"
 msgstr "عميل ميزي"
-
-#: mizzey-site/src/Accounts/CompleteProfile.php
-msgid "Nothing was saved. You can add your details in My account at any time."
-msgstr "لم يُحفظ شيء. يمكنك إضافة بياناتك في حسابي في أي وقت."
 
 #: mizzey-site/src/Checkout/CheckoutShipping.php
 #, php-format

@@ -18,12 +18,15 @@ defined('ABSPATH') || exit;
  * The step's form is printed on the confirmed moment (the theme's code-confirmed template) and posts to the account
  * page, in place (fetch, an X-Mizzey-In-Place request answered with JSON) or as a normal form without script. The
  * server checks the nonce, that the request comes from this site, the signed-in account and the profile's save limit
- * (Profile::admit). Names are kept as plain text (RegistrationForm::clean). A phone number is judged as the account
- * details form judges it: an Egyptian mobile number, past the lookup limit read as invalid, and refused when another
- * account signs in with it, under the same number lock as the phone claim. A refused number saves nothing and gives the
- * form back with the typed names; Skip for now saves the typed names and never a phone.
+ * (Profile::admit). The first and the last name are required (the owner's ruling of 14 December 2026, D-41): either
+ * button with a name field empty is refused with one sentence under each empty name field, the typed values kept. Names
+ * are kept as plain text (RegistrationForm::clean). The phone is optional; it is judged as the account details form
+ * judges it: an Egyptian mobile number, past the lookup limit read as invalid, and refused when another account signs in
+ * with it, under the same number lock as the phone claim. A refused number saves nothing and gives the form back with
+ * the typed names; Skip for now saves the names and never a phone. Accounts made before the rule keep working: the step
+ * is shown only straight after an account is made.
  *
- * Save and continue's answer ("Your profile is saved.", or "Nothing was saved...") is kept for the account as a word
+ * Save and continue's answer ("Your profile is saved.") is kept for the account as a word
  * and shown once on the page it leads to, worded in that page's language, in the store's toast (C1-Notices): printed
  * by the server, so it shows without script too, and taken up by the theme's toast script when there is script. No
  * WooCommerce notice is queued for it.
@@ -41,7 +44,7 @@ final class CompleteProfile
     /** The page the visitor began on (specs/068 AC-4), carried through the step; checked again when posted. */
     public const RETURN = 'mizzey_profile_return';
 
-    /** The account's answer waiting for the next page: "saved" or "nothing". */
+    /** The account's answer waiting for the next page: "saved". */
     public const SAID = '_mizzey_profile_said';
 
     /** The answer this page shows on arrival, taken from the account (one of SAID's words), or ''. */
@@ -71,7 +74,7 @@ final class CompleteProfile
             return;
         }
         delete_user_meta($id, self::SAID);
-        self::$arrived = in_array($said, ['saved', 'nothing'], true) ? $said : '';
+        self::$arrived = 'saved' === $said ? $said : '';
     }
 
     /** The theme's toast script, for a page that shows the answer. */
@@ -91,7 +94,7 @@ final class CompleteProfile
         if ('' === self::$arrived || ! function_exists('MizzeySite\Theme\Components\notice')) {
             return;
         }
-        $text  = 'saved' === self::$arrived ? self::savedMessage() : self::nothingMessage();
+        $text  = self::savedMessage();
         $strip = static fn (string $html): string => (string) preg_replace('/\sdata-wp-interactive="[^"]*"/', '', $html, 1);
         $shown = $strip(\MizzeySite\Theme\Components\notice(['type' => 'success', 'text' => $text, 'close' => false, 'announce' => false]));
         $whole = $strip(\MizzeySite\Theme\Components\notice(['type' => 'success', 'text' => $text, 'life' => true, 'announce' => false]));
@@ -110,12 +113,6 @@ final class CompleteProfile
     public static function savedMessage(): string
     {
         return __('Your profile is saved.', 'mizzey-site');
-    }
-
-    /** The notice after Save and continue with every field empty: nothing was saved. */
-    public static function nothingMessage(): string
-    {
-        return __('Nothing was saved. You can add your details in My account at any time.', 'mizzey-site');
     }
 
     /**
@@ -176,8 +173,15 @@ final class CompleteProfile
             self::refuse(['values' => self::values($first, $last, $phone), 'errors' => ['form' => CodeStep::noticeMessage('limited' === $admitted ? 'limited' : 'retry')]]);
             return;
         }
+        // The name is required (the owner's ruling of 14 December 2026, D-41): either button with a name field empty is
+        // refused with one sentence under each empty name field, the typed values kept; the phone is not looked at yet.
+        $missing = self::missing($first, $last);
+        if ([] !== $missing) {
+            self::refuse(['values' => self::values($first, $last, $phone), 'errors' => $missing]);
+            return;
+        }
         if ('skip' === $choice) {
-            // Skip for now saves the typed name, never a phone.
+            // Skip for now saves the name, never a phone.
             self::names($id, $first, $last);
             self::finish(self::onward(), '');
             return;
@@ -185,11 +189,6 @@ final class CompleteProfile
         $error = '' === $phone ? '' : self::phone($id, $phone);
         if ('' !== $error) {
             self::refuse(['values' => self::values($first, $last, $phone), 'errors' => [self::PHONE => $error]]);
-            return;
-        }
-        if ('' === $first && '' === $last && '' === $phone) {
-            // Save and continue with every field empty saves nothing and says so, then goes on.
-            self::finish(self::onward(), self::nothingMessage());
             return;
         }
         self::names($id, $first, $last);
@@ -203,25 +202,35 @@ final class CompleteProfile
         return isset($_POST[$field]) && is_string($_POST[$field]) ? RegistrationForm::clean((string) wp_unslash($_POST[$field])) : '';
     }
 
+    /**
+     * The sentence under each name field left empty (C1-Sign-Up-Flow 4), or none.
+     *
+     * @return array<string, string>
+     */
+    private static function missing(string $first, string $last): array
+    {
+        $missing = [];
+        if ('' === $first) {
+            $missing[self::FIRST] = __('Enter your first name.', 'mizzey-site');
+        }
+        if ('' === $last) {
+            $missing[self::LAST] = __('Enter your last name.', 'mizzey-site');
+        }
+        return $missing;
+    }
+
     /** @return array<string, string> */
     private static function values(string $first, string $last, string $phone): array
     {
         return [self::FIRST => $first, self::LAST => $last, self::PHONE => $phone];
     }
 
-    /** Saves the names given (an empty one leaves the saved one as it is). */
+    /** Saves the two names, both given (missing() is checked first). */
     private static function names(int $id, string $first, string $last): void
     {
-        if ('' === $first && '' === $last) {
-            return;
-        }
         $customer = new \WC_Customer($id);
-        if ('' !== $first) {
-            $customer->set_first_name($first);
-        }
-        if ('' !== $last) {
-            $customer->set_last_name($last);
-        }
+        $customer->set_first_name($first);
+        $customer->set_last_name($last);
         $customer->save();
         // The display name WordPress made from the email follows the saved name (DisplayName).
         DisplayName::follow($id);
@@ -275,7 +284,7 @@ final class CompleteProfile
     {
         $id = get_current_user_id();
         if ('' !== $notice && $id > 0) {
-            update_user_meta($id, self::SAID, $notice === self::savedMessage() ? 'saved' : 'nothing');
+            update_user_meta($id, self::SAID, 'saved');
         }
         if (InPlace::asked()) {
             self::answer(['kind' => 'navigate', 'address' => $address, 'notice' => $notice], 200);
