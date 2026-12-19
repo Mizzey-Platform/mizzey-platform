@@ -25,6 +25,7 @@ use MizzeySite\Accounts\PhoneSignIn;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Accounts\SignInLink;
 use MizzeySite\Promotions\WelcomeDiscount;
+use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
 
 require_once __DIR__ . '/_bootstrap.php';
@@ -90,6 +91,17 @@ function t148_link( string $email ): string {
 	return $user && '' !== $token ? add_query_arg( array( SignInLink::PARAM => $token, SignInLink::USER => (int) $user->ID ), wc_get_page_permalink( 'myaccount' ) ) : '';
 }
 
+/** Gives an account the first name Nour, which the signed-in moment (4.4c) shows; 'ok', or '' without an account. */
+function t148_name( string $email ): string {
+	$user = get_user_by( 'email', $email );
+	if ( ! $user ) {
+		return '';
+	}
+	update_user_meta( (int) $user->ID, 'first_name', 'Nour' );
+	clean_user_cache( $user );
+	return 'ok';
+}
+
 /**
  * Runs the browser script, answering each `HOLD <email>` line with a planted code.
  *
@@ -106,8 +118,8 @@ function t148_browser( array $plan ): array {
 	$result = array( 'error' => 'no result' );
 	while ( false !== ( $line = fgets( $pipes[1] ) ) ) {
 		$line = trim( $line );
-		if ( 1 === preg_match( '/^(HOLD|RESET|LINK) (.+)$/', $line, $asked ) ) {
-			$answer = array( 'HOLD' => __NAMESPACE__ . '\t148_plant', 'RESET' => __NAMESPACE__ . '\t148_reset', 'LINK' => __NAMESPACE__ . '\t148_link' )[ $asked[1] ];
+		if ( 1 === preg_match( '/^(HOLD|RESET|LINK|NAME) (.+)$/', $line, $asked ) ) {
+			$answer = array( 'HOLD' => __NAMESPACE__ . '\t148_plant', 'RESET' => __NAMESPACE__ . '\t148_reset', 'LINK' => __NAMESPACE__ . '\t148_link', 'NAME' => __NAMESPACE__ . '\t148_name' )[ $asked[1] ];
 			fwrite( $pipes[0], $answer( $asked[2] ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			fflush( $pipes[0] );
 		} elseif ( 0 === strpos( $line, 'RESULT ' ) ) {
@@ -156,7 +168,14 @@ run(
 			'plain'  => 't148-plain-' . $stamp . '@example.test',
 			'still'  => 't148-still-' . $stamp . '@example.test',
 			'holder' => 't148-holder-' . $stamp . '@example.test',
+			// The drawn moments (C1-Motion-Moments 4.3, 4.4c, 4.11; C1-Account-Motion-Additions 5.3): an account made for
+			// them, and an address with no account for the letter, whose answer is the same either way.
+			'motion' => 't148-motion-' . $stamp . '@example.test',
+			'letter' => 't148-letter-' . $stamp . '@example.test',
 		);
+		foreach ( $networks as $network ) {
+			RecoveryLimiter::forget( 0, $network );
+		}
 		$s->on_finish( static function () use ( $emails, $networks ) {
 			foreach ( $emails as $email ) {
 				PendingRegistration::forget( $email );
@@ -175,6 +194,7 @@ run(
 			foreach ( $networks as $network ) {
 				EmailCode::forgetNetwork( $network );
 				PasswordRules::forgetNetwork( $network );
+				RecoveryLimiter::forget( 0, $network );
 			}
 		} );
 		// An account that holds a mobile number, so Complete your profile can be refused it (ruling 2).
@@ -189,6 +209,7 @@ run(
 			array(
 				'account'  => sign_in_account_url( 'en' ),
 				'accountAr' => sign_in_account_url( 'ar' ),
+				'lost'     => wc_lostpassword_url(),
 				'emails'   => $emails,
 				'password' => 'Pw1-' . wp_generate_password( 18, false ),
 				'newPassword' => 'Pw2-' . wp_generate_password( 18, false ),
@@ -292,6 +313,70 @@ run(
 		$check( 0 === ( $off['noscript']['name'] ?? -1 ), 'without script Create an account still asks no name' );
 		$taps = $touch['taps'] ?? array();
 		$check( 5 === count( $taps ) && array( 0, 0, 0, 0, 0 ) === array_column( $taps, 'outline' ), 'in WebKit with touch, a tap on a field, a button or the Keep me signed in box leaves no focus ring (' . wp_json_encode( $touch ) . ')' );
+		// The drawn moments, a frame at a time (board value, then what was measured).
+		$mo   = $got['motion'] ?? array();
+		$s->note( 'motion: ' . wp_json_encode( $mo ) );
+		$near = static fn ( $value, float $want, float $slack ): bool => is_numeric( $value ) && abs( (float) $value - $want ) <= $slack;
+		$card = $mo['card'] ?? array();
+		$wide = (float) ( $card['width'] ?? 0 );
+		$check(
+			$near( $card['f1']['ow'] ?? null, 280, 2 ) && $near( $card['f1']['oh'] ?? null, 176, 2 ) && $near( $card['f1']['angle'] ?? null, -4, 0.6 )
+				&& ( $card['f2']['sx'] ?? 1 ) < 0.5
+				&& $near( $card['f3']['ow'] ?? null, 280, 2 ) && $near( $card['f3']['angle'] ?? null, 0, 0.6 ) && ( $card['f3']['sx'] ?? 0 ) >= 0.95
+				&& ( $card['f4']['ow'] ?? 0 ) > 282 && ( $card['f4']['ow'] ?? 0 ) < $wide - 2
+				&& $near( $card['f5']['ow'] ?? null, $wide, 2 ) && $near( $card['f5']['oh'] ?? null, 96, 1 ) && $near( $card['f5']['angle'] ?? null, 0, 0.3 ),
+			'5.3: the card starts 280 x 176 tilted -4 deg, straightens in the flip, holds 280 wide to 800 ms and glides to its compact size (full width, 96 high) by 1,400 ms (' . wp_json_encode( array_intersect_key( $card, array_flip( array( 'f1', 'f2', 'f3', 'f4', 'f5', 'width' ) ) ) ) . ')'
+		);
+		$check(
+			( $card['boxes0']['opacity'] ?? 0 ) >= 0.8 && ( $card['boxes2']['opacity'] ?? 0 ) > 0.1 && ( $card['boxes2']['opacity'] ?? 1 ) < 0.9 && 0 === ( $card['boxesAfter'] ?? -1 ),
+			'4.11 f4: the code boxes fade out from 0 to 400 ms as the seal is pressed (' . wp_json_encode( array( $card['boxes0'] ?? null, $card['boxes2'] ?? null, $card['boxesAfter'] ?? null ) ) . ')'
+		);
+		$f7 = $card['f7'] ?? array();
+		$check(
+			( $card['skipMovesAfter'] ?? -1 ) >= 0 && ( $card['skipMovesAfter'] ?? 999 ) <= 150 && 0 === ( $card['ghosts'] ?? -1 )
+				&& $near( ( $f7['ow'] ?? 0 ) * ( $f7['sx'] ?? 0 ), 110, 8 ) && $near( $f7['angle'] ?? null, 14, 1 )
+				&& ( $card['skipOpensAfter'] ?? 0 ) >= 550 && ( $card['skipOpensAfter'] ?? 9999 ) <= 1200 && false !== strpos( (string) ( $card['address'] ?? '' ), 'my-account' ),
+			'5.3 f7: Skip for now moves the card itself at once (no wait, no copy) to 110 wide tilted 14 deg in the account entry, then My account opens (' . wp_json_encode( array( $card['skipMovesAfter'] ?? null, $card['skipOpensAfter'] ?? null, $card['ghosts'] ?? null, $f7, $card['address'] ?? null ) ) . ')'
+		);
+		foreach ( array( 'signInEn' => 'English at 390, the Account tab', 'signInAr' => 'Arabic at 1440, the header icon' ) as $key => $label ) {
+			$in    = $mo[ $key ] ?? array();
+			$f3    = $in['f3'] ?? array();
+			$entry = $in['entry'] ?? array();
+			$check(
+				'navigate' === ( $in['kind'] ?? '' ) && 'Nour' === ( $in['member']['name'] ?? '' ) && false !== strpos( (string) ( $in['member']['since'] ?? '' ), gmdate( 'Y' ) )
+					&& ( $in['nameAt'] ?? -1 ) >= 0 && ( $in['nameAt'] ?? 999 ) <= 120 && ( $in['f2name']['opacity'] ?? 0 ) >= 0.95 && ( $in['f2since']['opacity'] ?? 0 ) >= 0.5
+					&& $near( $in['f2']['x'] ?? null, (float) ( $in['f0']['x'] ?? -99 ), 3 ) && ( $in['f3mid']['sx'] ?? 1 ) < 0.95
+					&& $near( ( $f3['ow'] ?? 0 ) * ( $f3['sx'] ?? 0 ), 110, 10 ) && $near( $f3['angle'] ?? null, 14, 1.5 )
+					&& $near( $f3['x'] ?? null, (float) ( $entry['x'] ?? -99 ), 30 ) && $near( $f3['y'] ?? null, (float) ( $entry['y'] ?? -99 ), 60 )
+					&& ( $in['opensAfter'] ?? 0 ) >= 950 && ( $in['opensAfter'] ?? 9999 ) <= 1400 && 0 === ( $in['backMoves'] ?? -1 ) && 0 === ( $in['reloadMoves'] ?? -1 ),
+				'4.4c, ' . $label . ': the name and "Member since" fill by 400 ms, the card slides into the account entry from 400 to 1,000 ms, then the page opens; Back and a reload play nothing (' . wp_json_encode( $in ) . ')'
+			);
+		}
+		$still_in = $mo['signInStill'] ?? array();
+		$check(
+			'navigate' === ( $still_in['kind'] ?? '' ) && ( $still_in['opensAfter'] ?? 9999 ) >= 0 && ( $still_in['opensAfter'] ?? 9999 ) <= 300 && 0 === ( $still_in['running'] ?? -1 ),
+			'4.4c under reduced motion: the card simply shows the name and the page opens (' . wp_json_encode( $still_in ) . ')'
+		);
+		foreach ( array( 'letterEn' => array( 'English at 390, lost password', -1 ), 'letterAr' => array( 'Arabic at 1440, the sign-in link', 1 ) ) as $key => $how ) {
+			$lt   = $mo[ $key ] ?? array();
+			$sign = $how[1];
+			$check(
+				( $lt['letters'] ?? 0 ) > 0 && $near( $lt['f2']['ow'] ?? null, 150, 2 ) && $near( $lt['f2']['oh'] ?? null, 135, 2 ) && ( $lt['f2']['opacity'] ?? 0 ) >= 0.8 && $near( $lt['f2']['angle'] ?? null, 0, 1 )
+					&& $emails['letter'] === ( $lt['tag']['text'] ?? '' ) && ( $lt['form0']['opacity'] ?? 0 ) >= 0.8 && $near( $lt['form2']['opacity'] ?? null, 0.25, 0.1 )
+					&& $near( $lt['f3']['angle'] ?? null, 8 * $sign, 1.5 )
+					&& ( $lt['f4']['angle'] ?? 0 ) * $sign > 10 && ( ( $lt['f4']['x'] ?? 0 ) - ( $lt['f3']['x'] ?? 0 ) ) * -$sign > 0 && ( $lt['f4']['y'] ?? 0 ) < ( $lt['f3']['y'] ?? 0 )
+					&& 0 === ( $lt['gone'] ?? -1 ) && ( $lt['title14']['opacity'] ?? 1 ) <= 0.1 && ( $lt['title19']['opacity'] ?? 0 ) >= 0.95 && ( $lt['envelope19']['opacity'] ?? 0 ) >= 0.95
+					&& false === ( $lt['focusRing'] ?? true ) && 0 === ( $lt['againLetters'] ?? -1 ),
+				'4.3, ' . $how[0] . ': the address folds into a 150 x 135 letter by 400 ms (the form at 0.25), lifts and tilts 8 deg by 900, leaves to the top end by 1,500, the words arrive by 1,900; Back, Forward and a reload play nothing (' . wp_json_encode( $lt ) . ')'
+			);
+		}
+		$lt = $mo['letterStill'] ?? array();
+		$check(
+			0 === ( $lt['letters'] ?? -1 ) && ( $lt['title14']['opacity'] ?? 0 ) >= 0.95 && ( $lt['envelope19']['opacity'] ?? 0 ) >= 0.95,
+			'4.3 under reduced motion: the final state, no letter moves (' . wp_json_encode( $lt ) . ')'
+		);
+		$tl = $got['touchLetter'] ?? array();
+		$check( false === ( $tl['visible'] ?? true ) && 0 === (int) ( $tl['outline'] ?? -1 ) && 0 === ( $tl['letters'] ?? -1 ), 'in WebKit with touch, once the letter has gone its card holds the focus with no ring (' . wp_json_encode( $tl ) . ')' );
 		return $ok;
 	}
 );
