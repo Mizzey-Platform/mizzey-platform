@@ -286,6 +286,7 @@
 
 .mizzey-auth__form > .mizzey-auth__remember {
 	align-items: flex-start;
+	margin-block-end: 0;
 	padding-block: calc((var(--mizzey-control-target-min) - var(--mizzey-control-choice)) / 2);
 	justify-self: start;
 }

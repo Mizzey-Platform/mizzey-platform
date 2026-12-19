@@ -1163,9 +1163,10 @@ function assets(): void
     $js = get_theme_file_path('assets/js/account.js');
     wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), [], is_file($js) ? (string) filemtime($js) : false);
     wp_enqueue_script_module('mizzey-theme/account');
-    // The Complete your profile step's +20 phone field groups the number as typed (phone.js); only where the step shows.
-    $step = class_exists(CompleteProfile::class) && class_exists(CodeStep::class) && is_user_logged_in()
-        && (null !== CompleteProfile::refused() || null !== CodeStep::confirmed());
+    // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
+    // and signed out, since the code step answers in place and can bring the step in without a page load.
+    $step = ! is_user_logged_in() || (class_exists(CompleteProfile::class) && class_exists(CodeStep::class)
+        && (null !== CompleteProfile::refused() || null !== CodeStep::confirmed()));
     if ($step) {
         $phone = get_theme_file_path('assets/js/phone.js');
         wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], is_file($phone) ? (string) filemtime($phone) : false);

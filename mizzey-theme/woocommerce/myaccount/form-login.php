@@ -144,7 +144,11 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				?>
 				<?php do_action('woocommerce_login_form'); ?>
 				<?php // Keep me signed in, unticked (the owner's ruling of 7 December 2026): WordPress's rememberme, so ticked keeps the shopper signed in on this device and unticked ends the session with the browser. ?>
-				<label class="mizzey-check mizzey-auth__remember"><input type="checkbox" class="mizzey-check__box" name="rememberme" id="rememberme" value="forever" /><span class="mizzey-check__tick" aria-hidden="true"><?php echo icon('tick', ['size' => 20]); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts. ?></span><span><?php esc_html_e('Keep me signed in', 'mizzey-site'); ?></span></label>
+				<label class="<?php echo esc_attr(implode(' ', ['mizzey-check', 'mizzey-auth__remember'])); ?>">
+					<input type="checkbox" class="mizzey-check__box" name="rememberme" id="rememberme" value="forever" />
+					<span class="mizzey-check__tick" aria-hidden="true"><?php echo icon('tick', ['size' => 20]); // phpcs:ignore WordPress.Security.EscapeOutput -- a fixed icon. ?></span>
+					<span><?php esc_html_e('Keep me signed in', 'mizzey-site'); ?></span>
+				</label>
 				<p class="mizzey-auth__forgot"><a href="<?php echo esc_url(wp_lostpassword_url()); ?>"><?php esc_html_e('Forgot your password?', 'mizzey-site'); ?></a></p>
 				<?php if ('' !== $mizzey_return) : ?>
 					<input type="hidden" name="redirect" value="<?php echo esc_url($mizzey_return); ?>" />

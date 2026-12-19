@@ -285,7 +285,7 @@ run(
 		$check( '' === $kept, 'Create an account makes the account with no name: the name is asked on Complete your profile (ruling 2)' );
 		// The name typed on Complete your profile is kept as plain text and cut to NAME_MAX characters.
 		$step_nonce = two_factor_field( $made['body'], CompleteProfile::NONCE );
-		$saved      = two_factor_http( 'POST', $account, array( CompleteProfile::NONCE => $step_nonce, CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => $name ), $made['cookies'] );
+		$saved      = two_factor_http( 'POST', $account, array( CompleteProfile::NONCE => $step_nonce, CompleteProfile::CHOICE => 'save', CompleteProfile::FIRST => $name, CompleteProfile::LAST => 'Hassan' ), $made['cookies'] );
 		clean_user_cache( $user ? (int) $user->ID : 0 );
 		$kept = $user ? (string) get_user_meta( (int) $user->ID, 'first_name', true ) : '';
 		$check(
