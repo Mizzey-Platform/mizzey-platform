@@ -53,7 +53,7 @@ verification of the new address"), the criteria that trace to the rows above. PB
 
 | # | Criterion | Traces | Status |
 |---|---|---|---|
-| AC-1 | Registration asks for no more than email, password and consent; the first and last name are asked right after the code, in "Complete your profile", and are required there; the phone stays optional (D-41); marketing consent is separate and unticked | AUTH-01, AUTH-14 | provisional |
+| AC-1 | Registration asks for the first and last name (required), the email, a password and consent; the phone is asked after the code, in "Complete your profile", and stays optional (D-41, owner ruling of 19 December 2026, D-43); marketing consent is separate and unticked | AUTH-01, AUTH-14 | provisional |
 | AC-2 | Sign-in with email and password succeeds; a failed sign-in does not reveal whether the email exists | AUTH-03 | provisional |
 | AC-3 | The email address of a new account is verified, and the account records whether it is verified | AUTH-05 | provisional |
 | AC-4 | Earlier guest orders under an email are linked to the account only once that email is verified | AUTH-08 | provisional |
@@ -81,8 +81,9 @@ with the welcome discount and any earlier guest orders under that address.
 2. **Given** the code step, **When** the six digits from the email are entered, **Then** the account exists, is
    verified, is signed in, and the confirmed state shows "Your account is ready" with "Member since" (AC-3). A card
    with no name shows "Member since" only; no part of the email is shown as a name (D-41).
-3. **Given** the confirmed state, **Then** "Complete your profile" follows: the first and last name are required and
-   cannot be skipped, the phone is optional, and the shopper goes on to where they were going (D-41).
+3. **Given** the confirmed state, **Then** "Complete your profile" follows and asks only for the phone, which is
+   optional, and the shopper goes on to where they were going. An account that has no name yet (a Google account that
+   gave none) is asked the first and last name there too, required (D-41, D-43).
 4. **Given** the terms and privacy link or the consent box, **When** pressed, **Then** a popup with two tabs opens;
    "I agree" works only after both are read to the end, and ticks the box; the server still requires and records the
    consent (D-41).
@@ -170,8 +171,9 @@ with the welcome discount and any earlier guest orders under that address.
 ### Functional Requirements
 
 - **FR-001**: The create-an-account tab MUST NOT create the customer when submitted. It MUST validate the form as
-  WooCommerce does (the form asks for email, password and consent only; name and phone come after the code, FR-012,
-  D-41), hold a pending registration (email, the password already hashed, consent choice, language, return address),
+  WooCommerce does (the form asks for the first and last name, the email, a password and consent; the phone comes
+  after the code, FR-012, D-41, D-43), hold a pending registration (the names, the email, the password already hashed,
+  consent choice, language, return address),
   send a code and show the code step (AC-1, AC-3). The plain password is never stored,
   not even for the 10 minutes: the customer is created with the stored hash.
 - **FR-002**: Confirming the right code MUST create the customer through WooCommerce (so 017's hooks run: consent,
@@ -213,9 +215,10 @@ with the welcome discount and any earlier guest orders under that address.
   `VerificationOnRegistration` retires, while its `verified()` check and Google sign-in's use of it (024) stay. An
   existing unconfirmed account confirms by the code (open item 3).
 - **FR-010**: Every customer-facing word MUST be translatable and translated (FIX-04).
-- **FR-012**: After the code is confirmed, "Complete your profile" MUST ask for the first and last name (both
-  required, not skippable) and the phone (optional, an Egyptian mobile only, with "+20" outside the field), then
-  return the shopper where they were going. A card with no name shows "Member since" only, and no part of the email is
+- **FR-012**: Create an account MUST ask for the first and last name, both required, and the card beside the form
+  prints them as they are typed (C1-Sign-Up-Flow section 5). After the code is confirmed, "Complete your profile" MUST
+  ask for the phone (optional, an Egyptian mobile only, with "+20" outside the field) and, only for an account with no
+  name yet, the first and last name (required); then it returns the shopper where they were going (D-43). A card with no name shows "Member since" only, and no part of the email is
   ever shown as a name (D-41).
 - **FR-013**: A password MUST have at least 10 characters and a zxcvbn score of 3 or more, with "mizzey" and the
   account's own email, name and phone counted against it; there are no composition rules. A live four-segment meter
@@ -317,8 +320,8 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
   requests per network address in 15 minutes (017's figure for the sign-in link).
 - The account is created when the code is confirmed, not when the form is sent. The board draws the visitor as signed
   in only at the confirmed state, and "Use a different email" needs nothing to undo. Consent, the phone claim and the
-  welcome discount are therefore recorded at confirmation; the name and phone are saved from "Complete your profile"
-  after it (D-41).
+  welcome discount are therefore recorded at confirmation, with the names held from the form; the phone is saved from
+  "Complete your profile" after it (D-41, D-43).
 
 ### Open items (settled: the owner left the review to the main session on 3 December 2026, "you review and continue", and items 1 to 4 take their recommended defaults; the owner may still change any of them)
 
