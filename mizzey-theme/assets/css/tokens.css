@@ -1278,6 +1278,9 @@
 	--mizzey-control-trust-van: 56px;
 	--mizzey-control-trust-van-phone: 48px;
 	--mizzey-control-card-well: 168px;
+	--mizzey-control-failed-gallery: 440px;
+	--mizzey-control-failed-viewer: 300px;
+	--mizzey-control-failed-thumb-radius: 10px;
 	--mizzey-control-card-add: 36px;
 	--mizzey-control-card-foot: 64px;
 	--mizzey-control-card-foot-desktop: 68px;

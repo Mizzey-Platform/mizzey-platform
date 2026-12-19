@@ -156,6 +156,8 @@ add_action(
     'wp_enqueue_scripts',
     static function (): void {
         wp_enqueue_script_module('mizzey-theme/ui');
+        // The name of a picture that fails to load (ui.js; C1-Product-Desktop, C1-Product-Phone, C1-Cart-Desktop).
+        wp_interactivity_state('mizzey/ui', ['pictureGone' => __('Picture not available', 'mizzey-site')]);
         wp_enqueue_script_module('mizzey-theme/header');
         if (is_front_page() || is_page()) {
             wp_enqueue_script_module('mizzey-theme/reveal');

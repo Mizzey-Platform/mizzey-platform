@@ -853,7 +853,8 @@ const { state } = store( 'mizzey/buy', {
 		zoomOpen: withSyncEvent( ( event ) => {
 			const root = event.currentTarget.closest( '.mizzey-buy' );
 			const ctx = data( root );
-			if ( list( root, ctx )[ ctx.index ] === 'video' ) {
+			// A video, or a picture that failed to load (marked by ui.js), offers no zoom (C1-Product-Desktop).
+			if ( list( root, ctx )[ ctx.index ] === 'video' || q( root, '.is-current[data-failed]' ) ) {
 				return;
 			}
 			const dialog = q( root, 'dialog.mizzey-zoom' );

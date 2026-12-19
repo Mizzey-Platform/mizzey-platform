@@ -7322,3 +7322,11 @@ msgstr ""
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr ""
+
+#: mizzey-theme/functions.php
+msgid "Picture not available"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "This photo could not be shown"
+msgstr ""

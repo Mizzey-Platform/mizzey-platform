@@ -40,7 +40,7 @@ function closeOverlay( dialog ) {
 		}
 		done = true;
 		panel.removeEventListener( 'animationend', onEnd );
-		window.clearTimeout( timer );
+		clearTimeout( timer );
 		dialog.close();
 		dialog.classList.remove( 'is-closing' );
 	};
@@ -50,7 +50,7 @@ function closeOverlay( dialog ) {
 		return;
 	}
 	panel.addEventListener( 'animationend', onEnd );
-	timer = window.setTimeout( finish, wait + 100 );
+	timer = setTimeout( finish, wait + 100 );
 }
 
 document.addEventListener(
@@ -104,7 +104,7 @@ document.addEventListener( 'keydown', () => {
 /* The phone's feel (haptics.js, touch only) and the steppers' (stepper.js, on a page that has one), once the page has
    loaded, with the toasts of a page that adds to the cart: none is in the page's script budget (D-21). */
 function loadFeel() {
-	if ( window.matchMedia( '(any-pointer: coarse)' ).matches || navigator.maxTouchPoints > 0 ) {
+	if ( matchMedia( '(any-pointer: coarse)' ).matches || navigator.maxTouchPoints > 0 ) {
 		import( 'mizzey-theme/haptics' ).catch( () => {} );
 		// There before the first sheet opens: the browser's Back must close it.
 		loadMotion().catch( () => {} );
@@ -179,14 +179,14 @@ function activateTab( tab ) {
 	const tabs = [ ...list.querySelectorAll( '[role="tab"]' ) ];
 	tabs.forEach( ( item ) => {
 		const selected = item === tab;
-		item.setAttribute( 'aria-selected', selected ? 'true' : 'false' );
+		item.setAttribute( 'aria-selected', selected );
 		item.tabIndex = selected ? 0 : -1;
 		const panel = document.getElementById( item.getAttribute( 'aria-controls' ) );
 		if ( panel ) {
 			panel.hidden = ! selected;
 		}
 	} );
-	list.style.setProperty( '--mizzey-tab-index', String( tabs.indexOf( tab ) ) );
+	list.style.setProperty( '--mizzey-tab-index', tabs.indexOf( tab ) );
 }
 
 function selectParts( el ) {
@@ -212,7 +212,7 @@ function setActive( parts, index ) {
 
 function openList( parts, open ) {
 	parts.list.hidden = ! open;
-	parts.button.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+	parts.button.setAttribute( 'aria-expanded', open );
 	if ( open ) {
 		const selected = parts.options.findIndex( ( o ) => o.getAttribute( 'aria-selected' ) === 'true' );
 		setActive( parts, Math.max( 0, selected ) );
@@ -222,7 +222,7 @@ function openList( parts, open ) {
 }
 
 function choose( parts, option ) {
-	parts.options.forEach( ( o ) => o.setAttribute( 'aria-selected', o === option ? 'true' : 'false' ) );
+	parts.options.forEach( ( o ) => o.setAttribute( 'aria-selected', o === option ) );
 	parts.value.textContent = option.dataset.label || option.textContent.trim();
 	if ( parts.input ) {
 		parts.input.value = option.dataset.value || '';
@@ -232,7 +232,27 @@ function choose( parts, option ) {
 	parts.button.focus();
 }
 
-store( 'mizzey/ui', {
+/*
+ * A picture that fails to load: it and its frame are marked data-failed, and the stylesheets of the places the page
+ * boards draw (the card, the gallery and its thumbnails, the cart, the mini cart, the order summary, the review photo
+ * and the viewer) paint the no-picture tile from the marked frame. The picture is named "Picture not available"
+ * unless it sits in a link, which keeps its own name. The capture phase covers every page and the content in-place
+ * navigation puts in later; a picture that failed before this module ran is found at the end of it. A picture that
+ * then loads (the viewer's next photo) loses the mark.
+ */
+function picture( { target: img, type } ) {
+	const failed = 'error' === type && !! img.currentSrc;
+	if ( 'IMG' === img.tagName && ( failed || img.hasAttribute( 'data-failed' ) ) ) {
+		img.toggleAttribute( 'data-failed', failed );
+		img.parentNode.toggleAttribute( 'data-failed', failed );
+		img.ariaLabel = failed && ! img.closest( 'a' ) ? state.pictureGone : null;
+	}
+}
+
+addEventListener( 'error', picture, true );
+document.addEventListener( 'load', picture, true );
+
+const { state } = store( 'mizzey/ui', {
 	actions: {
 		/* Overlays. showModal() does the rest: it moves focus in, makes the page behind inert and gives focus back to
 		   the control that opened it; closeOverlay() plays the way out first, on Escape too. */
@@ -247,13 +267,9 @@ store( 'mizzey/ui', {
 		} ),
 		/* For the other stores (the product card's picker, the cookie preferences):
 		   store( 'mizzey/ui' ).actions.closeOverlay( dialog ). */
-		closeOverlay( dialog ) {
-			closeOverlay( dialog );
-		},
+		closeOverlay,
 		close() {
-			const { ref } = getElement();
-			const dialog = ref.closest( 'dialog' );
-			closeOverlay( dialog );
+			closeOverlay( getElement().ref.closest( 'dialog' ) );
 		},
 		/* A press on the scrim closes, only when it starts there too: a text selection dragged out of a field onto
 		   the scrim ends with a click on the dialog, and must not close it. */
@@ -272,10 +288,7 @@ store( 'mizzey/ui', {
 
 		/* Notices: the close control removes its notice. */
 		dismiss() {
-			const notice = getElement().ref.closest( '.mizzey-notice, .mizzey-sitewide' );
-			if ( notice ) {
-				notice.remove();
-			}
+			getElement().ref.closest( '.mizzey-notice, .mizzey-sitewide' )?.remove();
 		},
 
 		/* Tabs. */
@@ -286,11 +299,10 @@ store( 'mizzey/ui', {
 			const tab = event.currentTarget;
 			const tabs = [ ...tab.closest( '[role="tablist"]' ).querySelectorAll( '[role="tab"]' ) ];
 			const index = tabs.indexOf( tab );
-			const forward = isRtl( tab ) ? 'ArrowLeft' : 'ArrowRight';
-			const back = isRtl( tab ) ? 'ArrowRight' : 'ArrowLeft';
+			const rtl = isRtl( tab );
 			const moves = {
-				[ forward ]: index + 1,
-				[ back ]: index - 1,
+				[ rtl ? 'ArrowLeft' : 'ArrowRight' ]: index + 1,
+				[ rtl ? 'ArrowRight' : 'ArrowLeft' ]: index - 1,
 				Home: 0,
 				End: tabs.length - 1,
 			};
@@ -316,7 +328,7 @@ store( 'mizzey/ui', {
 		/* Switch. */
 		toggle() {
 			const { ref } = getElement();
-			ref.setAttribute( 'aria-checked', ref.getAttribute( 'aria-checked' ) === 'true' ? 'false' : 'true' );
+			ref.setAttribute( 'aria-checked', ref.getAttribute( 'aria-checked' ) !== 'true' );
 		},
 
 		/* Select: our own list, the select-only combobox pattern. */
@@ -396,3 +408,5 @@ store( 'mizzey/ui', {
 		},
 	},
 } );
+
+[ ...document.images ].forEach( ( img ) => img.complete && ! img.naturalWidth && picture( { target: img, type: 'error' } ) );

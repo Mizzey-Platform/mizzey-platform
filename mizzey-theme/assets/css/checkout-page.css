@@ -704,3 +704,6 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 
 /* A heading or frame given the focus by a step that changed in place: it is read out, it draws no ring. */
 :is(.mizzey-checkout__section-title, .mizzey-checkout__handoff, .mizzey-return__title)[tabindex="-1"]:focus { outline: none; }
+
+/* A picture that fails to load: the no-picture tile (components.css) at the picture's place, as in the cart. */
+.mizzey-checkout__line-tile { position: relative; }

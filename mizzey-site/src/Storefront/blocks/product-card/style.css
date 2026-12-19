@@ -1053,3 +1053,10 @@
 		stroke-dasharray: none;
 	}
 }
+
+/* A picture that fails to load (components.css): the tile is the whole well, as C1-Components 10 draws a product
+   with no picture, with the 32 glyph. */
+.mizzey-card__well {
+	--mizzey-failed-size: 100%;
+	--mizzey-failed-glyph: var(--mizzey-space-6);
+}

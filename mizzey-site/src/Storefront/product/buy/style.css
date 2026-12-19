@@ -1757,3 +1757,36 @@ body.has-buy-bar .mizzey-consent {
 		box-shadow: var(--mizzey-elevation-1);
 	}
 }
+
+/* A picture that fails to load (components.css), as C1-Product-Desktop and C1-Product-Phone draw it: in the gallery
+   a 440 tile in the 560 area, 16 inside a narrower stage (326 in 358), radius 24 (20 on the phone), the 32 glyph, and
+   no zoom is offered for it; a thumbnail's tile is its picture's box (72 in 88, 48 in 64), radius 12 (10 on the
+   phone), the 20 glyph, and its ring stays. */
+.mizzey-gallery__slide {
+	--mizzey-failed-size: min(var(--mizzey-control-failed-gallery), 100% - var(--mizzey-space-4) * 2);
+	--mizzey-failed-radius: var(--mizzey-radius-card);
+	--mizzey-failed-glyph: var(--mizzey-space-6);
+}
+
+.mizzey-gallery__slides:has(.is-current[data-failed]) {
+	cursor: default;
+}
+
+.mizzey-gallery__stage:has(.is-current[data-failed]) .mizzey-gallery__zoom {
+	display: none;
+}
+
+.mizzey-gallery__thumb {
+	--mizzey-failed-radius: var(--mizzey-control-failed-thumb-radius);
+	--mizzey-failed-glyph: var(--mizzey-control-icon-dense);
+}
+
+@media (min-width: 1024px) {
+	.mizzey-gallery__slide {
+		--mizzey-failed-radius: var(--mizzey-radius-tile);
+	}
+
+	.mizzey-gallery__thumb {
+		--mizzey-failed-radius: var(--mizzey-radius-sm);
+	}
+}
