@@ -143,7 +143,7 @@ function personal(): string
 
 function signin(): string
 {
-    return head(__('Sign-in details', 'mizzey-site'), __('How you sign in, and how we reach you.', 'mizzey-site'), 'mizzey-profile-signin')
+    return head(__('Sign-in details', 'mizzey-site'), __('How you sign in and where we reach you.', 'mizzey-site'), 'mizzey-profile-signin')
         . form('signin', profile_field('account_email') . profile_field('billing_phone'));
 }
 

@@ -6792,7 +6792,7 @@ msgid "Add your name"
 msgstr ""
 
 #: mizzey-theme/inc/account-hub.php
-msgid "Add your phone number so you can sign in with it."
+msgid "Add your phone number so the courier can reach you."
 msgstr ""
 
 #: mizzey-site/src/Accounts/DisplayName.php
@@ -7280,7 +7280,7 @@ msgid "Enter the 10 digits after +20."
 msgstr ""
 
 #: mizzey-theme/inc/account-profile.php
-msgid "How you sign in, and how we reach you."
+msgid "How you sign in and where we reach you."
 msgstr ""
 
 #: mizzey-theme/inc/account-profile.php

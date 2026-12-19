@@ -186,8 +186,12 @@ should be easy to reach.
 - **FR-010**: Deleting the default address MUST NOT make another address the default; the book has no default until
   the customer chooses one (owner rule of 20 October 2026, drawn on the board). This replaces 022's behaviour, where the
   first remaining address became the default (AC-3).
-- **FR-011**: Profile and password MUST be one form with one Save, the display name kept with its hint, and the
-  password group optional; the email change step is 068 slice 5's and is kept as it is (AC-2).
+- **FR-011**: Profile MUST be the cards drawn on C1-Profile-Reorganised (D-41, 13 Dec): Personal details, Sign-in
+  details, Emails from Mizzey and Password, each saving on its own with its own Save, quiet until that card changes,
+  and the saved moment 5.4 per card. The server takes only the posted card's fields. "Set a password", without the
+  current one, for an account made with Google that never set one; "Change password" opens in place otherwise. One
+  switch for news emails, recorded as consent. The display name kept with its hint; the email change step is 068
+  slice 5's and is kept as it is (AC-2). No phone sign-in wording (D-42).
 - **FR-012**: Every word MUST be translatable and translated, in the board's words (FIX-04).
 - **FR-013**: On desktop widths a signed-in customer's header account control MUST open a menu built from the header's
   More list (its popover, look and behaviour, no new design): the first name or "My account", the six section links

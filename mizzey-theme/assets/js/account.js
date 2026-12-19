@@ -137,9 +137,10 @@ const strength = ( box, messages ) => {
 	if ( ! described.includes( box.id ) ) {
 		input.setAttribute( 'aria-describedby', [ ...described, box.id ].join( ' ' ) );
 	}
-	// Create an account draws the meter before a key is typed (C1-Sign-Up-Flow): four empty segments and the field's
-	// helper as its words, in place of the helper line under the field (CSS hides that line while the meter shows).
-	const helper = box.closest( '[data-mizzey-auth-form="register"]' ) && input.closest( '.mizzey-field' ) ? input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__helper' ) : null;
+	// Create an account and the Profile's password card draw the meter before a key is typed (C1-Sign-Up-Flow,
+	// C1-Profile-Reorganised): four empty segments and the field's helper as its words, in place of the helper line
+	// under the field (CSS hides that line while the meter shows).
+	const helper = box.closest( '[data-mizzey-auth-form="register"], .mizzey-profile' ) && input.closest( '.mizzey-field' ) ? input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__helper' ) : null;
 	const idle = helper ? helper.textContent.trim() : '';
 	if ( idle ) {
 		box.dataset.ready = '';
