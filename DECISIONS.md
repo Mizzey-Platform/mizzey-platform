@@ -2605,3 +2605,22 @@ by schedule, so a refused courier answer leaves the last good copy in place unti
 checkout page carries more script than the 45 KB rule allows (our own code about 49 KB with the runtime, plus
 WooCommerce's classic checkout scripts and plugins' scripts); the rule stands and the page is taken under it in the
 speed review.
+
+## 2026-12-19 - D-42: the owner's rulings of 15 to 19 December 2026 and the Order confirmed decisions
+
+**Status: the owner's rulings in chat, 15 to 19 December 2026, and the decisions taken in the reviews of the Order
+confirmed slice (#654). Working defaults for the build; none of them is client-confirmed.** They add no register row,
+change no fee, stage or date, and are not Change Requests.
+
+| Question | Ruling or decision |
+|---|---|
+| Order confirmed celebration (owner, 19 Dec) | The five brand dots drawn on "Option: brand dots": five of the logo's orange i-dots appear once around the disc from 500 ms and settle; off under reduced motion. No expanding outline pulse |
+| Sign-in by phone number (owner, 19 Dec) | Not offered at launch: there is no text-message code. The Profile note about signing in with the phone is removed; the phone stays a contact detail |
+| The footer on Order confirmed and Pay for your order (owner, 19 Dec) | To be redrawn; built in the current look until it is drawn |
+| A form posted to Order confirmed from elsewhere (#654) | Answered with a 303 to the same page, so nothing is acted on from a foreign POST; the payment check reads only the stored attempts |
+| The order key gate (#654) | A passed check lasts 30 minutes in the shopper's session; at most 10 tries a quarter hour; the in-place answer counts as the first full view |
+| A cash order still pending or on hold (#654) | Shows the pending frame, not the paid one |
+| /my-account/order-received/ (#654) | Not a page: answered with 404 |
+| The price on each order line (#654) | The regular price is stored on the line when the order is placed, so the "Was" price never changes later; hidden from staff screens |
+| Waiting on Continue and Apply (19 Dec) | Each checkout step's Continue and the code's Apply show the drawn i-dot loader with "Checking" or "Applying" |
+| An empty code (19 Dec) | The store's own message under the field ("Enter a code."), never the browser's |
