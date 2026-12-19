@@ -420,6 +420,262 @@ async function touched(shared) {
 	return row;
 }
 
+/**
+ * The drawn moments, measured a frame at a time (C1-Motion-Moments 4.3, 4.4c and 4.11 f4, C1-Account-Motion-Additions
+ * 5.3): each frame the page reports the size, turn, scale and opacity of the parts named, and the scenario reads the
+ * frames at the board's key times. The clock is this script's, so a frame and a page load compare.
+ */
+const WATCH = `window.__mizzeyWatch = (selectors) => {
+	const read = (el) => {
+		const r = el.getBoundingClientRect();
+		const cs = getComputedStyle(el);
+		const m = new DOMMatrix('none' === cs.transform ? undefined : cs.transform);
+		let o = 1;
+		for (let e = el; e && 1 === e.nodeType; e = e.parentElement) {
+			o *= parseFloat(getComputedStyle(e).opacity);
+		}
+		return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), ow: el.offsetWidth, oh: el.offsetHeight, angle: Math.round(Math.atan2(m.b, m.a) * 1800 / Math.PI) / 10, sx: Math.round(Math.hypot(m.a, m.b) * 100) / 100, opacity: Math.round(o * 100) / 100, text: (el.innerText || '').trim().slice(0, 40), ring: 'none' !== getComputedStyle(el).outlineStyle && el.matches(':focus-visible') };
+	};
+	const tick = () => {
+		const s = { running: document.getAnimations().filter((a) => 'running' === a.playState).length };
+		for (const [k, sel] of Object.entries(selectors)) {
+			const el = document.querySelector(sel);
+			s[k] = el ? read(el) : null;
+		}
+		window.__mizzeyFrame(s);
+		requestAnimationFrame(tick);
+	};
+	tick();
+};`;
+
+async function watched(context, viewport) {
+	const page = await context.newPage();
+	await page.setViewportSize(viewport);
+	const frames = [];
+	await page.exposeFunction('__mizzeyFrame', (frame) => {
+		frame.at = Date.now();
+		frames.push(frame);
+	});
+	const navigations = [];
+	page.on('request', (request) => {
+		if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+			navigations.push({ at: Date.now(), method: request.method(), url: request.url() });
+		}
+	});
+	return { page, frames, navigations, watch: (selectors) => page.evaluate(WATCH + ';window.__mizzeyWatch(' + JSON.stringify(selectors) + ')') };
+}
+
+/** The frame nearest a time after a start, with the part named; null when none was drawn then. */
+function at(frames, start, ms, part) {
+	let best = null;
+	for (const frame of frames) {
+		if (frame.at < start || !frame[part]) {
+			continue;
+		}
+		if (!best || Math.abs(frame.at - start - ms) < Math.abs(best.at - start - ms)) {
+			best = frame;
+		}
+	}
+	return best ? Object.assign({ t: best.at - start }, best[part]) : null;
+}
+
+/** 4.4c Signed in: the name and "Member since" fill, the card slides into the account entry, then the page opens. */
+async function signedInMoment(browser, plan, email, options) {
+	const row = {};
+	row.named = await ask(email, 'NAME');
+	const context = await browser.newContext({ reducedMotion: options.still ? 'reduce' : 'no-preference' });
+	const { page, frames, navigations, watch } = await watched(context, options.viewport);
+	await page.goto(options.account, { waitUntil: 'domcontentloaded' });
+	await page.fill('form[data-mizzey-auth-form="sign-in"] input[name="username"]', email);
+	await page.fill('form[data-mizzey-auth-form="sign-in"] input[name="password"]', plan.password);
+	await watch({ card: '.mizzey-auth__member', name: '.mizzey-auth__member .mizzey-auth__member-name', since: '.mizzey-auth__member .mizzey-hub__since' });
+	// The answer in place, read as the page reads it (the page leaves right after, so the response body is gone then).
+	let answer = null;
+	await page.exposeFunction('__mizzeyAnswer', (body) => {
+		answer = answer || { at: Date.now(), body };
+	});
+	await page.evaluate(() => {
+		const sent = window.fetch;
+		window.fetch = (...args) => sent(...args).then((response) => {
+			response.clone().json().then((body) => window.__mizzeyAnswer(body), () => null);
+			return response;
+		});
+	});
+	const navigated = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
+	await page.click('form[data-mizzey-auth-form="sign-in"] [type="submit"]');
+	await navigated;
+	if (!answer) {
+		row.error = 'no answer in place';
+		await context.close();
+		return row;
+	}
+	row.kind = answer.body.kind;
+	row.member = answer.body.member || null;
+	const start = answer.at;
+	const opened = navigations.find((n) => n.at >= start && 'GET' === n.method);
+	row.opensAfter = opened ? opened.at - start : -1;
+	const first = frames.filter((f) => f.at >= start && f.name && '' !== f.name.text && f.name.text === (answer.body.member || {}).name)[0];
+	row.nameAt = first ? first.at - start : -1;
+	row.f0 = at(frames, start, 0, 'card');
+	row.f2name = at(frames, start, 400, 'name');
+	row.f2since = at(frames, start, 400, 'since');
+	row.f2 = at(frames, start, 400, 'card');
+	row.f3mid = at(frames, start, 700, 'card');
+	row.f3 = at(frames, start, Math.max(0, Math.min(row.opensAfter, 1000) - 20), 'card');
+	row.running = Math.max(0, ...frames.filter((f) => f.at >= start).map((f) => f.running));
+	// The account entry the card lands in: its centre at the end of the slide.
+	row.entry = await page.evaluate(() => {
+		const entry = [...document.querySelectorAll('.mizzey-header__account, .mizzey-tabbar__account')].find((e) => e.getBoundingClientRect().width > 0);
+		const box = entry ? entry.getBoundingClientRect() : null;
+		return box ? { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2), tab: entry.matches('.mizzey-tabbar__account') } : null;
+	}).catch(() => null);
+	row.address = page.url();
+	// Plays once: Back and a reload show no moment.
+	if (!options.still) {
+		const count = frames.length;
+		await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => null);
+		await watch({ card: '.mizzey-auth__member' }).catch(() => null);
+		await wait(1200);
+		const back = frames.slice(count);
+		row.backMoves = back.filter((f) => f.card && (Math.abs(f.card.sx - 1) > 0.02 || f.running > 0)).length;
+		await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => null);
+		await watch({ card: '.mizzey-auth__member' }).catch(() => null);
+		await wait(1200);
+		row.reloadMoves = frames.slice(count + back.length).filter((f) => f.card && (Math.abs(f.card.sx - 1) > 0.02)).length;
+	}
+	await context.close();
+	return row;
+}
+
+/** 4.3 The letter: the answer to the reset link or the sign-in link request, a frame at a time. */
+async function letterMoment(browser, options) {
+	const row = {};
+	const context = await browser.newContext({ reducedMotion: options.still ? 'reduce' : 'no-preference' });
+	const { page, frames, watch } = await watched(context, options.viewport);
+	await page.goto(options.address, { waitUntil: 'domcontentloaded' });
+	await page.fill(options.field, options.email);
+	await watch({ letter: '.mizzey-letter', tag: '.mizzey-letter__tag', form: '.mizzey-letter__form', title: '[data-mizzey-auth] .mizzey-auth__card .mizzey-auth__title, .mizzey-auth .mizzey-auth__title', envelope: '.mizzey-auth__card > .mizzey-auth__envelope, .mizzey-auth > .mizzey-auth__envelope, .woocommerce .mizzey-auth__envelope:not(.mizzey-letter *)' });
+	const answered = page.waitForResponse((response) => 'POST' === response.request().method() && !!response.request().headers()['x-mizzey-in-place'], { timeout: 20000 });
+	await page.click(options.submit);
+	const answer = await answered.then(() => Date.now(), () => 0);
+	await wait(2400);
+	const start = (frames.find((f) => f.at >= answer && f.letter) || {}).at || answer;
+	row.letters = frames.filter((f) => f.letter).length;
+	row.f2 = at(frames, start, 350, 'letter');
+	row.tag = at(frames, start, 350, 'tag');
+	row.form0 = at(frames, start, 0, 'form');
+	row.form2 = at(frames, start, 380, 'form');
+	row.f3 = at(frames, start, 880, 'letter');
+	row.f4 = at(frames, start, 1300, 'letter');
+	row.gone = frames.filter((f) => f.at >= start + 1560 && f.letter && f.letter.opacity > 0.01).length;
+	row.title14 = at(frames, start, 1400, 'title');
+	row.title19 = at(frames, start, 1950, 'title');
+	row.envelope19 = at(frames, start, 1950, 'envelope');
+	row.focusRing = await page.evaluate(() => !!document.activeElement && document.activeElement.matches(':focus-visible'));
+	row.focus = await page.evaluate(() => (document.activeElement ? document.activeElement.className : ''));
+	if (!options.still) {
+		// Plays once: Back then Forward, and a reload, show the card as it stands.
+		const count = frames.length;
+		await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => null);
+		await wait(400);
+		await page.goForward({ waitUntil: 'domcontentloaded' }).catch(() => null);
+		await watch({ letter: '.mizzey-letter' }).catch(() => null);
+		await wait(1600);
+		await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => null);
+		await watch({ letter: '.mizzey-letter' }).catch(() => null);
+		await wait(800);
+		row.againLetters = frames.slice(count).filter((f) => f.letter).length;
+	}
+	await context.close();
+	return row;
+}
+
+/** 5.3 and 4.11 f4: the card's flip, glide and flight on Complete your profile, Skip with no wait. */
+async function cardMoment(browser, plan) {
+	const row = {};
+	const context = await browser.newContext();
+	const { page, frames, navigations, watch } = await watched(context, { width: 390, height: 844 });
+	await page.goto(plan.account + (plan.account.includes('?') ? '&' : '?') + 'tab=register', { waitUntil: 'domcontentloaded' });
+	await fillRegister(page, plan, plan.emails.motion, {});
+	await page.click('form.register [type="submit"][name="register"]');
+	await page.waitForSelector('[data-mizzey-code]', { timeout: 20000 });
+	const code = await ask(plan.emails.motion);
+	await page.focus('[data-mizzey-code] input[name="mizzey_code"]');
+	await page.keyboard.type(code.slice(0, 5), { delay: 30 });
+	await watch({ card: '[data-mizzey-confirmed] .mizzey-confirmed__card', boxes: '.mizzey-code-copy', ghost: '.mizzey-confirmed__ghost' });
+	await page.keyboard.type(code.slice(5), { delay: 30 });
+	await page.waitForSelector('[data-mizzey-confirmed]', { timeout: 20000 });
+	await wait(1800);
+	const start = (frames.find((f) => f.card) || {}).at || 0;
+	row.f1 = at(frames, start, 0, 'card');
+	row.f2 = at(frames, start, 175, 'card');
+	row.f3 = at(frames, start, 700, 'card');
+	row.f4 = at(frames, start, 1100, 'card');
+	row.f5 = at(frames, start, 1500, 'card');
+	row.boxes0 = at(frames, start, 0, 'boxes');
+	row.boxes2 = at(frames, start, 200, 'boxes');
+	row.boxesAfter = frames.filter((f) => f.at >= start + 450 && f.boxes && f.boxes.opacity > 0.01).length;
+	row.width = await page.evaluate(() => document.querySelector('[data-mizzey-confirmed]').getBoundingClientRect().width);
+	await page.fill('#mizzey_first_name', 'Nour');
+	await page.fill('#mizzey_last_name', 'Hassan');
+	await wait(600);
+	const count = frames.length;
+	const answered = page.waitForResponse((response) => 'POST' === response.request().method() && !!response.request().headers()['x-mizzey-in-place'], { timeout: 20000 });
+	const navigated = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
+	await page.click('form[data-mizzey-profile-step] button[value="skip"]');
+	const answer = await answered.then(() => Date.now(), () => 0);
+	await navigated;
+	const after = frames.slice(count);
+	const rest = after.find((f) => f.card) || {};
+	const moved = after.find((f) => f.at >= answer && f.card && rest.card && (Math.abs(f.card.y - rest.card.y) > 2 || Math.abs(f.card.angle - rest.card.angle) > 0.5));
+	row.skipMovesAfter = moved ? moved.at - answer : -1;
+	const opened = navigations.find((n) => n.at >= answer && 'GET' === n.method);
+	row.skipOpensAfter = opened ? opened.at - answer : -1;
+	row.f7 = after.filter((f) => f.card).slice(-1).map((f) => Object.assign({ t: f.at - answer }, f.card))[0] || null;
+	row.ghosts = frames.filter((f) => f.ghost).length;
+	row.address = page.url();
+	await context.close();
+	return row;
+}
+
+async function motion(browser, plan) {
+	const row = {};
+	const guard = (promise) => promise.catch((error) => ({ error: String(error && error.stack ? error.stack : error).slice(0, 600) }));
+	row.card = await guard(cardMoment(browser, plan));
+	row.signInEn = await guard(signedInMoment(browser, plan, plan.emails.motion, { account: plan.account, viewport: { width: 390, height: 844 } }));
+	row.signInAr = await guard(signedInMoment(browser, plan, plan.emails.motion, { account: plan.accountAr, viewport: { width: 1440, height: 900 } }));
+	row.signInStill = await guard(signedInMoment(browser, plan, plan.emails.motion, { account: plan.account, viewport: { width: 390, height: 844 }, still: true }));
+	const lost = { address: plan.lost, field: 'form[data-mizzey-auth-form="lost"] input[name="user_login"]', submit: 'form[data-mizzey-auth-form="lost"] [type="submit"]' };
+	const linkAr = { address: plan.accountAr + (plan.accountAr.includes('?') ? '&' : '?') + 'mode=link', field: 'form[data-mizzey-auth-form="link"] input[name="mizzey_link_email"]', submit: 'form[data-mizzey-auth-form="link"] [type="submit"]' };
+	row.letterEn = await guard(letterMoment(browser, Object.assign({ email: plan.emails.letter, viewport: { width: 390, height: 844 } }, lost)));
+	row.letterAr = await guard(letterMoment(browser, Object.assign({ email: plan.emails.letter, viewport: { width: 1440, height: 900 } }, linkAr)));
+	row.letterStill = await guard(letterMoment(browser, Object.assign({ email: plan.emails.letter, viewport: { width: 390, height: 844 }, still: true }, lost)));
+	return row;
+}
+
+/** In WebKit with touch, the letter's card takes the focus with no ring after a tapped Send. */
+async function touchedLetter(shared, plan) {
+	const browser = await shared.pw.webkit.launch({ headless: true });
+	try {
+		const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } });
+		const page = await context.newPage();
+		await page.goto(plan.lost, { waitUntil: 'domcontentloaded' });
+		await page.tap('form[data-mizzey-auth-form="lost"] input[name="user_login"]');
+		await page.keyboard.type(plan.emails.letter);
+		await page.tap('form[data-mizzey-auth-form="lost"] [type="submit"]');
+		await page.waitForSelector('.mizzey-auth__envelope', { timeout: 20000 });
+		await wait(2200);
+		const row = await page.evaluate(() => {
+			const el = document.activeElement;
+			return { tag: el ? el.tagName : '', visible: !!el && el.matches(':focus-visible'), outline: el && 'none' !== getComputedStyle(el).outlineStyle ? parseFloat(getComputedStyle(el).outlineWidth) || 0 : 0, letters: document.querySelectorAll('.mizzey-letter').length };
+		});
+		await context.close();
+		return row;
+	} finally {
+		await browser.close();
+	}
+}
+
 async function withoutScript(browser, plan) {
 	const row = { email: plan.emails.plain };
 	const context = await browser.newContext({ javaScriptEnabled: false });
@@ -459,6 +715,7 @@ async function withoutScript(browser, plan) {
 			results.after = await resetAndLink(browser, plan).catch((error) => ({ error: String(error && error.stack ? error.stack : error).slice(0, 600) }));
 			results.still = await stillMotion(browser, plan).catch((error) => ({ error: String(error && error.stack ? error.stack : error).slice(0, 600) }));
 			results.slow = await slowFallback(browser, plan).catch((error) => ({ error: String(error && error.stack ? error.stack : error).slice(0, 600) }));
+			results.motion = await motion(browser, plan).catch((error) => ({ error: String(error && error.stack ? error.stack : error).slice(0, 600) }));
 		} catch (error) {
 			results.error = String(error && error.stack ? error.stack : error);
 		} finally {
@@ -470,6 +727,7 @@ async function withoutScript(browser, plan) {
 		} catch (error) {
 			results.touch = { error: String(error && error.message ? error.message : error).slice(0, 400) };
 		}
+		results.touchLetter = await touchedLetter(shared, plan).catch((error) => ({ error: String(error && error.message ? error.message : error).slice(0, 400) }));
 	}
 	process.stdout.write('RESULT ' + JSON.stringify(results) + '\n');
 	input.close();

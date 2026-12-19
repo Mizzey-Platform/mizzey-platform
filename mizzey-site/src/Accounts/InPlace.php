@@ -91,7 +91,12 @@ final class InPlace
         $card    = function_exists('is_account_page') && is_account_page() && class_exists('WC_Shortcodes')
             && (! is_user_logged_in() || self::allowedEndpoint() || null !== CodeStep::confirmed());
         if (! $card) {
-            self::send(['kind' => 'navigate', 'address' => $address]);
+            $navigate = ['kind' => 'navigate', 'address' => $address];
+            $member   = self::member();
+            if ([] !== $member) {
+                $navigate['member'] = $member;
+            }
+            self::send($navigate);
         }
         // The same shortcode the account page holds, so the same templates print the same, escaped, markup.
         $html   = (string) \WC_Shortcodes::my_account([]);
@@ -125,6 +130,30 @@ final class InPlace
             }
         }
         return false !== strpos($html, 'data-mizzey-focus') ? '[data-mizzey-focus]' : '';
+    }
+
+    /**
+     * What the sign-in card shows as it carries the shopper in (C1-Motion-Moments 4.4c): the signed-in shopper's own
+     * first name ('' for none) and "Member since". Empty when nobody is signed in, so it never tells anyone else
+     * anything.
+     *
+     * @return array<string, string>
+     */
+    public static function member(): array
+    {
+        $user = wp_get_current_user();
+        if (! is_user_logged_in() || ! $user->exists()) {
+            return [];
+        }
+        $registered = strtotime($user->user_registered . ' UTC');
+        return [
+            'name'  => trim((string) $user->first_name),
+            'since' => false === $registered ? '' : sprintf(
+                /* translators: %s: the month and year the account was made, such as December 2026. */
+                __('Member since %s', 'mizzey-site'),
+                wp_date(_x('F Y', 'account member date', 'mizzey-site'), $registered)
+            ),
+        ];
     }
 
     /** The words of the notices shown, as plain text, for the record; the page announces them itself. */
