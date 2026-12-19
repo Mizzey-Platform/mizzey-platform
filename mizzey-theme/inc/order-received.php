@@ -28,6 +28,7 @@ use function MizzeySite\Theme\Checkout\returned;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\field;
+use function MizzeySite\Theme\Components\idot;
 use function MizzeySite\Theme\Components\zz;
 use function MizzeySite\Theme\Icons\icon;
 
@@ -144,6 +145,16 @@ function ended(\WC_Order $order): string
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url(continue_url())], esc_html__('Continue shopping', 'mizzey-site'));
 }
 
+/**
+ * The five brand dots around the disc (C1-Order-Confirmed "Option: brand dots"): the logo's i-dot, 10 by 9 as drawn.
+ * Decoration only, shown by order-received.css on the first view alone and never under reduced motion.
+ */
+function dots(): string
+{
+    $dot = idot('mizzey-received__dot', ['width' => 10, 'height' => 9]);
+    return element('span', ['class' => 'mizzey-received__dots', 'aria-hidden' => 'true'], str_repeat($dot, 5));
+}
+
 /** Order confirmed (default, paid) or payment pending, from the order's own lines, address and method (FR-009). */
 function confirmed(\WC_Order $order, bool $pending): string
 {
@@ -154,7 +165,7 @@ function confirmed(\WC_Order $order, bool $pending): string
         ? element('span', ['class' => classes('mizzey-received__disc', 'is-quiet'), 'role' => 'img', 'aria-label' => __('Order received', 'mizzey-site')], icon('info', ['size' => 40]))
         : element('span', ['class' => classes('mizzey-received__disc', 'is-done')], '<svg class="mizzey-received__tick" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
     $hero = element('div', ['class' => 'mizzey-received__hero'],
-        ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark))
+        ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark . dots()))
         . element('h1', ['class' => classes('mizzey-received__title', 'mizzey-received__rise'), 'tabindex' => '-1', 'data-received-focus' => ''], esc_html($pending ? __('We’ve received your order', 'mizzey-site') : __('Thank you, your order is confirmed', 'mizzey-site')))
         . ($card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site'))) : '')
         // A cash order not yet placed (pending or on hold) is received and being confirmed, never confirmed or ended.

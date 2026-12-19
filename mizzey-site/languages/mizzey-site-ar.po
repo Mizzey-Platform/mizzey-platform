@@ -6958,10 +6958,6 @@ msgid "read"
 msgstr "مقروءة"
 
 #: mizzey-theme/inc/account.php
-msgid "So you can sign in with your phone."
-msgstr "لتسجيل الدخول برقم هاتفك."
-
-#: mizzey-theme/inc/account.php
 msgid "Save and continue"
 msgstr "حفظ ومتابعة"
 
@@ -7140,9 +7136,10 @@ msgstr "أكمل الخطوات لتأكيد طلبك."
 msgid "That did not work. Please try again."
 msgstr "لم ينجح ذلك. حاول مرة أخرى."
 
+#: mizzey-theme/inc/cart-page.php
 #: mizzey-theme/inc/checkout-page.php
-msgid "Enter a discount code."
-msgstr "أدخل كود الخصم."
+msgid "Enter a code."
+msgstr "أدخل الرمز."
 
 #: mizzey-theme/inc/checkout-page.php
 #, php-format
