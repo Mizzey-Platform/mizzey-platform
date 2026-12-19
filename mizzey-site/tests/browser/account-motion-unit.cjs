@@ -346,7 +346,7 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 		} );
 		// The owner's ruling of 19 December 2026: the name and Member since fill over 0 to 400 ms, the card holds still
 		// until 1,200 ms so the name reads, flies 1,200 to 1,800 ms into the account entry, and the page opens at about 1,800.
-		await check( '4.4c signed in: fill 0 to 400 ms, hold still to 1,200, fly 1,200 to 1,800, open at about 1,800', async () => {
+		await check( '4.4c signed in: fill 0 to 400 ms, hold still to 1,200, fly 1,200 to 1,800, go into the entry by 1,960, then open', async () => {
 			const tab = await open( 'signin' );
 			const resting = await tab.evaluate( () => document.getElementById( 'member' ).getBoundingClientRect().toJSON() );
 			const opened = tab.waitForURL( ORIGIN + '/opened/', { timeout: 6000 } ).then( () => Date.now() );
@@ -357,6 +357,8 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				new MutationObserver( () => {
 					if ( null === start && card.querySelector( '.mizzey-auth__member-since' ) ) {
 						start = performance.now();
+						// The card as the page is left: what the shopper sees while the next page loads.
+						addEventListener( 'beforeunload', () => sessionStorage.setItem( 'leftAt', String( getComputedStyle( card ).opacity ) ) );
 						[ 500, 1100, 1500 ].forEach( ( at ) => setTimeout( () => {
 							const box = card.getBoundingClientRect();
 							seen.push( { at, x: box.x, y: box.y, width: box.width, name: card.querySelector( '.mizzey-auth__member-name' ).textContent } );
@@ -377,6 +379,9 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 			assert.ok( near( holding.x, resting.x ) && near( holding.y, resting.y ) && near( holding.width, resting.width ), 'still holding at 1,100 ms ' + JSON.stringify( holding ) );
 			assert.ok( ! near( flying.width, resting.width ), 'flying at 1,500 ms ' + JSON.stringify( flying ) );
 			const after = ( await opened ) - pressed;
+			// Nothing hangs over the header while the next page loads: landed, the card has gone into the entry.
+			const left = Number( await tab.evaluate( () => sessionStorage.getItem( 'leftAt' ) ) );
+			assert.ok( left < 0.05, 'the card has gone into the entry before the page is left (opacity ' + left + ')' );
 			assert.ok( after >= 1750 && after < 2600, 'the page opens at about 1,800 ms (' + after + ')' );
 			await tab.close();
 		} );

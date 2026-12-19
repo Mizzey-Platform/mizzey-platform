@@ -1045,15 +1045,37 @@ const carry = ( card, delay = 0 ) => {
 	const dx = to.left + to.width / 2 - ( box.left + box.width / 2 );
 	const dy = to.top + to.height / 2 - ( box.top + box.height / 2 );
 	const scale = ( tokenPx( '--mizzey-control-account-card-landed-inline' ) || 110 ) / Math.max( width, 1 );
+	const landed = 'translate(' + dx + 'px, ' + dy + 'px) rotate(14deg) scale(' + scale + ')';
 	const flight = card.animate(
 		[
 			{ transform: 'translate(0px, 0px) rotate(' + turned + 'deg) scale(1)' },
-			{ transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(14deg) scale(' + scale + ')' },
+			{ transform: landed },
 		],
 		{ duration: tokenMs( '--mizzey-motion-duration-8' ), delay, easing: token( '--mizzey-motion-easing-travel' ) || 'ease', fill: 'both' }
 	);
+	// Landed, the card goes into the account entry: it shrinks and fades away there and the entry answers with one
+	// small bump, so nothing is left hanging over the header while the next page loads (the owner, 19 December 2026).
+	let away = null;
+	const into = flight.finished.then( () => {
+		away = card.animate(
+			[
+				{ transform: landed, opacity: 1 },
+				{ transform: landed + ' scale(0.3)', opacity: 0 },
+			],
+			{ duration: tokenMs( '--mizzey-motion-duration-3' ) || 160, easing: token( '--mizzey-motion-easing-in' ) || 'ease-in', fill: 'forwards' }
+		);
+		return away.finished;
+	} ).then( () => {
+		entry.animate(
+			[ { transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' } ],
+			{ duration: tokenMs( '--mizzey-motion-duration-4' ) || 200, easing: token( '--mizzey-motion-easing-out' ) || 'ease-out' }
+		);
+	} );
 	const undo = () => {
 		flight.cancel();
+		if ( away ) {
+			away.cancel();
+		}
 		if ( card.matches( ':popover-open' ) ) {
 			card.hidePopover();
 		}
@@ -1065,7 +1087,7 @@ const carry = ( card, delay = 0 ) => {
 		}
 		room.remove();
 	};
-	return { done: flight.finished.then( () => {}, () => {} ), undo };
+	return { done: into.then( () => {}, () => {} ), undo };
 };
 
 // When the card's flight below has landed (the header's account link is swapped then).
@@ -1942,7 +1964,9 @@ const linkedField = () => {
 	const form = document.querySelector( 'form[data-mizzey-auth-form="profile"]' );
 	const field = id && form ? form.querySelector( 'input#' + CSS.escape( id ) ) : null;
 	if ( field && ! form.querySelector( '[aria-invalid="true"], [data-mizzey-focus]' ) ) {
-		field.focus( { preventScroll: false } );
+		// Below the sticky header in every browser (WebKit's own focus scroll does not move the page here).
+		field.focus( { preventScroll: true } );
+		field.scrollIntoView( { block: 'center' } );
 	}
 };
 linkedField();

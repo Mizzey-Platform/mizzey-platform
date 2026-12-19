@@ -487,6 +487,16 @@ store( 'mizzey/header', {
 			const ctx = getContext();
 			const root = getElement().ref;
 			const tuck = () => later().then( ( m ) => m && m.tuck( root ) );
+			// A field or anchor the page scrolls to (a field given the focus, a link to "#billing_phone", the first
+			// field in error) lands below the sticky header, never under it: the page keeps the header's height, and
+			// a little more, as its top scroll padding. Set on the page's own box only, so nothing else restyles.
+			const part = root.closest( '.wp-block-template-part' );
+			if ( part && window.ResizeObserver ) {
+				const room = () => {
+					document.documentElement.style.scrollPaddingBlockStart = part.offsetHeight + 16 + 'px';
+				};
+				new ResizeObserver( room ).observe( part );
+			}
 			addEventListener( 'scroll', tuck, { once: true, passive: true } );
 			afterLoad( tuck );
 			pressFeedback();
