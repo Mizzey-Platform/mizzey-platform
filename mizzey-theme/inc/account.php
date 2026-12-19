@@ -552,7 +552,7 @@ function policies_dialog(int $terms, int $privacy): string
         )
     )
         . button(['label' => $labels['privacy'], 'variant' => 'secondary', 'trailing_icon' => 'arrow', 'attrs' => ['hidden' => true, 'data-mizzey-policy-next' => 'privacy']])
-        . button(['label' => __('I agree', 'mizzey-site'), 'disabled' => true, 'attrs' => ['data-mizzey-policy-agree' => true, 'aria-describedby' => 'mizzey-policies-status']]);
+        . button(['label' => __('I agree', 'mizzey-site'), 'disabled' => true, 'attrs' => ['hidden' => true, 'data-mizzey-policy-agree' => true, 'aria-describedby' => 'mizzey-policies-status']]);
     return \MizzeySite\Theme\Components\overlay([
         'id'     => 'mizzey-policies',
         'kind'   => 'dialog',

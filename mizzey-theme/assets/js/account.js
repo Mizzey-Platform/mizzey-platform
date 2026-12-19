@@ -274,8 +274,10 @@ const policies = ( root ) => {
 				said.textContent = on ? ( 'string' === typeof messages.comma ? messages.comma : ', ' ) + ( messages.read || '' ) : '';
 			}
 		} );
+		// I agree is not shown until both are read (C1-Account-Motion-Additions 5.6, C1-Terms-Popup 14 Dec).
 		if ( agree ) {
 			agree.disabled = ! all;
+			agree.hidden = ! all;
 		}
 		if ( next ) {
 			next.hidden = all || ! read.has( current ) || current === kinds[ kinds.length - 1 ];
@@ -309,7 +311,7 @@ const policies = ( root ) => {
 	const ms = ( name ) => parseFloat( tokens().getPropertyValue( name ) ) || 0;
 	const still = () => window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 	// A tab just read (C1-Account-Motion-Additions 5.6): its tick grows from 60% and draws, the count rolls to the new
-	// number; with both read, the sentence changes and I agree fills to Indigo, then lets one soft ring go, once
+	// number; with both read, the sentence changes and I agree fades in, Indigo, then lets one soft ring go, once
 	// (account.css). Reduced motion: the tick, the sentence and the button fade in together in 200 ms.
 	const fresh = ( kind, before ) => {
 		const tab = tabs[ kinds.indexOf( kind ) ];
@@ -785,14 +787,18 @@ const step = ( code ) => {
 	// typed starts a new code from the first box, wherever the click or the tap left the caret.
 	let refused = code.classList.contains( 'mizzey-code--wrong' ) && size === previous.length ? previous : '';
 
-	const draw = () => {
+	// The boxes show the code's digits; `shown` holds back the last ones while a pasted code fills in.
+	let filling = [];
+	const draw = ( shown = input.value.length ) => {
 		const digits = input.value;
 		boxes.forEach( ( box, index ) => {
-			box.textContent = digits.charAt( index );
+			box.textContent = index < shown ? digits.charAt( index ) : '';
 			box.classList.toggle( 'is-active', digits.length < size && index === digits.length );
 		} );
 	};
-	const fill = ( digits ) => {
+	const fill = ( digits, pasted = false ) => {
+		filling.forEach( ( timer ) => clearTimeout( timer ) );
+		filling = [];
 		input.value = digits;
 		previous = digits;
 		// The red of a wrong code goes once the shopper types again, and stays on the refused code itself.
@@ -804,14 +810,32 @@ const step = ( code ) => {
 			code.classList.remove( 'mizzey-code--wrong' );
 			input.removeAttribute( 'aria-invalid' );
 		}
-		draw();
-		if ( size === digits.length && ! again && ! sent && confirm && ! confirm.disabled ) {
-			if ( 'function' === typeof code.requestSubmit ) {
-				code.requestSubmit( confirm );
-			} else {
-				confirm.click();
+		const go = () => {
+			if ( size === digits.length && ! again && ! sent && confirm && ! confirm.disabled ) {
+				if ( 'function' === typeof code.requestSubmit ) {
+					code.requestSubmit( confirm );
+				} else {
+					confirm.click();
+				}
 			}
+		};
+		// A pasted code fills the boxes from the first to the last, 40 ms apart, and goes once the last is shown
+		// (C1-Motion-Moments 4.11). The stagger token is 0 under reduced motion: all at once.
+		const gap = pasted ? parseFloat( getComputedStyle( code ).getPropertyValue( '--mizzey-motion-stagger-list' ) ) || 0 : 0;
+		if ( gap > 0 && digits.length > 1 ) {
+			draw( 1 );
+			for ( let shown = 2; shown <= digits.length; shown++ ) {
+				filling.push( setTimeout( () => {
+					draw( shown );
+					if ( shown === digits.length ) {
+						go();
+					}
+				}, ( shown - 1 ) * gap ) );
+			}
+			return;
 		}
+		draw();
+		go();
 	};
 	// Typed digits are taken one at a time; what is not only digits (a text the browser put in) is read as a paste,
 	// and the field stays as it was when it holds no code.
@@ -848,7 +872,7 @@ const step = ( code ) => {
 			event.preventDefault();
 			const found = read( event.clipboardData.getData( 'text' ) );
 			if ( '' !== found ) {
-				fill( found );
+				fill( found, true );
 			}
 		} );
 		// A full row (a wrong code kept on the page) is replaced by the next digits typed.
