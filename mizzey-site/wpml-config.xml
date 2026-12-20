@@ -120,4 +120,14 @@
 		</gutenberg-block>
 		<gutenberg-block type="mizzey/promo-banners" translate="0" />
 	</gutenberg-blocks>
+	<!--
+		The store address the emails print in their footer (specs/077, the coordinator's ruling): staff translate each
+		line in WPML String Translation, and an email in a language without a translation prints the stored line.
+		MizzeySite\Emails\Layout::address reads them in the email's language.
+	-->
+	<admin-texts>
+		<key name="woocommerce_store_address" />
+		<key name="woocommerce_store_address_2" />
+		<key name="woocommerce_store_city" />
+	</admin-texts>
 </wpml-config>

@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace MizzeySite\Emails;
 
+use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Orders\RefundReference;
+use MizzeySite\Orders\StatusModel;
 use MizzeySite\Reviews\ReviewInvitation;
 use MizzeySite\Reviews\ReviewInvitationEmail;
 
@@ -72,10 +74,14 @@ final class OrderUpdates
         return $staffResend || '' === $deliveredAt;
     }
 
-    /** Whether the invitation path sends the Delivered email: not for a completed order while the completed email is on. */
-    public static function invitationPathSends(string $status, bool $completedEmailOn): bool
+    /**
+     * Whether the invitation path sends the Delivered email. Cash collected always sends it: it is the order's
+     * Delivered email, transactional, whether the review invitation is on or not. A completed order sends it here only
+     * while WooCommerce's completed email is off and the review invitation is on.
+     */
+    public static function invitationPathSends(string $status, bool $completedEmailOn, bool $invitationOn = true): bool
     {
-        return ! ('completed' === $status && $completedEmailOn);
+        return 'completed' !== $status || (! $completedEmailOn && $invitationOn);
     }
 
     /**
@@ -96,7 +102,8 @@ final class OrderUpdates
     }
 
     /**
-     * Marks the order once its Delivered email has gone.
+     * Marks the order once its Delivered email has gone, and only then: the Delivered mark, and the invited mark when
+     * the email carried the review ask. Only the order's meta is saved, not the whole order.
      *
      * @param mixed $sent
      * @param mixed $id
@@ -104,11 +111,32 @@ final class OrderUpdates
      */
     public static function delivered($sent, $id = '', $email = null): void
     {
-        if (! $sent || ! in_array($id, self::DELIVERED, true) || ! $email instanceof \WC_Email || ! $email->object instanceof \WC_Order) {
+        if (! in_array($id, self::DELIVERED, true) || ! $email instanceof \WC_Email || ! $email->object instanceof \WC_Order) {
             return;
         }
-        $email->object->update_meta_data(self::DELIVERED_SENT, (string) time());
-        $email->object->save_meta_data();
+        $order  = $email->object;
+        $asked  = [] !== (self::$reviews[$order->get_id()] ?? []);
+        unset(self::$reviews[$order->get_id()]);
+        if (! $sent) {
+            return;
+        }
+        $order->update_meta_data(self::DELIVERED_SENT, (string) time());
+        if ($asked) {
+            $order->update_meta_data(ReviewInvitation::SENT, (string) time());
+        }
+        $order->save_meta_data();
+    }
+
+    /** The day an order was delivered: when it first entered COD Collected or Completed, never a later day such as the remittance. */
+    public static function deliveredTime(\WC_Order $order): int
+    {
+        $at = StatusModel::deliveredAt($order);
+        if (null !== $at) {
+            return $at;
+        }
+        $done = $order->get_date_completed();
+
+        return $done ? $done->getTimestamp() : time();
     }
 
     /** True for an email this class draws: WooCommerce's four above and the store's Shipped and review emails. */
@@ -150,10 +178,10 @@ final class OrderUpdates
     }
 
     /** The email for an order in the order's language; $kind as in KINDS, or 'shipped' and 'tracking'. */
-    public static function render(\WC_Order $order, string $kind, bool $plain, bool $partial = false, bool $invite = true): string
+    public static function render(\WC_Order $order, string $kind, bool $plain, bool $partial = false, bool $invite = true, ?\WC_Order_Refund $refund = null): string
     {
-        return OrderLanguage::during($order, static function () use ($order, $kind, $plain, $partial, $invite): string {
-            $facts = self::facts($order, $kind, $partial, $invite);
+        return OrderLanguage::during($order, static function () use ($order, $kind, $plain, $partial, $invite, $refund): string {
+            $facts = self::facts($order, $kind, $partial, $invite, $refund);
 
             return $plain ? self::plain($facts) : self::html($facts);
         });
@@ -164,16 +192,16 @@ final class OrderUpdates
      *
      * @return array<string, mixed>
      */
-    public static function facts(\WC_Order $order, string $kind, bool $partial = false, bool $invite = true): array
+    public static function facts(\WC_Order $order, string $kind, bool $partial = false, bool $invite = true, ?\WC_Order_Refund $refund = null): array
     {
         $f         = OrderConfirmed::facts($order);
         $f['kind'] = $kind;
         $format    = _x('j F Y', 'order email date format, PHP date letters', 'mizzey-site');
         switch ($kind) {
             case 'failed':
-                $gateways        = function_exists('WC') && WC()->payment_gateways() ? WC()->payment_gateways()->get_available_payment_gateways() : [];
                 $f['pay']        = $order->needs_payment() ? (string) $order->get_checkout_payment_url() : '';
-                $f['other_ways'] = count($gateways) > 1;
+                // Another way to pay on this order's pay page: a method the pay form offers, other than the one that failed.
+                $f['other_ways'] = '' !== $f['pay'] && CheckoutPayment::another((string) $order->get_payment_method());
                 break;
             case 'on-hold':
                 $f['payment'] = (float) $order->get_total() <= 0 ? 'other' : 'waiting';
@@ -183,16 +211,17 @@ final class OrderUpdates
                 $shipment         = Shipped::shipment($order);
                 $f['carrier']     = $shipment['carrier'];
                 $f['tracking']    = $shipment['tracking'];
-                $f['carrier_url'] = $shipment['url'];
+                // The tracking page is a carrier's https page; any other address is left out of both parts.
+                $f['carrier_url'] = str_starts_with(strtolower($shipment['url']), 'https://') ? $shipment['url'] : '';
                 break;
             case 'delivered':
-                $done                = $order->get_date_completed();
-                $f['delivered_date'] = (string) date_i18n($format, $done ? $done->getOffsetTimestamp() : time());
+                $f['delivered_date'] = (string) wp_date($format, self::deliveredTime($order));
                 $f['reviews']        = $invite ? self::reviews($order) : [];
                 break;
             case 'refunded':
                 $refunds = array_reverse($order->get_refunds());
-                $last    = end($refunds);
+                // The refund WooCommerce sends this email for; the newest one when it names none (a resend).
+                $last    = $refund ?? end($refunds);
                 $f['partial']   = $partial;
                 $f['refunded']  = $partial && $last instanceof \WC_Order_Refund ? (float) $last->get_amount() : (float) $order->get_total_refunded();
                 $f['refunds']   = array_map(static function (\WC_Order_Refund $refund) use ($format): array {
@@ -200,7 +229,8 @@ final class OrderUpdates
 
                     return ['date' => $date ? (string) date_i18n($format, $date->getOffsetTimestamp()) : '', 'amount' => (float) $refund->get_amount()];
                 }, $refunds);
-                $f['net']       = (float) $order->get_total() - (float) $order->get_total_refunded();
+                // A cash order refunded before its cash was collected paid nothing, so no Net paid is claimed.
+                $f['net']       = 'cod' === $f['payment'] && null === StatusModel::deliveredAt($order) ? null : (float) $order->get_total() - (float) $order->get_total_refunded();
                 $f['reference'] = $last instanceof \WC_Order_Refund ? (string) RefundReference::of($last)['reference'] : '';
                 break;
         }
@@ -209,8 +239,8 @@ final class OrderUpdates
     }
 
     /**
-     * The products to review, once per order: only while the invitation is allowed and not sent before, and the
-     * invitation is then marked sent, so the review ask goes in one email only (ReviewInvitation reads the same mark).
+     * The products to review, once per order: only while the review invitation email is on, the customer allows it and
+     * it was not sent before. Drawing marks nothing; delivered() marks the order once the email has gone.
      *
      * @return list<array{name:string,url:string,image:string}>
      */
@@ -220,16 +250,19 @@ final class OrderUpdates
         if (isset(self::$reviews[$id])) {
             return self::$reviews[$id];
         }
-        if ('' !== (string) $order->get_meta(ReviewInvitation::SENT) || false === apply_filters('mizzey_review_invitation_allowed', true, $order)) {
+        if (! self::invitationOn() || '' !== (string) $order->get_meta(ReviewInvitation::SENT) || false === apply_filters('mizzey_review_invitation_allowed', true, $order)) {
             return self::$reviews[$id] = [];
         }
-        $links = array_map(static fn (array $link): array => ['name' => (string) $link[0], 'url' => (string) $link[1], 'image' => (string) ($link[2] ?? '')], ReviewInvitationEmail::links($order));
-        if ([] !== $links && $order->get_id() > 0) {
-            $order->update_meta_data(ReviewInvitation::SENT, (string) time());
-            $order->save();
-        }
 
-        return self::$reviews[$id] = $links;
+        return self::$reviews[$id] = array_map(static fn (array $link): array => ['name' => (string) $link[0], 'url' => (string) $link[1], 'image' => (string) ($link[2] ?? '')], ReviewInvitationEmail::links($order));
+    }
+
+    /** Whether staff have the review invitation email on (WooCommerce, Settings, Emails). */
+    public static function invitationOn(): bool
+    {
+        $email = function_exists('WC') ? (WC()->mailer()->get_emails()['MizzeySite_Review_Invitation'] ?? null) : null;
+
+        return $email instanceof \WC_Email && $email->is_enabled();
     }
 
     /** @param array<string, mixed> $f */
@@ -244,7 +277,8 @@ final class OrderUpdates
                 $pay   = (string) ($f['pay'] ?? '');
                 $body  = Layout::status('status-failed', Layout::DANGER_BG)
                     . Layout::heading($l, $title)
-                    . Layout::text($l, __('Your order is saved, and it takes a minute to finish it.', 'mizzey-site'), 'lead', 12, 0, 0)
+                    // The lead promises a quick finish, so it stands only while the order can still be paid.
+                    . ('' !== $pay ? Layout::text($l, __('Your order is saved, and it takes a minute to finish it.', 'mizzey-site'), 'lead', 12, 0, 0) : '')
                     . Layout::pill($l, OrderConfirmed::orderLine($f, true))
                     . ('' !== $pay ? self::steps($f) : '')
                     . OrderConfirmed::items($f)
@@ -271,14 +305,14 @@ final class OrderUpdates
             case 'tracking':
                 $follow  = 'tracking' === $f['kind'];
                 $title   = $follow ? __('Your tracking details.', 'mizzey-site') : __('Your order is on its way.', 'mizzey-site');
-                $track   = (string) ($f['tracking'] ?? '');
-                $button  = '' !== $track && '' !== (string) ($f['carrier_url'] ?? '');
+                $rows    = self::shipmentRows($f, true);
+                $button  = self::tracked($f) && '' !== (string) ($f['carrier_url'] ?? '');
                 $body    = Layout::status('status-shipped')
                     . Layout::heading($l, $title)
                     . Layout::text($l, $follow ? __('Here are the tracking details we promised for your order.', 'mizzey-site') : self::handedOver($f), 'lead', 12, 0, 0)
                     . Layout::pill($l, self::pillLine($f))
                     . OrderConfirmed::progress($l, 2)
-                    . ('' !== $track ? self::panel($l, self::table($l, self::shipmentRows($f, true), false)) : '')
+                    . ([] !== $rows ? self::panel($l, self::table($l, $rows, false)) : '')
                     . ($follow ? '' : OrderConfirmed::boxes(['payment' => 'other', 'method_title' => '', 'delivery_lines' => []] + $f))
                     . ($button ? Layout::button($l, __('Track shipment', 'mizzey-site'), (string) $f['carrier_url']) . Layout::text($l, __('Opens the carrier\'s page.', 'mizzey-site'), 'small', 12, 0, 0) : '')
                     // Without a tracking page, View your order is the main action and takes the button (Email-Shipped).
@@ -298,7 +332,8 @@ final class OrderUpdates
                 break;
             default:
                 $title = __('Your refund is complete.', 'mizzey-site');
-                $body  = Layout::status('status-refunded')
+                // The arrow turns back, so it is mirrored in Arabic, as the footer's Returns icon is (Layout::links).
+                $body  = Layout::status(Layout::rtl($l) ? 'status-refunded-rtl' : 'status-refunded')
                     . Layout::heading($l, $title)
                     . self::lead($l, self::refundLead($f, true))
                     . Layout::pill($l, OrderConfirmed::orderLine($f, true))
@@ -319,7 +354,7 @@ final class OrderUpdates
         switch ((string) $f['kind']) {
             case 'failed':
                 $pay   = (string) ($f['pay'] ?? '');
-                $lines = [__('Your payment did not go through.', 'mizzey-site'), '', __('Your order is saved, and it takes a minute to finish it.', 'mizzey-site'), OrderConfirmed::orderLine($f, false), ''];
+                $lines = array_merge([__('Your payment did not go through.', 'mizzey-site'), ''], '' !== $pay ? [__('Your order is saved, and it takes a minute to finish it.', 'mizzey-site')] : [], [OrderConfirmed::orderLine($f, false), '']);
                 $lines = array_merge($lines, self::itemsPlain($f), self::rowsPlain(OrderConfirmed::rows($f, false)));
                 if ('' !== $pay) {
                     $lines[] = _x('Try again', 'payment failed button', 'mizzey-site') . ': ' . $pay;
@@ -348,7 +383,7 @@ final class OrderUpdates
                     array_push($lines, ...$address);
                     $lines[] = '';
                 }
-                if ('' !== (string) ($f['tracking'] ?? '') && '' !== (string) ($f['carrier_url'] ?? '')) {
+                if (self::tracked($f) && '' !== (string) ($f['carrier_url'] ?? '')) {
                     $lines[] = __('Track shipment', 'mizzey-site') . ': ' . $f['carrier_url'];
                 }
                 break;
@@ -389,7 +424,13 @@ final class OrderUpdates
         /* translators: %s: the customer's first name, as in "Mariam, we have handed your order to the carrier." */
         $lead = '' !== $first ? sprintf(__('%s, we have handed your order to the carrier.', 'mizzey-site'), $first) : __('We have handed your order to the carrier.', 'mizzey-site');
 
-        return $lead . ' ' . ('' !== (string) ($f['tracking'] ?? '') ? __('You can follow it with the tracking number below.', 'mizzey-site') : __('We will email you the tracking details as soon as the carrier gives them to us.', 'mizzey-site'));
+        return $lead . ' ' . (self::tracked($f) ? __('You can follow it with the tracking number below.', 'mizzey-site') : __('We will email you the tracking details as soon as the carrier gives them to us.', 'mizzey-site'));
+    }
+
+    /** Whether the tracking is told: the carrier and the tracking number are both known, as the Shipped email always held. @param array<string, mixed> $f */
+    private static function tracked(array $f): bool
+    {
+        return '' !== (string) ($f['carrier'] ?? '') && '' !== (string) ($f['tracking'] ?? '');
     }
 
     /** The pill without the date, as Email-Shipped draws it. @param array<string, mixed> $f */
@@ -441,10 +482,10 @@ final class OrderUpdates
     }
 
     /**
-     * Carrier and tracking number, each only when known.
+     * The carrier when known, and the tracking number only with its carrier.
      *
      * @param array<string, mixed> $f
-     * @return list<array{0:string,1:string,2:string}> Label, value, kind.
+     * @return list<array{0:string,1:string,2:string,3?:bool}> Label, value, kind, and whether a long value may break.
      */
     private static function shipmentRows(array $f, bool $html): array
     {
@@ -452,8 +493,8 @@ final class OrderUpdates
         if ('' !== (string) ($f['carrier'] ?? '')) {
             $rows[] = [__('Carrier', 'mizzey-site'), $html ? esc_html((string) $f['carrier']) : (string) $f['carrier'], ''];
         }
-        if ('' !== (string) ($f['tracking'] ?? '')) {
-            $rows[] = [_x('Tracking number', 'order email', 'mizzey-site'), $html ? '<span dir="ltr">' . esc_html((string) $f['tracking']) . '</span>' : (string) $f['tracking'], ''];
+        if (self::tracked($f)) {
+            $rows[] = [_x('Tracking number', 'order email', 'mizzey-site'), $html ? '<span dir="ltr">' . esc_html((string) $f['tracking']) . '</span>' : (string) $f['tracking'], '', true];
         }
 
         return $rows;
@@ -463,7 +504,7 @@ final class OrderUpdates
      * The summary of a refunded order: the rows up to Total, a row for each refund, then Net paid and the reference.
      *
      * @param array<string, mixed> $f
-     * @return list<array{0:string,1:string,2:string}> Label, value, kind ('' plain, 'bold', 'first' refund, 'net', 'ruled').
+     * @return list<array{0:string,1:string,2:string,3?:bool}> Label, value, kind ('' plain, 'bold', 'first' refund, 'net', 'ruled'), and whether a long value may break.
      */
     private static function refundRows(array $f, bool $html): array
     {
@@ -472,26 +513,30 @@ final class OrderUpdates
             /* translators: %s: the day of the refund, as in "2 December 2026". */
             $rows[] = [sprintf(_x('Refund, %s', 'refund row and its date', 'mizzey-site'), (string) $refund['date']), OrderConfirmed::money($f, (float) $refund['amount'], $html, true), 0 === $index ? 'first' : ''];
         }
-        $rows[] = [__('Net paid', 'mizzey-site'), OrderConfirmed::money($f, (float) ($f['net'] ?? 0), $html), 'net'];
+        if (null !== ($f['net'] ?? null)) {
+            $rows[] = [__('Net paid', 'mizzey-site'), OrderConfirmed::money($f, (float) $f['net'], $html), 'net'];
+        }
         if ('' !== (string) ($f['reference'] ?? '')) {
-            $rows[] = [__('Refund reference', 'mizzey-site'), $html ? '<span dir="ltr">' . esc_html((string) $f['reference']) . '</span>' : (string) $f['reference'], 'ruled'];
+            $rows[] = [__('Refund reference', 'mizzey-site'), $html ? '<span dir="ltr">' . esc_html((string) $f['reference']) . '</span>' : (string) $f['reference'], 'ruled', true];
         }
 
         return $rows;
     }
 
-    /** @param list<array{0:string,1:string,2:string}> $rows Label (text), value (markup). */
+    /** @param list<array{0:string,1:string,2:string,3?:bool}> $rows Label (text), value (markup), kind, and whether a long value may break (a code: no widening at 375). */
     private static function table(string $language, array $rows, bool $summary): string
     {
         $font = Layout::font($language);
         [$start, $end] = Layout::rtl($language) ? ['right', 'left'] : ['left', 'right'];
         $out  = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">';
-        foreach ($rows as [$label, $value, $kind]) {
+        foreach ($rows as $row) {
+            [$label, $value, $kind] = $row;
+            $wrap   = empty($row[3]) ? 'white-space:nowrap;' : 'word-break:break-all;overflow-wrap:anywhere;';
             $line   = in_array($kind, ['first', 'ruled'], true) ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;padding-top:8px;', Layout::LINE) : '';
             $size   = 'net' === $kind ? 'font-size:18px;line-height:24px;font-weight:bold;' : ($summary ? 'font-size:14px;line-height:24px;' . ('bold' === $kind ? 'font-weight:bold;' : '') : 'font-size:14px;line-height:20px;');
             $muted  = ! $summary;
             $out   .= sprintf('<tr><td class="%s" style="padding:4px 0;%sfont-family:%s;%scolor:%s;text-align:%s;">%s</td>', ($muted ? 'mz-muted' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $muted ? Layout::MUTED : Layout::INK, $start, esc_html($label))
-                . sprintf('<td class="%s" style="padding:4px 0;%sfont-family:%s;%s%scolor:%s;text-align:%s;white-space:nowrap;">%s</td></tr>', ('net' === $kind ? 'mz-amt' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $summary ? '' : 'font-weight:bold;', 'net' === $kind ? Layout::INDIGO : Layout::INK, $end, $value);
+                . sprintf('<td class="%s" style="padding:4px 0;%sfont-family:%s;%s%scolor:%s;text-align:%s;%s">%s</td></tr>', ('net' === $kind ? 'mz-amt' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $summary ? '' : 'font-weight:bold;', 'net' === $kind ? Layout::INDIGO : Layout::INK, $end, $wrap, $value);
         }
 
         return $out . '</table>';
@@ -580,7 +625,7 @@ final class OrderUpdates
                 : '&nbsp;';
             $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:middle;">%s</td>', trim($bd), $line, $image)
                 . sprintf('<td class="mz-ink%s" style="padding:8px 12px;%svertical-align:middle;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;">%s</td>', $bd, $line, $font, Layout::INK, $start, esc_html((string) $review['name']))
-                . sprintf('<td class="%s" style="padding:12px 0;%svertical-align:middle;text-align:%s;white-space:nowrap;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></td></tr>', trim($bd), $line, $end, esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
+                . sprintf('<td class="%s" style="padding:12px 0;%svertical-align:middle;text-align:%s;white-space:nowrap;font-size:14px;line-height:20px;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></td></tr>', trim($bd), $line, $end, esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
         }
         $out .= sprintf('</table><p class="mz-muted" style="margin:8px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">%s</p>', $font, Layout::MUTED, esc_html(self::reviewNote()));
 

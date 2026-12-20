@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In build, slices 1 and 2 built (slice 2 uncommitted, 20 December 2026); slices 3 and 4 not started
+**Status**: In build, slices 1 and 2 built (slice 2 committed, its review fix round uncommitted, 20 December 2026); slices 3 and 4 not started
 
 **Work type**: requirement
 

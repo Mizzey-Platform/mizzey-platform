@@ -74,7 +74,9 @@ final class ReviewInvitation
         // The mark is read from the database under the lock, not from a cache: another request may have sent the
         // invitation while this one waited with the order already loaded.
         // One Delivered email per order (specs/077 slice 2): none when the completed email or an earlier invitation
-        // already went. The marks are written as it is drawn and sent (OrderUpdates::reviews() and ::delivered()). A customer who turned invitations off (specs/047) still gets it, without the review block.
+        // already went. Both marks are written once the email has gone (OrderUpdates::delivered()). A customer who
+        // turned invitations off (specs/047), or a store with the invitation off, still gets it at cash collected,
+        // without the review block.
         if (StoredOrderMeta::get($id, self::SENT) !== '' || StoredOrderMeta::get($id, OrderUpdates::DELIVERED_SENT) !== '') {
             return;
         }
@@ -82,7 +84,7 @@ final class ReviewInvitation
         if (! $order instanceof \WC_Order || ! OrderUpdates::deliveredGoes(false, (string) $order->get_meta(OrderUpdates::DELIVERED_SENT))) {
             return;
         }
-        if (! OrderUpdates::invitationPathSends($order->get_status(), self::completedEmailCarriesIt())) {
+        if (! OrderUpdates::invitationPathSends($order->get_status(), self::completedEmailCarriesIt(), OrderUpdates::invitationOn())) {
             return; // WooCommerce's completed email is the Delivered email and carries the review ask.
         }
         $email = WC()->mailer()->get_emails()['MizzeySite_Review_Invitation'] ?? null;
@@ -97,7 +99,7 @@ final class ReviewInvitation
         }
         $switched = $locale !== '' && switch_to_locale($locale);
         try {
-            $email->trigger($order);
+            $email->trigger($order, StatusModel::COD_COLLECTED === $order->get_status());
         } finally {
             if ($switched) {
                 restore_previous_locale();

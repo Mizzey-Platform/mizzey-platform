@@ -308,13 +308,8 @@ run(
 		// specs/077 slice 2: the completed email is the Delivered email and carries the review ask, so it is the one checked.
 		$subject = (string) ( $invites[0]['subject'] ?? '' );
 		$arabic_body = (string) ( $invites[0]['message'] ?? '' );
-		$again_order = wc_get_order( $arabic->get_id() );
-		$again_order->delete_meta_data( ReviewInvitation::SENT );
-		$again_order->save_meta_data();
-		$locale_before = get_locale();
-		ReviewInvitation::delivered( $arabic->get_id() );
-		$locale_after = get_locale();
-		$check( 1 === count( $invites ) && false !== strpos( $arabic_body, 'dir="rtl"' ) && false !== strpos( $arabic_body, 'تم توصيل طلبك.' ) && $locale_before === $locale_after, 'REV-05 the review ask of an Arabic order is in Arabic, and sending it leaves the language as it found it (' . $subject . ', ' . $locale_before . ' then ' . $locale_after . ')' );
+		// The language is left as found is proven in t172, on the Arabic cash order that really sends at COD collected.
+		$check( 1 === count( $invites ) && false !== strpos( $arabic_body, 'dir="rtl"' ) && false !== strpos( $arabic_body, 'تم توصيل طلبك.' ), 'REV-05 the review ask of an Arabic order is in Arabic (' . $subject . ')' );
 
 		return $ok;
 	}

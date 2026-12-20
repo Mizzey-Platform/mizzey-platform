@@ -194,17 +194,17 @@ async function check( name, run ) {
 				}
 			} );
 		}
-		await check( `${ engine } en dark: the card and footer Indigo 700, the heading Indigo 50, the button Indigo 500`, async () => {
+		await check( `${ engine } en dark: as Emails-Main's dark frame draws it, the email-dark tokens: card and footer #1B2444, heading Indigo 50, button #4A66B8`, async () => {
 			const { context, tab } = await open( browser, html.en, 648, 'dark' );
 			const m = await measure( tab );
 			await context.close();
-			assert.equal( m.cardBg, 'rgb(26, 40, 80)' );
+			assert.equal( m.cardBg, 'rgb(27, 36, 68)' );
 			assert.equal( m.h1.colour, 'rgb(238, 241, 250)' );
-			assert.equal( m.button.bg, 'rgb(58, 85, 160)' );
+			assert.equal( m.button.bg, 'rgb(74, 102, 184)' );
 			assert.deepEqual( m.footLogo && [ m.footLogo.src, m.footLogo.w, m.footLogo.h, m.footLogo.bg, m.footLogo.pad ], [ 'logo-white.png', 140, 47, 'rgba(0, 0, 0, 0)', '0px' ], 'the White logo in the footer, 140 wide, no chip' );
 			assert.deepEqual( m.chips.map( ( c ) => [ c.src, c.w, c.h, c.radius, c.bg ] ), [ [ 'promise-van.png', 48, 21, '6px', 'rgb(255, 255, 255)' ] ], 'only the van on a chip, 48 by 21, radius 6' );
 			assert.deepEqual( m.promiseImages.filter( ( p ) => ! p.src.startsWith( 'promise-van' ) ), [ { src: 'promise-authentic-dark.png', bg: 'rgba(0, 0, 0, 0)' }, { src: 'promise-returns-dark.png', bg: 'rgba(0, 0, 0, 0)' } ], 'authentic and returns plain, in their dark colours' );
-			assert.ok( m.amounts.length > 0 && m.amounts.every( ( c ) => c === 'rgb(220, 224, 233)' ), 'amounts in Indigo 100' );
+			assert.ok( m.amounts.length > 0 && m.amounts.every( ( c ) => c === 'rgb(174, 188, 240)' ), 'amounts in the board\'s dark link colour, #AEBCF0' );
 			assert.deepEqual( m.broken, [] );
 		} );
 		await check( `${ engine } en, pictures blocked: the van's words stay in 48 by 23, the logo's in White`, async () => {

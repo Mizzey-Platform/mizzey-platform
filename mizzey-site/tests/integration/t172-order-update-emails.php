@@ -1,10 +1,11 @@
 <?php
 /**
- * t172, the order update emails (specs/077-emails-invoice-as-drawn, slice 2; NOTF-02): payment failed, card payment
- * being confirmed (on hold), on its way with and without tracking, delivered with the review ask, and refunds, partial
- * and full. Each event sends the customer one email, drawn in the shared layout. Try again links only to the order's
- * own pay page, the tracking link only exists with a tracking number, and a refund shows the refunded amount exactly.
- * Mails are caught at wp_mail's own short circuit, so nothing leaves the machine. Every order and product it makes is
+ * t172, the order update emails (specs/077-emails-invoice-as-drawn, slice 2; NOTF-03, NOTF-04, NOTF-06, NOTF-08,
+ * NOTF-12): payment failed, card payment being confirmed (on hold), on its way with and without tracking, delivered
+ * with the review ask on a card walk and at COD collected on a cash walk, and refunds, partial and full. Each event
+ * sends the customer one email, drawn in the shared layout. Try again links only to the order's own pay page, the
+ * tracking link only exists with a tracking number, and a refund shows the refunded amount exactly. Mails are caught at
+ * wp_mail's own short circuit, so nothing leaves the machine. Every order, product and customer it makes is
  * removed when it finishes.
  *
  * @package MizzeySite\Tests\Integration
@@ -15,11 +16,14 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Emails\OrderUpdates;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Emails\ShippedEmail;
+use MizzeySite\Orders\StatusModel;
+use MizzeySite\Reviews\ReviewInvitation;
+use MizzeySite\SecondRelease\NotificationPreferences;
 
 require_once __DIR__ . '/_bootstrap.php';
 
 run(
-	new Scenario( 't172-order-update-emails', 'NOTF-02: the order update emails (specs/077 slice 2)' ),
+	new Scenario( 't172-order-update-emails', 'NOTF-03/04/06/08/12: the order update emails (specs/077 slice 2)' ),
 	function ( Scenario $s ): bool {
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
@@ -108,14 +112,65 @@ run(
 			$check( str_contains( $html, 'T172-0001' ) && str_contains( $html, 'Track shipment' ) && str_contains( $html, 'href="https://bosta.co/tracking-shipments?shipment-number=T172-0001"' ), 'it shows the tracking number and links Track shipment to the carrier' );
 		}
 
-		// Delivered: one email, with the review ask for the delivered products.
-		$order = $order_for( 'cod' );
-		$order->update_status( 'processing' );
-		$sent = $sent_for( static fn () => $order->update_status( 'completed' ) );
+		// Delivered (NOTF-06, REV-05): an order walks the status model one allowed step at a time, the way staff move it.
+		$walk = static function ( \WC_Order $order, array $path ) use ( $sent_for ): array {
+			return $sent_for( static function () use ( $order, $path ): void {
+				foreach ( $path as $step ) {
+					wc_get_order( $order->get_id() )->update_status( $step );
+				}
+			} );
+		};
+		$delivered_mails = static fn ( array $sent ): array => array_values( array_filter( $sent, static fn ( array $mail ): bool => str_contains( html_entity_decode( wp_strip_all_tags( (string) ( $mail['message'] ?? '' ) ), ENT_QUOTES ), 'Your order was delivered.' ) ) );
+		$meta = static fn ( \WC_Order $order, string $key ): string => (string) wc_get_order( $order->get_id() )->get_meta( $key );
+
+		// A card order: processing, preparing, shipped, completed. One Delivered email, with the review ask.
+		$order = $order_for( $card );
+		$order->payment_complete( 't172-card-delivered' );
+		$walk( $order, array( 'preparing', 'shipped' ) );
+		$sent = $walk( $order, array( 'completed' ) );
 		$html = (string) ( $sent[0]['message'] ?? '' );
-		$check( 1 === count( $sent ), 'delivery sends the customer one email (' . count( $sent ) . '), never a second invitation' );
-		$check( str_contains( $text( $sent ), 'Your order was delivered.' ), 'it says the order was delivered' );
+		$check( 'completed' === wc_get_order( $order->get_id() )->get_status(), 'the card order reached Delivered through processing, preparing and shipped' );
+		$check( 1 === count( $sent ) && 1 === count( $delivered_mails( $sent ) ), 'delivery sends the card customer one email (' . count( $sent ) . '), never a second invitation' );
 		$check( str_contains( $html, 'Write a review' ) && str_contains( $html, '#reviews' ), 'it asks for a review of the delivered product' );
+		$check( '' !== $meta( $order, OrderUpdates::DELIVERED_SENT ) && '' !== $meta( $order, ReviewInvitation::SENT ), 'the order is marked delivered-emailed and review-invited once the email is sent' );
+
+		// A cash order: shipped, COD collected, completed. The Delivered email goes at COD collected, none at completed.
+		$order = $order_for( 'cod' );
+		$walk( $order, array( 'processing', 'preparing', 'shipped' ) );
+		$sent = $walk( $order, array( StatusModel::COD_COLLECTED ) );
+		$check( 1 === count( $sent ) && 1 === count( $delivered_mails( $sent ) ) && str_contains( (string) ( $sent[0]['message'] ?? '' ), 'Write a review' ), 'COD collected sends the cash customer one Delivered email with the review ask (' . count( $sent ) . ')' );
+		$check( '' !== $meta( $order, OrderUpdates::DELIVERED_SENT ), 'the cash order is marked delivered-emailed at COD collected' );
+		$sent = $walk( $order, array( 'completed' ) );
+		$check( 'completed' === wc_get_order( $order->get_id() )->get_status() && 0 === count( $sent ), 'completing the collected cash order sends nothing more (' . count( $sent ) . ')' );
+
+		// A cash customer who turned review emails off: one Delivered email, no review ask, no invited mark.
+		$login = 't172-optout-' . wp_generate_password( 6, false );
+		$user  = wp_insert_user( array( 'user_login' => $login, 'user_email' => "{$login}@example.invalid", 'user_pass' => wp_generate_password( 24 ), 'role' => 'customer' ) );
+		$check( ! is_wp_error( $user ) && (int) $user > 1, 'the opted-out customer was created' );
+		if ( ! is_wp_error( $user ) && (int) $user > 1 ) {
+			$s->track_user( (int) $user );
+			update_user_meta( (int) $user, NotificationPreferences::NO_REVIEWS, 'yes' );
+			// Cash, so the Delivered email is the invitation email without its ask, and its subject is Delivered's.
+			$order = $order_for( 'cod' );
+			$order->set_customer_id( (int) $user );
+			$order->save();
+			$walk( $order, array( 'processing', 'preparing', 'shipped' ) );
+			$sent = $walk( $order, array( StatusModel::COD_COLLECTED ) );
+			$check( 1 === count( $sent ) && 1 === count( $delivered_mails( $sent ) ), 'the opted-out customer still gets one Delivered email (' . count( $sent ) . ')' );
+			$check( ! str_contains( (string) ( $sent[0]['message'] ?? '' ), 'Write a review' ) && 'Your order #' . $order->get_order_number() . ' was delivered' === (string) ( $sent[0]['subject'] ?? '' ), 'it has no review ask and its subject says delivered (' . (string) ( $sent[0]['subject'] ?? '' ) . ')' );
+			$check( '' === $meta( $order, ReviewInvitation::SENT ) && '' !== $meta( $order, OrderUpdates::DELIVERED_SENT ), 'the order is not marked review-invited' );
+		}
+
+		// An Arabic cash order: the Delivered email is in Arabic and the language is left as it was found.
+		$order = $order_for( 'cod' );
+		$order->update_meta_data( 'wpml_language', 'ar' );
+		$order->save();
+		$walk( $order, array( 'processing', 'preparing', 'shipped' ) );
+		$locale_before = get_locale() . '/' . determine_locale();
+		$sent          = $walk( $order, array( StatusModel::COD_COLLECTED ) );
+		$locale_after  = get_locale() . '/' . determine_locale();
+		$check( 1 === count( $sent ) && str_contains( (string) ( $sent[0]['message'] ?? '' ), 'dir="rtl"' ) && str_contains( $text( $sent ), 'تم توصيل طلبك.' ), 'the Arabic cash order gets one Delivered email, in Arabic (' . count( $sent ) . ')' );
+		$check( $locale_before === $locale_after, 'sending it leaves the language as it found it (' . $locale_before . ' then ' . $locale_after . ')' );
 
 		// No review ask on an order that is not delivered.
 		$order = $order_for( 'cod' );

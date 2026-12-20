@@ -32,8 +32,9 @@ function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES); } func
 function esc_html__($t, $d = '') { return esc_html(mz_t($t)); } function esc_attr__($t, $d = '') { return esc_html(mz_t($t)); } function esc_html_x($t, $c, $d = '') { return esc_html(mz_t($t, $c)); }
 function plugins_url($p) { return 'http://store.test/plugins/' . $p; }
 function get_option($k, $d = false) { return ['woocommerce_store_address' => '12 Sample Street', 'woocommerce_store_city' => 'Sheikh Zayed, Giza, Egypt', 'x' => 12][$k] ?? $d; }
+if (($argv[4] ?? '') === 'fonts') { function wp_get_global_settings($p) { return json_decode(file_get_contents(dirname($GLOBALS['site']) . '/mizzey-theme/theme.json'), true)['settings']['typography']['fontFamilies']; } function get_theme_file_uri($p) { return 'http://store.test/theme/' . $p; } }
 class WP_Post { public $ID = 11; } function get_page_by_path($p) { return new WP_Post(); } function get_post_status($id) { return 'publish'; } function get_permalink($id) { return 'http://store.test/p/' . $id; }
-function apply_filters($h, $v) { return $v; } function add_filter(...$a) {} function add_action(...$a) {} function wp_strip_all_tags($t) { return strip_tags((string) $t); } }
+function apply_filters($h, $v, ...$a) { return $h === 'wpml_translate_single_string' && ($a[2] ?? '') === 'ar' ? (['woocommerce_store_address' => '12 شارع تجريبي', 'woocommerce_store_city' => 'الشيخ زايد، الجيزة، مصر'][$a[1]] ?? $v) : $v; } function add_filter(...$a) {} function add_action(...$a) {} function wp_strip_all_tags($t) { return strip_tags((string) $t); } }
 namespace MizzeySite\\Storefront { final class ContactLinks { public static function whatsappUrl(string $l): string { return 'https://wa.me/201000000000'; } } final class ProductPage { public const RETURNS_PAGE = 'x'; } }
 namespace { require $site . '/src/Emails/Layout.php'; require $site . '/src/Emails/OrderConfirmed.php'; require $site . '/src/Emails/OrderUpdates.php';
 echo \\MizzeySite\\Emails\\OrderUpdates::html(json_decode($argv[3], true)); }`;
@@ -42,7 +43,7 @@ const picture = 'http://store.test/plugins/mizzey-site/assets/email/logo-footer.
 const PAY = 'http://store.test/checkout/order-pay/77/?pay_for_order=true&key=wc_order_abc';
 /** The boards' sample order. */
 const ITEMS = {
-	en: [ [ 'Vital Proteins Collagen Peptides, Pasture Raised, Grass Fed', '24 oz, Unflavoured', 1, 5200 ], [ 'Listerine Pocketpaks, Oral Care Strips, Cool Mint', '72 strips', 2, 940 ], [ 'Aquaphor Healing Balm Stick with Avocado Oil and Shea Butter', '0.65 oz', 1, 1500 ] ],
+	en: [ [ 'Vital Proteins Collagen Peptides, Pasture Raised, Grass Fed', '24 oz, Unflavoured', 1, 5200 ], [ 'Listerine Pocketpaks, Oral Care Strips, Cool Mint', '72 strips', 2, 940 ], [ 'Aquaphor Healing Balm Stick with Avocado Oil and Shea Butter', '0.65 oz stick', 1, 1500 ] ],
 	ar: [ [ 'فايتال بروتينز كولاجين ببتيد، من أبقار المراعي', '24 أونصة، بدون نكهة', 1, 5200 ], [ 'ليسترين بوكت باكس، شرائح العناية بالفم، نعناع منعش', '72 شريحة', 2, 940 ], [ 'أكوافور بلسم مرطب بزيت الأفوكادو وزبدة الشيا', '0.65 أونصة', 1, 1500 ] ],
 };
 /** The address as Emails-Main and Email-Order-Other draw it; Email-Shipped draws the longer one with a landmark. */
@@ -64,7 +65,7 @@ const order = ( language, kind, changes = {} ) => ( {
 	track: 'http://store.test/track-your-order/', view: 'http://store.test/my-account/view-order/77/',
 	...( typeof changes === 'function' ? changes( language ) : changes ),
 } );
-const render = ( language, kind, changes ) => execFileSync( 'php', [ '-r', RENDER, '--', SITE, language, JSON.stringify( order( language, kind, changes ) ) ], { encoding: 'utf8' } );
+const render = ( language, kind, changes, fonts = false ) => execFileSync( 'php', [ '-r', RENDER, '--', SITE, language, JSON.stringify( order( language, kind, changes ) ), fonts ? 'fonts' : '' ], { encoding: 'utf8' } );
 
 const SHIPMENT = { carrier: 'Bosta', tracking: '48213907', carrier_url: 'https://bosta.co/tracking-shipments?shipment-number=48213907' };
 // The product names in the review ask are content, so they come in the email's language as the board draws them.
@@ -78,7 +79,9 @@ const EMAILS = [
 	{ name: 'payment failed', kind: 'failed', changes: { pay: PAY, other_ways: true }, board: 'Emails-Main', frames: { en600: 13, ar600: 14, en375: 15, ar375: 16 } },
 	{ name: 'payment being confirmed', kind: 'on-hold', changes: ( l ) => ( { payment: 'waiting', method_title: l === 'ar' ? 'بطاقة' : 'Card', delivery_lines: [] } ), board: 'Email-Order-Other', frames: { en600: 0, ar600: 1, en375: 2, ar375: 3 } },
 	{ name: 'shipped with tracking', kind: 'shipped', changes: ( l ) => ( { ...SHIPMENT, address: LONG_ADDRESS[ l ] } ), board: 'Email-Shipped', frames: { en600: 0, ar600: 1, en375: 2, ar375: 3 }, dark: 4 },
-	{ name: 'shipped, tracking to follow', kind: 'shipped', changes: ( l ) => ( { carrier: 'Bosta', tracking: '', carrier_url: '', address: LONG_ADDRESS[ l ] } ), board: 'Email-Shipped', frames: { en600: 7, ar375: 8 } },
+	// Email-Shipped draws "to follow" with neither carrier nor number; a carrier alone shows its own row, which no board
+	// draws (the coordinator's ruling, proven in tools/tests/test_order_update_emails.py).
+	{ name: 'shipped, tracking to follow', kind: 'shipped', changes: ( l ) => ( { carrier: '', tracking: '', carrier_url: '', address: LONG_ADDRESS[ l ] } ), board: 'Email-Shipped', frames: { en600: 7, ar375: 8 } },
 	{ name: 'tracking follow-up', kind: 'tracking', changes: ( l ) => ( { ...SHIPMENT, address: LONG_ADDRESS[ l ] } ), board: 'Email-Shipped', frames: { en600: 9, ar600: 10, en375: 11, ar375: 12 } },
 	{ name: 'delivered with the review ask', kind: 'delivered', changes: ( l ) => ( { delivered_date: DELIVERED( l ), reviews: REVIEWS( l ) } ), board: 'Email-Delivered', frames: { en600: 0, ar600: 1, en375: 2, ar375: 3 } },
 	{ name: 'delivered without the review ask', kind: 'delivered', changes: ( l ) => ( { delivered_date: DELIVERED( l ), reviews: [] } ), board: 'Email-Delivered', frames: { en600: 4, ar375: 5 } },
@@ -92,6 +95,10 @@ async function open( browser, body, width, colorScheme = 'light', images = true 
 		const url = new URL( route.request().url() );
 		if ( url.origin !== ORIGIN ) {
 			return route.abort();
+		}
+		if ( url.pathname.startsWith( '/theme/' ) ) {
+			const file = path.join( REPO, 'mizzey-theme', url.pathname.replace( /^\/theme\//, '' ) );
+			return fs.existsSync( file ) ? route.fulfill( { status: 200, contentType: 'font/woff2', body: fs.readFileSync( file ) } ) : route.fulfill( { status: 404, body: '' } );
 		}
 		if ( url.pathname.startsWith( '/plugins/mizzey-site/' ) ) {
 			const file = path.join( SITE, url.pathname.replace( /^\/plugins\/mizzey-site\//, '' ) );
@@ -174,7 +181,7 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 		range.selectNodeContents( block );
 		const r = range.getBoundingClientRect();
 		runs.push( {
-			text: block.textContent.replace( /\s+/g, ' ' ).trim().slice( 0, 60 ),
+			text: block.textContent.replace( /\s+/g, ' ' ).trim(),
 			x: Math.round( r.left - o.left ), y: Math.round( r.top - o.top ), w: Math.round( r.width ), h: Math.round( r.height ),
 			size: s.fontSize, line: s.lineHeight, weight: s.fontWeight, colour: s.color, family: s.fontFamily.split( ',' )[ 0 ].replace( /"/g, '' ), fallback: ( s.fontFamily.split( ',' )[ 1 ] || '' ).replace( /"/g, '' ).trim(), align: s.textAlign,
 			holder: holder( block ),
@@ -242,7 +249,6 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
  * Emails-Main and C1-Email draw the Arabic card under the band (no 72 rise) and Arabic body text in Tahoma, while
  * Email-Order-Other, Email-Shipped, Email-Delivered and Email-Refund and the spec's type line raise it and set Tajawal.
  */
-const TOKEN = { 'rgb(27, 36, 68)': 'rgb(26, 40, 80)', 'rgb(38, 50, 87)': 'rgb(38, 59, 115)', 'rgb(74, 102, 184)': 'rgb(58, 85, 160)', 'rgb(185, 194, 220)': 'rgb(186, 192, 210)', 'rgb(174, 188, 240)': 'rgb(220, 224, 233)' };
 const departures = ( board, language, drawn, dark = false, engine = 'chromium' ) => {
 	const older = language === 'ar' && board === 'Emails-Main';
 	// Emails-Main's page also sets p { text-wrap: pretty }, which no later board's page and no email sets: WebKit then
@@ -255,17 +261,12 @@ const departures = ( board, language, drawn, dark = false, engine = 'chromium' )
 	// The help row: its first link's top and the height of two rows of links.
 	const help = drawn.runs.find( ( run ) => /WhatsApp|واتساب/.test( run.text ) );
 	const row = help && help.holder ? [ help.holder.y - 4, help.holder.y + 2 * ( help.holder.h + 8 ) ] : [ 0, -1 ];
-	const fits = ( label, key, mine, theirs, at, own ) => ( key === 'y' && theirs >= under - 30 && Math.abs( mine - theirs ) <= 3 ) || ( pretty && [ 'x', 'w' ].includes( key ) && /^"/.test( label ) ) || ( older && ( ( label === 'card' && key === 'y' ) || ( key === 'family' && mine === 'Tajawal' && theirs === 'Tahoma' )
+	const fits = ( label, key, mine, theirs, at ) => ( key === 'y' && theirs >= under - 30 && Math.abs( mine - theirs ) <= 3 ) || ( pretty && [ 'x', 'w' ].includes( key ) && /^"/.test( label ) ) || ( older && ( ( label === 'card' && key === 'y' ) || ( key === 'family' && mine === 'Tajawal' && theirs === 'Tahoma' )
 		|| ( key === 'y' && /^picture 1 \(logo/.test( label ) ) || ( [ 'x', 'w' ].includes( key ) && /^"تصلك/.test( label ) )
 		// Emails-Main draws its one Arabic button 16/40 padded and bold; every later board draws the shared 14/24 button.
 		|| ( /^("حاول مجددًا"|button 1)/.test( label ) && [ 'x', 'w', 'line', 'weight', 'padding' ].includes( key ) ) ) )
-		// Tajawal is not loaded here, so Latin letters and digits in Arabic text fall back to the spec's Inter (FR-002)
-		// where the boards fall back to Tahoma: such a line is as wide as its fallback.
-		|| ( language === 'ar' && [ 'x', 'w' ].includes( key ) && own && at && own.fallback === 'Inter' && at.fallback === 'Tahoma' && /[A-Za-z0-9]/.test( own.text || '' ) )
 		// A line in the kept Emails-Main words is as wide as those words.
 		|| ( [ 'x', 'w' ].includes( key ) && KEPT.some( ( [ ours ] ) => label.includes( ours.slice( 0, 8 ) ) ) )
-		// Dark mode keeps slice 1's theme.json tokens for the board's dark hexes (Indigo 700, Royal Indigo, Indigo 500, 200, 100).
-		|| ( dark && [ 'bg', 'colour' ].includes( key ) && TOKEN[ theirs ] === mine )
 		// The Arabic help label keeps the Emails-Main words, so the row's links sit a little apart from the later boards'.
 		|| ( language === 'ar' && ! older && [ 'x', 'w' ].includes( key ) && at && at.y >= row[ 0 ] && at.y <= row[ 1 ] );
 	fits.slack = Number.isFinite( under ) ? 3 : 0;
@@ -358,6 +359,28 @@ async function boardOf( browser, board, frame, width ) {
 			assert.equal( mine.scroll, 648 );
 			assert.deepEqual( [ mine.band.w, mine.band.h, mine.card.w ], [ 600, 200, 552 ] );
 		} );
+		// The theme's own Inter and Tajawal, as a mail program that loads web fonts shows them (FR-002): the email names
+		// the theme's files, they load, and with them the layout still holds at 600 and 375.
+		for ( const [ language, family, weight ] of [ [ 'en', 'Inter', 'bold' ], [ 'ar', 'Tajawal', '900' ] ] ) {
+			for ( const width of [ 648, 375 ] ) {
+				await check( `${ engine } delivered ${ language } ${ width }, the theme's fonts loaded: ${ family } is used and the layout holds`, async () => {
+					const body = render( language, 'delivered', { delivered_date: DELIVERED( language ), reviews: REVIEWS( language ) }, true );
+					const { context, tab } = await open( browser, body, width );
+					const fonts = await tab.evaluate( async ( [ f, w ] ) => {
+						await document.fonts.ready;
+						await Promise.all( [ ...document.fonts ].map( ( face ) => face.load().catch( () => null ) ) );
+						return { loaded: [ ...document.fonts ].filter( ( face ) => face.status === 'loaded' ).map( ( face ) => face.family.replace( /["']/g, '' ) ), check: document.fonts.check( `${ w } 16px ${ f }` ) };
+					}, [ family, weight ] );
+					const mine = await measure( tab, null );
+					await context.close();
+					assert.ok( fonts.loaded.includes( family ), `the email loads the theme's ${ family }: ${ JSON.stringify( fonts.loaded ) }` );
+					assert.ok( fonts.check, `${ family } ${ weight } is ready to draw` );
+					assert.equal( mine.scroll, width, 'nothing wider than the screen' );
+					assert.deepEqual( mine.broken, [] );
+					assert.equal( mine.card.w, width === 648 ? 552 : 351 );
+				} );
+			}
+		}
 		await browser.close();
 	}
 	if ( failures.length ) {

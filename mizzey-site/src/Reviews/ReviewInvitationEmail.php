@@ -52,6 +52,11 @@ final class ReviewInvitationEmail extends \WC_Email
      */
     public function get_subject()
     {
+        // Without the review ask (opted out, the invitation off, or nothing published to review) it is the Delivered
+        // email alone, so its subject is Delivered's, not the invitation's question.
+        if ($this->object instanceof \WC_Order && [] === OrderUpdates::reviews($this->object)) {
+            return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string(__('Your order #{order_number} was delivered', 'mizzey-site')), $this->object, $this);
+        }
         $own = $this->ownWords('subject');
         if ($own !== null) {
             return $own;
@@ -79,14 +84,17 @@ final class ReviewInvitationEmail extends \WC_Email
     {
     }
 
-    /** Sends the invitation for the order; false when it is switched off or has no one to go to. */
-    public function trigger(\WC_Order $order): bool
+    /**
+     * Sends the invitation for the order; false when it is switched off or has no one to go to. $delivered sends it as
+     * the order's Delivered email even while the invitation is off (cash collected): then it carries no review ask.
+     */
+    public function trigger(\WC_Order $order, bool $delivered = false): bool
     {
         $this->setup_locale();
         $this->object                         = $order;
         $this->recipient                      = $order->get_billing_email();
         $this->placeholders['{order_number}'] = $order->get_order_number();
-        $sent = $this->is_enabled() && $this->get_recipient() !== '' && $this->send($this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments());
+        $sent = ($delivered || $this->is_enabled()) && $this->get_recipient() !== '' && $this->send($this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments());
         $this->restore_locale();
 
         return (bool) $sent;

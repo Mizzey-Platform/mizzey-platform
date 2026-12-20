@@ -92,7 +92,7 @@ final class Layout
         $lines[] = implode(' . ', array_column(self::promiseItems($language), 0));
         $lines[] = '';
         $lines[] = __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');
-        $address = self::address();
+        $address = self::address($language);
         if ($address !== '') {
             $lines[] = $address;
         }
@@ -182,10 +182,10 @@ final class Layout
     }
 
     /** The store's postal address from WooCommerce, General, on one line; empty when no street or city is set. */
-    public static function address(): string
+    public static function address(string $language = ''): string
     {
-        $street = trim(implode(self::comma(), array_filter([trim((string) get_option('woocommerce_store_address', '')), trim((string) get_option('woocommerce_store_address_2', ''))])));
-        $city   = trim((string) get_option('woocommerce_store_city', ''));
+        $street = trim(implode(self::comma(), array_filter([self::storeLine('woocommerce_store_address', $language), self::storeLine('woocommerce_store_address_2', $language)])));
+        $city   = self::storeLine('woocommerce_store_city', $language);
         if ($street === '' && $city === '') {
             return '';
         }
@@ -194,6 +194,20 @@ final class Layout
         $parts   = array_filter([__('Mizzey', 'mizzey-site'), $street, $city, trim((string) get_option('woocommerce_store_postcode', '')), $country], static fn (string $v): bool => $v !== '');
 
         return wp_strip_all_tags(html_entity_decode(implode(self::comma(), $parts), ENT_QUOTES, 'UTF-8'));
+    }
+
+    /**
+     * A store address line in the email's language: the WPML admin text staff translated in String Translation
+     * (wpml-config.xml offers it), or the stored text when there is no translation or no WPML.
+     */
+    private static function storeLine(string $option, string $language): string
+    {
+        $stored = trim((string) get_option($option, ''));
+        if ($stored === '') {
+            return '';
+        }
+
+        return trim((string) apply_filters('wpml_translate_single_string', $stored, 'admin_texts_' . $option, $option, $language !== '' ? $language : null));
     }
 
     /** @return list<array{0:string,1:string,2:string}> The help links that have an address: label, address, icon. */
@@ -259,7 +273,7 @@ final class Layout
 
     private static function footer(string $language): string
     {
-        $address = self::address();
+        $address = self::address($language);
 
         // In dark mode the White logo, straight on the dark footer, as the band shows it.
         return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:auto;border:0;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))

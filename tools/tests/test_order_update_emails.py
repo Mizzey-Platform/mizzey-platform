@@ -165,6 +165,15 @@ class Shipped(unittest.TestCase):
         self.assertIn("mz-chip-s", steps[2])
         self.assertIn("status-shipped.png", html)
 
+    def test_item10_dark_van_chip_is_56_by_32_and_sits_on_its_mark_as_email_shipped_draws_it(self) -> None:
+        # Email-Shipped's dark frame: the chip 56 by 32 (2 4 7 around the 48 by 23 van), the current mark right under it.
+        html, _ = render("shipped", **SHIPMENT)
+        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        self.assertEqual(["mz-mark" in s for s in steps], [False, False, True, False])
+        css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
+        self.assertIn(".mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px 7px !important}", css)
+        self.assertIn(".mz-mark{margin-top:0 !important}", css)
+
     def test_fr005_shipped_in_arabic(self) -> None:
         html, _ = render("shipped", "ar", **SHIPMENT)
         words = text(html)
@@ -264,6 +273,240 @@ class OneDeliveredEmail(unittest.TestCase):
 
     def test_gap_a_the_mark_is_its_own_order_meta(self) -> None:
         self.assertEqual(decide("DELIVERED_SENT"), "_mizzey_delivered_emailed")
+
+
+HOOKS = r"""namespace {
+define('ABSPATH', '/');
+$GLOBALS['mz'] = ['filters' => [], 'doing' => [], 'saves' => 0, 'meta_saves' => 0, 'sent' => [], 'payment' => 'paid', 'another' => [], 'shipment' => ['carrier' => '', 'tracking' => '', 'url' => '']];
+function __($t, $d = '') { return $t; }
+function _x($t, $c = '', $d = '') { return $t; }
+function apply_filters($tag, $value, ...$args) { $f = $GLOBALS['mz']['filters'][$tag] ?? null; return $f ? $f($value, ...$args) : $value; }
+function add_filter(...$a) {}
+function add_action(...$a) {}
+function doing_action($a) { return in_array($a, $GLOBALS['mz']['doing'], true); }
+function wc_get_product($id) { return new WC_Product((int) $id); }
+function get_permalink($id) { return 'https://store.test/p/' . $id . '/'; }
+function wp_get_attachment_image_url() { return ''; }
+function date_i18n($format, $time) { return gmdate('Y-m-d', (int) $time); }
+function wp_date($format, $time) { return gmdate('Y-m-d', (int) $time); }
+class WC_Email {
+    public $id = ''; public $object = null; public $enabled = 'yes'; public $settings = []; public $placeholders = []; public $recipient = ''; public $customer_email = false; public $title = ''; public $description = '';
+    public function __construct() {}
+    public function is_enabled() { return 'yes' === $this->enabled; }
+    public function format_string($s) { return strtr($s, $this->placeholders); }
+    public function get_recipient() { return $this->recipient; }
+    public function get_content() { return 'content'; }
+    public function get_headers() { return ''; }
+    public function get_attachments() { return []; }
+    public function send($to, $subject, $content, $headers, $attachments) { $GLOBALS['mz']['sent'][] = $subject; return true; }
+}
+class WC_Order {
+    public array $meta = []; public array $items = []; public array $refunds = []; public string $status = 'completed'; public string $method = 'paytabs_all'; public bool $pay = true; public int $id = 77;
+    public function get_id() { return $this->id; }
+    public function get_meta($k, $single = true) { return $this->meta[$k] ?? ''; }
+    public function update_meta_data($k, $v) { $this->meta[$k] = $v; }
+    public function save() { $GLOBALS['mz']['saves']++; }
+    public function save_meta_data() { $GLOBALS['mz']['meta_saves']++; }
+    public function get_items() { return $this->items; }
+    public function get_status() { return $this->status; }
+    public function get_order_number() { return 'MZ-77'; }
+    public function get_billing_email() { return 'mariam@example.test'; }
+    public function get_date_completed() { return null; }
+    public function get_payment_method() { return $this->method; }
+    public function needs_payment() { return $this->pay; }
+    public function get_checkout_payment_url() { return 'https://store.test/checkout/order-pay/77/'; }
+    public function get_refunds() { return $this->refunds; }
+    public function get_total() { return 1000.0; }
+    public function get_total_refunded() { return array_sum(array_map(fn ($r) => $r->get_amount(), $this->refunds)); }
+}
+class WC_Order_Refund { public function __construct(public int $id, public float $amount) {} public function get_id() { return $this->id; } public function get_amount() { return $this->amount; } public function get_date_created() { return null; } }
+class WC_Order_Item_Product { public function __construct(public int $pid) {} public function get_product_id() { return $this->pid; } }
+class WC_Product { public function __construct(public int $id) {} public function get_status() { return 'publish'; } public function get_name() { return 'Product ' . $this->id; } public function get_image_id() { return 0; } }
+class MzMailer { public array $emails = []; public function get_emails() { return $this->emails; } }
+class MzWC { public MzMailer $m; public function __construct() { $this->m = new MzMailer(); } public function mailer() { return $this->m; } }
+function WC() { return $GLOBALS['mz']['wc']; }
+$GLOBALS['mz']['wc'] = new MzWC();
+}
+namespace MizzeySite\StoreWords { final class StoreWords { public static function language(): string { return 'en'; } } }
+namespace MizzeySite\Emails {
+final class OrderConfirmed { public static function facts($order): array { return ['language' => 'en', 'payment' => $GLOBALS['mz']['payment']]; } }
+final class Shipped { public static function shipment($order): array { return $GLOBALS['mz']['shipment']; } }
+}
+namespace MizzeySite\Checkout { final class CheckoutPayment { public static function another(string $except): bool { return $GLOBALS['mz']['another'][$except] ?? false; } } }
+namespace MizzeySite\Orders { final class RefundReference { public static function of($refund): array { return ['reference' => 'RF-' . $refund->get_id()]; } } }
+namespace {
+require $argv[1] . '/src/Orders/StatusModel.php';
+require $argv[1] . '/src/Emails/LanguageWords.php';
+require $argv[1] . '/src/Reviews/ReviewInvitationEmail.php';
+require $argv[1] . '/src/Reviews/ReviewInvitation.php';
+require $argv[1] . '/src/Emails/OrderUpdates.php';
+$invite = new \MizzeySite\Reviews\ReviewInvitationEmail();
+$invite->placeholders['{order_number}'] = 'MZ-77';
+WC()->m->emails['MizzeySite_Review_Invitation'] = $invite;
+$order = new WC_Order();
+$order->items = [new WC_Order_Item_Product(5)];
+$completed = new WC_Email();
+$completed->id = 'customer_completed_order';
+$completed->object = $order;
+$U = '\MizzeySite\Emails\OrderUpdates';
+$SENT = \MizzeySite\Reviews\ReviewInvitation::SENT;
+$DONE = \MizzeySite\Emails\OrderUpdates::DELIVERED_SENT;
+$marks = fn () => [$order->get_meta($SENT) !== '', $order->get_meta($DONE) !== '', $GLOBALS['mz']['saves'], $GLOBALS['mz']['meta_saves']];
+%s
+}"""
+
+
+def hook(scenario: str) -> object:
+    """A hook of the Delivered email run by the PHP command line against a stubbed order, mailer and WordPress."""
+    php = shutil.which("php")
+    if php is None:
+        raise unittest.SkipTest("php is not on PATH")
+    done = subprocess.run([php, "-r", HOOKS.replace("%s", scenario), str(SITE)], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0 or not done.stdout.strip():
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
+class DeliveredHooks(unittest.TestCase):
+    """The hooks around the Delivered email, at hook level: what is marked, when, and what the send decides."""
+
+    def test_item1_drawing_the_review_block_marks_nothing_and_saves_nothing(self) -> None:
+        links, marks = hook("echo json_encode([count($U::reviews($order)), $marks()]);")
+        self.assertEqual(links, 1)
+        self.assertEqual(marks, [False, False, 0, 0])
+
+    def test_item1_the_marks_are_set_only_once_the_email_was_sent(self) -> None:
+        before, after = hook("$U::reviews($order); $U::delivered(false, 'customer_completed_order', $completed); $a = $marks();"
+                             " $U::reviews($order); $U::delivered(true, 'customer_completed_order', $completed); echo json_encode([$a, $marks()]);")
+        self.assertEqual(before, [False, False, 0, 0])
+        self.assertEqual(after, [True, True, 0, 1])
+
+    def test_item1_the_invitation_path_marks_the_same_way(self) -> None:
+        marks = hook("$invite->object = $order; $U::reviews($order); $U::delivered(true, 'mizzey_review_invitation', $invite); echo json_encode($marks());")
+        self.assertEqual(marks, [True, True, 0, 1])
+
+    def test_item2_an_opted_out_customer_gets_delivered_without_the_invited_mark(self) -> None:
+        links, marks = hook("$GLOBALS['mz']['filters']['mizzey_review_invitation_allowed'] = fn () => false;"
+                            " $l = $U::reviews($order); $U::delivered(true, 'customer_completed_order', $completed); echo json_encode([$l, $marks()]);")
+        self.assertEqual(links, [])
+        self.assertEqual(marks, [False, True, 0, 1])
+
+    def test_item4_no_review_block_while_the_review_invitation_email_is_off(self) -> None:
+        self.assertEqual(hook("$invite->enabled = 'no'; echo json_encode($U::reviews($order));"), [])
+
+    def test_item2_the_completed_email_of_a_status_change_goes_once_and_a_resend_always(self) -> None:
+        first, again, resend = hook("$GLOBALS['mz']['doing'] = ['woocommerce_order_status_completed_notification']; $a = $U::completedOnce(true, $order, $completed);"
+                                    " $order->meta[$DONE] = '1766000000'; $b = $U::completedOnce(true, $order, $completed);"
+                                    " $GLOBALS['mz']['doing'] = []; echo json_encode([$a, $b, $U::completedOnce(true, $order, $completed)]);")
+        self.assertEqual([first, again, resend], [True, False, True])
+
+    def test_item3_without_a_review_block_the_subject_is_the_delivered_subject(self) -> None:
+        asked, plain = hook("$invite->object = $order; $a = $invite->get_subject();"
+                            " $other = new WC_Order(); $other->id = 78; $other->items = []; $invite->object = $other; echo json_encode([$a, $invite->get_subject()]);")
+        self.assertEqual(asked, "How was your order #MZ-77?")
+        self.assertEqual(plain, "Your order #MZ-77 was delivered")
+
+    def test_item4_the_cash_path_sends_delivered_while_the_invitation_is_off(self) -> None:
+        off, forced, sent = hook("$invite->enabled = 'no'; $a = $invite->trigger($order); $b = $invite->trigger($order, true); echo json_encode([$a, $b, $GLOBALS['mz']['sent']]);")
+        self.assertIs(off, False)
+        self.assertIs(forced, True)
+        self.assertEqual(sent, ["Your order #MZ-77 was delivered"])
+
+    def test_item4_completed_goes_by_the_invitation_only_while_it_is_on(self) -> None:
+        self.assertIs(decide("invitationPathSends('completed', false, false)"), False)
+        self.assertIs(decide("invitationPathSends('completed', false, true)"), True)
+        self.assertIs(decide("invitationPathSends('cod-collected', true, false)"), True)
+
+    def test_item4_the_day_printed_is_the_day_it_was_delivered_not_the_remittance_day(self) -> None:
+        day = hook("$order->meta['_mizzey_status_entered_cod-collected'] = (string) gmmktime(10, 0, 0, 12, 1, 2026);"
+                   " $order->meta['_mizzey_status_entered_completed'] = (string) gmmktime(10, 0, 0, 12, 9, 2026);"
+                   " $order->items = []; echo json_encode($U::facts($order, 'delivered')['delivered_date']);")
+        self.assertEqual(day, "2026-12-01")
+
+    def test_item5_the_refund_woocommerce_passes_is_the_one_drawn(self) -> None:
+        refunded, reference = hook("$older = new WC_Order_Refund(8, 300.0); $newer = new WC_Order_Refund(9, 500.0); $order->refunds = [$newer, $older];"
+                                   " $f = $U::facts($order, 'refunded', true, true, $older); echo json_encode([$f['refunded'], $f['reference']]);")
+        self.assertEqual(refunded, 300)
+        self.assertEqual(reference, "RF-8")
+
+    def test_item5_a_cash_order_refunded_before_collection_claims_no_net_paid(self) -> None:
+        net = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->refunds = [new WC_Order_Refund(8, 1000.0)]; echo json_encode($U::facts($order, 'refunded', false)['net']);")
+        self.assertIsNone(net)
+        collected = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->meta['_mizzey_status_entered_cod-collected'] = '1766000000';"
+                         " $order->refunds = [new WC_Order_Refund(8, 400.0)]; echo json_encode($U::facts($order, 'refunded', true)['net']);")
+        self.assertEqual(collected, 600)
+
+    def test_item5_another_way_to_pay_is_counted_for_this_order_pay_page(self) -> None:
+        self.assertIs(hook("$GLOBALS['mz']['another'] = ['paytabs_all' => false]; echo json_encode($U::facts($order, 'failed')['other_ways']);"), False)
+        self.assertIs(hook("$GLOBALS['mz']['another'] = ['paytabs_all' => true]; echo json_encode($U::facts($order, 'failed')['other_ways']);"), True)
+
+    def test_item5_the_tracking_link_is_https_only(self) -> None:
+        plain_http = hook("$GLOBALS['mz']['shipment'] = ['carrier' => 'Bosta', 'tracking' => '1', 'url' => 'http://bosta.test/t/1']; echo json_encode($U::facts($order, 'shipped')['carrier_url']);")
+        self.assertEqual(plain_http, "")
+        script = hook("$GLOBALS['mz']['shipment'] = ['carrier' => 'Bosta', 'tracking' => '1', 'url' => 'javascript:alert(1)']; echo json_encode($U::facts($order, 'shipped')['carrier_url']);")
+        self.assertEqual(script, "")
+        good = hook("$GLOBALS['mz']['shipment'] = ['carrier' => 'Bosta', 'tracking' => '1', 'url' => 'https://bosta.test/t/1']; echo json_encode($U::facts($order, 'shipped')['carrier_url']);")
+        self.assertEqual(good, "https://bosta.test/t/1")
+
+
+class SliceTwoFixes(unittest.TestCase):
+    def test_item5_without_a_pay_page_the_failed_email_drops_the_minute_lead(self) -> None:
+        html, plain = render("failed", pay="", other_ways=False)
+        self.assertNotIn("takes a minute", text(html) + plain)
+
+    def test_item5_a_carrier_without_tracking_is_printed_in_the_html_too(self) -> None:
+        html, plain = render("shipped", carrier="Bosta", tracking="", carrier_url="")
+        self.assertIn("Carrier Bosta", text(html))
+        self.assertIn("Carrier: Bosta", plain)
+        self.assertNotIn("Tracking number", text(html) + plain)
+        self.assertIn("We will email you the tracking details", text(html))
+
+    def test_item5_tracking_without_a_carrier_is_not_promised(self) -> None:
+        html, plain = render("shipped", carrier="", tracking="48213907", carrier_url="https://bosta.co/t/48213907")
+        self.assertNotIn("Tracking number", text(html) + plain)
+        self.assertNotIn("Track shipment", text(html) + plain)
+
+    def test_item5_no_net_paid_row_when_nothing_was_paid(self) -> None:
+        html, plain = render("refunded", partial=False, refunded=10540, refunds=[{"date": "2 December 2026", "amount": 10540}], net=None, reference="")
+        self.assertNotIn("Net paid", text(html) + plain)
+
+    def test_item7_the_arabic_refund_icon_is_mirrored(self) -> None:
+        facts = {"partial": False, "refunded": 10540, "refunds": [{"date": "2 December 2026", "amount": 10540}], "net": 0, "reference": ""}
+        self.assertIn("status-refunded-rtl.png", render("refunded", "ar", **facts)[0])
+        self.assertNotIn("status-refunded-rtl.png", render("refunded", "en", **facts)[0])
+        mirrored = SITE / "assets" / "email" / "status-refunded-rtl.png"
+        self.assertTrue(mirrored.is_file())
+        try:
+            from PIL import Image, ImageChops, ImageOps
+        except ImportError:
+            return
+        with Image.open(SITE / "assets" / "email" / "status-refunded.png") as left, Image.open(mirrored) as right:
+            self.assertIsNone(ImageChops.difference(ImageOps.mirror(left.convert("RGBA")), right.convert("RGBA")).getbbox())
+
+    def test_item9a_the_authenticity_shield_is_solid_royal_indigo_and_its_dark_twin_solid_indigo_200(self) -> None:
+        """Coordinator ruling (a): the footer shield is filled and drawn in Royal Indigo with a white tick; in dark mode
+        it is Indigo 200 (#AEBCF0) with the dark card's #1B2444 tick, as Emails-Main's dark frame draws it."""
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is not installed")
+        for name, shield, tick in (("promise-authentic.png", (38, 59, 115), (255, 255, 255)), ("promise-authentic-dark.png", (174, 188, 240), (27, 36, 68))):
+            with Image.open(SITE / "assets" / "email" / name) as image:
+                solid = [p[:3] for p in image.convert("RGBA").get_flattened_data() if p[3] == 255]
+            near = lambda colour, p: max(abs(a - b) for a, b in zip(colour, p)) <= 3
+            others = [p for p in solid if not near(shield, p) and not near(tick, p)]
+            self.assertLessEqual(len(others), len(solid) // 10, f"{name}: only the shield and its tick (and the edge between them), solid ({others[:4]})")
+            self.assertGreater(sum(near(tick, p) for p in solid), 20, f"{name}: the tick shows")
+
+    def test_item10_long_values_break_instead_of_widening_the_email(self) -> None:
+        html, _ = render("refunded", partial=False, refunded=10540, refunds=[{"date": "2 December 2026", "amount": 10540}], net=0, reference="RF-" + "7" * 60)
+        cell = re.search(r'<td[^>]*>(?:<span dir="ltr">)?RF-7{60}', html)
+        self.assertIsNotNone(cell)
+        self.assertIn("word-break:break-all", cell.group(0))
+        html, _ = render("shipped", carrier="Bosta", tracking="9" * 60, carrier_url="")
+        cell = re.search(r'<td[^>]*>(?:<span dir="ltr">)?9{60}', html)
+        self.assertIsNotNone(cell)
+        self.assertIn("word-break:break-all", cell.group(0))
 
 
 class EveryUpdate(unittest.TestCase):

@@ -131,7 +131,10 @@ function plugins_url($p) { return 'https://store.test/wp-content/plugins/' . $p;
 function get_option($k, $d = false) { return $GLOBALS['mz']['options'][$k] ?? $d; }
 function get_post_status($id) { return $GLOBALS['mz']['status'][(string) $id] ?? false; }
 function get_page_by_path($p) { $id = (int) ($GLOBALS['mz']['paths'][$p] ?? 0); if (! $id) { return null; } $page = new WP_Post(); $page->ID = $id; return $page; }
-function apply_filters($h, $v, ...$a) { return 'wpml_object_id' === $h ? ($GLOBALS['mz']['translations'][(string) $v] ?? $v) : $v; }
+function apply_filters($h, $v, ...$a) {
+    if ('wpml_translate_single_string' === $h) { return $GLOBALS['mz']['strings'][$a[0] . '|' . $a[1] . '|' . ($a[2] ?? '')] ?? $v; }
+    return 'wpml_object_id' === $h ? ($GLOBALS['mz']['translations'][(string) $v] ?? $v) : $v;
+}
 function get_permalink($id) { return 'https://store.test/?page_id=' . $id; }
 function wp_get_global_settings($p) { return $GLOBALS['mz']['families'] ?? []; }
 function get_theme_file_uri($f) { return 'https://store.test/theme/' . $f; }
@@ -320,6 +323,18 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertEqual("ميزي، 12 Nile Street، floor 3، Cairo", unit("return \\MizzeySite\\Emails\\Layout::address();", "ar", options=options))
         self.assertEqual("Mizzey, 12 Nile Street, floor 3, Cairo", unit("return \\MizzeySite\\Emails\\Layout::address();", "en", options=options))
 
+    def test_fr005_the_arabic_store_address_is_the_one_staff_translated(self) -> None:
+        """Coordinator ruling (c): each store address line is a WPML admin text, translated per language in String
+        Translation; a line with no translation keeps the stored text."""
+        options = {"woocommerce_store_address": "12 Nile Street", "woocommerce_store_address_2": "floor 3", "woocommerce_store_city": "Cairo"}
+        strings = {"admin_texts_woocommerce_store_address|woocommerce_store_address|ar": "12 شارع النيل",
+                   "admin_texts_woocommerce_store_city|woocommerce_store_city|ar": "القاهرة"}
+        self.assertEqual("ميزي، 12 شارع النيل، floor 3، القاهرة", unit("return \\MizzeySite\\Emails\\Layout::address('ar');", "ar", options=options, strings=strings))
+        self.assertEqual("Mizzey, 12 Nile Street, floor 3, Cairo", unit("return \\MizzeySite\\Emails\\Layout::address('en');", "en", options=options, strings=strings))
+        declared = (SITE / "wpml-config.xml").read_text(encoding="utf-8")
+        for option in ("woocommerce_store_address", "woocommerce_store_address_2", "woocommerce_store_city"):
+            self.assertIn(f'<key name="{option}"', declared, f"{option} is offered to String Translation")
+
     def test_ac2_track_link_never_points_at_an_unpublished_translation(self) -> None:
         call = "return \\MizzeySite\\Emails\\OrderConfirmed::trackPage('ar');"
         world = {"paths": {"track-your-order": 5}, "translations": {"5": 6}}
@@ -371,7 +386,8 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertEqual(1, html.count('class="mz-chip"'), "only the van sits on a chip")
         css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
         self.assertIn(".mz-chip{background:#FFFFFF !important;border-radius:6px !important;padding:1px 4px !important}", css)
-        self.assertIn(".mz-amt{color:#DCE0E9 !important}", css)
+        # The board's dark amounts are the email-dark link token (coordinator ruling, slice 2 fix round).
+        self.assertIn(".mz-amt{color:#AEBCF0 !important}", css)
 
     def test_fr007_the_block_email_editor_never_takes_this_email(self) -> None:
         kept = unit("\\MizzeySite\\Emails\\OrderConfirmed::register(); return [$GLOBALS['mz_hooks'], \\MizzeySite\\Emails\\OrderConfirmed::blockEditor(['customer_processing_order', 'customer_note'])];")

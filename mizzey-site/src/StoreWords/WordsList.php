@@ -168,7 +168,7 @@ final class WordsList
         'header'   => ['theme/inc/header.php', 'theme/inc/strip.php'],
         'footer'   => ['theme/inc/footer.php'],
         'cookies'  => ['src/Marketing/ConsentBanner.php', 'theme/inc/consent.php'],
-        'emails'   => ['src/Emails/', 'src/Signups/WelcomeEmail.php', 'src/Reviews/ReviewInvitationEmail.php', 'src/Accounts/SignInLink.php::request', 'src/Orders/RefundReference.php::email'],
+        'emails'   => ['src/Emails/', 'src/Signups/WelcomeEmail.php', 'src/Reviews/ReviewInvitationEmail.php', 'src/Accounts/SignInLink.php::request'],
         'signup'   => ['src/Signups/', 'src/Blocks/Banners.php::renderSignup', 'src/Security/Signup'],
         'home'     => ['src/Blocks/', 'src/Storefront/HomeSections.php', 'src/Storefront/ProductRail.php'],
         'cards'    => ['src/Storefront/ProductCard.php', 'src/Catalogue/ProductFields.php'],

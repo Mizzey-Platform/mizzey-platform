@@ -324,7 +324,8 @@ final class OrderConfirmed
      * 24 px Indigo mark with a white check 29 px down (27 in Arabic: the boards leave the gap under the van to the line's
      * fallback font, 6 px in Inter and 4 in Tahoma); the steps not reached are 20 px rings in Indigo 300 with nothing inside, 28 px down; the line runs behind
      * the marks, 39 px down and 75 % wide; the names 57 px down, the row 75 tall. With images off the van's words stay
-     * inside its 48 by 23 box.
+     * inside its 48 by 23 box. In dark mode the van sits on a white chip 56 by 32 with the current mark right under it
+     * (email.css .mz-chip-s and .mz-mark), as Email-Shipped's dark frame draws it.
      */
     public static function progress(string $language, int $current = 0): string
     {
@@ -344,7 +345,7 @@ final class OrderConfirmed
             if ($done) {
                 $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
                     : sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span>', '&nbsp;'))
-                    . sprintf('<br><span style="display:inline-block;width:24px;height:24px;margin-top:%dpx;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;"></span>', $rtl ? 4 : 6, Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
+                    . sprintf('<br><span%s style="display:inline-block;width:24px;height:24px;margin-top:%dpx;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;"></span>', $now ? ' class="mz-mark"' : '', $rtl ? 4 : 6, Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
             } else {
                 $out .= sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span><br><span class="mz-dot" style="display:inline-block;width:16px;height:16px;border-radius:999px;border:2px solid %s;background:%s;margin-bottom:5px;vertical-align:top;font-size:0;line-height:0;">%s</span>', '&nbsp;', Layout::INDIGO_300, Layout::WHITE, '&nbsp;');
             }
