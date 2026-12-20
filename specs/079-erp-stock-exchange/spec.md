@@ -121,7 +121,8 @@ set of 10 with two unsent sales of one leaves the store at 8.
 ### User Story 4: the nightly comparison (P2)
 
 At 03:00 Cairo time (scheduled in the store's timezone) the store reads the ERP's figures page by page through the
-adapter, resuming from the last page if interrupted, and compares them SKU by SKU with its own figures less the changes
+adapter (a run that fails or is interrupted starts again from the first page the next night, never resumed
+mid-way), and compares them SKU by SKU with its own figures less the changes
 still waiting. Each difference is listed on the settings screen and sent in one email: SKU, product, the store's
 figure, the ERP's figure. Nothing is changed. A SKU the ERP does not know, or an item without a SKU, is listed apart
 (ERP-08).
@@ -184,8 +185,9 @@ queues nothing; the test button reports the stand-in's answer.
 
 - **Outgoing change**: key, SKU, quantity, reason, order reference, user, created, attempts, state (waiting, sent,
   parked), last answer.
-- **Comparison run**: started, finished, last page, SKUs read, differences (SKU, store figure, ERP figure, waiting),
-  not matched.
+- **Comparison run**: started, finished, pages and SKUs read, items compared, items changed during the run, every
+  difference (SKU, product, store figure, ERP figure, waiting), not matched; or failed with its answer and whether the
+  recipients were told. A failed run is not resumed: the next night starts from the first page.
 
 ## Success Criteria
 
@@ -309,26 +311,36 @@ integration scenario `t170-erp-comparison`.
   switch goes on, removed when it goes off, scheduled again after every run (even one that dies), and the
   five-minute safety action puts it back if it was lost. With the switch off the action does nothing. One comparison
   runs at a time, under a database lock; a second one asked meanwhile does nothing.
-- **What is compared.** The ERP's figures are read through the adapter's `snapshot()`, 200 a page, following the
-  cursor. Every source-language product or variation that keeps its own stock, has a SKU and takes its stock from the
+- **What is compared.** The store's records are read first; then the ERP's figures through the adapter's
+  `snapshot()`, 200 a page, following the cursor, keeping figures only for SKUs the store has (the ERP's other SKUs
+  are counted, the first 500 kept), so memory follows the store's catalogue. Each record is compared once (deduped by
+  id). Every source-language product or variation that keeps its own stock, has a SKU and takes its stock from the
   store is compared: the ERP's figure must equal the store's figure less its changes still waiting or parked (the
-  changes a feed set counts, FR-004). An ERP item without a figure counts as a difference. SKUs match exactly.
+  changes a feed set counts, FR-004). An ERP item without a figure, or a SKU the ERP lists twice, counts as a difference. SKUs match exactly. An item
+  whose stock moved after the run started (a ledger change, or a change delivered to the ERP, since the start) is not
+  compared that run: it is counted as "changed during the comparison", so a sale at 03:00 is never a false
+  difference. A language copy is compared once, as its source record; a variation whose stock is on its parent is
+  compared on the parent (its own SKU is known, not reported).
   Records whose stock comes from the ERP, or that do not keep stock, are not compared, but their SKUs are not
   reported as unknown to the store. Items without a SKU stay in the slice 2 list on the same screen.
 - **Report only (AC-3).** The run writes nothing but its result (option `mizzey_erp_comparison`, not autoloaded):
-  when it ran, pages and SKUs read, items compared, the differences (SKU, item, store figure, ERP figure, waiting
-  changes), the store SKUs the ERP does not know and the ERP SKUs the store does not have, each list kept to 500
-  with its full count. It never changes a figure, the queue or the ERP.
-- **Failure.** A page that fails or times out, a cursor that repeats or never ends (2,000 pages), or a store or queue
-  that cannot be read fails the whole run: no half report. The result says failed with the answer, the next night
-  starts again from the first page (the snapshot is not resumed mid-way: a night's run must read one consistent
-  list), and the recipients hear once, when a run fails after one that did not.
-- **The screen.** "Last comparison" on the ERP group shows when it ran, the counts, the first 50 differences in a
-  table and a count of the rest, the SKUs only one side knows (50 each, with the rest counted), the next run, and
+  when it ran, pages and SKUs read, items compared and changed meanwhile, every difference (SKU, item, product name,
+  store figure, ERP figure, waiting changes; bounded by the store's catalogue), the store SKUs the ERP does not know
+  and the ERP SKUs the store does not have, each of those two lists kept to 500 with its full count. It never changes a figure, the queue or the ERP.
+- **Failure.** A page that fails or times out, a cursor that repeats or never ends (2,000 pages), a run past its
+  time (240 seconds at night, 25 for Compare now; filter `mizzey_erp_comparison_seconds`), or a store or queue that
+  cannot be read fails the whole run: no half report. The result says failed with the answer, the next night starts
+  again from the first page (the snapshot is not resumed mid-way: a night's run must read one consistent list), and
+  the recipients hear once per run of failures. The result records whether they were told: an alert that could not
+  be sent is sent the next failed night. A Compare now that fails answers on the screen and emails nobody; one that
+  runs out of time says the catalogue is too large to compare there and the nightly run reads it all.
+- **The screen.** "Last comparison" on the ERP group shows when it ran, the counts, every difference (the first 50
+  in a table, the rest in a second table behind "N more differences"), each with its product name linked to its edit
+  screen (a variation's parent), the SKUs only one side knows (50 each, with the rest counted), the next run, and
   **Compare now** (`do=compare`, its own nonce, `manage_woocommerce`, the exchange on), which runs it at once and
   answers with the counts. Everything shown is escaped.
 - **The email.** One per run, to the alert recipients (FR-007), only when figures differ: the count, the first 20
-  differences, the counts of SKUs only one side knows, and the screen's address. SKUs only one side knows never send
+  differences, each as SKU (product), the counts of SKUs only one side knows, and the screen's address. SKUs only one side knows never send
   an email on their own.
 
 Tests run against the stand-in only, never a live ERP.

@@ -92,7 +92,7 @@ function get_edit_post_link($id, $context = 'display') { return 'https://shop.te
 final class WC_Admin_Settings { public static array $errors = []; public static array $messages = []; public static function add_error($t) { self::$errors[] = $t; } public static function add_message($t) { self::$messages[] = $t; } }
 $GLOBALS['mail'] = [];
 final class ActionScheduler_Store { public const STATUS_PENDING = 'pending'; }
-function as_schedule_single_action($at, $hook, $args = [], $group = '', $unique = false) { $GLOBALS['as'][] = ['hook' => $hook, 'at' => $at, 'every' => 0, 'group' => $group]; return count($GLOBALS['as']); }
+function as_schedule_single_action($at, $hook, $args = [], $group = '', $unique = false) { $GLOBALS['as'][] = ['hook' => $hook, 'at' => $at, 'every' => 0, 'group' => $group, 'unique' => $unique]; return count($GLOBALS['as']); }
 function as_schedule_recurring_action($at, $every, $hook, $args = [], $group = '', $unique = false) { $GLOBALS['as'][] = ['hook' => $hook, 'at' => $at, 'every' => $every, 'group' => $group]; return count($GLOBALS['as']); }
 function as_get_scheduled_actions($query = [], $return = 'objects') { return array_keys(array_filter($GLOBALS['as'], static fn ($a) => $a['hook'] === ($query['hook'] ?? ''))); }
 function as_next_scheduled_action($hook, $args = null, $group = '') { foreach ($GLOBALS['as'] as $a) { if ($a['hook'] === $hook) { return $a['at']; } } return false; }
@@ -117,7 +117,7 @@ final class FakeWpdb {
         $this->db->exec('CREATE TABLE wp_posts (ID INTEGER PRIMARY KEY, post_type TEXT, post_status TEXT)');
         $this->db->exec('CREATE TABLE wp_postmeta (meta_id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INT, meta_key TEXT, meta_value TEXT)');
         $this->db->exec('CREATE TABLE wp_icl_translations (translation_id INTEGER PRIMARY KEY AUTOINCREMENT, element_type TEXT, element_id INT, trid INT, language_code TEXT, source_language_code TEXT)');
-        $this->db->exec('CREATE TABLE wp_mizzey_stock_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, operation_key TEXT UNIQUE, state TEXT)');
+        $this->db->exec('CREATE TABLE wp_mizzey_stock_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INT DEFAULT 0, operation_key TEXT UNIQUE, state TEXT, created_at TEXT)');
         $this->db->exec("CREATE TABLE wp_mizzey_erp_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, operation_key TEXT UNIQUE, item_id INT, sku TEXT, quantity INT, reason TEXT,
             order_id INT DEFAULT 0, order_ref TEXT DEFAULT '', sale_key TEXT DEFAULT '', erp_reason TEXT DEFAULT '', user_id INT DEFAULT 0, note TEXT DEFAULT '',
             state TEXT DEFAULT 'waiting', attempts INT DEFAULT 0, last_answer TEXT DEFAULT '', remote_id TEXT DEFAULT '', created_at TEXT, updated_at TEXT)");
@@ -735,8 +735,10 @@ case 'compare':
     $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
     $product(21, 'A', 10);
     $product(22, 'B', 8); $queued('b1', 22, -1); $queued('b2', 22, -1, 'parked'); $queued('b3', 22, -1, 'sent');
-    $product(23, 'C', 5);
+    $product(23, 'C', 5); $GLOBALS['titles'][23] = 'Lamp <i>';
     $product(24, 'D', 3); $queued('d1', 24, -1);
+    // 24 is a variation: its name is its own, its edit link is its parent's.
+    $GLOBALS['titles'][24] = 'Shirt - Red'; $GLOBALS['parents'][24] = 20;
     $product(25, 'E', 4);
     $product(26, 'F', 0); $GLOBALS['sources'][26] = 'erp';
     $product(27, 'H', null, 'no');
@@ -792,11 +794,65 @@ case 'compare':
     $out['locked'] = ['result' => ErpComparison::run($now), 'stored' => get_option(ErpComparison::RESULT_OPTION)];
     $GLOBALS['wpdb']->lockFree = true; $GLOBALS['options'][ErpExchange::SWITCH_OPTION] = 'no';
     $out['off'] = ['result' => ErpComparison::run($now), 'stored' => get_option(ErpComparison::RESULT_OPTION)];
+    // Stock moves while the run reads: an item with a ledger change since the start, or a change sent since, is not a
+    // difference; it is counted apart.
+    $fresh(); $product(21, 'A', 10); $product(22, 'B', 5); $product(23, 'C', 7);
+    $GLOBALS['wpdb']->insert('wp_mizzey_stock_moves', ['item_id' => 21, 'operation_key' => 'm1', 'state' => 'done', 'created_at' => gmdate('Y-m-d H:i:s', $now + 2)]);
+    $GLOBALS['wpdb']->insert('wp_mizzey_stock_moves', ['item_id' => 23, 'operation_key' => 'm0', 'state' => 'done', 'created_at' => gmdate('Y-m-d H:i:s', $now - 60)]);
+    $queued('s1', 22, -1, 'sent'); $GLOBALS['wpdb']->db->exec("UPDATE wp_mizzey_erp_outbox SET updated_at = '" . gmdate('Y-m-d H:i:s', $now + 3) . "' WHERE operation_key = 's1'");
+    $erp = new StandInErp(['A' => 9, 'B' => 4, 'C' => 6]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $out['moving'] = ErpComparison::run($now);
+    // A run past its time ends failed with a clear answer; Compare now on a larger catalogue says to wait for the night.
+    $fresh(); $product(21, 'A', 10); $product(22, 'B', 5);
+    $erp = new StandInErp(['A' => 10, 'B' => 5]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $out['deadline'] = ErpComparison::run($now, 1, 0);
+    $out['deadlineMail'] = count($GLOBALS['mail']);
+    $out['inTime'] = ErpComparison::run($now, 1, 60)['state'];
+    $GLOBALS['filters']['mizzey_erp_comparison_seconds'] = static fn () => 0;
+    $out['deadlineNow'] = ErpSettings::act('compare', time());
+    // An ERP SKU listed twice is a difference; a store record read twice is compared once.
+    $fresh(); $product(21, 'A', 10); $product(22, 'B', 4);
+    $GLOBALS['wpdb']->db->exec("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES (22, '_sku', 'B')");
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => new class implements \MizzeySite\Stock\Erp\ErpAdapter {
+        public function send(ErpChange $c): ErpAnswer { return ErpAnswer::sent('x'); }
+        public function snapshot(string $cursor, int $pageSize): \MizzeySite\Stock\Erp\ErpSnapshot {
+            return new \MizzeySite\Stock\Erp\ErpSnapshot([['sku' => 'A', 'status' => 'OK', 'available' => 10], ['sku' => 'B', 'status' => 'OK', 'available' => 4], ['sku' => 'A', 'status' => 'OK', 'available' => 10]], null);
+        }
+        public function health(): ErpAnswer { return ErpAnswer::sent(); }
+    };
+    $out['twice'] = ErpComparison::run($now);
+    // Many ERP SKUs the store does not have: counted all, the first 500 kept.
+    $fresh(); $product(21, 'A', 10); $figures = ['A' => 10];
+    for ($i = 1; $i <= 510; $i++) { $figures['X' . $i] = 1; }
+    $erp = new StandInErp($figures);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $many = ErpComparison::run($now);
+    $out['many'] = ['kept' => count($many['not_in_store']), 'count' => $many['not_in_store_count'], 'read' => $many['read'], 'first' => $many['not_in_store'][0] ?? null];
+    // A failure alert that could not be sent is tried again the next failed night, then not again.
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $product(21, 'A', 10); $erp = new StandInErp(['A' => 10]); $erp->mode = StandInErp::DOWN;
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $GLOBALS['mail_fails'] = true;
+    $out['untold'] = ['told' => ErpComparison::run($now)['told'] ?? null];
+    $GLOBALS['mail_fails'] = false;
+    $second = ErpComparison::run($now + 86400);
+    $out['untold'] += ['secondTold' => $second['told'] ?? null, 'secondMails' => count($GLOBALS['mail'])];
+    ErpComparison::run($now + 2 * 86400);
+    $out['untold']['thirdMails'] = count($GLOBALS['mail']);
+    // A staff run that fails is answered on the screen, not emailed; the next failed night still alerts.
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $product(21, 'A', 10); $erp = new StandInErp(['A' => 10]); $erp->mode = StandInErp::DOWN;
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $out['staffFail'] = ['act' => ErpSettings::act('compare', time())['ok'], 'mails' => count($GLOBALS['mail'])];
+    ErpComparison::run($now + 86400);
+    $out['staffFail']['nightMails'] = count($GLOBALS['mail']);
     break;
 case 'compare-schedule':
     if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
     $GLOBALS['tz'] = 'Africa/Cairo';
-    $compares = static fn (): array => array_values(array_map(static fn ($a) => ['at' => $a['at'], 'group' => $a['group'], 'every' => $a['every']], array_filter($GLOBALS['as'], static fn ($a) => $a['hook'] === ErpComparison::HOOK)));
+    $compares = static fn (): array => array_values(array_map(static fn ($a) => ['at' => $a['at'], 'group' => $a['group'], 'every' => $a['every'], 'unique' => $a['unique'] ?? false], array_filter($GLOBALS['as'], static fn ($a) => $a['hook'] === ErpComparison::HOOK)));
     $cairo = static fn (int $t): string => (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone('Africa/Cairo'))->format('Y-m-d H:i');
     $out['winterBefore'] = $cairo(ErpComparison::nextNight(strtotime('2026-12-21 00:30:00 UTC')));
     $out['winterAt'] = $cairo(ErpComparison::nextNight(strtotime('2026-12-21 01:00:00 UTC')));
@@ -805,7 +861,7 @@ case 'compare-schedule':
     ErpExchange::register();
     update_option(ErpExchange::SWITCH_OPTION, 'yes');
     $on = $compares();
-    $out['on'] = ['count' => count($on), 'group' => $on[0]['group'] ?? '', 'every' => $on[0]['every'] ?? -1, 'local' => isset($on[0]) ? $cairo($on[0]['at']) : '', 'ahead' => isset($on[0]) ? $on[0]['at'] - time() : -1];
+    $out['on'] = ['count' => count($on), 'unique' => $on[0]['unique'] ?? false, 'group' => $on[0]['group'] ?? '', 'every' => $on[0]['every'] ?? -1, 'local' => isset($on[0]) ? $cairo($on[0]['at']) : '', 'ahead' => isset($on[0]) ? $on[0]['at'] - time() : -1];
     update_option(ErpExchange::SWITCH_OPTION, 'yes');
     $out['twice'] = count($compares());
     update_option(ErpExchange::SWITCH_OPTION, 'no');
@@ -831,7 +887,8 @@ case 'compare-screen':
     $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
     $figures = [];
     for ($i = 1; $i <= 60; $i++) { $product(100 + $i, '<b>S' . $i . '</b>', 1); $figures['<b>S' . $i . '</b>'] = 2; }
-    $product(200, 'Q<i>', 1); $figures['Z<i>'] = 4;
+    $GLOBALS['titles'][101] = 'Lamp & <u>shade</u>';
+    $product(200, 'Q<i>', 1); $figures['Z<i>'] = 4; $GLOBALS['titles'][200] = 'Cup - Blue'; $GLOBALS['parents'][200] = 199;
     $erp = new StandInErp($figures);
     $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
     $out['act'] = ErpSettings::act('compare', time());
@@ -1489,8 +1546,8 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual("done", stored["state"])
         self.assertEqual(2, stored["difference_count"])
         self.assertEqual([
-            {"sku": "C", "item": 23, "store": 5, "erp": 7, "waiting": 0},
-            {"sku": "D", "item": 24, "store": 3, "erp": 1, "waiting": -1},
+            {"sku": "C", "item": 23, "name": "Lamp", "store": 5, "erp": 7, "waiting": 0, "twice": False},
+            {"sku": "D", "item": 24, "name": "Shirt - Red", "store": 3, "erp": 1, "waiting": -1, "twice": False},
         ], stored["differences"])
 
     def test_ac3_the_comparison_changes_nothing_in_the_store_the_queue_or_the_erp(self) -> None:
@@ -1505,7 +1562,7 @@ class ComparisonTest(unittest.TestCase):
 
     def test_us4_skus_each_side_does_not_know_are_listed_apart(self) -> None:
         stored = self.got["ac"]["stored"]
-        self.assertEqual(["E"], stored["not_in_erp"])
+        self.assertEqual([{"sku": "E", "item": 25, "name": ""}], stored["not_in_erp"])
         self.assertEqual(1, stored["not_in_erp_count"])
         self.assertEqual(["Z"], stored["not_in_store"])
         self.assertEqual(1, stored["not_in_store_count"])
@@ -1547,6 +1604,47 @@ class ComparisonTest(unittest.TestCase):
     def test_fr005_a_cursor_that_repeats_fails_instead_of_looping(self) -> None:
         self.assertEqual("failed", self.got["loop"]["state"])
 
+    def test_us4_the_email_names_each_product_with_its_sku(self) -> None:
+        body = self.got["ac"]["mail"][0]["body"]
+        self.assertIn("C (Lamp)", body)
+        self.assertIn("D (Shirt - Red)", body)
+        self.assertNotIn("<i>", body)
+
+    def test_fr005_stock_that_moves_during_the_run_is_not_a_difference_and_is_counted_apart(self) -> None:
+        moving = self.got["moving"]
+        self.assertEqual("done", moving["state"])
+        self.assertEqual(["C"], [d["sku"] for d in moving["differences"]])
+        self.assertEqual(2, moving["changed"])
+        self.assertEqual(3, moving["compared"])
+
+    def test_fr005_a_run_past_its_time_fails_with_a_clear_answer(self) -> None:
+        self.assertEqual("failed", self.got["deadline"]["state"])
+        self.assertIn("seconds", self.got["deadline"]["answer"])
+        self.assertEqual("done", self.got["inTime"])
+
+    def test_fr005_compare_now_past_its_time_says_to_wait_for_the_nightly_run(self) -> None:
+        act = self.got["deadlineNow"]
+        self.assertFalse(act["ok"])
+        self.assertIn("nightly", act["message"])
+
+    def test_us4_an_erp_sku_listed_twice_is_a_difference_and_a_store_record_read_twice_is_compared_once(self) -> None:
+        twice = self.got["twice"]
+        self.assertEqual(2, twice["compared"])
+        self.assertEqual([("A", True)], [(d["sku"], d["twice"]) for d in twice["differences"]])
+
+    def test_us4_erp_skus_the_store_does_not_have_are_all_counted_and_the_first_500_kept(self) -> None:
+        self.assertEqual({"kept": 500, "count": 510, "read": 511, "first": "X1"}, self.got["many"])
+
+    def test_fr005_a_failure_alert_that_could_not_be_sent_is_tried_again_the_next_night(self) -> None:
+        untold = self.got["untold"]
+        self.assertIs(False, untold["told"])
+        self.assertIs(True, untold["secondTold"])
+        self.assertEqual(2, untold["secondMails"])
+        self.assertEqual(2, untold["thirdMails"])
+
+    def test_fr005_a_staff_run_that_fails_is_answered_on_the_screen_and_the_night_still_alerts(self) -> None:
+        self.assertEqual({"act": False, "mails": 0, "nightMails": 1}, self.got["staffFail"])
+
     def test_fr005_nothing_runs_while_another_comparison_holds_the_lock_or_the_exchange_is_off(self) -> None:
         self.assertIsNone(self.got["locked"]["result"])
         self.assertFalse(self.got["locked"]["stored"])
@@ -1570,6 +1668,7 @@ class ComparisonScheduleTest(unittest.TestCase):
         on = self.got["on"]
         self.assertEqual(1, on["count"])
         self.assertEqual("mizzey-erp", on["group"])
+        self.assertIs(True, on["unique"])
         self.assertEqual(0, on["every"])
         self.assertTrue(on["local"].endswith("03:00"), on["local"])
         self.assertTrue(0 < on["ahead"] <= 86400, on["ahead"])
@@ -1601,7 +1700,10 @@ class ComparisonScreenTest(unittest.TestCase):
     def test_fr005_the_screen_shows_the_last_comparison_capped_with_the_rest_counted(self) -> None:
         html = self.got["html"]
         self.assertIn("Last comparison", html)
-        self.assertEqual(50, html.count("<tr><td>&lt;b&gt;S"))
+        self.assertEqual(60, html.count("&lt;b&gt;S"), "every difference is on the screen")
+        before, _, inside = html.partition("<details>")
+        self.assertEqual(50, before.count("&lt;b&gt;S"))
+        self.assertEqual(10, inside.split("</details>")[0].count("&lt;b&gt;S"))
         self.assertIn("10 more", html)
         self.assertIn("Q&lt;i&gt;", html)
         self.assertIn("Z&lt;i&gt;", html)
@@ -1620,6 +1722,20 @@ class ComparisonScreenTest(unittest.TestCase):
 
     def test_fr005_one_email_for_sixty_differences(self) -> None:
         self.assertEqual(1, len(self.got["mail"]))
+        body = self.got["mail"][0]["body"]
+        self.assertEqual(20, body.count(": store 1, ERP 2"))
+        self.assertIn("and 40 more", body)
+
+    def test_fr005_every_difference_is_stored(self) -> None:
+        self.assertIn("60", self.got["act"]["message"])
+
+    def test_us4_the_screen_names_each_product_with_an_edit_link(self) -> None:
+        html = self.got["html"]
+        self.assertIn("Lamp &amp; shade", html)
+        self.assertNotIn("<u>", html)
+        self.assertIn("post.php?post=101&amp;action=edit", html)
+        self.assertIn("Cup - Blue", html)
+        self.assertIn("post.php?post=199&amp;action=edit", html)
 
 
 if __name__ == "__main__":

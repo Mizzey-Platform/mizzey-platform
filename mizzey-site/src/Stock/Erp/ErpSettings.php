@@ -448,10 +448,13 @@ final class ErpSettings
             if (! ErpExchange::on() || ! ErpOutbox::installed()) {
                 return ['ok' => false, 'message' => __('The exchange is off. Switch it on to compare.', 'mizzey-site')];
             }
-            $result = ErpComparison::run($now);
+            $result = ErpComparison::run($now, ErpComparison::PAGE_SIZE, ErpComparison::NOW_SECONDS, true);
             self::log('notice', 'erp comparison run now by user ' . $user);
             if ($result === null) {
                 return ['ok' => false, 'message' => __('A comparison is already running. Reload the page in a minute.', 'mizzey-site')];
+            }
+            if (! empty($result['late'])) {
+                return ['ok' => false, 'message' => __('The catalogue is too large to compare here in time. Nothing was changed: the nightly comparison reads it all, and its result will show here.', 'mizzey-site')];
             }
             if ($result['state'] !== 'done') {
                 /* translators: %s: what went wrong. */
@@ -459,12 +462,13 @@ final class ErpSettings
             }
 
             return ['ok' => true, 'message' => sprintf(
-                /* translators: 1: items compared, 2: differences, 3: store SKUs not in the ERP, 4: ERP SKUs not in the store. */
-                __('%1$d items compared: %2$d differences, %3$d store SKUs not in the ERP, %4$d ERP SKUs not in the store. Nothing was changed.', 'mizzey-site'),
+                /* translators: 1: items compared, 2: differences, 3: store SKUs not in the ERP, 4: ERP SKUs not in the store, 5: items whose stock changed during the comparison. */
+                __('%1$d items compared: %2$d differences, %3$d store SKUs not in the ERP, %4$d ERP SKUs not in the store, %5$d changed during the comparison. Nothing was changed.', 'mizzey-site'),
                 $result['compared'],
                 $result['difference_count'],
                 $result['not_in_erp_count'],
-                $result['not_in_store_count']
+                $result['not_in_store_count'],
+                $result['changed']
             )];
         }
 
@@ -472,9 +476,9 @@ final class ErpSettings
     }
 
     /**
-     * The last comparison with the ERP (FR-005): when it ran, what it compared, the differences (the first fifty,
-     * with a count of the rest) and the SKUs only one side knows; or why it failed. Everything shown is escaped: SKUs
-     * come from the ERP and from product data.
+     * The last comparison with the ERP (FR-005): when it ran, what it compared, every difference (the first fifty in
+     * view, the rest behind "show"), each with its product and edit link, and the SKUs only one side knows; or why it
+     * failed. Everything shown is escaped: SKUs come from the ERP and from product data.
      *
      * @param mixed $field
      */
@@ -489,11 +493,12 @@ final class ErpSettings
             printf('<p><strong>%s</strong></p>', esc_html(sprintf(__('The comparison of %1$s failed: %2$s. Nothing was changed; it runs again next night.', 'mizzey-site'), self::when((int) $last['started']), (string) ($last['answer'] ?? ''))));
         } else {
             printf('<p><strong>%s</strong></p>', esc_html(sprintf(
-                /* translators: 1: date and time, 2: items compared, 3: differences. */
-                __('%1$s: %2$d items compared, %3$d differences. Nothing was changed.', 'mizzey-site'),
+                /* translators: 1: date and time, 2: items compared, 3: differences, 4: items whose stock changed during the comparison. */
+                __('%1$s: %2$d items compared, %3$d differences, %4$d changed during the comparison and not compared. Nothing was changed.', 'mizzey-site'),
                 self::when((int) $last['started']),
                 (int) $last['compared'],
-                (int) $last['difference_count']
+                (int) $last['difference_count'],
+                (int) ($last['changed'] ?? 0)
             )));
             self::differenceTable((array) $last['differences'], (int) $last['difference_count']);
             self::skuList(__('Store SKUs the ERP does not know', 'mizzey-site'), (array) $last['not_in_erp'], (int) $last['not_in_erp_count']);
@@ -507,42 +512,67 @@ final class ErpSettings
         printf('<p><a class="button" href="%s">%s</a></p></td></tr>', esc_url(self::link('compare')), esc_html__('Compare now', 'mizzey-site'));
     }
 
-    /** @param list<array{sku:string,item:int,store:int,erp:int|null,waiting:int}> $rows */
+    /** @param list<array<string, mixed>> $rows */
     private static function differenceTable(array $rows, int $count): void
     {
         if ($rows === []) {
             return;
         }
+        self::differenceRows(array_slice($rows, 0, self::LIST_MAX));
+        $rest = array_slice($rows, self::LIST_MAX);
+        if ($rest !== []) {
+            /* translators: %d: number of differences not in view. */
+            printf('<details><summary>%s</summary>', esc_html(sprintf(_n('%d more difference', '%d more differences', count($rest), 'mizzey-site'), count($rest))));
+            self::differenceRows($rest);
+            echo '</details>';
+        }
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    private static function differenceRows(array $rows): void
+    {
         echo '<table class="widefat striped"><thead><tr>';
-        foreach ([__('SKU', 'mizzey-site'), __('Store figure', 'mizzey-site'), __('ERP figure', 'mizzey-site'), __('Waiting changes', 'mizzey-site')] as $head) {
+        foreach ([__('SKU', 'mizzey-site'), __('Product', 'mizzey-site'), __('Store figure', 'mizzey-site'), __('ERP figure', 'mizzey-site'), __('Waiting changes', 'mizzey-site')] as $head) {
             printf('<th scope="col">%s</th>', esc_html($head));
         }
         echo '</tr></thead><tbody>';
-        foreach (array_slice($rows, 0, self::LIST_MAX) as $row) {
+        foreach ($rows as $row) {
             printf(
-                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 esc_html((string) $row['sku']),
+                self::productLink((int) ($row['item'] ?? 0), (string) ($row['name'] ?? '')), // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
                 esc_html(number_format_i18n((int) $row['store'])),
-                esc_html($row['erp'] === null ? __('no figure', 'mizzey-site') : number_format_i18n((int) $row['erp'])),
+                esc_html(ErpComparison::erpFigure($row)),
                 esc_html(number_format_i18n((int) $row['waiting']))
             );
         }
         echo '</tbody></table>';
-        $shown = min(count($rows), self::LIST_MAX);
-        if ($count > $shown) {
-            /* translators: %d: number of differences not shown. */
-            printf('<p>%s</p>', esc_html(sprintf(__('%d more differences are not shown.', 'mizzey-site'), $count - $shown)));
-        }
     }
 
-    /** @param list<string> $skus */
+    /** A product's name linked to its edit screen (a variation's parent), escaped. */
+    private static function productLink(int $id, string $name): string
+    {
+        if ($id <= 0) {
+            return esc_html($name);
+        }
+        $parent = (int) wp_get_post_parent_id($id);
+        $link   = get_edit_post_link($parent > 0 ? $parent : $id, 'raw');
+        $text   = $name !== '' ? $name : '#' . $id;
+
+        return is_string($link) && $link !== '' ? sprintf('<a href="%s">%s</a>', esc_url($link), esc_html($text)) : esc_html($text);
+    }
+
+    /** @param list<string|array<string, mixed>> $skus SKUs, or SKUs with their product. */
     private static function skuList(string $title, array $skus, int $count): void
     {
         if ($count === 0) {
             return;
         }
         $shown = array_slice($skus, 0, self::LIST_MAX);
-        printf('<p>%s: %s', esc_html($title), esc_html(implode(', ', array_map('strval', $shown))));
+        $items = array_map(static fn ($entry): string => is_array($entry)
+            ? esc_html((string) $entry['sku']) . ' (' . self::productLink((int) ($entry['item'] ?? 0), (string) ($entry['name'] ?? '')) . ')'
+            : esc_html((string) $entry), $shown);
+        printf('<p>%s: %s', esc_html($title), implode(', ', $items)); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above.
         if ($count > count($shown)) {
             /* translators: %d: number of SKUs not shown. */
             printf(' %s', esc_html(sprintf(__('and %d more', 'mizzey-site'), $count - count($shown))));
