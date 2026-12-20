@@ -2662,6 +2662,6 @@ Recorded by the main session under the owner's rules of 20 December 2026 (take t
 | Question | Ruling or decision |
 |---|---|
 | The legend (I-08) | A default map from Bosta's published state codes (docs.bosta.co, "Get Shipment Status via Webhook"): 21, 22, 23, 24, 25, 30 in transit; 41 out for delivery; 45 delivered (cash: COD Collected); 10, 11, 20, 40, 60 informational |
-| Returned to business (46) | Returned to origin only when the delivery type is Send; otherwise, or when the type is not known, it needs review. Bosta's plugin stores no type, so for Bosta 46 needs review today |
-| Codes with no default | 47, 48, 49, 100 to 105 (exception, terminated, cancelled, lost, damaged, investigation, awaiting action, archived, on hold): review, so staff look at each |
+| Returned to business (46) | Always needs review. Bosta's page lists 46 only for Exchange, Customer return pickup and RTO, never for Send (a failed Send comes back as RTO), and its plugin stores no delivery type |
+| Codes with no default | 46, 47, 48, 49, 100 to 105 (returned to business, exception, terminated, cancelled, lost, damaged, investigation, awaiting action, archived, on hold): review, so staff look at each |
 | Staff control | The default applies while no table is saved and is shown on WooCommerce, Settings, Shipping, Carrier statuses as the starting values; once staff save the screen, their table wins entirely, a blank row included. Applied once, never backwards, never delivered without a mapping, unchanged |

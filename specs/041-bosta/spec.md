@@ -69,7 +69,8 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
 ## Status legend (I-08, D-46)
 
 Source: Bosta's developer documentation, "Get Shipment Status via Webhook" (docs.bosta.co), recorded in
-[research-states.md](research-states.md). Used while staff have saved no table (the option
+[research-states.md](research-states.md). The table below matches `CarrierStatus::DEFAULT_MAP` code for code (checked
+against docs.bosta.co on 20 December 2026). Used while staff have saved no table (the option
 `mizzey_carrier_status_map` is absent) and shown on the Carrier statuses screen as the starting values. Once staff save
 the screen, their table wins entirely: a row they leave blank needs review. Every other rule stands: a code is applied
 once, never moves an order back, is never taken as delivered without a mapping, and delivered on a cash order is COD
@@ -81,12 +82,12 @@ Collected.
 | 21, 22, 23, 24, 25, 30 | Picked up from business, Picking up from consignee, Picked up from consignee, Received at warehouse, Fulfilled, In transit between hubs | In transit (Shipped) |
 | 41 | Picked up | Out for delivery |
 | 45 | Delivered | Delivered (cash: COD Collected) |
-| 46 | Returned to business | Delivery failed / returned to origin, only on a Send delivery; on another type, or when the type is not known, needs review |
+| 46 | Returned to business | No default: needs review. Bosta lists it for Exchange, Customer return pickup and RTO, never for Send (a failed Send comes back as RTO) |
 | 47, 48, 49, 100, 101, 102, 103, 104, 105 | Exception, Terminated, Canceled, Lost, Damaged, Investigation, Awaiting your action, Archived, On hold | No default: needs review, so staff look at each |
 
 Bosta's official plugin stores the state code and its description from the webhook (`bosta_state_code`,
-`bosta_status`) but not the delivery `type`, so for Bosta today code 46 always needs review. The type rule applies to
-a carrier that reports the type.
+`bosta_status`) but not the delivery `type`, and 46 does not tell a failed delivery from an expected return, so 46
+always needs review. A review one code set stays until staff clear it: a later code does not clear it, even one that moves the order.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -117,7 +118,7 @@ a carrier that reports the type.
 - The delivery estimate's language is part of the shipping package, so WooCommerce's cached rates are kept per language.
 - A carrier status the store could not apply is logged (source `mizzey-shipping`, warning) as well as put in review.
 - No table saved: the default legend applies (AC-4, AC-5); an exception (47) or a cancellation, loss or hold needs
-  review; 46 is returned to origin only on a Send delivery.
+  review; so does 46 (returned to business).
 - Staff save the table: it wins entirely, so a code they leave blank needs review even where the default maps it.
 
 ## Native coverage
@@ -158,7 +159,7 @@ a carrier that reports the type.
   COD Collected MUST record what was collected and when (AC-6).
 - **FR-013**: Saving the table MUST re-check every order in review, not a first page of them (AC-4).
 - **FR-014**: While staff have saved no table, the default legend (I-08, D-46) MUST map Bosta's codes as listed in
-  Status legend, show them on the screen as the starting values, and leave 46 to staff unless the delivery is a Send;
+  Status legend, show them on the screen as the starting values, and leave 46 to staff;
   once staff save the table, it MUST win entirely (AC-4, AC-5).
 
 ## Optional safeguards (not owed)
@@ -186,3 +187,7 @@ Contractual stage: S1. Engineering timing: November 2026 (D-22, D-27).
 - The default legend (D-46) follows Bosta's published codes; the official names were read through a summary of the
   page, so staff should compare the screen with Bosta's legend when the account is live. Codes with no default stay
   in review, the safe default ADR-0002 asks for.
+- Known limit: on a returning (RTO) parcel, Bosta sends 41 for the leg heading back, so an order still at Shipped can
+  show Out for delivery before 46 puts it in review.
+- Known limit: 45 is taken as delivered because the plugin keeps neither `isConfirmedDelivery` nor `cod`. A cash order
+  stays at COD Collected until staff record the remittance; on a card order Delivered is the end.

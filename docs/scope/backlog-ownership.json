@@ -447,7 +447,7 @@
     {
      "id": "Bosta status code legend",
      "class": "Vendor or account input",
-     "note": "For the shipment states ADR-0002 records"
+     "note": "Settled 20 December 2026 by D-46: the default legend from Bosta's published state codes (specs/041-bosta) gives the shipment states ADR-0002 records"
     }
    ],
    "data_integrity": "D6 order language context; D7 shipment status history",
@@ -2334,7 +2334,7 @@
     {
      "id": "Bosta status code legend",
      "class": "Vendor or account input",
-     "note": "The plugin ships none; it must come from Bosta"
+     "note": "Settled 20 December 2026 by D-46: the plugin ships none, so the default legend comes from Bosta's published state codes (specs/041-bosta)"
     },
     {
      "id": "OD-20",

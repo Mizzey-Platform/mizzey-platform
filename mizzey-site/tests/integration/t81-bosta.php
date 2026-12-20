@@ -9,9 +9,9 @@
  * AC-1: a zone for a governorate with its rate; a free-shipping coupon overrides it.
  * AC-2: a rate carries its estimate in the customer's language.
  * AC-3: the carrier layer reads the plugin; the tracking number fills the order's shipment unless staff gave one.
- * AC-4: the default legend moves an order through Bosta's codes and leaves exceptions to staff; 46 is returned only on
- *       a Send delivery; a table staff save wins entirely. An unmapped code, or a refused move, never moves the order
- *       and marks it for review; mapping it moves it.
+ * AC-4: the default legend moves an order through Bosta's codes and leaves exceptions and 46 to staff; a review one
+ *       code set stays through later codes, a move included; a table staff save wins entirely. An unmapped code, or a
+ *       refused move, never moves the order and marks it for review; mapping it moves it.
  * AC-5: returned to origin is its own state, never delivered.
  * AC-6: a delivered cash order is COD Collected with the amount kept once; the remittance moves it to Delivered;
  *       the unremitted list.
@@ -24,7 +24,6 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Shipping\BostaCarrier;
-use MizzeySite\Shipping\Carrier;
 use MizzeySite\Shipping\CarrierStatus;
 use MizzeySite\Shipping\CodReconciliation;
 use MizzeySite\Shipping\DeliveryEstimate;
@@ -127,40 +126,23 @@ run(
 		$legend_cash = $make( 'cod', StatusModel::SHIPPED );
 		$o           = $bosta( $legend_cash, 45, 'Delivered' );
 		$check( $o->has_status( StatusModel::COD_COLLECTED ) && wc_format_decimal( $o->get_total() ) === (string) $o->get_meta( CodReconciliation::COLLECTED ), 'AC-6 default: a delivered cash order is COD Collected with the amount kept (' . $o->get_status() . ')' );
-		foreach ( array( 48, 49, 100, 101, 102, 103, 104, 105 ) as $code ) {
-			$check( null === CarrierStatus::stateFor( (string) $code, 'SEND' ), "AC-4 default: Bosta code {$code} has no default, staff look at it" );
+		foreach ( array( 46, 48, 49, 100, 101, 102, 103, 104, 105 ) as $code ) {
+			$check( null === CarrierStatus::stateFor( (string) $code ), "AC-4 default: Bosta code {$code} has no default, staff look at it" );
 		}
-		// Returned to business (46): returned to origin only on a Send delivery, which only a carrier reporting the type can tell.
+		// Returned to business (46): Bosta sends it for an exchange, a customer return pickup and a returning parcel alike.
 		$o = $bosta( $make( 'fixture_card', StatusModel::SHIPPED ), 46, 'Returned to business' );
-		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-5 default: 46 through Bosta\'s plugin, which keeps no delivery type, is in review, not moved (' . $o->get_status() . ')' );
-		$typed_carrier = new class() implements Carrier {
-			public function id(): string { return 't81typed'; }
-			public function name(): string { return 'Typed carrier'; }
-			public function ownsOrder( \WC_Order $order ): bool { return '' !== (string) $order->get_meta( '_t81_code' ); }
-			public function tracking( \WC_Order $order ): string { return ''; }
-			public function status( \WC_Order $order ): ?array {
-				return array( 'code' => (string) $order->get_meta( '_t81_code' ), 'label' => 'Returned to business', 'at' => time(), 'type' => (string) $order->get_meta( '_t81_type' ) );
-			}
-		};
-		$with_typed = static fn ( $carriers ) => array( $typed_carrier, ...(array) $carriers );
-		add_filter( 'mizzey_carriers', $with_typed );
-		$typed_return = static function ( string $type ) use ( $make, $fresh ): \WC_Order {
-			$id = $make( 'fixture_card', StatusModel::SHIPPED );
-			$o  = $fresh( $id );
-			$o->update_meta_data( '_t81_type', $type );
-			$o->update_meta_data( '_t81_code', '46' );
-			$o->save();
-			return $fresh( $id );
-		};
-		$o = $typed_return( 'SEND' );
-		$check( $o->has_status( StatusModel::DELIVERY_FAILED ), 'AC-5 default: 46 on a Send delivery is Delivery Failed / Returned to Origin (' . $o->get_status() . ')' );
-		$o = $typed_return( 'EXCHANGE' );
-		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-5 default: 46 on an exchange is not a failed delivery: in review, not moved (' . $o->get_status() . ')' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-5 default: returned to business (46) always goes to staff review, not moved (' . $o->get_status() . ')' );
+		// A later ordinary code never clears a review another code set.
+		$kept = $make( 'fixture_card', StatusModel::SHIPPED );
+		$bosta( $kept, 47, 'Exception' );
+		$o = $bosta( $kept, 20, 'Route assigned' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), ' 47 ' ), 'AC-4 default: an exception (47) then an informational code (20) keeps the review 47 set (' . $o->get_status() . ')' );
+		$moved = $make( 'fixture_card', StatusModel::PREPARING );
+		$bosta( $moved, 47, 'Exception' );
+		$o = $bosta( $moved, 24, 'Received at warehouse' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), ' 47 ' ), 'AC-4 default: an exception (47) then received at warehouse (24) moves the order to Shipped and keeps the review 47 set (' . $o->get_status() . ')' );
 		// Staff saving the table: their table wins entirely, a row left blank stays blank.
 		update_option( CarrierStatus::MAP, array( '21' => 'in-transit' ), false );
-		$o = $typed_return( 'SEND' );
-		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 a saved table wins: 46 left blank is in review even on a Send delivery (' . $o->get_status() . ')' );
-		remove_filter( 'mizzey_carriers', $with_typed );
 		$o = $bosta( $make( 'fixture_card', StatusModel::SHIPPED ), 45, 'Delivered' );
 		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 a saved table wins: delivered (45) left blank is never taken as delivered (' . $o->get_status() . ')' );
 		delete_option( CarrierStatus::MAP );

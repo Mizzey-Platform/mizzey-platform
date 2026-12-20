@@ -21,8 +21,8 @@ defined('ABSPATH') || exit;
  *   whose move the order status model refuses, leaves the order where it is, puts it in "needs review" on the order
  *   and in the list, and notes why: it is never taken as delivered.
  * - **The default** (I-08, D-46): until staff save the table, Bosta's published state codes are mapped by `DEFAULT_MAP`,
- *   and code 46 (returned to business) is returned to origin only on a Send delivery. Exceptions, cancellations,
- *   losses and holds have no default: staff look at each. Once staff save the table, their table wins entirely.
+ *   and code 46 (returned to business) always needs review. Exceptions, cancellations, losses, holds and returns
+ *   have no default: staff look at each. A review one code set stays until staff clear it. Once staff save the table, their table wins entirely.
  * - **Returned to origin** is its own state: the order moves to Delivery Failed / Returned to Origin (specs/010).
  * - **Repeats** change nothing: a code is applied once per order.
  * - **Cash on delivery** (SHIP-16): the first time a cash-on-delivery order reaches delivered, the amount collected and
@@ -64,12 +64,10 @@ final class CarrierStatus
     ];
 
     /**
-     * Returned to business (46) is a failed delivery only on a Send delivery: on an exchange or a customer return pickup
-     * it is the expected end. Applied by default only when the carrier reports the delivery type.
+     * Bosta's other codes, listed on the screen with no default so staff can map them: each needs a look. Returned to
+     * business (46) is among them: Bosta lists it for an exchange, a customer return pickup and a returning parcel
+     * (RTO), and its plugin keeps no delivery type, so the store cannot tell a failed delivery from an expected return.
      */
-    public const DEFAULT_TYPED = ['46' => ['SEND' => 'returned']];
-
-    /** Bosta's other codes, listed on the screen with no default so staff can map them: each needs a look. */
     public const DEFAULT_REVIEW = ['46', '47', '48', '49', '100', '101', '102', '103', '104', '105'];
 
     public const REACHED = '_mizzey_carrier_rank';
@@ -116,14 +114,9 @@ final class CarrierStatus
     }
 
     /** The Mizzey state a carrier code maps to, or null: needs review. */
-    public static function stateFor(string $code, string $type = ''): ?string
+    public static function stateFor(string $code): ?string
     {
-        $state = self::map()[$code] ?? null;
-        if ($state === null && self::saved() === null) {
-            $state = self::DEFAULT_TYPED[$code][strtoupper($type)] ?? null;
-        }
-
-        return $state;
+        return self::map()[$code] ?? null;
     }
 
     /**
@@ -171,17 +164,18 @@ final class CarrierStatus
         update_option(self::SEEN, $seen, false);
     }
 
-    /** @param array{code:string,label:string,at:int,type?:string} $status */
+    /** @param array{code:string,label:string,at:int} $status */
     private static function reviewMark(string $key, array $status): string
     {
-        return $key . '|review|' . (self::stateFor($status['code'], (string) ($status['type'] ?? '')) ?? '');
+        return $key . '|review|' . (self::stateFor($status['code']) ?? '');
     }
 
     private static function move(\WC_Order $order, Carrier $carrier, array $status): void
     {
-        $key = $carrier->id() . ':' . $status['code'];
+        $key      = $carrier->id() . ':' . $status['code'];
+        $previous = (string) $order->get_meta(self::APPLIED);
         $order->update_meta_data(self::APPLIED, $key);
-        $state = self::stateFor($status['code'], (string) ($status['type'] ?? ''));
+        $state = self::stateFor($status['code']);
         $label = $status['label'] !== '' ? $status['label'] : '-';
         if ($state === null) {
             $order->update_meta_data(self::APPLIED, self::reviewMark($key, $status));
@@ -196,7 +190,9 @@ final class CarrierStatus
             return;
         }
         if ($target === null || $order->has_status($target)) {
-            $order->delete_meta_data(self::REVIEW);
+            if (self::ownReview($previous, $key)) {
+                $order->delete_meta_data(self::REVIEW);
+            }
             $order->save();
             $order->add_order_note(sprintf(__('%1$s status %2$s (%3$s): %4$s.', 'mizzey-site'), $carrier->name(), $status['code'], $label, $state), 0, false);
             return;
@@ -214,10 +210,18 @@ final class CarrierStatus
         if ($cash) {
             CodReconciliation::collected($order, $status['at']);
         }
-        $order->delete_meta_data(self::REVIEW);
+        if (self::ownReview($previous, $key)) {
+            $order->delete_meta_data(self::REVIEW);
+        }
         $order->update_meta_data(self::REACHED, (string) $rank);
         $order->save();
         $order->update_status($target, sprintf(__('%1$s status %2$s (%3$s).', 'mizzey-site'), $carrier->name(), $status['code'], $label));
+    }
+
+    /** Whether the review on the order is this same code's: a review another code set stays until staff clear it. */
+    private static function ownReview(string $previous, string $key): bool
+    {
+        return str_starts_with($previous, $key . '|review|');
     }
 
     private static function review(\WC_Order $order, string $why): void
@@ -294,7 +298,7 @@ final class CarrierStatus
         wp_nonce_field(self::NONCE, self::NONCE . '_nonce');
         printf('<h2>%s</h2><p>%s</p>', esc_html__('Carrier statuses', 'mizzey-site'), esc_html__('How each status code the carrier sends moves an order. A code with no mapping never moves an order: the order is marked for review. Returned to origin is its own state and is never taken as delivered.', 'mizzey-site'));
         if (self::saved() === null) {
-            printf('<p>%s</p>', esc_html__('These are the starting values from Bosta\'s published status codes. Saving this page keeps the table as you set it. Until then, code 46 (returned to business) is taken as returned to origin only on a Send delivery when Bosta reports the delivery type; otherwise it needs review.', 'mizzey-site'));
+            printf('<p>%s</p>', esc_html__('These are the starting values from Bosta\'s published status codes. Saving this page keeps the table as you set it. Until then, code 46 (returned to business) always needs review: Bosta sends it for an exchange, a customer return pickup and a returned parcel alike.', 'mizzey-site'));
         }
         echo '<table class="widefat striped"><thead><tr><th>' . esc_html__('Carrier', 'mizzey-site') . '</th><th>' . esc_html__('Code', 'mizzey-site') . '</th><th>' . esc_html__('Carrier description', 'mizzey-site') . '</th><th>' . esc_html__('Maps to', 'mizzey-site') . '</th></tr></thead><tbody>';
         $labels = self::labels();
