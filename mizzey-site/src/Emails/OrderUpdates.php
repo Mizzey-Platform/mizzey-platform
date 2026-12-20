@@ -13,6 +13,7 @@ use MizzeySite\Orders\RefundReference;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Reviews\ReviewInvitation;
 use MizzeySite\Reviews\ReviewInvitationEmail;
+use MizzeySite\Shipping\BostaCarrier;
 
 defined('ABSPATH') || exit;
 
@@ -223,16 +224,22 @@ final class OrderUpdates
                 $refunds = array_reverse($order->get_refunds());
                 // The refund WooCommerce sends this email for; the newest one when it names none (a resend).
                 $last    = $refund ?? end($refunds);
-                $f['partial']   = $partial;
-                $f['refunded']  = $partial && $last instanceof \WC_Order_Refund ? (float) $last->get_amount() : (float) $order->get_total_refunded();
-                $f['refunds']   = array_map(static function (\WC_Order_Refund $refund) use ($format): array {
-                    $date = $refund->get_date_created();
-
-                    return ['date' => $date ? (string) date_i18n($format, $date->getOffsetTimestamp()) : '', 'amount' => (float) $refund->get_amount()];
-                }, $refunds);
                 // A cash order refunded before its cash was collected paid nothing: no Net paid is claimed, and the
                 // email says the order was cancelled or lowered, never that money was returned (slice 2 follow-up).
-                $f['unpaid']    = 'cod' === $f['payment'] && null === StatusModel::deliveredAt($order);
+                // Once collected, an amount taken off before collection is still not a refund: its row says Taken
+                // off and it is left out of what the lead says was refunded.
+                $cash           = 'cod' === $f['payment'];
+                $collected      = $cash ? self::collectedAt($order) : null;
+                $f['unpaid']    = $cash && null === $collected;
+                $f['partial']   = $partial;
+                $f['refunds']   = array_map(static function (\WC_Order_Refund $refund) use ($format, $collected): array {
+                    $date = $refund->get_date_created();
+                    $row  = ['date' => $date ? (string) date_i18n($format, $date->getOffsetTimestamp()) : '', 'amount' => (float) $refund->get_amount()];
+
+                    return null !== $collected && $date && $date->getTimestamp() < $collected ? $row + ['taken' => true] : $row;
+                }, $refunds);
+                $taken          = array_sum(array_map(static fn (array $row): float => empty($row['taken']) ? 0.0 : $row['amount'], $f['refunds']));
+                $f['refunded']  = $partial && $last instanceof \WC_Order_Refund ? (float) $last->get_amount() : max(0.0, (float) $order->get_total_refunded() - $taken);
                 $f['owed']      = max(0.0, (float) $order->get_total() - (float) $order->get_total_refunded());
                 $f['net']       = $f['unpaid'] ? null : (float) $order->get_total() - (float) $order->get_total_refunded();
                 $f['reference'] = $last instanceof \WC_Order_Refund ? (string) RefundReference::of($last)['reference'] : '';
@@ -527,8 +534,12 @@ final class OrderUpdates
             return $rows;
         }
         foreach (array_values((array) ($f['refunds'] ?? [])) as $index => $refund) {
-            /* translators: %s: the day of the refund, as in "2 December 2026". */
-            $rows[] = [sprintf(_x('Refund, %s', 'refund row and its date', 'mizzey-site'), (string) $refund['date']), OrderConfirmed::money($f, (float) $refund['amount'], $html, true), 0 === $index ? 'first' : ''];
+            $label  = empty($refund['taken'])
+                /* translators: %s: the day of the refund, as in "2 December 2026". */
+                ? _x('Refund, %s', 'refund row and its date', 'mizzey-site')
+                /* translators: %s: the day an amount was taken off an order not yet paid, as in "2 December 2026". */
+                : _x('Taken off, %s', 'amount taken off an unpaid order and its date', 'mizzey-site');
+            $rows[] = [sprintf($label, (string) $refund['date']), OrderConfirmed::money($f, (float) $refund['amount'], $html, true), 0 === $index ? 'first' : ''];
         }
         if (null !== ($f['net'] ?? null)) {
             $rows[] = [__('Net paid', 'mizzey-site'), OrderConfirmed::money($f, (float) $f['net'], $html), 'net'];
@@ -553,7 +564,7 @@ final class OrderUpdates
             $size   = 'net' === $kind ? 'font-size:18px;line-height:24px;font-weight:bold;' : ($summary ? 'font-size:14px;line-height:24px;' . ('bold' === $kind ? 'font-weight:bold;' : '') : 'font-size:14px;line-height:20px;');
             $muted  = ! $summary;
             $out   .= sprintf('<tr><td class="%s" style="padding:4px 0;%sfont-family:%s;%scolor:%s;text-align:%s;">%s</td>', ($muted ? 'mz-muted' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $muted ? Layout::MUTED : Layout::INK, $start, esc_html($label))
-                . sprintf('<td class="%s" style="padding:4px 0;%sfont-family:%s;%s%scolor:%s;text-align:%s;%s">%s</td></tr>', ('net' === $kind ? 'mz-amt' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $summary ? '' : 'font-weight:bold;', 'net' === $kind ? Layout::INDIGO : Layout::INK, $end, $wrap, $value);
+                . sprintf('<td class="%s" style="padding:4px 0;padding-inline-start:12px;%sfont-family:%s;%s%scolor:%s;text-align:%s;%s">%s</td></tr>', ('net' === $kind ? 'mz-amt' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $summary ? '' : 'font-weight:bold;', 'net' === $kind ? Layout::INDIGO : Layout::INK, $end, $wrap, $value);
         }
 
         return $out . '</table>';
@@ -568,7 +579,7 @@ final class OrderUpdates
     /** An unpaid cash order was cancelled or lowered, never refunded, so its subject says so (slice 2 follow-up). */
     public static function subject(string $subject, $order, bool $partial): string
     {
-        if (! $order instanceof \WC_Order || 'cod' !== (string) $order->get_payment_method() || null !== StatusModel::deliveredAt($order)) {
+        if (! $order instanceof \WC_Order || 'cod' !== (string) $order->get_payment_method() || null !== self::collectedAt($order)) {
             return $subject;
         }
         $number = (string) $order->get_order_number();
@@ -578,6 +589,17 @@ final class OrderUpdates
             ? sprintf(__('Your Mizzey order %s was updated', 'mizzey-site'), $number)
             /* translators: %s: the order number, as in "MZ-10482". */
             : sprintf(__('Your Mizzey order %s is cancelled', 'mizzey-site'), $number);
+    }
+
+    /**
+     * When a cash order's cash was collected: the earliest of the store's own delivered statuses and Bosta's delivery
+     * time, so an order Bosta delivered counts as collected before staff move its status. Null while not delivered.
+     */
+    private static function collectedAt(\WC_Order $order): ?int
+    {
+        $times = array_filter([StatusModel::deliveredAt($order), BostaCarrier::deliveredAt($order)], static fn (?int $at): bool => null !== $at);
+
+        return $times === [] ? null : min($times);
     }
 
     /** @param array<string, mixed> $f */

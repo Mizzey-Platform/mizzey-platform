@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Emails;
 
 use MizzeySite\I18n\LanguagePreference;
+use MizzeySite\Promotions\PromotionSettings;
 use MizzeySite\Promotions\WelcomeDiscount;
 use MizzeySite\Signups\Welcome;
 
@@ -19,8 +20,8 @@ defined('ABSPATH') || exit;
  * drawn in the shared layout. It goes once, when WooCommerce creates the customer, which for a sign-up is after the code
  * confirmed the address; WooCommerce keeps its subject, its switch and its settings. Its template points here, in the
  * customer's language. It greets by first name, opens the account, and shows the welcome gift only while the customer
- * can still use it (#290's WelcomeDiscount): what it gives, the code, one use on a first order, the minimum and how long
- * it lasts, each term only where the coupon has it.
+ * can still use it (#290's WelcomeDiscount): what it gives, the code, one use on a first order, the minimum, the most it
+ * takes off and how long it lasts, each term only where the coupon has it.
  *
  * Register ids: NOTF-01, AUTH-05. See specs/077-emails-invoice-as-drawn, slice 3.
  */
@@ -112,7 +113,7 @@ final class AccountWelcome
      * The customer's welcome gift while they can still use it: not expired, not used, and not to someone who has already
      * ordered (BR-001); null otherwise.
      *
-     * @return array{type: string, amount: float, code: string, minimum: float, days: int|null}|null
+     * @return array{type: string, amount: float, code: string, minimum: float, maximum: float|null, days: int|null}|null
      */
     public static function gift(int $userId): ?array
     {
@@ -133,6 +134,7 @@ final class AccountWelcome
             'amount'  => (float) $coupon->get_amount(),
             'code'    => $code,
             'minimum' => (float) $coupon->get_minimum_amount(),
+            'maximum' => PromotionSettings::maxDiscount($coupon),
             'days'    => $left !== null ? max(1, (int) ceil($left / DAY_IN_SECONDS)) : null,
         ];
     }
@@ -160,7 +162,7 @@ final class AccountWelcome
             $lines[] = __('Set your password', 'mizzey-site') . ': ' . $f['password_url'];
         }
         if (is_array($f['gift'])) {
-            array_push($lines, '', __('A gift for your first order', 'mizzey-site'), self::value($f, $f['gift'], false), (string) $f['gift']['code']);
+            array_push($lines, '', __('A gift for your first order', 'mizzey-site'), self::value($f, $f['gift'], false), self::code($f['gift']));
             foreach (self::terms($f, $f['gift'], false) as $term) {
                 $lines[] = '- ' . $term;
             }
@@ -181,8 +183,8 @@ final class AccountWelcome
     }
 
     /**
-     * The gift panel as drawn: the title, what it gives, the code on its dashed chip (left to right in Arabic too) and the
-     * terms with a tick each.
+     * The gift panel as drawn: the title, what it gives, the code on its dashed chip (left to right in Arabic too, on one
+     * line; email.css narrows the chip at 600 and under) and the terms with a tick each.
      *
      * @param array<string, mixed> $f
      * @param array<string, mixed> $gift
@@ -203,9 +205,19 @@ final class AccountWelcome
         return sprintf('<div class="mz-box" style="margin-top:24px;padding:16px;border-radius:16px;background:%s;text-align:center;">', Layout::QUIET)
             . sprintf('<p class="mz-ink" style="margin:0;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;">%s</p>', $font, Layout::INK, esc_html__('A gift for your first order', 'mizzey-site'))
             . sprintf('<p class="mz-amt" style="margin:4px 0 0;font-family:%s;font-size:28px;line-height:36px;font-weight:900;color:%s;">%s</p>', $font, Layout::INDIGO, self::value($f, $gift, true))
-            . sprintf('<p style="margin:12px 0 0;"><span dir="ltr" style="display:inline-block;padding:8px 24px;border:2px dashed %1$s;border-radius:12px;background:%2$s;font-family:Inter,Arial,Helvetica,sans-serif;font-size:18px;line-height:24px;font-weight:bold;letter-spacing:.08em;color:%1$s;unicode-bidi:isolate;">%3$s</span></p>', Layout::INDIGO, Layout::WHITE, esc_html((string) $gift['code']))
+            . sprintf('<p style="margin:12px 0 0;"><span class="mz-gift" dir="ltr" style="display:inline-block;padding:8px 24px;border:2px dashed %1$s;border-radius:12px;background:%2$s;font-family:Inter,Arial,Helvetica,sans-serif;font-size:18px;line-height:24px;font-weight:bold;letter-spacing:.08em;color:%1$s;white-space:nowrap;unicode-bidi:isolate;">%3$s</span></p>', Layout::INDIGO, Layout::WHITE, esc_html(self::code($gift)))
             . ('' !== $rows ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px auto 0;border-collapse:collapse;">' . $rows . '</table>' : '')
             . '</div>';
+    }
+
+    /**
+     * The code as shown: upper case, as WooCommerce reads a coupon code in any case.
+     *
+     * @param array<string, mixed> $gift
+     */
+    private static function code(array $gift): string
+    {
+        return strtoupper((string) $gift['code']);
     }
 
     /**
@@ -243,6 +255,11 @@ final class AccountWelcome
             /* translators: %s: the smallest order total the gift works on, such as EGP 500. */
             $words   = __('Orders over %s', 'mizzey-site');
             $terms[] = sprintf($html ? esc_html($words) : $words, OrderConfirmed::money($f, (float) $gift['minimum'], $html));
+        }
+        if (null !== ($gift['maximum'] ?? null)) {
+            /* translators: %s: the most the gift takes off an order, such as EGP 200. */
+            $words   = __('Up to %s off', 'mizzey-site');
+            $terms[] = sprintf($html ? esc_html($words) : $words, OrderConfirmed::money($f, (float) $gift['maximum'], $html));
         }
         if (null !== $gift['days']) {
             $days = (int) $gift['days'];

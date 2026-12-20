@@ -290,6 +290,26 @@ class CashOrderCancelledBeforeCollection(unittest.TestCase):
         self.assertIn("we have refunded EGP 10,540", text(html))
 
 
+    def test_item1_a_cash_order_lowered_before_delivery_and_refunded_after_it_shows_both_and_refunds_only_what_was_paid(self) -> None:
+        html, plain = render("refunded", payment="cod", unpaid=False, partial=False, refunded=200,
+                             refunds=[{"date": "1 December 2026", "amount": 300, "taken": True}, {"date": "5 December 2026", "amount": 200}],
+                             net=500, reference="RF-9")
+        words = text(html)
+        for part in ("Mariam, we have refunded EGP 200 for your order.", "Taken off, 1 December 2026 - EGP 300",
+                     "Refund, 5 December 2026 - EGP 200", "Net paid EGP 500"):
+            self.assertIn(part, words)
+        self.assertNotIn("Refund, 1 December 2026", words + plain)
+        self.assertIn("Taken off, 1 December 2026: -EGP 300", plain)
+
+    def test_item14_the_value_cell_keeps_12px_from_its_label(self) -> None:
+        html, _ = render("refunded", "ar", payment="cod", unpaid=True, partial=True, refunded=940,
+                         refunds=[{"date": "2 ديسمبر 2026", "amount": 940}], net=None, owed=9600, reference="")
+        cells = re.findall(r'</td><td class="(?:mz-amt|mz-ink)[^"]*" style="(padding:4px 0;[^"]*)"', html)
+        self.assertTrue(cells)
+        for style in cells:
+            self.assertIn("padding-inline-start:12px", style)
+
+
 def decide(call: str) -> object:
     """A send rule of OrderUpdates, run by the PHP command line on its own (the rules are pure)."""
     php = shutil.which("php")
@@ -363,7 +383,8 @@ class WC_Order {
     public function get_total() { return 1000.0; }
     public function get_total_refunded() { return array_sum(array_map(fn ($r) => $r->get_amount(), $this->refunds)); }
 }
-class WC_Order_Refund { public function __construct(public int $id, public float $amount) {} public function get_id() { return $this->id; } public function get_amount() { return $this->amount; } public function get_date_created() { return null; } }
+class WC_Order_Refund { public function __construct(public int $id, public float $amount, public ?int $at = null) {} public function get_id() { return $this->id; } public function get_amount() { return $this->amount; } public function get_date_created() { return null === $this->at ? null : new MzDate($this->at); } }
+class MzDate { public function __construct(public int $at) {} public function getTimestamp() { return $this->at; } public function getOffsetTimestamp() { return $this->at; } }
 class WC_Order_Item_Product { public function __construct(public int $pid) {} public function get_product_id() { return $this->pid; } }
 class WC_Product { public function __construct(public int $id) {} public function get_status() { return 'publish'; } public function get_name() { return 'Product ' . $this->id; } public function get_image_id() { return 0; } }
 class MzMailer { public array $emails = []; public function get_emails() { return $this->emails; } }
@@ -379,7 +400,10 @@ final class Shipped { public static function shipment($order): array { return $G
 namespace MizzeySite\Checkout { final class CheckoutPayment { public static function another(string $except): bool { return $GLOBALS['mz']['another'][$except] ?? false; } } }
 namespace MizzeySite\Orders { final class RefundReference { public static function of($refund): array { return ['reference' => 'RF-' . $refund->get_id()]; } } }
 namespace {
+if (! defined('HOUR_IN_SECONDS')) { define('HOUR_IN_SECONDS', 3600); }
 require $argv[1] . '/src/Orders/StatusModel.php';
+require $argv[1] . '/src/Shipping/Carrier.php';
+require $argv[1] . '/src/Shipping/BostaCarrier.php';
 require $argv[1] . '/src/Emails/LanguageWords.php';
 require $argv[1] . '/src/Reviews/ReviewInvitationEmail.php';
 require $argv[1] . '/src/Reviews/ReviewInvitation.php';
@@ -498,6 +522,24 @@ class DeliveredHooks(unittest.TestCase):
         paid = hook("$order->refunds = [new WC_Order_Refund(8, 400.0)];"
                     " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been refunded', $order, false));")
         self.assertEqual(paid, "Your Mizzey order #MZ-77 has been refunded")
+
+    def test_item1_once_collected_refunds_dated_before_it_are_taken_off_and_left_out_of_the_refunded_total(self) -> None:
+        f = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->meta['_mizzey_status_entered_cod-collected'] = '1766000000';"
+                 " $order->refunds = [new WC_Order_Refund(9, 200.0, 1766500000), new WC_Order_Refund(8, 300.0, 1765000000)];"
+                 " $f = $U::facts($order, 'refunded', false); echo json_encode([$f['unpaid'], $f['refunded'], $f['net'], array_map(fn ($r) => !empty($r['taken']), $f['refunds'])]);")
+        self.assertEqual(f, [False, 200, 500, [True, False]])
+        paid = hook("$order->meta['_mizzey_status_entered_completed'] = '1766000000';"
+                    " $order->refunds = [new WC_Order_Refund(9, 200.0, 1766500000), new WC_Order_Refund(8, 300.0, 1765000000)];"
+                    " $f = $U::facts($order, 'refunded', false); echo json_encode([$f['refunded'], array_map(fn ($r) => !empty($r['taken']), $f['refunds'])]);")
+        self.assertEqual(paid, [500, [False, False]])
+
+    def test_item7_a_bosta_delivered_cash_order_counts_as_collected(self) -> None:
+        f = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->meta['bosta_delivery_date'] = 'Sunday, 02/11/2025 03:45pm';"
+                 " $order->refunds = [new WC_Order_Refund(8, 400.0)]; $f = $U::facts($order, 'refunded', true); echo json_encode([$f['unpaid'], $f['net']]);")
+        self.assertEqual(f, [False, 600])
+        subject = hook("$order->method = 'cod'; $order->meta['bosta_delivery_date'] = 'Sunday, 02/11/2025 03:45pm'; $order->refunds = [new WC_Order_Refund(8, 400.0)];"
+                       " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been partially refunded', $order, true));")
+        self.assertEqual(subject, "Your Mizzey order #MZ-77 has been partially refunded")
 
     def test_item5_another_way_to_pay_is_counted_for_this_order_pay_page(self) -> None:
         self.assertIs(hook("$GLOBALS['mz']['another'] = ['paytabs_all' => false]; echo json_encode($U::facts($order, 'failed')['other_ways']);"), False)

@@ -7872,3 +7872,13 @@ msgstr "تم تعديل طلب ميزي رقم %s"
 #, php-format
 msgid "Your Mizzey order %s is cancelled"
 msgstr "تم إلغاء طلب ميزي رقم %s"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Up to %s off"
+msgstr "خصم حتى %s"
+
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "email help link"
+msgid "Chat on WhatsApp"
+msgstr "المحادثة عبر واتساب"

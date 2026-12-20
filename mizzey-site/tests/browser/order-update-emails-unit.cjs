@@ -266,14 +266,19 @@ const departures = ( board, language, drawn, dark = false, engine = 'chromium' )
 		// Emails-Main draws its one Arabic button 16/40 padded and bold; every later board draws the shared 14/24 button.
 		|| ( /^("حاول مجددًا"|button 1)/.test( label ) && [ 'x', 'w', 'line', 'weight', 'padding' ].includes( key ) ) ) )
 		// A line in the kept Emails-Main words is as wide as those words.
-		|| ( [ 'x', 'w' ].includes( key ) && KEPT.some( ( [ ours ] ) => label.includes( ours.slice( 0, 8 ) ) ) )
-		// The Arabic help label keeps the Emails-Main words, so the row's links sit a little apart from the later boards'.
-		|| ( language === 'ar' && ! older && [ 'x', 'w' ].includes( key ) && at && at.y >= row[ 0 ] && at.y <= row[ 1 ] );
+		|| ( [ 'x', 'w' ].includes( key ) && [ ...KEPT, ...HELP ].some( ( [ ours ] ) => label.includes( ours.slice( 0, 8 ) ) ) )
+		// The Arabic help label takes the later boards' words, so the row's links sit a little apart from Emails-Main's.
+		|| ( language === 'ar' && older && [ 'x', 'w' ].includes( key ) && at && at.y >= row[ 0 ] && at.y <= row[ 1 ] );
 	fits.slack = Number.isFinite( under ) ? 3 : 0;
 	return fits;
 };
 /** The Arabic words Emails-Main draws, kept where a later board words them differently (slice 1, the coordinator's word). */
-const KEPT = [ [ 'شكرًا لك يا', 'شكرًا يا' ], [ 'وفّرت من العروض', 'التوفير من العروض' ], [ 'تحدث عبر واتساب', 'المحادثة عبر واتساب' ] ];
+const KEPT = [ [ 'شكرًا لك يا', 'شكرًا يا' ], [ 'وفّرت من العروض', 'التوفير من العروض' ] ];
+/**
+ * The emails' Arabic WhatsApp label follows the later boards, Emails-Main words it differently (slice 3, the
+ * coordinator's ruling): [the email's words, Emails-Main's].
+ */
+const HELP = [ [ 'المحادثة عبر واتساب', 'تحدث عبر واتساب' ] ];
 
 const failures = [];
 async function check( name, run ) {
@@ -338,7 +343,7 @@ async function boardOf( browser, board, frame, width ) {
 					await context.close();
 					const board = await boardOf( browser, email.board, frame, width );
 					const accepts = departures( email.board, language, board, scheme === 'dark', engine );
-					const result = compare( mine, board, accepts, email.board === 'Emails-Main' ? [] : KEPT );
+					const result = compare( mine, board, accepts, email.board === 'Emails-Main' ? HELP : KEPT );
 					if ( DUMP ) {
 						console.log( `  paired ${ result.paired }, heights ${ result.heights.join( ' / ' ) }\n  email only: ${ JSON.stringify( result.unpaired ) }\n  board only: ${ JSON.stringify( result.boardOnly ) }` );
 					}

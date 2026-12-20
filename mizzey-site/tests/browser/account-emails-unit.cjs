@@ -221,7 +221,7 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
  * button 16/40 padded and bold, while Email-Welcome-States, Email-Address and the spec's type line raise the card, set
  * Tajawal and draw the shared 14/24 button.
  */
-const departures = ( board, language, drawn, dark = false, engine = 'chromium' ) => {
+const departures = ( board, language, drawn, dark = false, engine = 'chromium', narrow = false ) => {
 	const older = language === 'ar' && board === 'Emails-Main';
 	// Emails-Main's page also sets p { text-wrap: pretty }, which no later board's page and no email sets: WebKit then
 	// breaks its lines elsewhere, so a line there may sit wider or narrower, though no taller or lower.
@@ -240,15 +240,21 @@ const departures = ( board, language, drawn, dark = false, engine = 'chromium' )
 		// sets the code in Inter as the English frames do, and the email follows it.
 		|| /^"WELCOME10"/.test( label )
 		|| ( /^("الانتقال إلى حسابك"|button 1)/.test( label ) && [ 'x', 'w', 'line', 'weight', 'padding' ].includes( key ) ) ) )
-		// A line in the kept Emails-Main words is as wide as those words.
+		// A line in the Emails-Main words the later boards replace is as wide as those words.
 		|| ( [ 'x', 'w' ].includes( key ) && KEPT.some( ( [ ours ] ) => label.includes( ours.slice( 0, 8 ) ) ) )
-		// The Arabic help label keeps the Emails-Main words, so the row's links sit a little apart from the later boards'.
-		|| ( language === 'ar' && ! older && [ 'x', 'w' ].includes( key ) && at && at.y >= row[ 0 ] && at.y <= row[ 1 ] );
+		// The Arabic help label takes the later boards' words, so the row's links sit a little apart from Emails-Main's.
+		|| ( language === 'ar' && older && [ 'x', 'w' ].includes( key ) && at && at.y >= row[ 0 ] && at.y <= row[ 1 ] )
+		// At 600 and under the gift chip is smaller than the boards' 375 frames draw it (16 px code, 8/12 padding, the
+		// coordinator's ruling of slice 3), so the real code, welcome- and ten letters, stays on one line from 320 up.
+		|| ( narrow && /^"WELCOME10"/.test( label ) && ( [ 'x', 'w', 'h', 'size' ].includes( key ) || ( key === 'y' && Math.abs( mine - theirs ) <= 2 ) ) );
 	fits.slack = Number.isFinite( terms ) ? 3 : 0;
 	return fits;
 };
-/** The Arabic words Emails-Main draws, kept where a later board words them differently (slice 1, the coordinator's word). */
-const KEPT = [ [ 'تحدث عبر واتساب', 'المحادثة عبر واتساب' ] ];
+/**
+ * The Arabic words the emails take from the two governing boards (Email-Welcome-States, Email-Address) where the older
+ * Emails-Main words them differently (slice 3, the coordinator's ruling): [the email's words, Emails-Main's].
+ */
+const KEPT = [ [ 'المحادثة عبر واتساب', 'تحدث عبر واتساب' ] ];
 
 const failures = [];
 async function check( name, run ) {
@@ -259,6 +265,48 @@ async function check( name, run ) {
 		failures.push( name );
 		console.log( `not ok - ${ name }\n  ${ String( error.message ).split( '\n' ).join( '\n  ' ) }` );
 	}
+}
+
+/**
+ * The status chip's glyph, drawn without the chip's fill at twice the size: the alpha of each pixel. `body` is an email;
+ * without it the n-th chip of `board` is drawn.
+ */
+async function glyph( browser, body, board, frame = 0 ) {
+	const context = await browser.newContext( { viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 } );
+	await context.route( '**/*', ( route ) => {
+		const url = new URL( route.request().url() );
+		if ( url.pathname.startsWith( '/plugins/mizzey-site/' ) ) {
+			const file = path.join( SITE, url.pathname.replace( /^\/plugins\/mizzey-site\//, '' ) );
+			return fs.existsSync( file ) ? route.fulfill( { status: 200, contentType: 'image/png', body: fs.readFileSync( file ) } ) : route.fulfill( { status: 404, body: '' } );
+		}
+		return url.origin === ORIGIN && ! url.pathname.startsWith( '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: body || fs.readFileSync( path.join( BOARDS, board + '.dc.html' ) ) } ) : route.fulfill( { status: 404, body: '' } );
+	} );
+	const tab = await context.newPage();
+	await tab.goto( ORIGIN + '/page' );
+	await tab.evaluate( ( n ) => {
+		const chip = [ ...document.querySelectorAll( 'span[role=img]' ) ][ n ];
+		chip.id = 'mz-glyph';
+		chip.style.background = 'transparent';
+		const only = document.createElement( 'style' );
+		only.textContent = '* { visibility: hidden !important; } #mz-glyph, #mz-glyph * { visibility: visible !important; } html, body { background: transparent !important; }';
+		document.head.append( only );
+	}, frame );
+	const png = await tab.locator( '#mz-glyph' ).screenshot( { omitBackground: true } );
+	if ( process.env.MIZZEY_GLYPH_DIR ) {
+		fs.writeFileSync( path.join( process.env.MIZZEY_GLYPH_DIR, `${ body ? 'email' : board }-${ frame }.png` ), png );
+	}
+	const alpha = await tab.evaluate( async ( b64 ) => {
+		const image = new Image();
+		await new Promise( ( done ) => { image.onload = done; image.src = 'data:image/png;base64,' + b64; } );
+		const canvas = document.createElement( 'canvas' );
+		[ canvas.width, canvas.height ] = [ image.width, image.height ];
+		const draw = canvas.getContext( '2d' );
+		draw.drawImage( image, 0, 0 );
+		const data = draw.getImageData( 0, 0, image.width, image.height ).data;
+		return { size: `${ image.width }x${ image.height }`, alpha: [ ...data ].filter( ( v, i ) => i % 4 === 3 ) };
+	}, png.toString( 'base64' ) );
+	await context.close();
+	return alpha;
 }
 
 async function boardOf( browser, board, frame, width ) {
@@ -309,8 +357,8 @@ async function boardOf( browser, board, frame, width ) {
 					const mine = await measure( tab, null );
 					await context.close();
 					const board = await boardOf( browser, email.board, frame, width );
-					const accepts = departures( email.board, language, board, false, engine );
-					const result = compare( mine, board, accepts, email.board === 'Emails-Main' ? [] : KEPT );
+					const accepts = departures( email.board, language, board, false, engine, size === 375 );
+					const result = compare( mine, board, accepts, email.board === 'Emails-Main' ? KEPT : [] );
 					if ( DUMP ) {
 						console.log( `  paired ${ result.paired }, heights ${ result.heights.join( ' / ' ) }\n  email only: ${ JSON.stringify( result.unpaired ) }\n  board only: ${ JSON.stringify( result.boardOnly ) }\n  ${ result.diffs.join( '\n  ' ) }` );
 					}
@@ -344,7 +392,7 @@ async function boardOf( browser, board, frame, width ) {
 					const chip = document.querySelector( '.mz-box span[dir="ltr"]' );
 					const digits = document.querySelector( '.mz-code' );
 					return { card: cs( document.querySelector( '.mz-card' ) ).backgroundColor, box: cs( document.querySelector( '.mz-box' ) ).backgroundColor,
-						tick: tick ? cs( tick ).display : '', chip: chip ? [ cs( chip ).color, cs( chip ).backgroundColor ] : [], digits: digits ? cs( digits ).color : '', scroll: document.documentElement.scrollWidth };
+						tick: tick ? cs( tick ).display : '', chip: chip ? [ cs( chip ).color, cs( chip ).backgroundColor, cs( chip ).borderTopColor ] : [], digits: digits ? cs( digits ).color : '', scroll: document.documentElement.scrollWidth };
 				} );
 				await context.close();
 				assert.equal( dark.card, 'rgb(27, 36, 68)' );
@@ -352,11 +400,69 @@ async function boardOf( browser, board, frame, width ) {
 				assert.equal( dark.scroll, 648 );
 				if ( name === 'welcome' ) {
 					assert.equal( dark.tick, 'inline-block' );
-					assert.deepEqual( dark.chip, [ 'rgb(38, 59, 115)', 'rgb(255, 255, 255)' ] );
+					// The gift chip on the email-dark card colour, its dashes and code in the light indigo.
+					assert.deepEqual( dark.chip, [ 'rgb(174, 188, 240)', 'rgb(27, 36, 68)', 'rgb(174, 188, 240)' ] );
 				} else {
 					assert.equal( dark.digits, 'rgb(238, 241, 250)' );
 				}
 			} );
+		}
+		// The status picture is the board's glyph: the email's chip and the board's, drawn without their fill at twice
+		// the size, cover the same pixels (the envelope for the code email, the heart for the Welcome).
+		for ( const [ name, facts, board, frame ] of [ [ 'welcome', welcome( 'en', { gift: null } ), 'Email-Welcome-States', 0 ], [ 'code', code( 'en', 'registration' ), 'Email-Address', 0 ] ] ) {
+			await check( `${ engine } ${ name }: the status glyph is the one ${ board } draws, pixel for pixel`, async () => {
+				const mine = await glyph( browser, render( facts ), null );
+				const theirs = await glyph( browser, null, board, frame );
+				// WebKit sets the board's inline SVG by its own font metrics, up to 1 px from where Chromium sets it, while
+				// the picture is the same everywhere: there the glyph may sit 1 px off, never more.
+				const side = Math.sqrt( mine.alpha.length );
+				const reach = engine === 'webkit' ? 2 : 0;
+				let differ = Infinity;
+				for ( let dy = -reach; dy <= reach; dy++ ) {
+					for ( let dx = -reach; dx <= reach; dx++ ) {
+						let n = 0;
+						for ( let y = 0; y < side; y++ ) {
+							for ( let x = 0; x < side; x++ ) {
+								const [ tx, ty ] = [ x + dx, y + dy ];
+								const other = tx >= 0 && ty >= 0 && tx < side && ty < side ? theirs.alpha[ ty * side + tx ] : 0;
+								n += Math.abs( mine.alpha[ y * side + x ] - other ) > 96 ? 1 : 0;
+							}
+						}
+						differ = Math.min( differ, n );
+					}
+				}
+				const ink = theirs.alpha.filter( ( a ) => a > 96 ).length;
+				assert.equal( mine.size, theirs.size );
+				assert.ok( ink > 200 && differ <= ink * 0.04, `pixels that differ: ${ differ } of the board's ${ ink } inked` );
+			} );
+		}
+		// The real gift code (welcome- and ten letters) stays on one line, upper case, from 320 to 600, in the theme's
+		// fonts and in the fallbacks; a long unbroken first name wraps inside the heading instead of widening the page.
+		for ( const language of [ 'en', 'ar' ] ) {
+			for ( const fonts of [ true, false ] ) {
+				for ( const width of [ 320, 375, 600, 648 ] ) {
+					await check( `${ engine } welcome ${ language } ${ width } ${ fonts ? 'theme fonts' : 'fallback fonts' }: the real gift code on one line, a long name wraps`, async () => {
+						const facts = welcome( language, { gift: { ...GIFT, code: 'welcome-k3m9q2x7ab' }, first_name: 'Wolfeschlegelsteinhausenbergerdorffvoralternwarengewissenhaft' } );
+						const { context, tab } = await open( browser, render( facts, fonts ), width );
+						const seen = await tab.evaluate( async () => {
+							await document.fonts.ready;
+							await Promise.all( [ ...document.fonts ].map( ( face ) => face.load().catch( () => null ) ) );
+							const chip = document.querySelector( '.mz-gift' );
+							const range = document.createRange();
+							range.selectNodeContents( chip );
+							const lines = new Set( [ ...range.getClientRects() ].map( ( r ) => Math.round( r.top ) ) ).size;
+							const box = chip.getBoundingClientRect();
+							const holder = chip.parentElement.getBoundingClientRect();
+							return { text: chip.textContent, lines, inside: box.left >= holder.left - 0.5 && box.right <= holder.right + 0.5, scroll: document.documentElement.scrollWidth };
+						} );
+						await context.close();
+						assert.equal( seen.text, 'WELCOME-K3M9Q2X7AB' );
+						assert.equal( seen.lines, 1, 'the code on one line' );
+						assert.ok( seen.inside, 'the chip inside its panel' );
+						assert.equal( seen.scroll, width, 'nothing wider than the screen' );
+					} );
+				}
+			}
 		}
 		// The theme's own Inter and Tajawal, as a mail program that loads web fonts shows them (FR-002).
 		for ( const [ language, family, weight ] of [ [ 'en', 'Inter', 'bold' ], [ 'ar', 'Tajawal', '900' ] ] ) {

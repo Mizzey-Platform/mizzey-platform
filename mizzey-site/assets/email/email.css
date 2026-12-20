@@ -17,8 +17,14 @@
 .mz-foot{padding:32px 24px !important}
 .mz-h1{font-size:25px !important;line-height:32px !important}
 .mz-code{font-size:34px !important;line-height:42px !important}
+.mz-gift{padding:8px 12px !important;font-size:16px !important}
 .mz-col,.mz-col2{display:block !important;width:100% !important;padding:0 !important}
 .mz-col2{padding-top:12px !important}
+}
+/* Under the boards' narrowest frame (375) the real gift code, welcome- and ten letters, needs a smaller type to stay on
+   one line down to a 320 screen. */
+@media (max-width:374px){
+.mz-gift{font-size:14px !important;letter-spacing:0 !important}
 }
 /* Dark mode, as the board draws it (Emails-Main): a dark page and card, the White logo on the band and in the footer,
    only the van picture on a small light chip, and every text lifted to read at 4.5:1 or better on its dark ground. */
@@ -38,6 +44,7 @@
 .mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px 7px !important}
 .mz-mark{margin-top:0 !important}
 .mz-amt{color:#AEBCF0 !important}
+.mz-gift{background:#1B2444 !important;border-color:#AEBCF0 !important;color:#AEBCF0 !important}
 .mz-btn{background:#4A66B8 !important}
 .mz-bd{border-color:#33406B !important}
 .mz-dot{background:#1B2444 !important}

@@ -114,8 +114,8 @@ final class Layout
     public static function heading(string $language, string $text, string ...$more): string
     {
         $tag = self::rtl($language)
-            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;text-wrap:balance;">%s</h1>'
-            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;text-wrap:balance;">%s</h1>';
+            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>'
+            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>';
 
         return sprintf($tag, self::INK, implode('<br>', array_map('esc_html', [$text, ...$more])));
     }
@@ -217,7 +217,8 @@ final class Layout
     public static function links(string $language): array
     {
         $links = [
-            [__('Chat on WhatsApp', 'mizzey-site'), ContactLinks::whatsappUrl(self::rtl($language) ? 'ar' : 'en'), 'help-whatsapp'],
+            // The emails' own wording, as both governing boards draw it in Arabic; the site keeps its own label.
+            [_x('Chat on WhatsApp', 'email help link', 'mizzey-site'), ContactLinks::whatsappUrl(self::rtl($language) ? 'ar' : 'en'), 'help-whatsapp'],
             [__('Help and FAQ', 'mizzey-site'), self::helpPage($language), 'help-faq'],
             [__('Returns', 'mizzey-site'), self::page((int) get_option(ProductPage::RETURNS_PAGE, 0), $language), self::rtl($language) ? 'help-returns-rtl' : 'help-returns'],
         ];

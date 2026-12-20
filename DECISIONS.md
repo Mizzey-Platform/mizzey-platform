@@ -2653,3 +2653,13 @@ Recorded by the main session from the owner's rulings in chat on 20 December 202
 | Delivery (owner, 20 Dec) | Bosta moves the account from demo to live only when the store goes live, so the Bosta work is finished and proven now on the demo account |
 | Analytics (owner, 20 Dec) | Last: the functions are built, and Mizzey's accounts are connected at the end |
 | Decisions while closing Stages 3 and 4 (owner, 20 Dec) | The main session takes the recommended option that fits the business, the Feature Register and the earlier decisions, records it here, and reports it |
+
+**A cash-on-delivery order lowered or cancelled before the cash is collected, the main session's decision of 20
+December 2026 under the owner's governing rule to decide (recorded with D-44's "Decisions while closing Stages 3 and
+4" row; no new D-number).** Such an order was never paid, so its email never says the money was refunded. A full
+cancellation is titled "Your order is cancelled." and says nothing is owed; a partial one is titled "Your order was
+updated.", lists each amount taken off with its date and states the new amount to pay on delivery. The cash counts as
+collected once the order reaches a delivered status or Bosta records its delivery date, whichever is first. A refund
+after that is a refund of money paid; amounts taken off before it stay "Taken off" rows and are not counted in the
+refunded total. My Account's order status still reads only the store's delivered status, not Bosta's delivery date
+(specs/077, slice 3).

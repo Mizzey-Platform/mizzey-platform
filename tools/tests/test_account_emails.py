@@ -148,7 +148,7 @@ class Welcome(unittest.TestCase):
         self.assertNotIn("<b>Mariam", html)
         self.assertNotIn("<i>", html)
         self.assertIn("&lt;b&gt;Mariam&lt;/b&gt;", html)
-        self.assertNotIn("<", plain.replace("<b>Mariam</b>", "").replace('W<i>&"', ""))
+        self.assertNotIn("<", plain.replace("<b>Mariam</b>", "").replace('W<I>&"', ""))
 
     def test_fr006_no_stock_figure_no_em_dash_no_emoji_no_svg_and_a_plain_part(self) -> None:
         for language in ("en", "ar"):
@@ -158,6 +158,48 @@ class Welcome(unittest.TestCase):
             self.assertNotIn("<svg", html)
             self.assertNotIn("<", plain)
             self.assertNotIn("in stock", (html + plain).lower())
+
+
+class SliceThreeFixes(unittest.TestCase):
+    """The fix round of slice 3 (code and UI review), each test named after the review item it proves."""
+
+    def test_item3_a_fourth_tick_row_caps_the_discount_only_when_the_coupon_has_a_maximum(self) -> None:
+        html, plain = welcome(gift={**GIFT, "maximum": 200})
+        self.assertIn("Up to EGP 200 off", text(html))
+        self.assertIn("- Up to EGP 200 off", plain)
+        self.assertEqual(html.count("/check.png"), 4)
+        html, plain = welcome(gift=GIFT)
+        self.assertNotIn("Up to", text(html) + plain)
+        self.assertEqual(html.count("/check.png"), 3)
+        self.assertIn("خصم حتى 200 ج.م", text(welcome("ar", gift={**GIFT, "maximum": 200})[0]))
+
+    def test_item5_arabic_validity_plural_forms_1_2_3_to_10_and_11_up(self) -> None:
+        for days, words in ((1, "صالح ليوم واحد"), (2, "صالح ليومين"), (3, "صالح لمدة 3 أيام"), (10, "صالح لمدة 10 أيام"),
+                            (11, "صالح لمدة 11 يومًا"), (14, "صالح لمدة 14 يومًا")):
+            html, plain = welcome("ar", gift={**GIFT, "days": days})
+            self.assertIn(words, text(html))
+            self.assertIn(words, plain)
+
+    def test_item12_the_real_gift_code_is_shown_upper_case_on_one_line(self) -> None:
+        html, plain = welcome(gift={**GIFT, "code": "welcome-k3m9q2x7ab"})
+        self.assertIn("WELCOME-K3M9Q2X7AB", html)
+        self.assertNotIn("welcome-k3m9q2x7ab", html)
+        self.assertIn("WELCOME-K3M9Q2X7AB", plain)
+        chip = re.search(r'<span class="mz-gift"[^>]*style="([^"]*)"[^>]*>WELCOME-K3M9Q2X7AB<', html)
+        self.assertIsNotNone(chip)
+        self.assertIn("white-space:nowrap", chip.group(1))
+
+    def test_item13_a_long_unbroken_first_name_wraps_inside_the_heading(self) -> None:
+        html, _ = welcome(first_name="Mariamabdelrahmanelsayedmohamed")
+        heading = re.search(r"<h1[^>]*style=\"([^\"]*)\"", html)
+        self.assertIsNotNone(heading)
+        self.assertIn("overflow-wrap:anywhere", heading.group(1))
+
+    def test_item16_the_email_whatsapp_link_in_arabic_follows_the_boards(self) -> None:
+        html, plain = welcome("ar")
+        self.assertIn("المحادثة عبر واتساب", text(html))
+        self.assertNotIn("تحدث عبر واتساب", text(html) + plain)
+        self.assertIn("Chat on WhatsApp", text(welcome()[0]))
 
 
 class ConfirmYourEmail(unittest.TestCase):
@@ -204,6 +246,13 @@ class ConfirmYourEmail(unittest.TestCase):
         changed = text(code("ar", purpose="email_change")[0])
         self.assertIn("أدخل هذا الرمز لبدء استخدام هذا العنوان في حسابك.", changed)
         self.assertIn("تصلك هذه الرسالة لأن هذا العنوان أُدخل بريدًا جديدًا لحساب في ميزي.", changed)
+
+    def test_item8_the_digits_select_whole_with_one_tap(self) -> None:
+        html, _ = code()
+        box = re.search(r'<span class="mz-code"[^>]*style="([^"]*)"', html)
+        self.assertIsNotNone(box)
+        self.assertIn("user-select:all", box.group(1))
+        self.assertIn("-webkit-user-select:all", box.group(1))
 
     def test_k1_the_code_is_escaped(self) -> None:
         html, _ = code(value="<b>1</b>")

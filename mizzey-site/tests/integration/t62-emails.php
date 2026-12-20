@@ -73,7 +73,7 @@ run(
 		}
 		$code     = $user_id > 1 ? (string) WelcomeDiscount::codeFor( $user_id ) : '';
 		$welcomes = array_values( array_filter( $to( $email ), static fn ( $m ) => false !== strpos( (string) ( $m['message'] ?? '' ), 'A gift for your first order' ) ) );
-		$check( '' !== $code && 1 === count( $welcomes ) && false !== strpos( (string) $welcomes[0]['message'], $code ) && false !== strpos( (string) $welcomes[0]['message'], '10% off' ), 'NOTF-01 the new account email names the welcome discount: what it gives and its code (' . $code . ')' );
+		$check( '' !== $code && 1 === count( $welcomes ) && false !== strpos( (string) $welcomes[0]['message'], strtoupper( $code ) ) && false !== strpos( (string) $welcomes[0]['message'], '10% off' ) && false !== strpos( (string) $welcomes[0]['message'], 'Valid for 14 days' ), 'NOTF-01 the new account email names the welcome discount: what it gives, how long it lasts and its code, shown upper case (' . $code . ')' );
 
 		// An expired welcome code is not advertised.
 		$own_coupon = new \WC_Coupon( $code );
