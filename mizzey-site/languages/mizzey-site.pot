@@ -7488,3 +7488,30 @@ msgstr ""
 msgctxt "pay page ordered date"
 msgid "j F Y"
 msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We are already preparing your payment. Please wait."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "Nothing to pay here."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "You pay in cash when your order arrives."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "Your payment is being confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "This order was refunded."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/order-pay.php
+msgctxt "payment failed"
+msgid "Try again"
+msgstr ""

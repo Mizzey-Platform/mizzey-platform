@@ -2662,3 +2662,14 @@ current version of both pages (each page's id and last change) ticks the box dir
 popup, and a change to either page asks for the popup again. The order keeps the consent given at Place order (the
 time and both versions), and a signed-in shopper's account keeps it too. The popup's files load only on the first
 press of the box or a link.
+
+**The consent version and Pay for your order (decided in the build on 21 December 2026, recorded with D-45, no new
+D-number; proposed for the owner's confirmation).** The version of the terms and of the privacy policy is read from
+the page in the default language: its id and its last change. An edit to the Arabic translation alone does not ask a
+shopper to agree again; an edit to the default-language page does. Pay for your order (C1-Pay-For-Order) lists only
+the enabled online methods and never cash on delivery. Pay now is refused until the box is ticked, unless the order
+already keeps the consent given at Place order; the server decides this, never a flag the page sends. A tick on this
+page is kept on the order, and on the account when the shopper is signed in. A cash order being prepared says
+"Nothing to pay here. You pay in cash when your order arrives." An order on hold says "Your payment is being
+confirmed". A refunded order says "This order was refunded." Each of these offers View order. Only a cancelled order
+or one past its time says it can no longer be paid and offers to order again.

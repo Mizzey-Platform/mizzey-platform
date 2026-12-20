@@ -996,8 +996,8 @@ function returned(\WC_Order $order): string
     if ('failed' === $outcome) {
         // Another method only when the Payment step has one that can take a payment now (FR-006).
         $frame = CheckoutPayment::another(PayTabsProvider::ID)
-            ? [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again, or pay another way.', 'mizzey-site'), '', $retry(__('Try again', 'mizzey-site')) . $other]
-            : [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again.', 'mizzey-site'), '', $retry(__('Try again', 'mizzey-site'))];
+            ? [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again, or pay another way.', 'mizzey-site'), '', $retry(_x('Try again', 'payment failed', 'mizzey-site')) . $other]
+            : [__('The payment did not go through', 'mizzey-site'), __('No money was taken. Your cart and your address are saved. Try again.', 'mizzey-site'), '', $retry(_x('Try again', 'payment failed', 'mizzey-site'))];
     } elseif ('cancelled' === $outcome) {
         $frame = [__('You cancelled the payment', 'mizzey-site'), __('Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged.', 'mizzey-site'), $status, $retry(__('Pay now', 'mizzey-site')) . $cart];
     } else {

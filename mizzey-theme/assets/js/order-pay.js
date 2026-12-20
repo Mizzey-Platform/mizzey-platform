@@ -64,7 +64,11 @@ if (root) {
         const choose = target?.closest('[data-pay-choose]');
         if (choose && !paying) {
             event.preventDefault();
-            root.querySelector('[data-pay-refused]')?.setAttribute('hidden', '');
+            // A line the hidden frame said (offline, or the store's answer) does not follow to the methods.
+            calm();
+            const refused = root.querySelector('[data-pay-refused]');
+            if (refused) { tell(refused, ''); }
+            refused?.setAttribute('hidden', '');
             root.querySelector('[data-pay-payable]')?.removeAttribute('hidden');
             root.dataset.pay = 'payable';
             history.replaceState(history.state, '', choose.href);
@@ -161,5 +165,14 @@ if (root) {
             return;
         }
         tell(form, text);
+    });
+
+    // Back from the secure payment page can bring this page back from the browser's cache as it was left, waiting:
+    // it comes back as it was before the press, Pay now ready again.
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) { return; }
+        paying = false;
+        for (const form of root.querySelectorAll('[data-pay-form]')) { busy(form, false); }
+        calm();
     });
 }

@@ -221,13 +221,19 @@ run(
 		// C1-Pay-For-Order 1: the order as ordered, its online methods only, the unticked terms box and Pay now.
 		$check( str_contains( $pay, 'data-pay="payable"' ) && storefront_shows( $pay, 'Pay for order' ) && str_contains( $pay, '#' . $payable->get_order_number() ) && storefront_shows( $pay, 'Your order is saved and waits for its payment. Choose how to pay.' )
 			&& storefront_shows( $pay, 'Prices and quantities cannot be changed here.' ) && storefront_shows( $pay, 'Your order' ) && ! storefront_shows( $pay, 'Cash on delivery' ) && ! str_contains( $pay, 'value="' . CheckoutPayment::COD . '"' )
-			&& (bool) preg_match( '~<input [^>]*type="checkbox"[^>]*name="terms"~', $pay ) && ! (bool) preg_match( '~name="terms"[^>]*checked~', $pay ) && str_contains( $pay, 'name="woocommerce-pay-nonce"' ) && str_contains( $pay, 'name="terms-field"' ) && storefront_shows( $pay, 'Pay now' ) && str_contains( $pay, 'data-mizzey-policies' ), 'C1-Pay-For-Order 1 the payable order: as ordered, no cash on delivery, the terms box unticked with its popup, Pay now' );
-		// 2: Pay now in place without the box ticked is refused with the drawn sentence; an expired form says so.
+			&& (bool) preg_match( '~<input [^>]*type="checkbox"[^>]*name="terms"~', $pay ) && ! (bool) preg_match( '~name="terms"[^>]*checked~', $pay ) && str_contains( $pay, 'name="woocommerce-pay-nonce"' ) && ! str_contains( $pay, 'name="terms-field"' ) && storefront_shows( $pay, 'Pay now' ) && str_contains( $pay, 'id="mizzey-policies"' ) && str_contains( $pay, 'data-policies-style=' ), 'C1-Pay-For-Order 1 the payable order: as ordered, no cash on delivery, the terms box unticked with its popup, Pay now' );
+		$messages = preg_match( '~class="mizzey-checkout mizzey-pay"[^>]*data-messages="([^"]+)"~', $pay, $m ) ? (array) json_decode( html_entity_decode( $m[1], ENT_QUOTES ), true ) : array();
+		$check( isset( $messages['policies'] ) && is_array( $messages['policies'] ) && ! storefront_shows( $pay, 'Read the terms and conditions' ) && ! storefront_shows( $pay, 'Read the privacy policy' ) && str_contains( $pay, 'action="' . esc_url( add_query_arg( 'choose', '1', $payable->get_checkout_payment_url() ) ) . '"' ), 'review 2 and E: the popup\'s own messages on the page, no Read links under the box, the form keeps choose=1' );
+		$check( ! str_contains( $pay, 'paymob.css' ), 'UI C: no payment plugin sheet dresses the pay page' );
+		$sums = preg_match( '~<dl class="mizzey-cart__sums">(.*?)</dl>~s', $pay, $m ) ? wp_strip_all_tags( str_replace( '</div>', "\n", $m[1] ) ) : '';
+		$check( str_contains( $sums, 'Subtotal' ) && str_contains( $sums, '600' ) && str_contains( $sums, 'Delivery' ) && str_contains( $sums, '60' ) && str_contains( $sums, 'Total' ) && str_contains( $sums, '660' ), "review 6 the summary rows as Order confirmed states them ({$sums})" );
+		// 2: Pay now is answered in place (JSON). This site has no PayTabs keys, so over HTTP the card is refused as no
+		// method; the terms sentence itself is proven below, in this process, with PayTabs as test keys would make it.
 		$nonce = preg_match( '~name="woocommerce-pay-nonce" value="([^"]+)"~', $pay, $m ) ? $m[1] : '';
 		$json = array( 'Accept' => 'application/json', 'Origin' => home_url() );
-		[ $code, $body ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => $nonce, 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' ), $json );
+		[ $code, $body ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => $nonce, 'payment_method' => PayTabsProvider::ID ), $json );
 		$said = (array) json_decode( $body, true );
-		$check( 400 === $code && in_array( (string) ( $said['message'] ?? '' ), array( 'Tick the box to agree before you pay.', 'Choose a payment method.' ), true ) && ! $payable->get_meta( '_transaction_id' ), "C1-Pay-For-Order 2 Pay now without the box is answered in place and refused ({$code} {$body})" );
+		$check( 400 === $code && false === ( $said['ok'] ?? null ) && 'Choose a payment method.' === ( $said['message'] ?? '' ) && ! wc_get_order( $payable->get_id() )->get_meta( '_transaction_id' ), "C1-Pay-For-Order 2 Pay now is answered in place, refused, no payment started ({$code} {$body})" );
 		[ $code ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => 'stale', 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'yes' ), $json );
 		$check( 403 === $code, "C1-Pay-For-Order an expired pay form is refused ({$code})" );
 		// 4: a refused card shows checkout's failed frame; Choose another method returns to the payable page.
@@ -237,17 +243,134 @@ run(
 		[ , $body ] = $fetch( add_query_arg( 'choose', '1', $refused->get_checkout_payment_url() ), $pay_jar );
 		$check( str_contains( $body, 'data-pay="payable"' ) && storefront_shows( $body, 'Pay now' ), 'C1-Pay-For-Order 4 Choose another method without script returns to this page' );
 		// 5 and 6: one sentence and one action; never a pay form.
-		foreach ( array( 'processing' => array( 'paid', 'This order is already paid.', 'There is nothing more to pay. We will email you when your order ships.', 'View order' ), 'cancelled' => array( 'ended', 'This order can no longer be paid.', 'It was cancelled or its time to pay has passed. Nothing has been charged. Add the items to your cart to order again.', 'Go to your cart' ) ) as $status => [ $frame, $title, $line, $action ] ) {
-			$done = $make( PayTabsProvider::ID, $status );
+		foreach ( array(
+			'processing' => array( 'paid', 'This order is already paid.', 'There is nothing more to pay. We will email you when your order ships.', 'View order' ),
+			'cash' => array( 'cash', 'Nothing to pay here.', 'You pay in cash when your order arrives.', 'View order' ),
+			'on-hold' => array( 'confirming', 'Your payment is being confirmed', 'We’re confirming your payment with the secure payment page. We’ll email you as soon as it’s confirmed. Please don’t pay again.', 'View order' ),
+			'refunded' => array( 'refunded', 'This order was refunded.', '', 'View order' ),
+			'cancelled' => array( 'ended', 'This order can no longer be paid.', 'It was cancelled or its time to pay has passed. Nothing has been charged. Add the items to your cart to order again.', 'Go to your cart' ),
+		) as $status => [ $frame, $title, $line, $action ] ) {
+			$done = 'cash' === $status ? $make( CheckoutPayment::COD, 'processing' ) : $make( PayTabsProvider::ID, $status );
 			[ , $body ] = $fetch( $done->get_checkout_payment_url(), $pay_jar );
-			$check( str_contains( $body, 'data-pay="' . $frame . '"' ) && storefront_shows( $body, $title ) && storefront_shows( $body, $line ) && storefront_shows( $body, $action ) && ! str_contains( $body, 'woocommerce-pay-nonce' ) && (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $body ), "C1-Pay-For-Order a {$status} order: {$title}, one action, no pay form" );
+			$check( str_contains( $body, 'data-pay="' . $frame . '"' ) && storefront_shows( $body, $title ) && ( '' === $line || storefront_shows( $body, $line ) ) && storefront_shows( $body, $action ) && ( 'ended' === $frame || ! storefront_shows( $body, 'Go to your cart' ) ) && ! str_contains( $body, 'woocommerce-pay-nonce' ) && (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $body ), "C1-Pay-For-Order a {$status} order: {$title}, one action, no pay form" );
 		}
 		// Not this visitor's: an account's order opened signed out gets WooCommerce's own answer, nothing of the order.
 		$someone = wc_create_new_customer( "{$tag}-payer-" . wp_rand() . '@example.invalid', '', 'T167-pass-' . wp_rand() );
 		$s->track_user( (int) $someone );
 		$theirs = $make( PayTabsProvider::ID, 'pending', (int) $someone );
 		[ , $body ] = $fetch( $theirs->get_checkout_payment_url(), $pay_jar );
-		$check( ! str_contains( $body, 'data-pay=' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'woocommerce-pay-nonce' ), 'C1-Pay-For-Order an account\'s order opened by another visitor shows nothing of it' );
+		$check( ! str_contains( $body, 'data-pay=' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'woocommerce-pay-nonce' ) && ! storefront_shows( $body, "$tag Serum" ) && ! str_contains( wp_strip_all_tags( $body ), '660' ), 'C1-Pay-For-Order an account\'s order opened by another visitor shows nothing of it, not its product or its total' );
+		// Review 3: without script a refusal is said on the page it came from. Pay now (choose=1 kept) says it above Pay now;
+		// the refused frame's Try again says it in the frame's own line.
+		$noscript = $make( PayTabsProvider::ID, 'failed' );
+		$ns_jar = array();
+		[ , $page ] = $fetch( $noscript->get_checkout_payment_url(), $ns_jar );
+		$nonce = preg_match( '~name="woocommerce-pay-nonce" value="([^"]+)"~', $page, $m ) ? $m[1] : '';
+		$back = add_query_arg( 'choose', '1', $noscript->get_checkout_payment_url() );
+		[ $code, , $headers ] = $fetch( $back, $ns_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => $nonce, 'payment_method' => CheckoutPayment::COD ) );
+		$to = (string) ( $headers['location'] ?? '' );
+		[ , $page ] = $fetch( '' !== $to ? $to : $back, $ns_jar );
+		$check( 302 === $code && str_contains( $to, 'choose=1' ) && str_contains( $page, 'data-pay="payable"' ) && (bool) preg_match( '~data-pay-said=""[^>]*>Choose a payment method\.<~', $page ), "review 3 a no-script Pay now refused: back with choose=1, the reason above Pay now ({$code} {$to})" );
+		[ $code, , $headers ] = $fetch( $noscript->get_checkout_payment_url(), $ns_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => $nonce, 'payment_method' => CheckoutPayment::COD ) );
+		$to = (string) ( $headers['location'] ?? '' );
+		[ , $page ] = $fetch( '' !== $to ? $to : $noscript->get_checkout_payment_url(), $ns_jar );
+		$frame_line = preg_match( '~data-pay-refused.*?(<p [^>]*data-pay-said=""[^>]*>)([^<]*)<~s', $page, $m ) ? $m : array( '', '', '' );
+		$frame_said = $frame_line[2];
+		$check( 302 === $code && ! str_contains( $to, 'choose=' ) && str_contains( $page, 'data-pay="refused"' ) && 'Choose a payment method.' === $frame_said && ! str_contains( $frame_line[1], 'hidden' ), "review 3 a no-script Try again refused: the reason in the refused frame's own line ({$code} {$frame_said})" );
+		$check( 'failed' === wc_get_order( $noscript->get_id() )->get_status() && ! wc_get_order( $noscript->get_id() )->get_meta( '_transaction_id' ), 'review 1 a non-JSON post reaches WooCommerce\'s own pay action and is refused there, the order unchanged' );
+
+		// Review 1: payOrder in this process, PayTabs as test keys would make it, every request answered here.
+		$endpoint = 'https://payments.example.invalid';
+		$provider = PayTabsProvider::with( (string) wp_rand( 100000000, 999999999 ) . '167', 'T167SK' . wp_generate_password( 30, false ), $endpoint );
+		$providers = static fn (): array => array( $provider );
+		$gateway_down = false;
+		$stub = static function ( $pre, $args, $url ) use ( $endpoint, &$gateway_down ) {
+			if ( ! str_starts_with( (string) $url, $endpoint . '/' ) ) {
+				return $pre;
+			}
+			if ( $gateway_down ) {
+				return new \WP_Error( 'http_request_failed', 'cURL error 7: refused' );
+			}
+			$ref = 'T167' . wp_generate_password( 18, false );
+			return array( 'body' => wp_json_encode( array( 'tran_ref' => $ref, 'redirect_url' => $endpoint . '/pay/' . $ref ) ), 'response' => array( 'code' => 200 ), 'headers' => array(), 'cookies' => array() );
+		};
+		add_filter( 'mizzey_payment_providers', $providers, PHP_INT_MAX );
+		add_filter( 'pre_http_request', $stub, PHP_INT_MAX, 3 );
+		$card = WC()->payment_gateways()->payment_gateways()[ PayTabsProvider::ID ] ?? null;
+		$card_was = $card ? $card->enabled : null;
+		if ( $card ) {
+			$card->enabled = 'yes';
+		}
+		$s->on_finish( static function () use ( $providers, $stub, $card, $card_was ) {
+			remove_filter( 'mizzey_payment_providers', $providers, PHP_INT_MAX );
+			remove_filter( 'pre_http_request', $stub, PHP_INT_MAX );
+			if ( $card ) {
+				$card->enabled = $card_was;
+			}
+		} );
+		$pay_now = static function ( \WC_Order $order, array $more = array(), ?string $key = null ): array {
+			WindowCounter::forget( \MizzeySite\Payments\PayTabs\PayTabsCheckout::visitorCounter( 'page' ) );
+			WindowCounter::forget( \MizzeySite\Checkout\CheckoutAddress::key() );
+			return CheckoutPayment::payOrder( $more + array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => wp_create_nonce( 'woocommerce-pay' ), 'payment_method' => PayTabsProvider::ID, 'terms' => 'yes' ), $order->get_id(), $key ?? $order->get_order_key() );
+		};
+		$fresh = static fn ( \WC_Order $order ): \WC_Order => wc_get_order( $order->get_id() );
+		$unticked = $make( CheckoutPayment::COD, 'pending' );
+		$unticked->delete_meta_data( CheckoutPayment::CONSENT );
+		$unticked->save();
+		$answer = $pay_now( $unticked, array( 'terms' => '', 'terms-field' => '' ) );
+		$check( 400 === $answer['status'] && 'Tick the box to agree before you pay.' === ( $answer['body']['message'] ?? '' ) && ! $fresh( $unticked )->get_meta( '_transaction_id' ), 'review 1 and 7 Pay now unticked, no consent on the order: the terms sentence only, whatever the form says (' . $answer['status'] . ')' );
+		$answer = $pay_now( $unticked );
+		$kept = $fresh( $unticked );
+		$check( 200 === $answer['status'] && str_starts_with( (string) ( $answer['body']['url'] ?? '' ), $endpoint . '/pay/' ) && PayTabsProvider::ID === $kept->get_payment_method() && is_array( $kept->get_meta( CheckoutPayment::CONSENT ) ) && '' !== (string) ( $kept->get_meta( CheckoutPayment::CONSENT )['at'] ?? '' ), 'review 1 and 7 Pay now ticked: 200, the payment page, the method set and the consent kept on the order (' . $answer['status'] . ')' );
+		$agreed = $make( CheckoutPayment::COD, 'failed' );
+		$agreed->update_meta_data( CheckoutPayment::CONSENT, array( 'at' => gmdate( 'c' ), 'terms' => '1', 'privacy' => '1' ) );
+		$agreed->save();
+		$answer = $pay_now( $agreed, array( 'terms' => '' ) );
+		$check( 200 === $answer['status'], 'review 7 an order whose consent was kept when placed: Try again needs no box (' . $answer['status'] . ')' );
+		$answer = $pay_now( $make( CheckoutPayment::COD, 'pending' ), array(), 'not-the-key' );
+		$check( 400 === $answer['status'] && 'This order can no longer be paid here.' === ( $answer['body']['message'] ?? '' ), 'review 1 the wrong key is refused (' . $answer['status'] . ')' );
+		$answer = $pay_now( $theirs );
+		$check( 400 === $answer['status'] && ! $fresh( $theirs )->get_meta( '_transaction_id' ), 'review 1 another account\'s order is refused, even with its key (' . $answer['status'] . ')' );
+		foreach ( array( 'processing', 'cancelled' ) as $status ) {
+			$answer = $pay_now( $make( PayTabsProvider::ID, $status ) );
+			$check( 400 === $answer['status'] && 'This order can no longer be paid here.' === ( $answer['body']['message'] ?? '' ), "review 1 a {$status} order is refused (" . $answer['status'] . ')' );
+		}
+		$answer = $pay_now( $make( PayTabsProvider::ID, 'pending' ), array( 'payment_method' => CheckoutPayment::COD ) );
+		$check( 400 === $answer['status'] && 'Choose a payment method.' === ( $answer['body']['message'] ?? '' ), 'review 1 cash on delivery is refused on the pay page (' . $answer['status'] . ')' );
+		$_SERVER['HTTP_ORIGIN'] = 'https://evil.example';
+		$answer = $pay_now( $make( PayTabsProvider::ID, 'pending' ) );
+		unset( $_SERVER['HTTP_ORIGIN'] );
+		$check( 403 === $answer['status'], 'review 1 a post from another site is refused (' . $answer['status'] . ')' );
+		// A second connection holds what a request in flight holds: the order's stock lock, then its payment lock.
+		$other = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$held = $make( PayTabsProvider::ID, 'pending' );
+		global $wpdb;
+		$other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', substr( 'mz_' . $wpdb->prefix . 'order_stock_' . $held->get_id(), 0, 64 ) ) );
+		$answer = $pay_now( $held );
+		$other->query( 'SELECT RELEASE_ALL_LOCKS()' );
+		$check( 409 === $answer['status'] && \MizzeySite\Checkout\OrderStock::message() === ( $answer['body']['message'] ?? '' ) && ! $fresh( $held )->get_meta( '_transaction_id' ), 'review 1 the stock cannot be held: 409, no payment page (' . $answer['status'] . ')' );
+		$other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', substr( 'mz_pay_' . md5( $wpdb->prefix . $held->get_id() ), 0, 64 ) ) );
+		$answer = $pay_now( $held );
+		$other->query( 'SELECT RELEASE_ALL_LOCKS()' );
+		$other->close();
+		$check( 409 === $answer['status'] && 'We are already preparing your payment. Please wait.' === ( $answer['body']['message'] ?? '' ), 'review 1 two posts at once: the second is told to wait, one payment page (' . $answer['status'] . ')' );
+		$gateway_down = true;
+		$answer = $pay_now( $make( PayTabsProvider::ID, 'pending' ) );
+		$gateway_down = false;
+		$check( 503 === $answer['status'] && 'Secure payment isn’t available right now.' === ( $answer['body']['message'] ?? '' ), 'review 1 the payment page cannot be reached: 503 (' . $answer['status'] . ')' );
+		// keepConsent's account half: a signed-in shopper's consent on the pay page is kept on the account too.
+		$own = $make( PayTabsProvider::ID, 'pending', (int) $someone );
+		$own->delete_meta_data( CheckoutPayment::CONSENT );
+		$own->save();
+		delete_user_meta( (int) $someone, \MizzeySite\Accounts\RegistrationForm::CONSENT_META );
+		wp_set_current_user( (int) $someone );
+		$answer = $pay_now( $own );
+		$account = get_user_meta( (int) $someone, \MizzeySite\Accounts\RegistrationForm::CONSENT_META, true );
+		wp_set_current_user( 0 );
+		$check( 200 === $answer['status'] && is_array( $account ) && '' !== (string) ( $account['at'] ?? '' ), 'review 7 the owner\'s consent on the pay page is kept on the account too (' . $answer['status'] . ')' );
+		$classic = new \WC_Order();
+		CheckoutPayment::classicConsent( $classic );
+		$check( is_array( $classic->get_meta( CheckoutPayment::CONSENT ) ) && '' !== (string) ( $classic->get_meta( CheckoutPayment::CONSENT )['at'] ?? '' ), 'review 7 the classic form\'s order carries the consent before it is saved' );
 		[ , $steps ] = $fetch( wc_get_checkout_url(), $pay_jar );
 		$check( ! str_contains( $steps, 'aria-label="After your order"' ), 'FR-016 the checkout keeps no footer' );
 		$draft = $make( CheckoutPayment::COD, 'checkout-draft' );

@@ -344,8 +344,35 @@ the gate's final words and quiet limit, the offer's endings (FR-015) and the com
 (FR-015): the order's email, mobile number and address read-only, the password with Show and the live meter shared
 with Create an account. Slice 5 adds the widths pass on the checkout: nothing scrolls sideways at 360, 390, 768, 1024
 and 1440 in English and Arabic, one column on the 16 margin below 1024, the form 600 and the 336 summary at 1024 as
-drawn (the 12-column grid from 1280, as the cart), 732 and 516 at 1440. Not yet built from that round: the Pay for
-your order page beyond its footer.
+drawn (the 12-column grid from 1280, as the cart), 732 and 516 at 1440.
+
+### Pay for your order (C1-Pay-For-Order, round B3 and fix round C1)
+
+The page "Pay now" opens for an unpaid card order, from checkout, from My Account and from the payment failed email,
+built to C1-Pay-For-Order and C1-Terms-Popup. Its six frames: the page as it opens, the terms box empty, Pay now
+pressed (the busy button: indigo with its shadow and three white marks, no words; the going line under it), the card
+refused again (the failed state of checkout), already paid, and no longer payable. Pay now answers in place: the
+page asks the store for the secure payment page and goes there, and without script the form posts to WooCommerce's
+own pay action, which brings a refusal back to the frame it came from (choose=1 is kept).
+
+- Access: WooCommerce's rule. A guest order opens with its order key; an account's order opens only for its owner.
+  The order is shown as ordered (lines, offers, codes, delivery, fees and total as on Order confirmed); nothing here
+  changes it.
+- Methods: only the enabled online methods. Cash on delivery is never offered for an order paid later, and a post
+  that names it is refused.
+- Rulings of 21 December 2026 (DECISIONS, recorded with D-45). Rule 4: a cash order being prepared answers "Nothing
+  to pay here. You pay in cash when your order arrives."; an order on hold "Your payment is being confirmed" with the
+  on-hold sentence of Order confirmed; a refunded order "This order was refunded."; each offers View order. Only a
+  cancelled order or one past its time says it can no longer be paid and offers to order again. Rule 7: Pay now
+  needs the box ticked unless the order already keeps its consent from Place order; the server decides, and a tick
+  here is kept on the order and, when signed in, on the account.
+- Limits: the payment page's visitor and per-order limits of checkout; one payment is prepared at a time per order
+  (a second press while one is prepared is told to wait); stock is reserved before the gateway is called.
+- Departures, recorded: the compact footer carries Cookie settings (spec 043), as every page footer does; checkout and
+  this page each follow their own board for the method card and the Payment heading; the "Read the terms" links
+  under the box are not on this page (the box opens the popup).
+- Board conflict, recorded: the English desktop title keeps the shared title token, 39/48, where the board measures
+  differently; the Arabic titles take their own tokens (phone 31/42, desktop frame 34/48).
 
 ## Assumptions
 

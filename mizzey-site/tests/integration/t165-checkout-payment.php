@@ -463,6 +463,12 @@ run(
 			$fine = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'on' ) );
 			$check( 'mizzey_checkout_terms' === ( $unticked['code'] ?? '' ) && null === $fine && false !== has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) && has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) < has_action( 'woocommerce_before_pay_action', array( OrderStock::class, 'beforePay' ) ), 'S5 the classic pay form: terms asked and unticked refused, ticked passes, checked before the stock is held' );
 			// S5 through the pay form's own action: an unticked box goes back to the order's pay page with the sentence, no stock held.
+			// Rule 7 (spec 074): an order that keeps its consent from Place order pays without the box, so this one has none.
+			$consented = PaymentGate::freshOrder( $made->get_id() );
+			$kept_consent = $consented->get_meta( CheckoutPayment::CONSENT, true );
+			$consented->delete_meta_data( CheckoutPayment::CONSENT );
+			$consented->save_meta_data();
+			$made = PaymentGate::freshOrder( $made->get_id() );
 			$held = PaymentGate::freshOrder( $made->get_id() )->get_meta( OrderStock::RECORD, true );
 			$kept_post = $_POST;
 			$_POST = array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' );
@@ -482,6 +488,11 @@ run(
 			$_POST = $kept_post;
 			$said = wp_list_pluck( wc_get_notices( 'error' ), 'notice' );
 			wc_clear_notices();
+			if ( '' !== $kept_consent ) {
+				$consented = PaymentGate::freshOrder( $made->get_id() );
+				$consented->update_meta_data( CheckoutPayment::CONSENT, $kept_consent );
+				$consented->save_meta_data();
+			}
 			$check( $went === $made->get_checkout_payment_url() && in_array( (string) ( $unticked['message'] ?? '-' ), $said, true ) && $held === PaymentGate::freshOrder( $made->get_id() )->get_meta( OrderStock::RECORD, true ), 'S5 the refused pay form returns to the order\'s pay page with the sentence, and no stock is held (' . $went . ')' );
 			$unlimit();
 			unset( $_GET['key'] );

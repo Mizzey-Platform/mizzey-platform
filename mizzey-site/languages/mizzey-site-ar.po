@@ -7229,11 +7229,11 @@ msgstr "لا تتوفر لدينا هذه الكمية. قلّل الكمية م
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Go to your cart"
-msgstr "اذهب إلى سلتك"
+msgstr "الذهاب إلى السلة"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Choose another payment method"
-msgstr "اختر طريقة دفع أخرى"
+msgstr "اختيار طريقة دفع أخرى"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Not available at the moment."
@@ -7262,7 +7262,7 @@ msgstr "جارٍ تقديم طلبك"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Taking you to the secure payment page"
-msgstr "ننقلك إلى صفحة الدفع الآمنة"
+msgstr "جارٍ نقلك إلى صفحة الدفع الآمنة"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Keep this page open. It takes a few seconds."
@@ -7275,11 +7275,11 @@ msgstr "الطلب رقم %1$s · الحالة: %2$s"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Choose another method"
-msgstr "اختر طريقة أخرى"
+msgstr "اختيار طريقة أخرى"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "The payment did not go through"
-msgstr "لم تتم عملية الدفع"
+msgstr "لم تكتمل عملية الدفع"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "No money was taken. Your cart and your address are saved. Try again, or pay another way."
@@ -7721,3 +7721,30 @@ msgstr "أُلغي الطلب أو انتهت مهلة الدفع. لم يُخص
 msgctxt "pay page ordered date"
 msgid "j F Y"
 msgstr "j F Y"
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We are already preparing your payment. Please wait."
+msgstr "نجهّز عملية الدفع بالفعل. يُرجى الانتظار."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "Nothing to pay here."
+msgstr "لا يوجد ما تدفعه هنا."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "You pay in cash when your order arrives."
+msgstr "ستدفع نقدًا عند وصول طلبك."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "Your payment is being confirmed"
+msgstr "جارٍ تأكيد الدفع"
+
+#: mizzey-theme/inc/order-pay.php
+msgid "This order was refunded."
+msgstr "تم استرداد مبلغ هذا الطلب."
+
+#: mizzey-theme/inc/checkout-page.php
+#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/order-pay.php
+msgctxt "payment failed"
+msgid "Try again"
+msgstr "حاول مرة أخرى"

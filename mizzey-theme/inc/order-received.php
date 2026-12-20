@@ -193,7 +193,7 @@ function ended(\WC_Order $order): string
 
     // C1-Order-Confirmed, ended states: no card, the heading centred, its sentence and the number; under What you ordered
     // the one action as the large primary (Try again, then Continue shopping as a link, when the order can still be paid).
-    $label = '' !== $try ? esc_html__('Try again', 'mizzey-site') : esc_html__('Continue shopping', 'mizzey-site');
+    $label = '' !== $try ? esc_html_x('Try again', 'payment failed', 'mizzey-site') : esc_html__('Continue shopping', 'mizzey-site');
     $action = element('a', ['class' => classes('mizzey-button', 'mizzey-button--primary', 'mizzey-button--large', 'mizzey-received__track'), 'href' => esc_url('' !== $try ? $try : continue_url()), 'data-received-try' => '' !== $try ? '' : null], element('span', ['class' => 'mizzey-button__label'], $label));
 
     return element('div', ['class' => 'mizzey-received__hero'],
@@ -277,7 +277,6 @@ function number(string $number): string
 function items(\WC_Order $order): string
 {
     $lines = '';
-    $saved = $sum = 0.0;
     // As the order was placed: the price paid and the regular price stored then, never the product's price today.
     $taxed = 'incl' === get_option('woocommerce_tax_display_cart');
     foreach ($order->get_items() as $item) {
@@ -287,10 +286,8 @@ function items(\WC_Order $order): string
         $qty = max(1, (int) $item->get_quantity());
         $paid = (float) $order->get_line_subtotal($item, $taxed);
         $each = $paid / $qty;
-        $sum += $paid;
         $product = $item->get_product();
         $regular = (float) $item->get_meta(OrderReceived::REGULAR);
-        $saved += $regular > $each ? ($regular - $each) * $qty : 0.0;
         $image = $product ? $product->get_image('woocommerce_thumbnail', ['class' => 'mizzey-received__item-img', 'alt' => '']) : '';
         $meta = implode(', ', array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data()));
         $price = element('span', [], money($paid))
@@ -311,39 +308,20 @@ function items(\WC_Order $order): string
                     /* translators: %s: how many of the item were ordered, as in "2" */
                     . element('span', ['class' => 'mizzey-received__qty'], sprintf(esc_html__('Qty %s', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html((string) $qty)))))));
     }
-    $saved = round($saved, wc_get_price_decimals());
-    $shipping = (float) $order->get_shipping_total() + ($taxed ? (float) $order->get_shipping_tax() : 0.0);
+    $sums = sums($order);
     // $label is markup already escaped.
     $row = static fn (string $label, string $value, string $class = ''): string => element('div', ['class' => 'mizzey-received__row' . $class], element('span', [], $label) . element('span', ['class' => 'mizzey-received__amount'], $value));
-    // Each code on its own row and each automatic promotion as "Offer", as checkout showed them.
-    $automatic = class_exists(AutomaticPromotions::class) ? AutomaticPromotions::automaticCodes() : [];
-    $codes = '';
-    foreach ($order->get_items('coupon') as $coupon) {
-        if (! $coupon instanceof \WC_Order_Item_Coupon) {
-            continue;
-        }
-        $amount = (float) $coupon->get_discount() + ($taxed ? (float) $coupon->get_discount_tax() : 0.0);
-        if ($amount <= 0) {
-            continue;
-        }
-        $code = (string) $coupon->get_code();
-        $label = in_array(wc_format_coupon_code($code), $automatic, true)
-            ? esc_html__('Offer', 'mizzey-site')
-            /* translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated. */
-            : sprintf(esc_html_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), esc_html__('Discount', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html(wc_strtoupper($code))));
-        $codes .= $row($label, less($amount));
+    $codes = $fees = $taxes = '';
+    foreach ($sums['codes'] as [$label, $value]) {
+        $codes .= $row($label, $value);
     }
-    // Fees (a charge, or a discount as a negative fee), tax when prices are shown without it, and refunds: the rows
-    // make up the total the order states.
-    $fees = '';
-    foreach ($order->get_fees() as $fee) {
-        $amount = (float) $fee->get_total() + ($taxed ? (float) $fee->get_total_tax() : 0.0);
-        $fees .= 0.0 === $amount ? '' : $row(esc_html($fee->get_name()), $amount < 0 ? less(-$amount) : money($amount));
+    foreach ($sums['fees'] as [$label, $value]) {
+        $fees .= $row($label, $value);
     }
-    $taxes = '';
-    foreach ($taxed ? [] : $order->get_tax_totals() as $tax) {
-        $taxes .= (float) $tax->amount > 0 ? $row(esc_html((string) $tax->label), money((float) $tax->amount)) : '';
+    foreach ($sums['taxes'] as [$label, $value]) {
+        $taxes .= $row($label, $value);
     }
+    [$sum, $saved, $shipping] = [$sums['paid'], $sums['saved'], $sums['delivery']];
     $refunded = (float) $order->get_total_refunded();
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__items'), 'aria-labelledby' => 'mizzey-received-items'],
@@ -361,6 +339,71 @@ function items(\WC_Order $order): string
             . element('div', ['class' => 'mizzey-received__rule'])
             . $row(esc_html__('Total', 'mizzey-site'), money((float) $order->get_total()), ' mizzey-received__row--total')
             . ($refunded > 0 ? $row(esc_html__('Refunded', 'mizzey-site'), less($refunded)) : '')));
+}
+
+/**
+ * The order's money as it was placed, shared by Order confirmed and Pay for your order: the lines' price paid, what
+ * the offers saved (the regular price stored then, OrderReceived::REGULAR), each code as "Discount, CODE" or "Offer",
+ * delivery, fees and taxes when prices are shown without them. Subtotal (paid + saved) less these makes the total.
+ *
+ * @return array{paid:float,saved:float,delivery:float,codes:list<array{0:string,1:string}>,fees:list<array{0:string,1:string}>,taxes:list<array{0:string,1:string}>}
+ */
+function sums(\WC_Order $order): array
+{
+    $taxed = 'incl' === get_option('woocommerce_tax_display_cart');
+    $paid = $saved = 0.0;
+    foreach ($order->get_items() as $item) {
+        if (! $item instanceof \WC_Order_Item_Product) {
+            continue;
+        }
+        $qty = max(1, (int) $item->get_quantity());
+        $line = (float) $order->get_line_subtotal($item, $taxed);
+        $each = $line / $qty;
+        $paid += $line;
+        $regular = (float) $item->get_meta(OrderReceived::REGULAR);
+        $saved += $regular > $each ? ($regular - $each) * $qty : 0.0;
+    }
+    // Each code on its own row and each automatic promotion as "Offer", as checkout showed them. Labels are markup.
+    $automatic = class_exists(AutomaticPromotions::class) ? AutomaticPromotions::automaticCodes() : [];
+    $codes = [];
+    foreach ($order->get_items('coupon') as $coupon) {
+        if (! $coupon instanceof \WC_Order_Item_Coupon) {
+            continue;
+        }
+        $amount = (float) $coupon->get_discount() + ($taxed ? (float) $coupon->get_discount_tax() : 0.0);
+        if ($amount <= 0) {
+            continue;
+        }
+        $code = (string) $coupon->get_code();
+        $label = in_array(wc_format_coupon_code($code), $automatic, true)
+            ? esc_html__('Offer', 'mizzey-site')
+            /* translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated. */
+            : sprintf(esc_html_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), esc_html__('Discount', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html(wc_strtoupper($code))));
+        $codes[] = [$label, less($amount)];
+    }
+    // Fees (a charge, or a discount as a negative fee) and tax when prices are shown without it.
+    $fees = [];
+    foreach ($order->get_fees() as $fee) {
+        $amount = (float) $fee->get_total() + ($taxed ? (float) $fee->get_total_tax() : 0.0);
+        if (0.0 !== $amount) {
+            $fees[] = [esc_html($fee->get_name()), $amount < 0 ? less(-$amount) : money($amount)];
+        }
+    }
+    $taxes = [];
+    foreach ($taxed ? [] : $order->get_tax_totals() as $tax) {
+        if ((float) $tax->amount > 0) {
+            $taxes[] = [esc_html((string) $tax->label), money((float) $tax->amount)];
+        }
+    }
+
+    return [
+        'paid'     => $paid,
+        'saved'    => round($saved, wc_get_price_decimals()),
+        'delivery' => (float) $order->get_shipping_total() + ($taxed ? (float) $order->get_shipping_tax() : 0.0),
+        'codes'    => $codes,
+        'fees'     => $fees,
+        'taxes'    => $taxes,
+    ];
 }
 
 /** A saving or a discount as the board writes it, with a plain hyphen: "-EGP 230". */

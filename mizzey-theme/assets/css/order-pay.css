@@ -6,31 +6,32 @@
 	box-sizing: border-box;
 	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
 	margin-inline: auto;
-	padding: var(--mizzey-space-2) var(--mizzey-layout-margin-phone) var(--mizzey-space-8);
+	padding: var(--mizzey-space-4) var(--mizzey-layout-margin-phone) var(--mizzey-space-8);
 }
 
 .mizzey-pay__payable { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 .mizzey-pay__payable[hidden], .mizzey-pay__frame[hidden] { display: none; }
 
-/* The title 28/34 on the phone, 39/47 from 1024; the number stays left to right inside Arabic. */
-.mizzey-pay__intro { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
-.mizzey-pay__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
-.mizzey-pay__digits { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+/* The title 28/34 on the phone (Arabic 31/42), 39/48 from 1024; the number stays left to right inside Arabic. */
+.mizzey-pay__intro { display: flex; flex-direction: column; gap: var(--mizzey-space-1); }
+.mizzey-pay__title { margin: 0; font: var(--mizzey-type-pay-title-phone); letter-spacing: var(--mizzey-type-pay-title-phone-letter-spacing); }
+.mizzey-pay__digits { unicode-bidi: isolate; font-family: var(--mizzey-font-family-numeric); font-variant-numeric: tabular-nums; }
 .mizzey-pay__lead { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
 
-/* The phone: the order above Payment, 12 apart; Pay now in the fixed bar with the total. */
-.mizzey-pay__grid { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
+/* The phone: the order above Payment, 16 apart; Pay now in the fixed bar with the total. */
+.mizzey-pay__grid { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 .mizzey-pay__summary { order: -1; }
 .mizzey-pay__main { display: flex; flex-direction: column; gap: var(--mizzey-space-3); min-inline-size: 0; }
 .mizzey-pay__form { display: flex; flex-direction: column; gap: var(--mizzey-space-4); margin-block-start: var(--mizzey-space-4); }
 .mizzey-pay__form .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-pay__form .mizzey-checkout__said[hidden] { display: none; }
-.mizzey-pay__going { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
+.mizzey-pay__going { margin: calc(var(--mizzey-space-3) - var(--mizzey-space-4)) 0 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
 .mizzey-pay__going:empty { display: none; }
-.mizzey-pay__note { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
+.mizzey-pay__note { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
 .mizzey-pay__bar .mizzey-pay__now-bar { flex: 1; }
-/* While the payment page is prepared the choices hold still. */
+/* While the payment page is prepared the choices hold still and fade to half. */
 .mizzey-pay__form.is-paying :is(.mizzey-checkout__method, .mizzey-checkout__terms-label) { cursor: default; }
+.mizzey-pay__form.is-paying :is(.mizzey-checkout__methods, .mizzey-checkout__terms) { opacity: 0.5; }
 
 @media (max-width: 1023.98px) {
 	/* Room for the sticky Pay now bar, which only the payable state has. */
@@ -59,7 +60,7 @@
 .mizzey-pay__frame.is-paid .mizzey-pay__disc { background: var(--mizzey-color-feedback-success-bg); color: var(--mizzey-color-role-success); }
 .mizzey-pay__frame.is-ended .mizzey-pay__disc { background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); }
 .mizzey-pay__frame-title { margin: 0; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-cart-title-phone); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
-.mizzey-pay__frame-text { max-inline-size: var(--mizzey-control-cart-empty-text-phone); margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+.mizzey-pay__frame-text { max-inline-size: var(--mizzey-control-cart-empty-text-phone); margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
 .mizzey-pay__actions, .mizzey-pay__again { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
 .mizzey-pay__actions { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-7) - var(--mizzey-space-1) / 2); margin-block-start: var(--mizzey-space-4); }
 .mizzey-pay__again .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
@@ -67,8 +68,36 @@
 .mizzey-checkout :is(.mizzey-pay__form, .mizzey-pay__again) > .mizzey-offline { margin-block-start: 0; }
 
 @media (min-width: 1024px) {
-	.mizzey-pay__frame-title { font: var(--mizzey-type-cart-title-tablet); letter-spacing: var(--mizzey-type-cart-title-tablet-letter-spacing); }
+	.mizzey-pay__frame-title { font: var(--mizzey-type-pay-frame-title); letter-spacing: var(--mizzey-type-pay-frame-title-letter-spacing); }
 	.mizzey-pay__frame-text { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) * 3 / 2); }
 }
 
 :is(.mizzey-pay__title, .mizzey-pay__frame-title)[tabindex="-1"]:focus { outline: none; }
+
+/* Busy (C1-Pay-For-Order 3): indigo with its shadow and the three white marks, no words; the going line says them. */
+.mizzey-pay .mizzey-button[aria-busy="true"] .mizzey-button__label { display: none; }
+
+/* The buttons 52 high, as drawn on this page. */
+.mizzey-pay :is(.mizzey-pay__form, .mizzey-pay__bar, .mizzey-pay__actions, .mizzey-pay__again) .mizzey-button { min-block-size: var(--mizzey-control-button-regular); }
+
+/* Payment: the card with the drawn 24 corners. */
+.mizzey-pay__payment { border-radius: var(--mizzey-radius-tile); }
+
+/* The terms box: the Mizzey box of sign-up, 24 with 8 corners, its tick white on indigo; the words 16/24 (Arabic 17/28). */
+.mizzey-pay .mizzey-checkout__terms-label { position: relative; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
+.mizzey-pay .mizzey-checkout__terms-box { border: var(--mizzey-border-control) solid var(--mizzey-color-indigo-300); border-radius: var(--mizzey-radius-xs); background-color: var(--mizzey-color-brand-white); appearance: none; cursor: pointer; }
+.mizzey-pay .mizzey-checkout__terms-box:checked { border-color: var(--mizzey-color-role-primary); background-color: var(--mizzey-color-role-primary); }
+.mizzey-pay .mizzey-checkout__terms-label:has(.mizzey-checkout__terms-box:checked)::before { content: ""; position: absolute; inset-block-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inset-inline-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); background-color: var(--mizzey-color-role-on-primary); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+/* Its error: the box's border red, one sentence in ink 13/20 under the words with the 16 red mark before it. */
+.mizzey-pay .mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { border-color: var(--mizzey-color-role-danger); outline: none; }
+.mizzey-pay .mizzey-checkout__terms .mizzey-field__message { display: flex; align-items: flex-start; gap: var(--mizzey-space-2); padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3)); color: var(--mizzey-color-role-text); }
+.mizzey-pay .mizzey-checkout__terms .mizzey-field__message:empty { display: none; }
+.mizzey-pay .mizzey-checkout__terms .mizzey-field__message::before { content: ""; flex: none; inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); margin-block-start: calc((var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height) - var(--mizzey-space-4)) / 2); background-color: var(--mizzey-color-role-danger); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* The summary tiles: 56, white with an inset hairline ring and 16 corners, the picture 40 inside. */
+.mizzey-pay .mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-brand-white); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-pay .mizzey-checkout__line-image { max-inline-size: var(--mizzey-space-7); max-block-size: var(--mizzey-space-7); }
+
+/* The phone bar: 88 high, flat, a hairline on top; the total's word 12/18 regular. */
+.mizzey-pay .mizzey-pay__bar { box-sizing: border-box; min-block-size: calc(var(--mizzey-control-button-regular) + var(--mizzey-space-3) + var(--mizzey-space-5)); border-radius: 0; box-shadow: inset 0 var(--mizzey-border-hairline) 0 var(--mizzey-color-neutral-hairline); }
+.mizzey-pay .mizzey-pay__bar .mizzey-checkout-bar__label { font: var(--mizzey-type-caption); font-weight: var(--mizzey-font-weight-regular); }

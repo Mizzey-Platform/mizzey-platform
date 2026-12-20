@@ -77,12 +77,14 @@ ZXCVBN_RECORDED = 398719
 
 BUDGETS = {
     "every page": {"styles": 40 * KB, "scripts": 45 * KB, "images": 0},
-    "home": {"styles": 62 * KB, "scripts": 45 * KB, "images": 60 * KB},
+    "home": {"styles": 62 * KB + 512,  # +0.5 KB, 21 Dec 2026: the pay page title tokens (C1-Pay-For-Order) live in tokens.css
+              "scripts": 45 * KB, "images": 60 * KB},
     # Owner ruling 26 Nov 2026 (D-21): the product page alone may load 50 KB of scripts; the speed targets still gate it.
     "product": {"styles": 60 * KB, "scripts": 50 * KB, "images": 0},
     "listing": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 7: a collection or brand page, and the brands index, are a listing with their own top (the listing's budget).
-    "term pages": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
+    "term pages": {"styles": 60 * KB + 512,  # +0.5 KB, 21 Dec 2026: the pay page title tokens
+                    "scripts": 45 * KB, "images": 0},
     # Slice 12: the mini cart's own files, loaded only where the header renders the cart control.
     "mini cart": {"styles": 20 * KB, "scripts": 25 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
@@ -119,6 +121,10 @@ BUDGETS = {
     # so in no checkout load. Measured 20 December 2026 at 2,210 B of styles and 2,812 B of script (as shipped) plus the
     # runtime as recorded (18,882 B), each rounded up to a whole KB.
     "terms popup": {"styles": 3 * KB, "scripts": 19 * KB, "images": 0},
+    # specs/074 fix round C1: Pay for your order's own layer (order-pay.css, order-pay.js) over the checkout's and Order
+    # confirmed's files. Measured 21 December 2026 at 1,981 B of styles and 2,166 B of script (as shipped) plus the
+    # runtime as found locally (17,342 B), each rounded up to a whole KB with one more for the styles.
+    "pay page": {"styles": 3 * KB, "scripts": 20 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -239,7 +245,8 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
-    return {"checkout page": checkout, "terms popup": popup, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}
+    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 
