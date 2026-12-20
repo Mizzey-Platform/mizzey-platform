@@ -343,6 +343,29 @@ run(
 		$sitepress->make_duplicate( $product->get_id(), 'ar' );
 		$product_ar = (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', false, 'ar' );
 		$s->track_post( $product_ar );
+		// Finding 3: the joined note keeps product records, not names: named in the page's language, only the lines still in
+		// the cart, and spent only when the Address step is the open one (a ?step=shipping visit never spends it unseen).
+		$balm = $s->simple_product( "$tag Joined Balm", '90', null );
+		$sitepress->make_duplicate( $balm->get_id(), 'ar' );
+		$balm_ar = (int) apply_filters( 'wpml_object_id', $balm->get_id(), 'product', false, 'ar' );
+		$s->track_post( $balm_ar );
+		wp_update_post( array( 'ID' => $balm_ar, 'post_title' => "$tag بلسم" ) );
+		$gone = $s->simple_product( "$tag Gone Mask", '80', null );
+		WC()->cart->empty_cart();
+		// Set as the cart holds it, past the stock checks that adding would run.
+		WC()->cart->set_cart_contents( array( md5( 't161-joined' ) => array( 'key' => md5( 't161-joined' ), 'product_id' => $balm->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => 1, 'data' => $balm ) ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, array( $balm->get_id(), $gone->get_id() ) );
+		$joined = '\MizzeySite\Theme\Checkout\joined';
+		$unseen = function_exists( $joined ) ? $joined( false ) : 'missing';
+		$kept_record = WC()->session->get( \MizzeySite\Cart\CartMerge::JOINED );
+		do_action( 'wpml_switch_language', 'ar' );
+		$said_ar = function_exists( $joined ) ? wp_strip_all_tags( $joined( true ) ) : 'missing';
+		do_action( 'wpml_switch_language', 'en' );
+		$spent = WC()->session->get( \MizzeySite\Cart\CartMerge::JOINED );
+		$check( '' === $unseen && array( $balm->get_id(), $gone->get_id() ) === $kept_record, 'finding 3 another step open: the joined note is kept for the Address step (' . wp_json_encode( $unseen ) . ')' );
+		$check( str_contains( $said_ar, "$tag بلسم" ) && ! str_contains( $said_ar, 'Joined Balm' ) && ! str_contains( $said_ar, 'Gone Mask' ) && empty( $spent ), 'finding 3 named in the page\'s language, only lines still in the cart, then spent (' . $said_ar . ')' );
+		WC()->cart->empty_cart();
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, null );
 		// One zone for Egypt with a flat rate, first in order, every other zone moved behind it until the end.
 		$zone = new \WC_Shipping_Zone();
 		$zone->set_zone_name( "$tag Egypt" );

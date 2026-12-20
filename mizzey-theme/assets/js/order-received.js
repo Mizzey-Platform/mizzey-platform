@@ -134,6 +134,24 @@ document.addEventListener( 'submit', ( event ) => {
     send( form, event.submitter );
 } );
 
+// Typing again clears the password's error, as on Create an account: the icon and the red go, the error line gives way
+// to the helper, and the meter shows again (it hides while aria-invalid is "true").
+document.addEventListener( 'input', ( event ) => {
+    const input = event.target;
+    if ( ! ( input instanceof HTMLInputElement ) || 'mizzey-received-password' !== input.id || 'true' !== input.getAttribute( 'aria-invalid' ) ) {
+        return;
+    }
+    const field = input.closest( '.mizzey-field' );
+    field?.classList.remove( 'is-error', 'mizzey-field--status' );
+    field?.querySelector( '.mizzey-field__status' )?.remove();
+    const line = document.getElementById( 'mizzey-received-password-message' );
+    if ( line ) {
+        line.className = 'mizzey-field__helper';
+        line.textContent = input.closest( '[data-received-offer-form]' )?.dataset.helper || '';
+    }
+    input.setAttribute( 'aria-invalid', 'false' );
+} );
+
 // The copy button needs the script; it shows only where it runs. The account offer's password gets the shared Show
 // and live meter of Create an account (password-meter.js), again after an answer drawn in place.
 function shown() {

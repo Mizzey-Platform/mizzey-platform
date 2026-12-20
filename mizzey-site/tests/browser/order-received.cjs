@@ -219,6 +219,25 @@ async function exercise( browser, c ) {
 		await page.locator( '#mizzey-received-password[aria-invalid="true"]' ).waitFor();
 		assert.equal( await page.evaluate( () => document.activeElement?.id ), 'mizzey-received-password', label + ' the field with the error takes the focus' );
 		if ( phone ) await noRing( page );
+		// Finding 6: in the error state the field makes room for the alert icon before Show, as Create an account does: 88, then 120.
+		const room = await page.evaluate( () => {
+			const input = document.querySelector( '#mizzey-received-password' );
+			const s = getComputedStyle( input );
+			const icon = input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__status' )?.getBoundingClientRect();
+			const show = input.closest( '.mizzey-field' ).querySelector( '[data-mizzey-auth-show]' ).getBoundingClientRect();
+			return { end: Math.round( parseFloat( 'rtl' === document.documentElement.dir ? s.paddingLeft : s.paddingRight ) ), apart: !! icon && ( icon.right <= show.left + 0.5 || icon.left >= show.right - 0.5 ) };
+		} );
+		// Finding 2: typing again clears the error, as on Create an account, and the meter shows again.
+		await page.locator( '#mizzey-received-password' ).fill( 'orangecat77' );
+		await page.locator( '#mizzey-received-password-strength[data-level="fair"]' ).waitFor( { state: 'attached' } );
+		const cleared = await page.evaluate( () => {
+			const input = document.querySelector( '#mizzey-received-password' );
+			const field = input.closest( '.mizzey-field' );
+			return { invalid: input.getAttribute( 'aria-invalid' ), error: field.classList.contains( 'is-error' ) || field.classList.contains( 'mizzey-field--status' ), icon: !! field.querySelector( '.mizzey-field__status' ), message: ( document.querySelector( '#mizzey-received-password-message .mizzey-field__message-text' )?.textContent || '' ).trim(), meter: ! document.querySelector( '#mizzey-received-password-strength' ).hidden };
+		} );
+		// Both measured before either is asserted, so one run says both.
+		assert.deepEqual( { room, cleared }, { room: { end: 120, apart: true }, cleared: { invalid: 'false', error: false, icon: false, message: '', meter: true } }, label + ' finding 6: the error keeps room for its icon before Show; finding 2: typing clears the error and the meter shows ' + JSON.stringify( { room, cleared } ) );
+		await page.locator( '#mizzey-received-password' ).fill( '' );
 		await tap( page.locator( '.mizzey-received__decline' ) );
 		await page.locator( '[data-received-offer="declined"]' ).waitFor();
 		assert.ok( await page.evaluate( () => !! document.activeElement?.closest( '[data-received-offer]' ) ), label + ' the offer\'s answer takes the focus, not the heading' );
@@ -316,6 +335,10 @@ async function offerDrawn( page, c, label, tap, phone ) {
 	await meter( 'pinkhouse2024', 'good', 3, 'rgb(36, 123, 71)' );
 	const strong = await meter( 'blue-river-42', 'strong', 4, 'rgb(36, 123, 71)' );
 	if ( c.lang === 'en' ) assert.equal( strong.hint, 'Strong password.', label + ' the drawn Strong words' );
+	// Finding 4: the order's name and number count against the password here too, as the typed ones do on Create an account.
+	await page.locator( '#mizzey-received-password' ).fill( 'nourhassan2026' );
+	await page.locator( '#mizzey-received-password-strength[data-level="weak"]' ).waitFor( { timeout: 3000 } ).catch( () => {} );
+	assert.equal( await page.locator( '#mizzey-received-password-strength' ).getAttribute( 'data-level' ), 'weak', label + ' finding 4: the order\'s name in the password is Weak' );
 	const actions = await page.evaluate( () => {
 		const make = document.querySelector( '[data-received-offer-form] .mizzey-received__offer-actions .mizzey-button' ).getBoundingClientRect();
 		const no = document.querySelector( '.mizzey-received__decline' ).getBoundingClientRect();
@@ -419,6 +442,26 @@ async function unpaid( browser, c ) {
 	}
 }
 
+// Finding 7: on Pay for your order the language link stays on the same order's pay page, in the other language.
+async function pay( browser, c ) {
+	const context = await browser.newContext( { viewport: { width: c.width, height: 900 } } );
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	try {
+		await page.goto( c.url );
+		const link = page.locator( 'a[href*="mizzey_language=ar"]:visible' ).first();
+		const href = await link.getAttribute( 'href' );
+		assert.ok( href.includes( '/order-pay-ar/' + c.id + '/' ) && href.includes( 'key=' + c.key ), 'pay page: the language link keeps the order and its key ' + href );
+		await Promise.all( [ page.waitForURL( ( url ) => url.href !== c.url, { timeout: 20000 } ), link.click() ] );
+		const landed = page.url();
+		assert.ok( landed.includes( '/order-pay-ar/' + c.id + '/' ) && landed.includes( 'key=' + c.key ) && 'ar' === ( await page.locator( 'html' ).getAttribute( 'lang' ) || '' ).slice( 0, 2 ), 'pay page: the click lands on the same order\'s pay page in Arabic ' + landed );
+		console.log( 'pay page language link stays on the order' );
+	} finally {
+		await context.close();
+	}
+}
+
 // Without script the offer opens by its link and draws its form; Copy stays hidden and the number selectable.
 async function quiet( browser, c ) {
 	const context = await browser.newContext( { javaScriptEnabled: false, viewport: { width: c.width, height: 900 } } );
@@ -447,6 +490,7 @@ async function quiet( browser, c ) {
 			}
 			if ( engine === 'chromium' && plan.quiet ) await quiet( browser, plan.quiet );
 			if ( engine === 'chromium' && plan.unpaid ) await unpaid( browser, plan.unpaid );
+			if ( engine === 'chromium' && plan.pay ) await pay( browser, plan.pay );
 		} finally {
 			await browser.close();
 		}

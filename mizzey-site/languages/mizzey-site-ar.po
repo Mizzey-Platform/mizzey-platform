@@ -6924,10 +6924,6 @@ msgid "Add another word or a few more characters."
 msgstr "أضف كلمة أخرى أو بضعة أحرف."
 
 #: mizzey-theme/inc/account.php
-msgid "Getting there. A longer password is stronger."
-msgstr "اقتربت. كلمة المرور الأطول أقوى."
-
-#: mizzey-theme/inc/account.php
 msgid "Good. One more word makes it strong."
 msgstr "جيدة. كلمة إضافية تجعلها قوية."
 
@@ -7456,11 +7452,13 @@ msgctxt "account offer, opened"
 msgid "Set a password and your address is ready next time. Optional."
 msgstr "اختر كلمة مرور ليكون عنوانك جاهزًا في المرة القادمة. اختياري."
 
+#. translators: %d: the fewest characters a password may have
 #: mizzey-theme/inc/order-received.php
-msgid "At least 10 characters."
-msgstr "10 أحرف على الأقل."
+#, php-format
+msgid "At least %d characters."
+msgstr "%d أحرف على الأقل."
 
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/account.php
 msgid "Getting there. Add a number or a symbol."
 msgstr "اقتربت. أضف رقمًا أو رمزًا."
 

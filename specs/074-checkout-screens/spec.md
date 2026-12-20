@@ -44,6 +44,15 @@ Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace t
 | AUTH-07 | P1 | Guest checkout (017) |
 | AUTH-08 | P1 | Guest order later linked to an account securely (017) |
 | AUTH-11 | P1 | One-step account creation from the order confirmation (017) |
+| AUTH-01 | P1 | Register with email and password: the offer's password rule and meter (068) |
+| JRN-08 | P1 | Confirmation, the journey's last step (FR-015) |
+| ORD-01 | P1 | Pending Payment, said on the confirmation (FR-015) |
+| ORD-02 | P1 | Payment Failed, with Try again while it can still be paid (FR-015) |
+| ORD-08 | P1 | Cancelled, said on the confirmation (FR-015) |
+| ORD-12 | P1 | Refunded, said on the confirmation (FR-015) |
+| SSC-08 | P1 | Footer content, links and columns: the compact after-purchase footer (FR-016) |
+| NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016) |
+| CART-09 | P1 | Cart persists for signed-in customers across devices: the joined-cart note (FR-017) |
 | BR-008 | P1 | Guest checkout, with a route back (016) |
 | SHIP-04 | P1-L | Delivery estimate shown to the customer where available (041) |
 | SHIP-05 | P1 | Free-shipping promotion overrides the shipping rate (041) |
@@ -166,10 +175,12 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    (payment_pending).
 3. **Given** the order number, **When** Copy succeeds, **Then** the icon becomes a tick, "Copied" is shown and
    announced for one second, then the icon returns (4.10).
-4. **Given** a guest, **Then** Create an account opens the existing password-only offer. The order is linked
+4. **Given** a guest, **Then** Create an account opens the offer as drawn: the order's email, mobile number and
+   address read-only, a password with Show and the live strength meter, and every Create an account password rule
+   said under the field. The order is linked
    securely and name, email, phone and address carry over without re-entry. Signed in, "This order is saved in
    your account." and View your orders replace the offer (signed_in).
-5. **Given** a guest coming back later, **Then** "Confirm your email to see this order", the order number, Email
+5. **Given** a guest coming back later, **Then** "Sign in to see this order", the order number, Email
    address, Show order and Sign in instead come before any order details (revisited_later).
 
 ### Edge Cases
@@ -253,13 +264,18 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   email, mobile number (+20, then 2-4-4, left to right in Arabic) and address are shown read-only, the password has
   Show and the live strength meter of Create an account (the order's email among its words), the helper "At least
   10 characters." until it is typed. Its ending says the shopper is signed
-  in, or that no account was created and the order stands.
+  in, or that no account was created and the order stands. The offer's password meets every Create an account rule
+  on the server (at least 10 characters, not easy to guess, the sign-up limit per connection), and the meter and
+  the server both count the order's email, first name, last name, full name and phone among the words to avoid
+  (JRN-08, IA-10, ORD-01, ORD-02, ORD-08, ORD-12, AUTH-01, AUTH-08, AUTH-11).
 - **FR-016**: Order confirmed and Pay for your order MUST carry the compact after-purchase footer as drawn (brand
   and language, Help and contact, Returns and delivery, Legal, the legal line). The checkout keeps no footer. An
-  in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed.
+  in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed. The
+  language link on either page keeps the shopper on the same order (SSC-08, NAV-02).
 - **FR-017**: Back from Sign in with the account's saved cart joined to this one, the Address step MUST say once, in
   one quiet note, which items the saved cart added, by name and never with a stock figure (C1-Checkout, the cart
-  joined, 19 December 2026).
+  joined, 19 December 2026). The names are said in the current language, only for items still in the cart, and the
+  note is spent only when the Address step is the step shown (CART-09).
 
 ### Key Entities
 
@@ -344,7 +360,7 @@ Working defaults the owner can overrule. Each uses a drawn part. None adds a scr
 | Address outside coverage, no suggested alternative | Keep no_method_for_zone, Contact us and Change to choose or correct the address. No guessed replacement |
 | Complete place lists, required flags, Office and separate billing | Use 050's one address and validation with 069's localized lists, fixtures in tests. Office uses Building, Floor and Office number in the apartment group. No second billing form |
 | Edit, sign-in and password entry | Reuse 069's edit form and 068's sign-in in place, returning to Address with the refreshed book. Use 017's password-only action from the guest offer |
-| Revisit errors and return after sign-in | Reuse field_error for malformed email and one neutral tracking notice from 069 for any mismatch. Keep the gate until access succeeds, then show the order's current state |
+| Revisit errors and return after sign-in | Reuse field_error for malformed email. A mismatch says "That email does not match this order.", a stale form says "That did not work. Please try again.", and at the limit "Too many tries" shows with Show order quiet. Keep the gate until access succeeds, then show the order's current state |
 | Copy unavailable, timing and Arabic feedback | Keep the number selectable, use the shared notice on failure and never announce success. Use the shared press and tick within 4.10's interval and “تم النسخ” on success in Arabic |
 | Missing Arabic recovery and receipt variants | Mirror the English states with existing translated controls and draft the missing sentences for review, including the villa label and the untranslated Optional tag |
 | Other widths, sticky offset and step or total changes | Use the 600 form and 336 summary at 1024 with the secure header, stick below it, stack as on phone when the columns no longer fit. Use 071's transition for steps and 072's retained amount until totals return |

@@ -126,6 +126,8 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__offer-rows dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; text-align: end; }
 .mizzey-received__offer-rows [dir="ltr"] { unicode-bidi: isolate; font-family: var(--mizzey-font-family-latin); font-variant-numeric: tabular-nums; }
 .mizzey-received__offer-form .mizzey-field--password input.mizzey-field__control[type] { padding-inline-end: var(--mizzey-auth-show-room); }
+/* In the error state the alert icon stands before Show, as on Create an account: 88, then 120. */
+.mizzey-received__offer-form .mizzey-field--password.mizzey-field--status input.mizzey-field__control[type] { padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2)); }
 /* Typed, the meter stands where the helper was; in the error state the error line speaks alone. */
 .mizzey-received__offer-form .mizzey-field:not(.is-error):has(+ .mizzey-strength:not([hidden])) .mizzey-field__helper { display: none; }
 .mizzey-received__offer-form .mizzey-strength { margin-block-start: calc(var(--mizzey-space-4) * -1); }

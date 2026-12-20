@@ -719,7 +719,7 @@ function meter_messages(array $hints = []): array
         ],
         'hints'    => $hints + [
             'weak'   => __('Add another word or a few more characters.', 'mizzey-site'),
-            'fair'   => __('Getting there. A longer password is stronger.', 'mizzey-site'),
+            'fair'   => __('Getting there. Add a number or a symbol.', 'mizzey-site'),
             'good'   => __('Good. One more word makes it strong.', 'mizzey-site'),
             'strong' => __('Strong password.', 'mizzey-site'),
         ],

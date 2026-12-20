@@ -332,16 +332,33 @@ function first_error(string $html): string
  * Back from Sign in with the saved cart joined to this one: one quiet note naming the items it added, said once
  * (C1-Checkout "back from Sign in, the cart joined", 19 December 2026). Never a stock figure.
  */
-function joined(): string
+function joined(bool $open = true): string
 {
-    if (! function_exists('WC') || ! WC()->session) {
+    // Kept until the Address step is the step shown, so a return to another step (?step=shipping) never spends it unseen.
+    if (! $open || ! function_exists('WC') || ! WC()->session || ! WC()->cart) {
         return '';
     }
-    $names = array_values(array_filter(array_map('strval', (array) WC()->session->get(\MizzeySite\Cart\CartMerge::JOINED, []))));
-    if ([] === $names) {
+    $ids = array_values(array_filter(array_map('intval', (array) WC()->session->get(\MizzeySite\Cart\CartMerge::JOINED, []))));
+    if ([] === $ids) {
         return '';
     }
     WC()->session->set(\MizzeySite\Cart\CartMerge::JOINED, null);
+    // Each record in the page's language, so a line added in English is named in Arabic on the Arabic checkout.
+    $here = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, get_post_type($id) ?: 'product', true);
+    $lines = [];
+    foreach (WC()->cart->get_cart() as $line) {
+        $lines[$here((int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0)))] = true;
+    }
+    $names = [];
+    foreach (array_unique(array_map($here, $ids)) as $id) {
+        $product = isset($lines[$id]) ? wc_get_product($id) : null;
+        if ($product instanceof \WC_Product) {
+            $names[] = $product->get_name();
+        }
+    }
+    if ([] === $names) {
+        return '';
+    }
     $count = count($names);
     $text = 1 === $count
         /* translators: %s: the product's name */
@@ -360,7 +377,7 @@ function address(array $page, bool $open): string
     // box (the owner's ruling of 7 December 2026): one sentence under each field, and the first takes the focus.
     $alert = element('div', ['class' => 'mizzey-checkout__alert', 'role' => 'alert', 'tabindex' => '-1', 'hidden' => '' === $page['notice'], 'data-checkout-alert' => ''], icon('alert', ['size' => 20]) . element('span', ['data-checkout-alert-text' => ''], esc_html($page['notice'])));
     // The done step, as drawn: a tick, the address on one line and Change; Change opens the step again.
-    $head .= joined();
+    $head .= joined($open);
     $done = element('div', ['class' => 'mizzey-checkout__done', 'data-checkout-done' => '', 'hidden' => $open],
         element('span', ['class' => 'mizzey-checkout__number' . ' is-done', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
         . element('div', ['class' => 'mizzey-checkout__done-text'],

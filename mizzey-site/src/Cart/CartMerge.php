@@ -39,7 +39,7 @@ defined('ABSPATH') || exit;
  */
 final class CartMerge
 {
-    /** The session key holding the names a joined saved cart added, said once at the checkout. */
+    /** The session key holding the product or variation ids a joined saved cart added, named once at the checkout. */
     public const JOINED = 'mizzey_cart_joined';
 
     public const FLAG = '_woocommerce_load_saved_cart_after_login';
@@ -112,7 +112,7 @@ final class CartMerge
      *
      * @param array<string,array<string,mixed>> $saved
      * @param array<string,array<string,mixed>> $guest
-     * @return array{cart:array<string,array<string,mixed>>,lowered:list<string>,added:list<string>}
+     * @return array{cart:array<string,array<string,mixed>>,lowered:list<string>,added:list<int>}
      */
     public static function combine(array $saved, array $guest, StockGateway $gateway): array
     {
@@ -159,7 +159,8 @@ final class CartMerge
             }
             $cart[$key]['quantity'] = $kept;
             if (! isset($guest[$key])) {
-                $added[] = $product->get_name();
+                // By id: the checkout names it in the language it is shown in.
+                $added[] = $record;
             }
         }
 

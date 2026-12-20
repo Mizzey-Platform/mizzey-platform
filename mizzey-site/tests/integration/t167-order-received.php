@@ -362,7 +362,7 @@ run(
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => 'not-an-email', '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'Enter the email address you used for the order.' ), 'US6.5 a malformed email: the field error under the field' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => 'someone@example.invalid', '_wpnonce' => $nonce ) );
-		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'That email does not match this order.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'US6.5 another email: one neutral notice, the gate kept' );
+		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'That email does not match this order.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'US6.5 another email: That email does not match this order, the gate kept' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ) && storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'mizzey-received is-first' ), 'US6.5 the right email: the order, as it is now, without the success motion' );
 		// S-1 the gate's answer lasts a while in this visitor's session: the page opened again, Check again and No, thanks.
@@ -384,6 +384,12 @@ run(
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $upper, array( OrderReceived::VERIFY => '1', 'email' => strtoupper( $late->get_billing_email() ), '_wpnonce' => $field( $body, '_wpnonce' ) ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ) && storefront_shows( $body, '14 Al Nakheel Street' ), 'the email match ignores case' );
 		// The checks above used five of this network's tries (FR-014, five a quarter hour): N-7 starts a fresh window.
+		array_map( array( WindowCounter::class, 'forget' ), $loopback() );
+		// Finding 5: a stale form (its nonce failed) is a failed try, never said to be the wrong email, even with the right one.
+		$stale = array();
+		$fetch( $late->get_checkout_order_received_url(), $stale );
+		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $stale, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => 'stale' ) );
+		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'That did not work. Please try again.' ) && ! storefront_shows( $body, 'That email does not match this order.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'finding 5 a stale form: That did not work, never That email does not match' );
 		array_map( array( WindowCounter::class, 'forget' ), $loopback() );
 		// N-7 the gate passed in place (with script) is the visitor's full view: the purchase comes with it, once.
 		$unseen = $make( CheckoutPayment::COD, 'processing' );
@@ -441,6 +447,34 @@ run(
 		$logged = is_file( $log ) && filesize( $log ) > $log_from ? (string) file_get_contents( $log, false, null, $log_from ) : '';
 		$check( ! str_contains( $logged, 'Array to string' ) && ! str_contains( $logged, 'OrderReceived.php' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'key[], email[] and password[] raise no PHP warning and make nothing' );
 		$check( storefront_shows( $body, 'Use at least 10 characters.' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'US6.4 a short password: said under the field, no account' );
+		// Finding 1: every rule of Create an account, said under the field, never the general notice.
+		$weak_said = \MizzeySite\Accounts\PasswordRules::message( 'weak' );
+		[ , $body ] = $fetch( $offer->get_checkout_order_received_url(), $buyer, $post + array( 'password' => 'orangecat77' ) );
+		$check( storefront_shows( $body, $weak_said ) && str_contains( $body, 'aria-invalid="true"' ) && ! storefront_shows( $body, 'That did not work. Please try again.' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'finding 1 a Fair password (orangecat77): said under the field, no account' );
+		[ , $body ] = $fetch( $offer->get_checkout_order_received_url(), $buyer, $post + array( 'password' => 'قطةبر' ) );
+		$check( storefront_shows( $body, 'Use at least 10 characters.' ) && str_contains( $body, 'aria-invalid="true"' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'finding 1 five Arabic letters (ten bytes) are five characters: too short, said under the field' );
+		// Finding 4: the order's names and number count against the password, as Create an account counts the typed ones.
+		[ , $body ] = $fetch( $offer->get_checkout_order_received_url(), $buyer, $post + array( 'password' => 'nourhassan2026' ) );
+		$check( storefront_shows( $body, $weak_said ) && str_contains( $body, 'aria-invalid="true"' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'finding 4 the order\'s name in the password: easy to guess, said under the field, no account' );
+		$rules = \MizzeySite\Accounts\PasswordRules::class;
+		$saved_post = $_POST;
+		$_POST = array( 'create-account' => '1', 'password' => 'nourhassan2026' );
+		$judged = method_exists( $rules, 'forOrder' ) ? $rules::forOrder( $offer, static fn () => $rules::created( new \WP_Error(), '', $offer->get_billing_email() ) ) : null;
+		$_POST = $saved_post;
+		$check( $judged instanceof \WP_Error && $rules::CODE === $judged->get_error_code(), 'finding 4 the server\'s own check of the made account counts the order\'s names and number too' );
+		// Finding 1: the per-network sign-up limit is said as itself, not as the general notice.
+		$limiter = new \ReflectionMethod( $rules, 'addressKey' );
+		$limiter->setAccessible( true );
+		foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+			for ( $i = 0; $i < $rules::ADDRESS_POSTS; $i++ ) {
+				WindowCounter::raise( $limiter->invoke( null, $address ), time(), $rules::ADDRESS_WINDOW );
+			}
+		}
+		$post[ SignupCheck::FIELD_TOKEN ] = SignupCheck::issue( 'order-received', time() - 10 );
+		$post['_wpnonce'] = $field( $body, '_wpnonce' );
+		[ , $body ] = $fetch( $offer->get_checkout_order_received_url(), $buyer, $post + array( 'password' => 'T167-a-good-pass' ) );
+		array_map( array( $rules, 'forgetNetwork' ), array( '127.0.0.1', '::1' ) );
+		$check( storefront_shows( $body, 'Too many sign-ups from your connection. Please wait a few minutes and try again.' ) && ! sign_in_account_exists( $offer->get_billing_email() ), 'finding 1 the sign-up limit: said as itself, no account' );
 		// The token is the page's own kind, issued as if the form had been open for ten seconds (a fresh one is refused).
 		$post[ SignupCheck::FIELD_TOKEN ] = SignupCheck::issue( 'order-received', time() - 10 );
 		$post['_wpnonce'] = $field( $body, '_wpnonce' );
@@ -523,6 +557,9 @@ run(
 		$unpaid->set_date_created( time() - HOUR_IN_SECONDS );
 		$unpaid->save();
 		$plan['unpaid'] = array( 'width' => 1440, 'url' => $unpaid->get_checkout_order_received_url(), 'email' => $unpaid->get_billing_email() );
+		// Finding 7: a guest's card order still to be paid, its pay page in English.
+		$to_pay = $make( PayTabsProvider::ID, 'pending' );
+		$plan['pay'] = array( 'width' => 1440, 'url' => $to_pay->get_checkout_payment_url(), 'id' => $to_pay->get_id(), 'key' => $to_pay->get_order_key() );
 		$file = wp_tempnam( 't167-plan' );
 		file_put_contents( $file, wp_json_encode( $plan ) );
 		array_map( array( WindowCounter::class, 'forget' ), $loopback() );
@@ -532,6 +569,7 @@ run(
 			$s->note( $line );
 		}
 		$check( 0 === $code && in_array( '8 combinations passed', $out, true ), 'the browser: the boards measured at 390 and 1440, English and Arabic, Chromium and WebKit with touch' );
+		$check( in_array( 'pay page language link stays on the order', $out, true ), 'finding 7 the language link on Pay for your order stays on that order\'s pay page' );
 
 		return $ok;
 	}

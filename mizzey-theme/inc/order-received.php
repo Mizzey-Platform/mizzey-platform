@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Theme\OrderReceived;
 
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
@@ -462,7 +463,8 @@ function account(\WC_Order $order): string
     ] as [$label, $value]) {
         $rows .= '' === $value ? '' : element('div', [], element('dt', [], esc_html($label)) . element('dd', [], $value));
     }
-    $form = element('form', ['class' => 'mizzey-received__offer-form', 'method' => 'post', 'action' => $url, 'novalidate' => true, 'data-received-form' => '', 'data-received-offer-form' => '', 'hidden' => ! $open, 'data-messages' => (string) wp_json_encode(meter_messages(['fair' => __('Getting there. Add a number or a symbol.', 'mizzey-site')]))],
+    $helper = sprintf(/* translators: %d: the fewest characters a password may have */ __('At least %d characters.', 'mizzey-site'), PasswordRules::MIN);
+    $form = element('form', ['class' => 'mizzey-received__offer-form', 'data-helper' => $helper, 'method' => 'post', 'action' => $url, 'novalidate' => true, 'data-received-form' => '', 'data-received-offer-form' => '', 'hidden' => ! $open, 'data-messages' => (string) wp_json_encode(meter_messages())],
         element('div', ['class' => 'mizzey-received__offer-text'],
             element('h2', ['class' => 'mizzey-received__offer-title', 'tabindex' => '-1', 'data-received-focus' => $open ? '' : null], esc_html_x('Save your details, create an account', 'account offer, opened', 'mizzey-site'))
             . element('p', ['class' => 'mizzey-received__quiet-text'], esc_html_x('Set a password and your address is ready next time. Optional.', 'account offer, opened', 'mizzey-site')))
@@ -471,9 +473,9 @@ function account(\WC_Order $order): string
         . element('input', ['type' => 'hidden', 'name' => 'create-account', 'value' => '1'])
         . element('input', ['type' => 'hidden', 'name' => '_wpnonce', 'value' => wp_create_nonce('wc_create_account')])
         . SignupCheck::fields('order-received')
-        // The live meter of Create an account (PasswordRules' words, the order's email among them), and its Show.
-        . password_field(['id' => 'mizzey-received-password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'error' => $error, 'helper' => __('At least 10 characters.', 'mizzey-site')])
-        . strength('mizzey-received-password', null, [$order->get_billing_email()])
+        // The live meter of Create an account (PasswordRules' words, the order's email, names and phone among them), and its Show.
+        . password_field(['id' => 'mizzey-received-password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'error' => $error, 'helper' => $helper])
+        . strength('mizzey-received-password', null, PasswordRules::orderInputs($order))
         . element('div', ['class' => 'mizzey-received__offer-actions'],
             button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'primary'])
             . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No thanks', 'mizzey-site')))

@@ -2639,3 +2639,17 @@ and are not Change Requests.
 | A field the page scrolls to (owner, 19 Dec) | Lands below the sticky header, never under it, on every page |
 | The carried card (bug, #660) | Keeps its own padding and colour while it flies |
 | The design (19 Dec) | The final design round is closed: every frame on the approved boards is closed and the store is built to them only. On desktop, the card through sign-up (5.3) keeps its size and only straightens after the seal; it glides to its compact size on the phone only. The footer on Order confirmed and Pay for your order is now drawn (D-42's "to be redrawn") |
+
+## 2026-12-20 - D-45: checkout and cart, closed-design rulings
+
+**Status: decided in the build on 20 December 2026 from the closed boards of 19 December, under the owner's word to
+take the recommended option. Working defaults for the build; none of them is client-confirmed.** They add no
+register row, change no fee, stage or date, and are not Change Requests.
+
+| Question | Ruling or decision |
+|---|---|
+| The order key gate (spec 074 FR-015) | At most 5 email checks a quarter hour, as C1-Order-Confirmed draws it; this replaces the 10 at D-42. A stale form says "That did not work. Please try again." and does not say the email is wrong |
+| The Fair hint on the password meter | "Getting there. Add a number or a symbol." everywhere the meter shows: Create an account, Profile and the offer on Order confirmed. It replaces "A longer password is stronger." |
+| Good on the password meter | Three green segments, as drawn |
+| A picture that fails to load | Takes the no-picture tile (C1-Components 10) at the size of the picture, as the page boards state |
+| Byte budgets (19 December lines) | Home styles 63 KB, term pages 61 KB of styles and 46 KB of scripts, so the boards fit; the speed targets still gate every page |
