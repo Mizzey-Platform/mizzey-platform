@@ -4,8 +4,8 @@
 quantity, enough for one more, any at all) and the price the line was added at, and gives the line one state: too many
 (D2), out of stock (D3), not confirmed (D5), the price changed (D6), at its limit (D1) or nothing. Too many, out of stock
 and not confirmed hold Checkout (D8); the limit and a changed price do not. The notice above the lines (D7, the closed
-14 December round) is one grouped notice whenever a line needs the shopper; an item gone from the shop (D4) or a
-quantity lowered when carts joined (F3) is a notice of its own only when it comes alone. No stock figure goes in.
+14 December round) is one grouped notice when several things need the shopper at once; a lone line says so on its line
+only, and an item gone from the shop (D4) or a quantity lowered when carts joined (F3) alone is a notice of its own. No stock figure goes in.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ class CartAttentionTest(unittest.TestCase):
         got = run([["listed", [s]] for s in ["over", "out", "unconfirmed", "price", "limit", ""]])
         self.assertEqual(got, [True, True, True, True, False, False])
 
-    def test_d7_d4_f3_one_grouped_notice_unless_d4_or_f3_comes_alone(self):
+    def test_d7_d4_f3_one_grouped_notice_for_several_a_lone_line_on_its_line_d4_or_f3_alone_their_own(self):
         # form(line rows, items gone from the shop, quantities lowered when carts joined)
         got = run([
             ["form", [0, 0, 0]],
@@ -98,7 +98,7 @@ class CartAttentionTest(unittest.TestCase):
             ["form", [0, 0, 2]],
             ["form", [1, 1, 0]],
         ])
-        self.assertEqual(got, ["", "grouped", "grouped", "gone", "lowered", "grouped", "grouped", "grouped"])
+        self.assertEqual(got, ["", "", "grouped", "gone", "lowered", "grouped", "grouped", "grouped"])
 
 
 if __name__ == "__main__":

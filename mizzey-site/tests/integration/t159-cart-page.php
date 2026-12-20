@@ -416,13 +416,22 @@ run(
 		$alone = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$check( str_contains( $alone, 'An item is no longer sold and was removed from your cart.' ) && str_contains( $alone, 'mizzey-notice__close' ) && ! str_contains( $alone, 'mizzey-cart__notice--grouped' ), 'D4 an item no longer sold, alone, has its own notice with Close' );
 		wc_clear_notices();
-		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( 'Toothpaste' ) ) );
+		$record  = (int) ( $cart->get_cart()[ $lines[0] ]['variation_id'] ?: $cart->get_cart()[ $lines[0] ]['product_id'] );
+		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
 		$lowered = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$check( str_contains( $lowered, 'We lowered the quantity of Toothpaste to what is available.' ) && str_contains( $lowered, 'mizzey-notice__close' ), 'F3 a quantity lowered when the carts joined, alone, keeps its own sentence' );
-		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, 1 );
+		// The row finds its line by the record, not by the name (the line's own name differs here on purpose).
+		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
+		wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+		$both = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( str_contains( $both, 'mizzey-cart__notice--grouped' ) && 1 === preg_match( '#<a href="\#mizzey-cart-' . preg_quote( $lines[0], '#' ) . '">Toothpaste</a>#', $both ), 'F3 in the grouped notice the lowered row links its line by product or variation id' );
+		// D7: one line alone says it on its line only; no grouped notice.
+		$lone = \MizzeySite\Theme\CartPage\notices( array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::OUT ) ), $cart );
+		$check( ! str_contains( $lone, 'mizzey-cart__notice--grouped' ), 'D7 a lone line that needs the shopper has no grouped notice' );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, 1 );
 		$joined = \MizzeySite\Theme\CartPage\notices( array(), $cart );
-		$check( str_contains( $joined, 'Your saved cart and the items you just added are together here.' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::JOINED ) && ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is said once' );
-		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, 1 );
+		$check( str_contains( $joined, 'Your saved cart and the items you just added are together here.' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is said once' );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, 1 );
 		wc_add_notice( "{$tag} other", 'error' );
 		$check( ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is not said beside another notice' );
 		wc_clear_notices();
@@ -621,6 +630,25 @@ run(
 		$r = $apply( $ok_code );
 		$check( 400 === $r->get_status() && 'This code is already applied. Your total has not changed.' === $said( $r ), 'C3 a code applied twice says so in our words' );
 		$check( 200 === $send( 'wc/store/v1/cart/remove-coupon', array( 'code' => $ok_code ) )->get_status() && array() === WC()->cart->get_applied_coupons(), 'C2 Remove takes the code off' );
+		// D3 with a code: two lines, 10 percent off, one out of stock; the rows add up to the total.
+		$cart = t159_cart( array( array( $serum->get_id(), 1 ), array( $extra->get_id(), 1 ) ) );
+		$cart->apply_coupon( $coupon( 'tenth', array( 'discount_type' => 'percent', 'amount' => 10 ) ) );
+		$cart->calculate_totals();
+		$sums = \MizzeySite\Theme\CartPage\totals( $cart, array( (string) array_key_first( $cart->get_cart() ) ) );
+		$rows = $sums['subtotal'] - $sums['saved'] - array_sum( $sums['codes'] ) - array_sum( array_column( $sums['offers'], 1 ) ) + ( null !== $sums['delivery'] ? $sums['delivery'] : 0.0 );
+		$check( abs( $rows - $sums['total'] ) < 0.01, 'D3 with a code and a line out of stock the summary rows add up to the total (' . wp_json_encode( $sums ) . ')' );
+		$cart->remove_coupons();
+		// The page's stock check leaves out WooCommerce's own (its "not in stock" error), as the Store API does, and puts it back.
+		$during = 'unset';
+		$spy    = static function () use ( &$during ): void {
+			$during = has_action( 'woocommerce_check_cart_items', array( WC()->cart, 'check_cart_items' ) );
+		};
+		add_action( 'woocommerce_check_cart_items', $spy, 5 );
+		\MizzeySite\Theme\CartPage\page();
+		remove_action( 'woocommerce_check_cart_items', $spy, 5 );
+		$check( false === $during && 1 === has_action( 'woocommerce_check_cart_items', array( WC()->cart, 'check_cart_items' ) ), 'D2 D3 WooCommerce\'s own stock error is not added beside the lines\' sentences' );
+		wc_clear_notices();
+		$cart = t159_cart( array( array( $serum->get_id(), 2 ) ) );
 		// With combining off (the default) a new code replaces the one held (#290, BR-004); staff can turn it on, and
 		// then a code held for use alone refuses the next one.
 		$combine = get_option( Combination::OPTION, 'no' );

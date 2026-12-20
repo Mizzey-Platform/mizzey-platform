@@ -94,10 +94,9 @@ final class CartAttention
                 $cart->cart_contents[$key][self::ADDED] = $now;
             }
             $added = isset($line[self::ADDED]) ? (float) $line[self::ADDED] : null;
-            $max   = $product->get_max_purchase_quantity();
             $own   = $stock[(string) $key] ?? '';
-            // WooCommerce's own most for one order (sold one at a time) is a limit like the stock's.
-            if ('' === $own && $max > 0 && (int) $line['quantity'] >= $max) {
+            // An item sold one at a time is at its limit with one. WooCommerce's stock field is never asked (D-19).
+            if ('' === $own && $product->is_sold_individually() && (int) $line['quantity'] >= 1) {
                 $own = self::LIMIT;
             }
             $state = self::state($own, $added, $now);
@@ -177,7 +176,7 @@ final class CartAttention
         return $out;
     }
 
-    /** The payload for the cart in hand, from this request's stock check (CartStock::states()). */
+    /** The payload for the cart in hand, from this request's stock check, or one made now (CartStock::states()). */
     public static function store(?\WC_Cart $cart): array
     {
         if (! $cart instanceof \WC_Cart || ! class_exists(CartStock::class)) {
@@ -197,17 +196,51 @@ final class CartAttention
         return self::payload(self::lines($cart, CartStock::states()), $shown, wc_get_price_decimals());
     }
 
-    /** Which notice: none, one grouped, or D4 or F3 on its own when it comes alone. */
+    /** Which notice: none (a lone line says it on its line), one grouped for several, or D4 or F3 alone in its own. */
     public static function form(int $lines, int $gone, int $lowered): string
     {
         $rows = $lines + $gone + $lowered;
         if (0 === $rows) {
             return '';
         }
-        if (0 === $lines && 1 === $rows) {
-            return 1 === $gone ? 'gone' : 'lowered';
+        if (1 === $rows) {
+            // One line alone says it on its line (D1 to D6); an item gone or a quantity lowered alone has its own.
+            return 1 === $lines ? '' : (1 === $gone ? 'gone' : 'lowered');
         }
 
         return 'grouped';
+    }
+
+    /**
+     * The summary's discount rows without what the lines out of stock would have saved (D3: those lines are not
+     * counted), so the rows add up to the total. Each row gives up its share by its size; the rounding stays on the
+     * last row with an amount, so together they come to exactly what is left.
+     *
+     * @param list<float> $amounts The rows' amounts, codes then offers.
+     * @param float       $less    What the out lines' discount came to.
+     * @return list<float>
+     */
+    public static function shares(array $amounts, float $less, int $decimals): array
+    {
+        $amounts = array_map('floatval', array_values($amounts));
+        $all     = array_sum($amounts);
+        if ($less <= 0.0 || $all <= 0.0) {
+            return $amounts;
+        }
+        $left = round(max(0.0, $all - $less), $decimals);
+        $last = null;
+        $sum  = 0.0;
+        foreach ($amounts as $at => $amount) {
+            if ($amount > 0.0) {
+                $amounts[$at] = round($amount * $left / $all, $decimals);
+                $sum += $amounts[$at];
+                $last = $at;
+            }
+        }
+        if (null !== $last) {
+            $amounts[$last] = round($amounts[$last] + $left - $sum, $decimals);
+        }
+
+        return $amounts;
     }
 }

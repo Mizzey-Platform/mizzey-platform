@@ -250,6 +250,34 @@ run(
 			);
 		};
 
+		// ---- 072 D2, D3 through the Store API: WooCommerce's own stock check stops the cart route before
+		// `woocommerce_check_cart_items`, and the mini cart still reads what each line needs ---------------------------
+		if ( null === WC()->cart ) {
+			wc_load_cart();
+		}
+		WC()->cart->empty_cart( false );
+		$line = (string) WC()->cart->add_to_cart( $simple->get_id(), 2 );
+		$simple->set_manage_stock( true );
+		$simple->set_stock_quantity( 0 );
+		$simple->save();
+		$read = static function (): array {
+			$response = rest_do_request( new \WP_REST_Request( 'GET', '/wc/store/v1/cart' ) );
+			return (array) ( json_decode( (string) wp_json_encode( $response->get_data() ), true )['extensions']['mizzey']['attention'] ?? array() );
+		};
+		$out = $read();
+		$check( 'out' === ( $out['lines'][ $line ] ?? '' ) && true === ( $out['held'] ?? null ), 'D3 the Store API cart says a line out of stock and holds Checkout though WooCommerce\'s own check stopped it (' . wp_json_encode( $out ) . ')' );
+		// A changed cart is asked about again within the request (the states are kept per lines and quantities).
+		$simple->set_stock_quantity( 1 );
+		$simple->save();
+		WC()->cart->set_quantity( $line, 3 );
+		$over = $read();
+		$check( 'over' === ( $over['lines'][ $line ] ?? '' ) && true === ( $over['held'] ?? null ), 'D2 the Store API cart says too many and holds Checkout (' . wp_json_encode( $over ) . ')' );
+		$simple->set_manage_stock( false );
+		$simple->set_stock_quantity( null );
+		$simple->save();
+		WC()->cart->empty_cart( false );
+		wc_clear_notices();
+
 		$plan   = array(
 			'tag'       => $tag,
 			'en'        => $language( 'en' ),

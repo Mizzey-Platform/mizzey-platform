@@ -39,11 +39,11 @@ defined('ABSPATH') || exit;
  */
 final class CartMerge
 {
-    /** The notice data naming the products whose quantity was lowered when the carts joined (072 F3). */
+    /** The notice data naming the products whose quantity was lowered when the carts joined, by record id (072 F3). */
     public const LOWERED = 'mizzey_lowered';
 
     /** The session mark that a saved cart and a guest cart were just joined, for the cart page's note (072 F2). */
-    public const JOINED = 'mizzey_cart_joined';
+    public const TOGETHER = 'mizzey_cart_together';
 
     public const FLAG = '_woocommerce_load_saved_cart_after_login';
 
@@ -100,10 +100,10 @@ final class CartMerge
         delete_user_meta($userId, self::FLAG);
         if ($merged['lowered'] !== []) {
             /* translators: %s: product names. */
-            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', $merged['lowered'])), 'notice', [self::LOWERED => $merged['lowered']]);
+            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', array_unique($merged['lowered']))), 'notice', [self::LOWERED => $merged['lowered']]);
         } elseif ($saved !== [] && is_array($guest) && $guest !== []) {
             // Two carts became one: the cart page says so once (072 F2).
-            WC()->session->set(self::JOINED, 1);
+            WC()->session->set(self::TOGETHER, 1);
         }
     }
 
@@ -113,7 +113,7 @@ final class CartMerge
      *
      * @param array<string,array<string,mixed>> $saved
      * @param array<string,array<string,mixed>> $guest
-     * @return array{cart:array<string,array<string,mixed>>,lowered:list<string>}
+     * @return array{cart:array<string,array<string,mixed>>,lowered:array<int,string>} lowered: names by record id
      */
     public static function combine(array $saved, array $guest, StockGateway $gateway): array
     {
@@ -150,7 +150,7 @@ final class CartMerge
                 $remaining[$identity] -= $kept;
             }
             if ($kept < $wanted) {
-                $lowered[] = $product->get_name();
+                $lowered[$record] = $product->get_name();
             }
             if ($kept <= 0) {
                 unset($cart[$key]);
@@ -159,6 +159,6 @@ final class CartMerge
             $cart[$key]['quantity'] = $kept;
         }
 
-        return ['cart' => $cart, 'lowered' => array_values(array_unique($lowered))];
+        return ['cart' => $cart, 'lowered' => $lowered];
     }
 }

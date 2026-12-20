@@ -136,6 +136,10 @@ function state(): array
         'incTax'   => 'incl' === get_option('woocommerce_tax_display_cart'),
         'status'   => 'idle',
         'freeRule' => free_rule(),
+        // D8: while a line holds the order the script takes Checkout's address away (checkoutHref), so neither a
+        // press, Enter nor an opened address leads on; the checkout page sends a held cart back as well.
+        'checkoutUrl'  => esc_url_raw(wc_get_checkout_url()),
+        'checkoutHref' => esc_url_raw(wc_get_checkout_url()),
         'lines'    => [],
         'busyKey'  => '',
         'error'    => '',
@@ -346,7 +350,8 @@ function render(): string
         ])
     );
     $error = element('p', ['class' => 'mizzey-minicart__error', 'role' => 'alert', 'hidden' => true, 'data-wp-text' => 'state.error', 'data-wp-bind--hidden' => '!state.error']);
-    // D7 in the drawer (14 December round): one grouped notice above the lines, scrolling with them.
+    // D7 in the drawer (14 December round): one grouped notice above the lines, scrolling with them, when more than one
+    // line needs the shopper (a lone line says it on its line only).
     $attention = element(
         'div',
         ['class' => classes('mizzey-notice', 'mizzey-notice--warning', 'mizzey-minicart__attention'), 'role' => 'status', 'hidden' => true, 'data-wp-bind--hidden' => '!state.attentionOn'],
@@ -380,7 +385,7 @@ function render(): string
             'div',
             ['class' => 'mizzey-minicart__actions'],
             $button('mizzey-minicart__view', 'secondary', __('View cart', 'mizzey-site'), wc_get_cart_url())
-            . $button('mizzey-minicart__checkout', 'primary', __('Checkout', 'mizzey-site'), wc_get_checkout_url(), ['data-wp-bind--aria-disabled' => 'state.checkoutOff', 'data-wp-bind--aria-describedby' => 'state.heldBy', 'data-wp-class--is-held' => 'state.held'])
+            . $button('mizzey-minicart__checkout', 'primary', __('Checkout', 'mizzey-site'), wc_get_checkout_url(), ['data-wp-bind--href' => 'state.checkoutHref', 'data-wp-bind--tabindex' => 'state.checkoutTab', 'data-wp-bind--role' => 'state.checkoutRole', 'data-wp-bind--aria-disabled' => 'state.checkoutOff', 'data-wp-bind--aria-describedby' => 'state.heldBy', 'data-wp-class--is-held' => 'state.held'])
         )
         // D8: a line that holds the order holds Checkout, said under the buttons.
         . element('p', ['class' => 'mizzey-minicart__held', 'id' => ID . '-held', 'hidden' => true, 'data-wp-bind--hidden' => '!state.held'], esc_html__('Check the marked items before you continue.', 'mizzey-site'))

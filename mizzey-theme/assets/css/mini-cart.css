@@ -864,16 +864,36 @@
 	gap: var(--mizzey-space-1);
 }
 
+/* C1-Mini-Cart's list: a 4 by 4 Muted dot 8 before each name, rows 24 high, the name's underline 3 below it. */
 .mizzey-minicart__attention-list {
 	margin: var(--mizzey-space-1) 0 0;
-	padding-inline-start: var(--mizzey-space-3);
+	padding: 0;
+	list-style: none;
 	font-weight: var(--mizzey-font-weight-regular);
 }
 
+.mizzey-minicart__attention-list > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--mizzey-space-2);
+	min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+}
+
+.mizzey-minicart__attention-list > li::before {
+	content: "";
+	flex-shrink: 0;
+	inline-size: var(--mizzey-space-1);
+	block-size: var(--mizzey-space-1);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-text-muted);
+	transform: translateY(calc(var(--mizzey-space-1) * -0.75));
+}
+
 .mizzey-minicart__attention-list a {
-	margin-inline-end: var(--mizzey-space-2);
 	color: var(--mizzey-color-role-link);
 	font-weight: var(--mizzey-font-weight-medium);
+	text-underline-offset: var(--mizzey-border-indicator);
 }
 
 .mizzey-minicart__says .mizzey-icon {

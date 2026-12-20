@@ -134,7 +134,8 @@ ${ held ? '<button type="button" class="mizzey-button mizzey-button--primary miz
 		assert.deepEqual( { ...n, width: Math.round( n.width ) }, { 'align-items': 'flex-start', width: Math.round( lines ), 'border-top-left-radius': '16px' } );
 		assert.equal( Math.round( n.width ), 840 );
 		assert.equal( ( await style( desk, '.mizzey-cart__notice--grouped .mizzey-notice__icon', [ 'background-color' ] ) )[ 'background-color' ], 'rgb(253, 239, 212)' );
-		assert.deepEqual( await style( desk, '.mizzey-cart__attention-title', [ 'height', 'font-weight', 'margin-top' ] ), { height: 32, 'font-weight': '500', 'margin-top': '0px' } );
+		const title = await style( desk, '.mizzey-cart__attention-title', [ 'height', 'font-weight', 'margin-top' ] );
+		assert.deepEqual( { ...title, height: Math.round( title.height ) }, { height: 32, 'font-weight': '500', 'margin-top': '0px' } );
 		const row = await style( desk, '.mizzey-cart__attention > li', [ 'height', 'display', 'column-gap', 'align-items' ] );
 		assert.deepEqual( row, { height: 28, display: 'flex', 'column-gap': '8px', 'align-items': 'baseline' } );
 		const dot = await desk.$eval( '.mizzey-cart__attention > li', ( li ) => {

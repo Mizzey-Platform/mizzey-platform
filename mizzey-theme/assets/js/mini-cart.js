@@ -72,10 +72,21 @@ const { state } = store( 'mizzey/mini-cart', {
 		deliveryLabel: '',
 		attention: [],
 		held: false,
+		// D7: the grouped notice for more than one line; a lone line says it on its line only.
 		get attentionOn() {
-			return state.hasLines && state.attention.length > 0;
+			return state.hasLines && state.attention.length > 1;
 		},
-		// D8: a line that holds the order holds Checkout, which names the sentence under it.
+		// D8: a line that holds the order holds Checkout, which names the sentence under it. It has no address
+		// then, so no press, Enter or opened address leads on; it stays in the keyboard's order, as a link.
+		get checkoutHref() {
+			return state.held ? null : state.checkoutUrl;
+		},
+		get checkoutTab() {
+			return state.held && state.hasLines ? '0' : state.footTab;
+		},
+		get checkoutRole() {
+			return state.held ? 'link' : null;
+		},
 		get checkoutOff() {
 			return state.footOff || ( state.held ? 'true' : null );
 		},

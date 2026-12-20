@@ -1,0 +1,251 @@
+"""Spec 072 slices 4 and 5, the review round: what the cart's lines and totals must keep, checked without a database.
+
+- One item stays one line when WooCommerce Multilingual names it again after a language switch, though every line now
+  carries the price it was added at (CART-14, 018's one-line rule, with 072 D6's record).
+- The stock state of each line is there for the mini cart even when the Store API never reached
+  `woocommerce_check_cart_items` (it stops at its own stock check first), and it is worked out without a notice.
+- The limit (D1) is WooCommerce's "sold one at a time" only, never its stock field (D-19: stock comes from the stock
+  source alone).
+- With a line out of stock and a code, the summary's rows add up to its total (D3).
+- A lone line that needs the shopper says so on its line only; the grouped notice is for several (D7).
+- The summary says "Total" only when its Delivery row shows a price or "Free" (FR-005).
+- A held Checkout leads nowhere (D8): the mini cart's has no address while held, and a held cart typed into the checkout
+  address goes back to the cart.
+- The mini cart's grouped notice is drawn as C1-Mini-Cart draws it: a 4 by 4 Muted dot 8 before each name, rows 24
+  high, the name's underline 3 below it (the cart page's own list).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "mizzey-site" / "src"
+THEME = ROOT / "mizzey-theme" / "inc"
+
+
+def php(code: str, payload: object = None) -> object:
+    binary = shutil.which("php")
+    if binary is None:
+        raise unittest.SkipTest("php is not on PATH")
+    done = subprocess.run([binary, "-r", code, str(SRC), str(THEME)], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
+LINES = r"""
+namespace MizzeySite\Catalogue { final class CanonicalProduct { public static function of(int $id) { return null; } } }
+namespace {
+define('ABSPATH', __DIR__);
+function wp_json_encode($v) { return json_encode($v); }
+require $argv[1] . '/Cart/CartLines.php';
+require $argv[1] . '/Cart/CartAttention.php';
+use MizzeySite\Cart\CartLines;
+use MizzeySite\Cart\CartAttention;
+echo json_encode([
+    CartLines::id('wc-own-name', 5, 0, [], [CartAttention::ADDED => 3400.0]),
+    CartLines::id('wc-own-name', 5, 0, [], ['another_plugins_engraving' => 'A.B.']),
+    md5('5'),
+]);
+}
+"""
+
+STOCK = r"""
+namespace MizzeySite\Stock {
+final class StockItem { public function __construct(public readonly int $id) {} }
+final class StockAnswer {
+    public function __construct(public readonly ?int $quantity) {}
+    public function isKnown(): bool { return null !== $this->quantity; }
+    public function sellable(int $q): bool { return null !== $this->quantity && $this->quantity >= $q; }
+}
+final class StockIdentity { public static function resolve(int $id): ?StockItem { return new StockItem($id); } }
+final class StockGateway {
+    public static int $asked = 0;
+    public static array $levels = [];
+    public static function make(): self { return new self(); }
+    public function level(int $id): StockAnswer { self::$asked++; return new StockAnswer(self::$levels[$id] ?? null); }
+}
+}
+namespace {
+define('ABSPATH', __DIR__);
+class WC_Product { public function __construct(private string $name) {} public function get_name() { return $this->name; } }
+class WC_Cart { public array $lines = []; public function get_cart() { return $this->lines; } }
+$GLOBALS['notices'] = 0;
+function WC() { static $wc; return $wc ??= (object) ['cart' => new WC_Cart()]; }
+function apply_filters($hook, $value) { return $value; }
+function __($text) { return $text; }
+function wc_add_notice() { $GLOBALS['notices']++; }
+require $argv[1] . '/Cart/CartAttention.php';
+require $argv[1] . '/Cart/CartStock.php';
+use MizzeySite\Cart\CartStock;
+use MizzeySite\Stock\StockGateway;
+StockGateway::$levels = [11 => 0, 12 => 1, 13 => 9];
+WC()->cart->lines = [
+    'a' => ['data' => new WC_Product('Kettle'), 'product_id' => 11, 'variation_id' => 0, 'quantity' => 1],
+    'b' => ['data' => new WC_Product('Lamp'), 'product_id' => 12, 'variation_id' => 0, 'quantity' => 2],
+    'c' => ['data' => new WC_Product('Mug'), 'product_id' => 13, 'variation_id' => 0, 'quantity' => 1],
+];
+$first = CartStock::states();
+$asked = StockGateway::$asked;
+$again = CartStock::states();
+$askedAgain = StockGateway::$asked;
+WC()->cart->lines['b']['quantity'] = 1;
+$changed = CartStock::states();
+echo json_encode([$first, $asked, $askedAgain, $changed, $GLOBALS['notices']]);
+}
+"""
+
+LIMIT = r"""
+define('ABSPATH', __DIR__);
+class WC_Product {
+    public function __construct(private bool $one, private int $max) {}
+    public function get_price() { return 100; }
+    public function is_sold_individually() { return $this->one; }
+    public function get_max_purchase_quantity() { return $this->max; }
+}
+class WC_Cart { public array $cart_contents = []; }
+require $argv[1] . '/Cart/CartAttention.php';
+use MizzeySite\Cart\CartAttention;
+$cart = new WC_Cart();
+$cart->cart_contents = [
+    'stock-field' => ['data' => new WC_Product(false, 3), 'quantity' => 3, CartAttention::ADDED => 100.0],
+    'one-at-a-time' => ['data' => new WC_Product(true, 1), 'quantity' => 1, CartAttention::ADDED => 100.0],
+];
+echo json_encode(array_map(static fn ($one) => [$one['state'], $one['plus_off']], CartAttention::lines($cart, [])));
+"""
+
+SHARES = r"""
+define('ABSPATH', __DIR__);
+require $argv[1] . '/Cart/CartAttention.php';
+use MizzeySite\Cart\CartAttention;
+$out = [];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $args) {
+    $out[] = CartAttention::shares(...$args);
+}
+echo json_encode($out);
+"""
+
+KNOWN = r"""
+define('ABSPATH', __DIR__);
+function add_action() {}
+function add_filter() {}
+require $argv[2] . '/cart-page.php';
+$out = [];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $args) {
+    $out[] = \MizzeySite\Theme\CartPage\delivery_known(...$args);
+}
+echo json_encode($out);
+"""
+
+AWAY = r"""
+define('ABSPATH', __DIR__);
+function add_action() {}
+function add_filter() {}
+require $argv[2] . '/checkout-page.php';
+$out = [];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $args) {
+    $out[] = \MizzeySite\Theme\Checkout\held_away(...$args);
+}
+echo json_encode($out);
+"""
+
+
+class CartReviewFixesTest(unittest.TestCase):
+    def test_cart14_a_line_with_its_added_price_keeps_the_canonical_name(self):
+        named, own, canonical = php(LINES)
+        self.assertEqual(named, canonical, "a line carrying mizzey_price must get the one-line name, not its own")
+        self.assertEqual(own, "wc-own-name", "another plugin's data keeps WooCommerce's name")
+
+    def test_d2_d3_mini_cart_states_without_the_check_and_without_a_notice(self):
+        first, asked, asked_again, changed, notices = php(STOCK)
+        self.assertEqual(first, {"a": "out", "b": "over", "c": ""})
+        self.assertEqual(asked, 3)
+        self.assertEqual(asked_again, 3, "the same cart is not asked about twice in a request")
+        self.assertEqual(changed, {"a": "out", "b": "limit", "c": ""}, "a changed cart is asked about again")
+        self.assertEqual(notices, 0, "working out the states adds no notice")
+
+    def test_d1_the_limit_is_sold_one_at_a_time_never_the_stock_field(self):
+        got = php(LIMIT)
+        self.assertEqual(got, {"stock-field": ["", False], "one-at-a-time": ["limit", True]})
+
+    def test_d3_out_lines_discount_share_comes_off_the_rows_so_they_add_up(self):
+        got = php(SHARES, [
+            # Two 100 lines, 10 percent off, one out: the rows say 20 off, the out line's 10 comes off them.
+            [[20.0], 10.0, 2],
+            # A code and an offer share the cut by their size; the rounding stays on the last so the sum is exact.
+            [[10.0, 5.0], 5.0, 2],
+            [[10.0, 10.0, 10.0], 10.0, 2],
+            # Nothing out: the rows as they are.
+            [[20.0, 5.0], 0.0, 2],
+            # All of it on out lines: nothing left to show.
+            [[20.0], 20.0, 2],
+        ])
+        self.assertEqual(got[0], [10.0])
+        self.assertAlmostEqual(sum(got[1]), 10.0)
+        self.assertEqual(got[1], [6.67, 3.33])
+        self.assertAlmostEqual(sum(got[2]), 20.0)
+        self.assertEqual(got[3], [20.0, 5.0])
+        self.assertEqual(got[4], [0.0])
+
+    def test_fr005_total_is_said_only_when_delivery_shows_a_price_or_free(self):
+        # delivery_known(address and rate known, free, delivery price, needs delivery)
+        got = php(KNOWN, [
+            [True, False, 50.0, True],
+            [True, True, 0.0, True],
+            # A zero rate only an out of stock line earned: Delivery says "Worked out at checkout".
+            [True, False, 0.0, True],
+            [False, False, 50.0, True],
+            [False, True, 0.0, True],
+            [False, False, 0.0, False],
+        ])
+        self.assertEqual(got, [True, True, False, False, True, True])
+
+    def test_d8_a_held_cart_typed_into_the_checkout_goes_back_to_the_cart(self):
+        # held_away(the checkout's own steps, request method, CartAttention::lines())
+        held = {"a": {"holds": True}, "b": {"holds": False}}
+        fine = {"a": {"holds": False}}
+        got = php(AWAY, [[True, "GET", held], [True, "GET", fine], [True, "POST", held], [False, "GET", held], [True, "GET", {}]])
+        self.assertEqual(got, [True, False, False, False, False])
+        hook = (THEME / "checkout-page.php").read_text(encoding="utf-8")
+        self.assertRegex(hook, r"add_action\('template_redirect', __NAMESPACE__ \. '\\\\away'")
+
+    def test_d8_the_mini_carts_held_checkout_has_no_address_and_stays_focusable(self):
+        markup = (THEME / "mini-cart.php").read_text(encoding="utf-8")
+        script = (ROOT / "mizzey-theme" / "assets" / "js" / "mini-cart.js").read_text(encoding="utf-8")
+        self.assertIn("'data-wp-bind--href' => 'state.checkoutHref'", markup)
+        self.assertIn("'checkoutUrl'", markup)
+        self.assertRegex(script, r"get checkoutHref\(\) \{\s*return state\.held \? null : state\.checkoutUrl;")
+        # Without an address a link leaves the keyboard's order; while held it stays there, told why (aria-describedby).
+        self.assertRegex(script, r"get checkoutTab\(\) \{\s*return state\.held && state\.hasLines \? '0' : state\.footTab;")
+        self.assertRegex(script, r"get checkoutRole\(\) \{\s*return state\.held \? 'link' : null;")
+        # D7: the grouped notice only for more than one line.
+        self.assertRegex(script, r"get attentionOn\(\) \{\s*return state\.hasLines && state\.attention\.length > 1;")
+
+    def test_d7_the_mini_carts_grouped_list_has_the_boards_dots_rows_and_underline(self):
+        css = (ROOT / "mizzey-theme" / "assets" / "css" / "mini-cart.css").read_text(encoding="utf-8")
+
+        def rule(selector: str) -> str:
+            found = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+            self.assertIsNotNone(found, selector)
+            return found.group(1)
+
+        listed = rule(".mizzey-minicart__attention-list")
+        self.assertIn("list-style: none;", listed)
+        self.assertIn("padding: 0;", listed)
+        row = rule(".mizzey-minicart__attention-list > li")
+        for line in ("display: flex;", "align-items: baseline;", "column-gap: var(--mizzey-space-2);", "min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));"):
+            self.assertIn(line, row)
+        dot = rule(".mizzey-minicart__attention-list > li::before")
+        for line in ("inline-size: var(--mizzey-space-1);", "block-size: var(--mizzey-space-1);", "border-radius: var(--mizzey-radius-pill);", "background-color: var(--mizzey-color-role-text-muted);"):
+            self.assertIn(line, dot)
+        self.assertIn("text-underline-offset: var(--mizzey-border-indicator);", rule(".mizzey-minicart__attention-list a"))
+
+
+if __name__ == "__main__":
+    unittest.main()

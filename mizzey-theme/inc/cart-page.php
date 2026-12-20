@@ -180,7 +180,16 @@ function page(): string
     if (! $cart instanceof \WC_Cart) {
         return '';
     }
+    // WooCommerce's own stock check would add its "not in stock" error beside the lines' sentences; the site's check
+    // (CartStock, through the stock source) says it once, on the lines. The Store API leaves it out the same way.
+    $own = has_action('woocommerce_check_cart_items', [$cart, 'check_cart_items']);
+    if (false !== $own) {
+        remove_action('woocommerce_check_cart_items', [$cart, 'check_cart_items'], $own);
+    }
     do_action('woocommerce_check_cart_items');
+    if (false !== $own) {
+        add_action('woocommerce_check_cart_items', [$cart, 'check_cart_items'], $own);
+    }
     // What each line needs (072 D1 to D6), from the stock just checked and the price when it was added.
     $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
     $cart->calculate_totals();
@@ -229,7 +238,10 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
                 continue;
             }
             if (class_exists(CartMerge::class) && isset($data[CartMerge::LOWERED])) {
-                $lowered = array_merge($lowered, array_map('strval', (array) $data[CartMerge::LOWERED]));
+                // By record id, so the row finds its line (two items can share a name).
+                foreach ((array) $data[CartMerge::LOWERED] as $record => $name) {
+                    $lowered[] = [(int) $record, (string) $name];
+                }
                 $alone   = (string) ($said['notice'] ?? '');
                 continue;
             }
@@ -248,8 +260,8 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
     wc_clear_notices();
     $joined = false;
     if (class_exists(CartMerge::class) && function_exists('WC') && WC()->session) {
-        $joined = (bool) WC()->session->get(CartMerge::JOINED);
-        WC()->session->set(CartMerge::JOINED, null);
+        $joined = (bool) WC()->session->get(CartMerge::TOGETHER);
+        WC()->session->set(CartMerge::TOGETHER, null);
     }
 
     $listed = class_exists(CartAttention::class) ? array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state'])) : [];
@@ -281,7 +293,7 @@ function marked(string $notice, string $class): string
  *
  * @param array<string,array{state:string}> $listed
  * @param list<string> $gone
- * @param list<string> $lowered
+ * @param list<array{0:int,1:string}> $lowered Record id and name.
  */
 function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart): string
 {
@@ -291,10 +303,12 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart):
         CartAttention::UNCONFIRMED => __(': could not be confirmed', 'mizzey-site'),
         CartAttention::PRICE       => __(': the price changed', 'mizzey-site'),
     ];
-    $names = [];
+    $names   = [];
+    $records = [];
     foreach ($cart instanceof \WC_Cart ? $cart->get_cart() : [] as $key => $line) {
         if (($line['data'] ?? null) instanceof \WC_Product) {
             $names[(string) $key] = wp_strip_all_tags($line['data']->get_title());
+            $records[(string) $key] = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
         }
     }
     $row = static fn (string $name, string $reason, string $key = ''): string => element('li', [],
@@ -304,8 +318,8 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart):
     foreach ($listed as $key => $one) {
         $rows .= $row($names[$key] ?? '', $reasons[$one['state']] ?? '', (string) $key);
     }
-    foreach ($lowered as $name) {
-        $key   = (string) array_search($name, $names, true);
+    foreach ($lowered as [$record, $name]) {
+        $key   = $record > 0 ? (string) array_search($record, $records, true) : '';
         $rows .= $row($name, __(': quantity lowered when your carts joined', 'mizzey-site'), $key);
     }
     foreach ($gone as $name) {
@@ -574,11 +588,13 @@ function totals(\WC_Cart $cart, array $out = []): array
     $tax   = with_tax($cart);
     $saved = 0.0;
     // D3: a line out of stock is not counted, neither its price nor what it would save.
-    $less = $lessTotal = 0.0;
+    $less = $lessTotal = $lessOff = 0.0;
     foreach ($cart->get_cart() as $key => $line) {
         if (in_array((string) $key, $out, true)) {
             $less      += line_total($line, $cart);
             $lessTotal += (float) $line['line_total'] + (float) $line['line_tax'];
+            // What the codes took off this line, which its discount rows no longer count either.
+            $lessOff   += (float) $line['line_subtotal'] - (float) $line['line_total'] + ($tax ? (float) $line['line_subtotal_tax'] - (float) $line['line_tax'] : 0.0);
             continue;
         }
         if ($line['data'] instanceof \WC_Product) {
@@ -612,11 +628,18 @@ function totals(\WC_Cart $cart, array $out = []): array
             $codes[$code] = $amount;
         }
     }
+    // D3: the rows show what the counted lines save, so they add up to the total.
+    if ($lessOff > 0.0 && class_exists(CartAttention::class)) {
+        $cut    = CartAttention::shares(array_merge(array_values($codes), array_column($offers, 1)), $lessOff, wc_get_price_decimals());
+        $codes  = array_combine(array_keys($codes), array_slice($cut, 0, count($codes))) ?: [];
+        $offers = array_map(static fn (array $offer, float $amount): array => [$offer[0], $amount], $offers, array_slice($cut, count($codes)));
+    }
+    $shown = delivery_known($known, $free, $shipping, $needs);
 
     return [
         'subtotal' => (float) $cart->get_subtotal() + ($tax ? (float) $cart->get_subtotal_tax() : 0.0) + $saved - $less,
         'saved'    => $saved,
-        'discount' => (float) $cart->get_discount_total() + ($tax ? (float) $cart->get_discount_tax() : 0.0),
+        'discount' => max(0.0, (float) $cart->get_discount_total() + ($tax ? (float) $cart->get_discount_tax() : 0.0) - $lessOff),
         // Each code the shopper entered with its saving (C2), and each automatic promotion by its name (C5).
         'codes'    => $codes,
         'offers'   => $offers,
@@ -625,11 +648,21 @@ function totals(\WC_Cart $cart, array $out = []): array
         // The free delivery box (B1 to B4), from the store's rule and the lines the total counts.
         'bar'      => $needs && class_exists(FreeShippingProgress::class) ? FreeShippingProgress::bar(FreeShippingProgress::of($cart, $out)) : null,
         'free'     => $free,
-        'known'    => $known || $free || ! $needs,
+        'known'    => $shown,
         'needs'    => $needs,
         // Until delivery is known, the total leaves out the price WooCommerce works out for the shop's own location.
-        'total'    => $known || $free || ! $needs ? $total : max(0.0, $total - $shipping),
+        'total'    => $shown ? $total : max(0.0, $total - $shipping),
     ];
+}
+
+/**
+ * Whether delivery is in the total: when the Delivery row shows a price or "Free", or nothing is delivered (FR-005).
+ * A zero rate only a line out of stock earned is not free (D3), so the row says "Worked out at checkout" and the
+ * total is "Total before delivery".
+ */
+function delivery_known(bool $known, bool $free, float $shipping, bool $needs): bool
+{
+    return ($known && ($free || $shipping > 0.0)) || $free || ! $needs;
 }
 
 function total_label(array $totals): string

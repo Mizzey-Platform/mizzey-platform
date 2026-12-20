@@ -42,6 +42,9 @@ final class CartStock
      */
     private static array $states = [];
 
+    /** The lines and quantities the states were worked out for, so a changed cart is asked about again. */
+    private static ?string $for = null;
+
     public static function register(): void
     {
         add_action('woocommerce_check_cart_items', [self::class, 'check'], 20);
@@ -58,10 +61,32 @@ final class CartStock
         }
     }
 
-    /** @return array<string,string> */
+    /**
+     * The stock state of each line of the cart in hand. The Store API (the mini cart) stops at WooCommerce's own stock
+     * check before it reaches `woocommerce_check_cart_items` when a line is short, so when no check ran for this cart
+     * the states are worked out here, with no notice.
+     *
+     * @return array<string,string>
+     */
     public static function states(): array
     {
+        $cart = function_exists('WC') ? WC()->cart : null;
+        if ($cart instanceof \WC_Cart && self::$for !== self::lines($cart)) {
+            self::findings($cart, StockGateway::make());
+        }
+
         return self::$states;
+    }
+
+    /** The cart's line keys and quantities, as one string. */
+    private static function lines(\WC_Cart $cart): string
+    {
+        $lines = [];
+        foreach ($cart->get_cart() as $key => $line) {
+            $lines[] = $key . '=' . (int) ($line['quantity'] ?? 0);
+        }
+
+        return implode('|', $lines);
     }
 
     /**
@@ -85,6 +110,7 @@ final class CartStock
         $names  = [];
         $lines  = [];
         self::$states = [];
+        self::$for    = self::lines($cart);
         foreach ($cart->get_cart() as $lineKey => $line) {
             $product = $line['data'] ?? null;
             if (! $product instanceof \WC_Product) {
