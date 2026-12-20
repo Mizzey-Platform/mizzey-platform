@@ -238,3 +238,7 @@ These differ from the board on purpose and wait for the owner's acceptance under
 | Entry motion | The panel's entry is not drawn; the board's moving parts use cubic-bezier(.22, 1, .36, 1) | 0.32 s ease-out, the theme's overlay entry (`duration-6`) | The mini cart and every other overlay enter the same way; one panel moving differently reads as a fault. The way out is the theme's 0.24 s ease-in, as drawn. |
 | Phone footer bottom padding | 24 | The larger of 24 and the device's safe area | On phones with a home indicator a fixed 24 puts Add under the system bar. |
 | Scrim | Light wash | `role.scrim-light`, rgba(16, 24, 48, 0.24), a new token taken from the board | The theme's scrim (0.48) is darker than the drawn frames; the mini cart keeps the darker one. |
+
+### Known limit
+
+Quick Look carries the same stepper limit as the product page under the owner's 1 December 2026 ruling: the shop shows no stock figure in words, but the stepper's highest quantity (up to 99) stays in the page data, and Quick Look's answer can be read at most 120 times a minute for each visitor address (FR-005, FR-011). The planned cap of 10 an order closes both.

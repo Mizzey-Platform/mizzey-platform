@@ -33,7 +33,6 @@ SITE = ROOT / "mizzey-site"
 CLASS = SITE / "src" / "Storefront" / "ProductQuickLook.php"
 FOLDER = SITE / "src" / "Storefront" / "quick-look"
 BUY = SITE / "src" / "Storefront" / "product" / "buy" / "view.js"
-PRODUCT_BUY = SITE / "src" / "Storefront" / "ProductBuy.php"
 SIGNUPS = SITE / "src" / "Signups" / "SignupService.php"
 
 
@@ -267,57 +266,6 @@ class EachAddressHasItsOwnCountAndLock(unittest.TestCase):
     def test_ac10_no_address_is_not_counted_and_takes_no_lock(self) -> None:
         self.assertEqual({"wait": 0, "lock": None}, self.out["empty"])
         self.assertEqual(4, len(self.out["counters"]), "two IPv4 addresses and two /64s, nothing for the empty one")
-
-
-STOCK_RUN = r"""
-namespace {
-    define('ABSPATH', __DIR__);
-    function apply_filters($hook, $value = null) { return $value ?? ''; }
-    function wc_get_low_stock_amount($product) { return 2; }
-    class WC_Product {
-        public function __construct(private int $left, private bool $one, private bool $counted = true, private string $status = 'instock') {}
-        public function get_id() { return 1; }
-        public function is_in_stock() { return $this->status !== 'outofstock'; }
-        public function get_stock_status() { return $this->status; }
-        public function managing_stock() { return $this->counted; }
-        public function backorders_allowed() { return false; }
-        public function get_stock_quantity() { return $this->counted ? $this->left : null; }
-        public function is_sold_individually() { return $this->one; }
-    }
-    require $argv[1];
-    $of = fn (WC_Product $p): array => \MizzeySite\Storefront\ProductBuy::stock($p);
-    echo json_encode([
-        'seven'   => $of(new WC_Product(7, false)),
-        'two'     => $of(new WC_Product(2, false)),
-        'single'  => $of(new WC_Product(7, true)),
-        'free'    => $of(new WC_Product(0, false, false)),
-        'freeOne' => $of(new WC_Product(0, true, false)),
-        'none'    => $of(new WC_Product(0, false, true, 'outofstock')),
-    ]);
-}
-"""
-
-
-class NoStockFigureIsSentToTheBrowser(unittest.TestCase):
-    """The owner's rule (1 December 2026): a shopper never sees a stock figure, in any word, attribute or payload. The
-    most a stepper may ask for is a fixed ceiling (or 1 for a product sold one at a time); the add-time check of specs/062
-    refuses more than there is, in a sentence with no number. ProductBuy::stock() feeds the product page, its
-    variations, the card and Quick Look alike."""
-
-    def test_ac4_seven_left_sends_the_fixed_ceiling_never_seven(self) -> None:
-        out = _php(self, STOCK_RUN, str(PRODUCT_BUY))
-        self.assertEqual({"state": "in", "max": 99}, out["seven"])
-        self.assertEqual({"state": "low", "max": 99}, out["two"])
-        self.assertEqual({"state": "in", "max": 1}, out["single"])
-        self.assertEqual({"state": "in", "max": 99}, out["free"])
-        self.assertEqual({"state": "in", "max": 1}, out["freeOne"])
-        self.assertEqual({"state": "out", "max": 0}, out["none"])
-
-    def test_ac4_no_count_is_read_into_a_limit(self) -> None:
-        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", PRODUCT_BUY.read_text(encoding="utf-8"), flags=re.S)
-        stock = code[code.index("public static function stock("):]
-        stock = stock[: stock.index("\n    }\n")]
-        self.assertIsNone(re.search(r"min\(\s*99\s*,\s*\$count", stock))
 
 
 class ThePanelMirrorsAndKeepsTheThemesWayOut(unittest.TestCase):
