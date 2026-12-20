@@ -70,8 +70,8 @@ final class ErpSender
         foreach ($due as $change) {
             if ($change->reason === ErpChange::RESTORATION) {
                 $sale = $this->queue->find($change->saleKey);
-                if ($sale === null || $sale['state'] === 'parked') {
-                    $this->queue->park($change->id, ErpAnswer::refused('HELD', $sale === null ? 'its sale was never queued' : 'its sale is parked')->line());
+                if ($sale === null || $sale['state'] === 'parked' || $sale['state'] === 'discarded') {
+                    $this->queue->park($change->id, ErpAnswer::refused('HELD', $sale === null ? 'its sale was never queued' : ($sale['state'] === 'parked' ? 'its sale is parked' : 'its sale was discarded'))->line());
                     $result['parked']++;
                     continue;
                 }

@@ -34,6 +34,8 @@ final class ErpOutbox implements ErpQueue
     public const WAITING = 'waiting';
     public const SENT    = 'sent';
     public const PARKED  = 'parked';
+    /** Dropped by staff from the screen: never sent, never counted against a feed "set". */
+    public const DISCARDED = 'discarded';
 
     private const ANSWER_MAX = 255;
 
@@ -258,7 +260,7 @@ final class ErpOutbox implements ErpQueue
      */
     public static function unsent(int $holderId): int
     {
-        if (! self::installed()) {
+        if (! self::installed() || ! ErpExchange::on()) {
             return 0;
         }
         global $wpdb;
@@ -325,13 +327,13 @@ final class ErpOutbox implements ErpQueue
     /**
      * The parked changes, oldest first, for the settings screen.
      *
-     * @return list<object{sku:string,quantity:string,reason:string,order_ref:string,last_answer:string,attempts:string,updated_at:string}>
+     * @return list<object{id:string,operation_key:string,sku:string,quantity:string,reason:string,order_ref:string,last_answer:string,attempts:string,updated_at:string}>
      * @throws StockSourceUnavailable When the queue cannot be read.
      */
     public static function parkedRows(int $limit): array
     {
         global $wpdb;
-        $rows = $wpdb->get_results($wpdb->prepare('SELECT sku, quantity, reason, order_ref, last_answer, attempts, updated_at FROM ' . self::table() . ' WHERE state = %s ORDER BY id LIMIT %d', self::PARKED, max(1, min(200, $limit)))); // phpcs:ignore WordPress.DB
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, operation_key, sku, quantity, reason, order_ref, last_answer, attempts, updated_at FROM ' . self::table() . ' WHERE state = %s ORDER BY id LIMIT %d', self::PARKED, max(1, min(200, $limit)))); // phpcs:ignore WordPress.DB
         if (! is_array($rows) || $wpdb->last_error !== '') {
             throw new StockSourceUnavailable('erp queue unreadable');
         }
@@ -373,11 +375,47 @@ final class ErpOutbox implements ErpQueue
         return is_object($row) ? ['state' => (string) $row->state, 'remote' => (string) $row->remote_id] : null;
     }
 
+    /** @throws StockSourceUnavailable When the queue cannot be written. */
     public function retryParked(): int
     {
         global $wpdb;
+        $count = $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET state = %s, updated_at = %s WHERE state = %s', self::WAITING, current_time('mysql', true), self::PARKED)); // phpcs:ignore WordPress.DB
+        if ($count === false) {
+            throw new StockSourceUnavailable('erp queue unwritable');
+        }
 
-        return (int) $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET state = %s, updated_at = %s WHERE state = %s', self::WAITING, current_time('mysql', true), self::PARKED)); // phpcs:ignore WordPress.DB
+        return (int) $count;
+    }
+
+    /**
+     * Discards parked change `$id` for good (FR-006): it is never sent and no longer counted against a feed "set".
+     * Its restorations still queued (waiting or parked) go with it, as the ERP never had their sale. A restoration
+     * queued later is held by the sender, as for a parked sale. Returns the change's key, or null when no parked change
+     * has that id (already discarded, retried or sent).
+     *
+     * @throws StockSourceUnavailable When the queue cannot be read or written.
+     */
+    public static function discard(int $id): ?string
+    {
+        global $wpdb;
+        $key = $wpdb->get_var($wpdb->prepare('SELECT operation_key FROM ' . self::table() . ' WHERE id = %d AND state = %s', $id, self::PARKED)); // phpcs:ignore WordPress.DB
+        if ($wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('erp queue unreadable');
+        }
+        if (! is_string($key) || $key === '') {
+            return null;
+        }
+        $now  = current_time('mysql', true);
+        $done = $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET state = %s, updated_at = %s WHERE id = %d AND state = %s', self::DISCARDED, $now, $id, self::PARKED)); // phpcs:ignore WordPress.DB
+        if ($done === false) {
+            throw new StockSourceUnavailable('erp queue unwritable');
+        }
+        if ($done === 0) {
+            return null;
+        }
+        $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET state = %s, updated_at = %s WHERE sale_key = %s AND state IN (%s, %s)', self::DISCARDED, $now, $key, self::WAITING, self::PARKED)); // phpcs:ignore WordPress.DB
+
+        return $key;
     }
 
     /** @return array{until:int,failures:int,last_success:int} */

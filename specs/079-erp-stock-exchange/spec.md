@@ -52,6 +52,9 @@ its criteria replace the pending ones below. The contractual stage of every row 
 - PRE-09 (the ERP's address): the adapter sends through WordPress's safe request, which refuses a private or local
   address and any port other than 80, 443 and 8080. An ERP reached on a private network or another port needs that
   settled in PRE-09 before the exchange can reach it.
+- PRE-09 (the "set"'s as-of marker): a set must say which of the store's changes the ERP had already counted, by the
+  last Idempotency-Key it applied or a time, so the store subtracts only the changes after it. Without it the timing
+  gap in slice 2's feed figure stays (see "Details settled in slice 2").
 
 ## Contractual acceptance criteria [checked]
 
@@ -254,28 +257,47 @@ scenario `t169-erp-settings`. Slice 3 is not started.
   parked changes count; sent ones do not, and neither do rows whose ledger change never happened. The figure never
   goes below 0. It is read and written under the item's stock lock, so no sale slips between. A queue that cannot be
   read answers the entry `refused`; with the queue table not installed the set is applied as given. A `change` from
-  the feed is applied as it was. Changes made by the feed are never queued (slice 1). The small window where the
-  sender marks a change sent while a set is being applied is left to the nightly comparison (slice 3).
+  the feed is applied as it was. Changes made by the feed are never queued (slice 1). A timing gap remains: it runs
+  from the moment the ERP reads the figure it sends to the moment the store applies the set. A sale sent and marked
+  sent inside that gap is lost (the ERP's figure did not count it, and the store no longer subtracts it); a change
+  the ERP counted that is still waiting here is subtracted twice. The nightly comparison (slice 3) reports either,
+  and PRE-09's as-of marker (Open contract items) closes the gap. A discarded change no longer counts.
 - **The screen (FR-006)** is a group of its own, "ERP stock exchange", on WooCommerce > Settings > Products >
   Inventory, under 049's "Stock source" group: the switch, the address (HTTPS only, no user name or password in it;
-  anything else is refused with a message and the old address kept; empty clears it), the key, the alert addresses
+  anything else is refused with a message and the old address kept; empty clears it and keeps the key), the key,
+  the alert addresses
   and the queue. The key field is always empty: a key typed in is stored encrypted (WooCommerce saves nothing
   itself), a blank field keeps the stored key, and the field says whether a key is saved or set in `wp-config.php`
-  (then it is disabled). The queue shows the switch's state (with the pause and its failed tries), the five-minute
+  (then it is disabled). **The address and the key go together**, so the key is never sent to a server staff
+  chose without it: when a key is stored and the address moves to another server (another host or port, including
+  from no address), the save must carry the key typed again. Then the stored key is deleted, the typed one stored and
+  the move logged; without it the move is refused with a message and the old address kept. When the key comes from
+  the `MIZZEY_ERP_KEY` constant the address field is disabled, and the address comes from a `MIZZEY_ERP_URL` constant
+  in `wp-config.php` when defined (else the saved address stays as it is). The queue shows the switch's state (with the pause and its failed tries), the five-minute
   safety check and its next run, waiting, parked, sent today (since midnight in the store's time zone), the last
   success and the oldest waiting change, the parked rows (SKU, change, reason, order, the ERP's answer, tries,
   when), and up to 50 items that keep their own stock but have no SKU (language copies listed once, as their
-  source-language record). Every change of the switch, the address, the key and the alert addresses is logged with
-  the user.
-- **The actions** are links to `admin-post.php?action=mizzey_erp&do=test|send|retry` with a nonce per action, and
-  need `manage_woocommerce`; the result comes back as a notice. Test connection calls `health()`. Send now lifts the
+  source-language record, read from the source-language records so copies never fill the 50; only items whose
+  source is the store's own stock). Every change of the switch, the address (without its query string), the key and
+  the alert addresses is logged with the user. Switched off, the exchange counts no unsent changes against a set.
+- **The actions** are links to `admin-post.php?action=mizzey_erp&do=test|send|retry|discard` with a nonce per
+  action (per row for Discard), and need `manage_woocommerce` (else 403; a link without its nonce is refused); the
+  result comes back as a notice. Test connection calls `health()`. Send now lifts the
   pause (the count of failed tries stays, so the next failure waits as long as it would have) and asks for a run at
-  once; it needs the exchange on. Retry parked puts every parked change back in the queue and asks for a run.
+  once; it needs the exchange on. Retry parked puts every parked change back in the queue and asks for a run; a
+  queue that cannot be written is reported as a failure. **Discard** (one per parked row, "Discard (never sent)")
+  settles a change the ERP refused, so staff need no developer after handover: the row is marked discarded, is never
+  sent and no longer counts against a set; restorations of that sale still queued are discarded with it, and one
+  queued later is held (parked) for staff to discard too. It is logged with the user and the row's key; a row that
+  is no longer parked is left alone with a message.
 - **The alert (FR-007)** goes to the addresses on the screen (commas, semicolons or spaces between them; invalid ones
-  are dropped with a message), else to WooCommerce's stock notification recipient, else the site's admin address.
+  are dropped with a message), else to WooCommerce's stock notification recipient, else the site's admin address
+  (also when the stock recipient is empty).
   It is checked by the five-minute safety action. Two incidents: a change waiting longer than an hour (which is
   what a paused queue leads to), and changes parked. Each sends one email when it opens, however many rows it
-  holds; both opening together send one email. The waiting incident sends one more when the queue has drained; the
+  holds; both opening together send one email. The waiting incident sends one more when changes flow again: the
+  queue has drained, or it is not paused and its oldest waiting change is younger than the five-minute check (the
+  note then says how many are still on their way); the
   parked incident closes silently once nothing is parked. An email that cannot be sent is tried again at the next
   check. The last comparison on the screen comes with slice 3.
 

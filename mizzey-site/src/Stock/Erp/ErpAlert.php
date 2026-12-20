@@ -35,13 +35,16 @@ final class ErpAlert
     public const DRAINED = 'drained';
 
     /**
-     * What a check finds: the incidents open after it, and what to tell staff now.
+     * What a check finds: the incidents open after it, and what to tell staff now. The late incident opens when the
+     * oldest waiting change is older than AFTER, and closes (one more email) when the queue is empty, or when it is not
+     * paused and the oldest waiting change is younger than one safety check: changes reach the ERP again.
      *
      * @param array{waiting:int,parked:int,oldest:int} $counts
      * @param array{late:bool,parked:bool} $open
+     * @param int $pausedUntil Until when (a Unix time) the queue waits; 0 when it does not.
      * @return array{open:array{late:bool,parked:bool},news:list<string>}
      */
-    public static function decide(array $counts, array $open, int $now): array
+    public static function decide(array $counts, array $open, int $now, int $pausedUntil): array
     {
         $late   = $counts['waiting'] > 0 && $counts['oldest'] > 0 && $now - $counts['oldest'] > self::AFTER;
         $parked = $counts['parked'] > 0;
@@ -52,11 +55,12 @@ final class ErpAlert
         if ($parked && ! $open['parked']) {
             $news[] = self::PARKED;
         }
-        if ($open['late'] && $counts['waiting'] === 0) {
+        $flowing = $counts['waiting'] === 0 || ($pausedUntil <= $now && $counts['oldest'] > 0 && $now - $counts['oldest'] < ErpExchange::WATCH_EVERY);
+        if ($open['late'] && $flowing) {
             $news[] = self::DRAINED;
         }
 
-        return ['open' => ['late' => $late || ($open['late'] && $counts['waiting'] > 0), 'parked' => $parked], 'news' => $news];
+        return ['open' => ['late' => $late || ($open['late'] && ! $flowing), 'parked' => $parked], 'news' => $news];
     }
 
     /** One check, from the safety run: reads the queue, emails what is new, and keeps the incidents open. */
@@ -73,7 +77,7 @@ final class ErpAlert
             return;
         }
         $open     = self::open();
-        $decision = self::decide($counts, $open, $now);
+        $decision = self::decide($counts, $open, $now, ErpOutbox::state()['until']);
         if ($decision['news'] !== [] && ! self::mail($decision['news'], $counts)) {
             self::log('warning', 'the erp alert email could not be sent; the next check tries again');
 
@@ -85,7 +89,8 @@ final class ErpAlert
     }
 
     /**
-     * The addresses on the screen, or WooCommerce's stock notification recipient when none is set.
+     * The addresses on the screen, or WooCommerce's stock notification recipient when none is set, or the site's
+     * address when that is empty too.
      *
      * @return list<string>
      */
@@ -96,7 +101,9 @@ final class ErpAlert
             return $set;
         }
 
-        return self::addresses((string) get_option('woocommerce_stock_email_recipient', get_option('admin_email', '')));
+        $stock = self::addresses((string) get_option('woocommerce_stock_email_recipient', ''));
+
+        return $stock !== [] ? $stock : self::addresses((string) get_option('admin_email', ''));
     }
 
     /**
@@ -156,10 +163,13 @@ final class ErpAlert
         }
         if (in_array(self::PARKED, $news, true)) {
             /* translators: %d: number of changes. */
-            $lines[] = sprintf(__('The ERP refused %d stock changes. They are kept aside: check them, then choose Retry parked on the settings screen.', 'mizzey-site'), $counts['parked']);
+            $lines[] = sprintf(__('The ERP refused %d stock changes. They are kept aside: check them, then choose Retry parked or Discard on the settings screen.', 'mizzey-site'), $counts['parked']);
         }
         if (in_array(self::DRAINED, $news, true)) {
-            $lines[] = __('Every waiting stock change has reached the ERP. Nothing is waiting now.', 'mizzey-site');
+            $lines[] = $counts['waiting'] === 0
+                ? __('Every waiting stock change has reached the ERP. Nothing is waiting now.', 'mizzey-site')
+                /* translators: %d: number of changes. */
+                : sprintf(_n('Stock changes are reaching the ERP again. %d recent change is still on its way.', 'Stock changes are reaching the ERP again. %d recent changes are still on their way.', $counts['waiting'], 'mizzey-site'), $counts['waiting']);
         }
         /* translators: %s: link to the settings screen. */
         $lines[] = sprintf(__('Details: %s', 'mizzey-site'), admin_url(ErpSettings::SCREEN));

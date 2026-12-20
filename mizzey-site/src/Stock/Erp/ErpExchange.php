@@ -60,7 +60,20 @@ final class ErpExchange
             return $adapter;
         }
 
-        return new HttpErpAdapter((string) get_option(self::URL_OPTION, ''), ErpKey::get(), [ErpOutbox::class, 'log']);
+        return new HttpErpAdapter(self::url(), ErpKey::get(), [ErpOutbox::class, 'log']);
+    }
+
+    /**
+     * The ERP's address. When the key is set in wp-config.php (MIZZEY_ERP_KEY), the address is MIZZEY_ERP_URL when
+     * that is defined too, so nobody can point the key at another server from the screen; otherwise the saved one.
+     */
+    public static function url(): string
+    {
+        if (ErpKey::fromConstant() && defined('MIZZEY_ERP_URL')) {
+            return trim((string) constant('MIZZEY_ERP_URL'));
+        }
+
+        return (string) get_option(self::URL_OPTION, '');
     }
 
     /**

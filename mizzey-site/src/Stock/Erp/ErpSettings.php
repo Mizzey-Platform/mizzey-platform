@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Stock\Erp;
 
 use MizzeySite\Stock\StockIdentity;
+use MizzeySite\Stock\StockMode;
 use MizzeySite\Stock\StockSourceUnavailable;
 
 defined('ABSPATH') || exit;
@@ -32,7 +33,7 @@ final class ErpSettings
     public const KEY_TYPE    = 'mizzey_erp_key';
     public const STATUS_TYPE = 'mizzey_erp_status';
     public const ACTION      = 'mizzey_erp';
-    public const ACTIONS     = ['test', 'send', 'retry'];
+    public const ACTIONS     = ['test', 'send', 'retry', 'discard'];
     public const LIST_MAX    = 50;
     private const NOTICE     = 'mizzey_erp_notice_';
 
@@ -70,14 +71,20 @@ final class ErpSettings
             'desc'    => __('Send stock changes to the ERP', 'mizzey-site'),
             'default' => 'no',
         ];
-        $settings[] = [
+        $address = [
             'type'        => 'text',
             'id'          => ErpExchange::URL_OPTION,
             'title'       => __('ERP address', 'mizzey-site'),
-            'desc'        => __('The address the ERP team gives, starting with https://', 'mizzey-site'),
+            'desc'        => __('The address the ERP team gives, starting with https://. Moving it to another server needs the ERP key typed again in the same save.', 'mizzey-site'),
             'default'     => '',
             'placeholder' => 'https://',
         ];
+        if (ErpKey::fromConstant()) {
+            $address['custom_attributes'] = ['disabled' => 'disabled'];
+            $address['value']             = ErpExchange::url();
+            $address['desc']              = __('The ERP key is set in wp-config.php, so the address is too (MIZZEY_ERP_URL). It cannot be changed here.', 'mizzey-site');
+        }
+        $settings[] = $address;
         $settings[] = ['type' => self::KEY_TYPE, 'id' => self::KEY_FIELD, 'title' => __('ERP key', 'mizzey-site')];
         $settings[] = [
             'type'        => 'text',
@@ -96,23 +103,45 @@ final class ErpSettings
     /**
      * The address: HTTPS only. Anything else keeps the address saved before and says why. Empty clears it.
      *
+     * The key is only ever sent to the server it was typed for (FR-008): moving the address to another server (host or
+     * port) while a key is saved needs the key typed again in the same save, and then the old key is deleted before the
+     * new one is stored (the key field is saved after this one). Without it the address saved before is kept. When the
+     * key is set in wp-config.php the field is locked and never saved (null): the address is MIZZEY_ERP_URL.
+     *
      * @param mixed $value
      * @param mixed $option
      * @param mixed $raw
      */
-    public static function sanitizeUrl($value, $option, $raw): string
+    public static function sanitizeUrl($value, $option, $raw): ?string
     {
+        if (ErpKey::fromConstant()) {
+            return null;
+        }
+        $old = (string) get_option(ErpExchange::URL_OPTION, '');
         $url = trim(is_string($raw) ? $raw : '');
         if ($url === '') {
             return '';
         }
         $parts = parse_url($url);
-        if (filter_var($url, FILTER_VALIDATE_URL) !== false && is_array($parts) && strtolower((string) ($parts['scheme'] ?? '')) === 'https' && ($parts['host'] ?? '') !== '' && ! isset($parts['user']) && ! isset($parts['pass'])) {
+        if (filter_var($url, FILTER_VALIDATE_URL) === false || ! is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || ($parts['host'] ?? '') === '' || isset($parts['user']) || isset($parts['pass'])) {
+            \WC_Admin_Settings::add_error(__('The ERP address must start with https:// and be a full address. The address saved before is kept.', 'mizzey-site'));
+
+            return $old;
+        }
+        if (self::server($url) === self::server($old) || ! ErpKey::isSet()) {
             return $url;
         }
-        \WC_Admin_Settings::add_error(__('The ERP address must start with https:// and be a full address. The address saved before is kept.', 'mizzey-site'));
+        // WooCommerce checked the settings form's nonce before saving it.
+        $typed = isset($_POST[self::KEY_FIELD]) && is_string($_POST[self::KEY_FIELD]) ? trim((string) wp_unslash($_POST[self::KEY_FIELD])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a key, never shown or stored as given.
+        if ($typed === '') {
+            \WC_Admin_Settings::add_error(__('The ERP address points to another server, so type the ERP key again in the same save. The address saved before is kept.', 'mizzey-site'));
 
-        return (string) get_option(ErpExchange::URL_OPTION, '');
+            return $old;
+        }
+        ErpKey::store('');
+        self::log('notice', 'erp key removed: the address moved to another server, by user ' . get_current_user_id());
+
+        return $url;
     }
 
     /**
@@ -173,7 +202,7 @@ final class ErpSettings
     public static function changed($old, $value, $option): void
     {
         if ((string) $old !== (string) $value) {
-            self::log('notice', 'erp setting ' . (string) $option . ' changed to "' . ErpAnswer::clean((string) $value) . '" by user ' . get_current_user_id());
+            self::log('notice', 'erp setting ' . (string) $option . ' changed to "' . self::shown($option, $value) . '" by user ' . get_current_user_id());
         }
     }
 
@@ -183,7 +212,34 @@ final class ErpSettings
      */
     public static function added($option, $value): void
     {
-        self::log('notice', 'erp setting ' . (string) $option . ' set to "' . ErpAnswer::clean((string) $value) . '" by user ' . get_current_user_id());
+        self::log('notice', 'erp setting ' . (string) $option . ' set to "' . self::shown($option, $value) . '" by user ' . get_current_user_id());
+    }
+
+    /**
+     * A setting as the log shows it: the address without its query or fragment, which may carry a secret.
+     *
+     * @param mixed $option
+     * @param mixed $value
+     */
+    private static function shown($option, $value): string
+    {
+        $value = (string) $value;
+        if ((string) $option === ErpExchange::URL_OPTION) {
+            $value = (string) preg_replace('/[?#].*$/s', '', $value);
+        }
+
+        return ErpAnswer::clean($value);
+    }
+
+    /** The server of an address, as host and port, for telling whether the address moved to another one. */
+    private static function server(string $url): string
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts) || ($parts['host'] ?? '') === '') {
+            return '';
+        }
+
+        return strtolower((string) $parts['host']) . ':' . (int) ($parts['port'] ?? 443);
     }
 
     /**
@@ -275,16 +331,26 @@ final class ErpSettings
         echo '</td></tr>';
     }
 
-    /** The link of one action, with its nonce. */
     /** A moment in the site's own date and time format, as the other staff screens show it. */
     public static function when(int $time): string
     {
         return (string) wp_date(get_option('date_format') . ' ' . get_option('time_format'), $time);
     }
 
-    public static function link(string $do): string
+    /** The link of one action, with its own nonce; `discard` names its row, and its nonce is that row's. */
+    public static function link(string $do, int $row = 0): string
     {
-        return wp_nonce_url(add_query_arg(['action' => self::ACTION, 'do' => $do], admin_url('admin-post.php')), self::ACTION . '_' . $do);
+        $args = ['action' => self::ACTION, 'do' => $do];
+        if ($row > 0) {
+            $args['row'] = $row;
+        }
+
+        return wp_nonce_url(add_query_arg($args, admin_url('admin-post.php')), self::nonce($do, $row));
+    }
+
+    private static function nonce(string $do, int $row): string
+    {
+        return self::ACTION . '_' . $do . ($row > 0 ? '_' . $row : '');
     }
 
     /** An action link was followed: checks the capability and the nonce, acts, and returns to the screen with a note. */
@@ -293,20 +359,22 @@ final class ErpSettings
         if (! current_user_can('manage_woocommerce')) {
             wp_die(esc_html__('You are not allowed to change the ERP stock exchange.', 'mizzey-site'), '', ['response' => 403]);
         }
-        $do = isset($_GET['do']) ? sanitize_key(wp_unslash($_GET['do'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked on the next line.
-        check_admin_referer(self::ACTION . '_' . $do);
-        set_transient(self::NOTICE . get_current_user_id(), self::act($do, time()), 120);
+        $do  = isset($_GET['do']) ? sanitize_key(wp_unslash($_GET['do'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked below.
+        $row = $do === 'discard' && isset($_GET['row']) ? absint($_GET['row']) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked on the next line.
+        check_admin_referer(self::nonce($do, $row));
+        set_transient(self::NOTICE . get_current_user_id(), self::act($do, time(), $row), 120);
         wp_safe_redirect(admin_url(self::SCREEN));
         exit;
     }
 
     /**
      * One action: `test` calls the ERP's health check, `send` ends the queue's wait and runs the sender now, `retry`
-     * puts the parked changes back in the queue.
+     * puts the parked changes back in the queue, `discard` drops parked change `$row` for good (never sent, no longer
+     * counted against a feed "set"), so staff settle a refused change without a developer.
      *
      * @return array{ok:bool,message:string}
      */
-    public static function act(string $do, int $now): array
+    public static function act(string $do, int $now, int $row = 0): array
     {
         $user = get_current_user_id();
         if ($do === 'test') {
@@ -342,12 +410,35 @@ final class ErpSettings
             if (! ErpOutbox::installed()) {
                 return ['ok' => false, 'message' => __('The queue table is not ready yet.', 'mizzey-site')];
             }
-            $count = (new ErpOutbox())->retryParked();
+            try {
+                $count = (new ErpOutbox())->retryParked();
+            } catch (StockSourceUnavailable $e) {
+                self::log('warning', 'erp retry parked by user ' . $user . ' failed: the queue could not be written');
+
+                return ['ok' => false, 'message' => __('The parked changes could not be put back in the queue. Try again.', 'mizzey-site')];
+            }
             ErpExchange::wake(0);
             self::log('notice', 'erp retry parked by user ' . $user . ': ' . $count);
 
             /* translators: %d: number of changes. */
             return ['ok' => true, 'message' => sprintf(_n('%d parked change is back in the queue.', '%d parked changes are back in the queue.', $count, 'mizzey-site'), $count)];
+        }
+
+        if ($do === 'discard') {
+            if (! ErpOutbox::installed()) {
+                return ['ok' => false, 'message' => __('The queue table is not ready yet.', 'mizzey-site')];
+            }
+            try {
+                $key = ErpOutbox::discard($row);
+            } catch (StockSourceUnavailable $e) {
+                return ['ok' => false, 'message' => __('The change could not be discarded. Try again.', 'mizzey-site')];
+            }
+            if ($key === null) {
+                return ['ok' => false, 'message' => __('That change is no longer parked, so nothing was discarded.', 'mizzey-site')];
+            }
+            self::log('notice', 'erp change ' . $key . ' discarded by user ' . $user);
+
+            return ['ok' => true, 'message' => __('The change was discarded. It will never be sent to the ERP.', 'mizzey-site')];
         }
 
         return ['ok' => false, 'message' => __('Unknown action.', 'mizzey-site')];
@@ -366,20 +457,25 @@ final class ErpSettings
     }
 
     /**
-     * Stock records that keep their own stock but have no SKU: their changes are never sent, so they are listed here.
-     * Language copies are listed once, as their source-language record.
+     * Stock records that keep their own stock, take it from the store (not the ERP) and have no SKU: their changes
+     * are never sent, so they are listed here. Only source-language records are read when WPML runs, so language
+     * copies never fill the list; without it a copy is still listed once, as its source-language record.
      *
      * @return list<int>|null Null when the list cannot be read.
      */
     public static function itemsWithoutSku(int $limit): ?array
     {
         global $wpdb;
-        $ids = $wpdb->get_col($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $wpml   = (string) apply_filters('wpml_default_language', '') !== '';
+        $join   = $wpml ? " LEFT JOIN {$wpdb->prefix}icl_translations t ON t.element_id = p.ID AND t.element_type IN ('post_product', 'post_product_variation')" : '';
+        $source = $wpml ? ' AND t.source_language_code IS NULL' : '';
+        $ids    = $wpdb->get_col($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             "SELECT p.ID FROM {$wpdb->posts} p"
             . " INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_manage_stock' AND m.meta_value = 'yes'"
             . " LEFT JOIN {$wpdb->postmeta} s ON s.post_id = p.ID AND s.meta_key = '_sku'"
+            . $join // phpcs:ignore WordPress.DB.PreparedSQL -- fixed text.
             . " WHERE p.post_type IN ('product', 'product_variation') AND p.post_status NOT IN ('trash', 'auto-draft')"
-            . " AND (s.meta_value IS NULL OR s.meta_value = '') ORDER BY p.ID LIMIT %d",
+            . " AND (s.meta_value IS NULL OR s.meta_value = '')" . $source . ' ORDER BY p.ID LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL -- fixed text.
             max(1, $limit) * 4
         ));
         if (! is_array($ids) || $wpdb->last_error !== '') {
@@ -388,7 +484,7 @@ final class ErpSettings
         $out = [];
         foreach ($ids as $id) {
             $item = StockIdentity::resolve((int) $id);
-            if ($item !== null && $item->id === (int) $id && $item->sku === '' && ! in_array($item->id, $out, true)) {
+            if ($item !== null && $item->id === (int) $id && $item->sku === '' && StockMode::sourceFor($item) === StockMode::STORE && ! in_array($item->id, $out, true)) {
                 $out[] = $item->id;
             }
             if (count($out) >= $limit) {
@@ -404,21 +500,23 @@ final class ErpSettings
     {
         printf('<h4>%s</h4>', esc_html__('Parked changes (refused by the ERP)', 'mizzey-site'));
         echo '<table class="widefat striped"><thead><tr>';
-        foreach ([__('SKU', 'mizzey-site'), __('Change', 'mizzey-site'), __('Reason', 'mizzey-site'), __('Order', 'mizzey-site'), __('ERP answer', 'mizzey-site'), __('Tries', 'mizzey-site'), __('Since', 'mizzey-site')] as $head) {
+        foreach ([__('SKU', 'mizzey-site'), __('Change', 'mizzey-site'), __('Reason', 'mizzey-site'), __('Order', 'mizzey-site'), __('ERP answer', 'mizzey-site'), __('Tries', 'mizzey-site'), __('Since', 'mizzey-site'), __('Action', 'mizzey-site')] as $head) {
             printf('<th scope="col">%s</th>', esc_html($head));
         }
         echo '</tr></thead><tbody>';
         foreach ($rows as $row) {
             $change = (int) $row->quantity;
             printf(
-                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td><a href="%s">%s</a></td></tr>',
                 esc_html((string) $row->sku),
                 esc_html(($change > 0 ? '+' : '') . $change),
                 esc_html((string) $row->reason),
                 esc_html((string) $row->order_ref),
                 esc_html((string) $row->last_answer),
                 esc_html((string) (int) $row->attempts),
-                esc_html(self::when((int) strtotime((string) $row->updated_at . ' UTC')))
+                esc_html(self::when((int) strtotime((string) $row->updated_at . ' UTC'))),
+                esc_url(self::link('discard', (int) $row->id)),
+                esc_html__('Discard (never sent)', 'mizzey-site')
             );
         }
         echo '</tbody></table>';

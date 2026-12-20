@@ -3,8 +3,8 @@
  * t169, the ERP stock exchange, the store's side, slice 2 (specs/079-erp-stock-exchange, US3; FR-004, FR-006, FR-007):
  * a feed "set" applied as the ERP's figure less the store's changes still waiting for that item, and never queued back;
  * the settings screen's fields (the address https only, the key stored encrypted and never shown, the alert
- * addresses), its queue counts and its three actions against the stand-in ERP; the list of items without a SKU; the
- * alert sent once per incident. In-process. Every product, option, ledger row and queue row it makes is removed.
+ * addresses), its queue counts and its four actions against the stand-in ERP (Discard included), an action link refused
+ * without its nonce or to a customer; the list of items without a SKU; the alert sent once per incident. In-process. Every product, option, ledger row and queue row it makes is removed.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -96,6 +96,11 @@ run(
 				as_unschedule_all_actions( ErpExchange::HOOK, array(), ErpExchange::GROUP );
 			}
 		};
+		$send  = static function () use ( $quiet ): void {
+			update_option( ErpOutbox::STATE_OPTION, array() );
+			ErpExchange::send();
+			$quiet();
+		};
 		$feed  = static function ( array $entries ): array {
 			$request = new \WP_REST_Request( 'POST', '/mizzey/v1/stock/feed' );
 			$request->set_header( 'content-type', 'application/json' );
@@ -123,6 +128,7 @@ run(
 		$check( 'already-applied' === ( $again['status'] ?? '' ) && 8 === (int) wc_get_product( $a )->get_stock_quantity(), 'FR-004 the same key twice changes nothing' );
 		ErpExchange::flush();
 		$quiet();
+		$send();
 		$check( array( 'sent', 'sent' ) === array_column( $rows( $a ), 'state' ), 'US3 the two sales reach the stand-in ERP' );
 		$feed( array( array( 'sku' => "{$tag}-A", 'key' => "{$tag}-s2", 'set' => 10 ) ) );
 		$check( 10 === (int) wc_get_product( $a )->get_stock_quantity(), 'FR-004 once the sales are sent, a set of 10 is 10' );
@@ -157,6 +163,51 @@ run(
 		$check( true === ErpSettings::act( 'send', time() )['ok'] && 0 === ErpOutbox::state()['until'], 'FR-006 Send now lifts the pause' );
 		ErpExchange::flush();
 		$quiet();
+		$send();
+		$check( array( 'sent', 'sent' ) === array_column( $rows( $a ), 'state' ), 'FR-006 after Send now the sender delivers the two changes' );
+
+		// ---- FR-006: Discard settles one parked change for good -----------------------------------------------------
+		$first = (int) $rows( $a )[0]->id;
+		$wpdb->update( ErpOutbox::table(), array( 'state' => 'parked' ), array( 'id' => $first ), array( '%s' ), array( '%d' ) );
+		$check( true === ErpSettings::act( 'discard', time(), $first )['ok'] && ErpOutbox::DISCARDED === $rows( $a )[0]->state && 0 === ErpOutbox::counts( time() - DAY_IN_SECONDS )['parked'], 'FR-006 Discard drops the parked change, and it is no longer counted' );
+		$check( false === ErpSettings::act( 'discard', time(), $first )['ok'], 'FR-006 a change already discarded is not discarded twice' );
+
+		// ---- FR-006: an action link without its nonce, or from a customer, is refused ------------------------------
+		$was     = get_current_user_id();
+		$get     = $_GET;
+		$request = $_REQUEST;
+		$refused = static function () {
+			$stop = static fn () => static function ( $message, $title = '', $args = array() ): void {
+				$code = is_array( $args ) ? (int) ( $args['response'] ?? 0 ) : 0;
+				throw new \RuntimeException( $code . ' ' . wp_strip_all_tags( is_string( $message ) ? $message : '' ) );
+			};
+			add_filter( 'wp_die_handler', $stop );
+			try {
+				ob_start();
+				ErpSettings::handle();
+				return 'not refused';
+			} catch ( \RuntimeException $e ) {
+				return $e->getMessage();
+			} finally {
+				ob_end_clean();
+				remove_filter( 'wp_die_handler', $stop );
+			}
+		};
+		list( $admin )    = two_factor_user( $s, 'administrator' );
+		list( $customer ) = two_factor_user( $s, 'customer' );
+		$_GET     = array( 'action' => ErpSettings::ACTION, 'do' => 'send' );
+		$_REQUEST = $_GET;
+		( new ErpOutbox() )->pause( time() + 1800, 3 );
+		wp_set_current_user( $admin->ID );
+		$died = $refused();
+		$check( 0 === strpos( $died, '403' ) && 0 < ErpOutbox::state()['until'], 'FR-006 a Send now link without its nonce is refused and changes nothing (' . $died . ')' );
+		wp_set_current_user( $customer->ID );
+		$died = $refused();
+		$check( 0 === strpos( $died, '403' ) && false !== strpos( $died, 'not allowed' ), 'FR-006 a customer following the link gets 403 (' . $died . ')' );
+		wp_set_current_user( $was );
+		$_GET     = $get;
+		$_REQUEST = $request;
+		update_option( ErpOutbox::STATE_OPTION, array() );
 
 		// ---- FR-007: one alert per incident ------------------------------------------------------------------------------
 		update_option( ErpAlert::TO_OPTION, 'stock@t169.test' );
@@ -174,6 +225,7 @@ run(
 		$erp->mode = StandInErp::UP;
 		ErpExchange::flush();
 		$quiet();
+		$send();
 		ErpAlert::check( time() + 600 );
 		$check( 2 === count( $mails ), 'FR-007 the queue draining sends one closing note' );
 

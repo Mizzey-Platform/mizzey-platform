@@ -39,7 +39,11 @@ interface ErpQueue
      */
     public function find(string $key): ?array;
 
-    /** Puts every parked change back to waiting, with its original key. Returns how many. */
+    /**
+     * Puts every parked change back to waiting, with its original key. Returns how many.
+     *
+     * @throws \MizzeySite\Stock\StockSourceUnavailable When the queue cannot be written.
+     */
     public function retryParked(): int;
 
     /** Until when (a Unix time) the queue waits; 0 when it does not. */
