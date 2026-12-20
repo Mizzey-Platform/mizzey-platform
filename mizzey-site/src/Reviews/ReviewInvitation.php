@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Reviews;
 
+use MizzeySite\Emails\OrderUpdates;
 use MizzeySite\Orders\StatusModel;
 
 defined('ABSPATH') || exit;
@@ -16,7 +17,8 @@ defined('ABSPATH') || exit;
  * A delivered order triggers a review invitation (REV-05, NOTF-06's invitation): when an order first enters a status
  * of the Delivered set (StatusModel: Completed, COD Collected), the invitation email is sent once, in the order's
  * language (WPML's order language, switched for the email's text). A guest purchaser receives it too; it makes no one
- * eligible to review (D-17).
+ * eligible to review (D-17). Since specs/077 slice 2 it is the Delivered email (OrderUpdates): one per order, left to
+ * WooCommerce's completed email while that is on, and sent without the review block to a customer who opted out.
  *
  * Register ids: REV-05. See specs/020-reviews.
  */
@@ -71,18 +73,17 @@ final class ReviewInvitation
     {
         // The mark is read from the database under the lock, not from a cache: another request may have sent the
         // invitation while this one waited with the order already loaded.
-        if (StoredOrderMeta::get($id, self::SENT) !== '') {
+        // One Delivered email per order (specs/077 slice 2): none when the completed email or an earlier invitation
+        // already went. The marks are written as it is drawn and sent (OrderUpdates::reviews() and ::delivered()). A customer who turned invitations off (specs/047) still gets it, without the review block.
+        if (StoredOrderMeta::get($id, self::SENT) !== '' || StoredOrderMeta::get($id, OrderUpdates::DELIVERED_SENT) !== '') {
             return;
         }
         $order = wc_get_order($id);
-        if (! $order instanceof \WC_Order || $order->get_meta(self::SENT) !== '') {
+        if (! $order instanceof \WC_Order || ! OrderUpdates::deliveredGoes(false, (string) $order->get_meta(OrderUpdates::DELIVERED_SENT))) {
             return;
         }
-        if (apply_filters('mizzey_review_invitation_allowed', true, $order) === false) {
-            return; // The customer asked not to be invited (specs/047).
-        }
-        if ('completed' === $order->get_status() && self::completedEmailCarriesIt()) {
-            return; // WooCommerce's completed email is the Delivered email and carries the review ask (specs/077 slice 2).
+        if (! OrderUpdates::invitationPathSends($order->get_status(), self::completedEmailCarriesIt())) {
+            return; // WooCommerce's completed email is the Delivered email and carries the review ask.
         }
         $email = WC()->mailer()->get_emails()['MizzeySite_Review_Invitation'] ?? null;
         if (! $email instanceof ReviewInvitationEmail) {
@@ -96,7 +97,7 @@ final class ReviewInvitation
         }
         $switched = $locale !== '' && switch_to_locale($locale);
         try {
-            $sent = $email->trigger($order);
+            $email->trigger($order);
         } finally {
             if ($switched) {
                 restore_previous_locale();
@@ -104,10 +105,6 @@ final class ReviewInvitation
             if ($language !== '') {
                 do_action('wpml_switch_language', $current !== '' ? $current : null);
             }
-        }
-        if ($sent) {
-            $order->update_meta_data(self::SENT, (string) time());
-            $order->save_meta_data();
         }
     }
 

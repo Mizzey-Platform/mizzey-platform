@@ -530,12 +530,6 @@ msgstr "هدية الترحيب: %1$s على طلبك الأول بالكود %2
 msgid "Your welcome gift: %1$s your first order with the code %2$s."
 msgstr "هدية الترحيب: %1$s على طلبك الأول بالكود %2$s."
 
-#. translators: %s: the address to pay for the order again.
-#: mizzey-site/src/Emails/EmailAdditions.php
-#, php-format
-msgid "To try again, pay for your order here: %s"
-msgstr "للمحاولة مرة أخرى، ادفع قيمة طلبك من هنا: %s"
-
 #: mizzey-site/src/Emails/ShippedEmail.php
 msgid "Your order #{order_number} is on its way"
 msgstr "طلبك رقم {order_number} في الطريق إليك"
@@ -558,7 +552,7 @@ msgstr "تفاصيل التتبع"
 
 #: mizzey-site/src/Emails/ShippedEmail.php
 msgid "Here are the tracking details we promised for your order."
-msgstr "إليك تفاصيل تتبع طلبك كما وعدناك."
+msgstr "إليك تفاصيل تتبّع الطلب كما وعدنا."
 
 #. translators: 1: carrier name, 2: tracking number.
 #: mizzey-site/src/Emails/ShippedEmail.php
@@ -763,10 +757,6 @@ msgstr "رمز المنتج"
 #: mizzey-site/src/Orders/PackingSlip.php
 msgid "Customer note"
 msgstr "ملاحظة العميل"
-
-#: mizzey-site/src/Orders/RefundReference.php
-msgid "Refund reference: %s"
-msgstr "مرجع الاسترداد: %s"
 
 #: mizzey-site/src/Orders/RefundReference.php
 msgid "Payment reference: %s"

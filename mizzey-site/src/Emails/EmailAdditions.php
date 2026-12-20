@@ -18,7 +18,7 @@ defined('ABSPATH') || exit;
  *
  * - NOTF-01, account created: the welcome discount's code, what it gives and until when, when the account has one
  *   (#290's WelcomeDiscount); the verification email itself is #305's.
- * - NOTF-03, payment failed: a link to pay for the order again, the retry prompt WooCommerce's text only describes.
+ * - NOTF-03, payment failed: its Try again button is drawn by OrderUpdates (specs/077 slice 2), so nothing is added.
  *
  * The other contracted emails are WooCommerce's own: order confirmed (processing and on-hold, NOTF-02), delivered
  * (completed, NOTF-06, with the review invitation of specs/020) and refunded (NOTF-08). Each goes out in the order's
@@ -31,7 +31,6 @@ final class EmailAdditions
     public static function register(): void
     {
         add_filter('woocommerce_email_additional_content_customer_new_account', [self::class, 'welcome'], 20, 3);
-        add_filter('woocommerce_email_additional_content_customer_failed_order', [self::class, 'retry'], 20, 3);
     }
 
     /**
@@ -66,25 +65,6 @@ final class EmailAdditions
             ? sprintf(__('Your welcome gift: %1$s your first order with the code %2$s, until %3$s.', 'mizzey-site'), $value, $coupon->get_code(), wc_format_datetime($expires))
             /* translators: 1: what the discount gives, 2: the code. */
             : sprintf(__('Your welcome gift: %1$s your first order with the code %2$s.', 'mizzey-site'), $value, $coupon->get_code());
-
-        return trim((string) $content . "\n\n" . $line);
-    }
-
-    /**
-     * @param mixed $content
-     * @param mixed $order
-     * @param mixed $email
-     * @return mixed
-     */
-    public static function retry($content, $order, $email)
-    {
-        if (! $order instanceof \WC_Order || ! $order->needs_payment()) {
-            return $content;
-        }
-        // A link in the HTML email, whose text is the address itself, so the plain text email (tags removed) keeps it.
-        $url  = $order->get_checkout_payment_url();
-        /* translators: %s: the address to pay for the order again. */
-        $line = sprintf(__('To try again, pay for your order here: %s', 'mizzey-site'), sprintf('<a href="%s">%s</a>', esc_url($url), esc_html($url)));
 
         return trim((string) $content . "\n\n" . $line);
     }

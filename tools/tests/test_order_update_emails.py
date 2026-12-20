@@ -169,7 +169,7 @@ class Shipped(unittest.TestCase):
         html, _ = render("shipped", "ar", **SHIPMENT)
         words = text(html)
         for part in ("طلبك في الطريق إليك.", "مريم، تم تسليم طلبك إلى شركة الشحن. ويمكن متابعته برقم التتبّع أدناه.", "شركة الشحن", "رقم التتبّع",
-                     "تتبّع الشحنة", "يفتح صفحة شركة الشحن.", "عرض الطلب"):
+                     "تتبّع الشحنة", "يفتح صفحة شركة الشحن.", "عرض الطلب", "طلب "):
             self.assertIn(part, words)
         self.assertIn('<span dir="ltr">48213907</span>', html)
 
@@ -235,6 +235,35 @@ class Refunded(unittest.TestCase):
         words = text(html)
         for part in ("اكتمل الاسترداد.", "مريم، تم رد 10,540 ج.م عن الطلب. التفاصيل أدناه.", "استرداد، 2 ديسمبر 2026", "صافي المدفوع", "مرجع الاسترداد"):
             self.assertIn(part, words)
+
+
+def decide(call: str) -> object:
+    """A send rule of OrderUpdates, run by the PHP command line on its own (the rules are pure)."""
+    php = shutil.which("php")
+    if php is None:
+        raise unittest.SkipTest("php is not on PATH")
+    code = "define('ABSPATH', '/'); require $argv[1] . '/src/Emails/OrderUpdates.php'; echo json_encode(\\MizzeySite\\Emails\\OrderUpdates::" + call + ");"
+    done = subprocess.run([php, "-r", code, str(SITE)], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
+class OneDeliveredEmail(unittest.TestCase):
+    def test_gap_a_a_status_event_sends_the_delivered_email_once_per_order(self) -> None:
+        self.assertIs(decide("deliveredGoes(false, '')"), True)
+        self.assertIs(decide("deliveredGoes(false, '1766000000')"), False)
+
+    def test_gap_a_a_staff_resend_from_the_order_actions_still_sends(self) -> None:
+        self.assertIs(decide("deliveredGoes(true, '1766000000')"), True)
+
+    def test_gap_a_the_completed_email_is_the_delivered_email_while_it_is_on(self) -> None:
+        self.assertIs(decide("invitationPathSends('completed', true)"), False)
+        self.assertIs(decide("invitationPathSends('completed', false)"), True)
+        self.assertIs(decide("invitationPathSends('cod-collected', true)"), True)
+
+    def test_gap_a_the_mark_is_its_own_order_meta(self) -> None:
+        self.assertEqual(decide("DELIVERED_SENT"), "_mizzey_delivered_emailed")
 
 
 class EveryUpdate(unittest.TestCase):

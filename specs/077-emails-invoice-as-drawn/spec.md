@@ -258,6 +258,8 @@ drawn as Delivered. Refunds show the refunded amount exactly, the refund rows, N
 Undrawn states reuse Order confirmed's progress and summary. Proved by `tools/tests/test_order_update_emails.py`;
 the send scenario is `t172-order-update-emails`.
 
+Slice 2 rules settled on 20 December 2026: one Delivered email per order (order meta `_mizzey_delivered_emailed`), whichever path sends it first; a staff resend still sends, without the review block once the shopper was invited. A shopper who opted out of review invitations still receives the Delivered email, without the review block, because delivery is a transactional notice. The pay-again line that `EmailAdditions` added and the refund reference that `RefundReference` added after the order table are removed: the templates draw both.
+
 ## Assumptions
 
 - The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,

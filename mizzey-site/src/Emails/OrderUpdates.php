@@ -44,6 +44,12 @@ final class OrderUpdates
         'emails/customer-refunded-order.php', 'emails/plain/customer-refunded-order.php',
     ];
 
+    /** When the Delivered email went for the order, so a status event sends it once (the completed email or the invitation). */
+    public const DELIVERED_SENT = '_mizzey_delivered_emailed';
+
+    /** The emails drawn as Delivered: WooCommerce's completed email and the store's invitation (cash collected). */
+    private const DELIVERED = ['customer_completed_order', ReviewInvitationEmail::ID];
+
     /** @var array<int, list<array{name:string,url:string,image:string}>> The review links of an order, read once per request. */
     private static array $reviews = [];
 
@@ -53,6 +59,56 @@ final class OrderUpdates
         add_filter('woocommerce_mail_style_inline_callback', [self::class, 'inline'], 10, 3);
         add_filter('woocommerce_email_get_option', [self::class, 'option'], 10, 4);
         add_filter('woocommerce_transactional_emails_for_block_editor', [self::class, 'blockEditor']);
+        add_filter('woocommerce_email_enabled_customer_completed_order', [self::class, 'completedOnce'], 20, 3);
+        add_action('woocommerce_email_sent', [self::class, 'delivered'], 10, 3);
+    }
+
+    /**
+     * Whether the Delivered email goes now: a status event sends it once per order, whichever of the completed email
+     * and the cash-collected invitation comes first; staff resending it from the order actions always sends.
+     */
+    public static function deliveredGoes(bool $staffResend, string $deliveredAt): bool
+    {
+        return $staffResend || '' === $deliveredAt;
+    }
+
+    /** Whether the invitation path sends the Delivered email: not for a completed order while the completed email is on. */
+    public static function invitationPathSends(string $status, bool $completedEmailOn): bool
+    {
+        return ! ('completed' === $status && $completedEmailOn);
+    }
+
+    /**
+     * The completed email of a status change is left out when the order already had its Delivered email (cash
+     * collected first). Anything else that sends it, such as staff resending it from the order, is a resend.
+     *
+     * @param mixed $enabled
+     * @param mixed $order
+     * @return mixed
+     */
+    public static function completedOnce($enabled, $order = null, $email = null)
+    {
+        if (! $enabled || ! $order instanceof \WC_Order) {
+            return $enabled;
+        }
+
+        return self::deliveredGoes(! doing_action('woocommerce_order_status_completed_notification'), (string) $order->get_meta(self::DELIVERED_SENT));
+    }
+
+    /**
+     * Marks the order once its Delivered email has gone.
+     *
+     * @param mixed $sent
+     * @param mixed $id
+     * @param mixed $email
+     */
+    public static function delivered($sent, $id = '', $email = null): void
+    {
+        if (! $sent || ! in_array($id, self::DELIVERED, true) || ! $email instanceof \WC_Email || ! $email->object instanceof \WC_Order) {
+            return;
+        }
+        $email->object->update_meta_data(self::DELIVERED_SENT, (string) time());
+        $email->object->save_meta_data();
     }
 
     /** True for an email this class draws: WooCommerce's four above and the store's Shipped and review emails. */
@@ -225,7 +281,8 @@ final class OrderUpdates
                     . ('' !== $track ? self::panel($l, self::table($l, self::shipmentRows($f, true), false)) : '')
                     . ($follow ? '' : OrderConfirmed::boxes(['payment' => 'other', 'method_title' => '', 'delivery_lines' => []] + $f))
                     . ($button ? Layout::button($l, __('Track shipment', 'mizzey-site'), (string) $f['carrier_url']) . Layout::text($l, __('Opens the carrier\'s page.', 'mizzey-site'), 'small', 12, 0, 0) : '')
-                    . ('' !== $view ? Layout::link($l, __('View your order', 'mizzey-site'), $view, $button ? 12 : 24) : '');
+                    // Without a tracking page, View your order is the main action and takes the button (Email-Shipped).
+                    . ('' !== $view ? ($button ? Layout::link($l, __('View your order', 'mizzey-site'), $view) : Layout::button($l, __('View your order', 'mizzey-site'), $view)) : '');
                 break;
             case 'delivered':
                 $title = __('Your order was delivered.', 'mizzey-site');

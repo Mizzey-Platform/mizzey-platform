@@ -163,11 +163,12 @@ async function check( name, run ) {
 				if ( language === 'en' ) {
 					assert.equal( m.name.x, 164, 'the name column starts at 164 (Emails-Main)' );
 				}
-				assert.equal( m.track.h, 75, 'the progress row is 75 tall' );
+				// The boards leave the gap under the van to the line's fallback font: 6 px in Inter, 4 in the Arabic Tahoma (077 slice 2).
+				assert.equal( m.track.h, language === 'ar' ? 73 : 75, 'the progress row is 75 tall, 73 in Arabic' );
 				assert.deepEqual( m.marks.map( ( mark ) => [ mark.w, mark.h ] ), [ [ 24, 24 ], [ 20, 20 ], [ 20, 20 ], [ 20, 20 ] ], 'a 24 mark reached, 20 rings not reached' );
 				assert.equal( m.marks[ 0 ].bg, 'rgb(38, 59, 115)' );
 				assert.deepEqual( m.marks.slice( 1 ).map( ( mark ) => [ mark.ring, mark.imgs ] ), Array( 3 ).fill( [ 'rgb(123, 132, 160) 2px', 0 ] ), 'hollow 2 px Indigo 300 rings, nothing inside' );
-				assert.deepEqual( m.marks.map( ( mark ) => mark.y - m.track.y ), [ 29, 28, 28, 28 ], 'the marks across the line (39 to 41 down), 29 and 28 down as drawn' );
+				assert.deepEqual( m.marks.map( ( mark ) => mark.y - m.track.y ), language === 'ar' ? [ 27, 26, 26, 26 ] : [ 29, 28, 28, 28 ], 'the marks across the line (39 to 41 down), 29 and 28 down as drawn' );
 				assert.deepEqual( m.stepImages, [ 2, 0, 0, 0 ], 'the van and the white check only' );
 				if ( language === 'ar' ) {
 					assert.ok( m.amount.x < m.pictures.x, 'Arabic: the amount on the left, the picture on the right' );

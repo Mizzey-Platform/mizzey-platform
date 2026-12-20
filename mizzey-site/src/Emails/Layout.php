@@ -111,8 +111,8 @@ final class Layout
     public static function heading(string $language, string $text, string ...$more): string
     {
         $tag = self::rtl($language)
-            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;">%s</h1>'
-            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;">%s</h1>';
+            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;text-wrap:balance;">%s</h1>'
+            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;text-wrap:balance;">%s</h1>';
 
         return sprintf($tag, self::INK, implode('<br>', array_map('esc_html', [$text, ...$more])));
     }
@@ -129,10 +129,13 @@ final class Layout
         return sprintf('<p style="margin:24px 0 0;text-align:center;"><a class="mz-btn" href="%s" style="display:inline-block;padding:14px 24px;border-radius:999px;background:%s;font-family:%s;font-size:16px;line-height:24px;font-weight:500;color:%s;text-decoration:none;">%s</a></p>', esc_url($url), self::INDIGO, self::font($language), self::WHITE, esc_html($label));
     }
 
-    /** A second action as an underlined Indigo link; $top is the space above it in pixels. */
+    /**
+     * A second action as an underlined Indigo link on a 22 px line, as the boards draw it in Chromium (they leave the line
+     * to the page font, so WebKit draws it 20 px); $top is the space above it in pixels.
+     */
     public static function link(string $language, string $label, string $url, int $top = 12): string
     {
-        return sprintf('<p style="margin:%s;text-align:center;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></p>', self::px($top, 0, 0), esc_url($url), self::font($language), self::INDIGO, esc_html($label));
+        return sprintf('<p style="margin:%s;font-family:%s;font-size:14px;line-height:22px;text-align:center;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></p>', self::px($top, 0, 0), self::font($language), esc_url($url), self::font($language), self::INDIGO, esc_html($label));
     }
 
     /** A paragraph: 'lead' is body text in Ink, 'small' the muted caption; the margin in pixels, as in CSS order. */
