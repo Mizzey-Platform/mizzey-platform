@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft (slice 1 built, not merged)
+**Status**: Draft (slice 1 built; slice 2 built, not merged)
 
 **Work type**: requirement
 
@@ -198,7 +198,8 @@ queues nothing; the test button reports the stand-in's answer.
 | 3 | The nightly comparison and its report | US4; FR-005 | #315 |
 
 Slice 1 is built (branch `079-erp-s1`): unit tests `tools/tests/test_erp_exchange.py`, integration scenario
-`t168-erp-exchange`. Slices 2 and 3 are not started.
+`t168-erp-exchange`. Slice 2 is built (branch `079-erp-s2`, stacked on slice 1): the same unit tests, integration
+scenario `t169-erp-settings`. Slice 3 is not started.
 
 ### Details settled in slice 1
 
@@ -245,6 +246,38 @@ Slice 1 is built (branch `079-erp-s1`): unit tests `tools/tests/test_erp_exchang
   Salts that change make the stored key unreadable: it reads as not set and must be written again. A key that cannot
   be read (including a sodium failure) reads as not set and is logged; it never stops the sender. Without PHP's
   sodium extension WordPress's sodium_compat does the sealing, and the copies are not wiped from memory (it cannot).
+
+### Details settled in slice 2
+
+- **The feed figure (FR-004).** A "set" from the feed is applied as the ERP's figure plus the store's changes for that
+  item not yet sent (a sale of one is -1, so a set of 10 with two such sales leaves 8). Changes still waiting and
+  parked changes count; sent ones do not, and neither do rows whose ledger change never happened. The figure never
+  goes below 0. It is read and written under the item's stock lock, so no sale slips between. A queue that cannot be
+  read answers the entry `refused`; with the queue table not installed the set is applied as given. A `change` from
+  the feed is applied as it was. Changes made by the feed are never queued (slice 1). The small window where the
+  sender marks a change sent while a set is being applied is left to the nightly comparison (slice 3).
+- **The screen (FR-006)** is a group of its own, "ERP stock exchange", on WooCommerce > Settings > Products >
+  Inventory, under 049's "Stock source" group: the switch, the address (HTTPS only, no user name or password in it;
+  anything else is refused with a message and the old address kept; empty clears it), the key, the alert addresses
+  and the queue. The key field is always empty: a key typed in is stored encrypted (WooCommerce saves nothing
+  itself), a blank field keeps the stored key, and the field says whether a key is saved or set in `wp-config.php`
+  (then it is disabled). The queue shows the switch's state (with the pause and its failed tries), the five-minute
+  safety check and its next run, waiting, parked, sent today (since midnight in the store's time zone), the last
+  success and the oldest waiting change, the parked rows (SKU, change, reason, order, the ERP's answer, tries,
+  when), and up to 50 items that keep their own stock but have no SKU (language copies listed once, as their
+  source-language record). Every change of the switch, the address, the key and the alert addresses is logged with
+  the user.
+- **The actions** are links to `admin-post.php?action=mizzey_erp&do=test|send|retry` with a nonce per action, and
+  need `manage_woocommerce`; the result comes back as a notice. Test connection calls `health()`. Send now lifts the
+  pause (the count of failed tries stays, so the next failure waits as long as it would have) and asks for a run at
+  once; it needs the exchange on. Retry parked puts every parked change back in the queue and asks for a run.
+- **The alert (FR-007)** goes to the addresses on the screen (commas, semicolons or spaces between them; invalid ones
+  are dropped with a message), else to WooCommerce's stock notification recipient, else the site's admin address.
+  It is checked by the five-minute safety action. Two incidents: a change waiting longer than an hour (which is
+  what a paused queue leads to), and changes parked. Each sends one email when it opens, however many rows it
+  holds; both opening together send one email. The waiting incident sends one more when the queue has drained; the
+  parked incident closes silently once nothing is parked. An email that cannot be sent is tried again at the next
+  check. The last comparison on the screen comes with slice 3.
 
 Tests run against the stand-in only, never a live ERP.
 

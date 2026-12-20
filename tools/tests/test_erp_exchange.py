@@ -1,20 +1,24 @@
-"""The ERP stock exchange, the store's side: slice 1 (specs/079, US1, US2, US5; FR-001 to FR-003, FR-008).
+"""The ERP stock exchange, the store's side: slices 1 and 2 (specs/079, US1 to US3, US5; FR-001 to FR-004, FR-006 to FR-008).
 
 The parts that need no WordPress are run here through PHP: which ledger change is queued and as what (FR-001), the
 sender with its lock, oldest first, backoff and parking against the stand-in ERP (FR-002, US1, US2), the HTTP adapter's
 requests and how it reads each answer (FR-003), and the key held encrypted (FR-008). The few WordPress functions they
 call are stubbed in the driver; the queue table and the stock ledger are an in-memory SQLite database behind a small
 stand-in for `$wpdb`, so the outbox's own queries run. The key runs through WordPress's sodium polyfill when PHP has no
-sodium extension, as on a site without it. The queue table written inside the ledger's transaction, the switch and a
-real sale are proved by the integration scenario t168.
+sodium extension, as on a site without it. Slice 2 adds the feed's "set" less the waiting changes (FR-004), the
+settings screen's fields, rendering and actions (FR-006), and the alert (FR-007). The queue table written inside the
+ledger's transaction, the switch and a real sale are proved by the integration scenario t168; the feed route, the
+screen and the alert on a real site by t169.
 """
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -64,6 +68,26 @@ function do_action($hook, ...$args) { foreach ($GLOBALS['hooks'][$hook] ?? [] as
 function apply_filters($hook, $value, ...$args) { $f = $GLOBALS['filters'][$hook] ?? null; return $f ? $f($value) : $value; }
 function current_time($type, $gmt = 0) { return gmdate('Y-m-d H:i:s'); }
 function sanitize_text_field($s) { return trim(strip_tags((string) $s)); }
+function __($s, $d = '') { return $s; }
+function _n($one, $many, $n, $d = '') { return $n == 1 ? $one : $many; }
+function esc_html($s) { return htmlspecialchars((string) $s, ENT_QUOTES); }
+function esc_attr($s) { return htmlspecialchars((string) $s, ENT_QUOTES); }
+function esc_url($s) { return htmlspecialchars((string) $s, ENT_QUOTES); }
+function esc_html__($s, $d = '') { return esc_html($s); }
+function admin_url($path = '') { return 'https://shop.test/wp-admin/' . $path; }
+function add_query_arg($args, $url) { return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($args); }
+function wp_nonce_url($url, $action) { return $url . '&_wpnonce=nonce-' . $action; }
+function is_email($e) { return filter_var($e, FILTER_VALIDATE_EMAIL) !== false ? $e : false; }
+function wp_mail($to, $subject, $body, $headers = '') { $GLOBALS['mail'][] = ['to' => $to, 'subject' => $subject, 'body' => $body]; return empty($GLOBALS['mail_fails']); }
+function wp_timezone() { return new DateTimeZone('UTC'); }
+function wp_date($format, $t = null) { return gmdate($format, $t ?? time()); }
+function number_format_i18n($n) { return (string) $n; }
+function get_current_user_id() { return 7; }
+function get_the_title($id) { return $GLOBALS['titles'][$id] ?? ''; }
+function wp_get_post_parent_id($id) { return $GLOBALS['parents'][$id] ?? 0; }
+function get_edit_post_link($id, $context = 'display') { return 'https://shop.test/wp-admin/post.php?post=' . $id . '&action=edit'; }
+final class WC_Admin_Settings { public static array $errors = []; public static array $messages = []; public static function add_error($t) { self::$errors[] = $t; } public static function add_message($t) { self::$messages[] = $t; } }
+$GLOBALS['mail'] = [];
 final class ActionScheduler_Store { public const STATUS_PENDING = 'pending'; }
 function as_schedule_single_action($at, $hook, $args = [], $group = '', $unique = false) { $GLOBALS['as'][] = ['hook' => $hook, 'at' => $at, 'every' => 0, 'group' => $group]; return count($GLOBALS['as']); }
 function as_schedule_recurring_action($at, $every, $hook, $args = [], $group = '', $unique = false) { $GLOBALS['as'][] = ['hook' => $hook, 'at' => $at, 'every' => $every, 'group' => $group]; return count($GLOBALS['as']); }
@@ -81,10 +105,14 @@ final class FakeWpdb {
     public int $released = 0;
     public string $failOn = '';
     public ?PDO $db = null;
+    public string $posts = 'wp_posts';
+    public string $postmeta = 'wp_postmeta';
     public function __construct() {
         if (! extension_loaded('pdo_sqlite')) { return; }
         $this->db = new PDO('sqlite::memory:');
         $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
+        $this->db->exec('CREATE TABLE wp_posts (ID INTEGER PRIMARY KEY, post_type TEXT, post_status TEXT)');
+        $this->db->exec('CREATE TABLE wp_postmeta (meta_id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INT, meta_key TEXT, meta_value TEXT)');
         $this->db->exec('CREATE TABLE wp_mizzey_stock_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, operation_key TEXT UNIQUE, state TEXT)');
         $this->db->exec("CREATE TABLE wp_mizzey_erp_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, operation_key TEXT UNIQUE, item_id INT, sku TEXT, quantity INT, reason TEXT,
             order_id INT DEFAULT 0, order_ref TEXT DEFAULT '', sale_key TEXT DEFAULT '', erp_reason TEXT DEFAULT '', user_id INT DEFAULT 0, note TEXT DEFAULT '',
@@ -108,6 +136,7 @@ final class FakeWpdb {
         $v = $st === false ? false : $st->fetchColumn();
         return $v === false || $v === null ? null : (string) $v;
     }
+    public function get_col($q) { $st = $this->run($q); return $st === false ? null : $st->fetchAll(PDO::FETCH_COLUMN, 0); }
     public function get_results($q) { $st = $this->run($q); return $st === false ? null : $st->fetchAll(PDO::FETCH_OBJ); }
     public function get_row($q) { $st = $this->run($q); $r = $st === false ? false : $st->fetch(PDO::FETCH_OBJ); return $r === false ? null : $r; }
     public function query($q) { $st = $this->run($q); return $st === false ? false : $st->rowCount(); }
@@ -133,11 +162,13 @@ $GLOBALS['wpdb'] = new FakeWpdb();
 eval('namespace MizzeySite\Stock; final class StoreStockSource { public const DONE = "done"; public const PENDING = "pending"; public static function table(): string { global $wpdb; return $wpdb->prefix . "mizzey_stock_moves"; } }');
 eval('namespace MizzeySite\Stock; final class StockMode { public const STORE = "store"; public const ERP = "erp"; public static function sourceFor(StockItem $item): string { return $GLOBALS["source"]; } }');
 require $argv[1] . '/../StockItem.php';
+// A language copy resolves to its source-language record; the SKU comes from the record's own meta.
+eval('namespace MizzeySite\\Stock; final class StockIdentity { public static function resolve(int $id): ?StockItem { $id = $GLOBALS["copies"][$id] ?? $id; return new StockItem($id, "product", $GLOBALS["skus"][$id] ?? ""); } }');
 require $argv[1] . '/../StockSourceUnavailable.php';
-foreach (['ErpChange', 'ErpAnswer', 'ErpSnapshot', 'ErpAdapter', 'ErpQueue', 'OutgoingPlan', 'ErpSender', 'StandInErp', 'HttpErpAdapter', 'ErpKey', 'ErpOutbox', 'ErpExchange'] as $class) {
+foreach (['ErpChange', 'ErpAnswer', 'ErpSnapshot', 'ErpAdapter', 'ErpQueue', 'OutgoingPlan', 'ErpSender', 'StandInErp', 'HttpErpAdapter', 'ErpKey', 'ErpOutbox', 'ErpExchange', 'ErpAlert', 'ErpSettings'] as $class) {
     require $argv[1] . '/' . $class . '.php';
 }
-use MizzeySite\Stock\Erp\{ErpAnswer, ErpChange, ErpExchange, ErpOutbox, ErpQueue, ErpSender, HttpErpAdapter, OutgoingPlan, StandInErp, ErpKey};
+use MizzeySite\Stock\Erp\{ErpAlert, ErpAnswer, ErpChange, ErpExchange, ErpOutbox, ErpQueue, ErpSender, ErpSettings, HttpErpAdapter, OutgoingPlan, StandInErp, ErpKey};
 use MizzeySite\Stock\{StockItem, StockSourceUnavailable};
 
 /** The queue in memory: what the outbox table holds, for the sender. */
@@ -178,7 +209,8 @@ $seed = static function (string $key, string $ledger = 'done', string $state = '
 };
 // A fresh site with the exchange on and the queue installed.
 $fresh = static function () {
-    $GLOBALS['wpdb'] = new FakeWpdb(); $GLOBALS['as'] = []; $GLOBALS['hooks'] = []; $GLOBALS['filters'] = [];
+    $GLOBALS['wpdb'] = new FakeWpdb(); $GLOBALS['as'] = []; $GLOBALS['hooks'] = []; $GLOBALS['filters'] = []; $GLOBALS['mail'] = [];
+    WC_Admin_Settings::$errors = []; WC_Admin_Settings::$messages = [];
     $GLOBALS['options'] = [ErpExchange::SWITCH_OPTION => 'yes', ErpOutbox::VERSION_OPTION => ErpOutbox::VERSION];
 };
 $sends = static fn (): array => array_values(array_map(static fn ($a) => $a['at'] - time(), array_filter($GLOBALS['as'], static fn ($a) => $a['hook'] === ErpExchange::HOOK)));
@@ -447,6 +479,126 @@ case 'record':
     $GLOBALS['options'][ErpOutbox::VERSION_OPTION] = '0';
     $out['stale'] = $try('order-12-item-1-g1-reserve', -1);
     break;
+case 'unsent':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $fresh(); $seed('k1'); $seed('k2');
+    $out['two'] = ErpOutbox::feedFigure(5, 10);
+    $seed('k3', 'done', 'sent'); $seed('k4', 'done', 'parked', -2); $seed('k5', '', 'waiting', 1, 'restoration'); $seed('k6', 'pending', 'waiting', 3, 'adjustment');
+    $GLOBALS['wpdb']->insert('wp_mizzey_erp_outbox', ['operation_key' => 'other', 'item_id' => 6, 'sku' => 'B', 'quantity' => -5, 'reason' => 'sale', 'state' => 'waiting', 'created_at' => '2026-12-20 00:00:00', 'updated_at' => '2026-12-20 00:00:00']);
+    $GLOBALS['wpdb']->insert('wp_mizzey_stock_moves', ['operation_key' => 'other', 'state' => 'done']);
+    $out['unsent'] = ErpOutbox::unsent(5);
+    $out['floor'] = ErpOutbox::feedFigure(5, 0);
+    $GLOBALS['wpdb']->failOn = 'SUM(';
+    try { ErpOutbox::feedFigure(5, 10); $out['readFails'] = 'read'; } catch (StockSourceUnavailable $e) { $out['readFails'] = 'unavailable'; }
+    $GLOBALS['wpdb']->failOn = '';
+    $GLOBALS['options'][ErpOutbox::VERSION_OPTION] = '0';
+    $out['notInstalled'] = ErpOutbox::feedFigure(5, 10);
+    break;
+case 'status':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $fresh(); $seed('w1'); $seed('w2'); $seed('p1', 'done', 'parked', -2, 'sale', '<b>X</b>'); $seed('s-today', 'done', 'sent'); $seed('s-old', 'done', 'sent');
+    $GLOBALS['wpdb']->query("UPDATE wp_mizzey_erp_outbox SET created_at = '2026-12-19 22:00:00' WHERE operation_key = 'w1'");
+    $GLOBALS['wpdb']->query("UPDATE wp_mizzey_erp_outbox SET updated_at = '" . gmdate('Y-m-d H:i:s') . "' WHERE operation_key = 's-today'");
+    $GLOBALS['wpdb']->query("UPDATE wp_mizzey_erp_outbox SET updated_at = '2026-01-01 00:00:00' WHERE operation_key = 's-old'");
+    $out['counts'] = ErpOutbox::counts(strtotime('today UTC'));
+    $out['oldest'] = strtotime('2026-12-19 22:00:00 UTC');
+    $out['parked'] = array_map(static fn ($r) => $r->sku, ErpOutbox::parkedRows(50));
+    break;
+case 'settings':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $fresh(); $salts('site');
+    $GLOBALS['options'][ErpExchange::URL_OPTION] = 'https://erp.example/api';
+    $out['https'] = ErpSettings::sanitizeUrl('x', [], ' https://erp2.example/api ');
+    $out['http'] = ErpSettings::sanitizeUrl('x', [], 'http://erp2.example/api');
+    $out['junk'] = ErpSettings::sanitizeUrl('x', [], 'erp2');
+    $out['empty'] = ErpSettings::sanitizeUrl('x', [], '');
+    $out['urlErrors'] = count(WC_Admin_Settings::$errors);
+    $out['keySaved'] = ErpSettings::sanitizeKey('top-secret', [], '  top-secret  ');
+    $out['keyRead'] = ErpKey::get();
+    $out['keyBlank'] = ErpSettings::sanitizeKey('', [], '');
+    $out['keyKept'] = ErpKey::get();
+    WC_Admin_Settings::$errors = [];
+    $out['to'] = ErpSettings::sanitizeTo('x', [], 'a@shop.test, nope; b@shop.test');
+    $out['toErrors'] = count(WC_Admin_Settings::$errors);
+    $GLOBALS['options']['admin_email'] = 'admin@shop.test';
+    $out['toAdmin'] = ErpAlert::recipients();
+    $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $out['toStock'] = ErpAlert::recipients();
+    $GLOBALS['options'][ErpAlert::TO_OPTION] = 'a@shop.test, b@shop.test';
+    $out['toSet'] = ErpAlert::recipients();
+    $fields = ErpSettings::settings([], 'inventory');
+    $out['types'] = array_column($fields, 'type', 'id');
+    $out['other'] = ErpSettings::settings(['kept'], 'general');
+    break;
+case 'screen':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $fresh(); $salts('site');
+    ErpKey::store('top-secret');
+    $seed('w1'); $seed('p1', 'done', 'parked', -2, 'sale', '<b>X</b>');
+    ErpExchange::keepWatch();
+    $GLOBALS['options'][ErpOutbox::STATE_OPTION] = ['until' => time() + 600, 'failures' => 2, 'last_success' => 0];
+    // 11 keeps stock with no SKU; 12 has one; 13 is 11's language copy; 14 does not keep stock; 15 is in the bin.
+    foreach ([11 => 'publish', 12 => 'publish', 13 => 'publish', 14 => 'publish', 15 => 'trash'] as $id => $status) {
+        $GLOBALS['wpdb']->db->exec("INSERT INTO wp_posts (ID, post_type, post_status) VALUES ($id, 'product', '$status')");
+        $GLOBALS['wpdb']->db->exec("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES ($id, '_manage_stock', '" . ($id === 14 ? 'no' : 'yes') . "')");
+    }
+    $GLOBALS['wpdb']->db->exec("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES (12, '_sku', 'A')");
+    $GLOBALS['skus'] = [12 => 'A']; $GLOBALS['copies'] = [13 => 11]; $GLOBALS['titles'] = [11 => 'Lamp <i>'];
+    $out['withoutSku'] = ErpSettings::itemsWithoutSku(50);
+    ob_start();
+    foreach (ErpSettings::settings([], 'inventory') as $field) {
+        if (in_array($field['type'], [ErpSettings::KEY_TYPE, ErpSettings::STATUS_TYPE], true)) { $field['type'] === ErpSettings::KEY_TYPE ? ErpSettings::renderKey($field) : ErpSettings::renderStatus($field); }
+    }
+    $html = ob_get_clean();
+    $out += ['html' => $html, 'stored' => (string) get_option(ErpKey::OPTION)];
+    break;
+case 'actions':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $fresh(); $erp = new StandInErp(['A' => 10]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $out['test'] = ErpSettings::act('test', time())['ok'];
+    $erp->mode = StandInErp::DOWN;
+    $out['testDown'] = ErpSettings::act('test', time())['ok'];
+    $seed('w1');
+    $GLOBALS['options'][ErpOutbox::STATE_OPTION] = ['until' => time() + 1800, 'failures' => 3, 'last_success' => 5];
+    $GLOBALS['as'][] = ['hook' => ErpExchange::HOOK, 'at' => time() + 1800, 'every' => 0, 'group' => ErpExchange::GROUP];
+    $ok = ErpSettings::act('send', time())['ok'];
+    $out['send'] = ['ok' => $ok, 'state' => ErpOutbox::state(), 'sends' => $sends()];
+    $fresh(); $seed('p1', 'done', 'parked'); $seed('p2', 'done', 'parked');
+    $ok = ErpSettings::act('retry', time())['ok'];
+    $out['retry'] = ['ok' => $ok, 'states' => array_column($GLOBALS['wpdb']->get_results('SELECT state FROM wp_mizzey_erp_outbox ORDER BY id'), 'state'), 'sends' => $sends()];
+    $out['unknown'] = ErpSettings::act('drop', time())['ok'];
+    $fresh(); $GLOBALS['options'][ErpExchange::SWITCH_OPTION] = 'no'; $seed('w1');
+    $out['off'] = ['ok' => ErpSettings::act('send', time())['ok'], 'sends' => $sends()];
+    break;
+case 'alert':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $t0 = strtotime('2026-12-20 00:00:00 UTC');
+    $mails = static fn (): int => count($GLOBALS['mail']);
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $seed('w1');
+    ErpAlert::check($t0 + 600); $out['early'] = $mails();
+    ErpAlert::check($t0 + 3601); $out['late'] = $mails();
+    $out['lateTo'] = $GLOBALS['mail'][0]['to'] ?? null;
+    ErpAlert::check($t0 + 3900); ErpAlert::check($t0 + 7200); $out['again'] = $mails();
+    $seed('p1', 'done', 'parked');
+    ErpAlert::check($t0 + 7500); $out['parked'] = $mails();
+    ErpAlert::check($t0 + 7800); $out['parkedAgain'] = $mails();
+    $GLOBALS['wpdb']->query("UPDATE wp_mizzey_erp_outbox SET state = 'sent' WHERE operation_key = 'w1'");
+    ErpAlert::check($t0 + 8100); $out['drained'] = $mails();
+    ErpAlert::check($t0 + 8400); $out['drainedAgain'] = $mails();
+    $seed('w2');
+    ErpAlert::check($t0 + 9000); $out['second'] = $mails();
+    $out['subjects'] = array_column($GLOBALS['mail'], 'subject');
+    $fresh(); $GLOBALS['options']['admin_email'] = 'owner@shop.test'; $seed('w1'); $seed('p1', 'done', 'parked');
+    ErpAlert::check($t0 + 3601); $out['both'] = $mails();
+    $fresh(); $GLOBALS['options']['admin_email'] = 'owner@shop.test'; $seed('w1'); $GLOBALS['mail_fails'] = true;
+    ErpAlert::check($t0 + 3601); $GLOBALS['mail_fails'] = false;
+    ErpAlert::check($t0 + 3901); ErpAlert::check($t0 + 4201); $out['retried'] = $mails();
+    $fresh(); $GLOBALS['options']['admin_email'] = 'owner@shop.test'; $seed('w1');
+    $GLOBALS['wpdb']->query("UPDATE wp_mizzey_erp_outbox SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 7200) . "'");
+    ErpExchange::watch(); $out['watch'] = $mails();
+    break;
 }
 echo json_encode($out);
 """
@@ -477,8 +629,23 @@ def has_sodium() -> bool:
     return "sodium" in subprocess.run([php(), "-m"], capture_output=True, text=True).stdout.lower().split()
 
 
+def driver_file() -> str:
+    """The driver as a file: a command line on Windows holds 32,767 characters at most, less than the driver."""
+    global _DRIVER_FILE
+    if _DRIVER_FILE is None:
+        handle, path = tempfile.mkstemp(suffix=".php", prefix="mizzey-erp-driver-")
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+            out.write("<?php\n" + DRIVER)
+        atexit.register(os.remove, path)
+        _DRIVER_FILE = path
+    return _DRIVER_FILE
+
+
+_DRIVER_FILE: str | None = None
+
+
 def drive(scenario: str, stdin: object = None, *extra: str) -> object:
-    done = subprocess.run([php(), "-r", DRIVER, str(ERP), scenario, polyfill(), *extra],
+    done = subprocess.run([php(), driver_file(), str(ERP), scenario, polyfill(), *extra],
                           input=json.dumps(stdin) if stdin is not None else "", capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0 or not done.stdout.strip().startswith(("{", "[")):
         raise AssertionError(done.stderr or done.stdout)
@@ -778,3 +945,156 @@ class KeyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FeedSetTest(unittest.TestCase):
+    """FR-004, US3: a feed "set" is the ERP's figure, less the store's changes for that item still waiting to reach it."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("unsent")
+
+    def test_us3_a_set_of_10_with_two_unsent_sales_of_one_leaves_8(self) -> None:
+        self.assertEqual(8, self.got["two"])
+
+    def test_fr004_waiting_and_parked_changes_of_that_item_count_sent_ones_and_rows_without_a_ledger_change_do_not(self) -> None:
+        self.assertEqual(-1, self.got["unsent"])
+
+    def test_fr004_the_figure_never_goes_below_zero(self) -> None:
+        self.assertEqual(0, self.got["floor"])
+
+    def test_fr004_a_queue_that_cannot_be_read_refuses_the_set_instead_of_applying_the_erps_figure_whole(self) -> None:
+        self.assertEqual("unavailable", self.got["readFails"])
+
+    def test_fr004_without_the_queue_table_the_set_is_applied_as_given(self) -> None:
+        self.assertEqual(10, self.got["notInstalled"])
+
+    def test_fr004_the_feed_route_applies_the_set_through_the_queue_under_the_items_stock_lock(self) -> None:
+        route = (ROOT / "mizzey-site" / "src" / "Stock" / "StockFeedRoute.php").read_text(encoding="utf-8")
+        self.assertRegex(route, r"StoreStockSource::exclusive\([^;]*ErpOutbox::feedFigure\(", "the set reads the queue inside the item's lock")
+
+
+class ScreenTest(unittest.TestCase):
+    """FR-006: the settings screen, its fields, the key never shown back, and its three actions."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("settings")
+
+    def test_fr006_the_address_takes_https_only_and_keeps_the_old_one_otherwise(self) -> None:
+        self.assertEqual("https://erp2.example/api", self.got["https"])
+        self.assertEqual("https://erp.example/api", self.got["http"])
+        self.assertEqual("https://erp.example/api", self.got["junk"])
+        self.assertEqual("", self.got["empty"])
+        self.assertEqual(2, self.got["urlErrors"])
+
+    def test_fr006_fr008_the_key_is_stored_encrypted_never_saved_by_woocommerce_and_a_blank_field_keeps_it(self) -> None:
+        self.assertIsNone(self.got["keySaved"])
+        self.assertEqual("top-secret", self.got["keyRead"])
+        self.assertIsNone(self.got["keyBlank"])
+        self.assertEqual("top-secret", self.got["keyKept"])
+
+    def test_fr007_alert_addresses_keep_valid_addresses_and_default_to_the_stock_notification_recipient(self) -> None:
+        self.assertEqual("a@shop.test, b@shop.test", self.got["to"])
+        self.assertEqual(1, self.got["toErrors"])
+        self.assertEqual(["admin@shop.test"], self.got["toAdmin"])
+        self.assertEqual(["stock@shop.test"], self.got["toStock"])
+        self.assertEqual(["a@shop.test", "b@shop.test"], self.got["toSet"])
+
+    def test_fr006_the_screen_has_the_switch_the_address_the_key_the_alert_addresses_and_the_queue(self) -> None:
+        types = self.got["types"]
+        self.assertEqual("checkbox", types["mizzey_erp_exchange"])
+        self.assertEqual("text", types["mizzey_erp_url"])
+        self.assertEqual("mizzey_erp_key", types["mizzey_erp_key_new"])
+        self.assertEqual("text", types["mizzey_erp_alert_to"])
+        self.assertIn("mizzey_erp_status", types.values())
+        self.assertEqual(["kept"], self.got["other"])
+
+    def test_fr006_fr008_the_rendered_screen_never_shows_the_key(self) -> None:
+        got = drive("screen")
+        self.assertNotIn("top-secret", got["html"])
+        self.assertNotIn(got["stored"][:24], got["html"])
+        self.assertRegex(got["html"], r'type="password"[^>]*value=""')
+
+    def test_fr006_the_queue_shows_its_counts_its_parked_rows_escaped_its_pause_and_the_five_minute_watch(self) -> None:
+        html = drive("screen")["html"]
+        self.assertIn("&lt;b&gt;X&lt;/b&gt;", html)
+        self.assertNotIn("<b>X</b>", html)
+        self.assertIn("five minutes", html)
+        self.assertIn("paused", html.lower())
+        for do in ("test", "send", "retry"):
+            self.assertIn(f"action=mizzey_erp&amp;do={do}&amp;_wpnonce=nonce-mizzey_erp_{do}", html)
+
+    def test_fr006_items_that_keep_stock_without_a_sku_are_listed_once_as_their_source_language_record(self) -> None:
+        got = drive("screen")
+        self.assertEqual([11], got["withoutSku"])
+        self.assertIn("Lamp &lt;i&gt;", got["html"])
+        self.assertEqual(1, got["html"].count("post=11&amp;action=edit"))
+
+    def test_fr006_queue_counts_waiting_parked_sent_today_and_the_oldest_waiting(self) -> None:
+        got = drive("status")
+        self.assertEqual({"waiting": 2, "parked": 1, "sent": 1, "oldest": got["oldest"]}, got["counts"])
+        self.assertEqual(["<b>X</b>"], got["parked"])
+
+
+class ScreenActionTest(unittest.TestCase):
+    """FR-006: test the connection, send now and retry parked."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("actions")
+
+    def test_fr006_the_test_button_calls_health(self) -> None:
+        self.assertTrue(self.got["test"])
+        self.assertFalse(self.got["testDown"])
+
+    def test_fr006_send_now_ends_the_wait_and_schedules_one_run_now(self) -> None:
+        send = self.got["send"]
+        self.assertTrue(send["ok"])
+        self.assertEqual(0, send["state"]["until"])
+        self.assertEqual(3, send["state"]["failures"])
+        self.assertEqual(1, len(send["sends"]))
+        self.assertLessEqual(abs(send["sends"][0]), 5)
+
+    def test_fr006_retry_parked_puts_parked_changes_back_in_the_queue_and_schedules_a_run(self) -> None:
+        retry = self.got["retry"]
+        self.assertTrue(retry["ok"])
+        self.assertEqual(["waiting", "waiting"], retry["states"])
+        self.assertEqual(1, len(retry["sends"]))
+
+    def test_fr006_an_unknown_action_or_send_now_with_the_exchange_off_does_nothing(self) -> None:
+        self.assertFalse(self.got["unknown"])
+        self.assertEqual({"ok": False, "sends": []}, self.got["off"])
+
+
+class AlertTest(unittest.TestCase):
+    """FR-007, US2: one alert per incident, to the addresses on the screen, and one when the queue drains."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("alert")
+
+    def test_us2_a_change_waiting_longer_than_an_hour_sends_one_alert_to_the_stock_notification_recipient(self) -> None:
+        self.assertEqual(0, self.got["early"])
+        self.assertEqual(1, self.got["late"])
+        self.assertEqual(["stock@shop.test"], self.got["lateTo"])
+        self.assertEqual(1, self.got["again"])
+
+    def test_fr007_parked_changes_send_one_alert_not_one_per_row(self) -> None:
+        self.assertEqual(2, self.got["parked"])
+        self.assertEqual(2, self.got["parkedAgain"])
+
+    def test_us2_one_more_alert_when_the_queue_drains_and_a_new_incident_alerts_again(self) -> None:
+        self.assertEqual(3, self.got["drained"])
+        self.assertEqual(3, self.got["drainedAgain"])
+        self.assertEqual(4, self.got["second"])
+        self.assertEqual(3, len(set(self.got["subjects"][:3])), self.got["subjects"])
+
+    def test_fr007_two_incidents_opening_together_send_one_alert(self) -> None:
+        self.assertEqual(1, self.got["both"])
+
+    def test_fr007_an_alert_that_could_not_be_sent_is_tried_again_at_the_next_check(self) -> None:
+        self.assertEqual(2, self.got["retried"])
+
+    def test_fr007_the_five_minute_watch_checks_the_alert(self) -> None:
+        self.assertEqual(1, self.got["watch"])

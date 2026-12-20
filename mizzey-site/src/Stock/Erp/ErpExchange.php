@@ -120,7 +120,10 @@ final class ErpExchange
         }
     }
 
-    /** The safety action: a send when changes wait and none is due; it removes itself once the switch is off. */
+    /**
+     * The safety action: a send when changes wait and none is due, and the alert check (FR-007); it removes itself
+     * once the switch is off.
+     */
     public static function watch(): void
     {
         if (! self::on()) {
@@ -130,6 +133,11 @@ final class ErpExchange
         }
         if (ErpOutbox::installed() && ErpOutbox::waiting()) {
             self::wake();
+        }
+        try {
+            ErpAlert::check(time());
+        } catch (\Throwable $e) {
+            self::log('warning', 'the erp alert check failed: ' . ErpAnswer::clean($e->getMessage()));
         }
     }
 

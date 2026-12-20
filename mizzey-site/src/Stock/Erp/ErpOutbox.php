@@ -250,6 +250,95 @@ final class ErpOutbox implements ErpQueue
         return $found !== null || $wpdb->last_error !== '';
     }
 
+    /**
+     * The sum of a stock record's changes the ERP has not taken yet: those waiting and those parked, whose ledger
+     * change was written (done, or pending until the record's next change completes it). 0 without the queue table.
+     *
+     * @throws StockSourceUnavailable When the queue cannot be read.
+     */
+    public static function unsent(int $holderId): int
+    {
+        if (! self::installed()) {
+            return 0;
+        }
+        global $wpdb;
+        $sum = $wpdb->get_var($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            'SELECT SUM(o.quantity) FROM ' . self::table() . ' o INNER JOIN ' . StoreStockSource::table() . ' l ON l.operation_key = o.operation_key'
+            . ' WHERE o.item_id = %d AND o.state IN (%s, %s)', // phpcs:ignore WordPress.DB
+            $holderId,
+            self::WAITING,
+            self::PARKED
+        ));
+        if ($wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('erp queue unreadable');
+        }
+
+        return (int) $sum;
+    }
+
+    /**
+     * The figure a feed "set" gives the store (FR-004): the ERP's figure has not taken the store's unsent changes yet,
+     * so they are applied on top of it, never below zero. Read inside the record's stock lock.
+     *
+     * @throws StockSourceUnavailable When the queue cannot be read.
+     */
+    public static function feedFigure(int $holderId, int $erpFigure): int
+    {
+        return max(0, $erpFigure + self::unsent($holderId));
+    }
+
+    /**
+     * The queue for the settings screen and the alert: changes waiting, parked, sent since `$since` (a Unix time), and
+     * when the oldest waiting one was queued (0 when none waits).
+     *
+     * @return array{waiting:int,parked:int,sent:int,oldest:int}
+     * @throws StockSourceUnavailable When the queue cannot be read.
+     */
+    public static function counts(int $since): array
+    {
+        global $wpdb;
+        $out  = ['waiting' => 0, 'parked' => 0, 'sent' => 0, 'oldest' => 0];
+        $rows = $wpdb->get_results($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            'SELECT o.state, COUNT(*) AS n, MIN(o.created_at) AS oldest FROM ' . self::table() . ' o INNER JOIN ' . StoreStockSource::table() . ' l ON l.operation_key = o.operation_key'
+            . ' WHERE o.state IN (%s, %s) GROUP BY o.state', // phpcs:ignore WordPress.DB
+            self::WAITING,
+            self::PARKED
+        ));
+        if (! is_array($rows) || $wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('erp queue unreadable');
+        }
+        foreach ($rows as $row) {
+            $out[(string) $row->state] = (int) $row->n;
+            if ((string) $row->state === self::WAITING) {
+                $out['oldest'] = (int) strtotime((string) $row->oldest . ' UTC');
+            }
+        }
+        $sent = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . self::table() . ' WHERE state = %s AND updated_at >= %s', self::SENT, gmdate('Y-m-d H:i:s', $since))); // phpcs:ignore WordPress.DB
+        if ($wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('erp queue unreadable');
+        }
+        $out['sent'] = (int) $sent;
+
+        return $out;
+    }
+
+    /**
+     * The parked changes, oldest first, for the settings screen.
+     *
+     * @return list<object{sku:string,quantity:string,reason:string,order_ref:string,last_answer:string,attempts:string,updated_at:string}>
+     * @throws StockSourceUnavailable When the queue cannot be read.
+     */
+    public static function parkedRows(int $limit): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT sku, quantity, reason, order_ref, last_answer, attempts, updated_at FROM ' . self::table() . ' WHERE state = %s ORDER BY id LIMIT %d', self::PARKED, max(1, min(200, $limit)))); // phpcs:ignore WordPress.DB
+        if (! is_array($rows) || $wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('erp queue unreadable');
+        }
+
+        return $rows;
+    }
+
     public function sent(int $id, string $remoteId): void
     {
         $this->mark($id, ['state' => self::SENT, 'remote_id' => mb_substr($remoteId, 0, 100), 'last_answer' => 'sent'], true);

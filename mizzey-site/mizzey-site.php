@@ -238,6 +238,8 @@ require_once __DIR__ . '/src/Stock/Erp/HttpErpAdapter.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpKey.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpOutbox.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpExchange.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpAlert.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpSettings.php';
 require_once __DIR__ . '/src/Stock/RoutedStockSource.php';
 require_once __DIR__ . '/src/Stock/StockSourceAdmin.php';
 require_once __DIR__ . '/src/Stock/StockFeedRoute.php';
@@ -481,6 +483,7 @@ MizzeySite\Stock\FixtureStockSource::register();
 // The store's own stock beside the ERP's, switchable per product, and the route that feeds it: D-28, specs/049.
 MizzeySite\Stock\StoreStockSource::register();
 MizzeySite\Stock\Erp\ErpExchange::register();
+MizzeySite\Stock\Erp\ErpSettings::register();
 MizzeySite\Stock\RoutedStockSource::register();
 MizzeySite\Stock\StockSourceAdmin::register();
 MizzeySite\Stock\StockFeedRoute::register();
