@@ -49,13 +49,16 @@ therefore behind one adapter, so the ERP's real interface replaces the stand-in 
 
 ## Contractual acceptance criteria [checked]
 
+The model each criterion follows is the Agreement Record of 12 November 2026, item 2.1 (AC-1 to AC-4) and item 2.2 (AC-5).
+
+
 | # | Criterion | Traces | Status |
 |---|---|---|---|
-| AC-1 | Every stock change the store makes (a sale, a restoration, a staff adjustment) is sent to the ERP once, by its own key | ERP-04, ERP-06, ERP-07 | provisional, pending PRE-09 |
-| AC-2 | When the ERP cannot be reached the store keeps selling, and the waiting changes are sent in order once it is back | Agreement 2.1, INT-16 | provisional, pending PRE-09 |
-| AC-3 | Each night the store compares its figures with the ERP's and reports every difference to the stock role | Agreement 2.1 | provisional, pending PRE-09 |
-| AC-4 | A change the ERP sends is applied once and is never sent back to the ERP | Agreement 2.1, INT-16 | provisional, pending PRE-09 |
-| AC-5 | The exchange can be switched off and on by staff; switched off, the store runs on its own stock and nothing is sent | Agreement 2.2 | provisional, pending PRE-09 |
+| AC-1 | Every stock change the store makes (a sale, a restoration, a staff adjustment) is sent to the ERP once, by its own key | ERP-04, ERP-06, ERP-07 | pending PRE-09 |
+| AC-2 | When the ERP cannot be reached the store keeps selling, and the waiting changes are sent in order once it is back | ERP-04, INT-16 | pending PRE-09 |
+| AC-3 | Each night the store compares its figures with the ERP's and reports every difference to the stock role | ERP-07, ERP-08 | pending PRE-09 |
+| AC-4 | A change the ERP sends is applied once and is never sent back to the ERP | ERP-04, INT-16 | pending PRE-09 |
+| AC-5 | The exchange can be switched off and on by staff; switched off, the store runs on its own stock and nothing is sent | ERP-07 | pending PRE-09 |
 
 ## User Scenarios & Testing *(mandatory)*
 
