@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft
+**Status**: Draft (slice 1 built, not merged)
 
 **Work type**: requirement
 
@@ -193,6 +193,40 @@ queues nothing; the test button reports the stand-in's answer.
 | 1 | The queue written with the ledger, the adapter with its stand-in, the sender with its lock, backoff and parking, the switch, the key | US1, US2, US5; FR-001 to FR-003, FR-008 | #299, #300 |
 | 2 | Feed changes never echoed and "set" less waiting changes; the settings screen with the queue and its buttons; the alert | US3; FR-004, FR-006, FR-007 | #315, #316 |
 | 3 | The nightly comparison and its report | US4; FR-005 | #315 |
+
+Slice 1 is built (branch `079-erp-s1`): unit tests `tools/tests/test_erp_exchange.py`, integration scenario
+`t168-erp-exchange`. Slices 2 and 3 are not started.
+
+### Details settled in slice 1
+
+- **What is queued.** A sale (an order change taking stock), a restoration (an order change giving back stock under a
+  checkout line's key, `order-<order>-item-<line>-g<n>-<step>`), and a staff change (sent as an adjustment by the
+  change the ledger recorded, so a staff "set" sends its difference, with the staff user and reason). Not queued: a
+  change of zero, the starting figure written when an item is switched to its own stock (`switch-` keys; aligning the
+  two figures is PRE-09's switch-over), a return under any other key, the feed, an item routed to the ERP, and an
+  item without a SKU (logged under the `mizzey-erp` source; listed on the screen in slice 2).
+- **A restoration** is queued only when its sale's row exists in the queue (US5). The sender holds it back, parked
+  with the answer "HELD", while that sale is parked; "Retry parked" puts both back and the sale goes first. Its ERP
+  reason comes from the order's status: failed is `PAYMENT_FAILED`, pending or draft is `PAYMENT_ABANDONED`, any other
+  is `CANCELLED`.
+- **The queue row** is written inside the ledger's transaction after the ledger row; a row that cannot be written
+  fails the stock change (fail closed), and a failed change withdraws its row as it withdraws its ledger row. The queue
+  table sits on the ledger's table engine. With the exchange on and the table not installed, own stock takes no change.
+  Only rows whose ledger change is done are sent.
+- **The sender** runs as the Action Scheduler action `mizzey_erp_send` (group `mizzey-erp`) under the database lock
+  `mz_<prefix>erp_sender`, ten changes a run, oldest first. A committed change schedules a run when none is pending;
+  the run schedules the next one while changes remain or the queue is paused (at the end of the wait). The wait is
+  1, 2, 4 ... minutes, capped at 60, for the whole queue.
+- **The adapter's answers.** 2xx is sent; 401 and 403 pause the queue (key refused); 429, 5xx, a redirect, no answer,
+  an address that is not HTTPS or not set, or an answer marked retryable pause it; any other 4xx parks the change.
+  Requests carry `Idempotency-Key` (the operation key) and `X-Correlation-Id`, time out within 10 seconds and follow no
+  redirect. The `mizzey_erp_adapter` filter replaces the adapter (the stand-in, in tests).
+- **The switch and the settings.** Options `mizzey_erp_exchange` (`yes` is on; anything else, including unset, is
+  off), `mizzey_erp_url`, `mizzey_erp_key` (encrypted, not autoloaded) and `mizzey_erp_queue_state`. The screen that
+  sets them is slice 2.
+- **The key** is sealed with sodium secretbox under a key derived (BLAKE2b) from the site's `auth` and `secure_auth`
+  salts, with a fresh nonce each time. Salts that change make the stored key unreadable: it reads as not set and must
+  be written again.
 
 Tests run against the stand-in only, never a live ERP.
 
