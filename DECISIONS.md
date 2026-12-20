@@ -2639,3 +2639,17 @@ and are not Change Requests.
 | A field the page scrolls to (owner, 19 Dec) | Lands below the sticky header, never under it, on every page |
 | The carried card (bug, #660) | Keeps its own padding and colour while it flies |
 | The design (19 Dec) | The final design round is closed: every frame on the approved boards is closed and the store is built to them only. On desktop, the card through sign-up (5.3) keeps its size and only straightens after the seal; it glides to its compact size on the phone only. The footer on Order confirmed and Pay for your order is now drawn (D-42's "to be redrawn") |
+
+## 2026-12-20 - D-44: the ERP stock exchange, the store's side, and Stage 4 order
+
+Recorded by the main session from the owner's rulings in chat on 20 December 2026.
+
+| Question | Ruling or decision |
+|---|---|
+| The stock model (Agreement Record of 12 November 2026, signed 25 November, item 2.1) | Replaces the method of ERP-01, ERP-02 and ERP-05 and the stock points of the Services Agreement section 4.5: the store keeps its own figures, the two systems exchange every stock change, the store keeps selling when the ERP is down and sends the waiting changes once it is back, and the figures are compared each night. OD-41 and 049's S-5 still govern an item routed to the ERP source |
+| ERP-09 | Item 2.2 of the same record is the separate written agreement ERP-09 asks for: the store may launch on its own stock and the ERP is switched on later |
+| Building the store's side now (owner, 20 Dec) | Built ahead of the ERP Integration Specification (PRE-09), against a stand-in, at the developer's risk (M-6), so only the ERP team's side is left. Off at launch, not presented as the Stage 4 ERP work and not offered for acceptance until PRE-09 is approved (specs/079) |
+| Payments (owner, 20 Dec) | PayTabs stays on its sandbox on staging; Mizzey completes the buying cycle there themselves |
+| Delivery (owner, 20 Dec) | Bosta moves the account from demo to live only when the store goes live, so the Bosta work is finished and proven now on the demo account |
+| Analytics (owner, 20 Dec) | Last: the functions are built, and Mizzey's accounts are connected at the end |
+| Decisions while closing Stages 3 and 4 (owner, 20 Dec) | The main session takes the recommended option that fits the business, the Feature Register and the earlier decisions, records it here, and reports it |
