@@ -2653,3 +2653,15 @@ Recorded by the main session from the owner's rulings in chat on 20 December 202
 | Delivery (owner, 20 Dec) | Bosta moves the account from demo to live only when the store goes live, so the Bosta work is finished and proven now on the demo account |
 | Analytics (owner, 20 Dec) | Last: the functions are built, and Mizzey's accounts are connected at the end |
 | Decisions while closing Stages 3 and 4 (owner, 20 Dec) | The main session takes the recommended option that fits the business, the Feature Register and the earlier decisions, records it here, and reports it |
+
+## 2026-12-20 - D-46: Bosta status legend default
+
+Recorded by the main session under the owner's rules of 20 December 2026 (take the recommended option) and of
+4 November 2026 (no developer role after handover: self-service admin). Settles I-08 (specs/041-bosta).
+
+| Question | Ruling or decision |
+|---|---|
+| The legend (I-08) | A default map from Bosta's published state codes (docs.bosta.co, "Get Shipment Status via Webhook"): 21, 22, 23, 24, 25, 30 in transit; 41 out for delivery; 45 delivered (cash: COD Collected); 10, 11, 20, 40, 60 informational |
+| Returned to business (46) | Returned to origin only when the delivery type is Send; otherwise, or when the type is not known, it needs review. Bosta's plugin stores no type, so for Bosta 46 needs review today |
+| Codes with no default | 47, 48, 49, 100 to 105 (exception, terminated, cancelled, lost, damaged, investigation, awaiting action, archived, on hold): review, so staff look at each |
+| Staff control | The default applies while no table is saved and is shown on WooCommerce, Settings, Shipping, Carrier statuses as the starting values; once staff save the screen, their table wins entirely, a blank row included. Applied once, never backwards, never delivered without a mapping, unchanged |

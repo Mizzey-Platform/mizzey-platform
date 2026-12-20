@@ -48,8 +48,9 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
 
 - **CR-03.** The Bosta account, its API key and the rate card by governorate. Until then the plugin is not connected
   and the zones carry example rates.
-- **I-08.** Bosta's status code legend. The plugin ships none; until it arrives the mapping table is empty and every
-  code Bosta sends puts the order in review (ADR-0002).
+- **I-08.** Bosta's status code legend. **Settled on 20 December 2026 (D-46)** from Bosta's published state codes:
+  the default legend below maps every ordinary code, so no order waits in review at launch for an ordinary status,
+  and staff keep full control on the Carrier statuses screen.
 - **OD-20.** The remittance cycle. Remittances are entered by staff on the order until it is decided whether they are
   imported from a statement.
 - **OD-05.** Whether cash on delivery is switched on at launch (PAY-09 leaves the switch to the client).
@@ -64,6 +65,28 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
 | AC-4 | A carrier status is reflected on the order through a mapping table visible and editable in admin; a code with no mapping, or a move the status model refuses, never moves the order and marks it for review | SHIP-13, SHIP-14 | provisional |
 | AC-5 | Returned to origin is its own state and is never recorded as delivered | SHIP-17 | provisional |
 | AC-6 | For each cash order, the amount collected and the amount remitted are recorded apart, and staff can list the orders collected and not remitted | SHIP-16 | pending OD-20 |
+
+## Status legend (I-08, D-46)
+
+Source: Bosta's developer documentation, "Get Shipment Status via Webhook" (docs.bosta.co), recorded in
+[research-states.md](research-states.md). Used while staff have saved no table (the option
+`mizzey_carrier_status_map` is absent) and shown on the Carrier statuses screen as the starting values. Once staff save
+the screen, their table wins entirely: a row they leave blank needs review. Every other rule stands: a code is applied
+once, never moves an order back, is never taken as delivered without a mapping, and delivered on a cash order is COD
+Collected.
+
+| Bosta code | Bosta's name | Default |
+|---|---|---|
+| 10, 11, 20, 40, 60 | Pickup requested, Waiting for route, Route assigned, Picking up, Returned to stock | Informational: no change |
+| 21, 22, 23, 24, 25, 30 | Picked up from business, Picking up from consignee, Picked up from consignee, Received at warehouse, Fulfilled, In transit between hubs | In transit (Shipped) |
+| 41 | Picked up | Out for delivery |
+| 45 | Delivered | Delivered (cash: COD Collected) |
+| 46 | Returned to business | Delivery failed / returned to origin, only on a Send delivery; on another type, or when the type is not known, needs review |
+| 47, 48, 49, 100, 101, 102, 103, 104, 105 | Exception, Terminated, Canceled, Lost, Damaged, Investigation, Awaiting your action, Archived, On hold | No default: needs review, so staff look at each |
+
+Bosta's official plugin stores the state code and its description from the webhook (`bosta_state_code`,
+`bosta_status`) but not the delivery `type`, so for Bosta today code 46 always needs review. The type rule applies to
+a carrier that reports the type.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -93,6 +116,9 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
 - A remittance recorded from the order screen hands WooCommerce's own save the Delivered status, so the timeline records no refused change.
 - The delivery estimate's language is part of the shipping package, so WooCommerce's cached rates are kept per language.
 - A carrier status the store could not apply is logged (source `mizzey-shipping`, warning) as well as put in review.
+- No table saved: the default legend applies (AC-4, AC-5); an exception (47) or a cancellation, loss or hold needs
+  review; 46 is returned to origin only on a Send delivery.
+- Staff save the table: it wins entirely, so a code they leave blank needs review even where the default maps it.
 
 ## Native coverage
 
@@ -131,6 +157,9 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
   review, and with an amount that is not plain digits or a date that does not exist; staff moving a cash order to
   COD Collected MUST record what was collected and when (AC-6).
 - **FR-013**: Saving the table MUST re-check every order in review, not a first page of them (AC-4).
+- **FR-014**: While staff have saved no table, the default legend (I-08, D-46) MUST map Bosta's codes as listed in
+  Status legend, show them on the screen as the starting values, and leave 46 to staff unless the delivery is a Send;
+  once staff save the table, it MUST win entirely (AC-4, AC-5).
 
 ## Optional safeguards (not owed)
 
@@ -154,4 +183,6 @@ Contractual stage: S1. Engineering timing: November 2026 (D-22, D-27).
 
 - The Bosta plugin's webhook writes `bosta_state_code` and `bosta_status` on the order and saves it; its own mapping
   (which takes code 46 as completed) is commented out in the version installed (P-012).
-- Until I-08 the table is empty: every code is reviewed by staff, which is the safe default ADR-0002 asks for.
+- The default legend (D-46) follows Bosta's published codes; the official names were read through a summary of the
+  page, so staff should compare the screen with Bosta's legend when the account is live. Codes with no default stay
+  in review, the safe default ADR-0002 asks for.

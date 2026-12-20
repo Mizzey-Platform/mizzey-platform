@@ -19,8 +19,10 @@ defined('ABSPATH') || exit;
  * - **The mapping** is a table staff keep in WooCommerce, Settings, Shipping, Carrier statuses: each carrier code to
  *   one Mizzey state. Every code the carrier has sent is listed there, mapped or not. A code with no mapping, or one
  *   whose move the order status model refuses, leaves the order where it is, puts it in "needs review" on the order
- *   and in the list, and notes why: it is never taken as delivered. Bosta's legend (I-08) fills the table; until then
- *   it is empty and every code is reviewed by staff.
+ *   and in the list, and notes why: it is never taken as delivered.
+ * - **The default** (I-08, D-46): until staff save the table, Bosta's published state codes are mapped by `DEFAULT_MAP`,
+ *   and code 46 (returned to business) is returned to origin only on a Send delivery. Exceptions, cancellations,
+ *   losses and holds have no default: staff look at each. Once staff save the table, their table wins entirely.
  * - **Returned to origin** is its own state: the order moves to Delivery Failed / Returned to Origin (specs/010).
  * - **Repeats** change nothing: a code is applied once per order.
  * - **Cash on delivery** (SHIP-16): the first time a cash-on-delivery order reaches delivered, the amount collected and
@@ -51,6 +53,25 @@ final class CarrierStatus
     /** How far along the delivery each state is. An older status never moves an order back. */
     public const RANK = ['in-transit' => 1, 'out-for-delivery' => 2, 'delivered' => 3, 'returned' => 3];
 
+    /**
+     * Bosta's state codes (docs.bosta.co, "Get Shipment Status via Webhook"; specs/041-bosta/research-states.md) mapped
+     * by default, used while staff have saved no table of their own (I-08, D-46).
+     */
+    public const DEFAULT_MAP = [
+        '10' => 'informational', '11' => 'informational', '20' => 'informational',
+        '21' => 'in-transit', '22' => 'in-transit', '23' => 'in-transit', '24' => 'in-transit', '25' => 'in-transit', '30' => 'in-transit',
+        '40' => 'informational', '41' => 'out-for-delivery', '45' => 'delivered', '60' => 'informational',
+    ];
+
+    /**
+     * Returned to business (46) is a failed delivery only on a Send delivery: on an exchange or a customer return pickup
+     * it is the expected end. Applied by default only when the carrier reports the delivery type.
+     */
+    public const DEFAULT_TYPED = ['46' => ['SEND' => 'returned']];
+
+    /** Bosta's other codes, listed on the screen with no default so staff can map them: each needs a look. */
+    public const DEFAULT_REVIEW = ['46', '47', '48', '49', '100', '101', '102', '103', '104', '105'];
+
     public const REACHED = '_mizzey_carrier_rank';
     public const CLEAR   = 'mizzey_carrier_reviewed';
 
@@ -75,12 +96,34 @@ final class CarrierStatus
         add_action('woocommerce_process_shop_order_meta', [self::class, 'reviewed'], 0, 1);
     }
 
-    /** @return array<string,string> code => state */
+    /** @return array<string,string> code => state: the table staff saved, or the default while they have saved none. */
     public static function map(): array
     {
-        $map = get_option(self::MAP, []);
+        $map = self::saved() ?? self::DEFAULT_MAP;
 
-        return is_array($map) ? array_filter(array_map('strval', $map), static fn (string $s): bool => array_key_exists($s, self::STATES)) : [];
+        return array_filter(array_map('strval', $map), static fn (string $s): bool => array_key_exists($s, self::STATES));
+    }
+
+    /** @return array<string,mixed>|null The table staff saved (an empty one included), or null while there is none. */
+    private static function saved(): ?array
+    {
+        $map = get_option(self::MAP, null);
+        if ($map === null || $map === false) {
+            return null;
+        }
+
+        return is_array($map) ? $map : [];
+    }
+
+    /** The Mizzey state a carrier code maps to, or null: needs review. */
+    public static function stateFor(string $code, string $type = ''): ?string
+    {
+        $state = self::map()[$code] ?? null;
+        if ($state === null && self::saved() === null) {
+            $state = self::DEFAULT_TYPED[$code][strtoupper($type)] ?? null;
+        }
+
+        return $state;
     }
 
     /**
@@ -105,7 +148,7 @@ final class CarrierStatus
             // Applied once; a code left in review is looked at again only when its mapping has changed.
             $applied = (string) $order->get_meta(self::APPLIED);
             $key     = $carrier->id() . ':' . $status['code'];
-            if ($applied === $key || $applied === self::reviewMark($key, $status['code'])) {
+            if ($applied === $key || $applied === self::reviewMark($key, $status)) {
                 return;
             }
             self::$applying = true;
@@ -128,20 +171,20 @@ final class CarrierStatus
         update_option(self::SEEN, $seen, false);
     }
 
-    /** @param array{code:string,label:string,at:int} $status */
-    private static function reviewMark(string $key, string $code): string
+    /** @param array{code:string,label:string,at:int,type?:string} $status */
+    private static function reviewMark(string $key, array $status): string
     {
-        return $key . '|review|' . (self::map()[$code] ?? '');
+        return $key . '|review|' . (self::stateFor($status['code'], (string) ($status['type'] ?? '')) ?? '');
     }
 
     private static function move(\WC_Order $order, Carrier $carrier, array $status): void
     {
         $key = $carrier->id() . ':' . $status['code'];
         $order->update_meta_data(self::APPLIED, $key);
-        $state = self::map()[$status['code']] ?? null;
+        $state = self::stateFor($status['code'], (string) ($status['type'] ?? ''));
         $label = $status['label'] !== '' ? $status['label'] : '-';
         if ($state === null) {
-            $order->update_meta_data(self::APPLIED, self::reviewMark($key, $status['code']));
+            $order->update_meta_data(self::APPLIED, self::reviewMark($key, $status));
             self::review($order, sprintf(__('%1$s sent status code %2$s (%3$s), which has no mapping yet. The order was not moved: map the code in Settings, Shipping, Carrier statuses.', 'mizzey-site'), $carrier->name(), $status['code'], $label));
             return;
         }
@@ -164,7 +207,7 @@ final class CarrierStatus
         }
         $from = (string) $order->get_status();
         if (! StatusModel::allowed($from, $target)) {
-            $order->update_meta_data(self::APPLIED, self::reviewMark($key, $status['code']));
+            $order->update_meta_data(self::APPLIED, self::reviewMark($key, $status));
             self::review($order, sprintf(__('%1$s sent status code %2$s (%3$s), mapped to %4$s, but an order in %5$s cannot move there. The order was not moved.', 'mizzey-site'), $carrier->name(), $status['code'], $label, $state, wc_get_order_status_name($from)));
             return;
         }
@@ -182,8 +225,8 @@ final class CarrierStatus
         $order->update_meta_data(self::REVIEW, $why);
         $order->save();
         $order->add_order_note($why, 0, false);
-        // A carrier status the store could not apply is logged for operations. A warning, not an error: until the
-        // carrier's status legend is mapped (I-08) every new code lands here by design, and staff see each in review.
+        // A carrier status the store could not apply is logged for operations. A warning, not an error: a code with no
+        // mapping (an exception, a cancellation, a loss) lands here by design, and staff see each in review.
         if (function_exists('wc_get_logger')) {
             wc_get_logger()->warning(sprintf('carrier status not applied (order %d): %s', $order->get_id(), $why), ['source' => self::LOG_SOURCE]);
         }
@@ -244,12 +287,15 @@ final class CarrierStatus
         foreach ($seen as $row) {
             $codes[(string) $row['code']] = $row;
         }
-        foreach (array_keys($map) as $code) {
+        foreach ([...array_keys(self::DEFAULT_MAP), ...self::DEFAULT_REVIEW, ...array_keys($map)] as $code) {
             $codes[(string) $code] = $codes[(string) $code] ?? ['carrier' => 'Bosta', 'code' => (string) $code, 'label' => '', 'last' => 0];
         }
         ksort($codes, SORT_NATURAL);
         wp_nonce_field(self::NONCE, self::NONCE . '_nonce');
         printf('<h2>%s</h2><p>%s</p>', esc_html__('Carrier statuses', 'mizzey-site'), esc_html__('How each status code the carrier sends moves an order. A code with no mapping never moves an order: the order is marked for review. Returned to origin is its own state and is never taken as delivered.', 'mizzey-site'));
+        if (self::saved() === null) {
+            printf('<p>%s</p>', esc_html__('These are the starting values from Bosta\'s published status codes. Saving this page keeps the table as you set it. Until then, code 46 (returned to business) is taken as returned to origin only on a Send delivery when Bosta reports the delivery type; otherwise it needs review.', 'mizzey-site'));
+        }
         echo '<table class="widefat striped"><thead><tr><th>' . esc_html__('Carrier', 'mizzey-site') . '</th><th>' . esc_html__('Code', 'mizzey-site') . '</th><th>' . esc_html__('Carrier description', 'mizzey-site') . '</th><th>' . esc_html__('Maps to', 'mizzey-site') . '</th></tr></thead><tbody>';
         $labels = self::labels();
         foreach ($codes as $code => $row) {

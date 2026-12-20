@@ -3,13 +3,15 @@
  * t81: shipping through Bosta (SHIP-01, SHIP-03 to SHIP-05, SHIP-08, SHIP-09, SHIP-12 to SHIP-17, INT-02).
  * See specs/041-bosta.
  *
- * Bosta's calls are made through the official plugin's own webhook handler, as Bosta's webhook would make them. The
- * codes used are test values: Bosta's legend (I-08) fills the real table.
+ * Bosta's calls are made through the official plugin's own webhook handler, as Bosta's webhook would make them. With no
+ * table saved, Bosta's published codes are mapped by the default legend (I-08, D-46); a saved table wins entirely.
  *
  * AC-1: a zone for a governorate with its rate; a free-shipping coupon overrides it.
  * AC-2: a rate carries its estimate in the customer's language.
  * AC-3: the carrier layer reads the plugin; the tracking number fills the order's shipment unless staff gave one.
- * AC-4: an unmapped code, or a refused move, never moves the order and marks it for review; mapping it moves it.
+ * AC-4: the default legend moves an order through Bosta's codes and leaves exceptions to staff; 46 is returned only on
+ *       a Send delivery; a table staff save wins entirely. An unmapped code, or a refused move, never moves the order
+ *       and marks it for review; mapping it moves it.
  * AC-5: returned to origin is its own state, never delivered.
  * AC-6: a delivered cash order is COD Collected with the amount kept once; the remittance moves it to Delivered;
  *       the unremitted list.
@@ -22,6 +24,7 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Shipping\BostaCarrier;
+use MizzeySite\Shipping\Carrier;
 use MizzeySite\Shipping\CarrierStatus;
 use MizzeySite\Shipping\CodReconciliation;
 use MizzeySite\Shipping\DeliveryEstimate;
@@ -98,6 +101,79 @@ run(
 		$check( "{$tag}BYHAND" === Shipped::shipment( $fresh( $card ) )['tracking'], 'AC-3 a tracking number staff typed is kept' );
 		$typed->delete_meta_data( Shipped::TRACKING );
 		$typed->save();
+
+		// ---- AC-4: the default legend, while staff have saved no table (I-08, D-46) -------------------------------
+		delete_option( CarrierStatus::MAP );
+		$legend = $make( 'fixture_card', StatusModel::PREPARING );
+		$o      = $bosta( $legend, 10, 'Pickup requested' );
+		$check( $o->has_status( StatusModel::PREPARING ) && '' === (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 default: pickup requested (10) is informational, the order stays and is not in review (' . $o->get_status() . ')' );
+		$o = $bosta( $legend, 21, 'Picked up from business' );
+		$check( $o->has_status( StatusModel::SHIPPED ), 'AC-4 default: picked up from business (21) is in transit (' . $o->get_status() . ')' );
+		$o = $bosta( $legend, 24, 'Received at warehouse' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' === (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 default: received at warehouse (24) keeps it in transit, no review' );
+		$o = $bosta( $legend, 41, 'Picked up' );
+		$check( $o->has_status( StatusModel::OUT_FOR_DELIVERY ), 'AC-4 default: picked up for delivery (41) is out for delivery (' . $o->get_status() . ')' );
+		$o = $bosta( $legend, 47, 'Exception' );
+		$check( $o->has_status( StatusModel::OUT_FOR_DELIVERY ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'no mapping' ), 'AC-4 default: an exception (47) has no default, the order stays and is in review' );
+		$staff = (int) wp_insert_user( array( 'user_login' => "{$tag}lgd", 'user_pass' => wp_generate_password( 24 ), 'user_email' => "{$tag}lgd@example.invalid", 'role' => 'shop_manager' ) );
+		$s->track_user( $staff );
+		wp_set_current_user( $staff );
+		$_POST = array( CarrierStatus::CLEAR => '1', CarrierStatus::CLEAR . '_nonce' => wp_create_nonce( CarrierStatus::CLEAR ) );
+		CarrierStatus::reviewed( $legend );
+		$_POST = array();
+		wp_set_current_user( 0 );
+		$o = $bosta( $legend, 45, 'Delivered' );
+		$check( $o->has_status( 'completed' ), 'AC-4 default: delivered (45) is Delivered once staff cleared the exception (' . $o->get_status() . ')' );
+		$legend_cash = $make( 'cod', StatusModel::SHIPPED );
+		$o           = $bosta( $legend_cash, 45, 'Delivered' );
+		$check( $o->has_status( StatusModel::COD_COLLECTED ) && wc_format_decimal( $o->get_total() ) === (string) $o->get_meta( CodReconciliation::COLLECTED ), 'AC-6 default: a delivered cash order is COD Collected with the amount kept (' . $o->get_status() . ')' );
+		foreach ( array( 48, 49, 100, 101, 102, 103, 104, 105 ) as $code ) {
+			$check( null === CarrierStatus::stateFor( (string) $code, 'SEND' ), "AC-4 default: Bosta code {$code} has no default, staff look at it" );
+		}
+		// Returned to business (46): returned to origin only on a Send delivery, which only a carrier reporting the type can tell.
+		$o = $bosta( $make( 'fixture_card', StatusModel::SHIPPED ), 46, 'Returned to business' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-5 default: 46 through Bosta\'s plugin, which keeps no delivery type, is in review, not moved (' . $o->get_status() . ')' );
+		$typed_carrier = new class() implements Carrier {
+			public function id(): string { return 't81typed'; }
+			public function name(): string { return 'Typed carrier'; }
+			public function ownsOrder( \WC_Order $order ): bool { return '' !== (string) $order->get_meta( '_t81_code' ); }
+			public function tracking( \WC_Order $order ): string { return ''; }
+			public function status( \WC_Order $order ): ?array {
+				return array( 'code' => (string) $order->get_meta( '_t81_code' ), 'label' => 'Returned to business', 'at' => time(), 'type' => (string) $order->get_meta( '_t81_type' ) );
+			}
+		};
+		$with_typed = static fn ( $carriers ) => array( $typed_carrier, ...(array) $carriers );
+		add_filter( 'mizzey_carriers', $with_typed );
+		$typed_return = static function ( string $type ) use ( $make, $fresh ): \WC_Order {
+			$id = $make( 'fixture_card', StatusModel::SHIPPED );
+			$o  = $fresh( $id );
+			$o->update_meta_data( '_t81_type', $type );
+			$o->update_meta_data( '_t81_code', '46' );
+			$o->save();
+			return $fresh( $id );
+		};
+		$o = $typed_return( 'SEND' );
+		$check( $o->has_status( StatusModel::DELIVERY_FAILED ), 'AC-5 default: 46 on a Send delivery is Delivery Failed / Returned to Origin (' . $o->get_status() . ')' );
+		$o = $typed_return( 'EXCHANGE' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-5 default: 46 on an exchange is not a failed delivery: in review, not moved (' . $o->get_status() . ')' );
+		// Staff saving the table: their table wins entirely, a row left blank stays blank.
+		update_option( CarrierStatus::MAP, array( '21' => 'in-transit' ), false );
+		$o = $typed_return( 'SEND' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 a saved table wins: 46 left blank is in review even on a Send delivery (' . $o->get_status() . ')' );
+		remove_filter( 'mizzey_carriers', $with_typed );
+		$o = $bosta( $make( 'fixture_card', StatusModel::SHIPPED ), 45, 'Delivered' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' !== (string) $o->get_meta( CarrierStatus::REVIEW ), 'AC-4 a saved table wins: delivered (45) left blank is never taken as delivered (' . $o->get_status() . ')' );
+		delete_option( CarrierStatus::MAP );
+		$admin_view = (int) wp_insert_user( array( 'user_login' => "{$tag}view", 'user_pass' => wp_generate_password( 24 ), 'user_email' => "{$tag}view@example.invalid", 'role' => 'administrator' ) );
+		$s->track_user( $admin_view );
+		wp_set_current_user( $admin_view );
+		$_GET = array( 'section' => 'mizzey_carrier_statuses' );
+		ob_start();
+		CarrierStatus::settings();
+		$screen = (string) ob_get_clean();
+		$_GET = array();
+		wp_set_current_user( 0 );
+		$check( 1 === preg_match( '/name="mizzey_carrier_map\[45\]">(?:(?!<\/select>).)*value="delivered" selected/s', $screen ) && str_contains( $screen, 'name="mizzey_carrier_map[47]"' ) && str_contains( $screen, 'starting values' ), 'AC-4 the screen offers the default as starting values staff can change, and lists the codes left to staff' );
 
 		// ---- AC-4: an unmapped code, then mapped -----------------------------------------------------------------
 		update_option( CarrierStatus::MAP, array(), false );
