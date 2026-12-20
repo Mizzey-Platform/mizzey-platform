@@ -42,6 +42,7 @@ final class ErpExchange
         add_action('init', [ErpOutbox::class, 'install'], 2);
         add_action(self::HOOK, [self::class, 'send']);
         add_action(self::WATCH_HOOK, [self::class, 'watch']);
+        ErpComparison::register();
         foreach (['add_option_', 'update_option_', 'delete_option_'] as $event) {
             add_action($event . self::SWITCH_OPTION, [self::class, 'keepWatch'], 10, 0);
         }
@@ -116,7 +117,10 @@ final class ErpExchange
         }
     }
 
-    /** The safety action is scheduled every five minutes while the switch is on, and removed when it is off. */
+    /**
+     * The safety action is scheduled every five minutes while the switch is on, and removed when it is off; the
+     * nightly comparison (FR-005) follows the switch the same way.
+     */
     public static function keepWatch(): void
     {
         if (! function_exists('as_schedule_recurring_action') || ! function_exists('as_next_scheduled_action') || ! function_exists('as_unschedule_all_actions')) {
@@ -131,11 +135,12 @@ final class ErpExchange
         } catch (\Throwable $e) {
             self::log('warning', 'the erp safety run could not be scheduled: ' . ErpAnswer::clean($e->getMessage()));
         }
+        ErpComparison::keep();
     }
 
     /**
-     * The safety action: a send when changes wait and none is due, and the alert check (FR-007); it removes itself
-     * once the switch is off.
+     * The safety action: a send when changes wait and none is due, the nightly comparison put back if it was lost,
+     * and the alert check (FR-007); it removes itself once the switch is off.
      */
     public static function watch(): void
     {
@@ -147,6 +152,7 @@ final class ErpExchange
         if (ErpOutbox::installed() && ErpOutbox::waiting()) {
             self::wake();
         }
+        ErpComparison::keep();
         try {
             ErpAlert::check(time());
         } catch (\Throwable $e) {

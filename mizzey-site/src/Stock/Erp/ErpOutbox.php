@@ -279,6 +279,36 @@ final class ErpOutbox implements ErpQueue
     }
 
     /**
+     * The changes not yet in the ERP's figures for every item at once, as `unsent()` counts them for one (the
+     * nightly comparison, FR-005): item id => sum of the waiting and parked changes whose stock write committed.
+     *
+     * @return array<int, int>
+     * @throws StockSourceUnavailable When the queue cannot be read.
+     */
+    public static function unsentAll(): array
+    {
+        if (! self::installed() || ! ErpExchange::on()) {
+            return [];
+        }
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            'SELECT o.item_id AS item, SUM(o.quantity) AS total FROM ' . self::table() . ' o INNER JOIN ' . StoreStockSource::table() . ' l ON l.operation_key = o.operation_key'
+            . ' WHERE o.state IN (%s, %s) GROUP BY o.item_id', // phpcs:ignore WordPress.DB
+            self::WAITING,
+            self::PARKED
+        ));
+        if (! is_array($rows) || $wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('erp queue unreadable');
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row->item] = (int) $row->total;
+        }
+
+        return $out;
+    }
+
+    /**
      * The figure a feed "set" gives the store (FR-004): the ERP's figure has not taken the store's unsent changes yet,
      * so they are applied on top of it, never below zero. Read inside the record's stock lock.
      *

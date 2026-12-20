@@ -32,8 +32,9 @@ final class ErpSettings
     public const KEY_FIELD   = 'mizzey_erp_key_new';
     public const KEY_TYPE    = 'mizzey_erp_key';
     public const STATUS_TYPE = 'mizzey_erp_status';
+    public const COMPARISON_TYPE = 'mizzey_erp_comparison';
     public const ACTION      = 'mizzey_erp';
-    public const ACTIONS     = ['test', 'send', 'retry', 'discard'];
+    public const ACTIONS     = ['test', 'send', 'retry', 'discard', 'compare'];
     public const LIST_MAX    = 50;
     private const NOTICE     = 'mizzey_erp_notice_';
 
@@ -42,6 +43,7 @@ final class ErpSettings
         add_filter('woocommerce_get_settings_products', [self::class, 'settings'], 25, 2);
         add_action('woocommerce_admin_field_' . self::KEY_TYPE, [self::class, 'renderKey']);
         add_action('woocommerce_admin_field_' . self::STATUS_TYPE, [self::class, 'renderStatus']);
+        add_action('woocommerce_admin_field_' . self::COMPARISON_TYPE, [self::class, 'renderComparison']);
         add_filter('woocommerce_admin_settings_sanitize_option_' . ErpExchange::URL_OPTION, [self::class, 'sanitizeUrl'], 10, 3);
         add_filter('woocommerce_admin_settings_sanitize_option_' . self::KEY_FIELD, [self::class, 'sanitizeKey'], 10, 3);
         add_filter('woocommerce_admin_settings_sanitize_option_' . ErpAlert::TO_OPTION, [self::class, 'sanitizeTo'], 10, 3);
@@ -95,6 +97,7 @@ final class ErpSettings
             'placeholder' => implode(', ', ErpAlert::recipients()),
         ];
         $settings[] = ['type' => self::STATUS_TYPE, 'id' => 'mizzey_erp_status', 'title' => __('Queue', 'mizzey-site'), 'is_option' => false];
+        $settings[] = ['type' => self::COMPARISON_TYPE, 'id' => 'mizzey_erp_comparison_view', 'title' => __('Last comparison', 'mizzey-site'), 'is_option' => false];
         $settings[] = ['type' => 'sectionend', 'id' => 'mizzey_erp'];
 
         return $settings;
@@ -441,7 +444,110 @@ final class ErpSettings
             return ['ok' => true, 'message' => __('The change was discarded. It will never be sent to the ERP.', 'mizzey-site')];
         }
 
+        if ($do === 'compare') {
+            if (! ErpExchange::on() || ! ErpOutbox::installed()) {
+                return ['ok' => false, 'message' => __('The exchange is off. Switch it on to compare.', 'mizzey-site')];
+            }
+            $result = ErpComparison::run($now);
+            self::log('notice', 'erp comparison run now by user ' . $user);
+            if ($result === null) {
+                return ['ok' => false, 'message' => __('A comparison is already running. Reload the page in a minute.', 'mizzey-site')];
+            }
+            if ($result['state'] !== 'done') {
+                /* translators: %s: what went wrong. */
+                return ['ok' => false, 'message' => sprintf(__('The comparison failed: %s', 'mizzey-site'), $result['answer'])];
+            }
+
+            return ['ok' => true, 'message' => sprintf(
+                /* translators: 1: items compared, 2: differences, 3: store SKUs not in the ERP, 4: ERP SKUs not in the store. */
+                __('%1$d items compared: %2$d differences, %3$d store SKUs not in the ERP, %4$d ERP SKUs not in the store. Nothing was changed.', 'mizzey-site'),
+                $result['compared'],
+                $result['difference_count'],
+                $result['not_in_erp_count'],
+                $result['not_in_store_count']
+            )];
+        }
+
         return ['ok' => false, 'message' => __('Unknown action.', 'mizzey-site')];
+    }
+
+    /**
+     * The last comparison with the ERP (FR-005): when it ran, what it compared, the differences (the first fifty,
+     * with a count of the rest) and the SKUs only one side knows; or why it failed. Everything shown is escaped: SKUs
+     * come from the ERP and from product data.
+     *
+     * @param mixed $field
+     */
+    public static function renderComparison($field): void
+    {
+        printf('<tr valign="top"><th scope="row" class="titledesc">%s</th><td class="forminp">', esc_html((string) (is_array($field) ? ($field['title'] ?? '') : '')));
+        $last = get_option(ErpComparison::RESULT_OPTION);
+        if (! is_array($last) || ! isset($last['state'])) {
+            printf('<p>%s</p>', esc_html__('No comparison yet. It runs every night at 03:00 while the exchange is on.', 'mizzey-site'));
+        } elseif ($last['state'] !== 'done') {
+            /* translators: 1: date and time, 2: what went wrong. */
+            printf('<p><strong>%s</strong></p>', esc_html(sprintf(__('The comparison of %1$s failed: %2$s. Nothing was changed; it runs again next night.', 'mizzey-site'), self::when((int) $last['started']), (string) ($last['answer'] ?? ''))));
+        } else {
+            printf('<p><strong>%s</strong></p>', esc_html(sprintf(
+                /* translators: 1: date and time, 2: items compared, 3: differences. */
+                __('%1$s: %2$d items compared, %3$d differences. Nothing was changed.', 'mizzey-site'),
+                self::when((int) $last['started']),
+                (int) $last['compared'],
+                (int) $last['difference_count']
+            )));
+            self::differenceTable((array) $last['differences'], (int) $last['difference_count']);
+            self::skuList(__('Store SKUs the ERP does not know', 'mizzey-site'), (array) $last['not_in_erp'], (int) $last['not_in_erp_count']);
+            self::skuList(__('ERP SKUs the store does not have', 'mizzey-site'), (array) $last['not_in_store'], (int) $last['not_in_store_count']);
+        }
+        $next = ErpExchange::on() && function_exists('as_next_scheduled_action') ? as_next_scheduled_action(ErpComparison::HOOK, [], ErpExchange::GROUP) : false;
+        if (is_int($next) && $next > 0) {
+            /* translators: %s: date and time. */
+            printf('<p>%s</p>', esc_html(sprintf(__('Next comparison: %s.', 'mizzey-site'), self::when($next))));
+        }
+        printf('<p><a class="button" href="%s">%s</a></p></td></tr>', esc_url(self::link('compare')), esc_html__('Compare now', 'mizzey-site'));
+    }
+
+    /** @param list<array{sku:string,item:int,store:int,erp:int|null,waiting:int}> $rows */
+    private static function differenceTable(array $rows, int $count): void
+    {
+        if ($rows === []) {
+            return;
+        }
+        echo '<table class="widefat striped"><thead><tr>';
+        foreach ([__('SKU', 'mizzey-site'), __('Store figure', 'mizzey-site'), __('ERP figure', 'mizzey-site'), __('Waiting changes', 'mizzey-site')] as $head) {
+            printf('<th scope="col">%s</th>', esc_html($head));
+        }
+        echo '</tr></thead><tbody>';
+        foreach (array_slice($rows, 0, self::LIST_MAX) as $row) {
+            printf(
+                '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+                esc_html((string) $row['sku']),
+                esc_html(number_format_i18n((int) $row['store'])),
+                esc_html($row['erp'] === null ? __('no figure', 'mizzey-site') : number_format_i18n((int) $row['erp'])),
+                esc_html(number_format_i18n((int) $row['waiting']))
+            );
+        }
+        echo '</tbody></table>';
+        $shown = min(count($rows), self::LIST_MAX);
+        if ($count > $shown) {
+            /* translators: %d: number of differences not shown. */
+            printf('<p>%s</p>', esc_html(sprintf(__('%d more differences are not shown.', 'mizzey-site'), $count - $shown)));
+        }
+    }
+
+    /** @param list<string> $skus */
+    private static function skuList(string $title, array $skus, int $count): void
+    {
+        if ($count === 0) {
+            return;
+        }
+        $shown = array_slice($skus, 0, self::LIST_MAX);
+        printf('<p>%s: %s', esc_html($title), esc_html(implode(', ', array_map('strval', $shown))));
+        if ($count > count($shown)) {
+            /* translators: %d: number of SKUs not shown. */
+            printf(' %s', esc_html(sprintf(__('and %d more', 'mizzey-site'), $count - count($shown))));
+        }
+        echo '</p>';
     }
 
     /** The note an action left for this user, once. */

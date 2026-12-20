@@ -1,4 +1,4 @@
-"""The ERP stock exchange, the store's side: slices 1 and 2 (specs/079, US1 to US3, US5; FR-001 to FR-004, FR-006 to FR-008).
+"""The ERP stock exchange, the store's side: slices 1 to 3 (specs/079, US1 to US5; FR-001 to FR-008).
 
 The parts that need no WordPress are run here through PHP: which ledger change is queued and as what (FR-001), the
 sender with its lock, oldest first, backoff and parking against the stand-in ERP (FR-002, US1, US2), the HTTP adapter's
@@ -8,7 +8,8 @@ stand-in for `$wpdb`, so the outbox's own queries run. The key runs through Word
 sodium extension, as on a site without it. Slice 2 adds the feed's "set" less the waiting changes (FR-004), the
 settings screen's fields, rendering and actions (FR-006), and the alert (FR-007). The queue table written inside the
 ledger's transaction, the switch and a real sale are proved by the integration scenario t168; the feed route, the
-screen and the alert on a real site by t169.
+screen and the alert on a real site by t169. Slice 3 adds the nightly comparison (FR-005, US4, AC-3): its schedule, the
+paged snapshot, the report, its email and the screen's "Last comparison"; on a real site, t170.
 """
 
 from __future__ import annotations
@@ -79,7 +80,7 @@ function add_query_arg($args, $url) { return $url . (str_contains($url, '?') ? '
 function wp_nonce_url($url, $action) { return $url . '&_wpnonce=nonce-' . $action; }
 function is_email($e) { return filter_var($e, FILTER_VALIDATE_EMAIL) !== false ? $e : false; }
 function wp_mail($to, $subject, $body, $headers = '') { $GLOBALS['mail'][] = ['to' => $to, 'subject' => $subject, 'body' => $body]; return empty($GLOBALS['mail_fails']); }
-function wp_timezone() { return new DateTimeZone('UTC'); }
+function wp_timezone() { return new DateTimeZone($GLOBALS['tz'] ?? 'UTC'); }
 function wp_date($format, $t = null) { return gmdate($format, $t ?? time()); }
 function number_format_i18n($n) { return (string) $n; }
 function get_current_user_id() { return 7; }
@@ -168,10 +169,10 @@ require $argv[1] . '/../StockItem.php';
 // A language copy resolves to its source-language record; the SKU comes from the record's own meta.
 eval('namespace MizzeySite\\Stock; final class StockIdentity { public static function resolve(int $id): ?StockItem { $id = $GLOBALS["copies"][$id] ?? $id; return new StockItem($id, "product", $GLOBALS["skus"][$id] ?? ""); } }');
 require $argv[1] . '/../StockSourceUnavailable.php';
-foreach (['ErpChange', 'ErpAnswer', 'ErpSnapshot', 'ErpAdapter', 'ErpQueue', 'OutgoingPlan', 'ErpSender', 'StandInErp', 'HttpErpAdapter', 'ErpKey', 'ErpOutbox', 'ErpExchange', 'ErpAlert', 'ErpSettings'] as $class) {
+foreach (['ErpChange', 'ErpAnswer', 'ErpSnapshot', 'ErpAdapter', 'ErpQueue', 'OutgoingPlan', 'ErpSender', 'StandInErp', 'HttpErpAdapter', 'ErpKey', 'ErpOutbox', 'ErpExchange', 'ErpAlert', 'ErpSettings', 'ErpComparison'] as $class) {
     require $argv[1] . '/' . $class . '.php';
 }
-use MizzeySite\Stock\Erp\{ErpAlert, ErpAnswer, ErpChange, ErpExchange, ErpOutbox, ErpQueue, ErpSender, ErpSettings, HttpErpAdapter, OutgoingPlan, StandInErp, ErpKey};
+use MizzeySite\Stock\Erp\{ErpAlert, ErpComparison, ErpAnswer, ErpChange, ErpExchange, ErpOutbox, ErpQueue, ErpSender, ErpSettings, HttpErpAdapter, OutgoingPlan, StandInErp, ErpKey};
 use MizzeySite\Stock\{StockItem, StockSourceUnavailable};
 
 /** The queue in memory: what the outbox table holds, for the sender. */
@@ -222,6 +223,21 @@ $salts = static function (string $site): void {
     foreach (['AUTH_KEY', 'AUTH_SALT', 'SECURE_AUTH_KEY', 'SECURE_AUTH_SALT'] as $name) { define($name, $site . '-' . $name); }
 };
 $noSqlite = ! extension_loaded('pdo_sqlite');
+// A product record with its stock meta, for the comparison; and a queue row with its ledger row for any item.
+$product = static function (int $id, string $sku, ?int $stock, string $manage = 'yes', string $status = 'publish') {
+    $db = $GLOBALS['wpdb']->db;
+    $db->exec("INSERT INTO wp_posts (ID, post_type, post_status) VALUES ($id, 'product', '$status')");
+    $db->exec("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES ($id, '_manage_stock', '$manage')");
+    if ($sku !== '') { $db->prepare("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES (?, '_sku', ?)")->execute([$id, $sku]); }
+    if ($stock !== null) { $db->exec("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES ($id, '_stock', '$stock.000000')"); }
+    $GLOBALS['skus'][$id] = $sku;
+};
+$queued = static function (string $key, int $item, int $qty, string $state = 'waiting') {
+    global $wpdb;
+    $wpdb->insert('wp_mizzey_erp_outbox', ['operation_key' => $key, 'item_id' => $item, 'sku' => 'x', 'quantity' => $qty, 'reason' => 'sale', 'state' => $state, 'created_at' => '2026-12-20 00:00:00', 'updated_at' => '2026-12-20 00:00:00']);
+    $wpdb->insert('wp_mizzey_stock_moves', ['operation_key' => $key, 'state' => 'done']);
+};
+$stocks = static fn (): array => array_map('intval', $GLOBALS['wpdb']->get_col("SELECT meta_value FROM wp_postmeta WHERE meta_key = '_stock' ORDER BY post_id"));
 
 $out = [];
 switch ($argv[2]) {
@@ -708,6 +724,131 @@ case 'alert':
     $fresh(); $GLOBALS['options']['admin_email'] = 'owner@shop.test'; $seed('w1');
     $GLOBALS['wpdb']->query("UPDATE wp_mizzey_erp_outbox SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 7200) . "'");
     ErpExchange::watch(); $out['watch'] = $mails();
+    break;
+case 'compare':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $GLOBALS['skus'] = []; $GLOBALS['sources'] = []; $GLOBALS['copies'] = [];
+    $now = strtotime('2026-12-21 01:00:00 UTC');
+    $mails = static fn (): int => count($GLOBALS['mail']);
+    $states = static fn (): array => $GLOBALS['wpdb']->get_col('SELECT state FROM wp_mizzey_erp_outbox ORDER BY id');
+    // The acceptance set (US4): two differences among items that match, and items each side does not know.
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $product(21, 'A', 10);
+    $product(22, 'B', 8); $queued('b1', 22, -1); $queued('b2', 22, -1, 'parked'); $queued('b3', 22, -1, 'sent');
+    $product(23, 'C', 5);
+    $product(24, 'D', 3); $queued('d1', 24, -1);
+    $product(25, 'E', 4);
+    $product(26, 'F', 0); $GLOBALS['sources'][26] = 'erp';
+    $product(27, 'H', null, 'no');
+    $product(28, '', 2);
+    $product(29, 'T', 6, 'yes', 'trash');
+    $erp = new StandInErp(['A' => 10, 'B' => 10, 'C' => 7, 'D' => 1, 'F' => 99, 'H' => 5, 'Z' => 3]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $before = ['erp' => $erp->figures, 'store' => $stocks(), 'queue' => $states()];
+    $result = ErpComparison::run($now, 2);
+    $out['ac'] = ['result' => $result, 'stored' => get_option(ErpComparison::RESULT_OPTION), 'before' => $before,
+        'after' => ['erp' => $erp->figures, 'store' => $stocks(), 'queue' => $states()], 'received' => $erp->received, 'mail' => $GLOBALS['mail']];
+    // Everything matches: the report is stored, and nobody is emailed.
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $product(21, 'A', 10); $erp = new StandInErp(['A' => 10]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $out['clean'] = ['result' => ErpComparison::run($now), 'mail' => $mails()];
+    // The ERP does not answer: the run is reported failed, with one alert however many nights it fails.
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $product(21, 'A', 10); $erp = new StandInErp(['A' => 12]); $erp->mode = StandInErp::DOWN;
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $first = ErpComparison::run($now);
+    $out['down'] = ['result' => $first, 'stored' => get_option(ErpComparison::RESULT_OPTION), 'mail' => $mails(), 'subject' => $GLOBALS['mail'][0]['subject'] ?? ''];
+    ErpComparison::run($now + 86400);
+    $out['down']['secondNight'] = $mails();
+    $erp->mode = StandInErp::UP;
+    $out['down']['back'] = ErpComparison::run($now + 2 * 86400)['state'];
+    $out['down']['backMail'] = $mails();
+    $erp->mode = StandInErp::DOWN;
+    ErpComparison::run($now + 3 * 86400);
+    $out['down']['again'] = $mails();
+    // A later page fails: the whole run is failed, never a half report.
+    $fresh(); $product(21, 'A', 10); $GLOBALS['options']['admin_email'] = 'owner@shop.test';
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => new class implements \MizzeySite\Stock\Erp\ErpAdapter {
+        public function send(ErpChange $c): ErpAnswer { return ErpAnswer::sent('x'); }
+        public function snapshot(string $cursor, int $pageSize): \MizzeySite\Stock\Erp\ErpSnapshot {
+            return $cursor === '' ? new \MizzeySite\Stock\Erp\ErpSnapshot([['sku' => 'A', 'status' => 'OK', 'available' => 1]], 'p2') : \MizzeySite\Stock\Erp\ErpSnapshot::failed(ErpAnswer::paused('NO_ANSWER', 'timed out'));
+        }
+        public function health(): ErpAnswer { return ErpAnswer::sent(); }
+    };
+    $out['midway'] = ErpComparison::run($now);
+    // A cursor that never ends (the same page again) fails instead of looping.
+    $fresh(); $product(21, 'A', 10);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => new class implements \MizzeySite\Stock\Erp\ErpAdapter {
+        public function send(ErpChange $c): ErpAnswer { return ErpAnswer::sent('x'); }
+        public function snapshot(string $cursor, int $pageSize): \MizzeySite\Stock\Erp\ErpSnapshot { return new \MizzeySite\Stock\Erp\ErpSnapshot([['sku' => 'A', 'status' => 'OK', 'available' => 10]], 'same'); }
+        public function health(): ErpAnswer { return ErpAnswer::sent(); }
+    };
+    $out['loop'] = ErpComparison::run($now);
+    // Another comparison holds the lock, or the exchange is off: nothing runs.
+    $fresh(); $product(21, 'A', 10); $erp = new StandInErp(['A' => 3]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $GLOBALS['wpdb']->lockFree = false;
+    $out['locked'] = ['result' => ErpComparison::run($now), 'stored' => get_option(ErpComparison::RESULT_OPTION)];
+    $GLOBALS['wpdb']->lockFree = true; $GLOBALS['options'][ErpExchange::SWITCH_OPTION] = 'no';
+    $out['off'] = ['result' => ErpComparison::run($now), 'stored' => get_option(ErpComparison::RESULT_OPTION)];
+    break;
+case 'compare-schedule':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $GLOBALS['tz'] = 'Africa/Cairo';
+    $compares = static fn (): array => array_values(array_map(static fn ($a) => ['at' => $a['at'], 'group' => $a['group'], 'every' => $a['every']], array_filter($GLOBALS['as'], static fn ($a) => $a['hook'] === ErpComparison::HOOK)));
+    $cairo = static fn (int $t): string => (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone('Africa/Cairo'))->format('Y-m-d H:i');
+    $out['winterBefore'] = $cairo(ErpComparison::nextNight(strtotime('2026-12-21 00:30:00 UTC')));
+    $out['winterAt'] = $cairo(ErpComparison::nextNight(strtotime('2026-12-21 01:00:00 UTC')));
+    $out['summer'] = $cairo(ErpComparison::nextNight(strtotime('2026-07-01 00:30:00 UTC')));
+    $fresh(); unset($GLOBALS['options'][ErpExchange::SWITCH_OPTION]);
+    ErpExchange::register();
+    update_option(ErpExchange::SWITCH_OPTION, 'yes');
+    $on = $compares();
+    $out['on'] = ['count' => count($on), 'group' => $on[0]['group'] ?? '', 'every' => $on[0]['every'] ?? -1, 'local' => isset($on[0]) ? $cairo($on[0]['at']) : '', 'ahead' => isset($on[0]) ? $on[0]['at'] - time() : -1];
+    update_option(ErpExchange::SWITCH_OPTION, 'yes');
+    $out['twice'] = count($compares());
+    update_option(ErpExchange::SWITCH_OPTION, 'no');
+    $out['off'] = count($compares());
+    // The run, from Action Scheduler, schedules the next night; the safety run puts back a lost one.
+    update_option(ErpExchange::SWITCH_OPTION, 'yes');
+    $product(21, 'A', 10); $erp = new StandInErp(['A' => 10]);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $GLOBALS['as'] = [];
+    do_action(ErpComparison::HOOK);
+    $after = $compares();
+    $out['nightly'] = ['ran' => (get_option(ErpComparison::RESULT_OPTION)['state'] ?? ''), 'next' => count($after), 'local' => isset($after[0]) ? substr($cairo($after[0]['at']), 11) : ''];
+    $GLOBALS['as'] = [];
+    do_action(ErpExchange::WATCH_HOOK);
+    $out['watch'] = count($compares());
+    // Switched off behind the hooks' back: the nightly action does nothing and is not scheduled again.
+    $GLOBALS['as'] = []; delete_option(ErpComparison::RESULT_OPTION); $GLOBALS['options'][ErpExchange::SWITCH_OPTION] = 'no';
+    do_action(ErpComparison::HOOK);
+    $out['offRun'] = ['stored' => get_option(ErpComparison::RESULT_OPTION), 'next' => count($compares())];
+    break;
+case 'compare-screen':
+    if ($noSqlite) { $out = ['skip' => 'pdo_sqlite']; break; }
+    $fresh(); $GLOBALS['options']['woocommerce_stock_email_recipient'] = 'stock@shop.test';
+    $figures = [];
+    for ($i = 1; $i <= 60; $i++) { $product(100 + $i, '<b>S' . $i . '</b>', 1); $figures['<b>S' . $i . '</b>'] = 2; }
+    $product(200, 'Q<i>', 1); $figures['Z<i>'] = 4;
+    $erp = new StandInErp($figures);
+    $GLOBALS['filters']['mizzey_erp_adapter'] = static fn () => $erp;
+    $out['act'] = ErpSettings::act('compare', time());
+    $render = static function (): string {
+        ob_start();
+        foreach (ErpSettings::settings([], 'inventory') as $field) {
+            if ($field['type'] === ErpSettings::COMPARISON_TYPE) { ErpSettings::renderComparison($field); }
+        }
+        return (string) ob_get_clean();
+    };
+    $out['html'] = $render();
+    $out['mail'] = $GLOBALS['mail'];
+    $GLOBALS['options'][ErpExchange::SWITCH_OPTION] = 'no';
+    $out['actOff'] = ErpSettings::act('compare', time())['ok'];
+    $fresh(); $out['never'] = $render();
+    $GLOBALS['options'][ErpComparison::RESULT_OPTION] = ['state' => 'failed', 'started' => time(), 'finished' => time(), 'answer' => 'paused NO_ANSWER <script>'];
+    $out['failed'] = $render();
     break;
 }
 echo json_encode($out);
@@ -1334,6 +1475,151 @@ class ReviewFixTest(unittest.TestCase):
         got = drive("no-sku")
         self.assertEqual([35], got["one"])
         self.assertEqual([35, 37], got["all"])
+
+
+class ComparisonTest(unittest.TestCase):
+    """US4, FR-005, AC-3: the nightly comparison reads the ERP's figures page by page and reports, never changes a figure."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("compare")
+
+    def test_ac3_the_stand_in_with_two_differences_reports_exactly_those_two(self) -> None:
+        stored = self.got["ac"]["stored"]
+        self.assertEqual("done", stored["state"])
+        self.assertEqual(2, stored["difference_count"])
+        self.assertEqual([
+            {"sku": "C", "item": 23, "store": 5, "erp": 7, "waiting": 0},
+            {"sku": "D", "item": 24, "store": 3, "erp": 1, "waiting": -1},
+        ], stored["differences"])
+
+    def test_ac3_the_comparison_changes_nothing_in_the_store_the_queue_or_the_erp(self) -> None:
+        ac = self.got["ac"]
+        self.assertEqual(ac["before"], ac["after"])
+        self.assertEqual([], ac["received"])
+
+    def test_us4_a_waiting_change_is_taken_off_the_store_figure_before_comparing(self) -> None:
+        skus = [d["sku"] for d in self.got["ac"]["stored"]["differences"]]
+        self.assertNotIn("B", skus)
+        self.assertNotIn("A", skus)
+
+    def test_us4_skus_each_side_does_not_know_are_listed_apart(self) -> None:
+        stored = self.got["ac"]["stored"]
+        self.assertEqual(["E"], stored["not_in_erp"])
+        self.assertEqual(1, stored["not_in_erp_count"])
+        self.assertEqual(["Z"], stored["not_in_store"])
+        self.assertEqual(1, stored["not_in_store_count"])
+
+    def test_us4_only_store_source_items_that_track_stock_are_compared(self) -> None:
+        stored = self.got["ac"]["stored"]
+        self.assertEqual(5, stored["compared"])
+        self.assertEqual(7, stored["read"])
+
+    def test_fr005_the_snapshot_is_read_page_by_page_with_the_cursor(self) -> None:
+        self.assertEqual(4, self.got["ac"]["stored"]["pages"])
+
+    def test_fr005_differences_send_one_email_to_the_alert_recipients(self) -> None:
+        mail = self.got["ac"]["mail"]
+        self.assertEqual(1, len(mail))
+        self.assertEqual(["stock@shop.test"], mail[0]["to"])
+        self.assertIn("C", mail[0]["body"])
+        self.assertIn("2", mail[0]["subject"])
+
+    def test_fr005_a_comparison_without_differences_is_stored_and_emails_nobody(self) -> None:
+        self.assertEqual("done", self.got["clean"]["result"]["state"])
+        self.assertEqual(0, self.got["clean"]["result"]["difference_count"])
+        self.assertEqual(0, self.got["clean"]["mail"])
+
+    def test_fr005_a_failed_snapshot_is_reported_failed_with_one_alert(self) -> None:
+        down = self.got["down"]
+        self.assertEqual("failed", down["stored"]["state"])
+        self.assertIn("NO_ANSWER", down["stored"]["answer"])
+        self.assertEqual(1, down["mail"])
+        self.assertEqual(1, down["secondNight"])
+        self.assertEqual("done", down["back"])
+        self.assertEqual(2, down["backMail"])
+        self.assertEqual(3, down["again"])
+
+    def test_fr005_a_page_that_fails_midway_fails_the_whole_run(self) -> None:
+        self.assertEqual("failed", self.got["midway"]["state"])
+        self.assertNotIn("differences", self.got["midway"])
+
+    def test_fr005_a_cursor_that_repeats_fails_instead_of_looping(self) -> None:
+        self.assertEqual("failed", self.got["loop"]["state"])
+
+    def test_fr005_nothing_runs_while_another_comparison_holds_the_lock_or_the_exchange_is_off(self) -> None:
+        self.assertIsNone(self.got["locked"]["result"])
+        self.assertFalse(self.got["locked"]["stored"])
+        self.assertIsNone(self.got["off"]["result"])
+        self.assertFalse(self.got["off"]["stored"])
+
+
+class ComparisonScheduleTest(unittest.TestCase):
+    """FR-005: the comparison runs at 03:00 Cairo time, only while the exchange switch is on."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("compare-schedule")
+
+    def test_fr005_the_next_night_is_at_three_in_the_morning_cairo_time_in_winter_and_summer(self) -> None:
+        self.assertEqual("2026-12-21 03:00", self.got["winterBefore"])
+        self.assertEqual("2026-12-22 03:00", self.got["winterAt"])
+        self.assertEqual("2026-07-02 03:00", self.got["summer"])
+
+    def test_fr005_switching_on_schedules_one_comparison_in_the_erp_group(self) -> None:
+        on = self.got["on"]
+        self.assertEqual(1, on["count"])
+        self.assertEqual("mizzey-erp", on["group"])
+        self.assertEqual(0, on["every"])
+        self.assertTrue(on["local"].endswith("03:00"), on["local"])
+        self.assertTrue(0 < on["ahead"] <= 86400, on["ahead"])
+        self.assertEqual(1, self.got["twice"])
+
+    def test_fr005_switching_off_removes_it(self) -> None:
+        self.assertEqual(0, self.got["off"])
+
+    def test_fr005_a_run_schedules_the_next_night_and_the_safety_run_restores_a_lost_one(self) -> None:
+        self.assertEqual({"ran": "done", "next": 1, "local": "03:00"}, self.got["nightly"])
+        self.assertEqual(1, self.got["watch"])
+
+    def test_fr005_with_the_switch_off_the_nightly_action_does_nothing(self) -> None:
+        self.assertEqual({"stored": False, "next": 0}, self.got["offRun"])
+
+
+class ComparisonScreenTest(unittest.TestCase):
+    """FR-005, FR-006: the last comparison on the settings screen, and running it now."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.got = drive("compare-screen")
+
+    def test_fr005_staff_can_run_the_comparison_now(self) -> None:
+        self.assertTrue(self.got["act"]["ok"], self.got["act"])
+        self.assertIn("60", self.got["act"]["message"])
+        self.assertFalse(self.got["actOff"])
+
+    def test_fr005_the_screen_shows_the_last_comparison_capped_with_the_rest_counted(self) -> None:
+        html = self.got["html"]
+        self.assertIn("Last comparison", html)
+        self.assertEqual(50, html.count("<tr><td>&lt;b&gt;S"))
+        self.assertIn("10 more", html)
+        self.assertIn("Q&lt;i&gt;", html)
+        self.assertIn("Z&lt;i&gt;", html)
+        self.assertNotIn("<b>S", html)
+        self.assertNotIn("<i>", html)
+
+    def test_fr005_the_screen_offers_compare_now_behind_a_nonce(self) -> None:
+        self.assertIn("nonce-mizzey_erp_compare", self.got["html"])
+        self.assertIn("Compare now", self.got["html"])
+
+    def test_fr005_a_screen_that_never_compared_says_so_and_a_failed_one_shows_its_answer_escaped(self) -> None:
+        self.assertIn("No comparison yet", self.got["never"])
+        self.assertIn("failed", self.got["failed"].lower())
+        self.assertIn("&lt;script&gt;", self.got["failed"])
+        self.assertNotIn("<script>", self.got["failed"])
+
+    def test_fr005_one_email_for_sixty_differences(self) -> None:
+        self.assertEqual(1, len(self.got["mail"]))
 
 
 if __name__ == "__main__":

@@ -122,6 +122,7 @@ final class WordsList
         'src/Signups/SignupSource.php',
         'src/Signups/WelcomeEmail.php::__construct',
         'src/Stock/Erp/ErpAlert.php',
+        'src/Stock/Erp/ErpComparison.php',
         'src/Stock/Erp/ErpSettings.php',
         'src/Stock/StockFeedRoute.php',
         'src/Stock/StockSourceAdmin.php',

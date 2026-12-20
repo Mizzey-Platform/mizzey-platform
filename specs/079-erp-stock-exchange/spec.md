@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft (slice 1 built; slice 2 built, not merged)
+**Status**: Draft (slice 1 built; slice 2 built, not merged; slice 3 built, not merged)
 
 **Work type**: requirement
 
@@ -202,7 +202,8 @@ queues nothing; the test button reports the stand-in's answer.
 
 Slice 1 is built (branch `079-erp-s1`): unit tests `tools/tests/test_erp_exchange.py`, integration scenario
 `t168-erp-exchange`. Slice 2 is built (branch `079-erp-s2`, stacked on slice 1): the same unit tests, integration
-scenario `t169-erp-settings`. Slice 3 is not started.
+scenario `t169-erp-settings`. Slice 3 is built (branch `079-erp-s3`, stacked on slice 2): the same unit tests,
+integration scenario `t170-erp-comparison`.
 
 ### Details settled in slice 1
 
@@ -300,6 +301,35 @@ scenario `t169-erp-settings`. Slice 3 is not started.
   note then says how many are still on their way); the
   parked incident closes silently once nothing is parked. An email that cannot be sent is tried again at the next
   check. The last comparison on the screen comes with slice 3.
+
+### Details settled in slice 3
+
+- **When (FR-005).** One Action Scheduler action (`mizzey_erp_compare`, group `mizzey-erp`) at the next 03:00 in the
+  site's time zone (Cairo), scheduled one night at a time so summer time never moves it. It is scheduled when the
+  switch goes on, removed when it goes off, scheduled again after every run (even one that dies), and the
+  five-minute safety action puts it back if it was lost. With the switch off the action does nothing. One comparison
+  runs at a time, under a database lock; a second one asked meanwhile does nothing.
+- **What is compared.** The ERP's figures are read through the adapter's `snapshot()`, 200 a page, following the
+  cursor. Every source-language product or variation that keeps its own stock, has a SKU and takes its stock from the
+  store is compared: the ERP's figure must equal the store's figure less its changes still waiting or parked (the
+  changes a feed set counts, FR-004). An ERP item without a figure counts as a difference. SKUs match exactly.
+  Records whose stock comes from the ERP, or that do not keep stock, are not compared, but their SKUs are not
+  reported as unknown to the store. Items without a SKU stay in the slice 2 list on the same screen.
+- **Report only (AC-3).** The run writes nothing but its result (option `mizzey_erp_comparison`, not autoloaded):
+  when it ran, pages and SKUs read, items compared, the differences (SKU, item, store figure, ERP figure, waiting
+  changes), the store SKUs the ERP does not know and the ERP SKUs the store does not have, each list kept to 500
+  with its full count. It never changes a figure, the queue or the ERP.
+- **Failure.** A page that fails or times out, a cursor that repeats or never ends (2,000 pages), or a store or queue
+  that cannot be read fails the whole run: no half report. The result says failed with the answer, the next night
+  starts again from the first page (the snapshot is not resumed mid-way: a night's run must read one consistent
+  list), and the recipients hear once, when a run fails after one that did not.
+- **The screen.** "Last comparison" on the ERP group shows when it ran, the counts, the first 50 differences in a
+  table and a count of the rest, the SKUs only one side knows (50 each, with the rest counted), the next run, and
+  **Compare now** (`do=compare`, its own nonce, `manage_woocommerce`, the exchange on), which runs it at once and
+  answers with the counts. Everything shown is escaped.
+- **The email.** One per run, to the alert recipients (FR-007), only when figures differ: the count, the first 20
+  differences, the counts of SKUs only one side knows, and the screen's address. SKUs only one side knows never send
+  an email on their own.
 
 Tests run against the stand-in only, never a live ERP.
 
