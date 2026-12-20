@@ -7331,10 +7331,6 @@ msgctxt "delivery cost inside a sentence"
 msgid "free"
 msgstr "مجانًا"
 
-#: mizzey-theme/inc/checkout-page.php:164
-msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
-msgstr "انقطع الاتصال قبل تأكيد طلبك. تأكّد من اتصالك واضغط «تأكيد الطلب» مرة أخرى، وسنبحث عن طلبك أولًا حتى لا يُسجَّل مرتين."
-
 #: mizzey-theme/inc/order-received.php
 msgid "Sign in to see this order"
 msgstr "سجّل الدخول لعرض هذا الطلب"

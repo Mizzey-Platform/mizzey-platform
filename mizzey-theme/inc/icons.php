@@ -111,6 +111,8 @@ function shapes(): array
         'mail'         => '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>',
         'info'         => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.5v.01"/>',
         'unavailable'  => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+        // The connection lost (C1-Checkout, the offline line under a step's button): the signal crossed out.
+        'offline'      => '<path d="M4 10a12 12 0 0 1 16 0"/><path d="M7 13.5a7.5 7.5 0 0 1 10 0"/><path d="M12 17.5v.01"/><path d="M4 4l16 16"/>',
         'warning'      => '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/>',
         'play'         => '<path d="M9 7v10l8-5z" fill="currentColor"/>',
         'pause'        => '<rect x="7" y="6" width="3.5" height="12" rx="1.5" fill="currentColor" stroke="none"/>'

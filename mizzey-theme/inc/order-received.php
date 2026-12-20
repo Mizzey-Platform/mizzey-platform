@@ -154,10 +154,14 @@ function gate(\WC_Order $order): string
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url($sign_in)], esc_html__('Sign in instead', 'mizzey-site')));
 }
 
-/** The line under an in-place form's button when Mizzey cannot be reached (C1-Notices): filled by order-received.js. */
+/**
+ * The line under an in-place form's button when Mizzey cannot be reached: the checkout's drawn offline line (FR-016,
+ * fix 10), hidden until a fetch fails; order-received.js writes the sentence into it then, so it is announced.
+ */
 function offline(): string
 {
-    return element('p', ['class' => 'mizzey-received__offline', 'role' => 'status', 'data-received-offline' => __('We could not reach Mizzey. Check your connection and try again.', 'mizzey-site')], '');
+    $sentence = __('We could not reach Mizzey. Check your connection and try again.', 'mizzey-site');
+    return \MizzeySite\Theme\Components\offline_line(['class' => 'mizzey-received__offline', 'data-received-offline' => $sentence, 'hidden' => true], ' ');
 }
 
 /** A cancelled, refunded or failed order: its status and its one sentence, the number, nothing that says confirmed. */
@@ -387,7 +391,7 @@ function address(\WC_Order $order): string
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__detail')],
         element('h2', ['class' => 'mizzey-received__detail-title'], icon('pin', ['size' => 20]) . esc_html__('Delivery address', 'mizzey-site'))
         . element('span', [], esc_html($name))
-        . element('span', ['class' => 'mizzey-received__muted'], implode('<br>', array_map('esc_html', $lines)) . ('' !== $phone ? '<br>' . element('span', ['class' => 'mizzey-received__digits', 'dir' => 'ltr'], esc_html($phone)) : '')));
+        . element('span', ['class' => 'mizzey-received__muted'], implode('<br>', array_map('esc_html', $lines)) . ('' !== $phone ? '<br>' . element('span', ['class' => 'mizzey-received__digits', 'dir' => 'ltr'], esc_html(CheckoutAddress::grouped($phone))) : '')));
 }
 
 function payment(\WC_Order $order, bool $pending, bool $card): string
@@ -524,12 +528,13 @@ function page_url(string $slug): string
 }
 
 /** One column: its title over its links; a column with no link is not drawn. */
-function column(string $title, array $links, string $class = ''): string
+function column(string $title, array $links, string $class = '', string $control = ''): string
 {
     $items = '';
     foreach ($links as [$label, $url, $extra]) {
         $items .= '' !== $url ? element('a', ['class' => 'mizzey-after__link', 'href' => esc_url($url)] + $extra, $label) : '';
     }
+    $items .= $control;
 
     return '' === $items ? '' : element('nav', ['class' => classes('mizzey-after__column', $class), 'aria-label' => $title], element('h3', ['class' => 'mizzey-after__title'], esc_html($title)) . element('div', ['class' => 'mizzey-after__links'], $items));
 }
@@ -563,7 +568,9 @@ function footer(): string
     ]) . column(__('Legal', 'mizzey-site'), [
         [esc_html__('Privacy policy', 'mizzey-site'), page_url('privacy-policy'), []],
         [esc_html__('Terms and conditions', 'mizzey-site'), page_url('terms-and-conditions'), []],
-    ]);
+    ], '', \MizzeySite\Theme\Footer\preferences_button(__('Cookie settings', 'mizzey-site'), implode(' ', ['mizzey-after__link', 'mizzey-cookie-settings'])));
+    // Cookie settings (specs/043) sits in the Legal column, so the banner's own strip is not printed under this footer.
+    do_action('mizzey_footer_consent_link');
     $legal = is_array($site['legal'] ?? null) ? trim(wp_strip_all_tags((string) ($site['legal'][$lang] ?? ''))) : '';
     /* translators: %d: the year */
     $legal = '' !== $legal ? $legal : sprintf(__('© %d Mizzey. Mizzey is a registered trademark.', 'mizzey-site'), (int) wp_date('Y'));

@@ -4,6 +4,14 @@
    same rules. */
 import { mobile, network, wrong } from 'mizzey-theme/phone';
 
+// FR-016 (C1-Checkout, the offline line): a press that cannot reach the server stays where it is, keeps what was typed and
+// says the drawn line 12 under what was pressed; the line goes at the next press. The plain post is only the no-script path.
+const calm = () => { for (const line of document.querySelectorAll('.mizzey-checkout .mizzey-offline')) { line.remove(); } };
+const unreachable = (after) => {
+    const line = document.querySelector('template[data-checkout-offline]')?.content.firstElementChild;
+    calm();
+    if (after && line) { after.after(line.cloneNode(true)); }
+};
 const root = document.querySelector('[data-checkout]');
 const form = root?.querySelector('[data-checkout-form]');
 
@@ -433,7 +441,7 @@ if (form) {
         try {
             const answer = await write('/select-shipping-rate', { package_id: 0, rate_id: input.value }, true);
             if (!answer.ok && !answer.stale) { say(root.querySelector('[data-checkout-shipping]'), why(answer)); }
-        } catch { input.form?.submit(); }
+        } catch { unreachable(input.closest('[role="radiogroup"]') ?? input.closest('.mizzey-checkout__method')); }
     });
 
     // Continue to payment: the method, checked by the server, then the Payment step in place.
@@ -445,6 +453,7 @@ if (form) {
             const button = step.querySelector('[data-checkout-to-payment]');
             if (held(button)) { return; }
             hold(button);
+            calm();
             try {
                 const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
                 const body = await answer.json();
@@ -458,7 +467,7 @@ if (form) {
                 }
                 say(root.querySelector('[data-checkout-shipping]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
             } catch {
-                step.submit();
+                unreachable(button);
             } finally {
                 release(button);
             }
@@ -470,6 +479,7 @@ if (form) {
             const button = step.querySelector('[data-checkout-to-review]');
             if (held(button)) { return; }
             hold(button);
+            calm();
             try {
                 const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
                 const body = await answer.json();
@@ -491,7 +501,7 @@ if (form) {
                 }
                 say(root.querySelector('[data-checkout-payment]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
             } catch {
-                step.submit();
+                unreachable(button);
             } finally {
                 release(button);
             }
@@ -512,6 +522,7 @@ if (form) {
             }
             if (field) { mark(field, ''); }
             hold(apply, messages.applying);
+            calm();
             try {
                 const answer = await write('/apply-coupon', { code });
                 if (answer.ok && !answer.stale) {
@@ -519,7 +530,7 @@ if (form) {
                     announce(messages.applied);
                 }
                 if (!answer.ok && !answer.stale) { say(step, why(answer)); field?.focus(); }
-            } catch { step.submit(); } finally { release(apply); }
+            } catch { unreachable(step); } finally { release(apply); }
         }
     });
 
@@ -543,7 +554,7 @@ if (form) {
                     announce(messages.codeRemoved);
                 }
                 if (!answer.ok && !answer.stale) { say(root.querySelector('[data-checkout-part="summary"] .mizzey-checkout__summary'), why(answer)); }
-            } catch { location.href = remove.href; }
+            } catch { unreachable(remove.parentElement); }
             return;
         }
         // The phone's disclosure opens and closes the summary in place.
@@ -559,6 +570,7 @@ if (form) {
         const button = form.querySelector('[data-checkout-continue]');
         if (held(button)) { return; }
         hold(button);
+        calm();
         try {
             const answer = await fetch(local(form.action), { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const body = await answer.json();
@@ -579,7 +591,7 @@ if (form) {
             for (const name of names) { touched.add(name); show(name, body.errors[name]); }
             if (!first()) { notice(body.message); }
         } catch {
-            form.submit();
+            unreachable(button);
         } finally {
             release(button);
         }
@@ -634,7 +646,8 @@ if (form) {
         .then((a) => (a.ok ? a.json() : Promise.reject(new Error(String(a.status)))))
         .then((b) => String(b.url ?? ''))
         .catch(() => null);
-    const offline = () => problem({ state: 'offline', title: '', text: messages.offline || messages.failed });
+    // The line under the Place order the shopper sees (the summary's, or the phone's bar).
+    const offline = () => unreachable([...root.querySelectorAll('[data-checkout-place]')].find((button) => button.getClientRects().length));
     window.addEventListener('online', async () => {
         if (!lost || placing) { return; }
         const url = await placedOrder();
@@ -657,6 +670,7 @@ if (form) {
         }
         placing = true;
         problem(null);
+        calm();
         busy(true);
         let leaving = false;
         try {
@@ -764,6 +778,7 @@ if (back) {
         event.preventDefault();
         const frame = back.querySelector('[data-return-frame]');
         const verifying = back.querySelector('[data-return-verifying]');
+        calm();
         frame.hidden = true;
         verifying.hidden = false;
         verifying.querySelector('.mizzey-return__title')?.focus();
@@ -779,6 +794,7 @@ if (back) {
         } catch {
             frame.hidden = false;
             verifying.hidden = true;
+            unreachable(check);
         }
     });
     back.addEventListener('submit', async (event) => {
@@ -790,11 +806,14 @@ if (back) {
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         let answer;
+        calm();
         try {
             answer = await fetch(retry.action, { method: 'POST', body: new FormData(retry), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
         } catch {
-            // No answer at all: the form posts as it would without script.
-            retry.submit();
+            // No answer at all: the drawn offline line, and the button can be pressed again.
+            unreachable(button);
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
             return;
         }
         // The server answered: a refusal (the limit, the stock, an expired page) is said here, never posted a second time.

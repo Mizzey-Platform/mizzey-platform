@@ -239,8 +239,15 @@ async function exercise( browser, lang, width ) {
 			} );
 			const button = page.locator( '[data-checkout-place]:visible' ).first();
 			await tap( button );
-			await page.locator( '[data-checkout-problem]' ).waitFor( { state: 'visible' } );
-			if ( lang === 'en' ) assert.match( await page.locator( '[data-checkout-problem-body]' ).innerText(), /lost the connection/ );
+			// Fix 3: the drawn offline line 12 under Place order, not the red frame above the steps.
+			const cut = page.locator( '.mizzey-offline:visible' );
+			await cut.waitFor( { state: 'visible' } );
+			if ( lang === 'en' ) assert.equal( ( await cut.innerText() ).trim(), 'We could not reach Mizzey. Check your connection and try again.' );
+			assert.ok( await page.locator( '[data-checkout-problem]' ).isHidden(), 'Fix 3: no red frame for a lost connection' );
+			assert.equal( await page.evaluate( () => {
+				const line = [ ...document.querySelectorAll( '.mizzey-offline' ) ].find( ( el ) => el.getClientRects().length );
+				return Math.round( line.getBoundingClientRect().top - line.previousElementSibling.getBoundingClientRect().bottom );
+			} ), 12, 'Fix 3: the line sits 12 under the visible Place order' );
 			assert.equal( asked, 1, 'A lost answer asks once whether the order was made' );
 			assert.ok( await button.isEnabled() && /step=review/.test( page.url() ), 'The page stays on Review, Place order can be pressed again' );
 			// The next press asks first (none was made), sends, and the store makes the order but its answer is lost: the

@@ -49,8 +49,10 @@ async function send( form, submitter ) {
     }
     form.setAttribute( 'aria-busy', 'true' );
     const offline = form.querySelector( '[data-received-offline]' );
+    const said = offline?.querySelector( '.mizzey-offline__text' );
     if ( offline ) {
-        offline.textContent = '';
+        offline.hidden = true;
+        said.textContent = '';
     }
     let response;
     try {
@@ -60,7 +62,8 @@ async function send( form, submitter ) {
         // Mizzey could not be reached (C1-Notices): said under the button, the form kept as typed, nothing posted.
         form.removeAttribute( 'aria-busy' );
         if ( offline ) {
-            offline.textContent = offline.dataset.receivedOffline;
+            said.textContent = offline.dataset.receivedOffline;
+            offline.hidden = false;
             return;
         }
         form.removeAttribute( 'data-received-form' );

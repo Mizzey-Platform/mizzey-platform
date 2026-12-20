@@ -205,6 +205,9 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__note { margin: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-checkout__joined { display: flex; align-items: flex-start; gap: var(--mizzey-space-2); margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-checkout__joined-icon { display: flex; flex: none; margin-block-start: calc(var(--mizzey-space-1) / 2); color: var(--mizzey-color-brand-royal-indigo); }
+/* Fix 11 (C1-Checkout): 12 under the heading row and, with the form's 16 collapsing into it, 12 above the addresses. */
+.mizzey-checkout__section-head + .mizzey-checkout__joined { margin-block: var(--mizzey-space-3) calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
+.mizzey-checkout__joined-icon svg { stroke-width: 2.25; }
 
 /* Fields as drawn: the label 4 above its box, 16/24 text, the sentence under it 13/20 (14/22 in Arabic), and an empty
    sentence line takes no room until it has words. */
@@ -611,6 +614,12 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	background: var(--mizzey-color-role-surface);
 	box-shadow: var(--mizzey-elevation-bar-up);
 }
+/* FR-016: the offline line 12 under the button it answers for, whatever the gap of the part it is said in. */
+.mizzey-checkout .mizzey-offline { margin-block-start: var(--mizzey-space-3); }
+.mizzey-checkout :is(.mizzey-checkout__form, .mizzey-checkout__shipping-form, .mizzey-return__actions, .mizzey-return__form) > .mizzey-offline { margin-block-start: 0; }
+.mizzey-checkout__payment-form > .mizzey-offline { margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
+.mizzey-checkout :is(.mizzey-checkout__place, .mizzey-checkout-bar) > .mizzey-offline { margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-2)); }
+.mizzey-checkout-bar > .mizzey-offline { flex-basis: 100%; }
 .mizzey-checkout-bar__sum { display: flex; flex-direction: column; }
 .mizzey-checkout-bar__label { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
 .mizzey-checkout-bar__amount { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-price); white-space: nowrap; }

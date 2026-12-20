@@ -21,6 +21,10 @@ run(
 			$s->note( ( $pass ? 'ok   ' : 'FAIL ' ) . $line );
 			$ok = $ok && $pass;
 		};
+		// The theme's checkout markup is checked whether or not the theme is the active one (fix 17): its parts load here.
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
 		$good = array(
 			'full_name' => 'Mona Adel', 'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
 			'place' => 'apartment', 'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3',
@@ -77,6 +81,13 @@ run(
 		$check( is_wp_error( $typed_blank ) && array( 'district' ) === array_keys( $typed_blank->get_error_data()['fields'] ), '"My area is not listed" with nothing typed still asks for the district' );
 		$typed_match = CheckoutAddress::check( array( 'district' => 'abu yousef', 'district_unlisted' => '1' ) + $good, true );
 		$check( is_array( $typed_match ) && 'Abu Yousef' === $typed_match['district'] && '' === $typed_match['unlisted'], 'a typed district that is in the list is that district, not flagged' );
+		// Fix 3, FR-016: the one drawn offline line the steps put under the button when Mizzey cannot be reached.
+		$offline = \MizzeySite\Theme\Components\offline_line();
+		$check(
+			1 === preg_match( '~^<p class="mizzey-offline" role="alert"><svg [^>]*class="[^"]*mizzey-offline__icon[^"]*"[^>]*>.*</svg><span class="mizzey-offline__text">We could not reach Mizzey\. Check your connection and try again\.</span></p>$~s', $offline )
+			&& str_contains( (string) file_get_contents( dirname( __DIR__, 3 ) . '/mizzey-theme/inc/checkout-page.php' ), "element('template', ['data-checkout-offline' => ''], \\MizzeySite\\Theme\\Components\\offline_line())" ),
+			'fix 3 FR-016: the offline line is the drawn one (alert, the crossed-out signal, the sentence), carried by the checkout as a template'
+		);
 		if ( function_exists( '\MizzeySite\Theme\Checkout\district' ) ) {
 			$listed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => '' ), '' );
 			$typed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => 'Nowhere at all', 'district_unlisted' => '1' ), '' );
@@ -85,7 +96,8 @@ run(
 				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1" checked' ) && str_contains( $typed_box, 'Type your district or neighbourhood.' ),
 				'the checkout district ends with "My area is not listed"; chosen, the typed district shows with its helper'
 			);
-			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'My area is not listed' ), 'with no city chosen there is no "not listed" choice' );
+			// The words stay on the helper (data-unlisted-label) for the script; the choice itself is not in the list.
+			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'mizzey-picker__option--unlisted' ), 'with no city chosen there is no "not listed" choice' );
 			// "Not listed" is one box under the field, with script and without, so unticking it clears it; chosen, the
 			// field is a typed box (no chevron, no list) and a status line speaks the change. The search glass and the
 			// typed words do not meet: the field takes the picker's control class. The saved district is the chosen
@@ -105,7 +117,7 @@ run(
 				'the saved district is marked chosen in the checkout list'
 			);
 		} else {
-			$s->note( 'SKIP the checkout markup: the theme is not active' );
+			$check( false, 'the theme\'s checkout functions are loaded, so the checkout markup is checked' );
 		}
 		$bad_mail = CheckoutAddress::check( array( 'email' => 'mona@' ) + $good, true );
 		$check( is_wp_error( $bad_mail ) && array( 'email' ) === array_keys( $bad_mail->get_error_data()['fields'] ), 'a broken email is the only problem' );
@@ -304,9 +316,6 @@ run(
 		// A 13 prefix takes the network sentence (line above, ruling of 14 December); a short mobile takes the length one.
 		$refused_phone = CheckoutAddress::submit( array( 'phone' => '10 1699 970', '_mizzey_checkout' => $nonce ) + $good );
 		$check( 400 === $refused_phone['status'] && 'Enter a mobile number with 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
-			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
-		}
 		CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );
 		$form = \MizzeySite\Theme\Checkout\fields( CheckoutAddress::page( array() ) );
 		$check( (bool) preg_match( '/<input[^>]*name="phone"[^>]*>/', $form, $phone_input ) && str_contains( $phone_input[0], 'value="10 1699 9700"' ) && str_contains( $phone_input[0], 'data-mizzey-phone' ) && ! str_contains( $phone_input[0], 'maxlength' ), 'phone ruling: the saved number opens as 10 1699 9700 in the field the shared script corrects' );

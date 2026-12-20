@@ -38,8 +38,9 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 	color: var(--mizzey-color-role-on-primary);
 	box-shadow: 0 0 0 var(--mizzey-space-3) color-mix(in srgb, var(--mizzey-color-role-primary) 8%, transparent), var(--mizzey-elevation-glow-primary);
 }
-/* Payment pending: the disc alone, in the flow, with no art and no ZZ. */
-.mizzey-received__disc.is-quiet { position: static; flex: none; margin: 0; }
+/* Payment pending and on hold: the disc alone, in the flow, with no art and no ZZ; Indigo 50 with the Indigo mark and
+   no ring or glow (C1-Order-Confirmed, fix 13). */
+.mizzey-received__disc.is-quiet { position: static; flex: none; margin: 0; background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); box-shadow: none; }
 .mizzey-received__tick path { stroke-dasharray: 24; stroke-dashoffset: 0; }
 
 .mizzey-received__title { margin: var(--mizzey-space-6) 0 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: -.02em; }
@@ -155,14 +156,15 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 	.mizzey-received__offer-actions { flex-direction: column; align-items: stretch; }
 	.mizzey-received__quiet.mizzey-received__ending { padding: var(--mizzey-space-4); }
 }
-.mizzey-received__offline { margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-received__offline:empty { display: none; }
+.mizzey-received__offline[hidden] { display: none; }
+/* The drawn offline line sits 12 under the button (FR-016), inside forms that space their rows 16. */
+.mizzey-received :is(.mizzey-received__offer-form, .mizzey-received__gate) > .mizzey-offline { margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
 .mizzey-received__gate-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
 /* The revisit gate and another account's order (C1-Order-Confirmed, gate frames): one white card, radius 24, the card
    elevation, 32 under the header and 24 in on a phone (358), the heading 25/33; from 1024 520 wide, 56 under, 32 in,
    the heading 31/39. Its primary carries the glow. The field keeps its 20 message row (the checkout folds an empty
    one), so Show order sits 40 under the input. */
-.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__page { padding-block-start: var(--mizzey-space-6); }
+.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__page { padding-block: var(--mizzey-space-6) var(--mizzey-space-7); }
 .mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__card { padding: var(--mizzey-space-5); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
 .mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__gate-title { font: var(--mizzey-type-account-heading-phone); }
 .mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__card .mizzey-button--primary:not(:disabled) { box-shadow: var(--mizzey-elevation-glow-primary); }
@@ -175,7 +177,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-checkout.mizzey-received .mizzey-field__message-icon { padding-block-start: calc((var(--mizzey-type-form-label-line-height) * var(--mizzey-type-form-label-font-size) - var(--mizzey-space-4)) / 2); }
 .mizzey-checkout.mizzey-received .mizzey-field__message-icon svg { inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); }
 .mizzey-received__gate-title:focus { outline: none; }
-.mizzey-received__gate p { margin: 0; font: var(--mizzey-type-body); color: var(--mizzey-color-role-text); }
+.mizzey-received__gate p:not(.mizzey-offline) { margin: 0; font: var(--mizzey-type-body); color: var(--mizzey-color-role-text); }
 .mizzey-received__digits { unicode-bidi: isolate; }
 
 /* The compact footer after a purchase (C1-Order-Confirmed and C1-Pay-For-Order, 19 December 2026), at the page's foot:
@@ -205,12 +207,13 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-after__links { display: flex; flex-direction: column; }
 .mizzey-after__link { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: inherit; font-weight: var(--mizzey-font-weight-regular); line-height: var(--mizzey-control-footer-line); text-decoration: none; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
 .mizzey-after__link:lang(ar) { line-height: var(--mizzey-control-footer-line-arabic); }
+button.mizzey-after__link { padding: 0; border: 0; background: none; font-family: inherit; font-size: inherit; text-align: start; cursor: pointer; }
 .mizzey-after__email { font-family: var(--mizzey-font-family-latin); }
 @media (hover: hover) {
 	.mizzey-after__link:hover, .mizzey-after .mizzey-footer__language:hover { text-decoration: underline; text-underline-offset: var(--mizzey-border-indicator); }
 }
-.mizzey-after :is(a):focus { outline: none; }
-.mizzey-after :is(a):focus-visible { outline: var(--mizzey-border-indicator) solid var(--mizzey-color-role-focus-inverse); outline-offset: calc(-1 * var(--mizzey-border-indicator)); }
+.mizzey-after :is(a, button):focus { outline: none; }
+.mizzey-after :is(a, button):focus-visible { outline: var(--mizzey-border-indicator) solid var(--mizzey-color-role-focus-inverse); outline-offset: calc(-1 * var(--mizzey-border-indicator)); }
 .mizzey-after__legal { box-sizing: border-box; display: flex; align-items: center; min-block-size: var(--mizzey-space-8); margin: var(--mizzey-space-4) 0 0; border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-on-brand-hairline); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
 
 /* Pay for your order: WooCommerce's own form, the same footer kept at the page's foot. */
@@ -231,14 +234,13 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 	.mizzey-received__details { grid-template-columns: 1fr 1fr; }
 	.mizzey-received__actions { align-items: center; }
 	.mizzey-received__track { block-size: var(--mizzey-control-button-large); min-inline-size: var(--mizzey-control-received-track); }
-	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__page { padding-block-start: var(--mizzey-space-8); }
+	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__page { padding-block: var(--mizzey-space-8); }
 	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__card { align-self: center; inline-size: var(--mizzey-control-sign-in-panel); padding: var(--mizzey-space-6); }
 	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__gate-title { font: var(--mizzey-type-account-inner-heading); letter-spacing: -.02em; }
 	.mizzey-received__offer-head { flex-direction: row; align-items: center; }
 	.mizzey-received__offer-text { flex: 1; }
 	/* 1440: 32 above, the 1272 grid of 12 (gutter 24): the logo over the language in 3, Help and contact in 5 (its links
 	   in two columns 24 apart), Returns and delivery in 2, Legal in 2; 224 in all. */
-	.mizzey-received__page { padding-block-end: var(--mizzey-space-7); }
 	.mizzey-after { padding: var(--mizzey-space-6) var(--mizzey-layout-margin-desktop) 0; }
 	.mizzey-after__inner { max-inline-size: var(--mizzey-layout-content-width); margin-inline: auto; }
 	.mizzey-after__columns, .mizzey-after__inner { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--mizzey-layout-gutter-desktop); }

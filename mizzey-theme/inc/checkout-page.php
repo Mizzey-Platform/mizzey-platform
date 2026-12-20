@@ -172,8 +172,6 @@ function render(): string
     $messages['codeRemoved'] = __('Code removed.', 'mizzey-site');
     /* translators: %s: the order number, as in "#10482" */
     $messages['saved'] = __('Your order is saved: %s', 'mizzey-site');
-    // Place order's answer was lost: the page asks for the order before anything is sent again.
-    $messages['offline'] = __('We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice.', 'mizzey-site');
     $cart = WC()->cart;
 
     // The form column at the page's start, the order summary beside it (on the phone: the disclosure above, the bar below).
@@ -183,6 +181,9 @@ function render(): string
         head()
         // The i-dot loader a waiting button shows alone, named by its busy word (C1-Account-Motion-Additions 5.4).
         . element('template', ['data-checkout-loader' => ''], \MizzeySite\Theme\Components\loader())
+        // FR-016: a step, a code or Place order that cannot reach the server says the drawn offline line under its
+        // button and stays where it is (a lost Place order answer still looks for the order before the next press).
+        . element('template', ['data-checkout-offline' => ''], \MizzeySite\Theme\Components\offline_line())
         . element('div', ['class' => 'mizzey-checkout__page'],
             element('div', ['class' => 'mizzey-checkout__disclosure-host', 'data-checkout-part' => 'disclosure'], disclosure($cart))
             . element('div', ['class' => 'mizzey-checkout__main'], $body)
@@ -987,6 +988,7 @@ function returned(\WC_Order $order): string
 
     return element('div', ['class' => 'mizzey-checkout mizzey-return', 'data-return' => $outcome],
         head()
+        . element('template', ['data-checkout-offline' => ''], \MizzeySite\Theme\Components\offline_line())
         . element('div', ['class' => 'mizzey-return__page'],
             element('div', ['class' => 'mizzey-return__card is-' . $outcome, 'data-return-frame' => ''],
                 element('span', ['class' => 'mizzey-return__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 32]))

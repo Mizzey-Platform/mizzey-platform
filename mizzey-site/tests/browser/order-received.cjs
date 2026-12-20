@@ -78,6 +78,7 @@ const measure = ( page ) => page.evaluate( () => {
 				titles: [ ...f.querySelectorAll( '.mizzey-after__title' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().height ) ),
 				legal: legal ? Math.round( legal.getBoundingClientRect().height ) : 0,
 				bottom: Math.round( f.getBoundingClientRect().bottom - document.documentElement.getBoundingClientRect().bottom ),
+				pageEnd: getComputedStyle( document.querySelector( '.mizzey-received__page' ) ).paddingBottom,
 			};
 		} )(),
 		type: [ '.mizzey-received__item-name', '.mizzey-received__price', '.mizzey-received__row--total' ].map( ( sel ) => [ px( css( sel ).fontSize ), px( css( sel ).lineHeight ) ] ),
@@ -306,6 +307,8 @@ async function exercise( browser, c ) {
 		// The page's own margin beside it: 16 on a phone, the desktop layout margin (84 at 1440) from 1024.
 		assert.deepEqual( m.after.pad, phone ? [ '24px', '16px' ] : [ '32px', c.width === 1440 ? '84px' : m.after.pad[ 1 ] ], label + ' footer padding ' + m.after.pad );
 		assert.equal( m.after.radius, '24px', label + ' footer top corners 24' );
+		// Fix 12: the page's own space above the footer, as C1-Order-Confirmed draws its main (56 0; on a phone 40 16 32).
+		assert.equal( m.after.pageEnd, phone ? '32px' : '56px', label + ' fix 12 space above the footer ' + m.after.pageEnd );
 		assert.ok( ! /\b\d+\s+(in stock|left)\b/i.test( m.text ) && ! /متبق|في المخزون/.test( m.text ), label + ' never a stock number' );
 
 		let loads = 0;
@@ -514,9 +517,12 @@ async function pending( page, c, label ) {
 			gaps: [ r( '.mizzey-received__title' ).top - r( '.mizzey-received__disc' ).bottom, r( '.mizzey-received__status' ).top - r( '.mizzey-received__title' ).bottom, r( '.mizzey-received__intro' ).top - r( '.mizzey-received__status' ).bottom, r( '.mizzey-received__number' ).top - r( '.mizzey-received__intro' ).bottom, r( '.mizzey-received__detail' ).top - r( '.mizzey-received__number' ).bottom ].map( Math.round ),
 			title: [ Math.round( parseFloat( css.fontSize ) ), Math.round( parseFloat( css.lineHeight ) ), css.letterSpacing ],
 			intro: getComputedStyle( q( '.mizzey-received__intro' ) ).color,
+			quiet: [ 'backgroundColor', 'color', 'boxShadow' ].map( ( k ) => getComputedStyle( q( '.mizzey-received__disc' ) )[ k ] ),
 		};
 	} );
 	console.log( label, 'pending', JSON.stringify( m ) );
+	// Fix 13 (C1-Order-Confirmed, pending and on hold): the quiet disc is Indigo 50 with the Indigo mark and no ring or glow.
+	assert.deepEqual( m.quiet, [ 'rgb(238, 241, 250)', 'rgb(38, 59, 115)', 'none' ], label + ' pending: the quiet disc ' + m.quiet );
 	const phone = c.width === 390;
 	assert.equal( m.frame, 'pending', label + ' pending frame' );
 	assert.equal( m.art, false, label + ' pending: no art, no ZZ' );
@@ -541,6 +547,7 @@ async function gate( page, c, label ) {
 			message: Math.round( r( '.mizzey-received__gate .mizzey-field__message' ).height ),
 			show: getComputedStyle( q( '.mizzey-received__gate button[type="submit"]' ) ).boxShadow,
 			link: getComputedStyle( q( '.mizzey-received__gate .mizzey-received__link' ) ).textDecorationLine,
+			pad: [ getComputedStyle( q( '.mizzey-received__page' ) ).paddingTop, getComputedStyle( q( '.mizzey-received__page' ) ).paddingBottom ],
 		};
 	} );
 	console.log( label, 'gate', JSON.stringify( m ) );
@@ -555,6 +562,8 @@ async function gate( page, c, label ) {
 	assert.equal( m.button, 4 + m.message + 16, label + ' the sentence row is kept under the input' );
 	if ( c.lang === 'en' ) assert.equal( m.button, 40, label + ' Show order 40 under the input' );
 	assert.equal( m.link, 'underline', label + ' Sign in instead underlined' );
+	// Fix 12: the gate's main as drawn, 56 0 from 1024 and 32 16 40 on a phone.
+	assert.deepEqual( m.pad, phone ? [ '32px', '40px' ] : [ '56px', '56px' ], label + ' fix 12 the gate page padding ' + m.pad );
 	// Round A finding 2: another email is said under the field (13/20 with its 16 alert), the field marked red with its 24
 	// alert, the typed email kept and the focus on the field. Two tries of the five: Chromium 390 English, WebKit 1440 Arabic.
 	if ( ( c.engine === 'chromium' && phone && c.lang === 'en' ) || ( c.engine === 'webkit' && ! phone && c.lang === 'ar' ) ) {
@@ -574,6 +583,14 @@ async function gate( page, c, label ) {
 	const offline = page.locator( '.mizzey-received__offline' );
 	await offline.filter( { hasText: /./ } ).waitFor( { state: 'visible' } );
 	const said = await page.evaluate( () => [ document.querySelector( '.mizzey-received__offline' ).textContent, document.querySelector( '#mizzey-received-email' ).value, document.querySelector( '.mizzey-received__gate' ).hasAttribute( 'aria-busy' ) ] );
+	// Fix 10: the checkout's drawn offline line (the crossed-out signal in the danger colour, 13/20 ink), not plain text.
+	const drawn = await page.evaluate( () => {
+		const line = document.querySelector( '.mizzey-received__offline' );
+		const css = getComputedStyle( line );
+		const button = line.previousElementSibling.getBoundingClientRect();
+		return [ line.classList.contains( 'mizzey-offline' ), css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', getComputedStyle( line.querySelector( 'svg' ) ?? line ).stroke, Math.round( line.getBoundingClientRect().top - button.bottom ) ];
+	} );
+	assert.deepEqual( drawn, [ true, ...( c.lang === 'ar' ? [ '14px', '24px' ] : [ '13px', '20px' ] ), 'rgb(205, 41, 73)', 12 ], label + ' offline: the drawn offline line, 12 under the button ' + drawn );
 	await page.context().setOffline( false );
 	const sentence = c.lang === 'en' ? 'We could not reach Mizzey. Check your connection and try again.' : await offline.getAttribute( 'data-received-offline' );
 	assert.ok( sentence, label + ' offline: the sentence is carried' );
