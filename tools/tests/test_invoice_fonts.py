@@ -13,6 +13,11 @@ import io
 import unittest
 from pathlib import Path
 
+try:
+    import fontTools  # noqa: F401
+except ImportError:  # CI has no fontTools: the fonts are made and checked where they are built
+    raise unittest.SkipTest("fontTools is not installed; tools/invoice_fonts.py is tested where fonts are built")
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "mizzey-site" / "assets" / "fonts" / "invoice"
 FILES = ["Inter-400.ttf", "Inter-500.ttf", "Inter-700.ttf", "Inter-900.ttf", "Tajawal-400.ttf", "Tajawal-500.ttf", "Tajawal-900.ttf"]

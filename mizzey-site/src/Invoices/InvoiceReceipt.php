@@ -23,6 +23,9 @@ defined('ABSPATH') || exit;
  */
 final class InvoiceReceipt
 {
+    /** The longest party field set on the card, in characters: five full lines of the party column. */
+    private const FIELD_MAX = 200;
+
     /**
      * @return array{rtl:bool,number:string,order:string,issued:string,created:string,
      *   seller:array{name:string,lines:list<list<array{0:string,1:bool}>>},
@@ -50,7 +53,7 @@ final class InvoiceReceipt
             'order'    => '#' . $order->get_order_number(),
             'issued'   => (string) wp_date($format, $issued),
             'created'  => $created ? (string) wp_date($format, $created->getTimestamp()) : '',
-            'seller'   => ['name' => $seller['name'], 'lines' => self::sellerLines($seller)],
+            'seller'   => ['name' => self::cap($seller['name']), 'lines' => self::sellerLines($seller)],
             'customer' => self::customer($order),
             'items'    => self::items($order, $included),
             'rows'     => self::rows($order, $included),
@@ -65,9 +68,9 @@ final class InvoiceReceipt
     private static function sellerLines(array $seller): array
     {
         $lines = [];
-        foreach (preg_split('/\R/', $seller['address']) ?: [] as $line) {
+        foreach (preg_split('/\R/u', $seller['address']) ?: [] as $line) {
             if (trim($line) !== '') {
-                $lines[] = [[trim($line), false]];
+                $lines[] = [[self::cap(trim($line)), false]];
             }
         }
         $contact = self::contact([$seller['email'] ?? '', $seller['phone'] ?? '']);
@@ -92,7 +95,7 @@ final class InvoiceReceipt
             if ($line !== []) {
                 $line[] = [' · ', false];
             }
-            $line[] = [$value, true];
+            $line[] = [self::cap($value), true];
         }
 
         return $line;
@@ -104,12 +107,13 @@ final class InvoiceReceipt
         $district = (string) $order->get_meta('_wc_billing/' . EgyptianAddress::DISTRICT);
         $states   = (array) WC()->countries->get_states($order->get_billing_country());
         $state    = (string) ($states[$order->get_billing_state()] ?? $order->get_billing_state());
-        $street   = self::join([$order->get_billing_company(), $order->get_billing_address_1(), $order->get_billing_address_2()]);
-        $place    = self::join([$district, $order->get_billing_city(), $state]);
+        $rtl      = InvoiceDocument::rtl($order);
+        $street   = self::join([$order->get_billing_company(), $order->get_billing_address_1(), $order->get_billing_address_2()], $rtl);
+        $place    = self::join([$district, $order->get_billing_city(), $state], $rtl);
         $lines    = [];
         foreach ([$street, $place] as $line) {
             if ($line !== '') {
-                $lines[] = [[$line, false]];
+                $lines[] = [[self::cap($line), false]];
             }
         }
         $contact = self::contact([(string) $order->get_billing_email(), (string) $order->get_billing_phone()]);
@@ -117,13 +121,22 @@ final class InvoiceReceipt
             $lines[] = $contact;
         }
 
-        return ['name' => trim((string) $order->get_formatted_billing_full_name()), 'lines' => $lines];
+        return ['name' => self::cap(trim((string) $order->get_formatted_billing_full_name())), 'lines' => $lines];
     }
 
-    /** @param list<mixed> $parts */
-    private static function join(array $parts): string
+    /**
+     * A party field cut to a length no card shows whole: the seller's settings and a customer's billing fields are free text,
+     * and a 2,000 character field would only cost the layout time and push the lines off the page.
+     */
+    private static function cap(string $text): string
     {
-        return implode(', ', array_filter(array_map(static fn ($p): string => trim((string) $p), $parts), static fn (string $p): bool => $p !== ''));
+        return mb_strlen($text) > self::FIELD_MAX ? rtrim(mb_substr($text, 0, self::FIELD_MAX - 1)) . '…' : $text;
+    }
+
+    /** @param list<mixed> $parts Joined with the order language's comma: the Arabic one in Arabic, as drawn. */
+    private static function join(array $parts, bool $rtl): string
+    {
+        return implode($rtl ? '، ' : ', ', array_filter(array_map(static fn ($p): string => trim((string) $p), $parts), static fn (string $p): bool => $p !== ''));
     }
 
     /** @return list<array{name:string,options:string,qty:string,unit:string,amount:string}> */

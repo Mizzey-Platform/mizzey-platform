@@ -16,8 +16,8 @@ defined('ABSPATH') || exit;
  * Indigo outline and rounded corners. The lines are broken over pages here: a page that continues ends with "Continues
  * on page N" and the last page keeps at least KEEP lines with the totals, so amounts never part from their lines
  * (FR-010). Arabic mirrors the columns; Western digits, codes, emails and amounts are kept left to right (bdo), and
- * money stays right aligned in its cells (FR-005). mPDF drops line heights inside nested table cells and cannot size a
- * cell to its content, so the parties, dates and totals are fixed blocks too; only the lines are a table.
+ * money ends at its column's end, as drawn (FR-005). mPDF drops line heights inside nested table cells and cannot
+ * size a cell to its content, so the parties, dates and totals are fixed blocks too; only the lines are a table.
  *
  * Every text is set in the board's weight: Latin and figures in Inter, Arabic in Tajawal (it has no 700, so bold
  * Arabic is 500, as in the emails), each run its own font family (family()); InvoicePdf registers the families.
@@ -31,17 +31,17 @@ final class InvoiceLayout
     private const PAD        = 40;
     private const CARD_W     = 620;
     private const INSET      = 32;
-    private const HEAD       = 186;
-    private const HEAD_CONT  = 64;
+    private const HEAD       = 188;
+    private const HEAD_CONT  = 66;
     private const BODY_TOP   = 24;
     private const BODY_BOT   = 28;
+    private const MORE_BOT   = 27;
     private const GAP        = 20;
     private const DATES      = 44;
     private const TABLE_HEAD = 34;
     private const CONTINUES  = 32;
     private const KEEP       = 4;
-    private const COLS       = [248, 48, 112, 112];
-    private const COL_GAP    = 12;
+    private const COLS       = [248, 60, 124, 124];
     private const PARTY_W    = 262;
     private const NOTE_W     = 520;
     private const NOTE_MIN   = 36;
@@ -77,12 +77,18 @@ final class InvoiceLayout
             if ($last >= $left) {
                 $take = $left;
             } else {
-                $more = self::fit($heights, $at, $g['body_bottom'] - $top - self::GAP - self::CONTINUES);
+                $more = self::fit($heights, $at, $g['card_bottom'] - self::MORE_BOT - $top - self::GAP - self::CONTINUES);
                 $take = max(1, min($more, $left - min(self::KEEP, $left)));
             }
             $pages[] = ['items' => array_slice($items, $at, $take), 'heights' => array_slice($heights, $at, $take)];
             $at     += $take;
         } while ($at < $total);
+        // Lines too tall to share their page with the totals panel (one line with a long name, say) leave the panel to a
+        // continued page of its own, rather than run under it.
+        $top = count($pages) === 1 ? $g['rows_first'] : $g['rows_cont'];
+        if (array_sum($pages[count($pages) - 1]['heights']) > $g['body_bottom'] - $top - self::GAP - $g['panel']) {
+            $pages[] = ['items' => [], 'heights' => []];
+        }
 
         return $pages;
     }
@@ -121,7 +127,8 @@ final class InvoiceLayout
         $width  = self::CARD_W - 2 * self::INSET;
         $bottom = $g['card_bottom'];
         $head   = $first ? self::HEAD : self::HEAD_CONT;
-        $out    = self::box($rtl, $x0, self::PAD, self::CARD_W, $bottom - self::PAD, sprintf('border:%s;border-radius:28px;', self::edge('1.5px', self::INDIGO)), '');
+        // The outline is drawn outside the card, as the board's ring: mPDF adds the border to the box, so it starts 1.5 px out.
+        $out    = self::box($rtl, $x0 - 1.5, self::PAD - 1.5, self::CARD_W, $bottom - self::PAD, sprintf('border:%s;border-radius:29.5px;', self::edge('1.5px', self::INDIGO)), '');
         $out   .= self::box($rtl, $x0, self::PAD, self::CARD_W, $head, sprintf('background:%s;border-radius:%s;', self::INDIGO, implode(' ', ['28px', '28px', '0', '0'])), '');
         $out   .= $first ? self::head($model, $rtl, $inner, $width, $logo) : self::headContinued($model, $rtl, $inner, $width);
 
@@ -132,8 +139,9 @@ final class InvoiceLayout
             $out .= self::dates($model, $rtl, $inner, $y, $width, $measure);
             $y   += self::DATES + self::GAP;
         }
-        $rows = self::TABLE_HEAD + array_sum($page['heights']);
-        $out .= self::box($rtl, $inner, $y, $width, $rows, '', self::lines($page['items'], $rtl));
+        if ($page['items'] !== []) {
+            $out .= self::box($rtl, $inner, $y, $width, self::TABLE_HEAD + array_sum($page['heights']), '', self::lines($page['items'], $rtl, $measure));
+        }
 
         $end = $bottom - self::BODY_BOT;
         if ($last) {
@@ -141,7 +149,7 @@ final class InvoiceLayout
         } else {
             /* translators: %s: the next page's number */
             $more = self::run(__('Continues on page %s', 'mizzey-site'), 700, self::iso((string) ($number + 1), 700));
-            $out .= self::box($rtl, $inner, $end - self::CONTINUES, $width, self::CONTINUES, sprintf('border-top:%s;', self::edge('1px', self::RULE)), sprintf('<div style="padding-top:12px;font-size:13px;line-height:19px;color:%s;text-align:%s;">%s</div>', self::INDIGO, $rtl ? 'left' : 'right', $more));
+            $out .= self::box($rtl, $inner, $bottom - self::MORE_BOT - self::CONTINUES, $width, self::CONTINUES, sprintf('border-top:%s;', self::edge('1px', self::RULE)), sprintf('<div style="padding-top:12px;font-size:13px;line-height:19px;color:%s;text-align:%s;">%s</div>', self::INDIGO, $rtl ? 'left' : 'right', $more));
         }
 
         return $out . self::foot($model, $rtl, $x0, $bottom, $number, $count);
@@ -152,12 +160,14 @@ final class InvoiceLayout
     {
         $out = '';
         if ($logo !== '') {
-            $out .= self::box($rtl, $inner, self::PAD + 28, 200, 44, '', sprintf('<img src="%s" height="44" alt="%s" style="height:44px;" />', esc_url($logo), esc_attr__('Mizzey', 'mizzey-site')));
+            $out .= self::box($rtl, $inner, self::PAD + 28, 200, 44, '', sprintf('<img src="%s" height="44" alt="%s" style="height:44px;" />', esc_attr($logo), esc_attr__('Mizzey', 'mizzey-site')));
         }
+        // The Latin label is tracked 0.14em as drawn; Arabic letters join, so they are never spaced.
         $order = sprintf(
-            '<div style="font-size:13px;line-height:18px;letter-spacing:0.14em;">%s</div><div style="font-size:39px;line-height:48px;padding-top:2px;">%s %s</div>',
+            '<div style="font-size:13px;line-height:18px;%s">%s</div><div style="font-size:39px;line-height:48px;padding-top:2px;">%s %s</div>',
+            $rtl ? '' : 'letter-spacing:0.14em;',
             self::run(mb_strtoupper(__('Invoice', 'mizzey-site')), 700),
-            self::run(__('Order', 'mizzey-site'), 900),
+            self::run(self::order(), 900),
             self::iso($model['order'], 900)
         );
         $out .= self::box($rtl, $inner, self::PAD + 92, $width - 200, 68, 'color:#ffffff;', $order);
@@ -177,14 +187,20 @@ final class InvoiceLayout
     {
         $start = sprintf(
             '<span style="font-size:20px;line-height:28px;">%s %s</span><span style="font-size:13px;line-height:28px;">%s%s</span>',
-            self::run(__('Order', 'mizzey-site'), 900),
+            self::run(self::order(), 900),
             self::iso($model['order'], 900),
-            self::run(' · ', 400),
-            self::run(__('continued', 'mizzey-site'), 400)
+            self::run(' · ', 500),
+            self::run(__('continued', 'mizzey-site'), 500)
         );
         $out = self::box($rtl, $inner, self::PAD + 18, $width - 200, 28, 'color:#ffffff;', $start);
 
         return $out . self::box($rtl, $inner + $width - 200, self::PAD + 18, 200, 28, 'color:#ffffff;', sprintf('<div style="font-size:13px;line-height:28px;text-align:%s;">%s</div>', $rtl ? 'left' : 'right', self::iso($model['number'], 700)));
+    }
+
+    /** The word before the order number: an order, not the sort order the shop's lists call "Order". */
+    private static function order(): string
+    {
+        return _x('Order', 'invoice', 'mizzey-site');
     }
 
     /** @param array<string,mixed> $model The seller and the customer side by side, each its own block. */
@@ -197,7 +213,7 @@ final class InvoiceLayout
                 $cell .= sprintf('<div style="font-size:13px;line-height:20px;padding-top:2px;">%s</div>', self::run($party['name'], 700));
             }
             foreach ($party['lines'] as $line) {
-                $cell .= sprintf('<div style="font-size:13px;line-height:20px;padding-top:2px;">%s</div>', self::segments($line));
+                $cell .= sprintf('<div style="font-size:13px;line-height:20px;padding-top:2px;">%s</div>', self::segments($line, $rtl));
             }
             $out .= self::box($rtl, $x + $i * (self::CARD_W - 2 * self::INSET - self::PARTY_W), $y, self::PARTY_W, $height, '', $cell);
         }
@@ -221,47 +237,58 @@ final class InvoiceLayout
         return $out;
     }
 
-    /** @param list<array<string,string>> $items */
-    private static function lines(array $items, bool $rtl): string
+    /**
+     * The lines, in the board's fixed columns (248, 60, 124 and 124 px, 556 in all), the figures at each column's end.
+     * Names and options are broken where wrap() breaks them, so a word longer than its cell never makes mPDF shrink the
+     * table.
+     *
+     * @param list<array<string,string>> $items
+     */
+    private static function lines(array $items, bool $rtl, callable $measure): string
     {
-        $side = $rtl ? 'right' : 'left';
-        $cell = static function (int $col, string $style) use ($side): string {
-            return sprintf('width:%dpx;padding:0;%s%s', self::COLS[$col], $col === 0 ? '' : sprintf('padding-%s:%dpx;', $side, self::COL_GAP), $style);
-        };
+        $end  = $rtl ? 'left' : 'right';
+        $cell = static fn (int $col, string $style): string => sprintf('width:%dpx;padding:0;%s', self::COLS[$col], $style);
         $head = '';
         foreach ([__('Item', 'mizzey-site'), __('Qty', 'mizzey-site'), __('Unit price', 'mizzey-site'), __('Amount', 'mizzey-site')] as $col => $label) {
             $head .= sprintf(
                 '<td style="%spadding-top:8px;padding-bottom:8px;font-size:12px;line-height:18px;color:%s;">%s</td>',
-                $cell($col, $col === 0 ? '' : 'text-align:right;'),
+                $cell($col, $col === 0 ? '' : sprintf('text-align:%s;', $end)),
                 self::MUTED,
                 self::run($label, 500)
             );
         }
-        $rows = '';
+        // mPDF sets every line of a cell at the cell's line height, whatever its blocks say, so the options line has a row of
+        // its own at 18 px under the name's 20 px lines; the pair is one line of the order and never parted over pages.
+        $broken = static fn (string $text, float $size): string => implode('<br />', array_map(static fn (string $line): string => self::run($line, 500), self::broken($text, self::COLS[0], $size, 500, $measure)));
+        $rows   = '';
         foreach ($items as $item) {
-            $name = sprintf('<div style="font-size:13px;line-height:20px;">%s</div>', self::run($item['name'], 500));
-            if ($item['options'] !== '') {
-                $name .= sprintf('<div style="font-size:12px;line-height:18px;color:%s;">%s</div>', self::MUTED, self::run($item['options'], 500));
-            }
-            $top   = sprintf('border-top:%s;padding-top:9px;padding-bottom:10px;vertical-align:top;font-size:13px;line-height:20px;', self::edge('1px', self::RULE));
-            $rows .= sprintf(
+            $options = $item['options'] !== '';
+            $top     = sprintf('border-top:%s;padding-top:9px;padding-bottom:%dpx;vertical-align:top;font-size:13px;line-height:20px;', self::edge('1px', self::RULE), $options ? 0 : 10);
+            $rows   .= sprintf(
                 '<tr><td style="%s">%s</td><td style="%s">%s</td><td style="%s">%s</td><td style="%s">%s</td></tr>',
                 $cell(0, $top),
-                $name,
-                $cell(1, $top . 'text-align:right;'),
+                $broken($item['name'], 13),
+                $cell(1, $top . sprintf('text-align:%s;', $end)),
                 self::iso($item['qty'], 400),
-                $cell(2, $top . 'text-align:right;white-space:nowrap;'),
-                self::iso($item['unit'], 400),
-                $cell(3, $top . 'text-align:right;white-space:nowrap;'),
-                self::iso($item['amount'], 700)
+                $cell(2, $top . sprintf('text-align:%s;white-space:nowrap;', $end)),
+                self::value($item['unit'], 400),
+                $cell(3, $top . sprintf('text-align:%s;white-space:nowrap;', $end)),
+                self::value($item['amount'], 700)
             );
+            if ($options) {
+                $rows .= sprintf(
+                    '<tr><td style="%s">%s</td><td colspan="3" style="padding:0;"></td></tr>',
+                    $cell(0, sprintf('padding-bottom:10px;vertical-align:top;font-size:12px;line-height:18px;color:%s;', self::MUTED)),
+                    $broken($item['options'], 12)
+                );
+            }
         }
 
         return sprintf('<table dir="%s" style="width:%dpx;border-collapse:collapse;"><tr>%s</tr>%s</table>', $rtl ? 'rtl' : 'ltr', self::CARD_W - 2 * self::INSET, $head, $rows);
     }
 
     /**
-     * The totals panel: each label a block at the start, each amount right aligned in one column at the end, then the Total
+     * The totals panel: each label a block at the start, each amount ending at the panel's end, then the Total
      * under its Indigo rule and the payment pill.
      *
      * @param array<string,mixed> $model
@@ -271,16 +298,18 @@ final class InvoiceLayout
         $out   = self::box($rtl, $x0, $top, $width, $height, sprintf('background:%s;border-radius:20px;', self::PANEL), '');
         $x     = $x0 + 24;
         $w     = $width - 48;
-        // One amount column, as wide as the widest amount (the Total), each amount right aligned in it (FR-005).
+        // One amount column, as wide as the widest amount (the Total), each amount at the column's end as drawn: the right in
+        // English, the left in Arabic, where "ج.م" leads the figures (FR-005).
         $vw = (int) ceil($measure(strip_tags($model['total']), 31, 900));
         foreach (array_merge($model['rows'], $model['after']) as $line) {
             $vw = max($vw, (int) ceil($measure($line['value'], 13, 500)));
         }
         $vw   += self::SLACK;
         $value = $x + $w - $vw;
-        $pair  = static function (string $label, string $amount, int $y, int $h, string $style) use ($rtl, $x, $w, $vw, $value): string {
+        $end   = $rtl ? 'left' : 'right';
+        $pair  = static function (string $label, string $amount, int $y, int $h, string $style) use ($rtl, $x, $w, $vw, $value, $end): string {
             return self::box($rtl, $x, $y, $w - $vw - 12, $h, sprintf('text-align:%s;%s', $rtl ? 'right' : 'left', $style), $label)
-                . self::box($rtl, $value, $y, $vw, $h, 'text-align:right;white-space:nowrap;' . $style, $amount);
+                . self::box($rtl, $value, $y, $vw, $h, sprintf('text-align:%s;white-space:nowrap;', $end) . $style, $amount);
         };
         $y = $top + 20;
         foreach ($model['rows'] as $i => $line) {
@@ -291,7 +320,7 @@ final class InvoiceLayout
         $y   += 16;
         $out .= self::box($rtl, $x, $y, $w, 2, sprintf('background:%s;', self::INDIGO), '');
         $out .= self::box($rtl, $x, $y + 12 + 15, $w - $vw - 12, 24, sprintf('text-align:%s;font-size:16px;line-height:24px;', $rtl ? 'right' : 'left'), self::run(__('Total', 'mizzey-site'), 700));
-        $out .= self::box($rtl, $value, $y + 12, $vw, 39, sprintf('text-align:right;white-space:nowrap;font-size:31px;line-height:39px;color:%s;', self::INDIGO), self::iso($model['total'], 900));
+        $out .= self::box($rtl, $value, $y + 12, $vw, 39, sprintf('text-align:%s;white-space:nowrap;font-size:31px;line-height:39px;color:%s;', $end, self::INDIGO), self::value($model['total'], 900));
         $y   += 51 + 16;
         $out .= self::box($rtl, $x, $y, $w - $vw - 12, 32, sprintf('text-align:%s;font-size:13px;line-height:32px;color:%s;', $rtl ? 'right' : 'left', self::MUTED), self::run(__('Payment method', 'mizzey-site'), 400));
         $out .= self::pill($model['payment'], $rtl, $x + $w, $y, $measure);
@@ -305,18 +334,21 @@ final class InvoiceLayout
     }
 
     /**
-     * The payment pill, ending at $end: a tick only once the payment is confirmed (FR-009).
+     * The payment pill, ending at $end, 32 px high with its 1.5 px edge: 12 px in from each side, then a 16 px tick and an
+     * 8 px gap before the text (after it in Arabic, where the tick leads on the right), the tick only once the payment is
+     * confirmed (FR-009). As drawn it is the text plus 48 px with the tick, 126 px for "Paid by card".
      *
      * @param array{label:string,tick:bool} $payment
      */
     private static function pill(array $payment, bool $rtl, int $end, int $y, callable $measure): string
     {
-        $tick  = $payment['tick'] ? sprintf('<img src="data:image/svg+xml;base64,%s" width="16" height="16" style="width:16px;height:16px;vertical-align:middle;" alt="" /> ', base64_encode(sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="%s" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>', self::INDIGO))) : '';
-        $width = (int) ceil($measure($payment['label'], 13, 700)) + 24 + 3 + ($payment['tick'] ? 22 : 0) + self::SLACK;
+        $tick  = $payment['tick'] ? sprintf('<img src="data:image/svg+xml;base64,%s" width="16" height="16" style="width:16px;height:16px;vertical-align:middle;margin-%s:8px;" alt="" />', base64_encode(sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>', self::INDIGO)), $rtl ? 'left' : 'right') : '';
+        $outer = $measure($payment['label'], 13, 700) + 24 + ($payment['tick'] ? 24 : 0);
+        $width = (int) floor($outer - 3);
 
         return self::box(
             $rtl,
-            $end - $width,
+            $end - $width - ($rtl ? 0 : 3),
             $y,
             $width,
             29,
@@ -333,7 +365,7 @@ final class InvoiceLayout
         $html = sprintf(
             '<table dir="%s" style="width:%dpx;border-collapse:collapse;border-top:%s;"><tr><td style="padding:0;padding-top:14px;width:%dpx;vertical-align:bottom;font-size:12px;line-height:18px;color:%s;">%s</td><td style="padding:0;padding-top:14px;vertical-align:bottom;white-space:nowrap;text-align:%s;font-size:12px;line-height:18px;color:%s;">%s</td></tr></table>',
             $rtl ? 'rtl' : 'ltr',
-            self::CARD_W,
+            self::PAGE_W - 2 * self::PAD,
             self::edge('1px', self::RULE),
             self::NOTE_W,
             self::INK,
@@ -343,7 +375,8 @@ final class InvoiceLayout
             $page
         );
 
-        return self::box($rtl, $x0, $bottom + 16, self::CARD_W, self::PAGE_H - self::PAD - $bottom - 16, '', $html);
+        // The foot spans the page's padding, 40 to 754, as drawn.
+        return self::box($rtl, self::PAD, $bottom + 16, self::PAGE_W - 2 * self::PAD, self::PAGE_H - self::PAD - $bottom - 16, '', $html);
     }
 
     /** A solid border of the width and colour, built from parts so no style text reads as a sentence. */
@@ -352,24 +385,46 @@ final class InvoiceLayout
         return implode(' ', [$width, 'solid', $colour]);
     }
 
-    /** A block at the board's position, mirrored for Arabic; overflow visible stops mPDF resizing its text to the box. */
-    private static function box(bool $rtl, int $x, int $y, int $w, int $h, string $style, string $inner): string
+    /**
+     * A block at the board's position, mirrored for Arabic; overflow visible stops mPDF resizing its text to the box. mPDF
+     * does not reorder the text of a fixed block itself, so Arabic content sits in an inner right-to-left block: there the
+     * words read from the right and each left-to-right part (bdo) keeps its place in the sentence.
+     */
+    private static function box(bool $rtl, float $x, float $y, int $w, int $h, string $style, string $inner): string
     {
-        $left = $rtl ? self::PAGE_W - $x - $w : $x;
+        $left  = $rtl ? self::PAGE_W - $x - $w : $x;
+        $inner = $rtl && $inner !== '' ? '<div dir="rtl">' . $inner . '</div>' : $inner;
 
-        return sprintf('<div dir="%s" style="position:fixed;overflow:visible;left:%dpx;top:%dpx;width:%dpx;height:%dpx;text-align:%s;%s">%s</div>', $rtl ? 'rtl' : 'ltr', $left, $y, $w, $h, $rtl ? 'right' : 'left', $style, $inner);
+        return sprintf('<div dir="%s" style="position:fixed;overflow:visible;left:%spx;top:%spx;width:%dpx;height:%dpx;text-align:%s;%s">%s</div>', $rtl ? 'rtl' : 'ltr', round($left, 2), round($y, 2), $w, $h, $rtl ? 'right' : 'left', $style, $inner);
     }
 
-    /** @param list<array{0:string,1:bool}> $line Text, each part isolated left to right when it is a code. */
-    private static function segments(array $line): string
+    /**
+     * @param list<array{0:string,1:bool}> $line Text, each part isolated left to right when it is a code. In Arabic a
+     *   separator between two codes only (an email and a phone) would join them into one left to right run, so it is
+     *   held right to left (U+200F each side): the email stands first, on the right, and a broken line keeps it on top.
+     */
+    private static function segments(array $line, bool $rtl): string
     {
-        return implode('', array_map(static fn (array $part): string => $part[1] ? self::iso($part[0], 400) : self::run($part[0], 400), $line));
+        $mark = $rtl && preg_match('/[' . self::ARABIC . ']/u', implode('', array_column($line, 0))) !== 1 ? "\u{200F}" : '';
+
+        return implode('', array_map(static fn (array $part): string => $part[1] ? self::iso($part[0], 400) : self::run($mark . $part[0] . $mark, 400), $line));
     }
 
-    /** A money value or a word such as Free. */
+    /**
+     * A money value or a word such as Free. Only the figures are held left to right: an Arabic unit stays in the sentence,
+     * so "ج.م" reads after the figures, on their left, as the site and the board show it.
+     */
     private static function value(string $value, int $weight): string
     {
-        return preg_match('/\d/', $value) === 1 ? self::iso($value, $weight) : self::run($value, $weight);
+        if (preg_match('/\d/', $value) !== 1) {
+            return self::run($value, $weight);
+        }
+        $out = '';
+        foreach (self::runs($value) as [$part, $arabic]) {
+            $out .= $arabic ? self::run($part, $weight) : self::iso($part, $weight);
+        }
+
+        return $out;
     }
 
     /** Western digits, a code, an email or an amount kept left to right inside either direction (FR-005); mPDF has no glyph for the isolate marks. */
@@ -393,14 +448,15 @@ final class InvoiceLayout
     }
 
     /**
-     * A text cut into runs of Arabic and of everything else, the spaces between Arabic words kept with them.
+     * A text cut into runs of Arabic and of everything else, the spaces between Arabic words kept with them, and the dots
+     * of an abbreviation such as "ج.م".
      *
      * @return list<array{0:string,1:bool}> Each run and whether it is Arabic.
      */
     public static function runs(string $text): array
     {
         $runs = [];
-        foreach (preg_split('/([' . self::ARABIC . ']+(?:\s+[' . self::ARABIC . ']+)*)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+        foreach (preg_split('/([' . self::ARABIC . ']+(?:(?:\s+|\.)[' . self::ARABIC . ']+)*)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
             $runs[] = [$part, preg_match('/[' . self::ARABIC . ']/u', $part) === 1];
         }
 
@@ -449,7 +505,7 @@ final class InvoiceLayout
         $rows  = count($model['rows']);
         $after = count($model['after']);
         $panel = 40 + 20 * $rows + 59 + 40 + 20 * $after + 8 * ($rows + 1 + $after);
-        $note  = $model['note'] === '' ? 0 : 18 * array_sum(array_map(static fn (string $l): int => self::wrap($l, self::NOTE_W, 12, 400, $measure), preg_split('/\R/', $model['note']) ?: []));
+        $note  = $model['note'] === '' ? 0 : 18 * array_sum(array_map(static fn (string $l): int => self::wrap($l, self::NOTE_W, 12, 400, $measure), preg_split('/\R/u', $model['note']) ?: []));
         $foot  = 16 + 14 + max(self::NOTE_MIN, $note);
         $card  = self::PAGE_H - self::PAD - $foot;
 
@@ -472,32 +528,50 @@ final class InvoiceLayout
         return 20 + 20 * $name + 18 * $options;
     }
 
-    /**
-     * The number of lines a text takes at a width, wrapped at spaces, a long word broken. The measure is mPDF's own, so
-     * the whole width counts, as mPDF breaks the line: the board's seller name fills its 262 px column to 261.
-     */
+    /** The number of lines a text takes at a width, as broken(). */
     private static function wrap(string $text, int $width, float $size, int $weight, callable $measure): int
     {
-        $room  = $width;
-        $lines = 1;
+        return count(self::broken($text, $width, $size, $weight, $measure));
+    }
+
+    /**
+     * A text's lines at a width, wrapped at spaces, a word longer than the width cut where it fills a line. The measure is
+     * mPDF's own, so the whole width counts, as mPDF breaks the line: the board's seller name fills its 262 px column to
+     * 261. A long word is cut by the width of each of its characters, each measured once, so a long text costs no more
+     * than its length.
+     *
+     * @return list<string>
+     */
+    public static function broken(string $text, int $width, float $size, int $weight, callable $measure): array
+    {
+        $lines = [];
         $line  = '';
         foreach (preg_split('/\s+/u', trim($text)) ?: [] as $word) {
             $try = $line === '' ? $word : $line . ' ' . $word;
-            if ($line === '' || (float) $measure($try, $size, $weight) <= $room) {
+            if ($line === '' || (float) $measure($try, $size, $weight) <= $width) {
                 $line = $try;
             } else {
-                $lines++;
-                $line = $word;
+                $lines[] = $line;
+                $line    = $word;
             }
-            while ((float) $measure($line, $size, $weight) > $room && mb_strlen($line) > 1) {
-                $cut = mb_strlen($line);
-                while ($cut > 1 && (float) $measure(mb_substr($line, 0, $cut), $size, $weight) > $room) {
-                    $cut--;
+            if ((float) $measure($line, $size, $weight) <= $width) {
+                continue;
+            }
+            $chunk = '';
+            $room  = 0.0;
+            foreach (mb_str_split($line) as $char) {
+                $w = (float) $measure($char, $size, $weight);
+                if ($chunk !== '' && $room + $w > $width) {
+                    $lines[] = $chunk;
+                    $chunk   = '';
+                    $room    = 0.0;
                 }
-                $lines++;
-                $line = mb_substr($line, $cut);
+                $chunk .= $char;
+                $room  += $w;
             }
+            $line = $chunk;
         }
+        $lines[] = $line;
 
         return $lines;
     }

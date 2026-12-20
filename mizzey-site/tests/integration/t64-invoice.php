@@ -184,7 +184,7 @@ run(
 		}
 		$check( InvoiceDocument::rtl( $arabic ) && false !== strpos( $arabic_html, 'dir="rtl"' ) && false !== strpos( $arabic_html, 'فاتورة' ) && false !== strpos( $arabic_html, 'تاريخ الإصدار' ) && false !== strpos( $english, 'Date of issue' ) && false === strpos( $english, 'تاريخ الإصدار' ), 'ADM-92 asked for from an English request, an Arabic order\'s invoice is in Arabic, right to left, and an English order\'s in English' );
 		$pdf = InvoicePdf::bytes( $arabic );
-		$check( str_starts_with( $pdf, '%PDF-' ) && strlen( $pdf ) > 2000 && false !== strpos( $pdf, 'DejaVuSans' ) && '' === InvoicePdf::bytes( $unpaid ), 'ADM-92 the invoice renders as a PDF; an unpaid order has none (' . strlen( $pdf ) . ' bytes)' );
+		$check( str_starts_with( $pdf, '%PDF-' ) && strlen( $pdf ) > 2000 && false !== strpos( $pdf, 'Tajawal' ) && '' === InvoicePdf::bytes( $unpaid ), 'ADM-92 the invoice renders as a PDF; an unpaid order has none (' . strlen( $pdf ) . ' bytes)' );
 
 		// AC-4: over HTTP.
 		$signed  = sign_in_account( 'en', "{$tag}-buyer", $password );

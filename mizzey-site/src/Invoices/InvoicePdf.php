@@ -40,11 +40,19 @@ final class InvoicePdf
         }
         $rtl  = InvoiceDocument::rtl($order);
         $mpdf = self::mpdf($rtl, self::brand() + ['margin_left' => 0, 'margin_right' => 0, 'margin_top' => 0, 'margin_bottom' => 0, 'margin_header' => 0, 'margin_footer' => 0, 'dpi' => 96, 'img_dpi' => 96, 'shrink_tables_to_fit' => 0]);
-        // A text's width in px at 96 dpi, each run in the family mPDF sets it in.
-        $measure = static function (string $text, float $size, int $weight) use ($mpdf): float {
+        // A text's width in px at 96 dpi, each run in the family mPDF sets it in, Arabic shaped first as mPDF prints it
+        // (its joined forms are narrower than the bare letters). mPDF keeps its shaper private, so it is borrowed here.
+        $otl     = \Closure::bind(fn () => $this->otl, $mpdf, \Mpdf\Mpdf::class)();
+        $measure = static function (string $text, float $size, int $weight) use ($mpdf, $otl): float {
             $width = 0.0;
             foreach (InvoiceLayout::runs($text) as [$part, $arabic]) {
                 $mpdf->SetFont(InvoiceLayout::family($weight, $arabic), '', $size * 0.75);
+                $use = $arabic ? (int) ($mpdf->CurrentFont['useOTL'] ?? 0) : 0;
+                if ($use !== 0 && $otl !== null) {
+                    $shaped = $otl->applyOTL($part, $use);
+                    $width += (float) $mpdf->GetStringWidth($shaped, true, $otl->OTLdata);
+                    continue;
+                }
                 $width += (float) $mpdf->GetStringWidth($part);
             }
 

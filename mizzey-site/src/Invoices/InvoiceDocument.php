@@ -47,15 +47,6 @@ final class InvoiceDocument
         });
     }
 
-    /** @return list<string> The billing name, street, place and contact, in the Egyptian structure, as the card shows them. */
-    private static function customer(\WC_Order $order): array
-    {
-        $customer = InvoiceReceipt::customer($order);
-        $lines    = array_map(static fn (array $line): string => implode('', array_column($line, 0)), $customer['lines']);
-
-        return array_values(array_filter(array_merge([$customer['name']], $lines), static fn (string $line): bool => $line !== ''));
-    }
-
     /** An amount in the order's currency, as plain text, with that currency's number of decimals. */
     public static function money(float $amount, \WC_Order $order): string
     {

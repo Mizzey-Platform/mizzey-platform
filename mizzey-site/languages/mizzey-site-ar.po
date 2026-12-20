@@ -7554,6 +7554,11 @@ msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
 
 #: mizzey-site/src/Invoices/InvoiceLayout.php
+msgctxt "invoice"
+msgid "Order"
+msgstr "الطلب"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
 msgid "Seller"
 msgstr "البائع"
 

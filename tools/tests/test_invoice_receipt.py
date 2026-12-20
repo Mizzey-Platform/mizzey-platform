@@ -64,6 +64,7 @@ foreach (['Invoices/InvoiceSettings', 'Invoices/InvoiceDocument', 'Invoices/Invo
 use MizzeySite\Invoices\InvoiceLayout;
 use MizzeySite\Invoices\InvoiceReceipt;
 use MizzeySite\Invoices\InvoiceRoutes;
+function flat_line(array $line): string { return implode('', array_map(static fn (array $p): string => $p[0], $line)); }
 
 $GLOBALS['opts'] = [
     'mizzey_invoice_legal_name' => 'Seller Co', 'mizzey_invoice_legal_address' => '18 Street 90, Cairo',
@@ -116,6 +117,12 @@ foreach ([[5, []], [9, []], [0, []], [9, ['edit_shop_orders']]] as [$uid, $caps]
 }
 $GLOBALS['uid'] = 0; $GLOBALS['caps'] = [];
 $access[] = InvoiceRoutes::allowed($order(['get_customer_id' => 0]));
+$calls = 0;
+$counted = static function (string $text, float $size, int $weight) use (&$calls, $measure): float { $calls++; return $measure($text, $size, $weight); };
+$wrapped = count(InvoiceLayout::broken(str_repeat('x', 2000), 248, 13, 500, $counted));
+$GLOBALS['opts']['mizzey_invoice_legal_name'] = str_repeat('Seller ', 300);
+$capped = InvoiceReceipt::model($order(['get_formatted_billing_full_name' => str_repeat('Nour ', 300), 'get_billing_address_1' => str_repeat('Street ', 300)]), 'INV-1', 1792000000);
+$GLOBALS['opts'] = $bare;
 echo json_encode([
     'one' => $split($order([])), 'three' => $split($order(['items' => ['line_item' => $many(3)]])),
     'twelve' => $split($order(['items' => ['line_item' => $short(12)]])), 'twelve_drawn' => $split($order(['items' => ['line_item' => $many(12)]])), 'thirty' => $split($order(['items' => ['line_item' => $many(30)]])),
@@ -128,6 +135,8 @@ echo json_encode([
     'cash' => $pill(['get_status' => 'cod-collected']), 'cash_pending' => $pill(['get_status' => 'processing']), 'other' => $pill(['get_payment_method' => 'bacs', 'get_payment_method_title' => 'Bank transfer']),
     'options' => InvoiceReceipt::model($withStock, 'INV-1', 1792000000)['items'][0],
     'seller' => InvoiceReceipt::model($order([]), 'INV-1', 1792000000)['seller'], 'missing' => $missing['seller'], 'missing_note' => $missing['note'],
+    'long_word' => ['lines' => $wrapped, 'calls' => $calls],
+    'capped' => [mb_strlen($capped['seller']['name']), mb_strlen($capped['customer']['name']), max(array_map(static fn (array $l): int => mb_strlen(flat_line($l)), $capped['customer']['lines']))],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
     'runs' => InvoiceLayout::runs('زيت MCT للطاقة 3 oz، مقاس كبير'),
     'families' => [InvoiceLayout::family(400, true), InvoiceLayout::family(700, true), InvoiceLayout::family(900, true), InvoiceLayout::family(500, false), InvoiceLayout::family(700, false), InvoiceLayout::family(900, false)],
@@ -210,15 +219,16 @@ class InvoiceReceipt(unittest.TestCase):
         self.assertEqual({"name": "Seller Co", "lines": []}, self.out["missing"])
         self.assertEqual("", self.out["missing_note"])
 
-    def test_fr005_an_arabic_order_mirrors_keeps_digits_left_to_right_and_keeps_money_right_aligned(self) -> None:
+    def test_fr005_an_arabic_order_mirrors_keeps_digits_left_to_right_and_sets_money_at_the_end_as_drawn(self) -> None:
         html = self.out["html_ar"]
         self.assertIn('dir="rtl"', html)
         # Each run is set in the board's weight: the order number in Inter Black, a line's amount in Inter Bold.
         self.assertIn('<bdo dir="ltr"><span style="font-family:inter900;">#10482</span></bdo>', html)
         self.assertIn('<bdo dir="ltr"><span style="font-family:inter700;">EGP\u00a01,400</span></bdo>', html)
         compact = html.replace(" ", "")
-        self.assertRegex(compact, 'text-align:right[^>]*><bdodir="ltr"><spanstyle="font-family:inter[0-9]+;">EGP')
-        self.assertNotRegex(compact, 'text-align:left[^>]*><bdodir="ltr"><spanstyle="font-family:inter[0-9]+;">EGP')
+        # The board ends money at its column's or panel's end, the left in Arabic (FR-005 as ruled for slice 4).
+        self.assertRegex(compact, 'text-align:left;(?:(?!text-align)[^>])*>(<divdir="rtl">)?<bdodir="ltr"><spanstyle="font-family:inter[0-9]+;">EGP')
+        self.assertNotRegex(compact, 'text-align:right;(?:(?!text-align)[^>])*>(<divdir="rtl">)?<bdodir="ltr"><spanstyle="font-family:inter[0-9]+;">EGP')
         self.assertNotIn("font-weight", html)
 
     def test_fr005_arabic_is_set_in_tajawal_and_latin_and_figures_in_inter(self) -> None:
@@ -226,6 +236,15 @@ class InvoiceReceipt(unittest.TestCase):
         self.assertEqual([["زيت", True], [" MCT ", False], ["للطاقة", True], [" 3 oz", False], ["، مقاس كبير", True]], self.out["runs"])
         # Tajawal has no 700: bold Arabic is its 500, as in the emails.
         self.assertEqual(["tajawal400", "tajawal500", "tajawal900", "inter500", "inter700", "inter900"], self.out["families"])
+
+    def test_k4_a_long_unbroken_word_is_measured_once_a_letter(self) -> None:
+        # 2,000 letters with no space: each letter is measured once, not the whole growing line again.
+        self.assertGreater(self.out["long_word"]["lines"], 30)
+        self.assertLess(self.out["long_word"]["calls"], 2 * 2000 + 50)
+
+    def test_k4_party_fields_are_capped_so_one_order_cannot_flood_the_page(self) -> None:
+        # A seller name, a customer name or an address line of 2,000 letters is cut at 200, with an ellipsis.
+        self.assertTrue(all(n <= 201 for n in self.out["capped"]), self.out["capped"])
 
     def test_ac11_only_the_owner_or_staff_may_download(self) -> None:
         # The owner; another shopper; signed out; staff; signed out on a guest order.

@@ -7325,6 +7325,11 @@ msgid "Your name on orders and on your Mizzey card."
 msgstr ""
 
 #: mizzey-site/src/Invoices/InvoiceLayout.php
+msgctxt "invoice"
+msgid "Order"
+msgstr ""
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
 msgid "Seller"
 msgstr ""
 

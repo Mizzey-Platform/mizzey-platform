@@ -167,7 +167,8 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 - **FR-005**: The shopper's language MUST govern account mail and the saved order language MUST govern order
   mail and the PDF, even for staff downloads. Translate subjects, labels, actions, notes and page counts.
   Mirror Arabic right to left. Isolate Western digits, codes, references, email addresses and amounts left to
-  right. Keep PDF money right aligned within its cells in both languages, including mirrored columns.
+  right. PDF money follows the board: it ends at its column's or the totals panel's end, the right in English
+  and the left in Arabic, as C1-Invoice draws it (ruling for slice 4).
 - **FR-006**: Emails and PDFs MUST use the supplied logo artwork unchanged. No orange smile or arc shape
   anywhere. No orange text or orange progress marker. Never expose a stock number. Ordered quantities remain.
 - **FR-007**: Order mail MUST keep 021's triggers, consent, frequency and recipient checks and 045's sender,
@@ -220,7 +221,7 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | # | Check |
 |---|---|
 | K-1 | Compare each affected output with its named frame at the drawn size. Measure spacing, type, colours and alignment. List differences and fix each or record the owner's acceptance |
-| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, right-aligned PDF money, translation and absence of stock figures, specimen data and added logo decoration |
+| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, PDF money at its column's end as drawn, translation and absence of stock figures, specimen data and added logo decoration |
 | K-3 | For mail, inspect the received HTML and plain text at 600 and 375 in Gmail, Outlook and Apple Mail, light and dark, with images and web fonts blocked. Check links, text contrast, no horizontal scrolling and one send per intended event |
 | K-4 | For invoices, compare rendered A4 pages and a monochrome print. Check the one, three, discounted and twelve-item cases, refunds, missing settings, page counts, access refusals and the unchanged packing slip |
 | K-5 | Automate event, recipient, consent, payment, shipment, amount and permission checks as applicable. Run the regression tests of 021, 023, 045 and 068 and the full suite |
