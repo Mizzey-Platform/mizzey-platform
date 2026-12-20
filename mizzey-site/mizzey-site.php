@@ -595,6 +595,8 @@ MizzeySite\Emails\Shipped::register();
 MizzeySite\Emails\Transport::register();
 // The code that confirms an email address, in the shared email layout. AUTH-05, AUTH-08, ACCT-02, specs/068 slice 2.
 MizzeySite\Emails\CodeMail::register();
+// The Order confirmed email, WooCommerce's processing-order email drawn in the shared layout. NOTF-02, specs/077 slice 1.
+MizzeySite\Emails\OrderConfirmed::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();

@@ -7552,3 +7552,84 @@ msgstr "أنشأت حسابك عبر Google، لذلك لا توجد له كلم
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
+
+#. translators: %s: the customer's first name, as in "Thank you, Mariam."
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Thank you, %s."
+msgstr "شكرًا لك يا %s."
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Thank you."
+msgstr "شكرًا لك."
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "We are getting it ready. We will email you when it ships."
+msgstr "نجهّز طلبك الآن، وسنراسلك بالبريد الإلكتروني عند شحنه."
+
+#. translators: 1: the order number, as in "MZ-10482"; 2: the date it was placed, as in "22 November 2026".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Order %1$s, %2$s"
+msgstr "طلب %1$s, %2$s"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Confirmed"
+msgstr "تم التأكيد"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Packed"
+msgstr "تم التجهيز"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "On its way"
+msgstr "في الطريق"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Delivered"
+msgstr "تم التوصيل"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Mizzey delivery van"
+msgstr "سيارة توصيل ميزي"
+
+#. translators: %d: how many of the product were ordered.
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Quantity %d"
+msgstr "الكمية %d"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email summary"
+msgid "Saved on offers"
+msgstr "وفّرت من العروض"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email button"
+msgid "Track your order"
+msgstr "تتبّع طلبك"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "View order details"
+msgstr "عرض تفاصيل الطلب"
+
+#. translators: %s: the amount due, as in "EGP 10,540".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Pay %s when it arrives"
+msgstr "ادفع %s عند الوصول"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Waiting for confirmation"
+msgstr "في انتظار التأكيد"
+
+#. translators: 1: the delivery method, as in "Standard delivery"; 2: its time, as in "2 to 4 days".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "delivery method and time"
+msgid "%1$s, %2$s"
+msgstr "%1$s، %2$s"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email date format, PHP date letters"
+msgid "j F Y"
+msgstr "j F Y"

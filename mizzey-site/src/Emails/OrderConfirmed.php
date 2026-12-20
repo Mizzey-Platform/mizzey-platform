@@ -1,0 +1,460 @@
+<?php
+
+/**
+ * @package MizzeySite
+ */
+
+declare(strict_types=1);
+
+namespace MizzeySite\Emails;
+
+use MizzeySite\Checkout\CheckoutPayment;
+use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Shipping\DeliveryEstimate;
+
+defined('ABSPATH') || exit;
+
+/**
+ * The Order confirmed email (board C1-Email, frames Order confirmed EN and AR at 600 and 375, and Dark mode), in the
+ * shared E1 layout. It is WooCommerce's own processing-order email: WooCommerce keeps the event, the recipient, the
+ * settings and one send per event, WooCommerce Multilingual keeps the order's language, and only the two templates
+ * are swapped for templates/emails/order-confirmed.php. The message goes as HTML with a plain-text part (multipart),
+ * and WooCommerce's inline styler is skipped because Layout writes every style inline already.
+ *
+ * facts() reads the order once; html() and plain() draw those facts, so the drawing needs no WooCommerce.
+ *
+ * Register id: NOTF-02. See specs/077-emails-invoice-as-drawn, slice 1.
+ */
+final class OrderConfirmed
+{
+    public const ID = 'customer_processing_order';
+    private const TEMPLATES = ['emails/customer-processing-order.php', 'emails/plain/customer-processing-order.php'];
+
+    public static function register(): void
+    {
+        add_filter('wc_get_template', [self::class, 'template'], 20, 2);
+        add_filter('woocommerce_mail_style_inline_callback', [self::class, 'inline'], 10, 3);
+        add_filter('woocommerce_email_get_option', [self::class, 'option'], 10, 4);
+    }
+
+    /** WooCommerce's processing-order templates, HTML and plain, become this email's one template. */
+    public static function template(string $located, string $name): string
+    {
+        return in_array($name, self::TEMPLATES, true) ? dirname(__DIR__, 2) . '/templates/emails/order-confirmed.php' : $located;
+    }
+
+    /**
+     * The email is inline-styled already: WooCommerce's styler is skipped, so it adds no styles of its own.
+     *
+     * @param mixed $callback
+     * @return mixed
+     */
+    public static function inline($callback, $content = '', $email = null)
+    {
+        return $email instanceof \WC_Email && self::ID === $email->id ? static fn (string $html): string => $html : $callback;
+    }
+
+    /**
+     * Sent as HTML with the plain text as its second part, unless the shop chose plain text only.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function option($value, $email = null, $unused = null, $key = '')
+    {
+        return 'email_type' === $key && 'html' === $value && $email instanceof \WC_Email && self::ID === $email->id ? 'multipart' : $value;
+    }
+
+    /** The HTML email for an order, in the order's language. */
+    public static function htmlFor(\WC_Order $order): string
+    {
+        return OrderLanguage::during($order, static fn (): string => self::html(self::facts($order)));
+    }
+
+    /** The plain-text email for an order, in the order's language. */
+    public static function plainFor(\WC_Order $order): string
+    {
+        return OrderLanguage::during($order, static fn (): string => self::plain(self::facts($order)));
+    }
+
+    /**
+     * What the email says about an order, read in the language of the moment.
+     *
+     * @return array<string, mixed>
+     */
+    public static function facts(\WC_Order $order): array
+    {
+        $taxed = 'incl' === get_option('woocommerce_tax_display_cart');
+        $items = [];
+        $sum   = $saved = 0.0;
+        foreach ($order->get_items() as $item) {
+            if (! $item instanceof \WC_Order_Item_Product) {
+                continue;
+            }
+            $qty     = max(1, (int) $item->get_quantity());
+            $paid    = (float) $order->get_line_subtotal($item, $taxed);
+            $regular = (float) $item->get_meta(OrderReceived::REGULAR);
+            $saved  += $regular > $paid / $qty ? ($regular - $paid / $qty) * $qty : 0.0;
+            $sum    += $paid;
+            $product = $item->get_product();
+            $image   = $product instanceof \WC_Product && $product->get_image_id() ? (string) wp_get_attachment_image_url((int) $product->get_image_id(), 'woocommerce_thumbnail') : '';
+            $items[] = [
+                'name'     => wp_strip_all_tags((string) $item->get_name()),
+                'options'  => implode(', ', array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data())),
+                'quantity' => $qty,
+                'amount'   => $paid,
+                'image'    => $image,
+            ];
+        }
+        $discounts = [];
+        foreach ($order->get_items('coupon') as $coupon) {
+            $amount = $coupon instanceof \WC_Order_Item_Coupon ? (float) $coupon->get_discount() + ($taxed ? (float) $coupon->get_discount_tax() : 0.0) : 0.0;
+            if ($amount > 0) {
+                /* translators: 1: "Discount"; 2: the discount code, as in "Discount, SAVE10". Only the comma is translated. */
+                $discounts[] = [sprintf(_x('%1$s, %2$s', 'discount row and its code', 'mizzey-site'), __('Discount', 'mizzey-site'), wc_strtoupper((string) $coupon->get_code())), $amount];
+            }
+        }
+        $fees = [];
+        foreach ($order->get_fees() as $fee) {
+            $amount = (float) $fee->get_total() + ($taxed ? (float) $fee->get_total_tax() : 0.0);
+            if (0.0 !== $amount) {
+                $fees[] = [wp_strip_all_tags((string) $fee->get_name()), $amount];
+            }
+        }
+        foreach ($taxed ? [] : $order->get_tax_totals() as $tax) {
+            if ((float) $tax->amount > 0) {
+                $fees[] = [wp_strip_all_tags((string) $tax->label), (float) $tax->amount];
+            }
+        }
+        $shipping = $order->get_items('shipping');
+        $method   = trim(wp_strip_all_tags((string) $order->get_shipping_method()));
+        $estimate = '';
+        foreach ($shipping as $rate) {
+            $estimate = $rate instanceof \WC_Order_Item_Shipping ? trim(wp_strip_all_tags(html_entity_decode((string) $rate->get_meta(DeliveryEstimate::META)))) : '';
+            if ('' !== $estimate) {
+                break;
+            }
+        }
+        $state = (string) $order->get_shipping_state();
+        $city  = (string) $order->get_shipping_city();
+        if ('' !== $state && function_exists('WC') && WC()->countries) {
+            $state = (string) (WC()->countries->get_states((string) $order->get_shipping_country() ?: 'EG')[$state] ?? $state);
+        }
+        $created = $order->get_date_created();
+        $locale  = function_exists('determine_locale') ? (string) determine_locale() : '';
+
+        return [
+            'language'       => str_starts_with($locale, 'ar') ? 'ar' : 'en',
+            'first_name'     => trim((string) ($order->get_shipping_first_name() ?: $order->get_billing_first_name())),
+            'number'         => (string) $order->get_order_number(),
+            'date'           => $created ? (string) date_i18n(_x('j F Y', 'order email date format, PHP date letters', 'mizzey-site'), $created->getOffsetTimestamp()) : '',
+            'currency'       => html_entity_decode((string) get_woocommerce_currency_symbol($order->get_currency()), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'decimals'       => (int) wc_get_price_decimals(),
+            'items'          => $items,
+            'subtotal'       => $sum + $saved,
+            'saved'          => round($saved, wc_get_price_decimals()),
+            'discounts'      => $discounts,
+            'delivery'       => [] === $shipping ? null : (float) $order->get_shipping_total() + ($taxed ? (float) $order->get_shipping_tax() : 0.0),
+            'fees'           => $fees,
+            'total'          => (float) $order->get_total(),
+            'address'        => [
+                'name'  => trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name()),
+                'lines' => array_values(array_filter([
+                    trim(implode(', ', array_filter([(string) $order->get_shipping_address_1(), (string) $order->get_shipping_address_2()]))),
+                    /* translators: the comma between a city and its governorate, as in "Sheikh Zayed, Giza". */
+                    implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$city, $state])),
+                ])),
+                'phone' => (string) ($order->get_shipping_phone() ?: $order->get_billing_phone()),
+            ],
+            'payment'        => CheckoutPayment::COD === $order->get_payment_method() ? 'cod' : ($order->is_paid() ? 'paid' : 'waiting'),
+            'method_title'   => wp_strip_all_tags((string) $order->get_payment_method_title()),
+            'delivery_lines' => '' === $method ? [] : [
+                '' === $estimate ? $method
+                    /* translators: 1: the delivery method, as in "Standard delivery"; 2: its time, as in "2 to 4 days". */
+                    : sprintf(_x('%1$s, %2$s', 'delivery method and time', 'mizzey-site'), $method, $estimate),
+            ],
+            'track'          => self::trackPage(),
+            'view'           => $order->get_customer_id() > 0 ? (string) $order->get_view_order_url() : '',
+        ];
+    }
+
+    /** @param array<string, mixed> $f */
+    public static function html(array $f): string
+    {
+        $language = (string) $f['language'];
+        $first    = (string) ($f['first_name'] ?? '');
+        /* translators: %s: the customer's first name, as in "Thank you, Mariam." */
+        $thanks = '' !== $first ? sprintf(__('Thank you, %s.', 'mizzey-site'), $first) : __('Thank you.', 'mizzey-site');
+        $body   = Layout::status('status-confirmed')
+            . Layout::heading($language, $thanks, __('Your order is confirmed.', 'mizzey-site'))
+            . Layout::text($language, __('We are getting it ready. We will email you when it ships.', 'mizzey-site'), 'lead', 12, 0, 0)
+            . Layout::pill($language, self::orderLine($f, true))
+            . self::progress($language)
+            . self::items($f)
+            . self::totals($f)
+            . self::boxes($f);
+        if ('' !== (string) $f['track']) {
+            $body .= Layout::button($language, _x('Track your order', 'order email button', 'mizzey-site'), (string) $f['track']);
+        }
+        if ('' !== (string) $f['view']) {
+            $body .= Layout::link($language, __('View order details', 'mizzey-site'), (string) $f['view'], '' !== (string) $f['track'] ? 12 : 24);
+        }
+
+        return Layout::html($language, $thanks . ' ' . __('Your order is confirmed.', 'mizzey-site'), $body);
+    }
+
+    /** @param array<string, mixed> $f */
+    public static function plain(array $f): string
+    {
+        $first  = (string) ($f['first_name'] ?? '');
+        $lines  = ['' !== $first ? sprintf(__('Thank you, %s.', 'mizzey-site'), $first) : __('Thank you.', 'mizzey-site'), __('Your order is confirmed.', 'mizzey-site'), ''];
+        $lines[] = __('We are getting it ready. We will email you when it ships.', 'mizzey-site');
+        $lines[] = self::orderLine($f, false);
+        $lines[] = '';
+        foreach ((array) $f['items'] as $item) {
+            $lines[] = (string) $item['name'];
+            if ('' !== (string) $item['options']) {
+                $lines[] = (string) $item['options'];
+            }
+            /* translators: %d: how many of the product were ordered. */
+            $lines[] = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']) . ', ' . self::money($f, (float) $item['amount'], false);
+            $lines[] = '';
+        }
+        foreach (self::rows($f, false) as [$label, $value]) {
+            $lines[] = $label . ': ' . $value;
+        }
+        $lines[] = '';
+        $address = self::addressLines($f);
+        if ([] !== $address) {
+            $lines[] = __('Delivery address', 'mizzey-site');
+            array_push($lines, ...$address);
+            $lines[] = '';
+        }
+        $lines[] = __('Payment', 'mizzey-site');
+        array_push($lines, ...self::paymentLines($f, false));
+        $lines[] = '';
+        if ('' !== (string) $f['track']) {
+            $lines[] = _x('Track your order', 'order email button', 'mizzey-site') . ': ' . $f['track'];
+        }
+        if ('' !== (string) $f['view']) {
+            $lines[] = __('View order details', 'mizzey-site') . ': ' . $f['view'];
+        }
+
+        return Layout::plain((string) $f['language'], implode("\n", $lines));
+    }
+
+    /**
+     * An amount as the board writes it: "EGP 5,640", in Arabic the figure kept left to right, then "ج.م". $html marks
+     * the figure for the mail program; a saving is written with a plain hyphen before it.
+     *
+     * @param array<string, mixed> $f
+     */
+    public static function money(array $f, float $amount, bool $html, bool $less = false): string
+    {
+        $figure   = number_format(abs($amount), (int) ($f['decimals'] ?? 0), '.', ',');
+        $currency = (string) ($f['currency'] ?? 'EGP');
+        $minus    = $less ? ($html ? '<span dir="ltr">-</span>' : '-') : '';
+        if (! Layout::rtl((string) $f['language'])) {
+            return $minus . ($html ? esc_html($currency) : $currency) . ' ' . $figure;
+        }
+
+        return $minus . ($html ? '<span dir="ltr" style="unicode-bidi:isolate">' . $figure . '</span> ' . esc_html($currency) : $figure . ' ' . $currency);
+    }
+
+    /** @param array<string, mixed> $f */
+    private static function orderLine(array $f, bool $html): string
+    {
+        $number = $html ? '<span dir="ltr">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
+        $date   = $html ? esc_html((string) $f['date']) : (string) $f['date'];
+
+        /* translators: 1: the order number, as in "MZ-10482"; 2: the date it was placed, as in "22 November 2026". */
+        return '' !== (string) $f['date'] ? sprintf($html ? esc_html__('Order %1$s, %2$s', 'mizzey-site') : __('Order %1$s, %2$s', 'mizzey-site'), $number, $date)
+            /* translators: %s: the order number, as in "MZ-10482". */
+            : sprintf($html ? esc_html__('Order %s', 'mizzey-site') : __('Order %s', 'mizzey-site'), $number);
+    }
+
+    /** The four steps, Confirmed reached: the van over it, the line behind the marks (board 41 px down, 75 % wide). */
+    private static function progress(string $language): string
+    {
+        $font  = Layout::font($language);
+        $rtl   = Layout::rtl($language);
+        $steps = [
+            [_x('Confirmed', 'order progress', 'mizzey-site'), 'step-confirmed'],
+            [_x('Packed', 'order progress', 'mizzey-site'), 'step-packed'],
+            [_x('On its way', 'order progress', 'mizzey-site'), 'step-on-its-way'],
+            [_x('Delivered', 'order progress', 'mizzey-site'), 'step-delivered'],
+        ];
+        $out = sprintf('<table role="presentation" class="mz-track" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;background:linear-gradient(%1$s,%1$s) center 41px/75%% 2px no-repeat;"><tr>', Layout::LINE);
+        foreach ($steps as $index => [$label, $icon]) {
+            $now  = 0 === $index;
+            $out .= sprintf('<td class="mz-step%s" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">', $now ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $now ? Layout::INK : Layout::MUTED);
+            if ($now) {
+                $out .= sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
+                    . sprintf('<br><span style="display:inline-block;width:28px;height:28px;line-height:26px;border-radius:999px;background:%s;text-align:center;"><img src="%s" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;border:0;vertical-align:middle;"></span>', Layout::INDIGO, esc_url(Layout::image($icon)));
+            } else {
+                $out .= sprintf('<span style="display:inline-block;height:23px;">%s</span><br><span class="mz-dot" style="display:inline-block;width:24px;height:24px;line-height:22px;border-radius:999px;border:2px solid %s;background:%s;text-align:center;">', '&nbsp;', Layout::INDIGO_300, Layout::WHITE)
+                    . sprintf('<img class="mz-lt" src="%s" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;border:0;vertical-align:middle;">', esc_url(Layout::image($icon)))
+                    . sprintf('<img class="mz-dk" src="%s" width="16" height="16" alt="" style="display:none;width:16px;height:16px;border:0;vertical-align:middle;mso-hide:all;"></span>', esc_url(Layout::image($icon . '-dark')));
+            }
+            $out .= '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($label) . '</span></td>';
+        }
+
+        return $out . '</tr></table>';
+    }
+
+    /** @param array<string, mixed> $f */
+    private static function items(array $f): string
+    {
+        $language = (string) $f['language'];
+        $font     = Layout::font($language);
+        [$start, $end] = Layout::rtl($language) ? ['right', 'left'] : ['left', 'right'];
+        $border   = Layout::LINE;
+        $out      = sprintf('<table role="presentation" class="mz-bd" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;border-bottom:1px solid %s;">', Layout::LINE);
+        foreach ((array) $f['items'] as $item) {
+            $out .= '<tr>';
+            if ('' !== (string) $item['image']) {
+                $out .= sprintf('<td class="mz-bd" width="64" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;"><span class="mz-bd" style="display:block;width:64px;height:64px;border-radius:12px;border:1px solid %s;background:%s;text-align:center;">', $border, Layout::LINE, Layout::WHITE)
+                    . sprintf('<img src="%s" width="48" height="48" alt="" style="display:inline-block;width:48px;height:48px;margin-top:8px;border:0;object-fit:contain;"></span></td>', esc_url((string) $item['image']));
+            }
+            /* translators: %d: how many of the product were ordered. */
+            $quantity = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']);
+            $out     .= sprintf('<td class="mz-ink mz-bd" style="padding:12px;vertical-align:top;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', $border, $font, Layout::INK, $start)
+                . '<span style="font-weight:bold;">' . esc_html((string) $item['name']) . '</span><br>'
+                . sprintf('<span class="mz-muted" style="color:%s;">', Layout::MUTED)
+                . ('' !== (string) $item['options'] ? esc_html((string) $item['options']) . '<br>' : '') . esc_html($quantity) . '</span></td>'
+                . sprintf('<td class="mz-amt mz-bd" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;white-space:nowrap;">%s</td>', $border, $font, Layout::INDIGO, $end, self::money($f, (float) $item['amount'], true))
+                . '</tr>';
+        }
+
+        return $out . '</table>';
+    }
+
+    /**
+     * The rows that add up to the total: Subtotal at the regular prices, Saved on offers, each discount, Delivery (Free
+     * when the order has delivery and it costs nothing), fees and tax, then Total.
+     *
+     * @param array<string, mixed> $f
+     * @return list<array{0:string,1:string,2:bool}> Label, amount, is the total.
+     */
+    private static function rows(array $f, bool $html): array
+    {
+        $rows = [[__('Subtotal', 'mizzey-site'), self::money($f, (float) $f['subtotal'], $html), false]];
+        if ((float) $f['saved'] > 0) {
+            $rows[] = [_x('Saved on offers', 'order email summary', 'mizzey-site'), self::money($f, (float) $f['saved'], $html, true), false];
+        }
+        foreach ((array) ($f['discounts'] ?? []) as [$label, $amount]) {
+            $rows[] = [(string) $label, self::money($f, (float) $amount, $html, true), false];
+        }
+        if (null !== $f['delivery']) {
+            $rows[] = [__('Delivery', 'mizzey-site'), (float) $f['delivery'] > 0 ? self::money($f, (float) $f['delivery'], $html) : ($html ? esc_html__('Free', 'mizzey-site') : __('Free', 'mizzey-site')), false];
+        }
+        foreach ((array) ($f['fees'] ?? []) as [$label, $amount]) {
+            $rows[] = [(string) $label, self::money($f, (float) $amount, $html, (float) $amount < 0), false];
+        }
+        $rows[] = [__('Total', 'mizzey-site'), self::money($f, (float) $f['total'], $html), true];
+
+        return $rows;
+    }
+
+    /** @param array<string, mixed> $f */
+    private static function totals(array $f): string
+    {
+        $language = (string) $f['language'];
+        $font     = Layout::font($language);
+        [$start, $end] = Layout::rtl($language) ? ['right', 'left'] : ['left', 'right'];
+        $out      = sprintf('<div class="mz-total mz-box" style="margin-top:16px;padding:16px;border-radius:20px;background:%s;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">', Layout::QUIET);
+        foreach (self::rows($f, true) as [$label, $value, $total]) {
+            $size = $total ? 'font-size:18px;line-height:24px;font-weight:bold;' : 'font-size:14px;line-height:24px;';
+            $out .= sprintf('<tr><td class="mz-ink" style="padding:4px 0;font-family:%s;%scolor:%s;text-align:%s;">%s</td>', $font, $size, Layout::INK, $start, esc_html($label))
+                . sprintf('<td class="%s" style="padding:4px 0;font-family:%s;%scolor:%s;text-align:%s;white-space:nowrap;">%s</td></tr>', $total ? 'mz-amt' : 'mz-ink', $font, $size, $total ? Layout::INDIGO : Layout::INK, $end, $value);
+        }
+
+        return $out . '</table></div>';
+    }
+
+    /** @param array<string, mixed> $f @return list<string> Escaped lines. */
+    private static function addressLines(array $f, bool $html = false): array
+    {
+        $address = (array) $f['address'];
+        $lines   = array_values(array_filter(array_merge([(string) ($address['name'] ?? '')], array_map('strval', (array) ($address['lines'] ?? []))), static fn (string $v): bool => '' !== trim($v)));
+        $lines   = $html ? array_map('esc_html', $lines) : $lines;
+        $phone   = (string) ($address['phone'] ?? '');
+        if ('' !== $phone) {
+            $lines[] = $html ? '<span dir="ltr">' . esc_html($phone) . '</span>' : $phone;
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Payment as it stands: cash on delivery and what is due, a card payment that is confirmed, or the method still
+     * waiting for its confirmation. Paid is never said before the payment is.
+     *
+     * @param array<string, mixed> $f
+     * @return list<string>
+     */
+    private static function paymentLines(array $f, bool $html): array
+    {
+        $total = self::money($f, (float) $f['total'], $html);
+        $text  = static fn (string $t): string => $html ? esc_html($t) : $t;
+        switch ((string) $f['payment']) {
+            case 'cod':
+                /* translators: %s: the amount due, as in "EGP 10,540". */
+                $lines = [$text(__('Cash on delivery', 'mizzey-site')), sprintf($text(__('Pay %s when it arrives', 'mizzey-site')), $total)];
+                break;
+            case 'paid':
+                /* translators: %s: the amount paid, as in "EGP 10,540" */
+                $lines = [$text(__('Paid by card', 'mizzey-site')), sprintf($text(__('%s paid on the secure payment page', 'mizzey-site')), $total)];
+                break;
+            default:
+                $lines = [$text((string) $f['method_title']), $text(__('Waiting for confirmation', 'mizzey-site'))];
+        }
+        foreach ((array) $f['delivery_lines'] as $line) {
+            $lines[] = $text((string) $line);
+        }
+
+        return array_values(array_filter($lines, static fn (string $v): bool => '' !== $v));
+    }
+
+    /**
+     * The two boxes, Delivery address and Payment, side by side; stacked at 375 (email.css).
+     *
+     * @param array<string, mixed> $f
+     */
+    private static function boxes(array $f): string
+    {
+        $language = (string) $f['language'];
+        $address  = self::addressLines($f, true);
+        $boxes    = [];
+        if ([] !== $address) {
+            $boxes[] = [__('Delivery address', 'mizzey-site'), 'box-address', $address];
+        }
+        $boxes[] = [__('Payment', 'mizzey-site'), 'box-payment', self::paymentLines($f, true)];
+        $rtl     = Layout::rtl($language);
+        $out     = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;border-collapse:separate;"><tr>';
+        foreach ($boxes as $index => [$title, $icon, $lines]) {
+            $single = 1 === count($boxes);
+            $pad    = $single ? 'padding:0' : (0 === $index ? 'padding:0;padding-' . ($rtl ? 'left' : 'right') . ':8px' : 'padding:0;padding-' . ($rtl ? 'right' : 'left') . ':8px');
+            $out   .= sprintf('<td class="mz-col%s" width="%s" style="%s;vertical-align:top;">', 0 === $index ? '' : ' mz-col2', $single ? '100%' : '50%', $pad)
+                . sprintf('<div class="mz-box mz-ink" style="padding:16px;border-radius:16px;background:%s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', Layout::QUIET, Layout::font($language), Layout::INK, $rtl ? 'right' : 'left')
+                . sprintf('<img class="mz-lt" src="%s" width="20" height="20" alt="" style="display:inline-block;width:20px;height:20px;border:0;vertical-align:middle;">', esc_url(Layout::image($icon)))
+                . sprintf('<img class="mz-dk" src="%s" width="20" height="20" alt="" style="display:none;width:20px;height:20px;border:0;vertical-align:middle;mso-hide:all;">', esc_url(Layout::image($icon . '-dark')))
+                . ' <span style="font-weight:bold;">' . esc_html($title) . '</span><br>'
+                . sprintf('<span class="mz-muted" style="display:inline-block;margin-top:4px;color:%s;">%s</span></div></td>', Layout::MUTED, implode('<br>', $lines));
+        }
+
+        return $out . '</tr></table>';
+    }
+
+    /** The Track your order page (IA-21) in the language of the moment, or nothing when the site has none published. */
+    private static function trackPage(): string
+    {
+        $page = get_page_by_path('track-your-order');
+        if (! $page instanceof \WP_Post || 'publish' !== get_post_status($page)) {
+            return '';
+        }
+        $local = (int) apply_filters('wpml_object_id', $page->ID, 'page', true);
+
+        return (string) get_permalink($local > 0 ? $local : $page->ID);
+    }
+}

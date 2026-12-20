@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: Draft
+**Status**: In build, slice 1 built (uncommitted, 20 December 2026); slices 2 to 4 not started
 
 **Work type**: requirement
 
@@ -236,6 +236,14 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | 4 | Printable receipt and download | C1-Invoice ac-invoice default three items A4 EN and AR, payment status strip, one item, with a discount, twelve items pages 1 and 2 A4 EN | #280, #308 |
 
 Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
+
+Slice 1 built: `MizzeySite\Emails\OrderConfirmed` draws WooCommerce's own processing-order email (its event,
+recipient, settings and subject kept) in the shared layout, through one template, `templates/emails/order-confirmed.php`,
+sent as HTML with a plain-text part. `Layout` gained the two-line heading, the order pill, the button and the link;
+`email.css` the 375 stacking and the dark colours for the new parts. Proved by `tools/tests/test_order_confirmed_email.py`
+and `mizzey-site/tests/browser/order-confirmed-email-unit.cjs` (Chromium and WebKit, 600 and 375, dark); the send
+scenario is `t171-order-confirmed-email`. The on-hold email (card payment being confirmed) stays WooCommerce's until
+slice 2.
 
 ## Assumptions
 

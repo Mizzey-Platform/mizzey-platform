@@ -37,6 +37,9 @@ final class Layout
     public const MUTED      = '#5B6480'; // color-neutral-muted
     public const WHITE      = '#FFFFFF'; // color-brand-white
     public const HAIRLINE   = 'rgba(38,59,115,.12)'; // color-neutral-hairline-strong
+    public const INDIGO_300 = '#7B84A0'; // color-indigo-300, the ring of a step not reached
+    /** The lines between rows and around pictures (the board's #E3E7F0, drawn with the hairline token). */
+    public const LINE = self::HAIRLINE;
     /** The non-breaking space that keeps an empty cell or rule open in the programs that collapse it. */
     private const SPACE = '&nbsp;';
 
@@ -103,14 +106,32 @@ final class Layout
             . sprintf('<img src="%s" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border:0;"></span></p>', esc_url(self::image($icon)));
     }
 
-    /** The card's heading. */
-    public static function heading(string $language, string $text): string
+    /** The card's heading; more than one sentence goes on lines of its own, as the board breaks them. */
+    public static function heading(string $language, string $text, string ...$more): string
     {
         $tag = self::rtl($language)
             ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;">%s</h1>'
             : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;">%s</h1>';
 
-        return sprintf($tag, self::INK, esc_html($text));
+        return sprintf($tag, self::INK, implode('<br>', array_map('esc_html', [$text, ...$more])));
+    }
+
+    /** The order pill under the lead (14/20 bold Indigo on the quiet fill); $html is escaped markup already. */
+    public static function pill(string $language, string $html): string
+    {
+        return sprintf('<p style="margin:16px 0 0;text-align:center;"><span class="mz-box mz-amt" style="display:inline-block;padding:8px 16px;border-radius:999px;background:%s;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;">%s</span></p>', self::QUIET, self::font($language), self::INDIGO, $html);
+    }
+
+    /** The card's main action: the Indigo button, 24 px under what comes before it. */
+    public static function button(string $language, string $label, string $url): string
+    {
+        return sprintf('<p style="margin:24px 0 0;text-align:center;"><a class="mz-btn" href="%s" style="display:inline-block;padding:14px 24px;border-radius:999px;background:%s;font-family:%s;font-size:16px;line-height:24px;font-weight:500;color:%s;text-decoration:none;">%s</a></p>', esc_url($url), self::INDIGO, self::font($language), self::WHITE, esc_html($label));
+    }
+
+    /** A second action as an underlined Indigo link; $top is the space above it in pixels. */
+    public static function link(string $language, string $label, string $url, int $top = 12): string
+    {
+        return sprintf('<p style="margin:%s;text-align:center;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></p>', self::px($top, 0, 0), esc_url($url), self::font($language), self::INDIGO, esc_html($label));
     }
 
     /** A paragraph: 'lead' is body text in Ink, 'small' the muted caption; the margin in pixels, as in CSS order. */

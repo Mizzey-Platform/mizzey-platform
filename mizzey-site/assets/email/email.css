@@ -3,7 +3,8 @@
  * comments or line breaks. Everything a mail program must show is inline; this only narrows the layout at 375 and
  * turns the email dark in dark mode, so a program that drops it still shows the email whole.
  * Colours are theme.json tokens: #1E1E1E color-brand-ink, #1A2850 color-indigo-700, #263B73 color-brand-royal-indigo,
- * #EEF1FA color-indigo-50, #DCE0E9 color-indigo-100, #BAC0D2 color-indigo-200, #FFFFFF color-brand-white.
+ * #EEF1FA color-indigo-50, #DCE0E9 color-indigo-100, #BAC0D2 color-indigo-200, #3A55A0 color-indigo-500,
+ * #FFFFFF color-brand-white.
  */
 @media (max-width:600px){
 .mz-page{padding:0 0 12px !important}
@@ -14,6 +15,8 @@
 .mz-foot{padding:32px 24px !important}
 .mz-h1{font-size:25px !important;line-height:32px !important}
 .mz-code{font-size:34px !important;line-height:42px !important}
+.mz-col,.mz-col2{display:block !important;width:100% !important;padding:0 !important}
+.mz-col2{padding-top:12px !important}
 }
 /* Dark mode, as the board draws it: a dark page and card, the White logo straight on the band, the footer logo and the
    promise pictures on a light chip, and every text lifted to read at 4.5:1 or better on its dark ground. */
@@ -30,4 +33,10 @@
 .mz-lt{display:none !important}
 .mz-dk{display:inline-block !important}
 .mz-chip{background:#FFFFFF !important;border-radius:16px !important;padding:4px !important}
+.mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px !important}
+.mz-amt{color:#BAC0D2 !important}
+.mz-btn{background:#3A55A0 !important}
+.mz-bd{border-color:#263B73 !important}
+.mz-dot{background:#1A2850 !important}
+.mz-track{background:linear-gradient(#263B73,#263B73) center 41px/75% 2px no-repeat !important}
 }

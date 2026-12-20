@@ -7323,3 +7323,84 @@ msgstr ""
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr ""
+
+#. translators: %s: the customer's first name, as in "Thank you, Mariam."
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Thank you, %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Thank you."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "We are getting it ready. We will email you when it ships."
+msgstr ""
+
+#. translators: 1: the order number, as in "MZ-10482"; 2: the date it was placed, as in "22 November 2026".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Order %1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Confirmed"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Packed"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "On its way"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Delivered"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Mizzey delivery van"
+msgstr ""
+
+#. translators: %d: how many of the product were ordered.
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Quantity %d"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email summary"
+msgid "Saved on offers"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email button"
+msgid "Track your order"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "View order details"
+msgstr ""
+
+#. translators: %s: the amount due, as in "EGP 10,540".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Pay %s when it arrives"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Waiting for confirmation"
+msgstr ""
+
+#. translators: 1: the delivery method, as in "Standard delivery"; 2: its time, as in "2 to 4 days".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "delivery method and time"
+msgid "%1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email date format, PHP date letters"
+msgid "j F Y"
+msgstr ""
