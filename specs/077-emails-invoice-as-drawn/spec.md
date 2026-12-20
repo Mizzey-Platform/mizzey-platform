@@ -237,6 +237,10 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 
 Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
 
+Slice 4 is built (branch `077-invoice-s4`): the receipt card in mPDF with the PDF's DejaVu Sans in place of Inter
+and Tajawal, the download from the account order, unit tests and an A4 render check against the frames, and
+scenario t174. It waits for review and the staging checks of K-6.
+
 ## Assumptions
 
 - The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,

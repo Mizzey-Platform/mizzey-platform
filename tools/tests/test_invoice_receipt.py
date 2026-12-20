@@ -1,0 +1,226 @@
+"""The invoice as the receipt card (spec 077, slice 4; ADM-92, ACCT-12).
+
+`MizzeySite\\Invoices\\InvoiceReceipt::model()` reads a saved order into the card's facts, `InvoiceLayout::pages()`
+breaks its lines over A4 pages as C1-Invoice draws them, `InvoiceLayout::html()` writes the pages, and
+`InvoiceRoutes::allowed()` says who may download. The order is a stand-in object: no WordPress is needed.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "mizzey-site" / "src"
+
+RUN = r"""
+namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; } }
+namespace MizzeySite\Payments\PayTabs { final class PayTabsProvider { public const ID = 'mizzey_paytabs'; } }
+namespace MizzeySite\Orders { final class StatusModel { public static function isCash($o): bool { return $o->get_payment_method() === 'cod'; } public static function isDelivered($o): bool { return in_array($o->get_status(), ['completed', 'cod-collected'], true); } } }
+namespace {
+define('ABSPATH', __DIR__);
+class Bag
+{
+    public function __construct(public array $d = []) {}
+    public function __call($name, $args) { return $this->d[$name] ?? ''; }
+    public function get_meta($key = '', $single = true) { return $this->d['meta'][$key] ?? ''; }
+    public function get_items($type = 'line_item') { return $this->d['items'][is_array($type) ? $type[0] : $type] ?? []; }
+    public function get_fees() { return $this->get_items('fee'); }
+    public function get_tax_totals() { return $this->d['tax_totals'] ?? []; }
+    public function get_formatted_meta_data($p = '_', $h = false) { return $this->d['meta_data'] ?? []; }
+}
+class WC_Order extends Bag {}
+class WC_Order_Item_Product extends Bag {}
+class WC_Order_Item_Coupon extends Bag {}
+class WC_Order_Item_Fee extends Bag {}
+class WC_Order_Item_Tax extends Bag {}
+class WC_DateTime extends DateTime {}
+function __($t, $d = null) { return $t; }
+function _x($t, $c, $d = null) { return $t; }
+function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($t) { return esc_html($t); }
+function esc_url($t) { return esc_html($t); }
+function esc_html__($t, $d = null) { return esc_html($t); }
+function apply_filters($hook, $value) { return $value; }
+function get_option($k, $def = false) { return $GLOBALS['opts'][$k] ?? $def; }
+function wp_strip_all_tags($s) { return strip_tags((string) $s); }
+function maybe_unserialize($s) { return $s; }
+function wp_date($f, $ts) { return gmdate('j F Y', (int) $ts); }
+function wc_price($a, $args = []) { return '<span>' . ($a < 0 ? '-' : '') . 'EGP&nbsp;' . number_format(abs((float) $a), (int) ($args['decimals'] ?? 2)) . '</span>'; }
+function WC() { return (object) ['countries' => new class { public function get_states($c) { return ['C' => 'Cairo']; } }]; }
+function get_current_user_id() { return $GLOBALS['uid']; }
+function current_user_can($cap) { return in_array($cap, $GLOBALS['caps'], true); }
+$GLOBALS['wpdb'] = new class {
+    public $options = 'wp_options';
+    public function prepare($q, ...$a) { return $q . '|' . implode(',', $a); }
+    public function get_var($q) { return str_contains($q, 'num_decimals') ? '0' : (str_contains($q, 'woocommerce_currency') ? 'EGP' : ''); }
+};
+foreach (['Invoices/InvoiceSettings', 'Invoices/InvoiceDocument', 'Invoices/InvoiceRoutes', 'Invoices/InvoiceReceipt', 'Invoices/InvoiceLayout'] as $file) {
+    require $argv[1] . '/' . $file . '.php';
+}
+use MizzeySite\Invoices\InvoiceLayout;
+use MizzeySite\Invoices\InvoiceReceipt;
+use MizzeySite\Invoices\InvoiceRoutes;
+
+$GLOBALS['opts'] = [
+    'mizzey_invoice_legal_name' => 'Seller Co', 'mizzey_invoice_legal_address' => '18 Street 90, Cairo',
+    'mizzey_invoice_contact_email' => 'hello@example.invalid', 'mizzey_invoice_contact_phone' => '+20 2 0000 0000',
+    'mizzey_invoice_tax_number' => '512-845-367', 'mizzey_invoice_commercial_register' => '184526',
+    'mizzey_invoice_note' => 'Prices include VAT. Returns follow the policy.',
+];
+$item = static fn (string $name, int $qty, float $sub, float $tax = 0.0, array $meta = []): WC_Order_Item_Product => new WC_Order_Item_Product(['get_name' => $name, 'get_quantity' => $qty, 'get_subtotal' => $sub, 'get_subtotal_tax' => $tax, 'meta_data' => $meta]);
+$order = static function (array $set) use ($item): WC_Order {
+    return new WC_Order($set + [
+        'get_id' => 7, 'get_order_number' => '10482', 'get_currency' => 'EGP', 'get_date_created' => new WC_DateTime('2026-10-14 10:00:00'),
+        'get_prices_include_tax' => false, 'get_discount_total' => 0, 'get_discount_tax' => 0, 'get_shipping_total' => 0, 'get_shipping_tax' => 0,
+        'get_shipping_method' => 'Standard', 'get_total_refunded' => 0, 'get_payment_method' => 'cod', 'get_payment_method_title' => 'Cash on delivery',
+        'get_formatted_billing_full_name' => 'Nour Hassan', 'get_billing_address_1' => 'Street 14, Building 3', 'get_billing_city' => 'Nasr City',
+        'get_billing_state' => 'C', 'get_billing_phone' => '01001234567', 'get_billing_email' => 'nour@example.invalid',
+        'items' => ['line_item' => [$item('Serum', 1, 1400)]], 'get_total' => 1400,
+    ]);
+};
+$measure = static fn (string $text, float $size, bool $bold): float => mb_strlen($text) * $size * ($bold ? 0.6 : 0.55);
+$names = ['KALIDI Corduroy Tote Shoulder Bag', 'TopMost Aluminum RFID Blocking Card Wallet', 'MySweetSmile Toothpaste with Strawberry Flavour', 'PRO SPIN Carbon Fibre Table Tennis Racket', 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', 'LOKDLAWEN Beard Grooming Care Kit', 'Hubulk Stainless Steel Dog Bowls, 2 Pieces', 'Outdoor Garden Hose Water Timer', 'Rheal Clean Greens Organic Powder 150 g', 'Electric Toothbrush with Rotating Head', 'Bulletproof Brain Octane MCT Oil, 3 oz', 'Demita Electric Toothbrush for Teeth'];
+$many = static fn (int $n): array => array_map(static fn (int $i): WC_Order_Item_Product => $item($names[$i % 12], 1, 1000), range(0, $n - 1));
+// Lines of one row each, as the twelve-item frame's specimen lines are drawn: the break is then the rule's alone.
+$short = static fn (int $n): array => array_map(static fn (int $i): WC_Order_Item_Product => $item('Garden Hose Timer ' . ($i + 1), 1, 1000), range(0, $n - 1));
+$split = static function (WC_Order $o) use ($measure): array {
+    $model = InvoiceReceipt::model($o, 'INV-000001', 1792000000);
+    return array_map(static fn (array $p): int => count($p['items']), InvoiceLayout::pages($model, $measure));
+};
+$coupon = new WC_Order_Item_Coupon(['get_code' => 'welcome10', 'meta' => ['coupon_info' => json_encode([1, 'welcome10', 'percent', 10])]]);
+$discounted = $order(['items' => ['line_item' => [$item('Serum', 1, 10540)], 'coupon' => [$coupon]], 'get_discount_total' => 1054, 'get_total' => 9486]);
+$taxed = $order(['get_prices_include_tax' => true, 'items' => ['line_item' => [$item('Serum', 2, 3070.18, 429.82)]], 'get_total' => 3500]);
+$taxed->d['items']['tax'] = [new WC_Order_Item_Tax(['get_label' => 'VAT', 'get_rate_percent' => 14, 'get_tax_total' => 429.82, 'get_shipping_tax_total' => 0])];
+$refunded = $order(['get_total_refunded' => 30, 'get_total' => 245]);
+$withStock = $order(['items' => ['line_item' => [$item('Serum', 2, 200, 0, [(object) ['key' => 'pa_size', 'display_key' => 'Size', 'display_value' => '<p>300 g</p>'], (object) ['key' => 'Backordered', 'display_key' => 'Backordered', 'display_value' => '1']])]]]);
+$arabic = $order(['meta' => ['wpml_language' => 'ar']]);
+$rows = static fn (array $m): array => array_map(static fn (array $r): string => $r['label'] . '=' . $r['value'], $m['rows']);
+$after = static fn (array $m): array => array_map(static fn (array $r): string => $r['label'] . '=' . $r['value'], $m['after']);
+$pill = static fn (array $set): array => InvoiceReceipt::model($order($set), 'INV-1', 1792000000)['payment'];
+$long = $order(['items' => ['line_item' => array_merge([$item(str_repeat('Long bilingual name with options ', 8), 1, 100)], $many(11))]]);
+$twelve = InvoiceReceipt::model($order(['items' => ['line_item' => $short(12)], 'get_total' => 12000]), 'INV-2026-004821', 1792000000);
+$html12 = InvoiceLayout::html($twelve, $measure, '');
+$htmlAr = InvoiceLayout::html(InvoiceReceipt::model($arabic, 'INV-1', 1792000000), $measure, '');
+$bare = $GLOBALS['opts'];
+$GLOBALS['opts'] = ['mizzey_invoice_legal_name' => 'Seller Co'];
+$missing = InvoiceReceipt::model($order([]), 'INV-1', 1792000000);
+$GLOBALS['opts'] = $bare;
+$access = [];
+foreach ([[5, []], [9, []], [0, []], [9, ['edit_shop_orders']]] as [$uid, $caps]) {
+    $GLOBALS['uid'] = $uid; $GLOBALS['caps'] = $caps;
+    $access[] = InvoiceRoutes::allowed($order(['get_customer_id' => 5]));
+}
+$GLOBALS['uid'] = 0; $GLOBALS['caps'] = [];
+$access[] = InvoiceRoutes::allowed($order(['get_customer_id' => 0]));
+echo json_encode([
+    'one' => $split($order([])), 'three' => $split($order(['items' => ['line_item' => $many(3)]])),
+    'twelve' => $split($order(['items' => ['line_item' => $short(12)]])), 'twelve_drawn' => $split($order(['items' => ['line_item' => $many(12)]])), 'thirty' => $split($order(['items' => ['line_item' => $many(30)]])),
+    'long' => $split($long),
+    'discount' => $rows(InvoiceReceipt::model($discounted, 'INV-1', 1792000000)),
+    'taxed' => $rows(InvoiceReceipt::model($taxed, 'INV-1', 1792000000)), 'taxed_total' => InvoiceReceipt::model($taxed, 'INV-1', 1792000000)['total'],
+    'refund' => $after(InvoiceReceipt::model($refunded, 'INV-1', 1792000000)),
+    'paid_card' => $pill(['get_payment_method' => 'mizzey_paytabs', 'get_payment_method_title' => 'Debit or credit card', 'get_transaction_id' => 'TST123']),
+    'unconfirmed_card' => $pill(['get_payment_method' => 'mizzey_paytabs', 'get_payment_method_title' => 'Debit or credit card', 'get_transaction_id' => '']),
+    'cash' => $pill(['get_status' => 'cod-collected']), 'cash_pending' => $pill(['get_status' => 'processing']), 'other' => $pill(['get_payment_method' => 'bacs', 'get_payment_method_title' => 'Bank transfer']),
+    'options' => InvoiceReceipt::model($withStock, 'INV-1', 1792000000)['items'][0],
+    'seller' => InvoiceReceipt::model($order([]), 'INV-1', 1792000000)['seller'], 'missing' => $missing['seller'], 'missing_note' => $missing['note'],
+    'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
+], JSON_UNESCAPED_UNICODE);
+}
+"""
+
+
+def flat(line: list) -> str:
+    return "".join(part[0] for part in line)
+
+
+class InvoiceReceipt(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        php = shutil.which("php")
+        if php is None:
+            raise unittest.SkipTest("php is not on PATH")
+        done = subprocess.run([php, "-r", RUN, str(SRC)], capture_output=True, text=True, encoding="utf-8")
+        if done.returncode != 0:
+            raise AssertionError(done.stderr or done.stdout)
+        cls.out = json.loads(done.stdout)
+
+    def test_us5_one_item_and_three_items_fit_one_page_with_the_totals(self) -> None:
+        self.assertEqual([1], self.out["one"])
+        self.assertEqual([3], self.out["three"])
+
+    def test_us5_twelve_items_put_eight_lines_before_continues_on_page_2(self) -> None:
+        self.assertEqual([8, 4], self.out["twelve"])
+        # The board's own names, some on two lines: the break comes earlier and the last page still keeps four.
+        self.assertEqual(12, sum(self.out["twelve_drawn"]))
+        self.assertGreaterEqual(self.out["twelve_drawn"][-1], 4)
+        html = self.out["html12"]
+        self.assertEqual(1, html.count("Continues on page"))
+        self.assertIn("continued", html)
+        self.assertEqual(1, html.count("Payment method"))
+        self.assertEqual(1, html.count(">Total<"))
+        self.assertEqual(2, html.count("Prices include VAT. Returns follow the policy."))
+        self.assertIn("<pagebreak", html)
+
+    def test_us5_a_longer_order_sets_no_fixed_row_limit_and_keeps_lines_with_the_totals(self) -> None:
+        self.assertEqual(30, sum(self.out["thirty"]))
+        self.assertGreater(self.out["thirty"][1], 8)
+        self.assertGreaterEqual(self.out["thirty"][-1], 4)
+
+    def test_edge_a_long_wrapped_name_moves_the_break_earlier(self) -> None:
+        self.assertEqual(12, sum(self.out["long"]))
+        self.assertLess(self.out["long"][0], 8)
+
+    def test_us5_the_discount_carries_its_code_and_rate_between_subtotal_and_delivery(self) -> None:
+        self.assertEqual(["Subtotal=EGP\u00a010,540", "Discount · WELCOME10, 10%=-EGP\u00a01,054", "Delivery=Free"], self.out["discount"])
+
+    def test_us5_included_tax_is_named_and_never_added_twice(self) -> None:
+        self.assertEqual(["Subtotal=EGP\u00a03,500", "Delivery=Free", "Tax · VAT 14%, included=EGP\u00a0430"], self.out["taxed"])
+        self.assertEqual("EGP\u00a03,500", self.out["taxed_total"])
+
+    def test_edge_a_refunded_order_shows_refunds_and_net_paid_after_payment(self) -> None:
+        self.assertEqual(["Refunded=-EGP\u00a030", "Net paid=EGP\u00a0215"], self.out["refund"])
+
+    def test_us5_the_pill_never_says_paid_before_the_payment_is_confirmed(self) -> None:
+        self.assertEqual({"label": "Paid by card", "tick": True}, self.out["paid_card"])
+        self.assertEqual({"label": "Debit or credit card", "tick": False}, self.out["unconfirmed_card"])
+        self.assertEqual({"label": "Cash on delivery", "tick": True}, self.out["cash"])
+        self.assertEqual({"label": "Cash on delivery", "tick": False}, self.out["cash_pending"])
+        self.assertEqual({"label": "Bank transfer", "tick": False}, self.out["other"])
+
+    def test_fr006_options_are_shown_and_no_stock_figure_or_sku(self) -> None:
+        line = self.out["options"]
+        self.assertEqual("300 g", line["options"])
+        self.assertEqual("2", line["qty"])
+        self.assertNotIn("Backordered", json.dumps(line))
+
+    def test_fr009_the_seller_comes_from_settings_and_empty_lines_are_left_off(self) -> None:
+        seller = self.out["seller"]
+        self.assertEqual("Seller Co", seller["name"])
+        self.assertEqual(
+            ["18 Street 90, Cairo", "hello@example.invalid · +20 2 0000 0000", "Tax registration number 512-845-367", "Commercial register number 184526"],
+            [flat(line) for line in seller["lines"]],
+        )
+        self.assertEqual({"name": "Seller Co", "lines": []}, self.out["missing"])
+        self.assertEqual("", self.out["missing_note"])
+
+    def test_fr005_an_arabic_order_mirrors_keeps_digits_left_to_right_and_keeps_money_right_aligned(self) -> None:
+        html = self.out["html_ar"]
+        self.assertIn('dir="rtl"', html)
+        self.assertIn('<bdo dir="ltr">#10482</bdo>', html)
+        self.assertIn('<bdo dir="ltr">EGP\u00a01,400</bdo>', html)
+        compact = html.replace(" ", "")
+        self.assertRegex(compact, 'text-align:right[^>]*><bdodir="ltr">EGP')
+        self.assertNotRegex(compact, 'text-align:left[^>]*><bdodir="ltr">EGP')
+
+    def test_ac11_only_the_owner_or_staff_may_download(self) -> None:
+        # The owner; another shopper; signed out; staff; signed out on a guest order.
+        self.assertEqual([True, False, False, True, False], self.out["access"])
+
+
+if __name__ == "__main__":
+    unittest.main()
