@@ -82,7 +82,7 @@ $order = static function (array $set) use ($item): WC_Order {
         'items' => ['line_item' => [$item('Serum', 1, 1400)]], 'get_total' => 1400,
     ]);
 };
-$measure = static fn (string $text, float $size, bool $bold): float => mb_strlen($text) * $size * ($bold ? 0.6 : 0.55);
+$measure = static fn (string $text, float $size, int $weight): float => mb_strlen($text) * $size * ($weight >= 700 ? 0.6 : 0.55);
 $names = ['KALIDI Corduroy Tote Shoulder Bag', 'TopMost Aluminum RFID Blocking Card Wallet', 'MySweetSmile Toothpaste with Strawberry Flavour', 'PRO SPIN Carbon Fibre Table Tennis Racket', 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', 'LOKDLAWEN Beard Grooming Care Kit', 'Hubulk Stainless Steel Dog Bowls, 2 Pieces', 'Outdoor Garden Hose Water Timer', 'Rheal Clean Greens Organic Powder 150 g', 'Electric Toothbrush with Rotating Head', 'Bulletproof Brain Octane MCT Oil, 3 oz', 'Demita Electric Toothbrush for Teeth'];
 $many = static fn (int $n): array => array_map(static fn (int $i): WC_Order_Item_Product => $item($names[$i % 12], 1, 1000), range(0, $n - 1));
 // Lines of one row each, as the twelve-item frame's specimen lines are drawn: the break is then the rule's alone.
@@ -129,6 +129,8 @@ echo json_encode([
     'options' => InvoiceReceipt::model($withStock, 'INV-1', 1792000000)['items'][0],
     'seller' => InvoiceReceipt::model($order([]), 'INV-1', 1792000000)['seller'], 'missing' => $missing['seller'], 'missing_note' => $missing['note'],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
+    'runs' => InvoiceLayout::runs('زيت MCT للطاقة 3 oz، مقاس كبير'),
+    'families' => [InvoiceLayout::family(400, true), InvoiceLayout::family(700, true), InvoiceLayout::family(900, true), InvoiceLayout::family(500, false), InvoiceLayout::family(700, false), InvoiceLayout::family(900, false)],
 ], JSON_UNESCAPED_UNICODE);
 }
 """
@@ -211,11 +213,19 @@ class InvoiceReceipt(unittest.TestCase):
     def test_fr005_an_arabic_order_mirrors_keeps_digits_left_to_right_and_keeps_money_right_aligned(self) -> None:
         html = self.out["html_ar"]
         self.assertIn('dir="rtl"', html)
-        self.assertIn('<bdo dir="ltr">#10482</bdo>', html)
-        self.assertIn('<bdo dir="ltr">EGP\u00a01,400</bdo>', html)
+        # Each run is set in the board's weight: the order number in Inter Black, a line's amount in Inter Bold.
+        self.assertIn('<bdo dir="ltr"><span style="font-family:inter900;">#10482</span></bdo>', html)
+        self.assertIn('<bdo dir="ltr"><span style="font-family:inter700;">EGP\u00a01,400</span></bdo>', html)
         compact = html.replace(" ", "")
-        self.assertRegex(compact, 'text-align:right[^>]*><bdodir="ltr">EGP')
-        self.assertNotRegex(compact, 'text-align:left[^>]*><bdodir="ltr">EGP')
+        self.assertRegex(compact, 'text-align:right[^>]*><bdodir="ltr"><spanstyle="font-family:inter[0-9]+;">EGP')
+        self.assertNotRegex(compact, 'text-align:left[^>]*><bdodir="ltr"><spanstyle="font-family:inter[0-9]+;">EGP')
+        self.assertNotIn("font-weight", html)
+
+    def test_fr005_arabic_is_set_in_tajawal_and_latin_and_figures_in_inter(self) -> None:
+        # Arabic words, with the spaces between them, are one Tajawal run; Latin and figures are Inter.
+        self.assertEqual([["زيت", True], [" MCT ", False], ["للطاقة", True], [" 3 oz", False], ["، مقاس كبير", True]], self.out["runs"])
+        # Tajawal has no 700: bold Arabic is its 500, as in the emails.
+        self.assertEqual(["tajawal400", "tajawal500", "tajawal900", "inter500", "inter700", "inter900"], self.out["families"])
 
     def test_ac11_only_the_owner_or_staff_may_download(self) -> None:
         # The owner; another shopper; signed out; staff; signed out on a guest order.

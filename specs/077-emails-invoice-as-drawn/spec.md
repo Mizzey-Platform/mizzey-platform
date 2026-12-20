@@ -237,8 +237,9 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 
 Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
 
-Slice 4 is built (branch `077-invoice-s4`): the receipt card in mPDF with the PDF's DejaVu Sans in place of Inter
-and Tajawal, the download from the account order, unit tests and an A4 render check against the frames, and
+Slice 4 is built (branch `077-invoice-s4`): the receipt card in mPDF set in Inter and Tajawal, embedded as subsets
+from static TTFs that `tools/invoice_fonts.py` makes from the theme's own woff2 files (kept in
+`mizzey-site/assets/fonts/invoice/` with their OFL licences; DejaVu Sans only as the fallback for a missing glyph), the download from the account order, unit tests and an A4 render check against the frames, and
 scenario t174. It waits for review and the staging checks of K-6.
 
 ## Assumptions

@@ -12,7 +12,9 @@ defined('ABSPATH') || exit;
 
 /**
  * The invoice as a PDF file (ADM-92, ACCT-12), rendered by mPDF, the library bundled in `lib/` (D-24: a library inside
- * our own code, not a plugin), with DejaVu Sans, whose OpenType layout shapes Arabic. The library is loaded only here,
+ * our own code, not a plugin). The receipt is set in the brand fonts, Inter and Tajawal (made from the theme's files by
+ * tools/invoice_fonts.py, kept in assets/fonts/invoice), and the packing slip in DejaVu Sans; both shape Arabic with
+ * their OpenType layout. The library is loaded only here,
  * when an invoice is made. mPDF reads no remote resources: the only image is the logo, read from this plugin's files.
  * The invoice is the A4 receipt card of C1-Invoice (spec 077): its blocks are placed in px at 96 dpi on a page with no
  * margins, and its names are wrapped with mPDF's own measure of the font.
@@ -37,19 +39,50 @@ final class InvoicePdf
             return '';
         }
         $rtl  = InvoiceDocument::rtl($order);
-        $mpdf = self::mpdf($rtl, ['margin_left' => 0, 'margin_right' => 0, 'margin_top' => 0, 'margin_bottom' => 0, 'margin_header' => 0, 'margin_footer' => 0, 'dpi' => 96, 'img_dpi' => 96, 'shrink_tables_to_fit' => 0]);
-        // A text's width in px at 96 dpi, from the font mPDF embeds.
-        $measure = static function (string $text, float $size, bool $bold) use ($mpdf): float {
-            $mpdf->SetFont('dejavusans', $bold ? 'B' : '', $size * 0.75);
+        $mpdf = self::mpdf($rtl, self::brand() + ['margin_left' => 0, 'margin_right' => 0, 'margin_top' => 0, 'margin_bottom' => 0, 'margin_header' => 0, 'margin_footer' => 0, 'dpi' => 96, 'img_dpi' => 96, 'shrink_tables_to_fit' => 0]);
+        // A text's width in px at 96 dpi, each run in the family mPDF sets it in.
+        $measure = static function (string $text, float $size, int $weight) use ($mpdf): float {
+            $width = 0.0;
+            foreach (InvoiceLayout::runs($text) as [$part, $arabic]) {
+                $mpdf->SetFont(InvoiceLayout::family($weight, $arabic), '', $size * 0.75);
+                $width += (float) $mpdf->GetStringWidth($part);
+            }
 
-            return (float) $mpdf->GetStringWidth($text) * 96 / 25.4;
+            return $width * 96 / 25.4;
         };
         $html = InvoiceDocument::html($order, $measure, dirname(__DIR__, 2) . '/assets/email/logo-white.png');
         $mpdf->SetTitle($number);
-        $mpdf->WriteHTML('body { font-family: dejavusans; font-size: 13px; line-height: 20px; color: #1e1e1e; } table { border-collapse: collapse; } td { padding: 0; }', \Mpdf\HTMLParserMode::HEADER_CSS);
+        $mpdf->WriteHTML('body { font-family: inter400; font-size: 13px; line-height: 20px; color: #1e1e1e; } table { border-collapse: collapse; } td { padding: 0; }', \Mpdf\HTMLParserMode::HEADER_CSS);
         $mpdf->WriteHTML($html, \Mpdf\HTMLParserMode::HTML_BODY);
 
         return (string) $mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
+    }
+
+    /**
+     * The board's fonts, made from the theme's by tools/invoice_fonts.py: Inter for Latin and figures, Tajawal for Arabic
+     * with its shaping (useOTL), DejaVu Sans only for a glyph neither has. Each weight is its own family, set per run by
+     * InvoiceLayout; mPDF embeds only the glyphs used.
+     *
+     * @return array<string,mixed>
+     */
+    private static function brand(): array
+    {
+        require_once dirname(__DIR__, 2) . '/lib/autoload.php';
+        $fonts = ['dejavusans' => ['R' => 'DejaVuSans.ttf', 'B' => 'DejaVuSans-Bold.ttf', 'useOTL' => 0xFF, 'useKashida' => 75]];
+        foreach ([400, 500, 700, 900] as $weight) {
+            $fonts['inter' . $weight] = ['R' => 'Inter-' . $weight . '.ttf'];
+        }
+        foreach ([400, 500, 900] as $weight) {
+            $fonts['tajawal' . $weight] = ['R' => 'Tajawal-' . $weight . '.ttf', 'useOTL' => 0xFF, 'useKashida' => 75];
+        }
+
+        return [
+            'fontDir'          => array_merge((new \Mpdf\Config\ConfigVariables())->getDefaults()['fontDir'], [dirname(__DIR__, 2) . '/assets/fonts/invoice']),
+            'fontdata'         => $fonts,
+            'default_font'     => 'inter400',
+            'useSubstitutions' => true,
+            'backupSubsFont'   => ['dejavusans'],
+        ];
     }
 
     /** @param array<string,mixed> $config */

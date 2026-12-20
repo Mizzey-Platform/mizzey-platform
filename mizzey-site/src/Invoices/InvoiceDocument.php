@@ -30,7 +30,7 @@ final class InvoiceDocument
 
     /**
      * The document's HTML, the C1-Invoice receipt card laid out for mPDF (spec 077), or '' when the order has no invoice
-     * number. The measure gives a text's width in px (InvoiceLayout); without one, an estimate for DejaVu Sans is used.
+     * number. The measure gives a text's width in px (InvoiceLayout); without one, an estimate for Inter is used.
      */
     public static function html(\WC_Order $order, ?callable $measure = null, string $logo = ''): string
     {
@@ -38,7 +38,7 @@ final class InvoiceDocument
         if ($number === '') {
             return '';
         }
-        $measure ??= static fn (string $text, float $size, bool $bold): float => mb_strlen($text) * $size * ($bold ? 0.66 : 0.6);
+        $measure ??= static fn (string $text, float $size, int $weight): float => mb_strlen($text) * $size * ($weight >= 700 ? 0.6 : 0.56);
 
         return (string) OrderLanguage::during($order, static function () use ($order, $number, $measure, $logo): string {
             $issued = InvoiceNumber::issuedAt((int) $order->get_id()) ?? time();

@@ -146,11 +146,43 @@ class InvoicePdfRender(unittest.TestCase):
         return [(round(float(p.mediabox.width), 1), round(float(p.mediabox.height), 1)) for p in PdfReader(str(self.dir / f"{name}.pdf")).pages]
 
     def test_fr008_every_case_prints_on_a4_pages(self) -> None:
-        # The board prints the discount frame on one page in Inter. DejaVu Sans, the font mPDF ships, is wider: the seller's
-        # name and contact line take two lines each and two names wrap, 25 px past the panel, so it continues on page 2.
-        for name, count in {"one": 1, "three": 1, "discount": 2, "twelve": 2, "arabic": 1}.items():
+        # The board prints the one, three, discount and Arabic frames on one page each, and twelve items on two.
+        for name, count in {"one": 1, "three": 1, "discount": 1, "twelve": 2, "arabic": 1}.items():
             with self.subTest(name=name):
                 self.assertEqual([(595.3, 841.9)] * count, self.sizes(name))
+
+    def fonts(self, name: str) -> set[str]:
+        import fitz
+
+        with fitz.open(str(self.dir / f"{name}.pdf")) as doc:
+            return {f[3].split("+")[-1] for page in doc for f in page.get_fonts()}
+
+    def test_k1_the_receipt_is_set_in_inter_and_its_arabic_in_tajawal_subset(self) -> None:
+        self.assertTrue({"Inter-Regular", "Inter-Medium", "Inter-Bold", "Inter-Black"} <= self.fonts("three"), self.fonts("three"))
+        # The stand-in's Arabic is its item names (500); their figures stay in Inter.
+        self.assertIn("Tajawal-Medium", self.fonts("arabic"))
+        # Only the glyphs used are embedded, so a receipt stays small.
+        for name in self.out:
+            with self.subTest(name=name):
+                self.assertLess((self.dir / f"{name}.pdf").stat().st_size, 120_000)
+
+    def test_k1_the_seller_block_is_as_high_as_drawn(self) -> None:
+        page = self.pages["three"][0]
+        seller = find(page, "Seller")
+        dates = find(page, "Date")
+        # As drawn: the label (18), then five blocks 2 px apart, six lines of 20 (the address wraps once), so 148. The dates
+        # strip follows after a 20 px gap and its text sits 12 px into the strip.
+        self.assertAlmostEqual(seller["y0"] + 148 + 20 + 12, dates["y0"], delta=1.5)
+        # The address wraps once: its last word starts the next line, 20 px below the first.
+        street = find(page, "Street")
+        cairo = [w for w in page if w["text"] == "Cairo" and w["x0"] < 400][0]
+        self.assertAlmostEqual(street["y0"] + 20, cairo["y0"], delta=1)
+        self.assertAlmostEqual(seller["x0"], cairo["x0"], delta=1)
+
+    def test_k4_twelve_items_put_eight_lines_on_page_1_as_drawn(self) -> None:
+        first, second = self.pages["twelve"]
+        self.assertEqual(8, len([w for w in first if w["text"] == "EGP" and w["x0"] > 600]))
+        self.assertEqual(4, len([w for w in second if w["text"] == "EGP" and w["x0"] > 600 and w["y0"] < 700]))
 
     def test_k1_the_card_blocks_sit_where_the_board_draws_them(self) -> None:
         page = self.pages["three"][0]
