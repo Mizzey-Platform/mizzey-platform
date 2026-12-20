@@ -63,6 +63,7 @@ final class OrderUpdates
         add_filter('woocommerce_transactional_emails_for_block_editor', [self::class, 'blockEditor']);
         add_filter('woocommerce_email_enabled_customer_completed_order', [self::class, 'completedOnce'], 20, 3);
         add_action('woocommerce_email_sent', [self::class, 'delivered'], 10, 3);
+        add_filter('woocommerce_email_subject_customer_refunded_order', [self::class, 'refundSubject'], 10, 3);
     }
 
     /**
@@ -229,8 +230,11 @@ final class OrderUpdates
 
                     return ['date' => $date ? (string) date_i18n($format, $date->getOffsetTimestamp()) : '', 'amount' => (float) $refund->get_amount()];
                 }, $refunds);
-                // A cash order refunded before its cash was collected paid nothing, so no Net paid is claimed.
-                $f['net']       = 'cod' === $f['payment'] && null === StatusModel::deliveredAt($order) ? null : (float) $order->get_total() - (float) $order->get_total_refunded();
+                // A cash order refunded before its cash was collected paid nothing: no Net paid is claimed, and the
+                // email says the order was cancelled or lowered, never that money was returned (slice 2 follow-up).
+                $f['unpaid']    = 'cod' === $f['payment'] && null === StatusModel::deliveredAt($order);
+                $f['owed']      = max(0.0, (float) $order->get_total() - (float) $order->get_total_refunded());
+                $f['net']       = $f['unpaid'] ? null : (float) $order->get_total() - (float) $order->get_total_refunded();
                 $f['reference'] = $last instanceof \WC_Order_Refund ? (string) RefundReference::of($last)['reference'] : '';
                 break;
         }
@@ -331,7 +335,7 @@ final class OrderUpdates
                     . ('' !== $view ? Layout::button($l, __('View your order', 'mizzey-site'), $view) : '');
                 break;
             default:
-                $title = __('Your refund is complete.', 'mizzey-site');
+                $title = self::refundTitle($f);
                 // The arrow turns back, so it is mirrored in Arabic, as the footer's Returns icon is (Layout::links).
                 $body  = Layout::status(Layout::rtl($l) ? 'status-refunded-rtl' : 'status-refunded')
                     . Layout::heading($l, $title)
@@ -401,7 +405,7 @@ final class OrderUpdates
                 array_splice($lines, -1, 0, [__('Payment', 'mizzey-site') . ': ' . self::payText($f)]);
                 break;
             default:
-                $lines = [__('Your refund is complete.', 'mizzey-site'), '', self::refundLead($f, false), OrderConfirmed::orderLine($f, false), ''];
+                $lines = [self::refundTitle($f), '', self::refundLead($f, false), OrderConfirmed::orderLine($f, false), ''];
                 $lines = array_merge($lines, self::itemsPlain($f), self::rowsPlain(self::refundRows($f, false)));
         }
         if ('' !== $view && ! in_array((string) $f['kind'], ['failed'], true)) {
@@ -509,6 +513,19 @@ final class OrderUpdates
     private static function refundRows(array $f, bool $html): array
     {
         $rows = array_map(static fn (array $row): array => [$row[0], $row[1], $row[2] ? 'bold' : ''], OrderConfirmed::rows($f, $html));
+        if (! empty($f['unpaid'])) {
+            // Nothing was paid: a whole cancellation shows the order only; a part taken off lowers what is paid on delivery.
+            if (empty($f['partial'])) {
+                return $rows;
+            }
+            foreach (array_values((array) ($f['refunds'] ?? [])) as $index => $refund) {
+                /* translators: %s: the day an amount was taken off an order not yet paid, as in "2 December 2026". */
+                $rows[] = [sprintf(_x('Taken off, %s', 'amount taken off an unpaid order and its date', 'mizzey-site'), (string) $refund['date']), OrderConfirmed::money($f, (float) $refund['amount'], $html, true), 0 === $index ? 'first' : ''];
+            }
+            $rows[] = [__('To pay on delivery', 'mizzey-site'), OrderConfirmed::money($f, (float) ($f['owed'] ?? 0), $html), 'net'];
+
+            return $rows;
+        }
         foreach (array_values((array) ($f['refunds'] ?? [])) as $index => $refund) {
             /* translators: %s: the day of the refund, as in "2 December 2026". */
             $rows[] = [sprintf(_x('Refund, %s', 'refund row and its date', 'mizzey-site'), (string) $refund['date']), OrderConfirmed::money($f, (float) $refund['amount'], $html, true), 0 === $index ? 'first' : ''];
@@ -542,12 +559,60 @@ final class OrderUpdates
         return $out . '</table>';
     }
 
+    /** WooCommerce's refunded subject, kept unless the order is a cash order whose cash was never collected. */
+    public static function refundSubject($subject, $order, $email = null): string
+    {
+        return self::subject((string) $subject, $order, is_object($email) && ! empty($email->partial_refund));
+    }
+
+    /** An unpaid cash order was cancelled or lowered, never refunded, so its subject says so (slice 2 follow-up). */
+    public static function subject(string $subject, $order, bool $partial): string
+    {
+        if (! $order instanceof \WC_Order || 'cod' !== (string) $order->get_payment_method() || null !== StatusModel::deliveredAt($order)) {
+            return $subject;
+        }
+        $number = (string) $order->get_order_number();
+
+        return $partial
+            /* translators: %s: the order number, as in "MZ-10482". */
+            ? sprintf(__('Your Mizzey order %s was updated', 'mizzey-site'), $number)
+            /* translators: %s: the order number, as in "MZ-10482". */
+            : sprintf(__('Your Mizzey order %s is cancelled', 'mizzey-site'), $number);
+    }
+
+    /** @param array<string, mixed> $f */
+    private static function refundTitle(array $f): string
+    {
+        if (! empty($f['unpaid'])) {
+            return empty($f['partial']) ? __('Your order is cancelled.', 'mizzey-site') : __('Your order was updated.', 'mizzey-site');
+        }
+
+        return __('Your refund is complete.', 'mizzey-site');
+    }
+
     /** @param array<string, mixed> $f */
     private static function refundLead(array $f, bool $html): string
     {
         $first  = (string) ($f['first_name'] ?? '');
         $amount = OrderConfirmed::money($f, (float) ($f['refunded'] ?? 0), $html);
         $part   = ! empty($f['partial']);
+        if (! empty($f['unpaid'])) {
+            if ('' !== $first) {
+                $format = $part
+                    /* translators: 1: the customer's first name; 2: the amount taken off an order paid on delivery, as in "EGP 940". */
+                    ? __('%1$s, %2$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery.', 'mizzey-site')
+                    /* translators: %1$s: the customer's first name, as in "Mariam, your order is cancelled." */
+                    : __('%1$s, your order is cancelled. It was to be paid on delivery, so nothing is owed.', 'mizzey-site');
+
+                return sprintf($html ? esc_html($format) : $format, $html ? esc_html($first) : $first, $amount);
+            }
+            $format = $part
+                /* translators: %1$s: the amount taken off an order paid on delivery, as in "EGP 940". */
+                ? __('%1$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery.', 'mizzey-site')
+                : __('Your order is cancelled. It was to be paid on delivery, so nothing is owed.', 'mizzey-site');
+
+            return sprintf($html ? esc_html($format) : $format, $amount);
+        }
         if ('' !== $first) {
             $format = $part
                 /* translators: 1: the customer's first name; 2: the amount refunded, as in "EGP 940". */

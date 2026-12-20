@@ -263,7 +263,6 @@ require_once __DIR__ . '/src/Performance/PageCache.php';
 require_once __DIR__ . '/src/Performance/PageCachePurge.php';
 require_once __DIR__ . '/src/Emails/OrderLanguage.php';
 require_once __DIR__ . '/src/Emails/LanguageWords.php';
-require_once __DIR__ . '/src/Emails/EmailAdditions.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
 require_once __DIR__ . '/src/Emails/Transport.php';
 require_once __DIR__ . '/src/Emails/Layout.php';
@@ -588,9 +587,7 @@ MizzeySite\SecondRelease\CustomerMetrics::register();
 // Photos in reviews, a recorded gift (D-23). See specs/025-review-photos.
 MizzeySite\Reviews\ReviewPhotos::register();
 
-// Customer emails: the welcome discount and the payment retry link added to WooCommerce's own, and the Shipped email.
-// NOTF-01 to NOTF-13, specs/021-emails.
-MizzeySite\Emails\EmailAdditions::register();
+// Customer emails: the Shipped email and the mail transport. NOTF-01 to NOTF-13, specs/021-emails.
 MizzeySite\Emails\Shipped::register();
 MizzeySite\Emails\Transport::register();
 // The code that confirms an email address, in the shared email layout. AUTH-05, AUTH-08, ACCT-02, specs/068 slice 2.
@@ -600,6 +597,9 @@ MizzeySite\Emails\OrderConfirmed::register();
 // Payment failed, payment being confirmed, On its way, Delivered and Refund, drawn in the same layout. NOTF-03, NOTF-04,
 // NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2.
 MizzeySite\Emails\OrderUpdates::register();
+// The Welcome email, WooCommerce's new-account email drawn in the same layout with the first-order gift. NOTF-01,
+// specs/077 slice 3.
+MizzeySite\Emails\AccountWelcome::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();

@@ -30,6 +30,7 @@ final class CodeEmail extends \WC_Email
 
     private string $code = '';
     private string $language = 'en';
+    private string $purpose = 'registration';
 
     public function __construct()
     {
@@ -80,12 +81,16 @@ final class CodeEmail extends \WC_Email
     {
     }
 
-    /** Sends the code to an address in the language of the moment; false when switched off or not sent. */
-    public function trigger(string $email, string $code, string $language): bool
+    /**
+     * Sends the code to an address in the language of the moment; false when switched off or not sent. $purpose is
+     * `registration` or `email_change` (EmailCode's), which picks the lead and the footer's reason as the boards draw them.
+     */
+    public function trigger(string $email, string $code, string $language, string $purpose = 'registration'): bool
     {
         $this->object    = null;
         $this->code      = $code;
         $this->language  = $language === 'ar' ? 'ar' : 'en';
+        $this->purpose   = $purpose;
         $this->recipient = $email;
         try {
             return $this->is_enabled() && $this->get_recipient() !== '' && $code !== ''
@@ -101,6 +106,7 @@ final class CodeEmail extends \WC_Email
         $this->object    = null;
         $this->code      = self::SAMPLE;
         $this->language  = $language === 'ar' ? 'ar' : 'en';
+        $this->purpose   = 'registration';
         $this->recipient = 'user_preview@example.com';
     }
 
@@ -112,33 +118,61 @@ final class CodeEmail extends \WC_Email
 
     public function get_content_html(): string
     {
-        $in = $this->language;
-        $body = Layout::status('status-code')
-            . Layout::heading($in, (string) $this->get_heading())
-            . Layout::text($in, __('Enter this code to confirm your email address.', 'mizzey-site'), 'lead', 12, 0, 0)
-            . sprintf('<div class="mz-box" dir="ltr" style="margin-top:24px;padding:20px 8px;border-radius:16px;background:%s;text-align:center;unicode-bidi:isolate;">', Layout::QUIET)
-            . sprintf('<span class="mz-code" style="font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:40px;line-height:48px;font-weight:900;letter-spacing:.3em;margin-inline-end:-.3em;color:%s;font-variant-numeric:tabular-nums;">%s</span></div>', Layout::INDIGO, esc_html($this->code))
-            . Layout::text($in, $this->lifetime(), 'small', 16, 0, 0)
-            . Layout::text($in, __('If you did not ask for this, you can ignore this email.', 'mizzey-site'), 'small', 12, 0, 0);
-
-        return Layout::html($in, (string) $this->get_subject(), $body);
+        return self::html($this->language, (string) $this->get_heading(), (string) $this->get_subject(), $this->code, EmailCode::lifetime(), $this->purpose);
     }
 
     public function get_content_plain(): string
     {
-        return Layout::plain($this->language, implode("\n\n", [
-            (string) $this->get_heading(),
-            __('Enter this code to confirm your email address.', 'mizzey-site'),
-            $this->code,
-            $this->lifetime(),
-            __('If you did not ask for this, you can ignore this email.', 'mizzey-site'),
-        ]));
+        return self::plain($this->language, (string) $this->get_heading(), $this->code, EmailCode::lifetime(), $this->purpose);
     }
 
-    /** "It works for 10 minutes.", the minutes taken from the code's lifetime. */
-    private function lifetime(): string
+    /**
+     * Board C1-Email (Email-Address, frames 0 to 7): the code mark, the heading, the lead for the purpose, the code once
+     * in its box (left to right in Arabic too), how long it works and the ignore line. $seconds is the code's lifetime.
+     */
+    public static function html(string $language, string $heading, string $subject, string $code, int $seconds, string $purpose): string
     {
-        $minutes = max(1, intdiv(EmailCode::lifetime(), 60));
+        $body = Layout::status('status-code')
+            . Layout::heading($language, $heading)
+            . Layout::text($language, self::lead($purpose), 'lead', 12, 0, 0)
+            . sprintf('<div class="mz-box" dir="ltr" style="margin-top:24px;padding:20px 8px;border-radius:16px;background:%s;text-align:center;unicode-bidi:isolate;">', Layout::QUIET)
+            . sprintf('<span class="mz-code" style="font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:40px;line-height:48px;font-weight:900;letter-spacing:.3em;margin-inline-end:-.3em;color:%s;font-variant-numeric:tabular-nums;">%s</span></div>', Layout::INDIGO, esc_html($code))
+            . Layout::text($language, self::lifetime($seconds), 'small', 16, 0, 0)
+            . Layout::text($language, self::ignore(), 'small', 12, 0, 0);
+
+        return Layout::html($language, $subject, $body, self::reason($purpose));
+    }
+
+    /** The same words as plain text, the code on a line of its own. */
+    public static function plain(string $language, string $heading, string $code, int $seconds, string $purpose): string
+    {
+        return Layout::plain($language, implode("\n\n", [$heading, self::lead($purpose), $code, self::lifetime($seconds), self::ignore()]), self::reason($purpose));
+    }
+
+    private static function lead(string $purpose): string
+    {
+        return $purpose === 'email_change'
+            ? __('Enter this code to start using this address for your account.', 'mizzey-site')
+            : __('Enter this code to confirm your email address.', 'mizzey-site');
+    }
+
+    private static function ignore(): string
+    {
+        return __('If you did not ask for this code, you can ignore this email.', 'mizzey-site');
+    }
+
+    /** Why the address gets the email: it is not (yet) the address of an account, so the shared line would not be true. */
+    private static function reason(string $purpose): string
+    {
+        return $purpose === 'email_change'
+            ? __('You get this email because this address was entered as the new email for an account at Mizzey.', 'mizzey-site')
+            : __('You get this email because a confirmation was requested for the email address of an account at Mizzey.', 'mizzey-site');
+    }
+
+    /** "It works for 10 minutes.", the minutes taken from the code's lifetime in seconds (EmailCode::lifetime()). */
+    private static function lifetime(int $seconds): string
+    {
+        $minutes = max(1, intdiv($seconds, 60));
 
         return sprintf(
             /* translators: %d: how many minutes the code works. */

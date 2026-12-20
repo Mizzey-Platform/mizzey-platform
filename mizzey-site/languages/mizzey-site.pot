@@ -4662,10 +4662,6 @@ msgid_plural "It works for %d minutes."
 msgstr[0] ""
 msgstr[1] ""
 
-#: mizzey-site/src/Emails/CodeEmail.php
-msgid "If you did not ask for this, you can ignore this email."
-msgstr ""
-
 #: mizzey-site/src/Emails/Layout.php
 msgid "Need help?"
 msgstr ""
@@ -7559,4 +7555,118 @@ msgstr ""
 
 #: mizzey-site/src/Reviews/ReviewInvitationEmail.php
 msgid "Your order #{order_number} was delivered"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Welcome to Mizzey, %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Welcome to Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Originals from brands you know, chosen with care and delivered across Egypt. Your account is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Go to your account"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Set your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "A gift for your first order"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "%s%% off"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "%s off"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "One use, on your first order"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Orders over %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Valid for %d day"
+msgid_plural "Valid for %d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "If you did not ask for this code, you can ignore this email."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Enter this code to start using this address for your account."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "You get this email because a confirmation was requested for the email address of an account at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "You get this email because this address was entered as the new email for an account at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is cancelled."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order was updated."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s, %2$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s, your order is cancelled. It was to be paid on delivery, so nothing is owed."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is cancelled. It was to be paid on delivery, so nothing is owed."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgctxt "amount taken off an unpaid order and its date"
+msgid "Taken off, %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "To pay on delivery"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "Your Mizzey order %s was updated"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "Your Mizzey order %s is cancelled"
 msgstr ""

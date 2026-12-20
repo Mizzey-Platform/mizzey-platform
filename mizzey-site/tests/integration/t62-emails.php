@@ -10,7 +10,7 @@
 
 namespace MizzeySite\Tests\Integration;
 
-use MizzeySite\Emails\EmailAdditions;
+use MizzeySite\Emails\AccountWelcome;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Promotions\WelcomeDiscount;
 
@@ -72,15 +72,14 @@ run(
 			}
 		}
 		$code     = $user_id > 1 ? (string) WelcomeDiscount::codeFor( $user_id ) : '';
-		$welcomes = array_values( array_filter( $to( $email ), static fn ( $m ) => false !== strpos( (string) ( $m['message'] ?? '' ), 'welcome gift' ) ) );
+		$welcomes = array_values( array_filter( $to( $email ), static fn ( $m ) => false !== strpos( (string) ( $m['message'] ?? '' ), 'A gift for your first order' ) ) );
 		$check( '' !== $code && 1 === count( $welcomes ) && false !== strpos( (string) $welcomes[0]['message'], $code ) && false !== strpos( (string) $welcomes[0]['message'], '10% off' ), 'NOTF-01 the new account email names the welcome discount: what it gives and its code (' . $code . ')' );
 
 		// An expired welcome code is not advertised.
 		$own_coupon = new \WC_Coupon( $code );
 		$own_coupon->set_date_expires( time() - DAY_IN_SECONDS );
 		$own_coupon->save();
-		$expired_line = EmailAdditions::welcome( 'Welcome.', get_userdata( $user_id ), null );
-		$check( 'Welcome.' === $expired_line, 'NOTF-01 an expired welcome code is not advertised' );
+		$check( null === AccountWelcome::gift( $user_id ), 'NOTF-01 an expired welcome code is not advertised' );
 
 		// NOTF-02, NOTF-11: order confirmed, also for a customer who declined marketing.
 		$mails = array();

@@ -44,8 +44,11 @@ final class Layout
     /** The non-breaking space that keeps an empty cell or rule open in the programs that collapse it. */
     private const SPACE = '&nbsp;';
 
-    /** The whole HTML email around a body, in a language ('ar' reads right to left). */
-    public static function html(string $language, string $title, string $body): string
+    /**
+     * The whole HTML email around a body, in a language ('ar' reads right to left); $reason replaces the footer's "why you
+     * get this" line for an email that does not go to an account or an order (a code sent to an address being confirmed).
+     */
+    public static function html(string $language, string $title, string $body, string $reason = ''): string
     {
         $rtl  = self::rtl($language);
         $lang = $rtl ? 'ar' : 'en';
@@ -71,14 +74,14 @@ final class Layout
             . '</td></tr>'
             . sprintf('<tr><td height="32" style="height:32px;font-size:0;line-height:0;">%s</td></tr>', self::SPACE)
             . sprintf('<tr><td class="mz-foot" style="padding:32px 40px;border-top:1px solid %s;border-radius:0 0 24px 24px;background:%s;text-align:center;">', self::HAIRLINE, self::WHITE)
-            . self::footer($language)
+            . self::footer($language, $reason)
             . '</td></tr></table>'
             . '</td></tr></table>'
             . '</td></tr></table></body></html>';
     }
 
     /** The plain-text email around a body: the same words, the links written out. */
-    public static function plain(string $language, string $body): string
+    public static function plain(string $language, string $body, string $reason = ''): string
     {
         $lines = [trim($body), ''];
         $links = self::links($language);
@@ -91,7 +94,7 @@ final class Layout
         }
         $lines[] = implode(' . ', array_column(self::promiseItems($language), 0));
         $lines[] = '';
-        $lines[] = __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');
+        $lines[] = '' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');
         $address = self::address($language);
         if ($address !== '') {
             $lines[] = $address;
@@ -271,7 +274,7 @@ final class Layout
         return $out . '</tr></table>';
     }
 
-    private static function footer(string $language): string
+    private static function footer(string $language, string $reason = ''): string
     {
         $address = self::address($language);
 
@@ -279,7 +282,7 @@ final class Layout
         return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:auto;border:0;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
             . sprintf('<img class="mz-dk" src="%s" width="140" height="48" alt="%s" style="display:none;width:140px;height:auto;border:0;margin:0 auto;mso-hide:all;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
             . sprintf('<p class="mz-lift" style="margin:16px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
-            . esc_html__('You get this email because you have an account or an order at Mizzey.', 'mizzey-site')
+            . esc_html('' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site'))
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
     }
 

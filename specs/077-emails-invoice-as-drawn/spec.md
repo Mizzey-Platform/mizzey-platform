@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In build, slices 1 and 2 built (slice 2 committed, its review fix round uncommitted, 20 December 2026); slices 3 and 4 not started
+**Status**: In build, slices 1, 2 and 3 built (slice 3 uncommitted, 20 December 2026); slice 4 not started
 
 **Work type**: requirement
 
@@ -140,7 +140,7 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 
 | Need | Native mechanism | Verdict |
 |---|---|---|
-| Account and order mail | WooCommerce new account, processing, on-hold, failed, completed and refunded emails, WCML and `OrderLanguage` | Keep the events and language. The standard bodies lack the board's panels and progress line. Reuse `Emails/Layout`, `CodeEmail` and `EmailAdditions` |
+| Account and order mail | WooCommerce new account, processing, on-hold, failed, completed and refunded emails, WCML and `OrderLanguage` | Keep the events and language. The standard bodies lack the board's panels and progress line. Reuse `Emails/Layout` and `CodeEmail`; `EmailAdditions` is retired by slice 3 |
 | Shipment and review | `Shipped`, `ShippedEmail` and `Reviews/ReviewInvitationEmail` | Keep their checks and links. Their existing bodies need the shared layout |
 | Delivery | WooCommerce and WordPress mail through `Emails/Transport` | Covered by 045. No transport or preview change |
 | Printable invoice | `Invoices/InvoiceDocument` and `InvoicePdf` currently print simple tables in mPDF | The receipt card, payment pill and continued pages need invoice-specific styling. Keep `InvoiceSettings`, `InvoiceNumber` and `InvoiceRoutes` and leave the shared renderer's packing slip unchanged |
@@ -259,6 +259,10 @@ Undrawn states reuse Order confirmed's progress and summary. Proved by `tools/te
 the send scenario is `t172-order-update-emails`.
 
 Slice 2 rules settled on 20 December 2026: one Delivered email per order (order meta `_mizzey_delivered_emailed`), whichever path sends it first; a staff resend still sends, without the review block once the shopper was invited. A shopper who opted out of review invitations still receives the Delivered email, without the review block, because delivery is a transactional notice. The pay-again line that `EmailAdditions` added and the refund reference that `RefundReference` added after the order table are removed: the templates draw both.
+
+Slice 2 follow-up (20 December 2026): a cash-on-delivery order refunded or cancelled before the cash was collected was never paid, so its email never says "we have refunded". A full cancellation is titled "Your order is cancelled." and says nothing is owed; a partial one is titled "Your order was updated.", lists each amount taken off and the new amount to pay on delivery. No refund amount is shown as money returned, and the subject says cancelled or updated. Proved by `tools/tests/test_order_update_emails.py` (`CashOrderCancelledBeforeCollection`).
+
+Slice 3 built: `MizzeySite\Emails\AccountWelcome` draws WooCommerce's own new-account email (its event, recipient, settings and subject kept, sent once as HTML with a plain-text part) in the shared layout through `templates/emails/account-welcome.php`: the greeting by first name (or without one), Go to your account, the set-password link only when WooCommerce made the password, and the first-order gift panel (what it gives, the code on its chip, one use, the minimum, the days left) only while the gift can be used (BR-001). It replaces the welcome line `EmailAdditions` added, and `EmailAdditions` is removed. `CodeEmail` keeps the code step as it is (lifetime, tries, limits, one send per code) and now words its lead, its ignore line and the footer reason for the purpose: a new account or a changed email. The code appears once, in the body only, left to right in Arabic too. Neither email carries marketing content. Proved by `tools/tests/test_account_emails.py` and `mizzey-site/tests/browser/account-emails-unit.cjs` (Emails-Main, Email-Welcome-States and Email-Address frames, EN and AR at 600 and 375, Chromium and WebKit); the send scenario is `t173-account-emails`.
 
 ## Assumptions
 

@@ -513,22 +513,10 @@ msgid "Please sign in or register with your email and password."
 msgstr "يرجى تسجيل الدخول أو إنشاء حساب بالبريد الإلكتروني وكلمة المرور."
 
 #. translators: %s: a percentage, such as 10.
-#: mizzey-site/src/Emails/EmailAdditions.php
+#: mizzey-site/src/Emails/AccountWelcome.php
 #, php-format
 msgid "%s%% off"
 msgstr "خصم %s%%"
-
-#. translators: 1: what the discount gives, 2: the code, 3: the last day it can be used.
-#: mizzey-site/src/Emails/EmailAdditions.php
-#, php-format
-msgid "Your welcome gift: %1$s your first order with the code %2$s, until %3$s."
-msgstr "هدية الترحيب: %1$s على طلبك الأول بالكود %2$s، حتى %3$s."
-
-#. translators: 1: what the discount gives, 2: the code.
-#: mizzey-site/src/Emails/EmailAdditions.php
-#, php-format
-msgid "Your welcome gift: %1$s your first order with the code %2$s."
-msgstr "هدية الترحيب: %1$s على طلبك الأول بالكود %2$s."
 
 #: mizzey-site/src/Emails/ShippedEmail.php
 msgid "Your order #{order_number} is on its way"
@@ -5125,10 +5113,6 @@ msgstr[3] "يعمل الرمز لمدة %d دقائق."
 msgstr[4] "يعمل الرمز لمدة %d دقيقة."
 msgstr[5] "يعمل الرمز لمدة %d دقيقة."
 
-#: mizzey-site/src/Emails/CodeEmail.php
-msgid "If you did not ask for this, you can ignore this email."
-msgstr "إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة."
-
 #: mizzey-site/src/Emails/Layout.php
 msgid "Need help?"
 msgstr "تحتاج مساعدة؟"
@@ -7775,3 +7759,116 @@ msgstr "مرجع الاسترداد"
 #: mizzey-site/src/Reviews/ReviewInvitationEmail.php
 msgid "Your order #{order_number} was delivered"
 msgstr "تم توصيل طلبك رقم {order_number}"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Welcome to Mizzey, %s."
+msgstr "أهلًا بك في ميزي يا %s."
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Welcome to Mizzey."
+msgstr "أهلًا بك في ميزي."
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Originals from brands you know, chosen with care and delivered across Egypt. Your account is ready."
+msgstr "منتجات أصلية من ماركات معروفة، مختارة بعناية وتصل لكل مصر. حسابك جاهز."
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Go to your account"
+msgstr "الانتقال إلى حسابك"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Set your password"
+msgstr "تعيين كلمة المرور"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "A gift for your first order"
+msgstr "هدية لأول طلب"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "%s off"
+msgstr "خصم %s"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "One use, on your first order"
+msgstr "استخدام واحد، على أول طلب"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Orders over %s"
+msgstr "للطلبات فوق %s"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Valid for %d day"
+msgid_plural "Valid for %d days"
+msgstr[0] "صالح لمدة %d يوم"
+msgstr[1] "صالح ليوم واحد"
+msgstr[2] "صالح ليومين"
+msgstr[3] "صالح لمدة %d أيام"
+msgstr[4] "صالح لمدة %d يومًا"
+msgstr[5] "صالح لمدة %d يوم"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "If you did not ask for this code, you can ignore this email."
+msgstr "إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Enter this code to start using this address for your account."
+msgstr "أدخل هذا الرمز لبدء استخدام هذا العنوان في حسابك."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "You get this email because a confirmation was requested for the email address of an account at Mizzey."
+msgstr "تصلك هذه الرسالة لأن تأكيدًا طُلب لبريد حساب في ميزي."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "You get this email because this address was entered as the new email for an account at Mizzey."
+msgstr "تصلك هذه الرسالة لأن هذا العنوان أُدخل بريدًا جديدًا لحساب في ميزي."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is cancelled."
+msgstr "تم إلغاء طلبك."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order was updated."
+msgstr "تم تعديل طلبك."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s, %2$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery."
+msgstr "%1$s، تم خصم %2$s من طلبك. لم يُدفع شيء بعد، لذلك تدفع الإجمالي الجديد عند الاستلام."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s, your order is cancelled. It was to be paid on delivery, so nothing is owed."
+msgstr "%1$s، تم إلغاء طلبك. كان الدفع عند الاستلام، لذلك لا يُستحق عليك أي مبلغ."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery."
+msgstr "تم خصم %1$s من طلبك. لم يُدفع شيء بعد، لذلك تدفع الإجمالي الجديد عند الاستلام."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is cancelled. It was to be paid on delivery, so nothing is owed."
+msgstr "تم إلغاء طلبك. كان الدفع عند الاستلام، لذلك لا يُستحق عليك أي مبلغ."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgctxt "amount taken off an unpaid order and its date"
+msgid "Taken off, %s"
+msgstr "خصم، %s"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "To pay on delivery"
+msgstr "المطلوب عند الاستلام"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "Your Mizzey order %s was updated"
+msgstr "تم تعديل طلب ميزي رقم %s"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "Your Mizzey order %s is cancelled"
+msgstr "تم إلغاء طلب ميزي رقم %s"

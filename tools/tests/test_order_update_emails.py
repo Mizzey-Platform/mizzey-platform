@@ -246,6 +246,50 @@ class Refunded(unittest.TestCase):
             self.assertIn(part, words)
 
 
+class CashOrderCancelledBeforeCollection(unittest.TestCase):
+    """Slice 2 follow-up: a cash order refunded or cancelled before its cash was collected was never paid."""
+
+    def test_ruling_a_full_cash_refund_before_collection_says_cancelled_and_nothing_owed(self) -> None:
+        html, plain = render("refunded", payment="cod", unpaid=True, partial=False, refunded=10540,
+                             refunds=[{"date": "2 December 2026", "amount": 10540}], net=None, reference="RF-1")
+        words = text(html)
+        for part in ("Your order is cancelled.", "Mariam, your order is cancelled. It was to be paid on delivery, so nothing is owed.",
+                     "Total EGP 10,540", "View your order"):
+            self.assertIn(part, words)
+        self.assertIn("Mariam, your order is cancelled. It was to be paid on delivery, so nothing is owed.", plain)
+        self.assertNotIn("refund", (words + plain).lower())
+        self.assertNotIn("Net paid", words + plain)
+        self.assertNotIn("- EGP 10,540", words)
+
+    def test_ruling_a_partial_cash_refund_before_collection_lowers_what_is_paid_on_delivery(self) -> None:
+        html, plain = render("refunded", payment="cod", unpaid=True, partial=True, refunded=940,
+                             refunds=[{"date": "2 December 2026", "amount": 940}], net=None, owed=9600, reference="")
+        words = text(html)
+        for part in ("Your order was updated.",
+                     "Mariam, EGP 940 was taken off your order. Nothing has been paid yet, so you pay the new total on delivery.",
+                     "Taken off, 2 December 2026 - EGP 940", "To pay on delivery EGP 9,600"):
+            self.assertIn(part, words)
+        self.assertIn("To pay on delivery: EGP 9,600", plain)
+        self.assertNotIn("refund", (words + plain).lower())
+
+    def test_ruling_no_name_and_arabic(self) -> None:
+        html, _ = render("refunded", payment="cod", unpaid=True, first_name="", partial=False, refunded=10540, refunds=[], net=None, reference="")
+        self.assertIn("Your order is cancelled. It was to be paid on delivery, so nothing is owed.", text(html))
+        html, _ = render("refunded", "ar", payment="cod", unpaid=True, partial=False, refunded=10540, refunds=[], net=None, reference="")
+        for part in ("تم إلغاء طلبك.", "مريم، تم إلغاء طلبك. كان الدفع عند الاستلام، لذلك لا يُستحق عليك أي مبلغ."):
+            self.assertIn(part, text(html))
+        html, _ = render("refunded", "ar", payment="cod", unpaid=True, partial=True, refunded=940,
+                         refunds=[{"date": "2 ديسمبر 2026", "amount": 940}], net=None, owed=9600, reference="")
+        for part in ("تم تعديل طلبك.", "مريم، تم خصم 940 ج.م من طلبك. لم يُدفع شيء بعد، لذلك تدفع الإجمالي الجديد عند الاستلام.",
+                     "خصم، 2 ديسمبر 2026", "المطلوب عند الاستلام", "9,600 ج.م"):
+            self.assertIn(part, text(html))
+        self.assertNotIn("تم رد", text(html))
+
+    def test_ruling_a_paid_refund_still_says_refunded(self) -> None:
+        html, _ = render("refunded", payment="paid", unpaid=False, partial=False, refunded=10540, refunds=[{"date": "2 December 2026", "amount": 10540}], net=0, reference="")
+        self.assertIn("we have refunded EGP 10,540", text(html))
+
+
 def decide(call: str) -> object:
     """A send rule of OrderUpdates, run by the PHP command line on its own (the rules are pure)."""
     php = shutil.which("php")
@@ -435,6 +479,25 @@ class DeliveredHooks(unittest.TestCase):
         collected = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->meta['_mizzey_status_entered_cod-collected'] = '1766000000';"
                          " $order->refunds = [new WC_Order_Refund(8, 400.0)]; echo json_encode($U::facts($order, 'refunded', true)['net']);")
         self.assertEqual(collected, 600)
+
+    def test_ruling_the_facts_mark_a_cash_order_unpaid_until_collected(self) -> None:
+        unpaid = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->refunds = [new WC_Order_Refund(8, 400.0)]; $f = $U::facts($order, 'refunded', true);"
+                      " echo json_encode([$f['unpaid'], $f['owed']]);")
+        self.assertEqual(unpaid, [True, 600])
+        collected = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->meta['_mizzey_status_entered_cod-collected'] = '1766000000';"
+                         " $order->refunds = [new WC_Order_Refund(8, 400.0)]; echo json_encode($U::facts($order, 'refunded', true)['unpaid']);")
+        self.assertIs(collected, False)
+
+    def test_ruling_the_subject_of_an_unpaid_cash_order_says_cancelled_or_updated_not_refunded(self) -> None:
+        full = hook("$order->method = 'cod'; $order->refunds = [new WC_Order_Refund(8, 1000.0)];"
+                    " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been refunded', $order, false));")
+        self.assertEqual(full, "Your Mizzey order MZ-77 is cancelled")
+        part = hook("$order->method = 'cod'; $order->refunds = [new WC_Order_Refund(8, 400.0)];"
+                    " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been partially refunded', $order, true));")
+        self.assertEqual(part, "Your Mizzey order MZ-77 was updated")
+        paid = hook("$order->refunds = [new WC_Order_Refund(8, 400.0)];"
+                    " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been refunded', $order, false));")
+        self.assertEqual(paid, "Your Mizzey order #MZ-77 has been refunded")
 
     def test_item5_another_way_to_pay_is_counted_for_this_order_pay_page(self) -> None:
         self.assertIs(hook("$GLOBALS['mz']['another'] = ['paytabs_all' => false]; echo json_encode($U::facts($order, 'failed')['other_ways']);"), False)
