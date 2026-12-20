@@ -155,8 +155,10 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   where an action is drawn. Use solid #263B73 when gradients fail and square button corners in Outlook.
 - **FR-002**: Layout MUST use presentation tables and inline styles. Gmail, Outlook and Apple Mail MUST retain
   the message and actions without a style sheet or web fonts. Use Inter, Arial Black, Arial, sans-serif for
-  English headings, Inter, Arial, Helvetica, sans-serif for body text and Tajawal, Tahoma, Arial, sans-serif
-  for Arabic. In dark mode keep the logo and van on light chips and lighten Indigo text for contrast.
+  English headings, Inter, Arial, Helvetica, sans-serif for body text and Tajawal, Inter, Tahoma, Arial,
+  sans-serif for Arabic. In dark mode, as Emails-Main draws it, show the white logo straight on the footer at
+  140 by 48 with no chip, the authenticity and returns icons plain, only the van on a 48 by 21 light chip, and
+  lighten Indigo text for contrast.
 - **FR-003**: Images MUST be optional. Give meaningful images text alternatives and decorative ones empty alt
   text. Status, products, codes, totals and actions MUST remain readable with images off. Each send MUST
   include a plain-text part with the same facts, codes and usable link addresses.
@@ -251,6 +253,26 @@ slice 2.
   dates, numbers, prices, offers, deadlines and legal details are specimens, never store content.
 - The welcome is for a new account. The home page sign-up email stays separate. The code email already uses
   E1 in 068 and serves registration and email changes.
+- WooCommerce's block email editor stays off. Order confirmed also removes itself from the editor's list, so
+  turning the flag on later cannot replace the drawn layout. The repository has no settings baseline that records
+  the flag, so this assumption is the record.
+- Order confirmed does not use WooCommerce's Heading and Additional content settings for that email, nor the
+  order details, order meta and customer details hooks. The drawn layout carries those facts itself.
+  WooCommerce's own subject, and its setting, stay.
+- Order confirmed says "Paid by card" only when PayTabs confirmed the payment, that is, the order uses PayTabs
+  and has a transaction reference. A PayTabs order moved to processing by hand says "Waiting for confirmation".
+  Any other method shows its name with no claim about paying, and an order with nothing to pay says nothing
+  about paying (no Payment box when no method is recorded).
+- Amounts follow the site's format: a whole amount drops a zero fraction (EGP 5,640, not EGP 5,640.00).
+- The order date pill and addresses join with the Arabic comma in Arabic, through a translatable joiner.
+- The progress row follows Emails-Main where C1-Email differs: the current step a 24 px Indigo dot with a white
+  check, later steps 20 px hollow rings with a 2 px Indigo 300 outline and no icons, the line through the dots.
+
+### Known limits
+
+- Arabic bold in mail: the theme ships Tajawal at 300, 400, 500 and 900 only. In emails the 500 file is declared
+  for weights 500 to 700 so bold never lands on Black. Mail apps without web fonts fall back to Tahoma bold as
+  drawn.
 
 ### Open design gaps
 

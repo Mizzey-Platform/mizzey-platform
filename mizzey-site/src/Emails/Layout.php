@@ -61,7 +61,7 @@ final class Layout
             . '<tr><td class="mz-page" align="center" style="padding:24px 0;">'
             . '<table role="presentation" class="mz-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">'
             . sprintf('<tr><td class="mz-band" align="center" valign="top" height="200" style="height:200px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
-            . sprintf('<img src="%s" width="96" height="33" alt="%s" style="display:inline-block;width:96px;height:33px;margin-top:32px;border:0;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
+            . sprintf('<img src="%s" width="96" height="33" alt="%s" style="display:inline-block;width:96px;height:33px;margin-top:32px;border:0;color:#FFFFFF;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:33px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
             . '</td></tr>'
             . '<tr><td class="mz-side" align="center" style="padding:0 24px;">'
             . sprintf('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="position:relative;width:100%%;max-width:552px;margin:-72px auto 0;border-collapse:separate;border-radius:24px;overflow:hidden;background:%s;">', self::WHITE)
@@ -110,7 +110,7 @@ final class Layout
     public static function heading(string $language, string $text, string ...$more): string
     {
         $tag = self::rtl($language)
-            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;">%s</h1>'
+            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;">%s</h1>'
             : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;">%s</h1>';
 
         return sprintf($tag, self::INK, implode('<br>', array_map('esc_html', [$text, ...$more])));
@@ -167,13 +167,20 @@ final class Layout
 
     public static function font(string $language): string
     {
-        return self::rtl($language) ? 'Tajawal,Tahoma,Arial,sans-serif' : 'Inter,Arial,Helvetica,sans-serif';
+        return self::rtl($language) ? 'Tajawal,Inter,Tahoma,Arial,sans-serif' : 'Inter,Arial,Helvetica,sans-serif';
+    }
+
+    /** The comma that joins the parts of an address or a list, in the language of the moment ("، " in Arabic). */
+    public static function comma(): string
+    {
+        /* translators: the comma and space that join the parts of an address or a list, as in "Mizzey, 12 Nile Street, Cairo". */
+        return _x(', ', 'list joiner in emails', 'mizzey-site');
     }
 
     /** The store's postal address from WooCommerce, General, on one line; empty when no street or city is set. */
     public static function address(): string
     {
-        $street = trim(implode(', ', array_filter([trim((string) get_option('woocommerce_store_address', '')), trim((string) get_option('woocommerce_store_address_2', ''))])));
+        $street = trim(implode(self::comma(), array_filter([trim((string) get_option('woocommerce_store_address', '')), trim((string) get_option('woocommerce_store_address_2', ''))])));
         $city   = trim((string) get_option('woocommerce_store_city', ''));
         if ($street === '' && $city === '') {
             return '';
@@ -182,7 +189,7 @@ final class Layout
         $country = $code !== '' && function_exists('WC') && WC()->countries ? (string) (WC()->countries->get_countries()[$code] ?? '') : '';
         $parts   = array_filter([__('Mizzey', 'mizzey-site'), $street, $city, trim((string) get_option('woocommerce_store_postcode', '')), $country], static fn (string $v): bool => $v !== '');
 
-        return wp_strip_all_tags(html_entity_decode(implode(', ', $parts), ENT_QUOTES, 'UTF-8'));
+        return wp_strip_all_tags(html_entity_decode(implode(self::comma(), $parts), ENT_QUOTES, 'UTF-8'));
     }
 
     /** @return list<array{0:string,1:string,2:string}> The help links that have an address: label, address, icon. */
@@ -214,7 +221,10 @@ final class Layout
         return $out . '</p>';
     }
 
-    /** @return list<array{0:string,1:string,2:int,3:int}> The promises: words, icon, drawn width and height. */
+    /**
+     * @return list<array{0:string,1:string,2:int,3:int}> The promises: words, icon, drawn width and height. The van is a
+     * picture with its own colours, so in dark mode it sits on a small white chip; the other two have dark-mode copies.
+     */
     private static function promiseItems(string $language): array
     {
         $rtl = self::rtl($language);
@@ -230,9 +240,14 @@ final class Layout
     {
         $out = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>';
         foreach (self::promiseItems($language) as [$words, $icon, $width, $height]) {
-            $out .= sprintf('<td class="mz-muted" width="33%%" style="padding:0 4px;text-align:center;vertical-align:top;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::MUTED)
-                . sprintf('<img class="mz-chip" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;">', esc_url(self::image($icon)), $width, $height)
-                . '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($words) . '</span></td>';
+            $out .= sprintf('<td class="mz-muted" width="33%%" style="padding:0 4px;text-align:center;vertical-align:top;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::MUTED);
+            if (str_starts_with($icon, 'promise-van')) {
+                $out .= sprintf('<img class="mz-chip" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;">', esc_url(self::image($icon)), $width, $height);
+            } else {
+                $out .= sprintf('<img class="mz-lt" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;">', esc_url(self::image($icon)), $width, $height)
+                    . sprintf('<img class="mz-dk" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:none;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;mso-hide:all;">', esc_url(self::image($icon . '-dark')), $width, $height);
+            }
+            $out .= '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($words) . '</span></td>';
         }
 
         return $out . '</tr></table>';
@@ -242,14 +257,16 @@ final class Layout
     {
         $address = self::address();
 
-        return sprintf('<img class="mz-chip" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:auto;border:0;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
+        // In dark mode the White logo, straight on the dark footer, as the band shows it.
+        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:auto;border:0;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
+            . sprintf('<img class="mz-dk" src="%s" width="140" height="48" alt="%s" style="display:none;width:140px;height:auto;border:0;margin:0 auto;mso-hide:all;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
             . sprintf('<p class="mz-lift" style="margin:16px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
             . esc_html__('You get this email because you have an account or an order at Mizzey.', 'mizzey-site')
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
     }
 
     /**
-     * One column at 375; in dark mode the logo and pictures sit on a light chip and Indigo text is lifted. The rules are
+     * One column at 375; in dark mode the van sits on a small light chip, the logo turns White and Indigo text is lifted. The rules are
      * in assets/email/email.css (comments and line breaks dropped here), since a mail program reads no linked sheet.
      */
     private static function style(): string
@@ -262,7 +279,8 @@ final class Layout
 
     /**
      * The theme's own Inter and Tajawal, served by the site itself (theme.json, font families "latin" and "arabic"), for
-     * the mail programs that load web fonts; the others keep the fall-backs (Arial, Tahoma).
+     * the mail programs that load web fonts; the others keep the fall-backs (Arial, Tahoma). The theme ships Tajawal at
+     * 300, 400, 500 and 900 only, so bold (700) would land on Black: in the email the 500 file also serves 600 and 700.
      */
     private static function fontFaces(): string
     {
@@ -279,12 +297,17 @@ final class Layout
                 if (! str_starts_with($file, 'file:./') || ! str_ends_with($file, '.woff2')) {
                     continue;
                 }
-                $out .= strtr($rule, [
-                    '{family}' => (string) preg_replace('/[^A-Za-z\x20]/', '', (string) ($face['fontFamily'] ?? '')),
-                    '{weight}' => (string) preg_replace('/[^0-9\x20]/', '', (string) ($face['fontWeight'] ?? '400')),
-                    '{src}'    => esc_url(get_theme_file_uri(substr($file, 7))),
-                    '{range}'  => (string) preg_replace('/[^A-Fa-f0-9U+,\x20-]/', '', (string) ($face['unicodeRange'] ?? 'U+0-10FFFF')),
-                ]);
+                $name    = (string) preg_replace('/[^A-Za-z\x20]/', '', (string) ($face['fontFamily'] ?? ''));
+                $weight  = (string) preg_replace('/[^0-9\x20]/', '', (string) ($face['fontWeight'] ?? '400'));
+                $weights = 'Tajawal' === $name && '500' === $weight ? ['500', '600', '700'] : [$weight];
+                foreach ($weights as $each) {
+                    $out .= strtr($rule, [
+                        '{family}' => $name,
+                        '{weight}' => $each,
+                        '{src}'    => esc_url(get_theme_file_uri(substr($file, 7))),
+                        '{range}'  => (string) preg_replace('/[^A-Fa-f0-9U+,\x20-]/', '', (string) ($face['unicodeRange'] ?? 'U+0-10FFFF')),
+                    ]);
+                }
             }
         }
 
@@ -298,7 +321,8 @@ final class Layout
         return $page instanceof \WP_Post ? self::page($page->ID, $language) : '';
     }
 
-    private static function page(int $id, string $language): string
+    /** A page in $language, or nothing when it, or its translation, is not published. */
+    public static function page(int $id, string $language): string
     {
         if ($id <= 0 || get_post_status($id) !== 'publish') {
             return '';

@@ -1,6 +1,6 @@
 /**
- * Database-free checks of the Order confirmed email against board C1-Email (frames Order confirmed EN and AR at 600
- * and 375, and Dark mode as mail apps show it, EN 600). MizzeySite\Emails\OrderConfirmed draws a made-up order through
+ * Database-free checks of the Order confirmed email against board C1-Email and, where they differ, Emails-Main (frames
+ * Order confirmed EN and AR at 600 and 375, and Dark mode as mail apps show it, EN 600). MizzeySite\Emails\OrderConfirmed draws a made-up order through
  * the PHP command line (WordPress functions stubbed, the plugin's Arabic translations loaded), the HTML is served on a
  * made-up address with the email pictures, and Chromium and WebKit measure it as a mail app at 648 (the 600 column with
  * the page's 24 on each side) and 375 wide would show it, light and dark. specs/077-emails-invoice-as-drawn, slice 1.
@@ -43,12 +43,15 @@ const order = ( language ) => ( {
 } );
 const render = ( language ) => execFileSync( 'php', [ '-r', RENDER, '--', SITE, language, JSON.stringify( order( language ) ) ], { encoding: 'utf8' } );
 
-async function open( browser, body, width, colorScheme = 'light' ) {
+async function open( browser, body, width, colorScheme = 'light', images = true ) {
 	const context = await browser.newContext( { viewport: { width, height: 900 }, colorScheme } );
 	await context.route( '**/*', async ( route ) => {
 		const url = new URL( route.request().url() );
 		if ( url.origin !== ORIGIN ) {
 			return route.abort();
+		}
+		if ( url.pathname.startsWith( '/plugins/mizzey-site/' ) && ! images ) {
+			return route.fulfill( { status: 404, body: '' } );
 		}
 		if ( url.pathname.startsWith( '/plugins/mizzey-site/' ) ) {
 			const file = path.join( SITE, url.pathname.replace( /^\/plugins\/mizzey-site\//, '' ) );
@@ -75,6 +78,13 @@ const measure = ( tab ) => tab.evaluate( () => {
 	const steps = [ ...document.querySelectorAll( '.mz-step' ) ];
 	const firstItem = document.querySelector( '.mz-bd tr' );
 	const cells = firstItem ? [ ...firstItem.children ] : [];
+	const track = document.querySelector( '.mz-track' );
+	const shown = ( el ) => el && getComputedStyle( el ).display !== 'none';
+	const marks = steps.map( ( step ) => [ ...step.querySelectorAll( 'span' ) ].find( ( el ) => el.getBoundingClientRect().width >= 18 && el.getBoundingClientRect().width <= 26 ) );
+	const footLogo = [ ...document.querySelectorAll( '.mz-foot img' ) ].find( shown );
+	const chips = [ ...document.querySelectorAll( '.mz-chip' ) ];
+	const van = document.querySelector( '.mz-track img' );
+	const bandLogo = document.querySelector( '.mz-band img' );
 	return {
 		scroll: document.documentElement.scrollWidth,
 		band: box( document.querySelector( '.mz-band' ) ),
@@ -85,6 +95,17 @@ const measure = ( tab ) => tab.evaluate( () => {
 		boxes: boxes.map( box ), boxRadius: boxes.map( ( el ) => style( el ).borderRadius ),
 		total: style( document.querySelector( '.mz-total' ) ).borderRadius,
 		steps: steps.map( box ),
+		track: track ? box( track ) : null,
+		marks: marks.map( ( el ) => ( el ? { ...box( el ), bg: style( el ).backgroundColor, ring: style( el ).borderTopColor + ' ' + style( el ).borderTopWidth, imgs: el.querySelectorAll( 'img' ).length } : null ) ),
+		stepImages: steps.map( ( step ) => [ ...step.querySelectorAll( 'img' ) ].filter( shown ).length ),
+		name: cells.length > 1 ? box( cells[ 1 ].firstElementChild ) : null,
+		pictureImg: cells.length ? box( cells[ 0 ].querySelector( 'img' ) ) : null,
+		footLogo: footLogo ? { ...box( footLogo ), src: footLogo.getAttribute( 'src' ).split( '/' ).pop(), bg: style( footLogo ).backgroundColor, pad: style( footLogo ).padding } : null,
+		chips: chips.map( ( el ) => ( { ...box( el ), radius: style( el ).borderRadius, bg: style( el ).backgroundColor, src: el.getAttribute( 'src' ).split( '/' ).pop() } ) ),
+		promiseImages: [ ...document.querySelectorAll( '.mz-in > table:last-child img' ) ].filter( shown ).map( ( el ) => ( { src: el.getAttribute( 'src' ).split( '/' ).pop(), bg: style( el ).backgroundColor } ) ),
+		amounts: [ ...document.querySelectorAll( '.mz-amt' ) ].map( ( el ) => style( el ).color ),
+		van: van ? box( van ) : null,
+		bandLogo: bandLogo ? { ...box( bandLogo ), colour: style( bandLogo ).color, font: style( bandLogo ).fontFamily } : null,
 		pictures: cells.length ? box( cells[ 0 ].firstElementChild ) : null, pictureTop: cells.length ? Math.round( cells[ 0 ].firstElementChild.getBoundingClientRect().top - cells[ 0 ].getBoundingClientRect().top ) : null, amount: cells.length ? box( cells[ cells.length - 1 ] ) : null,
 		broken: [ ...document.images ].filter( ( img ) => ! img.complete || img.naturalWidth === 0 ).map( ( img ) => img.src ),
 		dir: document.documentElement.dir,
@@ -137,7 +158,17 @@ async function check( name, run ) {
 				assert.equal( m.total, '20px' );
 				assert.equal( m.steps.length, 4 );
 				assert.ok( m.steps.every( ( s ) => Math.abs( s.w - m.steps[ 0 ].w ) <= 1 ), 'four equal steps' );
-				assert.deepEqual( [ m.pictures.w, m.pictures.h, m.pictureTop ], [ 66, 66, 13 ], 'the 64 picture in its 1 px line, 12 under the row line' );
+				assert.deepEqual( [ m.pictures.w, m.pictures.h, m.pictureTop ], [ 64, 64, 13 ], 'the 64 picture box, its 1 px line included, 12 under the row line' );
+				assert.deepEqual( [ Math.abs( m.pictureImg.x - m.pictures.x ) === 8 || Math.abs( m.pictureImg.right - m.pictures.right ) === 8, m.pictureImg.y - m.pictures.y ], [ true, 9 ], 'the 48 picture 8 in and 9 down, as drawn' );
+				if ( language === 'en' ) {
+					assert.equal( m.name.x, 164, 'the name column starts at 164 (Emails-Main)' );
+				}
+				assert.equal( m.track.h, 75, 'the progress row is 75 tall' );
+				assert.deepEqual( m.marks.map( ( mark ) => [ mark.w, mark.h ] ), [ [ 24, 24 ], [ 20, 20 ], [ 20, 20 ], [ 20, 20 ] ], 'a 24 mark reached, 20 rings not reached' );
+				assert.equal( m.marks[ 0 ].bg, 'rgb(38, 59, 115)' );
+				assert.deepEqual( m.marks.slice( 1 ).map( ( mark ) => [ mark.ring, mark.imgs ] ), Array( 3 ).fill( [ 'rgb(123, 132, 160) 2px', 0 ] ), 'hollow 2 px Indigo 300 rings, nothing inside' );
+				assert.deepEqual( m.marks.map( ( mark ) => mark.y - m.track.y ), [ 29, 28, 28, 28 ], 'the marks across the line (39 to 41 down), 29 and 28 down as drawn' );
+				assert.deepEqual( m.stepImages, [ 2, 0, 0, 0 ], 'the van and the white check only' );
 				if ( language === 'ar' ) {
 					assert.ok( m.amount.x < m.pictures.x, 'Arabic: the amount on the left, the picture on the right' );
 				} else {
@@ -157,6 +188,9 @@ async function check( name, run ) {
 				assert.equal( m.boxes.length, 2 );
 				assert.equal( m.boxes[ 1 ].y - m.boxes[ 0 ].bottom, 12 );
 				assert.deepEqual( [ m.boxes[ 0 ].w, m.boxes[ 1 ].w ], [ 303, 303 ] );
+				if ( language === 'en' ) {
+					assert.equal( m.name.x, 112, 'the name column starts at 112 (Emails-Main)' );
+				}
 			} );
 		}
 		await check( `${ engine } en dark: the card and footer Indigo 700, the heading Indigo 50, the button Indigo 500`, async () => {
@@ -166,6 +200,20 @@ async function check( name, run ) {
 			assert.equal( m.cardBg, 'rgb(26, 40, 80)' );
 			assert.equal( m.h1.colour, 'rgb(238, 241, 250)' );
 			assert.equal( m.button.bg, 'rgb(58, 85, 160)' );
+			assert.deepEqual( m.footLogo && [ m.footLogo.src, m.footLogo.w, m.footLogo.h, m.footLogo.bg, m.footLogo.pad ], [ 'logo-white.png', 140, 47, 'rgba(0, 0, 0, 0)', '0px' ], 'the White logo in the footer, 140 wide, no chip' );
+			assert.deepEqual( m.chips.map( ( c ) => [ c.src, c.w, c.h, c.radius, c.bg ] ), [ [ 'promise-van.png', 48, 21, '6px', 'rgb(255, 255, 255)' ] ], 'only the van on a chip, 48 by 21, radius 6' );
+			assert.deepEqual( m.promiseImages.filter( ( p ) => ! p.src.startsWith( 'promise-van' ) ), [ { src: 'promise-authentic-dark.png', bg: 'rgba(0, 0, 0, 0)' }, { src: 'promise-returns-dark.png', bg: 'rgba(0, 0, 0, 0)' } ], 'authentic and returns plain, in their dark colours' );
+			assert.ok( m.amounts.length > 0 && m.amounts.every( ( c ) => c === 'rgb(220, 224, 233)' ), 'amounts in Indigo 100' );
+			assert.deepEqual( m.broken, [] );
+		} );
+		await check( `${ engine } en, pictures blocked: the van's words stay in 48 by 23, the logo's in White`, async () => {
+			const { context, tab } = await open( browser, html.en, 648, 'light', false );
+			const m = await measure( tab );
+			await context.close();
+			assert.deepEqual( [ m.van.w, m.van.h ], [ 48, 23 ] );
+			assert.equal( m.bandLogo.colour, 'rgb(255, 255, 255)' );
+			assert.match( m.bandLogo.font, /^Inter/ );
+			assert.equal( m.track.h, 75, 'the row keeps its height' );
 		} );
 		await browser.close();
 	}

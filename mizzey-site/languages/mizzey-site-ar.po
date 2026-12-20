@@ -7566,10 +7566,16 @@ msgstr "شكرًا لك."
 msgid "We are getting it ready. We will email you when it ships."
 msgstr "نجهّز طلبك الآن، وسنراسلك بالبريد الإلكتروني عند شحنه."
 
+#. translators: the comma and space that join the parts of an address or a list, as in "Mizzey, 12 Nile Street, Cairo".
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "list joiner in emails"
+msgid ", "
+msgstr "، "
+
 #. translators: 1: the order number, as in "MZ-10482"; 2: the date it was placed, as in "22 November 2026".
 #: mizzey-site/src/Emails/OrderConfirmed.php
 msgid "Order %1$s, %2$s"
-msgstr "طلب %1$s, %2$s"
+msgstr "طلب %1$s، %2$s"
 
 #: mizzey-site/src/Emails/OrderConfirmed.php
 msgctxt "order progress"

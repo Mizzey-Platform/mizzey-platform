@@ -99,6 +99,87 @@ def render(language: str = "en", **changes: object) -> tuple[str, str]:
     return out["html"], out["plain"]
 
 
+# The renderer's own parts, run with WordPress and WooCommerce stand-ins a test can set: options, pages and their
+# status, WPML's translated page, the theme's font faces, and an order that moves through statuses as WooCommerce's
+# does (is_paid() is true for processing whether or not anyone paid). The two constants come from their real classes.
+def _constant(relative: str, name: str) -> str:
+    found = re.search(r"const " + name + r" = '([^']+)'", (SRC / relative).read_text(encoding="utf-8"))
+    assert found, f"{name} in {relative}"
+    return found.group(1)
+
+
+UNITS = r"""
+define('ABSPATH', __DIR__);
+$GLOBALS['mz_lang'] = $argv[2];
+$GLOBALS['mz_ar'] = (require $argv[1] . '/languages/mizzey-site-ar.l10n.php')['messages'];
+$GLOBALS['mz'] = json_decode($argv[3], true);
+function mz_t($text, $context = '') {
+    if ($GLOBALS['mz_lang'] !== 'ar') { return $text; }
+    $key = $context !== '' ? $context . "\4" . $text : $text;
+    $found = $GLOBALS['mz_ar'][$key] ?? $text;
+    return is_array($found) ? $found[0] : explode("\0", $found)[0];
+}
+function __($t, $d = '') { return mz_t($t); }
+function _x($t, $c, $d = '') { return mz_t($t, $c); }
+function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
+function esc_attr($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
+function esc_url($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
+function esc_html__($t, $d = '') { return esc_html(mz_t($t)); }
+function esc_attr__($t, $d = '') { return esc_attr(mz_t($t)); }
+function esc_html_x($t, $c, $d = '') { return esc_html(mz_t($t, $c)); }
+function plugins_url($p) { return 'https://store.test/wp-content/plugins/' . $p; }
+function get_option($k, $d = false) { return $GLOBALS['mz']['options'][$k] ?? $d; }
+function get_post_status($id) { return $GLOBALS['mz']['status'][(string) $id] ?? false; }
+function get_page_by_path($p) { $id = (int) ($GLOBALS['mz']['paths'][$p] ?? 0); if (! $id) { return null; } $page = new WP_Post(); $page->ID = $id; return $page; }
+function apply_filters($h, $v, ...$a) { return 'wpml_object_id' === $h ? ($GLOBALS['mz']['translations'][(string) $v] ?? $v) : $v; }
+function get_permalink($id) { return 'https://store.test/?page_id=' . $id; }
+function wp_get_global_settings($p) { return $GLOBALS['mz']['families'] ?? []; }
+function get_theme_file_uri($f) { return 'https://store.test/theme/' . $f; }
+function add_filter(...$a) { $GLOBALS['mz_hooks'][] = $a[0]; }
+function add_action(...$a) { $GLOBALS['mz_hooks'][] = $a[0]; }
+function wp_strip_all_tags($t) { return strip_tags((string) $t); }
+class WP_Post { public $ID = 0; }
+class WC_Order {
+    public $status = 'pending';
+    public $txn = '';
+    public function __construct(public string $method = '', public float $total = 0.0) {}
+    public function get_payment_method() { return $this->method; }
+    public function get_total() { return $this->total; }
+    public function get_transaction_id() { return $this->txn; }
+    public function update_status($s) { $this->status = $s; }
+    public function is_paid() { return in_array($this->status, ['processing', 'completed'], true); }
+    public function payment_complete($t = '') { if ('' !== $t) { $this->txn = $t; } $this->status = 'processing'; }
+}
+}
+namespace MizzeySite\Checkout { final class CheckoutPayment { public const COD = '%(cod)s'; } }
+namespace MizzeySite\Payments\PayTabs { final class PayTabsProvider { public const ID = '%(paytabs)s'; } }
+namespace MizzeySite\Storefront {
+final class ContactLinks { public static function whatsappUrl(string $l): string { return 'https://wa.me/201000000000'; } }
+final class ProductPage { public const RETURNS_PAGE = 'mizzey_returns_page'; }
+}
+namespace {
+require $argv[1] . '/src/Emails/Layout.php';
+require $argv[1] . '/src/Emails/OrderConfirmed.php';
+echo json_encode((static function () use ($argv) { return eval($argv[4]); })());
+}
+"""
+
+
+def unit(code: str, language: str = "en", **world: object) -> object:
+    """Runs PHP `code` (it returns a value) with the stand-ins above and gives back what it returned."""
+    php = shutil.which("php")
+    if php is None:
+        raise unittest.SkipTest("php is not on PATH")
+    script = "namespace {" + UNITS % {
+        "cod": _constant("Checkout/CheckoutPayment.php", "COD"),
+        "paytabs": _constant("Payments/PayTabs/PayTabsProvider.php", "ID"),
+    }
+    done = subprocess.run([php, "-r", script, str(SITE), language, json.dumps(world or {"none": 1}), code], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
 def text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.replace("&nbsp;", " "))).strip()
 
@@ -161,7 +242,7 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertIn('<span dir="ltr" style="unicode-bidi:isolate">10,540</span> ج.م', html)
         self.assertIn('<span dir="ltr">MZ-10482</span>', html)
         self.assertIn('<span dir="ltr">+20 100 000 0000</span>', html)
-        self.assertIn("Tajawal,Tahoma,Arial,sans-serif", html)
+        self.assertIn("Tajawal,Inter,Tahoma,Arial,sans-serif", html)
         self.assertIn("الإجمالي: 10,540 ج.م", plain)
 
     def test_open_gap_never_says_paid_before_the_payment_is_confirmed(self) -> None:
@@ -198,6 +279,104 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertIn("Delivery EGP 50", words)
         self.assertNotIn("Free", words)
         self.assertNotIn("Delivery EGP", text(render(delivery=None)[0]))
+
+    def test_open_gap_paid_only_for_a_paytabs_order_with_its_transaction(self) -> None:
+        def kind(setup: str) -> object:
+            return unit(setup + " return \\MizzeySite\\Emails\\OrderConfirmed::payment($o);")
+        paytabs = _constant("Payments/PayTabs/PayTabsProvider.php", "ID")
+        # Moved to processing by hand: WooCommerce calls it paid, nobody paid.
+        self.assertEqual("waiting", kind(f"$o = new WC_Order('{paytabs}', 10540.0); $o->update_status('processing');"))
+        self.assertEqual("paid", kind(f"$o = new WC_Order('{paytabs}', 10540.0); $o->payment_complete('TST2412345');"))
+        self.assertEqual("other", kind("$o = new WC_Order('bacs', 10540.0); $o->update_status('processing');"))
+        self.assertEqual("cod", kind("$o = new WC_Order('cod', 10540.0); $o->update_status('processing');"))
+        # A coupon that covers the whole order: nothing is due, so nothing is said about paying.
+        self.assertEqual("other", kind("$o = new WC_Order('cod', 0.0); $o->update_status('processing');"))
+        self.assertEqual("other", kind(f"$o = new WC_Order('{paytabs}', 0.0); $o->payment_complete('TST2412345');"))
+
+    def test_open_gap_another_method_or_a_free_order_shows_only_its_name(self) -> None:
+        for language in ("en", "ar"):
+            html, plain = render(language, payment="other", method_title="Bank transfer", total=0)
+            self.assertNotRegex(text(html) + plain, r"(?i)\bpaid\b|\bpay\b|waiting|مدفوع|تم الدفع|ادفع|انتظار")
+            self.assertIn("Bank transfer", text(html))
+        self.assertIn("Payment Bank transfer Standard delivery, 2 to 4 days", text(render(payment="other", method_title="Bank transfer", total=0)[0]))
+
+    def test_open_gap_a_free_order_without_a_method_has_no_payment_box(self) -> None:
+        html, plain = render(payment="other", method_title="", delivery_lines=[], total=0)
+        self.assertNotIn("box-payment", html)
+        self.assertNotIn("Payment", text(html) + plain)
+        self.assertIn("Delivery address", text(html))
+
+    def test_fr004_amounts_drop_a_zero_fraction_and_keep_piasters(self) -> None:
+        html, plain = render(decimals=2, total=10540.5)
+        self.assertIn("EGP 5,640", text(html))
+        self.assertNotIn("5,640.00", html + plain)
+        self.assertIn("Total EGP 10,540.50", text(html))
+        self.assertIn("Total: EGP 10,540.50", plain)
+
+    def test_fr005_arabic_commas_in_the_order_pill_and_the_store_address(self) -> None:
+        html, _ = render("ar", first_name="مريم")
+        self.assertIn('طلب <span dir="ltr">MZ-10482</span>، 22 November 2026', html)
+        options = {"woocommerce_store_address": "12 Nile Street", "woocommerce_store_address_2": "floor 3", "woocommerce_store_city": "Cairo"}
+        self.assertEqual("ميزي، 12 Nile Street، floor 3، Cairo", unit("return \\MizzeySite\\Emails\\Layout::address();", "ar", options=options))
+        self.assertEqual("Mizzey, 12 Nile Street, floor 3, Cairo", unit("return \\MizzeySite\\Emails\\Layout::address();", "en", options=options))
+
+    def test_ac2_track_link_never_points_at_an_unpublished_translation(self) -> None:
+        call = "return \\MizzeySite\\Emails\\OrderConfirmed::trackPage('ar');"
+        world = {"paths": {"track-your-order": 5}, "translations": {"5": 6}}
+        self.assertEqual("", unit(call, "ar", status={"5": "publish", "6": "draft"}, **world))
+        self.assertEqual("https://store.test/?page_id=6", unit(call, "ar", status={"5": "publish", "6": "publish"}, **world))
+        self.assertEqual("", unit(call, "ar", status={"5": "draft"}, **world))
+
+    def test_fr001_progress_row_as_emails_main_draws_it(self) -> None:
+        html, _ = render()
+        track = re.search(r'<table[^>]*class="mz-track".*?</table>', html, re.S).group(0)
+        self.assertIn("center 39px/75% 2px", track)
+        self.assertEqual(1, track.count("<img") - 1, "the van and the one white check, no other step icon")
+        self.assertRegex(track, r'width:24px;height:24px;[^"]*border-radius:999px;background:#263B73')
+        self.assertRegex(track, r'step-confirmed\.png" width="14" height="14"')
+        self.assertEqual(3, len(re.findall(r'width:16px;height:16px;border-radius:999px;border:2px solid #7B84A0;background:#FFFFFF;', track)))
+        for gone in ("step-packed", "step-on-its-way", "step-delivered"):
+            self.assertNotIn(gone, html)
+            self.assertFalse((SITE / "assets" / "email" / f"{gone}.png").exists(), gone)
+            self.assertFalse((SITE / "assets" / "email" / f"{gone}-dark.png").exists(), gone + "-dark")
+
+    def test_fr003_with_images_off_the_van_and_logo_alt_text_stay_inside_their_boxes(self) -> None:
+        html, _ = render()
+        van = re.search(r'<img[^>]*alt="Mizzey delivery van"[^>]*>', html).group(0)
+        self.assertIn("overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;", van)
+        logo = re.search(r'<img[^>]*logo-white\.png"[^>]*alt="Mizzey"[^>]*>', html).group(0)
+        self.assertIn("color:#FFFFFF;", logo)
+        self.assertIn("font-family:Inter,Arial,Helvetica,sans-serif;", logo)
+
+    def test_fr005_arabic_bold_uses_tajawal_500_never_black(self) -> None:
+        face = lambda weight: {"fontFamily": "Tajawal", "fontWeight": weight, "src": [f"file:./assets/fonts/tajawal-{weight}.woff2"]}
+        families = [{"slug": "font-family-arabic", "fontFace": [face(w) for w in ("300", "400", "500", "900")]}]
+        html = unit("return \\MizzeySite\\Emails\\Layout::html('ar', 't', '');", "ar", families=families)
+        rules = re.findall(r"@font-face\{font-family:'Tajawal';font-style:normal;font-weight:(\d+);[^}]*?tajawal-(\d+)\.woff2", html)
+        weights = dict(rules)
+        self.assertEqual(weights.get("700"), "500", "bold is the 500 file")
+        self.assertEqual(weights.get("600"), "500")
+        self.assertEqual(weights.get("900"), "900", "the heading keeps Black")
+
+    def test_fr002_dark_mode_footer_white_logo_plain_promises_and_the_van_on_a_small_chip(self) -> None:
+        html, _ = render()
+        footer = html[html.index('class="mz-foot"'):]
+        self.assertRegex(footer, r'<img class="mz-dk" src="[^"]*logo-white\.png" width="140"[^>]*display:none;width:140px;height:auto;')
+        self.assertRegex(footer, r'<img class="mz-lt" src="[^"]*logo-footer\.png"')
+        for icon in ("promise-authentic", "promise-returns"):
+            self.assertRegex(html, r'<img class="mz-lt" src="[^"]*' + icon + r'\.png"')
+            self.assertRegex(html, r'<img class="mz-dk" src="[^"]*' + icon + r'-dark\.png"')
+            self.assertTrue((SITE / "assets" / "email" / f"{icon}-dark.png").is_file())
+        self.assertTrue((SITE / "assets" / "email" / "promise-returns-rtl-dark.png").is_file())
+        self.assertEqual(1, html.count('class="mz-chip"'), "only the van sits on a chip")
+        css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
+        self.assertIn(".mz-chip{background:#FFFFFF !important;border-radius:6px !important;padding:1px 4px !important}", css)
+        self.assertIn(".mz-amt{color:#DCE0E9 !important}", css)
+
+    def test_fr007_the_block_email_editor_never_takes_this_email(self) -> None:
+        kept = unit("\\MizzeySite\\Emails\\OrderConfirmed::register(); return [$GLOBALS['mz_hooks'], \\MizzeySite\\Emails\\OrderConfirmed::blockEditor(['customer_processing_order', 'customer_note'])];")
+        self.assertIn("woocommerce_transactional_emails_for_block_editor", kept[0])
+        self.assertEqual(["customer_note"], kept[1])
 
     def test_fr007_woocommerce_keeps_the_event_and_sends_html_with_a_plain_part(self) -> None:
         source = (SRC / "Emails" / "OrderConfirmed.php").read_text(encoding="utf-8")

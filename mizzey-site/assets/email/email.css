@@ -18,8 +18,8 @@
 .mz-col,.mz-col2{display:block !important;width:100% !important;padding:0 !important}
 .mz-col2{padding-top:12px !important}
 }
-/* Dark mode, as the board draws it: a dark page and card, the White logo straight on the band, the footer logo and the
-   promise pictures on a light chip, and every text lifted to read at 4.5:1 or better on its dark ground. */
+/* Dark mode, as the board draws it (Emails-Main): a dark page and card, the White logo on the band and in the footer,
+   only the van picture on a small light chip, and every text lifted to read at 4.5:1 or better on its dark ground. */
 @media (prefers-color-scheme:dark){
 .mz-bg{background:#1E1E1E !important}
 .mz-card,.mz-foot{background:#1A2850 !important}
@@ -32,11 +32,11 @@
 .mz-lift{color:#DCE0E9 !important}
 .mz-lt{display:none !important}
 .mz-dk{display:inline-block !important}
-.mz-chip{background:#FFFFFF !important;border-radius:16px !important;padding:4px !important}
+.mz-chip{background:#FFFFFF !important;border-radius:6px !important;padding:1px 4px !important}
 .mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px !important}
-.mz-amt{color:#BAC0D2 !important}
+.mz-amt{color:#DCE0E9 !important}
 .mz-btn{background:#3A55A0 !important}
 .mz-bd{border-color:#263B73 !important}
 .mz-dot{background:#1A2850 !important}
-.mz-track{background:linear-gradient(#263B73,#263B73) center 41px/75% 2px no-repeat !important}
+.mz-track{background:linear-gradient(#263B73,#263B73) center 39px/75% 2px no-repeat !important}
 }
