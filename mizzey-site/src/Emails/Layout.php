@@ -47,8 +47,9 @@ final class Layout
     /**
      * The whole HTML email around a body, in a language ('ar' reads right to left); $reason replaces the footer's "why you
      * get this" line for an email that does not go to an account or an order (a code sent to an address being confirmed).
+     * $trust false leaves out the three promises and their rule, as the letters draw it (Email-Letters).
      */
-    public static function html(string $language, string $title, string $body, string $reason = ''): string
+    public static function html(string $language, string $title, string $body, string $reason = '', bool $trust = true): string
     {
         $rtl  = self::rtl($language);
         $lang = $rtl ? 'ar' : 'en';
@@ -70,7 +71,7 @@ final class Layout
             . '<tr><td class="mz-side" align="center" style="padding:0 24px;">'
             . sprintf('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="position:relative;width:100%%;max-width:552px;margin:-72px auto 0;border-collapse:separate;border-radius:24px;overflow:hidden;background:%s;">', self::WHITE)
             . sprintf('<tr><td class="mz-in" style="padding:32px 40px 0;text-align:center;font-family:%s;">', $font)
-            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . self::rule(24, 0, 16) . self::promises($language)
+            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
             . '</td></tr>'
             . sprintf('<tr><td height="32" style="height:32px;font-size:0;line-height:0;">%s</td></tr>', self::SPACE)
             . sprintf('<tr><td class="mz-foot" style="padding:32px 40px;border-top:1px solid %s;border-radius:0 0 24px 24px;background:%s;text-align:center;">', self::HAIRLINE, self::WHITE)
@@ -81,7 +82,7 @@ final class Layout
     }
 
     /** The plain-text email around a body: the same words, the links written out. */
-    public static function plain(string $language, string $body, string $reason = ''): string
+    public static function plain(string $language, string $body, string $reason = '', bool $trust = true): string
     {
         $lines = [trim($body), ''];
         $links = self::links($language);
@@ -92,8 +93,10 @@ final class Layout
             }
             $lines[] = '';
         }
-        $lines[] = implode(' . ', array_column(self::promiseItems($language), 0));
-        $lines[] = '';
+        if ($trust) {
+            $lines[] = implode(' . ', array_column(self::promiseItems($language), 0));
+            $lines[] = '';
+        }
         $lines[] = '' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');
         $address = self::address($language);
         if ($address !== '') {
@@ -147,6 +150,16 @@ final class Layout
         [$size, $line, $colour, $class] = $kind === 'lead' ? [16, 24, self::INK, 'mz-ink'] : [12, 18, self::MUTED, 'mz-muted'];
 
         return sprintf('<p class="%s" style="margin:%s;font-family:%s;font-size:%dpx;line-height:%dpx;color:%s;text-align:center;">%s</p>', $class, self::px(...$margin), self::font($language), $size, $line, $colour, esc_html($text));
+    }
+
+    /**
+     * The small print under a button that carries a link: "If the button does not work, copy this link into your
+     * browser:" and the link written out, left to right in Arabic too, in Inter, breaking anywhere (Email-Password).
+     */
+    public static function fallback(string $language, string $url): string
+    {
+        return sprintf('<p class="mz-muted" style="margin:12px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;text-align:center;">%s<br>', self::font($language), self::MUTED, esc_html__('If the button does not work, copy this link into your browser:', 'mizzey-site'))
+            . sprintf('<a class="mz-amt" dir="ltr" href="%1$s" style="display:block;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:%2$s;text-decoration:underline;word-break:break-all;text-align:center;">%1$s</a></p>', esc_url($url), self::INDIGO);
     }
 
     /** A thin rule across the card; the margin in pixels, as in CSS order. */

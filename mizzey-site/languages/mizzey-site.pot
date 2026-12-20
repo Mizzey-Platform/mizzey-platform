@@ -7680,3 +7680,164 @@ msgstr ""
 msgctxt "email help link"
 msgid "Chat on WhatsApp"
 msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+#, php-format
+msgid "Hello %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Sign in to your account."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Use the button to sign in. You do not need your password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Sign in"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+#, php-format
+msgid "This link works once and expires in %d minute. If you did not ask for this, you can ignore this email."
+msgid_plural "This link works once and expires in %d minutes. If you did not ask for this, you can ignore this email."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "This link works once and expires after a while. If it has expired, ask for a new one from the sign-in page."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because a sign-in link was requested for this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Reset your password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "We received a request to reset your password. Use the button to choose a new one."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Choose a new password"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "If you did not ask for this, you can ignore this email. Your password stays the same."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "If you did not ask for this, you can ignore this email."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because a password reset was requested for this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Set your password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your Mizzey account is ready. Choose a password to start using it."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Set your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because an account was created with this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your password was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "The password of your Mizzey account was changed. If you did not change it, contact us."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your email address was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "The email address of your Mizzey account was changed. If you did not change it, contact us."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Confirm your request."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Privacy request"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "We received a request to erase the personal data of this email address. Confirm it to continue."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "We received a request for a copy of the personal data of this email address. Confirm it to continue."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Confirm"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your request is complete."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Complete"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "The personal data of this email address has been erased."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your data is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+#, php-format
+msgid "You can download a copy of your personal data. The link expires on %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Download"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because it concerns your account or your data at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Welcome to the list."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Mizzey list"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because this address was signed up on the Mizzey home page."
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "If the button does not work, copy this link into your browser:"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your data"
+msgstr ""

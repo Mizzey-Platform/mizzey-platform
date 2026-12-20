@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Signups;
 
+use MizzeySite\Emails\AccountLetters;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -15,6 +17,8 @@ defined('ABSPATH') || exit;
  * language it signed up in (Welcome switches it), confirming the sign-up and giving the leave link. The link is also
  * named in the List-Unsubscribe headers, so a mail program can offer leaving in one click (SignupRoutes accepts that
  * request). Staff can change its subject and heading, or switch it off, in WooCommerce's email settings.
+ *
+ * Drawn as Email-Stay-In-Touch through AccountLetters (specs/077-emails-invoice-as-drawn, slice 5).
  *
  * Register id: HOME-09. See specs/066-stage-2-shop-front, slice 5.
  */
@@ -104,40 +108,47 @@ final class WelcomeEmail extends \WC_Email
         return $this->record === [] ? '' : SignupService::leaveUrl($this->record);
     }
 
-    /** @return list<string> The lines of the message, in the language of the moment, before the leave link. */
-    private function lines(): array
+    /**
+     * What the email says (Email-Stay-In-Touch), in the language of the moment: the address, the offers line only with
+     * consent, the leave link, and the staff's heading and subject where they set their own.
+     *
+     * @return array<string, mixed>
+     */
+    private function facts(): array
     {
-        $lines = [
-            sprintf(
-                /* translators: %s: the email address that signed up. */
-                __('Thank you for signing up. This note confirms that %s is on the Mizzey list.', 'mizzey-site'),
-                (string) ($this->record['email'] ?? '')
-            ),
-        ];
-        if ((int) ($this->record['consent'] ?? 0) === 1) {
-            $lines[] = __('You also asked us to email you news and offers.', 'mizzey-site');
-        }
-        $lines[] = __('If you did not sign up, or you want to stop, you can leave the list here:', 'mizzey-site');
+        $heading = $this->ownWords('heading');
 
-        return $lines;
+        return [
+            'kind'     => 'list',
+            'language' => str_starts_with(determine_locale(), 'ar') ? 'ar' : 'en',
+            'email'    => (string) ($this->record['email'] ?? ''),
+            'consent'  => (int) ($this->record['consent'] ?? 0) === 1,
+            'url'      => $this->leaveUrl(),
+            'subject'  => (string) $this->get_subject(),
+        ] + ($heading !== null ? ['heading' => $heading] : []);
     }
 
     public function get_content_html(): string
     {
-        $leave = $this->leaveUrl();
-        ob_start();
-        do_action('woocommerce_email_header', $this->get_heading(), $this);
-        foreach ($this->lines() as $line) {
-            printf('<p>%s</p>', esc_html($line));
-        }
-        printf('<p><a href="%1$s">%2$s</a></p>', esc_url($leave), esc_html__('Leave the list', 'mizzey-site'));
-        do_action('woocommerce_email_footer', $this);
-
-        return (string) ob_get_clean();
+        return AccountLetters::html($this->facts());
     }
 
     public function get_content_plain(): string
     {
-        return implode("\n\n", [...$this->lines(), $this->leaveUrl()]);
+        return AccountLetters::plain($this->facts());
+    }
+
+    /** HTML goes with its plain text part. */
+    public function get_email_type()
+    {
+        $type = parent::get_email_type();
+
+        return 'html' === $type ? 'multipart' : $type;
+    }
+
+    /** Already written inline for mail programs: WooCommerce's stylesheet is not mixed into it. */
+    public function style_inline($content)
+    {
+        return $content;
     }
 }

@@ -600,6 +600,9 @@ MizzeySite\Emails\OrderUpdates::register();
 // The Welcome email, WooCommerce's new-account email drawn in the same layout with the first-order gift. NOTF-01,
 // specs/077 slice 3.
 MizzeySite\Emails\AccountWelcome::register();
+// The account letters: reset and set password, password and email address changed, the privacy emails, drawn the
+// same way (the sign-in link and Stay in touch send through them too). NOTF-01, AUTH-05, AUTH-08, specs/077 slice 5.
+MizzeySite\Emails\LetterMail::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();
