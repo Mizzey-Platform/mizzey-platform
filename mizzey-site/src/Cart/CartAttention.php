@@ -152,6 +152,51 @@ final class CartAttention
         return self::holds($state) || self::PRICE === $state;
     }
 
+    /**
+     * What the mini cart reads from the Store API (C1-Mini-Cart, the 14 December round): each line's state by key,
+     * the price a changed line was added at in minor units as the cart shows prices, and whether Checkout is held.
+     *
+     * @param array<string,array{state:string,holds:bool,added:?float}> $lines CartAttention::lines()
+     * @param callable(string,float):float $shown the price for one as the cart shows it (with or without tax)
+     * @return array{lines:array<string,string>,was:array<string,string>,held:bool}
+     */
+    public static function payload(array $lines, callable $shown, int $decimals): array
+    {
+        $out = ['lines' => [], 'was' => [], 'held' => false];
+        foreach ($lines as $key => $one) {
+            if ('' === $one['state']) {
+                continue;
+            }
+            $out['lines'][(string) $key] = $one['state'];
+            $out['held'] = $out['held'] || $one['holds'];
+            if (self::PRICE === $one['state'] && null !== $one['added']) {
+                $out['was'][(string) $key] = (string) (int) round($shown((string) $key, (float) $one['added']) * 10 ** $decimals);
+            }
+        }
+
+        return $out;
+    }
+
+    /** The payload for the cart in hand, from this request's stock check (CartStock::states()). */
+    public static function store(?\WC_Cart $cart): array
+    {
+        if (! $cart instanceof \WC_Cart || ! class_exists(CartStock::class)) {
+            return self::payload([], static fn (): float => 0.0, 0);
+        }
+        $tax      = 'incl' === get_option('woocommerce_tax_display_cart');
+        $products = array_map(static fn (array $line) => $line['data'] ?? null, $cart->get_cart());
+        $shown    = static function (string $key, float $price) use ($products, $tax): float {
+            $product = $products[$key] ?? null;
+            if (! $product instanceof \WC_Product) {
+                return $price;
+            }
+            $args = ['qty' => 1, 'price' => $price];
+            return (float) ($tax ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args));
+        };
+
+        return self::payload(self::lines($cart, CartStock::states()), $shown, wc_get_price_decimals());
+    }
+
     /** Which notice: none, one grouped, or D4 or F3 on its own when it comes alone. */
     public static function form(int $lines, int $gone, int $lowered): string
     {

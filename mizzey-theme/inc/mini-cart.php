@@ -155,6 +155,20 @@ function state(): array
             /* translators: %d: a percentage, how far the cart is towards free delivery. */
             'percent'    => __('%d percent of the way to free delivery', 'mizzey-site'),
             'error'      => __('Something went wrong with your cart. Please try again.', 'mizzey-site'),
+            // The lines that need the shopper (072 D1 to D8, the board's 14 December round): the cart page's words.
+            'reasons'    => [
+                'over'        => __(': too many, lower the quantity', 'mizzey-site'),
+                'out'         => __(': out of stock', 'mizzey-site'),
+                'unconfirmed' => __(': could not be confirmed', 'mizzey-site'),
+                'price'       => __(': the price changed', 'mizzey-site'),
+            ],
+            'says'       => [
+                'over'        => __('We do not have that many. Please lower the quantity.', 'mizzey-site'),
+                'out'         => __('This item is out of stock. Remove it or move it to your wishlist.', 'mizzey-site'),
+                'unconfirmed' => __('We could not confirm that this is in stock. Please try again in a few minutes.', 'mizzey-site'),
+                /* translators: 1: the price of one when it was added; 2: the price of one now. As in "The price changed from EGP 3,400 to EGP 3,500 since you added it." */
+                'price'       => __('The price changed from %1$s to %2$s since you added it.', 'mizzey-site'),
+            ],
         ],
     ];
 }
@@ -223,7 +237,7 @@ function line_template(): string
     );
     $stepper = element(
         'span',
-        ['class' => 'mizzey-stepper', 'role' => 'group', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('You have reached the limit for this item', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
+        ['class' => 'mizzey-stepper', 'role' => 'group', 'data-wp-bind--hidden' => 'context.line.out', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('You have reached the limit for this item', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
         $step('mizzey-minicart__less', __('Decrease quantity', 'mizzey-site'), 'minus', 'actions.less', ['data-wp-bind--disabled' => 'state.lessOff', 'data-wp-bind--aria-disabled' => 'state.lockedAttr'])
         . element(
             'span',
@@ -236,14 +250,19 @@ function line_template(): string
 
     $line = element(
         'li',
-        ['class' => 'mizzey-minicart__line', 'data-wp-class--is-busy' => 'state.lineBusy'],
+        ['class' => 'mizzey-minicart__line', 'data-wp-class--is-busy' => 'state.lineBusy', 'data-wp-class--is-out' => 'context.line.out'],
         $image
         . element(
             'span',
             ['class' => 'mizzey-minicart__main'],
             element('span', ['class' => 'mizzey-minicart__top'], element('a', ['class' => 'mizzey-minicart__name', 'data-wp-bind--href' => 'context.line.url', 'data-wp-text' => 'context.line.name']) . $remove)
             . element('span', ['class' => 'mizzey-minicart__option', 'data-wp-text' => 'context.line.option', 'data-wp-bind--hidden' => '!context.line.option'])
-            . element('span', ['class' => 'mizzey-minicart__row'], money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper)
+            . element('span', ['class' => 'mizzey-minicart__row'], money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper
+                // D3: out of stock, no stepper, and the line is left out of the subtotal.
+                . element('span', ['class' => 'mizzey-minicart__uncounted', 'hidden' => true, 'data-wp-bind--hidden' => '!context.line.out'], esc_html__('Not counted in your total', 'mizzey-site')))
+            // D2, D3, D5, D6: the line's own sentence, with the cart page's icon.
+            . element('span', ['class' => 'mizzey-minicart__says', 'hidden' => true, 'data-wp-bind--hidden' => '!context.line.says', 'data-wp-bind--data-state' => 'context.line.state', 'data-wp-bind--role' => 'context.line.alert'],
+                element('span', ['class' => 'mizzey-minicart__says-alert'], icon('alert', ['size' => 20])) . element('span', ['class' => 'mizzey-minicart__says-info'], icon('info', ['size' => 20])) . element('span', ['data-wp-text' => 'context.line.says']))
             // Empty until a press at the limit (stepper.js).
             . element('span', ['class' => 'mizzey-limit', 'role' => 'status'], element('span', ['class' => 'mizzey-limit__line'], icon('info', ['size' => 16]) . element('span', ['class' => 'mizzey-limit__text'])))
         )
@@ -327,11 +346,23 @@ function render(): string
         ])
     );
     $error = element('p', ['class' => 'mizzey-minicart__error', 'role' => 'alert', 'hidden' => true, 'data-wp-text' => 'state.error', 'data-wp-bind--hidden' => '!state.error']);
+    // D7 in the drawer (14 December round): one grouped notice above the lines, scrolling with them.
+    $attention = element(
+        'div',
+        ['class' => classes('mizzey-notice', 'mizzey-notice--warning', 'mizzey-minicart__attention'), 'role' => 'status', 'hidden' => true, 'data-wp-bind--hidden' => '!state.attentionOn'],
+        element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 20]))
+        . element('div', ['class' => 'mizzey-notice__text'],
+            element('p', ['class' => 'mizzey-minicart__attention-title'], esc_html__('Some items in your cart need your attention.', 'mizzey-site'))
+            . element('ul', ['class' => 'mizzey-minicart__attention-list', 'role' => 'list'],
+                '<template data-wp-each--row="state.attention" data-wp-each-key="context.row.key">'
+                . element('li', [], element('a', ['data-wp-bind--href' => 'context.row.url', 'data-wp-text' => 'context.row.name']) . element('span', ['data-wp-text' => 'context.row.reason']))
+                . '</template>'))
+    );
     $list  = element('ul', ['class' => 'mizzey-minicart__list', 'hidden' => true, 'data-wp-bind--hidden' => '!state.hasLines'], line_template());
 
-    $button = static fn (string $class, string $variant, string $label, string $url): string => element(
+    $button = static fn (string $class, string $variant, string $label, string $url, array $more = []): string => element(
         'a',
-        ['class' => classes('mizzey-button', 'mizzey-button--' . $variant, $class), 'href' => esc_url($url), 'data-wp-bind--aria-disabled' => 'state.footOff', 'data-wp-bind--tabindex' => 'state.footTab'],
+        $more + ['class' => classes('mizzey-button', 'mizzey-button--' . $variant, $class), 'href' => esc_url($url), 'data-wp-bind--aria-disabled' => 'state.footOff', 'data-wp-bind--tabindex' => 'state.footTab'],
         element('span', ['class' => 'mizzey-button__label'], esc_html($label))
     );
     $foot = element(
@@ -344,19 +375,21 @@ function render(): string
             . money('span', 'mizzey-minicart__subtotal', 'state.subtotal', ['data-wp-bind--hidden' => '!state.hasLines', 'data-wp-bind--aria-busy' => 'state.lockedAttr', 'hidden' => true])
             . element('span', ['class' => classes('mizzey-skeleton', 'mizzey-minicart__subtotal-skeleton'), 'aria-hidden' => 'true', 'data-wp-bind--hidden' => 'state.hasLines'])
         )
-        . element('p', ['class' => 'mizzey-minicart__note'], esc_html__('Delivery and any code are worked out in the cart.', 'mizzey-site'))
+        . element('p', ['class' => 'mizzey-minicart__note', 'data-wp-bind--hidden' => 'state.held'], esc_html__('Delivery and any code are worked out in the cart.', 'mizzey-site'))
         . element(
             'div',
             ['class' => 'mizzey-minicart__actions'],
             $button('mizzey-minicart__view', 'secondary', __('View cart', 'mizzey-site'), wc_get_cart_url())
-            . $button('mizzey-minicart__checkout', 'primary', __('Checkout', 'mizzey-site'), wc_get_checkout_url())
+            . $button('mizzey-minicart__checkout', 'primary', __('Checkout', 'mizzey-site'), wc_get_checkout_url(), ['data-wp-bind--aria-disabled' => 'state.checkoutOff', 'data-wp-bind--aria-describedby' => 'state.heldBy', 'data-wp-class--is-held' => 'state.held'])
         )
+        // D8: a line that holds the order holds Checkout, said under the buttons.
+        . element('p', ['class' => 'mizzey-minicart__held', 'id' => ID . '-held', 'hidden' => true, 'data-wp-bind--hidden' => '!state.held'], esc_html__('Check the marked items before you continue.', 'mizzey-site'))
     );
 
     $panel = element('span', ['class' => classes('mizzey-overlay__handle', 'mizzey-minicart__handle'), 'aria-hidden' => 'true'])
         . element('div', ['class' => 'mizzey-minicart__head'], $title . $close)
         . delivery()
-        . element('div', ['class' => 'mizzey-minicart__body', 'data-wp-bind--aria-busy' => 'state.busy'], $loading . $empty . $error . $list)
+        . element('div', ['class' => 'mizzey-minicart__body', 'data-wp-bind--aria-busy' => 'state.busy'], $loading . $empty . $error . $attention . $list)
         . $foot;
 
     return element(

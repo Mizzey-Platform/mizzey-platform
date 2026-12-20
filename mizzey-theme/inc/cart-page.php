@@ -93,7 +93,8 @@ function assets(): void
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
-    wp_enqueue_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($file) ? (string) filemtime($file) : null);
+    // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.
+    wp_enqueue_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header', 'mizzey-mini-cart'], is_file($file) ? (string) filemtime($file) : null);
 }
 
 function render(): string
@@ -338,7 +339,7 @@ function contents(\WC_Cart $cart, string $notices, array $attention = []): strin
         . element('span', ['class' => 'mizzey-cart__count'], esc_html(count_label($cart->get_cart_contents_count())))
         . element('button', ['class' => implode(' ', ['mizzey-cart__link', 'mizzey-cart__clear']), 'form' => 'mizzey-cart-form', 'name' => 'mizzey_clear', 'value' => '1'], esc_html__('Remove all', 'mizzey-site')))
         . $notices
-        . element('div', ['class' => 'mizzey-cart__grid'], lines($cart, $attention) . summary($totals, codes($cart, $totals), $held, $guest))
+        . element('div', ['class' => 'mizzey-cart__grid'], delivery($totals['bar'] ?? null, 'top') . lines($cart, $attention) . summary($totals, codes($cart, $totals), $held, $guest))
         . bar($totals, $held, $guest);
 }
 
@@ -596,8 +597,9 @@ function totals(\WC_Cart $cart, array $out = []): array
     $known    = $needs && $rated && $customer instanceof \WC_Customer && '' !== trim((string) $customer->get_shipping_city());
     // With an address, the real rate decides; without one, only a free delivery every zone would give (the rate
     // WooCommerce chose is then the shop's own location's, a guess).
-    $free     = $needs && ($known ? $shipping <= 0.0
-        : (class_exists(FreeShippingProgress::class) && FreeShippingProgress::everywhere($cart)));
+    // An out of stock line counts towards no free delivery minimum (D3), so a free rate only it reaches is not free.
+    $free     = $needs && ($known ? $shipping <= 0.0 && ([] === $out || (class_exists(FreeShippingProgress::class) && FreeShippingProgress::of($cart, $out)['free']))
+        : (class_exists(FreeShippingProgress::class) && FreeShippingProgress::everywhere($cart, $out)));
     $total    = (float) $cart->get_total('edit') - $lessTotal;
     $automatic = class_exists(AutomaticPromotions::class) ? AutomaticPromotions::automaticCodes() : [];
     $codes = $offers = [];
@@ -618,7 +620,10 @@ function totals(\WC_Cart $cart, array $out = []): array
         // Each code the shopper entered with its saving (C2), and each automatic promotion by its name (C5).
         'codes'    => $codes,
         'offers'   => $offers,
-        'delivery' => $known ? $shipping : null,
+        // A zero rate is free only when the lines counted earn it (D3); otherwise it is priced at checkout.
+        'delivery' => $known && ($free || $shipping > 0.0) ? $shipping : null,
+        // The free delivery box (B1 to B4), from the store's rule and the lines the total counts.
+        'bar'      => $needs && class_exists(FreeShippingProgress::class) ? FreeShippingProgress::bar(FreeShippingProgress::of($cart, $out)) : null,
         'free'     => $free,
         'known'    => $known || $free || ! $needs,
         'needs'    => $needs,
@@ -703,6 +708,58 @@ function code_field(string $value, string $error): string
     ]);
 }
 
+/**
+ * The free delivery box (B1 to B4), in the mini cart's look: the money rule ("Add EGP 530 more for free delivery"), the
+ * items rule ("Add 1 more item for free delivery"), or reached; nothing where the store has no rule (B4). Drawn twice,
+ * above the lines for a phone and in the summary from a tablet up; the stylesheet shows one.
+ *
+ * @param array{form:string,need:int|string|null,percent:int}|null $bar
+ */
+function delivery(?array $bar, string $place): string
+{
+    if (null === $bar) {
+        return '';
+    }
+    $reached = 'reached' === $bar['form'];
+    if ($reached) {
+        $before = __('You have free delivery', 'mizzey-site');
+        $after  = $strong = '';
+    } else {
+        /* translators: %s: an amount of money, such as EGP 530. */
+        $sentence = __('Add %s more for free delivery', 'mizzey-site');
+        $strong   = money((float) $bar['need']);
+        if ('items' === $bar['form']) {
+            /* translators: %s: how many more items, shown bold, such as "1 more item". */
+            $sentence = __('Add %s for free delivery', 'mizzey-site');
+            /* translators: %d: how many more items the cart needs for free delivery. */
+            $strong   = esc_html(sprintf(_n('%d more item', '%d more items', (int) $bar['need'], 'mizzey-site'), (int) $bar['need']));
+        }
+        [$before, $after] = array_pad(explode('%s', $sentence, 2), 2, '');
+    }
+    $van = static fn (string $file, string $class): string => sprintf(
+        '<img class="mizzey-minicart__van %s" src="%s" alt="" width="56" height="27" decoding="async">',
+        esc_attr($class),
+        esc_url(get_theme_file_uri('assets/images/' . $file))
+    );
+    /* translators: %d: a percentage, how far the cart is towards free delivery. */
+    $label = $reached ? __('Free delivery reached', 'mizzey-site') : sprintf(__('%d percent of the way to free delivery', 'mizzey-site'), $bar['percent']);
+
+    return element('div', [
+        'class' => implode(' ', array_filter(['mizzey-minicart__delivery', 'mizzey-cart__delivery', 'mizzey-cart__delivery--' . $place, $reached ? 'is-reached' : ''])),
+        'style' => sprintf('--mizzey-minicart-fill:%s', $bar['percent'] / 100),
+    ],
+        element('span', ['class' => 'mizzey-minicart__delivery-text'],
+            element('span', ['class' => 'mizzey-minicart__delivery-tick'], icon('tick', ['size' => 18]))
+            . element('span', [], esc_html($before))
+            . ('' === $strong ? '' : element('strong', ['class' => 'mizzey-minicart__delivery-amount'], $strong))
+            . element('span', [], esc_html($after)))
+        . element('span', ['class' => 'mizzey-minicart__track', 'role' => 'img', 'aria-label' => $label],
+            element('span', ['class' => 'mizzey-minicart__rail'], '') . element('span', ['class' => 'mizzey-minicart__fill'], '')
+            . $van('van.webp', 'mizzey-minicart__van--ltr') . $van('van-rtl.webp', 'mizzey-minicart__van--rtl')
+            . element('span', ['class' => 'mizzey-minicart__free'], esc_html__('Free', 'mizzey-site'))
+            . element('span', ['class' => 'mizzey-minicart__tick'], icon('tick', ['size' => 12]))));
+}
+
 /** @param array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float} $t */
 function summary(array $t, string $codes = '', bool $held = false, bool $guest = false): string
 {
@@ -730,6 +787,7 @@ function summary(array $t, string $codes = '', bool $held = false, bool $guest =
 
     return element('aside', ['class' => 'mizzey-cart__summary', 'aria-label' => __('Order summary', 'mizzey-site')],
         element('h2', ['class' => 'mizzey-cart__summary-title'], esc_html__('Order summary', 'mizzey-site'))
+        . delivery($t['bar'] ?? null, 'summary')
         . $codes
         . element('dl', ['class' => 'mizzey-cart__sums'],
             $rows

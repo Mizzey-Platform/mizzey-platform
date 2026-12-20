@@ -72,11 +72,28 @@ function paint( page ) {
 	fragment.innerHTML = page.html;
 	const empty = ! page.count;
 	const region = document.querySelector( '.mizzey-cart-toasts' );
+	// The free delivery box: the fill and the van go on from where they were (C1-Motion-Moments); the tick pops only
+	// when the change reaches free delivery.
+	const was = {};
+	for ( const box of root.querySelectorAll( '.mizzey-cart__delivery' ) ) was[ box.className.match( /--(top|summary)/ )[ 1 ] ] = box;
+	const boxes = [ ...fragment.content.querySelectorAll( '.mizzey-cart__delivery' ) ].map( ( box ) => {
+		const old = was[ box.className.match( /--(top|summary)/ )[ 1 ] ];
+		const to = box.style.getPropertyValue( '--mizzey-minicart-fill' );
+		if ( old ) {
+			box.style.setProperty( '--mizzey-minicart-fill', old.style.getPropertyValue( '--mizzey-minicart-fill' ) );
+			box.classList.toggle( 'is-arrived', box.classList.contains( 'is-reached' ) && ! old.classList.contains( 'is-reached' ) );
+		}
+		return [ box, to ];
+	} );
 	root.classList.toggle( 'mizzey-cart--empty', empty );
 	for ( const child of [ ...root.children ] ) {
 		if ( ! child.matches( '[data-cart-rail]' ) ) child.remove();
 	}
 	root.prepend( fragment.content );
+	for ( const [ box, to ] of boxes ) {
+		box.getBoundingClientRect();
+		box.style.setProperty( '--mizzey-minicart-fill', to );
+	}
 	if ( region && ! region.isConnected ) document.body.append( region );
 	home();
 	header( empty );

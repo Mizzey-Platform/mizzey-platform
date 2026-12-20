@@ -7610,3 +7610,25 @@ msgstr "راجع المنتجات المشار إليها قبل المتابع�
 #: mizzey-theme/inc/cart-page.php
 msgid "No account needed. You can check out as a guest."
 msgstr "لا يلزم حساب، ويمكنك إتمام الطلب كضيف."
+
+#. translators: %s: how many more items, shown bold, such as "1 more item".
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Add %s for free delivery"
+msgstr "أضف %s للحصول على توصيل مجاني"
+
+#. translators: %d: how many more items the cart needs for free delivery.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "%d more item"
+msgid_plural "%d more items"
+msgstr[0] "%d منتج إضافي"
+msgstr[1] "منتجًا واحدًا إضافيًا"
+msgstr[2] "منتجين إضافيين"
+msgstr[3] "%d منتجات إضافية"
+msgstr[4] "%d منتجًا إضافيًا"
+msgstr[5] "%d منتج إضافي"
+
+#: mizzey-site/src/Cart/FreeShippingProgress.php
+msgid "The cart lines that need the shopper: each line's state, the price a changed line was added at, and whether Checkout is held."
+msgstr "منتجات السلة التي تحتاج إلى انتباه المتسوق: حالة كل منتج، والسعر الذي أُضيف به المنتج الذي تغيّر سعره، وما إذا كان إتمام الشراء معلّقًا."

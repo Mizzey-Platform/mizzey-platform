@@ -216,7 +216,7 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 
 | 2 | Changing in place: quantity, remove with Undo, move to wishlist, suggestions | E1 to E6 | #306 |
 | 3 | Codes | C1 to C5 | #306 |
 | 4 | Lines that need attention, price changed, who is shopping | D1 to D8, F1 to F3 | #306 |
-| 5 | The free delivery forms and the mini cart | B1 to B4, C1-Mini-Cart | #306 |
+| 5 | The free delivery forms and the mini cart (built; the failed-picture tile left) | B1 to B4, C1-Mini-Cart | #306 |
 
 Slices 2 to 5 need 1.
 
@@ -231,8 +231,25 @@ Slices 2 to 5 need 1.
 
 - **Slice 4, not answered by the board** (for the owner): the D7 rows use the full product name (the board shows
   short names and there is no short-name field); an out of stock line is left out of the subtotal and total, but a
-  per-item code and the free delivery threshold still count it; F2 is not shown beside another notice; a lowered row
+  per-item code still counts it (the free delivery threshold no longer does, slice 5); F2 is not shown beside another notice; a lowered row
   in D7 finds its line by name. The Arabic board was not measured in this slice.
+- **Slice 5 (built)**: the box draws B1 to B4 from `FreeShippingProgress` (the amount or items rule, its
+  share of the minimum, reached, or nothing), above the lines on a phone (8 under the head) and in the summary from a
+  tablet up (16 under "Order summary"; the tablet placement is not drawn and is the builder's choice). It counts the
+  lines the total counts: an out of stock line counts towards no minimum, and a free rate only it reaches reads
+  "Worked out at checkout". A change moves the fill and the van from where they were; the tick pops only when a change
+  reaches free delivery. Not answered by the board (for the owner): the cart boards draw the box in Tint (#EEF1FA),
+  the mini cart keeps #F1F4FB (the owner's comment 19); the final mini cart board still says "Delivery and any code are
+  worked out in the cart." where FR-010 asks for the 1 December wording, so the mini cart text is unchanged; the mini
+  cart draws no items form (its board shows two forms). The mini cart (C1-Mini-Cart, 14 December round) reads the
+  same line states from the Store API (`extensions.mizzey.attention`: each line's state, the price a changed line was
+  added at, and whether Checkout is held): the grouped notice under the head, a line's sentence under its stepper, an
+  out of stock line dimmed with "Not counted in your total" and left out of the subtotal, and Checkout held with the
+  sentence under the buttons (the delivery note is not shown while held). The round's frames draw the lines with a 72
+  tile, line totals and no remove control, unlike the main C1-Mini-Cart frames; the built line layout is kept (for the
+  owner). The notice's dots are the list's own marker, a near match to the drawn 4 by 4 dot, to stay inside the D-21
+  style budget of the term pages. Left: the 19 December failed-picture tile ("Picture not available"), drawn on
+  C1-Cart-Desktop for the cart, the mini cart, the order summary and Order confirmed, which no slice yet owns.
 
 1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count.
 2. **Free delivery, items or amount**: settled by the owner on 8 December 2026 for the build: both drawn forms are

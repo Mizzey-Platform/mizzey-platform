@@ -701,7 +701,8 @@
 	box-shadow: 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-neutral-hairline);
 }
 
-.mizzey-minicart__foot[hidden] {
+.mizzey-minicart__foot[hidden],
+.mizzey-minicart__attention[hidden] {
 	display: none;
 }
 
@@ -838,4 +839,79 @@
 .mizzey-minicart__bar--price {
 	inline-size: calc(var(--mizzey-space-9) + var(--mizzey-space-2));
 	block-size: var(--mizzey-space-4);
+}
+
+/* 072 D1 to D8 (14 December round): the grouped notice, a line's sentence, out of stock, Checkout held. */
+.mizzey-minicart__attention {
+	align-items: flex-start;
+	margin-block-end: var(--mizzey-space-3);
+}
+
+.mizzey-minicart__attention .mizzey-notice__text,
+.mizzey-minicart__says,
+.mizzey-minicart__uncounted {
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-minicart__attention-title {
+	margin: 0;
+	line-height: var(--mizzey-control-notice-icon);
+}
+
+.mizzey-minicart__says:not([hidden]) {
+	display: flex;
+	gap: var(--mizzey-space-1);
+}
+
+.mizzey-minicart__attention-list {
+	margin: var(--mizzey-space-1) 0 0;
+	padding-inline-start: var(--mizzey-space-3);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-minicart__attention-list a {
+	margin-inline-end: var(--mizzey-space-2);
+	color: var(--mizzey-color-role-link);
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-minicart__says .mizzey-icon {
+	flex-shrink: 0;
+	color: var(--mizzey-color-role-danger);
+}
+
+.mizzey-minicart__says[data-state="unconfirmed"] .mizzey-icon {
+	color: var(--mizzey-color-role-warning);
+}
+
+.mizzey-minicart__says-info .mizzey-icon {
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-minicart__says:not([data-state="price"]) .mizzey-minicart__says-info,
+.mizzey-minicart__says[data-state="price"] .mizzey-minicart__says-alert {
+	display: none;
+}
+
+.mizzey-minicart__line.is-out .mizzey-minicart__tile {
+	opacity: 0.5;
+}
+
+.mizzey-minicart__line.is-out :is(.mizzey-minicart__name, .mizzey-minicart__price),
+.mizzey-minicart__uncounted,
+.mizzey-minicart__attention-list {
+	color: var(--mizzey-color-role-text-muted);
+}
+
+.mizzey-minicart__actions .mizzey-button.is-held {
+	background: var(--mizzey-color-indigo-100);
+	color: var(--mizzey-color-role-text-muted);
+	box-shadow: none;
+}
+
+.mizzey-minicart__held {
+	margin: var(--mizzey-space-3) 0 0;
+	font: var(--mizzey-type-label);
+	text-align: center;
 }
