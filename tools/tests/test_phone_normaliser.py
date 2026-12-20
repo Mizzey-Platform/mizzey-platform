@@ -255,5 +255,61 @@ echo json_encode(['saved' => $f('phone', 'Phone number', ['values' => ['phone' =
         self.assertNotIn("such as 01012345678", (SRC / "Account" / "AddressBook.php").read_text(encoding="utf-8"))
 
 
+class PlusTwentyEverywhere(AddressBookPhoneField):
+    """The owner's ruling of 14 December 2026, "+20 everywhere", covers every phone sentence and every display: the
+    registration and payment checks speak the +20 field's sentences (PhoneWords), the saved-address card shows the
+    number as the field groups it (+20 10 1699 9700, left to right in Arabic too), and the older sentences are gone
+    from the code and from the translation files."""
+
+    OLDER = ["Please enter a mobile number such as 01012345678.", "Enter your phone number."]
+
+    def test_registration_and_payment_refuse_a_number_with_the_fields_sentences(self) -> None:
+        out = self.php(r"""
+class WC_Order { public function __construct(public $phone) {}
+    public function get_billing_country() { return 'EG'; } public function get_shipping_country() { return ''; }
+    public function get_billing_phone() { return $this->phone; } public function get_shipping_phone() { return ''; }
+    public function get_meta($key) { return 'x'; } }
+class Errors extends WP_Error { public $added = []; public function __construct() {} public function add($code, $message) { $this->added[$code] = $message; } }
+function wp_unslash($v) { return $v; }
+require $src . '/Accounts/CodeStep.php';
+$out = ['register' => [], 'payment' => [], 'code' => \MizzeySite\Accounts\CodeStep::refusal('mizzey_phone_invalid', 'a@example.com')];
+foreach (['10 1699', '18 1699 9700'] as $typed) {
+    $_POST = ['billing_phone' => $typed];
+    $errors = new Errors();
+    \MizzeySite\Accounts\PhoneSignIn::validate($errors, '', '');
+    $out['register'][$typed] = $errors->added['mizzey_phone_invalid'] ?? null;
+    $errors = new Errors();
+    \MizzeySite\Checkout\EgyptianAddress::beforePayment(new WC_Order($typed), $errors);
+    $out['payment'][$typed] = $errors->added['mizzey_phone_invalid'] ?? null;
+}
+echo json_encode($out);
+""")
+        both = {"10 1699": self.DIGITS, "18 1699 9700": self.START}
+        self.assertEqual(out["register"], both)
+        self.assertEqual(out["payment"], both)
+        # The code step does not have the typed number (a held sign-up, or the lookup limit that reads as any number).
+        self.assertEqual(out["code"], self.DIGITS)
+
+    def test_the_saved_address_card_shows_the_number_grouped_with_plus_20_left_to_right(self) -> None:
+        out = self.php(r"""
+require $src . '/Checkout/CheckoutAddress.php';
+$f = '\MizzeySite\Theme\AccountAddresses\phone_text';
+echo json_encode([$f('01016999700'), $f('0223456789')]);
+""")
+        self.assertEqual(out, ['<bdi dir="ltr" class="mizzey-addresses__phone">+20 10 1699 9700</bdi>',
+                               '<bdi dir="ltr" class="mizzey-addresses__phone">0223456789</bdi>'])
+        text = (ROOT / "mizzey-theme" / "inc" / "account-addresses.php").read_text(encoding="utf-8")
+        self.assertIn("phone_text((string) $a['phone'])", text)
+
+    def test_no_older_phone_sentence_is_left_in_the_code_or_the_translations(self) -> None:
+        files = [p for top in ("mizzey-site/src", "mizzey-theme") for p in (ROOT / top).rglob("*") if p.suffix in (".php", ".js")]
+        files += [ROOT / "mizzey-site" / "languages" / name for name in ("mizzey-site.pot", "mizzey-site-ar.po", "mizzey-site-ar.l10n.php")]
+        for path in files:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for sentence in self.OLDER:
+                with self.subTest(path=str(path.relative_to(ROOT)), sentence=sentence):
+                    self.assertNotIn(sentence, text)
+
+
 if __name__ == "__main__":
     unittest.main()

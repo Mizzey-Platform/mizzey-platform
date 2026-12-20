@@ -5623,11 +5623,6 @@ msgctxt "a password rule that is met"
 msgid "Done:"
 msgstr ""
 
-#: mizzey-site/src/Accounts/CodeStep.php
-#: mizzey-site/src/Account/AddressBook.php
-msgid "Please enter a mobile number such as 01012345678."
-msgstr ""
-
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Add your name and phone (optional)"
 msgstr ""
@@ -5802,10 +5797,6 @@ msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php
 msgid "District or neighbourhood"
-msgstr ""
-
-#: mizzey-theme/inc/account-addresses.php
-msgid "Enter your phone number."
 msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php

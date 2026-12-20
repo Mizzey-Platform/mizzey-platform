@@ -231,10 +231,6 @@ msgstr "أرسلوا لي الأخبار والعروض بالبريد الإل�
 msgid "Phone number"
 msgstr "رقم الهاتف"
 
-#: mizzey-site/src/Accounts/PhoneSignIn.php
-msgid "Please enter a mobile number such as 01012345678."
-msgstr "يرجى إدخال رقم جوال مثل 01012345678."
-
 #: mizzey-site/src/Accounts/SignInLink.php
 msgid "If an account exists for that email, a sign-in link is on its way."
 msgstr "إذا كان هناك حساب بهذا البريد الإلكتروني، فرابط تسجيل الدخول في طريقه إليك."
@@ -6230,10 +6226,6 @@ msgstr "يرجى ملء هذا الحقل."
 #: mizzey-theme/inc/account-addresses.php
 msgid "Choose a governorate."
 msgstr "اختر محافظة."
-
-#: mizzey-theme/inc/account-addresses.php
-msgid "Enter your phone number."
-msgstr "أدخل رقم هاتفك."
 
 #: mizzey-theme/inc/account-addresses.php
 msgid "Saved"

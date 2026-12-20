@@ -13,6 +13,7 @@ use MizzeySite\Account\AddressBook;
 use MizzeySite\Account\AddressForm;
 use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Address\AddressDirectory;
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
@@ -144,7 +145,13 @@ function address_text(array $a): string
         /* translators: %s: an address landmark. */
         $html .= element('span', ['class' => 'mizzey-addresses__landmark'], esc_html(sprintf(__('Landmark: %s', 'mizzey-site'), $a['landmark'])));
     }
-    return $html . element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-addresses__phone'], esc_html($a['phone']));
+    return $html . phone_text((string) $a['phone']);
+}
+
+/** The card's number as the +20 field groups it (+20 10 1699 9700), kept left to right in Arabic too. */
+function phone_text(string $phone): string
+{
+    return element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-addresses__phone'], esc_html(CheckoutAddress::grouped($phone)));
 }
 
 function card(array $a, bool $saved = false): string
