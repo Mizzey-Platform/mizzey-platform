@@ -163,12 +163,24 @@ window.ready = true;
 				assert.deepEqual( m, { above: 8, below: 8, gap: 4, icon: [ 16, 2, 'rgb(205, 41, 73)' ], type: [ '13px', 20, '400', 'rgb(30, 30, 30)' ] } );
 				await tab.close();
 			} );
+			await check( `${ engine }: C1-Quick-Look-Options draws one sentence and "Add to cart": the message under the options stays hidden before and after Add, the button never reads "Choose options"`, async () => {
+				const tab = await open( browser, 'en', true );
+				const state = () => tab.evaluate( () => [ document.querySelector( '.mizzey-buy__message' ).hidden, document.querySelector( '.mizzey-buy__label' ).textContent ] );
+				assert.deepEqual( await state(), [ true, 'Add to cart' ], 'before Add' );
+				await tab.locator( '.mizzey-buy__add' ).click();
+				await tab.waitForTimeout( 50 );
+				assert.deepEqual( await state(), [ true, 'Add to cart' ], 'after Add' );
+				await tab.locator( '[data-value="300g"]' ).click();
+				assert.deepEqual( await state(), [ true, 'Add to cart' ], 'one group still missing' );
+				await tab.close();
+			} );
 			await check( `${ engine }: on the product page (not Quick Look) the drawn message stays the prompt and no line is added under the group`, async () => {
 				const tab = await open( browser, 'en', false );
 				await tab.locator( '.mizzey-buy__add' ).click();
 				await tab.waitForTimeout( 50 );
 				assert.deepEqual( await prompts( tab ), [] );
 				assert.equal( await tab.evaluate( () => document.querySelector( '.mizzey-buy__message' ).hidden ), false, 'the drawn message stays' );
+				assert.equal( await tab.evaluate( () => document.querySelector( '.mizzey-buy__label' ).textContent ), 'Choose options', 'C1-Product boards: "Choose options"' );
 				await tab.close();
 			} );
 		} finally {

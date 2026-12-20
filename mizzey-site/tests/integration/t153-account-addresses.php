@@ -154,7 +154,7 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
         && count($fields) === $xpath->query('//*[@role="alert" and not(@hidden)]')->length
         && count($fields) === $xpath->query('//*[@aria-invalid="true"]')->length,
         'rejected text stays escaped; every visible alert belongs to one invalid field, with no summary');
-    $check('Enter your phone number.' === ($fields['phone'] ?? '') && 'Choose a governorate.' === ($fields['state'] ?? '')
+    $check('Enter the 10 digits after +20.' === ($fields['phone'] ?? '') && 'Choose a governorate.' === ($fields['state'] ?? '')
         && 'Enter the street, building number and floor.' === ($fields['address_1'] ?? ''), 'REST validation uses the board field sentences and keeps its fields data');
     $reversed = address_form(['view' => 'add', 'id' => '', 'values' => $typed, 'errors' => array_reverse($fields, true)]);
     $check((bool) preg_match('/name="phone"[^>]*autofocus/', $reversed), 'no-script autofocus follows page order, not error insertion order');

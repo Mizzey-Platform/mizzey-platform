@@ -149,6 +149,9 @@ function refresh( root, ctx ) {
 	let text = '';
 	let kind = 'plain';
 	const missing = ctx.variable && ! done ? ctx.attributes.find( ( a ) => ! ctx.chosen[ a.key ] ) : null;
+	// In another product's place (Quick Look prints a prompt per group) the board draws one sentence, the group's
+	// "Choose a … first." after Add, and the button keeps "Add to cart" (C1-Quick-Look-Options).
+	const inPlace = !! q( root, '.mizzey-buy__prompt' );
 	// A group's "Choose a … first." goes once that group is chosen.
 	qa( root, '.mizzey-buy__prompt' ).forEach( ( prompt ) => {
 		if ( ctx.chosen[ prompt.closest( '.mizzey-buy__group' ).dataset.key ] ) {
@@ -157,8 +160,10 @@ function refresh( root, ctx ) {
 	} );
 	if ( allOut ) {
 		text = '';
-	} else if ( missing ) {
+	} else if ( missing && ! inPlace ) {
 		text = fill( words.choose, missing.label.toLowerCase() );
+	} else if ( missing ) {
+		text = '';
 	} else if ( ctx.variable && ( ! variation || out ) ) {
 		const values = chosenValues( ctx );
 		const combo = values.length > 1 ? fill( words.combo, values[ 0 ], values.slice( 1 ).join( words.sep ) ) : values.join( '' );
@@ -175,7 +180,7 @@ function refresh( root, ctx ) {
 	}
 	// Add to Cart, the bar, Buy Now, the quantity.
 	const blocked = ( done && out ) || allOut;
-	const label = allOut ? words.out : ! done ? words.chooseBtn : blocked && ! ctx.variable ? words.out : words.add;
+	const label = allOut ? words.out : ! done ? ( inPlace ? words.add : words.chooseBtn ) : blocked && ! ctx.variable ? words.out : words.add;
 	[ q( root, '.mizzey-buy__add' ), q( root, '.mizzey-buy-bar__add' ) ].forEach( ( b ) => {
 		if ( b ) {
 			b.disabled = blocked;

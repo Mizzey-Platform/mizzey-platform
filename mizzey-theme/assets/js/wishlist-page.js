@@ -112,8 +112,11 @@ function mount( root ) {
 		}
 	}
 
-	/** Once no card is left, the empty card shows below what is left (a moved card's confirmation stays). */
-	function cleared() {
+	/**
+	 * Once no card is left, the empty card shows below what is left (a moved card's confirmation stays); its title
+	 * takes the focus unless `focus` is false (a move gives it to its own confirmation, or leaves it where it is).
+	 */
+	function cleared( focus = true ) {
 		const left = root.querySelectorAll( '.mizzey-wishlist__item:not(.is-moved):not([hidden])' ).length;
 		let empty = root.querySelector( ':scope > .mizzey-wishlist__empty' );
 		root.classList.toggle( 'is-cleared', left === 0 );
@@ -128,7 +131,9 @@ function mount( root ) {
 				root.append( empty );
 			}
 		}
-		empty?.querySelector( '.mizzey-wishlist__empty-title' )?.focus( { preventScroll: true } );
+		if ( focus ) {
+			empty?.querySelector( '.mizzey-wishlist__empty-title' )?.focus( { preventScroll: true } );
+		}
 	}
 
 	function request( url, method, body ) {
@@ -143,7 +148,8 @@ function mount( root ) {
 	/**
 	 * C1-Motion-Moments 4.8: the card's picture lifts off the card (0 to 200 ms, 1.06), flies straight to the cart
 	 * getting smaller (200 to 600 ms, landing 56 wide) and is gone as it lands. Returns when it lands in ms: 0 under
-	 * reduced motion, or with no picture or no cart on the screen (then nothing flies).
+	 * reduced motion, or with no picture, a picture that failed to load (ui.js marks it data-failed and its well shows
+	 * the no-picture tile) or no cart on the screen (then nothing flies).
 	 */
 	function fly( item ) {
 		const lifts = ms( root, 'duration-4' );
@@ -151,7 +157,7 @@ function mount( root ) {
 		const well = item.querySelector( '.mizzey-card__well' );
 		const img = well && well.querySelector( 'img.mizzey-card__image' );
 		const cart = [ ...document.querySelectorAll( '.mizzey-header__cart' ) ].find( ( link ) => link.getClientRects().length );
-		if ( ! flies || ! img || ! cart || ! ( img.currentSrc || img.src ) ) {
+		if ( ! flies || ! img || ! cart || ! ( img.currentSrc || img.src ) || img.hasAttribute( 'data-failed' ) || well.hasAttribute( 'data-failed' ) ) {
 			return 0;
 		}
 		const from = well.getBoundingClientRect();
@@ -204,13 +210,16 @@ function mount( root ) {
 			const name = item.querySelector( '.mizzey-card__name' );
 			const done = template.content.firstElementChild.cloneNode( true );
 			done.querySelector( '.mizzey-wishlist__moved-name' ).textContent = name ? name.textContent.trim() : '';
+			// The focus follows only when it is still on this card (or nowhere): a shopper who moved on keeps their place.
+			const here = ! document.activeElement || document.body === document.activeElement || item.contains( document.activeElement );
 			item.replaceChildren( done );
 			item.classList.add( 'is-moved' );
 			delete item.dataset.leaving;
-			done.focus( { preventScroll: true } );
 			setTotal( total - 1 );
 			if ( ! root.querySelector( '.mizzey-wishlist__item:not(.is-moved):not([hidden])' ) ) {
-				cleared();
+				cleared( false );
+			}
+			if ( here ) {
 				done.focus( { preventScroll: true } );
 			}
 		};

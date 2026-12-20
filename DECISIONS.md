@@ -2529,7 +2529,7 @@ merged work they shaped is in `PROGRESS.md`.
 | The category picture placeholder (26 Nov) | A category without a picture shows the same glyph on the tint as the product "No image" state (C1-Components 10 and C1-Menus-Phone 12), drawn at each place's own size (menu level-1 row, category shortcut tile, header chip, category banner tile) so rows stay aligned, never an empty gap. Built after the home work merges |
 | The site icon (26 Nov) | Made from the brand pack's ZZ monogram, live on staging in v0.1.40 |
 | The phone gallery (26 Nov) | On a phone the product photo swipes left and right to change it; the thumbnails stay (#585) |
-| Script budgets (26 Nov, D-21) | The product page's scripts may weigh 50 KB gzip; every other page stays at 45 KB. The speed targets (LCP 2.0 s, TBT 150 ms) still gate it on staging (#583) |
+| Script budgets (26 Nov, D-21) | The product page's scripts may weigh 50 KB gzip; every other page stays at 45 KB (the term pages' scripts raised to 46 KB by D-45, 2026-12-20). The speed targets (LCP 2.0 s, TBT 150 ms) still gate it on staging (#583) |
 | What the release ships (26 Nov) | The release trims comments that stand on lines of their own from the storefront's own styles and scripts. The repository keeps them, and the byte budget counts the shipped files (#589) |
 
 Staging only, not a ruling: the "Free delivery" method (free shipping, minimum 1,000, first in zone 1) was added by
@@ -2589,7 +2589,7 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)", shown open as drawn; cleared once an order is placed |
 | The terms popup (13 Dec) | The Privacy tab shows no "I agree" until both are read; the policies carry no section numbers |
 | The code row (14 Dec) | No ring after typing or after a wrong code; the ring shows only when Tab brought the focus |
-| Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens |
+| Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens (raised to 63 KB by D-45, 2026-12-20; the term pages' styles to 61 KB) |
 | Placing an order (14 Dec) | The store's checks (address, delivery, payment method, terms, limits, the amount from the server) run on every placement however it arrives, with one order per attempt; no test-only way around them |
 | Signing in from checkout (14 Dec) | The sign-in page returns the shopper to checkout; the guest's cart comes with them and joins any cart the account already had (CART-18); a signed-in shopper sees no choice |
 | A refused code (14 Dec) | Confirm with an empty or short code turns the code boxes red and keeps the digits typed |

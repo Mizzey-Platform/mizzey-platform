@@ -24,8 +24,9 @@ sends; KB is 1024 bytes):
 - **Home**: every page, plus the header (slice 2) and the mini cart's stylesheet it carries (slice 12), every
   library section's stylesheet and storefront module, the
   styles they share, the product card's and rail's stylesheets and script (slice 4), and the artwork the theme ships
-  for them, as if every section were placed at once (slice 5). Its styles budget is 62 KB: the shared design tokens,
-  loaded on every page, grew with the sign-up screens' type and size tokens (about 1.5 KB compressed).
+  for them, as if every section were placed at once (slice 5). Its styles budget is 63 KB (D-45, 20 December 2026):
+  the shared design tokens, loaded on every page, grew with the sign-up screens' type and size tokens (about 1.5 KB
+  compressed), then the failed-picture tile.
 - **Term pages** (slice 7): the listing, plus the collection and brand pages' stylesheet, the home page's collection
   tiles an empty collection offers (their section stylesheet and the library's shared one), and the brands index's
   script and its stylesheet, and the "Read more" script, as if one page carried all of them.
@@ -77,9 +78,9 @@ ZXCVBN_RECORDED = 398719
 
 BUDGETS = {
     "every page": {"styles": 40 * KB, "scripts": 45 * KB, "images": 0},
-    # 19 December 2026, the closed design's failed-picture tile (066 FR-007, every page that shows pictures): the home
-    # styles 62 to 63 KB and the term pages 60 to 61 KB of styles and 45 to 46 KB of scripts. Measured over by 78, 197
-    # and 132 bytes after trimming; the speed targets still gate every page.
+    # D-45 (20 December 2026), for the closed design's failed-picture tile (066 FR-007, every page that shows
+    # pictures): the home styles 62 to 63 KB and the term pages 60 to 61 KB of styles and 45 to 46 KB of scripts.
+    # Measured over by 78, 197 and 132 bytes after trimming; the speed targets still gate every page.
     "home": {"styles": 63 * KB, "scripts": 45 * KB, "images": 60 * KB},
     # Owner ruling 26 Nov 2026 (D-21): the product page alone may load 50 KB of scripts; the speed targets still gate it.
     "product": {"styles": 60 * KB, "scripts": 50 * KB, "images": 0},

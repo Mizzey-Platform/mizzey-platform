@@ -52,6 +52,9 @@ const BODY = ( lang ) => `
 <div class="mizzey-reviews__photos"><button type="button" class="mizzey-reviews__photo" data-index="0" aria-label="Photo 1 of 2, by Mona"><img src="/broken/review.jpg" alt="" width="100" height="100" loading="lazy"></button></div>
 <dialog class="mizzey-photo-viewer"><div class="mizzey-photo-viewer__panel"><img class="mizzey-photo-viewer__img" src="" alt=""><p class="mizzey-photo-viewer__gone" aria-hidden="true">${ WORDS[ lang ].photoGone }</p><p class="mizzey-photo-viewer__label">1 of 2</p><button type="button" class="mizzey-photo-viewer__close" aria-label="Close photo">x</button><button type="button" class="mizzey-photo-viewer__step" aria-label="Next">&gt;</button></div></dialog>
 <a id="banner" href="#" style="display:block;position:relative;inline-size:200px"><img src="/broken/banner.jpg" alt="Winter sale" width="200" height="80"></a>
+<img id="loose" src="/broken/loose.jpg" alt="A loose picture" width="20" height="20">
+<figure id="content" class="wp-block-image"><img src="/broken/content.jpg" alt="A content picture" width="20" height="20"></figure>
+<div id="message" data-failed="That did not work. Please try again."></div>
 <div id="later"></div>`;
 
 const page = ( lang ) => `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width"><style>${ CSS }</style>
@@ -114,9 +117,10 @@ const looks = ( t ) => {
 		console.log( 'SKIP: Playwright or the Interactivity runtime was not found.' );
 		return;
 	}
-	const browser = await loaded.pw.chromium.launch( loaded.launch );
 	const failures = [];
+	let engine = '';
 	const check = async ( name, body ) => {
+		name = engine + ': ' + name;
 		try {
 			await body();
 			console.log( 'ok - ' + name );
@@ -125,11 +129,21 @@ const looks = ( t ) => {
 			console.log( 'not ok - ' + name + '\n' + error.message );
 		}
 	};
+	// Every check runs in Chromium and in WebKit (Safari's engine).
+	for ( engine of [ 'chromium', 'webkit' ] ) {
+	let browser = null;
+	try {
+		browser = await loaded.pw[ engine ].launch( loaded.launch );
+	} catch ( error ) {
+		failures.push( engine );
+		console.log( 'not ok - ' + engine + ' did not start (' + error.message.split( '\n' )[ 0 ] + ')' );
+		continue;
+	}
 	const open = async ( lang, width ) => {
 		const p = await browser.newPage( { viewport: { width, height: 900 } } );
 		await p.route( ORIGIN + '/**', route( lang ) );
 		await p.goto( ORIGIN + '/' );
-		await p.waitForFunction( () => document.querySelector( '[data-failed]' ), null, { timeout: 5000 } ).catch( () => {} );
+		await p.waitForFunction( () => document.querySelector( '#cards img[data-failed]' ), null, { timeout: 5000 } ).catch( () => {} );
 		return p;
 	};
 
@@ -199,6 +213,19 @@ const looks = ( t ) => {
 		assert.deepEqual( banner, [ 'none', '1', null ] );
 	} );
 
+	await check( 'Only the drawn frames are marked: a failed picture loose in the page or in written content marks neither itself nor its parent and keeps its own alt', async () => {
+		const marks = await en.evaluate( () => [ document.body, document.querySelector( '#loose' ), document.querySelector( '#content' ), document.querySelector( '#content img' ), document.querySelector( '#banner' ), document.querySelector( '#banner img' ) ]
+			.map( ( el ) => [ el.hasAttribute( 'data-failed' ), el.getAttribute( 'aria-label' ) ] ) );
+		assert.deepEqual( marks, [ [ false, null ], [ false, null ], [ false, null ], [ false, null ], [ false, null ], [ false, null ] ] );
+	} );
+
+	await check( 'A picture that loads in a place that is not a drawn frame leaves that place\'s own data-failed (a message) alone', async () => {
+		await en.evaluate( ( src ) => { const img = document.createElement( 'img' ); img.alt = ''; img.src = src; document.querySelector( '#message' ).append( img ); }, GOOD );
+		await en.waitForFunction( () => document.querySelector( '#message img' ).complete, null, { timeout: 3000 } );
+		await en.waitForTimeout( 50 );
+		assert.equal( await en.$eval( '#message', ( el ) => el.getAttribute( 'data-failed' ) ), 'That did not work. Please try again.' );
+	} );
+
 	await check( 'Photo-Reviews: the review photo tile is 72 by 72, radius 12, the 24 glyph, and a press on it still reaches the photo button', async () => {
 		const t = await tile( en, '.mizzey-reviews__photo img' );
 		looks( t );
@@ -244,6 +271,22 @@ const looks = ( t ) => {
 		assert.deepEqual( state, [ false, null, 'none', '1' ] );
 	} );
 
+	await check( 'A new picture put into a marked frame (the viewer\'s next photo as a new element) that loads takes the frame\'s mark away', async () => {
+		await en.evaluate( () => { document.querySelector( '.mizzey-photo-viewer__img' ).src = '/broken/again.jpg'; } );
+		await en.waitForFunction( () => document.querySelector( '.mizzey-photo-viewer__panel[data-failed]' ), null, { timeout: 3000 } );
+		await en.evaluate( ( src ) => {
+			const old = document.querySelector( '.mizzey-photo-viewer__img' );
+			const img = document.createElement( 'img' );
+			img.className = 'mizzey-photo-viewer__img';
+			img.alt = '';
+			img.src = src;
+			old.replaceWith( img );
+		}, GOOD );
+		await en.waitForFunction( () => ! document.querySelector( '.mizzey-photo-viewer__panel[data-failed]' ), null, { timeout: 3000 } ).catch( () => {} );
+		const state = await en.$eval( '.mizzey-photo-viewer__panel', ( panel ) => [ panel.hasAttribute( 'data-failed' ), getComputedStyle( panel, '::before' ).content ] );
+		assert.deepEqual( state, [ false, 'none' ] );
+	} );
+
 	await check( 'In-place navigation: a picture in content put in place later, which then fails, gets the tile', async () => {
 		await en.evaluate( ( html ) => { document.querySelector( '#later' ).innerHTML = html; }, card( '/broken/swapped.jpg' ) );
 		await en.waitForFunction( () => document.querySelector( '#later [data-failed]' ), null, { timeout: 3000 } );
@@ -280,6 +323,8 @@ const looks = ( t ) => {
 	} );
 	await phone.close();
 	await browser.close();
+	}
+	engine = 'webkit';
 
 	if ( loaded.pw.webkit ) {
 		let webkit = null;

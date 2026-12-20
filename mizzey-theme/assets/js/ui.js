@@ -233,18 +233,24 @@ function choose( parts, option ) {
 }
 
 /*
- * A picture that fails to load: it and its frame are marked data-failed, and the stylesheets of the places the page
+ * A picture that fails to load in one of the drawn frames (FRAMES, the same list as components.css): it and its
+ * frame are marked data-failed, and the stylesheets of the places the page
  * boards draw (the card, the gallery and its thumbnails, the cart, the mini cart, the order summary, the review photo
  * and the viewer) paint the no-picture tile from the marked frame. The picture is named "Picture not available"
  * unless it sits in a link, which keeps its own name. The capture phase covers every page and the content in-place
  * navigation puts in later; a picture that failed before this module ran is found at the end of it. A picture that
  * then loads (the viewer's next photo) loses the mark.
  */
+const FRAMES = '.mizzey-card__well, .mizzey-gallery__slide, .mizzey-gallery__thumb, .mizzey-reviews__photo, .mizzey-photo-viewer__panel, .mizzey-cart__tile, .mizzey-minicart__tile, .mizzey-checkout__line-tile';
+
 function picture( { target: img, type } ) {
 	const failed = 'error' === type && !! img.currentSrc;
-	if ( 'IMG' === img.tagName && ( failed || img.hasAttribute( 'data-failed' ) ) ) {
+	const frame = img.parentElement;
+	// Only the drawn frames: a picture in written content, a banner or the page itself is left as it is, and a
+	// place whose data-failed is a message keeps it. A new picture that loads in a marked frame clears the frame.
+	if ( 'IMG' === img.tagName && frame && frame.matches( FRAMES ) && ( failed || img.hasAttribute( 'data-failed' ) || frame.hasAttribute( 'data-failed' ) ) ) {
 		img.toggleAttribute( 'data-failed', failed );
-		img.parentNode.toggleAttribute( 'data-failed', failed );
+		frame.toggleAttribute( 'data-failed', failed );
 		img.ariaLabel = failed && ! img.closest( 'a' ) ? state.pictureGone : null;
 	}
 }

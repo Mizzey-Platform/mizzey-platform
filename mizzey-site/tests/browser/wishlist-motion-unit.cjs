@@ -163,6 +163,31 @@ const PAGE = `<!doctype html><html lang="en"><head><style>${ CSS }</style></head
 			assert.equal( await page.locator( '.mizzey-wishlist__item' ).count(), cards, 'the grid does not close up' );
 			await page.close();
 		} );
+		await check( 'C1-Motion-Moments 4.8 frame 5: focus that has moved on during the flight (to another card) stays where the shopper put it', async () => {
+			const page = await open( false );
+			await page.locator( '[data-mizzey-wishlist-move="11"]' ).focus();
+			await page.keyboard.press( 'Enter' );
+			await page.waitForFunction( () => window.flights.length === 1 );
+			await page.evaluate( () => document.querySelector( '[data-mizzey-wishlist-move="12"]' ).focus() );
+			await page.waitForSelector( '.mizzey-wishlist__moved', { timeout: 3000 } );
+			await page.waitForTimeout( 50 );
+			assert.equal( await page.evaluate( () => document.activeElement.dataset.mizzeyWishlistMove ), '12' );
+			await page.close();
+		} );
+		await check( 'C1-Motion-Moments 4.8 with a failed picture (the no-picture tile, data-failed): nothing flies, the confirmation and the count come at once', async () => {
+			const page = await open( false );
+			await page.evaluate( () => {
+				const well = document.querySelector( '.mizzey-card__well' );
+				well.setAttribute( 'data-failed', '' );
+				well.querySelector( 'img' ).setAttribute( 'data-failed', '' );
+			} );
+			await page.locator( '[data-mizzey-wishlist-move="11"]' ).click();
+			await page.waitForSelector( '.mizzey-wishlist__moved', { timeout: 3000 } );
+			await page.waitForTimeout( 100 );
+			const state = await page.evaluate( () => ( { flights: window.flights.length, changed: window.changed.length, focus: document.activeElement.classList.contains( 'mizzey-wishlist__moved' ) } ) );
+			assert.deepEqual( state, { flights: 0, changed: 1, focus: true } );
+			await page.close();
+		} );
 		await check( 'C1-Motion-Moments 4.8, reduced motion: no flight, the count changes at once', async () => {
 			const page = await open( true );
 			await page.locator( '[data-mizzey-wishlist-move="11"]' ).click();

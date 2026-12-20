@@ -7501,7 +7501,7 @@ msgstr "رسائل ميزي"
 #: mizzey-theme/inc/account-profile.php
 #: mizzey-site/src/Accounts/PhoneWords.php
 msgid "Enter the 10 digits after +20."
-msgstr "أدخل الأرقام العشرة بعد +20."
+msgstr "أدخل الأرقام العشرة بعد ⁦+20⁩."
 
 #: mizzey-theme/inc/account-profile.php
 msgid "How you sign in and where we reach you."
