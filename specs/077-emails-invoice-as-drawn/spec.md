@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In build, slices 1, 2 and 3 built, slice 3 with its review fixes (uncommitted, 20 December 2026); slice 4 in build on its own branch
+**Status**: In build, slices 1, 2 and 3 built with their review fixes; slice 4 in build on its own branch; slice 5 built, with its review fixes (uncommitted, 21 December 2026)
 
 **Work type**: requirement
 
@@ -28,8 +28,17 @@ Keep the events, recipients, payment rules and rights to the document already bu
 | NOTF-13 | P1 | S1 | Compliance with email provider policies |
 | ADM-92 | P1-L | S1 | Print / download invoice |
 | ACCT-12 | P1-L | S1 | Download invoice |
+| AUTH-04 | P1 | S1 | Forgot / reset password |
+| AUTH-16 | P1 | S1 | Password reset link is single-use and time-limited |
+| AUTH-12 | P1-L | S1 | Passwordless email sign-in link as an alternative to remembering a password |
+| ACCT-03 | P1 | S1 | Change password |
+| HOME-09 | P1 | S1 | Newsletter / account signup prompt |
+| NFR-12a | P1-L | S2 | Privacy: Automated data export and deletion request handling |
+| ACCT-13 | P1-L | S2 | Account deletion request |
 
-Register stage S1 is the first release. The build plan delivers these surfaces with Stage 3 (D-22).
+Register stage S1 is the first release. The build plan delivers these surfaces with Stage 3 (D-22). NFR-12a and
+ACCT-13 are register stage S2; slice 5 only draws the emails WordPress already sends for them, built at Stage 3
+timing with the other letters, and owes nothing more of S2 here.
 Stories in Functional Specification MS-SPC-2026-032 v1.4 are the notification stories of 021, US-18-06
 (the invoice part) and US-10-03 (download). #285 owns the notifications, #280 the invoice and #308 its
 download from My Account. Each row stays with its PBI.
@@ -236,7 +245,7 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | 2 | Failed payment, shipment, tracking, delivery, review and refund | C1-Email Payment failed EN and AR at 600 and 375, Order confirmed progress and summary reused for undrawn updates | #285 |
 | 3 | Account welcome and verification | C1-Email Welcome and Confirm your email, the code, each EN and AR at 600 and 375 | #285 |
 | 4 | Printable receipt and download | C1-Invoice ac-invoice default three items A4 EN and AR, payment status strip, one item, with a discount, twelve items pages 1 and 2 A4 EN | #280, #308 |
-| 5 | Sign-in code, passwords, letters and Stay in touch | Email-Sign-In, Email-Password, Email-Letters, Email-Stay-In-Touch (Email-Address and Emails-Main govern where frames differ) | #285 |
+| 5 | Sign-in link, passwords, letters and Stay in touch | Email-Sign-In, Email-Password, Email-Letters, Email-Stay-In-Touch (Email-Address and Emails-Main govern where frames differ) | #285 |
 
 Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
 
@@ -265,7 +274,7 @@ Slice 2 follow-up (20 December 2026): a cash-on-delivery order refunded or cance
 
 Slice 3 built: `MizzeySite\Emails\AccountWelcome` draws WooCommerce's own new-account email (its event, recipient, on and off setting and subject kept; it ignores the email's Heading and Additional content settings, as the board draws neither; sent once as HTML with a plain-text part) in the shared layout through `templates/emails/account-welcome.php`: the greeting by first name (or without one), Go to your account, the set-password link only when WooCommerce made the password, and the first-order gift panel (what it gives, the code on its chip in upper case on one line, one use, the minimum, the most it takes off when the gift has a maximum, the days left) only while the gift can be used (BR-001). The Welcome is written in the language the shopper signed up in, saved with the account before WooCommerce sends it. It replaces the welcome line `EmailAdditions` added, and `EmailAdditions` is removed. `CodeEmail` keeps the code step as it is (lifetime, tries, limits, one send per code) and now words its lead, its ignore line and the footer reason for the purpose: a new account or a changed email. The code appears once, in the body only, left to right in Arabic too. Neither email carries marketing content. Proved by `tools/tests/test_account_emails.py` and `mizzey-site/tests/browser/account-emails-unit.cjs` (Emails-Main, Email-Welcome-States and Email-Address frames, EN and AR at 600 and 375, Chromium and WebKit); the send scenario is `t173-account-emails`.
 
-Slice 5 built: `MizzeySite\Emails\AccountLetters` draws the sign-in link, password reset, set-password, password changed, email address changed, the privacy confirm (export and erasure), data ready, request complete and Stay in touch emails in the shared layout, HTML with a plain-text part. `MizzeySite\Emails\LetterMail` takes each over in place: WordPress's own filters for the reset, set-password, password and email changed and privacy emails (their events, recipients and subjects kept, and the reset and set-password links keep WordPress's own key and expiry), WooCommerce's own reset email through its template, our sign-in link sender (its rate limits kept) and the Stay in touch email (its subject and List-Unsubscribe headers kept). The email changed letter never shows the new address. Each goes in the recipient's language. Another request kind, or an email without the core link, is left as WordPress wrote it.
+Slice 5 built (AUTH-04, AUTH-16, AUTH-12, ACCT-03, HOME-09, NFR-12a, ACCT-13): `MizzeySite\Emails\AccountLetters` draws the sign-in link, password reset, set-password, password changed, email address changed, the privacy confirm (export and erasure), data ready, request complete and Stay in touch emails in the shared layout, HTML with a plain-text part, each with its board's hidden preview line. `MizzeySite\Emails\LetterMail` takes each over in place: WordPress's own filters for the reset, set-password, password and email changed and privacy emails (their events and recipients kept, and the reset and set-password links keep WordPress's own key and expiry), WooCommerce's own reset email through its template, our sign-in link sender (its rate limits kept) and the Stay in touch email (its List-Unsubscribe headers kept). Subjects follow the boards, in the recipient's language (the body's): Reset your password (WordPress's reset; WooCommerce's only while staff have written no subject of their own), Set your password, Your password was changed, Your email address was changed, Confirm your request (export and erasure requests only), Your request is complete, Your data is ready, and the Arabic Stay in touch subject as drawn. The email changed letter greets the name as it was before the change and never shows the new address. The data ready date is now plus the lifetime WordPress passes in seconds. Another request kind, or an email without the core link, is left as WordPress wrote it. Proving tests: `tools/tests/test_letter_mail.py`, `tools/tests/test_account_letters.py` (with the preview lines of slices 1 to 3 in their own unit tests), the browser check `mizzey-site/tests/browser/account-letters-unit.cjs`, and the scenario `t175-account-letters` (WooCommerce's reset, the plain part at PHPMailer, the Arabic subjects and the language restored after the send).
 
 ## Assumptions
 
@@ -292,7 +301,12 @@ Slice 5 built: `MizzeySite\Emails\AccountLetters` draws the sign-in link, passwo
 
 - Arabic bold in mail: the theme ships Tajawal at 300, 400, 500 and 900 only. In emails the 500 file is declared
   for weights 500 to 700 so bold never lands on Black. Mail apps without web fonts fall back to Tahoma bold as
-  drawn.
+  drawn. Latin words inside Arabic text (an address, a code) are set in Inter, as on the receipt.
+- Gmail's apps darken an email themselves; the style block's `data-ogsc` and `data-ogsb` rules swap in the White logo
+  and the light icons on their chips there, but Gmail chooses the other colours itself, so the dark frames the boards
+  draw (Password 4, Stay-In-Touch 4) are matched only in mail apps that honour `prefers-color-scheme`. Gmail on the web
+  shows no dark email at all.
+- Payment failed and a cash order cancelled before collection have no board preview line, so they carry none.
 
 ### Open design gaps
 

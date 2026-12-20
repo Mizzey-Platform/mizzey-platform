@@ -140,7 +140,11 @@ final class CodeEmail extends \WC_Email
             . Layout::text($language, self::lifetime($seconds), 'small', 16, 0, 0)
             . Layout::text($language, self::ignore(), 'small', 12, 0, 0);
 
-        return Layout::html($language, $subject, $body, self::reason($purpose));
+        $preview = 'email_change' === $purpose
+            ? _x('Your code to start using this address.', 'email preview line', 'mizzey-site')
+            : _x('Your code to confirm this email address.', 'email preview line', 'mizzey-site');
+
+        return Layout::html($language, $subject, $body, self::reason($purpose), true, $preview);
     }
 
     /** The same words as plain text, the code on a line of its own. */

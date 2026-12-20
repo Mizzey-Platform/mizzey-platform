@@ -6,8 +6,11 @@
  *
  * MizzeySite\Emails\AccountLetters draws the boards' sample through the PHP command line (WordPress functions stubbed,
  * the plugin's Arabic translations loaded). The email and the board frame are then opened in the same browser and
- * measured by the same code as the slice 3 check (account-emails-unit.cjs). Further cases block the pictures, open
- * each email in dark mode, which no board draws for these emails, and give the longest link and address a 320 screen.
+ * measured by the same code as the slice 3 check (account-emails-unit.cjs), with web fonts loaded on both sides (the
+ * theme's own files for the email, the Google Fonts the boards were drawn with for the board, so this needs the network),
+ * and the dark frames the boards draw (Password 4, Stay-In-Touch 4) compared in dark mode. The one pixel tolerance is
+ * applied to the measured numbers, before any rounding. Further cases block the pictures, open the other emails in dark
+ * mode, and give the longest link and address a 320 screen.
  * Run: node mizzey-site/tests/browser/account-letters-unit.cjs   (add --dump to print what did not pair)
  */
 const assert = require( 'node:assert/strict' );
@@ -62,6 +65,8 @@ const EMAILS = [
 	{ name: 'request complete', facts: ( l ) => letter( 'erased', l ), board: 'Email-Letters', frames: { en600: 10, ar375: 11 } },
 	{ name: 'your data is ready', facts: ( l ) => letter( 'export-ready', l ), board: 'Email-Letters', frames: { en600: 12, ar375: 13 } },
 	{ name: 'stay in touch', facts: ( l ) => letter( 'list', l, { url: 'https://mizzey.example/leave' } ), board: 'Email-Stay-In-Touch', frames: { en600: 0, ar600: 1, en375: 2, ar375: 3 } },
+	{ name: 'password reset, dark', facts: ( l ) => letter( 'reset', l ), board: 'Email-Password', frames: { en600: 4 }, scheme: 'dark' },
+	{ name: 'stay in touch, dark', facts: ( l ) => letter( 'list', l, { url: 'https://mizzey.example/leave' } ), board: 'Email-Stay-In-Touch', frames: { en600: 4 }, scheme: 'dark' },
 	{ name: 'stay in touch with offers', facts: ( l ) => letter( 'list', l, { url: 'https://mizzey.example/leave', consent: true } ), board: 'Email-Stay-In-Touch', frames: { en600: 5, ar375: 6 } },
 ];
 
@@ -84,6 +89,8 @@ async function open( browser, body, width, colorScheme = 'light', images = true 
 	} );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/email' );
+	await tab.evaluate( () => document.fonts.ready );
+	await tab.waitForTimeout( 150 );
 	return { context, tab };
 }
 
@@ -110,14 +117,14 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	let o = card.getBoundingClientRect();
 	const box = ( el ) => {
 		const r = el.getBoundingClientRect();
-		return { x: Math.round( r.left - o.left ), y: Math.round( r.top - o.top ), w: Math.round( r.width ), h: Math.round( r.height ) };
+		return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 	};
 	// A picture's own box without its padding: the email pads the van itself where the board wraps it in a chip.
 	const inner = ( el ) => {
 		const b = box( el );
 		const s = getComputedStyle( el );
 		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( parseFloat );
-		return { x: Math.round( b.x + l ), y: Math.round( b.y + t ), w: Math.round( b.w - l - r ), h: Math.round( b.h - t - d ) };
+		return { x: b.x + l, y: b.y + t, w: b.w - l - r, h: b.h - t - d };
 	};
 	const outer = ( el ) => {
 		const keep = o;
@@ -163,7 +170,7 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 		const r = range.getBoundingClientRect();
 		runs.push( {
 			text: block.textContent.replace( /\s+/g, ' ' ).trim(),
-			x: Math.round( r.left - o.left ), y: Math.round( r.top - o.top ), w: Math.round( r.width ), h: Math.round( r.height ),
+			x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height,
 			size: s.fontSize, line: s.lineHeight, weight: s.fontWeight, colour: s.color, family: s.fontFamily.split( ',' )[ 0 ].replace( /"/g, '' ), fallback: ( s.fontFamily.split( ',' )[ 1 ] || '' ).replace( /"/g, '' ).trim(), align: s.textAlign,
 			holder: holder( block ),
 		} );
@@ -180,13 +187,43 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 }, frame );
 
 /** Pairs the words of the email with the board's, in reading order, and lists every number that differs. */
-function compare( mine, board, accepted = () => false, kept = [] ) {
+function compare( mine, board, accepted = () => false, kept = [], context = {} ) {
 	const diffs = [];
+	const allowed = [];
+	// The tolerance is applied to the measured (unrounded) numbers; only the report rounds them.
 	const near = ( a, b, tolerance = 1 ) => Math.abs( a - b ) <= tolerance;
-	const geometry = ( label, a, b, keys ) => {
+	const shown = ( v ) => ( typeof v === 'number' ? Math.round( v * 10 ) / 10 : v );
+	// Named allowances (specs/077 Known limits), each printed so it stays visible:
+	// 1. Arabic bold in the shared footer is drawn from Tajawal 500 (the theme ships no Tajawal 700), while the boards load
+	//    Google's Tajawal at the drawn weight: width within 8 px, height within 2 px, and the x of the runs, boxes, buttons
+	//    and pictures that shift with it within 8 px. Only the footer's own words, buttons and pictures; nothing else.
+	// 2. WebKit rounds the dark frames' footer line to a half pixel differently: its y within 1.5 px, WebKit only.
+	const FOOTER_AR = [ 'تحتاج مساعدة؟', 'المحادثة عبر واتساب', 'المساعدة والأسئلة', 'الاسترجاع', 'إلغاء الاشتراك' ];
+	const knownLimit = ( label, key, a, b, owner ) => {
+		if ( typeof a !== 'number' || typeof b !== 'number' ) {
+			return false;
+		}
+		const gap = Math.abs( a - b );
+		if ( context.language === 'ar' && owner !== undefined && ( FOOTER_AR.includes( owner ) || /^help-/.test( owner ) ) && ( ( key === 'w' || key === 'x' ) && gap <= 8 || key === 'h' && gap <= 2 ) ) {
+			allowed.push( `known limit: Arabic bold (Tajawal 500): ${ label } ${ key }: email ${ shown( a ) }, board ${ shown( b ) }` );
+			return true;
+		}
+		// 3. Latin text inside Arabic is set in Inter (the theme's Tajawal has no Latin letters), where the boards set it in
+		//    Tajawal's Latin: a run with Latin letters, or the paragraph holding one, within 20 px in width and x, 2 px in height.
+		if ( context.language === 'ar' && typeof owner === 'string' && /[A-Za-z]{2}/.test( owner ) && ( ( key === 'w' || key === 'x' ) && gap <= 20 || key === 'h' && gap <= 2 ) ) {
+			allowed.push( `known limit: Latin in Arabic (Inter): ${ label } ${ key }: email ${ shown( a ) }, board ${ shown( b ) }` );
+			return true;
+		}
+		if ( context.engine === 'webkit' && context.scheme === 'dark' && key === 'y' && /^"(You get this email because|هذا البريد)/.test( label ) && gap <= 1.5 ) {
+			allowed.push( `WebKit rounding allowance: ${ label } ${ key }: email ${ shown( a ) }, board ${ shown( b ) }` );
+			return true;
+		}
+		return false;
+	};
+	const geometry = ( label, a, b, keys, owner ) => {
 		for ( const key of keys ) {
-			if ( ( typeof a[ key ] === 'number' ? ! near( a[ key ], b[ key ] ) : a[ key ] !== b[ key ] ) && ! accepted( label, key, a[ key ], b[ key ], b, a ) ) {
-				diffs.push( `${ label } ${ key }: email ${ a[ key ] }, board ${ b[ key ] }` );
+			if ( ( typeof a[ key ] === 'number' ? ! near( a[ key ], b[ key ] ) : a[ key ] !== b[ key ] ) && ! accepted( label, key, a[ key ], b[ key ], b, a ) && ! knownLimit( label, key, a[ key ], b[ key ], owner ) ) {
+				diffs.push( `${ label } ${ key }: email ${ shown( a[ key ] ) }, board ${ shown( b[ key ] ) }` );
 			}
 		}
 	};
@@ -206,24 +243,24 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
 		const b = left.splice( at, 1 )[ 0 ];
 		paired++;
 		const label = `"${ run.text.slice( 0, 28 ) }"`;
-		geometry( label, run, b, [ 'x', 'y', 'w', 'h', 'size', 'line', 'weight', 'colour', 'family' ] );
+		geometry( label, run, b, [ 'x', 'y', 'w', 'h', 'size', 'line', 'weight', 'colour', 'family' ], run.text );
 		if ( ( run.holder === null ) !== ( b.holder === null ) ) {
 			diffs.push( `${ label } box: email ${ JSON.stringify( run.holder ) }, board ${ JSON.stringify( b.holder ) }` );
 		} else if ( run.holder ) {
-			geometry( label + ' box', run.holder, b.holder, [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'line' ] );
+			geometry( label + ' box', run.holder, b.holder, [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'line' ], run.text );
 		}
 	}
 	if ( mine.pictures.length !== board.pictures.length ) {
-		diffs.push( `pictures: email ${ mine.pictures.length } (${ mine.pictures.map( ( p ) => p.w + 'x' + p.h ).join( ' ' ) }), board ${ board.pictures.length } (${ board.pictures.map( ( p ) => p.w + 'x' + p.h ).join( ' ' ) })` );
+		diffs.push( `pictures: email ${ mine.pictures.length } (${ mine.pictures.map( ( p ) => Math.round( p.w ) + 'x' + Math.round( p.h ) ).join( ' ' ) }), board ${ board.pictures.length } (${ board.pictures.map( ( p ) => Math.round( p.w ) + 'x' + Math.round( p.h ) ).join( ' ' ) })` );
 	} else {
-		mine.pictures.forEach( ( p, i ) => geometry( `picture ${ i + 1 } (${ p.src })`, p, board.pictures[ i ], board.pictures[ i ].sized ? [ 'x', 'y', 'w', 'h' ] : [ 'x', 'y', 'w' ] ) );
+		mine.pictures.forEach( ( p, i ) => geometry( `picture ${ i + 1 } (${ p.src })`, p, board.pictures[ i ], board.pictures[ i ].sized ? [ 'x', 'y', 'w', 'h' ] : [ 'x', 'y', 'w' ], p.src ) );
 	}
 	if ( mine.buttons.length !== board.buttons.length ) {
 		diffs.push( `buttons: email ${ mine.buttons.length }, board ${ board.buttons.length }` );
 	} else {
-		mine.buttons.forEach( ( button, i ) => geometry( `button ${ i + 1 }`, button, board.buttons[ i ], [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'padding', 'size' ] ) );
+		mine.buttons.forEach( ( button, i ) => geometry( `button ${ i + 1 }`, button, board.buttons[ i ], [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'padding', 'size' ], button.text ) );
 	}
-	return { diffs, paired, unpaired, boardOnly: left.map( ( b ) => b.text ), heights: [ mine.root.h, board.root.h ] };
+	return { diffs, allowed, paired, unpaired, boardOnly: left.map( ( b ) => b.text ), heights: [ Math.round( mine.root.h * 10 ) / 10, Math.round( board.root.h * 10 ) / 10 ], rawHeights: [ mine.root.h, board.root.h ] };
 }
 
 /** The later boards govern; the letters' boards draw nothing the shared layout departs from yet. */
@@ -246,8 +283,8 @@ async function check( name, run ) {
 	}
 }
 
-async function boardOf( browser, board, frame, width ) {
-	const context = await browser.newContext( { viewport: { width: Math.max( 1600, width ), height: 900 } } );
+async function boardOf( browser, board, frame, width, colorScheme = 'light' ) {
+	const context = await browser.newContext( { viewport: { width: Math.max( 1600, width ), height: 900 }, colorScheme } );
 	// The board's pictures are not beside it: the footer logo stands in for each, so a picture without a drawn height
 	// takes the logo's shape, as the email's does.
 	const stand = fs.readFileSync( path.join( SITE, 'assets', 'email', 'logo-footer.png' ) );
@@ -256,10 +293,18 @@ async function boardOf( browser, board, frame, width ) {
 		if ( url === ORIGIN + '/board' ) {
 			return route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync( path.join( BOARDS, board + '.dc.html' ) ) } );
 		}
+		if ( /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test( url ) ) {
+			return route.continue();
+		}
 		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/png', body: stand } ) : route.fulfill( { status: 404, body: '' } );
 	} );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/board' );
+	await tab.evaluate( () => document.fonts.ready );
+	await tab.waitForTimeout( 400 );
+	await tab.evaluate( () => document.fonts.ready );
+	const loaded = await tab.evaluate( () => [ ...document.fonts ].filter( ( f ) => f.status === 'loaded' ).map( ( f ) => f.family.replace( /"/g, '' ) ) );
+	assert.ok( loaded.includes( 'Inter' ), 'the board\'s web fonts loaded (Google Fonts must be reachable)' );
 	const m = await measure( tab, frame );
 	await context.close();
 	return m;
@@ -285,17 +330,18 @@ async function boardOf( browser, board, frame, width ) {
 			continue;
 		}
 		for ( const email of EMAILS ) {
-			const html = { en: render( email.facts( 'en' ) ), ar: render( email.facts( 'ar' ) ) };
+			const html = { en: render( email.facts( 'en' ), true ), ar: render( email.facts( 'ar' ), true ) };
 			for ( const [ key, frame ] of Object.entries( email.frames ) ) {
 				const [ language, size ] = [ key.slice( 0, 2 ), Number( key.slice( 2 ) ) ];
 				const width = size === 600 ? 648 : 375;
 				await check( `${ engine } ${ email.name } ${ language } ${ size }: as ${ email.board } frame ${ frame } draws it`, async () => {
-					const { context, tab } = await open( browser, html[ language ], width );
+					const { context, tab } = await open( browser, html[ language ], width, email.scheme || 'light' );
 					const mine = await measure( tab, null );
 					await context.close();
-					const board = await boardOf( browser, email.board, frame, width );
+					const board = await boardOf( browser, email.board, frame, width, email.scheme || 'light' );
 					const accepts = departures();
-					const result = compare( mine, board, accepts, KEPT );
+					const result = compare( mine, board, accepts, KEPT, { language, engine, scheme: email.scheme || 'light' } );
+						result.allowed.forEach( ( line ) => console.log( `  ${ line }` ) );
 					if ( DUMP ) {
 						console.log( `  paired ${ result.paired }, heights ${ result.heights.join( ' / ' ) }\n  email only: ${ JSON.stringify( result.unpaired ) }\n  board only: ${ JSON.stringify( result.boardOnly ) }\n  ${ result.diffs.join( '\n  ' ) }` );
 					}
@@ -305,7 +351,7 @@ async function boardOf( browser, board, frame, width ) {
 					assert.deepEqual( result.diffs, [], 'every paired number matches the board' );
 					assert.deepEqual( [ result.unpaired, result.boardOnly ], [ [], [] ], 'the same words as the board' );
 					const lower = 0;
-					assert.ok( Math.abs( result.heights[ 0 ] + lower - result.heights[ 1 ] ) <= 1 + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
+					assert.ok( Math.abs( result.rawHeights[ 0 ] + lower - result.rawHeights[ 1 ] ) <= ( engine === 'webkit' && email.scheme === 'dark' ? 1.5 : 1 ) + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
 				} );
 			}
 		}
@@ -315,10 +361,10 @@ async function boardOf( browser, board, frame, width ) {
 				const mine = await measure( tab, null );
 				await context.close();
 				assert.equal( mine.scroll, 648 );
-				assert.deepEqual( [ mine.band.w, mine.band.h, mine.card.w ], [ 600, 200, 552 ] );
+				assert.deepEqual( [ mine.band.w, mine.band.h, mine.card.w ].map( Math.round ), [ 600, 200, 552 ] );
 			} );
 		}
-		// No board draws these emails dark: in dark mode they take the email-dark colours of the shared layout.
+		// The emails without a dark frame of their own take the email-dark colours of the shared layout.
 		for ( const facts of [ letter( 'reset', 'en' ), letter( 'export-ready', 'ar' ), letter( 'list', 'en' ) ] ) {
 			await check( `${ engine } ${ facts.kind } ${ facts.language } dark: the email-dark colours`, async () => {
 				const { context, tab } = await open( browser, render( facts ), 648, 'dark' );

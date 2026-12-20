@@ -1,9 +1,9 @@
-"""Where the account letters go out (specs/077-emails-invoice-as-drawn, slice 5; NOTF-01, AUTH-05, AUTH-08).
+"""Where the account letters go out (specs/077-emails-invoice-as-drawn, slice 5; AUTH-04, AUTH-16, AUTH-12, ACCT-03, NFR-12a, ACCT-13).
 
 `MizzeySite\\Emails\\LetterMail` takes WordPress's and WooCommerce's own account emails over in place: the reset and
 set-password emails, password changed, email address changed, the three privacy emails, and the sign-in link that
-SignInLink sends through it. Each keeps its recipient, subject, link, key and expiry; the body becomes the drawn HTML with
-its plain text part, in the recipient's language. The filters are called here by the PHP command line with WordPress
+SignInLink sends through it. Each keeps its recipient, link, key and expiry; the body becomes the drawn HTML with its
+plain text part, and the subject the board's, both in the recipient's language. The filters are called here by the PHP command line with WordPress
 stubbed, so the take-over is proved without a site. Each test is named after the criterion it proves.
 """
 
@@ -12,7 +12,9 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import time
 import unittest
+from datetime import datetime, timezone
 
 from tools.tests.test_account_emails import text
 from tools.tests.test_account_letters import LETTERS
@@ -68,10 +70,11 @@ $out['reset'] = $r + ['alt' => mz_alt($r['message'])];
 $s = LetterMail::setPassword(['to' => 'ar@example.com', 'subject' => '[Mizzey] Login Details', 'message' => "x\r\n\r\nhttps://store.test/wp-login.php?login=login8&key=Z9&action=rp\r\n", 'headers' => ''], new WP_User(8));
 $out['set'] = $s + ['alt' => mz_alt($s['message'])];
 $out['nolink'] = LetterMail::reset(['to' => 'a', 'subject' => 's', 'message' => 'no link here', 'headers' => ''], 'k', 'l', new WP_User(7));
-$p = LetterMail::passwordChanged(['to' => 'mariam@example.com', 'subject' => '[Mizzey] Password Changed', 'message' => 'core', 'headers' => ['X-Kept: 1', 'Content-Type: text/plain']], ['ID' => 7, 'user_email' => 'mariam@example.com'], []);
+$p = LetterMail::passwordChanged(['to' => 'mariam@example.com', 'subject' => '[%s] Password Changed', 'message' => 'core', 'headers' => ['X-Kept: 1', 'Content-Type: text/plain']], ['ID' => 7, 'user_email' => 'mariam@example.com'], []);
 $out['password'] = $p + ['alt' => mz_alt($p['message'])];
-$e = LetterMail::emailChanged(['to' => 'hash@example.com', 'subject' => '[Mizzey] Email Changed', 'message' => 'core ###NEW_EMAIL###', 'headers' => ''], ['ID' => 9, 'user_email' => 'hash@example.com'], ['user_email' => 'new-secret@example.com']);
+$e = LetterMail::emailChanged(['to' => 'hash@example.com', 'subject' => '[%s] Email Changed', 'message' => 'core ###NEW_EMAIL###', 'headers' => ''], ['ID' => 9, 'user_email' => 'hash@example.com'], ['user_email' => 'new-secret@example.com']);
 $out['email'] = $e;
+$out['email_ar'] = LetterMail::emailChanged(['to' => 'ar@example.com', 'subject' => '[%s] Email Changed', 'message' => 'core', 'headers' => ''], ['ID' => 8, 'user_email' => 'ar@example.com'], [])['subject'];
 $data = ['request' => new WP_User_Request(0, 'ar@example.com', 'remove_personal_data'), 'confirm_url' => 'https://store.test/wp-login.php?action=confirmaction&request_id=12&confirm_key=k3y', 'email' => 'ar@example.com'];
 $c = LetterMail::confirmRequest('core ###CONFIRM_URL###', $data);
 $out['erase'] = ['message' => $c, 'headers' => LetterMail::headers('', 'Confirm', $c), 'alt' => mz_alt($c)];
@@ -79,9 +82,20 @@ $data['request'] = new WP_User_Request(7, 'mariam@example.com', 'export_personal
 $out['export'] = ['message' => LetterMail::confirmRequest('core', $data)];
 $data['request'] = new WP_User_Request(7, 'mariam@example.com', 'something_else');
 $out['other'] = ['message' => LetterMail::confirmRequest('core untouched', $data), 'headers' => LetterMail::headers('', 's', 'core untouched')];
-$x = LetterMail::exportReady('core', 12, ['request' => new WP_User_Request(7, 'mariam@example.com', 'export_personal_data'), 'export_file_url' => 'https://store.test/exports/file-abc.zip', 'expiration' => 1796428800, 'expiration_date' => 'December 5, 2026']);
+$x = LetterMail::exportReady('core', 12, ['request' => new WP_User_Request(7, 'mariam@example.com', 'export_personal_data'), 'export_file_url' => 'https://store.test/exports/file-abc.zip', 'expiration' => 259200, 'expiration_date' => 'December 5, 2026']);
 $out['ready'] = ['message' => $x, 'headers' => LetterMail::headers(['X-Kept: 1'], 's', $x)];
 $out['erased'] = ['message' => LetterMail::erased('core', ['request' => new WP_User_Request(8, 'ar@example.com', 'remove_personal_data')])];
+$out['erased_other'] = LetterMail::erased('core untouched', ['request' => new WP_User_Request(8, 'ar@example.com', 'export_personal_data')]);
+$out['old_name'] = LetterMail::emailChanged(['to' => 'mariam@example.com', 'subject' => 's', 'message' => 'core', 'headers' => ''], ['ID' => 7, 'user_email' => 'mariam@example.com', 'first_name' => 'Maryam#'], ['first_name' => 'Free text'])['message'];
+$out['subjects'] = [];
+foreach ([[7, 'export_personal_data'], [8, 'export_personal_data'], [7, 'remove_personal_data'], [8, 'remove_personal_data'], [7, 'something_else']] as [$id, $action]) {
+    $req = ['request' => new WP_User_Request($id, $GLOBALS['mz_users'][$id]['user_email'], $action)];
+    $out['subjects'][] = [LetterMail::requestSubject('core', 'Mizzey', $req), LetterMail::exportSubject('core', 'Mizzey', $req), LetterMail::erasedSubject('core', 'Mizzey', $req)];
+}
+class MzWcEmail extends WC_Email { public $id = 'customer_reset_password'; public $opts = []; public function get_option($k, $d = null) { return $this->opts[$k] ?? $d; } }
+$wc = new MzWcEmail(); $staff = new MzWcEmail(); $staff->opts['subject'] = 'Staff words'; $other = new MzWcEmail(); $other->id = 'customer_note';
+$out['wc_subject'] = [LetterMail::wcResetSubject('core', new WP_User(8), $wc), LetterMail::wcResetSubject('Staff words', new WP_User(8), $staff), LetterMail::wcResetSubject('core', new WP_User(8), $other), LetterMail::wcResetSubject('core', new WP_User(7), $wc)];
+$out['lang_after'] = $GLOBALS['mz_lang'];
 LetterMail::send('mariam@example.com', 'Your sign-in link', 'sign-in', ['url' => 'https://store.test/my-account/?mizzey_sign_in=tok40&mizzey_user=7', 'first_name' => 'Mariam', 'minutes' => 15], 'en');
 $out['signin'] = $GLOBALS['mz_sent'][0] + ['alt' => mz_alt($GLOBALS['mz_sent'][0]['message'])];
 $out['wc'] = ['html' => LetterMail::renderReset(new WP_User(7), 'WcK3y', 'login7', false), 'plain' => LetterMail::renderReset(new WP_User(7), 'WcK3y', 'login7', true)];
@@ -111,15 +125,15 @@ def html_header(headers: object) -> bool:
 
 
 class Passwords(unittest.TestCase):
-    def test_auth05_wordpress_reset_keeps_its_link_recipient_and_subject(self) -> None:
+    def test_auth04_wordpress_reset_keeps_its_link_and_recipient_with_the_drawn_subject(self) -> None:
         mail = run()["reset"]
-        self.assertEqual(("mariam@example.com", "[Mizzey] Password Reset"), (mail["to"], mail["subject"]))
+        self.assertEqual(("mariam@example.com", "Reset your password"), (mail["to"], mail["subject"]))
         self.assertIn('href="https://store.test/wp-login.php?login=login7&amp;key=K3yAb&amp;action=rp&amp;wp_lang=en_US"', mail["message"])
         self.assertIn("Reset your password.", text(mail["message"]))
         self.assertIn("Hello Mariam.", text(mail["message"]))
         self.assertTrue(html_header(mail["headers"]))
 
-    def test_notf01_the_html_goes_with_its_plain_part(self) -> None:
+    def test_auth04_the_html_goes_with_its_plain_part(self) -> None:
         for name in ("reset", "set", "password", "erase", "signin"):
             mail = run()[name]
             self.assertTrue(mail["alt"].strip(), name)
@@ -128,50 +142,79 @@ class Passwords(unittest.TestCase):
     def test_edge_no_core_link_leaves_the_email_alone(self) -> None:
         self.assertEqual("no link here", run()["nolink"]["message"])
 
-    def test_auth08_set_password_in_the_account_language_with_the_core_link(self) -> None:
+    def test_auth16_set_password_in_the_account_language_with_the_core_link_and_subject(self) -> None:
         mail = run()["set"]
         self.assertIn("تعيين كلمة المرور.", text(mail["message"]))
         self.assertIn("https://store.test/wp-login.php?login=login8&amp;key=Z9&amp;action=rp", mail["message"])
-        self.assertEqual("[Mizzey] Login Details", mail["subject"])
+        self.assertEqual("تعيين كلمة المرور", mail["subject"])
 
-    def test_auth05_woocommerce_reset_keeps_its_own_link(self) -> None:
+    def test_auth04_woocommerce_reset_keeps_its_own_link(self) -> None:
         wc = run()["wc"]
         self.assertIn("https://store.test/my-account/lost-password/?key=WcK3y&amp;id=7&amp;login=login7", wc["html"])
         self.assertIn("https://store.test/my-account/lost-password/?key=WcK3y&id=7&login=login7", wc["plain"])
 
+    def test_auth04_woocommerce_reset_subject_drawn_unless_staff_wrote_one(self) -> None:
+        self.assertEqual(["إعادة تعيين كلمة المرور", "Staff words", "core", "Reset your password"], run()["wc_subject"])
+
+    def test_auth04_the_language_is_restored_after_the_letters(self) -> None:
+        self.assertEqual("en", run()["lang_after"])
+
 
 class Letters(unittest.TestCase):
-    def test_notf01_password_changed_keeps_other_headers(self) -> None:
+    def test_acct03_password_changed_keeps_other_headers_and_takes_the_drawn_subject(self) -> None:
         mail = run()["password"]
         self.assertIn("Your password was changed.", text(mail["message"]))
+        self.assertEqual("Your password was changed", mail["subject"])
         self.assertIn("X-Kept: 1", mail["headers"])
         self.assertTrue(html_header(mail["headers"]))
 
     def test_ac9_email_changed_never_shows_the_new_address_or_a_placeholder(self) -> None:
         mail = run()["email"]
         self.assertEqual("hash@example.com", mail["to"])
+        self.assertEqual("Your email address was changed", mail["subject"])
         self.assertIn("Your email address was changed.", text(mail["message"]))
         self.assertNotIn("new-secret@example.com", mail["message"])
         self.assertNotIn("###", mail["message"])
 
-    def test_us4_privacy_confirm_by_request_kind_in_the_owner_language(self) -> None:
+    def test_ac9_email_changed_greets_with_the_name_before_the_change(self) -> None:
+        words = text(run()["old_name"])
+        self.assertIn("Hello Maryam.", words)
+        self.assertNotIn("Free text", words)
+        self.assertNotIn("Mariam", words)
+
+    def test_acct03_change_subjects_in_the_account_language_survive_core_sprintf(self) -> None:
+        self.assertEqual("تم تغيير البريد الإلكتروني", run()["email_ar"])
+        self.assertNotIn("%", run()["password"]["subject"].replace("%%", ""))
+
+    def test_nfr12a_privacy_confirm_by_request_kind_in_the_owner_language(self) -> None:
         out = run()
         self.assertIn("وصلنا طلب بحذف البيانات الشخصية", text(out["erase"]["message"]))
         self.assertIn("confirm_key=k3y", out["erase"]["message"])
         self.assertTrue(html_header(out["erase"]["headers"]))
         self.assertIn("We received a request for a copy of the personal data", text(out["export"]["message"]))
 
+    def test_nfr12a_privacy_subjects_drawn_by_kind_and_language(self) -> None:
+        self.assertEqual([
+            ["Confirm your request", "Your data is ready", "core"],
+            ["تأكيد الطلب", "بياناتك جاهزة", "core"],
+            ["Confirm your request", "core", "Your request is complete"],
+            ["تأكيد الطلب", "core", "اكتمل الطلب"],
+            ["core", "core", "core"],
+        ], run()["subjects"])
+
     def test_edge_another_request_kind_stays_as_wordpress_wrote_it(self) -> None:
         other = run()["other"]
         self.assertEqual(("core untouched", ""), (other["message"], other["headers"]))
+        self.assertEqual("core untouched", run()["erased_other"])
 
-    def test_us4_data_ready_with_the_expiry_in_the_recipient_language(self) -> None:
+    def test_acct13_data_ready_with_the_expiry_from_the_lifetime_in_seconds(self) -> None:
         ready = run()["ready"]
-        self.assertIn("The link expires on 5 December 2026.", text(ready["message"]))
+        due = datetime.fromtimestamp(time.time() + 259200, tz=timezone.utc)
+        self.assertIn(f"The link expires on {due.day} {due.strftime('%B')} {due.year}.", text(ready["message"]))
         self.assertIn('href="https://store.test/exports/file-abc.zip"', ready["message"])
         self.assertEqual(["X-Kept: 1", "Content-Type: text/html; charset=UTF-8"], ready["headers"])
 
-    def test_us4_request_complete(self) -> None:
+    def test_acct13_request_complete(self) -> None:
         self.assertIn("اكتمل الطلب.", text(run()["erased"]["message"]))
 
 

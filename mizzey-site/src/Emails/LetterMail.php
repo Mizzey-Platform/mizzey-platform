@@ -17,10 +17,10 @@ defined('ABSPATH') || exit;
  * Takes over, in place, the account emails WordPress and WooCommerce send, and gives them AccountLetters' body: the
  * password reset (WordPress's and WooCommerce's), the set-password email, password changed, email address changed, and
  * the three privacy emails (confirm a request, your data is ready, request complete). Each keeps its own event,
- * recipient, subject, key and expiry; only the body changes, to HTML with a plain text part, in the recipient's language.
- * The sign-in link sends through send().
+ * recipient, key and expiry; the body changes to HTML with a plain text part, and the subject to the board's (WooCommerce's
+ * reset keeps a subject staff wrote), both in the recipient's language. The sign-in link sends through send().
  *
- * Register ids: NOTF-01, AUTH-05, AUTH-08. See specs/077-emails-invoice-as-drawn, slice 5.
+ * Register ids: AUTH-04, AUTH-16, AUTH-12, ACCT-03, NFR-12a, ACCT-13. See specs/077-emails-invoice-as-drawn, slice 5.
  */
 final class LetterMail
 {
@@ -40,6 +40,10 @@ final class LetterMail
         add_filter('wp_new_user_notification_email', [self::class, 'setPassword'], 20, 2);
         add_filter('password_change_email', [self::class, 'passwordChanged'], 20, 2);
         add_filter('email_change_email', [self::class, 'emailChanged'], 20, 2);
+        add_filter('user_request_action_email_subject', [self::class, 'requestSubject'], 20, 3);
+        add_filter('wp_privacy_personal_data_email_subject', [self::class, 'exportSubject'], 20, 3);
+        add_filter('user_erasure_fulfillment_email_subject', [self::class, 'erasedSubject'], 20, 3);
+        add_filter('woocommerce_email_subject_' . self::RESET_ID, [self::class, 'wcResetSubject'], 20, 3);
         add_filter('user_request_action_email_content', [self::class, 'confirmRequest'], 20, 2);
         add_filter('user_request_action_email_headers', [self::class, 'headers'], 20, 3);
         add_filter('wp_privacy_personal_data_email_content', [self::class, 'exportReady'], 20, 3);
@@ -70,7 +74,7 @@ final class LetterMail
     {
         return Welcome::during($language, static function () use ($kind, $facts): array {
             $facts = ['kind' => $kind, 'language' => str_starts_with(determine_locale(), 'ar') ? 'ar' : 'en'] + $facts;
-            if (is_callable($facts['expires'] ?? null)) {
+            if (($facts['expires'] ?? null) instanceof \Closure) {
                 $facts['expires'] = (string) ($facts['expires'])();
             }
 
@@ -84,6 +88,26 @@ final class LetterMail
         $chosen = $userId > 0 ? LanguagePreference::valid(get_user_meta($userId, LanguagePreference::META, true)) : null;
 
         return $chosen ?? LanguagePreference::current();
+    }
+
+    /**
+     * A letter's subject as the board draws it, in a language (kinds: reset, set-password, password-changed, email-changed,
+     * confirm, erased, export-ready).
+     */
+    public static function subject(string $kind, string $language): string
+    {
+        return (string) Welcome::during($language, static function () use ($kind): string {
+            return match ($kind) {
+                'reset'            => _x('Reset your password', 'email subject', 'mizzey-site'),
+                'set-password'     => _x('Set your password', 'email subject', 'mizzey-site'),
+                'password-changed' => _x('Your password was changed', 'email subject', 'mizzey-site'),
+                'email-changed'    => _x('Your email address was changed', 'email subject', 'mizzey-site'),
+                'confirm'          => _x('Confirm your request', 'email subject', 'mizzey-site'),
+                'erased'           => _x('Your request is complete', 'email subject', 'mizzey-site'),
+                'export-ready'     => _x('Your data is ready', 'email subject', 'mizzey-site'),
+                default            => '',
+            };
+        });
     }
 
     /** The account's first name, without WordPress's ###PLACEHOLDER### marks so nothing can be swapped into it. */
@@ -117,7 +141,7 @@ final class LetterMail
     {
         $url = self::coreLink((string) ($email['message'] ?? ''));
 
-        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'reset', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID) : $email;
+        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'reset', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID, false) : $email;
     }
 
     /**
@@ -130,7 +154,7 @@ final class LetterMail
     {
         $url = self::coreLink((string) ($email['message'] ?? ''));
 
-        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'set-password', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID) : $email;
+        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'set-password', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID, true) : $email;
     }
 
     /**
@@ -144,11 +168,12 @@ final class LetterMail
     {
         $id = (int) ($user['ID'] ?? 0);
 
-        return $id > 0 ? self::take($email, 'password-changed', ['first_name' => self::firstName($id)], $id) : $email;
+        return $id > 0 ? self::take($email, 'password-changed', ['first_name' => self::oldName($user)], $id, true) : $email;
     }
 
     /**
-     * Email address changed, to the old address: the new one is never written in it.
+     * Email address changed, to the old address: the new one is never written in it, and the greeting is the first name
+     * as it was before the change.
      *
      * @param array<string, mixed> $email
      * @param array<string, mixed> $user  The account as it was.
@@ -158,7 +183,7 @@ final class LetterMail
     {
         $id = (int) ($user['ID'] ?? 0);
 
-        return $id > 0 ? self::take($email, 'email-changed', ['first_name' => self::firstName($id)], $id) : $email;
+        return $id > 0 ? self::take($email, 'email-changed', ['first_name' => self::oldName($user)], $id, true) : $email;
     }
 
     /**
@@ -194,8 +219,8 @@ final class LetterMail
         if (! $request instanceof \WP_User_Request || $url === '') {
             return $content;
         }
-        $expires = (int) ($data['expiration'] ?? 0);
-        $when    = static fn (): string => $expires > 0 ? (string) date_i18n(_x('j F Y', 'order email date format, PHP date letters', 'mizzey-site'), $expires) : (string) ($data['expiration_date'] ?? '');
+        $lifetime = (int) ($data['expiration'] ?? 0); // WordPress passes how long the file lives, in seconds.
+        $when     = static fn (): string => $lifetime > 0 ? (string) date_i18n(_x('j F Y', 'order email date format, PHP date letters', 'mizzey-site'), time() + $lifetime) : (string) ($data['expiration_date'] ?? '');
 
         return self::body('export-ready', ['url' => $url, 'expires' => $when], self::requestLanguage($request));
     }
@@ -209,7 +234,66 @@ final class LetterMail
     {
         $request = $data['request'] ?? null;
 
-        return $request instanceof \WP_User_Request ? self::body('erased', [], self::requestLanguage($request)) : $content;
+        return $request instanceof \WP_User_Request && 'remove_personal_data' === $request->action_name ? self::body('erased', [], self::requestLanguage($request)) : $content;
+    }
+
+    /**
+     * Confirm your request, for an export or erasure request only, in the request's language.
+     *
+     * @param mixed $subject
+     * @param array<string, mixed> $data
+     * @return mixed
+     */
+    public static function requestSubject($subject, $site = '', $data = [])
+    {
+        $request = $data['request'] ?? null;
+
+        return $request instanceof \WP_User_Request && in_array($request->action_name, ['export_personal_data', 'remove_personal_data'], true)
+            ? self::subject('confirm', self::requestLanguage($request)) : $subject;
+    }
+
+    /**
+     * Your data is ready, in the request's language.
+     *
+     * @param mixed $subject
+     * @param array<string, mixed> $data
+     * @return mixed
+     */
+    public static function exportSubject($subject, $site = '', $data = [])
+    {
+        $request = $data['request'] ?? null;
+
+        return $request instanceof \WP_User_Request && 'export_personal_data' === $request->action_name ? self::subject('export-ready', self::requestLanguage($request)) : $subject;
+    }
+
+    /**
+     * Your request is complete, in the request's language.
+     *
+     * @param mixed $subject
+     * @param array<string, mixed> $data
+     * @return mixed
+     */
+    public static function erasedSubject($subject, $site = '', $data = [])
+    {
+        $request = $data['request'] ?? null;
+
+        return $request instanceof \WP_User_Request && 'remove_personal_data' === $request->action_name ? self::subject('erased', self::requestLanguage($request)) : $subject;
+    }
+
+    /**
+     * WooCommerce's reset subject: the board's, in the account's language, unless staff wrote one of their own.
+     *
+     * @param mixed $subject
+     * @param mixed $user
+     * @return mixed
+     */
+    public static function wcResetSubject($subject, $user = null, $email = null)
+    {
+        if (! self::ours($email) || ! $user instanceof \WP_User || '' !== trim((string) $email->get_option('subject', ''))) {
+            return $subject;
+        }
+
+        return self::subject('reset', self::language($user->ID));
     }
 
     /**
@@ -275,10 +359,14 @@ final class LetterMail
      * @param array<string, mixed> $facts
      * @return array<string, mixed>
      */
-    private static function take(array $email, string $kind, array $facts, int $userId): array
+    private static function take(array $email, string $kind, array $facts, int $userId, bool $formatted): array
     {
-        $email['message'] = self::body($kind, $facts, self::language($userId));
+        $language         = self::language($userId);
+        $subject          = self::subject($kind, $language);
+        $email['message'] = self::body($kind, $facts, $language);
         $email['headers'] = self::withHtml($email['headers'] ?? '');
+        // WordPress runs sprintf over these subjects after the filter, so a % in the words is doubled.
+        $email['subject'] = $formatted ? str_replace('%', '%%', $subject) : $subject;
 
         return $email;
     }
@@ -312,6 +400,17 @@ final class LetterMail
         $kept = preg_replace('/^content-type:[^\n]*\n?/im', '', (string) $headers);
 
         return rtrim((string) $kept, "\r\n") === '' ? self::HTML . "\r\n" : rtrim((string) $kept, "\r\n") . "\r\n" . self::HTML . "\r\n";
+    }
+
+    /**
+     * The first name in the account as it was before a change (WordPress passes it with the old account), never the new
+     * free text; without WordPress's ###PLACEHOLDER### marks.
+     *
+     * @param array<string, mixed> $user
+     */
+    private static function oldName(array $user): string
+    {
+        return array_key_exists('first_name', $user) ? trim(str_replace('#', '', (string) $user['first_name'])) : self::firstName((int) ($user['ID'] ?? 0));
     }
 
     /** The reset or set-password link WordPress wrote into its own message, kept exactly. */

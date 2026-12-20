@@ -353,7 +353,20 @@ final class OrderUpdates
                     . ('' !== $view ? Layout::button($l, __('View your order', 'mizzey-site'), $view) : '');
         }
 
-        return Layout::html($l, $title, $body);
+        return Layout::html($l, $title, $body, '', true, self::preview($f));
+    }
+
+    /** The inbox preview line each board draws; the failed payment and a cash order cancelled unpaid draw none. */
+    private static function preview(array $f): string
+    {
+        return match ((string) $f['kind']) {
+            'failed'    => '',
+            'on-hold'   => _x('We are confirming your payment.', 'email preview line', 'mizzey-site'),
+            'shipped'   => _x('Your order is on its way.', 'email preview line', 'mizzey-site'),
+            'tracking'  => _x('Here is your tracking number.', 'email preview line', 'mizzey-site'),
+            'delivered' => _x('Tell us what you think of it.', 'email preview line', 'mizzey-site'),
+            default     => ! empty($f['unpaid']) ? '' : _x('The refund is recorded on your order.', 'email preview line', 'mizzey-site'),
+        };
     }
 
     /** @param array<string, mixed> $f */
@@ -368,12 +381,12 @@ final class OrderUpdates
                 $lines = array_merge([__('Your payment did not go through.', 'mizzey-site'), ''], '' !== $pay ? [__('Your order is saved, and it takes a minute to finish it.', 'mizzey-site')] : [], [OrderConfirmed::orderLine($f, false), '']);
                 $lines = array_merge($lines, self::itemsPlain($f), self::rowsPlain(OrderConfirmed::rows($f, false)));
                 if ('' !== $pay) {
-                    $lines[] = _x('Try again', 'payment failed button', 'mizzey-site') . ': ' . $pay;
+                    $lines[] = Layout::plainLink(_x('Try again', 'payment failed button', 'mizzey-site'), $pay);
                     if (! empty($f['other_ways'])) {
-                        $lines[] = __('Choose another way to pay', 'mizzey-site') . ': ' . $pay;
+                        $lines[] = Layout::plainLink(__('Choose another way to pay', 'mizzey-site'), $pay);
                     }
                 } elseif ('' !== $view) {
-                    $lines[] = __('View your order', 'mizzey-site') . ': ' . $view;
+                    $lines[] = Layout::plainLink(__('View your order', 'mizzey-site'), $view);
                 }
                 break;
             case 'on-hold':
@@ -395,7 +408,7 @@ final class OrderUpdates
                     $lines[] = '';
                 }
                 if (self::tracked($f) && '' !== (string) ($f['carrier_url'] ?? '')) {
-                    $lines[] = __('Track shipment', 'mizzey-site') . ': ' . $f['carrier_url'];
+                    $lines[] = Layout::plainLink(__('Track shipment', 'mizzey-site'), (string) $f['carrier_url']);
                 }
                 break;
             case 'delivered':
@@ -403,7 +416,7 @@ final class OrderUpdates
                 if ([] !== (array) ($f['reviews'] ?? [])) {
                     $lines[] = __('How was your order?', 'mizzey-site');
                     foreach ((array) $f['reviews'] as $review) {
-                        $lines[] = $review['name'] . ': ' . $review['url'];
+                        $lines[] = Layout::plainLink((string) $review['name'], (string) $review['url']);
                     }
                     $lines[] = self::reviewNote();
                     $lines[] = '';
@@ -416,7 +429,7 @@ final class OrderUpdates
                 $lines = array_merge($lines, self::itemsPlain($f), self::rowsPlain(self::refundRows($f, false)));
         }
         if ('' !== $view && ! in_array((string) $f['kind'], ['failed'], true)) {
-            $lines[] = __('View your order', 'mizzey-site') . ': ' . $view;
+            $lines[] = Layout::plainLink(__('View your order', 'mizzey-site'), $view);
         }
 
         return Layout::plain((string) $f['language'], implode("\n", $lines));

@@ -151,15 +151,15 @@ final class AccountWelcome
             . ('' !== (string) $f['password_url'] ? Layout::link($language, __('Set your password', 'mizzey-site'), (string) $f['password_url']) : '')
             . (is_array($f['gift']) ? self::panel($f, $f['gift']) : '');
 
-        return Layout::html($language, $title, $body);
+        return Layout::html($language, $title, $body, '', true, _x('Your account is ready.', 'email preview line', 'mizzey-site'));
     }
 
     /** @param array<string, mixed> $f */
     public static function plain(array $f): string
     {
-        $lines = [self::title((string) $f['first_name']), '', self::lead(), '', __('Go to your account', 'mizzey-site') . ': ' . $f['account']];
+        $lines = [self::title((string) $f['first_name']), '', self::lead(), '', Layout::plainLink(__('Go to your account', 'mizzey-site'), (string) $f['account'])];
         if ('' !== (string) $f['password_url']) {
-            $lines[] = __('Set your password', 'mizzey-site') . ': ' . $f['password_url'];
+            $lines[] = Layout::plainLink(__('Set your password', 'mizzey-site'), (string) $f['password_url']);
         }
         if (is_array($f['gift'])) {
             array_push($lines, '', __('A gift for your first order', 'mizzey-site'), self::value($f, $f['gift'], false), self::code($f['gift']));

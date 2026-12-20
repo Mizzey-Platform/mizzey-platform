@@ -232,8 +232,8 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertNotIn("<", plain)
         for part in ("Thank you, Mariam.", "Order MZ-10482, 22 November 2026", "Peach Perfect Creatine Monohydrate Powder",
                      "Quantity 2", "EGP 3,500", "Saved on offers: -EGP 230", "Delivery: Free", "Total: EGP 10,540",
-                     "Cash on delivery", "Track your order: https://store.test/track-your-order/",
-                     "View order details: https://store.test/my-account/view-order/77/", "Chat on WhatsApp: https://wa.me/201000000000"):
+                     "Cash on delivery", "Track your order:\nhttps://store.test/track-your-order/",
+                     "View order details:\nhttps://store.test/my-account/view-order/77/", "Chat on WhatsApp:\nhttps://wa.me/201000000000"):
             self.assertIn(part, plain)
 
     def test_fr005_arabic_reads_right_to_left_with_digits_and_codes_isolated(self) -> None:
@@ -402,6 +402,16 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertIn("'multipart'", source)
         self.assertIn("MizzeySite\\Emails\\OrderConfirmed::register();", (SITE / "mizzey-site.php").read_text(encoding="utf-8"))
         self.assertTrue((SITE / "templates" / "emails" / "order-confirmed.php").is_file())
+
+
+
+class PreviewLine(unittest.TestCase):
+    """Slice 5 fix round: the inbox preview line the board draws, hidden at the top of the body."""
+
+    def test_fr002_order_confirmed_carries_its_preview_line(self) -> None:
+        from tools.tests.test_account_letters import preview
+        self.assertEqual("We are getting it ready.", preview(render()[0]))
+        self.assertEqual("نجهّز طلبك الآن.", preview(render("ar")[0]))
 
 
 if __name__ == "__main__":

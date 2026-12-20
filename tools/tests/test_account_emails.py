@@ -92,7 +92,7 @@ class Welcome(unittest.TestCase):
             self.assertIn(part, words)
         self.assertIn(ACCOUNT_URL, hrefs(html))
         self.assertIn("status-welcome.png", html)
-        self.assertIn("Go to your account: " + ACCOUNT_URL, plain)
+        self.assertIn("Go to your account:\n" + ACCOUNT_URL, plain)
         self.assertIn("Welcome to Mizzey, Mariam.", plain)
 
     def test_us4_no_gift_no_panel(self) -> None:
@@ -140,7 +140,7 @@ class Welcome(unittest.TestCase):
         html, plain = welcome(password_url=link)
         self.assertIn(link, hrefs(html))
         self.assertIn("Set your password", text(html))
-        self.assertIn("Set your password: " + link, plain)
+        self.assertIn("Set your password:\n" + link, plain)
         self.assertNotIn("Set your password", text(welcome()[0]))
 
     def test_k1_everything_is_escaped(self) -> None:
@@ -257,6 +257,20 @@ class ConfirmYourEmail(unittest.TestCase):
     def test_k1_the_code_is_escaped(self) -> None:
         html, _ = code(value="<b>1</b>")
         self.assertNotIn("<b>1", html)
+
+
+
+class PreviewLine(unittest.TestCase):
+    """Slice 5 fix round: the Welcome and code emails carry their board's inbox preview line, hidden."""
+
+    def test_fr002_welcome_and_code_carry_their_preview_lines(self) -> None:
+        from tools.tests.test_account_letters import preview
+        self.assertEqual("Your account is ready.", preview(welcome()[0]))
+        self.assertEqual("حسابك جاهز.", preview(welcome("ar")[0]))
+        self.assertEqual("Your code to confirm this email address.", preview(code()[0]))
+        self.assertEqual("رمز تأكيد هذا البريد الإلكتروني.", preview(code("ar")[0]))
+        self.assertEqual("Your code to start using this address.", preview(code(purpose="email_change")[0]))
+        self.assertEqual("رمز بدء استخدام هذا العنوان.", preview(code("ar", purpose="email_change")[0]))
 
 
 if __name__ == "__main__":

@@ -71,7 +71,7 @@ class PaymentFailed(unittest.TestCase):
         self.assertNotIn("another way to pay", words)
         self.assertNotIn("2.", words)
         self.assertIn(PAY, hrefs(html))
-        self.assertIn("Try again: " + PAY, plain)
+        self.assertIn("Try again:\n" + PAY, plain)
         self.assertIn("status-failed.png", html)
         self.assertIn("background:#fbe9ed", html.replace(" ", "").lower())
 
@@ -81,7 +81,7 @@ class PaymentFailed(unittest.TestCase):
         self.assertIn("2. Or choose another way to pay.", words)
         self.assertIn("Choose another way to pay", words)
         self.assertEqual(sorted(set(h for h in hrefs(html) if "order-pay" in h)), [PAY])
-        self.assertIn("Choose another way to pay: " + PAY, plain)
+        self.assertIn("Choose another way to pay:\n" + PAY, plain)
 
     def test_ac3_an_order_that_cannot_be_paid_again_offers_no_try_again(self) -> None:
         html, plain = render("failed", pay="", other_ways=True)
@@ -132,7 +132,7 @@ class Shipped(unittest.TestCase):
         self.assertIn(SHIPMENT["carrier_url"], hrefs(html))
         self.assertNotIn("Payment", words)
         self.assertNotIn("Subtotal", words)
-        for part in ("Carrier: Bosta", "Tracking number: 48213907", "Track shipment: " + SHIPMENT["carrier_url"]):
+        for part in ("Carrier: Bosta", "Tracking number: 48213907", "Track shipment:\n" + SHIPMENT["carrier_url"]):
             self.assertIn(part, plain)
 
     def test_ac4_without_a_carrier_page_there_is_no_track_button(self) -> None:
@@ -197,7 +197,7 @@ class Delivered(unittest.TestCase):
         self.assertEqual(["step-confirmed" in s for s in steps], [True, True, True, True])
         self.assertNotIn("★", html)
         for review in REVIEWS:
-            self.assertIn(review["name"] + ": " + review["url"], plain)
+            self.assertIn(review["name"] + ":\n" + review["url"], plain)
 
     def test_ac5_without_the_invitation_the_review_block_is_left_out(self) -> None:
         html, plain = render("delivered", delivered_date="27 November 2026", reviews=[], payment="paid")
@@ -642,6 +642,26 @@ class EveryUpdate(unittest.TestCase):
         self.assertIn("We hope you enjoy it.", text(render("delivered", first_name="", **self.CASES["delivered"])[0]))
         self.assertIn("We have handed your order to the carrier.", text(render("shipped", first_name="", **SHIPMENT)[0]))
         self.assertIn("We have refunded EGP 10,540 for your order.", text(render("refunded", first_name="", **self.CASES["refunded"])[0]))
+
+
+
+class PreviewLine(unittest.TestCase):
+    """Slice 5 fix round: each board's inbox preview line, hidden at the top of the body; none where no board draws one."""
+
+    def test_fr002_each_update_carries_its_board_preview_line(self) -> None:
+        from tools.tests.test_account_letters import preview
+        refund = {"partial": False, "refunded": 10540, "refunds": [{"date": "2 December 2026", "amount": 10540}], "net": 0, "reference": "RF-1"}
+        for kind, changes, en, ar in (
+            ("on-hold", {}, "We are confirming your payment.", "نؤكد الدفع الآن."),
+            ("shipped", SHIPMENT, "Your order is on its way.", "طلبك في الطريق إليك."),
+            ("tracking", SHIPMENT, "Here is your tracking number.", "إليك رقم التتبّع."),
+            ("delivered", {"delivered_date": "27 November 2026", "reviews": REVIEWS, "payment": "cod"}, "Tell us what you think of it.", "يسعدنا أن نعرف رأيك."),
+            ("refunded", refund, "The refund is recorded on your order.", "الاسترداد مسجّل على الطلب."),
+            ("failed", {"pay": PAY, "other_ways": False}, None, None),
+            ("refunded", {**refund, "payment": "cod", "unpaid": True, "net": None}, None, None),
+        ):
+            self.assertEqual(en, preview(render(kind, **changes)[0]), kind)
+            self.assertEqual(ar, preview(render(kind, "ar", **changes)[0]), kind)
 
 
 if __name__ == "__main__":

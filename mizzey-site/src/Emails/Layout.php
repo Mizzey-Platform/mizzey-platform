@@ -47,9 +47,10 @@ final class Layout
     /**
      * The whole HTML email around a body, in a language ('ar' reads right to left); $reason replaces the footer's "why you
      * get this" line for an email that does not go to an account or an order (a code sent to an address being confirmed).
-     * $trust false leaves out the three promises and their rule, as the letters draw it (Email-Letters).
+     * $trust false leaves out the three promises and their rule, as the letters draw it (Email-Letters). $preview is the
+     * line the boards draw under the subject in the inbox, given to mail programs as hidden text at the top of the body.
      */
-    public static function html(string $language, string $title, string $body, string $reason = '', bool $trust = true): string
+    public static function html(string $language, string $title, string $body, string $reason = '', bool $trust = true, string $preview = ''): string
     {
         $rtl  = self::rtl($language);
         $lang = $rtl ? 'ar' : 'en';
@@ -62,6 +63,7 @@ final class Layout
             . '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
             . sprintf('<title>%s</title><style>%s%s</style></head>', esc_html($title), self::fontFaces(), self::style())
             . sprintf('<body class="mz-bg" style="margin:0;padding:0;background:%s;">', self::QUIET)
+            . self::preheader($preview)
             . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::QUIET)
             . '<tr><td class="mz-page" align="center" style="padding:24px 0;">'
             . '<table role="presentation" class="mz-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">'
@@ -81,6 +83,29 @@ final class Layout
             . '</td></tr></table></body></html>';
     }
 
+    /**
+     * The inbox preview line, hidden in the opened email; the spaces after it keep mail programs from adding the
+     * email's first words to the preview.
+     */
+    private static function preheader(string $preview): string
+    {
+        if ('' === trim($preview)) {
+            return '';
+        }
+
+        return '<div class="mz-pre" style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;color:transparent;">'
+            . esc_html($preview) . str_repeat('&#847;&zwnj;&nbsp;', 40) . '</div>';
+    }
+
+    /**
+     * A link in a plain-text email: its label, then the address on a line of its own, so an Arabic line never moves the
+     * address's end to its front.
+     */
+    public static function plainLink(string $label, string $url): string
+    {
+        return $label . ":\n" . $url;
+    }
+
     /** The plain-text email around a body: the same words, the links written out. */
     public static function plain(string $language, string $body, string $reason = '', bool $trust = true): string
     {
@@ -89,12 +114,12 @@ final class Layout
         if ($links !== []) {
             $lines[] = __('Need help?', 'mizzey-site');
             foreach ($links as [$label, $url]) {
-                $lines[] = $label . ': ' . $url;
+                $lines[] = self::plainLink($label, $url);
             }
             $lines[] = '';
         }
         if ($trust) {
-            $lines[] = implode(' . ', array_column(self::promiseItems($language), 0));
+            $lines[] = implode('. ', array_column(self::promiseItems($language), 0));
             $lines[] = '';
         }
         $lines[] = '' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');

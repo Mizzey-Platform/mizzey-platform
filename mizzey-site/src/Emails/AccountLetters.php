@@ -20,7 +20,8 @@ defined('ABSPATH') || exit;
  * leave link), minutes (sign-in), expires (export ready, a date already written in the language), email and consent
  * (Stay in touch), heading and subject (optional, the staff's words where the email has settings).
  *
- * Register ids: NOTF-01, AUTH-05, AUTH-08, MKT-01. See specs/077-emails-invoice-as-drawn, slice 5.
+ * Register ids: AUTH-04, AUTH-16 (reset), AUTH-12 (sign-in link), ACCT-03 (change password), HOME-09 (Stay in touch),
+ * NFR-12a and ACCT-13 (privacy). See specs/077-emails-invoice-as-drawn, slice 5.
  */
 final class AccountLetters
 {
@@ -53,7 +54,7 @@ final class AccountLetters
             $body .= self::leavePanel($language, $parts['url']);
         }
 
-        return Layout::html($language, (string) ($f['subject'] ?? '') !== '' ? (string) $f['subject'] : $parts['heading'], $body, $parts['reason'], $parts['trust']);
+        return Layout::html($language, (string) ($f['subject'] ?? '') !== '' ? (string) $f['subject'] : $parts['heading'], $body, $parts['reason'], $parts['trust'], $parts['preview']);
     }
 
     /** @param array<string, mixed> $f */
@@ -62,12 +63,12 @@ final class AccountLetters
         $parts = self::parts($f);
         $lines = [$parts['heading'], ...$parts['leads']];
         if ($parts['button'] !== '') {
-            $lines[] = $parts['button'] . ': ' . $parts['url'];
+            $lines[] = Layout::plainLink($parts['button'], $parts['url']);
         }
         $lines = [...$lines, ...$parts['small']];
         if ($parts['kind'] === 'list') {
-            $lines[] = self::leaveWords();
-            $lines[] = self::leaveLabel() . ': ' . $parts['url'];
+            // The words end "leave the list here:", so the link follows on its own line, said once.
+            $lines[] = self::leaveWords() . "\n" . $parts['url'];
         }
 
         return Layout::plain((string) ($f['language'] ?? 'en'), implode("\n\n", $lines), $parts['reason'], $parts['trust']);
@@ -77,7 +78,7 @@ final class AccountLetters
      * What an email says, by kind.
      *
      * @param array<string, mixed> $f
-     * @return array{kind: string, mark: string, label: string, heading: string, leads: list<string>, button: string, url: string, small: list<string>, fallback: bool, reason: string, trust: bool}
+     * @return array{kind: string, preview: string, mark: string, label: string, heading: string, leads: list<string>, button: string, url: string, small: list<string>, fallback: bool, reason: string, trust: bool}
      */
     private static function parts(array $f): array
     {
@@ -98,6 +99,7 @@ final class AccountLetters
                 $minutes = max(1, (int) ($f['minutes'] ?? 15));
 
                 return [
+                    'preview' => _x('Sign in without a password.', 'email preview line', 'mizzey-site'),
                     'mark' => $rtl ? 'status-sign-in-rtl' : 'status-sign-in', 'label' => __('Sign in', 'mizzey-site'),
                     'heading' => __('Sign in to your account.', 'mizzey-site'),
                     'leads' => [$hello . __('Use the button to sign in. You do not need your password.', 'mizzey-site')],
@@ -112,6 +114,7 @@ final class AccountLetters
                 ] + $out;
             case 'reset':
                 return [
+                    'preview' => _x('Use this link to choose a new password.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-password', 'label' => __('Password', 'mizzey-site'), 'heading' => __('Reset your password.', 'mizzey-site'),
                     'leads' => [$hello . __('We received a request to reset your password. Use the button to choose a new one.', 'mizzey-site')],
                     'button' => __('Choose a new password', 'mizzey-site'), 'small' => $expiry, 'fallback' => true, 'trust' => true,
@@ -119,6 +122,7 @@ final class AccountLetters
                 ] + $out;
             case 'set-password':
                 return [
+                    'preview' => _x('Your Mizzey account is ready.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-password', 'label' => __('Password', 'mizzey-site'), 'heading' => __('Set your password.', 'mizzey-site'),
                     'leads' => [__('Your Mizzey account is ready. Choose a password to start using it.', 'mizzey-site')],
                     'button' => _x('Set your password', 'email button', 'mizzey-site'), 'small' => $expiry, 'fallback' => true, 'trust' => true,
@@ -126,12 +130,16 @@ final class AccountLetters
                 ] + $out;
             case 'email-changed':
                 return [
+                    'preview' => _x('The email address of your Mizzey account was changed.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-email', 'label' => __('Email address', 'mizzey-site'), 'heading' => __('Your email address was changed.', 'mizzey-site'),
                     'leads' => [$hello . __('The email address of your Mizzey account was changed. If you did not change it, contact us.', 'mizzey-site')],
                 ] + $out;
             case 'confirm-export':
             case 'confirm-erase':
                 return [
+                    'preview' => $kind === 'confirm-erase'
+                        ? _x('We received a request to erase the personal data of this email address.', 'email preview line', 'mizzey-site')
+                        : _x('We received a request for a copy of the personal data of this email address.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-privacy', 'label' => __('Privacy request', 'mizzey-site'), 'heading' => __('Confirm your request.', 'mizzey-site'),
                     'leads' => [
                         $kind === 'confirm-erase'
@@ -143,11 +151,13 @@ final class AccountLetters
                 ] + $out;
             case 'erased':
                 return [
+                    'preview' => _x('The personal data of this email address has been erased.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-confirmed', 'label' => __('Complete', 'mizzey-site'), 'heading' => __('Your request is complete.', 'mizzey-site'),
                     'leads' => [__('The personal data of this email address has been erased.', 'mizzey-site')],
                 ] + $out;
             case 'export-ready':
                 return [
+                    'preview' => _x('You can download a copy of your personal data.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-download', 'label' => __('Your data', 'mizzey-site'), 'heading' => __('Your data is ready.', 'mizzey-site'),
                     'leads' => [sprintf(
                         /* translators: %s: the date the download link expires, as in "5 December 2026". */
@@ -158,6 +168,7 @@ final class AccountLetters
                 ] + $out;
             case 'list':
                 return [
+                    'preview' => _x('This confirms your sign-up.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-email', 'label' => __('Mizzey list', 'mizzey-site'),
                     'heading' => (string) ($f['heading'] ?? '') !== '' ? (string) $f['heading'] : __('Welcome to the list.', 'mizzey-site'),
                     'leads' => self::listWords($f), 'trust' => true,
@@ -165,6 +176,7 @@ final class AccountLetters
                 ] + $out;
             default:
                 return [
+                    'preview' => _x('The password of your Mizzey account was changed.', 'email preview line', 'mizzey-site'),
                     'mark' => 'status-password', 'label' => __('Password', 'mizzey-site'), 'heading' => __('Your password was changed.', 'mizzey-site'),
                     'leads' => [$hello . __('The password of your Mizzey account was changed. If you did not change it, contact us.', 'mizzey-site')],
                 ] + $out;

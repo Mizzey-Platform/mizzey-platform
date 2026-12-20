@@ -7841,3 +7841,133 @@ msgstr ""
 #: mizzey-site/src/Emails/AccountLetters.php
 msgid "Your data"
 msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "Sign in without a password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "Use this link to choose a new password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "Your Mizzey account is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "The email address of your Mizzey account was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "We received a request to erase the personal data of this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "We received a request for a copy of the personal data of this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "You can download a copy of your personal data."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "This confirms your sign-up."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "The password of your Mizzey account was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Your code to start using this address."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Your code to confirm this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your password was changed"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your email address was changed"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Confirm your request"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your request is complete"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your data is ready"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "email preview line"
+msgid "We are getting it ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "We are confirming your payment."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "Here is your tracking number."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "Tell us what you think of it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "The refund is recorded on your order."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "The personal data of this email address has been erased."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgctxt "email preview line"
+msgid "Your account is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Reset your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Set your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "Your order is on its way."
+msgstr ""

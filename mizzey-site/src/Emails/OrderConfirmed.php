@@ -239,7 +239,7 @@ final class OrderConfirmed
             $body .= Layout::link($language, __('View order details', 'mizzey-site'), (string) $f['view'], '' !== (string) $f['track'] ? 12 : 24);
         }
 
-        return Layout::html($language, $thanks . ' ' . __('Your order is confirmed.', 'mizzey-site'), $body);
+        return Layout::html($language, $thanks . ' ' . __('Your order is confirmed.', 'mizzey-site'), $body, '', true, _x('We are getting it ready.', 'email preview line', 'mizzey-site'));
     }
 
     /** @param array<string, mixed> $f */
@@ -276,10 +276,10 @@ final class OrderConfirmed
             $lines[] = '';
         }
         if ('' !== (string) $f['track']) {
-            $lines[] = _x('Track your order', 'order email button', 'mizzey-site') . ': ' . $f['track'];
+            $lines[] = Layout::plainLink(_x('Track your order', 'order email button', 'mizzey-site'), (string) $f['track']);
         }
         if ('' !== (string) $f['view']) {
-            $lines[] = __('View order details', 'mizzey-site') . ': ' . $f['view'];
+            $lines[] = Layout::plainLink(__('View order details', 'mizzey-site'), (string) $f['view']);
         }
 
         return Layout::plain((string) $f['language'], implode("\n", $lines));

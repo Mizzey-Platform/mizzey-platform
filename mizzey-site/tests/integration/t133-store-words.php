@@ -154,7 +154,9 @@ run(
 		add_filter( 'pre_wp_mail', $catch, 10, 2 );
 		Welcome::during( 'en', static fn (): bool => $email->trigger( $record ) );
 		Welcome::during( 'ar', static fn (): bool => $email->trigger( $record ) );
-		$check( str_contains( $sent[0]['message'], "{$tag} Thanks, someone@example.com." ) && ! str_contains( $sent[1]['message'], $tag ), 'AC-1 an email\'s line: its own words in the English welcome, the shipped ones in the Arabic' );
+		// The drawn email sets the address in its own link inside the line, so the words are compared as read, without tags.
+		$read   = static fn ( array $mail ): string => (string) preg_replace( '~\s+~u', ' ', html_entity_decode( wp_strip_all_tags( (string) $mail['message'] ), ENT_QUOTES, 'UTF-8' ) );
+		$check( str_contains( $read( $sent[0] ), "{$tag} Thanks, someone@example.com." ) && ! str_contains( $read( $sent[1] ), $tag ), 'AC-1 an email\'s line: its own words in the English welcome, the shipped ones in the Arabic' );
 
 		// A script's own translations, with and without a file.
 		$json = json_decode( (string) apply_filters( 'pre_load_script_translations', null, false, 'x', 'mizzey-site' ), true );
