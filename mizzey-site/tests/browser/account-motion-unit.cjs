@@ -50,9 +50,9 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 const STYLES = { order: [ 'account-order' ], orders: [ 'account-orders' ], tracking: [ 'account-tracking' ] };
 
 const page = ( kind, body ) => `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
-${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].map( ( file ) => `<link rel="stylesheet" href="/css/${ file }.css">` ).join( '' ) }
+${ [ 'tokens', 'base', 'components', 'account', 'password-meter', ...( STYLES[ kind ] || [] ) ].map( ( file ) => `<link rel="stylesheet" href="/css/${ file }.css">` ).join( '' ) }
 <style>.mizzey-policies__panel{overflow:auto;block-size:160px}</style></head>
-<body><main class="woocommerce">${ body }</main><script type="module" src="/js/account.js"></script></body></html>`;
+<body><main class="woocommerce">${ body }</main><script type="importmap">{"imports":{"mizzey-theme/password-meter":"/js/password-meter.js"}}</script><script type="module" src="/js/account.js"></script></body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();

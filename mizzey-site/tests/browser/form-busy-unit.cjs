@@ -22,6 +22,7 @@ const source = ( ...parts ) => fs.readFileSync( path.join( THEME, ...parts ), 'u
 const CSS = [ 'tokens.css', 'components.css' ].map( ( name ) => source( 'assets', 'css', name ) ).join( '\n' );
 const SCRIPTS = {
 	'/account.js': source( 'assets', 'js', 'account.js' ),
+	'/password-meter.js': source( 'assets', 'js', 'password-meter.js' ),
 	'/account-addresses.js': source( 'assets', 'js', 'account-addresses.js' ),
 	'/account-tracking.js': source( 'assets', 'js', 'account-tracking.js' ),
 };
@@ -41,7 +42,7 @@ const cut = ( file, pattern ) => {
 	return found[ 1 ];
 };
 const BUTTONS = {
-	profile: { word: 'Updating', code: '<?php echo ' + cut( 'inc/account-profile.php', /(button\(\['label' => __\('Save changes'[\s\S]*?\]\]\))/ ) + '; ?>' },
+	profile: { word: 'Saving', code: '<?php echo ' + cut( 'inc/account-profile.php', /(button\(\['label' => __\('Save', 'mizzey-site'\), 'type' => 'submit'[\s\S]*?\]\]\))/ ) + '; ?>' },
 	signIn: { word: 'Checking', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-login__submit[^\n]*<\/button>)/ ) },
 	register: { word: 'Updating', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-register__submit[^\n]*<\/button>)/ ) },
 	link: { word: 'Sending', code: cut( 'woocommerce/myaccount/form-login.php', /(<\?php echo button\(\['label' => __\('Email me a link'[^\n]*?\?>)/ ) },
@@ -90,7 +91,7 @@ const SCENES = {
 	// account.js answers in place for the sign-in, sign-up, reset and profile forms; the answer is the card again.
 	auth: ( html, name ) => {
 		const card = `<div class="woocommerce"><div data-mizzey-auth><form data-mizzey-auth-form="lost" action="${ ORIGIN }/send/" method="post"><input type="hidden" name="field" value="1">${ html.buttons[ name ] }</form></div></div>`;
-		return { body: card, script: '<script src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
+		return { body: card, script: '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js"}}</script><script type="module" src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
 	},
 	// account-tracking.js: the same POST in place; the answer here is a refusal, so the same button must recover.
 	track: ( html ) => ( {

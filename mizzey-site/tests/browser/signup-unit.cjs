@@ -13,6 +13,9 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const SCRIPT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'account.js' ), 'utf8' );
+// account.js imports the shared meter by the id WordPress registers it under (inc/account.php); the page maps that id to the file.
+const METER = fs.readFileSync( path.join( THEME, 'assets', 'js', 'password-meter.js' ), 'utf8' );
+const IMPORT_MAP = '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js"}}</script>';
 
 // The words account.php prints as data-messages (the test owns both sides, so it checks the script's behaviour).
 const MESSAGES = {
@@ -66,7 +69,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
 <button type="button" id="agree" disabled data-mizzey-policy-agree>I agree</button></footer>
 </dialog>
 <button type="submit" name="register" value="Register">Create account</button>
-</form></div></div><script src="/account.js"></script></body></html>`;
+</form></div></div>${ IMPORT_MAP }<script type="module" src="/account.js"></script></body></html>`;
 
 // A stand-in for WordPress's zxcvbn: the score follows the value, and each call is kept for the checks.
 const FAKE_ZXCVBN = `window.__zxcvbnCalls = [];
@@ -100,6 +103,9 @@ window.zxcvbn = function ( value, inputs ) {
 		await page.route( ORIGIN + '/**', ( route ) => {
 			const url = new URL( route.request().url() );
 			requests.push( url.pathname );
+			if ( '/password-meter.js' === url.pathname ) {
+				return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
+			}
 			if ( '/account.js' === url.pathname ) {
 				return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
 			}
@@ -350,7 +356,7 @@ window.zxcvbn = function ( value, inputs ) {
 			const html = '<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"></head><body><main class="woocommerce">'
 				+ '<div class="mizzey-confirmed mizzey-confirmed--profile" data-mizzey-confirmed><div class="mizzey-confirmed__card"><span class="mizzey-confirmed__name" data-mizzey-auth-card-name="Your name">Nour Hassan</span></div>'
 				+ '<form class="mizzey-profile-step" method="post" action="/answer" data-mizzey-profile-step><input type="tel" id="mizzey_profile_phone" name="mizzey_profile_phone"><button type="submit">Save</button></form></div>'
-				+ '<script type="module" src="/account.js"></script></main></body></html>';
+				+ IMPORT_MAP + '<script type="module" src="/account.js"></script></main></body></html>';
 			const { page } = await open( { html } );
 			await page.waitForTimeout( 300 );
 			assert.equal( ( await page.textContent( '.mizzey-confirmed__name' ) ).trim(), 'Nour Hassan' );
@@ -480,11 +486,14 @@ window.zxcvbn = function ( value, inputs ) {
 <p id="below">Below the names</p>
 <button type="submit" name="choice" value="save" data-mizzey-busy="Updating"><span>Save and continue</span></button>
 <template data-mizzey-profile-saved><div class="mizzey-notice" style="block-size:48px">Your profile is saved.</div></template>
-</form></section></div><script src="/account.js"></script></body></html>`;
+</form></section></div>${ IMPORT_MAP }<script type="module" src="/account.js"></script></body></html>`;
 		await check( 'item 7: the saved notice takes its room when it arrives (320 ms), so nothing below it moves before; item 10: Back resets Save', async () => {
 			const page = await browser.newPage( { viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' } );
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const url = new URL( route.request().url() );
+				if ( '/password-meter.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
+				}
 				if ( '/account.js' === url.pathname ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
 				}
@@ -542,7 +551,7 @@ window.zxcvbn = function ( value, inputs ) {
 <div class="mizzey-code__boxes" dir="ltr"><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span><span class="mizzey-code__box"></span>
 <input type="text" id="mizzey-code-input" class="mizzey-code__input" name="mizzey_code" value="111111" inputmode="numeric" aria-invalid="true" style="inline-size:240px"></div>
 <button type="submit" name="mizzey_code_do" value="confirm">Confirm</button>
-</form></div><script src="/account.js"></script></body></html>`;
+</form></div>${ IMPORT_MAP }<script type="module" src="/account.js"></script></body></html>`;
 		const codePage = async () => {
 			const opened = await open( { html: CODE_PAGE } );
 			const posts = [];
@@ -612,7 +621,7 @@ ${ refused ? `<div class="mizzey-notice mizzey-notice--error" role="alert"><p cl
 <input type="text" id="mizzey-code-input" class="mizzey-code__input" name="mizzey_code" value="${ value }" inputmode="numeric" autocomplete="one-time-code" required${ refused ? ' aria-invalid="true"' : '' }></div>
 <button type="submit" name="mizzey_code_do" value="confirm">Confirm</button>
 </form></div>`;
-		const refusedPage = ( lang, value, refused = true ) => `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"></head><body>${ codeCard( lang, value, refused ) }<script src="/account.js"></script></body></html>`;
+		const refusedPage = ( lang, value, refused = true ) => `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"></head><body>${ codeCard( lang, value, refused ) }${ IMPORT_MAP }<script type="module" src="/account.js"></script></body></html>`;
 		// `options.answer`: the code the server keeps in its refused answer to a posted Confirm (as InPlace answers it,
 		// the focus on the field marked aria-invalid); without it the page itself is the answer.
 		const refusedOpen = async ( engine, lang, value, options = {} ) => {
@@ -622,6 +631,9 @@ ${ refused ? `<div class="mizzey-notice mizzey-notice--error" role="alert"><p cl
 			page.on( 'request', ( request ) => 'POST' === request.method() && posts.push( request.url() ) );
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const url = new URL( route.request().url() );
+				if ( '/password-meter.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
+				}
 				if ( '/account.js' === url.pathname ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
 				}
@@ -733,6 +745,9 @@ ${ refused ? `<div class="mizzey-notice mizzey-notice--error" role="alert"><p cl
 			const page = await browser.newPage();
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const url = new URL( route.request().url() );
+				if ( '/password-meter.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
+				}
 				if ( '/account.js' === url.pathname ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
 				}
