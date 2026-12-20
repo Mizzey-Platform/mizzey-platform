@@ -617,6 +617,44 @@ if (form) {
         root.querySelector('[data-checkout-terms]')?.classList.toggle('is-error', Boolean(text));
     };
     root.addEventListener('change', (event) => { if (event.target === terms() && terms().checked) { unticked(''); } });
+    // The terms popup is sign-up's (C1-Terms-Popup, the owner's ruling of 20 December 2026): both links and pressing the
+    // box open it, and I agree ticks the box. Its module and stylesheet are fetched on the first press, so they are in
+    // no page load; from then on the module answers. A signed-in shopper whose consent to these versions is recorded
+    // ticks the box directly; the links still open the popup. If the fetch fails, the box and links work as without script.
+    const popup = document.getElementById('mizzey-policies');
+    const recorded = () => root.querySelector('[data-checkout-terms]')?.hasAttribute('data-checkout-terms-recorded') ?? false;
+    let opened = null;
+    let fetching = false;
+    for (const link of root.querySelectorAll('a[data-mizzey-policies]')) {
+        if (popup) { link.setAttribute('aria-haspopup', 'dialog'); link.setAttribute('aria-controls', 'mizzey-policies'); }
+    }
+    const style = () => new Promise((resolve) => {
+        const url = root.dataset.policiesStyle;
+        if (!url || document.querySelector('link[data-policies-style]')) { resolve(); return; }
+        const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: url });
+        link.dataset.policiesStyle = '';
+        link.addEventListener('load', resolve);
+        link.addEventListener('error', resolve);
+        document.head.append(link);
+    });
+    root.addEventListener('click', async (event) => {
+        const link = event.target.closest?.('a[data-mizzey-policies]');
+        const box = terms();
+        const pressed = link ? link : event.target === box && box.checked && !recorded() ? box : null;
+        if (!popup || opened || !pressed || (link && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey))) { return; }
+        event.preventDefault();
+        if (fetching) { return; }
+        fetching = true;
+        try {
+            const [{ policies }] = await Promise.all([import('mizzey-theme/policies'), style()]);
+            opened = policies(root, { box, pointer: event.detail > 0, direct: recorded() });
+            opened?.show(pressed);
+        } catch (error) {
+            if (link) { window.open(link.href, '_blank', 'noopener'); } else { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+        } finally {
+            fetching = false;
+        }
+    });
     // Placing: both Place order buttons wait with the three marks, read as busy, and cannot be pressed twice.
     // The button stays the same element and is never disabled while it waits, so the focus stays on it (a disabled
     // button drops the focus); aria-disabled says it cannot be pressed, and the click handler refuses a second press.

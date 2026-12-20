@@ -2653,3 +2653,12 @@ register row, change no fee, stage or date, and are not Change Requests.
 | Good on the password meter | Three green segments, as drawn |
 | A picture that fails to load | Takes the no-picture tile (C1-Components 10) at the size of the picture, as the page boards state |
 | Byte budgets (19 December lines) | Home styles 63 KB, term pages 61 KB of styles and 46 KB of scripts, so the boards fit; the speed targets still gate every page |
+
+**The terms at checkout, the owner's ruling of 20 December 2026 (recorded with D-45; it extends D-41's "Terms and
+privacy at sign-up" and "The terms popup" rows, no new D-number).** The checkout's "Read the terms and conditions"
+and "Read the privacy policy" links and pressing the consent box open the sign-up popup (C1-Terms-Popup): two tabs,
+and I agree ticks the box only after both are read to the end. A signed-in shopper whose recorded consent matches the
+current version of both pages (each page's id and last change) ticks the box directly; the links still open the
+popup, and a change to either page asks for the popup again. The order keeps the consent given at Place order (the
+time and both versions), and a signed-in shopper's account keeps it too. The popup's files load only on the first
+press of the box or a link.

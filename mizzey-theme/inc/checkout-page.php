@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\Checkout;
 
 use MizzeySite\Accounts\CustomerKey;
+use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
@@ -95,7 +96,14 @@ function assets(): void
     // The phone field with the +20 box corrects as it is typed and takes only an Egyptian mobile (the owner's rulings
     // of 14 December 2026); the page imports its rule, so the module is loaded once, through the import map.
     wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));
-    wp_enqueue_script_module('mizzey-theme/checkout-page', get_theme_file_uri($script), ['mizzey-theme/phone'], (string) filemtime(get_theme_file_path($script)));
+    // The terms popup is sign-up's (the owner's ruling of 20 December 2026): its module is in the import map but not
+    // loaded with the page; checkout-page.js imports it, with its stylesheet, on the first press of the box or a link.
+    $deps = ['mizzey-theme/phone'];
+    if ($picker) {
+        \MizzeySite\Theme\Account\policies_assets();
+        $deps[] = ['id' => 'mizzey-theme/policies', 'import' => 'dynamic'];
+    }
+    wp_enqueue_script_module('mizzey-theme/checkout-page', get_theme_file_uri($script), $deps, (string) filemtime(get_theme_file_path($script)));
 }
 
 function render(): string
@@ -172,10 +180,12 @@ function render(): string
     $messages['codeRemoved'] = __('Code removed.', 'mizzey-site');
     /* translators: %s: the order number, as in "#10482" */
     $messages['saved'] = __('Your order is saved: %s', 'mizzey-site');
+    // The terms popup's words, as on sign-up (C1-Terms-Popup).
+    $messages['policies'] = \MizzeySite\Theme\Account\policies_messages();
     $cart = WC()->cart;
 
     // The form column at the page's start, the order summary beside it (on the phone: the disclosure above, the bar below).
-    return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-step' => $step, 'data-messages' => wp_json_encode($messages), 'data-cart' => esc_url(rest_url('wc/store/v1/cart')), 'data-store-nonce' => wp_create_nonce('wc_store_api'),
+    return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-step' => $step, 'data-messages' => wp_json_encode($messages), 'data-policies-style' => esc_url(\MizzeySite\Theme\Account\policies_assets()), 'data-cart' => esc_url(rest_url('wc/store/v1/cart')), 'data-store-nonce' => wp_create_nonce('wc_store_api'),
         // Place order sends the method Review shows (the Payment step's choice), and after a lost answer asks where the order went.
         'data-method' => (string) WC()->session->get(CheckoutPayment::CHOSEN, ''), 'data-placed' => esc_url(add_query_arg('mizzey_placed', '1', wc_get_checkout_url()))],
         head()
@@ -191,7 +201,25 @@ function render(): string
         . element('div', ['class' => 'mizzey-checkout__bar-host', 'data-checkout-part' => 'bar'], bar($cart, 'review' === $step))
         // What changed in place without moving the focus (a code applied or removed), read out once.
         . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-live' => ''], '')
+        // The terms popup, printed once outside the parts that change in place; its stylesheet is added when it is
+        // first wanted (data-policies-style).
+        . policies()
         . handoff());
+}
+
+/**
+ * The terms popup at checkout (the owner's ruling of 20 December 2026): sign-up's popup (C1-Terms-Popup), with the
+ * terms and the privacy page in this language. An empty string unless both are published; the links then stay plain.
+ */
+function policies(): string
+{
+    $page = static function (int $id): int {
+        return $id > 0 ? (int) apply_filters('wpml_object_id', $id, 'page', true) : 0;
+    };
+    $terms = $page(function_exists('wc_terms_and_conditions_page_id') ? (int) wc_terms_and_conditions_page_id() : 0);
+    $privacy = $page(function_exists('wc_privacy_policy_page_id') ? (int) wc_privacy_policy_page_id() : 0);
+
+    return \MizzeySite\Theme\Account\policies_dialog($terms, $privacy);
 }
 
 /**
@@ -914,8 +942,12 @@ function review(bool $shown, string $unticked = ''): string
 {
     [$terms, $privacy] = legal();
     $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title', 'tabindex' => '-1'], esc_html__('Review', 'mizzey-site')));
-    $links = ('' !== $terms ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($terms), 'target' => '_blank', 'rel' => 'noopener'], esc_html__('Read the terms and conditions', 'mizzey-site')) : '')
-        . ('' !== $privacy ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($privacy), 'target' => '_blank', 'rel' => 'noopener'], esc_html__('Read the privacy policy', 'mizzey-site')) : '');
+    // Both links open the terms popup on the tab of their page (the owner's ruling of 20 December 2026); without
+    // script they open the page itself.
+    $links = ('' !== $terms ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($terms), 'target' => '_blank', 'rel' => 'noopener', 'data-mizzey-policies' => 'terms'], esc_html__('Read the terms and conditions', 'mizzey-site')) : '')
+        . ('' !== $privacy ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($privacy), 'target' => '_blank', 'rel' => 'noopener', 'data-mizzey-policies' => 'privacy'], esc_html__('Read the privacy policy', 'mizzey-site')) : '');
+    // A signed-in shopper whose consent to the current versions of both pages is recorded ticks the box directly.
+    $recorded = is_user_logged_in() && class_exists(RegistrationForm::class) && RegistrationForm::recorded(get_current_user_id());
 
     return element('section', ['class' => implode(' ', ['mizzey-checkout__section', 'mizzey-checkout__review']), 'data-checkout-review' => '', 'aria-labelledby' => 'mizzey-checkout-review-title', 'hidden' => ! $shown],
         $title
@@ -924,7 +956,7 @@ function review(bool $shown, string $unticked = ''): string
         . element('form', ['class' => 'mizzey-checkout__place-form', 'id' => 'mizzey-checkout-place-form', 'method' => 'post', 'action' => esc_url(wc_get_checkout_url()), 'novalidate' => true, 'data-checkout-place-form' => ''],
             element('input', ['type' => 'hidden', 'name' => '_mizzey_place', 'value' => wp_create_nonce(CheckoutPayment::PLACE)])
             . note()
-            . element('div', ['class' => 'mizzey-checkout__terms' . ('' !== $unticked ? ' is-error' : ''), 'data-checkout-terms' => ''],
+            . element('div', ['class' => 'mizzey-checkout__terms' . ('' !== $unticked ? ' is-error' : ''), 'data-checkout-terms' => '', 'data-checkout-terms-recorded' => $recorded],
                 element('label', ['class' => 'mizzey-checkout__terms-label'],
                     element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
                     . element('span', [], esc_html__('I agree to the terms and conditions and the privacy policy.', 'mizzey-site')))

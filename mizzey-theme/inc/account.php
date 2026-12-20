@@ -478,10 +478,10 @@ function strength(string $for, ?\WP_User $owner = null, array $more = []): strin
 /**
  * The terms and the privacy policy in one popup on Create an account (the owner's ruling of 13 December 2026, as
  * C1-Terms-Popup draws it): two tabs, each with its page's text and an end marker, the reading line under the tabs,
- * the status, the button to the next tab and I agree, which account.js enables only once the end of both tabs was
+ * the status, the button to the next tab and I agree, which policies.js enables only once the end of both tabs was
  * reached. I agree ticks the consent box; closing, Escape or the scrim close without agreeing. The link that opens it
  * is a plain link to the terms page (and a no-script link to the privacy page), so without script the pages open and
- * the box is a normal box. A full-height sheet on the phone, a dialog on desktop (account.js picks the kind). An empty
+ * the box is a normal box. A full-height sheet on the phone, a dialog on desktop (policies.js picks the kind). An empty
  * string unless both pages are published.
  */
 function policies_dialog(int $terms, int $privacy): string
@@ -573,6 +573,37 @@ function policies_count(int $read): string
 {
     /* translators: %s: how many of the two texts were read to the end (0, 1 or 2). */
     return sprintf(__('%s of 2 read', 'mizzey-site'), number_format_i18n($read));
+}
+
+/** The words policies.js shows in the terms popup's status line and tabs (C1-Terms-Popup), on sign-up and at checkout. */
+function policies_messages(): array
+{
+    return [
+        'start' => __('Read to the end of both to agree', 'mizzey-site'),
+        'terms' => __('Terms and conditions read. Now the privacy policy.', 'mizzey-site'),
+        'both'  => __('You have read both.', 'mizzey-site'),
+        'count' => [policies_count(0), policies_count(1), policies_count(2)],
+        /* translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read"). */
+        'comma' => _x(', ', 'before read on a tab of the terms popup', 'mizzey-site'),
+        'read'  => _x('read', 'a tab of the terms popup read to the end', 'mizzey-site'),
+    ];
+}
+
+/**
+ * The terms popup's own stylesheet and script module (policies.css, policies.js), registered for the pages that print
+ * policies_dialog(): Create an account enqueues the style and imports the module; the checkout imports both only on
+ * the first press of its consent box or a terms link (the owner's ruling of 20 December 2026), so they are in no
+ * checkout load. Gives back the stylesheet's address, with its version, for the checkout to add when it is wanted.
+ */
+function policies_assets(array $style_deps = ['mizzey-header']): string
+{
+    $css = get_theme_file_path('assets/css/policies.css');
+    $ver = is_file($css) ? (string) filemtime($css) : null;
+    $url = get_theme_file_uri('assets/css/policies.css');
+    wp_register_style('mizzey-policies', $url, $style_deps, $ver);
+    $js = get_theme_file_path('assets/js/policies.js');
+    wp_register_script_module('mizzey-theme/policies', get_theme_file_uri('assets/js/policies.js'), [], is_file($js) ? (string) filemtime($js) : false);
+    return null === $ver ? $url : add_query_arg('ver', $ver, $url);
 }
 
 /**
@@ -742,15 +773,7 @@ function messages(): string
         'short'    => class_exists(PasswordRules::class) ? PasswordRules::message('length') : '',
         'weak'     => class_exists(PasswordRules::class) ? PasswordRules::message('weak') : '',
         // The terms popup's status line (C1-Terms-Popup).
-        'policies' => [
-            'start' => __('Read to the end of both to agree', 'mizzey-site'),
-            'terms' => __('Terms and conditions read. Now the privacy policy.', 'mizzey-site'),
-            'both'  => __('You have read both.', 'mizzey-site'),
-            'count' => [policies_count(0), policies_count(1), policies_count(2)],
-            /* translators: the comma and space before "read" on a tab of the terms popup ("Terms and conditions, read"). */
-            'comma' => _x(', ', 'before read on a tab of the terms popup', 'mizzey-site'),
-            'read'  => _x('read', 'a tab of the terms popup read to the end', 'mizzey-site'),
-        ],
+        'policies' => policies_messages(),
         'email'    => __('Enter a valid email address, for example name@example.com.', 'mizzey-site'),
         'signupEmail' => __('Enter an email address in the format name@example.com.', 'mizzey-site'),
         'login'    => __('Enter your email address or mobile number.', 'mizzey-site'),
@@ -1196,7 +1219,10 @@ function assets(): void
     $css = get_theme_file_path('assets/css/account.css');
     wp_enqueue_style('mizzey-account', get_theme_file_uri('assets/css/account.css'), ['mizzey-header', 'mizzey-password-meter'], is_file($css) ? (string) filemtime($css) : null);
     $js = get_theme_file_path('assets/js/account.js');
-    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter'], is_file($js) ? (string) filemtime($js) : false);
+    // The terms popup's style comes after the card's, so its press and motion rules win where both style a button.
+    policies_assets(['mizzey-account']);
+    wp_enqueue_style('mizzey-policies');
+    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies'], is_file($js) ? (string) filemtime($js) : false);
     wp_enqueue_script_module('mizzey-theme/account');
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.

@@ -114,6 +114,11 @@ BUDGETS = {
     # styles 9,349 B (9.13 KB), scripts 27,908 B (27.25 KB). The scripts budget is that total rounded up to a whole KB plus
     # 1 KB; the styles budget is 10 KB, set by the main session's review (the first whole KB above the measure).
     "checkout page": {"styles": 10 * KB, "scripts": 29 * KB, "images": 0},
+    # specs/074, the owner's ruling of 20 December 2026: the terms popup's own files (policies.css, policies.js), shared
+    # by Create an account and the checkout, which fetches them on the first press of its consent box or a terms link,
+    # so in no checkout load. Measured 20 December 2026 at 2,210 B of styles and 2,812 B of script (as shipped) plus the
+    # runtime as recorded (18,882 B), each rounded up to a whole KB.
+    "terms popup": {"styles": 3 * KB, "scripts": 19 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -233,7 +238,8 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
-    return {"checkout page": checkout, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
+    return {"checkout page": checkout, "terms popup": popup, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

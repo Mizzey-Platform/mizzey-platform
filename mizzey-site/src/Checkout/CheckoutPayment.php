@@ -29,6 +29,8 @@ final class CheckoutPayment
     /** The Store API payment_data key the Review step's terms box sends. */
     public const TERMS = 'mizzey_terms';
     public const COD = 'cod';
+    /** The order meta of the consent given at Place order: when, and the terms and privacy versions agreed to. */
+    public const CONSENT = '_mizzey_terms_consent';
     /** The session key of the order Place order made last, and the cart it was made for. */
     public const PLACED = 'mizzey_checkout_placed';
 
@@ -51,6 +53,10 @@ final class CheckoutPayment
         add_action('http_api_debug', [self::class, 'watch'], 10, 5);
         add_filter('woocommerce_should_clear_cart_after_payment', [self::class, 'keepCart'], 10, 1);
         add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'remember'], 10, 1);
+        // The consent the terms box gave (the owner's ruling of 20 December 2026): placed through the Store API (with or
+        // without script) or the classic form, which both refuse an order without it.
+        add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'consent'], 9, 1);
+        add_action('woocommerce_checkout_create_order', [self::class, 'classicConsent'], 10, 1);
         // Before the order's stock is held (OrderStock::beforePay, 0): a refused payment holds nothing.
         add_action('woocommerce_before_pay_action', [self::class, 'beforePay'], -10, 1);
     }
@@ -703,6 +709,39 @@ final class CheckoutPayment
      *
      * @param mixed $order
      */
+    public static function consent($order): void
+    {
+        if ($order instanceof \WC_Order) {
+            self::keepConsent($order);
+            $order->save_meta_data();
+        }
+    }
+
+    /** The classic form's order, before WooCommerce saves it. */
+    public static function classicConsent($order): void
+    {
+        if ($order instanceof \WC_Order) {
+            self::keepConsent($order);
+        }
+    }
+
+    /**
+     * Keeps on the order the time and the terms and privacy versions agreed to, and, for a signed-in shopper, on the
+     * account too, so the next checkout ticks the box without the popup until either page changes again.
+     */
+    private static function keepConsent(\WC_Order $order): void
+    {
+        if (! class_exists(\MizzeySite\Accounts\RegistrationForm::class)) {
+            return;
+        }
+        $consent = \MizzeySite\Accounts\RegistrationForm::consent();
+        $order->update_meta_data(self::CONSENT, $consent);
+        $customer = (int) $order->get_customer_id();
+        if ($customer > 0 && '' !== $consent['terms'] && '' !== $consent['privacy']) {
+            update_user_meta($customer, \MizzeySite\Accounts\RegistrationForm::CONSENT_META, $consent);
+        }
+    }
+
     public static function remember($order): void
     {
         if ($order instanceof \WC_Order && function_exists('WC') && WC()->session && WC()->cart) {

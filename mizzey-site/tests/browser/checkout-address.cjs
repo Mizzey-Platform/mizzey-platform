@@ -285,7 +285,18 @@ async function exercise( browser, lang, width, place ) {
 			await tap( page.locator( 'label.mizzey-checkout__method:has(input[name="method"][value="cod"])' ) );
 			await tap( page.locator( '[data-checkout-to-review]' ) );
 			await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
-			await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+			// The box opens the terms popup (C1-Terms-Popup at checkout); both texts read to the end, I agree ticks it.
+			await tap( page.locator( '[data-checkout-terms] input[type="checkbox"]' ) );
+			await page.waitForFunction( () => document.getElementById( 'mizzey-policies' )?.open === true );
+			for ( const kind of [ 'terms', 'privacy' ] ) {
+				if ( kind === 'privacy' ) await tap( page.locator( '[data-mizzey-policy-tab="privacy"]' ) );
+				await page.waitForFunction( ( k ) => ! document.querySelector( `[data-mizzey-policy-text="${ k }"]` ).hidden, kind );
+				await page.evaluate( ( k ) => { const text = document.querySelector( `[data-mizzey-policy-text="${ k }"]` ); text.scrollTop = text.scrollHeight; }, kind );
+				await page.waitForFunction( ( k ) => document.querySelector( `[data-mizzey-policy-tab="${ k }"]` ).classList.contains( 'is-read' ), kind );
+			}
+			await tap( page.locator( '#mizzey-policies [data-mizzey-policy-agree]' ) );
+			await page.waitForFunction( () => ! document.getElementById( 'mizzey-policies' ).open );
+			assert.ok( await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).isChecked(), 'I agree ticks the terms box' );
 			await tap( page.locator( '[data-checkout-place]:visible' ).first() );
 			await page.waitForURL( /order-received\/(\d+)/, { timeout: 30000 } ).catch( async ( error ) => {
 				const said = await page.locator( '[data-checkout-problem], [data-checkout-terms-message], .mizzey-checkout__said' ).allInnerTexts();

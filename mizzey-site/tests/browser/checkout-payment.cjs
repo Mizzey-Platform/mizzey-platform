@@ -33,6 +33,67 @@ async function noRing( page ) {
 const focused = ( page ) => page.evaluate( () => document.activeElement?.id || document.activeElement?.className || '' );
 const live = ( page ) => page.locator( '[data-checkout-live]' ).innerText();
 
+// The terms popup at checkout (the owner's ruling of 20 December 2026, C1-Terms-Popup as at sign-up). Its files load on
+// the first press only. A link opens it and closing gives the focus back to the link, the box as it was; the box opens
+// it unticked; I agree shows only once both tabs were read to the end, then ticks the box and gives it the focus. A
+// tap leaves no ring. `still` runs it under reduced motion, `keys` opens it from the keyboard.
+async function agree( page, tap, phone, still, keys ) {
+	const dialog = page.locator( '#mizzey-policies' );
+	const box = page.locator( '[data-checkout-terms] input[type="checkbox"]' );
+	const shown = ( open ) => page.waitForFunction( ( want ) => document.getElementById( 'mizzey-policies' )?.open === want, open );
+	if ( still ) await page.emulateMedia( { reducedMotion: 'reduce' } );
+	assert.equal( await dialog.count(), 1, 'The page carries the popup' );
+	assert.equal( await page.locator( 'link[href*="/assets/css/policies.css"]' ).count(), 0, 'The popup\'s stylesheet waits for the first press' );
+	const link = page.locator( '[data-checkout-review] a[data-mizzey-policies]' ).last();
+	await tap( link );
+	await shown( true );
+	assert.equal( await page.locator( 'link[href*="/assets/css/policies.css"]' ).count(), 1, 'The first press brings the stylesheet' );
+	assert.equal( await box.isChecked(), false, 'A link opens the popup and ticks nothing' );
+	if ( phone ) await tap( dialog.locator( '.mizzey-overlay__header button' ) ); else await page.keyboard.press( 'Escape' );
+	await shown( false );
+	// The dialog's close event, a task after it closes, gives the focus back.
+	await page.waitForFunction( () => document.activeElement?.matches( '[data-checkout-review] a[data-mizzey-policies]' ), null, { timeout: 2000 } ).catch( () => assert.fail( 'Closed, the focus is back on the link' ) );
+	assert.equal( await box.isChecked(), false, 'Closed without agreeing, the box stays unticked' );
+	if ( phone ) await noRing( page );
+	if ( keys ) {
+		await box.focus();
+		await page.keyboard.press( 'Space' );
+	} else {
+		await tap( box );
+	}
+	await shown( true );
+	assert.equal( await box.isChecked(), false, 'Pressing the box opens the popup, the box unticked' );
+	const yes = dialog.locator( '[data-mizzey-policy-agree]' );
+	assert.ok( await yes.isHidden(), 'I agree waits until both are read' );
+	// As at sign-up, the box opens the popup on the tab last shown (here the privacy tab the link opened); the other is read next.
+	const first = await page.evaluate( () => [ ...document.querySelectorAll( '[data-mizzey-policy-text]' ) ].find( ( text ) => ! text.hidden )?.dataset.mizzeyPolicyText );
+	assert.equal( first, 'privacy', 'The box opens the popup on the tab last shown' );
+	for ( const [ i, kind ] of [ 'privacy', 'terms' ].entries() ) {
+		if ( i === 1 ) await tap( dialog.locator( `[data-mizzey-policy-tab="${ kind }"]` ) );
+		await page.waitForFunction( ( k ) => ! document.querySelector( `[data-mizzey-policy-text="${ k }"]` ).hidden, kind );
+		await page.evaluate( ( k ) => { const text = document.querySelector( `[data-mizzey-policy-text="${ k }"]` ); text.scrollTop = text.scrollHeight; }, kind );
+		await page.waitForFunction( ( k ) => document.querySelector( `[data-mizzey-policy-tab="${ k }"]` ).classList.contains( 'is-read' ), kind );
+		if ( i === 0 ) assert.ok( await yes.isHidden(), 'One tab read, I agree still waits' );
+	}
+	await yes.waitFor( { state: 'visible' } );
+	assert.ok( await yes.isEnabled(), 'Both read, I agree can be pressed' );
+	// The dialog's close event, a task after it closes, gives the focus to the box; the native close has already put it
+	// back there, so the wait is for the event itself, or a press that follows at once would lose its focus to it.
+	await page.evaluate( () => { window.mizzeyPoliciesClosed = new Promise( ( done ) => document.getElementById( 'mizzey-policies' ).addEventListener( 'close', () => setTimeout( done ), { once: true } ) ); } );
+	if ( keys ) {
+		await yes.focus();
+		await page.keyboard.press( 'Enter' );
+	} else {
+		await tap( yes );
+	}
+	await shown( false );
+	await page.evaluate( () => window.mizzeyPoliciesClosed );
+	assert.equal( await box.isChecked(), true, 'I agree ticks the box' );
+	await page.waitForFunction( () => document.activeElement?.matches( '[data-checkout-terms] input[type="checkbox"]' ), null, { timeout: 2000 } ).catch( () => assert.fail( 'I agree gives the focus to the box' ) );
+	if ( phone ) await noRing( page );
+	if ( still ) await page.emulateMedia( { reducedMotion: null } );
+}
+
 async function address( page, lang, width, tap ) {
 	await page.fill( '#mizzey-checkout-full-name', 'Mona Adel' );
 	// The governorate and the city are chosen in their drawn pickers; the selects are the hidden fields behind them.
@@ -170,7 +231,7 @@ async function exercise( browser, lang, width ) {
 		const said = page.locator( '[data-checkout-terms-message]' );
 		assert.ok( ( await said.innerText() ).trim().length > 0, 'The terms box says why' );
 		assert.equal( sent, 0, 'Nothing is sent without the terms' );
-		await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+		await agree( page, tap, phone, lang === 'ar' && ! phone, lang === 'en' && ! phone );
 		assert.equal( ( await said.innerText() ).trim(), '', 'Ticking the box clears the reason' );
 
 		// A refused Place order: the frame with the way to the cart; a double press sends one request.
@@ -227,7 +288,7 @@ async function exercise( browser, lang, width ) {
 			await tap( page.locator( `[data-checkout-payment-form] label.mizzey-checkout__method:has(input[value="${ plan.cod }"])` ) );
 			await tap( page.locator( '[data-checkout-to-review]' ) );
 			await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
-			await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+			await agree( page, tap, phone, false, false );
 			let asked = 0;
 			page.on( 'request', ( request ) => { if ( request.url().includes( 'mizzey_placed=' ) ) asked++; } );
 			let reach = false;
@@ -380,6 +441,44 @@ async function retry( browser ) {
 	}
 }
 
+// A signed-in shopper at Review (t165 brings two there): consent recorded for the current versions ticks the box
+// directly and the links still open the popup; consent recorded for an older terms page needs the popup again.
+let shortcut = 0;
+async function recordedConsent( browser ) {
+	for ( const kind of [ 'recorded', 'stale' ] ) {
+		const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
+		await context.addCookies( plan.signed[ kind ] );
+		const page = await context.newPage();
+		page.setDefaultTimeout( 15000 );
+		try {
+			await page.goto( plan.signed.review );
+			const decline = page.locator( '.mizzey-consent [data-mizzey-consent="denied"]' );
+			if ( await decline.isVisible() ) await decline.click();
+			await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
+			const box = page.locator( '[data-checkout-terms] input[type="checkbox"]' );
+			const open = () => page.evaluate( () => document.getElementById( 'mizzey-policies' )?.open === true );
+			await box.click();
+			await page.waitForTimeout( 400 );
+			if ( kind === 'recorded' ) {
+				assert.ok( await box.isChecked() && ! await open(), 'Recorded consent: the box ticks directly' );
+				await page.locator( '[data-checkout-review] a[data-mizzey-policies]' ).first().click();
+				await page.waitForFunction( () => document.getElementById( 'mizzey-policies' )?.open === true );
+				await page.keyboard.press( 'Escape' );
+				await page.waitForFunction( () => ! document.getElementById( 'mizzey-policies' ).open );
+				assert.ok( await box.isChecked(), 'Recorded consent: the link opened the popup, the box kept' );
+			} else {
+				assert.ok( ! await box.isChecked() && await open(), 'Consent for an older terms page: the box opens the popup' );
+			}
+		} catch ( error ) {
+			console.log( 'recorded consent', kind, page.url() );
+			throw error;
+		} finally {
+			await context.close();
+		}
+	}
+	shortcut++;
+}
+
 ( async () => {
 	let passed = 0;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
@@ -387,6 +486,7 @@ async function retry( browser ) {
 			...( process.env[ engine.toUpperCase() + '_PATH' ] && { executablePath: process.env[ engine.toUpperCase() + '_PATH' ] } ) } );
 		try {
 			await retry( browser );
+			await recordedConsent( browser );
 			for ( const lang of [ 'en', 'ar' ] ) {
 				for ( const width of [ 390, 1440 ] ) {
 					console.log( engine, lang, width );
@@ -401,4 +501,5 @@ async function retry( browser ) {
 	console.log( passed + ' combinations passed' );
 	console.log( quiet + ' no-script checks passed' );
 	console.log( retried + ' refused retries said in place' );
+	console.log( shortcut + ' recorded-consent checks passed' );
 } )().catch( ( e ) => { console.error( e ); process.exitCode = 1; } );

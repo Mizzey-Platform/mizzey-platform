@@ -137,7 +137,11 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    Place order.
 2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
    points to the items and total, repeated in the phone Review. Order notes (optional) grows as the shopper types.
-   Both policies open from their links. Without agreement the checkbox carries its message and Place order is
+   Both policies open from their links in the sign-up terms popup (C1-Terms-Popup, the owner's ruling of 20 December
+   2026), on the tab of their page; pressing the consent box opens it too, and I agree ticks the box only after both
+   tabs are read to the end. A signed-in shopper whose recorded consent matches the current version of both pages
+   ticks the box directly (the links still open the popup); a change to either page asks for the popup again.
+   Without agreement the checkbox carries its message and Place order is
    refused with the focus on the box (the board's terms_unticked draws the button live; the board governs, 14 Dec). With all steps complete and consent given, the button is live (terms_unticked, ready).
 3. **Given** Place order, **Then** the button locks and shows the three marks named "Placing your order" with
    `aria-busy`. A known submit failure keeps the completed rows, Change and the total and allows another try
@@ -222,7 +226,12 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   with the server and the shopper has reviewed any changed charge (AC-2, AC-3).
 - **FR-005**: There MUST be one code box, between lines and totals on both widths. Part 4 settles it: "the code in
   the summary, the note in the main column". Review MUST require agreement to the terms and conditions and privacy
-  policy and keep the optional note on the order (AC-3, AC-4).
+  policy and keep the optional note on the order (AC-3, AC-4). The agreement MUST be given through the sign-up terms
+  popup (both tabs read to the end, then I agree), except for a signed-in shopper whose recorded consent
+  (`mizzey_terms_consent`) matches each page's current version (its id and last change), who ticks the box directly.
+  The popup's module and stylesheet MUST load only on the first press of the box or a link. The placed order MUST keep
+  the consent given (the time and both versions, `_mizzey_terms_consent`), and a signed-in shopper's account the same
+  (the owner's ruling of 20 December 2026).
 - **FR-006**: Payment MUST show only enabled choices, without gateway marks. Card uses 073's PayTabs hosted page.
   No card fields here. Cash on delivery requires the staff switch and eligibility under 070. Hide Mobile wallet
   unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the dimmed card.
