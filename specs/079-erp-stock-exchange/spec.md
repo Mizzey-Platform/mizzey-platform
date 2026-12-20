@@ -49,6 +49,9 @@ its criteria replace the pending ones below. The contractual stage of every row 
   changes; the switch-over day and its starting alignment; which figure wins when the nightly comparison disagrees;
   the Stage 4 criteria. Until then the adapter speaks the operations proposed in the ERP Technical Requirements
   (section 11) to a stand-in, and the comparison only reports.
+- PRE-09 (the ERP's address): the adapter sends through WordPress's safe request, which refuses a private or local
+  address and any port other than 80, 443 and 8080. An ERP reached on a private network or another port needs that
+  settled in PRE-09 before the exchange can reach it.
 
 ## Contractual acceptance criteria [checked]
 
@@ -199,34 +202,49 @@ Slice 1 is built (branch `079-erp-s1`): unit tests `tools/tests/test_erp_exchang
 
 ### Details settled in slice 1
 
-- **What is queued.** A sale (an order change taking stock), a restoration (an order change giving back stock under a
+- **What is queued.** A sale (an order change taking stock; a checkout line made larger only when that line's own
+  sale was queued), a restoration (an order change giving back stock under a
   checkout line's key, `order-<order>-item-<line>-g<n>-<step>`), and a staff change (sent as an adjustment by the
   change the ledger recorded, so a staff "set" sends its difference, with the staff user and reason). Not queued: a
   change of zero, the starting figure written when an item is switched to its own stock (`switch-` keys; aligning the
   two figures is PRE-09's switch-over), a return under any other key, the feed, an item routed to the ERP, and an
   item without a SKU (logged under the `mizzey-erp` source; listed on the screen in slice 2).
-- **A restoration** is queued only when its sale's row exists in the queue (US5). The sender holds it back, parked
+- **A restoration** is queued only when its sale's row exists in the queue (US5), even when the item has been
+  routed to the ERP source since: it goes where its sale went. The sender holds it back, parked
   with the answer "HELD", while that sale is parked; "Retry parked" puts both back and the sale goes first. Its ERP
   reason comes from the order's status: failed is `PAYMENT_FAILED`, pending or draft is `PAYMENT_ABANDONED`, any other
   is `CANCELLED`.
 - **The queue row** is written inside the ledger's transaction after the ledger row; a row that cannot be written
   fails the stock change (fail closed), and a failed change withdraws its row as it withdraws its ledger row. The queue
-  table sits on the ledger's table engine. With the exchange on and the table not installed, own stock takes no change.
-  Only rows whose ledger change is done are sent.
+  table sits on the ledger's table engine. With the exchange on and the table not installed (or its recorded version
+  out of date), own stock takes no change, and a lookup of the queue that fails fails the change too. Only rows whose
+  ledger change is done are sent.
 - **The sender** runs as the Action Scheduler action `mizzey_erp_send` (group `mizzey-erp`) under the database lock
-  `mz_<prefix>erp_sender`, ten changes a run, oldest first. A committed change schedules a run when none is pending;
-  the run schedules the next one while changes remain or the queue is paused (at the end of the wait). The wait is
-  1, 2, 4 ... minutes, capped at 60, for the whole queue.
-- **The adapter's answers.** 2xx is sent; 401 and 403 pause the queue (key refused); 429, 5xx, a redirect, no answer,
-  an address that is not HTTPS or not set, or an answer marked retryable pause it; any other 4xx parks the change.
-  Requests carry `Idempotency-Key` (the operation key) and `X-Correlation-Id`, time out within 10 seconds and follow no
-  redirect. The `mizzey_erp_adapter` filter replaces the adapter (the stand-in, in tests).
+  `mz_<prefix>erp_sender`, ten changes a run, oldest first. A committed change asks for a run once the request ends
+  (a `shutdown` hook added once a request, outside the stock lock), scheduled when none is pending. Every run, on
+  its way out, schedules the next while done changes wait: at once after a full batch, at the end of the wait when
+  paused, in 60 seconds when it found the lock taken or died on an error. A safety action, `mizzey_erp_watch`, runs
+  every five minutes while the switch is on (it is added and removed with the switch) and schedules a run when
+  changes wait and none is pending, so a chain that stops is picked up again. The wait is 1, 2, 4 ... minutes,
+  capped at 60, for the whole queue.
+- **The adapter's answers.** A 2xx with a JSON object is a success; a send counts as sent only when that object
+  names the ERP's id for it (`commitmentId`, `restorationId` or `adjustmentId`, a non-empty string or number). A
+  2xx with an empty body, HTML, a list or no id pauses the queue as `BAD_ANSWER`. 401 and 403 pause the queue (key
+  refused); 408, 429, 5xx, a redirect, no answer, an address that is not HTTPS or not set, or an answer marked
+  retryable pause it; any other 4xx parks the change. The ERP's code is kept to letters, digits, `_`, `.` and `-`
+  (64 characters) and its message to plain text of 200 characters before it is stored or logged. Requests carry
+  `Idempotency-Key` (the operation key) and `X-Correlation-Id`, time out within 10 seconds, follow no redirect and
+  read at most 1 MB of answer. The `mizzey_erp_adapter` filter replaces the adapter (the stand-in, in tests).
 - **The switch and the settings.** Options `mizzey_erp_exchange` (`yes` is on; anything else, including unset, is
   off), `mizzey_erp_url`, `mizzey_erp_key` (encrypted, not autoloaded) and `mizzey_erp_queue_state`. The screen that
   sets them is slice 2.
-- **The key** is sealed with sodium secretbox under a key derived (BLAKE2b) from the site's `auth` and `secure_auth`
-  salts, with a fresh nonce each time. Salts that change make the stored key unreadable: it reads as not set and must
-  be written again.
+- **The key** is sealed with sodium secretbox under a key derived (BLAKE2b) from the `AUTH_KEY`, `AUTH_SALT`,
+  `SECURE_AUTH_KEY` and `SECURE_AUTH_SALT` constants in `wp-config.php`, with a fresh nonce each time. WordPress's
+  own salts fall back to values kept in the database when those constants are missing, so the key does not use
+  them: with any constant missing, empty or left as the sample phrase the key is not stored and reads as not set.
+  Salts that change make the stored key unreadable: it reads as not set and must be written again. A key that cannot
+  be read (including a sodium failure) reads as not set and is logged; it never stops the sender. Without PHP's
+  sodium extension WordPress's sodium_compat does the sealing, and the copies are not wiped from memory (it cannot).
 
 Tests run against the stand-in only, never a live ERP.
 

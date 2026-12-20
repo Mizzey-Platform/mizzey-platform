@@ -19,13 +19,21 @@ defined('ABSPATH') || exit;
  * HTTPS only, through `wp_safe_remote_request`, with a short timeout. Every request carries a correlation id and every
  * write the change's key as its `Idempotency-Key`. Each request is logged with its status and correlation id, never
  * the key. An answer is read as the error table of section 11.4 says: a refused key or no usable answer pauses the
- * queue, an error the ERP marks retryable too, and any other refusal parks the change.
+ * queue, an error the ERP marks retryable too (and a 408, a redirect or a rate limit), and any other refusal parks the
+ * change. A success counts only as a JSON object, and a sent change only when it names the ERP's own id; anything else
+ * pauses the queue as BAD_ANSWER. No redirect is followed and at most 1 MB of an answer is read.
  *
  * See specs/079-erp-stock-exchange, FR-003.
  */
 final class HttpErpAdapter implements ErpAdapter
 {
     public const TIMEOUT = 10;
+
+    /** The most of an answer read: 1 MB. */
+    public const MAX_ANSWER = 1048576;
+
+    /** The field naming the ERP's own id in a success, per operation. */
+    private const ID_FIELD = [ErpChange::SALE => 'commitmentId', ErpChange::RESTORATION => 'restorationId', ErpChange::ADJUSTMENT => 'adjustmentId'];
 
     /** @var callable(string,string): void|null */
     private $logger;
@@ -51,8 +59,11 @@ final class HttpErpAdapter implements ErpAdapter
         if (! is_array($answer)) {
             return $answer;
         }
+        // Sent only when the ERP names what it made; anything else (a proxy's page, an empty body) is not an answer.
+        $id = $answer[self::ID_FIELD[$change->reason] ?? 'adjustmentId'] ?? null;
+        $id = is_string($id) || is_int($id) ? trim((string) $id) : '';
 
-        return ErpAnswer::sent((string) ($answer['commitmentId'] ?? $answer['restorationId'] ?? $answer['adjustmentId'] ?? ''));
+        return $id !== '' ? ErpAnswer::sent($id) : ErpAnswer::paused('BAD_ANSWER', 'the success named no id');
     }
 
     public function snapshot(string $cursor, int $pageSize): ErpSnapshot
@@ -102,7 +113,7 @@ final class HttpErpAdapter implements ErpAdapter
         if ($idempotencyKey !== '') {
             $headers['Idempotency-Key'] = $idempotencyKey;
         }
-        $args = ['method' => $method, 'headers' => $headers, 'timeout' => $this->timeout, 'redirection' => 0];
+        $args = ['method' => $method, 'headers' => $headers, 'timeout' => $this->timeout, 'redirection' => 0, 'limit_response_size' => self::MAX_ANSWER];
         if ($body !== null) {
             $headers['Content-Type'] = 'application/json';
             $args['headers']         = $headers;
@@ -110,23 +121,28 @@ final class HttpErpAdapter implements ErpAdapter
         }
         $response = wp_safe_remote_request(rtrim($this->baseUrl, '/') . $path, $args);
         if (is_wp_error($response)) {
-            $this->log('warning', sprintf('erp %s %s no answer %s: %s', $method, strtok($path, '?'), $correlation, $response->get_error_message()));
+            $error = ErpAnswer::clean((string) $response->get_error_message());
+            $this->log('warning', sprintf('erp %s %s no answer %s: %s', $method, strtok($path, '?'), $correlation, $error));
 
-            return ErpAnswer::paused('NO_ANSWER', $response->get_error_message());
+            return ErpAnswer::paused('NO_ANSWER', $error);
         }
         $status  = (int) wp_remote_retrieve_response_code($response);
-        $decoded = json_decode((string) wp_remote_retrieve_body($response), true);
+        $raw     = (string) wp_remote_retrieve_body($response);
+        $object  = is_object(json_decode($raw));
+        $decoded = $object ? json_decode($raw, true) : [];
         $decoded = is_array($decoded) ? $decoded : [];
         $this->log($status >= 200 && $status < 300 ? 'info' : 'warning', sprintf('erp %s %s %d %s', $method, strtok($path, '?'), $status, $correlation));
         if ($status >= 200 && $status < 300) {
-            return $decoded;
+            // A success is a JSON object; a page of HTML or an empty body from something in between is not.
+            return $object ? $decoded : ErpAnswer::paused('BAD_ANSWER', 'the success is not a json object');
         }
-        $code    = is_string($decoded['code'] ?? null) && $decoded['code'] !== '' ? $decoded['code'] : 'HTTP_' . $status;
+        $code    = is_string($decoded['code'] ?? null) ? ErpAnswer::code($decoded['code']) : '';
+        $code    = $code !== '' ? $code : 'HTTP_' . $status;
         $message = is_string($decoded['message'] ?? null) ? $decoded['message'] : '';
         if ($status === 401 || $status === 403) {
             return ErpAnswer::paused('UNAUTHORIZED', $message);
         }
-        if ($status === 429 || $status >= 500 || $status < 400 || ($decoded['retryable'] ?? false) === true) {
+        if ($status === 408 || $status === 429 || $status >= 500 || $status < 400 || ($decoded['retryable'] ?? false) === true) {
             return ErpAnswer::paused($code, $message);
         }
 

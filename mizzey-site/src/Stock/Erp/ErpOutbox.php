@@ -120,28 +120,39 @@ final class ErpOutbox implements ErpQueue
 
     /**
      * Records the outgoing change for a ledger change, inside the ledger's transaction. Returns the row id, or 0 when
-     * the change is not queued: the exchange is off, the item is routed to the ERP, the change came from the feed or a
-     * switch to own stock, a restoration's sale was never queued, or the item has no SKU.
+     * the change is not queued: the exchange is off, the item is routed to the ERP (except a restoration of a sale that
+     * was queued: it goes where the sale went), the change came from the feed or a switch to own stock, the line's sale
+     * was never queued (a restoration, or a larger line), or the item has no SKU.
      *
-     * @throws StockSourceUnavailable When the row cannot be written: the stock change fails with it.
+     * @throws StockSourceUnavailable When the queue cannot be read or the row cannot be written: the stock change fails
+     *                                with it.
      */
     public static function record(StockItem $holder, string $origin, string $key, int $delta, string $note, int $userId): int
     {
-        if (! ErpExchange::on() || StockMode::sourceFor($holder) !== StockMode::STORE) {
+        if (! ErpExchange::on()) {
             return 0;
         }
         $plan = OutgoingPlan::for($origin, $key, $delta);
         if ($plan === null) {
             return 0;
         }
+        if ($plan['reason'] !== ErpChange::RESTORATION && StockMode::sourceFor($holder) !== StockMode::STORE) {
+            return 0;
+        }
         if (! self::installed()) {
             throw new StockSourceUnavailable('the outgoing queue is not installed');
         }
         global $wpdb;
-        if ($plan['reason'] === ErpChange::RESTORATION
-            && $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . self::table() . ' WHERE operation_key = %s', $plan['sale'])) === null) { // phpcs:ignore WordPress.DB
-            // The sale was made before the exchange was switched on: the ERP never heard of it.
-            return 0;
+        if ($plan['sale'] !== '') {
+            $found = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . self::table() . ' WHERE operation_key = %s', $plan['sale'])); // phpcs:ignore WordPress.DB
+            if ($found === null && $wpdb->last_error !== '') {
+                throw new StockSourceUnavailable('the outgoing queue could not be read');
+            }
+            if ($found === null) {
+                // The line's sale was made before the exchange was switched on, or while the item was routed to the
+                // ERP: the ERP never heard of it from us.
+                return 0;
+            }
         }
         $sku = $holder->sku !== '' ? $holder->sku : (string) (wc_get_product($holder->id)?->get_sku() ?? '');
         if ($sku === '') {
@@ -223,6 +234,20 @@ final class ErpOutbox implements ErpQueue
         }
 
         return $out;
+    }
+
+    /** Whether a change waits to be sent (its ledger change done). True when the queue cannot be read. */
+    public static function waiting(): bool
+    {
+        global $wpdb;
+        $found = $wpdb->get_var($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            'SELECT 1 FROM ' . self::table() . ' o INNER JOIN ' . StoreStockSource::table() . ' l ON l.operation_key = o.operation_key'
+            . ' WHERE o.state = %s AND l.state = %s LIMIT 1', // phpcs:ignore WordPress.DB
+            self::WAITING,
+            StoreStockSource::DONE
+        ));
+
+        return $found !== null || $wpdb->last_error !== '';
     }
 
     public function sent(int $id, string $remoteId): void
