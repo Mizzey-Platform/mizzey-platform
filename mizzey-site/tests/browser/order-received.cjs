@@ -87,6 +87,136 @@ const measure = ( page ) => page.evaluate( () => {
 	};
 } );
 
+// The field's own sentence under it (C1-Components, error; C1-Order-Confirmed, 19 December 2026): the row 4 under the
+// input, its 16 alert 2 lower at the inline start, the words 13/20 at +20; the field's border, its end padding, the 24
+// alert inside it (its size and its distance from the end) or none, the value it keeps and whether it holds the focus.
+// Measured once the field's one-off error motion (the box's nudge, the sentence's rise) has settled: the boards draw the
+// state at rest.
+const messageOf = ( page, id ) => page.evaluate( async ( id ) => {
+	const input = document.getElementById( id );
+	const moving = input.closest( '.mizzey-field' ).getAnimations( { subtree: true } ).filter( ( a ) => Infinity !== a.effect?.getComputedTiming().endTime );
+	await Promise.all( moving.map( ( a ) => a.finished.catch( () => null ) ) );
+	const rtl = 'rtl' === document.documentElement.dir;
+	const ir = input.getBoundingClientRect();
+	const field = input.closest( '.mizzey-field' );
+	const s = getComputedStyle( input );
+	const status = field.querySelector( '.mizzey-field__status' )?.getBoundingClientRect();
+	const mark = field.querySelector( '.mizzey-field__message-icon svg' )?.getBoundingClientRect();
+	const words = field.querySelector( '.mizzey-field__message-text' );
+	const text = words.getBoundingClientRect();
+	const start = ( r ) => Math.round( rtl ? ir.right - r.right : r.left - ir.left );
+	return {
+		border: s.borderTopColor,
+		end: s[ rtl ? 'paddingLeft' : 'paddingRight' ],
+		status: status && status.width > 0 ? [ Math.round( status.width ), Math.round( rtl ? status.left - ir.left : ir.right - status.right ) ] : null,
+		mark: mark && mark.width > 0 ? [ Math.round( mark.width ), Math.round( mark.top - ir.bottom ), start( mark ) ] : null,
+		text: [ Math.round( text.top - ir.bottom ), start( text ), ...[ 'fontSize', 'lineHeight' ].map( ( k ) => Math.round( parseFloat( getComputedStyle( words )[ k ] ) ) + 'px' ) ],
+		value: input.value,
+		focus: document.activeElement === input,
+	};
+}, id );
+
+// The shadows the boards draw, as the browser computes them: the card's elevation and the primary button's glow.
+const shadows = ( page ) => page.evaluate( () => Object.fromEntries( [ 'elevation-1', 'elevation-glow-primary' ].map( ( name ) => {
+	const probe = document.createElement( 'div' );
+	probe.style.boxShadow = 'var(--mizzey-' + name + ')';
+	document.body.append( probe );
+	const value = getComputedStyle( probe ).boxShadow;
+	probe.remove();
+	return [ name, value ];
+} ) ) );
+
+// A card as the boards draw it (C1-Order-Confirmed, 19 December 2026): its inline start, its top under the header, its
+// width, padding, radius, fill and whether its shadow is the card elevation.
+const card = ( page, sel ) => page.evaluate( ( sel ) => {
+	const el = document.querySelector( sel );
+	const r = el.getBoundingClientRect();
+	const top = document.querySelector( '.mizzey-received__page' ).getBoundingClientRect().top;
+	const probe = document.createElement( 'div' );
+	probe.style.boxShadow = 'var(--mizzey-elevation-1)';
+	document.body.append( probe );
+	const elevation = getComputedStyle( probe ).boxShadow;
+	probe.remove();
+	const s = getComputedStyle( el );
+	const rtl = 'rtl' === document.documentElement.dir;
+	return [ Math.round( rtl ? window.innerWidth - r.right : r.left ), Math.round( r.top - top ), Math.round( r.width ), s.paddingTop, s.borderTopLeftRadius, s.backgroundColor, s.boxShadow === elevation ];
+}, sel );
+
+// Round A finding 1 (C1-Order-Confirmed, 19 December 2026, ended states): no card; the heading centred at 39/47 (28/34
+// on a phone), its sentence 8 under it, the number 24 under that; the one action 24 under What you ordered (16 on a
+// phone), a 320 x 56 primary with its glow (358 x 52 on a phone); Try again then Continue shopping, 4 apart, when the
+// failed order can still be paid.
+async function ended( page, c, label ) {
+	const phone = c.width === 390;
+	const glow = ( await shadows( page ) )[ 'elevation-glow-primary' ];
+	for ( const [ status, url ] of Object.entries( c.ended ) ) {
+		await page.goto( url );
+		const m = await page.evaluate( () => {
+			const q = ( s ) => document.querySelector( s );
+			const r = ( s ) => q( s ).getBoundingClientRect();
+			const h = q( 'h1' );
+			const t = getComputedStyle( h );
+			const main = q( '.mizzey-received__actions .mizzey-button' );
+			const link = q( '.mizzey-received__actions .mizzey-received__link' );
+			const mr = main.getBoundingClientRect();
+			return {
+				frame: q( '[data-received]' ).dataset.received,
+				card: !! h.closest( '.mizzey-received__card' ),
+				top: Math.round( h.getBoundingClientRect().top - r( '.mizzey-received__page' ).top ),
+				title: [ Math.round( parseFloat( t.fontSize ) ), Math.round( parseFloat( t.lineHeight ) ), t.fontWeight, t.textAlign ],
+				gaps: [ r( '.mizzey-received__intro' ).top - h.getBoundingClientRect().bottom, r( '.mizzey-received__number' ).top - r( '.mizzey-received__intro' ).bottom, mr.top - r( '.mizzey-received__items' ).bottom ].map( Math.round ),
+				main: [ Math.round( mr.width ), Math.round( mr.height ), getComputedStyle( main ).boxShadow, Math.round( mr.left + mr.width / 2 - window.innerWidth / 2 ), main.textContent.trim(), main.hasAttribute( 'data-received-try' ) ],
+				link: link ? [ Math.round( link.getBoundingClientRect().top - mr.bottom ), Math.round( link.getBoundingClientRect().height ), getComputedStyle( link ).textDecorationLine, link.textContent.trim() ] : null,
+			};
+		} );
+		const failed = 'failed' === status;
+		const en = 'en' === c.lang;
+		assert.deepEqual(
+			{ ...m, title: en ? m.title : m.title.slice( 2 ), main: [ ...m.main.slice( 0, 4 ), en ? m.main[ 4 ] : '', m.main[ 5 ] ], link: m.link && ! en ? [ ...m.link.slice( 0, 3 ), '' ] : m.link },
+			{
+				frame: 'ended', card: false, top: phone ? 40 : 56,
+				title: en ? ( phone ? [ 28, 34, '900', 'center' ] : [ 39, 47, '900', 'center' ] ) : [ '900', 'center' ],
+				gaps: [ 8, 24, phone ? 16 : 24 ],
+				main: [ phone ? 358 : 320, phone ? 52 : 56, glow, 0, en ? ( failed ? 'Try again' : 'Continue shopping' ) : '', failed ],
+				link: failed ? [ 4, 44, 'underline', en ? 'Continue shopping' : '' ] : null,
+			},
+			label + ' finding 1, ' + status + ': no card, the heading centred, 8 and 24, the action as drawn ' + JSON.stringify( m )
+		);
+	}
+}
+
+// Round A finding 4 (C1-Order-Confirmed, gate frames): the email check and "another account" in one card, 520 at
+// x460 under 56 (a phone: 358 at 16 under 32), padding 32 (24), radius 24, the card elevation; the heading 31/39 (25/33).
+const gateCard = ( phone ) => [ phone ? 16 : 460, phone ? 32 : 56, phone ? 358 : 520, phone ? '24px' : '32px', '24px', 'rgb(255, 255, 255)', true ];
+const gateTitle = ( phone ) => phone ? [ 25, 33, '900' ] : [ 31, 39, '900' ];
+// C1-Components (error) on the gate's field: red border, the 24 alert 16 from the end (52 kept for it), the sentence row
+// 4 under with its 16 alert, the words at +20 (13/20 in English; the Arabic line is the checkout's own), the email kept.
+// The 16 alert centred on the sentence's first line, 4 under the field: 6 on the 20 English line, 7 on the 22 Arabic one
+// (C1-Components draws the rule in English only).
+const markAt = ( m ) => [ 16, 4 + ( parseInt( m.text[ 3 ], 10 ) - 16 ) / 2, 0 ];
+const wrongEmail = ( value, c, m ) => ( { border: 'rgb(205, 41, 73)', end: '52px', status: [ 24, 16 ], mark: markAt( m ), text: [ 4, 20, ...( 'ar' === c.lang ? m.text.slice( 2 ) : [ '13px', '20px' ] ) ], value, focus: true } );
+
+async function other( page, c, label ) {
+	const phone = c.width === 390;
+	const glow = ( await shadows( page ) )[ 'elevation-glow-primary' ];
+	await page.goto( c.other );
+	const box = await card( page, '.mizzey-received__card' );
+	const m = await page.evaluate( () => {
+		const q = ( s ) => document.querySelector( s );
+		const r = ( s ) => q( s ).getBoundingClientRect();
+		const t = getComputedStyle( q( 'h1' ) );
+		const b = q( '.mizzey-received__card .mizzey-button' );
+		const br = b.getBoundingClientRect();
+		return {
+			frame: q( '[data-received]' ).dataset.received,
+			title: [ Math.round( parseFloat( t.fontSize ) ), Math.round( parseFloat( t.lineHeight ) ), t.fontWeight ],
+			gaps: [ r( '.mizzey-received__card p' ).top - r( 'h1' ).bottom, br.top - r( '.mizzey-received__card p' ).bottom, r( '.mizzey-received__card .mizzey-received__link' ).top - br.bottom ].map( Math.round ),
+			button: [ Math.round( br.width ), Math.round( br.height ), getComputedStyle( b ).boxShadow ],
+		};
+	} );
+	assert.deepEqual( { box, ...m, title: 'en' === c.lang ? m.title : null }, { box: gateCard( phone ), frame: 'none', title: 'en' === c.lang ? gateTitle( phone ) : null, gaps: [ 16, 16, 16 ], button: [ phone ? 310 : 456, 52, glow ] }, label + ' finding 4, another account: the gate\'s card, 16 apart, Sign in 52 with its glow ' + JSON.stringify( { box, m } ) );
+}
+
 async function exercise( browser, c ) {
 	const phone = c.width === 390;
 	const context = await browser.newContext( { viewport: { width: c.width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
@@ -219,14 +349,9 @@ async function exercise( browser, c ) {
 		await page.locator( '#mizzey-received-password[aria-invalid="true"]' ).waitFor();
 		assert.equal( await page.evaluate( () => document.activeElement?.id ), 'mizzey-received-password', label + ' the field with the error takes the focus' );
 		if ( phone ) await noRing( page );
-		// Finding 6: in the error state the field makes room for the alert icon before Show, as Create an account does: 88, then 120.
-		const room = await page.evaluate( () => {
-			const input = document.querySelector( '#mizzey-received-password' );
-			const s = getComputedStyle( input );
-			const icon = input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__status' )?.getBoundingClientRect();
-			const show = input.closest( '.mizzey-field' ).querySelector( '[data-mizzey-auth-show]' ).getBoundingClientRect();
-			return { end: Math.round( parseFloat( 'rtl' === document.documentElement.dir ? s.paddingLeft : s.paddingRight ) ), apart: !! icon && ( icon.right <= show.left + 0.5 || icon.left >= show.right - 0.5 ) };
-		} );
+		// Round A finding 15: the offer's error state draws no alert icon in the field (C1-Order-Confirmed, short): Show alone, 88.
+		const room = await messageOf( page, 'mizzey-received-password' );
+		const wordsAt = ( m ) => 'ar' === c.lang ? m.text.slice( 2 ) : [ '13px', '20px' ];
 		// Finding 2: typing again clears the error, as on Create an account, and the meter shows again.
 		await page.locator( '#mizzey-received-password' ).fill( 'orangecat77' );
 		await page.locator( '#mizzey-received-password-strength[data-level="fair"]' ).waitFor( { state: 'attached' } );
@@ -236,10 +361,18 @@ async function exercise( browser, c ) {
 			return { invalid: input.getAttribute( 'aria-invalid' ), error: field.classList.contains( 'is-error' ) || field.classList.contains( 'mizzey-field--status' ), icon: !! field.querySelector( '.mizzey-field__status' ), message: ( document.querySelector( '#mizzey-received-password-message .mizzey-field__message-text' )?.textContent || '' ).trim(), meter: ! document.querySelector( '#mizzey-received-password-strength' ).hidden };
 		} );
 		// Both measured before either is asserted, so one run says both.
-		assert.deepEqual( { room, cleared }, { room: { end: 120, apart: true }, cleared: { invalid: 'false', error: false, icon: false, message: '', meter: true } }, label + ' finding 6: the error keeps room for its icon before Show; finding 2: typing clears the error and the meter shows ' + JSON.stringify( { room, cleared } ) );
+		assert.deepEqual( { room, cleared }, { room: { border: 'rgb(205, 41, 73)', end: '88px', status: null, mark: markAt( room ), text: [ 4, 20, ...wordsAt( room ) ], value: '', focus: true }, cleared: { invalid: 'false', error: false, icon: false, message: '', meter: true } }, label + ' finding 15: no alert icon in the field, Show alone, the sentence 4 under it with its 16 alert and the words at +20; finding 2: typing clears the error and the meter shows ' + JSON.stringify( { room, cleared } ) );
 		await page.locator( '#mizzey-received-password' ).fill( '' );
 		await tap( page.locator( '.mizzey-received__decline' ) );
 		await page.locator( '[data-received-offer="declined"]' ).waitFor();
+		// Round A finding 5, No thanks: the same white card (padding 16 on a phone), the title one line of 24, the sentence 4 under.
+		const declined = await card( page, '[data-received-offer="declined"]' );
+		const lines = await page.evaluate( () => {
+			const r = ( s ) => document.querySelector( '[data-received-offer="declined"] ' + s ).getBoundingClientRect();
+			return [ Math.round( r( '.mizzey-received__quiet-title' ).height ), Math.round( r( '.mizzey-received__quiet-text' ).top - r( '.mizzey-received__quiet-title' ).bottom ) ];
+		} );
+		if ( 'en' !== c.lang ) lines[ 0 ] = 24;
+		assert.deepEqual( [ declined.slice( 3 ), lines ], [ [ phone ? '16px' : '24px', '20px', 'rgb(255, 255, 255)', true ], [ 24, 4 ] ], label + ' finding 5: No thanks answered in its card ' + JSON.stringify( [ declined, lines ] ) );
 		assert.ok( await page.evaluate( () => !! document.activeElement?.closest( '[data-received-offer]' ) ), label + ' the offer\'s answer takes the focus, not the heading' );
 		assert.equal( loads, 0, label + ' no page load for Copy and the offer' );
 		assert.equal( await page.locator( '.mizzey-received.is-first' ).count(), 0, label + ' an answer in place never replays the motion' );
@@ -256,6 +389,8 @@ async function exercise( browser, c ) {
 			assert.ok( ring[ 0 ] && ! [ 'none', 'not focus-visible' ].includes( ring[ 2 ] ), label + ' a ring after the keyboard ' + JSON.stringify( ring ) );
 		}
 		await pending( page, c, label );
+		await ended( page, c, label );
+		await other( page, c, label );
 		await gate( page, c, label );
 		assert.deepEqual( errors, [], label + ' page errors' );
 	} finally {
@@ -286,6 +421,20 @@ async function offerDrawn( page, c, label, tap, phone ) {
 	const box = await page.evaluate( () => { const s = getComputedStyle( document.querySelector( '.mizzey-received__offer-rows' ) ); return [ s.paddingTop, s.paddingInlineStart, s.borderTopLeftRadius, s.backgroundColor, s.rowGap ]; } );
 	assert.deepEqual( box, [ '12px', '16px', '16px', 'rgb(238, 241, 250)', '8px' ], label + ' the read-only box 12/16, radius 16, Indigo 25, gap 8 ' + box );
 	assert.equal( await page.locator( '[data-received-offer-form] input[type="email"]' ).count(), 0, label + ' no email field: the email is read-only text' );
+	// Round A findings 6, 14 and 15 (C1-Order-Confirmed, opened): the card 24 in (16 on a phone), the email's label on one
+	// line, Show's end 17 from the field's edge (16 and the border), and No thanks with no underline.
+	const open = await page.evaluate( () => {
+		const rtl = 'rtl' === document.documentElement.dir;
+		const input = document.querySelector( '#mizzey-received-password' ).getBoundingClientRect();
+		const show = document.querySelector( '[data-received-offer-form] [data-mizzey-auth-show]' ).getBoundingClientRect();
+		return {
+			padding: getComputedStyle( document.querySelector( '.mizzey-received__offer.is-open' ) ).paddingTop,
+			label: ( ( dt ) => { const r = document.createRange(); r.selectNodeContents( dt ); return 1 === new Set( [ ...r.getClientRects() ].map( ( x ) => Math.round( x.top ) ) ).size; } )( document.querySelector( '.mizzey-received__offer-rows dt' ) ),
+			show: Math.round( rtl ? show.left - input.left : input.right - show.right ),
+			decline: getComputedStyle( document.querySelector( '.mizzey-received__decline' ) ).textDecorationLine,
+		};
+	} );
+	assert.deepEqual( open, { padding: phone ? '16px' : '24px', label: true, show: 17, decline: 'none' }, label + ' the opened offer: padding, the email label on one line, Show 17 from the end, No thanks plain ' + JSON.stringify( open ) );
 	// Empty: the helper says the rule, no meter.
 	const empty = await page.evaluate( () => [ document.querySelector( '#mizzey-received-password-strength' ).hidden, document.querySelector( '[data-received-offer-form] .mizzey-field__helper' )?.checkVisibility() ] );
 	assert.deepEqual( empty, [ true, true ], label + ' empty: the helper and no meter ' + empty );
@@ -320,6 +469,7 @@ async function offerDrawn( page, c, label, tap, phone ) {
 				h: Math.round( first.height ),
 				fromRight: first.left > last.left,
 				label: document.querySelector( '#mizzey-received-password-strength [role="img"]' ).getAttribute( 'aria-label' ),
+				under: Math.round( first.top - document.querySelector( '#mizzey-received-password' ).getBoundingClientRect().bottom ),
 			};
 		} );
 		assert.equal( m.on, on, label + ' ' + level + ' lights ' + on );
@@ -327,6 +477,7 @@ async function offerDrawn( page, c, label, tap, phone ) {
 		assert.equal( m.word, colour, label + ' ' + level + ' word ' + m.word );
 		assert.equal( m.helper, false, label + ' the meter takes the helper\'s place' );
 		assert.equal( m.h, 6, label + ' segments 6 high' );
+		assert.equal( m.under, 8, label + ' finding 7: the meter 8 under the input' );
 		assert.equal( m.fromRight, c.lang === 'ar', label + ' fills from the inline start' );
 		return m;
 	};
@@ -342,9 +493,11 @@ async function offerDrawn( page, c, label, tap, phone ) {
 	const actions = await page.evaluate( () => {
 		const make = document.querySelector( '[data-received-offer-form] .mizzey-received__offer-actions .mizzey-button' ).getBoundingClientRect();
 		const no = document.querySelector( '.mizzey-received__decline' ).getBoundingClientRect();
-		return { make: Math.round( make.height ), no: Math.round( no.height ), row: Math.abs( Math.round( make.top - no.top ) ), gap: Math.round( document.documentElement.dir === 'rtl' ? make.left - no.right : no.left - make.right ) };
+		return { make: [ Math.round( make.width ), Math.round( make.height ) ], no: [ Math.round( no.width ), Math.round( no.height ) ], row: Math.abs( Math.round( make.top - no.top ) ), gap: Math.round( document.documentElement.dir === 'rtl' ? make.left - no.right : no.left - make.right ), under: Math.round( no.top - make.bottom ) };
 	} );
-	assert.deepEqual( actions, { make: 52, no: 52, row: 0, gap: 8 }, label + ' Create account and No thanks in one row, 52 high, 8 apart ' + JSON.stringify( actions ) );
+	// Finding 6: on a phone the two stand stacked, the column's width (326), 8 apart; from 1024 in one row, 8 apart.
+	if ( phone ) assert.deepEqual( [ actions.make, actions.no, actions.under ], [ [ 326, 52 ], [ 326, 52 ], 8 ], label + ' finding 6: Create account over No thanks, 326 x 52, 8 apart ' + JSON.stringify( actions ) );
+	else assert.deepEqual( [ actions.make[ 1 ], actions.no[ 1 ], actions.row, actions.gap ], [ 52, 52, 0, 8 ], label + ' Create account and No thanks in one row, 52 high, 8 apart ' + JSON.stringify( actions ) );
 	await page.locator( '#mizzey-received-password' ).fill( '' );
 }
 
@@ -380,29 +533,38 @@ async function gate( page, c, label ) {
 		const q = ( s ) => document.querySelector( s );
 		const r = ( s ) => q( s ).getBoundingClientRect();
 		const t = getComputedStyle( q( '.mizzey-received__gate-title' ) );
-		const card = getComputedStyle( q( '.mizzey-received__card' ) );
 		return {
 			frame: q( '[data-received]' ).dataset.received,
 			title: [ Math.round( parseFloat( t.fontSize ) ), Math.round( parseFloat( t.lineHeight ) ), t.fontWeight ],
 			text: getComputedStyle( q( '.mizzey-received__gate p' ) ).color,
 			button: Math.round( r( '.mizzey-received__gate button[type="submit"]' ).top - r( '#mizzey-received-email' ).bottom ),
 			message: Math.round( r( '.mizzey-received__gate .mizzey-field__message' ).height ),
-			card: [ card.paddingTop, card.boxShadow ],
-			width: Math.round( r( '.mizzey-received__gate' ).width ),
+			show: getComputedStyle( q( '.mizzey-received__gate button[type="submit"]' ) ).boxShadow,
 			link: getComputedStyle( q( '.mizzey-received__gate .mizzey-received__link' ) ).textDecorationLine,
 		};
 	} );
 	console.log( label, 'gate', JSON.stringify( m ) );
 	const phone = c.width === 390;
+	const box = await card( page, '.mizzey-received__card' );
+	const glow = ( await shadows( page ) )[ 'elevation-glow-primary' ];
 	assert.equal( m.frame, 'verify', label + ' the gate' );
-	if ( c.lang === 'en' ) assert.deepEqual( m.title, [ 23, 29, '900' ], label + ' gate title 23/29 900' );
+	assert.deepEqual( { box, title: c.lang === 'en' ? m.title : null, show: m.show }, { box: gateCard( phone ), title: c.lang === 'en' ? gateTitle( phone ) : null, show: glow }, label + ' finding 4: the gate\'s card, its heading, Show order with its glow ' + JSON.stringify( { box, m } ) );
 	assert.equal( m.text, 'rgb(30, 30, 30)', label + ' gate sentence in Ink' );
 	// The field keeps its empty sentence row (4 + the row + 16), so an error never moves Show order: 40 in English as drawn;
 	// the Arabic row is the checkout's Arabic sentence line (no Arabic gate is drawn).
 	assert.equal( m.button, 4 + m.message + 16, label + ' the sentence row is kept under the input' );
 	if ( c.lang === 'en' ) assert.equal( m.button, 40, label + ' Show order 40 under the input' );
-	if ( phone ) assert.deepEqual( [ m.card[ 0 ], m.card[ 1 ], m.width ], [ '0px', 'none', 358 ], label + ' on a phone the gate stands on the page, 358 wide' );
 	assert.equal( m.link, 'underline', label + ' Sign in instead underlined' );
+	// Round A finding 2: another email is said under the field (13/20 with its 16 alert), the field marked red with its 24
+	// alert, the typed email kept and the focus on the field. Two tries of the five: Chromium 390 English, WebKit 1440 Arabic.
+	if ( ( c.engine === 'chromium' && phone && c.lang === 'en' ) || ( c.engine === 'webkit' && ! phone && c.lang === 'ar' ) ) {
+		await page.locator( '#mizzey-received-email' ).fill( 'someone@example.invalid' );
+		await page.locator( '.mizzey-received__gate button[type="submit"]' ).click();
+		await page.locator( '#mizzey-received-email[aria-invalid="true"]' ).waitFor( { state: 'attached' } );
+		const wrong = await messageOf( page, 'mizzey-received-email' );
+		assert.deepEqual( wrong, { ...wrongEmail( 'someone@example.invalid', c, wrong ) }, label + ' finding 2: another email said under the field ' + JSON.stringify( wrong ) );
+		if ( phone ) await noRing( page );
+	}
 	// N-7: the gate passed with script is the order's first full view here, and its purchase reaches the data layer once.
 	if ( c.width !== 1440 || c.engine !== 'chromium' ) return;
 	// C1-Notices: Mizzey out of reach says so under Show order, keeps the email typed and loads nothing.
@@ -420,6 +582,56 @@ async function gate( page, c, label ) {
 	await page.locator( '[data-received="confirmed"]' ).waitFor( { state: 'visible' } );
 	const bought = await page.evaluate( ( id ) => ( window.dataLayer || [] ).filter( ( e ) => e.event === 'purchase' && e.ecommerce && String( e.ecommerce.transaction_id ) === String( id ) ).length, c.gate_id );
 	assert.equal( bought, 1, label + ' the purchase pushed once after the gate' );
+	// Round A finding 5, created (C1-Order-Confirmed): the white card, radius 20, padding 24, the card elevation; the 32
+	// success tile (radius 12) with its 20 tick, the words 12 after it, the sentence 4 under the title, the link 16 under.
+	await page.waitForTimeout( 3200 );
+	await page.locator( '[data-received-open]' ).click();
+	await page.locator( '#mizzey-received-password' ).fill( 'blue-river-42-T167' );
+	await page.locator( '[data-received-offer-form] .mizzey-received__offer-actions .mizzey-button' ).click();
+	await page.locator( '[data-received-offer="done"]' ).waitFor();
+	const made = await card( page, '[data-received-offer="done"]' );
+	const done = await page.evaluate( () => {
+		const q = ( s ) => document.querySelector( '[data-received-offer="done"] ' + s );
+		const r = ( s ) => q( s ).getBoundingClientRect();
+		const tile = q( '.mizzey-received__ending-tile' );
+		const t = tile.getBoundingClientRect();
+		const tick = q( '.mizzey-received__ending-tile svg' ).getBoundingClientRect();
+		const rtl = 'rtl' === document.documentElement.dir;
+		return {
+			tile: [ Math.round( t.width ), Math.round( t.height ), getComputedStyle( tile ).backgroundColor, getComputedStyle( tile ).borderTopLeftRadius, Math.round( tick.width ), getComputedStyle( q( '.mizzey-received__ending-tile svg' ) ).color ],
+			after: Math.round( rtl ? t.left - r( '.mizzey-received__quiet-title' ).right : r( '.mizzey-received__quiet-title' ).left - t.right ),
+			title: Math.round( r( '.mizzey-received__quiet-title' ).height ),
+			gaps: [ r( '.mizzey-received__quiet-text' ).top - r( '.mizzey-received__quiet-title' ).bottom, r( '.mizzey-received__link' ).top - r( '.mizzey-received__quiet-text' ).bottom ].map( Math.round ),
+		};
+	} );
+	if ( 'en' !== c.lang ) done.title = 28;
+	assert.deepEqual( { box: made.slice( 2 ), ...done }, { box: [ 720, '24px', '20px', 'rgb(255, 255, 255)', true ], tile: [ 32, 32, 'rgb(230, 243, 235)', '12px', 20, 'rgb(36, 123, 71)' ], after: 12, title: 28, gaps: [ 4, 16 ] }, label + ' finding 5: the account made, as drawn ' + JSON.stringify( { made, done } ) );
+}
+
+// Round A finding 2, at the limit (FR-014; the five tries spent by the runs before): said under the field as another
+// email is, the typed email kept and the focus on the field; Show order quiet (Mist fill, muted words, no glow).
+async function limit( browser, c ) {
+	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	try {
+		await page.goto( c.gate );
+		for ( let i = 0; i < 3 && ! await page.locator( '[data-received-quiet]' ).count(); i++ ) {
+			await page.locator( '#mizzey-received-email' ).fill( c.email );
+			await page.locator( '.mizzey-received__gate button[type="submit"]' ).click();
+			await page.locator( '[data-received-quiet], [data-received="confirmed"]' ).first().waitFor( { state: 'attached' } );
+		}
+		const m = await messageOf( page, 'mizzey-received-email' );
+		const show = await page.evaluate( () => {
+			const s = getComputedStyle( document.querySelector( '.mizzey-received__gate button[type="submit"]' ) );
+			return [ s.backgroundColor, s.color, s.boxShadow ];
+		} );
+		assert.deepEqual( { m, show }, { m: wrongEmail( c.email, c, m ), show: [ 'rgb(238, 241, 250)', 'rgb(91, 100, 128)', 'none' ] }, 'finding 2 at the limit: said under the field, the email kept, Show order quiet ' + JSON.stringify( { m, show } ) );
+		console.log( 'the gate at the limit as drawn' );
+	} finally {
+		await context.close();
+	}
 }
 
 // N-2: the gate passed in place on an unpaid card order answers with the card return page, once: one post, no second.
@@ -491,6 +703,7 @@ async function quiet( browser, c ) {
 			if ( engine === 'chromium' && plan.quiet ) await quiet( browser, plan.quiet );
 			if ( engine === 'chromium' && plan.unpaid ) await unpaid( browser, plan.unpaid );
 			if ( engine === 'chromium' && plan.pay ) await pay( browser, plan.pay );
+			if ( engine === 'webkit' ) await limit( browser, plan.cases.find( ( x ) => x.engine === 'webkit' && x.lang === 'en' && x.width === 390 ) );
 		} finally {
 			await browser.close();
 		}

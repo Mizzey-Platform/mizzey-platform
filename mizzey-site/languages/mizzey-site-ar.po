@@ -6069,7 +6069,7 @@ msgstr "ضعيفة"
 #: mizzey-theme/inc/account.php
 msgctxt "password strength"
 msgid "Fair"
-msgstr "متوسطة"
+msgstr "مقبولة"
 
 #: mizzey-theme/inc/account.php
 msgctxt "password strength"
@@ -7350,7 +7350,7 @@ msgstr "أكّد بريدك الإلكتروني لعرض هذا الطلب"
 #: mizzey-theme/inc/order-received.php
 #, php-format
 msgid "For your security, enter the email address used for order %s."
-msgstr "لحمايتك، أدخل البريد الإلكتروني المستخدم في الطلب %s."
+msgstr "لأمانك، أدخل البريد الإلكتروني المستخدم في الطلب %s."
 
 #: mizzey-theme/inc/order-received.php
 msgid "Show order"
@@ -7358,7 +7358,7 @@ msgstr "عرض الطلب"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Sign in instead"
-msgstr "سجّل الدخول بدلًا من ذلك"
+msgstr "تسجيل الدخول بدلًا من ذلك"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Order received"
@@ -7632,7 +7632,7 @@ msgstr "طلبك مؤكد على أي حال. يمكنك إنشاء حساب ف�
 
 #: mizzey-theme/inc/order-received.php
 msgid "No thanks"
-msgstr "لا، شكرًا"
+msgstr "ليس الآن"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Help and contact"
@@ -7669,7 +7669,7 @@ msgid "We added the %1$d item from your saved cart: %2$s."
 msgid_plural "We added the %1$d items from your saved cart: %2$s."
 msgstr[0] "أضفنا %1$d منتج من سلتك المحفوظة: %2$s."
 msgstr[1] "أضفنا المنتج %1$d من سلتك المحفوظة: %2$s."
-msgstr[2] "أضفنا المنتجين من سلتك المحفوظة: %2$s."
+msgstr[2] "أضفنا المنتجين الموجودين في سلتك المحفوظة: %2$s."
 msgstr[3] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
 msgstr[4] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
 msgstr[5] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."

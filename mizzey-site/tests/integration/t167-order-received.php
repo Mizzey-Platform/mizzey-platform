@@ -363,6 +363,8 @@ run(
 		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'Enter the email address you used for the order.' ), 'US6.5 a malformed email: the field error under the field' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => 'someone@example.invalid', '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="verify"' ) && storefront_shows( $body, 'That email does not match this order.' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'US6.5 another email: That email does not match this order, the gate kept' );
+		// C1-Order-Confirmed (19 December 2026, wrong email): the sentence is the field's own, under it, the typed email kept.
+		$check( str_contains( $body, 'id="mizzey-received-email-message"' ) && 1 === preg_match( '~<span class="mizzey-field__message" id="mizzey-received-email-message">.*?That email does not match this order\.~s', $body ) && str_contains( $body, 'value="someone@example.invalid"' ) && str_contains( $body, 'aria-invalid="true"' ), 'finding 2 another email: said under the field, the field marked, the typed email kept' );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $guest, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ) && storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'mizzey-received is-first' ), 'US6.5 the right email: the order, as it is now, without the success motion' );
 		// S-1 the gate's answer lasts a while in this visitor's session: the page opened again, Check again and No, thanks.
@@ -417,6 +419,7 @@ run(
 		array_map( array( WindowCounter::class, 'forget' ), $limits );
 		$check( str_contains( $body, 'data-received="verify"' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ), 'FR-014 email checks are limited: at the limit even the right email is refused' );
 		$check( storefront_shows( $body, 'Too many tries. Wait a few minutes, then try again.' ) && str_contains( $body, 'data-received-quiet' ), 'FR-014 at the limit: said, and Show order goes quiet' );
+		$check( 1 === preg_match( '~<span class="mizzey-field__message" id="mizzey-received-email-message">.*?Too many tries\. Wait a few minutes, then try again\.~s', $body ) && str_contains( $body, 'value="' . esc_attr( $late->get_billing_email() ) . '"' ), 'finding 2 at the limit: said under the field, the typed email kept' );
 		$check( 303 === $bare_code && ! storefront_shows( $bare, '14 Al Nakheel Street' ) && str_contains( $bare_after, 'data-received="verify"' ), 'B1 at the limit, guesses without the gate\'s field are refused too' );
 
 		// S3 Try again and Pay now follow the page's rule: a visitor it refuses gets no new payment page.
@@ -534,9 +537,27 @@ run(
 		$s->on_finish( static fn () => wp_delete_post( $header, true ) );
 		$plan = array();
 		foreach ( array( 'en', 'ar' ) as $lang ) {
+			// Another account's order, in that language.
+			do_action( 'wpml_switch_language', $lang );
+			$elsewhere = $owned->get_checkout_order_received_url();
+			do_action( 'wpml_switch_language', 'en' );
 			foreach ( array( 'chromium', 'webkit' ) as $engine ) {
 				foreach ( array( 390, 1440 ) as $width ) {
-					$order = $make( CheckoutPayment::COD, 'processing' );
+					// The ended frames (cancelled, refunded, failed that can be paid, failed that cannot), made per case so
+					// each is still in the guest's first minutes when the browser opens it.
+					$closed = array();
+					foreach ( array( 'cancelled', 'refunded', 'failed', 'unpayable' ) as $status ) {
+						$closed[ $status ] = $make( CheckoutPayment::COD, 'unpayable' === $status ? 'failed' : $status );
+						if ( 'unpayable' === $status ) {
+							$closed[ $status ]->set_total( 0 );
+							$closed[ $status ]->save();
+						}
+					}
+					do_action( 'wpml_switch_language', $lang );
+					$ended = array_map( static fn ( \WC_Order $o ): string => $o->get_checkout_order_received_url(), $closed );
+					do_action( 'wpml_switch_language', 'en' );
+					// A 37-character email, as long as the board's, to hold its label on one line at 390 (finding 15).
+					$order = $make( CheckoutPayment::COD, 'processing', 0, 'nour.hassan.' . wp_rand( 100000000, 999999999 ) . '@example.invalid' );
 					// A card payment still being confirmed, and a guest's order an hour later (the gate).
 					$pending = $make( PayTabsProvider::ID, 'on-hold' );
 					$gate = $make( CheckoutPayment::COD, 'processing' );
@@ -546,7 +567,7 @@ run(
 					do_action( 'wpml_switch_language', $lang );
 					$urls = array_map( static fn ( \WC_Order $o ): string => $o->get_checkout_order_received_url(), array( $order, $pending, $gate ) );
 					do_action( 'wpml_switch_language', 'en' );
-					$plan['cases'][] = array( 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'number' => $order->get_order_number(), 'url' => $urls[0], 'pending' => $urls[1], 'gate' => $urls[2], 'email' => $gate->get_billing_email(), 'gate_id' => $gate->get_order_number() );
+					$plan['cases'][] = array( 'lang' => $lang, 'engine' => $engine, 'width' => $width, 'number' => $order->get_order_number(), 'url' => $urls[0], 'pending' => $urls[1], 'gate' => $urls[2], 'email' => $gate->get_billing_email(), 'gate_id' => $gate->get_order_number(), 'ended' => $ended, 'other' => $elsewhere );
 				}
 			}
 		}
@@ -568,7 +589,15 @@ run(
 		foreach ( $out as $line ) {
 			$s->note( $line );
 		}
+		// The accounts the browser created through the offer (Chromium at 1440) are removed with the rest.
+		foreach ( $plan['cases'] as $case ) {
+			$made = get_user_by( 'email', $case['email'] );
+			if ( $made ) {
+				$s->track_user( (int) $made->ID );
+			}
+		}
 		$check( 0 === $code && in_array( '8 combinations passed', $out, true ), 'the browser: the boards measured at 390 and 1440, English and Arabic, Chromium and WebKit with touch' );
+		$check( in_array( 'the gate at the limit as drawn', $out, true ), 'finding 2 the gate at the limit: said under the field, the email kept, Show order quiet' );
 		$check( in_array( 'pay page language link stays on the order', $out, true ), 'finding 7 the language link on Pay for your order stays on that order\'s pay page' );
 
 		return $ok;

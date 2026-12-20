@@ -48,6 +48,8 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__intro { max-inline-size: var(--mizzey-control-received-intro); margin: var(--mizzey-space-2) 0 var(--mizzey-space-5); font: var(--mizzey-type-body); color: var(--mizzey-color-role-text); }
 /* Payment pending (frames 5 and 4): the heading 20 under the disc at 23/29, then 12 to the status, the sentence and the
    number panel, and 12 (16 from 1024) to the address card. */
+/* An ended order (cancelled, refunded, failed): no art, the heading at the top of the column, then as the hero. */
+.mizzey-received[data-received="ended"] .mizzey-received__title { margin-block-start: 0; }
 .mizzey-received[data-received="pending"] .mizzey-received__page { gap: var(--mizzey-space-3); }
 .mizzey-received[data-received="pending"] .mizzey-received__title { margin-block-start: calc(var(--mizzey-space-4) + var(--mizzey-space-1)); font: var(--mizzey-type-latin-cart-title-phone); font-family: inherit; letter-spacing: 0; }
 .mizzey-received[data-received="pending"] .mizzey-received__status { margin-block-start: var(--mizzey-space-3); }
@@ -107,6 +109,17 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__link { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--mizzey-control-target-min); padding: 0; border: 0; background: none; font: var(--mizzey-type-body); font-weight: var(--mizzey-font-weight-medium); color: var(--mizzey-color-role-primary); text-decoration: underline; text-underline-offset: var(--mizzey-space-1); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* The signed-in note's link sits at the card's inline start (frames 6 and 5). */
 .mizzey-received__quiet .mizzey-received__link { align-self: flex-start; justify-content: flex-start; }
+/* The offer's endings (C1-Order-Confirmed, created and No thanks): a white card 24 in (16 on a phone), the card
+   elevation; made, the 32 success tile (radius 12) with its 20 tick, the words 12 after it, the title 4 lower to sit
+   on the tile's centre, the sentence 4 under it and the link 16 under the row. */
+.mizzey-received__quiet.mizzey-received__ending { gap: var(--mizzey-space-4); padding: var(--mizzey-space-5); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-received__ending-row { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); }
+.mizzey-received__ending-tile { flex: none; display: grid; place-items: center; inline-size: var(--mizzey-space-6); block-size: var(--mizzey-space-6); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-feedback-success-bg); color: var(--mizzey-color-feedback-success); }
+.mizzey-received__ending-tile svg { display: block; inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
+.mizzey-received__ending-text { display: flex; flex: 1; flex-direction: column; gap: var(--mizzey-space-1); min-inline-size: 0; }
+.mizzey-received__ending-text .mizzey-received__quiet-title { padding-block-start: var(--mizzey-space-1); }
+.mizzey-received__ending .mizzey-received__quiet-text { margin: 0; }
+.mizzey-received__quiet.mizzey-received__ending[data-received-offer="declined"] { gap: var(--mizzey-space-1); }
 .mizzey-received__link:focus:not(:focus-visible), .mizzey-received a:focus:not(:focus-visible), .mizzey-received button:focus:not(:focus-visible) { outline: none; }
 
 .mizzey-received__offer, .mizzey-received__quiet { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--mizzey-space-1); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-quiet); }
@@ -122,28 +135,45 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__offer.is-open { padding: var(--mizzey-space-5); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
 .mizzey-received__offer-rows { display: flex; flex-direction: column; gap: var(--mizzey-space-2); margin: 0; padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); font: var(--mizzey-type-cart-meta); }
 .mizzey-received__offer-rows > div { display: flex; justify-content: space-between; gap: var(--mizzey-space-4); }
-.mizzey-received__offer-rows dt { color: var(--mizzey-color-role-text-muted); }
+.mizzey-received__offer-rows dt { flex: none; color: var(--mizzey-color-role-text-muted); white-space: nowrap; }
 .mizzey-received__offer-rows dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; text-align: end; }
 .mizzey-received__offer-rows [dir="ltr"] { unicode-bidi: isolate; font-family: var(--mizzey-font-family-latin); font-variant-numeric: tabular-nums; }
 .mizzey-received__offer-form .mizzey-field--password input.mizzey-field__control[type] { padding-inline-end: var(--mizzey-auth-show-room); }
-/* In the error state the alert icon stands before Show, as on Create an account: 88, then 120. */
-.mizzey-received__offer-form .mizzey-field--password.mizzey-field--status input.mizzey-field__control[type] { padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2)); }
+/* The offer's error state draws no alert in the field (C1-Order-Confirmed, short): Show alone at the end, 88 kept. */
+.mizzey-received__offer-form .mizzey-field--password .mizzey-field__status { display: none; }
+/* Show's end 17 from the field's outer edge, as drawn on this card: 16 and the border. */
+.mizzey-received__offer-form .mizzey-auth__show { inset-inline-end: calc(var(--mizzey-space-4) + var(--mizzey-border-hairline)); }
 /* Typed, the meter stands where the helper was; in the error state the error line speaks alone. */
 .mizzey-received__offer-form .mizzey-field:not(.is-error):has(+ .mizzey-strength:not([hidden])) .mizzey-field__helper { display: none; }
-.mizzey-received__offer-form .mizzey-strength { margin-block-start: calc(var(--mizzey-space-4) * -1); }
+.mizzey-received__offer-form .mizzey-strength { margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-4)); }
 .mizzey-received__offer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mizzey-space-2); }
 .mizzey-received__offer-actions .mizzey-button { box-shadow: var(--mizzey-elevation-glow-primary); }
-.mizzey-received__offer-actions .mizzey-received__decline { block-size: var(--mizzey-control-button-regular); padding-inline: var(--mizzey-space-3); }
+.mizzey-received__offer-actions .mizzey-received__decline { block-size: var(--mizzey-control-button-regular); padding-inline: var(--mizzey-space-3); text-decoration: none; }
+/* On a phone Create account and No thanks stand stacked, the card's width, 8 apart (frame "opened", phone). */
+@media (max-width: 1023px) {
+	.mizzey-received__offer.is-open { padding: var(--mizzey-space-4); }
+	.mizzey-received__offer-actions { flex-direction: column; align-items: stretch; }
+	.mizzey-received__quiet.mizzey-received__ending { padding: var(--mizzey-space-4); }
+}
 .mizzey-received__offline { margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-received__offline:empty { display: none; }
 .mizzey-received__gate-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
-/* The revisit gate (frames 7 and 6): 23/29 900, its field keeps its 20 message row (the checkout folds an empty one), so Show order sits 40 under the input. */
-.mizzey-received[data-received="verify"] .mizzey-received__gate-title { font: var(--mizzey-type-latin-cart-title-phone); font-family: inherit; }
+/* The revisit gate and another account's order (C1-Order-Confirmed, gate frames): one white card, radius 24, the card
+   elevation, 32 under the header and 24 in on a phone (358), the heading 25/33; from 1024 520 wide, 56 under, 32 in,
+   the heading 31/39. Its primary carries the glow. The field keeps its 20 message row (the checkout folds an empty
+   one), so Show order sits 40 under the input. */
+.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__page { padding-block-start: var(--mizzey-space-6); }
+.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__card { padding: var(--mizzey-space-5); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__gate-title { font: var(--mizzey-type-account-heading-phone); }
+.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__card .mizzey-button--primary:not(:disabled) { box-shadow: var(--mizzey-elevation-glow-primary); }
+.mizzey-received[data-received="none"] .mizzey-received__card > p { margin: 0; }
+/* The refused email (C1-Order-Confirmed, gate mismatch and limit): the 24 alert 16 from the end, the value 12 before it. */
+.mizzey-received__gate .mizzey-field--status .mizzey-field__control { padding-inline-end: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-3)); }
+.mizzey-received__gate .mizzey-field--status:dir(rtl) .mizzey-field__control:dir(ltr) { padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-control-icon) + var(--mizzey-space-3)) var(--mizzey-space-4); }
 .mizzey-received[data-received="verify"] .mizzey-received__gate .mizzey-field__message { display: flex; min-block-size: calc(var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height)); }
-/* On a phone the gate stands on the page, no card: the full 358 column (frame 7, phone). */
-@media (max-width: 1023px) {
-	.mizzey-received[data-received="verify"] .mizzey-received__card { padding: 0; background: none; box-shadow: none; border-radius: 0; }
-}
+/* The field's own sentence on this page (C1-Components, error): its 16 alert, the words at +20. */
+.mizzey-checkout.mizzey-received .mizzey-field__message-icon { padding-block-start: calc((var(--mizzey-type-form-label-line-height) * var(--mizzey-type-form-label-font-size) - var(--mizzey-space-4)) / 2); }
+.mizzey-checkout.mizzey-received .mizzey-field__message-icon svg { inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); }
 .mizzey-received__gate-title:focus { outline: none; }
 .mizzey-received__gate p { margin: 0; font: var(--mizzey-type-body); color: var(--mizzey-color-role-text); }
 .mizzey-received__digits { unicode-bidi: isolate; }
@@ -201,6 +231,9 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 	.mizzey-received__details { grid-template-columns: 1fr 1fr; }
 	.mizzey-received__actions { align-items: center; }
 	.mizzey-received__track { block-size: var(--mizzey-control-button-large); min-inline-size: var(--mizzey-control-received-track); }
+	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__page { padding-block-start: var(--mizzey-space-8); }
+	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__card { align-self: center; inline-size: var(--mizzey-control-sign-in-panel); padding: var(--mizzey-space-6); }
+	.mizzey-received:is([data-received="verify"], [data-received="none"]) .mizzey-received__gate-title { font: var(--mizzey-type-account-inner-heading); letter-spacing: -.02em; }
 	.mizzey-received__offer-head { flex-direction: row; align-items: center; }
 	.mizzey-received__offer-text { flex: 1; }
 	/* 1440: 32 above, the 1272 grid of 12 (gutter 24): the logo over the language in 3, Help and contact in 5 (its links

@@ -51,7 +51,7 @@ final class OrderReceived
     /**
      * What the posted form came back with, for the frame drawn in answer.
      *
-     * @var array{email_error?:string,notice?:string,quiet?:bool,offer?:string,password_error?:string,offer_notice?:string}
+     * @var array{email?:string,email_error?:string,notice?:string,quiet?:bool,offer?:string,password_error?:string,offer_notice?:string}
      */
     public static array $said = [];
 
@@ -368,12 +368,14 @@ final class OrderReceived
     private static function verify(\WC_Order $order, mixed $posted): void
     {
         self::$checked = true;
+        $email = is_string($posted) ? sanitize_email(wp_unslash($posted)) : '';
+        // The email typed stays in the field whatever the answer (C1-Order-Confirmed, 19 December 2026).
+        self::$said['email'] = $email;
         if (! self::allowed()) {
-            self::$said['notice'] = __('Too many tries. Wait a few minutes, then try again.', 'mizzey-site');
+            self::$said['email_error'] = __('Too many tries. Wait a few minutes, then try again.', 'mizzey-site');
             self::$said['quiet'] = true;
             return;
         }
-        $email = is_string($posted) ? sanitize_email(wp_unslash($posted)) : '';
         if (! is_email($email)) {
             self::$said['email_error'] = __('Enter the email address you used for the order.', 'mizzey-site');
             return;
@@ -391,7 +393,7 @@ final class OrderReceived
             return;
         }
         if ('full' !== self::access($order)) {
-            self::$said['notice'] = __('That email does not match this order.', 'mizzey-site');
+            self::$said['email_error'] = __('That email does not match this order.', 'mizzey-site');
         }
     }
 
