@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Reviews;
 
+use MizzeySite\Emails\OrderUpdates;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -90,49 +92,22 @@ final class ReviewInvitationEmail extends \WC_Email
         return (bool) $sent;
     }
 
+    /** The invitation is the Delivered email with its review ask, as Email-Delivered draws it (specs/077 slice 2). */
     public function get_content_html(): string
     {
-        $order = $this->object;
-        ob_start();
-        do_action('woocommerce_email_header', $this->get_heading(), $this);
-        printf('<p>%s</p>', esc_html(sprintf(
-            /* translators: %s: customer first name. */
-            __('Hello %s,', 'mizzey-site'),
-            $order instanceof \WC_Order ? $order->get_billing_first_name() : ''
-        )));
-        printf('<p>%s</p><ul>', esc_html__('Your order has been delivered. We would love to hear what you think of it:', 'mizzey-site'));
-        foreach (self::links($order) as [$name, $url]) {
-            printf('<li><a href="%1$s">%2$s</a></li>', esc_url($url), esc_html($name));
-        }
-        echo '</ul>';
-        do_action('woocommerce_email_footer', $this);
-
-        return (string) ob_get_clean();
+        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, 'delivered', false) : '';
     }
 
     public function get_content_plain(): string
     {
-        $order = $this->object;
-        $lines = [
-            sprintf(
-                /* translators: %s: customer first name. */
-                __('Hello %s,', 'mizzey-site'),
-                $order instanceof \WC_Order ? $order->get_billing_first_name() : ''
-            ),
-            __('Your order has been delivered. We would love to hear what you think of it:', 'mizzey-site'),
-        ];
-        foreach (self::links($order) as [$name, $url]) {
-            $lines[] = $name . ': ' . $url;
-        }
-
-        return implode("\n\n", $lines);
+        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, 'delivered', true) : '';
     }
 
     /**
      * Each product of the order, by its name in the order's language, with the address of its reviews in that language.
      *
      * @param mixed $order
-     * @return list<array{0:string,1:string}> Name and address, one per product.
+     * @return list<array{0:string,1:string,2:string}> Name, address and picture, one per product.
      */
     public static function links($order): array
     {
@@ -149,7 +124,8 @@ final class ReviewInvitationEmail extends \WC_Email
             $product = wc_get_product($id);
             if ($product instanceof \WC_Product && $product->get_status() === 'publish' && ! isset($links[$id])) {
                 $url        = (string) apply_filters('wpml_permalink', get_permalink($id), $language !== '' ? $language : null);
-                $links[$id] = [$product->get_name(), $url . '#reviews'];
+                $image      = $product->get_image_id() ? (string) wp_get_attachment_image_url((int) $product->get_image_id(), 'woocommerce_thumbnail') : '';
+                $links[$id] = [$product->get_name(), $url . '#reviews', $image];
             }
         }
 

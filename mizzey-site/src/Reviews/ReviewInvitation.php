@@ -81,6 +81,9 @@ final class ReviewInvitation
         if (apply_filters('mizzey_review_invitation_allowed', true, $order) === false) {
             return; // The customer asked not to be invited (specs/047).
         }
+        if ('completed' === $order->get_status() && self::completedEmailCarriesIt()) {
+            return; // WooCommerce's completed email is the Delivered email and carries the review ask (specs/077 slice 2).
+        }
         $email = WC()->mailer()->get_emails()['MizzeySite_Review_Invitation'] ?? null;
         if (! $email instanceof ReviewInvitationEmail) {
             return;
@@ -106,5 +109,13 @@ final class ReviewInvitation
             $order->update_meta_data(self::SENT, (string) time());
             $order->save_meta_data();
         }
+    }
+
+    /** True when WooCommerce's completed-order email is on: it is drawn as Delivered with the review ask (OrderUpdates). */
+    private static function completedEmailCarriesIt(): bool
+    {
+        $email = WC()->mailer()->get_emails()['WC_Email_Customer_Completed_Order'] ?? null;
+
+        return $email instanceof \WC_Email && $email->is_enabled();
     }
 }

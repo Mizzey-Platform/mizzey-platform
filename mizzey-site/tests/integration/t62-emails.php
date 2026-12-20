@@ -132,7 +132,7 @@ run(
 		$s->track_order( $failed->get_id() );
 		$failed->update_status( 'failed' );
 		$failed_mail = $to( $failer )[0] ?? array();
-		$check( false !== strpos( (string) ( $failed_mail['message'] ?? '' ), 'pay for your order here' ) && false !== strpos( (string) ( $failed_mail['message'] ?? '' ), 'order-pay' ) && 1 === preg_match( '/<a href="[^"]*order-pay[^"]*"/', (string) ( $failed_mail['message'] ?? '' ) ), 'NOTF-03 a failed payment sends the failed order email with a link to pay again' );
+		$check( false !== strpos( (string) ( $failed_mail['message'] ?? '' ), 'Try again' ) && false !== strpos( (string) ( $failed_mail['message'] ?? '' ), 'order-pay' ) && 1 === preg_match( '/<a [^>]*href="[^"]*order-pay[^"]*"/', (string) ( $failed_mail['message'] ?? '' ) ), 'NOTF-03 a failed payment sends the failed order email with a link to pay again' );
 
 		// D6: the Shipped email in the order's language.
 		$mails  = array();

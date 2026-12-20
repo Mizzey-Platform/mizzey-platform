@@ -7627,7 +7627,7 @@ msgstr "ادفع %s عند الوصول"
 
 #: mizzey-site/src/Emails/OrderConfirmed.php
 msgid "Waiting for confirmation"
-msgstr "في انتظار التأكيد"
+msgstr "بانتظار التأكيد"
 
 #. translators: 1: the delivery method, as in "Standard delivery"; 2: its time, as in "2 to 4 days".
 #: mizzey-site/src/Emails/OrderConfirmed.php
@@ -7639,3 +7639,145 @@ msgstr "%1$s، %2$s"
 msgctxt "order email date format, PHP date letters"
 msgid "j F Y"
 msgstr "j F Y"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your payment did not go through."
+msgstr "لم تكتمل عملية الدفع."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is saved, and it takes a minute to finish it."
+msgstr "طلبك محفوظ، وإتمامه يستغرق دقيقة."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "What to do"
+msgstr "ما العمل"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Try again: your order is saved as you left it."
+msgstr "حاول مرة أخرى: طلبك محفوظ كما تركته."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Or choose another way to pay."
+msgstr "أو اختر طريقة دفع أخرى."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "payment failed button"
+msgid "Try again"
+msgstr "حاول مجددًا"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Choose another way to pay"
+msgstr "اختر طريقة دفع أخرى"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "View your order"
+msgstr "عرض الطلب"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have your order."
+msgstr "وصلنا طلبك."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We are waiting for your payment to be confirmed. We will get your order ready as soon as it is."
+msgstr "ننتظر تأكيد الدفع، ونبدأ تجهيز الطلب فور تأكيده."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is on its way."
+msgstr "طلبك في الطريق إليك."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%s, we have handed your order to the carrier."
+msgstr "%s، تم تسليم طلبك إلى شركة الشحن."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have handed your order to the carrier."
+msgstr "تم تسليم طلبك إلى شركة الشحن."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "You can follow it with the tracking number below."
+msgstr "ويمكن متابعته برقم التتبّع أدناه."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We will email you the tracking details as soon as the carrier gives them to us."
+msgstr "وسنرسل تفاصيل التتبّع بالبريد الإلكتروني فور وصولها من شركة الشحن."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "order email pill"
+msgid "Order %s"
+msgstr "طلب %s"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "order email"
+msgid "Tracking number"
+msgstr "رقم التتبّع"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Track shipment"
+msgstr "تتبّع الشحنة"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Opens the carrier's page."
+msgstr "يفتح صفحة شركة الشحن."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your tracking details."
+msgstr "تفاصيل التتبّع."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%s, we hope you enjoy it."
+msgstr "%s، نتمنى أن ينال إعجابك."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We hope you enjoy it."
+msgstr "نتمنى أن ينال إعجابك."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Order %1$s, delivered %2$s"
+msgstr "طلب %1$s، تم التوصيل %2$s"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "How was your order?"
+msgstr "ما رأيك في الطلب؟"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "order email review link"
+msgid "Write a review"
+msgstr "كتابة تقييم"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Each link opens that product's review form. To write a review, sign in to the account that holds this order. Checked out as a guest? Create an account with this email address and confirm it, and the order is linked to it."
+msgstr "يفتح كل رابط نموذج التقييم في صفحة المنتج. لكتابة تقييم، يلزم تسجيل الدخول إلى الحساب الذي يضم هذا الطلب. وعند الطلب كضيف، يكفي إنشاء حساب بعنوان البريد هذا وتأكيده ليُربط الطلب به."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "delivered order payment"
+msgid "Cash on delivery, paid"
+msgstr "الدفع عند الاستلام، تم الدفع"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your refund is complete."
+msgstr "اكتمل الاسترداد."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%1$s, we have refunded %2$s for your order. The details are below."
+msgstr "%1$s، تم رد %2$s عن الطلب. التفاصيل أدناه."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%1$s, we have refunded %2$s of your order. The rest of your order stays as it is."
+msgstr "%1$s، تم رد %2$s من قيمة الطلب. ويبقى باقي الطلب كما هو."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have refunded %s for your order. The details are below."
+msgstr "تم رد %s عن الطلب. التفاصيل أدناه."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have refunded %s of your order. The rest of your order stays as it is."
+msgstr "تم رد %s من قيمة الطلب. ويبقى باقي الطلب كما هو."
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "refund row and its date"
+msgid "Refund, %s"
+msgstr "استرداد، %s"
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Refund reference"
+msgstr "مرجع الاسترداد"

@@ -38,6 +38,7 @@ final class Layout
     public const WHITE      = '#FFFFFF'; // color-brand-white
     public const HAIRLINE   = 'rgba(38,59,115,.12)'; // color-neutral-hairline-strong
     public const INDIGO_300 = '#7B84A0'; // color-indigo-300, the ring of a step not reached
+    public const DANGER_BG  = '#FBE9ED'; // color-feedback-danger-bg, behind the failed payment mark
     /** The lines between rows and around pictures (the board's #E3E7F0, drawn with the hairline token). */
     public const LINE = self::HAIRLINE;
     /** The non-breaking space that keeps an empty cell or rule open in the programs that collapse it. */
@@ -100,9 +101,9 @@ final class Layout
     }
 
     /** The round Indigo status mark at the top of the card, with its icon. */
-    public static function status(string $icon): string
+    public static function status(string $icon, string $background = self::INDIGO, string $label = ''): string
     {
-        return sprintf('<p style="margin:0;font-size:0;line-height:0;text-align:center;"><span role="img" aria-label="%s" style="display:inline-block;width:56px;height:56px;line-height:0;border-radius:999px;background:%s;text-align:center;">', esc_attr__('Status', 'mizzey-site'), self::INDIGO)
+        return sprintf('<p style="margin:0;font-size:0;line-height:0;text-align:center;"><span role="img" aria-label="%s" style="display:inline-block;width:56px;height:56px;line-height:0;border-radius:999px;background:%s;text-align:center;">', '' !== $label ? esc_attr($label) : esc_attr__('Status', 'mizzey-site'), $background)
             . sprintf('<img src="%s" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border:0;"></span></p>', esc_url(self::image($icon)));
     }
 

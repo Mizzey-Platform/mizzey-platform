@@ -307,7 +307,7 @@ final class OrderConfirmed
     }
 
     /** @param array<string, mixed> $f */
-    private static function orderLine(array $f, bool $html): string
+    public static function orderLine(array $f, bool $html): string
     {
         $number = $html ? '<span dir="ltr">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
         $date   = $html ? esc_html((string) $f['date']) : (string) $f['date'];
@@ -319,12 +319,13 @@ final class OrderConfirmed
     }
 
     /**
-     * The four steps, Confirmed reached (Emails-Main): the van over it, a 24 px Indigo mark with a white check 29 px
-     * down; the steps not reached are 20 px rings in Indigo 300 with nothing inside, 28 px down; the line runs behind
+     * The four steps up to $current (0 Confirmed, 2 On its way, 3 Delivered), as Emails-Main draws Confirmed and
+     * Email-Shipped and Email-Delivered draw the later ones: the van over the current step only, each step reached a
+     * 24 px Indigo mark with a white check 29 px down; the steps not reached are 20 px rings in Indigo 300 with nothing inside, 28 px down; the line runs behind
      * the marks, 39 px down and 75 % wide; the names 57 px down, the row 75 tall. With images off the van's words stay
      * inside its 48 by 23 box.
      */
-    private static function progress(string $language): string
+    public static function progress(string $language, int $current = 0): string
     {
         $font  = Layout::font($language);
         $rtl   = Layout::rtl($language);
@@ -336,10 +337,12 @@ final class OrderConfirmed
         ];
         $out = sprintf('<table role="presentation" class="mz-track" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;background:linear-gradient(%1$s,%1$s) center 39px/75%% 2px no-repeat;"><tr>', Layout::LINE);
         foreach ($steps as $index => $label) {
-            $now  = 0 === $index;
-            $out .= sprintf('<td class="mz-step%s" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">', $now ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $now ? Layout::INK : Layout::MUTED);
-            if ($now) {
-                $out .= sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
+            $now  = $current === $index;
+            $done = $index <= $current;
+            $out .= sprintf('<td class="mz-step%s" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">', $done ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $done ? Layout::INK : Layout::MUTED);
+            if ($done) {
+                $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
+                    : sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span>', '&nbsp;'))
                     . sprintf('<br><span style="display:inline-block;width:24px;height:24px;margin-top:6px;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;"></span>', Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
             } else {
                 $out .= sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span><br><span class="mz-dot" style="display:inline-block;width:16px;height:16px;border-radius:999px;border:2px solid %s;background:%s;margin-bottom:5px;vertical-align:top;font-size:0;line-height:0;">%s</span>', '&nbsp;', Layout::INDIGO_300, Layout::WHITE, '&nbsp;');
@@ -351,7 +354,7 @@ final class OrderConfirmed
     }
 
     /** @param array<string, mixed> $f */
-    private static function items(array $f): string
+    public static function items(array $f): string
     {
         $language = (string) $f['language'];
         $font     = Layout::font($language);
@@ -384,7 +387,7 @@ final class OrderConfirmed
      * @param array<string, mixed> $f
      * @return list<array{0:string,1:string,2:bool}> Label, amount, is the total.
      */
-    private static function rows(array $f, bool $html): array
+    public static function rows(array $f, bool $html): array
     {
         $rows = [[__('Subtotal', 'mizzey-site'), self::money($f, (float) $f['subtotal'], $html), false]];
         if ((float) $f['saved'] > 0) {
@@ -405,7 +408,7 @@ final class OrderConfirmed
     }
 
     /** @param array<string, mixed> $f */
-    private static function totals(array $f): string
+    public static function totals(array $f): string
     {
         $language = (string) $f['language'];
         $font     = Layout::font($language);
@@ -421,7 +424,7 @@ final class OrderConfirmed
     }
 
     /** @param array<string, mixed> $f @return list<string> Escaped lines. */
-    private static function addressLines(array $f, bool $html = false): array
+    public static function addressLines(array $f, bool $html = false): array
     {
         $address = (array) $f['address'];
         $lines   = array_values(array_filter(array_merge([(string) ($address['name'] ?? '')], array_map('strval', (array) ($address['lines'] ?? []))), static fn (string $v): bool => '' !== trim($v)));
@@ -441,7 +444,7 @@ final class OrderConfirmed
      * @param array<string, mixed> $f
      * @return list<string>
      */
-    private static function paymentLines(array $f, bool $html): array
+    public static function paymentLines(array $f, bool $html): array
     {
         $total = self::money($f, (float) $f['total'], $html);
         $text  = static fn (string $t): string => $html ? esc_html($t) : $t;
@@ -473,7 +476,7 @@ final class OrderConfirmed
      *
      * @param array<string, mixed> $f
      */
-    private static function boxes(array $f): string
+    public static function boxes(array $f): string
     {
         $language = (string) $f['language'];
         $address  = self::addressLines($f, true);

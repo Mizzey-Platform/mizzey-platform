@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In build, slice 1 built (uncommitted, 20 December 2026); slices 2 to 4 not started
+**Status**: In build, slices 1 and 2 built (slice 2 uncommitted, 20 December 2026); slices 3 and 4 not started
 
 **Work type**: requirement
 
@@ -246,6 +246,17 @@ sent as HTML with a plain-text part. `Layout` gained the two-line heading, the o
 and `mizzey-site/tests/browser/order-confirmed-email-unit.cjs` (Chromium and WebKit, 600 and 375, dark); the send
 scenario is `t171-order-confirmed-email`. The on-hold email (card payment being confirmed) stays WooCommerce's until
 slice 2.
+
+Slice 2 built: `MizzeySite\Emails\OrderUpdates` draws WooCommerce's own failed, on-hold, completed and refunded
+(partial and full) emails in the shared layout through `templates/emails/order-update.php`, their events, recipients,
+settings and subjects kept, sent as HTML with a plain-text part. The Shipped email and its tracking follow-up
+(`ShippedEmail`) and the review invitation (`ReviewInvitationEmail`) render through the same class. Failed shows Try
+again only when the order still needs payment, linked to its own pay page. The tracking panel and Track shipment show
+only with a tracking number. The completed email is the Delivered email and carries the review ask, so the separate
+invitation is not sent for a completed order while that email is on; the cash-collected path keeps the invitation,
+drawn as Delivered. Refunds show the refunded amount exactly, the refund rows, Net paid and the refund reference.
+Undrawn states reuse Order confirmed's progress and summary. Proved by `tools/tests/test_order_update_emails.py`;
+the send scenario is `t172-order-update-emails`.
 
 ## Assumptions
 

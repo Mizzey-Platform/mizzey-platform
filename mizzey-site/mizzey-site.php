@@ -597,6 +597,9 @@ MizzeySite\Emails\Transport::register();
 MizzeySite\Emails\CodeMail::register();
 // The Order confirmed email, WooCommerce's processing-order email drawn in the shared layout. NOTF-02, specs/077 slice 1.
 MizzeySite\Emails\OrderConfirmed::register();
+// Payment failed, payment being confirmed, On its way, Delivered and Refund, drawn in the same layout. NOTF-03, NOTF-04,
+// NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2.
+MizzeySite\Emails\OrderUpdates::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();
