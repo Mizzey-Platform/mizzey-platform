@@ -110,6 +110,7 @@ run(
 		$check( str_contains( $body, 'data-received-copy' ) && str_contains( $body, 'data-received-number="' . $cod->get_order_number() . '"' ), 'FR-011 Copy order number copies the displayed number' );
 		$check( str_contains( $body, 'data-received-offer' ) && storefront_shows( $body, 'Save your details, create an account' ), 'US6.4 a guest is offered the account' );
 		$check( ! str_contains( $body, 'name="email"' ), 'N-3 the offer form carries no hidden email: the account is made for the order\'s own' );
+		$check( str_contains( $body, 'mizzey-received__offer-rows' ) && storefront_shows( $body, 'Mobile number' ) && str_contains( $body, '<span dir="ltr">+20 ' ) && ! str_contains( $body, 'name="mizzey_received_email"' ) && str_contains( $body, 'data-mizzey-auth-show' ) && str_contains( $body, 'id="mizzey-received-password-strength"' ) && storefront_shows( $body, 'At least 10 characters.' ), 'US6.4 the offer as drawn on 14 December: the order\'s email, mobile and address read-only, Show and the meter on the password' );
 		$check( (bool) preg_match( '~<a [^>]*href="[^"]*/track-your-order/"[^>]*data-received-track~', $body ), 'US6.1 a guest\'s Track your order goes to the tracking page' );
 		$check( storefront_shows( $body, 'We will email you when your order ships.' ) && 0 === preg_match( '/in stock|left in stock|\bstock\b/i', wp_strip_all_tags( $body ) ), 'the shipping line in email wording; never a stock number' );
 		$check( str_contains( $body, 'mizzey-received is-first' ), 'FR-010 the success motion plays on the first visit' );
@@ -382,6 +383,8 @@ run(
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $upper );
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $upper, array( OrderReceived::VERIFY => '1', 'email' => strtoupper( $late->get_billing_email() ), '_wpnonce' => $field( $body, '_wpnonce' ) ) );
 		$check( str_contains( $body, 'data-received="confirmed"' ) && storefront_shows( $body, '14 Al Nakheel Street' ), 'the email match ignores case' );
+		// The checks above used five of this network's tries (FR-014, five a quarter hour): N-7 starts a fresh window.
+		array_map( array( WindowCounter::class, 'forget' ), $loopback() );
 		// N-7 the gate passed in place (with script) is the visitor's full view: the purchase comes with it, once.
 		$unseen = $make( CheckoutPayment::COD, 'processing' );
 		$unseen->set_date_created( time() - HOUR_IN_SECONDS );
@@ -397,8 +400,9 @@ run(
 		$limits = $loopback();
 		foreach ( $limits as $limit ) {
 			WindowCounter::forget( $limit );
-			for ( $i = 0; $i < OrderReceived::LIMIT; $i++ ) {
-				WindowCounter::raise( $limit, time(), OrderReceived::WINDOW );
+			// The board (C1-Order-Confirmed, 19 December 2026): Show order goes quiet after five tries a quarter hour.
+			for ( $i = 0; $i < 5; $i++ ) {
+				WindowCounter::raise( $limit, time(), 15 * MINUTE_IN_SECONDS );
 			}
 		}
 		[ , $body ] = $fetch( $late->get_checkout_order_received_url(), $limited, array( OrderReceived::VERIFY => '1', 'email' => $late->get_billing_email(), '_wpnonce' => $nonce ) );
@@ -521,6 +525,7 @@ run(
 		$plan['unpaid'] = array( 'width' => 1440, 'url' => $unpaid->get_checkout_order_received_url(), 'email' => $unpaid->get_billing_email() );
 		$file = wp_tempnam( 't167-plan' );
 		file_put_contents( $file, wp_json_encode( $plan ) );
+		array_map( array( WindowCounter::class, 'forget' ), $loopback() );
 		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/order-received.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
 		unlink( $file );
 		foreach ( $out as $line ) {

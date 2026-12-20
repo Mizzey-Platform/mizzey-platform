@@ -249,7 +249,10 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   what happened to it by number (cancelled, refunded, or a failed payment with Try again while it can still be
   paid), and lists what was ordered. A cash order still waiting shows the pending frame, with "Status: On hold" when
   on hold. The revisit gate reads Sign in to see this order; a wrong email is said as not matching, and at the
-  limit (10 tries a quarter hour, D-42) Show order goes quiet. The account offer's ending says the shopper is signed
+  limit (5 tries a quarter hour, as C1-Order-Confirmed draws it on 19 December 2026; stricter than the 10 recorded at D-42) Show order goes quiet. The opened account offer asks for the password only: the order's
+  email, mobile number (+20, then 2-4-4, left to right in Arabic) and address are shown read-only, the password has
+  Show and the live strength meter of Create an account (the order's email among its words), the helper "At least
+  10 characters." until it is typed. Its ending says the shopper is signed
   in, or that no account was created and the order stands.
 - **FR-016**: Order confirmed and Pay for your order MUST carry the compact after-purchase footer as drawn (brand
   and language, Help and contact, Returns and delivery, Legal, the legal line). The checkout keeps no footer. An
@@ -312,8 +315,12 @@ checked with saved orders. Slice 5 checks the journey together. Both languages s
 
 Final round, 19 December 2026 (branch 074-closed-design): slice 4 adds the ended states, the waiting cash order,
 the gate's final words and quiet limit, the offer's endings (FR-015) and the compact footer with the offline line
-(FR-016). Slice 1 adds the joined-cart note back from Sign in (FR-017). Not yet built from that round: the Pay for
-your order page beyond its footer, and the offer's read-only Mobile and Address rows.
+(FR-016). Slice 1 adds the joined-cart note back from Sign in (FR-017). Slice 4 also adds the offer as drawn on 14 December
+(FR-015): the order's email, mobile number and address read-only, the password with Show and the live meter shared
+with Create an account. Slice 5 adds the widths pass on the checkout: nothing scrolls sideways at 360, 390, 768, 1024
+and 1440 in English and Arabic, one column on the 16 margin below 1024, the form 600 and the 336 summary at 1024 as
+drawn (the 12-column grid from 1280, as the cart), 732 and 516 at 1440. Not yet built from that round: the Pay for
+your order page beyond its footer.
 
 ## Assumptions
 

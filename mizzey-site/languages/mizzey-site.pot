@@ -7218,11 +7218,21 @@ msgid "No account created. Your order is unchanged, and its details are in your 
 msgstr ""
 
 #: mizzey-theme/inc/order-received.php
-msgid "Save your details for next time"
+msgctxt "account offer, opened"
+msgid "Save your details, create an account"
 msgstr ""
 
 #: mizzey-theme/inc/order-received.php
-msgid "Choose a password to create your account. We’ll use the details from this order, and the order will be in your account."
+msgctxt "account offer, opened"
+msgid "Set a password and your address is ready next time. Optional."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "At least 10 characters."
+msgstr ""
+
+#: mizzey-theme/inc/order-received.php
+msgid "Getting there. Add a number or a symbol."
 msgstr ""
 
 #: mizzey-theme/inc/order-received.php

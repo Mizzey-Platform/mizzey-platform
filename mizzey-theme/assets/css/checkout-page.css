@@ -134,15 +134,16 @@ body:has(.mizzey-checkout) {
 	.mizzey-checkout .mizzey-checkout__logo-image { inline-size: auto; block-size: var(--mizzey-control-logo-desktop); }
 	.mizzey-checkout__head-end { gap: var(--mizzey-space-4); }
 
+	/* At 1024 the board's frame: the form and the 336 summary, as the cart; the 12-column grid from 1280. */
 	.mizzey-checkout__page {
 		display: grid;
-		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-cart-summary);
 		column-gap: var(--mizzey-layout-gutter-desktop);
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
 		padding: var(--mizzey-space-2) var(--mizzey-layout-margin-desktop) var(--mizzey-space-4);
 	}
 
-	.mizzey-checkout__main { grid-column: span 7; }
+	.mizzey-checkout__main { grid-column: 1; }
 	.mizzey-checkout__steps { padding-block-end: var(--mizzey-space-2); }
 
 	.mizzey-checkout__title {
@@ -635,12 +636,18 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 @media (min-width: 1024px) {
 	.mizzey-checkout__disclosure-host,
 	.mizzey-checkout__bar-host { display: none; }
-	.mizzey-checkout__summary-host { grid-column: span 5; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
+	.mizzey-checkout__summary-host { grid-column: 2; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
 	.mizzey-checkout__summary { padding: var(--mizzey-space-5); }
 	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile); block-size: var(--mizzey-control-cart-tile); }
 	/* Two lines of the name on the desktop, one on the phone, as drawn. */
 	.mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 	.mizzey-checkout__disclosure-host { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1280px) {
+	.mizzey-checkout__page { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+	.mizzey-checkout__main { grid-column: span 7; }
+	.mizzey-checkout__summary-host { grid-column: span 5; }
 }
 
 /* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). */

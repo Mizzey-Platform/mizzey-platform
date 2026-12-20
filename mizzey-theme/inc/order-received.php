@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Theme\OrderReceived;
 
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Orders\CustomerStatus;
@@ -21,6 +22,10 @@ use MizzeySite\Security\SignupCheck;
 use MizzeySite\Shipping\DeliveryEstimate;
 use MizzeySite\Storefront\ProductBuy;
 
+use function MizzeySite\Theme\Account\meter_messages;
+use function MizzeySite\Theme\Account\password_assets;
+use function MizzeySite\Theme\Account\password_field;
+use function MizzeySite\Theme\Account\strength;
 use function MizzeySite\Theme\CartPage\continue_url;
 use function MizzeySite\Theme\CartPage\money;
 use function MizzeySite\Theme\Checkout\head;
@@ -58,11 +63,14 @@ function assets(): void
         return;
     }
     $css = get_theme_file_path('assets/css/order-received.css');
-    wp_enqueue_style('mizzey-order-received', get_theme_file_uri('assets/css/order-received.css'), ['mizzey-header'], is_file($css) ? (string) filemtime($css) : null);
     if ($pay) {
+        wp_enqueue_style('mizzey-order-received', get_theme_file_uri('assets/css/order-received.css'), ['mizzey-header'], is_file($css) ? (string) filemtime($css) : null);
         return;
     }
-    wp_enqueue_script_module('mizzey-theme/order-received', get_theme_file_uri('assets/js/order-received.js'), [], (string) filemtime(get_theme_file_path('assets/js/order-received.js')));
+    // The account offer's password: the shared meter and Show of the account forms (inc/account.php).
+    password_assets();
+    wp_enqueue_style('mizzey-order-received', get_theme_file_uri('assets/css/order-received.css'), ['mizzey-header', 'mizzey-password-meter'], is_file($css) ? (string) filemtime($css) : null);
+    wp_enqueue_script_module('mizzey-theme/order-received', get_theme_file_uri('assets/js/order-received.js'), ['mizzey-theme/password-meter'], (string) filemtime(get_theme_file_path('assets/js/order-received.js')));
 }
 
 /** The page: the frame the order and the visitor call for, nothing of the order before access is granted. */
@@ -442,19 +450,34 @@ function account(\WC_Order $order): string
     $open = 'open' === $state || isset($_GET['account']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only opens the form.
     $error = (string) ($said['password_error'] ?? '');
     $notice = (string) ($said['offer_notice'] ?? '');
-    $form = element('form', ['class' => 'mizzey-received__offer-form', 'method' => 'post', 'action' => $url, 'novalidate' => true, 'data-received-form' => '', 'data-received-offer-form' => '', 'hidden' => ! $open],
-        element('h2', ['class' => 'mizzey-received__offer-title', 'tabindex' => '-1', 'data-received-focus' => $open ? '' : null], esc_html__('Save your details for next time', 'mizzey-site'))
-        . element('p', ['class' => 'mizzey-received__quiet-text'], esc_html__('Choose a password to create your account. We’ll use the details from this order, and the order will be in your account.', 'mizzey-site'))
+    // The offer asks for the password only (C1-Order-Confirmed, 14 December 2026): the order's email, mobile number and
+    // address are shown read-only, the number in the saved form (+20, then 2-4-4), and the account is made for them.
+    $phone = '' !== $order->get_billing_phone() ? $order->get_billing_phone() : $order->get_shipping_phone();
+    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']));
+    $rows = '';
+    foreach ([
+        [__('Email address', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html($order->get_billing_email()))],
+        [__('Mobile number', 'mizzey-site'), '' !== $phone ? element('span', ['dir' => 'ltr'], esc_html(CheckoutAddress::grouped($phone))) : ''],
+        [__('Address', 'mizzey-site'), esc_html($place)],
+    ] as [$label, $value]) {
+        $rows .= '' === $value ? '' : element('div', [], element('dt', [], esc_html($label)) . element('dd', [], $value));
+    }
+    $form = element('form', ['class' => 'mizzey-received__offer-form', 'method' => 'post', 'action' => $url, 'novalidate' => true, 'data-received-form' => '', 'data-received-offer-form' => '', 'hidden' => ! $open, 'data-messages' => (string) wp_json_encode(meter_messages(['fair' => __('Getting there. Add a number or a symbol.', 'mizzey-site')]))],
+        element('div', ['class' => 'mizzey-received__offer-text'],
+            element('h2', ['class' => 'mizzey-received__offer-title', 'tabindex' => '-1', 'data-received-focus' => $open ? '' : null], esc_html_x('Save your details, create an account', 'account offer, opened', 'mizzey-site'))
+            . element('p', ['class' => 'mizzey-received__quiet-text'], esc_html_x('Set a password and your address is ready next time. Optional.', 'account offer, opened', 'mizzey-site')))
+        . element('dl', ['class' => 'mizzey-received__offer-rows'], $rows)
         . element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'hidden' => '' === $notice], esc_html($notice))
         . element('input', ['type' => 'hidden', 'name' => 'create-account', 'value' => '1'])
         . element('input', ['type' => 'hidden', 'name' => '_wpnonce', 'value' => wp_create_nonce('wc_create_account')])
         . SignupCheck::fields('order-received')
-        // The order's email, shown and never edited: the account is made for the address the order was placed with.
-        . field(['id' => 'mizzey-received-account-email', 'name' => 'mizzey_received_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'value' => $order->get_billing_email(), 'disabled' => true])
-        . field(['id' => 'mizzey-received-password', 'name' => 'password', 'type' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'error' => $error])
-        . button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'secondary', 'block' => true])
-        . offline()
-        . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No thanks', 'mizzey-site')));
+        // The live meter of Create an account (PasswordRules' words, the order's email among them), and its Show.
+        . password_field(['id' => 'mizzey-received-password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'error' => $error, 'helper' => __('At least 10 characters.', 'mizzey-site')])
+        . strength('mizzey-received-password', null, [$order->get_billing_email()])
+        . element('div', ['class' => 'mizzey-received__offer-actions'],
+            button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'primary'])
+            . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No thanks', 'mizzey-site')))
+        . offline());
 
     return element('section', ['class' => 'mizzey-received__offer' . ($open ? ' is-open' : ''), 'data-received-offer' => 'offer'],
         element('div', ['class' => 'mizzey-received__offer-head', 'hidden' => $open],

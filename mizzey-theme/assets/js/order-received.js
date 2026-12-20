@@ -4,6 +4,8 @@
  * revisit gate and the account offer answer in place: the form posts to the same address and the page's own answer
  * replaces the frame, its heading taking the focus. Without script the same forms post and the page draws the answer.
  */
+import { reveal, strength } from 'mizzey-theme/password-meter';
+
 const LIFE = 1100;
 let reset = 0;
 
@@ -132,10 +134,22 @@ document.addEventListener( 'submit', ( event ) => {
     send( form, event.submitter );
 } );
 
-// The copy button needs the script; it shows only where it runs.
+// The copy button needs the script; it shows only where it runs. The account offer's password gets the shared Show
+// and live meter of Create an account (password-meter.js), again after an answer drawn in place.
 function shown() {
     for ( const button of document.querySelectorAll( '[data-received-copy]' ) ) {
         button.hidden = false;
+    }
+    const form = root()?.querySelector( '[data-received-offer-form]' );
+    if ( form ) {
+        let messages = {};
+        try {
+            messages = JSON.parse( form.dataset.messages || '{}' );
+        } catch {
+            // Without its words the meter still draws its segments.
+        }
+        reveal( form );
+        form.querySelectorAll( '[data-mizzey-strength]' ).forEach( ( box ) => strength( box, messages ) );
     }
 }
 shown();

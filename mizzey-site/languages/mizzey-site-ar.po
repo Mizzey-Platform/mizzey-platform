@@ -7447,12 +7447,22 @@ msgid "No account created. Your order is unchanged, and its details are in your 
 msgstr "لم يتم إنشاء حساب. طلبك كما هو، وتفاصيله في رسالة التأكيد."
 
 #: mizzey-theme/inc/order-received.php
-msgid "Save your details for next time"
-msgstr "احفظ بياناتك للمرة القادمة"
+msgctxt "account offer, opened"
+msgid "Save your details, create an account"
+msgstr "احفظ بياناتك وأنشئ حسابًا"
 
 #: mizzey-theme/inc/order-received.php
-msgid "Choose a password to create your account. We’ll use the details from this order, and the order will be in your account."
-msgstr "اختر كلمة مرور لإنشاء حسابك. سنستخدم بيانات هذا الطلب، وسيكون الطلب في حسابك."
+msgctxt "account offer, opened"
+msgid "Set a password and your address is ready next time. Optional."
+msgstr "اختر كلمة مرور ليكون عنوانك جاهزًا في المرة القادمة. اختياري."
+
+#: mizzey-theme/inc/order-received.php
+msgid "At least 10 characters."
+msgstr "10 أحرف على الأقل."
+
+#: mizzey-theme/inc/order-received.php
+msgid "Getting there. Add a number or a symbol."
+msgstr "اقتربت. أضف رقمًا أو رمزًا."
 
 #: mizzey-theme/inc/order-received.php
 msgid "No, thanks"

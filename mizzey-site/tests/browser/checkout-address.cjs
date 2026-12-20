@@ -308,6 +308,41 @@ async function signIn( browser ) {
 	}
 }
 
+// Slice 5 widths (spec 074): the journey at 360, 768 and 1024 as well as the drawn 390 and 1440. Nothing scrolls
+// sideways; below 1024 the phone layout (one column, the 16 margin); at 1024 the board's frame (C1-Checkout-Desktop):
+// the 32 margin, the form 600 and the 336 summary, 24 apart, mirrored in Arabic. From 1280 the 12-column grid, as the
+// cart; at 1440 the board's 732 and 516.
+async function widths( browser, lang ) {
+	for ( const width of [ 360, 768, 1024, 1440 ] ) {
+		const phone = width < 768;
+		const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone } );
+		await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+		const page = await context.newPage();
+		page.setDefaultTimeout( 15000 );
+		const label = lang + ' ' + width;
+		try {
+			await seed( context, lang );
+			await page.goto( plan[ lang ].checkout );
+			const m = await page.evaluate( () => {
+				const box = ( s ) => { const r = document.querySelector( s ).getBoundingClientRect(); return { start: Math.round( 'rtl' === document.dir ? innerWidth - r.right : r.left ), width: Math.round( r.width ), top: Math.round( r.top ) }; };
+				return { scroll: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, main: box( '.mizzey-checkout__main' ), summary: box( '.mizzey-checkout__summary' ) };
+			} );
+			assert.equal( m.scroll, m.vw, label + ' nothing scrolls sideways ' + JSON.stringify( m ) );
+			if ( width < 1024 ) {
+				assert.deepEqual( [ m.main.start, m.main.width ], [ 16, width - 32 ], label + ' one column on the 16 margin ' + JSON.stringify( m ) );
+			} else if ( 1440 === width ) {
+				assert.deepEqual( [ m.main.start, m.main.width, m.summary.width ], [ 84, 732, 516 ], label + ' the board\'s 732 and 516 ' + JSON.stringify( m ) );
+			} else {
+				assert.deepEqual( [ m.main.start, m.main.width, m.summary.width ], [ 32, 600, 336 ], label + ' the form 600 and the summary 336 on the 32 margin, as drawn ' + JSON.stringify( m ) );
+				assert.equal( m.summary.start - ( m.main.start + m.main.width ), 24, label + ' the form and the summary 24 apart ' + JSON.stringify( m ) );
+			}
+			console.log( label + ' widths ok' );
+		} finally {
+			await context.close();
+		}
+	}
+}
+
 ( async () => {
 	let passed = 0;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
@@ -315,6 +350,7 @@ async function signIn( browser ) {
 			...( process.env[ engine.toUpperCase() + '_PATH' ] && { executablePath: process.env[ engine.toUpperCase() + '_PATH' ] } ) } );
 		try {
 			if ( engine === 'chromium' ) await signIn( browser );
+			if ( engine === 'chromium' ) for ( const lang of [ 'en', 'ar' ] ) await widths( browser, lang );
 			for ( const lang of [ 'en', 'ar' ] ) {
 				for ( const width of [ 390, 1440 ] ) {
 					console.log( engine, lang, width );

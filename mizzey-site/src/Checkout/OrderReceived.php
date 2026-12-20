@@ -31,9 +31,9 @@ if (! defined('ABSPATH')) {
 
 final class OrderReceived
 {
-    /** The email checks of the revisit gate: ten a quarter hour from one network (FR-014), as order tracking. */
+    /** The email checks of the revisit gate: five a quarter hour from one network (FR-014; C1-Order-Confirmed, 19 December 2026). */
     public const WINDOW = 15 * MINUTE_IN_SECONDS;
-    public const LIMIT = 10;
+    public const LIMIT = 5;
     /** Set on the first full view: the success motion plays once (FR-010). */
     public const SEEN = '_mizzey_received_seen';
     public const VERIFY = 'mizzey_received_verify';

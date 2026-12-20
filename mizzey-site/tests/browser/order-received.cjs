@@ -214,6 +214,7 @@ async function exercise( browser, c ) {
 		await page.locator( '[data-received-offer-form]' ).waitFor( { state: 'visible' } );
 		if ( phone ) await noRing( page );
 		assert.ok( ( await page.evaluate( () => document.activeElement?.className || '' ) ).includes( 'mizzey-received__offer-title' ), label + ' the opened offer takes the focus' );
+		await offerDrawn( page, c, label, tap, phone );
 		await tap( page.locator( '[data-received-offer-form] button[type="submit"]:not([name])' ) );
 		await page.locator( '#mizzey-received-password[aria-invalid="true"]' ).waitFor();
 		assert.equal( await page.evaluate( () => document.activeElement?.id ), 'mizzey-received-password', label + ' the field with the error takes the focus' );
@@ -245,6 +246,85 @@ async function exercise( browser, c ) {
 
 // Payment pending (frames 5 and 4): the 80 disc alone, the heading 20 under it at 23/29, then 12, 12, 12, and the panel
 // 16 (1440) or 12 (390) above the address card.
+// The guest account offer, opened (C1-Order-Confirmed, 14 December 2026 frames "the guest account offer, opened", Fair,
+// Strong and Good AR): the order's email, mobile number and address read-only, the password with Show, the helper
+// until a key is typed, then the meter in its level's colour, filling from the inline start (the right in Arabic).
+async function offerDrawn( page, c, label, tap, phone ) {
+	const rows = await page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-received__offer-rows > div' ) ].map( ( row ) => {
+		const value = row.querySelector( 'dd' );
+		const ltr = value.querySelector( '[dir="ltr"]' );
+		const s = getComputedStyle( row );
+		return { label: row.querySelector( 'dt' ).innerText.trim(), value: value.innerText.trim(), ltr: !! ltr, font: [ s.fontSize, s.lineHeight ], latin: ltr ? getComputedStyle( ltr ).fontFamily.includes( 'Inter' ) && 'tabular-nums' === getComputedStyle( ltr ).fontVariantNumeric : false };
+	} ) );
+	assert.equal( rows.length, 3, label + ' three read-only rows ' + JSON.stringify( rows ) );
+	assert.ok( rows[ 0 ].ltr && rows[ 0 ].value.includes( '@' ), label + ' the email, left to right ' + JSON.stringify( rows[ 0 ] ) );
+	assert.ok( rows[ 1 ].ltr && /^\+20 \d{2} \d{4} \d{4}$/.test( rows[ 1 ].value ), label + ' the mobile number as saved, +20 then 2-4-4, left to right ' + JSON.stringify( rows[ 1 ] ) );
+	assert.ok( rows[ 2 ].value.length > 0, label + ' the order\'s address' );
+	// The board's rows: 13/20 in English, 14/22 in Arabic (type-cart-meta per script); the email and the number in Inter, tabular.
+	assert.deepEqual( rows[ 0 ].font, 'ar' === c.lang ? [ '14px', '22px' ] : [ '13px', '20px' ], label + ' rows at the board\'s size' );
+	assert.ok( rows[ 0 ].latin && rows[ 1 ].latin, label + ' the email and the mobile number in Inter, tabular figures' );
+	if ( c.lang === 'en' ) assert.deepEqual( rows.map( ( r ) => r.label ), [ 'Email address', 'Mobile number', 'Address' ], label + ' row labels' );
+	const box = await page.evaluate( () => { const s = getComputedStyle( document.querySelector( '.mizzey-received__offer-rows' ) ); return [ s.paddingTop, s.paddingInlineStart, s.borderTopLeftRadius, s.backgroundColor, s.rowGap ]; } );
+	assert.deepEqual( box, [ '12px', '16px', '16px', 'rgb(238, 241, 250)', '8px' ], label + ' the read-only box 12/16, radius 16, Indigo 25, gap 8 ' + box );
+	assert.equal( await page.locator( '[data-received-offer-form] input[type="email"]' ).count(), 0, label + ' no email field: the email is read-only text' );
+	// Empty: the helper says the rule, no meter.
+	const empty = await page.evaluate( () => [ document.querySelector( '#mizzey-received-password-strength' ).hidden, document.querySelector( '[data-received-offer-form] .mizzey-field__helper' )?.checkVisibility() ] );
+	assert.deepEqual( empty, [ true, true ], label + ' empty: the helper and no meter ' + empty );
+	if ( c.lang === 'en' ) assert.equal( await page.locator( '[data-received-offer-form] .mizzey-field__helper' ).innerText(), 'At least 10 characters.', label + ' the helper' );
+	// Show, then Hide; no ring after a tap.
+	const show = page.locator( '[data-received-offer-form] [data-mizzey-auth-show]' );
+	assert.ok( await show.isVisible(), label + ' Show inside the field' );
+	await tap( show );
+	assert.equal( await page.locator( '#mizzey-received-password' ).getAttribute( 'type' ), 'text', label + ' Show shows the password' );
+	if ( phone ) await noRing( page );
+	await tap( show );
+	assert.equal( await page.locator( '#mizzey-received-password' ).getAttribute( 'type' ), 'password', label + ' and hides it again' );
+	const meter = async ( password, level, on, colour ) => {
+		await page.locator( '#mizzey-received-password' ).fill( password );
+		await page.locator( '#mizzey-received-password-strength[data-level="' + level + '"]' ).waitFor();
+		// The segments ease to their colour (password-meter.css): measured once the easing has ended.
+		await page.waitForFunction( ( want ) => {
+			const lit = document.querySelector( '#mizzey-received-password-strength .mizzey-strength__segment.is-on' );
+			return lit && want === getComputedStyle( lit ).backgroundColor;
+		}, colour, { timeout: 2000 } ).catch( () => {} );
+		const m = await page.evaluate( () => {
+			const segments = [ ...document.querySelectorAll( '#mizzey-received-password-strength .mizzey-strength__segment' ) ];
+			const lit = segments.filter( ( s ) => s.classList.contains( 'is-on' ) );
+			const first = segments[ 0 ].getBoundingClientRect();
+			const last = segments[ 3 ].getBoundingClientRect();
+			return {
+				on: lit.length,
+				colour: getComputedStyle( lit[ 0 ] ).backgroundColor,
+				word: getComputedStyle( document.querySelector( '#mizzey-received-password-strength .mizzey-strength__level' ) ).color,
+				hint: document.querySelector( '#mizzey-received-password-strength .mizzey-strength__hint' ).innerText,
+				helper: document.querySelector( '[data-received-offer-form] .mizzey-field__helper' )?.checkVisibility(),
+				h: Math.round( first.height ),
+				fromRight: first.left > last.left,
+				label: document.querySelector( '#mizzey-received-password-strength [role="img"]' ).getAttribute( 'aria-label' ),
+			};
+		} );
+		assert.equal( m.on, on, label + ' ' + level + ' lights ' + on );
+		assert.equal( m.colour, colour, label + ' ' + level + ' segments ' + m.colour );
+		assert.equal( m.word, colour, label + ' ' + level + ' word ' + m.word );
+		assert.equal( m.helper, false, label + ' the meter takes the helper\'s place' );
+		assert.equal( m.h, 6, label + ' segments 6 high' );
+		assert.equal( m.fromRight, c.lang === 'ar', label + ' fills from the inline start' );
+		return m;
+	};
+	const fair = await meter( 'orangecat77', 'fair', 2, 'rgb(145, 99, 0)' );
+	if ( c.lang === 'en' ) assert.deepEqual( [ fair.hint, fair.label ], [ 'Getting there. Add a number or a symbol.', 'Password strength: Fair' ], label + ' the drawn Fair words' );
+	await meter( 'pinkhouse2024', 'good', 3, 'rgb(36, 123, 71)' );
+	const strong = await meter( 'blue-river-42', 'strong', 4, 'rgb(36, 123, 71)' );
+	if ( c.lang === 'en' ) assert.equal( strong.hint, 'Strong password.', label + ' the drawn Strong words' );
+	const actions = await page.evaluate( () => {
+		const make = document.querySelector( '[data-received-offer-form] .mizzey-received__offer-actions .mizzey-button' ).getBoundingClientRect();
+		const no = document.querySelector( '.mizzey-received__decline' ).getBoundingClientRect();
+		return { make: Math.round( make.height ), no: Math.round( no.height ), row: Math.abs( Math.round( make.top - no.top ) ), gap: Math.round( document.documentElement.dir === 'rtl' ? make.left - no.right : no.left - make.right ) };
+	} );
+	assert.deepEqual( actions, { make: 52, no: 52, row: 0, gap: 8 }, label + ' Create account and No thanks in one row, 52 high, 8 apart ' + JSON.stringify( actions ) );
+	await page.locator( '#mizzey-received-password' ).fill( '' );
+}
+
 async function pending( page, c, label ) {
 	await page.goto( c.pending );
 	const m = await page.evaluate( () => {

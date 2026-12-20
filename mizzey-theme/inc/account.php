@@ -434,15 +434,18 @@ function password_field(array $args, bool $focus = false): string
  * (PasswordRules::words): "mizzey", and the signed-in account's email, name and phone; account.js adds the email typed
  * on Create an account and the names typed on Profile. On the reset page the owner of the link is given (its key
  * checked); its words are printed without the email address itself. The meter only guides: the server's score decides
- * (PasswordRules); without script the field's helper says the rule.
+ * (PasswordRules); without script the field's helper says the rule. `$more` adds what the server counts on a form
+ * with no account yet (the order's email on the account offer of Order confirmed).
+ *
+ * @param list<string> $more
  */
-function strength(string $for, ?\WP_User $owner = null): string
+function strength(string $for, ?\WP_User $owner = null, array $more = []): string
 {
     if (! class_exists(PasswordRules::class)) {
         return '';
     }
     $user  = $owner ?? (is_user_logged_in() ? wp_get_current_user() : null);
-    $words = PasswordRules::words(PasswordRules::inputs($user instanceof \WP_User && $user->ID > 0 ? $user : null));
+    $words = PasswordRules::words(PasswordRules::inputs($user instanceof \WP_User && $user->ID > 0 ? $user : null, array_values(array_map('strval', $more))));
     if (null !== $owner) {
         // Words only: never the address itself on a page opened by a link.
         $words = array_values(array_filter($words, static fn (string $word): bool => ! str_contains($word, '@')));
@@ -698,6 +701,33 @@ function status_template(): string
         . '<template data-mizzey-auth-status>' . element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert')) . '</template>';
 }
 
+/**
+ * The meter's words (password-meter.js): its four levels (C1-Sign-Up-Flow), each level's one hint line, and the bar's
+ * name. `$hints` replaces a level's hint where a board draws another (the account offer's Fair, C1-Order-Confirmed).
+ *
+ * @param array<string, string> $hints
+ * @return array{strength: array<string, string>, hints: array<string, string>, bar: string}
+ */
+function meter_messages(array $hints = []): array
+{
+    return [
+        'strength' => [
+            'weak'   => _x('Weak', 'password strength', 'mizzey-site'),
+            'fair'   => _x('Fair', 'password strength', 'mizzey-site'),
+            'good'   => _x('Good', 'password strength', 'mizzey-site'),
+            'strong' => _x('Strong', 'password strength', 'mizzey-site'),
+        ],
+        'hints'    => $hints + [
+            'weak'   => __('Add another word or a few more characters.', 'mizzey-site'),
+            'fair'   => __('Getting there. A longer password is stronger.', 'mizzey-site'),
+            'good'   => __('Good. One more word makes it strong.', 'mizzey-site'),
+            'strong' => __('Strong password.', 'mizzey-site'),
+        ],
+        /* translators: %s: the password's strength, such as Fair. */
+        'bar'      => __('Password strength: %s', 'mizzey-site'),
+    ];
+}
+
 /** The words account.js shows for the drawn field errors. */
 function messages(): string
 {
@@ -708,21 +738,7 @@ function messages(): string
             static fn (int $n): string => sprintf(_n('%s field needs your attention.', '%s fields need your attention.', $n, 'mizzey-site'), number_format_i18n($n)),
             range(1, 9)
         )),
-        // The meter's four levels (C1-Sign-Up-Flow): the word, its one hint line, and the bar's name.
-        'strength' => [
-            'weak'   => _x('Weak', 'password strength', 'mizzey-site'),
-            'fair'   => _x('Fair', 'password strength', 'mizzey-site'),
-            'good'   => _x('Good', 'password strength', 'mizzey-site'),
-            'strong' => _x('Strong', 'password strength', 'mizzey-site'),
-        ],
-        'hints'    => [
-            'weak'   => __('Add another word or a few more characters.', 'mizzey-site'),
-            'fair'   => __('Getting there. A longer password is stronger.', 'mizzey-site'),
-            'good'   => __('Good. One more word makes it strong.', 'mizzey-site'),
-            'strong' => __('Strong password.', 'mizzey-site'),
-        ],
-        /* translators: %s: the password's strength, such as Fair. */
-        'bar'      => __('Password strength: %s', 'mizzey-site'),
+    ] + meter_messages() + [
         'short'    => class_exists(PasswordRules::class) ? PasswordRules::message('length') : '',
         'weak'     => class_exists(PasswordRules::class) ? PasswordRules::message('weak') : '',
         // The terms popup's status line (C1-Terms-Popup).
@@ -1158,16 +1174,29 @@ function swap_view_order(): void
 }
 add_action('wp', __NAMESPACE__ . '\\swap_view_order');
 
+/**
+ * The new-password field's Show button and strength meter (password_field(), strength()), registered for every page
+ * that sets a password: the account page and the account offer on Order confirmed. One stylesheet and one script.
+ */
+function password_assets(): void
+{
+    $css = get_theme_file_path('assets/css/password-meter.css');
+    wp_register_style('mizzey-password-meter', get_theme_file_uri('assets/css/password-meter.css'), ['mizzey-header'], is_file($css) ? (string) filemtime($css) : null);
+    $js = get_theme_file_path('assets/js/password-meter.js');
+    wp_register_script_module('mizzey-theme/password-meter', get_theme_file_uri('assets/js/password-meter.js'), [], is_file($js) ? (string) filemtime($js) : false);
+}
+
 /** The card's style and script, on the account page: the sign-in screens signed out, sy-sign-in-required signed in. */
 function assets(): void
 {
     if (! function_exists('is_account_page') || ! is_account_page()) {
         return;
     }
+    password_assets();
     $css = get_theme_file_path('assets/css/account.css');
-    wp_enqueue_style('mizzey-account', get_theme_file_uri('assets/css/account.css'), ['mizzey-header'], is_file($css) ? (string) filemtime($css) : null);
+    wp_enqueue_style('mizzey-account', get_theme_file_uri('assets/css/account.css'), ['mizzey-header', 'mizzey-password-meter'], is_file($css) ? (string) filemtime($css) : null);
     $js = get_theme_file_path('assets/js/account.js');
-    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), [], is_file($js) ? (string) filemtime($js) : false);
+    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter'], is_file($js) ? (string) filemtime($js) : false);
     wp_enqueue_script_module('mizzey-theme/account');
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.

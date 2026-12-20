@@ -117,6 +117,21 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__quiet-text { margin: var(--mizzey-space-1) 0 0; }
 .mizzey-received__offer-form, .mizzey-received__gate { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 .mizzey-received__offer-form .mizzey-checkout__said, .mizzey-received__gate .mizzey-checkout__said { margin: 0; }
+/* The opened offer (C1-Order-Confirmed, 14 December 2026): a white card 24 in, the order's email, mobile number and
+   address read-only in a quiet box, the password with Show and the live meter, then Create account and No thanks. */
+.mizzey-received__offer.is-open { padding: var(--mizzey-space-5); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-received__offer-rows { display: flex; flex-direction: column; gap: var(--mizzey-space-2); margin: 0; padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); font: var(--mizzey-type-cart-meta); }
+.mizzey-received__offer-rows > div { display: flex; justify-content: space-between; gap: var(--mizzey-space-4); }
+.mizzey-received__offer-rows dt { color: var(--mizzey-color-role-text-muted); }
+.mizzey-received__offer-rows dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; text-align: end; }
+.mizzey-received__offer-rows [dir="ltr"] { unicode-bidi: isolate; font-family: var(--mizzey-font-family-latin); font-variant-numeric: tabular-nums; }
+.mizzey-received__offer-form .mizzey-field--password input.mizzey-field__control[type] { padding-inline-end: var(--mizzey-auth-show-room); }
+/* Typed, the meter stands where the helper was; in the error state the error line speaks alone. */
+.mizzey-received__offer-form .mizzey-field:not(.is-error):has(+ .mizzey-strength:not([hidden])) .mizzey-field__helper { display: none; }
+.mizzey-received__offer-form .mizzey-strength { margin-block-start: calc(var(--mizzey-space-4) * -1); }
+.mizzey-received__offer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mizzey-space-2); }
+.mizzey-received__offer-actions .mizzey-button { box-shadow: var(--mizzey-elevation-glow-primary); }
+.mizzey-received__offer-actions .mizzey-received__decline { block-size: var(--mizzey-control-button-regular); padding-inline: var(--mizzey-space-3); }
 .mizzey-received__offline { margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-received__offline:empty { display: none; }
 .mizzey-received__gate-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }

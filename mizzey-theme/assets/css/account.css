@@ -319,14 +319,7 @@
 	margin-block-start: calc(var(--mizzey-space-4) * -1);
 }
 
-/* Fields: the Show button inside the password field, the Optional chip */
-.mizzey-field--password {
-	position: relative;
-	/* The room the Show button keeps at the field's end: 88 as drawn. */
-	--mizzey-auth-show-room: calc(var(--mizzey-control-target-min) * 2);
-}
-
-/* Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. The [type] keeps
+/* Fields: room for Show inside the password field (the button itself is in password-meter.css). Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. The [type] keeps
    these above WooCommerce's `.woocommerce form .password-input input[type=password]` (0,3,2) on both forms. */
 :is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password input.mizzey-field__control[type] {
 	padding-inline-end: var(--mizzey-auth-show-room);
@@ -334,10 +327,6 @@
 
 :is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password.mizzey-field--status input.mizzey-field__control[type] {
 	padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2));
-}
-
-.mizzey-field--password .mizzey-field__status {
-	inset-inline-end: calc(var(--mizzey-auth-show-room) - var(--mizzey-space-3));
 }
 
 /* A field's error on every account form (the owner's ruling of 13 December 2026, over the boards that still draw red
@@ -350,28 +339,6 @@
 	gap: var(--mizzey-space-1);
 	color: var(--mizzey-color-role-text);
 	font-weight: var(--mizzey-font-weight-regular);
-}
-
-.mizzey-auth__show {
-	position: absolute;
-	/* Centred in the field box it sits in: 6 px from its top and its end, as drawn. */
-	inset-inline-end: calc((var(--mizzey-control-field) - var(--mizzey-control-target-min)) / 2);
-	inset-block-start: calc((var(--mizzey-control-field) - var(--mizzey-control-target-min)) / 2);
-	z-index: 1;
-	min-inline-size: var(--mizzey-control-target-min);
-	min-block-size: var(--mizzey-control-target-min);
-	padding-inline: var(--mizzey-space-3);
-	border: 0;
-	border-radius: var(--mizzey-radius-pill);
-	background: transparent;
-	color: var(--mizzey-color-role-primary);
-	font: var(--mizzey-type-label);
-	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
-}
-
-.mizzey-auth__show[hidden] {
-	display: none;
 }
 
 /* One control shows the password: the drawn Show button. WooCommerce's script adds its own eye button to every
@@ -716,13 +683,11 @@
 }
 
 /* Focus: a ring for the keyboard only, nothing after a tap */
-.mizzey-auth a:focus,
-.mizzey-auth__show:focus {
+.mizzey-auth a:focus {
 	outline: none;
 }
 
-.mizzey-auth a:focus-visible,
-.mizzey-auth__show:focus-visible {
+.mizzey-auth a:focus-visible {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 	border-radius: var(--mizzey-radius-xs);
@@ -730,10 +695,6 @@
 
 @media (hover: hover) {
 	.mizzey-auth__providers a.button:hover {
-		background: var(--mizzey-color-indigo-25);
-	}
-
-	.mizzey-auth__show:hover {
 		background: var(--mizzey-color-indigo-25);
 	}
 }
@@ -1529,75 +1490,6 @@
 		transition: none !important;
 		animation: none !important;
 	}
-}
-
-/*
- * The password meter (C1-Sign-Up-Flow): four segments that fill with zxcvbn's level, then the level and its hint.
- * Nothing moves under reduced motion.
- */
-.mizzey-strength {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--mizzey-space-1) + var(--mizzey-border-control));
-	padding-block-start: var(--mizzey-space-1);
-}
-
-.mizzey-strength[hidden] {
-	display: none;
-}
-
-.mizzey-strength__bar {
-	display: flex;
-	gap: var(--mizzey-space-1);
-}
-
-.mizzey-strength__segment {
-	flex: 1;
-	block-size: var(--mizzey-control-strength-segment);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-indigo-100);
-	transition: background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
-}
-
-.mizzey-strength__segment.is-on {
-	background-color: var(--mizzey-color-role-primary);
-}
-
-/* The owner's ruling of 14 December: the level is said by colour too, not only by length. A password the rule refuses
-   is red (Weak) or amber (Fair); one it accepts is green (Good, Strong). The level word takes the same colour, each
-   at least 4.5:1 on white. */
-.mizzey-strength[data-level="weak"] { --mizzey-strength-tone: var(--mizzey-color-feedback-danger); }
-.mizzey-strength[data-level="fair"] { --mizzey-strength-tone: var(--mizzey-color-feedback-warning); }
-.mizzey-strength:is([data-level="good"], [data-level="strong"]) { --mizzey-strength-tone: var(--mizzey-color-feedback-success); }
-
-.mizzey-strength[data-level] .mizzey-strength__segment.is-on {
-	background-color: var(--mizzey-strength-tone, var(--mizzey-color-role-primary));
-}
-
-.mizzey-strength[data-level] .mizzey-strength__level {
-	color: var(--mizzey-strength-tone, var(--mizzey-color-role-text));
-}
-
-.mizzey-strength__words {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--mizzey-space-2);
-	font: var(--mizzey-type-label);
-}
-
-.mizzey-strength__level {
-	font-weight: var(--mizzey-font-weight-bold);
-	color: var(--mizzey-color-role-text);
-}
-
-/* No level yet (nothing typed): the helper starts at the field's start, with no gap kept for the empty level */
-.mizzey-strength__level:empty {
-	display: none;
-}
-
-.mizzey-strength__hint {
-	color: var(--mizzey-color-neutral-muted);
-	font-weight: var(--mizzey-font-weight-regular);
 }
 
 /*
@@ -2501,7 +2393,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.mizzey-strength__segment,
 	.mizzey-policies__progress-fill {
 		transition: none;
 	}
