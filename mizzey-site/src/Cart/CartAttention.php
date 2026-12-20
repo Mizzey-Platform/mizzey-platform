@@ -1,0 +1,168 @@
+<?php
+/**
+ * The cart lines that need the shopper (specs/072-cart-screens, slice 4, D1 to D8 and F3; FR-006, FR-007).
+ *
+ * - A line's state comes from the stock answer CartStock already has for it, and from the price the line was added at:
+ *   too many (D2), out of stock (D3), not confirmed (D5), the price changed (D6), at its limit (D1), or nothing. Too
+ *   many, out of stock and not confirmed hold Checkout (D8). No stock figure is ever part of a state.
+ * - The price when added is new (FR-007): kept on the cart line under PRICE when the line is first added, without
+ *   changing the line's key, and filled on view for a line that came before this record.
+ * - An item WooCommerce takes out of the cart because it is no longer sold (D4) is said in the board's sentence, with
+ *   its name in the notice's data so the cart page can list it; WooCommerce's own longer sentence goes.
+ * - The notice above the lines (D7, the closed 14 December round) is one grouped notice whenever a line needs the
+ *   shopper; D4 and F3 are notices of their own only when they come alone.
+ */
+
+declare(strict_types=1);
+
+namespace MizzeySite\Cart;
+
+defined('ABSPATH') || exit;
+
+final class CartAttention
+{
+    public const LIMIT = 'limit';
+    public const OVER = 'over';
+    public const OUT = 'out';
+    public const UNCONFIRMED = 'unconfirmed';
+    public const PRICE = 'price';
+
+    /** The line's price for one when it was added, in the product's own price (FR-007). */
+    public const ADDED = 'mizzey_price';
+
+    /** A notice's data: the name of an item WooCommerce removed because it is no longer sold (D4). */
+    public const GONE = 'mizzey_gone';
+
+    public static function register(): void
+    {
+        add_action('woocommerce_add_to_cart', [self::class, 'added'], 10, 2);
+        add_action('woocommerce_remove_cart_item_from_session', [self::class, 'gone'], 10, 2);
+    }
+
+    /** The first price a line was added at stays: adding more of it later does not start it again. */
+    public static function added($key, $productId = 0): void
+    {
+        $cart = function_exists('WC') ? WC()->cart : null;
+        $line = $cart instanceof \WC_Cart ? ($cart->cart_contents[(string) $key] ?? null) : null;
+        if (is_array($line) && ! isset($line[self::ADDED]) && ($line['data'] ?? null) instanceof \WC_Product) {
+            $cart->cart_contents[(string) $key][self::ADDED] = (float) $line['data']->get_price();
+        }
+    }
+
+    /**
+     * A line WooCommerce dropped while loading the cart. A product deleted or no longer sold is D4; one changed since it
+     * was added keeps WooCommerce's own notice. WooCommerce adds its "no longer be purchased" error just before this
+     * action, so that error is the last one and gives way to the board's sentence.
+     */
+    public static function gone($key, $values): void
+    {
+        if (! function_exists('wc_add_notice') || ! is_array($values)) {
+            return;
+        }
+        $product = wc_get_product((int) (($values['variation_id'] ?? 0) ?: ($values['product_id'] ?? 0)));
+        if ($product instanceof \WC_Product) {
+            if ($product->is_purchasable()) {
+                return;
+            }
+            $all = wc_get_notices();
+            if (! empty($all['error'])) {
+                array_pop($all['error']);
+                wc_set_notices($all);
+            }
+        }
+        $name = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : '';
+        wc_add_notice(__('An item is no longer sold and was removed from your cart.', 'mizzey-site'), 'notice', [self::GONE => '' !== $name ? $name : '-']);
+    }
+
+    /**
+     * Every line's attention, by line key: its state, whether "+" is off, and the two prices for one when it changed.
+     *
+     * @param array<string,string> $stock CartStock::states(), the stock state by line key.
+     * @return array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}>
+     */
+    public static function lines(\WC_Cart $cart, array $stock): array
+    {
+        $out = [];
+        foreach ($cart->cart_contents as $key => $line) {
+            $product = $line['data'] ?? null;
+            if (! $product instanceof \WC_Product) {
+                continue;
+            }
+            $now = (float) $product->get_price();
+            if (! isset($line[self::ADDED])) {
+                // A line from before this record: from now on is when it was added.
+                $cart->cart_contents[$key][self::ADDED] = $now;
+            }
+            $added = isset($line[self::ADDED]) ? (float) $line[self::ADDED] : null;
+            $max   = $product->get_max_purchase_quantity();
+            $own   = $stock[(string) $key] ?? '';
+            // WooCommerce's own most for one order (sold one at a time) is a limit like the stock's.
+            if ('' === $own && $max > 0 && (int) $line['quantity'] >= $max) {
+                $own = self::LIMIT;
+            }
+            $state = self::state($own, $added, $now);
+            $out[(string) $key] = ['state' => $state, 'plus_off' => self::plusOff($own), 'holds' => self::holds($state), 'added' => $added, 'now' => $now];
+        }
+
+        return $out;
+    }
+
+    /** The stock answer's facts as one state: not confirmed, out of stock, too many, at its limit, or nothing. */
+    public static function stock(bool $known, bool $enough, bool $more, bool $any): string
+    {
+        if (! $known) {
+            return self::UNCONFIRMED;
+        }
+        if (! $enough) {
+            return $any ? self::OVER : self::OUT;
+        }
+
+        return $more ? '' : self::LIMIT;
+    }
+
+    /** One sentence a line: a stock problem first, then a changed price, then the quiet limit. */
+    public static function state(string $stock, ?float $added, float $now): string
+    {
+        if (self::holds($stock)) {
+            return $stock;
+        }
+
+        return self::changed($added, $now) ? self::PRICE : $stock;
+    }
+
+    public static function holds(string $state): bool
+    {
+        return in_array($state, [self::OVER, self::OUT, self::UNCONFIRMED], true);
+    }
+
+    /** "+" is off at the limit and with too many; out of stock has no stepper; not confirmed keeps it. */
+    public static function plusOff(string $stock): bool
+    {
+        return in_array($stock, [self::LIMIT, self::OVER], true);
+    }
+
+    public static function changed(?float $added, float $now): bool
+    {
+        return null !== $added && abs($added - $now) >= 0.005;
+    }
+
+    /** A row in the grouped notice: the stock problems and a changed price, never the limit. */
+    public static function listed(string $state): bool
+    {
+        return self::holds($state) || self::PRICE === $state;
+    }
+
+    /** Which notice: none, one grouped, or D4 or F3 on its own when it comes alone. */
+    public static function form(int $lines, int $gone, int $lowered): string
+    {
+        $rows = $lines + $gone + $lowered;
+        if (0 === $rows) {
+            return '';
+        }
+        if (0 === $lines && 1 === $rows) {
+            return 1 === $gone ? 'gone' : 'lowered';
+        }
+
+        return 'grouped';
+    }
+}

@@ -39,6 +39,12 @@ defined('ABSPATH') || exit;
  */
 final class CartMerge
 {
+    /** The notice data naming the products whose quantity was lowered when the carts joined (072 F3). */
+    public const LOWERED = 'mizzey_lowered';
+
+    /** The session mark that a saved cart and a guest cart were just joined, for the cart page's note (072 F2). */
+    public const JOINED = 'mizzey_cart_joined';
+
     public const FLAG = '_woocommerce_load_saved_cart_after_login';
 
     /** The account a guest session was moved to in this request, if any. */
@@ -94,7 +100,10 @@ final class CartMerge
         delete_user_meta($userId, self::FLAG);
         if ($merged['lowered'] !== []) {
             /* translators: %s: product names. */
-            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', $merged['lowered'])), 'notice');
+            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', $merged['lowered'])), 'notice', [self::LOWERED => $merged['lowered']]);
+        } elseif ($saved !== [] && is_array($guest) && $guest !== []) {
+            // Two carts became one: the cart page says so once (072 F2).
+            WC()->session->set(self::JOINED, 1);
         }
     }
 

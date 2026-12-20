@@ -31,6 +31,17 @@ final class CartStock
     /** The notice data that names the product whose stock could not be confirmed, so the cart can group those notices. */
     public const UNCONFIRMED = 'mizzey_unconfirmed';
 
+    /** The notice data that marks every finding of this check, so the cart page can show it on its lines instead (072 D7). */
+    public const FINDING = 'mizzey_stock';
+
+    /**
+     * The last check's stock state of each line, by line key (CartAttention::stock(), 072 D1 to D5): the cart page reads
+     * it after `woocommerce_check_cart_items`, so the stock is asked once a view.
+     *
+     * @var array<string,string>
+     */
+    private static array $states = [];
+
     public static function register(): void
     {
         add_action('woocommerce_check_cart_items', [self::class, 'check'], 20);
@@ -43,8 +54,14 @@ final class CartStock
             return;
         }
         foreach (self::findings($cart, StockGateway::make()) as [$message, $unconfirmed]) {
-            wc_add_notice($message, 'error', null === $unconfirmed ? [] : [self::UNCONFIRMED => $unconfirmed]);
+            wc_add_notice($message, 'error', [self::FINDING => 1] + (null === $unconfirmed ? [] : [self::UNCONFIRMED => $unconfirmed]));
         }
+    }
+
+    /** @return array<string,string> */
+    public static function states(): array
+    {
+        return self::$states;
     }
 
     /**
@@ -66,7 +83,9 @@ final class CartStock
     {
         $wanted = [];
         $names  = [];
-        foreach ($cart->get_cart() as $line) {
+        $lines  = [];
+        self::$states = [];
+        foreach ($cart->get_cart() as $lineKey => $line) {
             $product = $line['data'] ?? null;
             if (! $product instanceof \WC_Product) {
                 continue;
@@ -76,6 +95,7 @@ final class CartStock
             $key    = $item !== null ? $item->id : -$record;
             $wanted[$key] = ($wanted[$key] ?? 0) + (int) $line['quantity'];
             $names[$key]  = [$record, $product->get_name()];
+            $lines[$key][] = (string) $lineKey;
         }
         // What the visitor's own unpaid order already reserved counts as theirs, so a retried checkout is not refused for
         // it (`mizzey_cart_stock_held`, specs/019).
@@ -90,6 +110,10 @@ final class CartStock
             [$record, $name] = $names[$key];
             $answer = $gateway->level($record);
             $quantity = max(0, $quantity - ($held[$key] ?? 0));
+            $state    = CartAttention::stock($answer->isKnown(), $quantity === 0 || $answer->sellable($quantity), $answer->isKnown() && $answer->sellable($quantity + 1), (int) $answer->quantity > 0);
+            foreach ($lines[$key] as $lineKey) {
+                self::$states[$lineKey] = $state;
+            }
             // All of it already reserved by the visitor's own order: nothing more to confirm.
             if ($quantity === 0 && $answer->isKnown()) {
                 continue;

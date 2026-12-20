@@ -3952,7 +3952,7 @@ msgid_plural "Saved: %d groups."
 msgstr[0] ""
 msgstr[1] ""
 
-#: mizzey-site/src/Storefront/ProductBuy.php
+#: mizzey-site/src/Storefront/ProductBuy.php mizzey-theme/inc/cart-page.php
 msgid "You have reached the limit for this item"
 msgstr ""
 
@@ -6795,10 +6795,6 @@ msgstr ""
 msgid "Mizzey customer"
 msgstr ""
 
-#: mizzey-theme/inc/cart-page.php
-msgid "We could not confirm that these items are in stock. Please try again in a few minutes."
-msgstr ""
-
 #: mizzey-site/src/Checkout/CheckoutShipping.php
 #, php-format
 msgid "Free shipping applies to this order: free delivery on orders over %s."
@@ -6994,7 +6990,7 @@ msgstr ""
 msgid "This item is out of stock."
 msgstr ""
 
-#: mizzey-theme/inc/checkout-page.php
+#: mizzey-theme/inc/checkout-page.php mizzey-theme/inc/cart-page.php
 msgid "We do not have that many. Please lower the quantity."
 msgstr ""
 
@@ -7322,4 +7318,66 @@ msgstr ""
 
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartAttention.php mizzey-theme/inc/cart-page.php
+msgid "An item is no longer sold and was removed from your cart."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Your saved cart and the items you just added are together here."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": too many, lower the quantity"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": out of stock"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": could not be confirmed"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": the price changed"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": quantity lowered when your carts joined"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": no longer sold, removed"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Some items in your cart need your attention."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Not counted in your total"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "This item is out of stock. Remove it or move it to your wishlist."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "We could not confirm that this is in stock. Please try again in a few minutes."
+msgstr ""
+
+#. translators: 1: the price of one when it was added; 2: the price of one now. As in "The price changed from EGP 3,400 to EGP 3,500 since you added it."
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "The price changed from %1$s to %2$s since you added it."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Check the marked items before you continue."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "No account needed. You can check out as a guest."
 msgstr ""

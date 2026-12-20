@@ -90,7 +90,9 @@ function paint( page ) {
 		const row = lineFor( id );
 		if ( row ) row.hidden = true;
 	}
-	if ( key ) focus( lineFor( key )?.querySelector( '.' + control + ':not(:disabled)' ) || lineFor( key )?.querySelector( '.mizzey-cart__more' ) );
+	// At its limit "+" is off (072 D1, D2): the focus goes to minus, then to the line's first link.
+	const line = key ? lineFor( key ) : null;
+	if ( line ) focus( [ '.' + control, '.mizzey-stepper__button' ].map( ( one ) => line.querySelector( one + ':not(:disabled)' ) ).find( Boolean ) || line.querySelector( '.mizzey-cart__link' ) );
 }
 
 async function write( action, body ) {
@@ -364,6 +366,15 @@ if ( root && status ) {
 	}, true );
 
 	root.addEventListener( 'click', ( event ) => {
+		// A notice's Close (072 D4, F2, F3), on the page as sent and as repainted: the notice goes, the heading takes the focus.
+		const close = event.target.closest( '.mizzey-cart__notices .mizzey-notice__close' );
+		if ( close ) {
+			const notices = close.closest( '.mizzey-cart__notices' );
+			close.closest( '.mizzey-notice' ).remove();
+			if ( ! notices.children.length ) notices.remove();
+			focus();
+			return;
+		}
 		if ( event.target.closest( '.mizzey-cart__code-toggle' ) ) {
 			openCode();
 			return;

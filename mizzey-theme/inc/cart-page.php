@@ -34,7 +34,9 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\CartPage;
 
 use MizzeySite\Account\AccountPages;
+use MizzeySite\Cart\CartAttention;
 use MizzeySite\Cart\CartChanges;
+use MizzeySite\Cart\CartMerge;
 use MizzeySite\Cart\CartStock;
 use MizzeySite\Cart\FreeShippingProgress;
 use MizzeySite\Cart\PopularNow;
@@ -178,8 +180,10 @@ function page(): string
         return '';
     }
     do_action('woocommerce_check_cart_items');
+    // What each line needs (072 D1 to D6), from the stock just checked and the price when it was added.
+    $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
     $cart->calculate_totals();
-    $notices = notices();
+    $notices = notices($attention, $cart);
     $notices = '' !== $notices ? element('div', ['class' => 'mizzey-cart__notices'], $notices) : '';
 
     $empty = $cart->is_empty();
@@ -193,28 +197,39 @@ function page(): string
     $rail = static fn (string $name, string $html, bool $shown): string => '' === $html ? ''
         : (string) preg_replace('/^<(\w+)/', '<$1' . attributes(['data-cart-rail' => $name, 'hidden' => ! $shown]), ltrim($html), 1);
     return element('div', ['class' => $empty ? 'mizzey-cart mizzey-cart--empty' : 'mizzey-cart'],
-        $undo . contents($cart, $notices) . $rail('popular', popular(), $empty) . $rail('suggestions', $empty ? '' : suggestions($cart), ! $empty));
+        $undo . contents($cart, $notices, $attention) . $rail('popular', popular(), $empty) . $rail('suggestions', $empty ? '' : suggestions($cart), ! $empty));
 }
 
-/** WooCommerce's notices (stock rechecked, the no-script changes) in the site's own notice, then cleared. */
-function notices(): string
+/**
+ * The notices above the lines (072 D4, D7, F2, F3): the lines that need attention, an item no longer sold and the
+ * quantities lowered when the carts joined, together in one notice that names them, or the one alone in its own; the
+ * carts joined, when nothing else is said; then WooCommerce's other notices (the no-script changes) in the site's
+ * notice. The stock findings themselves are said on their lines. All of them cleared once shown.
+ *
+ * @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention
+ */
+function notices(array $attention = [], ?\WC_Cart $cart = null): string
 {
     if (! function_exists('wc_get_notices')) {
         return '';
     }
-    $html = '';
+    $html    = '';
+    $gone    = [];
+    $lowered = [];
+    $alone   = '';
     foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
-        $all = (array) wc_get_notices($kind);
-        // Two or more products whose stock could not be confirmed: one notice that names them, in place of the first.
-        // Without the site plugin there is no such notice to group.
-        $key         = class_exists(CartStock::class) ? CartStock::UNCONFIRMED : '';
-        $unconfirmed = '' === $key ? [] : array_filter($all, static fn ($said): bool => is_array($said) && '' !== (string) ($said['data'][$key] ?? ''));
-        if (count($unconfirmed) > 1) {
-            $all = array_diff_key($all, array_slice($unconfirmed, 1, null, true));
-        }
-        foreach ($all as $at => $said) {
-            if (count($unconfirmed) > 1 && array_key_first($unconfirmed) === $at) {
-                $html .= unconfirmed(array_map(static fn (array $one): string => (string) $one['data'][$key], $unconfirmed));
+        foreach ((array) wc_get_notices($kind) as $said) {
+            $data = is_array($said) ? (array) ($said['data'] ?? []) : [];
+            if (class_exists(CartStock::class) && isset($data[CartStock::FINDING])) {
+                continue;
+            }
+            if (class_exists(CartAttention::class) && isset($data[CartAttention::GONE])) {
+                $gone[] = (string) $data[CartAttention::GONE];
+                continue;
+            }
+            if (class_exists(CartMerge::class) && isset($data[CartMerge::LOWERED])) {
+                $lowered = array_merge($lowered, array_map('strval', (array) $data[CartMerge::LOWERED]));
+                $alone   = (string) ($said['notice'] ?? '');
                 continue;
             }
             $raw  = (string) (is_array($said) ? ($said['notice'] ?? '') : $said);
@@ -230,40 +245,101 @@ function notices(): string
         }
     }
     wc_clear_notices();
-    return $html;
+    $joined = false;
+    if (class_exists(CartMerge::class) && function_exists('WC') && WC()->session) {
+        $joined = (bool) WC()->session->get(CartMerge::JOINED);
+        WC()->session->set(CartMerge::JOINED, null);
+    }
+
+    $listed = class_exists(CartAttention::class) ? array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state'])) : [];
+    $form   = class_exists(CartAttention::class) ? CartAttention::form(count($listed), count($gone), count($lowered)) : '';
+    $first  = match ($form) {
+        'grouped' => attention($listed, $gone, $lowered, $cart),
+        'gone'    => notice(['type' => 'info', 'text' => __('An item is no longer sold and was removed from your cart.', 'mizzey-site')]),
+        'lowered' => notice(['type' => 'info', 'text' => trim(html_entity_decode(wp_strip_all_tags($alone), ENT_QUOTES, 'UTF-8'))]),
+        // F2: the saved cart and the guest's items together, said only when nothing else is.
+        default   => $joined && '' === $html ? notice(['type' => 'info', 'text' => __('Your saved cart and the items you just added are together here.', 'mizzey-site')]) : '',
+    };
+
+    return '' === $first ? $html : marked($first, 'mizzey-cart__notice') . $html;
 }
 
 /**
- * The products whose stock could not be confirmed, in one notice: a lead sentence, then their names as a list.
- *
- * @param list<string> $names
+ * A notice with one more class, put first in its class list (the site's notice takes no class of its own).
  */
-function unconfirmed(array $names): string
+function marked(string $notice, string $class): string
 {
-    $items = implode('', array_map(static fn (string $name): string => element('li', [], esc_html($name)), $names));
-    $text  = element('div', ['class' => 'mizzey-notice__text'], element('p', [], esc_html__('We could not confirm that these items are in stock. Please try again in a few minutes.', 'mizzey-site'))
-        . element('ul', ['class' => 'mizzey-cart__unconfirmed'], $items));
+    $at = strpos($notice, 'mizzey-notice');
+
+    return false === $at ? $notice : substr_replace($notice, $class . ' ', $at, 0);
+}
+
+/**
+ * D7, the closed grouped notice: a lead sentence, then one row a line or item, its name (a link that brings the line
+ * into view; an item no longer sold has no line) and what is wrong with it. It stays until the lines are put right.
+ *
+ * @param array<string,array{state:string}> $listed
+ * @param list<string> $gone
+ * @param list<string> $lowered
+ */
+function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart): string
+{
+    $reasons = [
+        CartAttention::OVER        => __(': too many, lower the quantity', 'mizzey-site'),
+        CartAttention::OUT         => __(': out of stock', 'mizzey-site'),
+        CartAttention::UNCONFIRMED => __(': could not be confirmed', 'mizzey-site'),
+        CartAttention::PRICE       => __(': the price changed', 'mizzey-site'),
+    ];
+    $names = [];
+    foreach ($cart instanceof \WC_Cart ? $cart->get_cart() : [] as $key => $line) {
+        if (($line['data'] ?? null) instanceof \WC_Product) {
+            $names[(string) $key] = wp_strip_all_tags($line['data']->get_title());
+        }
+    }
+    $row = static fn (string $name, string $reason, string $key = ''): string => element('li', [],
+        ('' !== $key ? element('a', ['href' => '#mizzey-cart-' . $key], esc_html($name)) : element('span', ['class' => 'mizzey-cart__attention-name'], esc_html($name)))
+        . element('span', [], esc_html($reason)));
+    $rows = '';
+    foreach ($listed as $key => $one) {
+        $rows .= $row($names[$key] ?? '', $reasons[$one['state']] ?? '', (string) $key);
+    }
+    foreach ($lowered as $name) {
+        $key   = (string) array_search($name, $names, true);
+        $rows .= $row($name, __(': quantity lowered when your carts joined', 'mizzey-site'), $key);
+    }
+    foreach ($gone as $name) {
+        $rows .= $row($name, __(': no longer sold, removed', 'mizzey-site'));
+    }
+    $text = element('div', ['class' => 'mizzey-notice__text'],
+        element('p', ['class' => 'mizzey-cart__attention-title'], esc_html__('Some items in your cart need your attention.', 'mizzey-site'))
+        . element('ul', ['class' => 'mizzey-cart__attention', 'role' => 'list'], $rows));
     // The site's notice with its text part given the list, which a notice's one line of text cannot hold.
-    $html  = notice(['type' => 'error', 'close' => false, 'text' => '']);
+    $html  = notice(['type' => 'warning', 'close' => false, 'text' => '']);
+    $html  = marked($html, 'mizzey-cart__notice--grouped');
     $empty = element('span', ['class' => 'mizzey-notice__text'], '');
     $at    = strpos($html, $empty);
     return false === $at ? $html : substr_replace($html, $text, $at, strlen($empty));
 }
 
-function contents(\WC_Cart $cart, string $notices): string
+/** @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention */
+function contents(\WC_Cart $cart, string $notices, array $attention = []): string
 {
     $spot = element('div', ['class' => 'mizzey-cart__toasts-spot'], '');
     if ($cart->is_empty()) {
         return $notices . empty_cart() . $spot;
     }
-    $totals = totals($cart);
+    $out    = array_keys(array_filter($attention, static fn (array $one): bool => CartAttention::OUT === $one['state']));
+    $totals = totals($cart, array_map('strval', $out));
+    // D8: a line that holds the order holds Checkout; F1: a guest is told no account is needed.
+    $held   = [] !== array_filter($attention, static fn (array $one): bool => $one['holds']);
+    $guest  = ! is_user_logged_in();
     return element('div', ['class' => 'mizzey-cart__head'],
         element('h1', ['class' => 'mizzey-cart__title', 'tabindex' => '-1'], esc_html__('Your cart', 'mizzey-site'))
         . element('span', ['class' => 'mizzey-cart__count'], esc_html(count_label($cart->get_cart_contents_count())))
         . element('button', ['class' => implode(' ', ['mizzey-cart__link', 'mizzey-cart__clear']), 'form' => 'mizzey-cart-form', 'name' => 'mizzey_clear', 'value' => '1'], esc_html__('Remove all', 'mizzey-site')))
         . $notices
-        . element('div', ['class' => 'mizzey-cart__grid'], lines($cart) . summary($totals, codes($cart, $totals)))
-        . bar($totals);
+        . element('div', ['class' => 'mizzey-cart__grid'], lines($cart, $attention) . summary($totals, codes($cart, $totals), $held, $guest))
+        . bar($totals, $held, $guest);
 }
 
 /** "4 items", in the words the mini cart uses. */
@@ -340,7 +416,8 @@ function options(array $line): string
 }
 
 /** The lines, in WooCommerce's own cart form so that they work without a script, and "Continue shopping". */
-function lines(\WC_Cart $cart): string
+/** @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention */
+function lines(\WC_Cart $cart, array $attention = []): string
 {
     $items = '';
     foreach ($cart->get_cart() as $key => $line) {
@@ -348,7 +425,7 @@ function lines(\WC_Cart $cart): string
         if (! $product instanceof \WC_Product || (int) $line['quantity'] < 1) {
             continue;
         }
-        $items .= line((string) $key, $line, $product, $cart);
+        $items .= line((string) $key, $line, $product, $cart, $attention[(string) $key] ?? null);
     }
 
     return element('section', ['class' => 'mizzey-cart__lines', 'aria-label' => __('Items in your cart', 'mizzey-site')],
@@ -369,8 +446,11 @@ function continue_url(): string
     return '' !== $shop ? $shop : home_url('/');
 }
 
-function line(string $key, array $line, \WC_Product $product, \WC_Cart $cart): string
+/** @param array{state:string,plus_off:bool,holds:bool,added:?float,now:float}|null $attention */
+function line(string $key, array $line, \WC_Product $product, \WC_Cart $cart, ?array $attention = null): string
 {
+    $state   = (string) ($attention['state'] ?? '');
+    $out     = class_exists(CartAttention::class) && CartAttention::OUT === $state;
     $qty     = (int) $line['quantity'];
     $total   = line_total($line, $cart);
     $each    = $total / max(1, $qty);
@@ -393,14 +473,17 @@ function line(string $key, array $line, \WC_Product $product, \WC_Cart $cart): s
         $under .= element('s', ['class' => 'mizzey-cart__was'], element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('Was', 'mizzey-site')) . ' ' . money($regular * $qty));
     }
 
-    return element('li', ['class' => 'mizzey-cart__line', 'data-key' => $key],
+    return element('li', ['class' => trim('mizzey-cart__line' . ('' !== $state ? ' mizzey-cart__line--' . $state : '')), 'data-key' => $key],
         $tile
         . element('div', ['class' => 'mizzey-cart__main'],
             ('' !== $url ? element('a', ['class' => 'mizzey-cart__name', 'id' => 'mizzey-cart-' . $key, 'href' => esc_url($url)], esc_html($name)) : element('span', ['class' => 'mizzey-cart__name', 'id' => 'mizzey-cart-' . $key], esc_html($name)))
             . ('' !== $options ? element('p', ['class' => 'mizzey-cart__options'], esc_html($options)) : '')
             . element('div', ['class' => 'mizzey-cart__row'],
                 element('div', ['class' => 'mizzey-cart__prices'], element('span', ['class' => 'mizzey-cart__price'], money($total)) . $under)
-                . stepper($key, $qty, $name))
+                // D3: out of stock, no stepper; its amount is left out of the total.
+                . ($out ? element('span', ['class' => 'mizzey-cart__uncounted'], esc_html__('Not counted in your total', 'mizzey-site'))
+                    : stepper($key, $qty, $name, (bool) ($attention['plus_off'] ?? false))))
+            . says($state, $attention, $product, $cart)
             . element('div', ['class' => 'mizzey-cart__links'],
                 element('a', [
                     'class'      => 'mizzey-cart__link',
@@ -418,7 +501,7 @@ function line(string $key, array $line, \WC_Product $product, \WC_Cart $cart): s
  * The drawn stepper. Without a script each button sends WooCommerce's cart form with its line's new quantity; one
  * at a time, so only that line changes. Minus waits at one: taking the last one away is Remove.
  */
-function stepper(string $key, int $qty, string $name): string
+function stepper(string $key, int $qty, string $name, bool $most = false): string
 {
     $field = 'cart[' . $key . '][qty]';
     $step  = static fn (string $class, string $label, string $icon, int $to, bool $off): string => element('button', [
@@ -438,7 +521,43 @@ function stepper(string $key, int $qty, string $name): string
     ],
         $step('mizzey-cart__less', __('Decrease quantity', 'mizzey-site'), 'minus', $qty - 1, $qty <= 1)
         . element('span', ['class' => 'mizzey-stepper__value', 'dir' => 'ltr'], element('span', ['class' => 'mizzey-cart__qty'], esc_html((string) $qty)) . loader(['label' => __('Updating', 'mizzey-site')]))
-        . $step('mizzey-cart__more', __('Increase quantity', 'mizzey-site'), 'plus', $qty + 1, false));
+        . $step('mizzey-cart__more', __('Increase quantity', 'mizzey-site'), 'plus', $qty + 1, $most));
+}
+
+/**
+ * The sentence under a line that needs attention (072 D1 to D6): at its limit, quiet and at the end; too many and out of
+ * stock, an alert; stock not confirmed and a price changed since it was added, told with their own icon.
+ *
+ * @param array{state:string,added:?float,now:float}|null $attention
+ */
+function says(string $state, ?array $attention, \WC_Product $product, \WC_Cart $cart): string
+{
+    if ('' === $state || ! class_exists(CartAttention::class)) {
+        return '';
+    }
+    $shown = static function (float $price) use ($product, $cart): float {
+        $args = ['qty' => 1, 'price' => $price];
+        return (float) (with_tax($cart) ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args));
+    };
+    [$text, $icon, $alert] = match ($state) {
+        CartAttention::LIMIT       => [esc_html__('You have reached the limit for this item', 'mizzey-site'), '', false],
+        CartAttention::OVER        => [esc_html__('We do not have that many. Please lower the quantity.', 'mizzey-site'), 'alert', true],
+        CartAttention::OUT         => [esc_html__('This item is out of stock. Remove it or move it to your wishlist.', 'mizzey-site'), 'alert', true],
+        CartAttention::UNCONFIRMED => [esc_html__('We could not confirm that this is in stock. Please try again in a few minutes.', 'mizzey-site'), 'alert', false],
+        CartAttention::PRICE       => [sprintf(
+            /* translators: 1: the price of one when it was added; 2: the price of one now. As in "The price changed from EGP 3,400 to EGP 3,500 since you added it." */
+            esc_html__('The price changed from %1$s to %2$s since you added it.', 'mizzey-site'),
+            money($shown((float) ($attention['added'] ?? 0.0))),
+            money($shown((float) ($attention['now'] ?? 0.0)))
+        ), 'info', false],
+        default                    => ['', '', false],
+    };
+    if ('' === $text) {
+        return '';
+    }
+
+    return element('p', ['class' => implode(' ', ['mizzey-cart__says', 'mizzey-cart__says--' . $state]), 'role' => $alert ? 'alert' : null],
+        ('' !== $icon ? icon($icon, ['size' => 20]) : '') . element('span', [], $text));
 }
 
 /**
@@ -449,11 +568,18 @@ function stepper(string $key, int $qty, string $name): string
  *
  * @return array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float}
  */
-function totals(\WC_Cart $cart): array
+function totals(\WC_Cart $cart, array $out = []): array
 {
     $tax   = with_tax($cart);
     $saved = 0.0;
-    foreach ($cart->get_cart() as $line) {
+    // D3: a line out of stock is not counted, neither its price nor what it would save.
+    $less = $lessTotal = 0.0;
+    foreach ($cart->get_cart() as $key => $line) {
+        if (in_array((string) $key, $out, true)) {
+            $less      += line_total($line, $cart);
+            $lessTotal += (float) $line['line_total'] + (float) $line['line_tax'];
+            continue;
+        }
         if ($line['data'] instanceof \WC_Product) {
             $saved += max(0.0, regular_each($line['data'], $cart) * (int) $line['quantity'] - line_total($line, $cart));
         }
@@ -472,7 +598,7 @@ function totals(\WC_Cart $cart): array
     // WooCommerce chose is then the shop's own location's, a guess).
     $free     = $needs && ($known ? $shipping <= 0.0
         : (class_exists(FreeShippingProgress::class) && FreeShippingProgress::everywhere($cart)));
-    $total    = (float) $cart->get_total('edit');
+    $total    = (float) $cart->get_total('edit') - $lessTotal;
     $automatic = class_exists(AutomaticPromotions::class) ? AutomaticPromotions::automaticCodes() : [];
     $codes = $offers = [];
     foreach ($cart->get_applied_coupons() as $code) {
@@ -486,7 +612,7 @@ function totals(\WC_Cart $cart): array
     }
 
     return [
-        'subtotal' => (float) $cart->get_subtotal() + ($tax ? (float) $cart->get_subtotal_tax() : 0.0) + $saved,
+        'subtotal' => (float) $cart->get_subtotal() + ($tax ? (float) $cart->get_subtotal_tax() : 0.0) + $saved - $less,
         'saved'    => $saved,
         'discount' => (float) $cart->get_discount_total() + ($tax ? (float) $cart->get_discount_tax() : 0.0),
         // Each code the shopper entered with its saving (C2), and each automatic promotion by its name (C5).
@@ -578,7 +704,7 @@ function code_field(string $value, string $error): string
 }
 
 /** @param array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float} $t */
-function summary(array $t, string $codes = ''): string
+function summary(array $t, string $codes = '', bool $held = false, bool $guest = false): string
 {
     $rows = row(__('Subtotal', 'mizzey-site'), money($t['subtotal']), 'mizzey-cart__sum--subtotal');
     if ($t['saved'] > 0) {
@@ -608,7 +734,23 @@ function summary(array $t, string $codes = ''): string
         . element('dl', ['class' => 'mizzey-cart__sums'],
             $rows
             . row(total_label($t), money($t['total']), 'mizzey-cart__sum--total'))
-        . classed(button(['label' => __('Checkout', 'mizzey-site'), 'size' => 'large', 'block' => true, 'url' => wc_get_checkout_url()]), 'mizzey-cart__checkout'));
+        . checkout(['size' => 'large', 'block' => true], 'mizzey-cart__checkout', 'mizzey-cart__note', 'mizzey-cart-held', $held, $guest));
+}
+
+/**
+ * Checkout and the line under it: held while a line needs putting right (072 D8, still reachable and told why with
+ * aria-describedby), or, for a guest, that no account is needed (F1).
+ */
+function checkout(array $args, string $class, string $note, string $id, bool $held, bool $guest): string
+{
+    $label = __('Checkout', 'mizzey-site');
+    if ($held) {
+        return classed(button($args + ['label' => $label, 'attrs' => ['aria-disabled' => 'true', 'aria-describedby' => $id]]), $class)
+            . element('p', ['class' => $note . ' mizzey-cart__note--held', 'id' => $id], esc_html__('Check the marked items before you continue.', 'mizzey-site'));
+    }
+
+    return classed(button($args + ['label' => $label, 'url' => wc_get_checkout_url()]), $class)
+        . ($guest ? element('p', ['class' => $note], esc_html__('No account needed. You can check out as a guest.', 'mizzey-site')) : '');
 }
 
 /** "Add to your order": the related products staff set (018's CartSuggestions), on the built card. */
@@ -619,13 +761,13 @@ function suggestions(\WC_Cart $cart): string
 
 /** The phone's Checkout bar, at the foot of the screen below 1024 wide. */
 /** @param array{subtotal:float,saved:float,discount:float,delivery:?float,free:bool,known:bool,needs:bool,total:float} $t */
-function bar(array $t): string
+function bar(array $t, bool $held = false, bool $guest = false): string
 {
-    return element('div', ['class' => 'mizzey-cart-bar'],
+    return element('div', ['class' => 'mizzey-cart-bar' . ($held || $guest ? ' mizzey-cart-bar--note' : '')],
         element('span', ['class' => 'mizzey-cart-bar__sum'],
             element('span', ['class' => 'mizzey-cart-bar__label'], esc_html(total_label($t)))
             . element('span', ['class' => 'mizzey-cart-bar__amount'], money($t['total'])))
-        . classed(button(['label' => __('Checkout', 'mizzey-site'), 'url' => wc_get_checkout_url()]), 'mizzey-cart-bar__checkout'));
+        . checkout([], 'mizzey-cart-bar__checkout', 'mizzey-cart-bar__note', 'mizzey-cart-held-bar', $held, $guest));
 }
 
 /** The empty cart: the disc, the heading, one sentence, Start shopping, and the staff's "Popular now". */

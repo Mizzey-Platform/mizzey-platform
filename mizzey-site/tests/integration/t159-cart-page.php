@@ -391,26 +391,57 @@ run(
 		$said = (array) wc_get_notices( 'error' );
 		$check( count( $said ) > 0 && count( $said ) === count( array_filter( $said, static fn ( $one ): bool => '' !== (string) ( $one['data'][ \MizzeySite\Cart\CartStock::UNCONFIRMED ] ?? '' ) && str_contains( (string) $one['notice'], (string) $one['data'][ \MizzeySite\Cart\CartStock::UNCONFIRMED ] ) ) ), 'finding 3 with the stock source silent, each line\'s notice still appears and names its product in its data' );
 		remove_filter( StockGateway::ATTEMPTS_FILTER, $one, 99 );
-		$grouped = static function ( array $names, string $other ): string {
-			wc_clear_notices();
-			foreach ( $names as $name ) {
-				wc_add_notice( sprintf( __( 'We could not confirm that %s is in stock. Please try again in a few minutes.', 'mizzey-site' ), $name ), 'error', array( \MizzeySite\Cart\CartStock::UNCONFIRMED => $name ) );
-			}
-			if ( '' !== $other ) {
-				wc_add_notice( $other, 'error' );
-			}
-			return \MizzeySite\Theme\CartPage\notices();
-		};
-		$leads = array(
-			'en_US' => 'We could not confirm that these items are in stock. Please try again in a few minutes.',
-			'ar'    => 'لم نتمكن من التأكد من توفر هذه المنتجات في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق.',
+		// 072 slice 4 (D7, D4, F2, F3): the stock findings are said on their lines, never as notices of their own; the lines
+		// that need attention, an item no longer sold and a quantity lowered are named together in one notice, which
+		// links each line; one of them alone keeps its own notice; the carts joined is said only when nothing else is.
+		$attention = static fn ( string $state ): array => array( 'state' => $state, 'plus_off' => \MizzeySite\Cart\CartAttention::plusOff( $state ), 'holds' => \MizzeySite\Cart\CartAttention::holds( $state ), 'added' => null, 'now' => 0.0 );
+		$lines     = array_keys( $cart->get_cart() );
+		$leads     = array(
+			'en_US' => 'Some items in your cart need your attention.',
+			'ar'    => 'بعض المنتجات في سلتك تحتاج إلى مراجعتك.',
 		);
 		foreach ( $leads as $locale => $lead ) {
-			$many = t159_in( $locale, static fn () => $grouped( array( "{$tag} Serum", "{$tag} Candle & Co" ), "{$tag} Lamp is out of stock. Please remove it from your cart." ) );
-			$check( 2 === substr_count( $many, 'class="mizzey-notice ' ) && str_contains( t159_text( $many ), $lead ) && 1 === preg_match( '#<ul class="mizzey-cart__unconfirmed"><li>' . preg_quote( "{$tag} Serum", '#' ) . '</li><li>' . preg_quote( esc_html( "{$tag} Candle & Co" ), '#' ) . '</li></ul>#', $many ) && str_contains( $many, "{$tag} Lamp is out of stock." ), "finding 3 [{$locale}] two products not confirmed show one notice, a lead sentence and their names as a list; another stock notice stays its own" );
-			$single = t159_in( $locale, static fn () => $grouped( array( "{$tag} Serum" ), '' ) );
-			$check( 1 === substr_count( $single, 'class="mizzey-notice ' ) && ! str_contains( $single, 'mizzey-cart__unconfirmed' ) && str_contains( t159_text( $single ), "{$tag} Serum" ), "finding 3 [{$locale}] one product not confirmed keeps its own sentence" );
+			$many = t159_in( $locale, static function () use ( $cart, $lines, $attention, $tag ): string {
+				wc_clear_notices();
+				wc_add_notice( "{$tag} finding", 'error', array( \MizzeySite\Cart\CartStock::FINDING => 1, \MizzeySite\Cart\CartStock::UNCONFIRMED => "{$tag} Serum" ) );
+				wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+				wc_add_notice( "{$tag} other", 'error' );
+				return \MizzeySite\Theme\CartPage\notices( array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::UNCONFIRMED ) ), $cart );
+			} );
+			$check( 1 === substr_count( $many, 'mizzey-cart__notice--grouped' ) && str_contains( t159_text( $many ), $lead ) && str_contains( $many, 'href="#mizzey-cart-' . $lines[0] . '"' )
+				&& str_contains( $many, "{$tag} Lamp" ) && ! str_contains( $many, "{$tag} finding" ) && str_contains( $many, "{$tag} other" ) && ! str_contains( $many, 'mizzey-notice__close' ), "D7 [{$locale}] a line not confirmed and an item no longer sold are named in one notice with no Close; the finding is not a notice; another notice stays its own" );
 		}
+		wc_clear_notices();
+		wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+		$alone = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( str_contains( $alone, 'An item is no longer sold and was removed from your cart.' ) && str_contains( $alone, 'mizzey-notice__close' ) && ! str_contains( $alone, 'mizzey-cart__notice--grouped' ), 'D4 an item no longer sold, alone, has its own notice with Close' );
+		wc_clear_notices();
+		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( 'Toothpaste' ) ) );
+		$lowered = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( str_contains( $lowered, 'We lowered the quantity of Toothpaste to what is available.' ) && str_contains( $lowered, 'mizzey-notice__close' ), 'F3 a quantity lowered when the carts joined, alone, keeps its own sentence' );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, 1 );
+		$joined = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( str_contains( $joined, 'Your saved cart and the items you just added are together here.' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::JOINED ) && ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is said once' );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, 1 );
+		wc_add_notice( "{$tag} other", 'error' );
+		$check( ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is not said beside another notice' );
+		wc_clear_notices();
+		// D1 to D3, D6, D8, F1: the line's state, Checkout held, the amount out of stock left out, the guest line.
+		$first  = $cart->get_cart_item( $lines[0] );
+		$check( isset( $first[ \MizzeySite\Cart\CartAttention::ADDED ] ) && abs( (float) $first[ \MizzeySite\Cart\CartAttention::ADDED ] - (float) $first['data']->get_price() ) < 0.005, 'D6 the price is kept when the line is added' );
+		$cart->cart_contents[ $lines[0] ][ \MizzeySite\Cart\CartAttention::ADDED ] = (float) $first['data']->get_price() + 100;
+		$state = \MizzeySite\Cart\CartAttention::lines( $cart, array() )[ $lines[0] ]['state'] ?? '';
+		$check( \MizzeySite\Cart\CartAttention::PRICE === $state, 'D6 a price changed since the line was added is told' );
+		$cart->cart_contents[ $lines[0] ][ \MizzeySite\Cart\CartAttention::ADDED ] = (float) $first['data']->get_price();
+		$cart->calculate_totals();
+		$out  = \MizzeySite\Theme\CartPage\contents( $cart, '', array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::OUT ) ) );
+		$less = \MizzeySite\Theme\CartPage\totals( $cart )['total'] - \MizzeySite\Theme\CartPage\totals( $cart, array( $lines[0] ) )['total'];
+		$check( str_contains( $out, 'mizzey-cart__line--out' ) && str_contains( $out, 'Not counted in your total' ) && str_contains( $out, 'This item is out of stock. Remove it or move it to your wishlist.' )
+			&& abs( $less - ( (float) $first['line_total'] + (float) $first['line_tax'] ) ) < 0.01, 'D3 a line out of stock is said, has no stepper and is left out of the total' );
+		$check( 2 === substr_count( $out, 'aria-disabled="true"' ) && str_contains( $out, 'aria-describedby="mizzey-cart-held"' ) && str_contains( $out, 'Check the marked items before you continue.' ) && ! str_contains( $out, 'No account needed' ), 'D8 Checkout is held in the summary and the bar, and says why' );
+		$free = \MizzeySite\Theme\CartPage\contents( $cart, '', array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::LIMIT ) ) );
+		$check( ! str_contains( $free, 'aria-disabled="true"' ) && str_contains( $free, 'You have reached the limit for this item' ) && 1 === preg_match( '#class="mizzey-stepper__button mizzey-cart__more"[^>]*disabled#', $free ), 'D1 at the limit "+" is off and Checkout is not held' );
+		$check( is_user_logged_in() || 2 === substr_count( $free, 'No account needed. You can check out as a guest.' ), 'F1 a guest is told no account is needed, in the summary and the bar' );
 		wc_clear_notices();
 		$cart->add_to_cart( $serum->get_id(), 1 );
 		$keys = array_keys( $cart->get_cart() );

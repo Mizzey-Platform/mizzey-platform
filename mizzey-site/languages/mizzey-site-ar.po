@@ -304,10 +304,6 @@ msgstr "تعذّر العثور على هذا المنتج."
 msgid "We could not confirm that %s is in stock. Please try again in a few minutes."
 msgstr "لم نتمكن من التأكد من توفر %s في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق."
 
-#: mizzey-theme/inc/cart-page.php
-msgid "We could not confirm that these items are in stock. Please try again in a few minutes."
-msgstr "لم نتمكن من التأكد من توفر هذه المنتجات في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق."
-
 #. translators: %s: product name.
 #: mizzey-site/src/Cart/CartStock.php
 #, php-format
@@ -4435,7 +4431,7 @@ msgstr[3] "حُفظت %d مجموعات."
 msgstr[4] "حُفظت %d مجموعة."
 msgstr[5] "حُفظت %d مجموعة."
 
-#: mizzey-site/src/Storefront/ProductBuy.php
+#: mizzey-site/src/Storefront/ProductBuy.php mizzey-theme/inc/cart-page.php
 msgid "You have reached the limit for this item"
 msgstr "وصلت إلى الحد المتاح لهذا المنتج"
 
@@ -7227,7 +7223,7 @@ msgstr "طلبك محفوظ: %s"
 msgid "This item is out of stock."
 msgstr "هذا المنتج غير متوفر."
 
-#: mizzey-theme/inc/checkout-page.php
+#: mizzey-theme/inc/checkout-page.php mizzey-theme/inc/cart-page.php
 msgid "We do not have that many. Please lower the quantity."
 msgstr "لا تتوفر لدينا هذه الكمية. قلّل الكمية من فضلك."
 
@@ -7552,3 +7548,65 @@ msgstr "أنشأت حسابك عبر Google، لذلك لا توجد له كلم
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
+
+#: mizzey-site/src/Cart/CartAttention.php mizzey-theme/inc/cart-page.php
+msgid "An item is no longer sold and was removed from your cart."
+msgstr "لم يعد أحد المنتجات متاحًا للبيع، فأزلناه من سلتك."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Your saved cart and the items you just added are together here."
+msgstr "تجد هنا سلتك المحفوظة مع المنتجات التي أضفتها للتو."
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": too many, lower the quantity"
+msgstr ": الكمية أكبر من المتوفر، يرجى تقليلها"
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": out of stock"
+msgstr ": غير متوفر"
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": could not be confirmed"
+msgstr ": تعذّر التأكد من توفره"
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": the price changed"
+msgstr ": تغيّر السعر"
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": quantity lowered when your carts joined"
+msgstr ": خُفّضت الكمية عند دمج سلتيك"
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": no longer sold, removed"
+msgstr ": لم يعد متاحًا للبيع، وأُزيل"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Some items in your cart need your attention."
+msgstr "بعض المنتجات في سلتك تحتاج إلى مراجعتك."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Not counted in your total"
+msgstr "غير محسوب في الإجمالي"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "This item is out of stock. Remove it or move it to your wishlist."
+msgstr "هذا المنتج غير متوفر. أزله أو انقله إلى المفضلة."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "We could not confirm that this is in stock. Please try again in a few minutes."
+msgstr "لم نتمكن من التأكد من توفر هذا المنتج في المخزون. يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
+#. translators: 1: the price of one when it was added; 2: the price of one now. As in "The price changed from EGP 3,400 to EGP 3,500 since you added it."
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "The price changed from %1$s to %2$s since you added it."
+msgstr "تغيّر السعر من %1$s إلى %2$s منذ أضفته."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Check the marked items before you continue."
+msgstr "راجع المنتجات المشار إليها قبل المتابعة."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "No account needed. You can check out as a guest."
+msgstr "لا يلزم حساب، ويمكنك إتمام الطلب كضيف."

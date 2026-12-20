@@ -106,7 +106,8 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 1. **Given** stock checked again on view, **Then** a line over what can be supplied, out of stock, or that cannot be
    confirmed shows its drawn sentence; the shopper lowers or removes it; Checkout is held with its sentence (D1 to D8).
    No stock figure is ever shown ("Only a few left" at most).
-2. **Given** a price that changed since the item was added, **Then** the line says so with both prices (D7).
+2. **Given** a price that changed since the item was added, **Then** the line says so with both prices (D6; the
+   board names D6 for this, D7 is the one notice above the lines).
 
 ### User Story 5 - Who is shopping (Priority: Medium)
 
@@ -144,9 +145,19 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   delivery" until an address is known; never a guessed price (AC-2).
 - **FR-006**: Stock MUST be checked again on every view through 018's `CartStock` and the adapter; Checkout is held
   while a line needs attention; no stock figure is shown anywhere (AC-6).
+  Slice 4 (built): `CartAttention` gives each line one state (at the limit, too many, out of stock, not confirmed,
+  price changed). At the limit only turns "+" off (D1) and does not hold Checkout; too many, out of stock and not
+  confirmed hold it (D2, D3, D5): the button stays, marked unavailable, with "Check the marked items before you
+  continue." under it in the summary and the bar (D8). An out of stock line is left out of the total and says "Not
+  counted in your total" (D3). More than one finding makes one notice above the lines with a row per item, linked to
+  its line, with no Close (D7); a single removed item (D4) or lowered quantity (F3) has its own notice.
 - **FR-007**: A price changed since the item was added MUST be detected and shown on the line with both prices; when
   carts join, quantities are combined within stock and the lowered quantity is said (AC-8). This detection is new
   (not in 018).
+  Slice 4 (built): the price is kept on the line when added (filled on first view for older lines) and compared with
+  the price now, in the price shown to the shopper (D6). The joined cart says "Your saved cart and the items you just
+  added are together here." once, after sign-in, when nothing was lowered (F2); a guest sees the quiet line under
+  Checkout (F1).
 - **FR-008**: "Popular now" MUST be a staff-picked list kept by staff in the admin, shown only while in stock, with no
   automatic ranking (1 December ruling). The list's admin screen is new.
 - **FR-009**: Suggestions ("Add to your order") MUST come from 018's `CartSuggestions` (the staff's related products)
@@ -217,6 +228,11 @@ Slices 2 to 5 need 1.
 - No cap of ten per order now (the owner: "yes, later").
 
 ### Open items
+
+- **Slice 4, not answered by the board** (for the owner): the D7 rows use the full product name (the board shows
+  short names and there is no short-name field); an out of stock line is left out of the subtotal and total, but a
+  per-item code and the free delivery threshold still count it; F2 is not shown beside another notice; a lowered row
+  in D7 finds its line by name. The Arabic board was not measured in this slice.
 
 1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count.
 2. **Free delivery, items or amount**: settled by the owner on 8 December 2026 for the build: both drawn forms are
