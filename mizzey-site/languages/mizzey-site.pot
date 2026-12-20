@@ -7436,3 +7436,55 @@ msgid "We added the %1$d item from your saved cart: %2$s."
 msgid_plural "We added the %1$d items from your saved cart: %2$s."
 msgstr[0] ""
 msgstr[1] ""
+
+#. translators: %s: the order number with its sign, as in "#10482"
+#: mizzey-theme/inc/order-pay.php
+#, php-format
+msgid "Pay for order %s"
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "Your order is saved and waits for its payment. Choose how to pay."
+msgstr ""
+
+#. translators: %s: the day the order was placed, as in "14 December 2026"
+#: mizzey-theme/inc/order-pay.php
+#, php-format
+msgid "As ordered on %s. Prices and quantities cannot be changed here."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgctxt "the summary of the order being paid"
+msgid "Your order"
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Tick the box to agree before you pay."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "No money was taken. Your order is saved. Try again, or pay another way."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "This order is already paid."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "There is nothing more to pay. We will email you when your order ships."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "This order can no longer be paid."
+msgstr ""
+
+#: mizzey-theme/inc/order-pay.php
+msgid "It was cancelled or its time to pay has passed. Nothing has been charged. Add the items to your cart to order again."
+msgstr ""
+
+#. translators: the day the order was placed on the pay page, a PHP date format
+#: mizzey-theme/inc/order-pay.php
+msgctxt "pay page ordered date"
+msgid "j F Y"
+msgstr ""

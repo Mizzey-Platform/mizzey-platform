@@ -218,6 +218,36 @@ run(
 		$pay_jar = array();
 		[ , $pay ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar );
 		$check( (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $pay ) && str_contains( $pay, 'order-received.css' ), 'FR-016 Pay for your order: the compact footer and its stylesheet' );
+		// C1-Pay-For-Order 1: the order as ordered, its online methods only, the unticked terms box and Pay now.
+		$check( str_contains( $pay, 'data-pay="payable"' ) && storefront_shows( $pay, 'Pay for order' ) && str_contains( $pay, '#' . $payable->get_order_number() ) && storefront_shows( $pay, 'Your order is saved and waits for its payment. Choose how to pay.' )
+			&& storefront_shows( $pay, 'Prices and quantities cannot be changed here.' ) && storefront_shows( $pay, 'Your order' ) && ! storefront_shows( $pay, 'Cash on delivery' ) && ! str_contains( $pay, 'value="' . CheckoutPayment::COD . '"' )
+			&& (bool) preg_match( '~<input [^>]*type="checkbox"[^>]*name="terms"~', $pay ) && ! (bool) preg_match( '~name="terms"[^>]*checked~', $pay ) && str_contains( $pay, 'name="woocommerce-pay-nonce"' ) && str_contains( $pay, 'name="terms-field"' ) && storefront_shows( $pay, 'Pay now' ) && str_contains( $pay, 'data-mizzey-policies' ), 'C1-Pay-For-Order 1 the payable order: as ordered, no cash on delivery, the terms box unticked with its popup, Pay now' );
+		// 2: Pay now in place without the box ticked is refused with the drawn sentence; an expired form says so.
+		$nonce = preg_match( '~name="woocommerce-pay-nonce" value="([^"]+)"~', $pay, $m ) ? $m[1] : '';
+		$json = array( 'Accept' => 'application/json', 'Origin' => home_url() );
+		[ $code, $body ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => $nonce, 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' ), $json );
+		$said = (array) json_decode( $body, true );
+		$check( 400 === $code && in_array( (string) ( $said['message'] ?? '' ), array( 'Tick the box to agree before you pay.', 'Choose a payment method.' ), true ) && ! $payable->get_meta( '_transaction_id' ), "C1-Pay-For-Order 2 Pay now without the box is answered in place and refused ({$code} {$body})" );
+		[ $code ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar, array( 'woocommerce_pay' => '1', 'woocommerce-pay-nonce' => 'stale', 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'yes' ), $json );
+		$check( 403 === $code, "C1-Pay-For-Order an expired pay form is refused ({$code})" );
+		// 4: a refused card shows checkout's failed frame; Choose another method returns to the payable page.
+		$refused = $make( PayTabsProvider::ID, 'failed' );
+		[ , $body ] = $fetch( $refused->get_checkout_payment_url(), $pay_jar );
+		$check( str_contains( $body, 'data-pay="refused"' ) && storefront_shows( $body, 'The payment did not go through' ) && storefront_shows( $body, 'No money was taken. Your order is saved. Try again, or pay another way.' ) && storefront_shows( $body, 'Try again' ) && storefront_shows( $body, 'Choose another method' ) && ! storefront_shows( $body, 'already paid' ), 'C1-Pay-For-Order 4 the card refused again: the failed frame, Try again and Choose another method' );
+		[ , $body ] = $fetch( add_query_arg( 'choose', '1', $refused->get_checkout_payment_url() ), $pay_jar );
+		$check( str_contains( $body, 'data-pay="payable"' ) && storefront_shows( $body, 'Pay now' ), 'C1-Pay-For-Order 4 Choose another method without script returns to this page' );
+		// 5 and 6: one sentence and one action; never a pay form.
+		foreach ( array( 'processing' => array( 'paid', 'This order is already paid.', 'There is nothing more to pay. We will email you when your order ships.', 'View order' ), 'cancelled' => array( 'ended', 'This order can no longer be paid.', 'It was cancelled or its time to pay has passed. Nothing has been charged. Add the items to your cart to order again.', 'Go to your cart' ) ) as $status => [ $frame, $title, $line, $action ] ) {
+			$done = $make( PayTabsProvider::ID, $status );
+			[ , $body ] = $fetch( $done->get_checkout_payment_url(), $pay_jar );
+			$check( str_contains( $body, 'data-pay="' . $frame . '"' ) && storefront_shows( $body, $title ) && storefront_shows( $body, $line ) && storefront_shows( $body, $action ) && ! str_contains( $body, 'woocommerce-pay-nonce' ) && (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $body ), "C1-Pay-For-Order a {$status} order: {$title}, one action, no pay form" );
+		}
+		// Not this visitor's: an account's order opened signed out gets WooCommerce's own answer, nothing of the order.
+		$someone = wc_create_new_customer( "{$tag}-payer-" . wp_rand() . '@example.invalid', '', 'T167-pass-' . wp_rand() );
+		$s->track_user( (int) $someone );
+		$theirs = $make( PayTabsProvider::ID, 'pending', (int) $someone );
+		[ , $body ] = $fetch( $theirs->get_checkout_payment_url(), $pay_jar );
+		$check( ! str_contains( $body, 'data-pay=' ) && ! storefront_shows( $body, '14 Al Nakheel Street' ) && ! str_contains( $body, 'woocommerce-pay-nonce' ), 'C1-Pay-For-Order an account\'s order opened by another visitor shows nothing of it' );
 		[ , $steps ] = $fetch( wc_get_checkout_url(), $pay_jar );
 		$check( ! str_contains( $steps, 'aria-label="After your order"' ), 'FR-016 the checkout keeps no footer' );
 		$draft = $make( CheckoutPayment::COD, 'checkout-draft' );

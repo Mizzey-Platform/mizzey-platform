@@ -61,7 +61,7 @@ function register(): void
     ]);
 }
 
-/** The page's own steps; the order received page is its own (order-received.php), order pay stays WooCommerce's. */
+/** The page's own steps; the order received page and the pay page are their own (order-received.php, order-pay.php). */
 function ours(): bool
 {
     return function_exists('is_checkout') && is_checkout() && ! is_wc_endpoint_url('order-received') && ! is_wc_endpoint_url('order-pay');
@@ -70,7 +70,7 @@ function ours(): bool
 function assets(): void
 {
     // The order received page draws the checkout header and the card return frames from this stylesheet and script.
-    if (! ours() && ! is_wc_endpoint_url('order-received')) {
+    if (! ours() && ! is_wc_endpoint_url('order-received') && ! is_wc_endpoint_url('order-pay')) {
         return;
     }
     $file = get_theme_file_path('assets/css/checkout-page.css');
@@ -79,8 +79,8 @@ function assets(): void
     $picker = ours();
     wp_register_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($cart) ? (string) filemtime($cart) : null);
     wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), $picker ? ['mizzey-address-picker', 'mizzey-cart-page'] : ['mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
-    // Order confirmed itself needs none of the steps' scripts: only the card return frames there load them.
-    if (! $picker && (! class_exists(OrderReceived::class) || 'return' !== OrderReceived::frame(OrderReceived::order()))) {
+    // Order confirmed and Pay for your order need none of the steps' scripts: only the card return frames load them.
+    if (is_wc_endpoint_url('order-pay') || ! $picker && (! class_exists(OrderReceived::class) || 'return' !== OrderReceived::frame(OrderReceived::order()))) {
         return;
     }
     $script = 'assets/js/checkout-page.js';
@@ -116,9 +116,9 @@ function render(): string
     if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received')) {
         return \MizzeySite\Theme\OrderReceived\page();
     }
-    // Pay for your order stays WooCommerce's form, with the compact footer after a purchase under it (19 December 2026).
+    // Pay for your order (C1-Pay-For-Order, inc/order-pay.php); WooCommerce's own answer for a visitor it does not let pay.
     if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-pay')) {
-        return $woo() . \MizzeySite\Theme\OrderReceived\footer();
+        return \MizzeySite\Theme\OrderPay\page($woo);
     }
     if (! ours() || (function_exists('WC') && WC()->cart && WC()->cart->is_empty())) {
         return $woo();

@@ -7669,3 +7669,55 @@ msgstr[2] "أضفنا المنتجين الموجودين في سلتك المح
 msgstr[3] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
 msgstr[4] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
 msgstr[5] "أضفنا المنتجات الـ%1$d من سلتك المحفوظة: %2$s."
+
+#. translators: %s: the order number with its sign, as in "#10482"
+#: mizzey-theme/inc/order-pay.php
+#, php-format
+msgid "Pay for order %s"
+msgstr "الدفع للطلب %s"
+
+#: mizzey-theme/inc/order-pay.php
+msgid "Your order is saved and waits for its payment. Choose how to pay."
+msgstr "طلبك محفوظ وبانتظار الدفع. اختر طريقة الدفع."
+
+#. translators: %s: the day the order was placed, as in "14 December 2026"
+#: mizzey-theme/inc/order-pay.php
+#, php-format
+msgid "As ordered on %s. Prices and quantities cannot be changed here."
+msgstr "كما طُلب في %s. لا يمكن تغيير الأسعار أو الكميات هنا."
+
+#: mizzey-theme/inc/order-pay.php
+msgctxt "the summary of the order being paid"
+msgid "Your order"
+msgstr "طلبك"
+
+#: mizzey-theme/inc/order-pay.php
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Tick the box to agree before you pay."
+msgstr "ضع علامة للموافقة قبل الدفع."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "No money was taken. Your order is saved. Try again, or pay another way."
+msgstr "لم يُخصم أي مبلغ. طلبك محفوظ. حاول مرة أخرى أو ادفع بطريقة أخرى."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "This order is already paid."
+msgstr "هذا الطلب مدفوع بالفعل."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "There is nothing more to pay. We will email you when your order ships."
+msgstr "لا يوجد مبلغ آخر مستحق. سنراسلك بالبريد الإلكتروني عند شحن طلبك."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "This order can no longer be paid."
+msgstr "لم يعد من الممكن دفع هذا الطلب."
+
+#: mizzey-theme/inc/order-pay.php
+msgid "It was cancelled or its time to pay has passed. Nothing has been charged. Add the items to your cart to order again."
+msgstr "أُلغي الطلب أو انتهت مهلة الدفع. لم يُخصم أي مبلغ. أضف المنتجات إلى سلتك للطلب من جديد."
+
+#. translators: the day the order was placed on the pay page, a PHP date format
+#: mizzey-theme/inc/order-pay.php
+msgctxt "pay page ordered date"
+msgid "j F Y"
+msgstr "j F Y"

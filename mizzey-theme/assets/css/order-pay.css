@@ -1,0 +1,74 @@
+/* Pay for your order (specs/074, C1-Pay-For-Order): checkout's header, method cards, terms box, summary lines and phone
+   bar (checkout-page.css), laid out as the board draws this page; the three answers (refused, paid, ended) as one
+   centred frame. Tokens and logical properties only. */
+
+.mizzey-pay__page {
+	box-sizing: border-box;
+	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
+	margin-inline: auto;
+	padding: var(--mizzey-space-2) var(--mizzey-layout-margin-phone) var(--mizzey-space-8);
+}
+
+.mizzey-pay__payable { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
+.mizzey-pay__payable[hidden], .mizzey-pay__frame[hidden] { display: none; }
+
+/* The title 28/34 on the phone, 39/47 from 1024; the number stays left to right inside Arabic. */
+.mizzey-pay__intro { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
+.mizzey-pay__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
+.mizzey-pay__digits { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.mizzey-pay__lead { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+
+/* The phone: the order above Payment, 12 apart; Pay now in the fixed bar with the total. */
+.mizzey-pay__grid { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
+.mizzey-pay__summary { order: -1; }
+.mizzey-pay__main { display: flex; flex-direction: column; gap: var(--mizzey-space-3); min-inline-size: 0; }
+.mizzey-pay__form { display: flex; flex-direction: column; gap: var(--mizzey-space-4); margin-block-start: var(--mizzey-space-4); }
+.mizzey-pay__form .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-pay__form .mizzey-checkout__said[hidden] { display: none; }
+.mizzey-pay__going { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
+.mizzey-pay__going:empty { display: none; }
+.mizzey-pay__note { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
+.mizzey-pay__bar .mizzey-pay__now-bar { flex: 1; }
+/* While the payment page is prepared the choices hold still. */
+.mizzey-pay__form.is-paying :is(.mizzey-checkout__method, .mizzey-checkout__terms-label) { cursor: default; }
+
+@media (max-width: 1023.98px) {
+	/* Room for the sticky Pay now bar, which only the payable state has. */
+	.mizzey-pay[data-pay="payable"] .mizzey-pay__page { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
+	.mizzey-pay__form .mizzey-pay__now { display: none; }
+}
+
+@media (min-width: 1024px) {
+	.mizzey-pay__page { max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2); padding-inline: var(--mizzey-layout-margin-desktop); }
+	.mizzey-pay__title { font: var(--mizzey-type-cart-title); letter-spacing: var(--mizzey-type-cart-title-letter-spacing); }
+	.mizzey-pay__bar { display: none; }
+	.mizzey-pay__grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--mizzey-control-cart-summary); align-items: start; gap: var(--mizzey-layout-gutter-desktop); margin-block-start: var(--mizzey-space-2); }
+	.mizzey-pay__summary { order: 0; position: sticky; inset-block-start: var(--mizzey-space-4); padding: var(--mizzey-space-5); }
+	.mizzey-pay__payment { padding: var(--mizzey-space-5); }
+}
+
+@media (min-width: 1280px) {
+	.mizzey-pay__grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+	.mizzey-pay__main { grid-column: span 7; }
+	.mizzey-pay__summary { grid-column: 8 / span 5; }
+}
+
+/* Refused, already paid and no longer payable (frames 4 to 6): the disc, the title, the sentence and the actions. */
+.mizzey-pay__frame { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-4); padding: var(--mizzey-space-8) var(--mizzey-space-5); text-align: center; }
+.mizzey-pay__disc { display: inline-grid; flex: none; place-items: center; inline-size: var(--mizzey-control-received-disc); block-size: var(--mizzey-control-received-disc); border-radius: 50%; background: var(--mizzey-color-feedback-danger-bg); color: var(--mizzey-color-role-danger); }
+.mizzey-pay__frame.is-paid .mizzey-pay__disc { background: var(--mizzey-color-feedback-success-bg); color: var(--mizzey-color-role-success); }
+.mizzey-pay__frame.is-ended .mizzey-pay__disc { background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); }
+.mizzey-pay__frame-title { margin: 0; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-cart-title-phone); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
+.mizzey-pay__frame-text { max-inline-size: var(--mizzey-control-cart-empty-text-phone); margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+.mizzey-pay__actions, .mizzey-pay__again { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
+.mizzey-pay__actions { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-7) - var(--mizzey-space-1) / 2); margin-block-start: var(--mizzey-space-4); }
+.mizzey-pay__again .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
+.mizzey-pay__again .mizzey-checkout__said[hidden] { display: none; }
+.mizzey-checkout :is(.mizzey-pay__form, .mizzey-pay__again) > .mizzey-offline { margin-block-start: 0; }
+
+@media (min-width: 1024px) {
+	.mizzey-pay__frame-title { font: var(--mizzey-type-cart-title-tablet); letter-spacing: var(--mizzey-type-cart-title-tablet-letter-spacing); }
+	.mizzey-pay__frame-text { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) * 3 / 2); }
+}
+
+:is(.mizzey-pay__title, .mizzey-pay__frame-title)[tabindex="-1"]:focus { outline: none; }

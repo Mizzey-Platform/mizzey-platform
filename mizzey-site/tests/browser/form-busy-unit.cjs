@@ -23,6 +23,7 @@ const CSS = [ 'tokens.css', 'components.css' ].map( ( name ) => source( 'assets'
 const SCRIPTS = {
 	'/account.js': source( 'assets', 'js', 'account.js' ),
 	'/password-meter.js': source( 'assets', 'js', 'password-meter.js' ),
+	'/policies.js': source( 'assets', 'js', 'policies.js' ),
 	'/account-addresses.js': source( 'assets', 'js', 'account-addresses.js' ),
 	'/account-tracking.js': source( 'assets', 'js', 'account-tracking.js' ),
 };
@@ -91,7 +92,7 @@ const SCENES = {
 	// account.js answers in place for the sign-in, sign-up, reset and profile forms; the answer is the card again.
 	auth: ( html, name ) => {
 		const card = `<div class="woocommerce"><div data-mizzey-auth><form data-mizzey-auth-form="lost" action="${ ORIGIN }/send/" method="post"><input type="hidden" name="field" value="1">${ html.buttons[ name ] }</form></div></div>`;
-		return { body: card, script: '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js"}}</script><script type="module" src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
+		return { body: card, script: '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js","mizzey-theme/policies":"/policies.js"}}</script><script type="module" src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
 	},
 	// account-tracking.js: the same POST in place; the answer here is a refusal, so the same button must recover.
 	track: ( html ) => ( {

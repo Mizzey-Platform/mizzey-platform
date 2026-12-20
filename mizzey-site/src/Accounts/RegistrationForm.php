@@ -204,9 +204,16 @@ final class RegistrationForm
         return true;
     }
 
-    /** A policy page's version: its id and the time it was last changed, or '' with no published page. */
+    /**
+     * A policy page's version: its id and the time it was last changed, or '' with no published page. Under WPML the
+     * page is the default language's (the owner's ruling of 20 December 2026), so consent given in one language
+     * counts in the other.
+     */
     private static function version(int $page): string
     {
+        if ($page > 0 && has_filter('wpml_object_id')) {
+            $page = (int) apply_filters('wpml_object_id', $page, 'page', true, apply_filters('wpml_default_language', null));
+        }
         $post = $page > 0 ? get_post($page) : null;
         if (! $post instanceof \WP_Post || 'publish' !== $post->post_status) {
             return '';

@@ -50,9 +50,9 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 const STYLES = { order: [ 'account-order' ], orders: [ 'account-orders' ], tracking: [ 'account-tracking' ] };
 
 const page = ( kind, body ) => `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
-${ [ 'tokens', 'base', 'components', 'account', 'password-meter', ...( STYLES[ kind ] || [] ) ].map( ( file ) => `<link rel="stylesheet" href="/css/${ file }.css">` ).join( '' ) }
+${ [ 'tokens', 'base', 'components', 'account', 'policies', 'password-meter', ...( STYLES[ kind ] || [] ) ].map( ( file ) => `<link rel="stylesheet" href="/css/${ file }.css">` ).join( '' ) }
 <style>.mizzey-policies__panel{overflow:auto;block-size:160px}</style></head>
-<body><main class="woocommerce">${ body }</main><script type="importmap">{"imports":{"mizzey-theme/password-meter":"/js/password-meter.js"}}</script><script type="module" src="/js/account.js"></script></body></html>`;
+<body><main class="woocommerce">${ body }</main><script type="importmap">{"imports":{"mizzey-theme/password-meter":"/js/password-meter.js","mizzey-theme/policies":"/js/policies.js"}}</script><script type="module" src="/js/account.js"></script></body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -203,7 +203,7 @@ ${ [ 'tokens', 'base', 'components', 'account', 'password-meter', ...( STYLES[ k
 				return { hidden: agree.hidden, plays };
 			} );
 			assert.equal( ready.hidden, false );
-			const fade = ready.plays.find( ( one ) => 'mizzey-confirmed-appear' === one.name );
+			const fade = ready.plays.find( ( one ) => 'mizzey-policies-appear' === one.name );
 			assert.ok( fade, 'a fade plays: ' + JSON.stringify( ready.plays ) );
 			assert.deepEqual( [ fade.duration, fade.delay, fade.opacity ], [ 320, 200, '0' ] );
 			const ring = ready.plays.find( ( one ) => 'mizzey-policies-ring' === one.name );
@@ -216,7 +216,7 @@ ${ [ 'tokens', 'base', 'components', 'account', 'password-meter', ...( STYLES[ k
 			const between = await readBoth( tab );
 			assert.deepEqual( between, { hidden: true, shown: false } );
 			const plays = await tab.evaluate( () => document.getElementById( 'agree' ).getAnimations().map( ( one ) => [ one.animationName, one.effect.getComputedTiming().duration, one.effect.getComputedTiming().delay ] ) );
-			assert.deepEqual( plays, [ [ 'mizzey-confirmed-appear', 200, 0 ] ] );
+			assert.deepEqual( plays, [ [ 'mizzey-policies-appear', 200, 0 ] ] );
 			await tab.close();
 		} );
 

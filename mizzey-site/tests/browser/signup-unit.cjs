@@ -15,7 +15,8 @@ const ORIGIN = 'http://store.test';
 const SCRIPT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'account.js' ), 'utf8' );
 // account.js imports the shared meter by the id WordPress registers it under (inc/account.php); the page maps that id to the file.
 const METER = fs.readFileSync( path.join( THEME, 'assets', 'js', 'password-meter.js' ), 'utf8' );
-const IMPORT_MAP = '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js"}}</script>';
+const POLICIES = fs.readFileSync( path.join( THEME, 'assets', 'js', 'policies.js' ), 'utf8' );
+const IMPORT_MAP = '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js","mizzey-theme/policies":"/policies.js"}}</script>';
 
 // The words account.php prints as data-messages (the test owns both sides, so it checks the script's behaviour).
 const MESSAGES = {
@@ -103,6 +104,9 @@ window.zxcvbn = function ( value, inputs ) {
 		await page.route( ORIGIN + '/**', ( route ) => {
 			const url = new URL( route.request().url() );
 			requests.push( url.pathname );
+			if ( '/policies.js' === url.pathname ) {
+				return route.fulfill( { status: 200, contentType: 'text/javascript', body: POLICIES } );
+			}
 			if ( '/password-meter.js' === url.pathname ) {
 				return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
 			}
@@ -491,6 +495,9 @@ window.zxcvbn = function ( value, inputs ) {
 			const page = await browser.newPage( { viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' } );
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const url = new URL( route.request().url() );
+				if ( '/policies.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: POLICIES } );
+				}
 				if ( '/password-meter.js' === url.pathname ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
 				}
@@ -631,6 +638,9 @@ ${ refused ? `<div class="mizzey-notice mizzey-notice--error" role="alert"><p cl
 			page.on( 'request', ( request ) => 'POST' === request.method() && posts.push( request.url() ) );
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const url = new URL( route.request().url() );
+				if ( '/policies.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: POLICIES } );
+				}
 				if ( '/password-meter.js' === url.pathname ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
 				}
@@ -745,6 +755,9 @@ ${ refused ? `<div class="mizzey-notice mizzey-notice--error" role="alert"><p cl
 			const page = await browser.newPage();
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const url = new URL( route.request().url() );
+				if ( '/policies.js' === url.pathname ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: POLICIES } );
+				}
 				if ( '/password-meter.js' === url.pathname ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: METER } );
 				}

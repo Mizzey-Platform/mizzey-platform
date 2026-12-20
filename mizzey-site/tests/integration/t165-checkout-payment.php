@@ -191,6 +191,29 @@ run(
 		$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => $was_modified ), array( 'ID' => $terms_page ) ); // phpcs:ignore WordPress.DB
 		clean_post_cache( $terms_page );
 		$check( $terms_page > 0 && $privacy_page > 0 && '' !== $versions['terms'] && '' !== $versions['privacy'] && ! $no_meta && $recorded && ! $after_change && RegistrationForm::recorded( (int) $reader ), 'the recorded consent: none recorded asks for the popup, the current versions skip it, a changed terms page asks again (' . wp_json_encode( array( $no_meta, $recorded, $after_change ) ) . ')' );
+		// WPML (the owner's ruling of 20 December 2026): the versions name the default language's pages, so consent given
+		// in one language counts in the other. Each page gets an Arabic translation for the check when it has none.
+		if ( has_filter( 'wpml_object_id' ) ) {
+			do_action( 'wpml_switch_language', 'en' );
+			$default = (string) apply_filters( 'wpml_default_language', null );
+			$arabic = array();
+			foreach ( array( $terms_page, $privacy_page ) as $page_id ) {
+				$base = (int) apply_filters( 'wpml_object_id', $page_id, 'page', true, $default );
+				$ar_id = (int) apply_filters( 'wpml_object_id', $base, 'page', false, 'ar' );
+				if ( $ar_id <= 0 || $ar_id === $base ) {
+					$trid = apply_filters( 'wpml_element_trid', null, $base, 'post_page' );
+					$ar_id = (int) wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => "$tag Arabic policy" ) );
+					$s->track_post( $ar_id );
+					do_action( 'wpml_set_element_language_details', array( 'element_id' => $ar_id, 'element_type' => 'post_page', 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => $default ) );
+				}
+				$arabic[] = $ar_id;
+			}
+			do_action( 'wpml_switch_language', 'ar' );
+			$in_arabic = RegistrationForm::consent();
+			$counts_in_arabic = RegistrationForm::recorded( (int) $reader );
+			do_action( 'wpml_switch_language', 'en' );
+			$check( $versions['terms'] === $in_arabic['terms'] && $versions['privacy'] === $in_arabic['privacy'] && $counts_in_arabic && ! in_array( (int) strtok( $in_arabic['terms'], '@' ), $arabic, true ), 'WPML: the consent versions name the default language\'s pages, so consent given in English counts in Arabic (' . wp_json_encode( array( $versions, $in_arabic, $arabic ) ) . ')' );
+		}
 		// The order note (the owner's ruling of 14 December 2026): on Review, in the Place order form, before the terms box, closed.
 		$form_at = strpos( $step, 'id="mizzey-checkout-place-form"' );
 		$note_at = strpos( $step, 'name="note"' );

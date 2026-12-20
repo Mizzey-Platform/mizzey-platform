@@ -59,6 +59,8 @@ final class CheckoutPayment
         add_action('woocommerce_checkout_create_order', [self::class, 'classicConsent'], 10, 1);
         // Before the order's stock is held (OrderStock::beforePay, 0): a refused payment holds nothing.
         add_action('woocommerce_before_pay_action', [self::class, 'beforePay'], -10, 1);
+        // Pay for your order sent in place: answered before WooCommerce's own pay action (wp, 20) reads the post.
+        add_action('wp', [self::class, 'payInPlace'], 5);
     }
 
     /**
@@ -689,8 +691,69 @@ final class CheckoutPayment
     public static function payRefusal(array $post): ?array
     {
         $method = sanitize_key((string) ($post['payment_method'] ?? ''));
+        // The pay page pays online only (C1-Pay-For-Order): cash on delivery is not offered there.
+        $refused = self::COD === $method
+            ? ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400]
+            : self::refusal($method, empty($post['terms-field']) || ! empty($post['terms']), false);
+        if (null !== $refused && 'mizzey_checkout_terms' === $refused['code']) {
+            $refused['message'] = __('Tick the box to agree before you pay.', 'mizzey-site');
+        }
 
-        return self::refusal($method, empty($post['terms-field']) || ! empty($post['terms']), false);
+        return $refused;
+    }
+
+    /** Pay now on the pay page, sent in place (Accept: application/json); without a script WooCommerce's own post runs. */
+    public static function payInPlace(): void
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! isset($_POST['woocommerce_pay']) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- payOrder() verifies the nonce.
+            || ! str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+            || ! function_exists('is_wc_endpoint_url') || ! is_wc_endpoint_url('order-pay')) {
+            return;
+        }
+        nocache_headers();
+        $answer = self::payOrder((array) wp_unslash($_POST), absint(get_query_var('order-pay')), (string) wp_unslash($_GET['key'] ?? '')); // phpcs:ignore WordPress.Security.NonceVerification -- payOrder() verifies the nonce.
+        wp_send_json($answer['body'], $answer['status']);
+    }
+
+    /**
+     * The pay page's Pay now: the nonce, the order by its key (or its signed-in owner), the same checks as WooCommerce's
+     * pay action and ours (payRefusal), the stock held again, then the method's payment page. Never says paid.
+     *
+     * @param array<string,mixed> $input
+     * @return array{status:int,headers:array<string,string>,body:array<string,mixed>}
+     */
+    public static function payOrder(array $input, int $id, string $key): array
+    {
+        if (! CheckoutAddress::sameOrigin() || ! wp_verify_nonce((string) ($input['woocommerce-pay-nonce'] ?? ''), 'woocommerce-pay')) {
+            return self::refuse(403, __('Your session has expired. Refresh the page and try again.', 'mizzey-site'));
+        }
+        $order = wc_get_order($id);
+        $valid = (array) apply_filters('woocommerce_valid_order_statuses_for_payment', ['pending', 'failed'], $order);
+        if (! $order instanceof \WC_Order || '' === $key || ! hash_equals($order->get_order_key(), $key)
+            || ! current_user_can('pay_for_order', $order->get_id()) || ! $order->needs_payment() || ! $order->has_status($valid)) {
+            return self::refuse(400, __('This order can no longer be paid here.', 'mizzey-site'));
+        }
+        $refused = self::payRefusal($input);
+        if (null !== $refused) {
+            return self::refuse($refused['status'], $refused['message']);
+        }
+        $method = sanitize_key((string) ($input['payment_method'] ?? ''));
+        $gateway = (WC()->payment_gateways()->payment_gateways())[$method] ?? null;
+        if (! $gateway instanceof \WC_Payment_Gateway) {
+            return self::refuse(400, __('Choose a payment method.', 'mizzey-site'));
+        }
+        if (! OrderStock::reserve($order, StockGateway::make())) {
+            return self::refuse(409, OrderStock::message());
+        }
+        $order->set_payment_method($gateway);
+        $order->save();
+        $result = (array) $gateway->process_payment($order->get_id());
+        wc_clear_notices();
+        if ('success' !== ($result['result'] ?? '') || '' === (string) ($result['redirect'] ?? '')) {
+            return self::refuse(503, __('Secure payment isn’t available right now.', 'mizzey-site'));
+        }
+
+        return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => (string) $result['redirect']]];
     }
 
     /** @param mixed $order */
