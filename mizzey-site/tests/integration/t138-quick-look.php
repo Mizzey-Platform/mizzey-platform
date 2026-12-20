@@ -1,10 +1,17 @@
 <?php
 /**
- * t138, spec 066 slice 11 (D-26, a recorded gift): Quick Look, in a real browser and over its address.
+ * t138, spec 066 slice 11 and spec 075 slice 1 (D-26, a recorded gift): Quick Look, in a real browser and over its
+ * address.
  *
  * Over the address: the answer for each product and language holds the product and nothing of any visitor's (no nonce,
  * no cookie, the same for a guest and a signed-in customer), may be kept and is asked for again each time (304 while
- * it stands), and a price or a stock change is in the next one; a product no visitor may see has none.
+ * it stands), and a price change is in the next one with no stock figure anywhere; a product no visitor may see has
+ * none. Since spec 075 the answer is the drawn side panel (no brand, no feature list, the three trust lines), and past
+ * the limit one address is told to wait while a second address still reads (AC-10).
+ *
+ * Spec 075: the browser half below still measures the centred window of 066 slice 11. Its checks are redrawn with
+ * the side panel over slices 2 and 3; until then the DB-free mizzey-site/tests/browser/quick-look-unit.cjs measures
+ * the panel against C1-Quick-Look-Options.
  *
  * In the browser (mizzey-site/tests/browser/quick-look.cjs), in Chromium and WebKit, in English and Arabic, at 1024,
  * 1440 and 1920 wide, with touch and with a keyboard: the control on the card, the window against C1-Category-Desktop in
@@ -19,7 +26,10 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
+use MizzeySite\Storefront\ProductQuickLook;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_storefront.php';
@@ -236,17 +246,43 @@ run(
 		$sale->save();
 		$next = $ask( 'en', $ids['en']['sale'], array( 'If-None-Match' => $tags ) );
 		$html = (string) ( $body( $next )['html'] ?? '' );
-		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && str_contains( $html, 'Only a few left' ) && 0 === preg_match( '~Only \d|\d+ left~', $html ), 'D-26 a price and a stock change are in the next answer, the stock as words with no figure' );
+		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && ! str_contains( $html, 'mizzey-buy__stock' ) && 0 === preg_match( '~Only \d|\d+ left|data-stock~', $html ), 'AC-2 AC-4 a price change is in the next answer, and no stock figure in any word or attribute' );
 		$sale->set_sale_price( '800' );
 		$sale->set_stock_quantity( 5 );
 		$sale->save();
 		$arabic = $body( $ask( 'ar', $ids['ar']['sale'] ) );
 		$check( str_contains( (string) ( $arabic['html'] ?? '' ), 'عرض كل التفاصيل' ) && str_contains( (string) ( $arabic['html'] ?? '' ), $names['sale'] ) && 'نفدت الكمية' === ( $arabic['state']['words']['out'] ?? '' ), 'D-26 in Arabic: the Arabic product, in Arabic words' );
-		$check( 3 === substr_count( $html, 'mizzey-look__feature"' ), 'D-26 three key features of four' );
+		$check( ! str_contains( $html, 'mizzey-look__feature' ) && ! str_contains( $html, "{$tag} Brand" ) && 1 === substr_count( $html, 'class="mizzey-overlay__body' ) && 1 === substr_count( $html, 'class="mizzey-overlay__footer' ) && str_contains( $html, 'class="mizzey-look__trust"' ) && str_contains( $html, 'Original product, sold by' ), 'AC-2 the drawn panel: a body and a foot, the trust lines, no brand and no feature list' );
 		$check( 404 === $code( $ask( 'en', 999999999 ) ), 'D-26 no product, no answer' );
 		wp_update_post( array( 'ID' => $plain->get_id(), 'post_status' => 'draft' ) );
 		$check( 404 === $code( $ask( 'en', $plain->get_id() ) ) && 404 === $code( $ask( 'en', $plain->get_id(), array(), array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( 1, $expire, 'logged_in' ) ) ) ) ) ), 'D-26 a draft has no answer, for anyone' );
 		wp_update_post( array( 'ID' => $plain->get_id(), 'post_status' => 'publish' ) );
+
+		// ---- The address limit (spec 075 AC-10, FR-011) -------------------------------------------------------------
+		$held = $_SERVER['REMOTE_ADDR'] ?? null;
+		$keys = array();
+		$read = static function ( string $address ) use ( $ids ): \WP_REST_Response {
+			$_SERVER['REMOTE_ADDR'] = $address;
+			return rest_ensure_response( rest_do_request( new \WP_REST_Request( 'GET', '/mizzey/v1/quick-look/' . $ids['en']['sale'] ) ) );
+		};
+		try {
+			foreach ( array( '198.51.100.138', '198.51.100.139' ) as $address ) {
+				$_SERVER['REMOTE_ADDR'] = $address;
+				$keys[]                 = 'quick_look_' . wp_hash( RecoveryLimiter::address() );
+			}
+			WindowCounter::write( $keys[0], ProductQuickLook::LIMIT, time() + MINUTE_IN_SECONDS );
+			$over  = $read( '198.51.100.138' );
+			$other = $read( '198.51.100.139' );
+			$check( 429 === $over->get_status() && (int) ( $over->get_headers()['Retry-After'] ?? 0 ) > 0 && 0 === preg_match( '/\d/', (string) ( $over->get_data()['message'] ?? '' ) ), 'AC-10 past the limit one address is told to wait, with no figure in the words (' . $over->get_status() . ')' );
+			$check( 200 === $other->get_status(), 'AC-10 a second address still reads (' . $other->get_status() . ')' );
+		} finally {
+			array_map( array( WindowCounter::class, 'forget' ), $keys );
+			if ( null === $held ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $held;
+			}
+		}
 
 		$plan = array(
 			'tag'  => $tag,

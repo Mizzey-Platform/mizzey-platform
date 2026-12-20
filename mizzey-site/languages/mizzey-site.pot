@@ -7323,3 +7323,17 @@ msgstr ""
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Close quick look"
+msgstr ""
+
+#. translators: %s: the store's name.
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+#, php-format
+msgid "Original product, sold by %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Too many requests in a short time. Please wait a minute and try again."
+msgstr ""

@@ -7552,3 +7552,17 @@ msgstr "أنشأت حسابك عبر Google، لذلك لا توجد له كلم
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Close quick look"
+msgstr "إغلاق النظرة السريعة"
+
+#. translators: %s: the store's name.
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+#, php-format
+msgid "Original product, sold by %s"
+msgstr "منتج أصلي، يبيعه %s"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Too many requests in a short time. Please wait a minute and try again."
+msgstr "طلبات كثيرة في وقت قصير. يُرجى الانتظار دقيقة ثم المحاولة مرة أخرى."

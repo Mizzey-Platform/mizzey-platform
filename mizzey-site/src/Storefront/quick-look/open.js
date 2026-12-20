@@ -1,14 +1,14 @@
 /**
- * Offers Quick Look on a product card (spec 066, slice 11; D-26, a recorded gift): all of it a page loads. From 1024
- * wide, when the mouse is on a card or the keyboard is in it, the control is put on the card's photo; a touch never
- * brings it. The window's script (look.js) and stylesheet come then; the product, and the product page's script and
- * stylesheet, when the control is used or the mouse has rested on it 150 ms, once for each product. The words, the icons and the addresses are MizzeySite\Storefront\
- * ProductQuickLook's.
+ * Offers Quick Look on a product card (spec 075, sf-quick-look; D-26, a recorded gift): all of it a page loads. When
+ * the mouse is on a card or the keyboard is in it, the control is put on the card's photo; on a touch screen, with no
+ * hover, it is on every card's photo (AC-1). The panel's script (look.js) and stylesheet come then; the product, and
+ * the product page's script and stylesheet, when the control is used or the mouse has rested on it 150 ms, once for
+ * each product. The words, the icons and the addresses are MizzeySite\Storefront\ProductQuickLook's.
  */
 const REST = 150;
 const json = document.getElementById( 'wp-script-module-data-mizzey-site/quick-look-open' );
 const data = json ? JSON.parse( json.textContent ) : null;
-const wide = window.matchMedia( '(min-width: 1024px) and (any-hover: hover)' );
+const touch = matchMedia( '(hover: none)' );
 const root = document.documentElement;
 const load = () => import( 'mizzey-site/quick-look' );
 
@@ -32,7 +32,7 @@ function dressed() {
 	return style;
 }
 
-const cardOf = ( el ) => ( el instanceof Element && wide.matches ? el.closest( '.mizzey-card[data-product-id]:not(dialog *)' ) : null );
+const cardOf = ( el ) => ( el instanceof Element ? el.closest( '.mizzey-card[data-product-id]:not(dialog *)' ) : null );
 const control = ( card ) => card.querySelector( '.mizzey-look-open' );
 
 function warm( card ) {
@@ -67,10 +67,11 @@ function made( card ) {
 }
 
 function paint() {
-	document.querySelectorAll( '.mizzey-look-open.is-shown' ).forEach( ( b ) => ! [ under, within ].includes( b.closest( '.mizzey-card' ) ) && b.classList.remove( 'is-shown' ) );
+	const wanted = () => ( touch.matches ? [ ...document.querySelectorAll( '.mizzey-card[data-product-id]:not(dialog *)' ) ] : [ under, within ] );
+	document.querySelectorAll( '.mizzey-look-open.is-shown' ).forEach( ( b ) => b.classList.toggle( 'is-shown', wanted().includes( b.closest( '.mizzey-card' ) ) ) );
 	// The page's own controls come first: none is added to a card its script has not taken yet.
-	[ under, within ].filter( ( card ) => card && 'mizzeyReady' in root.dataset ).forEach( ( card ) => dressed().then( () => {
-		if ( [ under, within ].includes( card ) ) {
+	wanted().filter( ( card ) => card && 'mizzeyReady' in root.dataset ).forEach( ( card ) => dressed().then( () => {
+		if ( wanted().includes( card ) ) {
 			const button = control( card ) || made( card );
 			// Laid out hidden first, so it fades in.
 			void button.offsetWidth;
@@ -97,6 +98,8 @@ if ( data ) {
 	}, true );
 	document.addEventListener( 'keydown', ( e ) => ( key = ! ( e.metaKey || e.ctrlKey || e.altKey ) || key ), true );
 	document.addEventListener( 'mizzey:ready', paint );
+	// The page may be ready before this comes.
+	paint();
 	root.addEventListener( 'pointerleave', () => {
 		under = null;
 		paint();
@@ -109,9 +112,9 @@ if ( data ) {
 	// once, and serve every page's cards; as a page with cards leaves, its cards are forgotten.
 	( window.inPlaceNavigation ||= [] ).push( ( navigation ) => navigation.register( 'quick-look-open', {
 		selector: '.mizzey-card',
-		mount: () => () => {
+		mount: () => ( paint(), () => {
 			clearTimeout( timer );
 			under = within = null;
-		},
+		} ),
 	} ) );
 }

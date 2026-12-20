@@ -1,8 +1,9 @@
 /**
- * The Quick Look window (spec 066, slice 11; D-26, a recorded gift), loaded by open.js when it is wanted. It shows the
- * product as the server made it and hands it to the product page's own script (product/buy/view.js): the options, the
- * price, the photos, the quantity and the add are that script's. This one opens and closes the window, keeps the heart
- * in step with the card's, and says in the window what the page would say in a toast. Every word is the server's.
+ * The Quick Look panel (spec 075, sf-quick-look; D-26, a recorded gift), loaded by open.js when it is wanted: a drawer
+ * at the inline end from 1024 wide, a sheet from the bottom under it. It shows the product as the server made it and
+ * hands it to the product page's own script (product/buy/view.js): the options, the price, the photos, the quantity and
+ * the add are that script's. This one opens and closes the panel, keeps the heart in step with the card's, and says in
+ * the panel what the page would say in a toast. Every word is the server's.
  */
 import { store } from '@wordpress/interactivity';
 
@@ -98,19 +99,35 @@ async function product( id ) {
 /* ---- The window ------------------------------------------------------------------------------------------------ */
 
 const shut = () => store( 'mizzey/ui' ).actions.closeOverlay( dialog );
+const desktop = window.matchMedia( '(min-width: 1024px)' );
+
+/** The drawer from 1024 wide, the sheet under it: the theme's overlay draws both, and drags the sheet by its handle. */
+const form = () => {
+	dialog.classList.toggle( 'mizzey-overlay--drawer-end', desktop.matches );
+	dialog.classList.toggle( 'mizzey-overlay--sheet', ! desktop.matches );
+};
 
 function build() {
-	dialog = make( 'dialog', 'mizzey-overlay mizzey-overlay--dialog mizzey-look' );
+	dialog = make( 'dialog', 'mizzey-overlay mizzey-look' );
 	// The browser's Back closes it (mizzey-theme/overlay-motion).
 	dialog.dataset.back = '';
 	dialog.tabIndex = -1;
+	dialog.setAttribute( 'aria-labelledby', 'mizzey-look-title' );
+	form();
+	desktop.addEventListener( 'change', form );
 	panel = make( 'div', 'mizzey-overlay__panel mizzey-look__panel' );
+	const handle = make( 'span', 'mizzey-overlay__handle mizzey-look__handle' );
+	handle.setAttribute( 'aria-hidden', 'true' );
+	const head = make( 'div', 'mizzey-overlay__header mizzey-look__head' );
+	const title = make( 'h2', 'mizzey-overlay__title', data.words.open );
+	title.id = 'mizzey-look-title';
 	const close = make( 'button', 'mizzey-look__close' );
 	close.type = 'button';
 	close.innerHTML = data.close;
 	close.setAttribute( 'aria-label', data.words.close );
 	close.addEventListener( 'click', shut );
-	panel.append( close, make( 'div', 'mizzey-look__body' ) );
+	head.append( title, close );
+	panel.append( handle, head, make( 'div', 'mizzey-look__content' ) );
 	dialog.append( panel );
 	let pressed = false;
 	dialog.addEventListener( 'pointerdown', ( e ) => ( pressed = e.target === dialog ) );
@@ -123,15 +140,12 @@ function build() {
 			watching.disconnect();
 		}
 	} );
-	// Not drawn under 1024 wide.
-	window.matchMedia( '(min-width: 1024px)' ).addEventListener( 'change', ( e ) => ! e.matches && dialog.open && shut() );
-	window.addEventListener( 'resize', () => dialog.open && hold( !! body().querySelector( '.mizzey-look__product' ) ) );
 	document.body.append( dialog );
 }
 
 const body = () => panel.lastElementChild;
 
-/** Another content. The panel is laid out anew, so its new height is not a jump of what was there; the focus stays. */
+/** Another content: the body and the footer under the header. The focus stays where it is. */
 function fill( ...nodes ) {
 	const inside = panel.contains( document.activeElement );
 	// The focus is not taken from the close control (the keyboard's): what holds it stays laid out.
@@ -143,46 +157,32 @@ function fill( ...nodes ) {
 	}
 	void dialog.offsetHeight;
 	body().replaceChildren( ...nodes );
-	body().scrollTop = 0;
-	hold( false );
 	panel.style.display = '';
 	body().style.display = '';
-}
-
-/** The product's window stays where it opened: a line that comes or goes moves its foot, never its controls. */
-function hold( on ) {
-	dialog.classList.remove( 'is-held' );
-	if ( on ) {
-		dialog.style.setProperty( '--mizzey-look-top', `${ panel.offsetTop - parseFloat( getComputedStyle( dialog ).paddingBlockStart ) }px` );
-		dialog.classList.add( 'is-held' );
-	}
 }
 
 // How it was opened: the keyboard's rings show from the start.
 let how = 'pointer';
 
-/** C1-Category-Desktop D9: the window at once, with the photo's well and the lines, and the words beside the dots. */
+/** The loading frame: the panel at once, its close control working, and the skeleton of what comes (sf-quick-look). */
 function waiting() {
-	const row = make( 'div', 'mizzey-look__wait' );
-	const well = make( 'span', 'mizzey-look__well' );
-	well.innerHTML = data.zz;
-	const lines = make( 'div', 'mizzey-look__lines' );
-	[ 'brand', 'name', 'name-end', 'rating', 'price', 'stock' ].forEach( ( n ) => lines.append( make( 'span', `mizzey-skeleton mizzey-look__line mizzey-look__line--${ n }` ) ) );
-	const say = make( 'p', 'mizzey-look__loading' );
-	say.setAttribute( 'role', 'status' );
-	const dots = make( 'span', 'mizzey-look__dots' );
-	dots.setAttribute( 'aria-hidden', 'true' );
-	dots.innerHTML = data.dots;
-	say.append( dots, make( 'span', '', data.words.loading ) );
-	[ well, ...lines.children ].forEach( ( el ) => el.setAttribute( 'aria-hidden', 'true' ) );
-	lines.append( say );
-	row.append( well, lines );
-	return row;
+	const wait = make( 'div', 'mizzey-overlay__body mizzey-look__body mizzey-look__wait' );
+	wait.setAttribute( 'role', 'status' );
+	const bones = ( where, names ) => names.forEach( ( n ) => {
+		const bone = make( 'span', `mizzey-skeleton mizzey-look__bone mizzey-look__bone--${ n }` );
+		bone.setAttribute( 'aria-hidden', 'true' );
+		where.append( bone );
+	} );
+	wait.append( make( 'span', 'mizzey-visually-hidden', data.words.loading ) );
+	bones( wait, [ 'well', 'name', 'name-end', 'price', 'qty', 'trust' ] );
+	const foot = make( 'div', 'mizzey-overlay__footer mizzey-look__foot' );
+	bones( foot, [ 'add' ] );
+	return [ wait, foot ];
 }
 
 /** It did not come: the reason, another try, and the product's page. */
 function failed() {
-	const row = make( 'div', 'mizzey-look__failed' );
+	const row = make( 'div', 'mizzey-overlay__body mizzey-look__body mizzey-look__failed' );
 	const words = make( 'p', 'mizzey-look__failed-words', data.words.failed );
 	words.setAttribute( 'role', 'alert' );
 	const again = make( 'button', 'mizzey-button mizzey-button--primary', data.words.again );
@@ -218,7 +218,6 @@ function heart( el ) {
 		const label = theirs.getAttribute( 'aria-label' );
 		button.setAttribute( 'aria-pressed', theirs.getAttribute( 'aria-pressed' ) );
 		button.setAttribute( 'aria-label', label );
-		button.nextElementSibling.textContent = label;
 		if ( null !== wanted && pressed( theirs ) !== wanted ) {
 			// The server refused it and the card put it back: said here, where it can be seen.
 			wanted = null;
@@ -241,15 +240,16 @@ function say( el, text ) {
 	const added = el.querySelector( '.mizzey-look__added' );
 	line.classList.toggle( 'is-error', !! text );
 	line.replaceChildren( ...( text ? [ make( 'span', '', text ) ] : [ added.content.cloneNode( true ) ] ) );
-	// The last of the column: on a short screen it comes into view.
-	body().scrollTop = body().scrollHeight;
+	// The last of the body: on a short screen it comes into view.
+	const scroller = el.querySelector( '.mizzey-look__body' );
+	scroller.scrollTop = scroller.scrollHeight;
 }
 
 async function show() {
 	const mine = ++turn;
 	const opened = from;
 	// The server's answer may be here already (the mouse rested on the control); then nothing is drawn for it.
-	const wait = setTimeout( () => mine === turn && fill( waiting() ), 0 );
+	const wait = setTimeout( () => mine === turn && fill( ...waiting() ), 0 );
 	let answer;
 	let view;
 	try {
@@ -294,7 +294,6 @@ async function show() {
 	} );
 	fill( el );
 	view.start( el );
-	hold( true );
 }
 
 /** The way to the product's page keeps what is chosen. */
@@ -305,7 +304,8 @@ function details( el ) {
 	link.href = url;
 }
 
-/** Open it on a card. From the keyboard the focus goes to the close control; after a press, to the window (ui.js). */
+/** Open it on a card. From the keyboard the focus goes to the close control; after a press, to the panel itself, so
+ * WebKit draws no ring on the close control the dialog would otherwise focus (AC-8). */
 export function open( at, given, byKey ) {
 	data = given;
 	if ( ! dialog ) {
@@ -316,10 +316,11 @@ export function open( at, given, byKey ) {
 	}
 	from = at;
 	how = byKey ? 'keyboard' : 'pointer';
-	dialog.setAttribute( 'aria-label', at.querySelector( '.mizzey-card__name' ).textContent.trim() );
 	dialog.showModal();
 	if ( byKey ) {
-		panel.firstElementChild.focus( { focusVisible: true } );
+		panel.querySelector( '.mizzey-look__close' ).focus( { focusVisible: true } );
+	} else {
+		dialog.focus( { focusVisible: false } );
 	}
 	show();
 }

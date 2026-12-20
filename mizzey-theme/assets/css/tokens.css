@@ -1431,8 +1431,12 @@
 	--mizzey-overlay-sheet-max: 90dvh;
 	--mizzey-overlay-drawer-header: 64px;
 	--mizzey-overlay-dialog-wide: 560px;
-	--mizzey-overlay-quick-look: 920px;
-	--mizzey-overlay-quick-look-photo: 400px;
+	--mizzey-overlay-quick-look-well: 240px;
+	--mizzey-overlay-quick-look-well-phone: 168px;
+	--mizzey-overlay-quick-look-photo: 208px;
+	--mizzey-overlay-quick-look-photo-phone: 144px;
+	--mizzey-overlay-quick-look-wait: 260px;
+	--mizzey-overlay-quick-look-wait-phone: 200px;
 	--mizzey-overlay-policies: 680px;
 	--mizzey-overlay-policies-block: 720px;
 	--mizzey-overlay-policies-sheet-top: 16px;

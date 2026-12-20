@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: Draft
+**Status**: In progress. Slice 1 built (2026-12-20), awaiting review; slices 2 and 3 not started
 
 **Work type**: recorded gift (D-26)
 
@@ -191,6 +191,11 @@ No contractual stage of its own (D-26). Engineering timing is Stage 3, after the
 | 2 | Options, out of stock and long title | Product with options, out of stock and a 200-character title, each desktop 1440 and phone 390 EN | None (D-26) |
 | 3 | Added becomes the mini cart in place, Arabic across all states | Added, desktop 1440 and phone 390 EN. Product with options and added, each desktop 1440 and phone 390 AR | None (D-26) |
 
+Slice 1 is built: the panel shell (drawer from 1024, bottom sheet below), loading, the simple product and the address
+limit, with AC-1, AC-2, AC-8, AC-9 and AC-10 exercised for those frames by `tools/tests/test_quick_look.py` and
+`mizzey-site/tests/browser/quick-look-unit.cjs` (Chromium and WebKit, touch and keyboard). The AC statuses stay
+provisional until every slice is built and verified.
+
 ## Assumptions
 
 - The chosen `sf-quick-look` frames in `C1-Quick-Look-Options.dc.html` govern. They draw no separate brand,
@@ -212,11 +217,12 @@ These are working defaults for review. They carry no client confirmation.
 
 | Gap | Working default |
 |---|---|
-| Phone opener and intermediate widths | Reuse the card's Quick look control at the foot of the picture, visible without hover on touch. Keep quick add separate. Follow the mini cart's switch to a drawer at 1024. |
-| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. |
+| Phone opener and intermediate widths | Reuse the card's Quick look control at the foot of the picture, visible without hover on touch. Keep quick add separate. Follow the mini cart's switch to a drawer at 1024. Settled in slice 1 as written. |
+| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. Settled in slice 1 as written. |
 | Incomplete choice | Use the product page's inline prompt at the first missing group and keep Add unavailable until a valid choice is made. |
 | Quantity limit | Disable minus at one. On a refused increase retain the last valid quantity and use the cart's inline quantity notice (072 E5), without a stock count. |
-| Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. |
+| Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. Settled in slice 1 as written; an address past its limit gets the same state. |
+| Address limit | 120 reads a minute for each visitor address (`ProductQuickLook::LIMIT`), then 429 with `Retry-After`. Settled in slice 1 as a working default; shared addresses (carrier NAT) may need a higher figure. |
 | Add refused or connection lost | Use the failed-add sentence pattern (072 E4) by the action and preserve choices. If the result is unknown, refresh the cart before offering another add. Never resend automatically. |
 | Wishlist answer | Use the card's saved heart and announce its answer in the panel. Restore the prior heart and show the existing notice on failure. |
 | Existing cart line or delayed cart read | Mark the merged line once with its confirmed quantity. While waiting use the mini cart's loading rows. Retry the cart read alone on failure. |

@@ -114,5 +114,57 @@ class EveryWordIsTranslated(unittest.TestCase):
         self.assertTrue(CLASS.name.startswith("Product"))
 
 
+def _code() -> str:
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", CLASS.read_text(encoding="utf-8"), flags=re.S)
+
+
+class TheReadIsLimitedAtEachAddress(unittest.TestCase):
+    """Spec 075, FR-011 and AC-10: read only, public only, and a limit per visitor address (launch security)."""
+
+    def setUp(self) -> None:
+        self.code = _code()
+
+    def test_ac10_each_address_has_its_own_count_and_an_answer_429_with_its_wait(self) -> None:
+        self.assertIn("RecoveryLimiter::address()", self.code)
+        self.assertRegex(self.code, r"WindowCounter::read\(")
+        self.assertRegex(self.code, r"WindowCounter::write\(")
+        # The address is in the key, so a second address keeps its own count.
+        self.assertRegex(self.code, r"'quick_look_'\s*\.\s*wp_hash\(RecoveryLimiter::address\(\)\)")
+        self.assertRegex(self.code, r"429,\s*\['Retry-After'")
+        self.assertRegex(self.code, r"GET_LOCK")
+
+    def test_ac10_the_limit_is_counted_before_any_product_is_read(self) -> None:
+        answer = self.code[self.code.index("function answer("):]
+        self.assertLess(answer.index("self::limited("), answer.index("wc_get_product("))
+
+    def test_fr011_it_reads_and_never_writes(self) -> None:
+        self.assertEqual(["'GET'"], re.findall(r"'methods'\s*=>\s*([^,]+),", self.code))
+
+
+class ThePanelIsTheBoards(unittest.TestCase):
+    """Spec 075, AC-2 and the Simple product frames: a body that scrolls, a footer that stays, the board's parts only."""
+
+    def setUp(self) -> None:
+        self.code = _code()
+
+    def test_ac2_the_body_scrolls_and_the_footer_holds_add_and_the_heart(self) -> None:
+        for part in ("mizzey-overlay__body", "mizzey-overlay__footer", "ProductBuy::quantity(", "ProductBuy::addButton(", "mizzey-look__trust", "mizzey-look__heart"):
+            self.assertIn(part, self.code, part)
+        self.assertNotIn("ProductBuy::actions(", self.code)
+
+    def test_ac2_no_brand_rating_features_or_tooltip_the_board_does_not_draw(self) -> None:
+        for gone in ("ProductBuy::brand(", "ProductReviews", "mizzey-tooltip", "get_short_description", "mizzey-look__column"):
+            self.assertNotIn(gone, self.code, gone)
+
+    def test_ac2_the_trust_lines_are_the_stores_own_facts(self) -> None:
+        self.assertIn("ProductBuy::freeDeliveryFrom()", self.code)
+        self.assertIn("'Original product, sold by %s'", self.code)
+        self.assertIn("['returns']", self.code)
+
+    def test_ac4_no_stock_figure_in_any_word_or_attribute(self) -> None:
+        for figure in ("get_stock_quantity", "stockPart", "'max'"):
+            self.assertNotIn(figure, self.code, figure)
+
+
 if __name__ == "__main__":
     unittest.main()

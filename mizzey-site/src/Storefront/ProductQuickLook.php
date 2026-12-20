@@ -8,35 +8,38 @@ declare(strict_types=1);
 
 namespace MizzeySite\Storefront;
 
+use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\WindowCounter;
+
 defined('ABSPATH') || exit;
 
 /**
  * Quick Look (D-26), a recorded gift: no register row names it. A product shown over the page from its card, and added
- * to the cart there, without leaving the list. From 1024 wide, by a mouse or the keyboard; never by touch.
+ * to the cart there, without leaving the list: by a mouse, the keyboard or a touch.
  *
  * - **The control** is put on a card by `quick-look/open.js` when the mouse or the keyboard is on it, so a page's HTML
  *   carries nothing for it. That script, loaded where there is a card, is all a page pays: the window and its stylesheet
  *   come with the first control, the buying area's and the product when they are wanted.
- * - **The window** (`quick-look/look.js`) is C1-Category-Desktop's, as the concept draws it: 920 wide, the photos, the
- *   brand, the name, the rating, the price, the stock, three key features, the options, the quantity, Add to cart, the
- *   heart and the way to the product's page.
+ * - **The panel** (`quick-look/look.js`) is C1-Quick-Look-Options' `sf-quick-look`: a drawer at the inline end from
+ *   1024 wide, a sheet from the bottom under it. Its body scrolls (the photo, the name, the way to the product's page,
+ *   the price, the quantity and the store's own facts); its footer holds Add to cart and the heart.
  * - **The product** is `GET mizzey/v1/quick-look/{id}`: the markup `ProductBuy` makes for the product page, in the
  *   product's language, the same for every visitor. It carries nothing of anyone's: no nonce, no cart, no wishlist. A
  *   browser may keep it and asks each time whether it still stands (`ETag`), so a price or a stock change shows at the
- *   next opening.
+ *   next opening. Each address may ask it `LIMIT` times a minute; past that it answers 429 with its wait (AC-10).
  * - **The buying** is the product page's own script (`product/buy/view.js`): there is no second copy of it.
  *
  * To take it away: the one line in mizzey-site.php that registers this class.
  *
- * See specs/066-stage-2-shop-front, slice 11.
+ * See specs/066-stage-2-shop-front, slice 11, and specs/075-quick-look-side-panel.
  */
 final class ProductQuickLook
 {
     public const ROUTE  = '/quick-look/(?P<id>\d+)';
     public const OPEN   = 'mizzey-site/quick-look-open';
     public const WINDOW = 'mizzey-site/quick-look';
-    /** How many of the key features it shows. */
-    public const FEATURES = 3;
+    /** How many products one address may ask for in a minute: a shopper's browsing, not a copy of the catalogue. */
+    public const LIMIT = 120;
     /** The product page's script and stylesheet, as WordPress names them for the block. */
     private const BUY_SCRIPT = 'mizzey-product-buy-view-script-module';
     private const BUY_STYLE  = 'mizzey-product-buy-style';
@@ -100,14 +103,12 @@ final class ProductQuickLook
             'css'   => esc_url_raw((string) AssetVersions::source(plugins_url('quick-look/look.css', __FILE__))),
             'buy'   => $style instanceof \_WP_Dependency ? esc_url_raw((string) AssetVersions::source((string) $style->src)) : '',
             'eye'   => self::eye(),
-            'close' => self::icon('close', 20),
-            'zz'    => function_exists('MizzeySite\Theme\Components\zz') ? \MizzeySite\Theme\Components\zz() : '',
-            'dots'  => function_exists('MizzeySite\Theme\Components\loader') ? \MizzeySite\Theme\Components\loader(['label' => '']) : '',
+            'close' => self::icon('close', 24),
             'words' => [
                 'open'    => __('Quick look', 'mizzey-site'),
                 /* translators: %s: the product's name. The name of the control on a product's card, read aloud. */
                 'openOf'  => __('Quick look: %s', 'mizzey-site'),
-                'close'   => __('Close', 'mizzey-site'),
+                'close'   => __('Close quick look', 'mizzey-site'),
                 'loading' => __('Loading the product', 'mizzey-site'),
                 'failed'  => __('This product could not be loaded.', 'mizzey-site'),
                 'again'   => __('Try again', 'mizzey-site'),
@@ -129,6 +130,13 @@ final class ProductQuickLook
 
     public static function answer(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
+        $wait = self::limited();
+        if ($wait > 0) {
+            $refused = new \WP_REST_Response(['code' => 'mizzey_quick_look_limit', 'message' => __('Too many requests in a short time. Please wait a minute and try again.', 'mizzey-site')], 429, ['Retry-After' => (string) $wait]);
+            $refused->header('Cache-Control', 'no-store');
+
+            return $refused;
+        }
         $product = wc_get_product((int) $request['id']);
         if (! $product instanceof \WC_Product || ! self::shown($product)) {
             return new \WP_Error('mizzey_no_product', __('This product could not be found.', 'mizzey-site'), ['status' => 404]);
@@ -141,6 +149,29 @@ final class ProductQuickLook
         $response->header('ETag', $tag);
 
         return $response;
+    }
+
+    /** Seconds this address waits, 0 when it may read: each answer is counted at once, so none pass on one free place. */
+    private static function limited(): int
+    {
+        global $wpdb;
+        $lock = substr('mizzey_quick_look_' . $wpdb->prefix, 0, 64);
+        if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock))) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            return MINUTE_IN_SECONDS;
+        }
+        try {
+            $key    = 'quick_look_' . wp_hash(RecoveryLimiter::address());
+            $now    = time();
+            $window = WindowCounter::read($key, $now, MINUTE_IN_SECONDS);
+            if ($window['count'] >= self::LIMIT) {
+                return max(1, $window['until'] - $now);
+            }
+            WindowCounter::write($key, $window['count'] + 1, $window['until']);
+
+            return 0;
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        }
     }
 
     /** Only what any visitor may see: whoever asks, the answer is the same. */
@@ -167,77 +198,68 @@ final class ProductQuickLook
             . '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     }
 
-    /** One product in the window: the product page's own parts, in the order the window draws them. */
+    /**
+     * One product in the panel, as sf-quick-look draws it: the body that scrolls, and the footer that stays. The form
+     * holds both, so Add to cart in the footer sends the quantity in the body.
+     */
     private static function html(\WC_Product $product): string
     {
         $view = ProductBuy::view($product);
         // Not for sale online (a product with no price): said, and nothing to press.
         $closed = $view['closed'];
 
-        $html  = ProductBuy::brand($product);
-        $html .= self::el('h2', ['class' => ['mizzey-buy__name', 'mizzey-look__name'], 'dir' => ProductCard::direction($product->get_name())], esc_html($product->get_name()));
-        $html .= self::rating($product);
-        $html .= self::el('div', ['class' => 'mizzey-look__prices', 'hidden' => $product->get_price() === ''], ProductBuy::prices($product, $view));
-        $html .= self::el('div', ['hidden' => $closed], ProductBuy::stockPart($view));
+        $body  = ProductBuy::gallery($product, $view['images'], $view['first'], null, false);
+        $body .= self::el('h3', ['class' => ['mizzey-buy__name', 'mizzey-look__name'], 'dir' => ProductCard::direction($product->get_name())], esc_html($product->get_name()));
+        $body .= self::el('a', ['class' => ['mizzey-look__link', 'mizzey-look__details'], 'href' => esc_url((string) $product->get_permalink())], esc_html__('View full details', 'mizzey-site'));
+        $body .= self::el('div', ['class' => 'mizzey-look__prices', 'hidden' => $product->get_price() === ''], ProductBuy::prices($product, $view));
         if ($view['out']) {
-            $html .= self::el('p', ['class' => 'mizzey-look__out'], self::icon('unavailable', 16) . self::el('span', [], esc_html__('Out of stock. Add it to your wishlist to find it again.', 'mizzey-site')));
+            $body .= self::el('p', ['class' => 'mizzey-look__out'], self::icon('unavailable', 16) . self::el('span', [], esc_html__('Out of stock. Add it to your wishlist to find it again.', 'mizzey-site')));
         }
-        $html .= self::features($product);
-
-        $heart = self::el('span', ['class' => 'mizzey-tooltip-host'], self::el('button', ['type' => 'button', 'class' => 'mizzey-look__heart', 'aria-pressed' => 'false'],
-            self::icon('heart', 24, 'mizzey-look__heart-line') . self::icon('heart-filled', 24, 'mizzey-look__heart-fill'))
-            . self::el('span', ['class' => ['mizzey-tooltip', 'mizzey-tooltip--top'], 'role' => 'tooltip', 'aria-hidden' => 'true'], ''));
-        $form  = $closed
-            ? self::el('p', ['class' => 'mizzey-look__closed'], esc_html(ProductCard::closedWords()))
-            : ProductBuy::fields($product, $view, 'mizzey-look');
-        $html .= self::el('form', ['class' => 'mizzey-buy__form', 'method' => 'post', 'action' => esc_url((string) $product->get_permalink()), 'data-wp-on--submit' => 'actions.submit'],
-            $form . self::el('div', ['class' => ['mizzey-buy__actions', 'mizzey-look__actions']], ($closed ? '' : ProductBuy::actions($view)) . $heart));
-
-        // What an add says, in the window: the words are put in the status line when the server has answered.
-        $html .= self::el('div', ['class' => 'mizzey-look__said', 'role' => 'status'])
+        $body .= $closed ? self::el('p', ['class' => 'mizzey-look__closed'], esc_html(ProductCard::closedWords())) : ProductBuy::fields($product, $view, 'mizzey-look') . ProductBuy::quantity($view);
+        $body .= self::trust($product);
+        // What an add says, in the panel: the words are put in the status line when the server has answered.
+        $body .= self::el('div', ['class' => 'mizzey-look__said', 'role' => 'status'])
             . self::el('template', ['class' => 'mizzey-look__added'], self::el('span', [], esc_html__('Added to your cart.', 'mizzey-site'))
                 . ' ' . self::el('a', ['class' => 'mizzey-look__link', 'href' => esc_url(function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/'))], esc_html__('View cart', 'mizzey-site')));
-        $html .= self::el('a', ['class' => ['mizzey-look__link', 'mizzey-look__details'], 'href' => esc_url((string) $product->get_permalink())], esc_html__('View full details', 'mizzey-site'));
+
+        $heart = self::el('button', ['type' => 'button', 'class' => 'mizzey-look__heart', 'aria-pressed' => 'false'],
+            self::icon('heart', 24, 'mizzey-look__heart-line') . self::icon('heart-filled', 24, 'mizzey-look__heart-fill'));
+        $foot  = self::el('div', ['class' => ['mizzey-overlay__footer', 'mizzey-look__foot']], ($closed ? '' : ProductBuy::addButton($view)) . $heart);
+        $form  = self::el('form', ['class' => 'mizzey-buy__form', 'method' => 'post', 'action' => esc_url((string) $product->get_permalink()), 'data-wp-on--submit' => 'actions.submit'],
+            self::el('div', ['class' => ['mizzey-overlay__body', 'mizzey-look__body']], $body) . $foot);
 
         return self::el('div', [
             'class'           => ['mizzey-buy', 'mizzey-look__product', $view['out'] ? 'is-out' : '', $view['variable'] ? 'is-variable' : ''],
             'data-product-id' => (string) $product->get_id(),
             'data-wp-context' => (string) wp_json_encode(['quick' => true] + $view['context']),
-        ], ProductBuy::gallery($product, $view['images'], $view['first'], null, false) . self::el('div', ['class' => 'mizzey-look__column'], $html));
+        ], $form);
     }
 
-    /** The star, the average and the number of reviews, as the window draws them; one figure in every language. */
-    private static function rating(\WC_Product $product): string
+    /**
+     * The store's own facts under the quantity: free delivery from the store's threshold, the seller, and the staff's
+     * returns summary. Each line only when the store says it; nothing is promised the settings do not back.
+     */
+    private static function trust(\WC_Product $product): string
     {
-        $rating = ProductReviews::rating($product);
-        if ($rating['count'] <= 0) {
-            return '';
+        $lines = [];
+        $from  = ProductBuy::freeDeliveryFrom();
+        if ($from !== null) {
+            /* translators: %s: the order amount delivery is free from, with its currency. */
+            $lines['status-out-for-delivery'] = sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), wp_kses(wc_price($from), ['span' => ['class' => true], 'bdi' => []]));
+        } elseif (ProductBuy::deliverySays()['egypt']) {
+            $lines['status-out-for-delivery'] = esc_html__('Delivery across Egypt.', 'mizzey-site');
         }
-        $average = number_format($rating['average'], 1);
-
-        return self::el('p', ['class' => 'mizzey-look__rating'],
-            self::icon('star', 16, 'mizzey-buy__star')
-            . self::el('span', ['class' => 'mizzey-look__average', 'aria-hidden' => 'true'], esc_html($average))
-            . self::el('span', ['class' => 'mizzey-look__count', 'aria-hidden' => 'true'], esc_html('(' . $rating['count'] . ')'))
-            . self::el('span', ['class' => 'mizzey-visually-hidden'], esc_html(sprintf(
-                /* translators: 1: the average rating, for example 4.7, 2: the number of reviews. */
-                _n('Rated %1$s out of 5, %2$d review', 'Rated %1$s out of 5, %2$d reviews', $rating['count'], 'mizzey-site'),
-                $average,
-                $rating['count']
-            ))));
-    }
-
-    /** The first of the key features: the short description's points, or its lines. */
-    private static function features(\WC_Product $product): string
-    {
-        $text  = (string) $product->get_short_description();
-        $lines = preg_match_all('~<li\b[^>]*>(.*?)</li>~is', $text, $found) > 0 ? $found[1] : (array) preg_split('~<br\s*/?>|</p>|\R~i', $text);
+        /* translators: %s: the store's name. */
+        $lines['shield'] = esc_html(sprintf(__('Original product, sold by %s', 'mizzey-site'), (string) get_bloginfo('name')));
+        $returns         = trim((string) (ProductPage::data($product)['returns']['summary'] ?? ''));
+        if ($returns !== '') {
+            $lines['returns'] = esc_html($returns);
+        }
         $items = '';
-        $lines = array_filter(array_map(static fn ($line): string => trim(html_entity_decode(wp_strip_all_tags((string) $line), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $lines), 'strlen');
-        foreach (array_slice($lines, 0, self::FEATURES) as $line) {
-            $items .= self::el('li', [], self::el('span', ['class' => 'mizzey-look__dot', 'aria-hidden' => 'true']) . self::el('span', ['class' => 'mizzey-look__feature', 'dir' => ProductCard::direction($line)], esc_html($line)));
+        foreach ($lines as $icon => $text) {
+            $items .= self::el('li', [], self::icon($icon, 18) . self::el('span', [], $text));
         }
 
-        return $items === '' ? '' : self::el('ul', ['class' => 'mizzey-look__features', 'aria-label' => __('Key features', 'mizzey-site')], $items);
+        return self::el('ul', ['class' => 'mizzey-look__trust', 'role' => 'list'], $items);
     }
 }
