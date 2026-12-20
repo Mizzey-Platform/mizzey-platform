@@ -134,6 +134,11 @@ function build() {
 	dialog.addEventListener( 'click', ( e ) => e.target === dialog && pressed && shut() );
 	dialog.addEventListener( 'close', () => {
 		turn++;
+		// WebKit gives the focus back to the page, not to the control a click did not focus (AC-8).
+		const at = document.activeElement;
+		if ( ( ! at || at === document.body || dialog.contains( at ) ) && from?.isConnected ) {
+			from.querySelector( '.mizzey-look-open' ).focus( { preventScroll: true, focusVisible: false } );
+		}
 		from = null;
 		body().replaceChildren();
 		if ( watching ) {

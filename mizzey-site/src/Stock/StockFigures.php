@@ -14,7 +14,8 @@ defined('ABSPATH') || exit;
 
 /**
  * No stock figure is shown to a shopper or given by the shop's public data: a status is asked, never a figure. The one
- * figure that stays is the most a quantity stepper may ask for (the product page's `max`, the cart's quantity limits).
+ * figure that stays is the cart's quantity limits on a line already in it. The product page's and Quick Look's stepper
+ * offer a fixed most, never the count (ProductBuy::stock()).
  *
  * - **The stock format**: WooCommerce shows no amount outside wp-admin screens and its signed-in routes, which keep the
  *   stored setting. On the command line it reads as no amount too: change it on the settings screen.

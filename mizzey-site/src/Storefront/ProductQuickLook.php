@@ -10,6 +10,7 @@ namespace MizzeySite\Storefront;
 
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Signups\SignupService;
 
 defined('ABSPATH') || exit;
 
@@ -151,16 +152,30 @@ final class ProductQuickLook
         return $response;
     }
 
-    /** Seconds this address waits, 0 when it may read: each answer is counted at once, so none pass on one free place. */
+    /** The name of an address's counter: a keyed hash of its network (an IPv6 visitor is one /64), not read back. */
+    public static function counter(string $address): string
+    {
+        return 'mizzey_quick_look_' . substr(wp_hash('address|' . SignupService::network($address)), 0, 32);
+    }
+
+    /**
+     * Seconds this address waits, 0 when it may read: each answer is counted at once, so none pass on one free place.
+     * WindowCounter asks its callers for a lock; one per address, as the search suggestions take it, so no visitor
+     * waits for another. A request with no address (not over the network) is not counted.
+     */
     private static function limited(): int
     {
+        $address = RecoveryLimiter::address();
+        if ($address === '') {
+            return 0;
+        }
         global $wpdb;
-        $lock = substr('mizzey_quick_look_' . $wpdb->prefix, 0, 64);
-        if (1 !== (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 3)', $lock))) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $key  = self::counter($address);
+        $lock = substr($key . '_' . $wpdb->prefix, 0, 64);
+        if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, 3)) !== '1') { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             return MINUTE_IN_SECONDS;
         }
         try {
-            $key    = 'quick_look_' . wp_hash(RecoveryLimiter::address());
             $now    = time();
             $window = WindowCounter::read($key, $now, MINUTE_IN_SECONDS);
             if ($window['count'] >= self::LIMIT) {
@@ -170,7 +185,7 @@ final class ProductQuickLook
 
             return 0;
         } finally {
-            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         }
     }
 
@@ -216,7 +231,7 @@ final class ProductQuickLook
             $body .= self::el('p', ['class' => 'mizzey-look__out'], self::icon('unavailable', 16) . self::el('span', [], esc_html__('Out of stock. Add it to your wishlist to find it again.', 'mizzey-site')));
         }
         $body .= $closed ? self::el('p', ['class' => 'mizzey-look__closed'], esc_html(ProductCard::closedWords())) : ProductBuy::fields($product, $view, 'mizzey-look') . ProductBuy::quantity($view);
-        $body .= self::trust($product);
+        $body .= self::trust();
         // What an add says, in the panel: the words are put in the status line when the server has answered.
         $body .= self::el('div', ['class' => 'mizzey-look__said', 'role' => 'status'])
             . self::el('template', ['class' => 'mizzey-look__added'], self::el('span', [], esc_html__('Added to your cart.', 'mizzey-site'))
@@ -236,27 +251,36 @@ final class ProductQuickLook
     }
 
     /**
-     * The store's own facts under the quantity: free delivery from the store's threshold, the seller, and the staff's
-     * returns summary. Each line only when the store says it; nothing is promised the settings do not back.
+     * The store's own facts under the quantity, as the board draws them: free delivery from the store's threshold and
+     * the staff's authenticity statement (PDP-16, as the product page shows it), each with the tick, then the staff's
+     * returns summary (PDP-15) with the returns arrow. Each line only when the store says it; nothing is promised the
+     * settings do not back.
      */
-    private static function trust(\WC_Product $product): string
+    private static function trust(): string
     {
-        $lines = [];
-        $from  = ProductBuy::freeDeliveryFrom();
+        $lines    = [];
+        $delivery = '';
+        $from     = ProductBuy::freeDeliveryFrom();
         if ($from !== null) {
             /* translators: %s: the order amount delivery is free from, with its currency. */
-            $lines['status-out-for-delivery'] = sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), wp_kses(wc_price($from), ['span' => ['class' => true], 'bdi' => []]));
+            $delivery = sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), wp_kses(wc_price($from), ['span' => ['class' => true], 'bdi' => []]));
         } elseif (ProductBuy::deliverySays()['egypt']) {
-            $lines['status-out-for-delivery'] = esc_html__('Delivery across Egypt.', 'mizzey-site');
+            $delivery = esc_html__('Delivery across Egypt.', 'mizzey-site');
         }
-        /* translators: %s: the store's name. */
-        $lines['shield'] = esc_html(sprintf(__('Original product, sold by %s', 'mizzey-site'), (string) get_bloginfo('name')));
-        $returns         = trim((string) (ProductPage::data($product)['returns']['summary'] ?? ''));
+        if ($delivery !== '') {
+            $lines[] = ['tick', $delivery];
+        }
+        $statements = ProductPage::statements();
+        $authentic  = trim($statements['authenticity']);
+        if ($authentic !== '') {
+            $lines[] = ['tick', esc_html($authentic)];
+        }
+        $returns = trim($statements['returns']);
         if ($returns !== '') {
-            $lines['returns'] = esc_html($returns);
+            $lines[] = ['returns', esc_html($returns)];
         }
         $items = '';
-        foreach ($lines as $icon => $text) {
+        foreach ($lines as [$icon, $text]) {
             $items .= self::el('li', [], self::icon($icon, 18) . self::el('span', [], $text));
         }
 

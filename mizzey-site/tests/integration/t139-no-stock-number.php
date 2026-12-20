@@ -25,6 +25,30 @@ require_once __DIR__ . '/_workflows.php';
 /** A page or an answer that prints a stock figure. */
 const T139_FIGURE = '~Only \d+ left|\d+ left in|\d+ in stock|\d+ available|بقي \d+|"left":\s*\d|&quot;left&quot;:\s*\d|max_qty(?:"|&quot;):\s*\d|low_stock_remaining(?:"|&quot;):\s*\d~u';
 
+/**
+ * Every most a stepper may ask for in a page's or an answer's script context (`data-wp-context`): the product's, the
+ * simple product's and each variation's. The owner's rule (1 December 2026): none of them is the stock.
+ */
+function t139_maxes( string $html ): array {
+	$found = array();
+	$tags  = new \WP_HTML_Tag_Processor( $html );
+	while ( $tags->next_tag() ) {
+		$context = json_decode( (string) $tags->get_attribute( 'data-wp-context' ), true );
+		if ( ! is_array( $context ) ) {
+			continue;
+		}
+		array_walk_recursive(
+			$context,
+			static function ( $value, $key ) use ( &$found ): void {
+				if ( 'max' === $key ) {
+					$found[] = (int) $value;
+				}
+			}
+		);
+	}
+	return $found;
+}
+
 /** A fresh Store API session: its nonce and cookies. */
 function t139_store(): array {
 	$cart = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ) );
@@ -124,6 +148,12 @@ run(
 			$says = array( 'few' => 'Only a few left', 'few ar' => 'باقي كمية قليلة' )[ $which ] ?? '';
 			$check( '' === $says || storefront_shows( $html, $says ), "[HTTP] PDP-06 the page of '{$which}' says the status" );
 			$check( strlen( $html ) > 5000 && 0 === preg_match( T139_FIGURE, $html, $hit ), "[HTTP] PDP-06 the page of '{$which}' prints no stock figure (" . ( $hit[0] ?? '' ) . ')' );
+		}
+		// Seven left: no stepper's most, on the card, the product page or in Quick Look, is the seven.
+		$quick_many = sign_in_json( 'GET', rest_url( 'mizzey/v1/quick-look/' . $many->get_id() ) );
+		foreach ( array( 'the card' => $shelf, 'the product page' => $get( $pages['many'] ), 'Quick Look' => (string) ( $quick_many['data']['html'] ?? '' ) ) as $where => $html ) {
+			$maxes = t139_maxes( $html );
+			$check( ( 'the card' === $where || array() !== $maxes ) && ! in_array( 7, $maxes, true ) && array() === array_diff( $maxes, array( 0, 1, 99 ) ), "[HTTP] PDP-06 {$where}: a stepper's most is never the stock, seven left (" . implode( ',', array_unique( $maxes ) ) . ')' );
 		}
 		$quick = sign_in_json( 'GET', rest_url( 'mizzey/v1/quick-look/' . $few->get_id() ) );
 		$check( str_contains( (string) ( $quick['data']['html'] ?? '' ), 'Only a few left' ) && 0 === preg_match( T139_FIGURE, (string) $quick['data']['html'] ), '[HTTP] PDP-06 Quick Look says the status, with no figure' );

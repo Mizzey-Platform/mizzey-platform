@@ -59,13 +59,18 @@
    The panel: the theme's drawer (420, the full height, 28 on the start corners) or sheet (from 56 under the top, 28 on
    the top corners), in 0.32 s on the ease out. */
 
+/* The board's lighter scrim: the shelf stays readable beside the panel. The theme's fade in and out still run. */
+.mizzey-overlay.mizzey-look::backdrop {
+	background-color: var(--mizzey-color-role-scrim-light);
+}
+
 .mizzey-look:focus,
 .mizzey-look:focus-visible {
 	outline: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.mizzey-overlay.mizzey-look[open] .mizzey-overlay__panel {
+	.mizzey-overlay.mizzey-look[open]:not(.is-closing) .mizzey-overlay__panel {
 		animation-duration: var(--mizzey-motion-duration-6);
 		animation-timing-function: var(--mizzey-motion-easing-out);
 	}
@@ -88,7 +93,8 @@
 /* The head: 64, the title 24 in, the close control 32 from the end on the drawer and 12 on the sheet. */
 .mizzey-look .mizzey-overlay__header {
 	block-size: var(--mizzey-overlay-drawer-header);
-	padding: 0 var(--mizzey-space-6) 0 var(--mizzey-space-5);
+	padding-block: 0;
+	padding-inline: var(--mizzey-space-5) var(--mizzey-space-6);
 	box-shadow: none;
 }
 
@@ -173,7 +179,8 @@
 }
 
 .mizzey-overlay--sheet.mizzey-look .mizzey-look__foot {
-	padding: var(--mizzey-space-4) var(--mizzey-space-4) max(var(--mizzey-space-5), env(safe-area-inset-bottom));
+	padding-block: var(--mizzey-space-4) max(var(--mizzey-space-5), env(safe-area-inset-bottom));
+	padding-inline: var(--mizzey-space-4);
 }
 
 .mizzey-look .mizzey-look__foot .mizzey-buy__add {

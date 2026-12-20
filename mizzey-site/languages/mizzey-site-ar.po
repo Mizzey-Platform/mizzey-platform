@@ -7557,12 +7557,6 @@ msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
 msgid "Close quick look"
 msgstr "إغلاق النظرة السريعة"
 
-#. translators: %s: the store's name.
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-#, php-format
-msgid "Original product, sold by %s"
-msgstr "منتج أصلي، يبيعه %s"
-
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "Too many requests in a short time. Please wait a minute and try again."
 msgstr "طلبات كثيرة في وقت قصير. يُرجى الانتظار دقيقة ثم المحاولة مرة أخرى."

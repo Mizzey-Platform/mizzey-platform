@@ -36,6 +36,7 @@ contracted actions the preview reuses; the preview window itself is the gift.
 | CART-01 | P1 | S1 | Line items with image, name, variant, price, quantity |
 | CART-12 | P1 | S1 | Mini-cart in header |
 | ERP-03 | P1-E | S1 | Adding to the cart and viewing the cart take account of your ERP stock |
+| NFR-05 | P1 | S1 | HTTPS, secure password storage, RBAC, admin protection, input validation, rate limiting, secret management, dependency updates |
 
 ## Open contract items
 
@@ -58,7 +59,7 @@ These are checks on the gift only. Each trace names the contracted action the ch
 | AC-7 | All states work in both languages. In Arabic the drawer opens from the left, the sheet mirrors, and prices, counts and quantities keep their digit order. Board or rule: Options and added, AR. | PDP-01 | provisional |
 | AC-8 | Focus stays inside and returns to the opener on dismissal. Keyboard focus is visible. Touch leaves no ring or highlight. Reduced motion gives the completed state without travel, scale or spring. Board or rule: D-21, C1-System 11. | PLP-04 | provisional |
 | AC-9 | With script, opening, choosing, saving, adding, retrying and following the panel's links cause no document reload. Without script the card links to the product page. Board or rule: Owner rule, 071. | PLP-04 | provisional |
-| AC-10 | The read-only preview returns public products only. Private products and unknown ids give the same missing answer. Exceeding the configured limit at one visitor address leaves a second address able to read. Board or rule: Owner's launch security rule. | PLP-04 | provisional |
+| AC-10 | The read-only preview returns public products only. Private products and unknown ids give the same missing answer. Exceeding the configured limit at one visitor address leaves a second address able to read. Board or rule: Owner's launch security rule. | NFR-05 | provisional |
 
 Provisional checks await implementation and verification. Passing them records technical evidence for the gift.
 
@@ -217,13 +218,23 @@ These are working defaults for review. They carry no client confirmation.
 
 | Gap | Working default |
 |---|---|
-| Phone opener and intermediate widths | Reuse the card's Quick look control at the foot of the picture, visible without hover on touch. Keep quick add separate. Follow the mini cart's switch to a drawer at 1024. Settled in slice 1 as written. |
-| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. Settled in slice 1 as written. |
+| Phone opener and intermediate widths | Reuse the card's Quick look control at the foot of the picture, visible without hover on touch. Keep quick add separate. Follow the mini cart's switch to a drawer at 1024. Built to the working default in slice 1. |
+| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. Built to the working default in slice 1. |
 | Incomplete choice | Use the product page's inline prompt at the first missing group and keep Add unavailable until a valid choice is made. |
 | Quantity limit | Disable minus at one. On a refused increase retain the last valid quantity and use the cart's inline quantity notice (072 E5), without a stock count. |
-| Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. Settled in slice 1 as written; an address past its limit gets the same state. |
-| Address limit | 120 reads a minute for each visitor address (`ProductQuickLook::LIMIT`), then 429 with `Retry-After`. Settled in slice 1 as a working default; shared addresses (carrier NAT) may need a higher figure. |
+| Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. Built to the working default in slice 1; an address past its limit gets the same state. |
+| Address limit | 120 reads a minute for each visitor address (`ProductQuickLook::LIMIT`), then 429 with `Retry-After`. Built to the working default in slice 1. IPv6 addresses count by their /64 network and a request with no address is refused; shared addresses (carrier NAT) may need a higher figure. |
 | Add refused or connection lost | Use the failed-add sentence pattern (072 E4) by the action and preserve choices. If the result is unknown, refresh the cart before offering another add. Never resend automatically. |
 | Wishlist answer | Use the card's saved heart and announce its answer in the panel. Restore the prior heart and show the existing notice on failure. |
 | Existing cart line or delayed cart read | Mark the merged line once with its confirmed quantity. While waiting use the mini cart's loading rows. Retry the cart read alone on failure. |
 | Added motion | The caption specifies the sequence in FR-009. The board's first row also fades in from 16 above over 450 ms after 100 ms. Use the caption for picture, name and totals and the row reveal for the remaining line content pending owner review. |
+
+### K-1 differences kept in slice 1
+
+These differ from the board on purpose and wait for the owner's acceptance under K-1.
+
+| Difference | Board | Built | Reason |
+|---|---|---|---|
+| Entry motion | The panel's entry is not drawn; the board's moving parts use cubic-bezier(.22, 1, .36, 1) | 0.32 s ease-out, the theme's overlay entry (`duration-6`) | The mini cart and every other overlay enter the same way; one panel moving differently reads as a fault. The way out is the theme's 0.24 s ease-in, as drawn. |
+| Phone footer bottom padding | 24 | The larger of 24 and the device's safe area | On phones with a home indicator a fixed 24 puts Add under the system bar. |
+| Scrim | Light wash | `role.scrim-light`, rgba(16, 24, 48, 0.24), a new token taken from the board | The theme's scrim (0.48) is darker than the drawn frames; the mini cart keeps the darker one. |

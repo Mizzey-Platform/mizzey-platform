@@ -56,6 +56,8 @@ final class ProductBuy
 {
     public const BLOCK = 'mizzey/product-buy';
     public const STORE = 'mizzey/buy';
+    /** The most a quantity stepper offers: a fixed figure, never the stock (see stock()). */
+    public const CEILING = 99;
     /** A colour for an attribute value, as a hex code, on the attribute's term: the option shows as a swatch. */
     public const SWATCH = \MizzeySite\Catalogue\AttributeSwatch::META;
     /** WooCommerce's uncropped size, so every shape is shown whole. */
@@ -142,6 +144,11 @@ final class ProductBuy
      * stock identity, StockIdentity), and its own copy of the stock can be missing: StockWriteGuard refuses the stock
      * WooCommerce Multilingual would copy to a translation made later. So the count is the original's.
      *
+     * The count decides the state only. The most a stepper may ask for is never the count (the owner's rule of 1
+     * December 2026: a shopper sees no stock figure, in any word, attribute or payload): it is the fixed CEILING, or 1
+     * for a product sold one at a time. More than there is is refused when it is added (specs/062, AddToCartStock), in a
+     * sentence with no number.
+     *
      * @return array{state:string,max:int}
      */
     public static function stock(\WC_Product $product): array
@@ -154,17 +161,18 @@ final class ProductBuy
         if (! $shown->is_in_stock() || ! $product->is_in_stock()) {
             return ['state' => 'out', 'max' => 0];
         }
+        $max = $shown->is_sold_individually() ? 1 : self::CEILING;
         if ($product->get_stock_status() === 'onbackorder') {
-            return ['state' => 'unknown', 'max' => 99];
+            return ['state' => 'unknown', 'max' => $max];
         }
         if ($product->managing_stock() && ! $product->backorders_allowed()) {
             $count = max(0, (int) $product->get_stock_quantity());
             $low   = $count > 0 && $count <= (int) wc_get_low_stock_amount($product);
 
-            return ['state' => $low ? 'low' : 'in', 'max' => min(99, $count)];
+            return ['state' => $low ? 'low' : 'in', 'max' => $max];
         }
 
-        return ['state' => 'in', 'max' => 99];
+        return ['state' => 'in', 'max' => $max];
     }
 
     /**
@@ -363,7 +371,7 @@ final class ProductBuy
             'set'        => '',
             'index'      => 0,
             'qty'        => 1,
-            'max'        => $variable ? 99 : $stock['max'],
+            'max'        => $variable ? self::CEILING : $stock['max'],
             'busy'       => false,
             'simple'     => self::priceOf($product) + $stock,
             // The lowest price, shown after "From" while no variant is chosen or the combination is not made.

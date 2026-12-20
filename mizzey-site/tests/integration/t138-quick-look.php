@@ -9,13 +9,10 @@
  * none. Since spec 075 the answer is the drawn side panel (no brand, no feature list, the three trust lines), and past
  * the limit one address is told to wait while a second address still reads (AC-10).
  *
- * Spec 075: the browser half below still measures the centred window of 066 slice 11. Its checks are redrawn with
- * the side panel over slices 2 and 3; until then the DB-free mizzey-site/tests/browser/quick-look-unit.cjs measures
- * the panel against C1-Quick-Look-Options.
- *
- * In the browser (mizzey-site/tests/browser/quick-look.cjs), in Chromium and WebKit, in English and Arabic, at 1024,
- * 1440 and 1920 wide, with touch and with a keyboard: the control on the card, the window against C1-Category-Desktop in
- * numbers, every state of it, the buying, the heart, and the ways in and out.
+ * In the browser (mizzey-site/tests/browser/quick-look.cjs), in Chromium and WebKit, in English and Arabic, with the
+ * mouse and the keyboard: the control on the card, loading and closing while it loads, another try, the add and its
+ * refusal, an old nonce, the heart, and the ways in and out (spec 075). The DB-free
+ * mizzey-site/tests/browser/quick-look-unit.cjs measures the side panel against C1-Quick-Look-Options, touch included.
  *
  * Fixtures, all prefixed "ql-" and removed: a product on sale with three photos, a product with two options, photos of
  * its own for one and a combination sold out, one sold out, one with a 200 character name and no photo, one with no
@@ -252,7 +249,7 @@ run(
 		$sale->save();
 		$arabic = $body( $ask( 'ar', $ids['ar']['sale'] ) );
 		$check( str_contains( (string) ( $arabic['html'] ?? '' ), 'عرض كل التفاصيل' ) && str_contains( (string) ( $arabic['html'] ?? '' ), $names['sale'] ) && 'نفدت الكمية' === ( $arabic['state']['words']['out'] ?? '' ), 'D-26 in Arabic: the Arabic product, in Arabic words' );
-		$check( ! str_contains( $html, 'mizzey-look__feature' ) && ! str_contains( $html, "{$tag} Brand" ) && 1 === substr_count( $html, 'class="mizzey-overlay__body' ) && 1 === substr_count( $html, 'class="mizzey-overlay__footer' ) && str_contains( $html, 'class="mizzey-look__trust"' ) && str_contains( $html, 'Original product, sold by' ), 'AC-2 the drawn panel: a body and a foot, the trust lines, no brand and no feature list' );
+		$check( ! str_contains( $html, 'mizzey-look__feature' ) && ! str_contains( $html, "{$tag} Brand" ) && 1 === substr_count( $html, 'class="mizzey-overlay__body' ) && 1 === substr_count( $html, 'class="mizzey-overlay__footer' ) && str_contains( $html, 'class="mizzey-look__trust"' ) && ! str_contains( $html, 'sold by' ), 'AC-2 the drawn panel: a body and a foot, the trust lines without a seller line, no brand and no feature list' );
 		$check( 404 === $code( $ask( 'en', 999999999 ) ), 'D-26 no product, no answer' );
 		wp_update_post( array( 'ID' => $plain->get_id(), 'post_status' => 'draft' ) );
 		$check( 404 === $code( $ask( 'en', $plain->get_id() ) ) && 404 === $code( $ask( 'en', $plain->get_id(), array(), array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( 1, $expire, 'logged_in' ) ) ) ) ) ), 'D-26 a draft has no answer, for anyone' );
@@ -266,15 +263,17 @@ run(
 			return rest_ensure_response( rest_do_request( new \WP_REST_Request( 'GET', '/mizzey/v1/quick-look/' . $ids['en']['sale'] ) ) );
 		};
 		try {
-			foreach ( array( '198.51.100.138', '198.51.100.139' ) as $address ) {
+			foreach ( array( '198.51.100.138', '198.51.100.139', '2001:db8:138::1', '2001:db8:139::1' ) as $address ) {
 				$_SERVER['REMOTE_ADDR'] = $address;
-				$keys[]                 = 'quick_look_' . wp_hash( RecoveryLimiter::address() );
+				$keys[]                 = ProductQuickLook::counter( RecoveryLimiter::address() );
 			}
 			WindowCounter::write( $keys[0], ProductQuickLook::LIMIT, time() + MINUTE_IN_SECONDS );
+			WindowCounter::write( $keys[2], ProductQuickLook::LIMIT, time() + MINUTE_IN_SECONDS );
 			$over  = $read( '198.51.100.138' );
 			$other = $read( '198.51.100.139' );
 			$check( 429 === $over->get_status() && (int) ( $over->get_headers()['Retry-After'] ?? 0 ) > 0 && 0 === preg_match( '/\d/', (string) ( $over->get_data()['message'] ?? '' ) ), 'AC-10 past the limit one address is told to wait, with no figure in the words (' . $over->get_status() . ')' );
 			$check( 200 === $other->get_status(), 'AC-10 a second address still reads (' . $other->get_status() . ')' );
+			$check( 429 === $read( '2001:db8:138::ffff' )->get_status() && 200 === $read( '2001:db8:139::1' )->get_status(), 'AC-10 an IPv6 visitor is counted by its /64, as the search suggestions count it' );
 		} finally {
 			array_map( array( WindowCounter::class, 'forget' ), $keys );
 			if ( null === $held ) {
@@ -306,7 +305,7 @@ run(
 		foreach ( (array) ( $result['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
-		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 200, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 176, 'the browser made every check, 44 for each engine and language (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
 		return $ok;
 	}
 );

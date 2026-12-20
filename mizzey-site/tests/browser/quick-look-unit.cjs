@@ -3,8 +3,11 @@
  * board, sf-quick-look): open.js and look.js with the theme's and the panel's real stylesheets, served by Playwright's
  * request routing on a made-up address. The product's answer mirrors ProductQuickLook::html() for a simple product on
  * sale with five photos, and is held until a check lets it go, so the loading frame can be measured. The product page's
- * script is stood in for (it is product/buy/view.js's own checks that prove the buying).
- * Each number is the board's, at 1440 x 900 and 390 x 844, within one pixel.
+ * script is stood in for (it is product/buy/view.js's own checks that prove the buying); the theme's overlay script
+ * (ui.js, with overlay-motion.js) is the real one, so the ways out (Escape, the scrim, Back) and the focus given back
+ * are the theme's. Each number is the board's, at 1440 x 900 and 390 x 844, within one pixel.
+ * The Interactivity API runtime is WordPress's own, read from MIZZEY_WP_PATH or from app/wp in a folder above the
+ * repository (the developer's layout), as _theme-preview.cjs finds it.
  * Run: node mizzey-site/tests/browser/quick-look-unit.cjs [chromium|webkit]
  */
 const fs = require( 'node:fs' );
@@ -12,7 +15,9 @@ const path = require( 'node:path' );
 const { loadPlaywright, REPO } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
-const RUNTIME = 'C:/wamp64/www/mizzey/app/wp/wp-includes/js/dist/script-modules/interactivity/index.js';
+const MODULE = path.join( 'wp-includes', 'js', 'dist', 'script-modules', 'interactivity', 'index.js' );
+const above = ( dir ) => ( dir === path.dirname( dir ) ? [] : [ path.join( dir, 'app', 'wp', MODULE ), ...above( path.dirname( dir ) ) ] );
+const RUNTIME = [ process.env.MIZZEY_WP_PATH && path.join( process.env.MIZZEY_WP_PATH, MODULE ), ...above( REPO ) ].find( ( file ) => file && fs.existsSync( file ) );
 const LOOK = path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'quick-look' );
 const CSS = [ 'mizzey-theme/assets/css/fonts.css', 'mizzey-theme/assets/css/tokens.css', 'mizzey-theme/assets/css/base.css', 'mizzey-theme/assets/css/components.css', 'mizzey-site/src/Storefront/product/buy/style.css' ];
 const STUBS = {
@@ -33,7 +38,7 @@ const PRODUCT = `<div class="mizzey-buy mizzey-look__product" data-product-id="7
 <div class="mizzey-look__prices"><div class="mizzey-buy__prices"><span class="mizzey-buy__price"><span class="woocommerce-Price-amount amount"><bdi>EGP 1,750</bdi></span></span><s class="mizzey-buy__old"><span class="woocommerce-Price-amount amount"><bdi>EGP 2,035</bdi></span></s><span class="mizzey-buy__save">-14%</span></div><p class="mizzey-buy__saving" hidden>You save <strong class="mizzey-buy__saving-amount"></strong></p></div>
 <input type="hidden" name="add-to-cart" value="7"><p class="mizzey-buy__message" hidden aria-live="polite">${ svg( 20 ) }<span class="mizzey-buy__message-text"></span></p><p class="mizzey-limit" role="status"><span class="mizzey-limit__line">${ svg( 16 ) }<span class="mizzey-limit__text"></span></span></p>
 <div class="mizzey-buy__qty"><span class="mizzey-buy__qty-label" aria-hidden="true">Quantity</span><span class="mizzey-buy__stepper" role="group" aria-label="Quantity" data-limit-word="You have reached the limit for this item"><button type="button" class="mizzey-buy__step" aria-label="Decrease quantity" data-step="-1" disabled data-wp-on--click="actions.qty">${ svg( 22 ) }</button><output class="mizzey-buy__count" aria-live="polite">1</output><button type="button" class="mizzey-buy__step" aria-label="Increase quantity" data-step="1" data-wp-on--click="actions.qty">${ svg( 22 ) }</button></span><input type="hidden" name="quantity" value="1" class="mizzey-buy__quantity"></div>
-<ul class="mizzey-look__trust" role="list"><li>${ svg( 18 ) }<span>Free delivery on orders over EGP 1,000</span></li><li>${ svg( 18 ) }<span>Original product, sold by Mizzey</span></li><li>${ svg( 18 ) }<span>Returns within 14 days</span></li></ul>
+<ul class="mizzey-look__trust" role="list"><li>${ svg( 18 ) }<span>Free delivery on orders over EGP 1,000</span></li><li>${ svg( 18 ) }<span>Every product is original.</span></li><li>${ svg( 18 ) }<span>Returns within 14 days</span></li></ul>
 <div class="mizzey-look__said" role="status"></div><template class="mizzey-look__added"><span>Added to your cart.</span> <a class="mizzey-look__link" href="/cart/">View cart</a></template>
 </div>
 <div class="mizzey-overlay__footer mizzey-look__foot"><button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"><span class="mizzey-buy__label">Add to cart</span><span class="mizzey-buy__done">Added</span></button><button type="button" class="mizzey-look__heart" aria-pressed="false">${ svg( 24 ) }${ svg( 24 ) }</button></div>
@@ -46,16 +51,17 @@ const DATA = {
 const MAP = { imports: {
 	'@wordpress/interactivity': '/interactivity.js', 'mizzey-site/quick-look': '/mizzey-site/src/Storefront/quick-look/look.js',
 	'mizzey-product-buy-view-script-module': '/buy-view.js', 'mizzey-theme/stepper': '/nothing.js', 'mizzey-theme/toast': '/nothing.js',
+	'mizzey-theme/overlay-motion': '/mizzey-theme/assets/js/overlay-motion.js',
 } };
-const PAGE = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }
+const PAGE = ( rtl ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1">${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }
 <script type="importmap">${ JSON.stringify( MAP ) }</script>
 <script type="application/json" id="wp-script-module-data-mizzey-site/quick-look-open">${ JSON.stringify( DATA ) }</script></head>
 <body style="margin:0"><ul style="display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:16px;list-style:none;margin:0;padding:16px">${ [ 7, 8 ].map( ( id ) => `<li><article class="mizzey-card" data-product-id="${ id }">
 <div class="mizzey-card__well" style="position:relative;block-size:168px"></div><button type="button" class="mizzey-card__heart" aria-pressed="false" aria-label="Save to wishlist">h</button>
 <h3 class="mizzey-card__name"><a href="${ ORIGIN }/product/${ id }/">Paste ${ id }</a></h3></article></li>` ).join( '' ) }</ul>
 <script type="module">import { store } from '@wordpress/interactivity';
+import '/mizzey-theme/assets/js/ui.js';
 store( 'mizzey/card', { state: { storeNonce: 'n', words: { wishFailed: 'x' } } } );
-store( 'mizzey/ui', { actions: { closeOverlay( d ) { d.close(); } } } );
 document.documentElement.dataset.mizzeyReady = '';
 document.dispatchEvent( new Event( 'mizzey:ready' ) );
 import( '/mizzey-site/src/Storefront/quick-look/open.js' );</script></body></html>`;
@@ -88,6 +94,10 @@ const equal = ( got, want, what ) => {
 ( async () => {
 	const engine = process.argv[ 2 ] || 'chromium';
 	const loaded = loadPlaywright();
+	if ( ! RUNTIME ) {
+		console.log( 'SKIP: the Interactivity API runtime was not found. Set MIZZEY_WP_PATH to a WordPress install.' );
+		return;
+	}
 	if ( ! loaded || ! fs.existsSync( loaded.pw[ engine ].executablePath() ) ) {
 		console.log( 'SKIP: Playwright or ' + engine + ' was not found.' );
 		return;
@@ -105,8 +115,11 @@ const equal = ( got, want, what ) => {
 	};
 	// A page whose product answer waits for page.answer( status ).
 	const open = async ( form, options = {} ) => {
-		const context = await browser.newContext( { viewport: BOARD[ form ].viewport, ...options } );
+		const { rtl, ...given } = options;
+		const context = await browser.newContext( { viewport: BOARD[ form ].viewport, ...given } );
 		const page = await context.newPage();
+		page.asked = [];
+		page.on( 'request', ( r ) => page.asked.push( new URL( r.url() ).pathname ) );
 		let release;
 		const held = new Promise( ( done ) => ( release = done ) );
 		page.answer = ( status = 200 ) => release( status );
@@ -127,7 +140,7 @@ const equal = ( got, want, what ) => {
 				const type = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' }[ path.extname( file ) ] || 'application/octet-stream';
 				return route.fulfill( { contentType: type, body: fs.readFileSync( file ) } );
 			}
-			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE } );
+			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl ) } );
 		} );
 		await page.goto( ORIGIN + '/shop/' );
 		await page.waitForFunction( () => 'mizzeyReady' in document.documentElement.dataset );
@@ -266,10 +279,13 @@ const equal = ( got, want, what ) => {
 		await page.context().close();
 	}
 
-	await check( 'AC-1 a screen with no hover shows the control on every card, without a hover, and a tap opens the panel', async () => {
+	await check( 'AC-1 a screen with no hover shows the control on every card once the browser is idle, and a tap opens the panel; the panel script comes with the tap (K-6)', async () => {
 		const page = await open( 'phone', { hasTouch: true, isMobile: 'chromium' === engine } );
-		equal( await page.locator( '.mizzey-look-open.is-shown' ).count(), 2, 'controls shown' );
+		await page.waitForFunction( () => 2 === document.querySelectorAll( '.mizzey-look-open.is-shown' ).length, null, { timeout: 3000 } );
+		const script = '/mizzey-site/src/Storefront/quick-look/look.js';
+		equal( [ page.asked.includes( '/mizzey-site/src/Storefront/quick-look/look.css' ), page.asked.includes( script ) ], [ true, false ], 'the stylesheet and the script before the tap' );
 		await press( page, 'tap' );
+		equal( page.asked.includes( script ), true, 'the script after the tap' );
 		await page.context().close();
 	} );
 	await check( 'AC-8 from the keyboard the close control holds the focus, with its ring', async () => {
@@ -303,6 +319,62 @@ const equal = ( got, want, what ) => {
 		equal( await page.isVisible( 'dialog.mizzey-look .mizzey-look__close' ), true, 'the close control stays' );
 		await page.context().close();
 	} );
+
+	// The panel open on the first card, with its product, at rest.
+	const ready = async ( form = 'desktop', options = {} ) => {
+		const page = await open( form, options );
+		await press( page, options.hasTouch ? 'tap' : 'mouse' );
+		page.answer( 200 );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product' );
+		await settle( page );
+		return page;
+	};
+	const shut = ( page ) => page.waitForFunction( () => ! document.querySelector( 'dialog.mizzey-look' ).open, null, { timeout: 3000 } );
+	await check( `AC-8 Escape closes it on the theme's way out (0.24 s, ease in), and the focus goes back to the control`, async () => {
+		const page = await ready();
+		await page.keyboard.press( 'Escape' );
+		const out = await page.evaluate( () => {
+			const d = document.querySelector( 'dialog.mizzey-look' );
+			const css = getComputedStyle( d.querySelector( '.mizzey-overlay__panel' ) );
+			return { closing: d.classList.contains( 'is-closing' ), duration: css.animationDuration, easing: css.animationTimingFunction };
+		} );
+		equal( out, { closing: true, duration: '0.24s', easing: 'cubic-bezier(0.3, 0, 1, 1)' }, 'the way out' );
+		await shut( page );
+		// The dialog's close event comes a moment after it closes.
+		await page.waitForFunction( () => document.activeElement.matches( '.mizzey-look-open' ), null, { timeout: 1000 } ).catch( () => {} );
+		equal( await page.evaluate( () => document.activeElement.matches( '[data-product-id="7"] .mizzey-look-open' ) ), true, 'the focus is back on the control' );
+		await page.context().close();
+	} );
+	await check( `AC-8 a press on the scrim closes it, and the scrim is the board's light one`, async () => {
+		const page = await ready();
+		equal( await page.evaluate( () => getComputedStyle( document.querySelector( 'dialog.mizzey-look' ), '::backdrop' ).backgroundColor ), 'rgba(16, 24, 48, 0.24)', 'the scrim' );
+		await page.mouse.click( 400, 450 );
+		await shut( page );
+		await page.context().close();
+	} );
+	await check( `AC-8 the browser's Back closes it, and the page stays where it was`, async () => {
+		const page = await ready();
+		const at = page.url();
+		await page.waitForFunction( () => history.length > 1, null, { timeout: 3000 } );
+		await page.goBack();
+		await shut( page );
+		equal( page.url(), at, 'the address' );
+		await page.context().close();
+	} );
+	for ( const form of [ 'desktop', 'phone' ] ) {
+		await check( `${ form } AC-2 in Arabic the head mirrors: the title 24 from the start, the close control ${ 'phone' === form ? 12 : 32 } from the end`, async () => {
+			const page = await ready( form, { rtl: true, ...( 'phone' === form ? { hasTouch: true, isMobile: 'chromium' === engine } : {} ) } );
+			const head = await page.evaluate( () => {
+				const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
+				const title = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__title' ).getBoundingClientRect();
+				const close = document.querySelector( 'dialog.mizzey-look .mizzey-look__close' ).getBoundingClientRect();
+				return { title: panel.right - title.right, close: close.left - panel.left };
+			} );
+			near( head.title, 24, 'the title from the inline start' );
+			near( head.close, 'phone' === form ? 12 : 32, 'the close control from the inline end' );
+			await page.context().close();
+		} );
+	}
 
 	await browser.close();
 	console.log( failures.length ? `FAIL: ${ failures.length } check(s)` : 'PASS' );
