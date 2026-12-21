@@ -788,6 +788,12 @@
 	padding: var(--mizzey-space-4) var(--mizzey-space-4) max(var(--mizzey-space-5), env(safe-area-inset-bottom));
 }
 
+/* B-6 draws the panel's subtotal 20/24; the header's mini cart draws it 16/24 (C1-Mini-Cart). */
+.mizzey-look.is-cart .mizzey-minicart__subtotal {
+	font: var(--mizzey-type-latin-price-md);
+	line-height: var(--mizzey-space-5);
+}
+
 .mizzey-look.is-cart .mizzey-minicart__note {
 	margin: 0 0 var(--mizzey-space-3);
 }
