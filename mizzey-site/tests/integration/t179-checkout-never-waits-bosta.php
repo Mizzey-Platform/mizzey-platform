@@ -3,14 +3,16 @@
  * t179: placing an order never waits on Bosta (the owner's ruling of 14 December 2026; SHIP-08, INT-16, CHK-10).
  * See specs/080-checkout-never-waits-bosta.
  *
- * With the official Bosta plugin active, its auto sync switched on and an API key set, every request to Bosta is held
+ * With the official Bosta plugin active, its order and product auto sync switched on and an API key set, every request
+ * to Bosta is held
  * for ten seconds and then fails, as a slow courier that times out would. Settings, the plugin's cached district list
  * and the scenario's own queued actions are restored or removed at the end.
  *
- * AC-1: an order placed (checkout's order-processed hooks) and paid (moved to processing, as a gateway's callback
- *       does) makes no request to Bosta and takes well under the ten seconds; the sync and the ranking are queued.
- * AC-2: the queued sync, run while Bosta fails, never removes or fails the order: it is tried again later, and the
- *       last try leaves a private note for staff.
+ * AC-1: an order for a stock-managed product placed (checkout's order-processed hooks) and paid (moved to processing,
+ *       as a gateway's callback does, which reduces the stock and so saves the product) makes no request to Bosta and
+ *       takes well under the ten seconds; the sync, the ranking and the product sync are queued.
+ * AC-2: the queued sync, run while Bosta fails, never removes or fails the order and asks Bosta with a 15 s limit: it
+ *       is tried again five minutes later, and the last try leaves a private note for staff.
  * AC-3: with the plugin's cached district list cold, reading Egypt's governorates (as Place order's address check
  *       does) makes no request to Bosta, still lists the governorates (the store's own address list), and queues one
  *       refresh.
@@ -41,13 +43,16 @@ run(
 		$settings = get_option( 'woocommerce_bosta_settings', null );
 		$zoning   = get_transient( BostaQueue::ZONING );
 		$order_id = 0;
+		$product  = null;
 		$calls    = array();
+		$timeouts = array();
 		$delay    = 10;
-		$slow     = static function ( $answer, $args, $url ) use ( &$calls, &$delay ) {
+		$slow     = static function ( $answer, $args, $url ) use ( &$calls, &$timeouts, &$delay ) {
 			if ( false === stripos( (string) $url, 'bosta' ) ) {
 				return $answer;
 			}
-			$calls[] = (string) $url;
+			$calls[]    = (string) $url;
+			$timeouts[] = (int) ( $args['timeout'] ?? 0 );
 			if ( $delay > 0 ) {
 				sleep( $delay );
 			}
@@ -55,12 +60,15 @@ run(
 		};
 		add_filter( 'pre_http_request', $slow, 1, 3 );
 		$s->on_finish(
-			static function () use ( $settings, $zoning, $slow, &$order_id ): void {
+			static function () use ( $settings, $zoning, $slow, &$order_id, &$product ): void {
 				remove_filter( 'pre_http_request', $slow, 1 );
 				null === $settings ? delete_option( 'woocommerce_bosta_settings' ) : update_option( 'woocommerce_bosta_settings', $settings );
 				false === $zoning ? delete_transient( BostaQueue::ZONING ) : set_transient( BostaQueue::ZONING, $zoning, DAY_IN_SECONDS );
 				delete_transient( 'mizzey_bosta_zoning_wait' );
 				as_unschedule_all_actions( BostaQueue::WARM, array(), BostaQueue::GROUP );
+				if ( $product instanceof \WC_Product ) {
+					as_unschedule_all_actions( BostaQueue::PRODUCT, array( $product->get_id() ), BostaQueue::GROUP );
+				}
 				if ( $order_id > 0 ) {
 					delete_transient( 'bosta_sync_lock_' . $order_id );
 					foreach ( array( 1, 2, 3 ) as $attempt ) {
@@ -72,12 +80,15 @@ run(
 				}
 			}
 		);
-		update_option( 'woocommerce_bosta_settings', array_merge( is_array( $settings ) ? $settings : array(), array( 'EnableAutoSync' => 'yes', 'APIKey' => 't179-test-key' ) ) );
+		update_option( 'woocommerce_bosta_settings', array_merge( is_array( $settings ) ? $settings : array(), array( 'EnableAutoSync' => 'yes', 'EnableProductAutoSync' => 'yes', 'APIKey' => 't179-test-key' ) ) );
 
-		// AC-1: Place order, then the payment moving it to processing.
+		// AC-1: a stock-managed product (saving it is a product sync), Place order, then the payment moving it to processing.
 		$tag     = 't179' . wp_rand( 1000, 9999 );
-		$product = $s->simple_product( "{$tag} serum", '120.00', null );
 		$started = microtime( true );
+		$product = $s->simple_product( "{$tag} serum", '120.00', null );
+		$product->set_manage_stock( true );
+		$product->set_stock_quantity( 5 );
+		$product->save();
 		$order   = wc_create_order( array( 'status' => 'pending' ) );
 		$order_id = $order->get_id();
 		$s->track_order( $order_id );
@@ -96,18 +107,27 @@ run(
 		$check( $elapsed < 5.0, sprintf( 'AC-1 placing and paying took %.2f s with a Bosta that takes %d s', $elapsed, $delay ) );
 		$check( (bool) as_has_scheduled_action( BostaQueue::SYNC, array( $order_id, 1 ), BostaQueue::GROUP ), 'AC-1 the sync to Bosta is queued' );
 		$check( (bool) as_has_scheduled_action( BostaQueue::RANKING, array( $order_id, 'new' ), BostaQueue::GROUP ), 'AC-1 the consignee ranking is queued' );
+		$stock = wc_get_product( $product->get_id() );
+		$check( $stock instanceof \WC_Product && 4 === (int) $stock->get_stock_quantity(), 'AC-1 paying reduced the stock, so the product was saved (' . ( $stock instanceof \WC_Product ? (int) $stock->get_stock_quantity() : -1 ) . ' left)' );
+		$queued = as_get_scheduled_actions( array( 'hook' => BostaQueue::PRODUCT, 'args' => array( $product->get_id() ), 'group' => BostaQueue::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING ), 'ids' );
+		$check( 1 === count( $queued ), 'AC-1 the product sync is queued once for its saves (' . count( $queued ) . ' queued)' );
 
 		// AC-2: the queued sync, run while Bosta fails at once.
-		$delay = 0;
+		$delay    = 0;
+		$timeouts = array();
 		delete_transient( 'bosta_sync_lock_' . $order_id );
+		$tried = time();
 		do_action( BostaQueue::SYNC, $order_id, 1 );
 		wp_cache_flush();
 		$after  = wc_get_order( $order_id );
 		$notes  = static fn (): array => wc_get_order_notes( array( 'order_id' => $order_id, 'type' => 'internal' ) );
 		$noted  = static fn (): bool => array() !== array_filter( $notes(), static fn ( $n ): bool => str_contains( (string) $n->content, 'Bosta' ) && ! $n->customer_note );
 		$check( $after instanceof \WC_Order && $after->has_status( 'processing' ), 'AC-2 after a failed sync the order stands, still processing' );
+		$check( array() !== $timeouts && array( 15 ) === array_values( array_unique( $timeouts ) ), 'AC-2 inside the job Bosta is asked with a 15 s limit (' . implode( ', ', $timeouts ) . ')' );
 		$retried = (bool) as_has_scheduled_action( BostaQueue::SYNC, array( $order_id, 2 ), BostaQueue::GROUP );
-		$check( $retried || $noted(), 'AC-2 a failed first try is queued again (or, when Bosta refused the order, noted at once): ' . ( $retried ? 'queued again' : 'noted' ) );
+		$check( $retried, 'AC-2 a failed first try is queued again' );
+		$next = as_next_scheduled_action( BostaQueue::SYNC, array( $order_id, 2 ), BostaQueue::GROUP );
+		$check( is_int( $next ) && $next >= $tried + 295 && $next <= time() + 305, 'AC-2 the second try waits five minutes (' . ( is_int( $next ) ? $next - $tried : 'none' ) . ' s)' );
 		do_action( BostaQueue::SYNC, $order_id, 3 );
 		wp_cache_flush();
 		$after = wc_get_order( $order_id );
