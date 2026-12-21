@@ -260,7 +260,9 @@ class TheFiles(unittest.TestCase):
         css = DOOR_CSS.read_text(encoding="utf-8")
         self.assertIn("@keyframes mizzey-staff-welcome", css)
         self.assertIn("@keyframes mizzey-staff-reader-welcome", css)
-        self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\) \{\s*html\.mizzey-staff-welcome \.mizzey-staff-card,\s*html\.mizzey-staff-welcome \.mizzey-staff-reader \{\s*animation: none;")
+        self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\) \{\s*html\.mizzey-staff-welcome \.mizzey-staff-card,\s*html\.mizzey-staff-welcome \.mizzey-staff-aside \{\s*animation: none;")
+        # Through the slot: the reader's front lies over the card only while the welcome moves, never in reduced motion.
+        self.assertRegex(css, r"@media \(prefers-reduced-motion: no-preference\) \{\s*html\.mizzey-staff-welcome \.mizzey-staff-reader::after \{")
         self.assertNotIn("staff-card-rest", css, "no unused rest token")
         self.assertNotIn("mizzey-staff-welcome", CSS.read_text(encoding="utf-8"), "one copy of the welcome")
 

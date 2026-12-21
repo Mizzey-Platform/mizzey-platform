@@ -650,16 +650,18 @@ html.mizzey-staff-arriving .mizzey-staff-card[dir="rtl"] {
 	}
 }
 
-/* Signed in: the keycard straightens and drops into the reader while the reader rises to meet it, swipes through, and
-   comes to rest; the reader lights up and says Welcome in. Played only after WordPress has answered with a real
-   session (staff-welcome.js checks it), on the door and on the challenge alike. Transform only, so nothing outside the
-   card and the reader moves at any frame. As on the board's strip, the card's edge swipes just past the reader's edge
-   at each end (10 on a 200 wide card), and the card and the reader close a tenth of the card's width each. */
+/* Signed in: the keycard straightens and drops while the reader rises to meet it (the reader by its group, the aside),
+   is swiped through the slot and comes back to rest; the reader lights up and says Welcome in. Played only after
+   WordPress has answered with a real session (staff-welcome.js checks it), on the door and on the challenge alike.
+   Transform only. As on the board's strip, the card's edge swipes just past the reader's edge at each end (10 on a 200
+   wide card), and the card's bottom goes 70 into the reader (Signed in 1 and 2), half by the drop, half by the rise. */
 body.mizzey-staff {
 	--staff-swipe: 1;
 	--staff-card: var(--mizzey-control-staff-card-inline-phone);
 	--staff-reader: var(--mizzey-control-staff-reader-inline-phone);
+	--staff-overlap: var(--mizzey-control-staff-card-overlap-phone);
 	--staff-run: calc((var(--staff-reader) - var(--staff-card)) / 2 + var(--staff-card) * var(--mizzey-control-staff-card-swipe));
+	--staff-close: calc((var(--mizzey-control-staff-card-depth) - var(--staff-overlap)) / 2);
 }
 
 body.mizzey-staff.rtl {
@@ -670,17 +672,18 @@ html.mizzey-staff-welcome .mizzey-staff-card {
 	animation: mizzey-staff-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
 }
 
-html.mizzey-staff-welcome .mizzey-staff-reader {
+html.mizzey-staff-welcome .mizzey-staff-aside {
+	isolation: isolate;
 	animation: mizzey-staff-reader-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
 }
 
 @keyframes mizzey-staff-welcome {
 	27.78% {
-		transform: translate(calc(var(--staff-run) * var(--staff-swipe) * -1), calc(var(--staff-card) * var(--mizzey-control-staff-card-dip))) rotate(0deg);
+		transform: translate(calc(var(--staff-run) * var(--staff-swipe) * -1), calc(var(--staff-close) * 2)) rotate(0deg);
 	}
 
 	55.56% {
-		transform: translate(calc(var(--staff-run) * var(--staff-swipe)), calc(var(--staff-card) * var(--mizzey-control-staff-card-dip))) rotate(0deg);
+		transform: translate(calc(var(--staff-run) * var(--staff-swipe)), calc(var(--staff-close) * 2)) rotate(0deg);
 	}
 
 	/* No end frame: the card comes back to its own rest (its tilt per width, mirrored in Arabic). */
@@ -689,7 +692,26 @@ html.mizzey-staff-welcome .mizzey-staff-reader {
 @keyframes mizzey-staff-reader-welcome {
 	27.78%,
 	55.56% {
-		transform: translateY(calc(var(--staff-card) * var(--mizzey-control-staff-card-dip) * -1));
+		transform: translateY(calc(var(--staff-close) * -1));
+	}
+}
+
+/* Through the slot (the board's note, and the owner's report of 21 December): while the welcome plays, the reader's
+   front, from the slot's top edge down, lies over the card, so the part of the card inside the reader is hidden; the
+   slot and the light stay in front. At rest and in reduced motion the card lies in front of the reader as drawn. */
+@media (prefers-reduced-motion: no-preference) {
+	html.mizzey-staff-welcome .mizzey-staff-reader::after {
+		content: "";
+		position: absolute;
+		inset: var(--mizzey-control-staff-reader-slot-top) 0 0;
+		z-index: 3;
+		border-radius: 0 0 var(--mizzey-radius-tile) var(--mizzey-radius-tile);
+		background: var(--mizzey-gradient-staff-reader) bottom / 100% var(--mizzey-control-staff-reader-block);
+	}
+
+	html.mizzey-staff-welcome .mizzey-staff-reader__slot,
+	html.mizzey-staff-welcome .mizzey-staff-reader__status {
+		z-index: 4;
 	}
 }
 
@@ -708,7 +730,7 @@ html.mizzey-staff-welcome body {
 /* Reduced motion: no movement, the card stays at its rest, the reader lit (Signed in 3). */
 @media (prefers-reduced-motion: reduce) {
 	html.mizzey-staff-welcome .mizzey-staff-card,
-	html.mizzey-staff-welcome .mizzey-staff-reader {
+	html.mizzey-staff-welcome .mizzey-staff-aside {
 		animation: none;
 	}
 
@@ -805,6 +827,7 @@ body.mizzey-staff .mizzey-loader__dot:nth-child(3) {
 	body.mizzey-staff {
 		--staff-card: var(--mizzey-control-staff-card-inline);
 		--staff-reader: var(--mizzey-control-staff-reader-inline);
+		--staff-overlap: var(--mizzey-control-staff-card-overlap);
 	}
 
 	body.login.mizzey-staff {

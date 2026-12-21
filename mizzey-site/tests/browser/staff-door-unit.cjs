@@ -267,20 +267,24 @@ const welcomes = [];
 const RING = 6;
 
 /**
- * Items 1 and 3 of the measured review: the welcome moves only the card and the reader, by transform, in proportion to the card
- * (the board's strip: the card's edge swipes 10 past the reader's edge on a 200 wide card, and the card and the reader close 20 each). Every other rect and the page's
- * scroll size stay as they are at rest, frame by frame.
+ * Items 1 and 3 of the measured review: the welcome moves only the card and the reader, by transform (the reader by its group,
+ * the aside, so the reader's front can sit over the card). The card's edge swipes 10 past the reader's edge on a 200 wide card;
+ * the card and the reader close until the card's bottom is 70 into the reader, as the board's Signed in 1 and 2 draw it (21 December,
+ * the card passes through the slot). Every other rect, the aside's own layout box and the page's scroll size stay as they are at
+ * rest, frame by frame.
  */
 const frames = ( page ) => page.evaluate( () => {
 	document.getAnimations().forEach( ( animation ) => animation.finish() );
-	const others = [ '.mizzey-staff-bar', '#login', '.mizzey-staff-head__title', '.mizzey-staff-challenge__title', '#user_login', '#user_pass', '#authcode', '#wp-submit', '.mizzey-staff-aside' ];
+	const others = [ '.mizzey-staff-bar', '#login', '.mizzey-staff-head__title', '.mizzey-staff-challenge__title', '#user_login', '#user_pass', '#authcode', '#wp-submit' ];
+	const aside = document.querySelector( '.mizzey-staff-aside' );
 	const rects = () => JSON.stringify( others.filter( ( selector ) => document.querySelector( selector ) ).map( ( selector ) => {
 		const rect = document.querySelector( selector ).getBoundingClientRect();
 		return [ selector ].concat( [ rect.left, rect.top, rect.width, rect.height ].map( ( n ) => Math.round( n * 10 ) / 10 ) );
-	} ).concat( [ [ document.documentElement.scrollWidth, document.documentElement.scrollHeight ] ] ) );
+	} ).concat( [ [ 'aside layout', aside.offsetLeft, aside.offsetTop, aside.offsetWidth, aside.offsetHeight ], [ document.documentElement.scrollWidth, document.documentElement.scrollHeight ] ] ) );
 	const rest = rects();
 	const card = document.querySelector( '.mizzey-staff-card' );
 	const reader = document.querySelector( '.mizzey-staff-reader' );
+	const overlap = card.offsetTop + card.offsetHeight - reader.offsetTop;
 	const html = document.documentElement.classList;
 	html.remove( 'mizzey-staff-arriving' );
 	html.add( 'mizzey-staff-welcome' );
@@ -290,7 +294,7 @@ const frames = ( page ) => page.evaluate( () => {
 		const matrix = new DOMMatrix( getComputedStyle( element ).transform );
 		return [ Math.round( matrix.m41 * 10 ) / 10, Math.round( matrix.m42 * 10 ) / 10 ];
 	};
-	const out = { width: card.offsetWidth, readerWidth: reader.offsetWidth, names: playing.map( ( animation ) => animation.animationName ).sort(), moved: [], card: {}, reader: {}, count: 0 };
+	const out = { width: card.offsetWidth, readerWidth: reader.offsetWidth, overlap, names: playing.map( ( animation ) => animation.animationName ).sort(), moved: [], card: {}, reader: {}, count: 0 };
 	for ( let at = 0; at <= 900; at += 50 ) {
 		playing.forEach( ( animation ) => ( animation.currentTime = at ) );
 		out.count++;
@@ -299,8 +303,9 @@ const frames = ( page ) => page.evaluate( () => {
 			out.moved.push( at + ': ' + now );
 		}
 		if ( 250 === at || 500 === at ) {
-			out.card[ at ] = shift( card );
-			out.reader[ at ] = shift( reader );
+			const group = shift( aside );
+			out.card[ at ] = shift( card ).map( ( n, i ) => Math.round( ( n + group[ i ] ) * 10 ) / 10 );
+			out.reader[ at ] = shift( reader ).map( ( n, i ) => Math.round( ( n + group[ i ] ) * 10 ) / 10 );
 		}
 	}
 	out.rest = rest;
@@ -312,17 +317,110 @@ function scaled( seen, rtl ) {
 	const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) <= 1, `${ what }: ${ a } against ${ b }` );
 	const W = seen.width;
 	const dir = rtl ? -1 : 1;
-	assert.deepEqual( seen.names, [ 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader each play the welcome' );
+	assert.deepEqual( seen.names, [ 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome' );
 	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
 	// The card's edge runs just past the reader's edge at each end: half the width difference plus 10 on a 200 card.
 	const run = ( seen.readerWidth - W ) / 2 + 0.05 * W;
+	// The card and the reader close evenly until the card's bottom is 70 into the reader (Signed in 1 and 2).
+	const close = ( 70 - seen.overlap ) / 2;
 	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends just past the reader\'s edge' );
 	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends just past the reader\'s edge' );
-	near( seen.card[ 250 ][ 1 ], 0.1 * W, 'the card drops 10% of its width' );
-	near( seen.reader[ 250 ][ 1 ], -0.1 * W, 'the reader rises 10% of the card width' );
-	near( seen.reader[ 500 ][ 1 ], -0.1 * W, 'the reader holds its rise' );
+	near( seen.card[ 250 ][ 1 ], close, 'the card drops half the way to 70 into the reader' );
+	near( seen.reader[ 250 ][ 1 ], -close, 'the reader rises the other half' );
+	near( seen.reader[ 500 ][ 1 ], -close, 'the reader holds its rise' );
 	assert.equal( seen.reader[ 250 ][ 0 ], 0, 'the reader does not move sideways' );
-	return `card ${ W } on reader ${ seen.readerWidth }: swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
+	return `card ${ W } on reader ${ seen.readerWidth } (rest overlap ${ seen.overlap }): swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
+}
+
+/**
+ * The owner's report of 21 December and the board's motion note "On success the card is swiped through the slot": during the
+ * swipe the part of the card inside the reader is hidden by the reader's front. At 250 (swipe start), 375 (mid), 500 ms (swipe
+ * end) and 900 ms (Signed in 3, the card back at its rest in the slot) no point of the reader's face from the slot's top edge down,
+ * and no point just below the reader, shows the card; the card shows just above the slot. At rest before the welcome, and in
+ * reduced motion, the card still lies in front of the reader as drawn.
+ */
+const SWIPE = { start: 250, mid: 375, end: 500, final: 900 };
+const through = ( page, at ) => page.evaluate( ( at ) => {
+	const style = document.createElement( 'style' );
+	style.textContent = '.mizzey-staff-aside, .mizzey-staff-aside * { pointer-events: auto !important; }';
+	document.head.appendChild( style );
+	const card = document.querySelector( '.mizzey-staff-card' );
+	const reader = document.querySelector( '.mizzey-staff-reader' );
+	const slot = document.querySelector( '.mizzey-staff-reader__slot' );
+	const html = document.documentElement.classList;
+	const onCard = ( x, y ) => card.contains( document.elementFromPoint( x, y ) );
+	const out = { leaks: [], above: null, rest: null };
+	if ( null === at || 'reduce' === at ) {
+		document.getAnimations().forEach( ( animation ) => animation.finish() );
+		if ( 'reduce' === at ) {
+			html.remove( 'mizzey-staff-arriving' );
+			html.add( 'mizzey-staff-welcome', 'mizzey-staff-welcome-on' );
+		}
+	} else {
+		html.remove( 'mizzey-staff-arriving' );
+		html.add( 'mizzey-staff-welcome' );
+		document.getAnimations().forEach( ( animation ) => {
+			animation.pause();
+			animation.currentTime = at;
+		} );
+	}
+	const r = reader.getBoundingClientRect();
+	const s = slot.getBoundingClientRect();
+	const c = card.getBoundingClientRect();
+	if ( null === at || 'reduce' === at ) {
+		const x = c.left + c.width / 2;
+		out.rest = onCard( x, r.top + ( card.offsetTop + card.offsetHeight - reader.offsetTop ) - 6 );
+	} else {
+		const left = Math.max( r.left, c.left ) + 2;
+		const right = Math.min( r.right, c.right ) - 2;
+		for ( let x = left; x <= right; x += 8 ) {
+			for ( let y = s.top + 1; y < r.bottom + 24; y += 4 ) {
+				if ( onCard( x, y ) ) {
+					out.leaks.push( [ Math.round( x - r.left ), Math.round( y - r.top ) ] );
+				}
+			}
+		}
+		out.above = onCard( ( left + right ) / 2, s.top - 2 );
+		out.box = { card: [ c.left, c.top, c.right, c.bottom ].map( Math.round ), reader: [ r.left, r.top, r.right, r.bottom ].map( Math.round ), slot: [ s.top, s.bottom ].map( Math.round ) };
+	}
+	style.remove();
+	return out;
+}, at );
+
+/** The welcome's frames as pictures for the reviewer, when MIZZEY_STAFF_FRAMES names a folder. */
+async function picture( page, name ) {
+	const folder = process.env.MIZZEY_STAFF_FRAMES;
+	if ( ! folder ) {
+		return;
+	}
+	const box = await page.evaluate( () => {
+		const r = document.querySelector( '.mizzey-staff-aside' ).getBoundingClientRect();
+		return { x: Math.max( 0, r.left - 60 ), y: Math.max( 0, r.top - 60 ), width: Math.min( innerWidth - Math.max( 0, r.left - 60 ), r.width + 120 ), height: r.height + 140 };
+	} );
+	fs.mkdirSync( folder, { recursive: true } );
+	await page.screenshot( { path: path.join( folder, name + '.png' ), clip: box } );
+}
+
+/** Through the slot, for one browser, language and width. */
+async function slotCheck( browser, label, lang, width, touch ) {
+	const height = 390 === width ? 844 : 900;
+	const lines = [];
+	for ( const [ frame, at ] of Object.entries( SWIPE ) ) {
+		const { context, page } = await open( browser, lang, '', { width, height, motion: 'no-preference', touch } );
+		const seen = await through( page, at );
+		assert.deepEqual( seen.leaks, [], `${ frame } (${ at } ms): the card shows on the reader's face or below it at ${ JSON.stringify( seen.leaks.slice( 0, 6 ) ) }; ${ JSON.stringify( seen.box ) }` );
+		assert.ok( seen.above, `${ frame } (${ at } ms): the card shows just above the slot` );
+		await picture( page, `${ label }-${ lang }-${ width }-${ frame }`.toLowerCase().replace( /\s+/g, '-' ) );
+		lines.push( `${ frame } ${ at } ms card ${ seen.box.card } reader ${ seen.box.reader } slot ${ seen.box.slot }` );
+		await context.close();
+	}
+	for ( const motion of [ 'no-preference', 'reduce' ] ) {
+		const { context, page } = await open( browser, lang, '', { width, height, motion, touch } );
+		const seen = await through( page, 'reduce' === motion ? 'reduce' : null );
+		assert.ok( seen.rest, `${ motion }: at rest the card lies in front of the reader as drawn` );
+		await context.close();
+	}
+	return lines.join( '; ' );
 }
 
 /** Item 2: the loader as C1-Components draws it, read while it shows. */
@@ -604,6 +702,9 @@ async function signIn( engine, name, lang, width, options = {} ) {
 			await context.close();
 			welcomes.push( `# frames Chromium ${ lang } ${ width }: ${ line }` );
 		} );
+		await check( `[Chromium ${ lang } ${ width }] the card is swiped through the slot: the reader's front hides the part inside it`, async () => {
+			welcomes.push( `# slot Chromium ${ lang } ${ width }: ${ await slotCheck( browser, 'chromium', lang, width, false ) }` );
+		} );
 	}
 
 	// K-6: the lock and the quiet notices.
@@ -782,6 +883,9 @@ async function signIn( engine, name, lang, width, options = {} ) {
 					const line = scaled( await frames( page ), 'ar' === lang );
 					await context.close();
 					welcomes.push( `# frames WebKit ${ lang } ${ width }: ${ line }` );
+				} );
+				await check( `[WebKit ${ lang } ${ width }] the card is swiped through the slot: the reader's front hides the part inside it`, async () => {
+					welcomes.push( `# slot WebKit ${ lang } ${ width }: ${ await slotCheck( webkit, 'webkit', lang, width, 390 === width ) }` );
 				} );
 			}
 			await check( `[WebKit ${ lang }] a fast refusal shows no loader`, async () => {
