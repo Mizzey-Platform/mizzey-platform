@@ -151,6 +151,27 @@ run(
 		$plain = two_factor_http( 'GET', t176_door_url( 'en' ) . '?key=made-up-key&login=nobody' );
 		$check( false === strpos( t176_body_class( $plain['body'] ), 'mizzey-staff' ) && false === strpos( $plain['body'], 'mizzey-staff-aside' ), "FR-001 the ?key screen is not dressed (status {$plain['status']})" );
 
+		// ---- S6: a made-up key is followed through core's cookie hop to the dressed spent screen -----------------------
+		$hop = two_factor_http( 'GET', t176_door_url( 'en' ) . '?key=made-up-key&login=nobody' );
+		for ( $i = 0; $i < 3 && '' !== $hop['location']; $i++ ) {
+			$next = str_starts_with( $hop['location'], '/' ) ? untrailingslashit( home_url( '/' ) ) . $hop['location'] : $hop['location'];
+			$hop  = two_factor_http( 'GET', $next, array(), $hop['cookies'] );
+		}
+		$hop_class = ' ' . t176_body_class( $hop['body'] ) . ' ';
+		$check( 200 === $hop['status'] && false !== strpos( $hop_class, ' mizzey-staff--spent ' ) && false !== strpos( $hop['body'], 'This link no longer works' ) && false !== strpos( $hop['body'], 'Send a new link' ), "S6 the made-up key, followed through the hop, shows the dressed spent screen (status {$hop['status']})" );
+		$check( false === strpos( $hop['body'], 'id="resetpassform"' ) && ! sign_in_has_session( $hop ), 'S6 the spent screen has no set form and gives no session' );
+
+		// ---- The door's language link reaches the Arabic door, and back --------------------------------------------
+		$en_door = two_factor_http( 'GET', t176_door_url( 'en' ) );
+		$to_ar   = 1 === preg_match( '/<a class="mizzey-staff-bar__language"[^>]*href="([^"]*)"/', $en_door['body'], $m_ar ) ? html_entity_decode( $m_ar[1] ) : '';
+		$check( '' !== $to_ar && false !== strpos( $to_ar, 'wp_lang=ar' ) && false !== strpos( (string) wp_parse_url( $to_ar, PHP_URL_PATH ), '/corex-login/' ) && false === strpos( $to_ar, 'wp-login.php' ), "U1 the English door's language link stays on the sign-in address with wp_lang=ar ($to_ar)" );
+		$ar_door = '' !== $to_ar ? two_factor_http( 'GET', $to_ar ) : array( 'status' => 0, 'body' => '', 'cookies' => array() );
+		$ar_tag  = 1 === preg_match( '/<html[^>]*>/', $ar_door['body'], $m_tag ) ? $m_tag[0] : '';
+		$check( 200 === $ar_door['status'] && false !== strpos( $ar_door['body'], 'مدخل الفريق' ) && false !== strpos( $ar_tag, 'dir="rtl"' ) && false !== strpos( $ar_tag, 'lang="ar"' ), "U1 following it reaches the Arabic door, right to left ($ar_tag)" );
+		$to_en = 1 === preg_match( '/<a class="mizzey-staff-bar__language"[^>]*href="([^"]*)"/', $ar_door['body'], $m_en ) ? html_entity_decode( $m_en[1] ) : '';
+		$back  = '' !== $to_en ? two_factor_http( 'GET', $to_en, array(), $ar_door['cookies'] ) : array( 'status' => 0, 'body' => '' );
+		$check( 200 === $back['status'] && false !== strpos( $back['body'], 'Staff entrance' ) && false === strpos( $back['body'], 'dir="rtl"' ), "U1 the Arabic door's language link comes back to the English door ($to_en)" );
+
 		// ---- AC-3: one notice for every refusal, no account named ------------------------------------------------
 		list( $manager, $manager_pass ) = $make( 'shop_manager', true );
 		$unknown                        = 'nobody-' . wp_generate_password( 8, false ) . '@example.com';
