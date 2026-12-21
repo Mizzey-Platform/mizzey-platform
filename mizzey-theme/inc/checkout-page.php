@@ -411,7 +411,7 @@ function address(array $page, bool $open): string
         element('span', ['class' => 'mizzey-checkout__number' . ' is-done', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
         . element('div', ['class' => 'mizzey-checkout__done-text'],
             element('h2', ['class' => 'mizzey-checkout__done-title'], esc_html__('Address', 'mizzey-site'))
-            . element('p', ['class' => 'mizzey-checkout__done-line', 'data-checkout-done-line' => ''], esc_html((string) $page['line'])))
+            . element('p', ['class' => 'mizzey-checkout__done-line', 'dir' => 'auto', 'data-checkout-done-line' => ''], esc_html((string) $page['line'])))
         . element('a', ['class' => 'mizzey-checkout__change', 'href' => esc_url(CheckoutAddress::addressUrl()), 'data-checkout-change' => ''], esc_html__('Change', 'mizzey-site')));
     $choices = '';
     $form_open = true;
@@ -649,29 +649,14 @@ function classed_button(string $html, string $class): string
 /**
  * The order note on the Review step (the owner's ruling of 14 December 2026; C1 ck-review-place-order, note_entered),
  * as the board draws it: the label "Order notes (optional)" 4 above the field (three rows, the drawn placeholder). It
- * sits in the Place order form, so it posts without script too.
+ * sits in the Place order form, so it posts without script too; it names that form, so the phone's Review can hold it
+ * between the code and the sums as drawn (ckp-2) and it still posts. No count under it: the board draws none (C5).
  */
 function note(): string
 {
     return element('div', ['class' => 'mizzey-checkout__order-note', 'data-checkout-note' => ''],
         element('label', ['class' => 'mizzey-checkout__order-note-label', 'for' => 'mizzey-checkout-note'], esc_html__('Order notes', 'mizzey-site') . ' ' . element('span', ['class' => 'mizzey-checkout__optional'], esc_html__('(optional)', 'mizzey-site')))
-        . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::note()))
-        . note_count());
-}
-
-/** The note's count, "N/1,000" at the end under the field; the script shows it, so without script it is absent. */
-function note_count(): string
-{
-    $max = CheckoutShipping::NOTE_MAX;
-    $near = $max - 100;
-
-    return element('span', ['class' => 'mizzey-checkout__note-count', 'id' => 'mizzey-checkout-note-count', 'dir' => 'ltr', 'hidden' => true, 'data-checkout-note-count' => '', 'data-near-at' => (string) $near,
-        /* translators: %s: how many characters are left in the order note, for example 100. */
-        'data-near' => sprintf(__('%s characters left.', 'mizzey-site'), number_format($max - $near)),
-        /* translators: %s: the longest an order note can be, for example 1,000. */
-        'data-limit' => sprintf(__('You have reached the limit of %s characters.', 'mizzey-site'), number_format($max))],
-        esc_html(number_format(mb_strlen(CheckoutShipping::note())) . '/' . number_format($max)))
-        . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-note-said' => ''], '');
+        . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'form' => 'mizzey-checkout-place-form', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::note())));
 }
 
 /** @return array{0:string,1:string,2:string} The Delivery row's value, its class, and the sentence under it. */
@@ -800,16 +785,20 @@ function bar(\WC_Cart $cart, bool $ready = false): string
         . element('p', ['class' => 'mizzey-checkout-bar__wait', 'id' => 'mizzey-checkout-bar-wait', 'hidden' => $ready], esc_html__('Finish the steps to place your order.', 'mizzey-site')));
 }
 
-/** The phone's disclosure above the steps: "Order summary, N items" and the total; it opens the summary in place. */
+/**
+ * The phone's disclosure above the steps, as drawn (ckp-2): the bag, "Order summary, N items" with its chevron after it,
+ * and the total at the end; it opens the summary in place.
+ */
 function disclosure(\WC_Cart $cart): string
 {
     $count = (int) $cart->get_cart_contents_count();
 
     return element('button', ['type' => 'button', 'class' => 'mizzey-checkout__disclosure', 'aria-expanded' => 'false', 'aria-controls' => 'mizzey-checkout-summary', 'data-checkout-disclosure' => ''],
         /* translators: %d: how many items the order holds */
-        element('span', ['class' => 'mizzey-checkout__disclosure-label'], esc_html(sprintf(_n('Order summary, %d item', 'Order summary, %d items', $count, 'mizzey-site'), $count)))
-        . element('span', ['class' => 'mizzey-checkout__disclosure-total'], money(total($cart)))
-        . icon('down', ['size' => 24]));
+        icon('bag', ['size' => 20])
+        . element('span', ['class' => 'mizzey-checkout__disclosure-label'], esc_html(sprintf(_n('Order summary, %d item', 'Order summary, %d items', $count, 'mizzey-site'), $count)))
+        . icon('down', ['size' => 20, 'class' => 'mizzey-checkout__disclosure-chevron'])
+        . element('span', ['class' => 'mizzey-checkout__disclosure-total'], money(total($cart))));
 }
 
 /**
@@ -841,7 +830,7 @@ function done(string $step, string $title, string $line, bool $hidden): string
         element('span', ['class' => 'mizzey-checkout__number' . ' is-done', 'aria-hidden' => 'true'], icon('check', ['size' => 16]))
         . element('div', ['class' => 'mizzey-checkout__done-text'],
             element('h2', ['class' => 'mizzey-checkout__done-title'], esc_html($title))
-            . element('p', ['class' => 'mizzey-checkout__done-line', 'data-checkout-done-line' => $step], esc_html($line)))
+            . element('p', ['class' => 'mizzey-checkout__done-line', 'dir' => 'auto', 'data-checkout-done-line' => $step], esc_html($line)))
         . element('a', ['class' => 'mizzey-checkout__change', 'href' => esc_url(add_query_arg('step', $step, wc_get_checkout_url())), 'data-checkout-change-step' => $step], esc_html__('Change', 'mizzey-site')));
 }
 

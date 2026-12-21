@@ -358,7 +358,15 @@ if (form) {
         if (!host || !review) { return; }
         const inside = on && phone.matches && !root.classList.contains('is-summary-open');
         review.classList.toggle('is-summary-in', inside);
-        if (inside) { review.firstElementChild.after(host); } else if (host.parentNode === review) { root.querySelector('.mizzey-checkout__main').after(host); }
+        // Between the code and the sums sits the note, in the order it reads (ckp-2); off the phone it goes back above the terms.
+        const note = root.querySelector('[data-checkout-note]');
+        if (inside) {
+            if (host.previousElementSibling !== review.firstElementChild) { review.firstElementChild.after(host); }
+            if (note) { host.querySelector('.mizzey-cart__sums')?.before(note); }
+        } else {
+            if (host.parentNode === review) { root.querySelector('.mizzey-checkout__main').after(host); }
+            if (note) { root.querySelector('[data-checkout-terms]')?.before(note); }
+        }
     };
     const phone = matchMedia('(max-width: 1023.98px)');
     phone.addEventListener('change', ready);
@@ -413,15 +421,19 @@ if (form) {
     const why = (answer) => (answer.status === 429 ? messages.wait : answer.body?.message || messages.failed);
 
     // A button while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then waiting";
-    // C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by its busy word, and it
-    // keeps its width. It is never disabled, so the focus stays on it; aria-disabled says a press does nothing now.
+    // C1-Account-Motion-Additions 5.4): only a button that names its busy word (the step buttons, fix round C4) has its
+    // words give way to the i-dot loader alone, named by that word, and it keeps its width. It is never disabled, so
+    // the focus stays on it; aria-disabled says a press does nothing now.
     const resting = new Map();
     const held = (button) => resting.has(button);
     const hold = (button, word = button?.dataset.mizzeyBusy) => {
         if (!button || !word || held(button)) { return; }
         const loader = root.querySelector('[data-checkout-loader]')?.content.querySelector('.mizzey-loader')?.cloneNode(true);
         resting.set(button, [...button.childNodes]);
-        button.style.minInlineSize = `${button.getBoundingClientRect().width}px`;
+        const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.getBoundingClientRect().width, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
+        // Kept in pixels unless it fits its box only without its margins (WooCommerce's 1em on a full-width button made an
+        // Arabic 390 page one pixel wide); then 100% (fix round C5).
+        button.style.minInlineSize = width <= room && width + parseFloat(own.marginInlineStart) + parseFloat(own.marginInlineEnd) > room ? '100%' : `${width}px`;
         if (loader) {
             loader.setAttribute('aria-label', word);
             button.replaceChildren(loader);
@@ -740,7 +752,7 @@ if (form) {
                     billing_address: cart.body.billing_address, shipping_address: cart.body.shipping_address,
                     payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }],
                     // The Review step's order note; the server cleans it, caps it and puts it on the order once.
-                    customer_note: root.querySelector('[data-checkout-place-form] textarea[name="note"]')?.value ?? '',
+                    customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
                 }),
             });
             root.dataset.storeNonce = answer.headers.get('Nonce') ?? root.dataset.storeNonce;
@@ -878,29 +890,4 @@ if (back) {
         button.disabled = false;
         button.removeAttribute('aria-busy');
     });
-}
-
-// The order note's count: "N/1,000" at the end under the field, in the store's Western digits. It is said politely only
-// as the note nears its limit and at the limit, never on every key. Without script there is no count; maxlength holds.
-{
-    const count = document.querySelector('[data-checkout-note-count]');
-    const field = count ? document.getElementById('mizzey-checkout-note') : null;
-    if (field instanceof HTMLTextAreaElement) {
-        const digits = new Intl.NumberFormat('en-US');
-        const said = document.querySelector('[data-checkout-note-said]');
-        const near = Number(count.dataset.nearAt);
-        let was = field.value.length;
-        const tell = () => {
-            const length = field.value.length;
-            count.textContent = `${digits.format(length)}/${digits.format(field.maxLength)}`;
-            if (said && length >= field.maxLength && was < field.maxLength) { said.textContent = count.dataset.limit ?? ''; }
-            else if (said && length >= near && was < near) { said.textContent = count.dataset.near ?? ''; }
-            else if (said && length < near) { said.textContent = ''; }
-            was = length;
-        };
-        field.setAttribute('aria-describedby', count.id);
-        count.hidden = false;
-        tell();
-        field.addEventListener('input', tell);
-    }
 }

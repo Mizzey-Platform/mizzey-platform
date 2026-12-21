@@ -453,6 +453,46 @@ Limits of this round, recorded rather than built:
 - Not done in this round: the phone Review spacings, the older items of the review, and small tidy-ups (token for the
   cross stroke, stale comments).
 
+### Fix round C5 (the 1 pixel width, phone Review spacings, older review items, pay page refused disc)
+
+What this round fixes, each with a test written first:
+
+- A busy button keeps its width without widening the page. WooCommerce gives the sign-in button a 1em side margin, so
+  keeping the full width in pixels made the Arabic 390 page 391 wide: the phone zoomed out and the move to checkout
+  lost its transition. The five scripts with a busy button (account, saved addresses, order tracking, checkout, pay
+  page) keep the width in pixels, or 100% when the button fits its box only without its margins. On an Arabic 390
+  phone, sign-in to checkout now completes its transition in 4 runs out of 4, and the page never scrolls sideways.
+- Phone Review spacings as drawn (ckp-2): note to the sums 16, total to the terms box 26, terms words to the legal
+  links 10, the refused state's words to its message 10 and the message to the links 0, the bar total to Place order
+  16. The order note is 106 high with a one-pixel border, and typed text is in ink. The note now sits before the sums
+  in the page's order, not only on screen; it still posts with the order (it names its form).
+- The order note's character counter is removed. No board and no criterion asks for it (it came in with an earlier
+  slice), and the board draws the note without one.
+- The phone summary toggle is 48 high: bag icon, the label in indigo, the chevron after the label, and the total at
+  the end in 16/24/700. Arabic reads "ملخص الطلب · 4 قطع", with the right word for each count.
+- Desktop summary card: an inset hairline and no shadow. The signed-in Contact card shows only on the Address step,
+  as ckd-7 draws it. The Arabic method estimate uses 13/20. The Arabic note placeholder and the finish-the-steps
+  sentence use the board's words. A Latin address in the Arabic done line is cut at its end.
+- The pay page refused disc shakes once and its cross draws itself, like the order received failed disc, and does not
+  move under reduced motion (the main session's ruling).
+- Tidy-ups: the phone Review no longer re-inserts the summary when nothing changed, the page order replaces the
+  CSS order rule, the return page height rule moved to the order received styles, and stale comments are corrected.
+
+Checked and not changed:
+
+- The pay page's Arabic date: the served Arabic page already says "21 ديسمبر 2026". The English month came from a
+  page rendered on the command line, not a served one.
+- Go to your cart stays a text link, as drawn (the main session's ruling).
+
+Limits of this round, recorded rather than built:
+
+- The cross stroke (2.5) and the return page height still use plain values: the theme has no stroke-width token and
+  no full-height token, and adding one means a theme.json change outside this round's files.
+- No --t custom property was found in the theme, so there was nothing to rename.
+- The Arabic method estimate could not be measured on the live site, because the test methods carry no estimate.
+- Two account unit failures were already failing before this round and were not touched: the 1440 sign-in panel
+  (96 against 152) and the motion 4.6 tick.
+
 ## Assumptions
 
 - The board is the authority for look and content (GOVERNING, 25 November 2026), with the owner's standing rules

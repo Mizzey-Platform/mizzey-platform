@@ -332,12 +332,16 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 .mizzey-return__order dt { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-size: var(--mizzey-type-latin-form-label-font-size); line-height: var(--mizzey-type-latin-form-label-line-height); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-return__order dd { margin: 0; font: var(--mizzey-type-latin-form-action); font-weight: var(--mizzey-font-weight-bold); }
 .mizzey-return__order-part--total dd { color: var(--mizzey-color-role-primary); }
+/* The card return page: the screen's height, from the sheet token (90dvh); the theme has no full-height token yet.
+   Moved here from checkout-page.css: only this page draws it (fix round C5). */
+.mizzey-return { display: flex; flex-direction: column; min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100); }
 /* Only the failed disc shakes, once, as the frame arrives; never again when Check again draws a frame in place
-   (data-again). Its cross draws itself over 450 ms after 150 ms (fix round C4). Neither moves under reduced motion. */
-.mizzey-return:not([data-again]) .is-failed .mizzey-pay__disc { animation: mizzey-nudge var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-loop) calc(var(--mizzey-motion-duration-10) - var(--mizzey-motion-duration-8)) 1; }
-.mizzey-return .is-failed .mizzey-pay__disc path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mizzey-draw var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-7) / 3) forwards; }
+   (data-again). Its cross draws itself over 450 ms after 150 ms (fix round C4). Neither moves under reduced motion.
+   The pay page's refused disc moves the same way (fix round C5). */
+.mizzey-return:not([data-again]) .is-failed .mizzey-pay__disc, .mizzey-pay__frame.is-refused .mizzey-pay__disc { animation: mizzey-nudge var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-loop) calc(var(--mizzey-motion-duration-10) - var(--mizzey-motion-duration-8)) 1; }
+.mizzey-return .is-failed .mizzey-pay__disc path, .mizzey-pay__frame.is-refused .mizzey-pay__disc path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: mizzey-draw var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-7) / 3) forwards; }
 @media (prefers-reduced-motion: reduce) {
-	.mizzey-return:not([data-again]) .is-failed .mizzey-pay__disc, .mizzey-return .is-failed .mizzey-pay__disc path { animation: none; stroke-dashoffset: 0; }
+	.mizzey-return:not([data-again]) .is-failed .mizzey-pay__disc, .mizzey-return .is-failed .mizzey-pay__disc path, .mizzey-pay__frame.is-refused .mizzey-pay__disc, .mizzey-pay__frame.is-refused .mizzey-pay__disc path { animation: none; stroke-dashoffset: 0; }
 }
 .mizzey-pay__frame-title { margin: 0; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-cart-title-phone); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
 /* The card return page's frames are 23/29 in Arabic too (C1-Checkout-Phone); the pay page's keep its drawn Arabic 25/35. */

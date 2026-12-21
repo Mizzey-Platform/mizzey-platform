@@ -7087,19 +7087,7 @@ msgstr "ملاحظات الطلب"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Anything the courier should know?"
-msgstr "هل هناك ما يجب أن يعرفه مندوب التوصيل؟"
-
-#. translators: %s: how many characters are left in the order note, for example 100.
-#: mizzey-theme/inc/checkout-page.php
-#, php-format
-msgid "%s characters left."
-msgstr "الأحرف المتبقية: %s."
-
-#. translators: %s: the longest an order note can be, for example 1,000.
-#: mizzey-theme/inc/checkout-page.php
-#, php-format
-msgid "You have reached the limit of %s characters."
-msgstr "بلغت الحد الأقصى وهو %s حرف."
+msgstr "أي شيء ينبغي أن يعرفه المندوب"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "After the delivery address"
@@ -7124,7 +7112,7 @@ msgstr "تأكيد الطلب"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Finish the steps to place your order."
-msgstr "أكمل الخطوات لتأكيد طلبك."
+msgstr "يلزم إكمال الخطوات لتأكيد الطلب."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "That did not work. Please try again."
@@ -7139,12 +7127,12 @@ msgstr "أدخل الرمز."
 #, php-format
 msgid "Order summary, %d item"
 msgid_plural "Order summary, %d items"
-msgstr[0] "ملخص الطلب، لا منتجات"
-msgstr[1] "ملخص الطلب، منتج واحد"
-msgstr[2] "ملخص الطلب، منتجان"
-msgstr[3] "ملخص الطلب، %d منتجات"
-msgstr[4] "ملخص الطلب، %d منتجًا"
-msgstr[5] "ملخص الطلب، %d منتج"
+msgstr[0] "ملخص الطلب · لا قطع"
+msgstr[1] "ملخص الطلب · قطعة واحدة"
+msgstr[2] "ملخص الطلب · قطعتان"
+msgstr[3] "ملخص الطلب · %d قطع"
+msgstr[4] "ملخص الطلب · %d قطعة"
+msgstr[5] "ملخص الطلب · %d قطعة"
 
 #: mizzey-site/src/Checkout/CheckoutPayment.php
 msgid "You enter the card on the secure payment page"

@@ -101,7 +101,10 @@ if (root) {
         for (const button of buttons(form)) {
             if (on) {
                 button.dataset.idle = button.innerHTML;
-                button.style.minInlineSize = `${button.getBoundingClientRect().width}px`;
+                const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.getBoundingClientRect().width, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
+                // Kept in pixels unless it fits its box only without its margins (WooCommerce's 1em on a full-width button made an
+                // Arabic 390 page one pixel wide); then 100% (fix round C5).
+                button.style.minInlineSize = width <= room && width + parseFloat(own.marginInlineStart) + parseFloat(own.marginInlineEnd) > room ? '100%' : `${width}px`;
                 if (marks) { button.innerHTML = marks.innerHTML; }
                 button.setAttribute('aria-busy', 'true');
                 button.setAttribute('aria-disabled', 'true');

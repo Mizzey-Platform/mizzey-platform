@@ -142,6 +142,15 @@ const state = ( page ) => page.evaluate( () => {
 		motion: dot ? getComputedStyle( dot ).animationName : null };
 } );
 
+/** The width of the submit button's box: WooCommerce's own stylesheet gives the sign-in button a 1em margin
+ *  (.woocommerce-form-login__submit), so the scene adds one; a kept pixel width plus that margin had widened the
+ *  Arabic 390 sign-in form by 17 and the page by one pixel, and the phone zoomed out (C4 limits). The form sits in a
+ *  grid, as on the sign-in card. */
+const room = ( page ) => page.evaluate( () => {
+	const button = document.querySelector( 'form [type="submit"]:not([formnovalidate]):not([name="mizzey_address_refresh"])' );
+	return Math.round( button.closest( 'form' ).getBoundingClientRect().width * 10 ) / 10;
+} );
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -166,6 +175,8 @@ const state = ( page ) => page.evaluate( () => {
 			await check( `[${ lang }] ${ name }: the words give way to the loader named "${ WORDS[ lang ][ word ] }", same width, aria-busy, a second press sends nothing, the words come back`, async () => {
 				const scene = SCENES[ kind ]( html, name );
 				const { context, page: tab, posts } = await open( browser, lang, scene );
+				await tab.addStyleTag( { content: 'form [type="submit"]{margin-inline-end:1em} :has(> form){display:grid} form{display:grid}' } );
+				const box = await room( tab );
 				const before = await state( tab );
 				assert.equal( before.busy, null, 'not busy before the press' );
 				assert.equal( before.loader, null, 'no loader before the press' );
@@ -175,6 +186,7 @@ const state = ( page ) => page.evaluate( () => {
 					{ busy: 'true', words: '', loader: WORDS[ lang ][ word ], role: 'img', dots: 3 }, 'the waiting state' );
 				assert.ok( Math.abs( during.width - before.width ) <= 0.5, `the button keeps its width (${ before.width } then ${ during.width })` );
 				assert.equal( during.motion, 'none', 'reduced motion: the dots do not move' );
+				assert.equal( await room( tab ), box, 'the kept width never widens the form (WooCommerce margin on the button)' );
 				await tab.evaluate( () => document.querySelector( 'form [type="submit"]' ).closest( 'form' ).requestSubmit() );
 				await tab.locator( 'form [type="submit"]' ).first().click( { force: true } ).catch( () => {} );
 				await tab.waitForFunction( () => ! document.querySelector( 'form [aria-busy="true"]' ), null, { timeout: 5000 } );

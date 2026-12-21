@@ -49,7 +49,7 @@ ${ STYLES.map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ na
 <p class="mizzey-pay__going" role="status" data-pay-going data-text="Taking you to the secure payment page"></p></form>
 <template data-pay-busy>${ html.busy }</template></section></div></div>
 <div class="mizzey-checkout-bar mizzey-pay__bar"><span class="mizzey-checkout-bar__sum"><span class="mizzey-checkout-bar__label">Total</span><span class="mizzey-checkout-bar__amount">EGP 660.00</span></span>${ html.bar }</div></div>
-<section class="mizzey-pay__frame is-refused" data-pay-refused${ 'refused' === state ? '' : ' hidden' }><h1 class="mizzey-pay__frame-title" tabindex="-1">The payment did not go through</h1>
+<section class="mizzey-pay__frame is-refused" data-pay-refused${ 'refused' === state ? '' : ' hidden' }><span class="mizzey-pay__disc" aria-hidden="true"><svg class="mizzey-pay__glyph" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2.25"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></span><h1 class="mizzey-pay__frame-title" tabindex="-1">The payment did not go through</h1>
 <form class="mizzey-pay__again" method="post" action="/checkout/order-pay/7/?pay_for_order=true&amp;key=wc_order_x" data-pay-form><p class="mizzey-checkout__said" role="alert" data-pay-said hidden></p>${ html.again }
 <a class="mizzey-button mizzey-button--secondary" href="/checkout/order-pay/7/?pay_for_order=true&amp;key=wc_order_x&amp;choose=1" data-pay-choose><span class="mizzey-button__label">Choose another method</span></a></form></section>
 <div id="mizzey-policies" hidden></div><template data-pay-offline>${ html.offline }</template>
@@ -309,6 +309,21 @@ const never = () => new Promise( () => {} );
 		await tab.emulateMedia( { reducedMotion: 'reduce' } );
 		const still = await read();
 		assert.deepEqual( { discs: still.discs, draw: still.draw.split( ' ' )[ 0 ], offset: still.offset }, { discs: [ 'none', 'none', 'none', 'none' ], draw: 'none', offset: '0px' }, 'reduced motion' );
+		await context.close();
+	} );
+	await check( 'the refused disc on the pay page shakes once and its cross draws itself like the failed one; none under reduced motion (fix round C5)', async () => {
+		const { context, tab } = await open( browser, 'refused', never, { viewport: { width: 390, height: 900 } } );
+		const read = () => tab.evaluate( () => {
+			const disc = getComputedStyle( document.querySelector( '[data-pay-refused] .mizzey-pay__disc' ) );
+			const path = getComputedStyle( document.querySelector( '[data-pay-refused] .mizzey-pay__disc path' ) );
+			return { shake: `${ disc.animationName } ${ disc.animationIterationCount }`, draw: `${ path.animationName } ${ path.animationDuration } ${ path.animationDelay }`, offset: path.strokeDashoffset };
+		} );
+		const moving = await read();
+		assert.equal( moving.shake, 'mizzey-nudge 1', 'the shake' );
+		assert.equal( moving.draw, 'mizzey-draw 0.45s 0.15s', 'the cross draws itself' );
+		await tab.emulateMedia( { reducedMotion: 'reduce' } );
+		const still = await read();
+		assert.deepEqual( [ still.shake.split( ' ' )[ 0 ], still.draw.split( ' ' )[ 0 ], still.offset ], [ 'none', 'none', '0px' ], 'reduced motion' );
 		await context.close();
 	} );
 	await browser.close();

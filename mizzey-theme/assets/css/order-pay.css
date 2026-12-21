@@ -57,7 +57,7 @@
 	.mizzey-pay__summary { grid-column: 8 / span 5; }
 }
 
-/* The frames' disc, title, sentence and actions are checkout's (checkout-page.css); this page's own measures. */
+/* The frames' disc, title, sentence and actions are the order received page's (order-received.css); this page's own measures. */
 .mizzey-pay__again { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
 .mizzey-pay__again .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
 .mizzey-pay__again .mizzey-checkout__said[hidden] { display: none; }

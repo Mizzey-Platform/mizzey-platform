@@ -49,9 +49,16 @@ const waiting = ( button ) => {
 		return () => {};
 	}
 	const resting = [ ...button.childNodes ];
-	// The layout width, not the drawn one: a mouse press scales the button down while it is held.
+	// The layout width, not the drawn one: a mouse press scales the button down while it is held. Kept in pixels
+	// unless it fits its form only without its margins: WooCommerce's 1em margin on the full-width sign-in button had made
+	// the Arabic 390 page one pixel wide and the phone zoomed out; then 100%.
 	const width = parseFloat( window.getComputedStyle( button ).inlineSize );
-	button.style.minInlineSize = ( width > 0 ? width : button.offsetWidth ) + 'px';
+	const kept = width > 0 ? width : button.offsetWidth;
+	const own = window.getComputedStyle( button );
+	const box = window.getComputedStyle( button.parentElement );
+	const room = button.parentElement.clientWidth - parseFloat( box.paddingInlineStart ) - parseFloat( box.paddingInlineEnd );
+	const margins = parseFloat( own.marginInlineStart ) + parseFloat( own.marginInlineEnd );
+	button.style.minInlineSize = kept <= room + 0.5 && kept + margins > room + 0.5 ? '100%' : kept + 'px';
 	const loader = document.createElement( 'span' );
 	loader.className = 'mizzey-loader';
 	loader.setAttribute( 'role', 'img' );
