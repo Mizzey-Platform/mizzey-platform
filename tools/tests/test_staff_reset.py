@@ -31,6 +31,8 @@ function wp_strip_all_tags_($h) { return $h; }
 STUBS = door.STUBS.replace("require $argv[1] . '/Security/SignInMessages.php';",
                            EXTRA + "require $argv[1] . '/Security/SignInMessages.php';").replace(
     "require $argv[1] . '/Security/StaffReset.php';",
+    "require $argv[1] . '/Security/RecoveryLimiter.php';\n"
+    "require $argv[1] . '/Accounts/PasswordRules.php';\n"
     "require $argv[1] . '/Security/StaffReset.php';\n"
     "use MizzeySite\\Security\\StaffReset;\n"
     "$_SERVER['HTTP_HOST'] = 'store.test'; $_SERVER['REQUEST_URI'] = '/ar/corex-login/?action=lostpassword&wp_lang=ar';",
@@ -64,11 +66,15 @@ class OneAnswerForEveryAddress(unittest.TestCase):
                 StaffReset::hidden(new WP_Error(), """ + SHOPPER + """),
                 StaffReset::hidden(new WP_Error('empty_username', 'empty'), false),
                 StaffReset::hidden(new WP_Error('mizzey_recovery_limited', 'Too many'), false),
+                StaffReset::hidden(new WP_Error('mizzey_recovery_limited', 'Too many'), """ + STAFF + """),
+                StaffReset::hidden((static function () { $e = new WP_Error('invalid_email', 'no account'); $e->add('mizzey_recovery_limited', 'Too many'); return $e; })(), false),
+                StaffReset::hidden(new WP_Error('invalidcombo', 'no account'), false),
             ];
         """)
         # Unknown address, unknown username: the same as a link sent. An account (staff or not) is WordPress's own
-        # send; an empty field and the recovery limit keep their refusal.
-        self.assertEqual([True, True, False, False, False, False], answers)
+        # send; an empty field keeps its refusal. The recovery limit (his ruling on S1) is answered as a link sent, with
+        # no letter, for an account and for no account alike, so no limit tells an account exists.
+        self.assertEqual([True, True, False, False, False, True, True, True, True], answers)
 
     def test_ac5_the_unknown_address_goes_where_a_sent_link_goes_with_no_email(self) -> None:
         where, kept, sent = run("""
@@ -77,12 +83,48 @@ class OneAnswerForEveryAddress(unittest.TestCase):
             $sent = apply_filters('lostpassword_redirect', '');
             """ + leave("apply_filters('lostpassword_errors', new WP_Error('invalid_email', 'no account'), false);") + """
             $where = $GLOBALS['redirected'];
-            """ + leave("$kept = apply_filters('lostpassword_errors', new WP_Error('mizzey_recovery_limited', 'Too many'), false);") + """
-            return [$where, $kept->get_error_codes(), $sent];
+            """ + leave("apply_filters('lostpassword_errors', new WP_Error('mizzey_recovery_limited', 'Too many'), " + STAFF + ");") + """
+            return [$where, $GLOBALS['redirected'], $sent];
         """)
         self.assertEqual("https://store.test/ar/corex-login/?checkemail=confirm", sent)
-        self.assertEqual(sent, where)
-        self.assertEqual(["mizzey_recovery_limited"], kept)
+        # No redirect_to posted: core's own literal, as WordPress redirects a sent link (wp-login.php line 832).
+        self.assertEqual("wp-login.php?checkemail=confirm", where)
+        # The limit stands for an account too: the same answer, no letter (the exit comes before core sends).
+        self.assertEqual("wp-login.php?checkemail=confirm", kept)
+
+    def test_b1_the_unknown_address_takes_core_exact_redirect_whatever_host_or_path(self) -> None:
+        # Core redirects a sent link to `! empty($_REQUEST['redirect_to']) ? $_REQUEST['redirect_to'] :
+        # 'wp-login.php?checkemail=confirm'`; the unknown address takes the very same expression, so both Location
+        # headers are byte for byte the same, whatever the Host header or the path the request came by.
+        posted, bare, form = run("""
+            $_SERVER['HTTP_HOST'] = 'STORE.TEST'; $_SERVER['REQUEST_URI'] = '/corex-login?action=lostpassword';
+            $_GET = ['action' => 'lostpassword'];
+            $_REQUEST = ['action' => 'lostpassword', 'redirect_to' => 'https://store.test/corex-login?checkemail=confirm'];
+            StaffReset::init();
+            """ + leave("apply_filters('lostpassword_errors', new WP_Error('invalid_email', 'no account'), false);") + """
+            $posted = $GLOBALS['redirected'];
+            $_REQUEST = ['action' => 'lostpassword'];
+            """ + leave("apply_filters('lostpassword_errors', new WP_Error(), false);") + """
+            return [$posted, $GLOBALS['redirected'], apply_filters('lostpassword_redirect', '')];
+        """)
+        self.assertEqual("https://store.test/corex-login?checkemail=confirm", posted)
+        self.assertEqual("wp-login.php?checkemail=confirm", bare)
+        # The form's own redirect_to is built on the site's address, never on the Host header.
+        self.assertEqual("https://store.test/corex-login?checkemail=confirm", form)
+
+    def test_b2_any_other_refusal_reads_the_same_for_an_account_and_for_none(self) -> None:
+        unknown, known, combo = run("""
+            $_REQUEST = $_GET = ['action' => 'lostpassword'];
+            StaffReset::init();
+            $e = new WP_Error('invalid_email', 'There is no account with that username or email address.'); $e->add('wp_2fa_password_reset', 'Not allowed.');
+            $unknown = apply_filters('lostpassword_errors', $e, false);
+            $known = apply_filters('lostpassword_errors', new WP_Error('wp_2fa_password_reset', 'Not allowed.'), """ + STAFF + """);
+            $c = new WP_Error('invalidcombo', 'There is no account.'); $c->add('wp_2fa_password_reset', 'Not allowed.');
+            $combo = apply_filters('lostpassword_errors', $c, false);
+            return [[$unknown->get_error_codes(), $unknown->get_error_message()], [$known->get_error_codes(), $known->get_error_message()], $combo->get_error_codes()];
+        """)
+        self.assertEqual(known, unknown)
+        self.assertEqual(["wp_2fa_password_reset"], combo)
 
     def test_ac5_the_request_screen_is_dressed_by_the_screen_with_the_drawn_words(self) -> None:
         classes, message, words = run("""
@@ -202,6 +244,23 @@ class SetANewPassword(unittest.TestCase):
         self.assertIn('role="alert"', under)
         self.assertIn("The two passwords do not match. Type it again.", under)
 
+    def test_b3_the_wp_login_set_screen_keeps_the_store_password_rule(self) -> None:
+        # PasswordRules::reset reads pass1 (wp-login's field) when password_1 (WooCommerce's) is absent: every account
+        # that resets through wp-login, staff and shoppers, meets the same rule.
+        short, empty, mismatch, woo = run("""
+            $check = static function (array $post, WP_Error $errors) { $_POST = $post; \\MizzeySite\\Accounts\\PasswordRules::reset($errors, null); return [$errors->get_error_codes(), $errors->get_error_message()]; };
+            return [
+                $check(['pass1' => 'short1', 'pass2' => 'short1'], new WP_Error()),
+                $check(['pass1' => '', 'pass2' => ''], new WP_Error()),
+                $check(['pass1' => 'short1', 'pass2' => 'other'], new WP_Error('password_reset_mismatch', 'The passwords do not match.')),
+                $check(['password_1' => 'short2', 'pass1' => ''], new WP_Error()),
+            ];
+        """)
+        self.assertEqual([["mizzey_password_weak"], "Use at least 10 characters."], short)
+        self.assertEqual([[], ""], empty)
+        self.assertEqual(["password_reset_mismatch"], mismatch[0])
+        self.assertEqual(["mizzey_password_weak"], woo[0])
+
     def test_gap5_the_guidance_replaces_the_hint_and_adds_no_rule(self) -> None:
         set_hint, other = run("""
             $_REQUEST = $_GET = ['action' => 'rp'];
@@ -212,10 +271,14 @@ class SetANewPassword(unittest.TestCase):
             do_action('validate_password_reset', new WP_Error(), """ + SHOPPER + """);
             return [$set, apply_filters('password_hint', 'Hint: twelve characters')];
         """)
-        self.assertEqual("At least 12 characters, with a number.", set_hint)
+        # The guidance states the real rule, read from PasswordRules (its minimum length and its score).
+        self.assertEqual("At least 10 characters, rated Good or better on the meter.", set_hint)
         self.assertEqual("Hint: twelve characters", other)
-        # No rule is added: no error is ever put on the reset.
-        self.assertNotIn("->add(", CLASS.read_text(encoding="utf-8"))
+        source = CLASS.read_text(encoding="utf-8")
+        self.assertIn("PasswordRules::MIN", source)
+        self.assertIn("PasswordRules::SCORE", source)
+        # StaffReset adds no rule of its own: the refusal is PasswordRules'.
+        self.assertNotIn("->add(", source)
 
 
 class PasswordChanged(unittest.TestCase):
@@ -246,6 +309,28 @@ class TheAssets(unittest.TestCase):
         self.assertNotIn("import ", js)
         self.assertNotIn("\u2014", js)
         self.assertIsNone(re.search(r"(textContent|innerHTML)\s*=\s*[^;]*\.value", js))
+
+    def test_b3_no_weak_password_override_and_save_waits_for_the_store_score(self) -> None:
+        js = JS.read_text(encoding="utf-8")
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn("weak.remove()", js)
+        self.assertNotIn("weakBox", js)
+        self.assertIn("submit.disabled = pass1.value === '' || (!!meter && level < needed)", js)
+        self.assertIn("window.zxcvbn", js)
+        self.assertNotIn(".pw-weak.is-needed", css)
+
+    def test_ui2_ui4_the_dimmed_save_beats_core_and_no_empty_show_without_script(self) -> None:
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn("opacity: var(--mizzey-opacity-staff-dim-button)", css)
+        self.assertIn("background: var(--mizzey-color-role-primary) !important", css)
+        self.assertIn(".no-js #resetpassform .wp-hide-pw", css)
+
+    def test_ui1_ui5_ui10_rest_state_bar_follows_and_one_name_change(self) -> None:
+        js = JS.read_text(encoding="utf-8")
+        self.assertIn("root.setAttribute('data-mizzey-input', 'pointer');\n\tdocument.addEventListener", js)
+        self.assertIn(".mizzey-staff-bar", js)
+        self.assertIn("button.removeAttribute('aria-pressed')", js)
+        self.assertNotIn("setAttribute('aria-pressed'", js)
 
     def test_every_new_word_is_translated(self) -> None:
         source = CLASS.read_text(encoding="utf-8")

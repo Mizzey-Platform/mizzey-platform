@@ -6,7 +6,7 @@
  * their RTL and l10n sheets, the theme's tokens and fonts, the door's and the reset's CSS and script, served on a
  * made-up address. Sizes against the board at 1440 and 390 in English and Arabic, in Chromium and in WebKit with
  * touch when installed; the request answered in place with one answer whatever the address; the strength bar from
- * WordPress's own meter (stubbed here: the page reads wp.passwordStrength.meter), its weak password gate, Show and
+ * WordPress's own meter (stubbed here: the page reads wp.passwordStrength.meter), Save held until the store's score (no weak override), Show and
  * Hide in words, the mismatch said in place, the password never written back into the page; rings for the keyboard
  * only; with script off, WordPress's own forms still post. Every request off the page is refused.
  * Run: node mizzey-site/tests/browser/staff-reset-unit.cjs
@@ -51,7 +51,7 @@ function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_bloginfo(
 if (!function_exists('apply_filters')) { function apply_filters($t, $v) { return $v; } } if (!function_exists('did_action')) { function did_action($a) { return 0; } }
 if (!defined('DAY_IN_SECONDS')) { define('MINUTE_IN_SECONDS', 60); define('HOUR_IN_SECONDS', 3600); define('DAY_IN_SECONDS', 86400); }
 function add_filter(...$a) {} function add_action(...$a) {} function set_url_scheme($u) { return $u; } function is_rtl() { return 'ar' === $GLOBALS['mizzey_preview_locale']; }
-require $argv[3] . '/src/Security/SignInMessages.php'; require $argv[3] . '/src/Security/StaffDoor.php'; require $argv[3] . '/src/Security/StaffReset.php';
+require $argv[3] . '/src/Security/SignInMessages.php'; require $argv[3] . '/src/Security/StaffDoor.php'; require $argv[3] . '/src/Accounts/PasswordRules.php'; require $argv[3] . '/src/Security/StaffReset.php';
 use MizzeySite\\Security\\StaffReset; use MizzeySite\\Security\\StaffDoor;
 $p = new \\ReflectionProperty(StaffReset::class, 'state'); $out = []; $_SERVER['HTTP_HOST'] = '127.0.0.1:${ PORT }'; $_SERVER['REQUEST_URI'] = '/corex-login/?action=lostpassword';
 foreach (['request', 'sent', 'spent', 'set', 'mismatch'] as $state) {
@@ -71,9 +71,11 @@ echo json_encode($out, JSON_UNESCAPED_UNICODE); }`;
 const parts = {};
 const rendered = ( lang ) => ( parts[ lang ] ??= JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME, SITE ], { encoding: 'utf8' } ) ) );
 
-/** WordPress's meter, stubbed: 0 to 4 by length and mix, as wp.passwordStrength.meter answers (the page reads it). */
-const METER = `<script>window.wp = window.wp || {}; window.wp.passwordStrength = { userInputDisallowedList: function () { return []; }, meter: function (v) {
-	if (!v) { return 0; } var s = v.length >= 8 ? 1 : 0; if (v.length >= 12) { s++; } if (/\\d/.test(v)) { s++; } if (/[^A-Za-z0-9]/.test(v)) { s++; } return Math.min(4, s); } };</script>`;
+/** WordPress's meter, stubbed: 0 to 4 by length and mix, as wp.passwordStrength.meter answers (the page reads it), and -1
+ * while zxcvbn has not arrived, as WordPress's meter answers; a late zxcvbn arrives after the page has run. */
+const METER = ( late ) => `<script>window.wp = window.wp || {}; ${ late ? 'setTimeout(function () { window.zxcvbn = function () {}; }, 700);' : 'window.zxcvbn = function () {};' }
+window.wp.passwordStrength = { userInputDisallowedList: function () { return []; }, meter: function (v) {
+	if (typeof window.zxcvbn === 'undefined') { return -1; } if (!v) { return 0; } var s = v.length >= 8 ? 1 : 0; if (v.length >= 12) { s++; } if (/\\d/.test(v)) { s++; } if (/[^A-Za-z0-9]/.test(v)) { s++; } return Math.min(4, s); } };</script>`;
 
 /** wp-login.php's own markup for the state, with StaffReset's parts where its hooks put them. */
 function screen( lang, state, options = {} ) {
@@ -111,7 +113,7 @@ ${ part.bar }<div id="login"><h1 class="wp-login-logo"><a href="${ ORIGIN }/">Mi
 ${ error }${ set ? reset : lost }
 <p id="nav"><a class="wp-login-log-in" href="${ ORIGIN }/corex-login/">${ part.words.login }</a></p>
 <p id="backtoblog"><a href="${ ORIGIN }/">Go to Mizzey</a></p></div>
-${ part.aside }${ set && ! options.noMeter ? METER : '' }
+${ part.aside }${ set && ! options.noMeter ? METER( options.lateZxcvbn ) : '' }
 ${ options.bare ? '' : '<script src="/site/staff-reset.js" defer></script>' }
 </body></html>`;
 }
@@ -300,27 +302,47 @@ const measure = ( page ) => page.evaluate( () => {
 		}
 	}
 
-	await check( 'the meter: WordPress\'s score fills the drawn bar in indigo, says the level, and gates a weak password', async () => {
+	await check( 'B3: the meter fills the drawn bar, states the store rule, and Save waits for Good; no weak override', async () => {
 		const { context, page } = await open( chromium, 'en', 'set' );
+		assert.equal( await page.$( '.pw-weak' ), null, 'WordPress\'s weak password confirmation is gone' );
+		assert.equal( await page.isDisabled( '#wp-submit' ), true, 'an empty field keeps Save disabled' );
 		await page.fill( '#pass1', 'abc' );
 		let m = await measure( page );
 		assert.deepEqual( m.segments.map( ( s ) => s[ 1 ] ), [ INDIGO, 'rgb(223, 229, 246)', 'rgb(223, 229, 246)', 'rgb(223, 229, 246)' ], 'one of four, indigo on the glow panel' );
-		assert.match( m.wordsText, /^Weak\.? At least 12 characters, with a number\.$/ );
-		assert.ok( m.weak, 'the weak password box shows' );
-		assert.equal( await page.isDisabled( '#wp-submit' ), true, 'Save waits for the box' );
-		await page.check( '#pw-weak' );
-		assert.equal( await page.isDisabled( '#wp-submit' ), false, 'ticked, Save works' );
+		assert.match( m.wordsText, /^Weak\.? At least 10 characters, rated Good or better on the meter\.$/ );
+		assert.equal( await page.isDisabled( '#wp-submit' ), true, 'a weak password keeps Save disabled' );
+		await page.fill( '#pass1', 'harbourlantern' );
+		assert.equal( await page.isDisabled( '#wp-submit' ), true, 'Fair is not enough' );
 		await page.fill( '#pass1', 'harbour-lantern-42!' );
 		m = await measure( page );
 		assert.deepEqual( m.segments.map( ( s ) => s[ 1 ] ), Array( 4 ).fill( INDIGO ), 'four of four' );
 		assert.match( m.wordsText, /^Strong\.? / );
-		assert.equal( m.weak, null, 'no weak box' );
 		assert.equal( await page.isDisabled( '#wp-submit' ), false );
 		assert.doesNotMatch( await page.evaluate( () => document.body.innerText ), /harbour-lantern/, 'the password is never written into the page' );
 		await page.click( '#pass1 ~ .wp-hide-pw' );
 		assert.equal( await page.getAttribute( '#pass1', 'type' ), 'text', 'Show shows' );
 		assert.equal( await page.textContent( '#pass1 ~ .wp-hide-pw' ), 'Hide' );
-		assert.equal( await page.getAttribute( '#pass1 ~ .wp-hide-pw', 'aria-pressed' ), 'true' );
+		assert.equal( await page.getAttribute( '#pass1 ~ .wp-hide-pw', 'aria-label' ), 'Hide', 'the name changes' );
+		assert.equal( await page.getAttribute( '#pass1 ~ .wp-hide-pw', 'aria-pressed' ), null, 'and only the name' );
+		await context.close();
+	} );
+
+	await check( 'B3, UI 6: before zxcvbn arrives Save stays disabled; when it arrives the meter scores the typed password', async () => {
+		const { context, page } = await open( chromium, 'en', 'set', { lateZxcvbn: true } );
+		await page.fill( '#pass1', 'harbour-lantern-42!' );
+		assert.equal( await page.isDisabled( '#wp-submit' ), true, 'not yet scored, not yet strong' );
+		await page.waitForFunction( () => ! document.getElementById( 'wp-submit' ).disabled, null, { timeout: 5000 } );
+		assert.match( ( await measure( page ) ).wordsText, /^Strong\.? / );
+		await context.close();
+	} );
+
+	await check( 'UI 2: the disabled Save keeps the board\'s dimmed indigo, over WordPress\'s own disabled look', async () => {
+		const { context, page } = await open( chromium, 'en', 'set' );
+		const look = await page.evaluate( () => {
+			const style = getComputedStyle( document.getElementById( 'wp-submit' ) );
+			return [ style.backgroundColor, style.color, style.opacity ];
+		} );
+		assert.deepEqual( look, [ 'rgb(38, 59, 115)', 'rgb(255, 255, 255)', '0.45' ] );
 		await context.close();
 	} );
 
@@ -391,6 +413,30 @@ const measure = ( page ) => page.evaluate( () => {
 		await page.keyboard.press( 'Tab' );
 		assert.equal( await ring( '#pass1 ~ .wp-hide-pw' ), 'solid', 'Show from the keyboard' );
 		await context.close();
+	} );
+
+	await check( 'UI 1: WordPress\'s own focus on the first field shows no ring at first paint; a key brings the rings back', async () => {
+		for ( const [ state, field ] of [ [ 'request', '#user_login' ], [ 'set', '#pass1' ] ] ) {
+			const { context, page } = await open( chromium, 'en', state );
+			// A ring is one that shows: WordPress's own "#pass1:focus { outline: 2px solid transparent }" draws none.
+			const ring = ( selector ) => page.evaluate( ( s ) => {
+				const style = getComputedStyle( document.querySelector( s ) );
+				return 'none' !== style.outlineStyle && ! /rgba\(.*,\s*0\)|transparent/.test( style.outlineColor ) ? 'shown' : 'none';
+			}, selector );
+			// wp-login.php focuses the first field from its own script after the page has run.
+			await page.evaluate( ( s ) => document.querySelector( s ).focus(), field );
+			assert.equal( await ring( field ), 'none', state + ': no ring at rest' );
+			await page.keyboard.press( 'Shift+Tab' );
+			await page.keyboard.press( 'Tab' );
+			assert.equal( await ring( field ), 'shown', state + ': the keyboard ring' );
+			if ( 'set' === state ) {
+				await page.keyboard.press( 'Tab' );
+				await page.keyboard.press( 'Tab' );
+				assert.equal( await page.evaluate( () => document.activeElement.id ), 'pass2' );
+				assert.equal( await ring( '#pass2' ), 'shown', 'set: the keyboard ring on Type it again' );
+			}
+			await context.close();
+		}
 	} );
 
 	if ( webkit ) {

@@ -1,7 +1,8 @@
 /* The staff door's password reset (specs/078 slice 3). WordPress's own forms keep working without this file; with it,
    Send the link and Send a new link answer in place, the new password has Show in words, the live strength and the
-   drawn correction, and WordPress's weak-password confirmation still guards a weak one. A password is never written
-   into the page as text: Show only changes the field's type. */
+   drawn correction, and Save waits until the meter rates the password as strong as the store's rule asks (the server
+   refuses a weaker one anyway, so there is no weak-password override). A password is never written into the page as
+   text: Show only changes the field's type. */
 (function () {
 	'use strict';
 
@@ -26,7 +27,9 @@
 	}
 	read();
 
-	/* Rings are for the keyboard: a tap or a click leaves none; Tab or the arrows bring them back. */
+	/* Rings are for the keyboard: a tap or a click leaves none; Tab or the arrows bring them back. The page opens at
+	   rest, so WordPress's own focus on the first field shows no ring until a key is used. */
+	root.setAttribute('data-mizzey-input', 'pointer');
 	document.addEventListener('pointerdown', function () {
 		root.setAttribute('data-mizzey-input', 'pointer');
 	}, true);
@@ -86,7 +89,14 @@
 		if (aside && old) {
 			old.replaceWith(document.importNode(aside, true));
 		}
-		body.className = page.body.className;
+		/* The fetched page never ran WordPress's no-js swap. */
+		body.className = page.body.className.replace(/(^|\s)no-js(\s|$)/, '$1js$2');
+		/* The language link follows the screen now shown. */
+		var bar = page.querySelector('.mizzey-staff-bar');
+		var oldBar = document.querySelector('.mizzey-staff-bar');
+		if (bar && oldBar) {
+			oldBar.replaceWith(document.importNode(bar, true));
+		}
 		if (page.title) {
 			document.title = page.title;
 		}
@@ -113,9 +123,10 @@
 				label.className = 'mizzey-staff-toggle-words';
 				button.appendChild(label);
 			}
+			/* The name changes with the words (Show, Hide); no aria-pressed as well, which would say it twice. */
 			label.textContent = words || '';
 			button.setAttribute('aria-label', words || '');
-			button.setAttribute('aria-pressed', shown ? 'true' : 'false');
+			button.removeAttribute('aria-pressed');
 		}
 		button.addEventListener('click', function (event) {
 			event.preventDefault();
@@ -150,6 +161,13 @@
 				email.setAttribute('placeholder', 'name@mizzey.com');
 				email.setAttribute('autocomplete', 'username');
 				email.setAttribute('inputmode', 'email');
+				/* The empty-field line goes as soon as something is typed. */
+				email.addEventListener('input', function () {
+					var box = document.getElementById('login_error');
+					if (box && email.value.trim() !== '' && box.textContent.trim() === (data.empty || '').trim()) {
+						box.remove();
+					}
+				});
 			}
 		}
 
@@ -161,8 +179,11 @@
 		var pass1 = document.getElementById('pass1');
 		var pass2 = document.getElementById('pass2');
 		var submit = document.getElementById('wp-submit');
+		/* No weak-password override: the store's rule decides on the server. */
 		var weak = form.querySelector('.pw-weak');
-		var weakBox = document.getElementById('pw-weak');
+		if (weak) {
+			weak.remove();
+		}
 		if (!pass1 || !pass2) {
 			return;
 		}
@@ -201,16 +222,14 @@
 			pass1.setAttribute('aria-describedby', 'mizzey-staff-strength');
 		}
 
+		/* Save waits for a password: empty, not yet scored (-1, zxcvbn still on its way) or below the store's score.
+		   With no meter at all the server alone decides. */
+		var needed = typeof data.score === 'number' ? data.score : 3;
 		function gate(level) {
-			if (!weak || !submit) {
+			if (!submit) {
 				return;
 			}
-			var tooWeak = level >= 0 && level < 3;
-			weak.classList.toggle('is-needed', tooWeak);
-			if (!tooWeak && weakBox) {
-				weakBox.checked = false;
-			}
-			submit.disabled = tooWeak && !(weakBox && weakBox.checked);
+			submit.disabled = pass1.value === '' || (!!meter && level < needed);
 		}
 
 		function paint() {
@@ -242,10 +261,16 @@
 			clearCorrection();
 		});
 		pass2.addEventListener('input', clearCorrection);
-		if (weakBox) {
-			weakBox.addEventListener('change', function () {
-				paint();
-			});
+		/* WordPress loads zxcvbn after the page: until it arrives the meter says nothing (-1); score again when it does. */
+		if (meter && typeof window.zxcvbn === 'undefined') {
+			var tries = 0;
+			var wait = window.setInterval(function () {
+				tries += 1;
+				if (typeof window.zxcvbn !== 'undefined' || tries > 150) {
+					window.clearInterval(wait);
+					paint();
+				}
+			}, 200);
 		}
 		if (document.getElementById('mizzey-staff-correction')) {
 			pass2.setAttribute('aria-describedby', 'mizzey-staff-correction');

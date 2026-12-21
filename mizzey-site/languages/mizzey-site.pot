@@ -7496,8 +7496,10 @@ msgstr ""
 msgid "Save password"
 msgstr ""
 
+#. translators: 1: the fewest characters a password may have, 2: the lowest strength the meter may show (Good).
 #: mizzey-site/src/Security/StaffReset.php
-msgid "At least 12 characters, with a number."
+#, php-format
+msgid "At least %1$d characters, rated %2$s or better on the meter."
 msgstr ""
 
 #: mizzey-site/src/Security/StaffReset.php

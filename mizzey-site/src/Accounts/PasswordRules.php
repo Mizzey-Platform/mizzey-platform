@@ -228,15 +228,16 @@ final class PasswordRules
     }
 
     /**
-     * Refuses a new password on WooCommerce's reset form that does not meet the rule, judged against the account's own
-     * details. An empty one is left to WooCommerce's own check.
+     * Refuses a new password on a reset form that does not meet the rule, judged against the account's own details:
+     * WooCommerce's (password_1) and WordPress's own wp-login set screen (pass1), so every account that resets through
+     * wp-login, staff and shoppers, meets it too. An empty one is left to the form's own check.
      *
      * @param mixed $errors
      * @param mixed $user
      */
     public static function reset($errors, $user = null): void
     {
-        $password = self::posted('password_1');
+        $password = isset($_POST['password_1']) ? self::posted('password_1') : self::posted('pass1'); // phpcs:ignore WordPress.Security.NonceVerification.Missing
         if ($errors instanceof \WP_Error && ! $errors->has_errors() && '' !== $password) {
             self::judge($errors, $password, self::inputs($user instanceof \WP_User ? $user : null));
         }

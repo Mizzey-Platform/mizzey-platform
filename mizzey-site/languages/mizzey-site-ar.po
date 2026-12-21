@@ -7733,9 +7733,11 @@ msgstr "اكتبها مرة أخرى"
 msgid "Save password"
 msgstr "حفظ كلمة المرور"
 
+#. translators: 1: the fewest characters a password may have, 2: the lowest strength the meter may show (Good).
 #: mizzey-site/src/Security/StaffReset.php
-msgid "At least 12 characters, with a number."
-msgstr "12 حرفًا على الأقل، مع رقم."
+#, php-format
+msgid "At least %1$d characters, rated %2$s or better on the meter."
+msgstr "%1$d أحرف على الأقل، بتقييم %2$s أو أفضل على المقياس."
 
 #: mizzey-site/src/Security/StaffReset.php
 msgid "The two passwords do not match. Type it again."

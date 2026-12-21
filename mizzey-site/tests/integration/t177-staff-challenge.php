@@ -18,12 +18,15 @@ namespace MizzeySite\Tests\Integration;
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
 
-/** The custom sign-in address in a language, as WPML gives it (/ar/ in front of the slug). */
+/**
+ * The custom sign-in address in a language: the slug with WordPress's own wp_lang (WPML cannot route /ar/ in front of
+ * the slug: CoreX serves the door from the raw path, so /ar/<slug>/ is the theme's 404).
+ */
 function t177_door_url( string $lang ): string {
 	$stored = (array) get_option( SIGN_IN_COREX_OPTION, array() );
 	$slug   = '' !== (string) ( $stored['custom_slug'] ?? '' ) ? (string) $stored['custom_slug'] : 'corex-login';
 	$url    = user_trailingslashit( home_url( '/' ) . $slug );
-	return 'en' === $lang ? $url : (string) apply_filters( 'wpml_permalink', $url, $lang, true );
+	return 'en' === $lang ? $url : add_query_arg( 'wp_lang', $lang, $url );
 }
 
 /** The action of the page's sign-in form, as the browser would post it. */

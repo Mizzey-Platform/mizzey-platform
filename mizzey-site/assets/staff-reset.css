@@ -113,22 +113,15 @@ body.mizzey-staff--reset #resetpassform .user-pass2-wrap {
 	display: block;
 }
 
-/* WordPress's weak-password confirmation shows only when the script finds the password weak. */
+/* No weak-password override: the store's rule (PasswordRules) refuses a weak password on the server, so WordPress's
+   "Confirm use of weak password" is never offered here (the script also takes it out). */
 body.mizzey-staff--reset #resetpassform .pw-weak {
 	display: none;
 }
 
-body.mizzey-staff--reset #resetpassform .pw-weak.is-needed {
-	display: flex;
-	align-items: center;
-	gap: var(--mizzey-space-2);
-	min-block-size: var(--mizzey-control-target-min);
-	margin-block-start: var(--mizzey-space-2);
-}
-
-body.mizzey-staff--reset #resetpassform .pw-weak label {
-	margin: 0;
-	font: var(--mizzey-type-label);
+/* Without the script, Show has nothing to do: WordPress's hide-if-no-js stands. */
+body.mizzey-staff--reset.no-js #resetpassform .wp-hide-pw {
+	display: none;
 }
 
 /* The drawn order: the meter or the hint under New password, the correction under Type it again. */
@@ -321,12 +314,15 @@ body.mizzey-staff--reset #resetpassform .wp-hide-pw:is(:focus, :hover, :active) 
 	outline: none;
 }
 
+/* WordPress's "#pass1:focus" outline (transparent, by id) would hide the keyboard ring on the password fields. */
+body.mizzey-staff--reset #resetpassform :is(#pass1, #pass2):focus-visible,
 body.mizzey-staff--reset #resetpassform .wp-hide-pw:focus-visible,
 body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back):focus-visible {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 }
 
+html[data-mizzey-input="pointer"] body.mizzey-staff--reset #resetpassform :is(#pass1, #pass2):focus-visible,
 html[data-mizzey-input="pointer"] body.mizzey-staff--reset #resetpassform .wp-hide-pw:focus-visible,
 html[data-mizzey-input="pointer"] body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back):focus-visible {
 	outline: none;
@@ -338,9 +334,14 @@ body.mizzey-staff--reset.is-busy #wp-submit {
 	cursor: progress;
 }
 
+/* Save waits for a password the meter rates strong enough: the board's dimmed button, in its own colours (WordPress's
+   grey disabled button is set with !important, so these are too). */
 body.mizzey-staff--reset #wp-submit:disabled {
+	border-color: transparent !important;
+	background: var(--mizzey-color-role-primary) !important;
+	box-shadow: none !important;
+	color: var(--mizzey-color-role-on-primary) !important;
 	opacity: var(--mizzey-opacity-staff-dim-button);
-	box-shadow: none;
 	cursor: not-allowed;
 }
 

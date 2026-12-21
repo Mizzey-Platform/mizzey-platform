@@ -21,12 +21,15 @@ namespace MizzeySite\Tests\Integration;
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
 
-/** The custom sign-in address in a language, as WPML gives it (/ar/ in front of the slug). */
+/**
+ * The custom sign-in address in a language: the slug with WordPress's own wp_lang (WPML cannot route /ar/ in front of
+ * the slug: CoreX serves the door from the raw path, so /ar/<slug>/ is the theme's 404).
+ */
 function t176_door_url( string $lang ): string {
 	$stored = (array) get_option( SIGN_IN_COREX_OPTION, array() );
 	$slug   = '' !== (string) ( $stored['custom_slug'] ?? '' ) ? (string) $stored['custom_slug'] : 'corex-login';
 	$url    = user_trailingslashit( home_url( '/' ) . $slug );
-	return 'en' === $lang ? $url : (string) apply_filters( 'wpml_permalink', $url, $lang, true );
+	return 'en' === $lang ? $url : add_query_arg( 'wp_lang', $lang, $url );
 }
 
 /** The attribute class of the body tag. */
@@ -115,13 +118,18 @@ run(
 		};
 
 		// ---- K-5: the door is dressed at the custom address, WordPress's form is WordPress's ----------------------
-		foreach ( array( 'en' => array( 'Staff entrance', '/corex-login/' ), 'ar' => array( 'مدخل الفريق', '/ar/corex-login/' ) ) as $lang => $row ) {
+		foreach ( array( 'en' => array( 'Staff entrance', '/corex-login/' ), 'ar' => array( 'مدخل الفريق', '/corex-login/' ) ) as $lang => $row ) {
 			list( $eyebrow, $path ) = $row;
 			$page   = two_factor_http( 'GET', t176_door_url( $lang ) );
 			$body   = $page['body'];
 			$action = t176_action( $body );
 			$check( 200 === $page['status'] && false !== strpos( t176_body_class( $body ), 'mizzey-staff' ), "K-5 [$lang] the sign-in address carries the staff door (status {$page['status']})" );
 			$check( false !== strpos( $body, $eyebrow ), "K-5 [$lang] the head is in the language asked for" );
+			$tag = 1 === preg_match( '/<html[^>]*>/', $body, $html_tag ) ? $html_tag[0] : '';
+			$check(
+				'ar' === $lang ? ( false !== strpos( $tag, 'dir="rtl"' ) && false !== strpos( $tag, 'lang="ar"' ) ) : ( false === strpos( $tag, 'dir="rtl"' ) && false !== strpos( $tag, 'lang="en' ) ),
+				"U1 [$lang] the page says the language it speaks ($tag)"
+			);
 			$check( str_ends_with( (string) wp_parse_url( $action, PHP_URL_PATH ), $path ) && false === strpos( $action, 'wp-login.php' ), "AC-3 [$lang] the form posts to the custom address (wp_login_url), not wp-login.php ($action)" );
 			$check(
 				false !== strpos( $body, 'id="user_login"' ) && false !== strpos( $body, 'id="user_pass"' ) && false !== strpos( $body, 'name="testcookie"' )

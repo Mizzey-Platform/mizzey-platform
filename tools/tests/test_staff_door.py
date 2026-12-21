@@ -34,6 +34,7 @@ class WP_Error {
     public function get_error_message($code = '') { $code = $code ?: $this->get_error_code(); return $this->errors[$code][0] ?? ''; }
     public function get_error_data($code = '') { $code = $code ?: $this->get_error_code(); return $this->error_data[$code] ?? null; }
     public function has_errors() { return [] !== $this->errors; }
+    public function remove($code) { unset($this->errors[$code], $this->error_data[$code]); }
 }
 class WP_User { public array $caps; public function __construct(array $caps) { $this->caps = $caps; } }
 function user_can($user, $cap) { return in_array($cap, $user->caps, true); }
@@ -75,6 +76,7 @@ function owned($hook) { $n = 0; foreach ($GLOBALS['hooks'][$hook] ?? [] as $entr
 function sanitize_key($key) { return strtolower(preg_replace('/[^a-z0-9_\-]/i', '', (string) $key)); }
 function wp_unslash($value) { return $value; }
 function home_url($path = '') { return 'https://store.test' . $path; }
+function determine_locale() { return $GLOBALS['locale'] ?? 'en_US'; }
 function get_bloginfo($what = '', $filter = '') { return 'Mizzey'; }
 function wp_lostpassword_url() { return 'https://store.test/corex-login/?action=lostpassword'; }
 function wp_dequeue_style($handle) { $GLOBALS['dequeued'][] = 'style:' . $handle; }
@@ -208,20 +210,34 @@ class TheNotices(unittest.TestCase):
 
 
 class TheLanguageLink(unittest.TestCase):
-    def test_s2_the_link_is_the_real_address_in_the_other_language_when_wpml_runs(self) -> None:
+    def test_u1_the_link_stays_on_the_sign_in_slug_with_wordpress_own_wp_lang_even_when_wpml_runs(self) -> None:
+        # WPML cannot route /ar/<slug>/ (CoreX serves the door from the raw path before WPML reads it, so /ar/corex-login/
+        # is the theme's 404): the slug with wp_lang is the address that really serves the Arabic door.
         en, ar = run("""
-            $GLOBALS['moved'] = static fn ($url, $lang) => 'ar' === $lang
-                ? str_replace('store.test/corex-login/', 'store.test/ar/corex-login/', $url)
-                : str_replace('store.test/ar/', 'store.test/', $url);
+            $GLOBALS['moved'] = static fn ($url, $lang) => str_replace('store.test/corex-login/', 'store.test/ar/corex-login/', $url);
             return [StaffDoor::languageLink('https://store.test/corex-login/?redirect_to=%2Fwp-admin%2F', false),
-                StaffDoor::languageLink('https://store.test/ar/corex-login/?redirect_to=%2Fwp-admin%2F', true)];
+                StaffDoor::languageLink('https://store.test/corex-login/?wp_lang=ar&redirect_to=%2Fwp-admin%2F', true)];
         """)
         self.assertIn('lang="ar"', en)
         self.assertIn("العربية", en)
-        self.assertIn('href="https://store.test/ar/corex-login/?redirect_to=%2Fwp-admin%2F"', en)
-        self.assertNotIn("wp_lang", en)
+        self.assertIn('href="https://store.test/corex-login/?redirect_to=%2Fwp-admin%2F&wp_lang=ar"', en)
+        self.assertNotIn("/ar/", en)
         self.assertIn('lang="en"', ar)
-        self.assertIn('href="https://store.test/corex-login/?redirect_to=%2Fwp-admin%2F"', ar)
+        self.assertIn('href="https://store.test/corex-login/?redirect_to=%2Fwp-admin%2F&wp_lang=en_US"', ar)
+
+    def test_u1_the_door_prints_the_language_it_speaks(self) -> None:
+        arabic, english, hooked = run("""
+            StaffDoor::register();
+            $hooked = in_array([[StaffDoor::class, 'speak'], 1], $GLOBALS['hooks']['login_init'][10] ?? [], true);
+            StaffDoor::speak();
+            $GLOBALS['locale'] = 'ar';
+            $arabic = apply_filters('language_attributes', 'dir="rtl" lang="en-US"', 'html');
+            $GLOBALS['locale'] = 'en_US';
+            return [$arabic, apply_filters('language_attributes', 'lang="en-US"', 'html'), $hooked];
+        """)
+        self.assertTrue(hooked)
+        self.assertEqual('dir="rtl" lang="ar"', arabic)
+        self.assertEqual('lang="en-US"', english)
 
     def test_without_wpml_wordpress_own_wp_lang_choice_stands_in(self) -> None:
         en, ar = run("""

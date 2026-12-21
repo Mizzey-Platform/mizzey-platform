@@ -75,6 +75,7 @@ final class StaffDoor
     public static function register(): void
     {
         add_action('login_init', [self::class, 'init']);
+        add_action('login_init', [self::class, 'speak'], 10, 1);
         add_filter('login_redirect', [self::class, 'entrance'], 20, 3);
         StaffChallenge::register();
         StaffReset::register();
@@ -352,16 +353,31 @@ final class StaffDoor
     }
 
     /**
-     * The other language's link: the same address in the other language as WPML gives it (/ar/ in front of the sign-in
-     * slug), so the screen comes back with lang="ar"; WordPress's own `wp_lang` choice only when WPML is not there.
+     * The sign-in screens print the language they speak. WordPress picks it from `wp_lang` (determine_locale), but WPML
+     * reads `wp_lang` only on an address that names wp-login.php, so at the sign-in slug it sets lang="en-US" on an
+     * Arabic page. Last on language_attributes, the lang is the one the words are in.
+     */
+    public static function speak(): void
+    {
+        add_filter('language_attributes', [self::class, 'lang'], PHP_INT_MAX, 1);
+    }
+
+    public static function lang(mixed $output): string
+    {
+        $lang = str_replace('_', '-', (string) determine_locale());
+
+        return '' === $lang ? (string) $output : (string) preg_replace('/\blang="[^"]*"/', 'lang="' . esc_attr($lang) . '"', (string) $output);
+    }
+
+    /**
+     * The other language's link: WordPress's own `wp_lang` choice on the same address. WPML cannot route /ar/ in front
+     * of the sign-in slug (CoreX serves the door from the raw path before WPML reads it, so /ar/<slug>/ is the theme's
+     * 404); `wp_lang` also sets WordPress's cookie on the door's path, so the next screens (a spent link, a saved
+     * password) stay in the language chosen, and the reset cookie, on the same path, is kept.
      */
     public static function languageLink(string $url, bool $arabic): string
     {
-        $url = remove_query_arg('wp_lang', $url);
-        $other = (string) apply_filters('wpml_permalink', $url, $arabic ? 'en' : 'ar', true);
-        if ('' === $other || $other === $url) {
-            $other = add_query_arg('wp_lang', $arabic ? 'en_US' : 'ar', $url);
-        }
+        $other = add_query_arg('wp_lang', $arabic ? 'en_US' : 'ar', remove_query_arg('wp_lang', $url));
 
         return $arabic
             ? sprintf('<a class="mizzey-staff-bar__language" lang="en" hreflang="en" href="%s">%s</a>', esc_url($other), 'English')

@@ -10,6 +10,7 @@ namespace MizzeySite\Security;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Accounts\PasswordRules;
 use WP_Error;
 use WP_User;
 
@@ -19,14 +20,17 @@ use WP_User;
  *
  * The request screen is shared with anyone who opens it, so it is dressed by the screen, never by the account, and it
  * answers every address alike (AC-5): an address with no account gets the same redirect to "Check your email" as one
- * with an account, and no email. An account that is not staff keeps WordPress's own letter and its own plain reset
- * screen, so only staff open a dressed link. The recovery limits (RecoveryLimiter, CoreX) run before this and keep
- * their refusal. The duration on "Check your email" is the effective link lifetime (password_reset_expiration), not the
+ * with an account, and no email, through WordPress's own redirect expression, so both Location headers are the same. A
+ * request the recovery limit stops (RecoveryLimiter, which still counts it) gets the same answer and no letter, so no
+ * limit tells an account exists (his ruling on S1). Any other refusal reads the same for an account and for none. An
+ * account that is not staff keeps WordPress's own letter and its own plain reset screen, so only staff open a dressed
+ * link. The duration on "Check your email" is the effective link lifetime (password_reset_expiration), not the
  * drawn 30 minutes unless that is the lifetime (open design gap 4).
  *
  * The new password screen is dressed only after WordPress itself accepted the link (validate_password_reset runs after
  * check_password_reset_key), and only for a staff account. WordPress keeps the key check, the mismatch check, the save
- * and the session rules (the reset never signs anyone in); WP 2FA keeps the second step on the next sign-in. Once the
+ * and the session rules; the store's password rule (PasswordRules, on pass1) refuses a weak password, so the dressed
+ * screen offers no weak-password override (the reset never signs anyone in); WP 2FA keeps the second step on the next sign-in. Once the
  * password is saved, staff land on the sign-in form with the "Password changed" notice. A spent, invalid or expired link
  * is WordPress's own redirect to the request screen, drawn as "This link no longer works" (open design gap 3).
  *
@@ -58,7 +62,7 @@ final class StaffReset
         } elseif (isset($_GET['checkemail']) && 'confirm' === $_GET['checkemail']) {
             self::dress('sent');
         } elseif (in_array($action, ['rp', 'resetpass'], true) && ! isset($_GET['key'])) {
-            // After PasswordRules (10): the screen is known only once WordPress accepted the link.
+            // After every other check (PasswordRules at 10): the screen is known only once WordPress accepted the link.
             add_action('validate_password_reset', [self::class, 'decide'], 1000, 2);
         }
         // phpcs:enable WordPress.Security.NonceVerification
@@ -69,26 +73,48 @@ final class StaffReset
         return self::$state;
     }
 
+    /** WordPress's own words for "no such account", which never reach the screen. */
+    private const UNKNOWN = ['invalid_email', 'invalidcombo'];
+
     /**
-     * Whether the request must be answered as if a link was sent although WordPress would refuse it: an address or a
-     * username with no account. Any other refusal (empty field, the recovery limit) keeps its own words.
+     * Whether the request must be answered as if a link was sent although WordPress would not send one: an address or
+     * a username with no account, or a request the recovery limit stopped (with or without an account). An empty field
+     * keeps its own words, and so does any other refusal.
      */
     public static function hidden(WP_Error $errors, mixed $user): bool
     {
-        $codes = $errors->get_error_codes();
+        $codes = array_values(array_diff($errors->get_error_codes(), self::UNKNOWN));
+        if (in_array(RecoveryLimiter::ERROR, $codes, true)) {
+            return true;
+        }
 
-        return ['invalid_email'] === $codes || ([] === $codes && ! $user instanceof WP_User);
+        return [] === $codes && ! $user instanceof WP_User;
     }
 
-    /** lostpassword_errors: an unknown address goes where a sent link goes, with no email (AC-5). */
+    /**
+     * lostpassword_errors: an unknown address, or a limited request, goes where a sent link goes, with no email (AC-5).
+     * The address is core's own expression for a sent link (wp-login.php, retrievepassword), so the Location headers
+     * of an account and of none are the same bytes. Any other refusal loses the "no account" words, so it reads the
+     * same for an account and for none.
+     */
     public static function same(mixed $errors, mixed $user = null): mixed
     {
-        if (! $errors instanceof WP_Error || ! self::hidden($errors, $user)) {
+        if (! $errors instanceof WP_Error) {
             return $errors;
         }
-        $to = ! empty($_REQUEST['redirect_to']) ? (string) wp_unslash($_REQUEST['redirect_to']) : self::sentAddress(''); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
-        wp_safe_redirect($to);
-        exit;
+        if (self::hidden($errors, $user)) {
+            // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- core's own expression, checked by wp_safe_redirect.
+            $redirect_to = ! empty($_REQUEST['redirect_to']) ? $_REQUEST['redirect_to'] : 'wp-login.php?checkemail=confirm';
+            wp_safe_redirect($redirect_to);
+            exit;
+        }
+        if (array_diff($errors->get_error_codes(), self::UNKNOWN) !== $errors->get_error_codes()) {
+            foreach (self::UNKNOWN as $code) {
+                $errors->remove($code);
+            }
+        }
+
+        return $errors;
     }
 
     /** "Check your email" at the address this screen was opened on (the sign-in slug and its language). */
@@ -97,12 +123,14 @@ final class StaffReset
         return is_string($redirect) && '' !== $redirect ? $redirect : self::door(['checkemail' => 'confirm']);
     }
 
-    /** The door's own address, as this request reached it, with the given query values only. */
+    /**
+     * The door's own address on the site's own host (never the Host header), at the path this request came by (the
+     * sign-in slug), with the given query values only. The language is WordPress's wp_lang cookie, set by the door.
+     */
     public static function door(array $args = []): string
     {
-        $host = isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
         $path = isset($_SERVER['REQUEST_URI']) ? strtok((string) $_SERVER['REQUEST_URI'], '?') : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-        $url = '' !== $host && is_string($path) && '' !== $path ? set_url_scheme('http://' . $host . $path) : wp_login_url();
+        $url = is_string($path) && str_starts_with($path, '/') && ! str_starts_with($path, '//') ? home_url($path) : wp_login_url();
         foreach ($args as $key => $value) {
             $url = add_query_arg($key, $value, $url);
         }
@@ -190,7 +218,7 @@ final class StaffReset
         $deps = [];
         if (in_array(self::$state, ['set', 'mismatch'], true)) {
             // user-profile.js fills in a generated password in plain text and hides Type it again, which the board
-            // does not draw; the strength meter it uses (WordPress's zxcvbn) stays, and so does its weak password check.
+            // does not draw; the strength meter it uses (WordPress's zxcvbn) stays; PasswordRules refuses a weak password (no override).
             wp_dequeue_script('user-profile');
             $deps = ['password-strength-meter'];
         }
@@ -289,10 +317,25 @@ final class StaffReset
             . '<span class="mizzey-staff-alert__text">' . esc_html($text) . '</span></span>';
     }
 
-    /** The current guidance under New password (open design gap 5): advice only, it adds no rule. */
+    /** The guidance under New password (open design gap 5): the store's real rule, read from PasswordRules. */
     public static function guidance(mixed $hint): string
     {
-        return in_array(self::$state, ['set', 'mismatch'], true) ? __('At least 12 characters, with a number.', 'mizzey-site') : (string) $hint;
+        return in_array(self::$state, ['set', 'mismatch'], true) ? self::rule() : (string) $hint;
+    }
+
+    /** PasswordRules' minimum length and score, in words: the score is named as the meter names it. */
+    public static function rule(): string
+    {
+        $levels = [
+            _x('Weak', 'password strength', 'mizzey-site'),
+            _x('Weak', 'password strength', 'mizzey-site'),
+            _x('Fair', 'password strength', 'mizzey-site'),
+            _x('Good', 'password strength', 'mizzey-site'),
+            _x('Strong', 'password strength', 'mizzey-site'),
+        ];
+
+        /* translators: 1: the fewest characters a password may have, 2: the lowest strength the meter may show (Good). */
+        return sprintf(__('At least %1$d characters, rated %2$s or better on the meter.', 'mizzey-site'), PasswordRules::MIN, $levels[min(PasswordRules::SCORE, 4)]);
     }
 
     /** The correction under Type it again, for a mismatch WordPress refused (open design gap 3). */
@@ -316,7 +359,8 @@ final class StaffReset
                 'good' => _x('Good', 'password strength', 'mizzey-site'),
                 'strong' => _x('Strong', 'password strength', 'mizzey-site'),
             ],
-            'guidance' => __('At least 12 characters, with a number.', 'mizzey-site'),
+            'guidance' => self::rule(),
+            'score' => PasswordRules::SCORE,
             'mismatch' => __('The two passwords do not match. Type it again.', 'mizzey-site'),
             'empty' => __('Type your work email.', 'mizzey-site'),
             'offline' => __('We could not reach the store. Check your connection and try again.', 'mizzey-site'),

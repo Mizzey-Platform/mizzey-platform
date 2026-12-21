@@ -23,12 +23,15 @@ use MizzeySite\Security\RecoveryLimiter;
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
 
-/** The custom sign-in address in a language, as WPML gives it (/ar/ in front of the slug). */
+/**
+ * The custom sign-in address in a language: the slug with WordPress's own wp_lang (WPML cannot route /ar/ in front of
+ * the slug: CoreX serves the door from the raw path, so /ar/<slug>/ is the theme's 404).
+ */
 function t178_door_url( string $lang ): string {
 	$stored = (array) get_option( SIGN_IN_COREX_OPTION, array() );
 	$slug   = '' !== (string) ( $stored['custom_slug'] ?? '' ) ? (string) $stored['custom_slug'] : 'corex-login';
 	$url    = user_trailingslashit( home_url( '/' ) . $slug );
-	return 'en' === $lang ? $url : (string) apply_filters( 'wpml_permalink', $url, $lang, true );
+	return 'en' === $lang ? $url : add_query_arg( 'wp_lang', $lang, $url );
 }
 
 /** The attribute class of the body tag, padded with spaces so a whole class can be matched. */
@@ -82,6 +85,19 @@ function t178_save( array $page, string $pass1, string $pass2 ): array {
 	return two_factor_http( 'POST', $action, array( 'pass1' => $pass1, 'pass2' => $pass2, 'rp_key' => two_factor_field( $page['body'], 'rp_key' ), 'wp-submit' => 'Save password' ), $page['cookies'] );
 }
 
+/** The account's reset key as stored (a new letter writes a new one), read fresh from the database. */
+function t178_activation( int $id ): string {
+	global $wpdb;
+	return (string) $wpdb->get_var( $wpdb->prepare( "SELECT user_activation_key FROM {$wpdb->users} WHERE ID = %d", $id ) );
+}
+
+/** Press Send link with no redirect_to, as a form that lost its hidden field would. */
+function t178_ask_bare( string $lang, string $address ): array {
+	$page   = two_factor_http( 'GET', add_query_arg( 'action', 'lostpassword', t178_door_url( $lang ) ) );
+	$action = t178_action( $page['body'], 'lostpasswordform' );
+	return two_factor_http( 'POST', '' !== $action ? $action : add_query_arg( 'action', 'lostpassword', t178_door_url( $lang ) ), array( 'user_login' => $address, 'wp-submit' => 'Send link' ), $page['cookies'] );
+}
+
 /** Whether a password is the account's current one, read fresh from the database. */
 function t178_is_password( int $id, string $password ): bool {
 	clean_user_cache( $id );
@@ -127,7 +143,9 @@ run(
 			t178_forget( (int) $shopper->ID );
 
 			// ---- Request: dressed by the screen, CoreX's branding set aside, the form posts to the door ------------
+			$before                      = t178_activation( (int) $member->ID );
 			list( $page, $staff_answer ) = t178_ask( $lang, $member->user_email );
+			$check( '' !== t178_activation( (int) $member->ID ) && $before !== t178_activation( (int) $member->ID ), "AC-5 $who the staff address is sent a letter (a new reset key is stored)" );
 			$classes                     = t178_body_class( $page['body'] );
 			$check( 200 === $page['status'] && false !== strpos( $classes, ' mizzey-staff--request ' ) && false !== strpos( $page['body'], 'staff-reset.css' ), "$who the lost password screen carries the staff door (status {$page['status']})" );
 			$check( false === strpos( $classes, ' corex-login ' ) && false === strpos( $page['body'], 'corex-admin-login' ), "$who CoreX's sign-in branding is set aside on the request screen" );
@@ -149,6 +167,12 @@ run(
 				"$who a staff address, a shopper's and an unknown one get the same answer ({$staff_answer['status']} {$staff_answer['location']} / {$unknown_answer['location']} / {$shopper_answer['location']})"
 			);
 			$check( false === strpos( $staff_answer['location'], 'wp-login.php' ) && false === strpos( $staff_answer['location'], rawurlencode( $member->user_email ) ), "$who the answer stays on the door's address and carries no address" );
+			// No redirect_to posted: core's own literal for both, so the Location headers are the same bytes (B1).
+			t178_forget( (int) $member->ID );
+			$bare_known   = t178_ask_bare( $lang, $member->user_email );
+			$bare_unknown = t178_ask_bare( $lang, $unknown );
+			$check( 302 === $bare_known['status'] && $bare_known['location'] === $bare_unknown['location'] && false !== strpos( $bare_known['location'], 'checkemail=confirm' ), "B1 $who with no redirect_to, an account and none get the same Location ({$bare_known['location']} / {$bare_unknown['location']})" );
+			t178_forget( (int) $member->ID );
 			$sent = two_factor_http( 'GET', t178_absolute( $staff_answer['location'] ) );
 			$check( 200 === $sent['status'] && false !== strpos( t178_body_class( $sent['body'] ), ' mizzey-staff--sent ' ), "$who Check your email is dressed (status {$sent['status']})" );
 			$check( false === strpos( $sent['body'], $member->user_email ) && false === strpos( $sent['body'], $member->display_name ) && false === strpos( $sent['body'], $unknown ), "$who Check your email names nobody" );
@@ -165,9 +189,14 @@ run(
 			$check( 200 === $mismatch['status'] && false !== strpos( t178_body_class( $mismatch['body'] ), ' mizzey-staff--mismatch ' ) && false !== strpos( $mismatch['body'], 'mizzey-staff-correction' ), "$who a mismatch is refused on the dressed screen with the drawn line (status {$mismatch['status']})" );
 			$check( false === strpos( $mismatch['body'], $first ) && t178_is_password( (int) $member->ID, $member_pass ), "$who the typed password is not printed back and the old one stands" );
 
-			// ---- The password rules are not weakened -------------------------------------------------------------
-			$weak = t178_save( $set_page, 'short1', 'short1' );
-			$check( 200 === $weak['status'] && false === strpos( $weak['location'], 'password=changed' ) && false !== strpos( $weak['body'], 'mizzey-staff-alert' ) && t178_is_password( (int) $member->ID, $member_pass ), "$who a password the rules refuse is refused, with the drawn alert (status {$weak['status']})" );
+			// ---- The store's password rule applies on the wp-login set screen (PasswordRules reads pass1) -------------
+			foreach ( array( 'short1' => PasswordRules::message( 'length' ), 'password1234' => PasswordRules::message( 'weak' ) ) as $tried => $words ) {
+				$weak = t178_save( $set_page, $tried, $tried );
+				$said = 'ar' === $lang ? true : false !== strpos( html_entity_decode( $weak['body'] ), $words );
+				$check( 200 === $weak['status'] && false === strpos( $weak['location'], 'password=changed' ) && false !== strpos( $weak['body'], 'mizzey-staff-alert' ) && $said && t178_is_password( (int) $member->ID, $member_pass ), "B3 $who \"$tried\" is refused by the store's rule, in the drawn alert (status {$weak['status']})" );
+			}
+			$check( false === strpos( $set_page['body'], 'Confirm use of weak password' ) || false !== strpos( $set_page['body'], 'staff-reset.css' ), "B3 $who no weak-password override is offered on the dressed screen (hidden by the sheet, removed by the script)" );
+			$check( false !== strpos( $set_page['body'], 'password-strength-meter' ), "S7 $who WordPress's strength meter is served on the set screen" );
 
 			// ---- Saved: the sign-in form with its notice, no session ---------------------------------------------
 			$new   = 'Mz' . wp_generate_password( 18, false ) . '4';
@@ -204,7 +233,12 @@ run(
 			list( , $answers[] ) = t178_ask( 'en', $limited->user_email );
 		}
 		$last = end( $answers );
-		$check( 302 === $answers[0]['status'] && 302 !== $last['status'] && false !== strpos( $last['body'], 'mizzey-staff-alert' ) && false !== strpos( t178_body_class( $last['body'] ), ' mizzey-staff--request ' ), "the recovery limit still refuses past {$max} requests, on the dressed screen (status {$last['status']})" );
+		// His ruling on S1: a limited request gets the same "Check your email" answer, with no letter, so no limit tells
+		// an account exists. RecoveryLimiter still counts it.
+		$key_then = t178_activation( (int) $limited->ID );
+		list( , $again ) = t178_ask( 'en', $limited->user_email );
+		$check( 302 === $answers[0]['status'] && $answers[0]['status'] === $last['status'] && $answers[0]['location'] === $last['location'] && $again['location'] === $answers[0]['location'], "S1 past {$max} requests the answer is the same Check your email ({$last['status']} {$last['location']})" );
+		$check( $key_then === t178_activation( (int) $limited->ID ), "S1 a limited request sends no letter (the stored reset key is unchanged: RecoveryLimiter still stops it)" );
 
 		return $ok;
 	}
