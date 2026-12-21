@@ -196,6 +196,11 @@ body:has(.mizzey-cart-bar--note) {
 	--mizzey-bottom-bar: calc(var(--mizzey-control-cart-bar-top) * 2 + var(--mizzey-control-button-regular) + var(--mizzey-space-2) + var(--mizzey-type-label-font-size) * var(--mizzey-type-label-line-height) + env(safe-area-inset-bottom));
 }
 
+/* C1-Cart-Phone G2, G4 and G-D4F3: the grouped notice, then the lines; no free delivery box between them. */
+.mizzey-cart__notices:has(> .mizzey-cart__notice--grouped) + .mizzey-cart__delivery--top {
+	display: none;
+}
+
 @media (min-width: 768px) {
 	.mizzey-cart__grid > .mizzey-cart__notices {
 		margin-block-start: 0;

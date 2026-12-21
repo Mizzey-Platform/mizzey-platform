@@ -275,7 +275,7 @@ function line_template(): string
                 // D3: out of stock, no stepper, and the line is left out of the subtotal.
                 . element('span', ['class' => 'mizzey-minicart__uncounted', 'hidden' => true, 'data-wp-bind--hidden' => '!context.line.out'], esc_html__('Not counted in your total', 'mizzey-site')))
             // D2, D3, D5, D6: the line's own sentence, with the cart page's icon.
-            . element('span', ['class' => 'mizzey-minicart__says', 'hidden' => true, 'data-wp-bind--hidden' => '!context.line.says', 'data-wp-bind--data-state' => 'context.line.state', 'data-wp-bind--role' => 'context.line.alert'],
+            . element('span', ['class' => 'mizzey-minicart__says', 'hidden' => true, 'data-wp-bind--hidden' => '!context.line.says', 'data-wp-bind--data-state' => 'context.line.saysState', 'data-wp-bind--role' => 'context.line.alert'],
                 element('span', ['class' => 'mizzey-minicart__says-alert'], icon('alert', ['size' => 20])) . element('span', ['class' => 'mizzey-minicart__says-info'], icon('info', ['size' => 20])) . element('span', ['data-wp-text' => 'context.line.says']))
             // Empty until a press at the limit (stepper.js).
             . element('span', ['class' => 'mizzey-limit', 'role' => 'status'], element('span', ['class' => 'mizzey-limit__line'], icon('info', ['size' => 16]) . element('span', ['class' => 'mizzey-limit__text'])))

@@ -61,6 +61,32 @@ final class CartMerge
         add_action('woocommerce_cart_emptied', [self::class, 'apart']);
     }
 
+    /**
+     * F2 is still to be said: the carts were joined less than 24 hours ago and no page has said it yet. An older join
+     * is cleared (the owner's ruling of 21 December 2026: said once, for 24 hours at most).
+     */
+    public static function together(): bool
+    {
+        if (! function_exists('WC') || ! WC()->session) {
+            return false;
+        }
+        $when = (int) WC()->session->get(self::TOGETHER);
+        if ($when > 0 && time() - $when < DAY_IN_SECONDS) {
+            return true;
+        }
+        self::said();
+
+        return false;
+    }
+
+    /** F2 has been said (the cart page or the checkout): it is not said again. */
+    public static function said(): void
+    {
+        if (function_exists('WC') && WC()->session && null !== WC()->session->get(self::TOGETHER)) {
+            WC()->session->set(self::TOGETHER, null);
+        }
+    }
+
     /** An emptied cart is no longer the two carts together: the cart page's note (072 F2) is not said. */
     public static function apart(): void
     {
@@ -120,7 +146,7 @@ final class CartMerge
             wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', array_unique($merged['lowered']))), 'notice', [self::LOWERED => $merged['lowered']]);
         } elseif ($merged['together']) {
             // Two carts became one, a line of each still there after the merge: the cart page says so once (072 F2).
-            WC()->session->set(self::TOGETHER, 1);
+            WC()->session->set(self::TOGETHER, time());
         }
     }
 

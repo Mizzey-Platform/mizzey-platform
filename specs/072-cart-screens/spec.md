@@ -184,12 +184,11 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   automatic ranking (1 December ruling). The list's admin screen is new.
 - **FR-009**: Suggestions ("Add to your order") MUST come from 018's `CartSuggestions` (the staff's related products)
   and use the built product card (AC-5).
-- **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note "Delivery and any code are worked
-  out in the cart." changes to the 1 December delivery wording (AC-7).
-  Status (slice 4): the drawn line states, the grouped notice, the held Checkout and its sentence are built as the
-  14 December frames draw them. Not met yet: the note still reads "Delivery and any code are worked out in the cart.",
-  as the final board draws it, not the 1 December wording; the board and FR-010 disagree and the owner has not
-  ruled (see Open items).
+- **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note takes the wording the final board
+  draws, "Delivery and any code are worked out in the cart." ("يُحسب التوصيل وأي كود في السلة."), not the 1 December
+  wording (the owner's ruling of 21 December 2026: the board wins) (AC-7).
+  Status (slice 4): met. The drawn line states, the grouped notice, the held Checkout and its sentence are built as
+  the 14 December frames draw them, and the note reads as the board draws it.
 - **FR-011**: Every word MUST be translatable and translated, in the board's words; new sentences not already in the
   shop are drafts for the owner.
 - **FR-012**: Limits and checks on every cart action (rate per session and per network address through the shared
@@ -266,8 +265,8 @@ Slices 2 to 5 need 1.
   lines the total counts: an out of stock line counts towards no minimum, and a free rate only it reaches reads
   "Worked out at checkout". A change moves the fill and the van from where they were; the tick pops only when a change
   reaches free delivery. Not answered by the board (for the owner): the cart boards draw the box in Tint (#EEF1FA),
-  the mini cart keeps #F1F4FB (the owner's comment 19); the final mini cart board still says "Delivery and any code are
-  worked out in the cart." where FR-010 asks for the 1 December wording, so the mini cart text is unchanged; the mini
+  the mini cart keeps #F1F4FB (the owner's comment 19); the mini cart note reads as the final board draws it,
+  "Delivery and any code are worked out in the cart." (FR-010 met, the owner's ruling of 21 December 2026); the mini
   cart draws no items form (its board shows two forms). The mini cart (C1-Mini-Cart, 14 December round) reads the
   same line states from the Store API (`extensions.mizzey.attention`: each line's state, the price a changed line was
   added at, and whether Checkout is held): the grouped notice under the head, a line's sentence under its stepper, an

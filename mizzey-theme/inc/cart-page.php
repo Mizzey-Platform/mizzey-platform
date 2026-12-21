@@ -274,11 +274,8 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
         }
     }
     wc_clear_notices();
-    $joined = false;
-    if (class_exists(CartMerge::class) && function_exists('WC') && WC()->session) {
-        $joined = (bool) WC()->session->get(CartMerge::TOGETHER);
-        WC()->session->set(CartMerge::TOGETHER, null);
-    }
+    // F2 stays until it is said (first() clears it when it draws it), for 24 hours at most.
+    $joined = class_exists(CartMerge::class) && CartMerge::together();
 
     $cut   = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
     $first = first($attention, $cart, $gone, $lowered, $alone, $joined && '' === $html, $cut);
@@ -310,10 +307,20 @@ function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lower
         'gone'    => notice(['type' => 'info', 'text' => __('An item is no longer sold and was removed from your cart.', 'mizzey-site')]),
         'lowered' => notice(['type' => 'info', 'text' => trim(html_entity_decode(wp_strip_all_tags($alone), ENT_QUOTES, 'UTF-8'))]),
         // F2: the saved cart and the guest's items together, said only when nothing else is (the icon is the cart).
-        default   => $joined ? notice(['type' => 'cart', 'text' => __('Your saved cart and the items you just added are together here.', 'mizzey-site')]) : '',
+        default   => $joined ? together() : '',
     };
 
     return '' === $first ? '' : marked($first, 'mizzey-cart__notice');
+}
+
+/** F2, drawn now, so it is not said again. */
+function together(): string
+{
+    if (class_exists(CartMerge::class)) {
+        CartMerge::said();
+    }
+
+    return notice(['type' => 'cart', 'text' => __('Your saved cart and the items you just added are together here.', 'mizzey-site')]);
 }
 
 /**

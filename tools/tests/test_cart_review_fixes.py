@@ -271,7 +271,7 @@ class CartReviewFixesTest(unittest.TestCase):
         self.assertIn("list-style: none;", listed)
         self.assertIn("padding: 0;", listed)
         row = rule(".mizzey-minicart__attention-list > li")
-        for line in ("display: flex;", "align-items: baseline;", "column-gap: var(--mizzey-space-2);", "min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));"):
+        for line in ("display: flex;", "align-items: baseline;", "column-gap: var(--mizzey-space-2);", "min-block-size: var(--mizzey-space-5);"):
             self.assertIn(line, row)
         dot = rule(".mizzey-minicart__attention-list > li::before")
         for line in ("inline-size: var(--mizzey-space-1);", "block-size: var(--mizzey-space-1);", "border-radius: var(--mizzey-radius-pill);", "background-color: var(--mizzey-color-role-text-muted);"):
@@ -298,17 +298,56 @@ class CartReviewFixesTest(unittest.TestCase):
         self.assertRegex(css, placed + r"grid-column: 9 / span 4;\s*\}")
 
 
-    def test_c8_the_attention_look_is_asked_again_after_a_failure_or_3_s_without_an_answer(self):
+    def test_c8_the_attention_look_stops_waiting_at_3_s_keeps_the_link_and_is_asked_again_only_after_an_error(self):
         script = (ROOT / "mizzey-theme" / "assets" / "js" / "mini-cart.js").read_text(encoding="utf-8")
-        self.assertRegex(script, r"const drop = \(\) => \{\s*if \( ! loaded \) \{\s*link\.remove\(\);\s*attentionSheet = null;")
-        self.assertIn("link.onerror = () => done( drop() );", script)
-        self.assertIn("setTimeout( () => done( drop() ), 3000 )", script)
+        look = script[script.index("function attentionLook()"):script.index("/** A cart with a line that needs the shopper")]
+        self.assertIn("link.onload = () => {\n\t\t\t\tclearTimeout( timer );", look)
+        self.assertRegex(look, r"link\.onerror = \(\) => \{\s*clearTimeout\( timer \);\s*link\.remove\(\);\s*if \( attentionSheet === attempt \) \{\s*attentionSheet = null;")
+        timeout = look[look.index("timer = setTimeout("):]
+        timeout = timeout[:timeout.index("3000 )")]
+        self.assertNotIn("remove", timeout)
+        self.assertNotIn("attentionSheet = null", timeout)
+
+    def test_c3_a_hidden_stepper_is_hidden_by_the_mini_carts_own_stylesheet_before_the_attention_look(self):
+        css = ROOT / "mizzey-theme" / "assets" / "css"
+        rule = re.compile(r"\.mizzey-minicart \.mizzey-stepper\[hidden\]\s*\{\s*display: none;\s*\}")
+        self.assertRegex((css / "mini-cart.css").read_text(encoding="utf-8"), rule)
+        self.assertNotRegex((css / "mini-cart-attention.css").read_text(encoding="utf-8"), rule)
+
+    def test_u3_a_cut_line_keeps_its_own_state_and_carries_cut_in_its_own_field(self):
+        script = (ROOT / "mizzey-theme" / "assets" / "js" / "mini-cart.js").read_text(encoding="utf-8")
+        self.assertIn("state: lineState,", script)
+        self.assertIn("cut: Boolean( cut ),", script)
+        self.assertIn("saysState: cut ? 'cut' : lineState,", script)
+        self.assertNotIn("state: cut ? 'cut' : lineState,", script)
+        markup = (THEME / "mini-cart.php").read_text(encoding="utf-8")
+        self.assertIn("'data-wp-bind--data-state' => 'context.line.saysState'", markup)
 
     def test_u10_the_cart_lines_sentence_has_a_16_icon_drawn_at_2_25(self):
         self.assertIn("icon($icon, ['size' => 16])", (THEME / "cart-page.php").read_text(encoding="utf-8"))
         css = (ROOT / "mizzey-theme" / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"\.mizzey-cart__says > \.mizzey-icon \{[^}]*stroke-width: 2\.25;")
         self.assertRegex(css, r"\.mizzey-cart__line--out \.mizzey-cart__price \{\s*font: var\(--mizzey-type-body\);")
+
+    def test_fr010_the_mini_cart_note_reads_as_the_final_board_draws_it(self):
+        # The owner's ruling of 21 December 2026: the board's words, not the 1 December wording.
+        self.assertIn("esc_html__('Delivery and any code are worked out in the cart.', 'mizzey-site')", (THEME / "mini-cart.php").read_text(encoding="utf-8"))
+        po = (ROOT / "mizzey-site" / "languages" / "mizzey-site-ar.po").read_text(encoding="utf-8")
+        self.assertIn('msgid "Delivery and any code are worked out in the cart."\nmsgstr "\u064a\u064f\u062d\u0633\u0628 \u0627\u0644\u062a\u0648\u0635\u064a\u0644 \u0648\u0623\u064a \u0643\u0648\u062f \u0641\u064a \u0627\u0644\u0633\u0644\u0629."', po)
+
+    def test_mini_cart_foot_subtotal_is_16_24_and_pads_12_while_checkout_is_held(self):
+        # C1-Mini-Cart draws the subtotal digits 16/24 in a 24 row in every state; G2 and G4 pad the held foot 12.
+        css = (ROOT / "mizzey-theme" / "assets" / "css" / "mini-cart.css").read_text(encoding="utf-8")
+        self.assertNotIn("--mizzey-type-latin-price-md", css)
+        self.assertNotIn("--mizzey-type-price-md", css)
+        self.assertRegex(css, r"\.mizzey-minicart__total \{\s*block-size: var\(--mizzey-space-5\);\s*\}")
+        held = (ROOT / "mizzey-theme" / "assets" / "css" / "mini-cart-attention.css").read_text(encoding="utf-8")
+        self.assertRegex(held, re.escape(".mizzey-minicart__foot:has(> .mizzey-minicart__held:not([hidden]))") + r"\s*\{\s*padding-block-start: var\(--mizzey-space-3\);\s*\}")
+
+    def test_g2_phone_has_no_free_delivery_box_while_the_grouped_notice_shows(self):
+        # C1-Cart-Phone G2, G4 and G-D4F3 draw the notice, then the lines, with no free delivery box between them.
+        css = (ROOT / "mizzey-theme" / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")
+        self.assertRegex(css, re.escape(".mizzey-cart__notices:has(> .mizzey-cart__notice--grouped) + .mizzey-cart__delivery--top") + r"\s*\{\s*display: none;\s*\}")
 
 
 if __name__ == "__main__":

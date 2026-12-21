@@ -244,7 +244,9 @@ function apply( cart, entering = false ) {
 		// U3: a quantity the store lowered on its own is said once, in F3's words, never with a figure.
 		const cut = ! says && att.cut && att.cut[ item.key ];
 		return {
-			state: cut ? 'cut' : lineState,
+			state: lineState,
+			cut: Boolean( cut ),
+			saysState: cut ? 'cut' : lineState,
 			says: cut ? words.lowered.replace( '%s', name ) : says,
 			out: lineState === 'out',
 			alert: lineState === 'over' || lineState === 'out' ? 'alert' : null,
@@ -349,23 +351,30 @@ async function ask( path, options = {} ) {
 let attentionSheet = null;
 function attentionLook() {
 	if ( ! attentionSheet ) {
-		// A failed or unanswered look is taken out so the next cart asks again; the lines never wait more than 3 s (C8).
+		// C8: the lines wait at most 3 s, then show; the link stays and may still arrive. Only a failed look is taken
+		// out, and only if it is still this attempt, so the next cart asks again.
 		const link = document.createElement( 'link' );
-		let loaded = false;
-		const drop = () => {
-			if ( ! loaded ) {
-				link.remove();
-				attentionSheet = null;
-			}
-		};
-		attentionSheet = Promise.race( [ new Promise( ( done ) => {
+		let timer = 0;
+		const attempt = new Promise( ( done ) => {
 			link.rel = 'stylesheet';
 			link.href = state.attentionStyle;
 			link.id = 'mizzey-mini-cart-attention-css';
-			link.onload = () => done( ( loaded = true ) );
-			link.onerror = () => done( drop() );
+			link.onload = () => {
+				clearTimeout( timer );
+				done( true );
+			};
+			link.onerror = () => {
+				clearTimeout( timer );
+				link.remove();
+				if ( attentionSheet === attempt ) {
+					attentionSheet = null;
+				}
+				done( false );
+			};
 			document.head.appendChild( link );
-		} ), new Promise( ( done ) => setTimeout( () => done( drop() ), 3000 ) ) ] );
+			timer = setTimeout( () => done( false ), 3000 );
+		} );
+		attentionSheet = attempt;
 	}
 	return attentionSheet;
 }

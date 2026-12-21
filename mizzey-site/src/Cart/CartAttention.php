@@ -113,8 +113,8 @@ final class CartAttention
                 $changed = true;
             }
         }
-        if ($changed && isset($cart->session) && is_object($cart->session) && method_exists($cart->session, 'set_session')) {
-            $cart->session->set_session();
+        if ($changed) {
+            $cart->set_session();
         }
     }
 

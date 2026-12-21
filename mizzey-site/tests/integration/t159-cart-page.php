@@ -445,13 +445,16 @@ run(
 		// D7: one line alone says it on its line only; no grouped notice.
 		$lone = \MizzeySite\Theme\CartPage\notices( array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::OUT ) ), $cart );
 		$check( ! str_contains( $lone, 'mizzey-cart__notice--grouped' ), 'D7 a lone line that needs the shopper has no grouped notice' );
-		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, 1 );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, time() );
 		$joined = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$check( str_contains( $joined, 'Your saved cart and the items you just added are together here.' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is said once' );
-		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, 1 );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, time() );
 		wc_add_notice( "{$tag} other", 'error' );
 		$check( ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is not said beside another notice' );
 		wc_clear_notices();
+		$check( (bool) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'F2 a join not yet said is kept until the cart page says it, then cleared' );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, time() - DAY_IN_SECONDS - 1 );
+		$check( ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'F2 a join older than 24 hours is not said, and is cleared' );
 		// U3: a Store API read that lowers a line on its own is said once on the page, in the F3 sentence; the shopper's own
 		// lower quantity is not. Real requests: the page over, a Store API read, then the page.
 		$few = new \WC_Product_Simple();
@@ -498,6 +501,28 @@ run(
 		$priced = \MizzeySite\Cart\CartAttention::lines( $cart, array() );
 		\MizzeySite\Cart\CartAttention::seen( $cart, $priced );
 		$check( \MizzeySite\Cart\CartAttention::PRICE === $priced[ $over_keys[0] ]['state'] && '' === \MizzeySite\Cart\CartAttention::lines( $cart, array() )[ $over_keys[0] ]['state'], 'C9 a changed price once shown is kept, so its sentence clears' );
+		// C9 is saved, not only kept in memory: the session's cart holds the kept price after each place that shows it.
+		$c9_key    = $over_keys[0];
+		$c9_now    = (float) $cart->cart_contents[ $c9_key ]['data']->get_price();
+		$c9_saved  = static fn (): ?float => isset( WC()->session->get( 'cart' )[ $c9_key ][ \MizzeySite\Cart\CartAttention::ADDED ] ) ? (float) WC()->session->get( 'cart' )[ $c9_key ][ \MizzeySite\Cart\CartAttention::ADDED ] : null;
+		$c9_change = static function () use ( $cart, $c9_key, $c9_now ): void {
+			$cart->cart_contents[ $c9_key ][ \MizzeySite\Cart\CartAttention::ADDED ] = $c9_now + 100;
+			$cart->set_session();
+		};
+		$c9_change();
+		\MizzeySite\Theme\CartPage\page();
+		$check( null !== $c9_saved() && abs( $c9_saved() - $c9_now ) < 0.005, 'C9 the cart page saves the kept price in the session' );
+		$c9_change();
+		$send( 'wc/store/v1/cart/update-item', array( 'key' => $over_keys[1] ?? $c9_key, 'quantity' => 2 ), true, array( 'X-Mizzey-Cart' => '1' ) );
+		$check( null !== $c9_saved() && abs( $c9_saved() - $c9_now ) < 0.005, 'C9 the cart page\'s in-place answer saves the kept price in the session' );
+		$c9_change();
+		unset( $_SERVER['HTTP_X_MIZZEY_MINI'] );
+		\MizzeySite\Cart\CartAttention::store( $cart );
+		$check( null !== $c9_saved() && abs( $c9_saved() - $c9_now - 100 ) < 0.005, 'C9 a Store API read without the mini cart\'s header does not mark the price seen' );
+		$_SERVER['HTTP_X_MIZZEY_MINI'] = '1';
+		\MizzeySite\Cart\CartAttention::store( $cart );
+		unset( $_SERVER['HTTP_X_MIZZEY_MINI'] );
+		$check( null !== $c9_saved() && abs( $c9_saved() - $c9_now ) < 0.005, 'C9 the mini cart\'s read saves the kept price in the session' );
 		// C4 C5: F2 and F3 as the sign-in merge writes them (CartMerge::merge), then as the cart page says them.
 		$other = new \WC_Product_Simple();
 		$other->set_name( "{$tag} Other" );
@@ -530,7 +555,7 @@ run(
 			$check( 1 === count( $low_said ) && array( $few->get_id() => "{$tag} Few" ) === $low_said[0]['data'][ \MizzeySite\Cart\CartMerge::LOWERED ]
 				&& str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), "We lowered the quantity of {$tag} Few to what is available." ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C4 F3 the merge writes the lowered line by record, and the cart page says it' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
-			$check( 1 === (int) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), 'Your saved cart and the items you just added are together here.' ), 'C4 F2 the merge marks the carts together, and the cart page says it once' );
+			$check( abs( time() - (int) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) ) < 60 && str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), 'Your saved cart and the items you just added are together here.' ), 'C4 F2 the merge marks the carts together, and the cart page says it once' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
 			do_action( 'woocommerce_cart_emptied', false );
 			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C5 an emptied cart is no longer said to be together' );

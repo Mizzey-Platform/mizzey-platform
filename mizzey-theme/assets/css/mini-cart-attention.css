@@ -8,11 +8,6 @@
 	margin-block-end: var(--mizzey-space-3);
 }
 
-/* D3: a line out of stock has no stepper (mini-cart.css shows the stepper's pill whatever its hidden says). */
-.mizzey-minicart .mizzey-stepper[hidden] {
-	display: none;
-}
-
 .mizzey-minicart__attention .mizzey-notice__text,
 .mizzey-minicart__says,
 .mizzey-minicart__uncounted {
@@ -64,7 +59,7 @@
 	display: flex;
 	align-items: baseline;
 	column-gap: var(--mizzey-space-2);
-	min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+	min-block-size: var(--mizzey-space-5);
 }
 
 .mizzey-minicart__attention-list > li::before {
@@ -119,6 +114,11 @@
 	background: var(--mizzey-color-indigo-100);
 	color: var(--mizzey-color-role-text-muted);
 	box-shadow: none;
+}
+
+/* G2 and G4: while Checkout is held the foot pads 12 above the subtotal, not 16. */
+.mizzey-minicart__foot:has(> .mizzey-minicart__held:not([hidden])) {
+	padding-block-start: var(--mizzey-space-3);
 }
 
 .mizzey-minicart__held {
