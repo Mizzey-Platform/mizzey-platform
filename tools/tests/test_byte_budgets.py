@@ -84,8 +84,9 @@ BUDGETS = {
     "home": {"styles": 63 * KB, "scripts": 45 * KB, "images": 60 * KB},
     # Owner ruling 26 Nov 2026 (D-21): the product page alone may load 50 KB of scripts; the speed targets still gate it.
     # +0.5 KB of styles, 21 Dec 2026: the pay page title tokens in tokens.css (074) met the failed-picture tile (D-45);
-    # measured 61,932 B together, each passed alone.
-    "product": {"styles": 60 * KB + 512, "scripts": 50 * KB, "images": 0},
+    # measured 61,932 B together, each passed alone. +64 B, 21 Dec 2026: the header mini cart's Quick Look frames (075
+    # slice 3), shared with every page that carries the header; measured 61,999 B with main.
+    "product": {"styles": 60 * KB + 576, "scripts": 50 * KB, "images": 0},
     "listing": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 7: a collection or brand page, and the brands index, are a listing with their own top (the listing's budget).
     "term pages": {"styles": 61 * KB, "scripts": 46 * KB, "images": 0},
