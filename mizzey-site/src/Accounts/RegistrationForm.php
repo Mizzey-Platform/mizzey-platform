@@ -181,9 +181,39 @@ final class RegistrationForm
         ];
     }
 
-    /** A policy page's version: its id and the time it was last changed, or '' with no published page. */
+    /**
+     * Whether the account's recorded consent (CONSENT_META) is to the current version of both the terms and the privacy
+     * page (the owner's ruling of 20 December 2026): such a shopper ticks the checkout's box without the popup. A change
+     * to either page, or no published page, makes it false, so the popup is needed again.
+     */
+    public static function recorded(int $userId): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        $stored = get_user_meta($userId, self::CONSENT_META, true);
+        if (! is_array($stored)) {
+            return false;
+        }
+        $now = self::consent();
+        foreach (['terms', 'privacy'] as $kind) {
+            if ('' === $now[$kind] || ($stored[$kind] ?? '') !== $now[$kind]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * A policy page's version: its id and the time it was last changed, or '' with no published page. Under WPML the
+     * page is the default language's (the owner's ruling of 20 December 2026), so consent given in one language
+     * counts in the other.
+     */
     private static function version(int $page): string
     {
+        if ($page > 0 && has_filter('wpml_object_id')) {
+            $page = (int) apply_filters('wpml_object_id', $page, 'page', true, apply_filters('wpml_default_language', null));
+        }
         $post = $page > 0 ? get_post($page) : null;
         if (! $post instanceof \WP_Post || 'publish' !== $post->post_status) {
             return '';

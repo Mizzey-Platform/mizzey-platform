@@ -69,6 +69,9 @@ final class PasswordRules
     /** The details of the account a Store API checkout gives, kept with its password. @var list<string> */
     private static array $checkoutInputs = [];
 
+    /** The order's own details while the order confirmation's offer makes its account (forOrder()). @var list<string>|null */
+    private static ?array $orderInputs = null;
+
     /**
      * What a password does not meet, by name: 'length' (fewer than MIN characters) or 'weak' (a zxcvbn score under
      * SCORE). Empty when it meets the rule. `$inputs` are the account's own details (email, name, phone).
@@ -151,6 +154,34 @@ final class PasswordRules
             $own = [$user->user_email, (string) $user->first_name, (string) $user->last_name, self::fullName((string) $user->first_name, (string) $user->last_name), (string) get_user_meta($user->ID, 'billing_phone', true)];
         }
         return array_values(array_filter(array_map('strval', array_merge($own, $more)), static fn (string $one): bool => '' !== trim($one)));
+    }
+
+    /**
+     * An order's own details, for words(): its email address, first, last and full name, and phone number, so the
+     * account the order confirmation offers is judged against what the shopper gave at checkout.
+     *
+     * @return list<string>
+     */
+    public static function orderInputs(\WC_Order $order): array
+    {
+        $first = (string) $order->get_billing_first_name();
+        $last  = (string) $order->get_billing_last_name();
+        return self::inputs(null, [(string) $order->get_billing_email(), $first, $last, self::fullName($first, $last), (string) $order->get_billing_phone(), (string) $order->get_shipping_phone()]);
+    }
+
+    /**
+     * Runs `$run` with the order's details counted by created(), for the account the order confirmation makes (its
+     * form posts no billing fields).
+     */
+    public static function forOrder(\WC_Order $order, callable $run): mixed
+    {
+        $kept              = self::$orderInputs;
+        self::$orderInputs = self::orderInputs($order);
+        try {
+            return $run();
+        } finally {
+            self::$orderInputs = $kept;
+        }
     }
 
     /**
@@ -349,6 +380,7 @@ final class PasswordRules
                 return $errors;
             }
             $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::fullName(self::posted('billing_first_name'), self::posted('billing_last_name')), self::posted('billing_phone')];
+            $inputs = array_merge($inputs, self::$orderInputs ?? []);
             self::judge($errors, $password, self::inputs(null, array_merge($inputs, [is_string($email) ? $email : ''])));
         }
         return $errors;

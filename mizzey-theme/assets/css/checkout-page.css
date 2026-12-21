@@ -134,15 +134,16 @@ body:has(.mizzey-checkout) {
 	.mizzey-checkout .mizzey-checkout__logo-image { inline-size: auto; block-size: var(--mizzey-control-logo-desktop); }
 	.mizzey-checkout__head-end { gap: var(--mizzey-space-4); }
 
+	/* At 1024 the board's frame: the form and the 336 summary, as the cart; the 12-column grid from 1280. */
 	.mizzey-checkout__page {
 		display: grid;
-		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-cart-summary);
 		column-gap: var(--mizzey-layout-gutter-desktop);
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
 		padding: var(--mizzey-space-2) var(--mizzey-layout-margin-desktop) var(--mizzey-space-4);
 	}
 
-	.mizzey-checkout__main { grid-column: span 7; }
+	.mizzey-checkout__main { grid-column: 1; }
 	.mizzey-checkout__steps { padding-block-end: var(--mizzey-space-2); }
 
 	.mizzey-checkout__title {
@@ -185,7 +186,10 @@ body:has(.mizzey-checkout) {
 	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
 }
 
-.mizzey-checkout__pill-dot {
+/* The radio: a 2 ring, chosen a 10 indigo dot (the pills and the method cards, C2). */
+.mizzey-checkout__pill-dot,
+.mizzey-checkout__method-dot {
+	flex-shrink: 0;
 	box-sizing: border-box;
 	inline-size: var(--mizzey-control-choice);
 	block-size: var(--mizzey-control-choice);
@@ -193,7 +197,8 @@ body:has(.mizzey-checkout) {
 	border-radius: 50%;
 }
 
-.is-selected > .mizzey-checkout__pill-dot {
+.is-selected > .mizzey-checkout__pill-dot,
+.mizzey-checkout__method:has(:checked) .mizzey-checkout__method-dot {
 	border-color: var(--mizzey-color-role-primary);
 	background: radial-gradient(circle, var(--mizzey-color-role-primary) var(--mizzey-control-switch-inset), transparent calc(var(--mizzey-control-switch-inset) + var(--mizzey-border-hairline) / 2));
 }
@@ -202,6 +207,11 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout .mizzey-field__helper,
 .mizzey-checkout__optional { color: var(--mizzey-color-role-text-muted); }
 .mizzey-checkout__note { margin: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__joined { display: flex; align-items: flex-start; gap: var(--mizzey-space-2); margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__joined-icon { display: flex; flex: none; margin-block-start: calc(var(--mizzey-space-1) / 2); color: var(--mizzey-color-brand-royal-indigo); }
+/* Fix 11 (C1-Checkout): 12 under the heading row and, with the form's 16 collapsing into it, 12 above the addresses. */
+.mizzey-checkout__section-head + .mizzey-checkout__joined { margin-block: var(--mizzey-space-3) calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
+.mizzey-checkout__joined-icon svg { stroke-width: 2.25; }
 
 /* Fields as drawn: the label 4 above its box, 16/24 text, the sentence under it 13/20 (14/22 in Arabic), and an empty
    sentence line takes no room until it has words. */
@@ -254,13 +264,16 @@ body:has(.mizzey-checkout) {
 }
 
 .mizzey-checkout__number.is-current { border-color: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-black); }
+/* The pay page's Payment draws its number 12/16/700 (C1-Pay-For-Order); Review keeps 12/12/900 like the other steps (C4). */
+.mizzey-pay .mizzey-checkout__number.is-final { font-weight: var(--mizzey-font-weight-bold); line-height: var(--mizzey-space-4); }
 
 /* The Address step once done: one line with the chosen address and a Change link, as the shipping board draws it. */
 .mizzey-checkout__done { display: flex; align-items: center; gap: var(--mizzey-space-3); }
 .mizzey-checkout__number.is-done { border-color: var(--mizzey-color-role-primary); background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); }
 .mizzey-checkout__done-text { flex: 1; min-inline-size: 0; }
 .mizzey-checkout__done-title { margin: 0; font: var(--mizzey-type-form-action); }
-.mizzey-checkout__done-line { overflow: hidden; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+/* Its own direction (dir=auto): a Latin address on the Arabic page is cut at its end, still set to the page's side (C5). */
+.mizzey-checkout__done-line { overflow: hidden; margin: 0; text-align: match-parent; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
 .mizzey-checkout__change { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); margin-inline-start: auto; padding-inline: var(--mizzey-space-2); color: var(--mizzey-color-role-link); font: var(--mizzey-type-form-label); }
 /* Every done step is the same card (C1 Checkout steps, done): 64 high, 8 by 16, radius 20, white, a hairline, no lift. */
 .mizzey-checkout__section.is-done,
@@ -352,6 +365,8 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__alert:focus { outline: none; }
 
 /* Signed in: who the order is for, above the Address card. */
+/* The signed-in contact card is drawn on the Address step only (ckd-7; none on ckd-2, ckd-3, ckp-2; C5). */
+.mizzey-checkout:not([data-step="address"]) .mizzey-checkout__contact { display: none; }
 .mizzey-checkout__contact { display: flex; flex-direction: column; gap: var(--mizzey-border-control); padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); }
 .mizzey-checkout__contact p { margin: 0; }
 .mizzey-checkout__contact-title { font: var(--mizzey-type-form-label); }
@@ -396,7 +411,7 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__saved.is-new .mizzey-checkout__saved-name { gap: var(--mizzey-space-3); color: var(--mizzey-color-role-text); }
 
 [data-checkout-continue] { min-block-size: var(--mizzey-control-button-regular); box-shadow: var(--mizzey-elevation-glow-primary); font: var(--mizzey-type-checkout-choice); }
-[data-checkout-continue] .mizzey-button__label { font: inherit; }
+:is([data-checkout-continue], .mizzey-checkout__continue) .mizzey-button__label { font: var(--mizzey-type-checkout-choice); }
 
 /* The Address step wrote the contact and the address: the block keeps shipping, payment, review and Place order. */
 .mizzey-checkout__rest :is(.wp-block-woocommerce-checkout-contact-information-block, .wp-block-woocommerce-checkout-shipping-address-block, .wp-block-woocommerce-checkout-billing-address-block, .wp-block-woocommerce-checkout-express-payment-block) { display: none; }
@@ -426,8 +441,16 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__pair { grid-template-columns: 1fr; }
 	/* As drawn on a phone: building and floor side by side, the apartment number under them at half width. */
 	.mizzey-checkout__three { grid-template-columns: 1fr 1fr; }
-	.mizzey-checkout__help-text { display: none; }
+	/* The word stays the link's name on the phone, read but not shown (fix round C4: axe link-name). */
+	.mizzey-checkout__help-text { position: absolute; inline-size: var(--mizzey-border-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.mizzey-checkout__link { padding-inline: var(--mizzey-space-1); }
+}
+
+/* Narrower than the drawn 390 phone (360): the header closes its gaps so nothing scrolls sideways. */
+@media (max-width: 389px) {
+	.mizzey-checkout__head-inner,
+	.mizzey-checkout__head-end,
+	.mizzey-checkout__secure { gap: var(--mizzey-space-1); }
 }
 
 /* Order confirmed's header (C1-Order-Confirmed): the language padded 8 and Help 4 at every width; on a phone 16 from
@@ -437,7 +460,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-received .mizzey-checkout__help { padding-inline: var(--mizzey-space-1); }
 /* The phone Help word is 13/20 in both languages (C1-Order-Confirmed-Phone draws the Arabic at 13 too). */
 @media (max-width: 1023px) {
-	.mizzey-received .mizzey-checkout__help-text { display: inline; font: var(--mizzey-type-label); font-size: var(--mizzey-type-latin-label-font-size); line-height: var(--mizzey-type-latin-label-line-height); }
+	.mizzey-received .mizzey-checkout__help-text { position: static; inline-size: auto; overflow: visible; clip-path: none; font: var(--mizzey-type-label); font-size: var(--mizzey-type-latin-label-font-size); line-height: var(--mizzey-type-latin-label-line-height); }
 	.mizzey-received .mizzey-checkout__help svg { inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
 }
 @media (min-width: 1024px) {
@@ -476,17 +499,11 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 }
 .mizzey-checkout__method:has(:checked) { background: var(--mizzey-color-indigo-50); box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
 .mizzey-checkout__method-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.mizzey-checkout__method-dot {
-	flex-shrink: 0;
-	box-sizing: border-box;
-	inline-size: var(--mizzey-control-choice);
-	block-size: var(--mizzey-control-choice);
-	border-radius: 50%;
-	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-border-control);
-}
-.mizzey-checkout__method:has(:checked) .mizzey-checkout__method-dot { box-shadow: inset 0 0 0 calc(var(--mizzey-control-choice) * 7 / 24) var(--mizzey-color-role-primary); }
 /* The ring only for the keyboard (no ring after a tap). */
 .mizzey-checkout__method:has(:focus-visible) { outline: var(--mizzey-border-control) solid var(--mizzey-color-role-focus, var(--mizzey-color-role-primary)); outline-offset: var(--mizzey-border-control); }
+.mizzey-checkout__method-icon { display: flex; flex: none; color: var(--mizzey-color-role-primary); }
+/* A busy step button shows its word beside the dots, as drawn (ckd-72); Place order, Pay now and Apply show the dots alone. */
+.mizzey-checkout [data-mizzey-busy][aria-busy="true"] > .mizzey-loader::after { content: attr(aria-label); margin-inline-start: var(--mizzey-space-1); }
 .mizzey-checkout__method-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
 .mizzey-checkout__method-name { font: var(--mizzey-type-checkout-input); font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-checkout__method-estimate,
@@ -495,6 +512,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__later,
 .mizzey-checkout__wait,
 .mizzey-checkout__free { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
+/* The Arabic estimate is drawn 13/20 like the Latin one (ckp, fix round C5). */
+:lang(ar) .mizzey-checkout__method-estimate { font-size: var(--mizzey-type-latin-form-label-font-size); line-height: var(--mizzey-type-latin-form-label-line-height); }
 .mizzey-checkout__method-price { flex-shrink: 0; color: var(--mizzey-color-role-primary); font: var(--mizzey-type-checkout-input); font-weight: var(--mizzey-font-weight-bold); }
 .mizzey-checkout__method-free { display: inline-flex; align-items: baseline; gap: var(--mizzey-space-2); }
 .mizzey-checkout__waiting { margin: 0; }
@@ -527,18 +546,14 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	display: block;
 	box-sizing: border-box;
 	inline-size: 100%;
-	block-size: calc(var(--mizzey-control-field) * 2 - var(--mizzey-space-2));
-	min-block-size: calc(var(--mizzey-control-field) * 2 - var(--mizzey-space-2));
 	padding: var(--mizzey-space-4);
-	border: 0;
+	border: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border-control);
 	border-radius: var(--mizzey-radius-field);
-	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-checkout-input);
 	resize: none;
 }
-/* The note's count: caption type, muted, at the end edge, 4 under the field like a field's helper sentence. */
-.mizzey-checkout__note-count { align-self: flex-end; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); font-variant-numeric: tabular-nums; }
-.mizzey-checkout__order-note-field:focus { outline: none; box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
+.mizzey-checkout__order-note-field:focus { outline: none; border-color: var(--mizzey-color-role-primary); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-primary); }
 .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
 
 /* The order summary: the lines (56 tiles), the code, the totals, Place order waiting. */
@@ -554,8 +569,10 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__summary-title { margin: 0; font: var(--mizzey-type-cart-summary-title); }
 .mizzey-checkout__lines { display: flex; flex-direction: column; gap: var(--mizzey-space-3); margin: 0; padding: 0; list-style: none; }
 .mizzey-checkout__line { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); }
-.mizzey-checkout__line-tile { display: grid; flex-shrink: 0; place-items: center; inline-size: var(--mizzey-control-cart-tile-phone); block-size: var(--mizzey-control-cart-tile-phone); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-indigo-50); }
-.mizzey-checkout__line-image { max-inline-size: var(--mizzey-control-cart-tile-image-phone); max-block-size: var(--mizzey-control-cart-tile-image-phone); inline-size: auto; block-size: auto; object-fit: contain; }
+/* The summary tiles (C2): white with an inset hairline ring; 40 with 12 corners and the picture 30 on the phone, 56 with
+   12 corners and the picture 44 from 1024 (ckd-2, ckd-3, ckd-26, C4). */
+.mizzey-checkout__line-tile { display: grid; flex-shrink: 0; place-items: center; inline-size: var(--mizzey-space-7); block-size: var(--mizzey-space-7); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-brand-white); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-checkout__line-image { max-inline-size: calc(var(--mizzey-space-7) * 3 / 4); max-block-size: calc(var(--mizzey-space-7) * 3 / 4); inline-size: auto; block-size: auto; object-fit: contain; }
 .mizzey-checkout__line-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
 .mizzey-checkout__line-name { overflow: hidden; font: var(--mizzey-type-form-label); text-overflow: ellipsis; white-space: nowrap; }
 /* The board's line: the options under the name, then the price (the price of one, the struck old price under it) and the quantity. */
@@ -567,32 +584,31 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-2); text-align: center; }
 .mizzey-checkout .mizzey-button[disabled] { background: var(--mizzey-color-indigo-50); color: var(--mizzey-color-role-text-muted); box-shadow: none; cursor: not-allowed; }
 
-/* The phone's disclosure: one 48 row, "Order summary, N items" and the total; it opens the summary in place. */
+/* The phone's disclosure: one 48 row, the bag, "Order summary, N items" in indigo with its chevron, the total at the end. */
 .mizzey-checkout__disclosure {
 	display: flex;
 	align-items: center;
 	gap: var(--mizzey-space-2);
 	box-sizing: border-box;
 	inline-size: 100%;
-	min-block-size: var(--mizzey-control-button-regular);
+	min-block-size: var(--mizzey-control-target-preferred);
 	margin-block-start: var(--mizzey-space-2);
 	padding-inline: var(--mizzey-space-4);
 	border: 0;
 	border-radius: var(--mizzey-radius-card);
 	background: var(--mizzey-color-role-surface);
 	box-shadow: var(--mizzey-elevation-1);
-	color: var(--mizzey-color-role-text);
+	color: var(--mizzey-color-role-primary);
 	font: var(--mizzey-type-form-label);
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
 }
 .mizzey-checkout__disclosure:focus:not(:focus-visible) { outline: none; }
-.mizzey-checkout__disclosure-label { flex: 1; text-align: start; }
-.mizzey-checkout__disclosure-total { color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-bold); }
-.mizzey-checkout__disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mizzey-checkout__disclosure-total { margin-inline-start: auto; font: var(--mizzey-type-price); white-space: nowrap; }
+.mizzey-checkout__disclosure[aria-expanded="true"] .mizzey-checkout__disclosure-chevron { transform: rotate(180deg); }
 .mizzey-checkout__summary-host { margin-block-start: var(--mizzey-space-3); }
 
-/* The phone's fixed bar: the total over Place order, waiting, and why. */
+/* The phone's fixed bar: the total over Place order, waiting, and why; 14 above them, as drawn (ckp-17). */
 .mizzey-checkout-bar {
 	position: fixed;
 	z-index: 19;
@@ -601,13 +617,19 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--mizzey-space-2) var(--mizzey-space-3);
-	padding: var(--mizzey-space-3) var(--mizzey-space-4) var(--mizzey-space-5);
+	gap: var(--mizzey-space-2) var(--mizzey-space-4);
+	padding: calc(var(--mizzey-space-3) + var(--mizzey-border-control)) var(--mizzey-space-4) var(--mizzey-space-5);
 	border-start-start-radius: var(--mizzey-radius-card);
 	border-start-end-radius: var(--mizzey-radius-card);
 	background: var(--mizzey-color-role-surface);
 	box-shadow: var(--mizzey-elevation-bar-up);
 }
+/* FR-016: the offline line 12 under the button it answers for, whatever the gap of the part it is said in. */
+.mizzey-checkout .mizzey-offline { margin-block-start: var(--mizzey-space-3); }
+.mizzey-checkout :is(.mizzey-checkout__form, .mizzey-checkout__shipping-form, .mizzey-pay__actions, .mizzey-return__form) > .mizzey-offline { margin-block-start: 0; }
+.mizzey-checkout__payment-form > .mizzey-offline { margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4)); }
+.mizzey-checkout :is(.mizzey-checkout__place, .mizzey-checkout-bar) > .mizzey-offline { margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-2)); }
+.mizzey-checkout-bar > .mizzey-offline { flex-basis: 100%; }
 .mizzey-checkout-bar__sum { display: flex; flex-direction: column; }
 .mizzey-checkout-bar__label { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-caption); }
 .mizzey-checkout-bar__amount { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-price); white-space: nowrap; }
@@ -622,6 +644,15 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__summary-host { order: -1; }
 	.mizzey-checkout:not(.is-summary-open) .mizzey-checkout__summary-host { display: none; }
 	.mizzey-checkout__summary .mizzey-checkout__place { display: none; }
+	/* Review holds the summary (checkout-page.js, C3): lines, code, note, sums, terms, as on C1-Checkout-Phone. */
+	.mizzey-checkout__review.is-summary-in :is(.mizzey-checkout__summary-host, .mizzey-checkout__summary, .mizzey-checkout__place-form) { display: contents; }
+	.is-summary-in :is(.mizzey-checkout__summary-title, .mizzey-checkout__review-intro) { display: none; }
+	/* The note sits between the code and the sums in the DOM (checkout-page.js), 16 above the sums as drawn. */
+	.is-summary-in .mizzey-checkout__order-note { margin-block-end: 0; }
+	.is-summary-in .mizzey-checkout__lines { padding-block-end: var(--mizzey-space-4); border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border); }
+	.is-summary-in .mizzey-checkout__line-tile { inline-size: var(--mizzey-control-target-preferred); block-size: var(--mizzey-control-target-preferred); }
+	.is-summary-in .mizzey-checkout__line-image { max-inline-size: calc(var(--mizzey-control-target-preferred) * 3 / 4); max-block-size: calc(var(--mizzey-control-target-preferred) * 3 / 4); }
+	.is-summary-in .mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 }
 
 /* Without a script the disclosure cannot open: the summary stays shown below the steps. */
@@ -633,12 +664,20 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 @media (min-width: 1024px) {
 	.mizzey-checkout__disclosure-host,
 	.mizzey-checkout__bar-host { display: none; }
-	.mizzey-checkout__summary-host { grid-column: span 5; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
-	.mizzey-checkout__summary { padding: var(--mizzey-space-5); }
-	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile); block-size: var(--mizzey-control-cart-tile); }
+	.mizzey-checkout__summary-host { grid-column: 2; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
+	/* An inset hairline and no lift on the desktop (ckd-3, C5). */
+	.mizzey-checkout__summary { padding: var(--mizzey-space-5); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); }
+	.mizzey-checkout__line-image { max-inline-size: var(--mizzey-control-target-min); max-block-size: var(--mizzey-control-target-min); }
 	/* Two lines of the name on the desktop, one on the phone, as drawn. */
 	.mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 	.mizzey-checkout__disclosure-host { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1280px) {
+	.mizzey-checkout__page { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+	.mizzey-checkout__main { grid-column: span 7; }
+	.mizzey-checkout__summary-host { grid-column: span 5; }
 }
 
 /* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). */
@@ -649,15 +688,27 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__payment-form { margin-block-start: var(--mizzey-space-4); }
 
 /* Review (C1 ck-review-place-order): the intro, the terms box with its message, and the two legal links. */
-.mizzey-checkout__review-intro { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
-.mizzey-checkout__terms { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
-.mizzey-checkout__terms-label { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); cursor: pointer; }
-.mizzey-checkout__terms-box { flex: none; inline-size: var(--mizzey-control-choice); block-size: var(--mizzey-control-choice); margin: 0; accent-color: var(--mizzey-color-role-primary); }
-.mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { outline: var(--mizzey-border-control) solid var(--mizzey-color-role-danger); outline-offset: var(--mizzey-border-control); }
+.mizzey-checkout__review-intro { margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
+/* The words 10 above the links, or above the message, which sits on the links (ckp-2, ckp-17, ckd-26; C5). */
+.mizzey-checkout__terms { display: flex; flex-direction: column; }
+/* On the phone Review (is-summary-in, set only there) the box also sits 26 under the total (ckp-2). */
+.mizzey-checkout__terms :is(.mizzey-checkout__terms-label, .mizzey-field__message:empty) + *, .is-summary-in .mizzey-checkout__terms { margin-block-start: calc(var(--mizzey-space-2) + var(--mizzey-border-control)); }
+/* The terms box: the Mizzey box of sign-up, 24 with 8 corners, its tick white on indigo; the words 16/24 (Arabic 17/28). */
+.mizzey-checkout__terms-label { position: relative; display: flex; align-items: flex-start; gap: var(--mizzey-space-3); cursor: pointer; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
+.mizzey-checkout__terms-box { flex: none; inline-size: var(--mizzey-control-choice); block-size: var(--mizzey-control-choice); margin: 0; border: var(--mizzey-border-control) solid var(--mizzey-color-indigo-300); border-radius: var(--mizzey-radius-xs); background-color: var(--mizzey-color-brand-white); appearance: none; cursor: pointer; }
+.mizzey-checkout__terms-box:checked { border-color: var(--mizzey-color-role-primary); background-color: var(--mizzey-color-role-primary); }
+.mizzey-checkout__terms-label:has(.mizzey-checkout__terms-box:checked)::before { content: ""; position: absolute; inset-block-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inset-inline-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); background-color: var(--mizzey-color-role-on-primary); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+/* Its error: the box's border red, one sentence in ink 13/20 under the words with the 16 red mark before it. */
+.mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { border-color: var(--mizzey-color-role-danger); }
+/* The script's focus after a press shows no ring; Tab keeps it (fix round C4). */
+.mizzey-checkout__terms-box:focus:not(:focus-visible) { outline: none; }
+.mizzey-checkout__terms .mizzey-field__message { display: flex; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); align-items: flex-start; gap: var(--mizzey-space-2); padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3)); color: var(--mizzey-color-role-text); }
 .mizzey-checkout__terms .mizzey-field__message:empty { display: none; }
-.mizzey-checkout__terms .mizzey-field__message { color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-checkout__legal { display: flex; flex-wrap: wrap; gap: var(--mizzey-space-4); margin: 0; }
-.mizzey-checkout__legal-link { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-label); }
+.mizzey-checkout__terms .mizzey-field__message::before { content: ""; flex: none; inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); margin-block-start: calc((var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height) - var(--mizzey-space-4)) / 2); background-color: var(--mizzey-color-role-danger); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* The legal links under the words, 44 high (C2). */
+.mizzey-checkout__legal { display: flex; flex-wrap: wrap; column-gap: var(--mizzey-space-4); margin: 0; padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3)); }
+.mizzey-checkout__legal-link { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-label); }
 
 /* A line Place order could not cover: its reason in red, an item gone greyed (C1 ck-stock-failure). */
 .mizzey-checkout__line-why { display: inline-flex; align-items: center; gap: var(--mizzey-space-1); color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
@@ -682,25 +733,5 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__handoff-text, .mizzey-checkout__handoff-order { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
 .mizzey-checkout.is-handoff :is(.mizzey-checkout__page, .mizzey-checkout__bar-host) { display: none; }
 
-/* The card return page while the order is not paid (C1 ck-payment-failed): one centred card. */
-.mizzey-return__page { display: grid; place-items: center; padding: var(--mizzey-space-8) var(--mizzey-space-4); }
-.mizzey-return__card { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-3); inline-size: 100%; max-inline-size: calc(var(--mizzey-space-8) * 14); padding: var(--mizzey-space-6) var(--mizzey-space-4); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); text-align: center; }
-.mizzey-return__card[hidden] { display: none; }
-.mizzey-return__icon { display: inline-grid; place-items: center; color: var(--mizzey-color-role-danger); }
-.mizzey-return__card.is-unknown .mizzey-return__icon { color: var(--mizzey-color-role-warning); }
-.mizzey-return__title { margin: 0; font: var(--mizzey-type-cart-title); }
-.mizzey-return__text { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
-.mizzey-return__status { margin: 0; font: var(--mizzey-type-form-label); }
-.mizzey-return__actions, .mizzey-return__form { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
-.mizzey-return__link { color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-action); }
-
-/* The order being confirmed (C1 verifying_return): its number at the start, its total at the end. */
-.mizzey-return__order { display: flex; justify-content: space-between; gap: var(--mizzey-space-4); inline-size: 100%; margin: 0; padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); text-align: start; font-variant-numeric: tabular-nums; }
-.mizzey-return__order-part { display: flex; flex-direction: column; }
-.mizzey-return__order-part--total { align-items: flex-end; text-align: end; }
-.mizzey-return__order dt { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-return__order dd { margin: 0; font: var(--mizzey-type-form-action); }
-.mizzey-return__order-part--total dd { color: var(--mizzey-color-role-primary); }
-
 /* A heading or frame given the focus by a step that changed in place: it is read out, it draws no ring. */
-:is(.mizzey-checkout__section-title, .mizzey-checkout__handoff, .mizzey-return__title)[tabindex="-1"]:focus { outline: none; }
+:is(.mizzey-checkout__section-title, .mizzey-checkout__handoff, .mizzey-pay__frame-title)[tabindex="-1"]:focus { outline: none; }
