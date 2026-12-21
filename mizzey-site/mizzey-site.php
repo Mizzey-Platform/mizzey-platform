@@ -171,6 +171,7 @@ require_once __DIR__ . '/src/Shipping/BostaCarrier.php';
 require_once __DIR__ . '/src/Shipping/CarrierStatus.php';
 require_once __DIR__ . '/src/Shipping/CodReconciliation.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
+require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
@@ -552,6 +553,7 @@ MizzeySite\Orders\RefundIntegrity::register();
 MizzeySite\Shipping\CarrierStatus::register();
 MizzeySite\Shipping\CodReconciliation::register();
 MizzeySite\Admin\PluginAdminStyles::register();
+MizzeySite\Admin\OrderListTidy::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 

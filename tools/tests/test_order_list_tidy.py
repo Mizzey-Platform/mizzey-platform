@@ -1,0 +1,158 @@
+"""A tidier orders list (specs/084-orders-admin-tidy, slice 2; ADM-159).
+
+`MizzeySite\\Admin\\OrderListTidy` hides the courier's Customer Info and Delivered at columns by default on the
+orders list (FR-010), through WordPress's `default_hidden_columns`, so a member of staff who has saved a choice in
+Screen Options keeps it. Our admin sheet (`assets/admin-plugin-styles.css`, printed by `PluginAdminStyles`) lays the
+courier's buttons and filters out on one row with the list's own filters, keeps the pagination at the row's end and
+keeps each status tab on one line (FR-009, FR-011). The courier's own tablenav callback stays hooked (FR-012). The
+class is run here by the PHP command line with the two WordPress functions it calls stubbed. Each test is named after
+the criterion it proves.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SITE = ROOT / "mizzey-site"
+SHEET = SITE / "assets" / "admin-plugin-styles.css"
+
+RUN = r"""
+namespace {
+define('ABSPATH', __DIR__);
+$GLOBALS['hooks'] = [];
+function add_action($hook, $cb, $priority = 10, $args = 1) { $GLOBALS['hooks'][] = [$hook, $cb[1], $priority, $args]; }
+function add_filter($hook, $cb, $priority = 10, $args = 1) { $GLOBALS['hooks'][] = [$hook, $cb[1], $priority, $args]; }
+class WP_Screen { public $id; public function __construct($id) { $this->id = $id; } }
+require $argv[1] . '/src/Admin/OrderListTidy.php';
+use MizzeySite\Admin\OrderListTidy;
+
+$out = [];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
+    switch ($case['do']) {
+        case 'register':
+            OrderListTidy::register();
+            $out[] = $GLOBALS['hooks'];
+            break;
+        case 'hidden':
+            $screen = $case['screen'] === null ? null : new WP_Screen($case['screen']);
+            $out[] = OrderListTidy::hidden($case['hidden'], $screen);
+            break;
+    }
+}
+echo json_encode($out);
+}
+"""
+
+WC_DEFAULT = ["billing_address", "shipping_address", "wc_actions"]
+
+
+def run(cases: list[dict]) -> list:
+    php = shutil.which("php")
+    if php is None:
+        raise unittest.SkipTest("php is not on PATH")
+    done = subprocess.run([php, "-r", RUN, str(SITE)], input=json.dumps(cases), capture_output=True, text=True,
+                          timeout=60, check=False)
+    if done.returncode != 0:
+        raise AssertionError(done.stdout + done.stderr)
+    return json.loads(done.stdout)
+
+
+def sheet() -> str:
+    return re.sub(r"\s+", " ", re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.S))
+
+
+def rule(selector_part: str) -> str:
+    """The declarations of every rule whose selector holds `selector_part`, joined."""
+    found = [body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet()) if selector_part in sel]
+    return " ".join(found)
+
+
+def exact(selector: str) -> str:
+    """The declarations of the rules whose whole selector is `selector`."""
+    return " ".join(body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet()) if sel.strip() == selector)
+
+
+class HiddenColumns(unittest.TestCase):
+    def test_ac8_customer_info_and_delivered_at_hidden_by_default_on_the_orders_list(self) -> None:
+        got = run([{"do": "hidden", "hidden": WC_DEFAULT, "screen": "woocommerce_page_wc-orders"}])[0]
+        self.assertEqual(got[:3], WC_DEFAULT, "WooCommerce's own hidden columns stay hidden")
+        self.assertIn("bosta_customer_info", got)
+        self.assertIn("bosta_delivery_date", got)
+        for shown in ("bosta_tracking_number", "bosta_status", "bosta_sync_status"):
+            self.assertNotIn(shown, got)
+
+    def test_ac8_no_column_is_listed_twice(self) -> None:
+        got = run([{"do": "hidden", "hidden": WC_DEFAULT + ["bosta_delivery_date"],
+                    "screen": "woocommerce_page_wc-orders"}])[0]
+        self.assertEqual(got, WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info"])
+
+    def test_fr010_other_screens_left_alone(self) -> None:
+        cases = [{"do": "hidden", "hidden": ["a"], "screen": s}
+                 for s in ("edit-product", "edit-shop_order", "dashboard", "woocommerce_page_wc-settings")]
+        cases.append({"do": "hidden", "hidden": ["a"], "screen": None})
+        for got in run(cases):
+            self.assertEqual(got, ["a"])
+
+    def test_fr010_hooked_on_default_hidden_columns_after_woocommerce(self) -> None:
+        hooks = run([{"do": "register"}])[0]
+        self.assertIn(["default_hidden_columns", "hidden", 20, 2], hooks)
+
+    def test_fr010_plugin_loads_and_registers_the_class(self) -> None:
+        main = (SITE / "mizzey-site.php").read_text(encoding="utf-8")
+        self.assertIn("require_once __DIR__ . '/src/Admin/OrderListTidy.php';", main)
+        self.assertIn("MizzeySite\\Admin\\OrderListTidy::register();", main)
+
+
+class OneRow(unittest.TestCase):
+    def test_ac7_courier_items_join_the_list_filters_on_one_flex_row(self) -> None:
+        row = exact(".wrap .tablenav.top:has(.bosta_custom_buttons_div)")
+        self.assertIn("display: flex", row)
+        self.assertIn("flex-wrap: wrap", row)
+        self.assertIn("display: contents", rule("> .actions:not(.bulkactions)"))
+
+    def test_ac7_pagination_at_the_row_end(self) -> None:
+        body = rule("> .tablenav-pages")
+        self.assertIn("margin-inline-start: auto", body)
+        self.assertIn("float: none", body)
+
+    def test_ac7_courier_captions_hidden_but_read_by_screen_readers(self) -> None:
+        body = rule(".bosta_custom_p")
+        self.assertIn("clip-path: inset(50%)", body)
+        self.assertIn("position: absolute", body)
+        self.assertNotIn("display: none", body)
+
+    def test_ac7_one_row_only_on_wide_screens(self) -> None:
+        css = sheet()
+        at = css.find("@media screen and (min-width: 783px)")
+        self.assertGreaterEqual(at, 0)
+        self.assertGreater(css.find(":has(.bosta_custom_buttons_div)"), at)
+
+    def test_fr011_status_tabs_never_break_inside_a_name(self) -> None:
+        self.assertIn("white-space: nowrap", rule(".subsubsub li"))
+
+    def test_fr011_sheet_uses_logical_properties_for_spacing(self) -> None:
+        for physical in ("margin-left", "margin-right", "padding-left", "padding-right"):
+            self.assertNotIn(physical, sheet())
+
+    def test_fr012_courier_tablenav_callback_stays_hooked(self) -> None:
+        for path in (SITE / "src").rglob("*.php"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("bosta_add_extra_tablenav_components", text, path.name)
+
+    def test_fr012_our_filters_stay_on_the_list(self) -> None:
+        filters = (SITE / "src" / "Orders" / "OrderFilters.php").read_text(encoding="utf-8")
+        cod = (SITE / "src" / "Shipping" / "CodReconciliation.php").read_text(encoding="utf-8")
+        self.assertIn("add_action('woocommerce_order_list_table_restrict_manage_orders', [self::class, 'render'], 20, 2);",
+                      filters)
+        self.assertIn("add_action('woocommerce_order_list_table_restrict_manage_orders', [self::class, 'filter'], 30, 2);",
+                      cod)
+
+
+if __name__ == "__main__":
+    unittest.main()
