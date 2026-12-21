@@ -686,14 +686,15 @@
 }
 
 /* Quick Look's "Choose a flavour first." under the missing group's name: Ink words, the red icon 4 before them and
-   2 down, 8 under the name and 8 over the options (C1-Quick-Look-Options, an incomplete choice). */
+   2 down, 8 under the name and 8 over the options (C1-Quick-Look-Options, an incomplete choice): 13/20, Arabic 14/22,
+   the icon's stroke 1.5 at its 16. */
 .mizzey-buy__prompt {
 	display: flex;
 	align-items: flex-start;
 	gap: var(--mizzey-space-1);
 	margin: var(--mizzey-space-2) 0 0;
 	color: var(--mizzey-color-role-text);
-	font: var(--mizzey-type-label);
+	font: var(--mizzey-type-cart-meta);
 	font-weight: var(--mizzey-font-weight-regular);
 }
 
@@ -705,6 +706,7 @@
 	flex-shrink: 0;
 	margin-block-start: calc(var(--mizzey-space-1) / 2);
 	color: var(--mizzey-color-role-danger);
+	stroke-width: 2.25;
 }
 
 .mizzey-buy__options {

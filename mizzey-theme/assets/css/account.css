@@ -1755,6 +1755,22 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Every +20 field in both languages (C1-Components, the owner's ruling of 21 December 2026): the number in Latin 16/24
+   tabular figures tracked 0.01em, 16 inside its box beside the +20 box; in an error the 24 alert keeps the right with 16 around it,
+   clear of the number. Outranks the Arabic end alignment and the status room on the left (components.css), and a
+   page's own font shorthand, which resets the figures. */
+.mizzey-profile-step__phone .mizzey-field__control[dir="ltr"] {
+	padding-inline: var(--mizzey-space-4);
+	font: var(--mizzey-type-latin-input);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: var(--mizzey-control-phone-tracking);
+	text-align: start;
+}
+
+.mizzey-profile-step__phone.mizzey-field--status .mizzey-field__control[dir="ltr"] {
+	padding-inline: var(--mizzey-space-4) calc(var(--mizzey-space-4) * 2 + var(--mizzey-control-icon));
+}
+
 .mizzey-profile-step__phone :is(.mizzey-field__status, .mizzey-field__line) {
 	grid-area: 1 / 2;
 }

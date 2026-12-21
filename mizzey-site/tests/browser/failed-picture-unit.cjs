@@ -27,7 +27,7 @@ const RUNTIME = ( () => {
 	}
 	return null;
 } )();
-const CSS = [ 'tokens', 'base', 'components', 'cart-page', 'mini-cart', 'checkout-page' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) )
+const CSS = [ 'tokens', 'base', 'components', 'cart-page', 'mini-cart', 'checkout-page', 'order-received', 'account-hub', 'account-order' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) )
 	.concat( [ [ 'blocks', 'product-card', 'style.css' ], [ 'product', 'buy', 'style.css' ], [ 'product', 'details', 'style.css' ] ].map( ( parts ) => fs.readFileSync( path.join( SITE, ...parts ), 'utf8' ) ) )
 	.join( '\n' );
 const GOOD = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#263b73"/></svg>' );
@@ -44,6 +44,11 @@ const BODY = ( lang ) => `
 <ul class="mizzey-cart__lines" style="inline-size:700px"><li class="mizzey-cart__line" data-key="a"><a class="mizzey-cart__tile" href="#" tabindex="-1" aria-hidden="true"><img class="mizzey-cart__image" src="/broken/cart.jpg" alt="" width="100" height="100"></a><div class="mizzey-cart__main"><a class="mizzey-cart__name" href="#">Green powder</a></div></li></ul>
 <div class="mizzey-minicart__line"><a class="mizzey-minicart__tile" tabindex="-1" aria-hidden="true"><img id="mini" alt="" width="48" height="48" src="/broken/mini.jpg"><svg class="mizzey-icon" width="24" height="24"></svg></a></div>
 <ul><li class="mizzey-checkout__line"><span class="mizzey-checkout__line-tile"><img class="mizzey-checkout__line-image" src="/broken/checkout.jpg" alt="" width="100" height="100"></span><span class="mizzey-checkout__line-text">Green powder</span></li></ul>
+<div class="mizzey-checkout__review is-summary-in"><ul><li class="mizzey-checkout__line"><span class="mizzey-checkout__line-tile"><img id="review-line" class="mizzey-checkout__line-image" src="/broken/review-line.jpg" alt="" width="100" height="100"></span></li></ul></div>
+<div class="mizzey-received"><div class="mizzey-received__item"><span class="mizzey-received__item-image"><img class="mizzey-received__item-img" src="/broken/received.jpg" alt="" width="300" height="300"></span></div></div>
+<div class="mizzey-hub__tile"><span class="mizzey-hub__thumb"><img id="hub" src="/broken/hub.jpg" alt="" width="300" height="300"></span></div>
+<section class="mizzey-hub__wishlist"><span class="mizzey-hub__thumb"><img id="hub-wish" src="/broken/hub-wish.jpg" alt="" width="300" height="300"></span></section>
+<ul class="mizzey-order__items"><li class="mizzey-order__item"><span class="mizzey-hub__thumb"><img id="order-item" src="/broken/order-item.jpg" alt="" width="300" height="300"></span></li></ul>
 <div class="mizzey-gallery" style="inline-size:560px"><div class="mizzey-gallery__stage"><ul class="mizzey-gallery__slides">
 <li class="mizzey-gallery__slide is-current is-loaded" data-index="0"><span class="mizzey-gallery__loading"></span><img class="mizzey-gallery__image" src="/broken/large.jpg" width="900" height="900" alt="Green powder"></li>
 <li class="mizzey-gallery__slide" data-index="1"><span class="mizzey-gallery__loading"></span><img class="mizzey-gallery__image" data-src="/broken/later.jpg" width="900" height="900" alt="Green powder, back"></li>
@@ -97,16 +102,16 @@ const tile = ( p, selector ) => p.evaluate( ( css ) => {
 	};
 }, selector );
 
-/* The no-picture look already on the site (a product with no photo, a category with no picture): the image glyph of
-   mizzey-theme/inc/icons.php, Indigo 300, on the Tint (Indigo 50). */
-const ICONS = fs.readFileSync( path.join( THEME, 'inc', 'icons.php' ), 'utf8' );
-const SHAPE = ( ( m ) => ( m[ 1 ] + m[ 2 ] ).replace( /"/g, "'" ) )( ICONS.match( /'image'\s*=>\s*'([^']*)'\s*\.\s*'([^']*)'/ ) );
+/* The failed picture's tile as the 19 December page boards draw it (the owner's ruling of 21 December 2026: they
+   supersede Components 20 of 14 December): the image glyph at stroke 1.5 in #5B6480 (Neutral muted) on the Tint
+   (Indigo 50). A product with no photo keeps its own no-picture icon (inc/icons.php). */
+const SHAPE = [ "rect x='3.5' y='4.5' width='17' height='15' rx='3'", "circle cx='9' cy='10' r='1.6'", "path d='M4.5 17l4.6-4.2 3.2 2.8 3-2.6 4.2 3.8'" ];
 const TINT = 'rgb(238, 241, 250)';
-const GLYPH = 'rgb(123, 132, 160)';
+const GLYPH = 'rgb(91, 100, 128)';
 const looks = ( t ) => {
 	assert.ok( t, 'no tile' );
 	assert.deepEqual( [ t.bg, t.color ], [ TINT, GLYPH ], 'the no-picture colours' );
-	assert.ok( t.glyph.includes( SHAPE ) && t.glyph.includes( "stroke-width='2'" ), 'the no-picture glyph at its stroke: ' + t.glyph.slice( 0, 80 ) );
+	assert.ok( SHAPE.every( ( part ) => t.glyph.includes( part ) ) && t.glyph.includes( "stroke-width='1.5'" ), 'the page boards\' glyph at stroke 1.5: ' + t.glyph.slice( 0, 160 ) );
 	assert.equal( t.imgVisible, false, 'the broken picture is still painted' );
 	assert.ok( t.inside, 'the tile leaves its frame' );
 };
@@ -177,13 +182,41 @@ const looks = ( t ) => {
 		assert.deepEqual( [ t.frameW, t.w, t.h, t.radius, t.icon ], [ 96, 80, 80, '12px', 24 ] );
 	} );
 
-	await check( 'Cart-Desktop: the same tile serves the mini cart (48 in its 64) and the order summary (80 in its 96)', async () => {
+	await check( 'Cart-Desktop: the same tile serves the mini cart (48 in its 64)', async () => {
 		const mini = await tile( en, '#mini' );
 		looks( mini );
 		assert.deepEqual( [ mini.frameW, mini.w, mini.h, mini.radius, mini.icon ], [ 64, 48, 48, '12px', 20 ] );
+	} );
+
+	await check( 'Checkout-Desktop and Pay for your order: the order summary tile takes the picture\'s size, 44 in its 56, radius 8, the 20 glyph', async () => {
 		const sum = await tile( en, '.mizzey-checkout__line-image' );
 		looks( sum );
-		assert.deepEqual( [ sum.frameW, sum.w, sum.h, sum.radius, sum.icon ], [ 96, 80, 80, '12px', 24 ] );
+		assert.deepEqual( [ sum.frameW, sum.w, sum.h, sum.radius, sum.icon ], [ 56, 44, 44, '8px', 20 ] );
+	} );
+
+	await check( 'Order confirmed, the account order and the hub take the same tile at the picture\'s size: 44 in 56, 44 in 56, 43 in 56 and 56 in 72 (Wishlist)', async () => {
+		const got = [];
+		for ( const css of [ '.mizzey-received__item-img', '#order-item', '#hub', '#hub-wish' ] ) {
+			const t = await tile( en, css );
+			looks( t );
+			got.push( [ t.frameW, t.w, t.h, t.radius, t.icon ] );
+		}
+		assert.deepEqual( got, [ [ 56, 44, 44, '8px', 20 ], [ 56, 44, 44, '8px', 20 ], [ 56, 43, 43, '8px', 20 ], [ 72, 56, 56, '12px', 24 ] ] );
+	} );
+
+	await check( 'Cart and mini cart: the failed tile is one picture named "Picture not available" that is read out (not hidden)', async () => {
+		for ( const css of [ '.mizzey-cart__line', '.mizzey-minicart__line' ] ) {
+			const line = en.locator( css );
+			assert.equal( await line.getByRole( 'img', { name: 'Picture not available', exact: true } ).count(), 1, css );
+		}
+		const restored = await en.evaluate( async ( src ) => {
+			const img = document.querySelector( '#mini' );
+			img.src = src;
+			await new Promise( ( done ) => img.addEventListener( 'load', done, { once: true } ) );
+			const a = img.parentElement;
+			return [ a.getAttribute( 'aria-hidden' ), a.getAttribute( 'role' ), a.getAttribute( 'aria-label' ) ];
+		}, GOOD );
+		assert.deepEqual( restored, [ 'true', null, null ], 'a picture that then loads hides the tile again' );
 	} );
 
 	await check( 'Product-Desktop: the gallery tile is 440 in its 560 area, radius 24, the 32 glyph', async () => {
@@ -246,17 +279,17 @@ const looks = ( t ) => {
 			const s = getComputedStyle( line );
 			const top = line.getBoundingClientRect().top - panel.getBoundingClientRect().top - parseFloat( getComputedStyle( panel ).paddingTop );
 			const after = getComputedStyle( panel, '::after' );
-			return { text: line.textContent, size: s.fontSize, height: s.lineHeight, color: s.color, pad: s.paddingInlineStart, shown: line.getBoundingClientRect().height > 0, hidden: line.getAttribute( 'aria-hidden' ), below: Math.round( top ), glyphTop: Math.round( parseFloat( after.top ) - parseFloat( getComputedStyle( panel ).paddingTop ) ), close: !! document.querySelector( '.mizzey-photo-viewer__close' ).getBoundingClientRect().width, count: !! document.querySelector( '.mizzey-photo-viewer__label' ).getBoundingClientRect().width };
+			return { text: line.textContent, size: s.fontSize, height: s.lineHeight, color: s.color, pad: s.paddingInlineStart, shown: line.getBoundingClientRect().height > 0, hidden: line.getAttribute( 'aria-hidden' ), below: Math.round( top ), glyphTop: Math.round( parseFloat( after.top ) - parseFloat( getComputedStyle( panel ).paddingTop ) ), end: Math.round( line.getBoundingClientRect().bottom - panel.getBoundingClientRect().top - parseFloat( getComputedStyle( panel ).paddingTop ) ), pill: Math.round( document.querySelector( '.mizzey-photo-viewer__label' ).getBoundingClientRect().top - panel.getBoundingClientRect().top - parseFloat( getComputedStyle( panel ).paddingTop ) ), close: !! document.querySelector( '.mizzey-photo-viewer__close' ).getBoundingClientRect().width, count: !! document.querySelector( '.mizzey-photo-viewer__label' ).getBoundingClientRect().width };
 		} );
 	};
 
-	await check( 'Photo-Reviews: the viewer tile is 300 by 300, radius 20, the 40 glyph centred on it, with "This photo could not be shown" under it at 13/20 in #5B6480, padding 12; close and count stay', async () => {
+	await check( 'Photo-Reviews: the viewer tile is 300 by 300, radius 20; the 40 glyph 116 from its top and "This photo could not be shown" inside it at 164 (13/20 in #5B6480, padding 12), clear of the count pill; close and count stay', async () => {
 		const v = await viewer( en );
 		const t = await tile( en, '.mizzey-photo-viewer__img' );
 		looks( t );
-		assert.deepEqual( [ t.w, t.h, t.radius, t.icon, t.label, v.glyphTop ], [ 300, 300, '20px', 40, 'Picture not available', 130 ] );
+		assert.deepEqual( [ t.w, t.h, t.radius, t.icon, t.label, v.glyphTop, v.below ], [ 300, 300, '20px', 40, 'Picture not available', 116, 164 ] );
 		assert.deepEqual( [ v.text, v.size, v.height, v.color, v.pad, v.shown, v.hidden, v.close, v.count ], [ 'This photo could not be shown', '13px', '20px', 'rgb(91, 100, 128)', '12px', true, 'true', true, true ] );
-		assert.ok( v.below >= 300, 'the line is under the tile: ' + v.below );
+		assert.ok( v.end <= 300 && v.end <= v.pill, 'the line stays in the tile, clear of the count pill: ' + [ v.end, v.pill ] );
 	} );
 
 	await check( 'Photo-Reviews: the line is shown only while the viewer\'s photo has failed', async () => {
@@ -301,7 +334,7 @@ const looks = ( t ) => {
 		const t = await tile( ar, '#cards .mizzey-card__image[src^="/broken"]' );
 		assert.equal( t.label, 'الصورة غير متاحة' );
 		const v = await viewer( ar );
-		assert.deepEqual( [ v.text, v.size, v.height ], [ 'تعذّر عرض هذه الصورة', '14px', '22px' ] );
+		assert.deepEqual( [ v.text, v.size, v.height, v.glyphTop, v.below ], [ 'تعذّر عرض هذه الصورة', '14px', '22px', 115, 163 ] );
 	} );
 	await ar.close();
 
@@ -314,6 +347,15 @@ const looks = ( t ) => {
 		const t = await tile( phone, '.mizzey-gallery__thumb-image' );
 		looks( t );
 		assert.deepEqual( [ t.frameW, t.w, t.h, t.radius, t.icon ], [ 64, 48, 48, '10px', 20 ] );
+	} );
+	await check( 'Checkout-Phone: the summary tile is 30 in its 40 and 36 in the 48 of Review, the hub thumbnail 37 in 48, radius 8, the 16 glyph', async () => {
+		const got = [];
+		for ( const css of [ '.mizzey-checkout__line-image', '#review-line', '#hub' ] ) {
+			const t = await tile( phone, css );
+			looks( t );
+			got.push( [ t.frameW, t.w, t.h, t.radius, t.icon ] );
+		}
+		assert.deepEqual( got, [ [ 40, 30, 30, '8px', 16 ], [ 48, 36, 36, '8px', 16 ], [ 48, 37, 37, '8px', 16 ] ] );
 	} );
 	await check( 'Product-Phone: the card tile stays the whole well on the phone', async () => {
 		await phone.$eval( '#cards .mizzey-card', ( c ) => { c.style.inlineSize = '171px'; } );

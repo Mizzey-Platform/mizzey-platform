@@ -655,6 +655,12 @@ A native block is replaced only where the slice records, with evidence, that sty
   available" (a picture inside a link keeps the link's name); the gallery tile offers no zoom. It MUST cover pictures
   that failed before the page's script ran and pictures put in place later, and a picture that then loads drops the
   tile. A product with no photo keeps its own look.
+  Rulings of 21 December 2026 (DECISIONS, recorded with D-45): the 19 December page boards supersede Components
+  section 20 of 14 December, so the failed glyph is the same everywhere (Neutral muted #5B6480, stroke 1.5, the
+  boards' mountain path, circle r 1.6) on the build's Tint; the no-photo icon stays. In the viewer the 40 glyph sits
+  116 from the tile's top and the line (13/20, muted) at 164, inside the 300 tile and clear of the count. The cart
+  and mini cart tiles are announced as an image named "Picture not available". Quick Look's prompt is 14/22 in
+  Arabic (13/20 in English) with its icon stroke 1.5 at 16 in both languages.
 
 ### Key Entities
 

@@ -141,28 +141,40 @@ window.ready = true;
 				assert.deepEqual( await prompts( tab ), [ null, 'اختر النكهة أولًا.' ] );
 				await tab.close();
 			} );
-			await check( `${ engine }: the line as drawn: 8 under the name and 8 over the options, the red 16 icon 4 from Ink 13/20 regular words, icon 2 down`, async () => {
-				const tab = await open( browser, 'en', true );
-				await tab.locator( '.mizzey-buy__add' ).click();
-				await tab.waitForTimeout( 50 );
-				const m = await tab.evaluate( () => {
-					const g = document.querySelector( '.mizzey-buy__group' );
-					const box = ( el ) => el.getBoundingClientRect();
-					const p = g.querySelector( '.mizzey-buy__prompt' );
-					const icon = p.querySelector( 'svg' );
-					const text = p.querySelector( 'span' );
-					const cs = getComputedStyle( p );
-					return {
-						above: Math.round( box( p ).top - box( g.querySelector( '.mizzey-buy__legend-row' ) ).bottom ),
-						below: Math.round( box( g.querySelector( '.mizzey-buy__options' ) ).top - box( p ).bottom ),
-						gap: Math.round( box( text ).left - box( icon ).right ),
-						icon: [ Math.round( box( icon ).width ), Math.round( box( icon ).top - box( p ).top ), getComputedStyle( icon ).color ],
-						type: [ cs.fontSize, Math.round( parseFloat( cs.lineHeight ) ), cs.fontWeight, cs.color ],
-					};
+			for ( const lang of [ 'en', 'ar' ] ) {
+				const type = 'en' === lang ? [ '13px', 20 ] : [ '14px', 22 ];
+				await check( `${ engine }, ${ lang }: the line as drawn: 8 under the name and 8 over the options, the red 16 icon (stroke 1.5 at 16) 4 from Ink ${ type.join( '/' ) } regular words, icon 2 down${ 'ar' === lang ? ', 38 of the group\'s 104 (its legend row is spec 075\'s)' : '' }`, async () => {
+					const tab = await open( browser, lang, true );
+					await tab.locator( '.mizzey-buy__add' ).click();
+					await tab.waitForTimeout( 50 );
+					const m = await tab.evaluate( () => {
+						const g = document.querySelector( '.mizzey-buy__group' );
+						const box = ( el ) => el.getBoundingClientRect();
+						const p = g.querySelector( '.mizzey-buy__prompt' );
+						const icon = p.querySelector( 'svg' );
+						const text = p.querySelector( 'span' );
+						const cs = getComputedStyle( p );
+						const rtl = 'rtl' === document.dir;
+						return {
+							above: Math.round( box( p ).top - box( g.querySelector( '.mizzey-buy__legend-row' ) ).bottom ),
+							below: Math.round( box( g.querySelector( '.mizzey-buy__options' ) ).top - box( p ).bottom ),
+							gap: Math.round( rtl ? box( icon ).left - box( text ).right : box( text ).left - box( icon ).right ),
+							icon: [ Math.round( box( icon ).width ), Math.round( box( icon ).top - box( p ).top ), getComputedStyle( icon ).color, parseFloat( getComputedStyle( icon ).strokeWidth ) * box( icon ).width / 24 ],
+							type: [ cs.fontSize, Math.round( parseFloat( cs.lineHeight ) ), cs.fontWeight, cs.color ],
+							high: Math.round( box( p ).height ),
+							group: Math.round( box( g ).height - box( g.querySelector( '.mizzey-buy__legend-row' ) ).height - box( g.querySelector( '.mizzey-buy__options' ) ).height ),
+						};
+					} );
+					const want = { above: 8, below: 8, gap: 4, icon: [ 16, 2, 'rgb(205, 41, 73)', 1.5 ], type: [ ...type, '400', 'rgb(30, 30, 30)' ], high: type[ 1 ] };
+					if ( 'ar' === lang ) {
+						want.group = 38;
+					} else {
+						delete m.group;
+					}
+					assert.deepEqual( m, want );
+					await tab.close();
 				} );
-				assert.deepEqual( m, { above: 8, below: 8, gap: 4, icon: [ 16, 2, 'rgb(205, 41, 73)' ], type: [ '13px', 20, '400', 'rgb(30, 30, 30)' ] } );
-				await tab.close();
-			} );
+			}
 			await check( `${ engine }: C1-Quick-Look-Options draws one sentence and "Add to cart": the message under the options stays hidden before and after Add, the button never reads "Choose options"`, async () => {
 				const tab = await open( browser, 'en', true );
 				const state = () => tab.evaluate( () => [ document.querySelector( '.mizzey-buy__message' ).hidden, document.querySelector( '.mizzey-buy__label' ).textContent ] );

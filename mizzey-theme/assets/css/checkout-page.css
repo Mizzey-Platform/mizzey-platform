@@ -571,7 +571,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__line { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); }
 /* The summary tiles (C2): white with an inset hairline ring; 40 with 12 corners and the picture 30 on the phone, 56 with
    12 corners and the picture 44 from 1024 (ckd-2, ckd-3, ckd-26, C4). */
-.mizzey-checkout__line-tile { display: grid; flex-shrink: 0; place-items: center; inline-size: var(--mizzey-space-7); block-size: var(--mizzey-space-7); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-brand-white); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-checkout__line-tile { --mizzey-failed-size: 75%; --mizzey-failed-radius: var(--mizzey-radius-xs); --mizzey-failed-glyph: calc(var(--mizzey-control-icon-dense) - var(--mizzey-space-1)); display: grid; flex-shrink: 0; place-items: center; inline-size: var(--mizzey-space-7); block-size: var(--mizzey-space-7); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-brand-white); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
 .mizzey-checkout__line-image { max-inline-size: calc(var(--mizzey-space-7) * 3 / 4); max-block-size: calc(var(--mizzey-space-7) * 3 / 4); inline-size: auto; block-size: auto; object-fit: contain; }
 .mizzey-checkout__line-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
 .mizzey-checkout__line-name { overflow: hidden; font: var(--mizzey-type-form-label); text-overflow: ellipsis; white-space: nowrap; }
@@ -667,7 +667,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__summary-host { grid-column: 2; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
 	/* An inset hairline and no lift on the desktop (ckd-3, C5). */
 	.mizzey-checkout__summary { padding: var(--mizzey-space-5); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
-	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); }
+	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); --mizzey-failed-size: var(--mizzey-control-target-min); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); }
 	.mizzey-checkout__line-image { max-inline-size: var(--mizzey-control-target-min); max-block-size: var(--mizzey-control-target-min); }
 	/* Two lines of the name on the desktop, one on the phone, as drawn. */
 	.mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
@@ -736,5 +736,6 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 /* A heading or frame given the focus by a step that changed in place: it is read out, it draws no ring. */
 :is(.mizzey-checkout__section-title, .mizzey-checkout__handoff, .mizzey-pay__frame-title)[tabindex="-1"]:focus { outline: none; }
 
-/* A picture that fails to load: the no-picture tile (components.css) at the picture's place, as in the cart. */
+/* A picture that fails to load: the tile (components.css) at the picture's size, 44 in 56 on the desktop, 30 in 40
+   and 36 in Review's 48 on the phone, the glyph scaled so it never fills it. */
 .mizzey-checkout__line-tile { position: relative; }

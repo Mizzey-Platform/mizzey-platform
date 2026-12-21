@@ -146,12 +146,13 @@ function mount( root ) {
 	}
 
 	/**
-	 * C1-Motion-Moments 4.8: the card's picture lifts off the card (0 to 200 ms, 1.06), flies straight to the cart
-	 * getting smaller (200 to 600 ms, landing 56 wide) and is gone as it lands. Returns when it lands in ms: 0 under
-	 * reduced motion, or with no picture, a picture that failed to load (ui.js marks it data-failed and its well shows
-	 * the no-picture tile) or no cart on the screen (then nothing flies).
+	 * C1-Motion-Moments 4.8 (D-45, 21 Dec): the card's picture lifts off the card at the press (0 to 200 ms, 1.06).
+	 * Returns { go, settle }, or null under reduced motion, with no picture, a picture that failed to load (ui.js marks
+	 * it data-failed and its well shows the no-picture tile) or no cart on the screen (then nothing lifts or flies).
+	 * go(), on the server's yes: flies straight to the cart getting smaller (400 ms after the lift, landing 56 wide),
+	 * gone as it lands; returns when it lands in ms. settle(), on a refusal: the picture settles back, no flight.
 	 */
-	function fly( item ) {
+	function lift( item ) {
 		const lifts = ms( root, 'duration-4' );
 		const flies = Math.max( 0, ms( root, 'duration-8' ) - lifts );
 		const well = item.querySelector( '.mizzey-card__well' );
@@ -178,17 +179,26 @@ function mount( root ) {
 		chip.style.setProperty( '--mizzey-flight-x', `${ x0 - size / 2 }px` );
 		chip.style.setProperty( '--mizzey-flight-y', `${ y0 - size / 2 }px` );
 		const style = getComputedStyle( root );
-		const lift = parseFloat( style.getPropertyValue( '--mizzey-motion-scale-lift' ) ) || 1;
+		const scale = parseFloat( style.getPropertyValue( '--mizzey-motion-scale-lift' ) ) || 1;
+		const up = `translate(0px, 0px) scale(${ scale })`;
 		const landing = ( parseFloat( style.getPropertyValue( '--mizzey-control-button-large' ) ) || size ) / size;
-		const dx = to.left + to.width / 2 - x0;
-		const dy = to.top + to.height / 2 - y0;
+		const gone = () => chip.remove();
 		document.body.append( chip );
-		chip.animate( [
-			{ transform: 'translate(0px, 0px) scale(1)', easing: easing( root, 'out' ) },
-			{ transform: `translate(0px, 0px) scale(${ lift })`, offset: lifts / ( lifts + flies ), easing: easing( root, 'travel' ) },
-			{ transform: `translate(${ dx }px, ${ dy }px) scale(${ landing })` },
-		], { duration: lifts + flies, fill: 'forwards' } ).finished.then( () => chip.remove(), () => chip.remove() );
-		return lifts + flies;
+		const pressed = performance.now();
+		const rise = chip.animate( [ { transform: 'translate(0px, 0px) scale(1)' }, { transform: up } ], { duration: lifts, easing: easing( root, 'out' ), fill: 'forwards' } );
+		return {
+			go() {
+				const wait = Math.max( 0, Math.round( lifts - ( performance.now() - pressed ) ) );
+				chip.animate( [ { transform: up }, { transform: `translate(${ to.left + to.width / 2 - x0 }px, ${ to.top + to.height / 2 - y0 }px) scale(${ landing })` } ], { duration: flies, delay: wait, easing: easing( root, 'travel' ), fill: 'forwards' } ).finished.then( gone, gone );
+				return wait + flies;
+			},
+			settle() {
+				// From where the lift has got to (all the way once it has ended).
+				const now = 1 + ( scale - 1 ) * ( rise.effect.getComputedTiming().progress ?? 1 );
+				rise.cancel();
+				chip.animate( [ { transform: `translate(0px, 0px) scale(${ now })` }, { transform: 'translate(0px, 0px) scale(1)' } ], { duration: lifts, easing: easing( root, 'out' ), fill: 'forwards' } ).finished.then( gone, gone );
+			},
+		};
 	}
 
 	/**
@@ -197,8 +207,8 @@ function mount( root ) {
 	 * and no notice comes. Focus moves to the confirmation, so the keyboard is not left on a removed button. Under
 	 * reduced motion the confirmation and the count come at once.
 	 */
-	function moved( item ) {
-		const landing = fly( item );
+	function moved( item, flight ) {
+		const landing = flight ? flight.go() : 0;
 		item.dataset.leaving = '1';
 		// No count in the detail: the header asks the server for the cart's count, once, as the picture lands.
 		const tell = () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root } } ) );
@@ -251,24 +261,26 @@ function mount( root ) {
 		if ( error ) {
 			error.hidden = true;
 		}
+		const flight = lift( item );
+		const back = () => flight && flight.settle();
 		try {
 			const response = await request( `${ api }/${ button.dataset.mizzeyWishlistMove }/cart`, 'POST', choice ? { variation: choice.variation.id, attributes: choice.chosen } : null );
 			const answer = await response.json().catch( () => ( {} ) );
-			if ( ! live ) {
-				return false;
-			}
-			if ( ( response.status === 401 || response.status === 403 ) && reloadOnce() ) {
+			if ( ! live || ( ( response.status === 401 || response.status === 403 ) && reloadOnce() ) ) {
+				back();
 				return false;
 			}
 			if ( ! response.ok ) {
+				back();
 				// The server's own reason (out of stock, the cart's refusal, the limit), else the drawn words.
 				say( item, response.status !== 500 && answer && typeof answer.message === 'string' && answer.message ? answer.message : root.dataset.failed );
 				return false;
 			}
 			sessionStorage.removeItem( RELOADED );
-			moved( item );
+			moved( item, flight );
 			return true;
 		} catch ( e ) {
+			back();
 			if ( live ) {
 				say( item, root.dataset.failed );
 			}

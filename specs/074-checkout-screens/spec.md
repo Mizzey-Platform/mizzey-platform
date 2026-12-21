@@ -368,7 +368,9 @@ own pay action, which brings a refusal back to the frame it came from (choose=1 
   on-hold sentence of Order confirmed; a refunded order "This order was refunded."; each offers View order. Only a
   cancelled order or one past its time says it can no longer be paid and offers to order again. Rule 7: Pay now
   needs the box ticked unless the order already keeps its consent from Place order; the server decides, and a tick
-  here is kept on the order and, when signed in, on the account.
+  here is kept on the order and, when signed in, on the account. Rule 3: a failed picture in the order summary and
+  on Pay for your order takes the tile at the picture's size (44 in 56 on the desktop, 30 in 40 and 36 in Review's 48
+  on the phone), its glyph scaled so it never fills the tile.
 - Limits: the payment page's visitor and per-order limits of checkout; one payment is prepared at a time per order
   (a second press while one is prepared is told to wait); stock is reserved before the gateway is called.
 - Departures, recorded: the compact footer carries Cookie settings (spec 043), as every page footer does; checkout and

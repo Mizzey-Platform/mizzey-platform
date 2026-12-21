@@ -1305,6 +1305,7 @@
 	--mizzey-control-failed-gallery: 440px;
 	--mizzey-control-failed-viewer: 300px;
 	--mizzey-control-failed-thumb-radius: 10px;
+	--mizzey-control-phone-tracking: 0.01em;
 	--mizzey-control-card-add: 36px;
 	--mizzey-control-card-foot: 64px;
 	--mizzey-control-card-foot-desktop: 68px;
