@@ -801,6 +801,16 @@
 					"slug": "type-wishlist-empty-text",
 					"name": "Wishlist Empty Text",
 					"size": "var(--mizzey-type-wishlist-empty-text-font-size)"
+				},
+				{
+					"slug": "type-pay-title-phone",
+					"name": "Pay Title Phone",
+					"size": "var(--mizzey-type-pay-title-phone-font-size)"
+				},
+				{
+					"slug": "type-pay-frame-title",
+					"name": "Pay Frame Title",
+					"size": "var(--mizzey-type-pay-frame-title-font-size)"
 				}
 			]
 		},

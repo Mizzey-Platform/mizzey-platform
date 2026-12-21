@@ -209,11 +209,32 @@ async function exercise( browser, lang, width, place ) {
 			assert.deepEqual( ring, [ true, true, true ], 'Keyboard focus is visible on Continue' );
 		}
 
+		// Fix 3 (FR-016): with the network gone Continue stays on the step, keeps what was typed and says the drawn line
+		// (the crossed-out signal and the sentence) 12 under the button; nothing is posted and the page is not left.
+		await context.setOffline( true );
+		const away = loads;
+		await tap( page.locator( '[data-checkout-continue]' ) );
+		const cut = page.locator( '[data-checkout-form] .mizzey-offline' );
+		await cut.waitFor( { state: 'visible' } );
+		const under = await page.evaluate( () => {
+			const button = document.querySelector( '[data-checkout-continue]' ).getBoundingClientRect();
+			const line = document.querySelector( '[data-checkout-form] .mizzey-offline' );
+			const css = getComputedStyle( line );
+			return [ Math.round( line.getBoundingClientRect().top - button.bottom ), css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', line.getAttribute( 'role' ), getComputedStyle( line.querySelector( 'svg' ) ).stroke ];
+		} );
+		const kept = await page.inputValue( '#mizzey-checkout-apartment' );
+		await context.setOffline( false );
+		assert.deepEqual( [ loads - away, page.url().startsWith( 'chrome-error' ), kept ], [ 0, false, '8' ], 'Fix 3: offline Continue stays on the step and keeps what was typed' );
+		// The board's 13/20 is the label type; Arabic takes the Arabic label type (14/24), as every label on the page does.
+		assert.deepEqual( under, [ 12, ...( lang === 'ar' ? [ '14px', '24px' ] : [ '13px', '20px' ] ), 'alert', 'rgb(205, 41, 73)' ], 'Fix 3: the drawn offline line 12 under Continue' );
+		if ( lang === 'en' ) assert.equal( ( await cut.innerText() ).trim(), 'We could not reach Mizzey. Check your connection and try again.' );
+
 		// Continue answers in place, moves to Shipping and saves the address the order will take.
 		const before = loads;
 		await tap( page.locator( '[data-checkout-continue]' ) );
 		await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 		assert.equal( loads - before, 0, 'Continue loaded a new document' );
+		assert.equal( await page.locator( '.mizzey-offline' ).count(), 0, 'Fix 3: the offline line goes once the step answers' );
 		assert.match( page.url(), /step=shipping/ );
 		if ( phone ) await noRing( page );
 		// Finding 9: the stepper and the done Address step are what a reload of ?step=shipping draws.
@@ -264,7 +285,18 @@ async function exercise( browser, lang, width, place ) {
 			await tap( page.locator( 'label.mizzey-checkout__method:has(input[name="method"][value="cod"])' ) );
 			await tap( page.locator( '[data-checkout-to-review]' ) );
 			await page.locator( '[data-checkout-review]' ).waitFor( { state: 'visible' } );
-			await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).check();
+			// The box opens the terms popup (C1-Terms-Popup at checkout); both texts read to the end, I agree ticks it.
+			await tap( page.locator( '[data-checkout-terms] input[type="checkbox"]' ) );
+			await page.waitForFunction( () => document.getElementById( 'mizzey-policies' )?.open === true );
+			for ( const kind of [ 'terms', 'privacy' ] ) {
+				if ( kind === 'privacy' ) await tap( page.locator( '[data-mizzey-policy-tab="privacy"]' ) );
+				await page.waitForFunction( ( k ) => ! document.querySelector( `[data-mizzey-policy-text="${ k }"]` ).hidden, kind );
+				await page.evaluate( ( k ) => { const text = document.querySelector( `[data-mizzey-policy-text="${ k }"]` ); text.scrollTop = text.scrollHeight; }, kind );
+				await page.waitForFunction( ( k ) => document.querySelector( `[data-mizzey-policy-tab="${ k }"]` ).classList.contains( 'is-read' ), kind );
+			}
+			await tap( page.locator( '#mizzey-policies [data-mizzey-policy-agree]' ) );
+			await page.waitForFunction( () => ! document.getElementById( 'mizzey-policies' ).open );
+			assert.ok( await page.locator( '[data-checkout-terms] input[type="checkbox"]' ).isChecked(), 'I agree ticks the terms box' );
 			await tap( page.locator( '[data-checkout-place]:visible' ).first() );
 			await page.waitForURL( /order-received\/(\d+)/, { timeout: 30000 } ).catch( async ( error ) => {
 				const said = await page.locator( '[data-checkout-problem], [data-checkout-terms-message], .mizzey-checkout__said' ).allInnerTexts();
@@ -293,12 +325,62 @@ async function signIn( browser ) {
 		await page.fill( 'form.login input[name="password"]', plan.user.password );
 		await Promise.all( [ page.waitForURL( ( url ) => url.pathname === new URL( plan.en.checkout ).pathname, { timeout: 20000 } ), page.click( 'form.login [name="login"]' ) ] );
 		assert.equal( await page.locator( '.mizzey-checkout__saved.is-selected input[name="address_id"]:checked' ).count(), 1, 'Signed in, the default address is chosen' );
+		// The saved cart joined this one: one quiet note names the item added (C1-Checkout, 19 December 2026), once.
+		const joined = page.locator( '.mizzey-checkout__joined' );
+		assert.equal( ( await joined.innerText() ).trim(), plan.joined, 'The joined cart names the item added' );
+		assert.equal( await joined.getAttribute( 'role' ), 'status', 'The joined note is a quiet status' );
+		// Fix 11 (C1-Checkout, the joined note): 12 under the step's heading row, 12 above the first saved address, its
+		// mark drawn at 2.25.
+		const spaced = await page.evaluate( () => {
+			const note = document.querySelector( '.mizzey-checkout__joined' ).getBoundingClientRect();
+			const head = document.querySelector( '[data-checkout-address] .mizzey-checkout__section-head' ).getBoundingClientRect();
+			const next = [ ...document.querySelectorAll( '[data-checkout-form] > *' ) ].find( ( e ) => e.getClientRects().length ).getBoundingClientRect();
+			return [ Math.round( note.top - head.bottom ), Math.round( next.top - note.bottom ), getComputedStyle( document.querySelector( '.mizzey-checkout__joined svg' ) ).strokeWidth ];
+		} );
+		assert.deepEqual( spaced, [ 12, 12, '2.25px' ], 'Fix 11: the joined note 12 under the heading and 12 above the addresses ' + spaced );
+		await page.reload();
+		assert.equal( await page.locator( '.mizzey-checkout__joined' ).count(), 0, 'The joined note is said once' );
 		await context.clearCookies();
 		await page.goto( plan.signin + '?redirect_to=' + encodeURIComponent( 'https://example.com/' ) );
 		assert.ok( ! /example\.com/.test( await page.locator( 'form.login input[name="redirect"]' ).inputValue().catch( () => '' ) ), 'Another site is never a return address' );
 		console.log( 'Sign in returned to the checkout' );
 	} finally {
 		await context.close();
+	}
+}
+
+// Slice 5 widths (spec 074): the journey at 360, 768 and 1024 as well as the drawn 390 and 1440. Nothing scrolls
+// sideways; below 1024 the phone layout (one column, the 16 margin); at 1024 the board's frame (C1-Checkout-Desktop):
+// the 32 margin, the form 600 and the 336 summary, 24 apart, mirrored in Arabic. From 1280 the 12-column grid, as the
+// cart; at 1440 the board's 732 and 516.
+async function widths( browser, lang ) {
+	for ( const width of [ 360, 768, 1024, 1440 ] ) {
+		const phone = width < 768;
+		const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone } );
+		await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+		const page = await context.newPage();
+		page.setDefaultTimeout( 15000 );
+		const label = lang + ' ' + width;
+		try {
+			await seed( context, lang );
+			await page.goto( plan[ lang ].checkout );
+			const m = await page.evaluate( () => {
+				const box = ( s ) => { const r = document.querySelector( s ).getBoundingClientRect(); return { start: Math.round( 'rtl' === document.dir ? innerWidth - r.right : r.left ), width: Math.round( r.width ), top: Math.round( r.top ) }; };
+				return { scroll: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, main: box( '.mizzey-checkout__main' ), summary: box( '.mizzey-checkout__summary' ) };
+			} );
+			assert.equal( m.scroll, m.vw, label + ' nothing scrolls sideways ' + JSON.stringify( m ) );
+			if ( width < 1024 ) {
+				assert.deepEqual( [ m.main.start, m.main.width ], [ 16, width - 32 ], label + ' one column on the 16 margin ' + JSON.stringify( m ) );
+			} else if ( 1440 === width ) {
+				assert.deepEqual( [ m.main.start, m.main.width, m.summary.width ], [ 84, 732, 516 ], label + ' the board\'s 732 and 516 ' + JSON.stringify( m ) );
+			} else {
+				assert.deepEqual( [ m.main.start, m.main.width, m.summary.width ], [ 32, 600, 336 ], label + ' the form 600 and the summary 336 on the 32 margin, as drawn ' + JSON.stringify( m ) );
+				assert.equal( m.summary.start - ( m.main.start + m.main.width ), 24, label + ' the form and the summary 24 apart ' + JSON.stringify( m ) );
+			}
+			console.log( label + ' widths ok' );
+		} finally {
+			await context.close();
+		}
 	}
 }
 
@@ -309,6 +391,7 @@ async function signIn( browser ) {
 			...( process.env[ engine.toUpperCase() + '_PATH' ] && { executablePath: process.env[ engine.toUpperCase() + '_PATH' ] } ) } );
 		try {
 			if ( engine === 'chromium' ) await signIn( browser );
+			if ( engine === 'chromium' ) for ( const lang of [ 'en', 'ar' ] ) await widths( browser, lang );
 			for ( const lang of [ 'en', 'ar' ] ) {
 				for ( const width of [ 390, 1440 ] ) {
 					console.log( engine, lang, width );

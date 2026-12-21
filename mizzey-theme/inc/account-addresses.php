@@ -11,7 +11,9 @@ namespace MizzeySite\Theme\AccountAddresses;
 
 use MizzeySite\Account\AddressBook;
 use MizzeySite\Account\AddressForm;
+use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Address\AddressDirectory;
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
@@ -143,7 +145,13 @@ function address_text(array $a): string
         /* translators: %s: an address landmark. */
         $html .= element('span', ['class' => 'mizzey-addresses__landmark'], esc_html(sprintf(__('Landmark: %s', 'mizzey-site'), $a['landmark'])));
     }
-    return $html . element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-addresses__phone'], esc_html($a['phone']));
+    return $html . phone_text((string) $a['phone']);
+}
+
+/** The card's number as the +20 field groups it (+20 10 1699 9700), kept left to right in Arabic too. */
+function phone_text(string $phone): string
+{
+    return element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-addresses__phone'], esc_html(CheckoutAddress::grouped($phone)));
 }
 
 function card(array $a, bool $saved = false): string
@@ -261,9 +269,18 @@ function form_field(string $key, string $label, array $state): string
             $attrs['disabled'] = '' === ($state['values'][$parent] ?? '');
         }
     }
-    $control = '<input' . attributes($attrs + ['maxlength' => AddressBook::LENGTHS[$key], 'type' => 'phone' === $key ? 'tel' : 'text', 'value' => $value,
+    $phone = 'phone' === $key;
+    if ($phone) {
+        // The +20 field (the owner's ruling of 14 December 2026, C1-Components), as at the checkout and on Complete your
+        // profile: its own box before the national number, grouped 2-4-4 as typed (phone.js). No maxlength, which would
+        // cut a pasted +20 number before phone.js corrects it; the server still cuts the part to its length.
+        $attrs += ['inputmode' => 'numeric', 'placeholder' => '10 1234 5678', 'data-mizzey-phone' => true];
+        $value = CustomerKey::national($value);
+    }
+    $control = '<input' . attributes($attrs + ['maxlength' => $phone ? null : AddressBook::LENGTHS[$key], 'type' => $phone ? 'tel' : 'text', 'value' => $value,
         'dir' => in_array($key, ['phone', 'building', 'floor', 'apartment'], true) ? 'ltr' : null,
-        'autocomplete' => match ($key) { 'first_name' => 'given-name', 'last_name' => 'family-name', 'phone' => 'tel', default => null }]) . '>';
+        'autocomplete' => match ($key) { 'first_name' => 'given-name', 'last_name' => 'family-name', 'phone' => 'tel-national', default => null }]) . '>'
+        . ($phone ? element('span', ['class' => 'mizzey-profile-step__prefix', 'dir' => 'ltr'], '+20') : '');
     // The governorate, the city and the district are address-picker.js's picker, as at checkout (owner ruling, 14
     // December 2026); the select stays the field, and the form without script.
     $picker = [] !== $options && in_array($key, ['state', 'city', 'district'], true);
@@ -284,7 +301,7 @@ function form_field(string $key, string $label, array $state): string
         'district' => empty($state['values']['city']) ? __('Choose a city first.', 'mizzey-site') : (isset($typedDistrict) && $typedDistrict ? __('Type your district or neighbourhood.', 'mizzey-site') : ''),
         default => '',
     };
-    return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', $picker ? 'mizzey-picker' : null, '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],
+    return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', $phone ? 'mizzey-profile-step__phone' : null, $picker ? 'mizzey-picker' : null, '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html($label)
             . ($optional ? element('span', ['class' => 'mizzey-addresses__optional'], esc_html__('Optional', 'mizzey-site')) : ''))
         . element('span', ['class' => 'mizzey-field__box'], $control . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']) . ('' === $error ? '' : element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert'))))
@@ -303,6 +320,8 @@ function assets(): void
     wp_enqueue_script('mizzey-address-picker', get_theme_file_uri('assets/js/address-picker.js'), [], (string) filemtime(get_theme_file_path('assets/js/address-picker.js')), ['strategy' => 'defer', 'in_footer' => true]);
     wp_enqueue_style('mizzey-account-addresses', get_theme_file_uri($css), ['mizzey-address-picker'], (string) filemtime(get_theme_file_path($css)));
     wp_enqueue_script('mizzey-account-addresses', get_theme_file_uri($js), [], (string) filemtime(get_theme_file_path($js)), ['strategy' => 'defer', 'in_footer' => true]);
+    // The +20 phone field's shared script, as at the checkout (the form is fetched in place, so it loads with the list).
+    wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 // WPML serves the English endpoint slug under /ar/ too, which is_wc_endpoint_url() does not match: ask the query.
