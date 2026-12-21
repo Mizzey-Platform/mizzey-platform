@@ -1,4 +1,4 @@
-"""Placing an order never waits on Bosta (the owner's ruling of 14 December 2026; SHIP-08, INT-16, CHK-10).
+"""Placing an order never waits on Bosta (the owner's ruling of 14 December 2026; SHIP-08, INT-16).
 
 `MizzeySite\\Shipping\\BostaQueue` takes the official Bosta plugin's courier calls off the shopper's request: the order
 sync (`bosta_auto_sync_order`, which the plugin fires inside checkout, the Store API checkout and every change to
@@ -24,6 +24,7 @@ SRC = ROOT / "mizzey-site" / "src"
 HARNESS = r"""
 define('ABSPATH', __DIR__);
 define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
 const SLOW = 10;
 $flags = array_slice($argv, 3);
 $GLOBALS['hooks'] = []; $GLOBALS['queued'] = []; $GLOBALS['courier'] = []; $GLOBALS['notes'] = []; $GLOBALS['logs'] = [];
@@ -39,10 +40,14 @@ function apply_filters($h, $value, ...$args) { foreach ($GLOBALS['hooks'][$h] ??
 function do_action($h, ...$args) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach ($cbs as [$cb, $n]) { $cb(...array_slice($args, 0, $n)); } } }
 function get_transient($k) { return $GLOBALS['transients'][$k] ?? false; }
 function set_transient($k, $v, $t = 0) { $GLOBALS['transients'][$k] = $v; return true; }
+function delete_transient($k) { unset($GLOBALS['transients'][$k]); return true; }
 function __($t, $d = null) { return $t; }
 function _n($one, $many, $n, $d = null) { return $n === 1 ? $one : $many; }
 function as_enqueue_async_action($h, $a = [], $g = '', $u = false) { if (in_array('as-throws', $GLOBALS['flags'], true)) { throw new RuntimeException('Action Scheduler is gone'); } $GLOBALS['queued'][] = ['hook' => $h, 'args' => $a, 'when' => 'now', 'unique' => $u]; return 1; }
 function as_schedule_single_action($w, $h, $a = [], $g = '', $u = false) { $GLOBALS['queued'][] = ['hook' => $h, 'args' => $a, 'when' => $w - time(), 'unique' => $u]; return 1; }
+// Pending only when asked for a status; a queued entry without one is pending.
+function as_get_scheduled_actions($q = [], $r = 'ids') { $ids = []; foreach ($GLOBALS['queued'] as $i => $x) { if ($x['hook'] === ($q['hook'] ?? $x['hook']) && (! isset($q['args']) || $x['args'] === $q['args']) && (! isset($q['status']) || ($x['status'] ?? 'pending') === $q['status'])) { $ids[] = $i + 1; } } return array_slice($ids, 0, $q['per_page'] ?? 5); }
+// As Action Scheduler: pending or running.
 function as_has_scheduled_action($h, $a = null, $g = '') { foreach ($GLOBALS['queued'] as $q) { if ($q['hook'] === $h && ($a === null || $q['args'] === $a)) { return true; } } return false; }
 function wc_get_logger() { return new class { public function __call($m, $a) { $GLOBALS['logs'][] = $m . ': ' . $a[0]; } }; }
 class WC_Order {
@@ -96,6 +101,7 @@ if (! in_array('no-bosta', $flags, true)) {
             add_action('woocommerce_new_product', [self::class, 'handle_product_create'], 10, 1);
             add_action('woocommerce_update_product', [self::class, 'handle_product_update'], 10, 1);
         }
+        public static function is_auto_sync_enabled() { return ! in_array('product-sync-off', $GLOBALS['flags'], true); }
         public static function handle_product_create($id) { slow_courier('product ' . $id); }
         public static function handle_product_update($id) { slow_courier('product ' . $id); }
     }
@@ -121,6 +127,7 @@ do_action('init');
 $order = $GLOBALS['orders'][7];
 $case  = $argv[2];
 foreach ($flags as $flag) { if (str_starts_with($flag, 'status=')) { $order->status = substr($flag, 7); } }
+if (in_array('locked', $flags, true)) { $GLOBALS['transients']['bosta_sync_lock_7'] = true; }
 if (in_array($case, ['fail', 'refused', 'throw', 'ok', 'cancelled', 'preparing', 'stopped', 'tracked'], true)) {
     $GLOBALS['transients']['bosta_zoning'] = [['cityCode' => 'EG-01']];
 }
@@ -154,6 +161,22 @@ switch ($case) {
         do_action('woocommerce_new_product', 12);
         do_action('woocommerce_update_product', 11);
         do_action('woocommerce_update_product', 11);
+        break;
+    case 'product-running':
+        // A product sync is running when the stock changes again: that change still needs its own sync.
+        $GLOBALS['queued'] = [['hook' => 'mizzey_bosta_product', 'args' => [11], 'when' => 'now', 'unique' => false, 'status' => 'in-progress']];
+        do_action('woocommerce_update_product', 11);
+        do_action('woocommerce_update_product', 11);
+        break;
+    case 'again':
+        // The next request: the plugin hooks the same way, the store looks again.
+        \MizzeySite\Shipping\BostaQueue::takeOver();
+        break;
+    case 'cold-again':
+        // A warm-up ran and got nothing: its wait mark stands and the queue is empty.
+        $GLOBALS['transients']['mizzey_bosta_zoning_wait'] = 1;
+        apply_filters('woocommerce_states', ['EG' => ['EG-02' => 'Giza']]);
+        do_action('wp_footer');
         break;
     case 'run-product':
         do_action('mizzey_bosta_product', 11);
@@ -227,7 +250,8 @@ foreach (['bosta_auto_sync_order', 'woocommerce_states', 'wp_footer', 'admin_foo
 }
 $after = [http_timeout('https://app.bosta.co/api/v2/deliveries/bulk'), http_timeout('https://secure-egypt.paytabs.com/payment/request')];
 echo json_encode(['timeouts' => $GLOBALS['timeouts'], 'after' => $after, 'seconds' => microtime(true) - $start, 'courier' => $GLOBALS['courier'], 'queued' => $GLOBALS['queued'],
-    'notes' => $GLOBALS['notes'], 'status' => $order->status, 'printed' => $printed, 'hooked' => $hooked, 'logs' => $GLOBALS['logs'], 'mid' => $GLOBALS['mid'] ?? []]);
+    'notes' => $GLOBALS['notes'], 'status' => $order->status, 'printed' => $printed, 'hooked' => $hooked, 'logs' => $GLOBALS['logs'], 'mid' => $GLOBALS['mid'] ?? [],
+    'transients' => array_keys($GLOBALS['transients'])]);
 """
 
 
@@ -254,7 +278,7 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
         self.assertEqual([q["args"] for q in result["queued"] if q["hook"] == "mizzey_bosta_sync"], [[7, 1]])
         self.assertEqual(len(hooks(result, "mizzey_bosta_ranking")), 1)
         self.assertEqual([q["args"] for q in result["queued"] if q["hook"] == "mizzey_bosta_product"], [[11]])
-        self.assertTrue(all(q["unique"] for q in result["queued"]))
+        self.assertTrue(all(q["unique"] for q in result["queued"] if q["hook"] != "mizzey_bosta_product"))
         self.assertEqual(result["status"], "processing")
         self.assertEqual(result["logs"], [])
 
@@ -263,6 +287,17 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
         self.assertEqual(result["courier"], [])
         self.assertLess(result["seconds"], 1.0)
         self.assertEqual([q["args"] for q in result["queued"]], [[12], [11]])
+
+    def test_ac1_a_product_save_while_its_sync_runs_queues_one_more(self) -> None:
+        result = run("product-running")
+        product = [q for q in result["queued"] if q["hook"] == "mizzey_bosta_product"]
+        self.assertEqual([q["args"] for q in product], [[11], [11]])  # the running one, then one pending
+        self.assertFalse(product[1]["unique"])
+
+    def test_ac1_with_the_plugin_product_sync_off_a_product_save_queues_nothing(self) -> None:
+        result = run("product-save", "product-sync-off")
+        self.assertEqual(result["queued"], [])
+        self.assertEqual(result["courier"], [])
 
     def test_ac1_the_queued_product_sync_asks_the_courier_with_the_cap(self) -> None:
         result = run("run-product")
@@ -323,13 +358,18 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
         self.assertEqual([q["args"] for q in result["queued"]], [[7, 3]])
 
     def test_ac2_a_retry_for_an_order_no_longer_paid_stops_and_says_so(self) -> None:
-        for status in ("cancelled", "refunded", "failed", "pending", "on-hold"):
+        # Completed is Delivered, reached only after Shipped: Bosta has the order by then.
+        for status in ("cancelled", "refunded", "failed", "pending", "on-hold", "completed"):
             with self.subTest(status=status):
                 result = run("stopped", f"status={status}")
                 self.assertEqual(result["courier"], [])
                 self.assertEqual(result["queued"], [])
                 self.assertEqual(len(result["logs"]), 1)
                 self.assertIn(status, result["logs"][0])
+
+    def test_ac2_a_stopped_sync_lifts_the_plugin_lock_so_a_later_payment_queues_again(self) -> None:
+        result = run("stopped", "status=on-hold", "locked")
+        self.assertNotIn("bosta_sync_lock_7", result["transients"])
 
     def test_ac2_an_order_bosta_already_has_or_with_auto_sync_off_is_not_sent(self) -> None:
         for case, flags in (("tracked", ()), ("ok", ("sync-off",))):
@@ -360,6 +400,17 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
         self.assertEqual(json.loads(result["printed"]), {"EG": {"EG-02": "Giza"}})
         self.assertEqual(len(hooks(result, "mizzey_bosta_zoning_warm")), 1)
 
+    def test_ac3_a_broken_queue_never_breaks_a_cold_read(self) -> None:
+        result = run("cold-states", "as-throws")
+        self.assertFalse([line for line in result["logs"] if line.startswith("UNCAUGHT")])
+        self.assertEqual(json.loads(result["printed"]), {"EG": {"EG-02": "Giza"}})
+        self.assertTrue(any("Action Scheduler is gone" in line for line in result["logs"]))
+
+    def test_ac3_after_a_warm_up_that_failed_a_cold_read_queues_nothing_for_a_while(self) -> None:
+        result = run("cold-again")
+        self.assertEqual(result["queued"], [])
+        self.assertEqual(result["courier"], [])
+
     def test_ac3_a_warm_district_list_keeps_the_plugin_as_it_is(self) -> None:
         result = run("warm-states")
         self.assertEqual(result["printed"].count("bosta-footer"), 2)  # wp_footer and admin_footer
@@ -380,14 +431,16 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
     def test_ac2_a_sync_with_the_list_cold_warms_it_first_under_the_cap(self) -> None:
         result = run("cold-sync")
         self.assertEqual(result["courier"], ["zoning", "sync 7"])
-        self.assertEqual(result["timeouts"], [[15, 300], [15, 300]])
+        # The list under the 15 s cap, the order itself under 45 s (a slow Bosta that times out would resend it).
+        self.assertEqual(result["timeouts"], [[15, 300], [45, 300]])
 
-    def test_fr006_a_queued_courier_call_waits_at_most_fifteen_seconds_and_only_for_bosta(self) -> None:
-        for case, calls in (("ok", 3), ("throw", 3), ("run-ranking", 2), ("warm", 1), ("run-product", 1)):
+    def test_fr006_a_queued_courier_call_waits_at_most_its_cap_and_only_for_bosta(self) -> None:
+        for case, cap, calls in (("ok", 45, 3), ("throw", 45, 3), ("run-ranking", 15, 2), ("warm", 15, 1), ("run-product", 15, 1)):
             with self.subTest(case=case):
                 result = run(case)
-                # Inside the job: Bosta's 300 s becomes 15 s, any other host keeps its own timeout.
-                self.assertEqual(result["timeouts"], [[15, 300]] * calls)
+                # Inside the job: Bosta's 300 s becomes the cap (45 s for the order, 15 s for the rest), any other
+                # host keeps its own timeout.
+                self.assertEqual(result["timeouts"], [[cap, 300]] * calls)
                 # After the job, even one that threw, the cap is gone.
                 self.assertEqual(result["after"], [300, 300])
 
@@ -396,6 +449,10 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
         warnings = [line for line in result["logs"] if "not taken over" in line]
         self.assertEqual(len(warnings), 1)
         self.assertIn("fetch_consignee_ranking", warnings[0])
+
+    def test_fr005_the_moved_hook_warning_is_said_at_most_once_an_hour(self) -> None:
+        result = run("again", "drifted")
+        self.assertEqual(len([line for line in result["logs"] if "not taken over" in line]), 1)
 
     def test_fr005_the_plugin_hooks_as_it_does_are_all_taken_over(self) -> None:
         hooked = run("warm-states")["hooked"]

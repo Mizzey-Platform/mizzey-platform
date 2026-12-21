@@ -37,7 +37,7 @@ which waits up to **300 seconds** (`'timeout' => 300`).
 
 | # | Where | When it runs | Calls Bosta |
 |---|---|---|---|
-| F-1 | `includes/class-bosta-auto-sync.php:24,27,30,33` hand to `bosta_auto_sync_order` (line 570, `sync_order`) at once; the queued call (lines 106, 159) is commented out | Classic checkout, Store API checkout, an order made by staff, every change to processing or completed (a gateway's callback, PayTabs included), when auto sync is on | POST `/deliveries/bulk` |
+| F-1 | `includes/class-bosta-auto-sync.php:24,27,30,33` hand to `bosta_auto_sync_order` (line 570, `sync_order`) at once; the queued call (lines 108, 159) is commented out | Classic checkout, Store API checkout, an order made by staff, every change to processing or completed (a gateway's callback, PayTabs included), when auto sync is on | POST `/deliveries/bulk` |
 | F-2 | `includes/class-bosta-consignee-ranking.php:24-26` (`fetch_consignee_ranking`), `:29` (`handle_order_update`) | Every new order (checkout drafts included) and every order save while no ranking is stored | POST `/consignee/ranking` |
 | F-3 | `bosta-woocommerce.php:721` (`bosta_custom_woocommerce_states` → `bosta_get_cities()` → `bosta_get_zoning()`, line 237) | Every read of Egypt's governorates, Place order's address check included, while the plugin's one-day copy (`bosta_zoning`) is cold; a failed answer is not cached, so every request asks again | GET `/cities/getAllDistricts` |
 | F-4 | `bosta-woocommerce.php:800` (`wp_footer`) and `:801` (`admin_footer`), `bosta_enqueue_dynamic_area_dropdown_script` → `bosta_get_city_areas()` → `bosta_get_zoning()` | Every shop and admin page footer while that copy is cold | GET `/cities/getAllDistricts` |
@@ -48,9 +48,8 @@ by staff, and the address form reads `AddressDirectory`'s stored copy. Its one s
 a site with nothing stored (`AddressDirectory::governorates()`), once per install.
 
 **Measured** (the unit harness below, a fake courier that takes 10 s): with the plugin's hooks as they are, placing
-and paying an order took 80.0 s (eight calls; the real plugin's lock and stored ranking cut that to two calls, about
-20 s against a 10 s courier and up to 600 s against one that hangs) and reading the governorates three times with a
-cold copy took 30.0 s. With slice 1 both make no call and take under a second. Not yet measured on a site: t179.
+and paying an order took 90.1 s (nine calls, each up to 300 s against a courier that hangs) and a cold read of the
+governorates took 10.0 s (one call). With slice 1 both make no call and take under a second. Not yet measured on a site: t179.
 
 ## Contractual acceptance criteria [checked]
 
@@ -58,7 +57,7 @@ cold copy took 30.0 s. With slice 1 both make no call and take under a second. N
 |---|---|---|---|
 | AC-1 | Placing an order and its payment moving it to processing make no request to Bosta, the product saves of the stock it reduces included: with a Bosta that takes 10 s, they take the normal checkout time, and the sync, the ranking and the product sync run after the request | SHIP-08, INT-16 | provisional |
 | AC-2 | A failed or slow courier call never removes, fails or changes the order: a try Bosta did not answer is tried again after 5 and 30 minutes, and the last failure, or an order Bosta refuses, leaves a private note for staff | SHIP-08, INT-16 | provisional |
-| AC-3 | With the plugin's copy of the district list cold, the governorates and every shop or admin page make no request to Bosta: the store's own address list stands, and one refresh is queued | SHIP-08, INT-16 | provisional |
+| AC-3 | With the plugin's copy of the district list cold, reading the governorates and the footer script of every shop or admin page make no request to Bosta: the store's own address list stands, and one refresh is queued | SHIP-08, INT-16 | provisional |
 
 ## Native coverage
 
@@ -72,11 +71,13 @@ are.
 
 - **FR-001** `MizzeySite\Shipping\BostaQueue` replaces `Bosta_Auto_Sync::sync_order` on `bosta_auto_sync_order` with
   a queued action (`mizzey_bosta_sync`, order id and try), once per order: none is queued while any try of that order
-  waits, and Action Scheduler's unique flag is set on every queued action.
+  is pending or running, and Action Scheduler's unique flag is set on every queued action but the product sync's.
 - **FR-002** The queued sync does nothing for an order Bosta already has (`bosta_tracking_number`) or when the
-  plugin's auto sync is off. It runs while the order is paid and live: processing, preparing (`StatusModel`) or
-  completed; in any other status (cancelled, refunded, failed, pending, on hold) it stops and logs that. With the
-  plugin's district list cold it fetches that list first, under the same limit. A try that ends in
+  plugin's auto sync is off. It runs while the order is paid and not yet with the courier: processing or preparing
+  (`StatusModel`). In any other status it stops and logs that, completed included (completed is Delivered, reached
+  only after shipped; the main session's ruling of 21 Dec 2026), and it deletes the plugin's lock
+  (`bosta_sync_lock_<id>`), so an order moved back to processing later is queued again. With the plugin's district
+  list cold it fetches that list first, under the 15 s limit. A try that ends in
   `API_REQUEST_FAILED`, `INVALID_RESPONSE` or an exception is queued again (5 minutes, then 30); after the third try,
   or at once for any other failure (Bosta refused the order, no API key), a private order note names Bosta's answer.
 - **FR-003** The ranking (`mizzey_bosta_ranking`) is queued for a placed order, never for a checkout draft, and on a
@@ -85,13 +86,17 @@ are.
   and one refresh (`mizzey_bosta_zoning_warm`) is queued, at most once in 15 minutes. While it is warm they run
   unchanged. A refresh that gets no list is logged.
 - **FR-005** Without the plugin's classes or functions, or without Action Scheduler, nothing is taken over. A plugin
-  callback that is no longer where it was hooked (an update moved it) is left alone and named in one warning.
+  callback that is no longer where it was hooked (an update moved it) is left alone and named in one warning, written
+  at most once an hour (transient `mizzey_bosta_takeover_warned`).
 - **FR-007** While the plugin's product auto sync is on, a product save queues `mizzey_bosta_product` (product id),
-  once while one waits; the job runs the plugin's update handler, which creates the product on Bosta or updates it.
+  once while one is pending (one already running may have read the stock before the save, so a save then queues one
+  more, without Action Scheduler's unique flag); the job runs the plugin's update handler, which creates the product on Bosta or updates it.
 - **FR-008** Queueing never fails the order or product save that asked for it: an error while queueing is logged.
   Every log line goes to the WooCommerce log, source `mizzey-bosta`.
-- **FR-006** Inside the queued sync, ranking, product sync and warm-up, every request to a `bosta.co` host waits at most 15 s
-  (`BostaQueue::TIMEOUT`, an `http_request_args` filter added when the job starts and removed in a `finally`, so a
+- **FR-006** Inside the ranking, product sync and warm-up jobs, every request to a `bosta.co` host waits at most 15 s
+  (`BostaQueue::TIMEOUT`); inside the order sync job, at most 45 s (`BostaQueue::SYNC_TIMEOUT`, since a try cut short
+  while Bosta is still creating the delivery would be sent again by the retry), its district list fetch at 15 s. The
+  cap is an `http_request_args` filter added when the job starts and removed in a `finally`, so a
   job that throws leaves no cap behind). Other hosts and the shopper's request keep their own timeouts. A call that
   times out is a retryable failure under FR-002. Decided by the main session on 21 Dec 2026.
 
@@ -100,7 +105,7 @@ are.
 ### Slice 1: the courier's calls leave the request (built; t179 not run)
 
 Files: `mizzey-site/src/Shipping/BostaQueue.php`, `mizzey-site/mizzey-site.php` (require and register),
-`tools/tests/test_bosta_off_checkout.py` (25 tests, AC-1 to AC-3 and FR-001 to FR-008, through a PHP harness with a fake plugin whose
+`tools/tests/test_bosta_off_checkout.py` (31 tests, AC-1 to AC-3 and FR-001 to FR-008, through a PHP harness with a fake plugin whose
 calls take 10 s), `mizzey-site/tests/integration/t179-checkout-never-waits-bosta.php` (AC-1 to AC-3 on a site, with
 every request to Bosta held 10 s then failed, the product auto sync on and a stock-managed product). t179 has not
 been run on a site yet, so the criteria stay provisional.
@@ -113,12 +118,25 @@ Run: `python -m unittest tools.tests.test_bosta_off_checkout`; on a test site,
 - The first read on a site with no stored address list still asks the source during the request (once per install).
 - The plugin's order hooks (`handle_new_order`, `handle_order_status_change`) set a 60 s lock
   (`bosta_sync_lock_<id>`) before they hand the order on, and drop silently any second event for that order while it
-  is held. The first event has already queued the sync by then, so nothing is lost; a resend by staff inside that
-  minute is dropped by the plugin, not by us.
+  is held. The first event has already queued the sync by then, so nothing is lost. A sync that stops (FR-002) deletes
+  the lock, so an order moved back to processing inside that minute is queued again; a resend by staff inside the
+  minute while the sync is still queued is dropped by the plugin, not by us.
+- To test on the demo key: what a second POST `/deliveries/bulk` with the same `uniqueBusinessReference` (`WC_<id>`)
+  returns (a duplicate delivery, a refusal, or the first one), which decides how safe a retry after a timeout is; and
+  the plugin's second call whose result it swallows (`bosta-woocommerce.php:1525`).
 - Action Scheduler runs on WP-Cron, which runs only when someone visits. Production needs a real cron: set
   `DISABLE_WP_CRON` and call `wp-cron.php` (or `wp action-scheduler run`) from a server timer every minute.
-- Statuses shipped, out-for-delivery and cod-collected stop a waiting try (logged), as they come after Bosta has the
-  order; to confirm with the main session.
+- Statuses shipped, out-for-delivery, cod-collected and completed stop a waiting try (logged), as they come after
+  Bosta has the order. Completed is ruled by the main session (21 Dec 2026); the others follow the same reading.
+
+## Known limits
+
+- The order edit screen's area dropdown (`bosta-woocommerce.php:769`, `:778`) still asks Bosta while the copy is cold;
+  it is staff-only and outside AC-3.
+- A wrong API key's 4xx answer comes back as `API_REQUEST_FAILED`, so it is retried twice before the note.
+- The plugin's payment method handler sends a PUT to Bosta at shutdown; it is not taken over.
+- A job the server kills (out of time or memory) gets no retry and no note; Action Scheduler marks it failed in its
+  own log.
 
 ## Assumptions
 

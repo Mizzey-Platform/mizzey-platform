@@ -32,7 +32,7 @@ defined('ABSPATH') || exit;
  * Without the plugin, or without Action Scheduler, nothing is taken over. Queueing never fails an order or product
  * save: a queue that throws is logged (source `mizzey-bosta`).
  *
- * Register ids: SHIP-08, INT-16, CHK-10. See specs/080-checkout-never-waits-bosta.
+ * Register ids: SHIP-08, INT-16 (CHK-10 is context only). See specs/080-checkout-never-waits-bosta.
  */
 final class BostaQueue
 {
@@ -51,13 +51,25 @@ final class BostaQueue
     public const RETRY_AFTER = [1 => 5 * MINUTE_IN_SECONDS, 2 => 30 * MINUTE_IN_SECONDS];
     /** What the plugin answers when the courier did not answer, or answered nothing it could read. */
     private const RETRYABLE = ['API_REQUEST_FAILED', 'INVALID_RESPONSE', 'EXCEPTION'];
-    /** Paid and still live (StatusModel: processing, then preparing): a waiting try goes on while the order is here. */
-    private const LIVE = ['processing', 'preparing', 'completed'];
+    /**
+     * Paid and not yet with the courier (StatusModel: processing, then preparing): a waiting try goes on only here.
+     * Completed is Delivered, reached only after Shipped, so a try for it stops.
+     */
+    private const LIVE = ['processing', 'preparing'];
     /** The tries one order can have waiting; a new sync is not queued while any of them waits. */
     private const TRIES = [1, 2, 3];
 
     /** The longest a queued job waits on one courier call; the plugin's own 300 s would hold a queue runner. */
     public const TIMEOUT = 15;
+    /**
+     * The order sync's own limit, longer: it runs in the background, and a try cut short while Bosta is still
+     * creating the delivery would be sent again by the retry.
+     */
+    public const SYNC_TIMEOUT = 45;
+    /** The cap the running job set, read by capTimeout(). */
+    private static int $cap = self::TIMEOUT;
+    /** Set when the moved-hooks warning was written, so it is said at most once an hour. */
+    private const WARNED = 'mizzey_bosta_takeover_warned';
 
     private const RANKED_ON = ['woocommerce_checkout_order_processed', 'woocommerce_store_api_checkout_order_processed', 'woocommerce_new_order'];
 
@@ -109,7 +121,8 @@ final class BostaQueue
             $swap('wp_footer', 'bosta_enqueue_dynamic_area_dropdown_script', 10, [self::class, 'footer'], 0);
             $swap('admin_footer', 'bosta_enqueue_dynamic_area_dropdown_script', 10, [self::class, 'footer'], 0);
         }
-        if ($missed !== []) {
+        if ($missed !== [] && ! get_transient(self::WARNED)) {
+            set_transient(self::WARNED, 1, HOUR_IN_SECONDS);
             self::log('Bosta plugin hooks not taken over (an update may have moved them; they can still run inside the request): ' . implode(', ', $missed));
         }
     }
@@ -149,21 +162,20 @@ final class BostaQueue
         if ((string) $order->get_meta('bosta_tracking_number', true) !== '' || (method_exists('Bosta_Auto_Sync', 'is_enabled') && ! \Bosta_Auto_Sync::is_enabled())) {
             return;
         }
-        // Paid and live (moved on to Preparing included); one cancelled, refunded, failed or back to unpaid is left alone.
+        // Paid and live (moved on to Preparing included); any other status is left alone. The plugin's one-minute
+        // lock goes too, so an order moved back to processing later is queued again.
         if (! $order->has_status(self::LIVE)) {
+            delete_transient('bosta_sync_lock_' . $order->get_id());
             self::log(sprintf('order %d not sent to Bosta (try %d): it is %s now, so the sync stops', $order->get_id(), $attempt, $order->get_status()));
 
             return;
         }
         try {
-            $result = self::courier(static function () use ($order) {
-                // With the plugin's district list cold, fetch it first, so the plugin reads the city from its own copy.
-                if (! self::warmed() && function_exists('bosta_get_zoning')) {
-                    bosta_get_zoning();
-                }
-
-                return \Bosta_Auto_Sync::sync_order($order->get_id());
-            });
+            // With the plugin's district list cold, fetch it first (15 s), so the plugin reads the city from its copy.
+            if (! self::warmed() && function_exists('bosta_get_zoning')) {
+                self::courier(static fn () => bosta_get_zoning());
+            }
+            $result = self::courier(static fn () => \Bosta_Auto_Sync::sync_order($order->get_id()), self::SYNC_TIMEOUT);
         } catch (\Throwable $e) {
             $result = ['success' => false, 'error_code' => 'EXCEPTION', 'error_message' => $e->getMessage()];
         }
@@ -250,7 +262,8 @@ final class BostaQueue
 
     /**
      * On a product save (paying an order saves the products whose stock it reduces), while the plugin's product auto
-     * sync is on: queued once a product.
+     * sync is on: queued once while one is pending. One already running may have read the stock before this save,
+     * so it does not count.
      *
      * @param mixed $productId
      */
@@ -259,7 +272,10 @@ final class BostaQueue
         self::safely(self::PRODUCT, static function () use ($productId): void {
             $id = self::id($productId);
             if ($id > 0 && (! method_exists('Bosta_Product_Sync', 'is_auto_sync_enabled') || \Bosta_Product_Sync::is_auto_sync_enabled())) {
-                self::enqueue(self::PRODUCT, [$id]);
+                $pending = as_get_scheduled_actions(['hook' => self::PRODUCT, 'args' => [$id], 'group' => self::GROUP, 'status' => 'pending', 'per_page' => 1], 'ids');
+                if ($pending === []) {
+                    as_enqueue_async_action(self::PRODUCT, [$id], self::GROUP, false);
+                }
             }
         });
     }
@@ -331,13 +347,15 @@ final class BostaQueue
      * Runs one queued courier call with Bosta's requests capped at TIMEOUT seconds; the cap goes when the call ends,
      * even one that throws, so no other request in the same process is touched.
      */
-    private static function courier(callable $call): mixed
+    private static function courier(callable $call, int $cap = self::TIMEOUT): mixed
     {
+        self::$cap = $cap;
         add_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX, 2);
         try {
             return $call();
         } finally {
             remove_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX);
+            self::$cap = self::TIMEOUT;
         }
     }
 
@@ -350,7 +368,7 @@ final class BostaQueue
     {
         $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
         if (is_array($args) && ($host === 'bosta.co' || str_ends_with($host, '.bosta.co'))) {
-            $args['timeout'] = min((float) ($args['timeout'] ?? self::TIMEOUT), self::TIMEOUT);
+            $args['timeout'] = min((float) ($args['timeout'] ?? self::$cap), self::$cap);
         }
 
         return $args;
@@ -365,11 +383,13 @@ final class BostaQueue
 
     private static function queueWarm(): void
     {
-        if (get_transient(self::WARM_WAIT)) {
-            return;
-        }
-        set_transient(self::WARM_WAIT, 1, 15 * MINUTE_IN_SECONDS);
-        self::enqueue(self::WARM, []);
+        self::safely(self::WARM, static function (): void {
+            if (get_transient(self::WARM_WAIT)) {
+                return;
+            }
+            set_transient(self::WARM_WAIT, 1, 15 * MINUTE_IN_SECONDS);
+            self::enqueue(self::WARM, []);
+        });
     }
 
     /** @param array<int,mixed> $args */

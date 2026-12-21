@@ -1,6 +1,6 @@
 <?php
 /**
- * t179: placing an order never waits on Bosta (the owner's ruling of 14 December 2026; SHIP-08, INT-16, CHK-10).
+ * t179: placing an order never waits on Bosta (the owner's ruling of 14 December 2026; SHIP-08, INT-16; CHK-10 context only).
  * See specs/080-checkout-never-waits-bosta.
  *
  * With the official Bosta plugin active, its order and product auto sync switched on and an API key set, every request
@@ -11,7 +11,7 @@
  * AC-1: an order for a stock-managed product placed (checkout's order-processed hooks) and paid (moved to processing,
  *       as a gateway's callback does, which reduces the stock and so saves the product) makes no request to Bosta and
  *       takes well under the ten seconds; the sync, the ranking and the product sync are queued.
- * AC-2: the queued sync, run while Bosta fails, never removes or fails the order and asks Bosta with a 15 s limit: it
+ * AC-2: the queued sync, run while Bosta fails, never removes or fails the order and asks Bosta with a 45 s limit: it
  *       is tried again five minutes later, and the last try leaves a private note for staff.
  * AC-3: with the plugin's cached district list cold, reading Egypt's governorates (as Place order's address check
  *       does) makes no request to Bosta, still lists the governorates (the store's own address list), and queues one
@@ -27,7 +27,7 @@ use MizzeySite\Shipping\BostaQueue;
 require_once __DIR__ . '/_bootstrap.php';
 
 run(
-	new Scenario( 't179-checkout-never-waits-bosta', 'SHIP-08, INT-16, CHK-10: placing an order never waits on Bosta' ),
+	new Scenario( 't179-checkout-never-waits-bosta', 'SHIP-08, INT-16: placing an order never waits on Bosta' ),
 	function ( Scenario $s ): bool {
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
@@ -123,7 +123,9 @@ run(
 		$notes  = static fn (): array => wc_get_order_notes( array( 'order_id' => $order_id, 'type' => 'internal' ) );
 		$noted  = static fn (): bool => array() !== array_filter( $notes(), static fn ( $n ): bool => str_contains( (string) $n->content, 'Bosta' ) && ! $n->customer_note );
 		$check( $after instanceof \WC_Order && $after->has_status( 'processing' ), 'AC-2 after a failed sync the order stands, still processing' );
-		$check( array() !== $timeouts && array( 15 ) === array_values( array_unique( $timeouts ) ), 'AC-2 inside the job Bosta is asked with a 15 s limit (' . implode( ', ', $timeouts ) . ')' );
+		$capped = array_values( array_unique( $timeouts ) );
+		sort( $capped );
+		$check( in_array( BostaQueue::SYNC_TIMEOUT, $capped, true ) && array() === array_diff( $capped, array( BostaQueue::TIMEOUT, BostaQueue::SYNC_TIMEOUT ) ), 'AC-2 inside the job the order goes to Bosta with a 45 s limit, the district list with 15 s (' . implode( ', ', $timeouts ) . ')' );
 		$retried = (bool) as_has_scheduled_action( BostaQueue::SYNC, array( $order_id, 2 ), BostaQueue::GROUP );
 		$check( $retried, 'AC-2 a failed first try is queued again' );
 		$next = as_next_scheduled_action( BostaQueue::SYNC, array( $order_id, 2 ), BostaQueue::GROUP );
