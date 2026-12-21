@@ -615,7 +615,10 @@ async function cart( lang ) {
 	await ctx.close();
 }
 
-/** WooCommerce's cart page: the same roll and hold over its own stepper, and one request after a hold. */
+/**
+ * The cart page (mizzey/cart, specs/072): a tap steps the drawn stepper and asks once, its loader standing in the number
+ * while it saves (so a tap does not roll there); a hold rolls and counts, and asks once, when it ends.
+ */
 async function cartPage( lang ) {
 	const L = plan[ lang ];
 	const where = `[${ engine } ${ lang } 390]`;
@@ -623,30 +626,46 @@ async function cartPage( lang ) {
 	const page = await open( ctx, L.product );
 	await addToCart( page, 2 );
 	const list = await open( ctx, L.cart, 'stepper.js' );
-	const root = '.wc-block-cart-items .wc-block-components-quantity-selector, .wc-block-components-quantity-selector';
-	await list.waitForSelector( `${ root }`, { timeout: TIMEOUT } );
-	await list.waitForTimeout( 1500 );
+	const root = '.mizzey-cart__line .mizzey-cart__stepper';
+	const plus = `${ root } .mizzey-cart__more`;
+	const qty = `${ root } .mizzey-cart__qty`;
+	await list.waitForSelector( plus, { timeout: TIMEOUT } );
+	await list.waitForTimeout( 800 );
 	const requests = [];
-	await list.route( /batch|update-item/, async ( route ) => {
-		requests.push( route.request().postData() );
+	await list.route( '**/cart/update-item*', async ( route ) => {
+		requests.push( JSON.parse( route.request().postData() || '{}' ).quantity );
 		await route.continue();
 	} );
-	const plus = '.wc-block-components-quantity-selector__button--plus';
-	await centre( list, '.wc-block-components-quantity-selector' );
+	// Saved: the number is back, and nothing on the line is busy.
+	const settled = () => list.waitForFunction( ( q ) => {
+		const n = document.querySelector( q );
+		return n && ! n.hidden && ! document.querySelector( '[aria-busy="true"]' );
+	}, qty, { timeout: TIMEOUT } );
+	await centre( list, root );
 	await list.tap( plus );
-	const seen = await frames( list, '.wc-block-components-quantity-selector', '', 350 );
-	const value = await list.evaluate( () => document.querySelector( '.wc-block-components-quantity-selector__input' ).value );
-	check( value === '3' && seen.some( ( f ) => f.places ), `1 ${ where } cart page: the number rolls (${ value }, ${ seen.filter( ( f ) => f.places ).length } frames)` );
-	await list.waitForTimeout( 3500 );
+	await list.waitForTimeout( 300 );
+	await settled();
+	await list.waitForTimeout( 300 );
+	const value = await number( list, qty );
+	check( value === '3' && requests.join() === '3', `1 ${ where } cart page: a tap steps to 3 and asks once (${ value }, ${ J( requests ) })` );
 	requests.length = 0;
-	const held = await list.evaluate( async ( b ) => {
+	const held = await list.evaluate( async ( [ b, q, r ] ) => {
+		let rolled = 0;
 		window.__finger.down( document.querySelector( b ) );
-		await new Promise( ( done ) => setTimeout( done, 1500 ) );
+		const t0 = performance.now();
+		while ( performance.now() - t0 < 1500 ) {
+			await new Promise( ( done ) => requestAnimationFrame( done ) );
+			rolled += document.querySelector( r ).querySelector( '.mizzey-digits' ) ? 1 : 0;
+		}
+		const at = document.querySelector( q ).textContent.trim();
 		window.__finger.up();
-		return document.querySelector( '.wc-block-components-quantity-selector__input' ).value;
-	}, plus );
-	await list.waitForTimeout( 4500 );
-	check( Number( held ) >= 6 && requests.length === 1 && requests[ 0 ].includes( held ), `1 ${ where } cart page: held, it counts, and asks once (${ held }, ${ requests.length })` );
+		return { at, rolled };
+	}, [ plus, qty, root ] );
+	await list.waitForTimeout( 300 );
+	await settled();
+	await list.waitForTimeout( 300 );
+	check( Number( held.at ) >= 6 && held.rolled > 0 && requests.length === 1 && requests[ 0 ] === Number( held.at ) && ( await number( list, qty ) ) === held.at, `1 ${ where } cart page: held, it rolls and counts, and asks once, for ${ held.at } (${ held.rolled } frames, ${ J( requests ) })` );
+	check( list.errors.length === 0, `1 ${ where } cart page: no script error (${ list.errors.join( '; ' ) })` );
 	await ctx.close();
 }
 
