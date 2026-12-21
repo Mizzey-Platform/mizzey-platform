@@ -44,8 +44,8 @@ const idot = () => {
 // A button with `data-mizzey-busy` while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then
 // waiting"; C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by the busy word, and
 // it keeps its width. Gives back a function that puts the words back.
-const waiting = ( button ) => {
-	if ( ! button || undefined === button.dataset.mizzeyBusy || 'true' === button.getAttribute( 'aria-busy' ) ) {
+const waiting = ( button, worded = false, pressed = worded ) => {
+	if ( ! button || undefined === button.dataset.mizzeyBusy || ( ! pressed && 'true' === button.getAttribute( 'aria-busy' ) ) ) {
 		return () => {};
 	}
 	const resting = [ ...button.childNodes ];
@@ -61,15 +61,76 @@ const waiting = ( button ) => {
 	button.style.minInlineSize = kept <= room + 0.5 && kept + margins > room + 0.5 ? '100%' : kept + 'px';
 	const loader = document.createElement( 'span' );
 	loader.className = 'mizzey-loader';
-	loader.setAttribute( 'role', 'img' );
-	loader.setAttribute( 'aria-label', button.dataset.mizzeyBusy );
 	loader.append( idot(), idot(), idot() );
-	button.replaceChildren( loader );
+	if ( worded ) {
+		// C1-Components "Honest feedback": the loader and the busy word beside it.
+		const word = document.createElement( 'span' );
+		word.className = 'mizzey-button__label';
+		word.textContent = button.dataset.mizzeyBusy;
+		loader.setAttribute( 'aria-hidden', 'true' );
+		button.replaceChildren( loader, word );
+	} else {
+		loader.setAttribute( 'role', 'img' );
+		loader.setAttribute( 'aria-label', button.dataset.mizzeyBusy );
+		button.replaceChildren( loader );
+	}
 	button.setAttribute( 'aria-busy', 'true' );
 	return () => {
 		button.replaceChildren( ...resting );
 		button.removeAttribute( 'aria-busy' );
 		button.style.minInlineSize = '';
+	};
+};
+
+// The sign-in screens' buttons (C1-Components "Honest feedback"; specs/068 FR-014, the owner's request of 21 December
+// 2026), as the staff sign-in does it (staff-welcome.js, specs/078 FR-009): the press makes the button busy at once
+// (aria-disabled, nothing is sent twice) and keeps its look; the loader and the busy word come only after 400 ms, so a
+// fast answer shows none, and once shown they stay at least 500 ms. `worded` false: the dots alone, named by the busy
+// word (Create account, as C1-Sign-Up-Flow draws it). `shown` runs when the loader comes. `settle`
+// waits out the hold before the answer is shown; `reset` gives the button back.
+const motionMs = ( name, fallback ) => {
+	const value = parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( name ) );
+	return Number.isFinite( value ) ? value : fallback;
+};
+const press = ( button, shown, worded = true ) => {
+	if ( ! button || undefined === button.dataset.mizzeyBusy ) {
+		return { settle: ( then ) => then(), reset: () => {} };
+	}
+	button.setAttribute( 'aria-disabled', 'true' );
+	button.setAttribute( 'aria-busy', 'true' );
+	let rest = null;
+	let since = 0;
+	let timer = window.setTimeout( () => {
+		timer = 0;
+		rest = waiting( button, worded, true );
+		since = Date.now();
+		if ( shown ) {
+			shown();
+		}
+	}, motionMs( '--mizzey-motion-delay-busy', 400 ) );
+	const stop = () => {
+		window.clearTimeout( timer );
+		timer = 0;
+	};
+	return {
+		settle: ( then ) => {
+			stop();
+			const wait = rest ? since + motionMs( '--mizzey-motion-hold-busy', 500 ) - Date.now() : 0;
+			if ( wait > 0 ) {
+				window.setTimeout( then, wait );
+			} else {
+				then();
+			}
+		},
+		reset: () => {
+			stop();
+			if ( rest ) {
+				rest();
+				rest = null;
+			}
+			button.removeAttribute( 'aria-disabled' );
+			button.removeAttribute( 'aria-busy' );
+		},
 	};
 };
 
@@ -257,12 +318,15 @@ const card = ( root ) => {
 				say( count( found.length ) );
 				return;
 			}
-			// A reset request or a new password really sent: one press only, as WooCommerce's own script did (it is
-			// not loaded on the card). Disabled after the browser has read the form, so the button's value still goes.
+			// A reset request or a new password really sent as a page: one press only, as WooCommerce's own script did
+			// (it is not loaded on the card). Disabled after the browser has read the form, so the button's value still
+			// goes. Sent in place (inPlace stops the page), aria-disabled guards it instead and the focus stays on it.
 			const send = form.classList.contains( 'lost_reset_password' ) && ( event.submitter || form.querySelector( 'button[type="submit"]' ) );
 			if ( send && ! event.defaultPrevented ) {
 				window.setTimeout( () => {
-					send.disabled = true;
+					if ( ! event.defaultPrevented ) {
+						send.disabled = true;
+					}
 				} );
 			}
 		} );
@@ -466,35 +530,19 @@ const step = ( code ) => {
 	}
 	draw();
 
-	// Checking: Confirm shows the i-dots and the busy word once the browser has read the form.
-	const resting = confirm ? [ ...confirm.childNodes ].map( ( node ) => node.cloneNode( true ) ) : [];
+	// Checking: the code is kept as sent; Confirm is busy by the honest feedback rule (codeStep, press), and the
+	// boxes are muted when its loader comes (is-checking).
 	code.addEventListener( 'submit', ( event ) => {
 		if ( ! confirm || ( event.submitter && event.submitter !== confirm ) || sent ) {
 			return;
 		}
 		sent = true;
-		const loader = document.createElement( 'span' );
-		loader.className = 'mizzey-loader';
-		loader.setAttribute( 'aria-hidden', 'true' );
-		loader.append( idot(), idot(), idot() );
-		const label = document.createElement( 'span' );
-		label.className = 'mizzey-button__label';
-		label.textContent = confirm.dataset.mizzeyCodeBusy || confirm.textContent;
-		window.setTimeout( () => {
-			confirm.replaceChildren( loader, label );
-			confirm.setAttribute( 'aria-busy', 'true' );
-			confirm.disabled = true;
-			input.readOnly = true;
-			code.classList.add( 'is-checking' );
-		} );
+		input.readOnly = true;
 	} );
 	// Back to a page the browser kept: the step is as it was before Confirm.
 	shownAgain.add( () => {
 		if ( sent && confirm ) {
 			sent = false;
-			confirm.replaceChildren( ...resting.map( ( node ) => node.cloneNode( true ) ) );
-			confirm.removeAttribute( 'aria-busy' );
-			confirm.disabled = false;
 			input.readOnly = false;
 			code.classList.remove( 'is-checking' );
 		}
@@ -1329,7 +1377,8 @@ const inPlace = ( form, options = {} ) => {
 		}
 		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back and
 		// can be sent again.
-		const rest = waiting( submitter );
+		const pressed = options.honest ? press( submitter, options.shown && ( () => options.shown( form ) ), 'dots' !== options.honest ) : null;
+		const rest = pressed ? pressed.reset : waiting( submitter );
 		shownAgain.add( () => {
 			rest();
 			busy = false;
@@ -1346,11 +1395,19 @@ const inPlace = ( form, options = {} ) => {
 				}
 			};
 			// `options.before` plays a moment before the answer is shown (the signed-in card) and says when it ends.
-			const moment = options.before ? options.before( answer ) : null;
-			if ( moment ) {
-				moment.then( show, show );
+			const shown = () => {
+				const moment = options.before ? options.before( answer ) : null;
+				if ( moment ) {
+					moment.then( show, show );
+				} else {
+					show();
+				}
+			};
+			// A loader on screen stays its 500 ms before the answer (or its moment) takes the button's place.
+			if ( pressed ) {
+				pressed.settle( shown );
 			} else {
-				show();
+				shown();
 			}
 		}, ( failed ) => {
 			if ( options.recover ) {
@@ -1382,13 +1439,16 @@ const inPlace = ( form, options = {} ) => {
 };
 
 // One small function per form, so each can join a site-wide page layer later.
-const signIn = ( form ) => inPlace( form, { before: signedInMoment } );
-const register = ( form ) => inPlace( form );
-const forgot = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
-const link = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
-const codeStep = ( form ) => inPlace( form, { keep: codeKept, restore: codeFades } );
-const reset = ( form ) => inPlace( form );
-const confirmLink = ( form ) => inPlace( form );
+// `honest`: the busy button of the sign-in screens (press above).
+const signIn = ( form ) => inPlace( form, { honest: true, before: signedInMoment } );
+// Create account as C1-Sign-Up-Flow draws it: the dots alone ("au-register, ready, then waiting").
+const register = ( form ) => inPlace( form, { honest: 'dots' } );
+const forgot = ( form ) => inPlace( form, { honest: true, keep: letterKept, restore: letter } );
+const link = ( form ) => inPlace( form, { honest: true, keep: letterKept, restore: letter } );
+// The code step: the boxes are muted with the loader (is-checking).
+const codeStep = ( form ) => inPlace( form, { honest: true, shown: ( code ) => code.classList.add( 'is-checking' ), keep: codeKept, restore: codeFades } );
+const reset = ( form ) => inPlace( form, { honest: true } );
+const confirmLink = ( form ) => inPlace( form, { honest: true } );
 // Motion 5.4 (C1-Account-Motion-Additions, a Profile card saved): the word in Save turns into a white tick that draws
 // itself, the changed fields take the soft Indigo ring (account-profile.css), and from 320 ms the saved notice
 // arrives from the top. By 1,500 ms the word is back and Save is quiet again. Reduced motion: no ring and no drawn

@@ -915,7 +915,7 @@ function code_card(array $state, bool $announce = true): string
         'block'    => true,
         'type'     => 'submit',
         'disabled' => $resting,
-        'attrs'    => ['name' => CodeStep::DO, 'value' => 'confirm', 'data-mizzey-code-busy' => __('Checking', 'mizzey-site')],
+        'attrs'    => ['name' => CodeStep::DO, 'value' => 'confirm', 'data-mizzey-busy' => __('Checking', 'mizzey-site')],
     ]);
 
     $after = '';

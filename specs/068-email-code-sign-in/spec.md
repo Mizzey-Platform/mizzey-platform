@@ -225,6 +225,15 @@ with the welcome discount and any earlier guest orders under that address.
   account's own email, name and phone counted against it; there are no composition rules. A live four-segment meter
   shows red for Weak, amber for Fair, green for Good and Strong; the server's score decides. It applies at
   registration and reset, and equally in edit account and checkout (D-41).
+- **FR-014**: The busy buttons of these screens (Sign in, Create account, Email me a link, the code's Confirm, Send
+  reset link, Save new password and the link's Sign in) MUST follow C1-Components "Honest feedback", as the staff
+  sign-in does (078 FR-009), at the owner's request queued on 21 December 2026: a press makes the button busy at once
+  (aria-disabled, its look and width kept, a second press sends nothing); the i-dot loader and the busy word come only
+  after 400 ms (Create account as C1-Sign-Up-Flow draws it: the dots alone, named by the busy word for screen
+  readers; the others with the busy word beside the dots), so a fast answer shows none, and once shown they stay at
+  least 500 ms before the answer (and the 0.8 s Signed in card) takes their place. No ring after a tap, a ring for
+  the keyboard, and the focus stays on the button while it is busy (never natively disabled when the form answers
+  in place). This replaces, for these buttons, FR-008's loader at the press.
 
 ### Key Entities
 
@@ -301,7 +310,7 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
 
 ### Slice 3: the sign-in screens
 
-- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011, FR-013. The functions behind the
+- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011, FR-013, FR-014. The functions behind the
   forms are 017's and 024's; the slice presents them as drawn, and changes behaviour only as FR-011 lists.
 
 ### Slice 4: the code step at registration
