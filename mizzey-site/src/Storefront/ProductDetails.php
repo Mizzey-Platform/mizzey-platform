@@ -426,6 +426,9 @@ final class ProductDetails
         return self::el('dialog', ['class' => 'mizzey-photo-viewer', 'aria-label' => __('Review photo', 'mizzey-site')],
             self::el('div', ['class' => 'mizzey-photo-viewer__panel'],
                 self::el('img', ['class' => 'mizzey-photo-viewer__img', 'src' => '', 'alt' => ''], '')
+                // Shown only while the photo has failed to load (ui.js marks the panel data-failed); the photo itself is
+                // then named "Picture not available", so the line is not read twice.
+                . self::el('p', ['class' => 'mizzey-photo-viewer__gone', 'aria-hidden' => 'true'], esc_html__('This photo could not be shown', 'mizzey-site'))
                 . self::el('p', ['class' => 'mizzey-photo-viewer__label', 'aria-live' => 'polite', 'data-template' => __('%1$s / %2$s, by %3$s', 'mizzey-site')], '')
                 . self::el('button', ['type' => 'button', 'class' => 'mizzey-photo-viewer__close', 'aria-label' => __('Close', 'mizzey-site')], self::icon('close', 20))
                 . self::el('button', ['type' => 'button', 'class' => ['mizzey-photo-viewer__step', 'mizzey-photo-viewer__step--back'], 'data-step' => '-1', 'aria-label' => __('Previous photo', 'mizzey-site')], self::icon('back', 24))

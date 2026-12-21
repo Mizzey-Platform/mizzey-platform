@@ -5170,8 +5170,7 @@ msgid "You are signed in. Welcome to Mizzey."
 msgstr ""
 
 #. translators: %s: the month and year the account was made, such as December 2026.
-#: mizzey-site/src/Accounts/InPlace.php
-#: mizzey-theme/inc/account.php
+#: mizzey-site/src/Accounts/InPlace.php mizzey-theme/inc/account.php
 msgid "Member since %s"
 msgstr ""
 
@@ -5215,8 +5214,7 @@ msgid_plural "%d on the way"
 msgstr[0] ""
 msgstr[1] ""
 
-#: mizzey-theme/inc/account-hub.php
-#: mizzey-theme/inc/header.php
+#: mizzey-theme/inc/account-hub.php mizzey-theme/inc/header.php
 msgid "%d saved item"
 msgid_plural "%d saved items"
 msgstr[0] ""
@@ -5325,8 +5323,7 @@ msgctxt "account order date"
 msgid "j M Y"
 msgstr ""
 
-#: mizzey-site/src/Accounts/InPlace.php
-#: mizzey-theme/inc/account.php
+#: mizzey-site/src/Accounts/InPlace.php mizzey-theme/inc/account.php
 msgctxt "account member date"
 msgid "F Y"
 msgstr ""
@@ -5617,15 +5614,6 @@ msgctxt "a password rule that is met"
 msgid "Done:"
 msgstr ""
 
-#: mizzey-site/src/Accounts/CodeStep.php
-#: mizzey-site/src/Account/AddressBook.php
-msgid "Please enter a mobile number such as 01012345678."
-msgstr ""
-
-#: mizzey-site/src/Accounts/CodeStep.php
-msgid "This mobile number is already used by another account."
-msgstr ""
-
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Add your name and phone (optional)"
 msgstr ""
@@ -5800,10 +5788,6 @@ msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php
 msgid "District or neighbourhood"
-msgstr ""
-
-#: mizzey-theme/inc/account-addresses.php
-msgid "Enter your phone number."
 msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php
@@ -6223,13 +6207,11 @@ msgstr ""
 msgid "%s no longer applies to your cart and was removed. Your total has been updated."
 msgstr ""
 
-#: mizzey-site/src/Cart/CartChanges.php
-#: mizzey-theme/inc/cart-page.php
+#: mizzey-site/src/Cart/CartChanges.php mizzey-theme/inc/cart-page.php
 msgid "Code applied"
 msgstr ""
 
-#: mizzey-site/src/Cart/CartChanges.php
-#: mizzey-theme/inc/cart-page.php
+#: mizzey-site/src/Cart/CartChanges.php mizzey-theme/inc/cart-page.php
 msgid "Code removed."
 msgstr ""
 
@@ -6374,14 +6356,6 @@ msgid "Enter the apartment number."
 msgstr ""
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number with 10 digits after +20."
-msgstr ""
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number that starts with 10, 11, 12 or 15 after +20."
-msgstr ""
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Full name"
 msgstr ""
 
@@ -6417,14 +6391,14 @@ msgstr ""
 msgid "and"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: %s: the name of the field.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgid "One field needs your attention: %s."
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: 1: the names before the last, joined by the list separator. 2: the last name.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgctxt "the last two names in a list"
 msgid "%1$s and %2$s"
@@ -6471,8 +6445,8 @@ msgstr ""
 msgid "Ten"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: 1: how many fields, in words. 2: their names.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgid "%1$s fields need your attention: %2$s."
 msgstr ""
@@ -6565,32 +6539,32 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: %s: the villa or house number.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgid "Villa %s"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: %s: the floor.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgid "floor %s"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: %s: the office number.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgid "office %s"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: %s: the apartment number.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgid "apartment %s"
 msgstr ""
 
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 #. translators: 1: the building number. 2: the street.
+#: mizzey-site/src/Checkout/CheckoutAddress.php
 #, php-format
 msgctxt "building number and street"
 msgid "%1$s %2$s"
@@ -6763,10 +6737,6 @@ msgid "This password is easy to guess. Add another word or a few more characters
 msgstr ""
 
 #: mizzey-site/src/Accounts/CompleteProfile.php
-msgid "This number is already used by another account. Use a different number."
-msgstr ""
-
-#: mizzey-site/src/Accounts/CompleteProfile.php
 msgid "Your profile is saved."
 msgstr ""
 
@@ -6889,8 +6859,7 @@ msgstr ""
 msgid "That did not work. Please try again."
 msgstr ""
 
-#: mizzey-theme/inc/cart-page.php
-#: mizzey-theme/inc/checkout-page.php
+#: mizzey-theme/inc/cart-page.php mizzey-theme/inc/checkout-page.php
 msgid "Enter a code."
 msgstr ""
 
@@ -7013,7 +6982,6 @@ msgstr ""
 #: mizzey-theme/inc/checkout-page.php
 msgid "Placing your order"
 msgstr ""
-
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Taking you to the secure payment page"
@@ -7664,8 +7632,7 @@ msgctxt "the summary of the order being paid"
 msgid "Your order"
 msgstr ""
 
-#: mizzey-theme/inc/order-pay.php
-#: mizzey-site/src/Checkout/CheckoutPayment.php
+#: mizzey-theme/inc/order-pay.php mizzey-site/src/Checkout/CheckoutPayment.php
 msgid "Tick the box to agree before you pay."
 msgstr ""
 
@@ -7715,9 +7682,30 @@ msgstr ""
 msgid "This order was refunded."
 msgstr ""
 
-#: mizzey-theme/inc/checkout-page.php
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/checkout-page.php mizzey-theme/inc/order-received.php
 #: mizzey-theme/inc/order-pay.php
 msgctxt "payment failed"
 msgid "Try again"
+msgstr ""
+
+#. translators: %s: the name of the first option not chosen yet, in lower case, for example "flavour".
+#: mizzey-site/src/Storefront/ProductBuy.php
+#, php-format
+msgid "Choose a %s first."
+msgstr ""
+
+#: mizzey-site/src/Accounts/PhoneWords.php
+msgid "Enter a mobile number that starts with 10, 11, 12 or 15."
+msgstr ""
+
+#: mizzey-site/src/Accounts/PhoneWords.php
+msgid "This number is already used by another account."
+msgstr ""
+
+#: mizzey-theme/functions.php
+msgid "Picture not available"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductDetails.php
+msgid "This photo could not be shown"
 msgstr ""

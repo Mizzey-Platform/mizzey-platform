@@ -81,7 +81,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__card-title { margin: 0; font: var(--mizzey-type-checkout-section-title); }
 .mizzey-received__lines, .mizzey-received__rows { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
 .mizzey-received__item { display: flex; gap: var(--mizzey-space-3); }
-.mizzey-received__item-image { flex: none; display: grid; place-items: center; inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); border-radius: var(--mizzey-radius-sm); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+.mizzey-received__item-image { position: relative; --mizzey-failed-size: var(--mizzey-control-target-min); --mizzey-failed-radius: var(--mizzey-radius-xs); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); flex: none; display: grid; place-items: center; inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); border-radius: var(--mizzey-radius-sm); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
 /* Scoped past WooCommerce's .woocommerce-page img (height auto): any image sits contained in the 44 box. */
 .mizzey-received .mizzey-received__item-img { inline-size: var(--mizzey-control-target-min); max-inline-size: none; block-size: var(--mizzey-control-target-min); object-fit: contain; }
 .mizzey-received__item-body { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }

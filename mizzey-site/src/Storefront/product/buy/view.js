@@ -149,10 +149,21 @@ function refresh( root, ctx ) {
 	let text = '';
 	let kind = 'plain';
 	const missing = ctx.variable && ! done ? ctx.attributes.find( ( a ) => ! ctx.chosen[ a.key ] ) : null;
+	// In another product's place (Quick Look prints a prompt per group) the board draws one sentence, the group's
+	// "Choose a … first." after Add, and the button keeps "Add to cart" (C1-Quick-Look-Options).
+	const inPlace = !! q( root, '.mizzey-buy__prompt' );
+	// A group's "Choose a … first." goes once that group is chosen.
+	qa( root, '.mizzey-buy__prompt' ).forEach( ( prompt ) => {
+		if ( ctx.chosen[ prompt.closest( '.mizzey-buy__group' ).dataset.key ] ) {
+			prompt.hidden = true;
+		}
+	} );
 	if ( allOut ) {
 		text = '';
-	} else if ( missing ) {
+	} else if ( missing && ! inPlace ) {
 		text = fill( words.choose, missing.label.toLowerCase() );
+	} else if ( missing ) {
+		text = '';
 	} else if ( ctx.variable && ( ! variation || out ) ) {
 		const values = chosenValues( ctx );
 		const combo = values.length > 1 ? fill( words.combo, values[ 0 ], values.slice( 1 ).join( words.sep ) ) : values.join( '' );
@@ -169,7 +180,7 @@ function refresh( root, ctx ) {
 	}
 	// Add to Cart, the bar, Buy Now, the quantity.
 	const blocked = ( done && out ) || allOut;
-	const label = allOut ? words.out : ! done ? words.chooseBtn : blocked && ! ctx.variable ? words.out : words.add;
+	const label = allOut ? words.out : ! done ? ( inPlace ? words.add : words.chooseBtn ) : blocked && ! ctx.variable ? words.out : words.add;
 	[ q( root, '.mizzey-buy__add' ), q( root, '.mizzey-buy-bar__add' ) ].forEach( ( b ) => {
 		if ( b ) {
 			b.disabled = blocked;
@@ -630,6 +641,14 @@ async function send( root, ctx, button ) {
 	if ( ! done ) {
 		const first = qa( root, '.mizzey-buy__group' ).find( ( g ) => ! q( g, 'input' ).value );
 		const option = first && q( first, '.mizzey-buy__option' );
+		// Where the fields are shown in another product's place (they print the prompt only there), the sentence sits
+		// under the first missing group and names it, from the attribute's own label ("Choose a flavour first.",
+		// C1-Quick-Look-Options); the product page has no prompt and keeps its drawn message.
+		const prompt = first && q( first, '.mizzey-buy__prompt' );
+		if ( prompt ) {
+			q( prompt, '.mizzey-buy__prompt-text' ).textContent = fill( state.words.chooseFirst, first.dataset.label.toLowerCase() );
+			prompt.hidden = false;
+		}
 		if ( option ) {
 			option.scrollIntoView( { block: 'center', behavior: window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth' } );
 			// After the press: a tap focuses the pressed button after its handlers.
@@ -839,7 +858,8 @@ const { state } = store( 'mizzey/buy', {
 		zoomOpen: withSyncEvent( ( event ) => {
 			const root = event.currentTarget.closest( '.mizzey-buy' );
 			const ctx = data( root );
-			if ( list( root, ctx )[ ctx.index ] === 'video' ) {
+			// A video, or a picture that failed to load (marked by ui.js), offers no zoom (C1-Product-Desktop).
+			if ( list( root, ctx )[ ctx.index ] === 'video' || q( root, '.is-current[data-failed]' ) ) {
 				return;
 			}
 			const dialog = q( root, 'dialog.mizzey-zoom' );
