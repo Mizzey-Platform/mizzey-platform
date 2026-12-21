@@ -188,9 +188,12 @@ run(
 
 		// AC-4: over HTTP.
 		$signed  = sign_in_account( 'en', "{$tag}-buyer", $password );
-		$orders  = two_factor_http( 'GET', wc_get_account_endpoint_url( 'orders' ), array(), $signed['cookies'] );
+		// Download invoice sits on the order's own page in My Account (C1-Account-Order, spec 069); the orders list
+		// draws no actions.
+		$orders  = two_factor_http( 'GET', wc_get_endpoint_url( 'view-order', (string) $first->get_id(), wc_get_page_permalink( 'myaccount' ) ), array(), $signed['cookies'] );
 		$link    = 1 === preg_match( '#href="([^"]*' . InvoiceRoutes::QUERY . '=' . $first->get_id() . '[^"]*)"#', $orders['body'], $m ) ? html_entity_decode( $m[1] ) : '';
-		$pending = false !== strpos( $orders['body'], InvoiceRoutes::QUERY . '=' . $unpaid->get_id() );
+		$unpaid_page = two_factor_http( 'GET', wc_get_endpoint_url( 'view-order', (string) $unpaid->get_id(), wc_get_page_permalink( 'myaccount' ) ), array(), $signed['cookies'] );
+		$pending = 200 !== $unpaid_page['status'] || false !== strpos( $unpaid_page['body'], InvoiceRoutes::QUERY . '=' . $unpaid->get_id() );
 		$file    = '' !== $link ? two_factor_http( 'GET', $link, array(), $signed['cookies'] ) : array( 'status' => 0, 'body' => '' );
 		$bare    = two_factor_http( 'GET', add_query_arg( InvoiceRoutes::QUERY, $first->get_id(), home_url( '/' ) ), array(), $signed['cookies'] );
 		$intruder = sign_in_account( 'en', "{$tag}-other", $password );
