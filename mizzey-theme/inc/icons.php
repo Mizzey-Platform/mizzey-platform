@@ -110,7 +110,14 @@ function shapes(): array
         'x'            => '<path d="M5 5l14 14M19 5l-5.6 6.2M10.6 12.8 5 19"/>',
         'mail'         => '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>',
         'info'         => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.5v.01"/>',
+        // A payment still being confirmed (C1-Checkout, the unknown return frame): a clock.
+        'clock'        => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+        // The payment methods (C1-Checkout, Payment): a card, and a banknote for cash on delivery.
+        'card'         => '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/>',
+        'cash'         => '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10.5v3M18 10.5v3"/>',
         'unavailable'  => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+        // The connection lost (C1-Checkout, the offline line under a step's button): the signal crossed out.
+        'offline'      => '<path d="M4 10a12 12 0 0 1 16 0"/><path d="M7 13.5a7.5 7.5 0 0 1 10 0"/><path d="M12 17.5v.01"/><path d="M4 4l16 16"/>',
         'warning'      => '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/>',
         'play'         => '<path d="M9 7v10l8-5z" fill="currentColor"/>',
         'pause'        => '<rect x="7" y="6" width="3.5" height="12" rx="1.5" fill="currentColor" stroke="none"/>'

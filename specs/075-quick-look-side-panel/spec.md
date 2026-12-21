@@ -128,7 +128,11 @@ Provisional checks await implementation and verification. Passing them records t
 - **FR-004**: Choices MUST use the product's own attribute names, values and order, with no assumption of size,
   colour or a fixed number of groups. Chips are 44 high with 8 gaps, outlined when available, royal-indigo
   with white text when selected and muted on indigo-50 when sold out. Expose pressed and unavailable states
-  to assistive technology. Add only a complete, purchasable choice (AC-3).
+  to assistive technology. Add only a complete, purchasable choice (AC-3). Add pressed before every group is chosen
+  adds nothing: the sentence "Choose a %s first." sits under the first missing group's name, built from that
+  attribute's own label in lower case ("Choose a flavour first.", "اختر النكهة أولًا."), Ink 13/20 with the red
+  16 icon, as an alert; the panel scrolls it into view, the focus goes to the group's first option, and choosing in
+  that group takes it away (C1-Quick-Look-Options, an incomplete choice, final round of 19 December 2026).
 - **FR-005**: Shoppers MUST never see a stock number, including in limits, errors, accessible names or returned
   data. Scarce stock reads "Only a few left" or "بقيت كمية قليلة". Sold-out values say "sold out" or "نفد".
   For the unavailable product disable purchase and omit Quantity. Never promise a restock alert (AC-4).

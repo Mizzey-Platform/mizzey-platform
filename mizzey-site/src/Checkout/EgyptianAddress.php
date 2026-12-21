@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Checkout;
 
 use MizzeySite\Accounts\CustomerKey;
+use MizzeySite\Accounts\PhoneWords;
 use MizzeySite\Emails\OrderLanguage;
 
 defined('ABSPATH') || exit;
@@ -165,7 +166,8 @@ final class EgyptianAddress
             $country = $type === 'billing' ? $order->get_billing_country() : $order->get_shipping_country();
             $phone   = trim((string) ($type === 'billing' ? $order->get_billing_phone() : $order->get_shipping_phone()));
             if ($country === 'EG' && $phone !== '' && CustomerKey::phone($phone) === null) {
-                $errors->add('mizzey_phone_invalid', __('Please enter a mobile number such as 01012345678.', 'mizzey-site'));
+                // The +20 field's own sentences (PhoneWords), as the checkout's field shows them before it posts.
+                $errors->add('mizzey_phone_invalid', PhoneWords::refused($phone));
                 break;
             }
         }

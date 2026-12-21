@@ -892,6 +892,9 @@ final class ProductBuy
 
         return self::el('div', ['class' => 'mizzey-buy__group', 'role' => 'radiogroup', 'aria-labelledby' => $id, 'data-key' => $attribute['key'], 'data-label' => $attribute['label']],
             self::el('div', ['class' => 'mizzey-buy__legend-row'], self::el('p', ['class' => 'mizzey-buy__legend', 'id' => $id], $legend) . $clear)
+            // Shown in another product's place (Quick Look): "Choose a flavour first." when Add is pressed before this
+            // group is chosen (filled by the script). The product page has no prompt and keeps its drawn message.
+            . ('mizzey-buy' === $scope ? '' : self::el('p', ['class' => 'mizzey-buy__prompt', 'role' => 'alert', 'hidden' => true], self::icon('alert', 16) . self::el('span', ['class' => 'mizzey-buy__prompt-text'], '')))
             . self::el('div', ['class' => 'mizzey-buy__options'], $buttons)
             . self::el('input', ['type' => 'hidden', 'name' => $attribute['key'], 'value' => $current]));
     }
@@ -1161,6 +1164,8 @@ final class ProductBuy
                 'unknownShort' => __('Availability being confirmed', 'mizzey-site'),
                 /* translators: %s: the name of an option not chosen yet, for example "Size". */
                 'choose'     => __('Choose a %s to add this to your cart.', 'mizzey-site'),
+                /* translators: %s: the name of the first option not chosen yet, in lower case, for example "flavour". */
+                'chooseFirst' => __('Choose a %s first.', 'mizzey-site'),
                 'chooseBtn'  => __('Choose options', 'mizzey-site'),
                 'add'        => __('Add to cart', 'mizzey-site'),
                 'sep'        => __(', ', 'mizzey-site'),

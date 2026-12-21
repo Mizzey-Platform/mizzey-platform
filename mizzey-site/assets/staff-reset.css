@@ -1,0 +1,376 @@
+/* The staff door's password reset (specs/078 slice 3, C1-Staff-Sign-In: forgotten password, link sent, set a new
+   password, a spent or expired link). The door's own sheet draws the room, the panel, the head and the keycard; this
+   sheet draws WordPress's two reset forms as the door's form, and sets aside what the board does not draw. */
+
+/* The two forms take the door form's look. */
+body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-control-staff-panel-gap-phone);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	overflow: visible;
+}
+
+body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) p,
+body.mizzey-staff--reset #resetpassform .user-pass1-wrap {
+	margin: 0;
+}
+
+body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) label {
+	display: block;
+	margin-block-end: calc(var(--mizzey-space-2) - var(--mizzey-space-1) / 2);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-code-link);
+}
+
+body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) .input {
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-field);
+	min-block-size: var(--mizzey-control-field);
+	margin: 0;
+	padding-block: 0;
+	padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-space-1)) var(--mizzey-space-2);
+	border: 0;
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-role-border-control);
+	color: var(--mizzey-color-role-text);
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-type-body-font-size);
+	line-height: var(--mizzey-type-body-line-height);
+	direction: ltr;
+	text-align: start;
+}
+
+body.mizzey-staff--reset.rtl :is(#lostpasswordform, #resetpassform) .input {
+	padding-inline: var(--mizzey-space-2) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+	text-align: end;
+}
+
+body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) .input::placeholder {
+	color: var(--mizzey-color-role-text-muted);
+	opacity: 1;
+}
+
+body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) .input:focus {
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
+}
+
+/* The two password fields: Show in words at the end, WordPress's eye set aside. */
+body.mizzey-staff--reset #resetpassform .wp-pwd {
+	position: relative;
+	margin: 0;
+}
+
+body.mizzey-staff--reset #resetpassform .wp-pwd .input {
+	padding-inline-end: calc(var(--mizzey-space-9) + var(--mizzey-space-2));
+}
+
+body.mizzey-staff--reset.rtl #resetpassform .wp-pwd .input {
+	padding-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-2)) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+}
+
+body.mizzey-staff--reset #resetpassform .wp-hide-pw {
+	position: absolute;
+	inset: auto;
+	inset-block-start: 50%;
+	inset-inline-end: var(--mizzey-space-2);
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	inline-size: auto;
+	min-inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	min-block-size: var(--mizzey-control-target-min);
+	margin: 0;
+	padding: var(--mizzey-space-2);
+	border: 0;
+	border-radius: var(--mizzey-radius-sm);
+	background: none;
+	box-shadow: none;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-code-link);
+	transform: translateY(-50%);
+	cursor: pointer;
+}
+
+body.mizzey-staff--reset #resetpassform .wp-hide-pw .dashicons,
+body.mizzey-staff--reset #resetpassform #pass-strength-result,
+body.mizzey-staff--reset #resetpassform .wp-generate-pw,
+body.mizzey-staff--reset #resetpassform br.clear {
+	display: none;
+}
+
+/* "Type it again" always stands (WordPress hides it when a password is generated, which this door does not offer). */
+body.mizzey-staff--reset #resetpassform .user-pass2-wrap {
+	display: block;
+}
+
+/* No weak-password override: the store's rule (PasswordRules) refuses a weak password on the server, so WordPress's
+   "Confirm use of weak password" is never offered here (the script also takes it out). */
+body.mizzey-staff--reset #resetpassform .pw-weak {
+	display: none;
+}
+
+/* Without the script, Show has nothing to do: WordPress's hide-if-no-js stands. */
+body.mizzey-staff--reset.no-js #resetpassform .wp-hide-pw {
+	display: none;
+}
+
+/* The drawn order: the meter or the hint under New password, the correction under Type it again. */
+body.mizzey-staff--reset #resetpassform .user-pass1-wrap { order: 1; }
+body.mizzey-staff--reset #resetpassform .indicator-hint { order: 2; }
+body.mizzey-staff--reset #resetpassform .user-pass2-wrap { order: 3; }
+body.mizzey-staff--reset #resetpassform .mizzey-staff-correction { order: 4; }
+body.mizzey-staff--reset #resetpassform .submit { order: 6; }
+
+body.mizzey-staff--reset #resetpassform .indicator-hint {
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+body.mizzey-staff--reset #resetpassform.has-meter .indicator-hint {
+	display: none;
+}
+
+/* The correction sits close under its field. */
+body.mizzey-staff--reset #resetpassform .mizzey-staff-correction {
+	margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-control-staff-panel-gap-phone));
+}
+
+/* The live strength: four segments, then the level and the guidance in one line. */
+.mizzey-staff-strength {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--mizzey-space-2) - var(--mizzey-space-1) / 2);
+	margin-block-start: var(--mizzey-control-staff-panel-gap-phone);
+}
+
+.mizzey-staff-strength__bar {
+	display: flex;
+	gap: calc(var(--mizzey-space-2) - var(--mizzey-space-1) / 2);
+}
+
+.mizzey-staff-strength__segment {
+	flex: 1;
+	block-size: var(--mizzey-control-strength-segment);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-glow-panel);
+	transition: background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-staff-strength__segment.is-on {
+	background-color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-staff-strength__words {
+	margin: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-staff-strength__level {
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+:root:lang(ar) .mizzey-staff-strength__words,
+:root:lang(ar) body.mizzey-staff--reset #resetpassform .indicator-hint {
+	font: var(--mizzey-type-arabic-caption);
+	font-weight: var(--mizzey-font-weight-regular);
+	letter-spacing: 0;
+}
+
+/* A refusal in a line of its own, as on the code screen. */
+body.mizzey-staff--reset .mizzey-staff-alert {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	min-block-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+:root:lang(ar) body.mizzey-staff--reset .mizzey-staff-alert {
+	font: var(--mizzey-type-arabic-caption);
+	font-weight: var(--mizzey-font-weight-regular);
+	letter-spacing: 0;
+}
+
+body.mizzey-staff--reset .mizzey-staff-alert__icon {
+	flex-shrink: 0;
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+	background: var(--mizzey-color-feedback-danger);
+	mask: var(--staff-reset-icon) center / contain no-repeat;
+	--staff-reset-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E");
+}
+
+body.mizzey-staff--reset #login_error strong {
+	font-weight: inherit;
+}
+
+/* WordPress's notice box keeps no margin of its own (".login .notice p"). */
+body.mizzey-staff--reset #login_error p,
+body.mizzey-staff--reset #login-message p {
+	margin: 0;
+}
+
+/* What each screen does not draw: the form and the links under it on "Check your email" and on a spent link, the
+   empty notice box where the refusal is said by the head or under its field, and the links under Save password. */
+body.mizzey-staff--sent #loginform,
+body.mizzey-staff--sent #lostpasswordform,
+body.mizzey-staff--spent #lostpasswordform,
+body.mizzey-staff--reset:is(.mizzey-staff--sent, .mizzey-staff--spent, .mizzey-staff--set, .mizzey-staff--mismatch) #nav,
+body.mizzey-staff--reset:is(.mizzey-staff--sent, .mizzey-staff--spent, .mizzey-staff--mismatch) #login_error,
+body.mizzey-staff--sent #login-message {
+	display: none;
+}
+
+/* With no form under it, the head ends the panel: its bottom padding alone, as drawn. */
+body.mizzey-staff--reset:is(.mizzey-staff--sent, .mizzey-staff--spent) .mizzey-staff-head {
+	margin-block-end: 0;
+}
+
+/* The intro stands on the phone too on these screens. */
+body.mizzey-staff--reset .mizzey-staff-head__intro {
+	display: block;
+}
+
+/* Go to sign in, under Send the link. */
+body.mizzey-staff--reset #nav {
+	margin-block-start: 0;
+}
+
+/* The way on, in the head: the white pill (Go to sign in, Send a new link). */
+.mizzey-staff-head__action,
+.mizzey-staff-head__back {
+	margin: 0;
+	margin-block-start: calc(var(--mizzey-control-staff-panel-gap-phone) - var(--mizzey-space-2));
+}
+
+body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-button-large);
+	padding-inline: var(--mizzey-space-5);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+	color: var(--mizzey-color-role-primary);
+	font-size: var(--mizzey-type-body-font-size);
+	font-weight: var(--mizzey-font-weight-bold);
+	line-height: var(--mizzey-type-body-line-height);
+	text-decoration: none;
+	transition: background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+body.mizzey-staff--reset.rtl .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back) {
+	font-family: var(--mizzey-font-family-arabic);
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+/* No grey flash on a tap: the pill's own press shows instead. */
+body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back),
+body.mizzey-staff--reset #resetpassform :is(.wp-hide-pw, #wp-submit),
+body.mizzey-staff--reset #lostpasswordform #wp-submit {
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* WordPress's "a:hover, a:focus" colours are set aside. */
+body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back):is(:hover, :focus, :active, :visited) {
+	color: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+@media (hover: hover) {
+	body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back):hover {
+		background: var(--mizzey-color-indigo-50);
+	}
+
+	body.mizzey-staff--reset #resetpassform .wp-hide-pw:hover {
+		text-decoration: underline;
+	}
+}
+
+body.mizzey-staff--reset #resetpassform .wp-hide-pw:is(:focus, :hover, :active) {
+	background: none;
+	color: var(--mizzey-color-role-primary);
+	box-shadow: none;
+	outline: none;
+}
+
+/* WordPress's "#pass1:focus" outline (transparent, by id) would hide the keyboard ring on the password fields. */
+body.mizzey-staff--reset #resetpassform :is(#pass1, #pass2):focus-visible,
+body.mizzey-staff--reset #resetpassform .wp-hide-pw:focus-visible,
+body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back):focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+html[data-mizzey-input="pointer"] body.mizzey-staff--reset #resetpassform :is(#pass1, #pass2):focus-visible,
+html[data-mizzey-input="pointer"] body.mizzey-staff--reset #resetpassform .wp-hide-pw:focus-visible,
+html[data-mizzey-input="pointer"] body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back):focus-visible {
+	outline: none;
+}
+
+/* Saving or sending: the button waits, the server still decides. */
+body.mizzey-staff--reset.is-busy #wp-submit {
+	opacity: var(--mizzey-opacity-staff-dim-button);
+	cursor: progress;
+}
+
+/* Save waits for a password the meter rates strong enough: the board's dimmed button, in its own colours (WordPress's
+   grey disabled button is set with !important, so these are too). */
+body.mizzey-staff--reset #wp-submit:disabled {
+	border-color: transparent !important;
+	background: var(--mizzey-color-role-primary) !important;
+	box-shadow: none !important;
+	color: var(--mizzey-color-role-on-primary) !important;
+	opacity: var(--mizzey-opacity-staff-dim-button);
+	cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-staff-strength__segment,
+	body.mizzey-staff--reset .mizzey-staff-head :is(.mizzey-staff-button, .mizzey-staff-back) {
+		transition: none;
+	}
+}
+
+@media (min-width: 1200px) {
+	body.mizzey-staff--reset :is(#lostpasswordform, #resetpassform) {
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-staff-strength {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	body.mizzey-staff--reset #resetpassform .mizzey-staff-correction {
+		margin-block-start: calc(var(--mizzey-space-1) - var(--mizzey-space-5));
+	}
+
+	.mizzey-staff-head__action,
+	.mizzey-staff-head__back {
+		margin-block-start: var(--mizzey-space-4);
+	}
+
+	body.mizzey-staff--reset #nav {
+		margin-block-start: calc(var(--mizzey-space-5) - var(--mizzey-space-4));
+	}
+}

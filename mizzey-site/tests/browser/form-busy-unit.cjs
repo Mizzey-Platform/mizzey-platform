@@ -22,6 +22,8 @@ const source = ( ...parts ) => fs.readFileSync( path.join( THEME, ...parts ), 'u
 const CSS = [ 'tokens.css', 'components.css' ].map( ( name ) => source( 'assets', 'css', name ) ).join( '\n' );
 const SCRIPTS = {
 	'/account.js': source( 'assets', 'js', 'account.js' ),
+	'/password-meter.js': source( 'assets', 'js', 'password-meter.js' ),
+	'/policies.js': source( 'assets', 'js', 'policies.js' ),
 	'/account-addresses.js': source( 'assets', 'js', 'account-addresses.js' ),
 	'/account-tracking.js': source( 'assets', 'js', 'account-tracking.js' ),
 };
@@ -41,7 +43,7 @@ const cut = ( file, pattern ) => {
 	return found[ 1 ];
 };
 const BUTTONS = {
-	profile: { word: 'Updating', code: '<?php echo ' + cut( 'inc/account-profile.php', /(button\(\['label' => __\('Save changes'[\s\S]*?\]\]\))/ ) + '; ?>' },
+	profile: { word: 'Saving', code: '<?php echo ' + cut( 'inc/account-profile.php', /(button\(\['label' => __\('Save', 'mizzey-site'\), 'type' => 'submit'[\s\S]*?\]\]\))/ ) + '; ?>' },
 	signIn: { word: 'Checking', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-login__submit[^\n]*<\/button>)/ ) },
 	register: { word: 'Updating', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-register__submit[^\n]*<\/button>)/ ) },
 	link: { word: 'Sending', code: cut( 'woocommerce/myaccount/form-login.php', /(<\?php echo button\(\['label' => __\('Email me a link'[^\n]*?\?>)/ ) },
@@ -90,7 +92,7 @@ const SCENES = {
 	// account.js answers in place for the sign-in, sign-up, reset and profile forms; the answer is the card again.
 	auth: ( html, name ) => {
 		const card = `<div class="woocommerce"><div data-mizzey-auth><form data-mizzey-auth-form="lost" action="${ ORIGIN }/send/" method="post"><input type="hidden" name="field" value="1">${ html.buttons[ name ] }</form></div></div>`;
-		return { body: card, script: '<script src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
+		return { body: card, script: '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js","mizzey-theme/policies":"/policies.js"}}</script><script type="module" src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
 	},
 	// account-tracking.js: the same POST in place; the answer here is a refusal, so the same button must recover.
 	track: ( html ) => ( {
@@ -140,6 +142,15 @@ const state = ( page ) => page.evaluate( () => {
 		motion: dot ? getComputedStyle( dot ).animationName : null };
 } );
 
+/** The width of the submit button's box: WooCommerce's own stylesheet gives the sign-in button a 1em margin
+ *  (.woocommerce-form-login__submit), so the scene adds one; a kept pixel width plus that margin had widened the
+ *  Arabic 390 sign-in form by 17 and the page by one pixel, and the phone zoomed out (C4 limits). The form sits in a
+ *  grid, as on the sign-in card. */
+const room = ( page ) => page.evaluate( () => {
+	const button = document.querySelector( 'form [type="submit"]:not([formnovalidate]):not([name="mizzey_address_refresh"])' );
+	return Math.round( button.closest( 'form' ).getBoundingClientRect().width * 10 ) / 10;
+} );
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -164,6 +175,8 @@ const state = ( page ) => page.evaluate( () => {
 			await check( `[${ lang }] ${ name }: the words give way to the loader named "${ WORDS[ lang ][ word ] }", same width, aria-busy, a second press sends nothing, the words come back`, async () => {
 				const scene = SCENES[ kind ]( html, name );
 				const { context, page: tab, posts } = await open( browser, lang, scene );
+				await tab.addStyleTag( { content: 'form [type="submit"]{margin-inline-end:1em} :has(> form){display:grid} form{display:grid}' } );
+				const box = await room( tab );
 				const before = await state( tab );
 				assert.equal( before.busy, null, 'not busy before the press' );
 				assert.equal( before.loader, null, 'no loader before the press' );
@@ -173,6 +186,7 @@ const state = ( page ) => page.evaluate( () => {
 					{ busy: 'true', words: '', loader: WORDS[ lang ][ word ], role: 'img', dots: 3 }, 'the waiting state' );
 				assert.ok( Math.abs( during.width - before.width ) <= 0.5, `the button keeps its width (${ before.width } then ${ during.width })` );
 				assert.equal( during.motion, 'none', 'reduced motion: the dots do not move' );
+				assert.equal( await room( tab ), box, 'the kept width never widens the form (WooCommerce margin on the button)' );
 				await tab.evaluate( () => document.querySelector( 'form [type="submit"]' ).closest( 'form' ).requestSubmit() );
 				await tab.locator( 'form [type="submit"]' ).first().click( { force: true } ).catch( () => {} );
 				await tab.waitForFunction( () => ! document.querySelector( 'form [aria-busy="true"]' ), null, { timeout: 5000 } );

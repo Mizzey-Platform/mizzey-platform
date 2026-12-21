@@ -633,6 +633,11 @@
 					"size": "var(--mizzey-type-account-inner-heading-phone-font-size)"
 				},
 				{
+					"slug": "type-pay-title-phone",
+					"name": "Pay Title Phone",
+					"size": "var(--mizzey-type-pay-title-phone-font-size)"
+				},
+				{
 					"slug": "type-account-inner-heading",
 					"name": "Account Inner Heading",
 					"size": "var(--mizzey-type-account-inner-heading-font-size)"
@@ -691,6 +696,11 @@
 					"slug": "type-cart-title-tablet",
 					"name": "Cart Title Tablet",
 					"size": "var(--mizzey-type-cart-title-tablet-font-size)"
+				},
+				{
+					"slug": "type-pay-frame-title",
+					"name": "Pay Frame Title",
+					"size": "var(--mizzey-type-pay-frame-title-font-size)"
 				},
 				{
 					"slug": "type-cart-title-phone",

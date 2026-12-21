@@ -685,6 +685,30 @@
 	color: var(--mizzey-color-role-text-muted);
 }
 
+/* Quick Look's "Choose a flavour first." under the missing group's name: Ink words, the red icon 4 before them and
+   2 down, 8 under the name and 8 over the options (C1-Quick-Look-Options, an incomplete choice): 13/20, Arabic 14/22,
+   the icon's stroke 1.5 at its 16. */
+.mizzey-buy__prompt {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	margin: var(--mizzey-space-2) 0 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-cart-meta);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-buy__prompt[hidden] {
+	display: none;
+}
+
+.mizzey-buy__prompt svg {
+	flex-shrink: 0;
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+	color: var(--mizzey-color-role-danger);
+	stroke-width: 2.25;
+}
+
 .mizzey-buy__options {
 	display: flex;
 	flex-wrap: wrap;
@@ -1733,5 +1757,38 @@ body.has-buy-bar .mizzey-consent {
 	.mizzey-buy .mizzey-button--secondary:hover:not(:active) {
 		background-color: var(--mizzey-color-brand-white);
 		box-shadow: var(--mizzey-elevation-1);
+	}
+}
+
+/* A picture that fails to load (components.css), as C1-Product-Desktop and C1-Product-Phone draw it: in the gallery
+   a 440 tile in the 560 area, 16 inside a narrower stage (326 in 358), radius 24 (20 on the phone), the 32 glyph, and
+   no zoom is offered for it; a thumbnail's tile is its picture's box (72 in 88, 48 in 64), radius 12 (10 on the
+   phone), the 20 glyph, and its ring stays. */
+.mizzey-gallery__slide {
+	--mizzey-failed-size: min(var(--mizzey-control-failed-gallery), 100% - var(--mizzey-space-4) * 2);
+	--mizzey-failed-radius: var(--mizzey-radius-card);
+	--mizzey-failed-glyph: var(--mizzey-space-6);
+}
+
+.mizzey-gallery__slides:has(.is-current[data-failed]) {
+	cursor: default;
+}
+
+.mizzey-gallery__stage:has(.is-current[data-failed]) .mizzey-gallery__zoom {
+	display: none;
+}
+
+.mizzey-gallery__thumb {
+	--mizzey-failed-radius: var(--mizzey-control-failed-thumb-radius);
+	--mizzey-failed-glyph: var(--mizzey-control-icon-dense);
+}
+
+@media (min-width: 1024px) {
+	.mizzey-gallery__slide {
+		--mizzey-failed-radius: var(--mizzey-radius-tile);
+	}
+
+	.mizzey-gallery__thumb {
+		--mizzey-failed-radius: var(--mizzey-radius-sm);
 	}
 }
