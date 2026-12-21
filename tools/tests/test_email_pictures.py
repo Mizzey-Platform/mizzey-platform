@@ -104,15 +104,64 @@ class EmailPictures(unittest.TestCase):
                 self.assertEqual([css.get(k) for k in ("width", "height", "max-width", "max-height", "overflow", "border-radius")],
                                  ["56px", "56px", "56px", "56px", "hidden", "999px"])
 
-    def test_owner_2026_12_21_a_long_word_wraps_so_the_email_fits_a_phone(self) -> None:
-        """A long product name ("LOKDLAWEN") once made the order emails 376 to 382 px wide without web fonts; every
-        text cell inherits the wrap from the page cell, and amounts stay whole with their own nowrap."""
+    def test_owner_2026_12_21_text_breaks_at_spaces_first_and_a_word_only_when_it_is_wider_than_its_cell(self) -> None:
+        """Fix round 2: the page cell breaks at spaces first (word-break normal) and splits a word only when that word alone
+        is wider than its cell (overflow-wrap break-word, which unlike "anywhere" never narrows a label column)."""
         for name, html in self.emails:
             page = re.search(r'<td class="mz-page"[^>]*>', html)
             with self.subTest(email=name):
                 self.assertIsNotNone(page)
                 css = style_of(page.group(0))
-                self.assertEqual([css.get("overflow-wrap"), css.get("word-break")], ["anywhere", "break-word"])
+                self.assertEqual([css.get("word-break"), css.get("overflow-wrap")], ["normal", "break-word"])
+
+    def test_owner_2026_12_21_an_item_without_a_picture_keeps_the_empty_64_box_so_its_name_stays_in_its_column(self) -> None:
+        """Board Email-Order-Long: the unpictured row was the real cause of the 376 to 382 px overflow (two cells, the
+        name in the 64 px picture column). Every row has the 64 column with its 62x62 box, pictured or not."""
+        for name, html in self.emails:
+            if not name.startswith(("order confirmed", "failed", "on-hold", "shipped", "tracking", "refunded")) or "LOKDLAWEN" not in html:
+                continue
+            with self.subTest(email=name):
+                rows = re.findall(r"<tr><td class=\"mz-bd\" width=\"64\"[^>]*>(.*?)</tr>", html)
+                self.assertEqual(3, len(rows), "three items, three rows with the picture column")
+                unpictured = [row for row in rows if "LOKDLAWEN" in row][0]
+                self.assertRegex(unpictured, r'^<span class="mz-bd" style="display:block;width:62px;height:62px;[^"]*">&nbsp;</span></td>')
+                self.assertNotIn("<img", unpictured.split("</td>", 1)[0])
+                self.assertEqual(2, unpictured.count("<td"), "after the picture cell: name and amount, as the pictured rows")
+
+    def test_owner_2026_12_21_amounts_codes_numbers_and_dates_never_split(self) -> None:
+        for name, html in self.emails:
+            with self.subTest(email=name):
+                if name.startswith(("order", "failed", "on-hold", "shipped", "tracking", "delivered", "refunded")):
+                    self.assertIn('<span dir="ltr" style="white-space:nowrap;">MZ-10482</span>', html, "the order number")
+                    self.assertNotIn('<span dir="ltr">MZ-10482</span>', html)
+                for match in re.finditer(r"(EGP 10,540|EGP 5,640|EGP 3,500|10,540</span> ج\.م|5,640</span> ج\.م)", html):
+                    before = html[: match.start()]
+                    self.assertRegex(before[-140:], r'<span style="white-space:nowrap;">(?:-|<span dir="ltr">-</span>)?(?:<span dir="ltr" style="unicode-bidi:isolate">)?$', f"an amount sits in a nowrap span: {html[match.start() - 90: match.end()]}")
+                if name.startswith("refunded"):
+                    self.assertIn('<span dir="ltr" style="white-space:nowrap;">RF-7Q2K9M41</span>', html)
+                if name.startswith(("shipped", "tracking")):
+                    self.assertIn('<span dir="ltr" style="white-space:nowrap;">48213907</span>', html)
+                if name.startswith("order confirmed"):
+                    self.assertIn('<span style="white-space:nowrap;">22 November 2026</span>', html)
+                if name.startswith("code"):
+                    self.assertRegex(html, r'<span class="mz-code" style="white-space:nowrap;')
+
+    def test_owner_2026_12_21_the_vans_are_decorative_and_the_footer_logo_alt_is_styled_like_the_band_logo(self) -> None:
+        for name, html in self.emails:
+            with self.subTest(email=name):
+                for van in re.findall(r'<img[^>]*(?:promise-van|van)[^>]*\.png"[^>]*>', html):
+                    self.assertEqual("", attribute(van, "alt"), van)
+                for chip in re.findall(r'<img class="mz-chip-s"[^>]*>', html):
+                    self.assertEqual("", attribute(chip, "alt"), chip)
+                foot = html[html.index('class="mz-foot"'):]
+                for cls, colour in (("mz-lt", "#263B73"), ("mz-dk", "#FFFFFF")):
+                    logo = re.search(r'<img class="' + cls + r'" src="[^"]*logo-[a-z]+\.png"[^>]*>', foot).group(0)
+                    css = style_of(logo)
+                    self.assertTrue(attribute(logo, "alt"), logo)
+                    self.assertEqual(colour, css.get("color"), logo)
+                    self.assertEqual("Inter,Arial,Helvetica,sans-serif", css.get("font-family"), logo)
+                    self.assertGreaterEqual(int(css.get("font-size", "0px")[:-2]), 14, "legible")
+                    self.assertLessEqual(int(css.get("font-size", "99px")[:-2]), int(css["height"][:-2]), "inside its box")
 
 
 if __name__ == "__main__":

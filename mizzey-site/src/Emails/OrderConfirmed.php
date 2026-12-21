@@ -299,18 +299,22 @@ final class OrderConfirmed
         $figure   = number_format($amount, floor($amount) === $amount ? 0 : $decimals, '.', ',');
         $currency = (string) ($f['currency'] ?? 'EGP');
         $minus    = $less ? ($html ? '<span dir="ltr">-</span>' : '-') : '';
-        if (! Layout::rtl((string) $f['language'])) {
-            return $minus . ($html ? esc_html($currency) : $currency) . ' ' . $figure;
+        if (! $html) {
+            return $minus . (Layout::rtl((string) $f['language']) ? $figure . ' ' . $currency : $currency . ' ' . $figure);
         }
+        // One unit wherever it sits, in a cell or inside a sentence: an amount never splits across lines.
+        $amount = Layout::rtl((string) $f['language'])
+            ? '<span dir="ltr" style="unicode-bidi:isolate">' . $figure . '</span> ' . esc_html($currency)
+            : esc_html($currency) . ' ' . $figure;
 
-        return $minus . ($html ? '<span dir="ltr" style="unicode-bidi:isolate">' . $figure . '</span> ' . esc_html($currency) : $figure . ' ' . $currency);
+        return '<span style="white-space:nowrap;">' . $minus . $amount . '</span>';
     }
 
     /** @param array<string, mixed> $f */
     public static function orderLine(array $f, bool $html): string
     {
-        $number = $html ? '<span dir="ltr">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
-        $date   = $html ? esc_html((string) $f['date']) : (string) $f['date'];
+        $number = $html ? '<span dir="ltr" style="white-space:nowrap;">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
+        $date   = $html ? '<span style="white-space:nowrap;">' . esc_html((string) $f['date']) . '</span>' : (string) $f['date'];
 
         /* translators: 1: the order number, as in "MZ-10482"; 2: the date it was placed, as in "22 November 2026". */
         return '' !== (string) $f['date'] ? sprintf($html ? esc_html__('Order %1$s, %2$s', 'mizzey-site') : __('Order %1$s, %2$s', 'mizzey-site'), $number, $date)
@@ -343,7 +347,7 @@ final class OrderConfirmed
             $done = $index <= $current;
             $out .= sprintf('<td class="mz-step%s" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">', $done ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $done ? Layout::INK : Layout::MUTED);
             if ($done) {
-                $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;max-width:48px;max-height:23px;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
+                $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;max-width:48px;max-height:23px;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), '')
                     : sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span>', '&nbsp;'))
                     . sprintf('<br><span%s style="display:inline-block;width:24px;height:24px;margin-top:%dpx;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;max-width:24px;max-height:24px;overflow:hidden;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;max-width:14px;max-height:14px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:14px;"></span>', $now ? ' class="mz-mark"' : '', $rtl ? 4 : 6, Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
             } else {
@@ -365,13 +369,18 @@ final class OrderConfirmed
         $out      = sprintf('<table role="presentation" class="mz-bd" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;border-bottom:1px solid %s;">', Layout::LINE);
         foreach ((array) $f['items'] as $item) {
             $out .= '<tr>';
-            if ('' !== (string) $item['image']) {
-                $out .= sprintf('<td class="mz-bd" width="64" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;"><span class="mz-bd" style="display:block;width:62px;height:62px;border-radius:12px;border:1px solid %s;background:%s;text-align:center;max-width:62px;max-height:62px;overflow:hidden;">', $border, Layout::LINE, Layout::WHITE)
-                    . sprintf('<img src="%s" width="48" height="48" alt="" style="display:inline-block;width:48px;height:48px;margin-top:8px;border:0;object-fit:contain;max-width:48px;max-height:48px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:48px;"></span></td>', esc_url((string) $item['image']));
+            $out .= sprintf('<td class="mz-bd" width="64" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;"><span class="mz-bd" style="display:block;width:62px;height:62px;border-radius:12px;border:1px solid %s;background:%s;text-align:center;max-width:62px;max-height:62px;overflow:hidden;">', $border, Layout::LINE, Layout::WHITE);
+            if ('' === (string) $item['image']) {
+                // Board Email-Order-Long: an item without a picture keeps the empty box, so its name stays in its column.
+                $out .= '&nbsp;</span></td>';
+            } else {
+                $out .= sprintf('<img src="%s" width="48" height="48" alt="" style="display:inline-block;width:48px;height:48px;margin-top:8px;border:0;object-fit:contain;max-width:48px;max-height:48px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:48px;"></span></td>', esc_url((string) $item['image']));
             }
             /* translators: %d: how many of the product were ordered. */
             $quantity = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']);
-            $out     .= sprintf('<td class="mz-ink mz-bd" style="padding:12px;vertical-align:top;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', $border, $font, Layout::INK, $start)
+            // The name may split a word only when that word alone is wider than the cell (a 320 screen): the cell gives
+            // way, the amount beside it stays whole.
+            $out     .= sprintf('<td class="mz-ink mz-bd" style="padding:12px;vertical-align:top;overflow-wrap:anywhere;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', $border, $font, Layout::INK, $start)
                 . '<span style="font-weight:bold;">' . esc_html((string) $item['name']) . '</span><br>'
                 . sprintf('<span class="mz-muted" style="color:%s;">', Layout::MUTED)
                 . ('' !== (string) $item['options'] ? esc_html((string) $item['options']) . '<br>' : '') . esc_html($quantity) . '</span></td>'

@@ -150,8 +150,16 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   small size that cannot wrap, and has no lazy loading, srcset or sizes. Each box that holds a picture has a fixed
   width and height and hides what spills out. This sharpens FR-003.
 - Every email fits a 375 and a 320 px screen without web fonts, in English and Arabic (the owner's ruling of
-  21 December 2026: a long product name made the order emails 376 to 382 px wide). A long word wraps inside its
-  cell, amounts stay on one line, and nothing has a fixed width above the space it has.
+  21 December 2026). The 376 to 382 px overflow came from an order item without a picture: its row had two cells, so
+  the name sat in the 64 px picture column. Every item row keeps the 64 column and its empty 62 by 62 box (board
+  Email-Order-Long), the name in the name column, the amount in its own, the top rule full width, in every order
+  email in both languages. Text breaks at spaces first; a word splits only when it alone is wider than its cell
+  (a product name on a 320 screen), and a label (Total, Subtotal, Refund reference) never splits inside a word.
+  An amount, also inside a sentence, the order number, the date in the Order confirmed pill (board Email-Delivered splits its own line inside the date at 375, so that
+  one follows the board), the six-digit code and a refund
+  reference or tracking number of up to 16 characters each stay on one line; a longer code may break anywhere.
+  "Write a review" stays on one line as drawn and may wrap at its space under 375, so the product name keeps its room. The delivery vans are decorative
+  (empty alt); the footer logo's alt text is set like the band logo's, white on dark and Royal Indigo on light.
 
 ## Native coverage
 
@@ -315,6 +323,14 @@ count) keeps its place at the foot of the page, and pages that continue, the A4 
 Proved by `test_us5_the_totals_follow_the_last_line_and_the_card_ends_after_them` (one and three lines, EN and AR, twelve
 lines over two pages).
 
+Pictures fix (owner's report, 21 December 2026; second round 22 December after review): every email picture keeps its
+drawn size with pictures blocked or broken, and the emails fit 375 and 320 by the rules in Edge Cases (the unpictured
+item row, breaking at spaces first, whole labels and one-line amounts, numbers, dates and codes, decorative vans, the
+styled footer alt). Proved by `tools/tests/test_email_pictures.py` (every email, EN and AR) and
+`mizzey-site/tests/browser/email-pictures-blocked-unit.cjs` (Chromium and WebKit, 600, 375 and 320, without web fonts,
+pictures served and blocked, light and, at 375 and 320, dark; the code with and without the style block at 375, 360
+and 320).
+
 ## Assumptions
 
 - The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,
@@ -346,6 +362,11 @@ lines over two pages).
   draw (Password 4, Stay-In-Touch 4) are matched only in mail apps that honour `prefers-color-scheme`. Gmail on the web
   shows no dark email at all.
 - Payment failed and a cash order cancelled before collection have no board preview line, so they carry none.
+- Outlook for Windows ignores max-width, max-height and overflow on a picture, so there only its width and height
+  attributes hold a blocked picture's size.
+- A mail app that drops the style block gets the code at 32 px (40 as drawn, 34 on a phone, with the block), so the
+  code fits 320. Without the block, the Arabic WhatsApp help pill keeps the email 326 px wide at 320 (its 40 px card
+  padding is the block's to narrow); with the block it fits.
 
 ### Open design gaps
 

@@ -198,7 +198,7 @@ class OrderConfirmedEmail(unittest.TestCase):
                      "Payment Cash on delivery Pay EGP 10,540 when it arrives Standard delivery, 2 to 4 days",
                      "Confirmed Packed On its way Delivered"):
             self.assertIn(part, words)
-        self.assertIn('<span dir="ltr">MZ-10482</span>', html)
+        self.assertIn('<span dir="ltr" style="white-space:nowrap;">MZ-10482</span>', html)
         self.assertIn('href="https://store.test/track-your-order/"', html)
         self.assertIn('href="https://store.test/my-account/view-order/77/"', html)
         self.assertLess(words.index("Track your order"), words.index("View order details"))
@@ -228,7 +228,7 @@ class OrderConfirmedEmail(unittest.TestCase):
         for img in re.findall(r"<img\b[^>]*>", html):
             self.assertRegex(img, r'\balt="[^"]*"', img)
             self.assertNotRegex(img, r'src=""', img)
-        self.assertIn('alt="Mizzey delivery van"', html)
+        self.assertRegex(html, r'<img class="mz-chip-s"[^>]*alt=""', "the tracker van is decorative (fix round 2)")
         self.assertNotIn("<", plain)
         for part in ("Thank you, Mariam.", "Order MZ-10482, 22 November 2026", "Peach Perfect Creatine Monohydrate Powder",
                      "Quantity 2", "EGP 3,500", "Saved on offers: -EGP 230", "Delivery: Free", "Total: EGP 10,540",
@@ -243,7 +243,7 @@ class OrderConfirmedEmail(unittest.TestCase):
         for part in ("شكرًا لك يا مريم.", "تم تأكيد طلبك.", "تم التأكيد", "تتبّع طلبك", "عرض تفاصيل الطلب", "المجموع الفرعي", "الإجمالي"):
             self.assertIn(part, words)
         self.assertIn('<span dir="ltr" style="unicode-bidi:isolate">10,540</span> ج.م', html)
-        self.assertIn('<span dir="ltr">MZ-10482</span>', html)
+        self.assertIn('<span dir="ltr" style="white-space:nowrap;">MZ-10482</span>', html)
         self.assertIn('<span dir="ltr">+20 100 000 0000</span>', html)
         self.assertIn("Tajawal,Inter,Tahoma,Arial,sans-serif", html)
         self.assertIn("الإجمالي: 10,540 ج.م", plain)
@@ -318,7 +318,7 @@ class OrderConfirmedEmail(unittest.TestCase):
 
     def test_fr005_arabic_commas_in_the_order_pill_and_the_store_address(self) -> None:
         html, _ = render("ar", first_name="مريم")
-        self.assertIn('طلب <span dir="ltr">MZ-10482</span>، 22 November 2026', html)
+        self.assertIn('طلب <span dir="ltr" style="white-space:nowrap;">MZ-10482</span>، <span style="white-space:nowrap;">22 November 2026</span>', html)
         options = {"woocommerce_store_address": "12 Nile Street", "woocommerce_store_address_2": "floor 3", "woocommerce_store_city": "Cairo"}
         self.assertEqual("ميزي، 12 Nile Street، floor 3، Cairo", unit("return \\MizzeySite\\Emails\\Layout::address();", "ar", options=options))
         self.assertEqual("Mizzey, 12 Nile Street, floor 3, Cairo", unit("return \\MizzeySite\\Emails\\Layout::address();", "en", options=options))
@@ -357,7 +357,7 @@ class OrderConfirmedEmail(unittest.TestCase):
 
     def test_fr003_with_images_off_the_van_and_logo_alt_text_stay_inside_their_boxes(self) -> None:
         html, _ = render()
-        van = re.search(r'<img[^>]*alt="Mizzey delivery van"[^>]*>', html).group(0)
+        van = re.search(r'<img class="mz-chip-s"[^>]*>', html).group(0)
         self.assertIn("overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;", van)
         logo = re.search(r'<img[^>]*logo-white\.png"[^>]*alt="Mizzey"[^>]*>', html).group(0)
         self.assertIn("color:#FFFFFF;", logo)

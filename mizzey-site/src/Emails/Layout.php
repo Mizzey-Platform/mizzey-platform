@@ -65,7 +65,7 @@ final class Layout
             . sprintf('<body class="mz-bg" style="margin:0;padding:0;background:%s;">', self::QUIET)
             . self::preheader($preview)
             . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::QUIET)
-            . '<tr><td class="mz-page" align="center" style="padding:24px 0;overflow-wrap:anywhere;word-break:break-word;">'
+            . '<tr><td class="mz-page" align="center" style="padding:24px 0;word-break:normal;overflow-wrap:break-word;">'
             . '<table role="presentation" class="mz-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">'
             . sprintf('<tr><td class="mz-band" align="center" valign="top" height="200" style="height:200px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
             . sprintf('<img src="%s" width="96" height="33" alt="%s" style="display:inline-block;width:96px;height:33px;margin-top:32px;border:0;color:#FFFFFF;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:33px;max-width:96px;max-height:33px;overflow:hidden;white-space:nowrap;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
@@ -318,8 +318,8 @@ final class Layout
         $address = self::address($language);
 
         // In dark mode the White logo, straight on the dark footer, as the band shows it.
-        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:48px;border:0;max-width:140px;max-height:48px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:48px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
-            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;margin:0 auto;mso-hide:all;max-width:140px;max-height:47px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
+        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:48px;border:0;max-width:140px;max-height:48px;overflow:hidden;white-space:nowrap;color:#263B73;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:48px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
+            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;margin:0 auto;mso-hide:all;max-width:140px;max-height:47px;overflow:hidden;white-space:nowrap;color:#FFFFFF;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
             . sprintf('<p class="mz-lift" style="margin:16px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
             . esc_html('' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site'))
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
