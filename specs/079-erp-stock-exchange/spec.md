@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft
+**Status**: Draft (slice 1 built; slice 2 built, not merged; slice 3 built, not merged)
 
 **Work type**: requirement
 
@@ -49,6 +49,12 @@ its criteria replace the pending ones below. The contractual stage of every row 
   changes; the switch-over day and its starting alignment; which figure wins when the nightly comparison disagrees;
   the Stage 4 criteria. Until then the adapter speaks the operations proposed in the ERP Technical Requirements
   (section 11) to a stand-in, and the comparison only reports.
+- PRE-09 (the ERP's address): the adapter sends through WordPress's safe request, which refuses a private or local
+  address and any port other than 80, 443 and 8080. An ERP reached on a private network or another port needs that
+  settled in PRE-09 before the exchange can reach it.
+- PRE-09 (the "set"'s as-of marker): a set must say which of the store's changes the ERP had already counted, by the
+  last Idempotency-Key it applied or a time, so the store subtracts only the changes after it. Without it the timing
+  gap in slice 2's feed figure stays (see "Details settled in slice 2").
 
 ## Contractual acceptance criteria [checked]
 
@@ -115,7 +121,8 @@ set of 10 with two unsent sales of one leaves the store at 8.
 ### User Story 4: the nightly comparison (P2)
 
 At 03:00 Cairo time (scheduled in the store's timezone) the store reads the ERP's figures page by page through the
-adapter, resuming from the last page if interrupted, and compares them SKU by SKU with its own figures less the changes
+adapter (a run that fails or is interrupted starts again from the first page the next night, never resumed
+mid-way), and compares them SKU by SKU with its own figures less the changes
 still waiting. Each difference is listed on the settings screen and sent in one email: SKU, product, the store's
 figure, the ERP's figure. Nothing is changed. A SKU the ERP does not know, or an item without a SKU, is listed apart
 (ERP-08).
@@ -178,8 +185,9 @@ queues nothing; the test button reports the stand-in's answer.
 
 - **Outgoing change**: key, SKU, quantity, reason, order reference, user, created, attempts, state (waiting, sent,
   parked), last answer.
-- **Comparison run**: started, finished, last page, SKUs read, differences (SKU, store figure, ERP figure, waiting),
-  not matched.
+- **Comparison run**: started, finished, pages and SKUs read, items compared, items changed during the run, every
+  difference (SKU, product, store figure, ERP figure, waiting), not matched; or failed with its answer and whether the
+  recipients were told. A failed run is not resumed: the next night starts from the first page.
 
 ## Success Criteria
 
@@ -193,6 +201,147 @@ queues nothing; the test button reports the stand-in's answer.
 | 1 | The queue written with the ledger, the adapter with its stand-in, the sender with its lock, backoff and parking, the switch, the key | US1, US2, US5; FR-001 to FR-003, FR-008 | #299, #300 |
 | 2 | Feed changes never echoed and "set" less waiting changes; the settings screen with the queue and its buttons; the alert | US3; FR-004, FR-006, FR-007 | #315, #316 |
 | 3 | The nightly comparison and its report | US4; FR-005 | #315 |
+
+Slice 1 is built (branch `079-erp-s1`): unit tests `tools/tests/test_erp_exchange.py`, integration scenario
+`t168-erp-exchange`. Slice 2 is built (branch `079-erp-s2`, stacked on slice 1): the same unit tests, integration
+scenario `t169-erp-settings`. Slice 3 is built (branch `079-erp-s3`, stacked on slice 2): the same unit tests,
+integration scenario `t170-erp-comparison`.
+
+### Details settled in slice 1
+
+- **What is queued.** A sale (an order change taking stock; a checkout line made larger only when that line's own
+  sale was queued), a restoration (an order change giving back stock under a
+  checkout line's key, `order-<order>-item-<line>-g<n>-<step>`), and a staff change (sent as an adjustment by the
+  change the ledger recorded, so a staff "set" sends its difference, with the staff user and reason). Not queued: a
+  change of zero, the starting figure written when an item is switched to its own stock (`switch-` keys; aligning the
+  two figures is PRE-09's switch-over), a return under any other key, the feed, an item routed to the ERP, and an
+  item without a SKU (logged under the `mizzey-erp` source; listed on the screen in slice 2).
+- **A restoration** is queued only when its sale's row exists in the queue (US5), even when the item has been
+  routed to the ERP source since: it goes where its sale went. The sender holds it back, parked
+  with the answer "HELD", while that sale is parked; "Retry parked" puts both back and the sale goes first. Its ERP
+  reason comes from the order's status: failed is `PAYMENT_FAILED`, pending or draft is `PAYMENT_ABANDONED`, any other
+  is `CANCELLED`.
+- **The queue row** is written inside the ledger's transaction after the ledger row; a row that cannot be written
+  fails the stock change (fail closed), and a failed change withdraws its row as it withdraws its ledger row. The queue
+  table sits on the ledger's table engine. With the exchange on and the table not installed (or its recorded version
+  out of date), own stock takes no change, and a lookup of the queue that fails fails the change too. Only rows whose
+  ledger change is done are sent.
+- **The sender** runs as the Action Scheduler action `mizzey_erp_send` (group `mizzey-erp`) under the database lock
+  `mz_<prefix>erp_sender`, ten changes a run, oldest first. A committed change asks for a run once the request ends
+  (a `shutdown` hook added once a request, outside the stock lock), scheduled when none is pending. Every run, on
+  its way out, schedules the next while done changes wait: at once after a full batch, at the end of the wait when
+  paused, in 60 seconds when it found the lock taken or died on an error. A safety action, `mizzey_erp_watch`, runs
+  every five minutes while the switch is on (it is added and removed with the switch) and schedules a run when
+  changes wait and none is pending, so a chain that stops is picked up again. The wait is 1, 2, 4 ... minutes,
+  capped at 60, for the whole queue.
+- **The adapter's answers.** A 2xx with a JSON object is a success; a send counts as sent only when that object
+  names the ERP's id for it (`commitmentId`, `restorationId` or `adjustmentId`, a non-empty string or number). A
+  2xx with an empty body, HTML, a list or no id pauses the queue as `BAD_ANSWER`. 401 and 403 pause the queue (key
+  refused); 408, 429, 5xx, a redirect, no answer, an address that is not HTTPS or not set, or an answer marked
+  retryable pause it; any other 4xx parks the change. The ERP's code is kept to letters, digits, `_`, `.` and `-`
+  (64 characters) and its message to plain text of 200 characters before it is stored or logged. Requests carry
+  `Idempotency-Key` (the operation key) and `X-Correlation-Id`, time out within 10 seconds, follow no redirect and
+  read at most 1 MB of answer. The `mizzey_erp_adapter` filter replaces the adapter (the stand-in, in tests).
+- **The switch and the settings.** Options `mizzey_erp_exchange` (`yes` is on; anything else, including unset, is
+  off), `mizzey_erp_url`, `mizzey_erp_key` (encrypted, not autoloaded) and `mizzey_erp_queue_state`. The screen that
+  sets them is slice 2.
+- **The key** is sealed with sodium secretbox under a key derived (BLAKE2b) from the `AUTH_KEY`, `AUTH_SALT`,
+  `SECURE_AUTH_KEY` and `SECURE_AUTH_SALT` constants in `wp-config.php`, with a fresh nonce each time. WordPress's
+  own salts fall back to values kept in the database when those constants are missing, so the key does not use
+  them: with any constant missing, empty or left as the sample phrase the key is not stored and reads as not set.
+  Salts that change make the stored key unreadable: it reads as not set and must be written again. A key that cannot
+  be read (including a sodium failure) reads as not set and is logged; it never stops the sender. Without PHP's
+  sodium extension WordPress's sodium_compat does the sealing, and the copies are not wiped from memory (it cannot).
+
+### Details settled in slice 2
+
+- **The feed figure (FR-004).** A "set" from the feed is applied as the ERP's figure plus the store's changes for that
+  item not yet sent (a sale of one is -1, so a set of 10 with two such sales leaves 8). Changes still waiting and
+  parked changes count; sent ones do not, and neither do rows whose ledger change never happened. The figure never
+  goes below 0. It is read and written under the item's stock lock, so no sale slips between. A queue that cannot be
+  read answers the entry `refused`; with the queue table not installed the set is applied as given. A `change` from
+  the feed is applied as it was. Changes made by the feed are never queued (slice 1). A timing gap remains: it runs
+  from the moment the ERP reads the figure it sends to the moment the store applies the set. A sale sent and marked
+  sent inside that gap is lost (the ERP's figure did not count it, and the store no longer subtracts it); a change
+  the ERP counted that is still waiting here is subtracted twice. The nightly comparison (slice 3) reports either,
+  and PRE-09's as-of marker (Open contract items) closes the gap. A discarded change no longer counts.
+- **The screen (FR-006)** is a group of its own, "ERP stock exchange", on WooCommerce > Settings > Products >
+  Inventory, under 049's "Stock source" group: the switch, the address (HTTPS only, no user name or password in it;
+  anything else is refused with a message and the old address kept; empty clears it and keeps the key), the key,
+  the alert addresses
+  and the queue. The key field is always empty: a key typed in is stored encrypted (WooCommerce saves nothing
+  itself), a blank field keeps the stored key, and the field says whether a key is saved or set in `wp-config.php`
+  (then it is disabled). **The address and the key go together**, so the key is never sent to a server staff
+  chose without it: when a key is stored and the address moves to another server (another host or port, including
+  from no address), the save must carry the key typed again. Then the stored key is deleted, the typed one stored and
+  the move logged; without it the move is refused with a message and the old address kept. When the key comes from
+  the `MIZZEY_ERP_KEY` constant the address field is disabled, and the address comes from a `MIZZEY_ERP_URL` constant
+  in `wp-config.php` when defined (else the saved address stays as it is). The queue shows the switch's state (with the pause and its failed tries), the five-minute
+  safety check and its next run, waiting, parked, sent today (since midnight in the store's time zone), the last
+  success and the oldest waiting change, the parked rows (SKU, change, reason, order, the ERP's answer, tries,
+  when), and up to 50 items that keep their own stock but have no SKU (language copies listed once, as their
+  source-language record, read from the source-language records so copies never fill the 50; only items whose
+  source is the store's own stock). Every change of the switch, the address (without its query string), the key and
+  the alert addresses is logged with the user. Switched off, the exchange counts no unsent changes against a set.
+- **The actions** are links to `admin-post.php?action=mizzey_erp&do=test|send|retry|discard` with a nonce per
+  action (per row for Discard), and need `manage_woocommerce` (else 403; a link without its nonce is refused); the
+  result comes back as a notice. Test connection calls `health()`. Send now lifts the
+  pause (the count of failed tries stays, so the next failure waits as long as it would have) and asks for a run at
+  once; it needs the exchange on. Retry parked puts every parked change back in the queue and asks for a run; a
+  queue that cannot be written is reported as a failure. **Discard** (one per parked row, "Discard (never sent)")
+  settles a change the ERP refused, so staff need no developer after handover: the row is marked discarded, is never
+  sent and no longer counts against a set; restorations of that sale still queued are discarded with it, and one
+  queued later is held (parked) for staff to discard too. It is logged with the user and the row's key; a row that
+  is no longer parked is left alone with a message.
+- **The alert (FR-007)** goes to the addresses on the screen (commas, semicolons or spaces between them; invalid ones
+  are dropped with a message), else to WooCommerce's stock notification recipient, else the site's admin address
+  (also when the stock recipient is empty).
+  It is checked by the five-minute safety action. Two incidents: a change waiting longer than an hour (which is
+  what a paused queue leads to), and changes parked. Each sends one email when it opens, however many rows it
+  holds; both opening together send one email. The waiting incident sends one more when changes flow again: the
+  queue has drained, or it is not paused and its oldest waiting change is younger than the five-minute check (the
+  note then says how many are still on their way); the
+  parked incident closes silently once nothing is parked. An email that cannot be sent is tried again at the next
+  check. The last comparison on the screen comes with slice 3.
+
+### Details settled in slice 3
+
+- **When (FR-005).** One Action Scheduler action (`mizzey_erp_compare`, group `mizzey-erp`) at the next 03:00 in the
+  site's time zone (Cairo), scheduled one night at a time so summer time never moves it. It is scheduled when the
+  switch goes on, removed when it goes off, scheduled again after every run (even one that dies), and the
+  five-minute safety action puts it back if it was lost. With the switch off the action does nothing. One comparison
+  runs at a time, under a database lock; a second one asked meanwhile does nothing.
+- **What is compared.** The store's records are read first; then the ERP's figures through the adapter's
+  `snapshot()`, 200 a page, following the cursor, keeping figures only for SKUs the store has (the ERP's other SKUs
+  are counted, the first 500 kept), so memory follows the store's catalogue. Each record is compared once (deduped by
+  id). Every source-language product or variation that keeps its own stock, has a SKU and takes its stock from the
+  store is compared: the ERP's figure must equal the store's figure less its changes still waiting or parked (the
+  changes a feed set counts, FR-004). An ERP item without a figure, or a SKU the ERP lists twice, counts as a difference. SKUs match exactly. An item
+  whose stock moved after the run started (a ledger change, or a change delivered to the ERP, since the start) is not
+  compared that run: it is counted as "changed during the comparison", so a sale at 03:00 is never a false
+  difference. A language copy is compared once, as its source record; a variation whose stock is on its parent is
+  compared on the parent (its own SKU is known, not reported).
+  Records whose stock comes from the ERP, or that do not keep stock, are not compared, but their SKUs are not
+  reported as unknown to the store. Items without a SKU stay in the slice 2 list on the same screen.
+- **Report only (AC-3).** The run writes nothing but its result (option `mizzey_erp_comparison`, not autoloaded):
+  when it ran, pages and SKUs read, items compared and changed meanwhile, every difference (SKU, item, product name,
+  store figure, ERP figure, waiting changes; bounded by the store's catalogue), the store SKUs the ERP does not know
+  and the ERP SKUs the store does not have, each of those two lists kept to 500 with its full count. It never changes a figure, the queue or the ERP.
+- **Failure.** A page that fails or times out, a cursor that repeats or never ends (2,000 pages), a run past its
+  time (240 seconds at night, 25 for Compare now; filter `mizzey_erp_comparison_seconds`), or a store or queue that
+  cannot be read fails the whole run: no half report. The result says failed with the answer, the next night starts
+  again from the first page (the snapshot is not resumed mid-way: a night's run must read one consistent list), and
+  the recipients hear once per run of failures. The result records whether they were told: an alert that could not
+  be sent is sent the next failed night. A Compare now that fails answers on the screen and emails nobody; one that
+  runs out of time says the catalogue is too large to compare there and the nightly run reads it all.
+- **The screen.** "Last comparison" on the ERP group shows when it ran, the counts, every difference (the first 50
+  in a table, the rest in a second table behind "N more differences"), each with its product name linked to its edit
+  screen (a variation's parent), the SKUs only one side knows (50 each, with the rest counted), the next run, and
+  **Compare now** (`do=compare`, its own nonce, `manage_woocommerce`, the exchange on), which runs it at once and
+  answers with the counts. Everything shown is escaped.
+- **The email.** One per run, to the alert recipients (FR-007), only when figures differ: the count, the first 20
+  differences, each as SKU (product), the counts of SKUs only one side knows, and the screen's address. SKUs only one side knows never send
+  an email on their own.
 
 Tests run against the stand-in only, never a live ERP.
 
