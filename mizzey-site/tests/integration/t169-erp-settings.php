@@ -77,12 +77,29 @@ run(
 			$p->save();
 		}
 
+		// The screen lists at most 50 items without a SKU, oldest first (spec 079). Fixtures other scenarios left in the
+		// database would fill that list before this scenario's own item, so their stock management is switched off for
+		// the run and restored when it ends.
+		$aside = array_values( array_diff( (array) ErpSettings::itemsWithoutSku( 5000 ), array( $bare ) ) );
+		foreach ( $aside as $id ) {
+			update_post_meta( $id, '_manage_stock', 'no' );
+		}
+		$s->on_finish( static function () use ( $aside ) {
+			foreach ( $aside as $id ) {
+				update_post_meta( $id, '_manage_stock', 'yes' );
+			}
+		} );
+
 		$erp  = new StandInErp( array( "{$tag}-A" => 100 ) );
 		$bind = static fn () => $erp;
 		add_filter( 'mizzey_erp_adapter', $bind );
 		$mails = array();
 		$catch = static function ( $short, $atts ) use ( &$mails ) {
-			$mails[] = $atts;
+			// Only the ERP alert is counted: other mail (WooCommerce's new order note to the admin, from the orders
+			// these scenarios create) is held back too, but it is not what is being proved.
+			if ( in_array( 'stock@t169.test', (array) ( $atts['to'] ?? array() ), true ) ) {
+				$mails[] = $atts;
+			}
 			return true;
 		};
 		add_filter( 'pre_wp_mail', $catch, 10, 2 );
@@ -136,6 +153,10 @@ run(
 		// ---- FR-006: the fields ----------------------------------------------------------------------------------------
 		$check( '' === ErpSettings::sanitizeUrl( 'http://erp.example', array( 'id' => ErpExchange::URL_OPTION ), 'http://erp.example' ) && 'https://erp.example/stock' === ErpSettings::sanitizeUrl( 'https://erp.example/stock', array( 'id' => ErpExchange::URL_OPTION ), 'https://erp.example/stock' ), 'FR-006 the address takes https only' );
 		$check( null === ErpSettings::sanitizeKey( 't169-secret', array( 'id' => ErpSettings::KEY_FIELD ), 't169-secret' ) && 't169-secret' === ErpKey::get() && false === strpos( (string) get_option( ErpKey::OPTION ), 't169-secret' ), 'FR-006 FR-008 a key typed in is stored encrypted, and WooCommerce saves nothing itself' );
+		// The edit link is given only to someone who may edit the product, as on the real screen.
+		$viewer = get_current_user_id();
+		list( $editor ) = two_factor_user( $s, 'administrator' );
+		wp_set_current_user( $editor->ID );
 		ob_start();
 		foreach ( ErpSettings::settings( array(), 'inventory' ) as $field ) {
 			if ( ErpSettings::KEY_TYPE === $field['type'] ) {
@@ -145,8 +166,9 @@ run(
 			}
 		}
 		$html = (string) ob_get_clean();
+		wp_set_current_user( $viewer );
 		$check( false === strpos( $html, 't169-secret' ) && false === strpos( $html, (string) get_option( ErpKey::OPTION ) ), 'FR-006 FR-008 the screen never shows the key back' );
-		$check( false !== strpos( $html, 'post=' . $bare . '&amp;' ) && false === strpos( $html, 'post=' . $a . '&amp;' ), 'FR-006 the item without a SKU is listed, the one with a SKU is not' );
+		$check( 1 === preg_match( '/post=' . $bare . '(&#038;|&amp;|&)/', $html ) && 0 === preg_match( '/post=' . $a . '(&#038;|&amp;|&)/', $html ), 'FR-006 the item without a SKU is listed, the one with a SKU is not' );
 		$check( false !== strpos( $html, 'five minutes' ), 'FR-006 the screen names the five-minute safety check' );
 		ErpKey::store( '' );
 

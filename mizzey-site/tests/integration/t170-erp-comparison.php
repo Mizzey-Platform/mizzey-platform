@@ -95,7 +95,11 @@ run(
 		add_filter( 'mizzey_erp_adapter', $bind );
 		$mails = array();
 		$catch = static function ( $short, $atts ) use ( &$mails ) {
-			$mails[] = $atts;
+			// Only the ERP alert is counted: other mail (WooCommerce's new order note to the admin, from the orders
+			// these scenarios create) is held back too, but it is not what is being proved.
+			if ( in_array( 'stock@t170.test', (array) ( $atts['to'] ?? array() ), true ) ) {
+				$mails[] = $atts;
+			}
 			return true;
 		};
 		add_filter( 'pre_wp_mail', $catch, 10, 2 );
