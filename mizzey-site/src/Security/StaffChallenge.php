@@ -207,7 +207,7 @@ final class StaffChallenge
         $main = dirname(__DIR__, 2) . '/mizzey-site.php';
         wp_enqueue_style('mizzey-staff-challenge', plugins_url('assets/staff-challenge.css', $main), ['mizzey-staff-door'], (string) filemtime($dir . 'staff-challenge.css'));
         if (self::inPlace()) {
-            wp_enqueue_script('mizzey-staff-challenge', plugins_url('assets/staff-challenge.js', $main), [], (string) filemtime($dir . 'staff-challenge.js'), ['in_footer' => true, 'strategy' => 'defer']);
+            wp_enqueue_script('mizzey-staff-challenge', plugins_url('assets/staff-challenge.js', $main), ['mizzey-staff-welcome'], (string) filemtime($dir . 'staff-challenge.js'), ['in_footer' => true, 'strategy' => 'defer']);
         }
     }
 

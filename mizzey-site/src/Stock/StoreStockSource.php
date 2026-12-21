@@ -19,7 +19,8 @@ defined('ABSPATH') || exit;
  * marked done, all in one database transaction. A change that fails is undone: the stock fields are put back from a
  * snapshot and the pending record withdrawn, which also holds on tables that ignore transactions (MyISAM). A request
  * that dies part way leaves its record pending, and the next change of the record completes it first, so a change is
- * never lost nor applied twice.
+ * never lost nor applied twice. With the ERP exchange on, the change's outgoing row is written in the same transaction
+ * (specs/079, Erp\ErpOutbox).
  *
  * The figure is written only through `StockWriteGuard::projection()`: no other local writer may change stock, on
  * either source (D-19 item 5, specs/026).
@@ -248,6 +249,7 @@ final class StoreStockSource implements StockSource
             $ids     = array_map(static fn (\WC_Product $record): int => $record->get_id(), $records);
             $before  = self::snapshot($ids);
             $rowId   = 0;
+            $queued  = 0;
             if ($wpdb->query('START TRANSACTION') === false) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                 throw new StockSourceUnavailable('the change could not be started');
             }
@@ -269,6 +271,8 @@ final class StoreStockSource implements StockSource
                     throw new StockSourceUnavailable('the change was not recorded');
                 }
                 $rowId = (int) $wpdb->insert_id;
+                // The ERP's copy of the change, in the same transaction, under the same key (specs/079 FR-001).
+                $queued = Erp\ErpOutbox::record($holder, $origin, $operationKey, $change, $reason, $userId);
                 self::write($records, $after);
                 if ($wpdb->update(self::table(), ['state' => self::DONE], ['id' => $rowId], ['%s'], ['%d']) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                     throw new StockSourceUnavailable('the change was not recorded as done');
@@ -289,12 +293,16 @@ final class StoreStockSource implements StockSource
                 if ($rowId > 0) {
                     $wpdb->delete(self::table(), ['id' => $rowId], ['%d']); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                 }
+                Erp\ErpOutbox::withdraw($queued);
                 // What this request cached while writing is not what is stored.
                 self::evict($ids);
                 throw $e instanceof StockSourceRefused || $e instanceof StockSourceUnavailable ? $e : new StockSourceUnavailable($e->getMessage());
             }
             self::evict($ids);
             self::forget($holder->id);
+            if ($queued > 0) {
+                Erp\ErpExchange::nudge();
+            }
 
             return self::figureOf($holder, true);
         });

@@ -1,6 +1,7 @@
 /* The staff door (specs/078 slice 1). WordPress's own form keeps working without this file; with it, a press is
    answered in place: one request per press, the password is never sent again, a refusal swaps the notice and the
-   keycard, a sign-in moves on, and a shopper at the door is told and taken to their account. */
+   keycard, a sign-in plays the Signed in welcome (staff-welcome.js) and moves on, and a shopper at the door is told
+   and taken to their account. */
 (function () {
 	'use strict';
 
@@ -254,15 +255,36 @@
 		paintCard();
 	}
 
+	/* Sign in while the server answers: C1-Components "Honest feedback" (staff-welcome.js press()). */
+	var button = document.getElementById('wp-submit');
 	var busy = false;
+	var pressed = null;
+	function ready() {
+		busy = false;
+		form.removeAttribute('aria-busy');
+		if (pressed) {
+			pressed.reset();
+		}
+	}
+
+	/* Back to this page from the next one (the back button): the button is ready again. */
+	window.addEventListener('pageshow', function (event) {
+		if (event.persisted) {
+			ready();
+		}
+	});
+
 	form.addEventListener('submit', function (event) {
 		event.preventDefault();
 		if (busy) {
 			return;
 		}
 		busy = true;
-		form.setAttribute('aria-busy', 'true');
 		var body = new FormData(form);
+		var shared = window.mizzeyStaffWelcome;
+		form.setAttribute('aria-busy', 'true');
+		var mine = pressed = shared && shared.press ? shared.press(button, data.busy) : null;
+		var target = shared ? shared.destination(form, data.admin) : '';
 		fetch(form.action, { method: 'POST', body: body, credentials: 'same-origin' })
 			.then(function (response) {
 				if (response.redirected && data.account && response.url.indexOf(data.account) === 0) {
@@ -270,28 +292,50 @@
 					window.location.assign(response.url);
 					return null;
 				}
-				if (response.redirected) {
-					window.location.assign(response.url);
-					return null;
-				}
-				return response.text();
+				return response.text().then(function (html) {
+					return { response: response, html: html };
+				});
 			})
-			.then(function (html) {
-				if (html === null) {
-					return;
+			.then(function (result) {
+				if (result === null) {
+					return false;
 				}
-				if (!answer(html)) {
-					document.open();
-					document.write(html);
-					document.close();
+				/* Signed in: once the busy button's hold allows, the welcome, then on (the button stays busy until the page moves). */
+				if (shared && shared.signedIn(result.response, result.html, target, data.welcome, mine ? mine.settle : null)) {
+					return true;
 				}
+				if (result.response.redirected) {
+					window.location.assign(result.response.url);
+					return true;
+				}
+				/* A refusal: the button returns and the notice says why, together. */
+				return new Promise(function (done) {
+					(mine ? mine.release : function (then) { then(); })(function () {
+						if (!answer(result.html)) {
+							document.open();
+							document.write(result.html);
+							document.close();
+						}
+						done(false);
+					});
+				});
 			})
 			.catch(function () {
 				/* The network failed: nothing is sent again by itself; the next press asks once more. */
+				return false;
 			})
-			.then(function () {
-				busy = false;
-				form.removeAttribute('aria-busy');
+			.then(function (leaving) {
+				if (leaving) {
+					return;
+				}
+				if (mine) {
+					mine.release(function () {
+						busy = false;
+						form.removeAttribute('aria-busy');
+					});
+				} else {
+					ready();
+				}
 			});
 	});
 }());

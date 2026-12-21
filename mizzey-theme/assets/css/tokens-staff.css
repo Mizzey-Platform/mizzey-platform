@@ -161,9 +161,8 @@
 	--mizzey-control-staff-gap: 88px;
 	--mizzey-control-staff-panel-top-phone: 20px;
 	--mizzey-control-staff-panel-gap-phone: 14px;
-	--mizzey-control-staff-card-dip: 70px;
-	--mizzey-control-staff-card-swipe: 60px;
-	--mizzey-control-staff-card-rest: 30px;
+	--mizzey-control-staff-card-dip: 0.1;
+	--mizzey-control-staff-card-swipe: 0.05;
 	--mizzey-opacity-staff-dim: 0.5;
 	--mizzey-opacity-staff-dim-button: 0.45;
 	--mizzey-opacity-staff-watermark: 0.12;

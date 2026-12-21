@@ -2,8 +2,8 @@
    its fields and its checks stay its own. With it, the 6-digit code is drawn as six boxes, a press is answered in
    place (one request per press), a refused code keeps its digits and shows the drawn line under the field, the
    backup code and the way back answer in place too, and a real sign-in plays the Signed in welcome before the page
-   moves on. The staff member's name is printed only from
-   the page WordPress returns after both steps passed; without it the page simply moves on. */
+   moves on (staff-welcome.js, shared with the door). The staff member's name is printed only from the page
+   WordPress returns after both steps passed; without it the page simply moves on. */
 (function () {
 	'use strict';
 
@@ -13,7 +13,6 @@
 	}
 
 	var root = document.documentElement;
-	var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	var data = {};
 	var aside = document.querySelector('.mizzey-staff-aside');
 	try {
@@ -160,45 +159,6 @@
 		paint();
 	}
 
-	function initials(name) {
-		return name.split(/\s+/).filter(function (part) { return part !== ''; }).slice(0, 2)
-			.map(function (part) { return part.charAt(0).toUpperCase(); }).join('');
-	}
-
-	/* Where the form asked WordPress to go after both steps: only arriving there is a sign-in. */
-	function destination(form) {
-		var field = form.querySelector('input[name="redirect_to"]');
-		try {
-			return new URL(field ? field.value : '', window.location.href).href.split('#')[0];
-		} catch (e) {
-			return '';
-		}
-	}
-
-	/* Signed in 1 to 3, then on to where WordPress sent the staff member. */
-	function welcome(name, next) {
-		var card = document.querySelector('.mizzey-staff-card__name');
-		var avatar = document.querySelector('.mizzey-staff-card__avatar');
-		var words = document.querySelector('.mizzey-staff-reader__words');
-		var held = reduced ? 0 : 900;
-		if (card) {
-			card.textContent = name;
-		}
-		if (avatar) {
-			avatar.textContent = initials(name);
-		}
-		root.classList.add('mizzey-staff-welcome');
-		window.setTimeout(function () {
-			root.classList.add('mizzey-staff-welcome-on');
-			if (words && data.welcome) {
-				words.textContent = data.welcome;
-			}
-		}, reduced ? 0 : 250);
-		window.setTimeout(function () {
-			window.location.assign(next);
-		}, held);
-	}
-
 	/* A refusal: WP 2FA's reprinted challenge (with its fresh nonce) takes the place of this one, the digits kept. */
 	function answer(html, typed) {
 		var page = new DOMParser().parseFromString(html, 'text/html');
@@ -270,41 +230,42 @@
 		if (submit && submit.name) {
 			sent.append(submit.name, submit.value);
 		}
-		var target = destination(form);
+		var shared = window.mizzeyStaffWelcome;
+		var target = shared ? shared.destination(form, '') : '';
+		/* Confirm while the server answers: C1-Components "Honest feedback" (staff-welcome.js press()). */
+		var mine = shared && shared.press ? shared.press(form.querySelector('#wp-submit') || submit, data.busy) : null;
+		var release = mine ? mine.release : function (then) { then(); };
 		request(form.getAttribute('action') || window.location.href, { method: 'POST', body: new URLSearchParams(sent) })
 			.then(function (result) {
 				/* A sign-in arrives where the form asked to go. Any other redirect (too many tries back to the
 				   sign-in, an expired step to the home page) just follows, nobody named. */
-				if (result.response.redirected && target !== '' && result.response.url.split('#')[0] === target) {
-					var page = new DOMParser().parseFromString(result.html, 'text/html');
-					var name = page.querySelector('#wp-admin-bar-my-account .display-name');
-					var text = name ? name.textContent.trim() : '';
-					if (text !== '') {
-						welcome(text, result.response.url);
-					} else {
-						window.location.assign(result.response.url);
-					}
+				if (shared && shared.signedIn(result.response, result.html, target, data.welcome, mine ? mine.settle : null)) {
 					return;
 				}
 				if (result.response.redirected) {
 					window.location.assign(result.response.url);
 					return;
 				}
-				busy = false;
-				form.removeAttribute('aria-busy');
-				if (answer(result.html, typed)) {
-					refused = body.classList.contains('mizzey-staff--wrong') && !backup() ? digitsOf(typed) : null;
-				} else {
-					document.open();
-					document.write(result.html);
-					document.close();
-				}
+				/* A refusal: the button returns and the notice says why, together. */
+				release(function () {
+					busy = false;
+					form.removeAttribute('aria-busy');
+					if (answer(result.html, typed)) {
+						refused = body.classList.contains('mizzey-staff--wrong') && !backup() ? digitsOf(typed) : null;
+					} else {
+						document.open();
+						document.write(result.html);
+						document.close();
+					}
+				});
 			})
 			.catch(function () {
 				/* The network failed: nothing is sent again by itself; the line says so and the next press asks once more. */
-				busy = false;
-				form.removeAttribute('aria-busy');
-				say(data.offline);
+				release(function () {
+					busy = false;
+					form.removeAttribute('aria-busy');
+					say(data.offline);
+				});
 			});
 	});
 

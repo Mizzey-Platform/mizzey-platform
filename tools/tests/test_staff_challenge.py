@@ -19,6 +19,9 @@ CLASS = door.SRC / "Security" / "StaffChallenge.php"
 CSS = ROOT / "mizzey-site" / "assets" / "staff-challenge.css"
 JS = ROOT / "mizzey-site" / "assets" / "staff-challenge.js"
 DOOR_JS = ROOT / "mizzey-site" / "assets" / "staff-door.js"
+# The Signed in welcome, shared by the door and the challenge (its script and the door's stylesheet).
+WELCOME_JS = ROOT / "mizzey-site" / "assets" / "staff-welcome.js"
+DOOR_CSS = ROOT / "mizzey-site" / "assets" / "staff-door.css"
 
 EXTRA = r"""
 function wp_login_url($redirect = '') { return 'https://store.test/corex-login/'; }
@@ -252,7 +255,14 @@ class TheFiles(unittest.TestCase):
         self.assertIsNone(re.search(r"\b\d*\.?\d+(?:px|rem|em)\b", css), "a size that is not a token")
         self.assertIsNone(re.search(r"(?:^|[\s;{])(?:left|right|top|bottom|(?:margin|padding|border)-(?:left|right|top|bottom)|width|height)\s*:", css),
                           "a physical side")
-        self.assertIn("prefers-reduced-motion", css)
+
+    def test_the_welcome_motion_is_shared_from_the_door_stylesheet_with_a_reduced_motion_rest(self) -> None:
+        css = DOOR_CSS.read_text(encoding="utf-8")
+        self.assertIn("@keyframes mizzey-staff-welcome", css)
+        self.assertIn("@keyframes mizzey-staff-reader-welcome", css)
+        self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\) \{\s*html\.mizzey-staff-welcome \.mizzey-staff-card,\s*html\.mizzey-staff-welcome \.mizzey-staff-reader \{\s*animation: none;")
+        self.assertNotIn("staff-card-rest", css, "no unused rest token")
+        self.assertNotIn("mizzey-staff-welcome", CSS.read_text(encoding="utf-8"), "one copy of the welcome")
 
     def test_k3_every_token_exists_and_staff_ones_stay_scoped(self) -> None:
         theme_css = ROOT / "mizzey-theme" / "assets" / "css"
@@ -260,24 +270,34 @@ class TheFiles(unittest.TestCase):
         scoped = set(re.findall(r"(--mizzey-[a-z0-9-]+)\s*:", (theme_css / "tokens-staff.css").read_text(encoding="utf-8")))
         used = set(re.findall(r"var\((--mizzey-[a-z0-9-]+)", CSS.read_text(encoding="utf-8")))
         self.assertEqual(set(), used - shared - scoped)
-        self.assertIn("--mizzey-motion-duration-staff-welcome", used & scoped)
+        door = set(re.findall(r"var\((--mizzey-[a-z0-9-]+)", DOOR_CSS.read_text(encoding="utf-8")))
+        self.assertIn("--mizzey-motion-duration-staff-welcome", door & scoped)
 
     def test_the_door_script_leaves_the_challenge_to_its_own_script(self) -> None:
         self.assertIn("mizzey-staff--challenge", DOOR_JS.read_text(encoding="utf-8"))
         source = CLASS.read_text(encoding="utf-8")
         self.assertIn("staff-challenge.js", source)
         self.assertIn("wp_dequeue_script('mizzey-staff-door')", source)
+        # Both scripts depend on the one shared welcome; it prints only when one of them is printed.
+        self.assertIn("['mizzey-staff-welcome']", source)
+        door_source = door.CLASS.read_text(encoding="utf-8")
+        self.assertIn("wp_register_script('mizzey-staff-welcome'", door_source)
+        self.assertIn("plugins_url('assets/staff-door.js', $main), ['mizzey-staff-welcome']", door_source)
+        for script in (JS, DOOR_JS):
+            self.assertIn("window.mizzeyStaffWelcome", script.read_text(encoding="utf-8"), script.name)
 
     def test_the_script_imports_nothing_posts_once_and_names_only_a_signed_in_page(self) -> None:
         js = JS.read_text(encoding="utf-8")
         self.assertNotRegex(js, r"\bimport\b|\brequire\(")
         self.assertEqual(1, js.count("fetch("), "one request per press")
-        self.assertIn("redirected", js, "the welcome waits for WordPress's own redirect after both factors")
-        self.assertIn("display-name", js, "the name is read from the signed-in page only")
-        self.assertIn("prefers-reduced-motion", js)
+        welcome = WELCOME_JS.read_text(encoding="utf-8")
+        self.assertNotRegex(welcome, r"\bimport\b|\brequire\(|fetch\(")
+        self.assertIn("redirected", welcome, "the welcome waits for WordPress's own redirect after both factors")
+        self.assertIn("display-name", welcome, "the name is read from the signed-in page only")
+        self.assertIn("prefers-reduced-motion", welcome)
 
     def test_no_em_dash(self) -> None:
-        for path in (CLASS, CSS, JS):
+        for path in (CLASS, CSS, JS, WELCOME_JS):
             self.assertNotIn("\u2014", path.read_text(encoding="utf-8"), path.name)
 
     def test_k3_every_word_is_in_the_catalogue_and_translated(self) -> None:

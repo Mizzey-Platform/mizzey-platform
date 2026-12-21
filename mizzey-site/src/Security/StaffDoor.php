@@ -168,7 +168,9 @@ final class StaffDoor
         $dir = dirname(__DIR__, 2) . '/assets/';
         $main = dirname(__DIR__, 2) . '/mizzey-site.php';
         wp_enqueue_style('mizzey-staff-door', plugins_url('assets/staff-door.css', $main), $first, (string) filemtime($dir . 'staff-door.css'));
-        wp_enqueue_script('mizzey-staff-door', plugins_url('assets/staff-door.js', $main), [], (string) filemtime($dir . 'staff-door.js'), ['in_footer' => true, 'strategy' => 'defer']);
+        // The Signed in welcome, shared with WP 2FA's challenge; printed only for a script that needs it.
+        wp_register_script('mizzey-staff-welcome', plugins_url('assets/staff-welcome.js', $main), [], (string) filemtime($dir . 'staff-welcome.js'), ['in_footer' => true, 'strategy' => 'defer']);
+        wp_enqueue_script('mizzey-staff-door', plugins_url('assets/staff-door.js', $main), ['mizzey-staff-welcome'], (string) filemtime($dir . 'staff-door.js'), ['in_footer' => true, 'strategy' => 'defer']);
     }
 
     /** @param string[] $classes */
@@ -417,6 +419,10 @@ final class StaffDoor
             'placeholder' => 'name@mizzey.com',
             'ready' => __('Staff only', 'mizzey-site'),
             'welcome' => __('Welcome in', 'mizzey-site'),
+            // The Sign in button's busy word while the server answers (the shopper sign-in's word).
+            'busy' => __('Checking', 'mizzey-site'),
+            // Where WordPress sends a sign-in when the form names no destination: only arriving there is a sign-in.
+            'admin' => admin_url(),
             'intro' => __('For the Mizzey team. Sign in to start your shift.', 'mizzey-site'),
             'offline' => __('We could not reach the store. Check your connection and try again.', 'mizzey-site'),
             'wait' => $seconds ?? 0,
