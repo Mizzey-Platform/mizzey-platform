@@ -75,6 +75,7 @@ final class StaffDoor
     {
         add_action('login_init', [self::class, 'init']);
         add_filter('login_redirect', [self::class, 'entrance'], 20, 3);
+        StaffChallenge::register();
     }
 
     /** The hooks dressing this response, kept so they can be taken off again once wp_login has fired (B2). */
@@ -389,6 +390,7 @@ final class StaffDoor
             'account' => $account,
             'placeholder' => 'name@mizzey.com',
             'ready' => __('Staff only', 'mizzey-site'),
+            'welcome' => __('Welcome in', 'mizzey-site'),
             'intro' => __('For the Mizzey team. Sign in to start your shift.', 'mizzey-site'),
             'offline' => __('We could not reach the store. Check your connection and try again.', 'mizzey-site'),
             'wait' => $seconds ?? 0,
@@ -453,7 +455,7 @@ final class StaffDoor
     }
 
     /** The logo for the Indigo footer, as the footer block names it, or an empty string (the name stands in). */
-    private static function logo(): string
+    public static function logo(): string
     {
         $part = function_exists('get_block_template') ? get_block_template(get_stylesheet() . '//footer', 'wp_template_part') : null;
         if (! $part || ! preg_match('/"darkLogo":(\d+)/', (string) $part->content, $match)) {

@@ -7414,3 +7414,47 @@ msgid "Try again in %d minute"
 msgid_plural "Try again in %d minutes"
 msgstr[0] ""
 msgstr[1] ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Enter your code"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Open your authenticator app and type the 6-digit code."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Enter a backup code"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Type one of the backup codes you saved. Each code works once."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Backup code"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Use a backup code"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Use the 6-digit code instead"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Sign in as someone else"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "That code is not right. Check the app and try again."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "That backup code is not right. Check it and try again."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Welcome in"
+msgstr ""

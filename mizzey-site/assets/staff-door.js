@@ -6,7 +6,8 @@
 
 	var form = document.getElementById('loginform');
 	var aside = document.querySelector('.mizzey-staff-aside');
-	if (!form || !aside || !window.fetch || !window.DOMParser) {
+	/* WP 2FA's challenge has its own script (slice 2). */
+	if (!form || !aside || !window.fetch || !window.DOMParser || document.body.classList.contains('mizzey-staff--challenge')) {
 		return;
 	}
 

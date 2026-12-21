@@ -1,0 +1,307 @@
+/* The staff door's second step (specs/078 slice 2): WP 2FA's own challenge form (its nonce, its fields, its checks)
+   in the drawn look. The door's sheet (staff-door.css) draws the page, the panel and the keycard; this sheet adds
+   the code, the backup code, the alert line, the links and the Signed in welcome. Without it the form still works. */
+
+/* WP 2FA's own words above the field (its intro, which may be bare text, and its line breaks) give way to the drawn
+   head; the field and Confirm keep their own font back. */
+body.mizzey-staff--challenge #loginform {
+	gap: 0;
+	font-size: 0;
+	line-height: 0;
+}
+
+body.mizzey-staff--challenge #loginform > p:not(:has(#authcode)):not(.submit),
+body.mizzey-staff--challenge #loginform br,
+body.mizzey-staff--challenge #login > br,
+body.mizzey-staff--challenge #login_error br,
+body.mizzey-staff--challenge #backtoblog {
+	display: none;
+}
+
+body.mizzey-staff--challenge #loginform > p,
+body.mizzey-staff--challenge #loginform > #login_error {
+	margin: 0;
+	font: var(--mizzey-type-body);
+}
+
+body.mizzey-staff--challenge #loginform > p + p,
+body.mizzey-staff--challenge #loginform > p:has(#authcode) ~ .submit,
+body.mizzey-staff--challenge #loginform > #login_error,
+body.mizzey-staff--challenge #loginform > #login_error + p {
+	margin-block-start: var(--mizzey-control-staff-panel-gap-phone);
+}
+
+/* The head keeps its line under the title on the phone too, as drawn. */
+body.mizzey-staff--challenge .mizzey-staff-head__intro {
+	display: block;
+	color: var(--mizzey-color-role-text);
+}
+
+/* The 6-digit code: one real field. With the script it lies unseen over six drawn boxes (left to right in Arabic
+   too); without it, it is a plain field with its label. */
+body.mizzey-staff--challenge #loginform #authcode {
+	letter-spacing: var(--mizzey-space-2);
+	font: var(--mizzey-type-code-digit);
+	font-variant-numeric: tabular-nums;
+	direction: ltr;
+	text-align: start;
+}
+
+body.mizzey-staff--backup #loginform #authcode {
+	padding-inline: var(--mizzey-space-4);
+	letter-spacing: normal;
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-type-body-font-size);
+	font-weight: var(--mizzey-font-weight-regular);
+	line-height: var(--mizzey-type-body-line-height);
+}
+
+body.mizzey-staff--backup.rtl #loginform #authcode {
+	text-align: end;
+}
+
+body.mizzey-staff--backup #loginform label[for="authcode"] {
+	margin-block-end: var(--mizzey-space-1);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-staff-code__boxes {
+	display: none;
+}
+
+.mizzey-staff-code[data-mizzey-code-enhanced] label {
+	position: absolute;
+	inline-size: var(--mizzey-border-hairline);
+	block-size: var(--mizzey-border-hairline);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.mizzey-staff-code[data-mizzey-code-enhanced] .mizzey-staff-code__boxes {
+	position: relative;
+	display: inline-flex;
+	gap: var(--mizzey-space-2);
+	direction: ltr;
+	vertical-align: top;
+}
+
+.mizzey-staff-code__box {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-code-box);
+	block-size: var(--mizzey-control-field);
+	border-radius: var(--mizzey-radius-sm);
+	background: var(--mizzey-color-brand-white);
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-indigo-300);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-code-digit);
+	font-family: var(--mizzey-font-family-latin);
+	font-variant-numeric: tabular-nums;
+	transition: box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-staff-code__box.is-active {
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-role-primary);
+}
+
+body.mizzey-staff--wrong .mizzey-staff-code__box {
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-feedback-danger);
+}
+
+body.mizzey-staff--challenge .mizzey-staff-code[data-mizzey-code-enhanced] #authcode {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	min-block-size: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: transparent;
+	caret-color: transparent;
+	font-size: var(--mizzey-type-latin-input-font-size);
+	letter-spacing: var(--mizzey-control-code-box);
+	cursor: text;
+	outline: none;
+}
+
+body.mizzey-staff--challenge .mizzey-staff-code[data-mizzey-code-enhanced] #authcode::selection {
+	background: transparent;
+	color: transparent;
+}
+
+/* The keyboard's focus rings the whole row; a tap's leaves none. */
+html:not([data-mizzey-input="pointer"]) .mizzey-staff-code__boxes:has(#authcode:focus-visible) {
+	border-radius: var(--mizzey-radius-sm);
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+/* The backup code: one full-width field, red when refused, with the alert icon at its end. */
+body.mizzey-staff--backup #loginform > p:has(#authcode) {
+	position: relative;
+}
+
+body.mizzey-staff--backup.mizzey-staff--wrong #loginform #authcode {
+	padding-inline-end: calc(var(--mizzey-space-4) + var(--mizzey-space-6));
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-feedback-danger);
+}
+
+body.mizzey-staff--backup.mizzey-staff--wrong #loginform > p:has(#authcode)::after {
+	content: "";
+	position: absolute;
+	inset-block-end: var(--mizzey-space-4);
+	inset-inline-end: var(--mizzey-space-4);
+	inline-size: var(--mizzey-space-5);
+	block-size: var(--mizzey-space-5);
+	background: var(--mizzey-color-feedback-danger);
+	mask: var(--staff-challenge-icon) center / contain no-repeat;
+	pointer-events: none;
+}
+
+/* The alert line between the code and Confirm. WP 2FA prints it in its own notice box; the script moves it under
+   the field (without the script it stays above the form). */
+body.mizzey-staff--challenge #login_error {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+
+body.mizzey-staff--challenge #login_error strong {
+	font-weight: inherit;
+}
+
+.mizzey-staff-alert {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	min-block-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+:root:lang(ar) .mizzey-staff-alert {
+	font: var(--mizzey-type-arabic-caption);
+}
+
+.mizzey-staff-alert__icon {
+	flex-shrink: 0;
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+	background: var(--mizzey-color-feedback-danger);
+	mask: var(--staff-challenge-icon) center / contain no-repeat;
+}
+
+body.mizzey-staff--challenge {
+	--staff-challenge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E");
+}
+
+/* The links under Confirm: one column, each a full target. WP 2FA's own wrapper loses its inline spacing. */
+body.mizzey-staff--challenge .backup-methods-wrap,
+body.mizzey-staff--challenge .backup-methods {
+	margin: 0;
+	padding: 0;
+}
+
+body.mizzey-staff--challenge .backup-methods-wrap + .mizzey-staff-links {
+	margin-block-start: calc(var(--mizzey-control-staff-panel-gap-phone) * -1);
+}
+
+.mizzey-staff-links {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	margin: 0;
+}
+
+body.mizzey-staff--challenge .backup-methods a,
+.mizzey-staff-links__link {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-link);
+	font: var(--mizzey-type-code-link);
+	text-decoration: underline;
+	text-underline-offset: calc(var(--mizzey-border-field) * 2);
+}
+
+/* Signed in: the keycard straightens and dips, swipes through the reader, and comes to rest; the reader lights up
+   and says Welcome in. Played only after WordPress has answered with a real session (the script checks it). */
+body.mizzey-staff--challenge {
+	--staff-swipe: 1;
+}
+
+body.mizzey-staff--challenge.rtl {
+	--staff-swipe: -1;
+}
+
+html.mizzey-staff-welcome .mizzey-staff-card {
+	animation: mizzey-staff-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
+}
+
+@keyframes mizzey-staff-welcome {
+	27.78% {
+		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
+		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe) * -1)) rotate(0deg);
+	}
+
+	55.56% {
+		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
+		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe))) rotate(0deg);
+	}
+
+	100% {
+		margin-block-end: calc(var(--mizzey-control-staff-card-rest) * -1);
+		transform: translateX(0) rotate(-5deg);
+	}
+}
+
+html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
+	background: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-staff-reader-on);
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+/* Reduced motion: the end state at once (Signed in 3), the reader lit. */
+@media (prefers-reduced-motion: reduce) {
+	html.mizzey-staff-welcome .mizzey-staff-card {
+		margin-block-end: calc(var(--mizzey-control-staff-card-rest) * -1);
+		transform: rotate(-5deg);
+		animation: none;
+	}
+
+	html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
+		transition: none;
+	}
+}
+
+/* Desktop: the drawn panel spacing. */
+@media (min-width: 1200px) {
+	body.mizzey-staff--challenge #login {
+		gap: var(--mizzey-space-5);
+	}
+
+	body.mizzey-staff--challenge .mizzey-staff-head {
+		margin-block-end: 0;
+	}
+
+	body.mizzey-staff--challenge #loginform > p + p,
+	body.mizzey-staff--challenge #loginform > p:has(#authcode) ~ .submit,
+	body.mizzey-staff--challenge #loginform > #login_error,
+	body.mizzey-staff--challenge #loginform > #login_error + p {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	body.mizzey-staff--challenge .backup-methods-wrap + .mizzey-staff-links {
+		margin-block-start: calc(var(--mizzey-space-5) * -1);
+	}
+}

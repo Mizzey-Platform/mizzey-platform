@@ -91,6 +91,7 @@ function corex_branding() {
 }
 require $argv[1] . '/Security/SignInMessages.php';
 require $argv[1] . '/Security/StaffDoor.php';
+require $argv[1] . '/Security/StaffChallenge.php';
 use MizzeySite\Security\StaffDoor;
 $out = (function () use ($argv) {
 """ + "\n"

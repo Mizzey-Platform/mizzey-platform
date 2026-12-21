@@ -188,6 +188,12 @@ Slices 2 and 3 need 1. The existing protected forms remain available throughout.
 - His rulings for slice 1: the Arabic keycard is drawn mirrored, as in the slice 1 Arabic frames; session expired keeps the email when it is available (from the browser's own expired, validly signed cookie only, so a made-up cookie never reveals an account email); the pool of light follows the board's Arabic frames (73 percent, not mirrored).
 - The door is dressed only on the sign-in form: not on check-email, a reset key, the interim sign-in, or once a sign-in has happened (the two-step screens print in the same request).
 
+### Slice 2 note
+
+- WP 2FA's challenge keeps its own form, nonce, fields and limits; the staff door dresses it (six boxes over the real field, the drawn head, Use a backup code, Sign in as someone else) and works the plain way with no script or without our styles.
+- A code is checked in place with one request; a wrong code is answered with WP 2FA's fresh form, the typed digits kept and the drawn line between the code and Confirm. The welcome names the member only from the signed-in page WP 2FA redirects to, so no name shows before both steps pass; with no name it goes straight on.
+- The backup field carries no placeholder: WP 2FA's backup codes are 16 digits and its field refuses a dash, so the board's xxxx-xxxx-xxxx pattern cannot be applied. The expired and already-used frames have no separate answer in WP 2FA, which only says the code is invalid.
+
 ## Assumptions
 
 - The board's names, addresses, times and strength result are examples. Staff sign-in introduces no new settings,

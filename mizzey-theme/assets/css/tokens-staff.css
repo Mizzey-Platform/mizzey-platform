@@ -118,7 +118,9 @@
 	--mizzey-elevation-staff-card: 0px 0px 0px 1px var(--mizzey-color-neutral-on-brand-hairline), 0px 32px 64px 0px rgba(4,8,24,.55);
 	--mizzey-elevation-staff-reader: 0px 24px 56px 0px rgba(4,8,24,.5);
 	--mizzey-elevation-staff-notice: 0px 2px 6px 2px rgba(38,59,115,.06), 0px 1px 2px 0px rgba(38,59,115,.08), 0px 0px 0px 1px var(--mizzey-color-neutral-hairline);
+	--mizzey-elevation-staff-reader-on: 0px 0px 0px 6px rgba(38,59,115,.18);
 	--mizzey-motion-duration-staff-arrival: 500ms;
+	--mizzey-motion-duration-staff-welcome: 900ms;
 	--mizzey-control-staff-bar: 88px;
 	--mizzey-control-staff-gutter: 84px;
 	--mizzey-control-staff-logo: 44px;
@@ -159,6 +161,9 @@
 	--mizzey-control-staff-gap: 88px;
 	--mizzey-control-staff-panel-top-phone: 20px;
 	--mizzey-control-staff-panel-gap-phone: 14px;
+	--mizzey-control-staff-card-dip: 70px;
+	--mizzey-control-staff-card-swipe: 60px;
+	--mizzey-control-staff-card-rest: 30px;
 	--mizzey-opacity-staff-dim: 0.5;
 	--mizzey-opacity-staff-dim-button: 0.45;
 	--mizzey-opacity-staff-watermark: 0.12;
@@ -306,5 +311,6 @@
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--mizzey-motion-duration-staff-arrival: var(--mizzey-motion-duration-reduced);
+		--mizzey-motion-duration-staff-welcome: var(--mizzey-motion-duration-reduced);
 	}
 }
