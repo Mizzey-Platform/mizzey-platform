@@ -6,7 +6,7 @@ Each task names its test. `t62` is `mizzey-site/tests/integration/t62-emails.php
 
 | Id | Task | Test |
 |---|---|---|
-| T001 | `EmailAdditions`: the welcome discount details and the pay-again link | t62 AC-1, AC-3 |
+| T001 | `EmailAdditions` (retired by 077 slice 3): the welcome discount details and the pay-again link | t62 AC-1, AC-3 |
 | T002 | `Shipped` and `ShippedEmail`, once, in the order's language | t62 AC-4, AC-8 |
 | T003 | Wire into `mizzey-site.php`; Arabic for every line | t62, t39 |
 | T004 | Write `t62-emails`, WooCommerce's own emails included | itself |

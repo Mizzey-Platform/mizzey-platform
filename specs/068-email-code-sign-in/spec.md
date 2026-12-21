@@ -218,7 +218,8 @@ with the welcome discount and any earlier guest orders under that address.
 - **FR-012**: Create an account MUST ask for the first and last name, both required, and the card beside the form
   prints them as they are typed (C1-Sign-Up-Flow section 5). After the code is confirmed, "Complete your profile" MUST
   ask for the phone (optional, an Egyptian mobile only, with "+20" outside the field) and, only for an account with no
-  name yet, the first and last name (required); then it returns the shopper where they were going (D-43). A card with no name shows "Member since" only, and no part of the email is
+  name yet, the first and last name (required); then it returns the shopper where they were going (D-43). A refused
+  phone gets the +20 field's own sentences, the same as at checkout and in the Profile (074 story 1, scenario 5). A card with no name shows "Member since" only, and no part of the email is
   ever shown as a name (D-41).
 - **FR-013**: A password MUST have at least 10 characters and a zxcvbn score of 3 or more, with "mizzey" and the
   account's own email, name and phone counted against it; there are no composition rules. A live four-segment meter

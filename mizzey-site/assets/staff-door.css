@@ -1,0 +1,963 @@
+/* The staff door (specs/078 slice 1, C1-Staff-Sign-In): WordPress's own sign-in screen in the Indigo room, with the
+   panel at the start and the keycard over the reader at the end; stacked on narrow screens, card first. Tokens only,
+   logical sides only. WordPress's form keeps its markup, so without this file the plain screen still works. */
+
+body.login.mizzey-staff {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto auto 1fr;
+	min-block-size: 100vh;
+	margin: 0;
+	padding: 0;
+	background: radial-gradient(var(--mizzey-control-staff-pool-inline) var(--mizzey-control-staff-pool-block) at 73% 47%, var(--mizzey-color-staff-pool) 0%, var(--mizzey-color-staff-pool-clear) 72%), var(--mizzey-gradient-staff-room);
+	background-attachment: fixed;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-body);
+}
+
+/* The top bar: the logo and the other language. */
+.mizzey-staff-bar {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	box-sizing: border-box;
+	min-block-size: var(--mizzey-control-staff-bar);
+	padding-inline: var(--mizzey-layout-margin-phone);
+}
+
+.mizzey-staff-bar__home {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-text-on-brand);
+	text-decoration: none;
+}
+
+.mizzey-staff-bar__logo {
+	display: block;
+	block-size: var(--mizzey-control-staff-logo);
+	inline-size: auto;
+}
+
+.mizzey-staff-bar__name {
+	font: var(--mizzey-type-h3);
+}
+
+.mizzey-staff-bar__language {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	min-block-size: var(--mizzey-control-target-min);
+	padding-inline: var(--mizzey-space-2);
+	color: var(--mizzey-color-role-text-on-brand);
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-type-body-font-size);
+	font-weight: var(--mizzey-font-weight-medium);
+	text-decoration: none;
+}
+
+/* WordPress's a:hover and a:focus colours are set aside on the navy bar and the links under the form. */
+body.mizzey-staff .mizzey-staff-bar__language:is(:hover, :focus, :active, :visited) {
+	color: var(--mizzey-color-role-text-on-brand);
+}
+
+body.mizzey-staff #nav a:is(:hover, :focus, :active, :visited) {
+	color: var(--mizzey-color-role-link);
+}
+
+.mizzey-staff-bar__language:lang(ar) {
+	font-family: var(--mizzey-font-family-arabic);
+}
+
+/* WordPress's own logo heading, the language list and the way back to the shop are not drawn: the bar replaces them. */
+body.mizzey-staff .wp-login-logo,
+body.mizzey-staff #backtoblog,
+body.mizzey-staff .privacy-policy-page-link,
+body.mizzey-staff .language-switcher {
+	display: none;
+}
+
+/* The panel. */
+body.mizzey-staff #login {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-control-staff-panel-gap-phone);
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: none;
+	margin: 0;
+	margin-block-start: var(--mizzey-control-staff-panel-top-phone);
+	padding-block: var(--mizzey-space-5) calc(var(--mizzey-space-7) + var(--mizzey-space-2));
+	padding-inline: var(--mizzey-space-4);
+	border-start-start-radius: var(--mizzey-radius-sheet);
+	border-start-end-radius: var(--mizzey-radius-sheet);
+	background: var(--mizzey-color-role-surface);
+}
+
+.mizzey-staff-head {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-2);
+}
+
+.mizzey-staff-head__eyebrow {
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-staff-eyebrow);
+	letter-spacing: var(--mizzey-type-staff-eyebrow-letter-spacing);
+	text-transform: uppercase;
+}
+
+body.mizzey-staff .mizzey-staff-head__title {
+	margin: 0;
+	padding: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-staff-title-phone);
+	letter-spacing: var(--mizzey-type-staff-title-phone-letter-spacing);
+	text-wrap: balance;
+}
+
+/* No grey flash on a tap, on the door and its two-step screens. */
+body.mizzey-staff {
+	-webkit-tap-highlight-color: transparent;
+}
+
+.mizzey-staff-head__intro {
+	display: none;
+	margin: 0;
+	font: var(--mizzey-type-body);
+}
+
+/* A notice stands where the line under the title was. WordPress's notice box is emptied of its own look. */
+body.mizzey-staff #login_error,
+body.mizzey-staff #login-message {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.mizzey-staff-notice {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	box-sizing: border-box;
+	min-block-size: var(--mizzey-control-field);
+	padding-block: var(--mizzey-space-3);
+	padding-inline: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-staff-notice);
+}
+
+.mizzey-staff-notice__icon {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-space-6);
+	block-size: var(--mizzey-space-6);
+	border-radius: var(--mizzey-radius-sm);
+	background: var(--mizzey-color-feedback-danger-bg);
+	color: var(--mizzey-color-feedback-danger);
+}
+
+/* The icon is drawn by this sheet, not printed: WordPress passes notices through wp_kses_post, which strips SVG. */
+.mizzey-staff-notice__icon::before {
+	content: "";
+	inline-size: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	block-size: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	background: currentColor;
+	mask: var(--staff-door-icon) center / contain no-repeat;
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E");
+}
+
+.mizzey-staff-notice--signed-out .mizzey-staff-notice__icon,
+.mizzey-staff-notice--entrance .mizzey-staff-notice__icon {
+	background: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-staff-notice--signed-out .mizzey-staff-notice__icon::before,
+.mizzey-staff-notice--entrance .mizzey-staff-notice__icon::before {
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5.5M12 7.5h.01'/%3E%3C/svg%3E");
+}
+
+.mizzey-staff-notice--expired .mizzey-staff-notice__icon {
+	background: var(--mizzey-color-feedback-warning-bg);
+	color: var(--mizzey-color-feedback-warning);
+}
+
+.mizzey-staff-notice--expired .mizzey-staff-notice__icon::before {
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+
+/* "Password changed" (slice 3): the green tick. */
+.mizzey-staff-notice--changed .mizzey-staff-notice__icon {
+	background: var(--mizzey-color-feedback-success-bg);
+	color: var(--mizzey-color-feedback-success);
+}
+
+.mizzey-staff-notice--changed .mizzey-staff-notice__icon::before {
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+/* WordPress's ".login .notice p" margin is beaten here, so one line stands 56 high and two lines 64. */
+body.mizzey-staff .mizzey-staff-notice .mizzey-staff-notice__text {
+	flex: 1;
+	margin: 0;
+	padding: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+}
+
+/* The notices and the reader's status are drawn 13/20 in Arabic too: the Arabic caption, not the Arabic label (14/24). */
+body.mizzey-staff:lang(ar) .mizzey-staff-notice .mizzey-staff-notice__text,
+:root:lang(ar) .mizzey-staff-reader__status {
+	font: var(--mizzey-type-arabic-caption);
+}
+
+/* The form: WordPress's own, in the drawn sizes. */
+body.mizzey-staff #loginform {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-3);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	overflow: visible;
+}
+
+body.mizzey-staff #loginform > p,
+body.mizzey-staff #loginform .user-pass-wrap {
+	margin: 0;
+}
+
+body.mizzey-staff #loginform label {
+	display: block;
+	margin-block-end: calc(var(--mizzey-space-2) - var(--mizzey-space-1) / 2);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-code-link);
+}
+
+body.mizzey-staff #loginform .input {
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-field);
+	min-block-size: var(--mizzey-control-field);
+	margin: 0;
+	padding-block: 0;
+	padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-space-1)) var(--mizzey-space-2);
+	border: 0;
+	border-radius: var(--mizzey-radius-field);
+	background: var(--mizzey-color-role-surface);
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-role-border-control);
+	color: var(--mizzey-color-role-text);
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-type-body-font-size);
+	line-height: var(--mizzey-type-body-line-height);
+	direction: ltr;
+	text-align: start;
+}
+
+body.mizzey-staff.rtl #loginform .input {
+	padding-inline: var(--mizzey-space-2) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	text-align: end;
+}
+
+body.mizzey-staff.rtl #loginform .password-input {
+	padding-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-2)) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+}
+
+body.mizzey-staff #loginform .input::placeholder {
+	color: var(--mizzey-color-role-text-muted);
+	opacity: 1;
+}
+
+body.mizzey-staff #loginform .wp-pwd {
+	position: relative;
+}
+
+body.mizzey-staff #loginform .password-input {
+	padding-inline-end: calc(var(--mizzey-space-9) + var(--mizzey-space-2));
+}
+
+body.mizzey-staff #loginform .wp-hide-pw {
+	position: absolute;
+	inset: auto;
+	inset-block-start: 50%;
+	inset-inline-end: var(--mizzey-space-2);
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	inline-size: auto;
+	min-inline-size: var(--mizzey-control-target-min);
+	block-size: var(--mizzey-control-target-min);
+	min-block-size: var(--mizzey-control-target-min);
+	margin: 0;
+	padding: var(--mizzey-space-2);
+	border: 0;
+	border-radius: var(--mizzey-radius-sm);
+	background: none;
+	box-shadow: none;
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-code-link);
+	transform: translateY(-50%);
+}
+
+body.mizzey-staff #loginform .wp-hide-pw .dashicons {
+	display: none;
+}
+
+/* Keep me signed in: WordPress's checkbox drawn as the switch. */
+body.mizzey-staff #loginform .forgetmenot {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-control-target-min);
+	float: none;
+}
+
+body.mizzey-staff #loginform .forgetmenot label {
+	margin: 0;
+}
+
+body.mizzey-staff #rememberme {
+	position: relative;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-switch-inline);
+	block-size: var(--mizzey-control-switch-block);
+	margin: 0;
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-indigo-200);
+	box-shadow: none;
+	cursor: pointer;
+	appearance: none;
+	transition: background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+body.mizzey-staff #rememberme::before {
+	content: "";
+	position: absolute;
+	inset-block-start: var(--mizzey-space-1);
+	inset-inline-start: var(--mizzey-space-1);
+	inline-size: calc(var(--mizzey-control-switch-block) - var(--mizzey-space-2));
+	block-size: calc(var(--mizzey-control-switch-block) - var(--mizzey-space-2));
+	margin: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-role-surface);
+	transition: inset-inline-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+body.mizzey-staff #rememberme:checked {
+	background: var(--mizzey-color-role-primary);
+}
+
+body.mizzey-staff #rememberme:checked::before {
+	inset-inline-start: calc(var(--mizzey-control-switch-inline) - var(--mizzey-control-switch-block) + var(--mizzey-space-1));
+}
+
+body.mizzey-staff #loginform .submit {
+	margin: 0;
+	padding: 0;
+}
+
+body.mizzey-staff #wp-submit {
+	float: none;
+	inline-size: 100%;
+	block-size: var(--mizzey-control-button-large);
+	min-block-size: var(--mizzey-control-button-large);
+	margin: 0;
+	padding-block: 0;
+	padding-inline: var(--mizzey-space-5);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-glow-primary);
+	color: var(--mizzey-color-role-on-primary);
+	font-family: inherit;
+	font-size: var(--mizzey-type-body-font-size);
+	font-weight: var(--mizzey-font-weight-bold);
+	line-height: var(--mizzey-type-body-line-height);
+	text-shadow: none;
+	cursor: pointer;
+}
+
+@media (hover: hover) {
+	body.mizzey-staff #wp-submit:hover {
+		background: var(--mizzey-color-role-primary-hover);
+	}
+}
+
+body.mizzey-staff #nav {
+	margin: 0;
+	margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-control-staff-panel-gap-phone));
+	padding: 0;
+}
+
+body.mizzey-staff #nav a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-link);
+	font: var(--mizzey-type-code-link);
+	text-decoration: underline;
+	text-underline-offset: calc(var(--mizzey-border-field) * 2);
+}
+
+/* While signing in is paused the fields and the button fade; the server still decides every press. */
+body.mizzey-staff--locked #loginform > p:first-child,
+body.mizzey-staff--locked #loginform .user-pass-wrap,
+body.mizzey-staff--locked #loginform .forgetmenot {
+	opacity: var(--mizzey-opacity-staff-dim);
+}
+
+body.mizzey-staff--locked #wp-submit {
+	box-shadow: none;
+	opacity: var(--mizzey-opacity-staff-dim-button);
+}
+
+/* Rings for the keyboard only: none after a tap or a click. */
+body.mizzey-staff :focus {
+	outline: none;
+	box-shadow: none;
+}
+
+body.mizzey-staff #loginform .input:focus {
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
+}
+
+/* WordPress's ".wp-core-ui .button:focus" ring is set aside: the glow stays, the ring is the keyboard's only. */
+body.mizzey-staff #wp-submit:focus {
+	outline: none;
+	box-shadow: var(--mizzey-elevation-glow-primary);
+}
+
+body.mizzey-staff #loginform .wp-hide-pw:focus {
+	outline: none;
+	box-shadow: none;
+}
+
+body.mizzey-staff a:focus-visible,
+body.mizzey-staff button:focus-visible,
+body.mizzey-staff input:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+body.mizzey-staff #wp-submit:focus-visible,
+body.mizzey-staff #loginform .wp-hide-pw:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+html[data-mizzey-input="pointer"] body.mizzey-staff :focus-visible,
+html[data-mizzey-input="pointer"] body.mizzey-staff #wp-submit:focus-visible,
+html[data-mizzey-input="pointer"] body.mizzey-staff #loginform .wp-hide-pw:focus-visible {
+	outline: none;
+}
+
+body.mizzey-staff .mizzey-staff-bar a:focus-visible {
+	outline-color: var(--mizzey-color-role-focus-inverse);
+}
+
+/* The keycard over the reader: a picture only. */
+.mizzey-staff-aside {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	order: -1;
+	grid-row: 2;
+	margin-block-start: calc(var(--mizzey-space-1) * -1);
+	pointer-events: none;
+	user-select: none;
+}
+
+body.mizzey-staff #login {
+	grid-row: 3;
+}
+
+.mizzey-staff-card {
+	position: relative;
+	z-index: 2;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-staff-card-inline-phone);
+	block-size: var(--mizzey-control-staff-card-block-phone);
+	margin-block-end: calc(var(--mizzey-control-staff-card-overlap-phone) * -1);
+	overflow: hidden;
+	border-radius: var(--mizzey-radius-staff-card-phone);
+	background: var(--mizzey-gradient-staff-card);
+	box-shadow: var(--mizzey-elevation-staff-card);
+	color: var(--mizzey-color-role-text-on-brand);
+	transform: rotate(-4deg);
+}
+
+.mizzey-staff-card__watermark {
+	position: absolute;
+	display: block;
+	aspect-ratio: 1;
+	inset-block-end: calc(var(--mizzey-control-staff-watermark-block-phone) * -1);
+	inset-inline-end: calc(var(--mizzey-control-staff-watermark-inline-phone) * -1);
+	inline-size: var(--mizzey-control-staff-watermark-phone);
+	opacity: var(--mizzey-opacity-staff-watermark);
+}
+
+.mizzey-staff-card__watermark > * {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.mizzey-staff-card__watermark .mizzey-zz__indigo {
+	fill: var(--mizzey-color-brand-royal-indigo);
+}
+
+.mizzey-staff-card__watermark .mizzey-zz__persimmon {
+	fill: var(--mizzey-color-brand-persimmon);
+}
+
+.mizzey-staff-card__slot {
+	position: absolute;
+	inset-block-start: calc(var(--mizzey-space-3) + var(--mizzey-space-1) / 4);
+	inset-inline-start: calc(50% - var(--mizzey-control-staff-chip-inline-phone) / 2);
+	inline-size: var(--mizzey-control-staff-chip-inline-phone);
+	block-size: var(--mizzey-control-staff-chip-block-phone);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-staff-card-chip);
+}
+
+.mizzey-staff-card__label {
+	position: absolute;
+	inset-block-start: var(--mizzey-control-staff-card-inset-phone);
+	inset-inline-start: var(--mizzey-control-staff-card-inset-phone);
+	font: var(--mizzey-type-account-member-label-desktop);
+	letter-spacing: var(--mizzey-type-account-member-label-desktop-letter-spacing);
+	text-transform: uppercase;
+}
+
+.mizzey-staff-card__mark {
+	position: absolute;
+	inset-block-start: var(--mizzey-control-staff-card-inset-phone);
+	inset-inline-end: var(--mizzey-control-staff-card-inset-phone);
+	inline-size: var(--mizzey-control-staff-mark-inline-phone);
+	block-size: var(--mizzey-control-staff-mark-block-phone);
+	border-radius: 50% 50% 46% 46%;
+	background: var(--mizzey-color-brand-persimmon);
+}
+
+.mizzey-staff-card__who {
+	position: absolute;
+	inset-block-end: var(--mizzey-control-staff-card-inset-phone);
+	inset-inline-start: var(--mizzey-control-staff-card-inset-phone);
+	display: flex;
+	align-items: center;
+	gap: calc(var(--mizzey-space-2) + var(--mizzey-space-1) / 2);
+}
+
+.mizzey-staff-card__avatar {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-staff-avatar-phone);
+	block-size: var(--mizzey-control-staff-avatar-phone);
+	border-radius: var(--mizzey-radius-pill);
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-staff-card-ring);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-staff-initials-phone);
+}
+
+.mizzey-staff-card.is-named .mizzey-staff-card__avatar {
+	background: var(--mizzey-color-role-surface);
+	box-shadow: none;
+}
+
+.mizzey-staff-card__name {
+	font: var(--mizzey-type-staff-card-name-phone);
+}
+
+.mizzey-staff-reader {
+	position: relative;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	inline-size: min(100% - var(--mizzey-space-6), var(--mizzey-control-staff-reader-inline-phone));
+	block-size: var(--mizzey-control-staff-reader-block);
+	border-radius: var(--mizzey-radius-tile);
+	background: var(--mizzey-gradient-staff-reader);
+	box-shadow: var(--mizzey-elevation-staff-reader);
+}
+
+.mizzey-staff-reader__slot {
+	position: absolute;
+	inset-block-start: var(--mizzey-control-staff-reader-slot-top);
+	inset-inline: var(--mizzey-space-6);
+	block-size: var(--mizzey-control-staff-reader-slot);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-staff-reader-slot);
+}
+
+.mizzey-staff-reader__status {
+	position: absolute;
+	inset-block-end: var(--mizzey-control-staff-reader-status);
+	inset-inline-start: var(--mizzey-space-6);
+	display: flex;
+	align-items: center;
+	gap: calc(var(--mizzey-space-2) + var(--mizzey-space-1) / 2);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-staff-reader__dot {
+	display: block;
+	inline-size: var(--mizzey-control-staff-reader-dot);
+	block-size: var(--mizzey-control-staff-reader-dot);
+	border-radius: var(--mizzey-radius-pill);
+	background: var(--mizzey-color-indigo-200);
+}
+
+/* Arrival: the card slides in from the top end (FR-009). Reduced motion makes the duration nothing. */
+html.mizzey-staff-arriving .mizzey-staff-card {
+	animation: mizzey-staff-arrival var(--mizzey-motion-duration-staff-arrival) var(--mizzey-motion-easing-out) both;
+}
+
+@keyframes mizzey-staff-arrival {
+	from {
+		opacity: 0;
+		transform: translate(calc(var(--mizzey-control-staff-card-overlap) * 2), calc(var(--mizzey-control-staff-card-overlap) * -2)) rotate(-12deg);
+	}
+}
+
+html.mizzey-staff-arriving .mizzey-staff-card[dir="rtl"] {
+	animation-name: mizzey-staff-arrival-rtl;
+}
+
+@keyframes mizzey-staff-arrival-rtl {
+	from {
+		opacity: 0;
+		transform: translate(calc(var(--mizzey-control-staff-card-overlap) * -2), calc(var(--mizzey-control-staff-card-overlap) * -2)) rotate(12deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html.mizzey-staff-arriving .mizzey-staff-card {
+		animation: none;
+	}
+}
+
+/* Signed in: the keycard straightens and drops into the reader while the reader rises to meet it, swipes through, and
+   comes to rest; the reader lights up and says Welcome in. Played only after WordPress has answered with a real
+   session (staff-welcome.js checks it), on the door and on the challenge alike. Transform only, so nothing outside the
+   card and the reader moves at any frame. As on the board's strip, the card's edge swipes just past the reader's edge
+   at each end (10 on a 200 wide card), and the card and the reader close a tenth of the card's width each. */
+body.mizzey-staff {
+	--staff-swipe: 1;
+	--staff-card: var(--mizzey-control-staff-card-inline-phone);
+	--staff-reader: var(--mizzey-control-staff-reader-inline-phone);
+	--staff-run: calc((var(--staff-reader) - var(--staff-card)) / 2 + var(--staff-card) * var(--mizzey-control-staff-card-swipe));
+}
+
+body.mizzey-staff.rtl {
+	--staff-swipe: -1;
+}
+
+html.mizzey-staff-welcome .mizzey-staff-card {
+	animation: mizzey-staff-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
+}
+
+html.mizzey-staff-welcome .mizzey-staff-reader {
+	animation: mizzey-staff-reader-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
+}
+
+@keyframes mizzey-staff-welcome {
+	27.78% {
+		transform: translate(calc(var(--staff-run) * var(--staff-swipe) * -1), calc(var(--staff-card) * var(--mizzey-control-staff-card-dip))) rotate(0deg);
+	}
+
+	55.56% {
+		transform: translate(calc(var(--staff-run) * var(--staff-swipe)), calc(var(--staff-card) * var(--mizzey-control-staff-card-dip))) rotate(0deg);
+	}
+
+	/* No end frame: the card comes back to its own rest (its tilt per width, mirrored in Arabic). */
+}
+
+@keyframes mizzey-staff-reader-welcome {
+	27.78%,
+	55.56% {
+		transform: translateY(calc(var(--staff-card) * var(--mizzey-control-staff-card-dip) * -1));
+	}
+}
+
+html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
+	background: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-staff-reader-on);
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+/* The swipe never scrolls the page sideways. */
+html.mizzey-staff-welcome,
+html.mizzey-staff-welcome body {
+	overflow-x: clip;
+}
+
+/* Reduced motion: no movement, the card stays at its rest, the reader lit (Signed in 3). */
+@media (prefers-reduced-motion: reduce) {
+	html.mizzey-staff-welcome .mizzey-staff-card,
+	html.mizzey-staff-welcome .mizzey-staff-reader {
+		animation: none;
+	}
+
+	html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
+		transition: none;
+	}
+}
+
+/* Sign in (and Confirm on the challenge) while the server answers, as C1-Components "Honest feedback" draws it: at the
+   press the button is disabled (aria-disabled: WordPress's input keeps its focus and its place in the form data),
+   takes no pointer and keeps its look and width; from 400 ms the label gives way to the i-dot loader and the busy
+   word, at least 500 ms. WordPress's button is an input, so the loader lies over it. */
+body.mizzey-staff #loginform .submit {
+	position: relative;
+}
+
+/* WordPress's buttons.css greys an aria-disabled .button with !important; the drawn button keeps its label colour,
+   so only !important answers it. */
+body.mizzey-staff #wp-submit[aria-disabled="true"] {
+	background: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-on-primary) !important;
+	pointer-events: none;
+}
+
+body.mizzey-staff #wp-submit[aria-busy="true"] {
+	color: transparent !important;
+	transition: none;
+}
+
+body.mizzey-staff #loginform .mizzey-loader {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--mizzey-space-2);
+	color: var(--mizzey-color-role-on-primary);
+	font-size: var(--mizzey-type-body-font-size);
+	font-weight: var(--mizzey-font-weight-bold);
+	line-height: var(--mizzey-type-body-line-height);
+	pointer-events: none;
+}
+
+body.mizzey-staff.rtl #loginform .mizzey-loader {
+	font-family: var(--mizzey-font-family-arabic);
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+body.mizzey-staff .mizzey-loader__dots {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-1);
+}
+
+body.mizzey-staff .mizzey-loader__dot {
+	display: block;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-loader-dot-button);
+	block-size: auto;
+	animation: mizzey-staff-dot var(--mizzey-motion-loop-loader) var(--mizzey-motion-easing-loop) 4;
+}
+
+body.mizzey-staff .mizzey-loader__dot:nth-child(2) {
+	rotate: 180deg;
+	animation-delay: var(--mizzey-motion-loop-loader-step);
+}
+
+body.mizzey-staff .mizzey-loader__dot:nth-child(3) {
+	animation-delay: calc(var(--mizzey-motion-loop-loader-step) * 2);
+}
+
+@keyframes mizzey-staff-dot {
+	0%,
+	100% {
+		opacity: 1;
+		scale: 1;
+	}
+
+	50% {
+		opacity: 0.4;
+		scale: 0.6;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.mizzey-staff .mizzey-loader__dot {
+		animation: none;
+	}
+}
+
+/* Desktop: the panel at the start, the keycard and reader at the end, within the content width. */
+@media (min-width: 1200px) {
+	body.mizzey-staff {
+		--staff-card: var(--mizzey-control-staff-card-inline);
+		--staff-reader: var(--mizzey-control-staff-reader-inline);
+	}
+
+	body.login.mizzey-staff {
+		grid-template-columns: var(--mizzey-control-sign-in-panel) minmax(0, 1fr);
+		grid-template-rows: auto 1fr;
+		column-gap: var(--mizzey-space-7);
+		align-items: center;
+		padding-inline: var(--mizzey-space-7);
+	}
+
+	.mizzey-staff-bar {
+		padding-inline: 0;
+	}
+
+	body.mizzey-staff #login {
+		grid-row: 2;
+		grid-column: 1;
+		gap: var(--mizzey-space-4);
+		margin-block: 0 var(--mizzey-space-9);
+		padding: var(--mizzey-space-7);
+		border-radius: var(--mizzey-radius-staff-panel);
+		box-shadow: var(--mizzey-elevation-staff-panel);
+	}
+
+	body.mizzey-staff .mizzey-staff-head__title {
+		font: var(--mizzey-type-staff-title);
+		letter-spacing: var(--mizzey-type-staff-title-letter-spacing);
+	}
+
+	.mizzey-staff-head__intro {
+		display: block;
+	}
+
+	body.mizzey-staff #loginform {
+		gap: var(--mizzey-space-4);
+	}
+
+	body.mizzey-staff #nav {
+		margin-block-start: 0;
+	}
+
+	.mizzey-staff-head,
+	body.mizzey-staff #login_error,
+	body.mizzey-staff #login-message {
+		margin-block-end: var(--mizzey-space-2);
+	}
+
+	.mizzey-staff-aside {
+		grid-row: 2;
+		grid-column: 2;
+		margin-block: 0 var(--mizzey-space-9);
+	}
+
+	.mizzey-staff-card {
+		inline-size: var(--mizzey-control-staff-card-inline);
+		block-size: var(--mizzey-control-staff-card-block);
+		margin-block-end: calc(var(--mizzey-control-staff-card-overlap) * -1);
+		border-radius: var(--mizzey-radius-staff-card);
+		transform: rotate(-5deg);
+	}
+
+	.mizzey-staff-card__watermark {
+		inset-block-end: calc(var(--mizzey-control-staff-watermark-block) * -1);
+		inset-inline-end: calc(var(--mizzey-control-staff-watermark-inline) * -1);
+		inline-size: var(--mizzey-control-staff-watermark);
+	}
+
+	.mizzey-staff-card__slot {
+		inset-block-start: var(--mizzey-space-5);
+		inset-inline-start: calc(50% - var(--mizzey-control-staff-chip-inline) / 2);
+		inline-size: var(--mizzey-control-staff-chip-inline);
+		block-size: var(--mizzey-control-staff-chip-block);
+	}
+
+	.mizzey-staff-card__label {
+		inset-block-start: var(--mizzey-control-staff-card-inset);
+		inset-inline-start: var(--mizzey-control-staff-card-inset);
+		font: var(--mizzey-type-staff-card-label);
+		letter-spacing: var(--mizzey-type-staff-card-label-letter-spacing);
+	}
+
+	.mizzey-staff-card__mark {
+		inset-block-start: var(--mizzey-control-staff-card-inset);
+		inset-inline-end: var(--mizzey-control-staff-card-inset);
+		inline-size: var(--mizzey-control-staff-mark-inline);
+		block-size: var(--mizzey-control-staff-mark-block);
+	}
+
+	.mizzey-staff-card__who {
+		inset-block-end: var(--mizzey-control-staff-card-inset);
+		inset-inline-start: var(--mizzey-control-staff-card-inset);
+		gap: var(--mizzey-control-staff-avatar-gap);
+	}
+
+	.mizzey-staff-card__avatar {
+		inline-size: var(--mizzey-control-staff-avatar);
+		block-size: var(--mizzey-control-staff-avatar);
+		font: var(--mizzey-type-staff-initials);
+	}
+
+	.mizzey-staff-card__name {
+		font: var(--mizzey-type-staff-card-name);
+	}
+
+	.mizzey-staff-reader {
+		inline-size: min(100%, var(--mizzey-control-staff-reader-inline));
+	}
+
+	.mizzey-staff-reader__slot {
+		inset-inline: var(--mizzey-space-6);
+	}
+}
+
+@media (min-width: 1336px) {
+	body.login.mizzey-staff {
+		column-gap: var(--mizzey-control-staff-gap);
+		padding-inline: max(var(--mizzey-control-staff-gutter), (100% - var(--mizzey-layout-content-width)) / 2);
+	}
+}
+
+/* Arabic (the slice 1 Arabic frames): the card mirrored and tilted the other way, Tajawal with no letter-spacing on
+   Arabic runs, and the drawn 16/24 for the intro, the button, the English link and the typed values (the Arabic body
+   token is 17, which the board does not draw here). */
+.mizzey-staff-card[dir="rtl"] {
+	transform: rotate(4deg);
+	font-family: var(--mizzey-font-family-arabic);
+}
+
+.mizzey-staff-card[dir="rtl"] .mizzey-staff-card__label,
+.mizzey-staff-card[dir="rtl"] .mizzey-staff-card__name {
+	font-family: var(--mizzey-font-family-arabic);
+	letter-spacing: 0;
+}
+
+body.login.mizzey-staff.rtl {
+	font-family: var(--mizzey-font-family-arabic);
+}
+
+body.mizzey-staff.rtl .mizzey-staff-head__intro,
+body.mizzey-staff.rtl #wp-submit {
+	font-family: var(--mizzey-font-family-arabic);
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+body.mizzey-staff.rtl #loginform .input,
+body.mizzey-staff.rtl .mizzey-staff-bar__language {
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+@media (min-width: 1200px) {
+	.mizzey-staff-card[dir="rtl"] {
+		transform: rotate(5deg);
+	}
+}

@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Reviews;
 
+use MizzeySite\Emails\OrderUpdates;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -50,6 +52,11 @@ final class ReviewInvitationEmail extends \WC_Email
      */
     public function get_subject()
     {
+        // Without the review ask (opted out, the invitation off, or nothing published to review) it is the Delivered
+        // email alone, so its subject is Delivered's, not the invitation's question.
+        if ($this->object instanceof \WC_Order && [] === OrderUpdates::reviews($this->object)) {
+            return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string(__('Your order #{order_number} was delivered', 'mizzey-site')), $this->object, $this);
+        }
         $own = $this->ownWords('subject');
         if ($own !== null) {
             return $own;
@@ -77,62 +84,38 @@ final class ReviewInvitationEmail extends \WC_Email
     {
     }
 
-    /** Sends the invitation for the order; false when it is switched off or has no one to go to. */
-    public function trigger(\WC_Order $order): bool
+    /**
+     * Sends the invitation for the order; false when it is switched off or has no one to go to. $delivered sends it as
+     * the order's Delivered email even while the invitation is off (cash collected): then it carries no review ask.
+     */
+    public function trigger(\WC_Order $order, bool $delivered = false): bool
     {
         $this->setup_locale();
         $this->object                         = $order;
         $this->recipient                      = $order->get_billing_email();
         $this->placeholders['{order_number}'] = $order->get_order_number();
-        $sent = $this->is_enabled() && $this->get_recipient() !== '' && $this->send($this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments());
+        $sent = ($delivered || $this->is_enabled()) && $this->get_recipient() !== '' && $this->send($this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments());
         $this->restore_locale();
 
         return (bool) $sent;
     }
 
+    /** The invitation is the Delivered email with its review ask, as Email-Delivered draws it (specs/077 slice 2). */
     public function get_content_html(): string
     {
-        $order = $this->object;
-        ob_start();
-        do_action('woocommerce_email_header', $this->get_heading(), $this);
-        printf('<p>%s</p>', esc_html(sprintf(
-            /* translators: %s: customer first name. */
-            __('Hello %s,', 'mizzey-site'),
-            $order instanceof \WC_Order ? $order->get_billing_first_name() : ''
-        )));
-        printf('<p>%s</p><ul>', esc_html__('Your order has been delivered. We would love to hear what you think of it:', 'mizzey-site'));
-        foreach (self::links($order) as [$name, $url]) {
-            printf('<li><a href="%1$s">%2$s</a></li>', esc_url($url), esc_html($name));
-        }
-        echo '</ul>';
-        do_action('woocommerce_email_footer', $this);
-
-        return (string) ob_get_clean();
+        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, 'delivered', false) : '';
     }
 
     public function get_content_plain(): string
     {
-        $order = $this->object;
-        $lines = [
-            sprintf(
-                /* translators: %s: customer first name. */
-                __('Hello %s,', 'mizzey-site'),
-                $order instanceof \WC_Order ? $order->get_billing_first_name() : ''
-            ),
-            __('Your order has been delivered. We would love to hear what you think of it:', 'mizzey-site'),
-        ];
-        foreach (self::links($order) as [$name, $url]) {
-            $lines[] = $name . ': ' . $url;
-        }
-
-        return implode("\n\n", $lines);
+        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, 'delivered', true) : '';
     }
 
     /**
      * Each product of the order, by its name in the order's language, with the address of its reviews in that language.
      *
      * @param mixed $order
-     * @return list<array{0:string,1:string}> Name and address, one per product.
+     * @return list<array{0:string,1:string,2:string}> Name, address and picture, one per product.
      */
     public static function links($order): array
     {
@@ -149,7 +132,8 @@ final class ReviewInvitationEmail extends \WC_Email
             $product = wc_get_product($id);
             if ($product instanceof \WC_Product && $product->get_status() === 'publish' && ! isset($links[$id])) {
                 $url        = (string) apply_filters('wpml_permalink', get_permalink($id), $language !== '' ? $language : null);
-                $links[$id] = [$product->get_name(), $url . '#reviews'];
+                $image      = $product->get_image_id() ? (string) wp_get_attachment_image_url((int) $product->get_image_id(), 'woocommerce_thumbnail') : '';
+                $links[$id] = [$product->get_name(), $url . '#reviews', $image];
             }
         }
 

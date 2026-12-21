@@ -319,14 +319,7 @@
 	margin-block-start: calc(var(--mizzey-space-4) * -1);
 }
 
-/* Fields: the Show button inside the password field, the Optional chip */
-.mizzey-field--password {
-	position: relative;
-	/* The room the Show button keeps at the field's end: 88 as drawn. */
-	--mizzey-auth-show-room: calc(var(--mizzey-control-target-min) * 2);
-}
-
-/* Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. The [type] keeps
+/* Fields: room for Show inside the password field (the button itself is in password-meter.css). Over WooCommerce's 2.5rem for .password-input fields: 88, then 120 with the alert icon before Show. The [type] keeps
    these above WooCommerce's `.woocommerce form .password-input input[type=password]` (0,3,2) on both forms. */
 :is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password input.mizzey-field__control[type] {
 	padding-inline-end: var(--mizzey-auth-show-room);
@@ -334,10 +327,6 @@
 
 :is(.mizzey-auth__form, .mizzey-profile__form) .mizzey-field--password.mizzey-field--status input.mizzey-field__control[type] {
 	padding-inline-end: calc(var(--mizzey-auth-show-room) + var(--mizzey-control-icon) + var(--mizzey-space-2));
-}
-
-.mizzey-field--password .mizzey-field__status {
-	inset-inline-end: calc(var(--mizzey-auth-show-room) - var(--mizzey-space-3));
 }
 
 /* A field's error on every account form (the owner's ruling of 13 December 2026, over the boards that still draw red
@@ -350,28 +339,6 @@
 	gap: var(--mizzey-space-1);
 	color: var(--mizzey-color-role-text);
 	font-weight: var(--mizzey-font-weight-regular);
-}
-
-.mizzey-auth__show {
-	position: absolute;
-	/* Centred in the field box it sits in: 6 px from its top and its end, as drawn. */
-	inset-inline-end: calc((var(--mizzey-control-field) - var(--mizzey-control-target-min)) / 2);
-	inset-block-start: calc((var(--mizzey-control-field) - var(--mizzey-control-target-min)) / 2);
-	z-index: 1;
-	min-inline-size: var(--mizzey-control-target-min);
-	min-block-size: var(--mizzey-control-target-min);
-	padding-inline: var(--mizzey-space-3);
-	border: 0;
-	border-radius: var(--mizzey-radius-pill);
-	background: transparent;
-	color: var(--mizzey-color-role-primary);
-	font: var(--mizzey-type-label);
-	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
-}
-
-.mizzey-auth__show[hidden] {
-	display: none;
 }
 
 /* One control shows the password: the drawn Show button. WooCommerce's script adds its own eye button to every
@@ -716,13 +683,11 @@
 }
 
 /* Focus: a ring for the keyboard only, nothing after a tap */
-.mizzey-auth a:focus,
-.mizzey-auth__show:focus {
+.mizzey-auth a:focus {
 	outline: none;
 }
 
-.mizzey-auth a:focus-visible,
-.mizzey-auth__show:focus-visible {
+.mizzey-auth a:focus-visible {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);
 	border-radius: var(--mizzey-radius-xs);
@@ -730,10 +695,6 @@
 
 @media (hover: hover) {
 	.mizzey-auth__providers a.button:hover {
-		background: var(--mizzey-color-indigo-25);
-	}
-
-	.mizzey-auth__show:hover {
 		background: var(--mizzey-color-indigo-25);
 	}
 }
@@ -1532,75 +1493,6 @@
 }
 
 /*
- * The password meter (C1-Sign-Up-Flow): four segments that fill with zxcvbn's level, then the level and its hint.
- * Nothing moves under reduced motion.
- */
-.mizzey-strength {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--mizzey-space-1) + var(--mizzey-border-control));
-	padding-block-start: var(--mizzey-space-1);
-}
-
-.mizzey-strength[hidden] {
-	display: none;
-}
-
-.mizzey-strength__bar {
-	display: flex;
-	gap: var(--mizzey-space-1);
-}
-
-.mizzey-strength__segment {
-	flex: 1;
-	block-size: var(--mizzey-control-strength-segment);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-indigo-100);
-	transition: background-color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
-}
-
-.mizzey-strength__segment.is-on {
-	background-color: var(--mizzey-color-role-primary);
-}
-
-/* The owner's ruling of 14 December: the level is said by colour too, not only by length. A password the rule refuses
-   is red (Weak) or amber (Fair); one it accepts is green (Good, Strong). The level word takes the same colour, each
-   at least 4.5:1 on white. */
-.mizzey-strength[data-level="weak"] { --mizzey-strength-tone: var(--mizzey-color-feedback-danger); }
-.mizzey-strength[data-level="fair"] { --mizzey-strength-tone: var(--mizzey-color-feedback-warning); }
-.mizzey-strength:is([data-level="good"], [data-level="strong"]) { --mizzey-strength-tone: var(--mizzey-color-feedback-success); }
-
-.mizzey-strength[data-level] .mizzey-strength__segment.is-on {
-	background-color: var(--mizzey-strength-tone, var(--mizzey-color-role-primary));
-}
-
-.mizzey-strength[data-level] .mizzey-strength__level {
-	color: var(--mizzey-strength-tone, var(--mizzey-color-role-text));
-}
-
-.mizzey-strength__words {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--mizzey-space-2);
-	font: var(--mizzey-type-label);
-}
-
-.mizzey-strength__level {
-	font-weight: var(--mizzey-font-weight-bold);
-	color: var(--mizzey-color-role-text);
-}
-
-/* No level yet (nothing typed): the helper starts at the field's start, with no gap kept for the empty level */
-.mizzey-strength__level:empty {
-	display: none;
-}
-
-.mizzey-strength__hint {
-	color: var(--mizzey-color-neutral-muted);
-	font-weight: var(--mizzey-font-weight-regular);
-}
-
-/*
  * Create an account (C1-Sign-Up-Flow): the meter sits in the field, its bar 8 under the input and its words 6 under the
  * bar, and the terms 68 under the input in every state. While the meter shows, it carries the helper's words and the
  * helper line gives way; a refused password shows its error line alone, the same space kept.
@@ -1621,419 +1513,6 @@
    is no .mizzey-field, and its icon is red the same. */
 :is(.mizzey-confirmed, [data-mizzey-auth]) :is(.mizzey-field.is-error, .mizzey-auth__terms) .mizzey-field__message-icon {
 	color: var(--mizzey-color-role-danger);
-}
-
-/*
- * The terms and the privacy policy in one popup (C1-Sign-Up-Flow): a 680 by 720 dialog on desktop, a full-height
- * sheet on the phone (account.js picks the kind). Each tab's text scrolls on its own and fades out at the foot.
- */
-.mizzey-overlay--dialog .mizzey-overlay__handle {
-	display: none;
-}
-
-#mizzey-policies .mizzey-overlay__panel {
-	box-sizing: border-box;
-	padding: 0;
-}
-
-#mizzey-policies.mizzey-overlay--dialog .mizzey-overlay__panel {
-	inline-size: var(--mizzey-overlay-policies);
-	block-size: min(var(--mizzey-overlay-policies-block), 100%);
-	border-radius: var(--mizzey-radius-sheet);
-	box-shadow: var(--mizzey-elevation-3);
-}
-
-#mizzey-policies .mizzey-overlay__header {
-	block-size: var(--mizzey-space-9);
-	padding-inline: var(--mizzey-space-7) var(--mizzey-space-4);
-}
-
-#mizzey-policies .mizzey-overlay__title {
-	font: var(--mizzey-type-panel-title);
-}
-
-#mizzey-policies .mizzey-overlay__header .mizzey-icon {
-	inline-size: calc(var(--mizzey-space-5) - var(--mizzey-border-control));
-	block-size: calc(var(--mizzey-space-5) - var(--mizzey-border-control));
-}
-
-#mizzey-policies .mizzey-overlay__body {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-block-size: 0;
-	padding: 0;
-	color: var(--mizzey-color-role-text);
-}
-
-/* The board's hairline runs under the two tabs only, inset with them. */
-.mizzey-policies__tabs {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	flex: none;
-	margin-inline: var(--mizzey-space-7);
-	border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-hairline-strong);
-}
-
-.mizzey-policies__tab {
-	position: relative;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--mizzey-space-2);
-	block-size: calc(var(--mizzey-space-6) + var(--mizzey-space-4));
-	padding: 0 var(--mizzey-space-2);
-	border: 0;
-	background: none;
-	color: var(--mizzey-color-neutral-muted);
-	font: var(--mizzey-type-body-strong);
-	cursor: pointer;
-	transition: color var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out);
-	-webkit-tap-highlight-color: transparent;
-}
-
-.mizzey-policies__tab[aria-selected="true"] {
-	color: var(--mizzey-color-role-primary);
-}
-
-.mizzey-policies__tab[aria-selected="true"]::after {
-	content: "";
-	position: absolute;
-	inset-inline: calc(var(--mizzey-space-3) + var(--mizzey-border-control));
-	inset-block-end: calc(var(--mizzey-border-hairline) * -1);
-	block-size: var(--mizzey-border-indicator);
-	border-radius: var(--mizzey-border-indicator);
-	background-color: var(--mizzey-color-role-primary);
-}
-
-/* The ring is for the keyboard only, never after a tap. */
-.mizzey-policies__tab:focus:not(:focus-visible) {
-	outline: none;
-}
-
-.mizzey-policies__tick {
-	display: none;
-	flex: none;
-	order: 1;
-	align-items: center;
-	justify-content: center;
-	inline-size: var(--mizzey-control-icon-dense);
-	block-size: var(--mizzey-control-icon-dense);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-role-primary);
-	color: var(--mizzey-color-role-text-on-brand);
-}
-
-.mizzey-policies__tab.is-read .mizzey-policies__tick {
-	display: inline-flex;
-}
-
-.mizzey-policies__tick .mizzey-icon {
-	stroke-width: 3.5;
-}
-
-/* C1-Account-Motion-Additions 5.6 (the label colours of 5.5 cross by the tab's transition): a tab just
-   read grows its tick from 60% and draws it in 200 ms; with both read, I agree, not shown before (account.js keeps
-   it hidden), fades in Indigo (200 to 520 ms), then one soft ring leaves it, once (520 to about 900 ms). */
-.mizzey-policies__tab.is-fresh .mizzey-policies__tick {
-	animation: mizzey-policies-grow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) both;
-}
-
-.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
-	stroke-dasharray: 24;
-	stroke-dashoffset: 24;
-	animation: mizzey-draw var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) forwards;
-}
-
-#mizzey-policies [data-mizzey-policy-agree].is-ready {
-	animation:
-		mizzey-confirmed-appear var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-4) both,
-		mizzey-policies-ring var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-4) + var(--mizzey-motion-duration-6));
-}
-
-@keyframes mizzey-policies-grow {
-	from {
-		opacity: 0;
-		transform: scale(0.6);
-	}
-}
-
-@keyframes mizzey-policies-ring {
-	0% {
-		box-shadow: 0 0 0 0 color-mix(in srgb, var(--mizzey-color-role-primary) 35%, transparent);
-	}
-
-	100% {
-		box-shadow: 0 0 0 var(--mizzey-space-3) transparent;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	/*
-	 * Reduced motion: the ready moment is a 200 ms fade (board 5.6), no grow and no ring. It has to win over the
-	 * .mizzey-auth rule above that stops every animation, so it carries !important and the id.
-	 */
-	#mizzey-policies .mizzey-policies__tab.is-fresh .mizzey-policies__tick {
-		animation: mizzey-confirmed-appear var(--mizzey-motion-duration-account-fade) linear both !important;
-	}
-
-	#mizzey-policies [data-mizzey-policy-agree].is-ready {
-		animation: mizzey-confirmed-appear var(--mizzey-motion-duration-account-fade) linear both !important;
-	}
-
-	.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
-		animation: none;
-		stroke-dashoffset: 0;
-	}
-}
-
-.mizzey-policies__progress {
-	flex: none;
-	block-size: var(--mizzey-border-indicator);
-}
-
-.mizzey-policies__progress-fill {
-	display: block;
-	inline-size: 0;
-	block-size: 100%;
-	border-start-end-radius: var(--mizzey-border-indicator);
-	border-end-end-radius: var(--mizzey-border-indicator);
-	background-color: color-mix(in srgb, var(--mizzey-color-role-primary) 35%, transparent);
-}
-
-.mizzey-policies__panels {
-	position: relative;
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-block-size: 0;
-}
-
-/* The fade into white at the foot of the text. */
-.mizzey-policies__panels::after {
-	content: "";
-	position: absolute;
-	inset-inline: 0;
-	inset-block-end: 0;
-	block-size: var(--mizzey-space-8);
-	background: linear-gradient(to bottom, color-mix(in srgb, var(--mizzey-color-role-surface-raised) 0%, transparent), var(--mizzey-color-role-surface-raised));
-	pointer-events: none;
-	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
-}
-
-/* Scrolled to the end: no fade, the end marker whole and 24 above the footer, as drawn. */
-.mizzey-policies__panels.is-end::after {
-	opacity: 0;
-}
-
-.mizzey-policies__panel {
-	flex: 1;
-	min-block-size: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: var(--mizzey-space-2) var(--mizzey-space-7) var(--mizzey-space-5);
-	scrollbar-color: auto;
-	scrollbar-width: auto;
-}
-
-
-/* The board's thumb: 4 px of Indigo 200, 6 px in from the edge, no track. */
-.mizzey-policies__panel::-webkit-scrollbar {
-	inline-size: var(--mizzey-space-4);
-	block-size: var(--mizzey-space-4);
-	background: transparent;
-}
-
-.mizzey-policies__panel::-webkit-scrollbar-thumb {
-	border: calc(var(--mizzey-space-2) - var(--mizzey-border-control)) solid transparent;
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-indigo-200);
-	background-clip: padding-box;
-}
-
-@supports not selector(::-webkit-scrollbar) {
-	.mizzey-policies__panel {
-		scrollbar-color: var(--mizzey-color-indigo-200) transparent;
-		scrollbar-width: thin;
-	}
-}
-
-.mizzey-policies__panel[hidden],
-#mizzey-policies .mizzey-button[hidden] {
-	display: none;
-}
-
-.mizzey-policies__panel:focus:not(:focus-visible) {
-	outline: none;
-}
-
-.mizzey-policies__text {
-	font: var(--mizzey-type-policies-text);
-}
-
-.mizzey-policies__text > :first-child {
-	margin-block-start: 0;
-}
-
-.mizzey-policies__text h2 {
-	margin: var(--mizzey-space-5) 0 var(--mizzey-space-2);
-	font: var(--mizzey-type-policies-heading);
-}
-
-.mizzey-policies__text h3 {
-	margin: var(--mizzey-space-4) 0 var(--mizzey-space-1);
-	font: var(--mizzey-type-policies-subheading);
-}
-
-.mizzey-policies__end {
-	display: flex;
-	align-items: center;
-	gap: var(--mizzey-space-3);
-	margin: var(--mizzey-space-5) 0 0;
-	font: var(--mizzey-type-label);
-	color: var(--mizzey-color-neutral-muted);
-}
-
-.mizzey-policies__rule {
-	flex: 1;
-	block-size: var(--mizzey-border-hairline);
-	background-color: var(--mizzey-color-neutral-hairline-strong);
-}
-
-#mizzey-policies .mizzey-overlay__footer {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--mizzey-space-4);
-	padding: var(--mizzey-space-4) var(--mizzey-space-5) var(--mizzey-space-4) var(--mizzey-space-7);
-	box-shadow: 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-neutral-hairline);
-}
-
-.mizzey-policies__status {
-	display: flex;
-	flex: 1;
-	align-items: flex-start;
-	gap: var(--mizzey-space-2);
-	margin: 0;
-	color: var(--mizzey-color-role-text);
-	font: var(--mizzey-type-policies-status);
-}
-
-.mizzey-policies__status > .mizzey-icon {
-	flex: none;
-	color: var(--mizzey-color-role-primary);
-}
-
-.mizzey-policies__count {
-	/* "n of 2 read" stays on one line (S4). */
-	white-space: nowrap;
-	font-weight: var(--mizzey-font-weight-regular);
-	color: var(--mizzey-color-neutral-muted);
-}
-
-#mizzey-policies [data-mizzey-policy-next] {
-	gap: var(--mizzey-space-2);
-	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-}
-
-/* The board's arrow points forward, so it turns round in Arabic. */
-[dir="rtl"] #mizzey-policies [data-mizzey-policy-next] .mizzey-icon {
-	transform: scaleX(-1);
-}
-
-/* The phone (au-terms-popup, phone 390): a full-height sheet with its handle, the title at the start and the close
-   button at the end, the two footer buttons side by side. */
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel {
-	block-size: calc(100% - var(--mizzey-overlay-policies-sheet-top));
-	max-block-size: none;
-	padding-block-end: 0;
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel::before {
-	content: "";
-	position: absolute;
-	inset-block-start: var(--mizzey-space-2);
-	inset-inline: 0;
-	inline-size: var(--mizzey-control-handle-inline);
-	block-size: var(--mizzey-control-handle-block);
-	margin-inline: auto;
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-indigo-200);
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__header {
-	block-size: var(--mizzey-space-8);
-	padding-block: 0;
-	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1)) var(--mizzey-space-2);
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__title {
-	font: var(--mizzey-type-policies-title-phone);
-	letter-spacing: 0;
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__tabs {
-	margin-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__tab {
-	gap: var(--mizzey-space-1);
-	padding-inline: var(--mizzey-border-control);
-	font: var(--mizzey-type-policies-tab-phone);
-	white-space: nowrap;
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__panel {
-	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-}
-
-/*
- * A drawn scrollbar sits inside the end inset, so the text column keeps the board's width: the panel's width less
- * the two insets (600 in the dialog, 350 on the sheet), with or without a scrollbar taking room.
- */
-#mizzey-policies .mizzey-overlay__panel {
-	container-type: inline-size;
-	--mizzey-policies-inset: var(--mizzey-space-7);
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel {
-	--mizzey-policies-inset: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-}
-
-#mizzey-policies .mizzey-policies__text,
-#mizzey-policies .mizzey-policies__end {
-	max-inline-size: calc(100cqi - var(--mizzey-policies-inset) * 2);
-}
-
-@supports selector(::-webkit-scrollbar) {
-	#mizzey-policies .mizzey-overlay__panel .mizzey-policies__panel {
-		padding-inline-end: calc(var(--mizzey-policies-inset) - var(--mizzey-space-4));
-	}
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__text h2 {
-	font: var(--mizzey-type-policies-heading-phone);
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer {
-	flex-wrap: wrap;
-	gap: var(--mizzey-space-3) var(--mizzey-space-2);
-	padding: var(--mizzey-space-3) var(--mizzey-space-4) max(calc(var(--mizzey-space-6) + var(--mizzey-border-control)), env(safe-area-inset-bottom));
-}
-
-#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__status {
-	flex: 1 0 100%;
-	font: var(--mizzey-type-policies-status-phone);
-}
-
-/* Equal halves while both labels fit; a longer label (the Arabic "سياسة الخصوصية") takes its own width and the other
-   button the rest. Never an ellipsis. */
-#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer .mizzey-button {
-	flex: 1 1 0;
-	min-inline-size: max-content;
-	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
-	white-space: nowrap;
-	text-overflow: clip;
 }
 
 /*
@@ -2276,6 +1755,22 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Every +20 field in both languages (C1-Components, the owner's ruling of 21 December 2026): the number in Latin 16/24
+   tabular figures tracked 0.01em, 16 inside its box beside the +20 box; in an error the 24 alert keeps the right with 16 around it,
+   clear of the number. Outranks the Arabic end alignment and the status room on the left (components.css), and a
+   page's own font shorthand, which resets the figures. */
+.mizzey-profile-step__phone .mizzey-field__control[dir="ltr"] {
+	padding-inline: var(--mizzey-space-4);
+	font: var(--mizzey-type-latin-input);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: var(--mizzey-control-phone-tracking);
+	text-align: start;
+}
+
+.mizzey-profile-step__phone.mizzey-field--status .mizzey-field__control[dir="ltr"] {
+	padding-inline: var(--mizzey-space-4) calc(var(--mizzey-space-4) * 2 + var(--mizzey-control-icon));
+}
+
 .mizzey-profile-step__phone :is(.mizzey-field__status, .mizzey-field__line) {
 	grid-area: 1 / 2;
 }
@@ -2500,28 +1995,21 @@
 	}
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.mizzey-strength__segment,
-	.mizzey-policies__progress-fill {
-		transition: none;
-	}
-}
-
-/* The boards' .pr press on the sign-in, code, profile, required-name and terms buttons (C1-Sign-In, C1-Sign-Up-Flow,
-   C1-Account-Motion-Additions, C1-Terms-Popup): scale .96 in 80 ms, released over 450 ms on the account curve. */
-:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon) {
+/* The boards' .pr press on the sign-in, code, profile and required-name buttons (C1-Sign-In, C1-Sign-Up-Flow,
+   C1-Account-Motion-Additions; the terms popup's are in policies.css): scale .96 in 80 ms, released over 450 ms on the account curve. */
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon) {
 	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
 		color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
 		transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release);
 }
 
-:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
 	transform: scale(var(--mizzey-motion-scale-press-account-action));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press);
 }
 
 @media (prefers-reduced-motion: reduce) {
-	:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required, #mizzey-policies) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+	:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
 		transform: none;
 	}
 }

@@ -69,6 +69,9 @@ final class PasswordRules
     /** The details of the account a Store API checkout gives, kept with its password. @var list<string> */
     private static array $checkoutInputs = [];
 
+    /** The order's own details while the order confirmation's offer makes its account (forOrder()). @var list<string>|null */
+    private static ?array $orderInputs = null;
+
     /**
      * What a password does not meet, by name: 'length' (fewer than MIN characters) or 'weak' (a zxcvbn score under
      * SCORE). Empty when it meets the rule. `$inputs` are the account's own details (email, name, phone).
@@ -154,6 +157,34 @@ final class PasswordRules
     }
 
     /**
+     * An order's own details, for words(): its email address, first, last and full name, and phone number, so the
+     * account the order confirmation offers is judged against what the shopper gave at checkout.
+     *
+     * @return list<string>
+     */
+    public static function orderInputs(\WC_Order $order): array
+    {
+        $first = (string) $order->get_billing_first_name();
+        $last  = (string) $order->get_billing_last_name();
+        return self::inputs(null, [(string) $order->get_billing_email(), $first, $last, self::fullName($first, $last), (string) $order->get_billing_phone(), (string) $order->get_shipping_phone()]);
+    }
+
+    /**
+     * Runs `$run` with the order's details counted by created(), for the account the order confirmation makes (its
+     * form posts no billing fields).
+     */
+    public static function forOrder(\WC_Order $order, callable $run): mixed
+    {
+        $kept              = self::$orderInputs;
+        self::$orderInputs = self::orderInputs($order);
+        try {
+            return $run();
+        } finally {
+            self::$orderInputs = $kept;
+        }
+    }
+
+    /**
      * A first and last name written as one word ("zoyabelkadi"), so a password built on the whole name is matched as one
      * guess rather than two. Empty unless both are given.
      */
@@ -228,15 +259,16 @@ final class PasswordRules
     }
 
     /**
-     * Refuses a new password on WooCommerce's reset form that does not meet the rule, judged against the account's own
-     * details. An empty one is left to WooCommerce's own check.
+     * Refuses a new password on a reset form that does not meet the rule, judged against the account's own details:
+     * WooCommerce's (password_1) and WordPress's own wp-login set screen (pass1), so every account that resets through
+     * wp-login, staff and shoppers, meets it too. An empty one is left to the form's own check.
      *
      * @param mixed $errors
      * @param mixed $user
      */
     public static function reset($errors, $user = null): void
     {
-        $password = self::posted('password_1');
+        $password = isset($_POST['password_1']) ? self::posted('password_1') : self::posted('pass1'); // phpcs:ignore WordPress.Security.NonceVerification.Missing
         if ($errors instanceof \WP_Error && ! $errors->has_errors() && '' !== $password) {
             self::judge($errors, $password, self::inputs($user instanceof \WP_User ? $user : null));
         }
@@ -348,6 +380,7 @@ final class PasswordRules
                 return $errors;
             }
             $inputs = null !== self::$checkout ? self::$checkoutInputs : [self::posted('billing_email'), self::posted('billing_first_name'), self::posted('billing_last_name'), self::fullName(self::posted('billing_first_name'), self::posted('billing_last_name')), self::posted('billing_phone')];
+            $inputs = array_merge($inputs, self::$orderInputs ?? []);
             self::judge($errors, $password, self::inputs(null, array_merge($inputs, [is_string($email) ? $email : ''])));
         }
         return $errors;

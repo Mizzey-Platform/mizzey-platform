@@ -29,6 +29,8 @@ final class CheckoutPayment
     /** The Store API payment_data key the Review step's terms box sends. */
     public const TERMS = 'mizzey_terms';
     public const COD = 'cod';
+    /** The order meta of the consent given at Place order: when, and the terms and privacy versions agreed to. */
+    public const CONSENT = '_mizzey_terms_consent';
     /** The session key of the order Place order made last, and the cart it was made for. */
     public const PLACED = 'mizzey_checkout_placed';
 
@@ -51,8 +53,14 @@ final class CheckoutPayment
         add_action('http_api_debug', [self::class, 'watch'], 10, 5);
         add_filter('woocommerce_should_clear_cart_after_payment', [self::class, 'keepCart'], 10, 1);
         add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'remember'], 10, 1);
+        // The consent the terms box gave (the owner's ruling of 20 December 2026): placed through the Store API (with or
+        // without script) or the classic form, which both refuse an order without it.
+        add_action('woocommerce_store_api_checkout_order_processed', [self::class, 'consent'], 9, 1);
+        add_action('woocommerce_checkout_create_order', [self::class, 'classicConsent'], 10, 1);
         // Before the order's stock is held (OrderStock::beforePay, 0): a refused payment holds nothing.
         add_action('woocommerce_before_pay_action', [self::class, 'beforePay'], -10, 1);
+        // Pay for your order sent in place: answered before WooCommerce's own pay action (wp, 20) reads the post.
+        add_action('wp', [self::class, 'payInPlace'], 5);
     }
 
     /**
@@ -675,26 +683,172 @@ final class CheckoutPayment
     }
 
     /**
-     * WooCommerce's own pay form (order-pay): the shared limit, the method and, when the form asks for them, the terms.
+     * WooCommerce's own pay form (order-pay): the shared limit, the method and the terms. The box must be ticked unless
+     * the order already holds the shopper's consent (CONSENT, kept when it was placed); no field of the form can skip it.
      *
      * @param array<string,mixed> $post
      * @return array{code:string,message:string,status:int}|null
      */
-    public static function payRefusal(array $post): ?array
+    public static function payRefusal(array $post, ?\WC_Order $order = null): ?array
     {
         $method = sanitize_key((string) ($post['payment_method'] ?? ''));
+        $agreed = ! empty($post['terms']) || ($order instanceof \WC_Order && is_array($order->get_meta(self::CONSENT)) && [] !== $order->get_meta(self::CONSENT));
+        // The pay page pays online only (C1-Pay-For-Order): cash on delivery is not offered there.
+        $refused = self::COD === $method
+            ? ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400]
+            : self::refusal($method, $agreed, false);
+        if (null !== $refused && 'mizzey_checkout_terms' === $refused['code']) {
+            $refused['message'] = __('Tick the box to agree before you pay.', 'mizzey-site');
+        }
 
-        return self::refusal($method, empty($post['terms-field']) || ! empty($post['terms']), false);
+        return $refused;
     }
 
-    /** @param mixed $order */
+    /** Pay now on the pay page, sent in place (Accept: application/json); without a script WooCommerce's own post runs. */
+    public static function payInPlace(): void
+    {
+        if ('POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') || ! isset($_POST['woocommerce_pay']) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- payOrder() verifies the nonce.
+            || ! str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+            || ! function_exists('is_wc_endpoint_url') || ! is_wc_endpoint_url('order-pay')) {
+            return;
+        }
+        nocache_headers();
+        $key = isset($_GET['key']) && is_string($_GET['key']) ? (string) wp_unslash($_GET['key']) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput -- payOrder() compares it to the order's key.
+        $answer = self::payOrder((array) wp_unslash($_POST), absint(get_query_var('order-pay')), $key); // phpcs:ignore WordPress.Security.NonceVerification -- payOrder() verifies the nonce.
+        wp_send_json($answer['body'], $answer['status']);
+    }
+
+    /**
+     * The pay page's Pay now: the nonce, the order by its key (always required, the signed-in owner too), the same
+     * checks as WooCommerce's pay action and ours (payRefusal), one payment at a time for the order, the stock held
+     * again, then the method's payment page. The consent given on the page is kept on the order. Never says paid.
+     *
+     * @param array<string,mixed> $input
+     * @return array{status:int,headers:array<string,string>,body:array<string,mixed>}
+     */
+    public static function payOrder(array $input, int $id, string $key): array
+    {
+        if (! CheckoutAddress::sameOrigin() || ! wp_verify_nonce((string) ($input['woocommerce-pay-nonce'] ?? ''), 'woocommerce-pay')) {
+            return self::refuse(403, __('Your session has expired. Refresh the page and try again.', 'mizzey-site'));
+        }
+        $order = wc_get_order($id);
+        if (! $order instanceof \WC_Order || '' === $key || ! hash_equals($order->get_order_key(), $key)
+            || ! current_user_can('pay_for_order', $order->get_id()) || ! self::payable($order)) {
+            return self::refuse(400, __('This order can no longer be paid here.', 'mizzey-site'));
+        }
+        $refused = self::payRefusal($input, $order);
+        if (null !== $refused) {
+            return self::refuse($refused['status'], $refused['message']);
+        }
+        $method = sanitize_key((string) ($input['payment_method'] ?? ''));
+        $gateway = (WC()->payment_gateways()->payment_gateways())[$method] ?? null;
+        if (! $gateway instanceof \WC_Payment_Gateway) {
+            return self::refuse(400, __('Choose a payment method.', 'mizzey-site'));
+        }
+        // Two presses at once (two tabs, a double tap) must not open two payment pages for one order.
+        global $wpdb;
+        $lock = substr('mz_pay_' . md5($wpdb->prefix . $order->get_id()), 0, 64);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            return self::refuse(409, __('We are already preparing your payment. Please wait.', 'mizzey-site'));
+        }
+        try {
+            $order = wc_get_order($order->get_id());
+            if (! $order instanceof \WC_Order || ! self::payable($order)) {
+                return self::refuse(400, __('This order can no longer be paid here.', 'mizzey-site'));
+            }
+            if (! OrderStock::reserve($order, StockGateway::make())) {
+                return self::refuse(409, OrderStock::message());
+            }
+            $order = wc_get_order($order->get_id());
+            $order->set_payment_method($gateway);
+            if (! empty($input['terms'])) {
+                self::keepConsent($order);
+            }
+            $order->save();
+            $result = (array) $gateway->process_payment($order->get_id());
+            wc_clear_notices();
+            if ('success' !== ($result['result'] ?? '') || '' === (string) ($result['redirect'] ?? '')) {
+                return self::refuse(503, __('Secure payment isn’t available right now.', 'mizzey-site'));
+            }
+
+            return ['status' => 200, 'headers' => [], 'body' => ['ok' => true, 'url' => (string) $result['redirect']]];
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        }
+    }
+
+    /** Whether WooCommerce's pay action would take a payment for the order now (its status filter, as order-pay asks). */
+    private static function payable(\WC_Order $order): bool
+    {
+        $valid = (array) apply_filters('woocommerce_valid_order_statuses_for_payment', ['pending', 'failed'], $order);
+
+        return $order->needs_payment() && $order->has_status($valid);
+    }
+
+    /**
+     * WooCommerce's own pay post (no script): refused with our reason, back to the page it came from (Choose another
+     * method's address keeps choose=1), the reason said there; let through, the consent given is kept on the order.
+     *
+     * @param mixed $order
+     */
     public static function beforePay($order): void
     {
-        $refused = self::payRefusal((array) wp_unslash($_POST)); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the pay form's nonce first.
-        if ($order instanceof \WC_Order && null !== $refused) {
+        if (! $order instanceof \WC_Order) {
+            return;
+        }
+        $post = (array) wp_unslash($_POST); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the pay form's nonce first.
+        $refused = self::payRefusal($post, $order);
+        if (null !== $refused) {
             wc_add_notice($refused['message'], 'error');
-            wp_safe_redirect($order->get_checkout_payment_url());
+            // A guest without a session yet would lose the notice: the session cookie is set before the redirect.
+            if (function_exists('WC') && WC()->session && ! WC()->session->has_session()) {
+                WC()->session->set_customer_session_cookie(true);
+            }
+            $back = $order->get_checkout_payment_url();
+            wp_safe_redirect(isset($_GET['choose']) ? add_query_arg('choose', '1', $back) : $back); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only the page to go back to.
             exit;
+        }
+        if (! empty($post['terms'])) {
+            self::keepConsent($order);
+            $order->save_meta_data();
+        }
+    }
+
+    /**
+     * The consent Place order was given, kept on the order (and on a signed-in shopper's account) once it is made.
+     *
+     * @param mixed $order
+     */
+    public static function consent($order): void
+    {
+        if ($order instanceof \WC_Order) {
+            self::keepConsent($order);
+            $order->save_meta_data();
+        }
+    }
+
+    /** The classic form's order, before WooCommerce saves it. */
+    public static function classicConsent($order): void
+    {
+        if ($order instanceof \WC_Order) {
+            self::keepConsent($order);
+        }
+    }
+
+    /**
+     * Keeps on the order the time and the terms and privacy versions agreed to, and, for a signed-in shopper, on the
+     * account too, so the next checkout ticks the box without the popup until either page changes again.
+     */
+    private static function keepConsent(\WC_Order $order): void
+    {
+        if (! class_exists(\MizzeySite\Accounts\RegistrationForm::class)) {
+            return;
+        }
+        $consent = \MizzeySite\Accounts\RegistrationForm::consent();
+        $order->update_meta_data(self::CONSENT, $consent);
+        $customer = (int) $order->get_customer_id();
+        if ($customer > 0 && '' !== $consent['terms'] && '' !== $consent['privacy']) {
+            update_user_meta($customer, \MizzeySite\Accounts\RegistrationForm::CONSENT_META, $consent);
         }
     }
 

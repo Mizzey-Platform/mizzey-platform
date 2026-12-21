@@ -154,7 +154,9 @@ run(
 		add_filter( 'pre_wp_mail', $catch, 10, 2 );
 		Welcome::during( 'en', static fn (): bool => $email->trigger( $record ) );
 		Welcome::during( 'ar', static fn (): bool => $email->trigger( $record ) );
-		$check( str_contains( $sent[0]['message'], "{$tag} Thanks, someone@example.com." ) && ! str_contains( $sent[1]['message'], $tag ), 'AC-1 an email\'s line: its own words in the English welcome, the shipped ones in the Arabic' );
+		// The drawn email sets the address in its own link inside the line, so the words are compared as read, without tags.
+		$read   = static fn ( array $mail ): string => (string) preg_replace( '~\s+~u', ' ', html_entity_decode( wp_strip_all_tags( (string) $mail['message'] ), ENT_QUOTES, 'UTF-8' ) );
+		$check( str_contains( $read( $sent[0] ), "{$tag} Thanks, someone@example.com." ) && ! str_contains( $read( $sent[1] ), $tag ), 'AC-1 an email\'s line: its own words in the English welcome, the shipped ones in the Arabic' );
 
 		// A script's own translations, with and without a file.
 		$json = json_decode( (string) apply_filters( 'pre_load_script_translations', null, false, 'x', 'mizzey-site' ), true );
@@ -344,6 +346,22 @@ run(
 			$mail = null;
 			foreach ( WC()->mailer()->get_emails() as $name => $one ) {
 				$mail = $name === $key || ( 'MizzeySite_Shipped' === $key && 'mizzey_customer_shipped' === $one->id ) || ( 'MizzeySite_Review_Invitation' === $key && 'mizzey_review_invitation' === $one->id ) ? $one : $mail;
+			}
+			// The email's settings go back as they were when the scenario ends.
+			$kept = get_option( $mail->get_option_key(), null );
+			$s->on_finish( static fn () => null === $kept ? delete_option( $mail->get_option_key() ) : update_option( $mail->get_option_key(), $kept ) );
+			if ( 'MizzeySite_Review_Invitation' === $key ) {
+				// specs/077 slice 2: without a review ask the invitation is the Delivered email alone, under Delivered's
+				// subject, so staff's invitation words are read on an order with a published product to review, the invitation on.
+				$product = new \WC_Product_Simple();
+				$product->set_name( "{$tag} reviewed" );
+				$product->set_status( 'publish' );
+				$product->set_regular_price( '10' );
+				$product->save();
+				$s->track_post( $product->get_id() );
+				$order->add_product( $product, 1 );
+				$order->save();
+				$mail->settings = array_merge( $mail->settings, array( 'enabled' => 'yes' ) );
 			}
 			$read = static fn (): array => array( $mail->get_subject(), $mail->get_heading() );
 			$mail->object = Welcome::EMAIL === $key ? null : $order;

@@ -45,6 +45,9 @@ final class CartMerge
     /** The session mark that a saved cart and a guest cart were just joined, for the cart page's note (072 F2). */
     public const TOGETHER = 'mizzey_cart_together';
 
+    /** The session key holding the product or variation ids a joined saved cart added, named once at the checkout. */
+    public const JOINED = 'mizzey_cart_joined';
+
     public const FLAG = '_woocommerce_load_saved_cart_after_login';
 
     /** The account a guest session was moved to in this request, if any. */
@@ -98,6 +101,11 @@ final class CartMerge
         update_user_meta($userId, $meta, ['cart' => $merged['cart']]);
         // WooCommerce's own merge would now add the saved cart again, replacing lines instead of combining them.
         delete_user_meta($userId, self::FLAG);
+        // A guest cart joined with a saved one: the checkout names what the saved cart added, once (C1-Checkout, the
+        // cart joined, 19 December 2026). Never a stock figure.
+        if (is_array($guest) && $guest !== [] && $merged['added'] !== []) {
+            WC()->session->set(self::JOINED, $merged['added']);
+        }
         if ($merged['lowered'] !== []) {
             /* translators: %s: product names. */
             wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', array_unique($merged['lowered']))), 'notice', [self::LOWERED => $merged['lowered']]);
@@ -113,12 +121,13 @@ final class CartMerge
      *
      * @param array<string,array<string,mixed>> $saved
      * @param array<string,array<string,mixed>> $guest
-     * @return array{cart:array<string,array<string,mixed>>,lowered:array<int,string>} lowered: names by record id
+     * @return array{cart:array<string,array<string,mixed>>,lowered:array<int,string>,added:list<int>} lowered: names by record id
      */
     public static function combine(array $saved, array $guest, StockGateway $gateway): array
     {
         $cart = CartLines::combine($saved);
-        foreach (CartLines::combine($guest) as $key => $line) {
+        $guest = CartLines::combine($guest);
+        foreach ($guest as $key => $line) {
             if (isset($cart[$key])) {
                 $cart[$key]['quantity'] = (int) $cart[$key]['quantity'] + (int) ($line['quantity'] ?? 0);
             } else {
@@ -126,6 +135,7 @@ final class CartMerge
             }
         }
         $lowered   = [];
+        $added     = [];
         $remaining = [];
         foreach ($cart as $key => $line) {
             $record  = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
@@ -157,8 +167,12 @@ final class CartMerge
                 continue;
             }
             $cart[$key]['quantity'] = $kept;
+            if (! isset($guest[$key])) {
+                // By id: the checkout names it in the language it is shown in.
+                $added[] = $record;
+            }
         }
 
-        return ['cart' => $cart, 'lowered' => $lowered];
+        return ['cart' => $cart, 'lowered' => $lowered, 'added' => array_values(array_unique($added))];
     }
 }

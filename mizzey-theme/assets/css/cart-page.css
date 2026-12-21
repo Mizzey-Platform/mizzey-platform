@@ -1093,3 +1093,8 @@ body:has(.mizzey-cart-bar--note) {
 		display: grid;
 	}
 }
+
+/* A picture that fails to load: the no-picture tile (components.css) at the picture's place, 80 in the 96 box. */
+.mizzey-cart__tile {
+	position: relative;
+}

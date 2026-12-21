@@ -59,7 +59,10 @@ run(
 		// ---- AC-1 on wp-login.php ----------------------------------------------------------------------------
 		list( $a, $a_pass ) = two_factor_user( $s, 'customer' );
 		$refused = $lock( $wp_login, $a->user_login, $a_pass );
-		$check( ! sign_in_has_session( $refused ) && false !== strpos( $refused['body'], $locked_en ), 'AC-1 [wp-login] after five failures the right password is refused with the message' );
+		// wp-login is the staff door since spec 078: its lock says the drawn "Too many attempts" with the time left
+		// (StaffDoor::refusal). The shopper's own form below keeps the sentence above.
+		$door_locked = (bool) preg_match( '/Too many attempts\. Try again (later|in less than a minute|in \d+ minutes?)\./', $refused['body'] );
+		$check( ! sign_in_has_session( $refused ) && $door_locked && false === strpos( $refused['body'], $locked_en ), 'AC-1 [wp-login] after five failures the right password is refused with the door\'s lock words' );
 		list( $b, $b_pass ) = two_factor_user( $s, 'customer' );
 		$identities[] = $b->user_login;
 		$check( sign_in_has_session( sign_in_wp_login( $b->user_login, $b_pass ) ), 'AC-1 [wp-login] another identity from the same address signs in' );

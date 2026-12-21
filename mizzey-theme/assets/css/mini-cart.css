@@ -935,3 +935,10 @@
 	font: var(--mizzey-type-label);
 	text-align: center;
 }
+
+/* A picture that fails to load: the no-picture tile (components.css) at the picture's place, 48 in the 64 tile, the
+   20 glyph. */
+.mizzey-minicart__tile {
+	position: relative;
+	--mizzey-failed-glyph: var(--mizzey-control-icon-dense);
+}

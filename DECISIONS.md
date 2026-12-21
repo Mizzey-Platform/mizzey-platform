@@ -2529,7 +2529,7 @@ merged work they shaped is in `PROGRESS.md`.
 | The category picture placeholder (26 Nov) | A category without a picture shows the same glyph on the tint as the product "No image" state (C1-Components 10 and C1-Menus-Phone 12), drawn at each place's own size (menu level-1 row, category shortcut tile, header chip, category banner tile) so rows stay aligned, never an empty gap. Built after the home work merges |
 | The site icon (26 Nov) | Made from the brand pack's ZZ monogram, live on staging in v0.1.40 |
 | The phone gallery (26 Nov) | On a phone the product photo swipes left and right to change it; the thumbnails stay (#585) |
-| Script budgets (26 Nov, D-21) | The product page's scripts may weigh 50 KB gzip; every other page stays at 45 KB. The speed targets (LCP 2.0 s, TBT 150 ms) still gate it on staging (#583) |
+| Script budgets (26 Nov, D-21) | The product page's scripts may weigh 50 KB gzip; every other page stays at 45 KB (the term pages' scripts raised to 46 KB by D-45, 2026-12-20). The speed targets (LCP 2.0 s, TBT 150 ms) still gate it on staging (#583) |
 | What the release ships (26 Nov) | The release trims comments that stand on lines of their own from the storefront's own styles and scripts. The repository keeps them, and the byte budget counts the shipped files (#589) |
 
 Staging only, not a ruling: the "Free delivery" method (free shipping, minimum 1,000, first in zone 1) was added by
@@ -2589,7 +2589,7 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | The order note (14 Dec) | Where the board draws it, in the Review step, as "Order notes (optional)", shown open as drawn; cleared once an order is placed |
 | The terms popup (13 Dec) | The Privacy tab shows no "I agree" until both are read; the policies carry no section numbers |
 | The code row (14 Dec) | No ring after typing or after a wrong code; the ring shows only when Tab brought the focus |
-| Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens |
+| Home page styles budget (14 Dec) | Raised from 60 to 62 KB: the shared design tokens grew with the account screens (raised to 63 KB by D-45, 2026-12-20; the term pages' styles to 61 KB) |
 | Placing an order (14 Dec) | The store's checks (address, delivery, payment method, terms, limits, the amount from the server) run on every placement however it arrives, with one order per attempt; no test-only way around them |
 | Signing in from checkout (14 Dec) | The sign-in page returns the shopper to checkout; the guest's cart comes with them and joins any cart the account already had (CART-18); a signed-in shopper sees no choice |
 | A refused code (14 Dec) | Confirm with an empty or short code turns the code boxes red and keeps the digits typed |
@@ -2639,3 +2639,61 @@ and are not Change Requests.
 | A field the page scrolls to (owner, 19 Dec) | Lands below the sticky header, never under it, on every page |
 | The carried card (bug, #660) | Keeps its own padding and colour while it flies |
 | The design (19 Dec) | The final design round is closed: every frame on the approved boards is closed and the store is built to them only. On desktop, the card through sign-up (5.3) keeps its size and only straightens after the seal; it glides to its compact size on the phone only. The footer on Order confirmed and Pay for your order is now drawn (D-42's "to be redrawn") |
+
+## 2026-12-20 - D-44: the ERP stock exchange, the store's side, and Stage 4 order
+
+Recorded by the main session from the owner's rulings in chat on 20 December 2026.
+
+| Question | Ruling or decision |
+|---|---|
+| The stock model (Agreement Record of 12 November 2026, signed 25 November, item 2.1) | Replaces the method of ERP-01, ERP-02 and ERP-05 and the stock points of the Services Agreement section 4.5: the store keeps its own figures, the two systems exchange every stock change, the store keeps selling when the ERP is down and sends the waiting changes once it is back, and the figures are compared each night. OD-41 and 049's S-5 still govern an item routed to the ERP source |
+| ERP-09 | Item 2.2 of the same record is the separate written agreement ERP-09 asks for: the store may launch on its own stock and the ERP is switched on later |
+| Building the store's side now (owner, 20 Dec) | Built ahead of the ERP Integration Specification (PRE-09), against a stand-in, at the developer's risk (M-6), so only the ERP team's side is left. Off at launch, not presented as the Stage 4 ERP work and not offered for acceptance until PRE-09 is approved (specs/079) |
+| Payments (owner, 20 Dec) | PayTabs stays on its sandbox on staging; Mizzey completes the buying cycle there themselves |
+| Delivery (owner, 20 Dec) | Bosta moves the account from demo to live only when the store goes live, so the Bosta work is finished and proven now on the demo account |
+| Analytics (owner, 20 Dec) | Last: the functions are built, and Mizzey's accounts are connected at the end |
+| Decisions while closing Stages 3 and 4 (owner, 20 Dec) | The main session takes the recommended option that fits the business, the Feature Register and the earlier decisions, records it here, and reports it |
+
+**A cash-on-delivery order lowered or cancelled before the cash is collected, the main session's decision of 20
+December 2026 under the owner's governing rule to decide (recorded with D-44's "Decisions while closing Stages 3 and
+4" row; no new D-number).** Such an order was never paid, so its email never says the money was refunded. A full
+cancellation is titled "Your order is cancelled." and says nothing is owed; a partial one is titled "Your order was
+updated.", lists each amount taken off with its date and states the new amount to pay on delivery. The cash counts as
+collected once the order reaches a delivered status or Bosta records its delivery date, whichever is first. A refund
+after that is a refund of money paid; amounts taken off before it stay "Taken off" rows and are not counted in the
+refunded total. My Account's order status still reads only the store's delivered status, not Bosta's delivery date
+(specs/077, slice 3).
+
+## 2026-12-20 - D-45: checkout and cart, closed-design rulings
+
+**Status: decided in the build on 20 December 2026 from the closed boards of 19 December, under the owner's word to
+take the recommended option. Working defaults for the build; none of them is client-confirmed.** They add no
+register row, change no fee, stage or date, and are not Change Requests.
+
+| Question | Ruling or decision |
+|---|---|
+| The order key gate (spec 074 FR-015) | At most 5 email checks a quarter hour, as C1-Order-Confirmed draws it; this replaces the 10 at D-42. A stale form says "That did not work. Please try again." and does not say the email is wrong |
+| The Fair hint on the password meter | "Getting there. Add a number or a symbol." everywhere the meter shows: Create an account, Profile and the offer on Order confirmed. It replaces "A longer password is stronger." |
+| Good on the password meter | Three green segments, as drawn |
+| A picture that fails to load | Takes the no-picture tile (C1-Components 10) at the size of the picture, as the page boards state |
+| Byte budgets (19 December lines) | Home styles 63 KB, term pages 61 KB of styles and 46 KB of scripts, so the boards fit; the speed targets still gate every page |
+
+**The terms at checkout, the owner's ruling of 20 December 2026 (recorded with D-45; it extends D-41's "Terms and
+privacy at sign-up" and "The terms popup" rows, no new D-number).** The checkout's "Read the terms and conditions"
+and "Read the privacy policy" links and pressing the consent box open the sign-up popup (C1-Terms-Popup): two tabs,
+and I agree ticks the box only after both are read to the end. A signed-in shopper whose recorded consent matches the
+current version of both pages (each page's id and last change) ticks the box directly; the links still open the
+popup, and a change to either page asks for the popup again. The order keeps the consent given at Place order (the
+time and both versions), and a signed-in shopper's account keeps it too. The popup's files load only on the first
+press of the box or a link.
+
+**The consent version and Pay for your order (decided in the build on 21 December 2026, recorded with D-45, no new
+D-number; proposed for the owner's confirmation).** The version of the terms and of the privacy policy is read from
+the page in the default language: its id and its last change. An edit to the Arabic translation alone does not ask a
+shopper to agree again; an edit to the default-language page does. Pay for your order (C1-Pay-For-Order) lists only
+the enabled online methods and never cash on delivery. Pay now is refused until the box is ticked, unless the order
+already keeps the consent given at Place order; the server decides this, never a flag the page sends. A tick on this
+page is kept on the order, and on the account when the shopper is signed in. A cash order being prepared says
+"Nothing to pay here. You pay in cash when your order arrives." An order on hold says "Your payment is being
+confirmed". A refunded order says "This order was refunded." Each of these offers View order. Only a cancelled order
+or one past its time says it can no longer be paid and offers to order again.
