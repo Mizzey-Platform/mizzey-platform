@@ -37,11 +37,20 @@ final class Layout
     public const MUTED      = '#5B6480'; // color-neutral-muted
     public const WHITE      = '#FFFFFF'; // color-brand-white
     public const HAIRLINE   = 'rgba(38,59,115,.12)'; // color-neutral-hairline-strong
+    public const INDIGO_300 = '#7B84A0'; // color-indigo-300, the ring of a step not reached
+    public const DANGER_BG  = '#FBE9ED'; // color-feedback-danger-bg, behind the failed payment mark
+    /** The lines between rows and around pictures (the board's #E3E7F0, drawn with the hairline token). */
+    public const LINE = self::HAIRLINE;
     /** The non-breaking space that keeps an empty cell or rule open in the programs that collapse it. */
     private const SPACE = '&nbsp;';
 
-    /** The whole HTML email around a body, in a language ('ar' reads right to left). */
-    public static function html(string $language, string $title, string $body): string
+    /**
+     * The whole HTML email around a body, in a language ('ar' reads right to left); $reason replaces the footer's "why you
+     * get this" line for an email that does not go to an account or an order (a code sent to an address being confirmed).
+     * $trust false leaves out the three promises and their rule, as the letters draw it (Email-Letters). $preview is the
+     * line the boards draw under the subject in the inbox, given to mail programs as hidden text at the top of the body.
+     */
+    public static function html(string $language, string $title, string $body, string $reason = '', bool $trust = true, string $preview = ''): string
     {
         $rtl  = self::rtl($language);
         $lang = $rtl ? 'ar' : 'en';
@@ -54,41 +63,67 @@ final class Layout
             . '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
             . sprintf('<title>%s</title><style>%s%s</style></head>', esc_html($title), self::fontFaces(), self::style())
             . sprintf('<body class="mz-bg" style="margin:0;padding:0;background:%s;">', self::QUIET)
+            . self::preheader($preview)
             . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::QUIET)
             . '<tr><td class="mz-page" align="center" style="padding:24px 0;">'
             . '<table role="presentation" class="mz-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">'
             . sprintf('<tr><td class="mz-band" align="center" valign="top" height="200" style="height:200px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
-            . sprintf('<img src="%s" width="96" height="33" alt="%s" style="display:inline-block;width:96px;height:33px;margin-top:32px;border:0;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
+            . sprintf('<img src="%s" width="96" height="33" alt="%s" style="display:inline-block;width:96px;height:33px;margin-top:32px;border:0;color:#FFFFFF;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:33px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
             . '</td></tr>'
             . '<tr><td class="mz-side" align="center" style="padding:0 24px;">'
             . sprintf('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="position:relative;width:100%%;max-width:552px;margin:-72px auto 0;border-collapse:separate;border-radius:24px;overflow:hidden;background:%s;">', self::WHITE)
             . sprintf('<tr><td class="mz-in" style="padding:32px 40px 0;text-align:center;font-family:%s;">', $font)
-            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . self::rule(24, 0, 16) . self::promises($language)
+            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
             . '</td></tr>'
             . sprintf('<tr><td height="32" style="height:32px;font-size:0;line-height:0;">%s</td></tr>', self::SPACE)
             . sprintf('<tr><td class="mz-foot" style="padding:32px 40px;border-top:1px solid %s;border-radius:0 0 24px 24px;background:%s;text-align:center;">', self::HAIRLINE, self::WHITE)
-            . self::footer($language)
+            . self::footer($language, $reason)
             . '</td></tr></table>'
             . '</td></tr></table>'
             . '</td></tr></table></body></html>';
     }
 
+    /**
+     * The inbox preview line, hidden in the opened email; the spaces after it keep mail programs from adding the
+     * email's first words to the preview.
+     */
+    private static function preheader(string $preview): string
+    {
+        if ('' === trim($preview)) {
+            return '';
+        }
+
+        return '<div class="mz-pre" style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;color:transparent;">'
+            . esc_html($preview) . str_repeat('&#847;&zwnj;&nbsp;', 40) . '</div>';
+    }
+
+    /**
+     * A link in a plain-text email: its label, then the address on a line of its own, so an Arabic line never moves the
+     * address's end to its front.
+     */
+    public static function plainLink(string $label, string $url): string
+    {
+        return $label . ":\n" . $url;
+    }
+
     /** The plain-text email around a body: the same words, the links written out. */
-    public static function plain(string $language, string $body): string
+    public static function plain(string $language, string $body, string $reason = '', bool $trust = true): string
     {
         $lines = [trim($body), ''];
         $links = self::links($language);
         if ($links !== []) {
             $lines[] = __('Need help?', 'mizzey-site');
             foreach ($links as [$label, $url]) {
-                $lines[] = $label . ': ' . $url;
+                $lines[] = self::plainLink($label, $url);
             }
             $lines[] = '';
         }
-        $lines[] = implode(' . ', array_column(self::promiseItems($language), 0));
-        $lines[] = '';
-        $lines[] = __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');
-        $address = self::address();
+        if ($trust) {
+            $lines[] = implode('. ', array_column(self::promiseItems($language), 0));
+            $lines[] = '';
+        }
+        $lines[] = '' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site');
+        $address = self::address($language);
         if ($address !== '') {
             $lines[] = $address;
         }
@@ -97,20 +132,41 @@ final class Layout
     }
 
     /** The round Indigo status mark at the top of the card, with its icon. */
-    public static function status(string $icon): string
+    public static function status(string $icon, string $background = self::INDIGO, string $label = ''): string
     {
-        return sprintf('<p style="margin:0;font-size:0;line-height:0;text-align:center;"><span role="img" aria-label="%s" style="display:inline-block;width:56px;height:56px;line-height:0;border-radius:999px;background:%s;text-align:center;">', esc_attr__('Status', 'mizzey-site'), self::INDIGO)
+        return sprintf('<p style="margin:0;font-size:0;line-height:0;text-align:center;"><span role="img" aria-label="%s" style="display:inline-block;width:56px;height:56px;line-height:0;border-radius:999px;background:%s;text-align:center;">', '' !== $label ? esc_attr($label) : esc_attr__('Status', 'mizzey-site'), $background)
             . sprintf('<img src="%s" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border:0;"></span></p>', esc_url(self::image($icon)));
     }
 
-    /** The card's heading. */
-    public static function heading(string $language, string $text): string
+    /** The card's heading; more than one sentence goes on lines of its own, as the board breaks them. */
+    public static function heading(string $language, string $text, string ...$more): string
     {
         $tag = self::rtl($language)
-            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;">%s</h1>'
-            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;">%s</h1>';
+            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>'
+            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>';
 
-        return sprintf($tag, self::INK, esc_html($text));
+        return sprintf($tag, self::INK, implode('<br>', array_map('esc_html', [$text, ...$more])));
+    }
+
+    /** The order pill under the lead (14/20 bold Indigo on the quiet fill); $html is escaped markup already. */
+    public static function pill(string $language, string $html): string
+    {
+        return sprintf('<p style="margin:16px 0 0;text-align:center;"><span class="mz-box mz-amt" style="display:inline-block;padding:8px 16px;border-radius:999px;background:%s;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;">%s</span></p>', self::QUIET, self::font($language), self::INDIGO, $html);
+    }
+
+    /** The card's main action: the Indigo button, 24 px under what comes before it. */
+    public static function button(string $language, string $label, string $url): string
+    {
+        return sprintf('<p style="margin:24px 0 0;text-align:center;"><a class="mz-btn" href="%s" style="display:inline-block;padding:14px 24px;border-radius:999px;background:%s;font-family:%s;font-size:16px;line-height:24px;font-weight:500;color:%s;text-decoration:none;">%s</a></p>', esc_url($url), self::INDIGO, self::font($language), self::WHITE, esc_html($label));
+    }
+
+    /**
+     * A second action as an underlined Indigo link on a 22 px line, as the boards draw it in Chromium (they leave the line
+     * to the page font, so WebKit draws it 20 px); $top is the space above it in pixels.
+     */
+    public static function link(string $language, string $label, string $url, int $top = 12): string
+    {
+        return sprintf('<p style="margin:%s;font-family:%s;font-size:14px;line-height:22px;text-align:center;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></p>', self::px($top, 0, 0), self::font($language), esc_url($url), self::font($language), self::INDIGO, esc_html($label));
     }
 
     /** A paragraph: 'lead' is body text in Ink, 'small' the muted caption; the margin in pixels, as in CSS order. */
@@ -119,6 +175,16 @@ final class Layout
         [$size, $line, $colour, $class] = $kind === 'lead' ? [16, 24, self::INK, 'mz-ink'] : [12, 18, self::MUTED, 'mz-muted'];
 
         return sprintf('<p class="%s" style="margin:%s;font-family:%s;font-size:%dpx;line-height:%dpx;color:%s;text-align:center;">%s</p>', $class, self::px(...$margin), self::font($language), $size, $line, $colour, esc_html($text));
+    }
+
+    /**
+     * The small print under a button that carries a link: "If the button does not work, copy this link into your
+     * browser:" and the link written out, left to right in Arabic too, in Inter, breaking anywhere (Email-Password).
+     */
+    public static function fallback(string $language, string $url): string
+    {
+        return sprintf('<p class="mz-muted" style="margin:12px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;text-align:center;">%s<br>', self::font($language), self::MUTED, esc_html__('If the button does not work, copy this link into your browser:', 'mizzey-site'))
+            . sprintf('<a class="mz-amt" dir="ltr" href="%1$s" style="display:block;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:%2$s;text-decoration:underline;word-break:break-all;text-align:center;">%1$s</a></p>', esc_url($url), self::INDIGO);
     }
 
     /** A thin rule across the card; the margin in pixels, as in CSS order. */
@@ -146,14 +212,21 @@ final class Layout
 
     public static function font(string $language): string
     {
-        return self::rtl($language) ? 'Tajawal,Tahoma,Arial,sans-serif' : 'Inter,Arial,Helvetica,sans-serif';
+        return self::rtl($language) ? 'Tajawal,Inter,Tahoma,Arial,sans-serif' : 'Inter,Arial,Helvetica,sans-serif';
+    }
+
+    /** The comma that joins the parts of an address or a list, in the language of the moment ("، " in Arabic). */
+    public static function comma(): string
+    {
+        /* translators: the comma and space that join the parts of an address or a list, as in "Mizzey, 12 Nile Street, Cairo". */
+        return _x(', ', 'list joiner in emails', 'mizzey-site');
     }
 
     /** The store's postal address from WooCommerce, General, on one line; empty when no street or city is set. */
-    public static function address(): string
+    public static function address(string $language = ''): string
     {
-        $street = trim(implode(', ', array_filter([trim((string) get_option('woocommerce_store_address', '')), trim((string) get_option('woocommerce_store_address_2', ''))])));
-        $city   = trim((string) get_option('woocommerce_store_city', ''));
+        $street = trim(implode(self::comma(), array_filter([self::storeLine('woocommerce_store_address', $language), self::storeLine('woocommerce_store_address_2', $language)])));
+        $city   = self::storeLine('woocommerce_store_city', $language);
         if ($street === '' && $city === '') {
             return '';
         }
@@ -161,14 +234,29 @@ final class Layout
         $country = $code !== '' && function_exists('WC') && WC()->countries ? (string) (WC()->countries->get_countries()[$code] ?? '') : '';
         $parts   = array_filter([__('Mizzey', 'mizzey-site'), $street, $city, trim((string) get_option('woocommerce_store_postcode', '')), $country], static fn (string $v): bool => $v !== '');
 
-        return wp_strip_all_tags(html_entity_decode(implode(', ', $parts), ENT_QUOTES, 'UTF-8'));
+        return wp_strip_all_tags(html_entity_decode(implode(self::comma(), $parts), ENT_QUOTES, 'UTF-8'));
+    }
+
+    /**
+     * A store address line in the email's language: the WPML admin text staff translated in String Translation
+     * (wpml-config.xml offers it), or the stored text when there is no translation or no WPML.
+     */
+    private static function storeLine(string $option, string $language): string
+    {
+        $stored = trim((string) get_option($option, ''));
+        if ($stored === '') {
+            return '';
+        }
+
+        return trim((string) apply_filters('wpml_translate_single_string', $stored, 'admin_texts_' . $option, $option, $language !== '' ? $language : null));
     }
 
     /** @return list<array{0:string,1:string,2:string}> The help links that have an address: label, address, icon. */
     public static function links(string $language): array
     {
         $links = [
-            [__('Chat on WhatsApp', 'mizzey-site'), ContactLinks::whatsappUrl(self::rtl($language) ? 'ar' : 'en'), 'help-whatsapp'],
+            // The emails' own wording, as both governing boards draw it in Arabic; the site keeps its own label.
+            [_x('Chat on WhatsApp', 'email help link', 'mizzey-site'), ContactLinks::whatsappUrl(self::rtl($language) ? 'ar' : 'en'), 'help-whatsapp'],
             [__('Help and FAQ', 'mizzey-site'), self::helpPage($language), 'help-faq'],
             [__('Returns', 'mizzey-site'), self::page((int) get_option(ProductPage::RETURNS_PAGE, 0), $language), self::rtl($language) ? 'help-returns-rtl' : 'help-returns'],
         ];
@@ -193,7 +281,10 @@ final class Layout
         return $out . '</p>';
     }
 
-    /** @return list<array{0:string,1:string,2:int,3:int}> The promises: words, icon, drawn width and height. */
+    /**
+     * @return list<array{0:string,1:string,2:int,3:int}> The promises: words, icon, drawn width and height. The van is a
+     * picture with its own colours, so in dark mode it sits on a small white chip; the other two have dark-mode copies.
+     */
     private static function promiseItems(string $language): array
     {
         $rtl = self::rtl($language);
@@ -209,26 +300,33 @@ final class Layout
     {
         $out = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>';
         foreach (self::promiseItems($language) as [$words, $icon, $width, $height]) {
-            $out .= sprintf('<td class="mz-muted" width="33%%" style="padding:0 4px;text-align:center;vertical-align:top;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::MUTED)
-                . sprintf('<img class="mz-chip" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;">', esc_url(self::image($icon)), $width, $height)
-                . '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($words) . '</span></td>';
+            $out .= sprintf('<td class="mz-muted" width="33%%" style="padding:0 4px;text-align:center;vertical-align:top;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::MUTED);
+            if (str_starts_with($icon, 'promise-van')) {
+                $out .= sprintf('<img class="mz-chip" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;">', esc_url(self::image($icon)), $width, $height);
+            } else {
+                $out .= sprintf('<img class="mz-lt" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;">', esc_url(self::image($icon)), $width, $height)
+                    . sprintf('<img class="mz-dk" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:none;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;mso-hide:all;">', esc_url(self::image($icon . '-dark')), $width, $height);
+            }
+            $out .= '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($words) . '</span></td>';
         }
 
         return $out . '</tr></table>';
     }
 
-    private static function footer(string $language): string
+    private static function footer(string $language, string $reason = ''): string
     {
-        $address = self::address();
+        $address = self::address($language);
 
-        return sprintf('<img class="mz-chip" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:auto;border:0;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
+        // In dark mode the White logo, straight on the dark footer, as the band shows it.
+        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:auto;border:0;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
+            . sprintf('<img class="mz-dk" src="%s" width="140" height="48" alt="%s" style="display:none;width:140px;height:auto;border:0;margin:0 auto;mso-hide:all;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
             . sprintf('<p class="mz-lift" style="margin:16px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
-            . esc_html__('You get this email because you have an account or an order at Mizzey.', 'mizzey-site')
+            . esc_html('' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site'))
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
     }
 
     /**
-     * One column at 375; in dark mode the logo and pictures sit on a light chip and Indigo text is lifted. The rules are
+     * One column at 375; in dark mode the van sits on a small light chip, the logo turns White and Indigo text is lifted. The rules are
      * in assets/email/email.css (comments and line breaks dropped here), since a mail program reads no linked sheet.
      */
     private static function style(): string
@@ -241,7 +339,8 @@ final class Layout
 
     /**
      * The theme's own Inter and Tajawal, served by the site itself (theme.json, font families "latin" and "arabic"), for
-     * the mail programs that load web fonts; the others keep the fall-backs (Arial, Tahoma).
+     * the mail programs that load web fonts; the others keep the fall-backs (Arial, Tahoma). The theme ships Tajawal at
+     * 300, 400, 500 and 900 only, so bold (700) would land on Black: in the email the 500 file also serves 600 and 700.
      */
     private static function fontFaces(): string
     {
@@ -258,12 +357,17 @@ final class Layout
                 if (! str_starts_with($file, 'file:./') || ! str_ends_with($file, '.woff2')) {
                     continue;
                 }
-                $out .= strtr($rule, [
-                    '{family}' => (string) preg_replace('/[^A-Za-z\x20]/', '', (string) ($face['fontFamily'] ?? '')),
-                    '{weight}' => (string) preg_replace('/[^0-9\x20]/', '', (string) ($face['fontWeight'] ?? '400')),
-                    '{src}'    => esc_url(get_theme_file_uri(substr($file, 7))),
-                    '{range}'  => (string) preg_replace('/[^A-Fa-f0-9U+,\x20-]/', '', (string) ($face['unicodeRange'] ?? 'U+0-10FFFF')),
-                ]);
+                $name    = (string) preg_replace('/[^A-Za-z\x20]/', '', (string) ($face['fontFamily'] ?? ''));
+                $weight  = (string) preg_replace('/[^0-9\x20]/', '', (string) ($face['fontWeight'] ?? '400'));
+                $weights = 'Tajawal' === $name && '500' === $weight ? ['500', '600', '700'] : [$weight];
+                foreach ($weights as $each) {
+                    $out .= strtr($rule, [
+                        '{family}' => $name,
+                        '{weight}' => $each,
+                        '{src}'    => esc_url(get_theme_file_uri(substr($file, 7))),
+                        '{range}'  => (string) preg_replace('/[^A-Fa-f0-9U+,\x20-]/', '', (string) ($face['unicodeRange'] ?? 'U+0-10FFFF')),
+                    ]);
+                }
             }
         }
 
@@ -277,7 +381,8 @@ final class Layout
         return $page instanceof \WP_Post ? self::page($page->ID, $language) : '';
     }
 
-    private static function page(int $id, string $language): string
+    /** A page in $language, or nothing when it, or its translation, is not published. */
+    public static function page(int $id, string $language): string
     {
         if ($id <= 0 || get_post_status($id) !== 'publish') {
             return '';

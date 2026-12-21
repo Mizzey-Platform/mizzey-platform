@@ -178,8 +178,8 @@ run(
 		WC()->customer->set_billing_email( "{$tag}-elsewhere@example.invalid" );
 		t57_cart( array( $mid->get_id() => 1 ) );
 		$check( array() === t57_applied(), 'BR-001 a guest who ordered, then registered, gets no welcome discount, whatever billing email they give' );
-		$returning_mail = \MizzeySite\Emails\EmailAdditions::welcome( '', get_userdata( $returning ), null );
-		$check( 0 === (int) get_user_meta( $returning, WelcomeDiscount::USER_META, true ) && '' === $returning_mail && WelcomeDiscount::claim( $returning_email ), 'BR-001 a customer who ordered before registering is issued no welcome discount, is not told of one, and the email\'s one claim is left unspent' );
+		$returning_gift = \MizzeySite\Emails\AccountWelcome::gift( $returning );
+		$check( 0 === (int) get_user_meta( $returning, WelcomeDiscount::USER_META, true ) && null === $returning_gift && WelcomeDiscount::claim( $returning_email ), 'BR-001 a customer who ordered before registering is issued no welcome discount, is not told of one, and the email\'s one claim is left unspent' );
 		$s->on_finish( static function () use ( $returning_email ) { delete_option( WelcomeDiscount::ISSUED . '_' . hash( 'sha256', \MizzeySite\Accounts\CustomerKey::email( $returning_email ) ) ); } );
 		// A guest who ordered with a mobile number registers with a new email and that number: the number is posted with
 		// the form and saved only after the account exists, and still counts.
@@ -228,7 +228,7 @@ run(
 		// A customer who was issued one, and whose saved number is that of an earlier order, is not told of it.
 		$told = t57_customer( $s, "{$tag}-told" );
 		update_user_meta( $told, 'billing_phone', $guest_phone );
-		$check( 0 < (int) get_user_meta( $told, WelcomeDiscount::USER_META, true ) && '' === \MizzeySite\Emails\EmailAdditions::welcome( '', get_userdata( $told ), null ), 'BR-001 the new-account email does not advertise a welcome discount to a customer whose mobile number has an earlier order' );
+		$check( 0 < (int) get_user_meta( $told, WelcomeDiscount::USER_META, true ) && null === \MizzeySite\Emails\AccountWelcome::gift( $told ), 'BR-001 the new-account email does not advertise a welcome discount to a customer whose mobile number has an earlier order' );
 		delete_user_meta( $told, 'billing_phone' );
 		wp_set_current_user( 0 );
 		WC()->customer->set_billing_email( '' );
