@@ -1,0 +1,203 @@
+# Feature Specification: the ERP stock exchange, the store's side
+
+**Feature Branch**: `079-erp-stock-exchange`
+
+**Created**: 2026-12-20
+
+**Status**: Draft
+
+**Work type**: requirement
+
+**Input**: the Agreement Record of 12 November 2026 (signed 25 November), items 2.1 and 2.2, and the owner's ruling of
+20 December 2026 (D-44). Item 2.1 replaces the stock points of the Services Agreement section 4.5: "The website keeps
+its own stock figures, and the two systems exchange every stock change. If the connection drops, the website keeps
+selling and the waiting changes are sent once it is back. Each night the two systems compare their figures." Item 2.2:
+the store may launch on its own stock, with the ERP switched on later.
+
+This spec builds the store's side only. The ERP's interface, how the ERP sends its changes, the switch-over day and the
+Stage 4 acceptance criteria are set in the ERP Integration Specification (PRE-09), which Mizzey approves separately
+(ERP-10). Every wire detail here is behind one adapter, so the ERP's real interface replaces the stand-in without
+touching the rest.
+
+**Timing (M-6)**: built ahead of PRE-09, at the developer's risk, on the owner's ruling of 20 December 2026 (D-44). It
+is not presented as the Stage 4 ERP work, not switched on, and not offered for acceptance until PRE-09 is approved and
+its criteria replace the pending ones below. The contractual stage of every row is unchanged.
+
+## Register trace [checked]
+
+| ID | Scope | Stage | Register wording (short, verbatim) |
+|---|---|---|---|
+| ERP-04 | P1 | S1 | A sale on the website reduces the corresponding stock in your ERP |
+| ERP-06 | P1-E | S1 | Stock is restored in your ERP when a payment fails or an order is cancelled |
+| ERP-07 | P1-E | S1 | How stock appears in, and is changed through, the store admin (Part One 1.7) |
+| ERP-08 | P1-E | S1 | How products and variants are matched to your ERP, in both languages |
+| ERP-10 | P1 | S1 | The integration is specified in the ERP Integration Specification (PRE-09) ... against a test environment |
+| INT-16 | P1 | S1 | Every integration behind an adapter with retries, logging and webhook handling |
+
+## Context rows (no obligation here)
+
+| ID | Why it matters here |
+|---|---|
+| ERP-01, ERP-02, ERP-05 | Their method is replaced by Agreement Record item 2.1 (D-44): the store keeps its own figures and exchanges every change, and keeps selling when the ERP is down |
+| ERP-09 | Agreement Record item 2.2 is the separate written agreement it asks for (D-44) |
+| specs/049 | Unchanged. The exchange covers items on the store's own stock only. An item routed to the ERP source keeps 049's rules: never queued here, and an ERP that does not answer is an outage (049 S-5, FR-006; OD-41) |
+| Agreement 3.1, 3.2 | Products from the ERP and order data for the ERP are separate items, after launch, once the ERP team confirms the message format. Not in this spec |
+
+## Open contract items
+
+- PRE-09: the ERP's interface and authentication; whether the ERP calls the store's feed route or the store reads its
+  changes; the switch-over day and its starting alignment; which figure wins when the nightly comparison disagrees;
+  the Stage 4 criteria. Until then the adapter speaks the operations proposed in the ERP Technical Requirements
+  (section 11) to a stand-in, and the comparison only reports.
+
+## Contractual acceptance criteria [checked]
+
+The model each criterion follows is the Agreement Record of 12 November 2026: item 2.1 (AC-1 to AC-4) and item 2.2
+(AC-5). Each stays pending until PRE-09 is approved.
+
+| # | Criterion | Traces | Status |
+|---|---|---|---|
+| AC-1 | Every stock change the store makes to an item on its own stock (a sale, a restoration, a staff adjustment) is sent to the ERP once, by its own key | ERP-04, ERP-06, ERP-07 | pending PRE-09 |
+| AC-2 | When the ERP cannot be reached the store keeps selling items on its own stock, and the waiting changes are sent once it is back | ERP-04, INT-16 | pending PRE-09 |
+| AC-3 | Each night the store compares its figures with the ERP's and reports every difference | ERP-07, ERP-08 | pending PRE-09 |
+| AC-4 | A change the ERP sends is applied once and is never sent back to the ERP | ERP-07, INT-16 | pending PRE-09 |
+| AC-5 | The exchange can be switched off and on by staff; switched off, nothing is sent | ERP-07 | pending PRE-09 |
+
+## Developer safeguards (approved by the owner, D-44; not presented as contracted deliverables)
+
+| # | Safeguard |
+|---|---|
+| S-1 | The connection test button, the queue figures and the "Send now" and "Retry parked" buttons on the settings screen |
+| S-2 | The alert email when the queue has waited past the alert time, and when it drains |
+| S-3 | The ERP key held in a constant or encrypted at rest, never shown back |
+
+## Native coverage
+
+| Need | Native | Verdict |
+|---|---|---|
+| A background sender with retries | WooCommerce's Action Scheduler | Used |
+| A stock change ledger with an operation key | specs/049 `StoreStockSource` ledger | Used: the queue row is written with the ledger row |
+| Sending stock changes to another system | Nothing in WooCommerce or WPML | Our own code (M-4) |
+| Encrypting a secret at rest | PHP sodium (in core PHP) | Used through one small helper |
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1: a sale reduces the ERP's stock (P1)
+
+A shopper buys two units of an item on the store's own stock. The store reduces its figure as it does today
+(specs/049 FR-002), and in the same transaction records one outgoing change with the ledger's operation key: the SKU,
+minus two, the order reference, the reason "sale". The sender passes it to the adapter, which calls the ERP once. A
+repeat send with the same key is harmless.
+
+**Acceptance**: the stand-in ERP receives exactly one change per ledger row; replaying the queue sends nothing new; an
+item routed to the ERP source queues nothing.
+
+### User Story 2: the ERP is down (P1)
+
+The ERP stops answering. Sales go on; each change waits in the queue. The sender, one at a time under a lock, retries
+the queue with a growing wait (1, 2, 4 ... up to 60 minutes). When the ERP answers again, the waiting changes go out
+oldest first. After the oldest change has waited longer than the alert time (default 60 minutes), the alert is sent
+once, and once more when the queue has drained.
+
+**Acceptance**: with the stand-in refusing, a sale completes; the queue grows; the stand-in recovers; every change
+arrives once.
+
+### User Story 3: the ERP sends a change (P1)
+
+The ERP calls the existing feed route (specs/049 FR-005) with a SKU, a change or a figure, and its own key. The store
+applies it once and marks it as coming from the ERP, so it is never queued back. A figure ("set") is applied as the
+ERP's figure less the store's changes for that SKU still waiting in the queue, so a sale the ERP has not yet seen is
+not lost.
+
+**Acceptance**: a feed call changes the figure and adds nothing to the queue; the same key again changes nothing; a
+set of 10 with two unsent sales of one leaves the store at 8.
+
+### User Story 4: the nightly comparison (P2)
+
+At 03:00 Cairo time (scheduled in the store's timezone) the store reads the ERP's figures page by page through the
+adapter, resuming from the last page if interrupted, and compares them SKU by SKU with its own figures less the changes
+still waiting. Each difference is listed on the settings screen and sent in one email: SKU, product, the store's
+figure, the ERP's figure. Nothing is changed. A SKU the ERP does not know, or an item without a SKU, is listed apart
+(ERP-08).
+
+**Acceptance**: the stand-in seeded with two differences produces a report of exactly those two and changes nothing.
+
+### User Story 5: the switch (P1)
+
+Staff holding `manage_woocommerce` turn the exchange on or off on the stock settings screen (WooCommerce, Settings,
+Products, Stock source: the screen of specs/049), with the ERP's address and key. Off is the launch state: nothing is
+queued or sent and the comparison does not run. On: changes are queued from that moment. A restoration is queued only
+for a sale whose change was queued, so an order placed before the switch and cancelled after it sends nothing.
+
+**Acceptance**: off, a sale queues nothing; on, it queues one change; a pre-switch order cancelled after the switch
+queues nothing; the test button reports the stand-in's answer.
+
+### Edge cases
+
+- An item without a SKU is not queued; it is listed on the settings screen (ERP-08).
+- A variation whose stock is held on its parent product sends the parent's SKU; a variation with its own stock sends
+  its own.
+- One change sends one row, whatever the number of WPML language copies of the product (the ledger is per stock
+  record, specs/049 FR-002).
+- The ERP refuses a change for a business reason it names (an unknown SKU, an invalid quantity): that change is parked
+  and listed, and the queue goes on. "Retry parked" puts it back with its original key.
+- The ERP refuses the key (401, 403) or does not answer: the whole queue pauses and backs off; nothing is parked.
+- Refunds do not restock in the store (specs/049, `LocalStockWriters`); a returned parcel comes back through the ERP's
+  own feed (ERP-06). The courier writes no stock (`StockWriteGuard`).
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: When the exchange is on, every change to an item on the store's own stock MUST be recorded in the
+  outgoing queue in the same transaction as its ledger row, with the ledger's operation key, the SKU (see Edge cases),
+  the signed quantity, the reason (sale, restoration, adjustment), the order reference read through the order API
+  (HPOS) and the staff user for an adjustment (AC-1). Changes made by the feed route MUST NOT be queued (AC-4).
+- **FR-002**: One sender at a time (a lock), run by Action Scheduler, MUST pass queued changes to the adapter oldest
+  first in small batches, each with its own key as the idempotency key. A success marks it sent; a business refusal
+  parks it; an authentication refusal or no answer pauses the queue with a growing wait capped at 60 minutes (AC-2,
+  INT-16). The ERP's figure is a sum of changes, so a parked change retried later still lands correctly.
+- **FR-003**: The adapter MUST be one interface (`send`, `snapshot`, `health`) with one HTTP implementation built to the
+  proposed operations (a sale as a commitment, a restoration, a staff change as an adjustment, the paged snapshot, the
+  health check; ERP Technical Requirements section 11) and a stand-in for tests. Nothing else in the store calls the
+  ERP. Requests use `wp_safe_remote_request` over HTTPS only, carry a correlation id, and log the status, never the key
+  (INT-16).
+- **FR-004**: A feed "set" MUST be applied as the ERP's figure less the store's changes for that SKU still waiting
+  (AC-4).
+- **FR-005**: The nightly comparison MUST report each difference without changing any figure (AC-3).
+- **FR-006**: The settings screen MUST show the switch, the address, the key (written, never shown back), the test
+  button, the queue (waiting, parked, sent today, last success, oldest waiting) with "Send now" and "Retry parked", the
+  alert addresses and the last comparison. Only `manage_woocommerce` may change them, with a nonce; every change is
+  logged (AC-5, S-1). Admin words are English only (M-9).
+- **FR-007**: The alert MUST go to the addresses set on the screen, defaulting to WooCommerce's stock notification
+  recipient, never to the developer (S-2).
+- **FR-008**: The key MUST be read from the constant `MIZZEY_ERP_KEY` when it is defined, otherwise stored encrypted with
+  sodium under a key derived from the site's salts, and never printed (S-3).
+
+### Key Entities
+
+- **Outgoing change**: key, SKU, quantity, reason, order reference, user, created, attempts, state (waiting, sent,
+  parked), last answer.
+- **Comparison run**: started, finished, last page, SKUs read, differences (SKU, store figure, ERP figure, waiting),
+  not matched.
+
+## Success Criteria
+
+- **SC-001**: With the stand-in ERP, 1,000 changes, the ERP down for part of the run, each arrive exactly once.
+- **SC-002**: A sale never waits for the ERP: checkout timing is unchanged with the exchange on.
+
+## Slices
+
+| # | Slice | Proves | PBIs |
+|---|---|---|---|
+| 1 | The queue written with the ledger, the adapter with its stand-in, the sender with its lock, backoff and parking, the switch, the key | US1, US2, US5; FR-001 to FR-003, FR-008 | #299, #300 |
+| 2 | Feed changes never echoed and "set" less waiting changes; the settings screen with the queue and its buttons; the alert | US3; FR-004, FR-006, FR-007 | #315, #316 |
+| 3 | The nightly comparison and its report | US4; FR-005 | #315 |
+
+Tests run against the stand-in only, never a live ERP.
+
+## Assumptions
+
+- The ERP accepts an idempotency key on writes and offers a paged snapshot (ERP Technical Requirements, sections 9.2
+  and 11); if its real interface differs, only the HTTP adapter changes.
+- The launch state is: exchange off, store default source = the store's own stock (Agreement Record 2.2).
