@@ -35,7 +35,7 @@ const SCRIPTS = {
 // "Sending" (the store's own word for a message on its way; no board draws a sending button).
 const WORDS = {
 	en: { Updating: 'Updating', Checking: 'Checking', Saving: 'Saving', Working: 'Working', Sending: 'Sending' },
-	ar: { Updating: 'جارٍ التحديث', Checking: 'جارٍ التحقق', Saving: 'جارٍ الحفظ', Working: 'جارٍ التنفيذ', Sending: 'جارٍ الإرسال' },
+	ar: { Updating: 'جاري التحديث', Checking: 'جاري التحقق', Saving: 'جاري الحفظ', Working: 'جاري التنفيذ', Sending: 'جاري الإرسال' },
 };
 
 // Each in-place account button as its template prints it, cut from the template itself.

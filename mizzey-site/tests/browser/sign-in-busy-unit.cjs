@@ -27,8 +27,9 @@ const SCRIPTS = {
 	'/policies.js': source( 'assets', 'js', 'policies.js' ),
 };
 const WORDS = {
-	en: { Updating: 'Updating', Checking: 'Checking', Sending: 'Sending' },
-	ar: { Updating: 'جارٍ التحديث', Checking: 'جارٍ التحقق', Sending: 'جارٍ الإرسال' },
+	en: { Updating: 'Updating', Checking: 'Checking', Sending: 'Sending', Saving: 'Saving' },
+	// The common interface spelling, without the tanween Tajawal draws wrongly in WebKit.
+	ar: { Updating: 'جاري التحديث', Checking: 'جاري التحقق', Sending: 'جاري الإرسال', Saving: 'جاري الحفظ' },
 };
 
 const cut = ( file, pattern ) => {
@@ -39,12 +40,14 @@ const cut = ( file, pattern ) => {
 // Each button as its template prints it; `form` is the form account.js answers in place for.
 const FORMS = {
 	'Sign in': { form: 'sign-in', word: 'Checking', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-login__submit[^\n]*<\/button>)/ ) },
-	// Create account as C1-Sign-Up-Flow draws it: the dots alone, named by the busy word for screen readers.
-	'Create account': { form: 'register', word: 'Updating', dots: true, code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-register__submit[^\n]*<\/button>)/ ) },
+	// Create account as C1-Sign-Up-Flow draws it: the small dots alone (6 wide, 2 apart, 22 in all), named by the busy
+	// word for screen readers.
+	'Create account': { form: 'register', word: 'Updating', dots: true, loader: { dot: 6, gap: 2, wide: 22 }, code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-register__submit[^\n]*<\/button>)/ ) },
 	'Email me a link': { form: 'link', word: 'Sending', code: cut( 'woocommerce/myaccount/form-login.php', /(<\?php echo button\(\['label' => __\('Email me a link'[^\n]*?\?>)/ ) },
-	'Confirm (code)': { form: 'code', word: 'Checking', code: '<?php $resting = false; echo ' + cut( 'inc/account.php', /\$confirm = (button\(\[[\s\S]*?\n\s*\]\));/ ) + '; ?>' },
+	// The code's Confirm as C1-Sign-In "au-email-code, checking" draws it: three round 6 px dots, 4 apart, before the word.
+	'Confirm (code)': { form: 'code', word: 'Checking', loader: { dot: 6, gap: 4, round: true }, code: '<?php $resting = false; echo ' + cut( 'inc/account.php', /\$confirm = (button\(\[[\s\S]*?\n\s*\]\));/ ) + '; ?>' },
 	'Send reset link': { form: 'lost', word: 'Sending', code: cut( 'woocommerce/myaccount/form-lost-password.php', /(<\?php echo button\(\['label' => __\('Send reset link'[^\n]*?\?>)/ ) },
-	'Save new password': { form: 'reset', word: 'Updating', code: cut( 'woocommerce/myaccount/form-reset-password.php', /(<\?php echo button\(\['label' => __\('Save new password'[^\n]*?\?>)/ ) },
+	'Save new password': { form: 'reset', word: 'Saving', code: cut( 'woocommerce/myaccount/form-reset-password.php', /(<\?php echo button\(\['label' => __\('Save new password'[^\n]*?\?>)/ ) },
 	'Sign in (link)': { form: 'confirm-link', word: 'Checking', code: '<?php echo ' + cut( 'inc/account.php', /\$submit = (element\('button',[\s\S]*?'Sign in', 'mizzey-site'\)\)\));/ ) + '; ?>' },
 };
 
@@ -62,15 +65,17 @@ echo json_encode($buttons); }`;
 const codes = Object.fromEntries( Object.entries( FORMS ).map( ( [ name, one ] ) => [ name, one.code ] ) );
 const rendered = ( lang ) => JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME, JSON.stringify( codes ) ], { encoding: 'utf8' } ) );
 
-// The form around the button: a field before it, so Tab reaches the button from the field.
+// The form around the button, in the card's frame with its polite live region (account.php status_template()): a
+// field before it, so Tab reaches the button from the field.
+const LIVE = '<p class="mizzey-visually-hidden" data-mizzey-auth-attention aria-live="polite"></p>';
 const card = ( name, button, answered ) => {
 	const marker = answered ? '<p id="answered" hidden></p>' : '';
 	if ( 'code' === FORMS[ name ].form ) {
-		return `<div class="woocommerce">${ marker }<form class="mizzey-code" method="post" action="${ ORIGIN }/send/" data-mizzey-code>
+		return `<div class="woocommerce">${ marker }<div data-mizzey-auth data-messages="{}">${ LIVE }<form class="mizzey-code" method="post" action="${ ORIGIN }/send/" data-mizzey-code>
 <div class="mizzey-code__boxes"><input class="mizzey-code__input" id="mizzey_code" name="mizzey_code" inputmode="numeric" autocomplete="one-time-code" maxlength="64" value="123456">${ '<span class="mizzey-code__box" aria-hidden="true"></span>'.repeat( 6 ) }</div>
-${ button }</form></div>`;
+${ button }</form></div></div>`;
 	}
-	return `<div class="woocommerce">${ marker }<div data-mizzey-auth data-messages="{}"><form class="mizzey-auth__form${ [ 'lost', 'reset' ].includes( FORMS[ name ].form ) ? ' lost_reset_password' : '' }" data-mizzey-auth-form="${ FORMS[ name ].form }" action="${ ORIGIN }/send/" method="post">
+	return `<div class="woocommerce">${ marker }<div data-mizzey-auth data-messages="{}">${ LIVE }<form class="mizzey-auth__form${ [ 'lost', 'reset' ].includes( FORMS[ name ].form ) ? ' lost_reset_password' : '' }" data-mizzey-auth-form="${ FORMS[ name ].form }" action="${ ORIGIN }/send/" method="post">
 <input type="text" name="mizzey_note" id="note" aria-label="Note"><input type="hidden" name="field" value="1">${ button }</form></div></div>`;
 };
 const page = ( lang, body ) => `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><title>Busy</title>
@@ -80,7 +85,7 @@ const page = ( lang, body ) => `<!doctype html><html lang="${ lang }" dir="${ 'a
 // What the page saw, in milliseconds from the press: when the loader came and went, when the answer was shown, what
 // the busy button said and how wide it was.
 const WATCH = () => {
-	const seen = { press: null, disabled: null, busy: null, shown: null, gone: null, answered: null, words: '', name: null, dots: 0, width: 0, wide: 0 };
+	const seen = { press: null, disabled: null, busy: null, shown: null, gone: null, answered: null, words: '', name: null, dots: 0, width: 0, wide: 0, said: null, readOnly: null, checking: null, checkingShown: null, dot: null };
 	window.__busy = seen;
 	document.addEventListener( 'submit', ( event ) => {
 		if ( null === seen.press && event.submitter ) {
@@ -93,6 +98,11 @@ const WATCH = () => {
 		if ( seen.button && null === seen.disabled ) {
 			seen.disabled = seen.button.getAttribute( 'aria-disabled' );
 			seen.busy = seen.button.getAttribute( 'aria-busy' );
+			const code = seen.button.closest( '.mizzey-code' );
+			if ( code ) {
+				seen.readOnly = code.querySelector( '.mizzey-code__input' ).readOnly;
+				seen.checking = code.classList.contains( 'is-checking' );
+			}
 		}
 	} );
 	new MutationObserver( () => {
@@ -108,6 +118,14 @@ const WATCH = () => {
 			seen.dots = loader.querySelectorAll( '.mizzey-loader__dot' ).length;
 			seen.name = loader.getAttribute( 'aria-label' );
 			seen.wide = button.offsetWidth;
+			const dot = loader.querySelector( '.mizzey-loader__dot' );
+			const style = getComputedStyle( dot );
+			seen.dot = { width: parseFloat( style.width ), height: parseFloat( style.height ), round: '50%' === style.borderTopLeftRadius, gap: parseFloat( getComputedStyle( loader ).columnGap ), wide: parseFloat( getComputedStyle( loader ).width ), first: button.firstElementChild === loader };
+			seen.checkingShown = !! document.querySelector( '.mizzey-code.is-checking' );
+		}
+		const live = document.querySelector( '[data-mizzey-auth-attention]' );
+		if ( null === seen.said && live && live.textContent ) {
+			seen.said = live.textContent;
 		}
 		if ( ! loader && null !== seen.shown && null === seen.gone ) {
 			seen.gone = now;
@@ -213,7 +231,10 @@ const CONFIGS = [
 					await tab.evaluate( () => document.querySelector( 'form [type="submit"]' ).closest( 'form' ).requestSubmit() ).catch( () => {} );
 					await tab.waitForTimeout( 200 );
 					const early = await seen( tab );
-					assert.deepEqual( { disabled: early.disabled, busy: early.busy, shown: early.shown }, { disabled: 'true', busy: 'true', shown: null }, 'busy at once, no loader yet' );
+					assert.deepEqual( { disabled: early.disabled, busy: early.busy }, { disabled: 'true', busy: 'true' }, 'busy at once' );
+					if ( 'code' === FORMS[ name ].form ) {
+						assert.deepEqual( { readOnly: early.readOnly, checking: early.checking }, { readOnly: true, checking: false }, 'the code kept as sent at the press, the boxes not muted yet' );
+					}
 					assert.equal( await ring( tab ), 'none', 'no ring after the press' );
 					await tab.waitForSelector( '#answered', { state: 'attached', timeout: 5000 } );
 					await tab.waitForTimeout( 300 );
@@ -221,6 +242,22 @@ const CONFIGS = [
 					assert.equal( posts.length, 1, 'one request for a double press' );
 					assert.ok( slow.shown >= 395, `the loader came after 400 ms (${ Math.round( slow.shown ) })` );
 					assert.equal( slow.dots, 3, 'three dots' );
+					assert.equal( slow.said, word, 'the busy word said through the card\'s polite live region' );
+					const drawn = FORMS[ name ].loader;
+					if ( drawn ) {
+						assert.ok( Math.abs( slow.dot.width - drawn.dot ) <= 0.1, `dots ${ drawn.dot } wide (${ slow.dot.width })` );
+						assert.ok( Math.abs( slow.dot.gap - drawn.gap ) <= 0.1, `dots ${ drawn.gap } apart (${ slow.dot.gap })` );
+						assert.equal( slow.dot.first, true, 'the loader before the word' );
+						if ( drawn.wide ) {
+							assert.ok( Math.abs( slow.dot.wide - drawn.wide ) <= 0.1, `the loader ${ drawn.wide } wide (${ slow.dot.wide })` );
+						}
+						if ( drawn.round ) {
+							assert.deepEqual( { round: slow.dot.round, height: slow.dot.height }, { round: true, height: drawn.dot }, 'round dots' );
+						}
+					}
+					if ( 'code' === FORMS[ name ].form ) {
+						assert.equal( slow.checkingShown, true, 'the boxes muted once the loader shows (is-checking)' );
+					}
 					if ( FORMS[ name ].dots ) {
 						assert.deepEqual( { words: slow.words, name: slow.name }, { words: '', name: word }, 'the dots alone, named by the busy word' );
 					} else {
@@ -232,6 +269,40 @@ const CONFIGS = [
 					assert.equal( await ring( tab ), 'none', 'no ring after the answer' );
 					await context.close();
 				} );
+				if ( 'en' === lang ) {
+					await check( `[${ lang }] ${ name }: back to a kept page before 400 ms, no loader and the button free`, async () => {
+						const { context, tab } = await open( browser, config, lang, body, answer, 1500 );
+						await press( tab, config );
+						await tab.waitForTimeout( 100 );
+						await tab.evaluate( () => window.dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) );
+						await tab.waitForTimeout( 400 );
+						const after = await tab.evaluate( () => {
+							const button = document.querySelector( 'form [type="submit"]' );
+							return { loader: !! button.querySelector( '.mizzey-loader' ), disabled: button.getAttribute( 'aria-disabled' ), checking: !! document.querySelector( '.mizzey-code.is-checking' ) };
+						} );
+						assert.deepEqual( after, { loader: false, disabled: null, checking: false }, 'no loader, no aria-disabled' );
+						await context.close();
+					} );
+				}
+				if ( 'en' === lang && ! config.touch ) {
+					await check( `[${ lang }] ${ name }: busy, the button keeps its colour under the pointer, gives no press, default cursor`, async () => {
+						const { context, tab } = await open( browser, config, lang, body, answer, 2000 );
+						await press( tab, config );
+						await tab.waitForTimeout( 900 );
+						const look = () => tab.evaluate( () => {
+							const button = document.querySelector( 'form [type="submit"]' );
+							const style = getComputedStyle( button );
+							return { busy: button.getAttribute( 'aria-busy' ), colour: style.backgroundColor, cursor: style.cursor, transform: style.transform, glow: getComputedStyle( button, '::after' ).opacity };
+						} );
+						assert.deepEqual( await look(), { busy: 'true', colour: 'rgb(38, 59, 115)', cursor: 'default', transform: 'none', glow: '1' }, 'hovered while busy' );
+						await tab.mouse.down();
+						await tab.waitForTimeout( 200 );
+						const held = await look();
+						await tab.mouse.up();
+						assert.deepEqual( held, { busy: 'true', colour: 'rgb(38, 59, 115)', cursor: 'default', transform: 'none', glow: '1' }, 'pressed while busy' );
+						await context.close();
+					} );
+				}
 				if ( ! config.touch ) {
 					await check( `[${ lang }] ${ name }: the keyboard brings the ring, Enter sends once`, async () => {
 						const { context, tab, posts } = await open( browser, config, lang, body, answer, SLOW );

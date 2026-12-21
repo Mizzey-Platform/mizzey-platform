@@ -915,7 +915,8 @@ function code_card(array $state, bool $announce = true): string
         'block'    => true,
         'type'     => 'submit',
         'disabled' => $resting,
-        'attrs'    => ['name' => CodeStep::DO, 'value' => 'confirm', 'data-mizzey-busy' => __('Checking', 'mizzey-site')],
+        // Busy, as C1-Sign-In "au-email-code, checking" draws it: three round dots before "Checking" (068 FR-014).
+        'attrs'    => ['name' => CodeStep::DO, 'value' => 'confirm', 'data-mizzey-busy' => __('Checking', 'mizzey-site'), 'data-mizzey-busy-dots' => 'round'],
     ]);
 
     $after = '';

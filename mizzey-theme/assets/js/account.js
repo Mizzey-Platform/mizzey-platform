@@ -43,8 +43,10 @@ const idot = () => {
 
 // A button with `data-mizzey-busy` while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then
 // waiting"; C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by the busy word, and
-// it keeps its width. Gives back a function that puts the words back.
-const waiting = ( button, worded = false, pressed = worded ) => {
+// it keeps its width. `worded`: the busy word beside the loader. `pressed`: the button was made busy at the press
+// (press below). `data-mizzey-busy-dots="round"`: round dots, as C1-Sign-In draws the code's Confirm. Gives back a
+// function that puts the words back.
+const waiting = ( button, worded = false, pressed = false ) => {
 	if ( ! button || undefined === button.dataset.mizzeyBusy || ( ! pressed && 'true' === button.getAttribute( 'aria-busy' ) ) ) {
 		return () => {};
 	}
@@ -61,7 +63,13 @@ const waiting = ( button, worded = false, pressed = worded ) => {
 	button.style.minInlineSize = kept <= room + 0.5 && kept + margins > room + 0.5 ? '100%' : kept + 'px';
 	const loader = document.createElement( 'span' );
 	loader.className = 'mizzey-loader';
-	loader.append( idot(), idot(), idot() );
+	const dot = 'round' === button.dataset.mizzeyBusyDots ? () => {
+		const one = document.createElement( 'span' );
+		one.className = 'mizzey-loader__dot mizzey-loader__dot--round';
+		one.setAttribute( 'aria-hidden', 'true' );
+		return one;
+	} : idot;
+	loader.append( dot(), dot(), dot() );
 	if ( worded ) {
 		// C1-Components "Honest feedback": the loader and the busy word beside it.
 		const word = document.createElement( 'span' );
@@ -86,12 +94,9 @@ const waiting = ( button, worded = false, pressed = worded ) => {
 // 2026), as the staff sign-in does it (staff-welcome.js, specs/078 FR-009): the press makes the button busy at once
 // (aria-disabled, nothing is sent twice) and keeps its look; the loader and the busy word come only after 400 ms, so a
 // fast answer shows none, and once shown they stay at least 500 ms. `worded` false: the dots alone, named by the busy
-// word (Create account, as C1-Sign-Up-Flow draws it). `shown` runs when the loader comes. `settle`
-// waits out the hold before the answer is shown; `reset` gives the button back.
-const motionMs = ( name, fallback ) => {
-	const value = parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( name ) );
-	return Number.isFinite( value ) ? value : fallback;
-};
+// word (Create account, as C1-Sign-Up-Flow draws it). When the loader comes, the busy word is said through the card's
+// polite live region and `shown` runs. `settle` waits out the hold before the answer is shown; `reset` gives the
+// button back.
 const press = ( button, shown, worded = true ) => {
 	if ( ! button || undefined === button.dataset.mizzeyBusy ) {
 		return { settle: ( then ) => then(), reset: () => {} };
@@ -100,14 +105,19 @@ const press = ( button, shown, worded = true ) => {
 	button.setAttribute( 'aria-busy', 'true' );
 	let rest = null;
 	let since = 0;
+	const frame = button.closest( '[data-mizzey-profile], [data-mizzey-auth]' );
+	const live = frame ? frame.querySelector( '[data-mizzey-auth-attention]' ) : null;
 	let timer = window.setTimeout( () => {
 		timer = 0;
 		rest = waiting( button, worded, true );
 		since = Date.now();
+		if ( live ) {
+			live.textContent = button.dataset.mizzeyBusy;
+		}
 		if ( shown ) {
 			shown();
 		}
-	}, motionMs( '--mizzey-motion-delay-busy', 400 ) );
+	}, tokenMs( '--mizzey-motion-delay-busy' ) || 400 );
 	const stop = () => {
 		window.clearTimeout( timer );
 		timer = 0;
@@ -115,7 +125,7 @@ const press = ( button, shown, worded = true ) => {
 	return {
 		settle: ( then ) => {
 			stop();
-			const wait = rest ? since + motionMs( '--mizzey-motion-hold-busy', 500 ) - Date.now() : 0;
+			const wait = rest ? since + ( tokenMs( '--mizzey-motion-hold-busy' ) || 500 ) - Date.now() : 0;
 			if ( wait > 0 ) {
 				window.setTimeout( then, wait );
 			} else {
@@ -127,6 +137,9 @@ const press = ( button, shown, worded = true ) => {
 			if ( rest ) {
 				rest();
 				rest = null;
+				if ( live && live.textContent === button.dataset.mizzeyBusy ) {
+					live.textContent = '';
+				}
 			}
 			button.removeAttribute( 'aria-disabled' );
 			button.removeAttribute( 'aria-busy' );
@@ -1377,8 +1390,8 @@ const inPlace = ( form, options = {} ) => {
 		}
 		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back and
 		// can be sent again.
-		const pressed = options.honest ? press( submitter, options.shown && ( () => options.shown( form ) ), 'dots' !== options.honest ) : null;
-		const rest = pressed ? pressed.reset : waiting( submitter );
+		const honest = options.honest ? press( submitter, options.shown && ( () => options.shown( form ) ), 'dots' !== options.honest ) : null;
+		const rest = honest ? honest.reset : waiting( submitter );
 		shownAgain.add( () => {
 			rest();
 			busy = false;
@@ -1395,7 +1408,7 @@ const inPlace = ( form, options = {} ) => {
 				}
 			};
 			// `options.before` plays a moment before the answer is shown (the signed-in card) and says when it ends.
-			const shown = () => {
+			const land = () => {
 				const moment = options.before ? options.before( answer ) : null;
 				if ( moment ) {
 					moment.then( show, show );
@@ -1404,10 +1417,10 @@ const inPlace = ( form, options = {} ) => {
 				}
 			};
 			// A loader on screen stays its 500 ms before the answer (or its moment) takes the button's place.
-			if ( pressed ) {
-				pressed.settle( shown );
+			if ( honest ) {
+				honest.settle( land );
 			} else {
-				shown();
+				land();
 			}
 		}, ( failed ) => {
 			if ( options.recover ) {
@@ -1427,11 +1440,11 @@ const inPlace = ( form, options = {} ) => {
 			}
 			// Sent as a normal form, with the button pressed, as the page sends it without script.
 			if ( submitter && submitter.name ) {
-				const pressed = document.createElement( 'input' );
-				pressed.type = 'hidden';
-				pressed.name = submitter.name;
-				pressed.value = submitter.value;
-				form.append( pressed );
+				const named = document.createElement( 'input' );
+				named.type = 'hidden';
+				named.name = submitter.name;
+				named.value = submitter.value;
+				form.append( named );
 			}
 			HTMLFormElement.prototype.submit.call( form );
 		} );
