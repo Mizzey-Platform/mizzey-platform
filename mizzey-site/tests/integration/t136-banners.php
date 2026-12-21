@@ -90,6 +90,12 @@ run(
 			Promotions::forget();
 		} );
 		$admin = (int) ( get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) )[0] ?? 0 );
+		// Staff are enrolled in two-factor sign-in where it is enforced (as t180 does): an administrator who is not can
+		// be locked when the grace period ends, and the lock destroys every session, so the cookie below would be a guest.
+		if ( $admin > 0 && class_exists( '\WP2FA\Methods\TOTP' ) ) {
+			require_once __DIR__ . '/_two_factor.php';
+			two_factor_enrol( get_userdata( $admin ) );
+		}
 		do_action( 'wpml_switch_language', 'en' );
 		foreach ( get_posts( array( 'post_type' => Promotions::TYPE, 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true ) ) as $id ) {
 			$held[ $id ] = get_post_meta( $id, Promotions::TARGETS, true );
@@ -143,6 +149,29 @@ run(
 		};
 		$para  = static fn ( string $t ): string => "<!-- wp:paragraph --><p>{$t}</p><!-- /wp:paragraph -->";
 		$strip = static fn ( array $a ): string => '<!-- wp:mizzey/promo-strip ' . serialize_block_attributes( $a ) . ' /-->';
+		// Its own front page with a hero, in both languages. The front page template prints only the page's content, so
+		// the hero is there only as a stored block; the test baseline's home page holds a placeholder paragraph
+		// (baseline/setup.php) and only the staging seed (tests/staging/seed/60-home-page.php) writes a hero.
+		$hero  = serialize_blocks( array( array( 'blockName' => 'mizzey/hero', 'attrs' => array( 'slides' => array( array( 'imageId' => $art, 'imageAlt' => '', 'tone' => 'light', 'title' => "{$tag} Hero", 'line' => '', 'ctaLabel' => 'Go', 'ctaUrl' => home_url( '/shop/' ) ) ) ), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ) );
+		$front = $make( "{$tag} Home", $hero );
+		$was   = array( 'show_on_front' => get_option( 'show_on_front' ), 'page_on_front' => get_option( 'page_on_front' ) );
+		$s->on_finish(
+			static function () use ( $was ): void {
+				update_option( 'show_on_front', $was['show_on_front'] );
+				update_option( 'page_on_front', $was['page_on_front'] );
+			}
+		);
+		// A site-wide setting other runs share: put back even if this process dies before the finishers run.
+		register_shutdown_function(
+			static function () use ( $was, $front ): void {
+				if ( (int) get_option( 'page_on_front' ) === $front['en'] ) {
+					update_option( 'show_on_front', $was['show_on_front'] );
+					update_option( 'page_on_front', $was['page_on_front'] );
+				}
+			}
+		);
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $front['en'] );
 		$page  = $make( "{$tag} Offers", $para( "{$tag} page body" ) );
 		$h1    = $make( "{$tag} Titled", "<!-- wp:heading {\"level\":1} --><h1 class=\"wp-block-heading\">{$tag} own title</h1><!-- /wp:heading -->" . $para( "{$tag} after" ) );
 		$hand  = $make( "{$tag} By hand", $para( "{$tag} before" ) . '<!-- wp:mizzey/promo-banners /-->' . $para( "{$tag} after" ) );
