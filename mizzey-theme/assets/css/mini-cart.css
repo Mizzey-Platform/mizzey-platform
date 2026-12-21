@@ -169,8 +169,11 @@
 	overflow-wrap: anywhere;
 }
 
-.mizzey-minicart__name:hover {
-	text-decoration: underline;
+/* Only a real pointer underlines the name: a tap leaves no underline behind (no stuck highlight after touch). */
+@media (hover: hover) {
+	.mizzey-minicart__name:hover {
+		text-decoration: underline;
+	}
 }
 
 .mizzey-minicart__name:focus-visible,
@@ -210,6 +213,11 @@
 	justify-content: space-between;
 	gap: var(--mizzey-space-2);
 	margin-block-start: var(--mizzey-space-2);
+}
+
+/* The "Qty 2" words are Quick Look's Added view's (specs/075); the header's mini cart has its stepper. */
+.mizzey-minicart__qty-text {
+	display: none;
 }
 
 /* 8 under the row and 8 over the line's edge, whose own space is 12. */

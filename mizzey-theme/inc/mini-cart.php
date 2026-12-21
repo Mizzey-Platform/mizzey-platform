@@ -262,6 +262,10 @@ function line_template(): string
         . $step('mizzey-minicart__more', __('Increase quantity', 'mizzey-site'), 'plus', 'actions.more', ['data-wp-class--is-limit' => 'state.moreOff', 'data-wp-bind--data-limit' => 'state.moreLimit', 'data-wp-bind--aria-disabled' => 'state.moreAttr'])
     );
 
+    /* translators: %s: how many of the line are in the cart, set left to right, such as "Qty 2". */
+    [$qty_before, $qty_after] = array_pad(explode('%s', __('Qty %s', 'mizzey-site'), 2), 2, '');
+    $qty = element('span', ['class' => 'mizzey-minicart__qty-text'], esc_html($qty_before) . '<bdi dir="ltr" data-wp-text="context.line.quantity"></bdi>' . esc_html($qty_after));
+
     $line = element(
         'li',
         ['class' => 'mizzey-minicart__line', 'data-wp-class--is-busy' => 'state.lineBusy', 'data-wp-class--is-out' => 'context.line.out'],
@@ -270,8 +274,12 @@ function line_template(): string
             'span',
             ['class' => 'mizzey-minicart__main'],
             element('span', ['class' => 'mizzey-minicart__top'], element('a', ['class' => 'mizzey-minicart__name', 'data-wp-bind--href' => 'context.line.url', 'data-wp-text' => 'context.line.name']) . $remove)
+            // Quick Look's added frame (specs/075, slice 3): the line just added is marked, and the quantity is words.
+            // The pill shows only on the line the store's addedKey names (its hidden binding, empty in the header's
+            // mini cart); the Qty words are hidden there by mini-cart.css, and shown by Quick Look's panel.
+            . element('span', ['class' => 'mizzey-minicart__added', 'hidden' => true, 'data-wp-bind--hidden' => '!state.lineAdded'], icon('tick', ['size' => 14]) . esc_html__('Added', 'mizzey-site'))
             . element('span', ['class' => 'mizzey-minicart__option', 'data-wp-text' => 'context.line.option', 'data-wp-bind--hidden' => '!context.line.option'])
-            . element('span', ['class' => 'mizzey-minicart__row'], money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper
+            . element('span', ['class' => 'mizzey-minicart__row'], $qty . money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper
                 // D3: out of stock, no stepper, and the line is left out of the subtotal.
                 . element('span', ['class' => 'mizzey-minicart__uncounted', 'hidden' => true, 'data-wp-bind--hidden' => '!context.line.out'], esc_html__('Not counted in your total', 'mizzey-site')))
             // D2, D3, D5, D6: the line's own sentence, with the cart page's icon.

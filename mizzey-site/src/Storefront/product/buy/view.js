@@ -700,10 +700,19 @@ async function send( root, ctx, button ) {
 		if ( cartLink ) {
 			cartLink.hidden = false;
 		}
-		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( answer.items_count ), cart: answer } } ) );
+		// The answer names the form it came from (the Quick Look panel takes only its own). From an open Quick Look the
+		// header count lands at 600 ms, as the panel becomes the cart (FR-009); at once under reduced motion, or when the
+		// panel closed before the answer (its form is gone). Nothing flies from Quick Look.
+		const detail = { count: Number( answer.items_count ), cart: answer, source: root };
+		if ( ctx.quick && root.isConnected && ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+			detail.landing = 600;
+		}
+		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
 		if ( window.matchMedia( DESKTOP ).matches ) {
-			motionModule().then( ( m ) => m.fly( root ) );
+			if ( ! ctx.quick ) {
+				motionModule().then( ( m ) => m.fly( root ) );
+			}
 			toast( 'added' );
 		}
 		setTimeout( () => {

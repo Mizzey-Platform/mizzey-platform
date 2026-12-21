@@ -93,6 +93,7 @@ const { state } = store( 'mizzey/mini-cart', {
 		get heldBy() {
 			return state.held ? 'mizzey-mini-cart-held' : null;
 		},
+		addedKey: '',
 		get loading() {
 			return state.status === 'loading';
 		},
@@ -130,6 +131,10 @@ const { state } = store( 'mizzey/mini-cart', {
 		},
 		get lineBusy() {
 			return getContext().line.key === state.busyKey;
+		},
+		// Quick Look's Added view (specs/075): the line the add just changed.
+		get lineAdded() {
+			return state.addedKey !== '' && getContext().line.key === state.addedKey;
 		},
 		get lineWaiting() {
 			return state.lineBusy && state.waiting;
@@ -187,6 +192,22 @@ export function openMiniCart() {
 	}
 	load();
 	return true;
+}
+
+/**
+ * Quick Look's Added view (specs/075 FR-007): the same lines, count and subtotal, the added line first and marked.
+ * The add's answer is the cart (its caller has it: Quick Look lends the lines only on an answer).
+ */
+export function showAdded( cart, key ) {
+	state.addedKey = key || '';
+	loadingNow = null;
+	apply( cart, true );
+	state.status = 'ready';
+}
+
+/** The Added view is left: the mini cart is the header's again. */
+export function leaveAdded() {
+	state.addedKey = '';
 }
 
 /** A bottom sheet, or from 1024 wide the end drawer: slice 1's overlay of that kind, its motion and its drag. */
@@ -279,6 +300,11 @@ function apply( cart, entering = false ) {
 	} );
 	state.attention = state.lines.filter( ( line ) => ( words.reasons || {} )[ line.state ] ).map( ( line ) => ( { key: line.key, name: line.name, url: line.url, reason: words.reasons[ line.state ] } ) );
 	state.held = Boolean( att.held );
+	// Quick Look's Added view lists the added line first.
+	const added = state.lines.findIndex( ( line ) => line.key === state.addedKey );
+	if ( added > 0 ) {
+		state.lines.unshift( ...state.lines.splice( added, 1 ) );
+	}
 	const t = cart.totals || {};
 	// D3: a line out of stock is left out of the subtotal, as the cart page leaves it out.
 	const uncounted = items.filter( ( item ) => states[ item.key ] === 'out' ).reduce( ( sum, item ) => {

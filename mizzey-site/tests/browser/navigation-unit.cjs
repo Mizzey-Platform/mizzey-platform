@@ -286,3 +286,110 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	await pending;
 	assert.ok( cancelled >= 1 );
 } );
+
+/** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
+async function swapModule( { document = {}, parsed = null } = {} ) {
+	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
+	const context = vm.createContext( {
+		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false },
+		DOMParser: class { parseFromString() { return parsed; } },
+	} );
+	const exportsById = {
+		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: { inPlace: () => true } },
+		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
+		'in-place-navigation/events': { emit() {} },
+	};
+	const module = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context } );
+	await module.link( ( id ) => new vm.SyntheticModule( Object.keys( exportsById[ id ] ), function () {
+		Object.entries( exportsById[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) );
+	}, { context } ) );
+	await module.evaluate();
+	page.importNode = ( node ) => node.clone();
+	return module.namespace;
+}
+
+/** The few element features the toolbar reconcile uses. */
+class Node {
+	constructor( tag, attrs = {}, children = [], html = '' ) {
+		Object.assign( this, { tagName: tag.toUpperCase(), attrs: new Map( Object.entries( attrs ) ), children: [], html, parent: null } );
+		children.forEach( ( child ) => this.insertBefore( child, null ) );
+	}
+	get id() { return this.attrs.get( 'id' ) || ''; }
+	get classList() { return { contains: ( name ) => ( this.attrs.get( 'class' ) || '' ).split( ' ' ).includes( name ) }; }
+	get attributes() { return [ ...this.attrs ].map( ( [ name, value ] ) => ( { name, value } ) ); }
+	get innerHTML() { return this.html; }
+	set innerHTML( html ) { this.html = html; }
+	hasAttribute( name ) { return this.attrs.has( name ); }
+	getAttribute( name ) { return this.attrs.has( name ) ? this.attrs.get( name ) : null; }
+	setAttribute( name, value ) { this.attrs.set( name, value ); }
+	removeAttribute( name ) { this.attrs.delete( name ); }
+	insertBefore( node, before ) {
+		node.remove();
+		const at = this.children.indexOf( before );
+		this.children.splice( at < 0 ? this.children.length : at, 0, node );
+		node.parent = this;
+	}
+	remove() { this.parent?.children.splice( this.parent.children.indexOf( this ), 1 ); this.parent = null; }
+	replaceWith( node ) { const parent = this.parent; parent.insertBefore( node, this ); this.remove(); }
+	clone() { return new Node( this.tagName, Object.fromEntries( this.attrs ), this.children.map( ( c ) => c.clone() ), this.html ); }
+}
+const item = ( id, href, words, sub ) => new Node( 'li', { id, class: sub ? 'menupop' : '' }, [
+	new Node( 'a', { class: 'ab-item', href }, [], words ),
+	...( sub ? [ new Node( 'div', { class: 'ab-sub-wrapper' }, [ new Node( 'ul', {}, sub ) ] ) ] : [] ),
+] );
+const toolbar = ( edit ) => new Node( 'ul', { id: 'wp-admin-bar-root-default' }, [
+	item( 'wp-admin-bar-site-name', '/', 'Mizzey', [ item( 'wp-admin-bar-dashboard', '/wp-admin/', 'Dashboard' ) ] ),
+	...( edit ? [ item( 'wp-admin-bar-edit', edit.href, edit.words ) ] : [] ),
+	item( 'wp-admin-bar-new-content', '/wp-admin/post-new.php', 'New', [ item( 'wp-admin-bar-new-post', '/wp-admin/post-new.php', 'Post' ) ] ),
+] );
+
+test( 'the toolbar follows the page with the nodes its scripts hold: items by id, links updated, new and gone items', async () => {
+	const swap = await swapModule();
+	const live = toolbar( { href: '/wp-admin/term.php?tag_ID=1', words: 'Edit Category' } );
+	const [ site, edit, made ] = live.children;
+	const link = edit.children[ 0 ];
+	link.setAttribute( 'aria-expanded', 'true' );
+	swap.reconcile( live, toolbar( { href: '/wp-admin/post.php?post=2', words: 'Edit Product' } ) );
+	assert.deepEqual( live.children, [ site, edit, made ], 'the same list items, in order' );
+	assert.equal( edit.children[ 0 ], link, 'the same link node' );
+	assert.equal( link.getAttribute( 'href' ), '/wp-admin/post.php?post=2' );
+	assert.equal( link.innerHTML, 'Edit Product' );
+	assert.equal( link.hasAttribute( 'aria-expanded' ), false, 'an attribute only this page had goes' );
+	swap.reconcile( live, toolbar() );
+	assert.deepEqual( live.children.map( ( li ) => li.id ), [ 'wp-admin-bar-site-name', 'wp-admin-bar-new-content' ] );
+	swap.reconcile( live, toolbar( { href: '/wp-admin/post.php?post=3', words: 'Edit Page' } ) );
+	assert.deepEqual( live.children.map( ( li ) => li.id ), [ 'wp-admin-bar-site-name', 'wp-admin-bar-edit', 'wp-admin-bar-new-content' ] );
+	assert.equal( live.children[ 0 ], site );
+	assert.equal( live.children[ 2 ], made );
+} );
+
+test( 'synced parts pair by id, and parts without an id only among themselves', async () => {
+	const swap = await swapModule();
+	const mine = [ { id: 'wp-admin-bar-root-default' }, { id: '' , n: 1 }, { id: 'wp-admin-bar-top-secondary' }, { id: '', n: 2 } ];
+	const theirs = [ { id: 'wp-admin-bar-top-secondary' }, { id: 'wp-admin-bar-root-default' }, { id: '', n: 'a' }, { id: '', n: 'b' } ];
+	const got = swap.pairs( mine, theirs ).map( ( [ a, b ] ) => [ a.id || a.n, b.id || b.n ] );
+	assert.deepEqual( got, [ [ 'wp-admin-bar-root-default', 'wp-admin-bar-root-default' ], [ 1, 'a' ], [ 'wp-admin-bar-top-secondary', 'wp-admin-bar-top-secondary' ], [ 2, 'b' ] ] );
+} );
+
+test( 'a page whose toolbar state differs from the one shown loads in full', async () => {
+	const fetched = ( toolbar ) => ( { querySelector: ( s ) => 'main' === s ? {} : null, getElementById: ( id ) => 'wpadminbar' === id && toolbar ? {} : null } );
+	const got = { ok: true, status: 200, url: 'https://store.test/b/', type: 'text/html', text: '' };
+	for ( const [ shown, next, ok ] of [ [ true, true, true ], [ false, false, true ], [ true, false, false ], [ false, true, false ] ] ) {
+		const swap = await swapModule( { document: { getElementById: ( id ) => 'wpadminbar' === id ? ( shown ? {} : null ) : {} }, parsed: fetched( next ) } );
+		ok ? assert.ok( swap.parse( got, 'https://store.test/b/' ).doc ) : assert.throws( () => swap.parse( got, 'https://store.test/b/' ), /not in place/ );
+	}
+} );
+
+test( 'body classes a script took off stay off, those it added stay on, the rest are the new page\'s', async () => {
+	const swap = await swapModule();
+	assert.equal( swap.bodyClasses( 'home admin-bar customize-support', 'home admin-bar no-customize-support', 'archive admin-bar no-customize-support' ), 'archive admin-bar customize-support' );
+} );
+
+test( 'a page drawn for a signed-in visitor (its body class) is never kept, even with no cache header', async ( t ) => {
+	const f = await fixture( { clock: true, config: { cache: { once: 10, private: 'logged-in' } } } ); t.after( f.cleanup );
+	const cache = await f.module( 'in-place-navigation/cache' );
+	cache.keep( f.location.href, Promise.resolve( { ok: true, control: '', text: '<body class="home logged-in admin-bar">' } ) );
+	await pause( 1 );
+	f.advance( 11 );
+	assert.equal( cache.ready( f.location.href ), false );
+} );

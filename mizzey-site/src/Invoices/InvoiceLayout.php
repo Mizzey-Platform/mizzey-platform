@@ -131,8 +131,10 @@ final class InvoiceLayout
         $x0     = (int) ((self::PAGE_W - self::CARD_W) / 2);
         $inner  = $x0 + self::INSET;
         $width  = self::CARD_W - 2 * self::INSET;
-        $bottom = $g['card_bottom'];
         $head   = $first ? self::HEAD : self::HEAD_CONT;
+        // The rows ($y below) and, on the last page, the panel after them decide where the card ends; a page that
+        // continues keeps the card to the page foot.
+        $bottom = $last ? self::lastBottom($g, $page, $first) : $g['card_bottom'];
         // The outline is drawn outside the card, as the board's ring: mPDF adds the border to the box, so it starts 1.5 px out,
         // and in Arabic, where the box is mirrored by its width without the border, 1.5 px in from the other side.
         $out    = self::box($rtl, $x0 + ($rtl ? 1.5 : -1.5), self::PAD - 1.5, self::CARD_W, $bottom - self::PAD, sprintf('border:%s;border-radius:29.5px;', self::edge('1.5px', self::INDIGO)), '');
@@ -150,16 +152,37 @@ final class InvoiceLayout
             $out .= self::box($rtl, $inner, $y, $width, self::TABLE_HEAD + array_sum($page['heights']), '', self::lines($page['items'], $rtl, $measure));
         }
 
-        $end = $bottom - self::BODY_BOT;
         if ($last) {
-            $out .= self::panel($model, $rtl, $inner, $end - $g['panel'], $width, $g['panel'], $measure);
+            $out .= self::panel($model, $rtl, $inner, $bottom - self::BODY_BOT - $g['panel'], $width, $g['panel'], $measure);
         } else {
             /* translators: %s: the next page's number */
             $more = self::run(__('Continues on page %s', 'mizzey-site'), 700, self::iso((string) ($number + 1), 700));
             $out .= self::box($rtl, $inner, $bottom - self::MORE_BOT - self::CONTINUES, $width, self::CONTINUES, sprintf('border-top:%s;', self::edge('1px', self::RULE)), sprintf('<div style="padding-top:12px;font-size:13px;line-height:19px;color:%s;text-align:%s;">%s</div>', self::INDIGO, $rtl ? 'left' : 'right', $more));
         }
 
-        return $out . self::foot($model, $rtl, $x0, $bottom, $number, $count);
+        // The page foot keeps its place at the page's foot on every page, as drawn.
+        return $out . self::foot($model, $rtl, $x0, $g['card_bottom'], $number, $count);
+    }
+
+    /**
+     * The last page's card foot. Owner's ruling, 21 December 2026, departing from C1-Invoice's panel pinned to the card
+     * foot: the totals panel follows the last line after the card body's 20 px section gap (GAP, the board's flex gap
+     * between the parties, the dates and the lines), and the card ends its 28 px bottom padding (BODY_BOT) after the
+     * panel. Without lines on the page the panel takes the lines' place. pages() keeps the panel within the card foot, so
+     * this never passes it.
+     *
+     * @param array<string,int> $g
+     * @param array{items:list<array<string,string>>,heights:list<int>} $page
+     */
+    private static function lastBottom(array $g, array $page, bool $first): int
+    {
+        // Where the lines' table starts: after the dates and their gap on the first page, at the body's top after.
+        $top = $first ? $g['rows_first'] - self::TABLE_HEAD : self::PAD + self::HEAD_CONT + self::BODY_TOP;
+        if ($page['items'] !== []) {
+            $top += self::TABLE_HEAD + array_sum($page['heights']) + self::GAP;
+        }
+
+        return min($g['card_bottom'], $top + $g['panel'] + self::BODY_BOT);
     }
 
     /** @param array<string,mixed> $model */
@@ -212,11 +235,20 @@ final class InvoiceLayout
         return _x('Order', 'invoice', 'mizzey-site');
     }
 
-    /** @param array<string,mixed> $model The seller and the customer side by side, each its own block. */
+    /**
+     * The seller and the customer side by side, each its own block. A seller with no detail set prints no block and no
+     * label: the customer takes the start position (FR-009, empty settings are left off).
+     *
+     * @param array<string,mixed> $model
+     */
     private static function parties(array $model, bool $rtl, int $x, int $y, int $height): string
     {
-        $out = '';
-        foreach ([[__('Seller', 'mizzey-site'), $model['seller']], [__('Customer', 'mizzey-site'), $model['customer']]] as $i => [$label, $party]) {
+        $out     = '';
+        $parties = [[__('Customer', 'mizzey-site'), $model['customer']]];
+        if ($model['seller']['name'] !== '' || $model['seller']['lines'] !== []) {
+            array_unshift($parties, [__('Seller', 'mizzey-site'), $model['seller']]);
+        }
+        foreach ($parties as $i => [$label, $party]) {
             $cell = sprintf('<div style="font-size:12px;line-height:18px;color:%s;">%s</div>', self::MUTED, self::run($label, 500));
             if ($party['name'] !== '') {
                 $cell .= sprintf('<div style="font-size:13px;line-height:20px;padding-top:2px;">%s</div>', self::run($party['name'], 700));

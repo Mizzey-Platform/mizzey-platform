@@ -84,8 +84,9 @@ BUDGETS = {
     "home": {"styles": 63 * KB, "scripts": 45 * KB, "images": 60 * KB},
     # Owner ruling 26 Nov 2026 (D-21): the product page alone may load 50 KB of scripts; the speed targets still gate it.
     # +0.5 KB of styles, 21 Dec 2026: the pay page title tokens in tokens.css (074) met the failed-picture tile (D-45);
-    # measured 61,932 B together, each passed alone.
-    "product": {"styles": 60 * KB + 512, "scripts": 50 * KB, "images": 0},
+    # measured 61,932 B together, each passed alone. +64 B, 21 Dec 2026: the header mini cart's Quick Look frames (075
+    # slice 3), shared with every page that carries the header; measured 61,999 B with main.
+    "product": {"styles": 60 * KB + 576, "scripts": 50 * KB, "images": 0},
     "listing": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 7: a collection or brand page, and the brands index, are a listing with their own top (the listing's budget).
     "term pages": {"styles": 61 * KB, "scripts": 46 * KB, "images": 0},
@@ -104,6 +105,9 @@ BUDGETS = {
     "text page": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 11, D-26's gift: what its window needs, fetched when it is wanted, in no page's load but open.js.
     "quick look": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},
+    # Owner ruling 21 December 2026: the store chooses the look; the centred popup's own pair replaces the panel's
+    # when chosen, on the same budget.
+    "quick look popup": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},
     # Spec 074 slice 1: the checkout's own files (its secure header and Address step), measured 13 December 2026 at
     # 2.5 KB of styles and 3.0 KB of script (as shipped, without comments) plus the runtime, with a small margin.
     # WooCommerce's checkout block is not counted.
@@ -249,11 +253,14 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     quick = SITE / "src" / "Storefront" / "quick-look"
     for template in (home, product, listing, terms, search):
         template["scripts"] = template["scripts"] + [quick / "open.js"]
-    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
+    # shared.js (21 Dec 2026) is both looks'; the overlay-motion.js it imports is the theme's, loaded by ui.js as any
+    # overlay opens and counted in the phone feel's budget.
+    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", quick / "shared.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}
-    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
+    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

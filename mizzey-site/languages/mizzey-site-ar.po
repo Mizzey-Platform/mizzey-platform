@@ -4795,14 +4795,6 @@ msgid "This product could not be loaded."
 msgstr "تعذّر تحميل هذا المنتج."
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "View full details"
-msgstr "عرض كل التفاصيل"
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "Out of stock. Add it to your wishlist to find it again."
-msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا."
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "Added to your cart."
 msgstr "أُضيف إلى سلتك."
 
@@ -8716,3 +8708,38 @@ msgstr[5] "%d منتج إضافي"
 #: mizzey-site/src/Cart/FreeShippingProgress.php
 msgid "The cart lines that need the shopper: each line's state, the price a changed line was added at, and whether Checkout is held."
 msgstr "منتجات السلة التي تحتاج إلى انتباه المتسوق: حالة كل منتج، والسعر الذي أُضيف به المنتج الذي تغيّر سعره، وما إذا كان إتمام الشراء معلّقًا."
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "View full details"
+msgstr "عرض التفاصيل الكاملة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Only a few left"
+msgstr "بقيت كمية قليلة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Sold out"
+msgstr "نفد"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "This product is out of stock right now. Save it to your wishlist and we will keep it there for you."
+msgstr "هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك."
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Close quick look"
+msgstr "إغلاق النظرة السريعة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Too many requests in a short time. Please wait a minute and try again."
+msgstr "طلبات كثيرة في وقت قصير. يُرجى الانتظار دقيقة ثم المحاولة مرة أخرى."
+
+#: mizzey-site/src/Storefront/quick-look/popup.php
+msgid "Out of stock. Add it to your wishlist to find it again."
+msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا."
+
+#: mizzey-site/src/Storefront/quick-look/popup.php
+msgid "View full details"
+msgstr "عرض كل التفاصيل"
