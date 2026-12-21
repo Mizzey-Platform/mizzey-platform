@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Stock;
 
+use MizzeySite\Stock\Erp\ErpOutbox;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -133,8 +135,10 @@ final class StockFeedRoute
             return $out + ['status' => 'already-applied', 'level' => $store->level($item)];
         }
         try {
+            // A set is the ERP's figure, which has not taken the store's changes still waiting to reach it (specs/079,
+            // FR-004): they are applied on top of it, read under the item's stock lock so no sale slips between.
             $level = $set !== null
-                ? $store->set($item, $set, $operationKey, StoreStockSource::FEED, 'stock feed', get_current_user_id())
+                ? StoreStockSource::exclusive($item, static fn (): int => $store->set($item, ErpOutbox::feedFigure(StockMode::holder($item)->id, $set), $operationKey, StoreStockSource::FEED, 'stock feed', get_current_user_id()))
                 : $store->move($item, $chg, $operationKey, StoreStockSource::FEED, 'stock feed', get_current_user_id());
         } catch (StockSourceRefused | StockSourceUnavailable $e) {
             return $out + ['status' => 'refused', 'message' => $e->getMessage()];
