@@ -26,6 +26,26 @@ function set_url_scheme($url) { return $url; }
 function urlencode_deep($value) { return is_array($value) ? array_map('urlencode_deep', $value) : rawurlencode((string) $value); }
 function add_query_args_all(array $args, string $url) { foreach ($args as $k => $v) { $url = add_query_arg($k, $v, $url); } return $url; }
 $GLOBALS['pagenow'] = 'wp-login.php';
+function get_userdata($id) {
+    if (isset($GLOBALS['users'][(int) $id])) { return $GLOBALS['users'][(int) $id]; }
+    if (7 !== (int) $id) { return false; }
+    $user = new WP_User(['edit_posts']); $user->ID = 7; $user->user_email = 'nour.hassan@mizzey.com'; $user->display_name = 'Nour Hassan';
+    return $user;
+}
+function wp_script_is($handle, $list = 'enqueued') { return in_array($handle, $GLOBALS['scripts'] ?? [], true); }
+// WP 2FA's own calls, as its Login, Backup_Codes and WP2FA classes answer them; a test sets the answers in $GLOBALS['wp2fa'].
+function wp2fa_stand_in() {
+    eval('namespace WP2FA\\Authenticator; class Login {
+        public static function verify_login_nonce($id, $nonce) { return in_array($nonce, $GLOBALS["wp2fa"]["nonces"] ?? [], true); }
+        public static function is_allowed_login_provider($user, string $provider): bool { return in_array($provider, $GLOBALS["wp2fa"]["allowed"] ?? [], true); }
+    }');
+    eval('namespace WP2FA\\Admin\\Helpers; class User_Helper {
+        public static function get_enabled_method_for_user($u) { if (isset($GLOBALS["wp2fa"]["throw"])) { throw new \\Error("broken"); } return $GLOBALS["wp2fa"]["method"] ?? "totp"; }
+        public static function get_user_role($u) { return "shop_manager"; }
+    }');
+    eval('namespace WP2FA\\Methods; class Backup_Codes { public static function are_backup_codes_enabled_for_role($r) { return $GLOBALS["wp2fa"]["backup"] ?? true; } }');
+    eval('namespace WP2FA; class WP2FA { public static function get_wp2fa_general_setting($k, $d = false) { return $GLOBALS["wp2fa"]["settings"][$k] ?? false; } }');
+}
 """
 
 STUBS = door.STUBS.replace("class WP_User {", "#[\\AllowDynamicProperties] class WP_User {").replace(
@@ -271,6 +291,121 @@ class TheFiles(unittest.TestCase):
             block = po.split(entry, 1)
             self.assertEqual(2, len(block), word)
             self.assertNotRegex(block[1].split("\n\n", 1)[0], r'msgstr(?:\[\d\])? ""\n(?!")', word)
+
+
+COREX_GUARD = ROOT.parent.parent / "app" / "wp" / "wp-content" / "plugins" / "corex-config" / "src" / "Security" / "LoginProtection" / "LoginRouteGuard.php"
+
+
+def corex_serves_the_slug_at() -> int:
+    """The wp_loaded priority at which CoreX's LoginRouteGuard requires wp-login.php for the custom slug and exits."""
+    if COREX_GUARD.is_file():
+        found = re.search(r"add_action\('wp_loaded', \[\$this, 'serveRequest'\], (-?\d+)\)", COREX_GUARD.read_text(encoding="utf-8"))
+        if found:
+            return int(found.group(1))
+    return 1
+
+
+class TheFixRound(unittest.TestCase):
+    def test_b1_the_challenge_is_known_before_corex_serves_the_custom_slug(self) -> None:
+        at = corex_serves_the_slug_at()
+        seen = run("""
+            $_POST = ['wp-auth-id' => '7', 'wp-auth-nonce' => 'abc', 'provider' => 'totp', 'authcode' => '123456']; $_REQUEST = $_POST;
+            StaffChallenge::register();
+            $seen = null;
+            // CoreX requires wp-login.php here and exits: everything printed comes from what is known by now.
+            add_action('wp_loaded', static function () use (&$seen) { $seen = apply_filters('login_body_class', ['wp-2fa-login']); }, %d);
+            do_action('wp_loaded');
+            return $seen;
+        """ % at)
+        self.assertIn("mizzey-staff--challenge", seen)
+        self.assertIn("mizzey-staff--wrong", seen)
+
+    def test_s1_a_broken_wp_2fa_call_after_the_password_never_ends_the_request(self) -> None:
+        later, classes = run("""
+            wp2fa_stand_in(); $GLOBALS['wp2fa'] = ['throw' => true];
+            $_POST = ['log' => 'nour.hassan@mizzey.com', 'pwd' => 'x']; $_REQUEST = $_POST;
+            StaffChallenge::register();
+            $later = false;
+            add_action('wp_login', static function () use (&$later) { $later = true; }, 20);
+            do_action('wp_login', 'nour', get_userdata(7));
+            return [$later, apply_filters('login_body_class', ['wp-2fa-login'])];
+        """)
+        self.assertTrue(later, "WP 2FA's own wp_login (priority 20) still runs")
+        self.assertEqual(["wp-2fa-login"], classes)
+
+    def test_s3_the_refusal_follows_the_posted_code_not_wp_2fa_words(self) -> None:
+        wrong, other = run("""
+            $out = [];
+            foreach ([['authcode' => '123456'], []] as $code) {
+                $GLOBALS['hooks'] = []; $_POST = ['wp-auth-id' => '7', 'wp-auth-nonce' => 'abc', 'provider' => 'totp'] + $code; $_REQUEST = $_POST;
+                StaffChallenge::early();
+                apply_filters('login_body_class', ['wp-2fa-login']);
+                $out[] = apply_filters('login_errors', 'Code non valide.');
+            }
+            return $out;
+        """)
+        self.assertIn("That code is not right. Check the app and try again.", wrong)
+        self.assertIn("Code non valide.", other)
+        self.assertNotIn("That code is not right", other)
+
+    def test_m2_nothing_is_dressed_before_wp_2fa_prints_its_challenge(self) -> None:
+        before, during = run("""
+            $out = [];
+            foreach ([[], ['wp_2fa_user_login_scripts']] as $scripts) {
+                $GLOBALS['hooks'] = []; $GLOBALS['scripts'] = $scripts; $GLOBALS['dequeued'] = [];
+                $_POST = ['wp-auth-id' => '7', 'wp-auth-nonce' => 'abc', 'provider' => 'totp']; $_REQUEST = $_POST;
+                StaffChallenge::early();
+                do_action('login_enqueue_scripts');
+                $out[] = [apply_filters('login_title', 'Log In'), apply_filters('login_headerurl', 'https://wordpress.org/'),
+                    apply_filters('wp_2fa_login_button_text', 'Log In'), $GLOBALS['dequeued'], apply_filters('login_errors', 'x')];
+            }
+            return $out;
+        """)
+        self.assertEqual(["Log In", "https://wordpress.org/", "Log In", [], "x"], before)
+        self.assertIn("Staff door", during[0])
+        self.assertEqual("Confirm", during[2])
+        self.assertIn("script:mizzey-staff-door", during[3])
+
+    def test_m3_the_dress_follows_the_provider_wp_2fa_resolves(self) -> None:
+        refused_backup, other_method = run("""
+            wp2fa_stand_in(); $out = [];
+            foreach ([['allowed' => ['totp'], 'method' => 'totp', 'p' => 'backup_codes'], ['allowed' => ['email'], 'method' => 'email', 'p' => 'totp']] as $case) {
+                $GLOBALS['hooks'] = []; $GLOBALS['wp2fa'] = $case;
+                $_GET = ['action' => 'backup_2fa', 'provider' => $case['p'], 'wp-auth-id' => '7', 'wp-auth-nonce' => 'abc']; $_REQUEST = $_GET; $_POST = [];
+                StaffChallenge::early();
+                $out[] = apply_filters('login_body_class', ['wp-2fa-login']);
+            }
+            return $out;
+        """)
+        self.assertIn("mizzey-staff--challenge", refused_backup)
+        self.assertNotIn("mizzey-staff--backup", refused_backup)
+        self.assertEqual(["wp-2fa-login"], other_method)
+
+    def test_m4_the_card_keeps_the_initials_on_every_later_request_from_wp_2fa_own_id(self) -> None:
+        good, stale = run("""
+            wp2fa_stand_in(); $out = [];
+            foreach (['N1', 'stale'] as $nonce) {
+                $GLOBALS['hooks'] = []; $GLOBALS['wp2fa'] = ['allowed' => ['totp', 'backup_codes'], 'nonces' => ['N1']];
+                $_GET = ['action' => 'backup_2fa', 'provider' => 'backup_codes', 'wp-auth-id' => '7', 'wp-auth-nonce' => $nonce]; $_REQUEST = $_GET; $_POST = [];
+                StaffChallenge::early();
+                apply_filters('login_body_class', ['wp-2fa-login']);
+                ob_start(); do_action('login_footer'); $out[] = ob_get_clean();
+            }
+            return $out;
+        """)
+        self.assertIn(">NH<", good)
+        self.assertIn("Staff member", good)
+        self.assertNotIn("Nour Hassan", good)
+        self.assertNotIn(">NH<", stale)
+
+    def test_m6_wp_2fa_rest_mode_leaves_the_press_to_wp_2fa(self) -> None:
+        native, rest = run("""
+            wp2fa_stand_in(); $out = [];
+            foreach ([false, true] as $on) { $GLOBALS['wp2fa'] = ['settings' => ['enable_rest' => $on]]; $out[] = StaffChallenge::inPlace(); }
+            return $out;
+        """)
+        self.assertTrue(native)
+        self.assertFalse(rest)
 
 
 def _php(value) -> str:

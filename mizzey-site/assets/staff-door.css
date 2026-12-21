@@ -57,6 +57,15 @@ body.login.mizzey-staff {
 	text-decoration: none;
 }
 
+/* WordPress's a:hover and a:focus colours are set aside on the navy bar and the links under the form. */
+body.mizzey-staff .mizzey-staff-bar__language:is(:hover, :focus, :active, :visited) {
+	color: var(--mizzey-color-role-text-on-brand);
+}
+
+body.mizzey-staff #nav a:is(:hover, :focus, :active, :visited) {
+	color: var(--mizzey-color-role-link);
+}
+
 .mizzey-staff-bar__language:lang(ar) {
 	font-family: var(--mizzey-font-family-arabic);
 }
@@ -106,6 +115,12 @@ body.mizzey-staff .mizzey-staff-head__title {
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-staff-title-phone);
 	letter-spacing: var(--mizzey-type-staff-title-phone-letter-spacing);
+	text-wrap: balance;
+}
+
+/* No grey flash on a tap, on the door and its two-step screens. */
+body.mizzey-staff {
+	-webkit-tap-highlight-color: transparent;
 }
 
 .mizzey-staff-head__intro {

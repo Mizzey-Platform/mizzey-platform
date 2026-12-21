@@ -9,8 +9,8 @@
  * a screen the door does not dress. An unknown email and a wrong password get the one notice and name no account; the
  * password is never printed back. At the configured limit even the right password is refused with the minutes CoreX's
  * own assessment gives, and once the lock has ended the right password works. A staff password alone gives no session
- * for an administrator, a shop manager nor a customer who is also a shop manager (the second step stays, undressed), and
- * the check-your-email, reset-key and challenge screens are not dressed. A shopper at the door goes to My Account,
+ * for an administrator, a shop manager nor a customer who is also a shop manager (the second step stays, dressed by
+ * slice 2), and the check-your-email and reset-key screens are not dressed. A shopper at the door goes to My Account,
  * never the dashboard. Settings are restored and only this scenario's attempt rows, accounts and counters are removed.
  *
  * @package MizzeySite\Tests\Integration
@@ -194,14 +194,14 @@ run(
 		$after = t176_press( 'en', $locked->user_email, $locked_pass );
 		$check( false !== strpos( $after['body'], 'validate_2fa_form' ) && false === strpos( $after['body'], 'Too many attempts' ), 'AC-4 after the lock the right password works (the second step follows)' );
 
-		// ---- AC-7: a staff password alone gives no session; the second step stays and is not dressed ------------------
+		// ---- AC-7: a staff password alone gives no session; the second step stays, dressed (slice 2) ------------------
 		list( $admin, $admin_pass )   = $make( 'administrator', true );
 		list( $mixed, $mixed_pass )   = $make( 'customer', true, 'shop_manager' );
 		list( $member, $member_pass ) = $make( 'shop_manager', true );
 		foreach ( array( 'an administrator' => array( $admin, $admin_pass ), 'a customer who is also a shop manager' => array( $mixed, $mixed_pass ), 'a shop manager' => array( $member, $member_pass ) ) as $who => $row ) {
 			$step = t176_press( 'en', $row[0]->user_email, $row[1] );
 			$check( ! sign_in_has_session( $step ) && false !== strpos( $step['body'], 'validate_2fa_form' ), "AC-7 $who: the password alone gives no session, the second step stays" );
-			$check( false === strpos( t176_body_class( $step['body'] ), 'mizzey-staff' ) && false === strpos( $step['body'], 'staff-door.css' ), "AC-7 $who: the WP 2FA challenge is not dressed" );
+			$check( false !== strpos( t176_body_class( $step['body'] ), 'mizzey-staff--challenge' ) && false !== strpos( $step['body'], 'staff-challenge.css' ), "AC-7 $who: the WP 2FA challenge is dressed as the staff door (slice 2)" );
 		}
 
 		// ---- AC-7: the wrong entrance, a shopper goes to My Account --------------------------------------------

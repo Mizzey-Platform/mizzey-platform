@@ -95,11 +95,9 @@ KEYS_NEVER_PRINTED = {
         'Sorry, we do not have enough "%1$s" in stock to fulfill your order (%2$s available). We apologize for any inconvenience caused.',
         'You cannot add that amount to the cart &mdash; we have %1$s in stock and you already have %2$s in your cart.',
     }),
-    # WP 2FA's own challenge label and refusal lines, matched on the staff challenge and replaced by the shop's words.
+    # WP 2FA's own challenge label, matched on the staff challenge and replaced by the shop's words.
     "mizzey-site/src/Security/StaffChallenge.php": frozenset({
         'Verification Code:',
-        'Invalid verification code',
-        'Invalid backup code',
     }),
     # WordPress's own sign-in labels, matched in its gettext filter on the staff door and replaced by the shop's words.
     "mizzey-site/src/Security/StaffDoor.php": frozenset({

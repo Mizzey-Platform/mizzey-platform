@@ -24,7 +24,8 @@ use WP_User;
  * Only the supported wp-login hooks are used (FR-001): the stylesheet and script, the words of the form (gettext,
  * domain `default`, on this screen only), the head and the notices, the language link, and a picture of a keycard and
  * a reader printed after the form. The form, its fields, hidden values, checks and redirects stay WordPress's, so with
- * the styles or the script absent the plain screen still signs in, and the 2FA challenge (008) still follows.
+ * the styles or the script absent the plain screen still signs in, and the 2FA challenge (008) still follows; that
+ * challenge is dressed by StaffChallenge (slice 2), not here.
  *
  * Every refusal of the credentials, an unknown email, a wrong password or CoreX's lock, gets one notice under the code
  * WordPress keeps the typed email for (`incorrect_password`), so none says whether the account exists (AC-3, FR-006).
@@ -84,7 +85,8 @@ final class StaffDoor
 
     /**
      * Dresses the sign-in form only: not the check-your-email or reset screens, not an interim sign-in, and, through
-     * `wp_login`, not the WP 2FA challenge or grace screen printed in the same request; those keep WordPress's look.
+     * `wp_login`, not the WP 2FA challenge or grace screen printed in the same request. The challenge is StaffChallenge's
+     * (slice 2), which dresses it on its own hooks; the grace screen keeps WordPress's look.
      */
     public static function init(): void
     {

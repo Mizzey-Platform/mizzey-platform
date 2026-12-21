@@ -24,7 +24,6 @@ body.mizzey-staff--challenge #loginform > #login_error {
 	font: var(--mizzey-type-body);
 }
 
-body.mizzey-staff--challenge #loginform > p + p,
 body.mizzey-staff--challenge #loginform > p:has(#authcode) ~ .submit,
 body.mizzey-staff--challenge #loginform > #login_error,
 body.mizzey-staff--challenge #loginform > #login_error + p {
@@ -51,18 +50,32 @@ body.mizzey-staff--backup #loginform #authcode {
 	padding-inline: var(--mizzey-space-4);
 	letter-spacing: normal;
 	font-family: var(--mizzey-font-family-latin);
-	font-size: var(--mizzey-type-body-font-size);
+	font-size: var(--mizzey-type-latin-body-font-size);
 	font-weight: var(--mizzey-font-weight-regular);
-	line-height: var(--mizzey-type-body-line-height);
+	line-height: var(--mizzey-type-latin-body-line-height);
 }
 
-body.mizzey-staff--backup.rtl #loginform #authcode {
-	text-align: end;
+/* A backup code is Latin digits: typed left to right, from the left, in Arabic too. */
+body.mizzey-staff--backup #loginform #authcode {
+	direction: ltr;
+	text-align: start;
+}
+
+/* The drawn backup placeholder (xxxx xxxx xxxx xxxx). */
+body.mizzey-staff--backup #loginform #authcode::placeholder {
+	color: var(--mizzey-color-neutral-muted);
+	opacity: 1;
 }
 
 body.mizzey-staff--backup #loginform label[for="authcode"] {
 	margin-block-end: var(--mizzey-space-1);
 	font: var(--mizzey-type-label);
+}
+
+/* The board draws the Arabic label at 13/20, as the Latin one. */
+body.mizzey-staff--backup.rtl #loginform label[for="authcode"] {
+	font-size: var(--mizzey-type-latin-label-font-size);
+	line-height: var(--mizzey-type-latin-label-line-height);
 }
 
 .mizzey-staff-code__boxes {
@@ -81,12 +94,15 @@ body.mizzey-staff--backup #loginform label[for="authcode"] {
 .mizzey-staff-code[data-mizzey-code-enhanced] .mizzey-staff-code__boxes {
 	position: relative;
 	display: inline-flex;
+	max-inline-size: 100%;
 	gap: var(--mizzey-space-2);
 	direction: ltr;
 	vertical-align: top;
 }
 
 .mizzey-staff-code__box {
+	flex: 0 1 var(--mizzey-control-code-box);
+	min-inline-size: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -104,7 +120,16 @@ body.mizzey-staff--backup #loginform label[for="authcode"] {
 }
 
 .mizzey-staff-code__box.is-active {
-	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-role-primary);
+	position: relative;
+	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
+}
+
+/* The drawn caret in the box the next digit goes to. */
+.mizzey-staff-code__box.is-active:empty::after {
+	content: "";
+	inline-size: var(--mizzey-border-control);
+	block-size: var(--mizzey-space-5);
+	background: var(--mizzey-color-role-primary);
 }
 
 body.mizzey-staff--wrong .mizzey-staff-code__box {
@@ -142,9 +167,19 @@ html:not([data-mizzey-input="pointer"]) .mizzey-staff-code__boxes:has(#authcode:
 	outline-offset: var(--mizzey-focus-offset);
 }
 
+/* Without the script the 6-digit field is plain, and red when refused. */
+body.mizzey-staff--wrong #loginform > p:not([data-mizzey-code-enhanced]) #authcode {
+	box-shadow: inset 0 0 0 var(--mizzey-border-field) var(--mizzey-color-feedback-danger);
+}
+
 /* The backup code: one full-width field, red when refused, with the alert icon at its end. */
 body.mizzey-staff--backup #loginform > p:has(#authcode) {
 	position: relative;
+}
+
+body.mizzey-staff--backup.mizzey-staff--wrong.rtl #loginform > p:has(#authcode)::after {
+	inset-inline-start: var(--mizzey-space-4);
+	inset-inline-end: auto;
 }
 
 body.mizzey-staff--backup.mizzey-staff--wrong #loginform #authcode {
@@ -174,6 +209,10 @@ body.mizzey-staff--challenge #login_error {
 	box-shadow: none;
 }
 
+body.mizzey-staff--challenge.mizzey-staff--backup #loginform > #login_error {
+	margin-block-start: var(--mizzey-space-1);
+}
+
 body.mizzey-staff--challenge #login_error strong {
 	font-weight: inherit;
 }
@@ -190,6 +229,7 @@ body.mizzey-staff--challenge #login_error strong {
 
 :root:lang(ar) .mizzey-staff-alert {
 	font: var(--mizzey-type-arabic-caption);
+	font-weight: var(--mizzey-font-weight-regular);
 }
 
 .mizzey-staff-alert__icon {
@@ -234,6 +274,12 @@ body.mizzey-staff--challenge .backup-methods a,
 	text-underline-offset: calc(var(--mizzey-border-field) * 2);
 }
 
+/* WordPress's own a:hover and a:focus colours are set aside: the links keep the token colour, after a tap too. */
+body.mizzey-staff--challenge .backup-methods a:is(:hover, :focus, :active, :visited),
+body.mizzey-staff--challenge .mizzey-staff-links__link:is(:hover, :focus, :active, :visited) {
+	color: var(--mizzey-color-role-link);
+}
+
 /* Signed in: the keycard straightens and dips, swipes through the reader, and comes to rest; the reader lights up
    and says Welcome in. Played only after WordPress has answered with a real session (the script checks it). */
 body.mizzey-staff--challenge {
@@ -259,10 +305,7 @@ html.mizzey-staff-welcome .mizzey-staff-card {
 		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe))) rotate(0deg);
 	}
 
-	100% {
-		margin-block-end: calc(var(--mizzey-control-staff-card-rest) * -1);
-		transform: translateX(0) rotate(-5deg);
-	}
+	/* No end frame: the card comes back to its own rest (margin and tilt per width, mirrored in Arabic). */
 }
 
 html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
@@ -271,11 +314,15 @@ html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
 	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
 }
 
-/* Reduced motion: the end state at once (Signed in 3), the reader lit. */
+/* The swipe never scrolls the page sideways. */
+html.mizzey-staff-welcome,
+html.mizzey-staff-welcome body {
+	overflow-x: clip;
+}
+
+/* Reduced motion: no movement, the card stays at its rest, the reader lit (Signed in 3). */
 @media (prefers-reduced-motion: reduce) {
 	html.mizzey-staff-welcome .mizzey-staff-card {
-		margin-block-end: calc(var(--mizzey-control-staff-card-rest) * -1);
-		transform: rotate(-5deg);
 		animation: none;
 	}
 
@@ -294,8 +341,7 @@ html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
 		margin-block-end: 0;
 	}
 
-	body.mizzey-staff--challenge #loginform > p + p,
-	body.mizzey-staff--challenge #loginform > p:has(#authcode) ~ .submit,
+		body.mizzey-staff--challenge #loginform > p:has(#authcode) ~ .submit,
 	body.mizzey-staff--challenge #loginform > #login_error,
 	body.mizzey-staff--challenge #loginform > #login_error + p {
 		margin-block-start: var(--mizzey-space-5);

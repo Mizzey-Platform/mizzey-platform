@@ -12,12 +12,23 @@ namespace MizzeySite\Security;
  * WP 2FA's redirect returns (open design gap 1).
  *
  * Only the authenticator code and the backup code are dressed; an email code, an interim sign-in and WP 2FA's grace
- * screen keep WP 2FA's own look. Every printed part waits for WP 2FA's own `wp-2fa-login` body class, which only the
- * challenge carries.
+ * screen keep WP 2FA's own look. Every printed part waits until WP 2FA is printing its challenge: its login script is
+ * enqueued just before login_header(), and its `wp-2fa-login` body class, which only the challenge carries.
+ *
+ * Which screen is dressed follows the provider WP 2FA itself resolves for the user (its own calls), never the request
+ * alone, and every call into WP 2FA is guarded: if one fails, the screen keeps WP 2FA's look and WP 2FA goes on.
  */
 final class StaffChallenge
 {
     private const PROVIDERS = ['totp', 'backup_codes'];
+
+    private const LOGIN = 'WP2FA\\Authenticator\\Login';
+
+    private const HELPER = 'WP2FA\\Admin\\Helpers\\User_Helper';
+
+    private const BACKUP = 'WP2FA\\Methods\\Backup_Codes';
+
+    private const SETTINGS = 'WP2FA\\WP2FA';
 
     private static string $provider = '';
 
@@ -31,8 +42,10 @@ final class StaffChallenge
 
     public static function register(): void
     {
-        // WP 2FA checks a code on wp_loaded (priority 10) and prints the challenge again there, before login_init.
-        add_action('wp_loaded', [self::class, 'early'], 5);
+        // CoreX serves its custom sign-in address on wp_loaded priority 1 (LoginRouteGuard::serveRequest requires
+        // wp-login.php and exits), and WP 2FA checks a code and prints the challenge again from inside that request, so
+        // the screen must be known before CoreX's priority, as TwoFactor::guardEarlyWrites is.
+        add_action('wp_loaded', [self::class, 'early'], 0);
         // The first challenge is printed by WP 2FA on wp_login (priority 20), after the door takes its dress off (0).
         add_action('wp_login', [self::class, 'afterPassword'], 1, 2);
     }
@@ -43,28 +56,91 @@ final class StaffChallenge
         if (! self::onLoginScreen()) {
             return;
         }
-        // phpcs:disable WordPress.Security.NonceVerification -- WP 2FA checks its own nonce; this only reads which screen it prints.
-        if (isset($_POST['wp-auth-id'], $_POST['wp-auth-nonce'])) {
-            self::dress(sanitize_key(wp_unslash((string) ($_POST['provider'] ?? ''))));
-            // WP 2FA redirects on a right code; printed again after a code was posted, the code was refused. The body
-            // class is printed before WP 2FA's error, so the refusal is known here.
-            self::$wrong = '' !== self::$provider && ('' !== trim((string) ($_POST['authcode'] ?? '')) || '' !== trim((string) ($_POST['wp-2fa-backup-code'] ?? '')));
-        } elseif ('backup_2fa' === sanitize_key(wp_unslash((string) ($_GET['action'] ?? ''))) && isset($_GET['wp-auth-id'], $_GET['wp-auth-nonce'])) {
-            self::dress(sanitize_key(wp_unslash((string) ($_GET['provider'] ?? ''))));
+        try {
+            // phpcs:disable WordPress.Security.NonceVerification -- WP 2FA checks its own nonce; this only reads which screen it prints.
+            if (isset($_POST['wp-auth-id'], $_POST['wp-auth-nonce'])) {
+                self::pending((int) $_POST['wp-auth-id'], (string) wp_unslash($_POST['wp-auth-nonce']), sanitize_key(wp_unslash((string) ($_POST['provider'] ?? ''))));
+                // WP 2FA redirects on a right code; printed again after a code was posted, the code was refused. The body
+                // class is printed before WP 2FA's error, so the refusal is known here.
+                self::$wrong = '' !== self::$provider && ('' !== trim((string) ($_POST['authcode'] ?? '')) || '' !== trim((string) ($_POST['wp-2fa-backup-code'] ?? '')));
+            } elseif ('backup_2fa' === sanitize_key(wp_unslash((string) ($_GET['action'] ?? ''))) && isset($_GET['wp-auth-id'], $_GET['wp-auth-nonce'])) {
+                self::pending((int) $_GET['wp-auth-id'], (string) wp_unslash($_GET['wp-auth-nonce']), sanitize_key(wp_unslash((string) ($_GET['provider'] ?? ''))));
+            }
+            // phpcs:enable WordPress.Security.NonceVerification
+        } catch (\Throwable $e) {
+            self::$provider = '';
         }
-        // phpcs:enable WordPress.Security.NonceVerification
     }
 
-    /** The password passed: WP 2FA prints the user's own method next, in this same request. */
-    public static function afterPassword(mixed $login = '', mixed $user = null): void
+    /**
+     * A sign-in waiting for its second step, named by WP 2FA's own wp-auth-id. The card keeps the staff member's
+     * initials (from the account's email, never the name) only when WP 2FA's own nonce for that id still holds.
+     */
+    private static function pending(int $id, string $nonce, string $requested): void
     {
-        if (! self::onLoginScreen()) {
+        $user = $id > 0 && function_exists('get_userdata') ? get_userdata($id) : false;
+        if (! is_object($user)) {
             return;
         }
-        $helper = 'WP2FA\\Admin\\Helpers\\User_Helper';
-        $method = is_object($user) && class_exists($helper) ? (string) $helper::get_enabled_method_for_user($user) : '';
-        self::$typed = isset($_POST['log']) ? (string) wp_unslash($_POST['log']) : ''; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
-        self::dress($method);
+        $verified = is_callable([self::LOGIN, 'verify_login_nonce']) && true === (bool) call_user_func([self::LOGIN, 'verify_login_nonce'], $id, $nonce);
+        self::dress(self::resolve($user, $requested), $verified ? (string) ($user->user_email ?? '') : '');
+    }
+
+    /** The provider WP 2FA prints for this user, by WP 2FA's own rule (Login::login_html): the asked one if allowed, else the user's. */
+    private static function resolve(object $user, string $requested): string
+    {
+        $method = is_callable([self::HELPER, 'get_enabled_method_for_user']) ? (string) call_user_func([self::HELPER, 'get_enabled_method_for_user'], $user) : '';
+        if ('' === $requested) {
+            return $method;
+        }
+        if ('backup_codes' === $requested && is_callable([self::BACKUP, 'are_backup_codes_enabled_for_role']) && is_callable([self::HELPER, 'get_user_role'])
+            && ! call_user_func([self::BACKUP, 'are_backup_codes_enabled_for_role'], call_user_func([self::HELPER, 'get_user_role'], $user))) {
+            return $method;
+        }
+        if (is_callable([self::LOGIN, 'is_allowed_login_provider']) && ! call_user_func([self::LOGIN, 'is_allowed_login_provider'], $user, $requested)) {
+            return $method;
+        }
+
+        return $requested;
+    }
+
+    /**
+     * The password passed: WP 2FA prints the user's own method next, in this same request. This runs after WordPress
+     * set the password's cookie and before WP 2FA (priority 20) clears it, so it fails closed: whatever goes wrong
+     * here, the request goes on to WP 2FA, only undressed (FR-001).
+     */
+    public static function afterPassword(mixed $login = '', mixed $user = null): void
+    {
+        try {
+            if (! self::onLoginScreen() || ! is_object($user) || ! is_callable([self::HELPER, 'get_enabled_method_for_user'])) {
+                return;
+            }
+            $method = (string) call_user_func([self::HELPER, 'get_enabled_method_for_user'], $user);
+            self::dress($method, isset($_POST['log']) ? (string) wp_unslash($_POST['log']) : ''); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+        } catch (\Throwable $e) {
+            self::$provider = '';
+        }
+    }
+
+    /** False when WP 2FA answers its challenge through its own REST script: then the press stays WP 2FA's. */
+    public static function inPlace(): bool
+    {
+        if (! is_callable([self::SETTINGS, 'get_wp2fa_general_setting'])) {
+            return true;
+        }
+        try {
+            $rest = call_user_func([self::SETTINGS, 'get_wp2fa_general_setting'], 'enable_rest');
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return ! (is_string($rest) ? ('' !== $rest && ! in_array(strtolower($rest), ['0', 'false', 'no', 'off'], true)) : (bool) $rest);
+    }
+
+    /** WP 2FA is printing its challenge: its login script is enqueued before login_header(), its body class after. */
+    private static function live(): bool
+    {
+        return self::$on || ('' !== self::$provider && function_exists('wp_script_is') && wp_script_is('wp_2fa_user_login_scripts', 'enqueued'));
     }
 
     private static function onLoginScreen(): bool
@@ -72,22 +148,23 @@ final class StaffChallenge
         return 'wp-login.php' === ($GLOBALS['pagenow'] ?? '') && empty($_REQUEST['interim-login']); // phpcs:ignore WordPress.Security.NonceVerification
     }
 
-    private static function dress(string $provider): void
+    private static function dress(string $provider, string $typed = ''): void
     {
         self::$provider = '';
         if (! in_array($provider, self::PROVIDERS, true)) {
             return;
         }
         self::$provider = $provider;
+        self::$typed = $typed;
         self::$on = false;
         self::$wrong = false;
         $hooks = [
             ['login_enqueue_scripts', [self::class, 'assets'], 10, 1],
-            ['login_enqueue_scripts', [StaffDoor::class, 'quietCorex'], 21, 1],
-            ['login_head', [StaffDoor::class, 'faces'], 10, 1],
-            ['login_headerurl', static fn (): string => home_url('/'), 10, 1],
-            ['login_headertext', static fn (): string => get_bloginfo('name', 'display'), 10, 1],
-            ['login_title', static fn (): string => sprintf('%s | %s', __('Staff door', 'mizzey-site'), get_bloginfo('name', 'display')), 10, 1],
+            ['login_enqueue_scripts', [self::class, 'quiet'], 21, 1],
+            ['login_head', [self::class, 'faces'], 10, 1],
+            ['login_headerurl', static fn (mixed $url): mixed => self::live() ? home_url('/') : $url, 10, 1],
+            ['login_headertext', static fn (mixed $text): mixed => self::live() ? get_bloginfo('name', 'display') : $text, 10, 1],
+            ['login_title', static fn (mixed $title): mixed => self::live() ? sprintf('%s | %s', __('Staff door', 'mizzey-site'), get_bloginfo('name', 'display')) : $title, 10, 1],
             ['login_body_class', [self::class, 'bodyClass'], 20, 1],
             ['login_display_language_dropdown', '__return_false', 10, 1],
             ['gettext', [self::class, 'words'], 10, 3],
@@ -107,12 +184,31 @@ final class StaffChallenge
     /** The staff door's sheets and faces, this screen's own sheet and script; the door's own script is not this screen's. */
     public static function assets(): void
     {
+        if (! self::live()) {
+            return;
+        }
         StaffDoor::assets();
         wp_dequeue_script('mizzey-staff-door');
         $dir = dirname(__DIR__, 2) . '/assets/';
         $main = dirname(__DIR__, 2) . '/mizzey-site.php';
         wp_enqueue_style('mizzey-staff-challenge', plugins_url('assets/staff-challenge.css', $main), ['mizzey-staff-door'], (string) filemtime($dir . 'staff-challenge.css'));
-        wp_enqueue_script('mizzey-staff-challenge', plugins_url('assets/staff-challenge.js', $main), [], (string) filemtime($dir . 'staff-challenge.js'), ['in_footer' => true, 'strategy' => 'defer']);
+        if (self::inPlace()) {
+            wp_enqueue_script('mizzey-staff-challenge', plugins_url('assets/staff-challenge.js', $main), [], (string) filemtime($dir . 'staff-challenge.js'), ['in_footer' => true, 'strategy' => 'defer']);
+        }
+    }
+
+    public static function quiet(): void
+    {
+        if (self::live()) {
+            StaffDoor::quietCorex();
+        }
+    }
+
+    public static function faces(): void
+    {
+        if (self::live()) {
+            StaffDoor::faces();
+        }
     }
 
     /**
@@ -151,9 +247,9 @@ final class StaffChallenge
         };
     }
 
-    public static function button(mixed $text): string
+    public static function button(mixed $text): mixed
     {
-        return __('Confirm', 'mizzey-site');
+        return self::live() ? __('Confirm', 'mizzey-site') : $text;
     }
 
     public static function head(string $message): string
@@ -176,13 +272,17 @@ final class StaffChallenge
     }
 
     /**
-     * WP 2FA's refusal as the drawn line under the code. WP 2FA says only that a code is invalid, so an expired code
-     * and a used backup code read as a wrong one (the board's other two lines have no answer to come from).
+     * WP 2FA's refusal as the drawn line under the code: a code was posted and the challenge came back, whatever WP 2FA's
+     * words for it in the site's language. WP 2FA says only that a code is invalid, so an expired code and a used backup
+     * code read as a wrong one (the board's other two lines have no answer to come from).
      */
-    public static function shown(string $html): string
+    public static function shown(mixed $html): mixed
     {
-        $text = trim(wp_strip_all_tags($html));
-        if (str_contains($text, 'Invalid verification code') || str_contains($text, 'Invalid backup code')) {
+        if (! self::$on) {
+            return $html;
+        }
+        $text = trim(wp_strip_all_tags((string) $html));
+        if (self::$wrong) {
             $text = 'backup_codes' === self::$provider
                 ? __('That backup code is not right. Check it and try again.', 'mizzey-site')
                 : __('That code is not right. Check the app and try again.', 'mizzey-site');
