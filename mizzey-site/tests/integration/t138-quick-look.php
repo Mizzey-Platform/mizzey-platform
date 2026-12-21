@@ -27,6 +27,7 @@ use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Storefront\ProductQuickLook;
+use MizzeySite\Storefront\ProductPage;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_storefront.php';
@@ -118,6 +119,18 @@ run(
 			}
 		);
 		update_option( FixtureStockSource::OPTION, 'yes' );
+
+		// The panel's trust lines come from the staff's statements and the free delivery threshold; a site with
+		// neither shows none (round 2: no empty trust bar), so the run states its own authenticity line.
+		$authentic_was = get_option( ProductPage::AUTHENTIC . 'en' );
+		$s->on_finish(
+			static function () use ( $authentic_was ): void {
+				false === $authentic_was ? delete_option( ProductPage::AUTHENTIC . 'en' ) : update_option( ProductPage::AUTHENTIC . 'en', $authentic_was );
+			}
+		);
+		if ( '' === trim( (string) $authentic_was ) ) {
+			update_option( ProductPage::AUTHENTIC . 'en', 'Every product is authentic.' );
+		}
 
 		$term = wp_insert_term( "{$tag} category", 'product_cat' );
 		$cat  = is_array( $term ) ? (int) $term['term_id'] : 0;
