@@ -280,6 +280,8 @@ require_once __DIR__ . '/src/Account/AccountPages.php';
 require_once __DIR__ . '/src/Account/CustomerRecords.php';
 require_once __DIR__ . '/src/Invoices/InvoiceSettings.php';
 require_once __DIR__ . '/src/Invoices/InvoiceNumber.php';
+require_once __DIR__ . '/src/Invoices/InvoiceReceipt.php';
+require_once __DIR__ . '/src/Invoices/InvoiceLayout.php';
 require_once __DIR__ . '/src/Invoices/InvoiceDocument.php';
 require_once __DIR__ . '/src/Invoices/InvoicePdf.php';
 require_once __DIR__ . '/src/Invoices/InvoiceRoutes.php';
