@@ -168,7 +168,7 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   mail and the PDF, even for staff downloads. Translate subjects, labels, actions, notes and page counts.
   Mirror Arabic right to left. Isolate Western digits, codes, references, email addresses and amounts left to
   right. PDF money follows the board: it ends at its column's or the totals panel's end, the right in English
-  and the left in Arabic, as C1-Invoice draws it (ruling for slice 4).
+  and the left in Arabic, as C1-Invoice draws it (slice 4, on the owner's standing word to take the recommended option, 20 December).
 - **FR-006**: Emails and PDFs MUST use the supplied logo artwork unchanged. No orange smile or arc shape
   anywhere. No orange text or orange progress marker. Never expose a stock number. Ordered quantities remain.
 - **FR-007**: Order mail MUST keep 021's triggers, consent, frequency and recipient checks and 045's sender,
@@ -242,6 +242,17 @@ Slice 4 is built (branch `077-invoice-s4`): the receipt card in mPDF set in Inte
 from static TTFs that `tools/invoice_fonts.py` makes from the theme's own woff2 files (kept in
 `mizzey-site/assets/fonts/invoice/` with their OFL licences; DejaVu Sans only as the fallback for a missing glyph), the download from the account order, unit tests and an A4 render check against the frames, and
 scenario t174. It waits for review and the staging checks of K-6.
+
+Slice 4 fix round (21 December, after review): every line set in the receipt is isolated in its own text's direction
+against the receipt's, so a Latin name, address or option reads whole on an Arabic receipt and an Arabic name keeps its
+brackets on an English one; figures and "14%" in Arabic text read left to right as drawn; Arabic money keeps the space
+between the figures and "ج.م"; the seller's legal name, address and note are WPML admin texts, printed in the order's
+language; a totals label that wraps takes its height; a long payment title is cut inside its pill, clear of "Payment
+method"; a customer block that leaves no room moves the lines to the next page; the Arabic outline sits on the card;
+the tick and the head's Persimmon dot are as drawn. The download gives an unknown order, a missing or wrong nonce and a
+refused user the same answer, and limits a customer to 10 downloads a minute (then the same answer with 429); staff are
+not limited. Limit: the A4 render check needs
+PyMuPDF, which CI does not install, so it runs locally before each merge.
 
 ## Assumptions
 

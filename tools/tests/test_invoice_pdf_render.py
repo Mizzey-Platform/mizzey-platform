@@ -53,7 +53,10 @@ function esc_url($t) { return esc_html($t); }
 function esc_html__($t, $d = null) { return esc_html($t); }
 function esc_attr__($t, $d = null) { return esc_html($t); }
 function apply_filters($hook, $value) { return $value; }
-function get_option($k, $def = false) { return $GLOBALS['opts'][$k] ?? $def; }
+// WPML String Translation's stand-in: an option the plugin's wpml-config.xml declares as an admin text reads in the
+// order's language when a translation is registered; nothing swaps the stored values.
+$GLOBALS['admin'] = array_map(static fn ($k): string => (string) $k['name'], simplexml_load_file($argv[1] . '/../wpml-config.xml')->xpath('//admin-texts/key') ?: []);
+function get_option($k, $def = false) { $v = $GLOBALS['opts'][$k] ?? $def; return ($GLOBALS['lang'] ?? 'en') === 'ar' && in_array($k, $GLOBALS['admin'], true) ? ($GLOBALS['translated'][$k] ?? $v) : $v; }
 function wp_strip_all_tags($s) { return strip_tags((string) $s); }
 function maybe_unserialize($s) { return $s; }
 function wp_date($f, $ts) { return ($GLOBALS['lang'] ?? 'en') === 'ar' ? gmdate('j', (int) $ts) . ' أكتوبر ' . gmdate('Y', (int) $ts) : gmdate('j F Y', (int) $ts); }
@@ -76,10 +79,11 @@ $EN = [
     'mizzey_invoice_tax_number' => '512-845-367', 'mizzey_invoice_commercial_register' => '184526',
     'mizzey_invoice_note' => 'Prices include VAT at 14%. Returns and refunds follow the return and refund policy at mizzey.com.',
 ];
-$AR = [
+$GLOBALS['translated'] = [
     'mizzey_invoice_legal_name' => 'ميزي للتجارة والتجارة الإلكترونية ش.ذ.م.م', 'mizzey_invoice_legal_address' => '18 شارع 90، التجمع الخامس، القاهرة الجديدة، القاهرة',
     'mizzey_invoice_note' => 'الأسعار تشمل ضريبة القيمة المضافة بنسبة 14%. تخضع المرتجعات والاسترداد لسياسة الإرجاع والاسترداد على mizzey.com.',
-] + $EN;
+];
+$GLOBALS['opts'] = $EN;
 $tax = static fn (float $amount, string $label = 'VAT'): WC_Order_Item_Tax => new WC_Order_Item_Tax(['get_tax_total' => $amount, 'get_shipping_tax_total' => 0, 'get_rate_percent' => '14', 'get_label' => $label]);
 $item = static fn (string $name, int $qty, float $sub, array $meta = []): WC_Order_Item_Product => new WC_Order_Item_Product(['get_name' => $name, 'get_quantity' => $qty, 'get_subtotal' => $sub, 'get_subtotal_tax' => 0, 'meta_data' => $meta]);
 $order = static fn (array $set): WC_Order => new WC_Order($set + [
@@ -94,6 +98,9 @@ $peach = $item('Peach Perfect Creatine Monohydrate Powder with Collagen and BCAA
 $three = [$peach, $item('MySweetSmile Toothpaste with Strawberry Flavour', 2, 3500), $item('Bulletproof Brain Octane MCT Oil, 3 oz', 1, 1400)];
 $names = ['KALIDI Corduroy Tote Shoulder Bag', 'TopMost Aluminum RFID Blocking Card Wallet', 'MySweetSmile Toothpaste with Strawberry Flavour', 'PRO SPIN Carbon Fibre Table Tennis Racket', 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', 'LOKDLAWEN Beard Grooming Care Kit', 'Hubulk Stainless Steel Dog Bowls, 2 Pieces', 'Outdoor Garden Hose Water Timer', 'Rheal Clean Greens Organic Powder 150 g', 'Electric Toothbrush with Rotating Head', 'Bulletproof Brain Octane MCT Oil, 3 oz', 'Demita Electric Toothbrush for Teeth'];
 $coupon = new WC_Order_Item_Coupon(['get_code' => 'welcome10', 'meta' => ['coupon_info' => json_encode([1, 'welcome10', 'percent', 10])]]);
+$coupons = [new WC_Order_Item_Coupon(['get_code' => 'springsale-welcome-back-2026', 'meta' => ['coupon_info' => json_encode([1, 'x', 'percent', 10])]]), new WC_Order_Item_Coupon(['get_code' => 'loyalty-members-extra-saving', 'meta' => ['coupon_info' => json_encode([2, 'y', 'percent', 5])]])];
+$fee = new Bag(['get_name' => 'Cash on delivery handling and verification fee for remote areas', 'get_total' => 60, 'get_total_tax' => 0]);
+$cap = static fn (string $word): string => trim(str_repeat($word . ' ', 60));
 $cases = [
     'one' => $order(['items' => ['line_item' => [$item('Bulletproof Brain Octane MCT Oil, 3 oz', 1, 1400)]], 'get_total' => 1400]),
     'three' => $order(['items' => ['line_item' => $three], 'get_total' => 10540]),
@@ -106,10 +113,19 @@ $cases = [
     'long' => $order(['items' => ['line_item' => [$item('Peach Perfect Creatine Monohydrate Powder for Women with Collagen, BCAAs and Electrolytes, Unflavoured Micronised Formula for Lean Muscle, Recovery and Hydration, 60 Servings, Vegan Friendly, 300 g Tub', 1, 5640, [(object) ['key' => 'pa_size', 'display_key' => 'Size', 'display_value' => '300 g, Peach, Extra Large Family Pack with Scoop']])], 'coupon' => [$coupon], 'tax' => [$tax(616)]], 'get_discount_total' => 564, 'get_shipping_total' => 60, 'get_total' => 5136, 'get_total_refunded' => 1400]),
     // An 87 character word in a name: it breaks inside its cell at the table's own size.
     'token' => $order(['items' => ['line_item' => [$item('Supercalifragilisticexpialidocious-Antidisestablishmentarianism-Pneumonoultramicroscopic', 12, 123456), $item('Bulletproof Brain Octane MCT Oil, 3 oz', 1, 1400)]], 'get_total' => 124856]),
+    // Latin text on an Arabic receipt and Arabic on an English one, each read in its own order; two long coupons, a long
+    // fee and a long payment title (the review's examples).
+    'mixed_ar' => $order(['items' => ['line_item' => [$item('Bulletproof Brain Octane MCT Oil, 3 oz.', 1, 1400), $item('Hubulk Stainless Steel Dog Bowls (2 Pieces)', 1, 900, [(object) ['key' => 'pa_size', 'display_key' => 'الحجم', 'display_value' => 'Large (1.5 L)']]), $item('مسحوق كرياتين مونوهيدرات مع الكولاجين (300 جم)', 1, 3340)], 'coupon' => $coupons, 'fee' => [$fee], 'tax' => [$tax(692, 'ضريبة القيمة المضافة')]], 'get_discount_total' => 500, 'get_total' => 5240, 'get_prices_include_tax' => true,
+        'get_payment_method' => 'bacs', 'get_payment_method_title' => 'Direct bank transfer to the Commercial International Bank account',
+        'get_formatted_billing_full_name' => 'نور حسن', 'get_billing_address_1' => '18 Street 90, Fifth Settlement', 'get_billing_city' => 'القاهرة الجديدة', 'meta' => ['wpml_language' => 'ar']]),
+    'mixed_en' => $order(['items' => ['line_item' => [$item('مسحوق كرياتين مونوهيدرات مع الكولاجين (300 جم)', 1, 3340), $item('Hubulk Stainless Steel Dog Bowls (2 Pieces)', 1, 900, [(object) ['key' => 'pa_size', 'display_key' => 'Size', 'display_value' => 'Large (1.5 L)']])], 'coupon' => $coupons, 'fee' => [$fee]], 'get_discount_total' => 500, 'get_total' => 3840,
+        'get_payment_method' => 'bacs', 'get_payment_method_title' => 'Direct bank transfer to the Commercial International Bank account']),
+    // Every customer field at its cap: the block is measured and the lines move to the next page rather than cross its foot.
+    'party' => $order(['items' => ['line_item' => $three], 'get_total' => 10540, 'get_formatted_billing_full_name' => $cap('Nour'), 'get_billing_company' => $cap('Company'), 'get_billing_address_1' => $cap('Street'), 'get_billing_address_2' => $cap('Floor'),
+        'get_billing_city' => $cap('City'), 'get_billing_email' => $cap('mail') . '@example.com', 'get_billing_phone' => $cap('0100'), 'meta' => ['_wc_billing/mizzey/district' => $cap('District')]]),
 ];
 $out = [];
 foreach ($cases as $name => $o) {
-    $GLOBALS['opts'] = $name === 'arabic' ? $AR : $EN;
     file_put_contents($argv[2] . '/' . $name . '.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($o));
     $out[$name] = true;
 }
@@ -327,16 +343,21 @@ class InvoicePdfRender(unittest.TestCase):
         for unit in units:
             self.assertAlmostEqual(119, unit["x0"], delta=3)
             digits = [w for w in page if re.fullmatch(r"[\d,]+", w["text"]) and abs(w["y0"] - unit["y0"]) < 4 and w["x0"] < 200][0]
-            self.assertGreater(digits["x0"], unit["x1"])
+            # The drawn space stands between the figures and "ج.م" ("5,640 ج.م"): a space of Inter at 13 px, not nothing.
+            self.assertGreater(digits["x0"] - unit["x1"], 2.5)
+            self.assertLess(digits["x0"] - unit["x1"], 5.5)
         # The first row is 79 px high as drawn: two name lines and its options line. (The board sets the Latin words of an
         # Arabic name in Tajawal; the theme's Tajawal has Arabic glyphs only, so they are Inter here, a little wider, and
         # the second name takes two lines.)
         self.assertAlmostEqual(79, units[1]["y0"] - units[0]["y0"], delta=1.5)
-        # In the totals panel the amounts end-align at 143, "ج.م" first (my ruling: follow the board).
+        # In the totals panel the amounts end-align at 143, "ج.م" first (the owner's standing word to take the recommended
+        # option, 20 December: follow the board), the space before the figures.
         panel = [w for w in page if w["text"] == "ج.م" and w["y0"] > 740 and w["x0"] < 300]
         self.assertTrue(panel)
         for unit in panel:
             self.assertAlmostEqual(143, unit["x0"], delta=3)
+            digits = [w for w in page if re.fullmatch(r"-?[\d,]+", w["text"]) and abs(w["y1"] - unit["y1"]) < 6 and w["x0"] < 300][0]
+            self.assertGreater(digits["x0"] - unit["x1"], 2.5)
 
     def test_k1_the_arabic_receipt_keeps_the_boards_widths(self) -> None:
         page = self.pages["arabic"][0]
@@ -355,7 +376,7 @@ class InvoicePdfRender(unittest.TestCase):
         self.assertTrue(parts, name)
         return {key: (min if key in ("x0", "y0") else max)(d[key] for d in parts) for key in ("x0", "y0", "x1", "y1")}
 
-    def test_fr009_the_paid_pill_is_as_wide_as_drawn_its_tick_after_the_text_in_arabic(self) -> None:
+    def test_fr008_the_paid_pill_is_as_wide_as_drawn_its_tick_after_the_text_in_arabic(self) -> None:
         # The board's pill is 126 px in English (525 to 651), its outer edge 1.5 px wide: 12 px padding, the text,
         # an 8 px gap and the 16 px tick. In Arabic it sits at the panel's end, 143, and has the same make-up; the
         # board's 136.5 px came from Tajawal 700, which the theme does not have (bold Arabic is its 500).
@@ -367,10 +388,11 @@ class InvoicePdfRender(unittest.TestCase):
         self.assertTrue(label)
         self.assertAlmostEqual(143 + 0.75, pill["x0"], delta=1)
         self.assertAlmostEqual(label[0]["x1"] - label[0]["x0"] + 48 - 1.5, pill["x1"] - pill["x0"], delta=1.5)
-        # The tick is drawn with a 2 px stroke.
+        # The tick as drawn: a stroke of 2 in a 24 box set at 16 px, so 1.33 px on the page, its path inside the 16 px box.
         ticks = [d for d in drawings(self.dir / "three.pdf", len(self.pages["three"]) - 1) if near(d["color"]) and 900 < d["y0"] < 1000 and abs(d["width"] - 1.5) > 0.1]
         self.assertTrue(ticks)
-        self.assertAlmostEqual(2, ticks[0]["width"], delta=0.1)
+        self.assertAlmostEqual(2 * 16 / 24, ticks[0]["width"], delta=0.05)
+        self.assertAlmostEqual((19 - 5) * 16 / 24, ticks[0]["x1"] - ticks[0]["x0"], delta=0.6)
         page = self.pages["arabic"][0]
         text = find(page, "بالبطاقة")
         pill = self.pill("arabic")
@@ -378,12 +400,15 @@ class InvoicePdfRender(unittest.TestCase):
         self.assertLess(text["x0"] - pill["x0"], 16)
 
     def test_k1_the_card_outline_sits_outside_the_card_as_drawn(self) -> None:
-        # The outline is 1.5 px outside the 87 to 707 card, so its stroke runs 85.5 to 708.5.
+        # The outline is 1.5 px outside the 87 to 707 card, so its stroke runs 85.5 to 708.5, in both languages (M4: the
+        # Arabic one was drawn 1.5 px off to the left).
         # mPDF draws it in pieces (sides and rounded corners): the outline is their union.
-        outline = [d for d in drawings(self.dir / "three.pdf") if near(d["color"]) and (d["x0"] < 100 or d["x1"] > 690) and d["y1"] > 300]
-        self.assertTrue(outline)
-        self.assertAlmostEqual(86.25, min(d["x0"] for d in outline), delta=0.4)
-        self.assertAlmostEqual(707.75, max(d["x1"] for d in outline), delta=0.4)
+        for name in ("three", "arabic"):
+            with self.subTest(name=name):
+                outline = [d for d in drawings(self.dir / f"{name}.pdf") if near(d["color"]) and (d["x0"] < 100 or d["x1"] > 690) and d["y1"] > 300]
+                self.assertTrue(outline)
+                self.assertAlmostEqual(86.25, min(d["x0"] for d in outline), delta=0.4)
+                self.assertAlmostEqual(707.75, max(d["x1"] for d in outline), delta=0.4)
 
     def test_k1_the_columns_and_foot_end_where_drawn(self) -> None:
         page = self.pages["three"][0]
@@ -413,6 +438,96 @@ class InvoicePdfRender(unittest.TestCase):
         for size in sizes:
             self.assertAlmostEqual(13, size, delta=0.2)
 
+
+    def line(self, name: str, word: str, x0: float, x1: float, page: int = 0) -> str:
+        """The words on the line of `word` between x0 and x1, joined in the order they stand from the left."""
+        at = find(self.pages[name][page], word)
+        return " ".join(w["text"] for w in sorted((w for w in self.pages[name][page] if abs(w["y0"] - at["y0"]) < 4 and x0 <= w["x0"] and w["x1"] <= x1 and w["text"] != "\u200f"), key=lambda w: w["x0"]))
+
+    def test_m1_latin_text_on_an_arabic_receipt_reads_in_its_own_order(self) -> None:
+        # The review's examples: each line set in the receipt is isolated in its own text's direction, so a Latin address,
+        # name or option reads left to right whole, its full stop and brackets where they are written.
+        self.assertEqual("18 Street 90, Fifth Settlement", self.line("mixed_ar", "Settlement", 381 - 262, 382))
+        self.assertEqual("Bulletproof Brain Octane MCT Oil, 3 oz.", self.line("mixed_ar", "Bulletproof", 427, 676))
+        pages = self.pages["mixed_ar"]
+        at = next(i for i, p in enumerate(pages) if any(w["text"] == "Hubulk" for w in p))
+        self.assertEqual("Hubulk Stainless Steel Dog Bowls (2", self.line("mixed_ar", "Hubulk", 427, 676, at))
+        self.assertEqual("Pieces)", self.line("mixed_ar", "Pieces)", 427, 676, at))
+        self.assertEqual("Large (1.5 L)", self.line("mixed_ar", "Large", 427, 676, at))
+
+    def test_m1_an_arabic_name_keeps_its_brackets_on_either_receipt(self) -> None:
+        # "(300 جم)" reads right to left in its own line: from the left the closing bracket, جم, then 300 and the opening one.
+        for name, x0, x1 in (("mixed_ar", 427, 676), ("mixed_en", 118, 368)):
+            with self.subTest(name=name):
+                pages = self.pages[name]
+                at = next(i for i, p in enumerate(pages) if any(w["text"] == "مسحوق" for w in p))
+                self.assertEqual("(جم300)", self.line(name, "جم", x0, x1, at).replace(" ", ""))
+
+    def test_m1_the_arabic_rate_reads_14_percent(self) -> None:
+        # "14%" is held left to right in the Arabic tax label and the note, as drawn: never "%14".
+        for name in ("arabic", "mixed_ar"):
+            with self.subTest(name=name):
+                texts = [w["text"] for p in self.pages[name] for w in p]
+                self.assertFalse([t for t in texts if "%14" in t], texts)
+                self.assertTrue([t for t in texts if re.fullmatch(r"\.?14%،?", t)], [t for t in texts if "14" in t])
+
+    def test_fr009_the_arabic_receipt_prints_the_sellers_details_as_translated(self) -> None:
+        # The stored options are English; WPML's admin-text translation (the harness's stand-in reads the plugin's own
+        # wpml-config.xml) gives the Arabic receipt its Arabic name, address and note.
+        text = " ".join(w["text"] for w in self.pages["arabic"][0])
+        for word in ("ميزي", "التجمع", "بنسبة"):
+            self.assertIn(word, text)
+        self.assertNotIn("Settlement", text)
+        self.assertIn("Settlement", " ".join(w["text"] for w in self.pages["three"][0]))
+
+    def test_m3_a_wrapped_totals_label_takes_its_height(self) -> None:
+        # Two long coupons and a long fee name wrap; each next row starts below the last line of the one before, and the
+        # amount stays on the label's first line.
+        cases = {"mixed_en": ("Discount", "LOYALTY-MEMBERS-EXTRA-SAVING,", "Delivery", "areas", "Total", "-EGP"), "mixed_ar": ("الخصم", "LOYALTY-MEMBERS-EXTRA-SAVING,", "التوصيل", "areas", "الضريبة", "-500")}
+        for name, (first, wrapped, after, fee, below, amount) in cases.items():
+            with self.subTest(name=name):
+                page = self.pages[name][-1]
+                self.assertLessEqual(find(page, wrapped)["y1"], find(page, after)["y0"] + 0.5)
+                self.assertLessEqual(find(page, fee)["y1"], find(page, below)["y0"] + 0.5)
+                self.assertAlmostEqual(find(page, first)["y1"], find(page, amount)["y1"], delta=2)
+
+    def test_m2_payment_title_stays_inside_its_pill_clear_of_the_label(self) -> None:
+        # A long method title is cut inside the pill; the pill never covers "Payment method".
+        for name, label in (("mixed_en", "method"), ("mixed_ar", "طريقة")):
+            with self.subTest(name=name):
+                pill = self.pill(name)
+                page = self.pages[name][-1]
+                word = find(page, label)
+                if name == "mixed_en":
+                    self.assertGreater(pill["x0"], max(w["x1"] for w in page if w["text"] in ("Payment", "method")) + 8)
+                else:
+                    self.assertLess(pill["x1"], min(w["x0"] for w in page if w["text"] in ("طريقة", "الدفع")) - 8)
+                inside = [w for w in page if abs(w["y0"] - word["y0"]) < 8 and pill["x0"] - 1 <= w["x0"] <= pill["x1"]]
+                self.assertTrue(inside)
+                self.assertTrue(all(w["x1"] <= pill["x1"] + 1 for w in inside), inside)
+                self.assertLess(pill["y1"] - pill["y0"], 34)
+
+    def test_m3_a_tall_customer_block_moves_the_lines_to_the_next_page(self) -> None:
+        # Every customer field at its cap: no line or table head crosses "Continues on page 2" or the foot.
+        first = self.pages["party"][0]
+        more = find(first, "Continues")
+        for word in first:
+            if word["y0"] > 1000 or abs(word["y0"] - more["y0"]) < 4:
+                continue
+            self.assertLess(word["y1"], more["y0"] - 4, word)
+        self.assertIn("Peach", [w["text"] for w in self.pages["party"][1]])
+
+    def test_m5_the_head_carries_the_boards_dot_opposite_the_logo(self) -> None:
+        # A 22 by 20 Persimmon dot at the head's end, its top at the logo's (68): the right in English, the left in Arabic.
+        for name, x0 in (("three", 653), ("arabic", 119)):
+            with self.subTest(name=name):
+                dots = [d for d in drawings(self.dir / f"{name}.pdf") if d["fill"] is not None and near(d["fill"], (1, 106 / 255, 74 / 255))]
+                self.assertTrue(dots)
+                box = {key: (min if key in ("x0", "y0") else max)(d[key] for d in dots) for key in ("x0", "y0", "x1", "y1")}
+                self.assertAlmostEqual(x0, box["x0"], delta=0.6)
+                self.assertAlmostEqual(22, box["x1"] - box["x0"], delta=0.6)
+                self.assertAlmostEqual(68, box["y0"], delta=0.6)
+                self.assertAlmostEqual(20, box["y1"] - box["y0"], delta=0.6)
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,13 @@ SRC = ROOT / "mizzey-site" / "src"
 RUN = r"""
 namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; } }
 namespace MizzeySite\Payments\PayTabs { final class PayTabsProvider { public const ID = 'mizzey_paytabs'; } }
+namespace MizzeySite\Security { final class WindowCounter {
+    public static array $rows = [];
+    public static function read(string $key, int $now, int $window): array { $r = self::$rows[$key] ?? null; return $r !== null && $r[1] > $now ? ['count' => $r[0], 'until' => $r[1]] : ['count' => 0, 'until' => $now + $window]; }
+    public static function write(string $key, int $count, int $until): void { self::$rows[$key] = [$count, $until]; }
+} }
+namespace MizzeySite\Invoices { final class InvoiceNumber { public static function issuable($o): bool { return true; } public static function issue(int $id): void {} public static function of(int $id): string { return 'INV-1'; } }
+    final class InvoicePdf { public static function bytes($o): string { return ''; } } }
 namespace MizzeySite\Orders { final class StatusModel { public static function isCash($o): bool { return $o->get_payment_method() === 'cod'; } public static function isDelivered($o): bool { return in_array($o->get_status(), ['completed', 'cod-collected'], true); } } }
 namespace {
 define('ABSPATH', __DIR__);
@@ -53,6 +60,16 @@ function wc_price($a, $args = []) { return '<span>' . ($a < 0 ? '-' : '') . 'EGP
 function WC() { return (object) ['countries' => new class { public function get_states($c) { return ['C' => 'Cairo']; } }]; }
 function get_current_user_id() { return $GLOBALS['uid']; }
 function current_user_can($cap) { return in_array($cap, $GLOBALS['caps'], true); }
+function absint($v) { return abs((int) $v); }
+function wp_unslash($v) { return $v; }
+function sanitize_text_field($v) { return trim((string) $v); }
+function wc_get_order($id) { return $id === 42 ? new WC_Order(['get_id' => 42, 'get_customer_id' => 5]) : false; }
+function wp_verify_nonce($nonce, $action) { return $nonce === 'good-' . $action ? 1 : false; }
+// WordPress's own answer to a failed check_admin_referer(), which the download used before (spec 077, m10).
+function check_admin_referer($action) { if (wp_verify_nonce($_REQUEST['_wpnonce'] ?? ($_GET['_wpnonce'] ?? ''), $action)) { return 1; } wp_die('The link you followed has expired.', 'Something went wrong.', ['response' => 403]); }
+final class Died extends Exception { public function __construct(public array $args) { parent::__construct('died'); } }
+function wp_die($message = '', $title = '', $args = []) { throw new Died([$message, $title, $args]); }
+function answer(array $get) { $_GET = $get; try { \MizzeySite\Invoices\InvoiceRoutes::maybeDownload(); return 'sent'; } catch (Died $d) { return $d->args; } }
 $GLOBALS['wpdb'] = new class {
     public $options = 'wp_options';
     public function prepare($q, ...$a) { return $q . '|' . implode(',', $a); }
@@ -117,6 +134,21 @@ foreach ([[5, []], [9, []], [0, []], [9, ['edit_shop_orders']]] as [$uid, $caps]
 }
 $GLOBALS['uid'] = 0; $GLOBALS['caps'] = [];
 $access[] = InvoiceRoutes::allowed($order(['get_customer_id' => 0]));
+// The download's answers: signed in as the owner of order 42 (customer 5), with no limit reached yet.
+$GLOBALS['uid'] = 5; $GLOBALS['caps'] = [];
+$good = 'good-' . InvoiceRoutes::ACTION . '_42';
+$answers = ['unknown' => answer(['mizzey-invoice' => '777', '_wpnonce' => 'good-' . InvoiceRoutes::ACTION . '_777']), 'bad' => answer(['mizzey-invoice' => '42', '_wpnonce' => 'forged']), 'missing' => answer(['mizzey-invoice' => '42'])];
+$limit = [];
+for ($i = 0; $i < 12 && method_exists(\MizzeySite\Invoices\InvoiceRoutes::class, "refusal"); $i++) {
+    $limit[] = InvoiceRoutes::refusal(wc_get_order(42), 42, $good);
+}
+$answers['limited'] = answer(['mizzey-invoice' => '42', '_wpnonce' => $good]);
+$GLOBALS['uid'] = 9; $GLOBALS['caps'] = ['edit_shop_orders'];
+$staff = [];
+for ($i = 0; $i < 30 && method_exists(\MizzeySite\Invoices\InvoiceRoutes::class, "refusal"); $i++) {
+    $staff[] = InvoiceRoutes::refusal(wc_get_order(42), 42, 'good-' . InvoiceRoutes::ACTION . '_42');
+}
+$GLOBALS['uid'] = 0; $GLOBALS['caps'] = [];
 $calls = 0;
 $counted = static function (string $text, float $size, int $weight) use (&$calls, $measure): float { $calls++; return $measure($text, $size, $weight); };
 $wrapped = count(InvoiceLayout::broken(str_repeat('x', 2000), 248, 13, 500, $counted));
@@ -138,6 +170,7 @@ echo json_encode([
     'long_word' => ['lines' => $wrapped, 'calls' => $calls],
     'capped' => [mb_strlen($capped['seller']['name']), mb_strlen($capped['customer']['name']), max(array_map(static fn (array $l): int => mb_strlen(flat_line($l)), $capped['customer']['lines']))],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
+    'answers' => $answers, 'limit' => $limit, 'staff' => array_values(array_unique($staff)),
     'runs' => InvoiceLayout::runs('زيت MCT للطاقة 3 oz، مقاس كبير'),
     'families' => [InvoiceLayout::family(400, true), InvoiceLayout::family(700, true), InvoiceLayout::family(900, true), InvoiceLayout::family(500, false), InvoiceLayout::family(700, false), InvoiceLayout::family(900, false)],
 ], JSON_UNESCAPED_UNICODE);
@@ -249,6 +282,23 @@ class InvoiceReceipt(unittest.TestCase):
     def test_ac11_only_the_owner_or_staff_may_download(self) -> None:
         # The owner; another shopper; signed out; staff; signed out on a guest order.
         self.assertEqual([True, False, False, True, False], self.out["access"])
+
+    def test_m10_an_unknown_order_and_a_wrong_nonce_get_the_same_answer(self) -> None:
+        # Launch security: the address never tells which orders exist. An unknown id, a real id with a forged nonce and one
+        # with no nonce are answered alike, status and body.
+        answers = self.out["answers"]
+        self.assertEqual(answers["unknown"], answers["bad"])
+        self.assertEqual(answers["unknown"], answers["missing"])
+        self.assertEqual(403, answers["unknown"][2]["response"])
+
+    def test_m10_a_customer_has_ten_downloads_a_minute_then_the_same_answer_with_429(self) -> None:
+        self.assertEqual([0] * 10 + [429, 429], self.out["limit"])
+        limited = self.out["answers"]["limited"]
+        self.assertEqual(429, limited[2]["response"])
+        self.assertEqual(self.out["answers"]["unknown"][:2], limited[:2])
+
+    def test_m10_staff_are_not_limited(self) -> None:
+        self.assertEqual([0], self.out["staff"])
 
 
 if __name__ == "__main__":

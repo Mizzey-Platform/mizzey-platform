@@ -52,6 +52,10 @@ final class InvoiceLayout
     private const INDIGO = '#263b73';
     private const RULE   = '#dce0e9';
     private const PANEL  = '#eef1fa';
+    private const DOT    = '#ff6a4a';
+
+    /** The receipt's own direction, set by html(): a text in it needs no isolate (run()). */
+    private static string $flow = 'ltr';
 
     /** The Arabic letters, their forms and marks: Tajawal sets these, Inter everything else. */
     private const ARABIC = '\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFC}';
@@ -78,7 +82,8 @@ final class InvoiceLayout
                 $take = $left;
             } else {
                 $more = self::fit($heights, $at, $g['card_bottom'] - self::MORE_BOT - $top - self::GAP - self::CONTINUES);
-                $take = max(1, min($more, $left - min(self::KEEP, $left)));
+                // A first page whose parties leave no room for a line keeps none: the lines start on the next page.
+                $take = $pages === [] && $more === 0 ? 0 : max(1, min($more, $left - min(self::KEEP, $left)));
             }
             $pages[] = ['items' => array_slice($items, $at, $take), 'heights' => array_slice($heights, $at, $take)];
             $at     += $take;
@@ -101,8 +106,9 @@ final class InvoiceLayout
      */
     public static function html(array $model, callable $measure, string $logo): string
     {
-        $g     = self::geometry($model, $measure);
-        $pages = self::pages($model, $measure);
+        self::$flow = empty($model['rtl']) ? 'ltr' : 'rtl';
+        $g          = self::geometry($model, $measure);
+        $pages      = self::pages($model, $measure);
         $count = count($pages);
         $out   = [];
         foreach ($pages as $index => $page) {
@@ -127,8 +133,9 @@ final class InvoiceLayout
         $width  = self::CARD_W - 2 * self::INSET;
         $bottom = $g['card_bottom'];
         $head   = $first ? self::HEAD : self::HEAD_CONT;
-        // The outline is drawn outside the card, as the board's ring: mPDF adds the border to the box, so it starts 1.5 px out.
-        $out    = self::box($rtl, $x0 - 1.5, self::PAD - 1.5, self::CARD_W, $bottom - self::PAD, sprintf('border:%s;border-radius:29.5px;', self::edge('1.5px', self::INDIGO)), '');
+        // The outline is drawn outside the card, as the board's ring: mPDF adds the border to the box, so it starts 1.5 px out,
+        // and in Arabic, where the box is mirrored by its width without the border, 1.5 px in from the other side.
+        $out    = self::box($rtl, $x0 + ($rtl ? 1.5 : -1.5), self::PAD - 1.5, self::CARD_W, $bottom - self::PAD, sprintf('border:%s;border-radius:29.5px;', self::edge('1.5px', self::INDIGO)), '');
         $out   .= self::box($rtl, $x0, self::PAD, self::CARD_W, $head, sprintf('background:%s;border-radius:%s;', self::INDIGO, implode(' ', ['28px', '28px', '0', '0'])), '');
         $out   .= $first ? self::head($model, $rtl, $inner, $width, $logo) : self::headContinued($model, $rtl, $inner, $width);
 
@@ -162,6 +169,8 @@ final class InvoiceLayout
         if ($logo !== '') {
             $out .= self::box($rtl, $inner, self::PAD + 28, 200, 44, '', sprintf('<img src="%s" height="44" alt="%s" style="height:44px;" />', esc_attr($logo), esc_attr__('Mizzey', 'mizzey-site')));
         }
+        // The board's Persimmon dot at the head's other end, its top at the logo's: 22 by 20, a little flatter below.
+        $out .= self::box($rtl, $inner + $width - 22, self::PAD + 28, 22, 20, sprintf('background:%s;border-radius:%s;', self::DOT, implode(' ', ['11px', '11px', '10.12px', '10.12px', '/', '10px', '10px', '9.2px', '9.2px'])), '');
         // The Latin label is tracked 0.14em as drawn; Arabic letters join, so they are never spaced.
         $order = sprintf(
             '<div style="font-size:13px;line-height:18px;%s">%s</div><div style="font-size:39px;line-height:48px;padding-top:2px;">%s %s</div>',
@@ -259,7 +268,7 @@ final class InvoiceLayout
         }
         // mPDF sets every line of a cell at the cell's line height, whatever its blocks say, so the options line has a row of
         // its own at 18 px under the name's 20 px lines; the pair is one line of the order and never parted over pages.
-        $broken = static fn (string $text, float $size): string => implode('<br />', array_map(static fn (string $line): string => self::run($line, 500), self::broken($text, self::COLS[0], $size, 500, $measure)));
+        $broken = static fn (string $text, float $size): string => self::stack(self::broken($text, self::COLS[0], $size, 500, $measure), 500, self::direction($text));
         $rows   = '';
         foreach ($items as $item) {
             $options = $item['options'] !== '';
@@ -298,24 +307,21 @@ final class InvoiceLayout
         $out   = self::box($rtl, $x0, $top, $width, $height, sprintf('background:%s;border-radius:20px;', self::PANEL), '');
         $x     = $x0 + 24;
         $w     = $width - 48;
-        // One amount column, as wide as the widest amount (the Total), each amount at the column's end as drawn: the right in
-        // English, the left in Arabic, where "ج.م" leads the figures (FR-005).
-        $vw = (int) ceil($measure(strip_tags($model['total']), 31, 900));
-        foreach (array_merge($model['rows'], $model['after']) as $line) {
-            $vw = max($vw, (int) ceil($measure($line['value'], 13, 500)));
-        }
-        $vw   += self::SLACK;
+        $vw    = self::amountWidth($model, $measure);
         $value = $x + $w - $vw;
         $end   = $rtl ? 'left' : 'right';
         $pair  = static function (string $label, string $amount, int $y, int $h, string $style) use ($rtl, $x, $w, $vw, $value, $end): string {
             return self::box($rtl, $x, $y, $w - $vw - 12, $h, sprintf('text-align:%s;%s', $rtl ? 'right' : 'left', $style), $label)
                 . self::box($rtl, $value, $y, $vw, $h, sprintf('text-align:%s;white-space:nowrap;', $end) . $style, $amount);
         };
-        $y = $top + 20;
+        // A label longer than its column wraps and takes its full height; its amount stays on its first line.
+        $label = static fn (string $text): array => self::labelLines($text, $model, $measure);
+        $y     = $top + 20;
         foreach ($model['rows'] as $i => $line) {
-            $y   += $i === 0 ? 0 : 8;
-            $out .= $pair(self::run($line['label'], 400), self::value($line['value'], 500), $y, 20, 'font-size:13px;line-height:20px;');
-            $y   += 20;
+            $y    += $i === 0 ? 0 : 8;
+            $lines = $label($line['label']);
+            $out  .= $pair(self::stack($lines, 400, self::direction($line['label'])), self::value($line['value'], 500), $y, 20 * count($lines), 'font-size:13px;line-height:20px;');
+            $y    += 20 * count($lines);
         }
         $y   += 16;
         $out .= self::box($rtl, $x, $y, $w, 2, sprintf('background:%s;', self::INDIGO), '');
@@ -323,11 +329,12 @@ final class InvoiceLayout
         $out .= self::box($rtl, $value, $y + 12, $vw, 39, sprintf('text-align:%s;white-space:nowrap;font-size:31px;line-height:39px;color:%s;', $end, self::INDIGO), self::value($model['total'], 900));
         $y   += 51 + 16;
         $out .= self::box($rtl, $x, $y, $w - $vw - 12, 32, sprintf('text-align:%s;font-size:13px;line-height:32px;color:%s;', $rtl ? 'right' : 'left', self::MUTED), self::run(__('Payment method', 'mizzey-site'), 400));
-        $out .= self::pill($model['payment'], $rtl, $x + $w, $y, $measure);
+        $out .= self::pill($model['payment'], $rtl, $x + $w, $y, $w - (int) ceil($measure(__('Payment method', 'mizzey-site'), 13, 400)) - 16, $measure);
         $y   += 32;
         foreach ($model['after'] as $line) {
-            $out .= $pair(self::run($line['label'], 400), self::value($line['value'], 500), $y + 8, 20, 'font-size:13px;line-height:20px;');
-            $y   += 28;
+            $lines = $label($line['label']);
+            $out  .= $pair(self::stack($lines, 400, self::direction($line['label'])), self::value($line['value'], 500), $y + 8, 20 * count($lines), 'font-size:13px;line-height:20px;');
+            $y    += 8 + 20 * count($lines);
         }
 
         return $out;
@@ -336,14 +343,17 @@ final class InvoiceLayout
     /**
      * The payment pill, ending at $end, 32 px high with its 1.5 px edge: 12 px in from each side, then a 16 px tick and an
      * 8 px gap before the text (after it in Arabic, where the tick leads on the right), the tick only once the payment is
-     * confirmed (FR-009). As drawn it is the text plus 48 px with the tick, 126 px for "Paid by card".
+     * confirmed (FR-008). As drawn it is the text plus 48 px with the tick, 126 px for "Paid by card". A title longer than
+     * $room, the space the "Payment method" label leaves, is cut with an ellipsis inside the pill.
      *
      * @param array{label:string,tick:bool} $payment
      */
-    private static function pill(array $payment, bool $rtl, int $end, int $y, callable $measure): string
+    private static function pill(array $payment, bool $rtl, int $end, int $y, int $room, callable $measure): string
     {
-        $tick  = $payment['tick'] ? sprintf('<img src="data:image/svg+xml;base64,%s" width="16" height="16" style="width:16px;height:16px;vertical-align:middle;margin-%s:8px;" alt="" />', base64_encode(sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>', self::INDIGO)), $rtl ? 'left' : 'right') : '';
-        $outer = $measure($payment['label'], 13, 700) + 24 + ($payment['tick'] ? 24 : 0);
+        // The board's tick: a stroke of 2 in a 24 box, set at 16 px.
+        $tick  = $payment['tick'] ? sprintf('<img src="data:image/svg+xml;base64,%s" width="16" height="16" style="width:16px;height:16px;vertical-align:middle;margin-%s:8px;" alt="" />', base64_encode(sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>', self::INDIGO)), $rtl ? 'left' : 'right') : '';
+        $label = self::cut($payment['label'], $room - 24 - ($payment['tick'] ? 24 : 0), 13, 700, $measure);
+        $outer = $measure($label, 13, 700) + 24 + ($payment['tick'] ? 24 : 0);
         $width = (int) floor($outer - 3);
 
         return self::box(
@@ -353,8 +363,18 @@ final class InvoiceLayout
             $width,
             29,
             sprintf('border:%s;border-radius:16px;text-align:center;white-space:nowrap;font-size:13px;line-height:29px;color:%s;', self::edge('1.5px', self::INDIGO), self::INDIGO),
-            $tick . self::run($payment['label'], 700)
+            $tick . self::run($label, 700)
         );
+    }
+
+    /** A text cut at a word with an ellipsis so it fits $room, whole when it fits. */
+    private static function cut(string $text, int $room, float $size, int $weight, callable $measure): string
+    {
+        if ((float) $measure($text, $size, $weight) <= $room) {
+            return $text;
+        }
+
+        return rtrim(self::broken($text, max(1, (int) floor($room - (float) $measure('…', $size, $weight))), $size, $weight, $measure)[0], " \t,.·") . '…';
     }
 
     /** @param array<string,mixed> $model */
@@ -419,9 +439,15 @@ final class InvoiceLayout
         if (preg_match('/\d/', $value) !== 1) {
             return self::run($value, $weight);
         }
+        // The space between the figures and an Arabic unit stays outside the isolated figures, so it stands between them.
         $out = '';
         foreach (self::runs($value) as [$part, $arabic]) {
-            $out .= $arabic ? self::run($part, $weight) : self::iso($part, $weight);
+            if ($arabic) {
+                $out .= self::run($part, $weight);
+                continue;
+            }
+            preg_match('/^([\s\x{00A0}]*)(.*?)([\s\x{00A0}]*)$/us', $part, $m);
+            $out .= ($m[1] !== '' ? self::run($m[1], $weight) : '') . ($m[2] !== '' ? self::iso($m[2], $weight) : '') . ($m[3] !== '' ? self::run($m[3], $weight) : '');
         }
 
         return $out;
@@ -430,21 +456,67 @@ final class InvoiceLayout
     /** Western digits, a code, an email or an amount kept left to right inside either direction (FR-005); mPDF has no glyph for the isolate marks. */
     private static function iso(string $text, int $weight): string
     {
-        return '<bdo dir="ltr">' . self::run($text, $weight) . '</bdo>';
+        return '<bdo dir="ltr">' . self::spans($text, $weight, false) . '</bdo>';
     }
 
     /**
-     * A text escaped and set in the weight, each run in its family. A template's %s placeholders take the extra parts,
-     * already marked up, after the template's own runs are set.
+     * A text escaped and set in the weight, each run in its family, isolated in its own direction (direction()): a Latin
+     * address or name on an Arabic receipt reads left to right whole, its full stop and brackets where they are written,
+     * and an Arabic name on an English one right to left. A template's %s placeholders take the extra parts, already
+     * marked up, after the template's own runs are set.
      */
     private static function run(string $text, int $weight, string ...$parts): string
     {
-        $out = '';
-        foreach (self::runs($text) as [$part, $arabic]) {
-            $out .= sprintf('<span style="font-family:%s;">%s</span>', self::family($weight, $arabic), esc_html($part));
+        $out = self::spans($text, $weight, $parts === []);
+
+        return self::isolate($parts === [] ? $out : vsprintf($out, $parts), self::direction($text));
+    }
+
+    /** @param list<string> $lines A text's broken lines, each isolated in the whole text's direction. */
+    private static function stack(array $lines, int $weight, string $direction): string
+    {
+        return implode('<br />', array_map(static fn (string $line): string => self::isolate(self::spans($line, $weight, true), $direction), $lines));
+    }
+
+    /**
+     * The runs of a text, each in its family. In an Arabic text a figure, a rate such as "14%" say, is held left to right
+     * as drawn (never "%14"); a template's placeholders are left whole.
+     */
+    private static function spans(string $text, int $weight, bool $figures): string
+    {
+        $arabic = $figures && preg_match('/[' . self::ARABIC . ']/u', $text) === 1;
+        $out    = '';
+        foreach (self::runs($text) as [$part, $isArabic]) {
+            $html = esc_html($part);
+            if ($arabic && ! $isArabic) {
+                $html = '';
+                foreach (preg_split('/(\d+(?:[.,]\d+)*%?)/', $part, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $i => $piece) {
+                    $html .= $i % 2 === 1 ? '<bdi dir="ltr">' . esc_html($piece) . '</bdi>' : esc_html($piece);
+                }
+            }
+            $out .= sprintf('<span style="font-family:%s;">%s</span>', self::family($weight, $isArabic), $html);
         }
 
-        return $parts === [] ? $out : vsprintf($out, $parts);
+        return $out;
+    }
+
+    /** A text's own direction: right to left when it holds Arabic, left to right when it holds other letters, else none. */
+    private static function direction(string $text): string
+    {
+        if (preg_match('/[' . self::ARABIC . ']/u', $text) === 1) {
+            return 'rtl';
+        }
+
+        return preg_match('/\p{L}/u', $text) === 1 ? 'ltr' : '';
+    }
+
+    /**
+     * Marked-up text isolated in a direction (mPDF sets the isolate itself), or as it is in the receipt's own direction or
+     * with none: only a text against the receipt's direction needs it, and the isolate's marks are left out of the rest.
+     */
+    private static function isolate(string $html, string $direction): string
+    {
+        return $direction === '' || $direction === self::$flow ? $html : sprintf('<bdi dir="%s">%s</bdi>', $direction, $html);
     }
 
     /**
@@ -504,7 +576,8 @@ final class InvoiceLayout
         }
         $rows  = count($model['rows']);
         $after = count($model['after']);
-        $panel = 40 + 20 * $rows + 59 + 40 + 20 * $after + 8 * ($rows + 1 + $after);
+        $high  = static fn (array $list): int => 20 * array_sum(array_map(static fn (array $line): int => count(self::labelLines($line['label'], $model, $measure)), $list));
+        $panel = 40 + $high($model['rows']) + 59 + 40 + $high($model['after']) + 8 * ($rows + 1 + $after);
         $note  = $model['note'] === '' ? 0 : 18 * array_sum(array_map(static fn (string $l): int => self::wrap($l, self::NOTE_W, 12, 400, $measure), preg_split('/\R/u', $model['note']) ?: []));
         $foot  = 16 + 14 + max(self::NOTE_MIN, $note);
         $card  = self::PAGE_H - self::PAD - $foot;
@@ -517,6 +590,33 @@ final class InvoiceLayout
             'rows_first'  => self::PAD + self::HEAD + self::BODY_TOP + $party + self::GAP + self::DATES + self::GAP + self::TABLE_HEAD,
             'rows_cont'   => self::PAD + self::HEAD_CONT + self::BODY_TOP + self::TABLE_HEAD,
         ];
+    }
+
+    /**
+     * The totals' amount column, as wide as the widest amount (the Total), each amount at the column's end as drawn: the
+     * right in English, the left in Arabic, where "ج.م" leads the figures (FR-005).
+     *
+     * @param array<string,mixed> $model
+     */
+    private static function amountWidth(array $model, callable $measure): int
+    {
+        $vw = (int) ceil($measure(strip_tags($model['total']), 31, 900));
+        foreach (array_merge($model['rows'], $model['after']) as $line) {
+            $vw = max($vw, (int) ceil($measure($line['value'], 13, 500)));
+        }
+
+        return $vw + self::SLACK;
+    }
+
+    /**
+     * A totals label's lines in the column its amount leaves (the panel's 508 px less the amount column and a 12 px gap).
+     *
+     * @param array<string,mixed> $model
+     * @return list<string>
+     */
+    private static function labelLines(string $label, array $model, callable $measure): array
+    {
+        return self::broken($label, self::CARD_W - 2 * self::INSET - 48 - self::amountWidth($model, $measure) - 12, 13, 400, $measure);
     }
 
     /** @param array<string,string> $item A line's height: its wrapped name and options and padding, the rule taking a px of the top padding as drawn. */
