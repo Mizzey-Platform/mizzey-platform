@@ -11,7 +11,11 @@ radius, shadow, font, motion, layout and control value. This tool writes, from i
 - the generated part of `<theme>/theme.json` `settings`: the palette (less any colour marked
   `$extensions.mizzey.editorPalette: false`), the gradients, the font families with their
   faces (from `<theme>/assets/fonts/fonts.json`, which `tools/theme_fonts.py` writes), the font sizes, the spacing
-  scale, the radius sizes, the shadow presets, and the layout widths. Every other key is kept as it is.
+  scale, the radius sizes, the shadow presets, and the layout widths. Every other key is kept as it is;
+- for every scope, `<theme>/assets/css/tokens-<scope>.css`: the same layer for the tokens of one screen only. A token
+  group (or a single token) that carries `$extensions.mizzey.scope` passes it to every token in it; those tokens, with
+  their Latin and Arabic forms and role classes, are written to that sheet alone, which only that screen loads, and
+  stay out of `tokens.css` and `theme.json`, so the storefront pages never carry them (the staff door, 078).
 
 A typography token may carry `$extensions.mizzey.fluid` as `{"fontSize": [at 390, at 1440], "lineHeight": [...]}`
 and a dimension token as `[at 390, at 1440]`, in rem: each becomes a `clamp()` that grows linearly between the two
@@ -53,21 +57,29 @@ def paths(theme_dir: Path) -> dict[str, Path]:
             "fonts": theme_dir / "assets" / "fonts" / "fonts.json"}
 
 
+def scoped_css(theme_dir: Path, name: str) -> Path:
+    return theme_dir / "assets" / "css" / f"tokens-{name}.css"
+
+
 # Reading ---------------------------------------------------------------------------------------------------------
 
 def load_tokens(path: Path = TOKENS) -> dict[str, dict]:
     """Every token in the file, keyed by its dotted path, in file order."""
     found: dict[str, dict] = {}
 
-    def walk(node: dict, trail: list[str]) -> None:
+    def walk(node: dict, trail: list[str], inherited: str | None) -> None:
+        own = node.get("$extensions", {}).get("mizzey", {}).get("scope")
         if "$value" in node:
+            if inherited and not own:
+                node = copy.deepcopy(node)
+                node.setdefault("$extensions", {}).setdefault("mizzey", {})["scope"] = inherited
             found[".".join(trail)] = node
             return
         for key, child in node.items():
             if not key.startswith("$") and isinstance(child, dict):
-                walk(child, trail + [key])
+                walk(child, trail + [key], own or inherited)
 
-    walk(json.loads(path.read_text(encoding="utf-8")), [])
+    walk(json.loads(path.read_text(encoding="utf-8")), [], None)
     return found
 
 
@@ -85,6 +97,15 @@ def slug(path: str) -> str:
 
 def mizzey(token: dict) -> dict:
     return token.get("$extensions", {}).get("mizzey", {})
+
+
+def scope(token: dict) -> str | None:
+    """The one screen a token belongs to, or None for the storefront's shared layer."""
+    return mizzey(token).get("scope")
+
+
+def in_scope(tokens: dict[str, dict], name: str | None) -> dict[str, dict]:
+    return {p: t for p, t in tokens.items() if scope(t) == name}
 
 
 def resolve(value, tokens: dict[str, dict]):
@@ -217,7 +238,9 @@ def checked(line: str) -> str:
     return line
 
 
-def render_css(tokens: dict[str, dict], manifest: dict | None = None) -> str:
+def render_css(tokens: dict[str, dict], manifest: dict | None = None, name: str | None = None) -> str:
+    """The token layer of one scope: the shared one by default, or the sheet of the screen called `name`."""
+    every, tokens = tokens, in_scope(tokens, name)
     root = []
     for path, token in tokens.items():
         if token["$type"] == "fontFamily":
@@ -240,7 +263,7 @@ def render_css(tokens: dict[str, dict], manifest: dict | None = None) -> str:
         out += [f".mizzey-type--{role} {{", *("\t" + line for line in rule), "}", ""]
     reduced = [p for p, t in tokens.items() if t["$type"] == "duration" and p != "motion.duration.reduced"
                and not mizzey(t).get("keepWhenReduced")]
-    if "motion.duration.reduced" in tokens and reduced:
+    if "motion.duration.reduced" in every and reduced:
         out += ["@media (prefers-reduced-motion: reduce) {", "\t:root {",
                 *(f"\t\t{css_name(p)}: var(--mizzey-motion-duration-reduced);" for p in reduced), "\t}", "}", ""]
     return "\n".join(out)
@@ -258,6 +281,7 @@ def font_faces(manifest: dict, family: str) -> list[dict]:
 
 def render_theme_json(theme: dict, tokens: dict[str, dict], manifest: dict) -> dict:
     out = copy.deepcopy(theme)
+    every, tokens = tokens, in_scope(tokens, None)  # a scoped token is for one screen, never the editor
     settings = out.setdefault("settings", {})
     of = lambda kind: [(p, t) for p, t in tokens.items() if t["$type"] == kind]  # noqa: E731
 
@@ -266,10 +290,10 @@ def render_theme_json(theme: dict, tokens: dict[str, dict], manifest: dict) -> d
     color["defaultGradients"] = False
     # A colour marked `editorPalette: false` stays a token for the theme's own styles but is not offered in the
     # editor's colour pickers: Persimmon is a fill in fixed places only, never text (D-35).
-    color["palette"] = [{"slug": slug(p), "name": label(p.split(".", 1)[1]), "color": resolve(t["$value"], tokens)}
+    color["palette"] = [{"slug": slug(p), "name": label(p.split(".", 1)[1]), "color": resolve(t["$value"], every)}
                         for p, t in of("color") if mizzey(t).get("editorPalette", True) is not False]
     color["gradients"] = [{"slug": slug(p), "name": label(p.split(".", 1)[1]),
-                           "gradient": css_value(t, literal=True, tokens=tokens)} for p, t in of("gradient")]
+                           "gradient": css_value(t, literal=True, tokens=every)} for p, t in of("gradient")]
 
     typography = settings.setdefault("typography", {})
     typography["defaultFontSizes"] = False
@@ -297,7 +321,7 @@ def render_theme_json(theme: dict, tokens: dict[str, dict], manifest: dict) -> d
 
     shadow = settings.setdefault("shadow", {})
     shadow["defaultPresets"] = False
-    shadow["presets"] = [{"slug": slug(p), "name": label(p), "shadow": css_value(t, literal=True, tokens=tokens)}
+    shadow["presets"] = [{"slug": slug(p), "name": label(p), "shadow": css_value(t, literal=True, tokens=every)}
                          for p, t in of("shadow")]
 
     layout = settings.setdefault("layout", {})
@@ -318,8 +342,11 @@ def generate(tokens_path: Path, theme_dir: Path) -> dict[Path, str]:
     tokens = load_tokens(tokens_path)
     fonts = load_fonts_manifest(files["fonts"])
     theme = json.loads(files["theme_json"].read_text(encoding="utf-8")) if files["theme_json"].exists() else {}
-    return {files["css"]: render_css(tokens, fonts),
-            files["theme_json"]: dump_theme_json(render_theme_json(theme, tokens, fonts))}
+    output = {files["css"]: render_css(tokens, fonts),
+              files["theme_json"]: dump_theme_json(render_theme_json(theme, tokens, fonts))}
+    for name in dict.fromkeys(scope(t) for t in tokens.values() if scope(t)):
+        output[scoped_css(theme_dir, name)] = render_css(tokens, fonts, name)
+    return output
 
 
 # Command ---------------------------------------------------------------------------------------------------------

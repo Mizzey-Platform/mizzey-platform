@@ -7525,6 +7525,230 @@ msgstr "أنشأت حسابك عبر Google، لذلك لا توجد له كلم
 msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
 
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff door"
+msgstr "باب الفريق"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Trouble signing in?"
+msgstr "مشكلة في الدخول؟"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Work email"
+msgstr "بريد العمل"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Keep me signed in on this device"
+msgstr "البقاء في وضع الدخول على هذا الجهاز"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Those details do not match. Check both and try again."
+msgstr "البيانات غير متطابقة. راجع الحقلين وحاول مرة أخرى."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "We could not reach the store. Check your connection and try again."
+msgstr "تعذر الوصول إلى المتجر. تحقق من اتصالك وحاول مرة أخرى."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "You are signed out. See you next shift."
+msgstr "تم تسجيل خروجك. إلى اللقاء في الوردية القادمة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Your session ended after a quiet while. Sign in to carry on where you were."
+msgstr "انتهت جلستك بعد فترة من عدم النشاط. سجّل الدخول للمتابعة من حيث توقفت."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Too many attempts. Try again later."
+msgstr "محاولات كثيرة. يمكنك المحاولة مرة أخرى لاحقًا."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Too many attempts. Try again in less than a minute."
+msgstr "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد أقل من دقيقة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Try again later"
+msgstr "حاول لاحقًا"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Try again in less than a minute"
+msgstr "حاول بعد أقل من دقيقة"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "For the Mizzey team. Sign in to start your shift."
+msgstr "لفريق ميزي. سجّل الدخول لبدء العمل."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff entrance"
+msgstr "مدخل الفريق"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff only"
+msgstr "للفريق فقط"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff member"
+msgstr "عضو في الفريق"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "This entrance is for the Mizzey team. We are taking you to your account."
+msgstr "هذا المدخل لفريق ميزي. جارٍ نقلك إلى حسابك."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Mizzey staff"
+msgstr "فريق ميزي"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgctxt "staff keycard"
+msgid "Your name"
+msgstr "اسمك"
+
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "Too many attempts. Try again in %d minute."
+msgid_plural "Too many attempts. Try again in %d minutes."
+msgstr[0] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقيقة."
+msgstr[1] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد دقيقة واحدة."
+msgstr[2] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد دقيقتين."
+msgstr[3] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقائق."
+msgstr[4] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقيقة."
+msgstr[5] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقيقة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "Try again in %d minute"
+msgid_plural "Try again in %d minutes"
+msgstr[0] "حاول بعد %d دقيقة"
+msgstr[1] "حاول بعد دقيقة واحدة"
+msgstr[2] "حاول بعد دقيقتين"
+msgstr[3] "حاول بعد %d دقائق"
+msgstr[4] "حاول بعد %d دقيقة"
+msgstr[5] "حاول بعد %d دقيقة"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Enter your code"
+msgstr "أدخل الرمز"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Open your authenticator app and type the 6-digit code."
+msgstr "افتح تطبيق المصادقة واكتب الرمز المكوّن من 6 أرقام."
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Enter a backup code"
+msgstr "أدخل رمزًا احتياطيًا"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Type one of the backup codes you saved. Each code works once."
+msgstr "اكتب أحد الرموز الاحتياطية التي حفظتها. كل رمز يعمل مرة واحدة."
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Backup code"
+msgstr "الرمز الاحتياطي"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Use a backup code"
+msgstr "استخدام رمز احتياطي"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Use the 6-digit code instead"
+msgstr "استخدام الرمز المكوّن من 6 أرقام"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "Sign in as someone else"
+msgstr "الدخول بحساب آخر"
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "That code is not right. Check the app and try again."
+msgstr "الرمز غير صحيح. راجع التطبيق وحاول مرة أخرى."
+
+#: mizzey-site/src/Security/StaffChallenge.php
+msgid "That backup code is not right. Check it and try again."
+msgstr "الرمز الاحتياطي غير صحيح. راجعه وحاول مرة أخرى."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Welcome in"
+msgstr "أهلًا بك"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type your work email. If it belongs to a staff account, we send a link to set a new password."
+msgstr "اكتب بريد العمل. إن كان تابعًا لحساب في الفريق، نرسل رابطًا لتعيين كلمة مرور جديدة."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Send the link"
+msgstr "إرسال الرابط"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Go to sign in"
+msgstr "الذهاب إلى تسجيل الدخول"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "If that address belongs to a staff account, a link is on its way."
+msgstr "إن كان هذا العنوان تابعًا لحساب في الفريق، فالرابط في طريقه إليك."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "This link no longer works"
+msgstr "هذا الرابط لم يعد يعمل"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "It has expired or was already used. Ask for a new one."
+msgstr "انتهت صلاحيته أو سبق استخدامه. اطلب رابطًا جديدًا."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgctxt "staff reset"
+msgid "Send a new link"
+msgstr "إرسال رابط جديد"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type it again"
+msgstr "اكتبها مرة أخرى"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Save password"
+msgstr "حفظ كلمة المرور"
+
+#. translators: 1: the fewest characters a password may have, 2: the lowest strength the meter may show (Good).
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgid "At least %1$d characters, rated %2$s or better on the meter."
+msgstr "%1$d أحرف على الأقل، بتقييم %2$s أو أفضل على المقياس."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "The two passwords do not match. Type it again."
+msgstr "كلمتا المرور غير متطابقتين. اكتبها مرة أخرى."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type your work email."
+msgstr "اكتب بريد العمل."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Password changed. Sign in with the new one."
+msgstr "تم تغيير كلمة المرور. سجّل الدخول بالجديدة."
+
+#. translators: %d: whole hours a password reset link keeps working.
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgctxt "staff reset link"
+msgid "It works for %d hour."
+msgid_plural "It works for %d hours."
+msgstr[0] "يعمل لمدة %d ساعة."
+msgstr[1] "يعمل لمدة ساعة واحدة."
+msgstr[2] "يعمل لمدة ساعتين."
+msgstr[3] "يعمل لمدة %d ساعات."
+msgstr[4] "يعمل لمدة %d ساعة."
+msgstr[5] "يعمل لمدة %d ساعة."
+
+#. translators: %d: minutes a password reset link keeps working.
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgctxt "staff reset link"
+msgid "It works for %d minute."
+msgid_plural "It works for %d minutes."
+msgstr[0] "يعمل لمدة %d دقيقة."
+msgstr[1] "يعمل لمدة دقيقة واحدة."
+msgstr[2] "يعمل لمدة دقيقتين."
+msgstr[3] "يعمل لمدة %d دقائق."
+msgstr[4] "يعمل لمدة %d دقيقة."
+msgstr[5] "يعمل لمدة %d دقيقة."
+
 #: mizzey-site/src/Checkout/OrderReceived.php
 msgid "Too many tries. Wait a few minutes, then try again."
 msgstr "محاولات كثيرة. انتظر بضع دقائق، ثم حاول مرة أخرى."

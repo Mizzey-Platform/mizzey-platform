@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 THEME = ROOT / "mizzey-theme"
 TOKENS = ROOT / "design" / "tokens" / "tokens.json"
 GENERATED_CSS = THEME / "assets" / "css" / "tokens.css"
-GENERATED = {GENERATED_CSS, THEME / "assets" / "css" / "fonts.css"}
+GENERATED = {GENERATED_CSS, THEME / "assets" / "css" / "fonts.css",
+             *(THEME / "assets" / "css").glob("tokens-*.css")}
 
 
 # The rules ---------------------------------------------------------------------------------------------------------
@@ -103,13 +104,32 @@ class EveryTokenReachesTheTheme(unittest.TestCase):
     def setUp(self) -> None:
         self.tokens = theme_tokens.load_tokens(TOKENS)
         self.css = GENERATED_CSS.read_text(encoding="utf-8") if GENERATED_CSS.exists() else ""
+        self.scoped = {name: theme_tokens.scoped_css(THEME, name).read_text(encoding="utf-8")
+                       for name in {theme_tokens.scope(t) for t in self.tokens.values()} - {None}
+                       if theme_tokens.scoped_css(THEME, name).exists()}
         self.theme = json.loads((THEME / "theme.json").read_text(encoding="utf-8"))
 
     def test_every_token_has_a_mizzey_custom_property(self) -> None:
         self.assertTrue(self.tokens, "no tokens were read, so nothing was checked")
-        defined = set(re.findall(r"(--mizzey-[a-z0-9-]+)\s*:", self.css))
-        missing = [path for path in self.tokens if theme_tokens.css_name(path) not in defined]
-        self.assertEqual([], missing, "tokens with no --mizzey-* custom property in assets/css/tokens.css")
+        missing = [path for path, token in self.tokens.items()
+                   if theme_tokens.css_name(path) not in set(re.findall(r"(--mizzey-[a-z0-9-]+)\s*:", self.sheet(token)))]
+        self.assertEqual([], missing, "tokens with no --mizzey-* custom property in tokens.css or their scoped sheet")
+
+    def sheet(self, token: dict) -> str:
+        """The generated sheet a token belongs in: tokens.css, or tokens-<scope>.css for a scoped token."""
+        name = theme_tokens.scope(token)
+        return self.scoped.get(name, "") if name else self.css
+
+    def test_a_scoped_token_never_appears_in_tokens_css(self) -> None:
+        # 078: the staff door's tokens load on the staff door only, never on a storefront page (D-21 budgets).
+        scoped = [path for path, token in self.tokens.items() if theme_tokens.scope(token)]
+        self.assertTrue(scoped, "no scoped token was read, so nothing was checked")
+        for path in scoped:
+            name = path.split(".")[2] if path.startswith("type.") else None
+            self.assertNotIn(theme_tokens.css_name(path) + ":", self.css, path)
+            if name:
+                self.assertNotIn(f"--mizzey-type-{name}:", self.css, path)
+                self.assertNotIn(f".mizzey-type--{name} {{", self.css, path)
 
     def test_easing_cannot_close_the_generated_root_and_strand_later_tokens(self) -> None:
         # 069 slice 4: account-release accidentally contained a pasted .pr:active rule after its linear().
@@ -122,8 +142,8 @@ class EveryTokenReachesTheTheme(unittest.TestCase):
         for path in self.tokens:
             if path.startswith("type."):
                 role = path.split(".")[2]
-                self.assertIn(f"--mizzey-type-{role}:", self.css, path)
-                self.assertIn(f".mizzey-type--{role} {{", self.css, path)
+                self.assertIn(f"--mizzey-type-{role}:", self.sheet(self.tokens[path]), path)
+                self.assertIn(f".mizzey-type--{role} {{", self.sheet(self.tokens[path]), path)
 
     def test_every_token_class_reaches_theme_json(self) -> None:
         settings = self.theme.get("settings", {})
@@ -139,6 +159,13 @@ class EveryTokenReachesTheTheme(unittest.TestCase):
         missing = []
         for path, token in self.tokens.items():
             kind = path.split(".")[0] if path.split(".")[0] in ("space", "radius", "type") else token["$type"]
+            if theme_tokens.scope(token):
+                # Exempt on purpose: a scoped token belongs to one screen's sheet, never to the editor (078).
+                held = json.dumps(settings)
+                self.assertNotIn(f'"{theme_tokens.slug(path)}"', held, f"{path} is scoped, so not in theme.json")
+                if kind == "type":
+                    self.assertNotIn(f'"type-{path.split(".")[2]}"', held, f"{path} is scoped, so not in theme.json")
+                continue
             slug = theme_tokens.slug(path)
             if kind == "type":
                 slug = "type-" + path.split(".")[2]

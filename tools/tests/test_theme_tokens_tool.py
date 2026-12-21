@@ -181,6 +181,74 @@ class ThemeJson(Fixture):
         self.assertEqual(self.json, again, "rendering its own output again changes nothing")
 
 
+def scoped_fixture() -> dict:
+    """The fixture plus tokens for one screen only: a group that carries the scope, and single tokens that do."""
+    fixture = json.loads(json.dumps(FIXTURE))
+    fixture["color"]["door"] = {"$extensions": {"mizzey": {"scope": "door"}},
+                                "room": tok("color", "#0C1330"), "ring": tok("color", "{color.brand.white}")}
+    fixture["type"]["latin"]["door-title"] = tok("typography", {"fontFamily": "{font.family.latin}",
+                                                                "fontWeight": "{font.weight.black}",
+                                                                "fontSize": "3.0625rem", "lineHeight": 1.1429,
+                                                                "letterSpacing": "-0.02em"}, scope="door")
+    fixture["type"]["arabic"]["door-title"] = tok("typography", {"fontFamily": "{font.family.latin}",
+                                                                 "fontWeight": "{font.weight.black}",
+                                                                 "fontSize": "3.0625rem", "lineHeight": 1.25},
+                                                  scope="door")
+    fixture["radius"]["door"] = tok("dimension", "26px", scope="door")
+    fixture["motion"]["duration"]["door"] = tok("duration", "500ms", scope="door")
+    return fixture
+
+
+class ScopedTokens(Fixture):
+    """A token group (or a token) may carry `$extensions.mizzey.scope`: its tokens go to `tokens-<scope>.css`,
+    loaded only by the screen that uses them, and never to the storefront's tokens.css or theme.json (078)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tokens_path.write_text(json.dumps(scoped_fixture()), encoding="utf-8")
+        self.tokens = tt.load_tokens(self.tokens_path)
+        self.output = tt.generate(self.tokens_path, self.theme)
+        self.storefront = self.output[self.theme / "assets" / "css" / "tokens.css"]
+        self.scoped = self.output[self.theme / "assets" / "css" / "tokens-door.css"]
+
+    def test_a_group_scope_reaches_every_token_in_it(self) -> None:
+        self.assertEqual("door", tt.scope(self.tokens["color.door.room"]))
+        self.assertEqual("door", tt.scope(self.tokens["color.door.ring"]))
+        self.assertIsNone(tt.scope(self.tokens["color.brand.white"]))
+
+    def test_a_scoped_token_never_appears_in_tokens_css(self) -> None:
+        for name in ("--mizzey-color-door-room", "--mizzey-type-door-title", "--mizzey-type-latin-door-title",
+                     "--mizzey-type-arabic-door-title", ".mizzey-type--door-title", "--mizzey-radius-door",
+                     "--mizzey-motion-duration-door"):
+            self.assertNotIn(name, self.storefront, name)
+        self.assertIn("--mizzey-color-brand-white: #FFFFFF;", self.storefront)
+
+    def test_the_scoped_sheet_holds_its_tokens_with_latin_arabic_and_role_class(self) -> None:
+        root, arabic = self.scoped.split(":root:lang(ar) {")
+        self.assertIn("--mizzey-color-door-room: #0C1330;", root)
+        self.assertIn("--mizzey-color-door-ring: var(--mizzey-color-brand-white);", root)
+        self.assertIn("--mizzey-type-door-title: var(--mizzey-type-latin-door-title);", root)
+        self.assertIn("--mizzey-type-door-title: var(--mizzey-type-arabic-door-title);", arabic)
+        self.assertIn(".mizzey-type--door-title {", self.scoped)
+        self.assertIn("--mizzey-motion-duration-door: var(--mizzey-motion-duration-reduced);",
+                      self.scoped.split("@media (prefers-reduced-motion: reduce) {")[1])
+        self.assertNotIn("--mizzey-color-brand-white:", self.scoped)
+        self.assertNotIn("--mizzey-type-h2", self.scoped)
+
+    def test_scoped_tokens_stay_out_of_theme_json(self) -> None:
+        text = self.output[self.theme / "theme.json"]
+        for slug in ("color-door-room", "type-door-title", "radius-door", "#0C1330"):
+            self.assertNotIn(slug, text, slug)
+
+    def test_check_verifies_the_scoped_sheet_too(self) -> None:
+        run = lambda *extra: tt.main(["--tokens", str(self.tokens_path), "--theme", str(self.theme), *extra])  # noqa: E731
+        self.assertEqual(0, run())
+        self.assertEqual(0, run("--check"))
+        sheet = self.theme / "assets" / "css" / "tokens-door.css"
+        sheet.write_text(sheet.read_text(encoding="utf-8") + "/* edited */\n", encoding="utf-8")
+        self.assertEqual(1, run("--check"))
+
+
 class Command(Fixture):
     def run_tool(self, *extra: str) -> int:
         return tt.main(["--tokens", str(self.tokens_path), "--theme", str(self.theme), *extra])
