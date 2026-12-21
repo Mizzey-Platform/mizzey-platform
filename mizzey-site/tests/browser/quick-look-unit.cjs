@@ -44,6 +44,15 @@ const PRODUCT = `<div class="mizzey-buy mizzey-look__product" data-product-id="7
 </div>
 <div class="mizzey-overlay__footer mizzey-look__foot"><button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"><span class="mizzey-buy__label">Add to cart</span><span class="mizzey-buy__done">Added</span></button><button type="button" class="mizzey-look__heart" aria-pressed="false">${ svg( 24 ) }${ svg( 24 ) }</button></div>
 </form></div>`;
+// The popup look's product (QuickLookPopup::popupHtml): the gallery beside a column with the price, the actions and the heart.
+const POPUP = `<div class="mizzey-buy mizzey-look__product" data-product-id="7" data-wp-context="{&quot;quick&quot;:true}">
+${ PRODUCT.match( /<div class="mizzey-gallery">[^]*?<\/div><\/div>/ )[ 0 ] }<div class="mizzey-look__column">
+<h2 class="mizzey-buy__name mizzey-look__name" dir="ltr">MySweetSmile Toothpaste with Strawberry Flavour</h2>
+<div class="mizzey-look__prices"><div class="mizzey-buy__prices"><span class="mizzey-buy__price"><span class="woocommerce-Price-amount amount"><bdi>EGP 1,750</bdi></span></span></div></div>
+<form class="mizzey-buy__form" method="post" action="${ ORIGIN }/product/paste/" data-wp-on--submit="actions.submit"><input type="hidden" name="add-to-cart" value="7">
+<div class="mizzey-buy__actions mizzey-look__actions"><button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"><span class="mizzey-buy__label">Add to cart</span></button><span class="mizzey-tooltip-host"><button type="button" class="mizzey-look__heart" aria-pressed="false">${ svg( 24 ) }${ svg( 24 ) }</button><span class="mizzey-tooltip mizzey-tooltip--top" role="tooltip" aria-hidden="true"></span></span></div></form>
+<div class="mizzey-look__said" role="status"></div><template class="mizzey-look__added"><span>Added to your cart.</span> <a class="mizzey-look__link" href="/cart/">View cart</a></template>
+<a class="mizzey-look__link mizzey-look__details" href="${ ORIGIN }/product/paste/">View full details</a></div></div>`;
 // ProductBuy::group() for one option of the product's own: its legend, its chips and the value it sends.
 const group = ( key, label, chosen, options ) => `<div class="mizzey-buy__group" role="radiogroup" aria-labelledby="mizzey-look-group-${ key }" data-key="${ key }" data-label="${ label }"><div class="mizzey-buy__legend-row"><p class="mizzey-buy__legend" id="mizzey-look-group-${ key }"><span class="mizzey-buy__legend-name">${ label }:</span><span class="mizzey-buy__legend-value" data-key="${ key }"> ${ options.find( ( o ) => o[ 0 ] === chosen )[ 1 ] }</span></p><button type="button" class="mizzey-buy__clear" aria-label="Clear ${ label }" hidden data-wp-on--click="actions.clear">Clear</button></div>
 <div class="mizzey-buy__options">${ options.map( ( [ value, text, out ] ) => `<button type="button" role="radio" class="mizzey-buy__option${ out ? ' is-out' : '' }" aria-checked="${ value === chosen }" tabindex="${ value === chosen ? 0 : -1 }" data-key="${ key }" data-value="${ value }" data-wp-on--click="actions.choose" data-wp-on--keydown="actions.arrows"><span class="mizzey-buy__option-label">${ text }</span><span class="mizzey-buy__option-note">Sold out</span></button>` ).join( '' ) }</div><input type="hidden" name="${ key }" value="${ chosen }"></div>`;
@@ -99,8 +108,8 @@ const DATA = {
 	words: { open: 'Quick look', openOf: 'Quick look: %s', close: 'Close quick look', loading: 'Loading the product', failed: 'This product could not be loaded.', again: 'Try again', details: 'View full details' },
 };
 // real: the product page's own script (view.js) in place of the stub, for the choices, the price and the cart.
-const MAP = ( real ) => ( { imports: {
-	'@wordpress/interactivity': '/interactivity.js', 'mizzey-site/quick-look': '/mizzey-site/src/Storefront/quick-look/look.js',
+const MAP = ( real, popup ) => ( { imports: {
+	'@wordpress/interactivity': '/interactivity.js', 'mizzey-site/quick-look': `/mizzey-site/src/Storefront/quick-look/${ popup ? 'popup' : 'look' }.js`,
 	'mizzey-product-buy-view-script-module': real ? '/mizzey-site/src/Storefront/product/buy/view.js' : '/buy-view.js', 'mizzey-theme/stepper': '/nothing.js', 'mizzey-theme/toast': '/nothing.js',
 	'mizzey-theme/overlay-motion': '/mizzey-theme/assets/js/overlay-motion.js', 'mizzey-theme/mini-cart': '/mizzey-theme/assets/js/mini-cart.js',
 } } );
@@ -158,9 +167,9 @@ const CART = ( rtl, added = 703 ) => {
 // The theme's faces as WordPress prints them from theme.json, so Inter's figures are the ones measured.
 const THEME = JSON.parse( fs.readFileSync( path.join( REPO, 'mizzey-theme', 'theme.json' ), 'utf8' ) );
 const FACES = THEME.settings.typography.fontFamilies.flatMap( ( f ) => f.fontFace || [] ).map( ( f ) => `@font-face{font-family:"${ f.fontFamily }";font-weight:${ f.fontWeight };font-style:normal;font-display:block;src:url("/mizzey-theme/assets/fonts/${ path.basename( f.src[ 0 ] ) }") format("woff2");unicode-range:${ f.unicodeRange }}` ).join( '' );
-const PAGE = ( rtl, real, cart ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ FACES }</style>${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }${ cart ? '<link rel="stylesheet" href="/mizzey-theme/assets/css/mini-cart.css">' : '' }
-<script type="importmap">${ JSON.stringify( MAP( real ) ) }</script>${ cart ? `<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': MINI( rtl ).state } } ) }</script>` : '' }
-<script type="application/json" id="wp-script-module-data-mizzey-site/quick-look-open">${ JSON.stringify( DATA ) }</script></head>
+const PAGE = ( rtl, real, cart, popup ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ FACES }</style>${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }${ cart ? '<link rel="stylesheet" href="/mizzey-theme/assets/css/mini-cart.css">' : '' }
+<script type="importmap">${ JSON.stringify( MAP( real, popup ) ) }</script>${ cart ? `<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': MINI( rtl ).state } } ) }</script>` : '' }
+<script type="application/json" id="wp-script-module-data-mizzey-site/quick-look-open">${ JSON.stringify( popup ? { ...DATA, css: DATA.css.replace( 'look.css', 'popup.css' ) } : DATA ) }</script></head>
 <body style="margin:0">${ cart ? MINI( rtl ).html : '' }<ul style="display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:16px;list-style:none;margin:0;padding:16px">${ [ 7, 8 ].map( ( id ) => `<li><article class="mizzey-card" data-product-id="${ id }">
 <div class="mizzey-card__well" style="position:relative;block-size:168px"></div><button type="button" class="mizzey-card__heart" aria-pressed="false" aria-label="Save to wishlist">h</button>
 <h3 class="mizzey-card__name"><a href="${ ORIGIN }/product/${ id }/">Paste ${ id }</a></h3></article></li>` ).join( '' ) }</ul>
@@ -169,7 +178,7 @@ import '/mizzey-theme/assets/js/ui.js';
 store( 'mizzey/card', { state: { storeNonce: 'n', words: { wishFailed: 'x' } } } );
 document.documentElement.dataset.mizzeyReady = '';
 document.dispatchEvent( new Event( 'mizzey:ready' ) );
-import( '/mizzey-site/src/Storefront/quick-look/open.js' );</script></body></html>`;
+import( '/mizzey-site/src/Storefront/quick-look/${ popup ? 'popup-' : '' }open.js' );</script></body></html>`;
 
 // The board's numbers (b-*.txt dumps of C1-Quick-Look-Options), relative to the panel.
 // home: the phone board draws 34 under the footer's buttons for the home indicator. The panel gives max(24, the
@@ -234,7 +243,7 @@ const equal = ( got, want, what ) => {
 	};
 	// A page whose product answer waits for page.answer( status ).
 	const open = async ( form, options = {} ) => {
-		const { rtl, product = PRODUCT, real = false, cart = false, ...given } = options;
+		const { rtl, product = PRODUCT, real = false, cart = false, popup = false, ...given } = options;
 		const context = await browser.newContext( { viewport: BOARD[ form ].viewport, ...given } );
 		const page = await context.newPage();
 		page.asked = [];
@@ -285,7 +294,7 @@ const equal = ( got, want, what ) => {
 				}
 				return route.fulfill( { contentType: type, body: fs.readFileSync( file ) } );
 			}
-			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl, real, cart ) } );
+			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl, real, cart, popup ) } );
 		} );
 		await page.goto( ORIGIN + '/shop/' );
 		await page.waitForFunction( () => 'mizzeyReady' in document.documentElement.dataset );
@@ -1551,13 +1560,109 @@ const equal = ( got, want, what ) => {
 	} );
 	await check( 'R-lens (21 Dec) the photo moved by the arrows is the one in the lens', async () => {
 		const page = await ready( 'desktop', { product: SHIRT, real: true } );
-		await page.evaluate( () => document.querySelectorAll( 'dialog.mizzey-look .mizzey-gallery__slide' )[ 1 ].setAttribute( 'data-full', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=#second' ) );
+		await page.evaluate( () => document.querySelectorAll( 'dialog.mizzey-look .mizzey-gallery__slide' )[ 1 ].setAttribute( 'data-full', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#second' ) );
 		const at = await stage( page );
 		await page.mouse.move( at.x, at.y );
 		await page.click( 'dialog.mizzey-look .mizzey-gallery__arrow--next' );
 		await page.mouse.move( at.x + 1, at.y + 1 );
+		// The lens comes once the second's full picture has come (the fix round of 21 Dec).
+		await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-look__lens.is-on' ), null, { timeout: 2000 } ).catch( () => {} );
 		const one = await lens( page );
 		equal( one && one.image.includes( '#second' ), true, 'the second photo in the lens' );
+		await page.context().close();
+	} );
+
+	// The fix round of 21 Dec 2026 (the measured review of the two looks).
+	const LOOKS = [ [ 'panel', {} ], [ 'popup', { popup: true, product: POPUP } ] ];
+	for ( const [ look, given ] of LOOKS ) {
+		await check( `R-fix (21 Dec) ${ look }: a press on a card's control 0 to 200 ms after Close, the scrim or Escape opens that card, 18 of 18`, async () => {
+			const page = await ready( 'desktop', given );
+			const at = await spot( page );
+			const lost = [];
+			for ( const how of [ 'close', 'scrim', 'Escape' ] ) {
+				for ( const ms of [ 0, 40, 80, 120, 160, 200 ] ) {
+					if ( 'close' === how ) {
+						await page.click( 'dialog.mizzey-look .mizzey-look__close' );
+					} else {
+						await ( 'scrim' === how ? page.mouse.click( 100, 600 ) : page.keyboard.press( 'Escape' ) );
+					}
+					await page.waitForTimeout( ms );
+					await page.mouse.click( at.x, at.y );
+					await opened( page ).catch( () => lost.push( how + ' ' + ms ) );
+					await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product', { timeout: 3000 } ).catch( () => {} );
+					await settle( page );
+				}
+			}
+			equal( lost, [], 'the presses lost' );
+			await page.context().close();
+		} );
+		await check( `R-fix (21 Dec) ${ look }: opened again between its close and the history step back, it stays open`, async () => {
+			const page = await ready( 'desktop', given );
+			// The press lands at the close event, before the step back the close asked of the history.
+			await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).addEventListener( 'close', () => document.querySelector( '[data-product-id="7"] .mizzey-look-open' ).click(), { once: true } ) );
+			await page.keyboard.press( 'Escape' );
+			await page.waitForTimeout( 1000 );
+			equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).matches( '[open]:not(.is-closing)' ) ), true, 'open a second after' );
+			await page.context().close();
+		} );
+		await check( `R-fix (21 Dec) ${ look }: Add to cart casts one glow (the primary button's own, at .22), and the price has tabular figures`, async () => {
+			const page = await ready( 'desktop', given );
+			const got = await page.evaluate( () => {
+				const add = document.querySelector( 'dialog.mizzey-look .mizzey-buy__add' );
+				return { own: getComputedStyle( add ).boxShadow, after: getComputedStyle( add, '::after' ).boxShadow.includes( '0.22' ), digits: getComputedStyle( document.querySelector( 'dialog.mizzey-look .mizzey-buy__price' ) ).fontVariantNumeric };
+			} );
+			equal( got, { own: 'none', after: true, digits: 'tabular-nums' }, 'the glow and the digits' );
+			await page.context().close();
+		} );
+		await check( `R-fix (21 Dec) ${ look }: no lens until the full picture has come, then the lens under the resting mouse`, async () => {
+			const page = await ready( 'desktop', given );
+			let release;
+			const held = new Promise( ( done ) => ( release = done ) );
+			await page.route( ORIGIN + '/full.gif', async ( route ) => {
+				await held;
+				route.fulfill( { contentType: 'image/gif', body: Buffer.from( 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64' ) } );
+			} );
+			await page.evaluate( ( u ) => document.querySelector( 'dialog.mizzey-look .mizzey-gallery__slide.is-current' ).setAttribute( 'data-full', u ), ORIGIN + '/full.gif' );
+			const at = await stage( page );
+			await page.mouse.move( at.x, at.y );
+			await page.mouse.move( at.x + 2, at.y + 2 );
+			await page.waitForTimeout( 300 );
+			equal( await lens( page ), null, 'a lens before the full picture came' );
+			release();
+			await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-look__lens.is-on' ), null, { timeout: 2000 } ).catch( () => {
+				throw new Error( 'no lens once the full picture came' );
+			} );
+			await page.context().close();
+		} );
+	}
+	await check( 'R-fix (21 Dec) the popup\'s lens is 112 at twice the photo, its arrows 36 at 4 from the well; the panel keeps 160, 44 at 12', async () => {
+		for ( const [ look, given ] of LOOKS ) {
+			const want = 'popup' === look ? { lens: 112, arrow: 36, inset: 4 } : { lens: 160, arrow: 44, inset: 12 };
+			const page = await ready( 'desktop', given );
+			const at = await stage( page );
+			await page.mouse.move( at.x, at.y );
+			await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-look__lens.is-on' ), null, { timeout: 2000 } ).catch( () => {} );
+			await settle( page );
+			const one = await lens( page );
+			const arrows = await page.evaluate( () => {
+				const s = document.querySelector( 'dialog.mizzey-look .mizzey-gallery__stage' ).getBoundingClientRect();
+				const [ p, n ] = [ ...document.querySelectorAll( 'dialog.mizzey-look .mizzey-gallery__arrow' ) ].map( ( b ) => b.getBoundingClientRect() );
+				return { arrow: p.width, inset: Math.round( p.left - s.left ), end: Math.round( s.right - n.right ) };
+			} );
+			equal( { lens: one && one.w, arrow: arrows.arrow, inset: arrows.inset, end: arrows.end, size: one && one.size.split( ' ' ).map( ( v ) => Math.round( parseFloat( v ) ) ) }, { lens: want.lens, arrow: want.arrow, inset: want.inset, end: want.inset, size: [ Math.round( at.w * 2 ), Math.round( at.h * 2 ) ] }, look );
+			await page.context().close();
+		}
+	} );
+	await check( 'R-fix (21 Dec) the product page: Add to cart and the bar\'s Add cast one glow, and the price has tabular figures', async () => {
+		const page = await open( 'desktop' );
+		const got = await page.evaluate( () => {
+			const host = document.createElement( 'div' );
+			host.className = 'mizzey-buy';
+			host.innerHTML = '<span class="mizzey-buy__price">EGP 1,750</span><button class="mizzey-button mizzey-button--primary mizzey-buy__add">Add to cart</button><div class="mizzey-buy-bar"><button class="mizzey-button mizzey-button--primary mizzey-buy-bar__add">Add</button></div>';
+			document.body.append( host );
+			return [ '.mizzey-buy__add', '.mizzey-buy-bar__add' ].map( ( s ) => getComputedStyle( host.querySelector( s ) ).boxShadow + '|' + getComputedStyle( host.querySelector( s ), '::after' ).boxShadow.includes( '0.22' ) ).concat( getComputedStyle( host.querySelector( '.mizzey-buy__price' ) ).fontVariantNumeric );
+		} );
+		equal( got, [ 'none|true', 'none|true', 'tabular-nums' ], 'the glows and the digits' );
 		await page.context().close();
 	} );
 

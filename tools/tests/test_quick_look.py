@@ -237,6 +237,11 @@ class ThePanelIsTheBoards(unittest.TestCase):
         self.assertNotIn("'shield'", trust)
         self.assertNotIn("'status-out-for-delivery'", trust)
 
+    def test_fix21_no_trust_list_when_the_store_has_none_of_its_three_facts(self) -> None:
+        trust = self.code[self.code.index("function trust("):]
+        self.assertRegex(trust, r"if \(\$items === ''\) \{\s*return '';\s*\}", "an empty list draws an empty 372 by 32 bar")
+        self.assertLess(trust.index("$items === ''"), trust.index("'mizzey-look__trust'"))
+
     def test_ac4_no_stock_figure_in_any_word_or_attribute(self) -> None:
         # The product page's stock line is there only for its state (hidden by the stylesheet), which says whether
         # "Only a few left" shows; no figure is read and no limit is written.

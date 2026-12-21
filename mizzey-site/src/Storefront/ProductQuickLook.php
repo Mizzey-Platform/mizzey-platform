@@ -347,6 +347,9 @@ final class ProductQuickLook
         foreach ($lines as [$icon, $text]) {
             $items .= self::el('li', [], self::icon($icon, 18) . self::el('span', [], $text));
         }
+        if ($items === '') {
+            return '';
+        }
 
         return self::el('ul', ['class' => 'mizzey-look__trust', 'role' => 'list'], $items);
     }

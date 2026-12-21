@@ -198,12 +198,6 @@
 	min-inline-size: 0;
 	block-size: var(--mizzey-control-button-large);
 	margin: 0;
-	box-shadow: var(--mizzey-elevation-glow-primary);
-}
-
-/* Out of stock: the theme's disabled button, on the tint with no glow. */
-.mizzey-look .mizzey-look__foot .mizzey-buy__add:disabled {
-	box-shadow: none;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -406,6 +400,7 @@
 .mizzey-look .mizzey-buy__price {
 	font: var(--mizzey-type-panel-title);
 	font-weight: var(--mizzey-font-weight-bold);
+	font-variant-numeric: tabular-nums;
 }
 
 /* The sale as drawn: the old price 14, the pill 12 bold, and no "You save" line under them, so nothing under the

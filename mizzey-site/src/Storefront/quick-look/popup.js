@@ -112,6 +112,8 @@ const fine = matchMedia( '(hover: hover) and (pointer: fine)' );
  * The magnifier (the owner's ruling of 21 Dec 2026): under a mouse on the shown photo, a lens of its full-size picture
  * at twice the photo's size, the part under the mouse in its middle. None on touch, and no popup.
  */
+// The full pictures asked for: true once come. The lens shows only a picture that has come, never a blank disc.
+const pics = new Map();
 function magnify( e ) {
 	const stage = e.target.closest?.( '.mizzey-gallery__stage' );
 	const img = stage?.querySelector( '.mizzey-gallery__slide.is-current .mizzey-gallery__image' );
@@ -129,6 +131,15 @@ function magnify( e ) {
 		stage.append( lens );
 	}
 	const full = img.closest( '.mizzey-gallery__slide' ).dataset.full || img.currentSrc;
+	if ( true !== pics.get( full ) ) {
+		if ( ! pics.has( full ) ) {
+			const pic = new Image();
+			pics.set( full, pic );
+			pic.onload = () => pics.set( full, true ) && magnify( at );
+			pic.src = full;
+		}
+		return old?.classList.remove( 'is-on' );
+	}
 	const s = stage.getBoundingClientRect();
 	const half = lens.offsetWidth / 2;
 	const inner = lens.clientWidth / 2;
@@ -158,7 +169,25 @@ function build() {
 	dialog.addEventListener( 'pointermove', magnify, { passive: true } );
 	let pressed = false;
 	dialog.addEventListener( 'pointerdown', ( e ) => ( pressed = e.target === dialog ) );
-	dialog.addEventListener( 'click', ( e ) => e.target === dialog && pressed && shut() );
+	dialog.addEventListener( 'click', ( e ) => {
+		if ( e.target !== dialog || ! pressed ) {
+			return;
+		}
+		if ( ! dialog.classList.contains( 'is-closing' ) ) {
+			return shut();
+		}
+		// A press while the popup is on its way out (the owner's report of 21 Dec 2026) was lost: the way out ends
+		// now, through the theme's own end, and a press on a card's control opens that card once the popup closed.
+		const again = () => {
+			const card = ! dialog.open && document.elementFromPoint( e.clientX, e.clientY )?.closest( '.mizzey-card[data-product-id]' );
+			const r = card && card.querySelector( '.mizzey-look-open' )?.getBoundingClientRect();
+			if ( r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ) {
+				open( card, data, false );
+			}
+		};
+		dialog.addEventListener( 'close', again, { once: true } );
+		panel.dispatchEvent( new AnimationEvent( 'animationend' ) );
+	} );
 	dialog.addEventListener( 'close', () => {
 		turn++;
 		from = null;
@@ -350,13 +379,23 @@ function details( el ) {
 }
 
 /** Open it on a card. From the keyboard the focus goes to the close control; after a press, to the window (ui.js). */
-export function open( at, given, byKey ) {
+let stepped = null;
+export function open( at, given, byKey, late ) {
 	data = given;
 	if ( ! dialog ) {
 		build();
 	}
 	if ( dialog.open ) {
 		return;
+	}
+	// A look just closed has asked the history for its step back (mizzey-theme/overlay-motion); opened before that step
+	// lands, the step would close this one. It opens once the step has landed, or after 600 ms.
+	if ( ( history.state || {} ).mizzeyOverlay && ! late ) {
+		stepped ||= new Promise( ( done ) => {
+			addEventListener( 'popstate', () => setTimeout( done ), { once: true } );
+			setTimeout( done, 600 );
+		} ).then( () => ( stepped = null ) );
+		return stepped.then( () => open( at, given, byKey, true ) );
 	}
 	from = at;
 	how = byKey ? 'keyboard' : 'pointer';

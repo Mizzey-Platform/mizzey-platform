@@ -313,3 +313,20 @@ Quick Look carries the same stepper limit as the product page under the owner's 
 - **A click that opened nothing.** Two causes, both fixed: a panel closed by Escape under a mouse at rest left the card's control hidden until the mouse moved (WebKit), and a press on a card while the panel was on its way out (0.24 s) landed on the scrim. Now the card under the mouse is found again when a panel closes, and a press during the way out opens the card it is on once the panel has closed.
 - **Look setting.** A store setting chooses the centred popup (066 slice 11) or this side panel, side panel by default, each look's script and style loaded only when chosen. Built: "Quick look" in WooCommerce, Settings, Products (option `mizzey_quick_look_look`, `panel` or `popup`, anything else reads as the panel). The popup keeps 066's look and words and gains the magnifier and the arrows; it stays desktop only, as in 066. Each look has its own byte budget (14 KB of styles, 40 KB of scripts).
 - **t138.** The scenario follows this spec: the panel is named by its heading ("Quick look"), and after a confirmed add it is the mini cart (FR-007), so the scenario waits for the cart or for a said line.
+
+### Fix round of 21 December 2026
+
+- **Popup sizes.** In the popup's 208 picture well the lens is 112 (still twice the photo's size) and the arrows are 36 at 4 from the well's edges (`overlay.quick-look-popup-lens`, `overlay.quick-look-popup-arrow`). The side panel keeps a lens of 160 and arrows of 44 at 12.
+- **The way out.** Both looks open the card pressed during the way out once the dialog has closed, with a 600 ms fallback, and a dialog opened between its close and the history step back stays open when that step lands.
+- **The lens** shows only once the full-size picture has loaded; the first hover starts the load, and nothing shows while it loads.
+- **One glow.** Add to cart (Quick Look, the product page and its sticky bar) casts only the shared button glow, not a second shadow of its own.
+- **Prices** use tabular figures in Quick Look and on the product page, as the product boards draw them.
+- **Trust lines.** With no free-delivery amount, no authenticity statement and no returns statement, no list is drawn.
+
+### Limits kept (21 December 2026)
+
+- A press on the leaving panel itself, in about its first 160 ms out, opens nothing.
+- The arrows wrap from the last picture to the first; neither end is disabled.
+- After Escape the opener's control keeps focus while another card under the mouse shows its own control.
+- At 200% text on the phone the drag handle touches the heading.
+- The look setting shows in English for an admin whose profile is Arabic, as ADM-159 keeps the admin in English.
