@@ -228,14 +228,25 @@ async function timeline( page ) {
 			const html = document.documentElement.classList;
 			const button = document.getElementById( 'wp-submit' );
 			const loader = document.querySelector( '#loginform .mizzey-loader' );
+			if ( button && 'true' === button.getAttribute( 'aria-disabled' ) ) {
+				note( 'disabled', getComputedStyle( button ).pointerEvents );
+			}
+			if ( once.disabled && button && ! button.hasAttribute( 'aria-disabled' ) ) {
+				note( 'free', button.value );
+			}
+			if ( document.querySelector( '.mizzey-staff-notice--wrong' ) ) {
+				note( 'notice', '' );
+			}
 			if ( button && 'true' === button.getAttribute( 'aria-busy' ) && loader ) {
-				note( 'busy', [ loader.getAttribute( 'role' ), loader.getAttribute( 'aria-label' ), loader.querySelectorAll( 'svg' ).length, getComputedStyle( button ).color ] );
+				const word = loader.querySelector( '.mizzey-loader__word' );
+				note( 'busy', [ word ? word.textContent : '', loader.querySelectorAll( 'svg' ).length, getComputedStyle( button ).color ] );
 			}
 			if ( html.contains( 'mizzey-staff-welcome' ) ) {
 				note( 'welcome', getComputedStyle( card ).animationName );
 			}
 			if ( html.contains( 'mizzey-staff-welcome-on' ) ) {
-				note( 'on', document.querySelector( '.mizzey-staff-reader__words' ).textContent );
+				const edges = ( element ) => { const rect = element.getBoundingClientRect(); return [ rect.left, rect.right ]; };
+				note( 'on', [ document.querySelector( '.mizzey-staff-reader__words' ).textContent, edges( card ), edges( document.querySelector( '.mizzey-staff-reader__dot' ) ) ] );
 			}
 			if ( 'Nour Hassan' === document.querySelector( '.mizzey-staff-card__name' ).textContent ) {
 				note( 'name', document.querySelector( '.mizzey-staff-card__avatar' ).textContent );
@@ -252,6 +263,88 @@ async function timeline( page ) {
 	return seen;
 }
 const welcomes = [];
+/** The lit dot's ring (--mizzey-elevation-staff-reader-on, 6 px): the card clears it before the light comes on. */
+const RING = 6;
+
+/**
+ * Items 1 and 3 of the measured review: the welcome moves only the card and the reader, by transform, in proportion to the card
+ * (the board's strip: the card's edge swipes 10 past the reader's edge on a 200 wide card, and the card and the reader close 20 each). Every other rect and the page's
+ * scroll size stay as they are at rest, frame by frame.
+ */
+const frames = ( page ) => page.evaluate( () => {
+	document.getAnimations().forEach( ( animation ) => animation.finish() );
+	const others = [ '.mizzey-staff-bar', '#login', '.mizzey-staff-head__title', '.mizzey-staff-challenge__title', '#user_login', '#user_pass', '#authcode', '#wp-submit', '.mizzey-staff-aside' ];
+	const rects = () => JSON.stringify( others.filter( ( selector ) => document.querySelector( selector ) ).map( ( selector ) => {
+		const rect = document.querySelector( selector ).getBoundingClientRect();
+		return [ selector ].concat( [ rect.left, rect.top, rect.width, rect.height ].map( ( n ) => Math.round( n * 10 ) / 10 ) );
+	} ).concat( [ [ document.documentElement.scrollWidth, document.documentElement.scrollHeight ] ] ) );
+	const rest = rects();
+	const card = document.querySelector( '.mizzey-staff-card' );
+	const reader = document.querySelector( '.mizzey-staff-reader' );
+	const html = document.documentElement.classList;
+	html.remove( 'mizzey-staff-arriving' );
+	html.add( 'mizzey-staff-welcome' );
+	const playing = document.getAnimations();
+	playing.forEach( ( animation ) => animation.pause() );
+	const shift = ( element ) => {
+		const matrix = new DOMMatrix( getComputedStyle( element ).transform );
+		return [ Math.round( matrix.m41 * 10 ) / 10, Math.round( matrix.m42 * 10 ) / 10 ];
+	};
+	const out = { width: card.offsetWidth, readerWidth: reader.offsetWidth, names: playing.map( ( animation ) => animation.animationName ).sort(), moved: [], card: {}, reader: {}, count: 0 };
+	for ( let at = 0; at <= 900; at += 50 ) {
+		playing.forEach( ( animation ) => ( animation.currentTime = at ) );
+		out.count++;
+		const now = rects();
+		if ( now !== rest ) {
+			out.moved.push( at + ': ' + now );
+		}
+		if ( 250 === at || 500 === at ) {
+			out.card[ at ] = shift( card );
+			out.reader[ at ] = shift( reader );
+		}
+	}
+	out.rest = rest;
+	return out;
+} );
+
+/** The frames as the board scales them: [card x, card y] and the reader's rise at 250 and 500 ms. */
+function scaled( seen, rtl ) {
+	const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) <= 1, `${ what }: ${ a } against ${ b }` );
+	const W = seen.width;
+	const dir = rtl ? -1 : 1;
+	assert.deepEqual( seen.names, [ 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader each play the welcome' );
+	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
+	// The card's edge runs just past the reader's edge at each end: half the width difference plus 10 on a 200 card.
+	const run = ( seen.readerWidth - W ) / 2 + 0.05 * W;
+	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends just past the reader\'s edge' );
+	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends just past the reader\'s edge' );
+	near( seen.card[ 250 ][ 1 ], 0.1 * W, 'the card drops 10% of its width' );
+	near( seen.reader[ 250 ][ 1 ], -0.1 * W, 'the reader rises 10% of the card width' );
+	near( seen.reader[ 500 ][ 1 ], -0.1 * W, 'the reader holds its rise' );
+	assert.equal( seen.reader[ 250 ][ 0 ], 0, 'the reader does not move sideways' );
+	return `card ${ W } on reader ${ seen.readerWidth }: swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
+}
+
+/** Item 2: the loader as C1-Components draws it, read while it shows. */
+const loaderShape = ( page ) => page.evaluate( () => {
+	const button = document.getElementById( 'wp-submit' );
+	const loader = document.querySelector( '#loginform .mizzey-loader' );
+	const dots = [ ...loader.querySelectorAll( 'svg' ) ].map( ( svg ) => svg.getBoundingClientRect() );
+	const word = loader.querySelector( '.mizzey-loader__word' );
+	const wordBox = word.getBoundingClientRect();
+	const b = button.getBoundingClientRect();
+	const rtl = 'rtl' === getComputedStyle( loader ).direction;
+	const ordered = rtl ? dots.slice().reverse() : dots;
+	const left = Math.min( dots[ 0 ].left, wordBox.left, dots[ 2 ].left );
+	const right = Math.max( dots[ 0 ].right, wordBox.right, dots[ 2 ].right );
+	return { dot: [ Math.round( dots[ 0 ].width * 100 ) / 100, Math.round( dots[ 0 ].height * 100 ) / 100 ],
+		gaps: [ ordered[ 1 ].left - ordered[ 0 ].right, ordered[ 2 ].left - ordered[ 1 ].right ].map( ( n ) => Math.round( n * 100 ) / 100 ),
+		toWord: Math.round( ( rtl ? dots[ 2 ].left - wordBox.right : wordBox.left - dots[ 2 ].right ) * 100 ) / 100,
+		centre: Math.round( ( ( left + right ) / 2 - ( b.left + b.right ) / 2 ) * 10 ) / 10,
+		middle: Math.round( ( ( dots[ 0 ].top + dots[ 0 ].bottom ) / 2 - ( b.top + b.bottom ) / 2 ) * 10 ) / 10,
+		word: word.textContent, visible: word.offsetWidth > 0 && 'hidden' !== getComputedStyle( word ).visibility,
+		colour: getComputedStyle( word ).color, dotColour: getComputedStyle( loader ).color, width: b.width, bg: getComputedStyle( button ).backgroundColor };
+} );
 
 /** One password-only sign-in at the given size, timed phase by phase. */
 async function signIn( engine, name, lang, width, options = {} ) {
@@ -267,9 +360,12 @@ async function signIn( engine, name, lang, width, options = {} ) {
 	const landed = current.landed;
 	assert.equal( posts.length, 1, 'one request' );
 	assert.equal( ring, 'none', 'no ring on Sign in after a ' + ( options.touch ? 'tap' : 'click' ) );
+	assert.ok( seen.disabled && seen.disabled.at - seen.press.at < 100, 'not pressable within 100 ms of the press' );
+	assert.equal( seen.disabled.value, 'none', 'the disabled button takes no pointer' );
 	assert.ok( seen.busy, 'the button is busy while the server answers' );
-	assert.deepEqual( seen.busy.value, [ 'img', words.busy, 3, 'rgba(0, 0, 0, 0)' ], 'the loader with three dots, named by the busy word, in place of the words' );
-	assert.ok( seen.busy.at - seen.press.at < 100, 'busy within 100 ms of the press: ' + ( seen.busy.at - seen.press.at ) );
+	assert.deepEqual( seen.busy.value, [ words.busy, 3, 'rgba(0, 0, 0, 0)' ], 'the loader with three dots and the busy word, in place of the label' );
+	const loaderAt = seen.busy.at - seen.press.at;
+	assert.ok( loaderAt >= 380 && loaderAt <= 550, 'the loader and the busy word from 400 ms: ' + loaderAt );
 	assert.ok( seen.name && seen.name.at >= landed[ 0 ], 'no name before the server confirms' );
 	assert.equal( seen.name.value, 'NH', 'the initials of the name' );
 	const reduced = 'reduce' === options.motion;
@@ -281,11 +377,16 @@ async function signIn( engine, name, lang, width, options = {} ) {
 	} else {
 		const lit = seen.on.at - seen.welcome.at;
 		assert.equal( seen.welcome.value, 'mizzey-staff-welcome', 'the welcome animation plays' );
-		assert.ok( seen.welcome.at - landed[ 0 ] < 150, 'the welcome starts as the page lands: ' + ( seen.welcome.at - landed[ 0 ] ) );
-		assert.ok( lit >= 230 && lit <= 330, 'the reader lights at 250 ms: ' + lit );
-		assert.equal( seen.on.value, words.welcome, 'Welcome in' );
+		/* The loader, once shown, holds 500 ms (C1-Components, Honest feedback); the welcome starts once the page has landed and that hold is over. */
+		const ready = Math.max( landed[ 0 ], seen.busy.at + 500 );
+		assert.ok( seen.welcome.at >= seen.busy.at + 490, 'the loader stays at least 500 ms: ' + ( seen.welcome.at - seen.busy.at ) );
+		assert.ok( seen.welcome.at - ready < 150, 'the welcome starts as the page lands: ' + ( seen.welcome.at - ready ) );
+		assert.ok( lit >= 250 && lit <= 520, 'the reader lights in the 250 to 500 ms frame: ' + lit );
+		const [ said, card, dot ] = seen.on.value;
+		assert.equal( said, words.welcome, 'Welcome in' );
+		assert.ok( card[ 0 ] >= dot[ 1 ] + RING || card[ 1 ] <= dot[ 0 ] - RING, `lit only once the card has cleared the dot and its ring: card ${ card } dot ${ dot }` );
 		assert.ok( navigated >= 880 && navigated <= 1050, 'on to the back office at 900 ms: ' + navigated );
-		welcomes.push( `# ${ name } ${ lang } ${ width }: busy +${ seen.busy.at - seen.press.at } ms after the press; server answered after ${ landed[ 0 ] - seen.press.at } ms; welcome +${ seen.welcome.at - landed[ 0 ] } ms after landing; lit +${ lit } ms; navigated +${ navigated } ms` );
+		welcomes.push( `# ${ name } ${ lang } ${ width }: disabled +${ seen.disabled.at - seen.press.at } ms, loader +${ loaderAt } ms after the press; server answered after ${ landed[ 0 ] - seen.press.at } ms; welcome +${ seen.welcome.at - landed[ 0 ] } ms after landing; lit +${ lit } ms (card ${ card.map( Math.round ) }, dot ${ dot.map( Math.round ) }); navigated +${ navigated } ms` );
 	}
 }
 
@@ -411,7 +512,7 @@ async function signIn( engine, name, lang, width, options = {} ) {
 	// FR-009 on the password-only door (the defect): the busy button while the server answers, then the challenge's welcome.
 	for ( const lang of [ 'en', 'ar' ] ) {
 		for ( const width of [ 1440, 390 ] ) {
-			await check( `[Chromium ${ lang } ${ width }] Signed in: busy at once, the name only from the signed-in page, lit at 250 ms, on at 900 ms`, () => signIn( browser, 'Chromium', lang, width ) );
+			await check( `[Chromium ${ lang } ${ width }] Signed in: disabled at once, Checking from 400 ms, the name only from the signed-in page, lit once the card clears the dot, on at 900 ms`, () => signIn( browser, 'Chromium', lang, width ) );
 		}
 	}
 	await check( 'Signed in (reduced motion): the name, Welcome in, and straight on; the card never moves', () => signIn( browser, 'Chromium', 'en', 1440, { motion: 'reduce' } ) );
@@ -439,20 +540,71 @@ async function signIn( engine, name, lang, width, options = {} ) {
 			assert.ok( ! seen.name && ! seen.welcome, 'nobody named, no welcome' );
 		} );
 	}
-	await check( 'a refusal ends the busy state: the label back, the loader gone, the button free', async () => {
-		const { context, page } = await open( browser, 'en', '', { hold: 400 } );
-		const label = await page.getAttribute( '#wp-submit', 'value' );
+	/* Item 2: C1-Components, Honest feedback, on Sign in. */
+	const refuse = async ( engine, lang, hold, probe ) => {
+		const { context, page, posts } = await open( engine, lang, '', { hold, width: 390, height: 844 } );
+		const rest = await page.evaluate( () => ( { bg: getComputedStyle( document.getElementById( 'wp-submit' ) ).backgroundColor, colour: getComputedStyle( document.getElementById( 'wp-submit' ) ).color,
+			width: document.getElementById( 'wp-submit' ).getBoundingClientRect().width, label: document.getElementById( 'wp-submit' ).value } ) );
+		const seen = await timeline( page );
 		await page.fill( '#user_login', 'nour.hassan@mizzey.com' );
 		await page.fill( '#user_pass', 'not-the-password' );
 		await page.click( '#wp-submit' );
-		await page.waitForSelector( '#loginform .mizzey-loader' );
+		const during = probe ? await probe( page, posts ) : null;
 		await page.waitForSelector( '.mizzey-staff-notice--wrong' );
+		await page.waitForFunction( () => ! document.getElementById( 'wp-submit' ).hasAttribute( 'aria-disabled' ) );
 		const after = await page.evaluate( () => ( { loader: !! document.querySelector( '.mizzey-loader' ), busy: document.getElementById( 'wp-submit' ).getAttribute( 'aria-busy' ),
-			value: document.getElementById( 'wp-submit' ).value, color: getComputedStyle( document.getElementById( 'wp-submit' ) ).color } ) );
-		assert.deepEqual( [ after.loader, after.busy, after.value ], [ false, null, label ] );
-		assert.notEqual( after.color, 'rgba(0, 0, 0, 0)', 'the label shows again' );
+			value: document.getElementById( 'wp-submit' ).value, colour: getComputedStyle( document.getElementById( 'wp-submit' ) ).color } ) );
 		await context.close();
-	} );
+		assert.ok( seen.disabled && seen.disabled.at - seen.press.at < 100, 'not pressable within 100 ms' );
+		assert.deepEqual( [ after.loader, after.busy, after.value, after.colour ], [ false, null, rest.label, rest.colour ], 'the button returns: label, no loader, free' );
+		return { seen, rest, during, posts };
+	};
+	for ( const lang of [ 'en', 'ar' ] ) {
+		await check( `[${ lang }] a fast refusal (under 400 ms) shows no loader; the button returns with the notice`, async () => {
+			const { seen } = await refuse( browser, lang, 150 );
+			assert.ok( ! seen.busy, 'no loader for a fast answer' );
+			assert.ok( Math.abs( seen.notice.at - seen.free.at ) < 100, 'the notice and the free button together' );
+		} );
+		await check( `[${ lang }] a slow refusal: disabled at once, no hover change, a second press sends nothing; Checking with the loader from 400 ms for 500 ms; then the notice`, async () => {
+			const { seen, rest, during, posts } = await refuse( browser, lang, 450, async ( page, posts ) => {
+				await page.hover( '#wp-submit', { force: true } );
+				await page.press( '#user_pass', 'Enter' );
+				const hovered = await page.evaluate( () => ( { bg: getComputedStyle( document.getElementById( 'wp-submit' ) ).backgroundColor, events: getComputedStyle( document.getElementById( 'wp-submit' ) ).pointerEvents,
+					colour: getComputedStyle( document.getElementById( 'wp-submit' ) ).color } ) );
+				await page.waitForSelector( '#loginform .mizzey-loader__word', { timeout: 3000 } );
+				return { hovered, shape: await loaderShape( page ), sent: posts.length };
+			} );
+			const words = rendered( lang ).words;
+			assert.equal( posts.length, 1, 'a second press sends nothing' );
+			assert.equal( during.hovered.bg, rest.bg, 'no hover change while busy' );
+			assert.equal( during.hovered.events, 'none', 'not pressable' );
+			assert.equal( during.hovered.colour, rest.colour, 'the label keeps its colour until the loader takes its place' );
+			const shape = during.shape;
+			assert.equal( shape.word, words.busy, 'the busy word' );
+			assert.ok( shape.visible, 'the word is visible' );
+			assert.ok( Math.abs( shape.dot[ 0 ] - 12 ) <= 0.05 && Math.abs( shape.dot[ 1 ] - 10.33 ) <= 0.05, 'dots 12 x 10.33: ' + shape.dot );
+			assert.deepEqual( shape.gaps, [ 4, 4 ], 'dots 4 apart' );
+			assert.ok( Math.abs( shape.toWord - 8 ) <= 0.5, '8 px to the word: ' + shape.toWord );
+			assert.ok( Math.abs( shape.centre ) <= 1 && Math.abs( shape.middle ) <= 1, `centred: ${ shape.centre }, ${ shape.middle }` );
+			assert.equal( shape.colour, rest.colour, 'the word in the button\'s text colour' );
+			assert.equal( shape.dotColour, rest.colour, 'the dots in the button\'s text colour' );
+			assert.equal( shape.width, rest.width, 'the width locked' );
+			assert.equal( shape.bg, rest.bg, 'the button keeps its look' );
+			const shown = seen.busy.at - seen.press.at;
+			assert.ok( shown >= 380 && shown <= 470, 'the loader from 400 ms: ' + shown );
+			assert.ok( seen.free.at - seen.busy.at >= 490, 'shown at least 500 ms: ' + ( seen.free.at - seen.busy.at ) );
+			assert.ok( Math.abs( seen.notice.at - seen.free.at ) < 100, 'the notice comes with the button' );
+			welcomes.push( `# busy ${ lang } 390: disabled +${ seen.disabled.at - seen.press.at } ms, loader +${ shown } ms, released +${ seen.free.at - seen.press.at } ms (held ${ seen.free.at - seen.busy.at } ms); dots ${ shape.dot.join( ' x ' ) }, gaps ${ shape.gaps }, to the word ${ shape.toWord }, centre ${ shape.centre }/${ shape.middle }` );
+		} );
+	}
+	for ( const [ lang, width ] of [ [ 'en', 1440 ], [ 'ar', 1440 ], [ 'en', 390 ], [ 'ar', 390 ] ] ) {
+		await check( `[Chromium ${ lang } ${ width }] the welcome moves only the card and the reader, by transform, scaled to the card`, async () => {
+			const { context, page } = await open( browser, lang, '', { width, height: 390 === width ? 844 : 900, motion: 'no-preference' } );
+			const line = scaled( await frames( page ), 'ar' === lang );
+			await context.close();
+			welcomes.push( `# frames Chromium ${ lang } ${ width }: ${ line }` );
+		} );
+	}
 
 	// K-6: the lock and the quiet notices.
 	await check( 'the lock: the notice and the reader name the minutes, the fields fade', async () => {
@@ -622,8 +774,20 @@ async function signIn( engine, name, lang, width, options = {} ) {
 			await context.close();
 		} );
 		for ( const lang of [ 'en', 'ar' ] ) {
-			await check( `[WebKit, touch, ${ lang } 390] Signed in: busy at once, lit at 250 ms, on at 900 ms, no ring after the tap`, () => signIn( webkit, 'WebKit touch', lang, 390, { touch: true } ) );
-			await check( `[WebKit ${ lang } 1440] Signed in: busy at once, lit at 250 ms, on at 900 ms`, () => signIn( webkit, 'WebKit', lang, 1440 ) );
+			await check( `[WebKit, touch, ${ lang } 390] Signed in: disabled at once, Checking from 400 ms, lit once the card clears the dot, on at 900 ms, no ring after the tap`, () => signIn( webkit, 'WebKit touch', lang, 390, { touch: true } ) );
+			await check( `[WebKit ${ lang } 1440] Signed in: disabled at once, Checking from 400 ms, lit once the card clears the dot, on at 900 ms`, () => signIn( webkit, 'WebKit', lang, 1440 ) );
+			for ( const width of [ 1440, 390 ] ) {
+				await check( `[WebKit ${ lang } ${ width }] the welcome moves only the card and the reader, by transform, scaled to the card`, async () => {
+					const { context, page } = await open( webkit, lang, '', { width, height: 390 === width ? 844 : 900, motion: 'no-preference', touch: 390 === width } );
+					const line = scaled( await frames( page ), 'ar' === lang );
+					await context.close();
+					welcomes.push( `# frames WebKit ${ lang } ${ width }: ${ line }` );
+				} );
+			}
+			await check( `[WebKit ${ lang }] a fast refusal shows no loader`, async () => {
+				const { seen } = await refuse( webkit, lang, 150 );
+				assert.ok( ! seen.busy, 'no loader for a fast answer' );
+			} );
 		}
 		await webkit.close();
 	} else {

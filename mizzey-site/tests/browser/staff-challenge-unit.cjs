@@ -130,7 +130,7 @@ const server = http.createServer( ( request, reply ) => {
 	if ( 'POST' === request.method ) {
 		let body = '';
 		request.on( 'data', ( chunk ) => ( body += chunk ) );
-		request.on( 'end', () => {
+		request.on( 'end', () => setTimeout( () => {
 			current.posts.push( body );
 			const answer = current.options.answer || 'wrong';
 			if ( 'plain' === answer ) {
@@ -141,7 +141,7 @@ const server = http.createServer( ( request, reply ) => {
 			}
 			const to = { nameless: '/plain/', exhausted: '/elsewhere/?action=login', stale: '/elsewhere/' }[ answer ] || '/wp-admin/';
 			return send( 302, 'text/plain', '', { location: ORIGIN + to } );
-		} );
+		}, current.options.hold || 0 ) );
 		return;
 	}
 	if ( '/wp-admin/' === url.pathname ) {
@@ -165,6 +165,86 @@ const server = http.createServer( ( request, reply ) => {
 	}
 	return send( 200, 'text/html', screen( current.lang, current.state, current.options ) );
 } );
+
+/**
+ * Items 1 and 3 of the measured review, on the challenge: the welcome moves only the card and the reader, by transform,
+ * in proportion to the card. Every other rect and the page's scroll size stay as they are at rest, frame by frame.
+ */
+const frames = ( page ) => page.evaluate( () => {
+	document.getAnimations().forEach( ( animation ) => animation.finish() );
+	const others = [ '.mizzey-staff-bar', '#login', '.mizzey-staff-head', '#authcode', '#wp-submit', '.mizzey-staff-aside' ];
+	const rects = () => JSON.stringify( others.filter( ( selector ) => document.querySelector( selector ) ).map( ( selector ) => {
+		const rect = document.querySelector( selector ).getBoundingClientRect();
+		return [ selector ].concat( [ rect.left, rect.top, rect.width, rect.height ].map( ( n ) => Math.round( n * 10 ) / 10 ) );
+	} ).concat( [ [ document.documentElement.scrollWidth, document.documentElement.scrollHeight ] ] ) );
+	const rest = rects();
+	const card = document.querySelector( '.mizzey-staff-card' );
+	const reader = document.querySelector( '.mizzey-staff-reader' );
+	document.documentElement.classList.remove( 'mizzey-staff-arriving' );
+	document.documentElement.classList.add( 'mizzey-staff-welcome' );
+	const playing = document.getAnimations().filter( ( animation ) => /welcome/.test( animation.animationName ) );
+	playing.forEach( ( animation ) => animation.pause() );
+	const shift = ( element ) => {
+		const matrix = new DOMMatrix( getComputedStyle( element ).transform );
+		return [ Math.round( matrix.m41 * 10 ) / 10, Math.round( matrix.m42 * 10 ) / 10 ];
+	};
+	const out = { width: card.offsetWidth, readerWidth: reader.offsetWidth, names: playing.map( ( animation ) => animation.animationName ).sort(), moved: [], card: {}, reader: {}, count: 0 };
+	for ( let at = 0; at <= 900; at += 50 ) {
+		playing.forEach( ( animation ) => ( animation.currentTime = at ) );
+		out.count++;
+		const now = rects();
+		if ( now !== rest ) {
+			out.moved.push( at + ': ' + now );
+		}
+		if ( 250 === at || 500 === at ) {
+			out.card[ at ] = shift( card );
+			out.reader[ at ] = shift( reader );
+		}
+	}
+	return out;
+} );
+
+function scaled( seen, rtl ) {
+	const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) <= 1, `${ what }: ${ a } against ${ b }` );
+	const W = seen.width;
+	const dir = rtl ? -1 : 1;
+	assert.deepEqual( seen.names, [ 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader each play the welcome' );
+	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
+	// The card's edge runs just past the reader's edge at each end: half the width difference plus 10 on a 200 card.
+	const run = ( seen.readerWidth - W ) / 2 + 0.05 * W;
+	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends just past the reader\'s edge' );
+	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends just past the reader\'s edge' );
+	near( seen.card[ 250 ][ 1 ], 0.1 * W, 'the card drops 10% of its width' );
+	near( seen.reader[ 250 ][ 1 ], -0.1 * W, 'the reader rises 10% of the card width' );
+	return `card ${ W } on reader ${ seen.readerWidth }: swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
+}
+
+/** Item 2 on Confirm: what the button does and when, on the same clock as the press. */
+async function confirmTimeline( page ) {
+	const seen = {};
+	await page.exposeFunction( 'mizzeyBusy', ( label, value ) => {
+		seen[ label ] = seen[ label ] || { at: Date.now(), value };
+	} );
+	await page.evaluate( () => {
+		const look = () => {
+			const button = document.getElementById( 'wp-submit' );
+			if ( button && 'true' === button.getAttribute( 'aria-disabled' ) ) {
+				window.mizzeyBusy( 'disabled', [ getComputedStyle( button ).pointerEvents, getComputedStyle( button ).color, getComputedStyle( button ).backgroundColor ] );
+			}
+			const word = document.querySelector( '#loginform .mizzey-loader__word' );
+			if ( word ) {
+				window.mizzeyBusy( 'busy', [ word.textContent, document.querySelectorAll( '#loginform .mizzey-loader svg' ).length, getComputedStyle( word ).color ] );
+			}
+			if ( document.querySelector( '.mizzey-staff-alert' ) ) {
+				window.mizzeyBusy( 'notice', '' );
+			}
+		};
+		document.addEventListener( 'submit', () => window.mizzeyBusy( 'press', '' ), true );
+		new MutationObserver( look ).observe( document.documentElement, { subtree: true, childList: true, attributes: true } );
+	} );
+	return seen;
+}
+const busyLines = [];
 
 async function open( browser, lang, state, options = {} ) {
 	const context = await browser.newContext( { viewport: { width: options.width || 1440, height: options.height || 900 }, reducedMotion: options.motion || 'reduce',
@@ -386,6 +466,53 @@ const measure = ( page ) => page.evaluate( () => {
 			await context.close();
 		} );
 	}
+	// Item 2: C1-Components "Honest feedback" on Confirm (the code and the backup code).
+	for ( const [ engine, browser ] of engines ) {
+		for ( const [ lang, state, code ] of [ [ 'en', 'totp', '123457' ], [ 'ar', 'totp', '123457' ], [ 'en', 'backup', '12345678' ] ] ) {
+			await check( `[${ engine } ${ lang } ${ state }] Confirm: disabled at once, Checking with the loader from 400 ms for 500 ms, then the notice`, async () => {
+				const { context, page, posts } = await open( browser, lang, state, { hold: 450, width: 390, height: 844 } );
+				const rest = await page.evaluate( () => ( { colour: getComputedStyle( document.getElementById( 'wp-submit' ) ).color, bg: getComputedStyle( document.getElementById( 'wp-submit' ) ).backgroundColor,
+					word: JSON.parse( document.querySelector( '.mizzey-staff-aside' ).getAttribute( 'data-mizzey-staff' ) ).busy } ) );
+				const seen = await confirmTimeline( page );
+				await page.fill( '#authcode', code );
+				await page.click( '#wp-submit' );
+				await page.press( '#authcode', 'Enter' );
+				await page.waitForSelector( '.mizzey-staff-alert', { timeout: 3000 } );
+				await page.waitForFunction( () => ! document.getElementById( 'wp-submit' ).hasAttribute( 'aria-disabled' ) );
+				await context.close();
+				assert.equal( posts.length, 1, 'a second press sends nothing' );
+				assert.ok( seen.disabled && seen.disabled.at - seen.press.at < 100, 'disabled within 100 ms' );
+				assert.deepEqual( seen.disabled.value, [ 'none', rest.colour, rest.bg ], 'not pressable, its look kept' );
+				if ( 'en' === lang ) {
+					assert.equal( rest.word, 'Checking' );
+				}
+				assert.deepEqual( seen.busy.value, [ rest.word, 3, rest.colour ], 'the busy word and three dots in the button\'s text colour' );
+				const shown = seen.busy.at - seen.press.at;
+				assert.ok( shown >= 380 && shown <= 470, 'the loader from 400 ms: ' + shown );
+				assert.ok( seen.notice.at - seen.busy.at >= 490, 'held at least 500 ms before the notice: ' + ( seen.notice.at - seen.busy.at ) );
+				busyLines.push( `# busy ${ engine } ${ lang } ${ state }: disabled +${ seen.disabled.at - seen.press.at } ms, loader +${ shown } ms, notice +${ seen.notice.at - seen.press.at } ms (held ${ seen.notice.at - seen.busy.at } ms)` );
+			} );
+		}
+		await check( `[${ engine }] a fast refusal on Confirm shows no loader`, async () => {
+			const { context, page } = await open( browser, 'en', 'totp', { hold: 150 } );
+			const seen = await confirmTimeline( page );
+			await page.fill( '#authcode', '123457' );
+			await page.click( '#wp-submit' );
+			await page.waitForSelector( '.mizzey-staff-alert', { timeout: 3000 } );
+			await page.waitForTimeout( 400 );
+			await context.close();
+			assert.ok( seen.disabled, 'disabled at the press' );
+			assert.ok( ! seen.busy, 'no loader for an answer under 400 ms' );
+		} );
+		for ( const [ lang, width ] of [ [ 'en', 1440 ], [ 'ar', 1440 ], [ 'en', 390 ], [ 'ar', 390 ] ] ) {
+			await check( `[${ engine } ${ lang } ${ width }] the welcome moves only the card and the reader, by transform, scaled to the card`, async () => {
+				const { context, page } = await open( browser, lang, 'totp', { width, height: 390 === width ? 844 : 900, motion: 'no-preference' } );
+				const line = scaled( await frames( page ), 'ar' === lang );
+				await context.close();
+				busyLines.push( `# frames ${ engine } ${ lang } ${ width }: ${ line }` );
+			} );
+		}
+	}
 	await check( 'Signed in with no name on the returned page: straight on, nobody named', async () => {
 		const { context, page } = await open( chromium, 'en', 'totp', { motion: 'no-preference', answer: 'nameless' } );
 		await page.fill( '#authcode', '246810' );
@@ -575,6 +702,7 @@ const measure = ( page ) => page.evaluate( () => {
 		console.log( `# ${ engine } ${ lang } ${ width } ${ frame }: panel ${ m.panel.x },${ m.panel.y } ${ m.panel.w }x${ m.panel.h }; head ${ m.head.y }-${ m.head.bottom }; ${ rowText }; `
 			+ `${ m.alert ? `alert ${ m.alert.y }-${ m.alert.bottom }; ` : '' }Confirm ${ m.button.w }x${ m.button.h } at ${ m.button.y }; links ${ m.links.map( ( l ) => l.y + '/' + l.h ).join( ' ' ) }; title ${ m.title }/${ m.titleLine }` );
 	}
+	busyLines.forEach( ( line ) => console.log( line ) );
 	server.close();
 	if ( failures.length ) {
 		console.log( `${ failures.length } failed` );

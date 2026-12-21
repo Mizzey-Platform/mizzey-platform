@@ -232,32 +232,40 @@
 		}
 		var shared = window.mizzeyStaffWelcome;
 		var target = shared ? shared.destination(form, '') : '';
+		/* Confirm while the server answers: C1-Components "Honest feedback" (staff-welcome.js press()). */
+		var mine = shared && shared.press ? shared.press(form.querySelector('#wp-submit') || submit, data.busy) : null;
+		var release = mine ? mine.release : function (then) { then(); };
 		request(form.getAttribute('action') || window.location.href, { method: 'POST', body: new URLSearchParams(sent) })
 			.then(function (result) {
 				/* A sign-in arrives where the form asked to go. Any other redirect (too many tries back to the
 				   sign-in, an expired step to the home page) just follows, nobody named. */
-				if (shared && shared.signedIn(result.response, result.html, target, data.welcome)) {
+				if (shared && shared.signedIn(result.response, result.html, target, data.welcome, mine ? mine.settle : null)) {
 					return;
 				}
 				if (result.response.redirected) {
 					window.location.assign(result.response.url);
 					return;
 				}
-				busy = false;
-				form.removeAttribute('aria-busy');
-				if (answer(result.html, typed)) {
-					refused = body.classList.contains('mizzey-staff--wrong') && !backup() ? digitsOf(typed) : null;
-				} else {
-					document.open();
-					document.write(result.html);
-					document.close();
-				}
+				/* A refusal: the button returns and the notice says why, together. */
+				release(function () {
+					busy = false;
+					form.removeAttribute('aria-busy');
+					if (answer(result.html, typed)) {
+						refused = body.classList.contains('mizzey-staff--wrong') && !backup() ? digitsOf(typed) : null;
+					} else {
+						document.open();
+						document.write(result.html);
+						document.close();
+					}
+				});
 			})
 			.catch(function () {
 				/* The network failed: nothing is sent again by itself; the line says so and the next press asks once more. */
-				busy = false;
-				form.removeAttribute('aria-busy');
-				say(data.offline);
+				release(function () {
+					busy = false;
+					form.removeAttribute('aria-busy');
+					say(data.offline);
+				});
 			});
 	});
 

@@ -259,7 +259,9 @@ class TheFiles(unittest.TestCase):
     def test_the_welcome_motion_is_shared_from_the_door_stylesheet_with_a_reduced_motion_rest(self) -> None:
         css = DOOR_CSS.read_text(encoding="utf-8")
         self.assertIn("@keyframes mizzey-staff-welcome", css)
-        self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\) \{\s*html\.mizzey-staff-welcome \.mizzey-staff-card \{\s*animation: none;")
+        self.assertIn("@keyframes mizzey-staff-reader-welcome", css)
+        self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\) \{\s*html\.mizzey-staff-welcome \.mizzey-staff-card,\s*html\.mizzey-staff-welcome \.mizzey-staff-reader \{\s*animation: none;")
+        self.assertNotIn("staff-card-rest", css, "no unused rest token")
         self.assertNotIn("mizzey-staff-welcome", CSS.read_text(encoding="utf-8"), "one copy of the welcome")
 
     def test_k3_every_token_exists_and_staff_ones_stay_scoped(self) -> None:

@@ -650,11 +650,16 @@ html.mizzey-staff-arriving .mizzey-staff-card[dir="rtl"] {
 	}
 }
 
-/* Signed in: the keycard straightens and dips, swipes through the reader, and comes to rest; the reader lights up
-   and says Welcome in. Played only after WordPress has answered with a real session (staff-welcome.js checks it), on
-   the door and on the challenge alike. */
+/* Signed in: the keycard straightens and drops into the reader while the reader rises to meet it, swipes through, and
+   comes to rest; the reader lights up and says Welcome in. Played only after WordPress has answered with a real
+   session (staff-welcome.js checks it), on the door and on the challenge alike. Transform only, so nothing outside the
+   card and the reader moves at any frame. As on the board's strip, the card's edge swipes just past the reader's edge
+   at each end (10 on a 200 wide card), and the card and the reader close a tenth of the card's width each. */
 body.mizzey-staff {
 	--staff-swipe: 1;
+	--staff-card: var(--mizzey-control-staff-card-inline-phone);
+	--staff-reader: var(--mizzey-control-staff-reader-inline-phone);
+	--staff-run: calc((var(--staff-reader) - var(--staff-card)) / 2 + var(--staff-card) * var(--mizzey-control-staff-card-swipe));
 }
 
 body.mizzey-staff.rtl {
@@ -665,18 +670,27 @@ html.mizzey-staff-welcome .mizzey-staff-card {
 	animation: mizzey-staff-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
 }
 
+html.mizzey-staff-welcome .mizzey-staff-reader {
+	animation: mizzey-staff-reader-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
+}
+
 @keyframes mizzey-staff-welcome {
 	27.78% {
-		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
-		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe) * -1)) rotate(0deg);
+		transform: translate(calc(var(--staff-run) * var(--staff-swipe) * -1), calc(var(--staff-card) * var(--mizzey-control-staff-card-dip))) rotate(0deg);
 	}
 
 	55.56% {
-		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
-		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe))) rotate(0deg);
+		transform: translate(calc(var(--staff-run) * var(--staff-swipe)), calc(var(--staff-card) * var(--mizzey-control-staff-card-dip))) rotate(0deg);
 	}
 
-	/* No end frame: the card comes back to its own rest (margin and tilt per width, mirrored in Arabic). */
+	/* No end frame: the card comes back to its own rest (its tilt per width, mirrored in Arabic). */
+}
+
+@keyframes mizzey-staff-reader-welcome {
+	27.78%,
+	55.56% {
+		transform: translateY(calc(var(--staff-card) * var(--mizzey-control-staff-card-dip) * -1));
+	}
 }
 
 html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
@@ -693,7 +707,8 @@ html.mizzey-staff-welcome body {
 
 /* Reduced motion: no movement, the card stays at its rest, the reader lit (Signed in 3). */
 @media (prefers-reduced-motion: reduce) {
-	html.mizzey-staff-welcome .mizzey-staff-card {
+	html.mizzey-staff-welcome .mizzey-staff-card,
+	html.mizzey-staff-welcome .mizzey-staff-reader {
 		animation: none;
 	}
 
@@ -702,16 +717,25 @@ html.mizzey-staff-welcome body {
 	}
 }
 
-/* Sign in while the server answers: the board draws no waiting state for the staff door, so the shopper sign-in's
-   busy button is used (components.css .mizzey-button[aria-busy]): the words give way to the i-dot loader, named by
-   the busy word, the button keeps its size. WordPress's button is an input, so the loader lies over it. */
+/* Sign in (and Confirm on the challenge) while the server answers, as C1-Components "Honest feedback" draws it: at the
+   press the button is disabled (aria-disabled: WordPress's input keeps its focus and its place in the form data),
+   takes no pointer and keeps its look and width; from 400 ms the label gives way to the i-dot loader and the busy
+   word, at least 500 ms. WordPress's button is an input, so the loader lies over it. */
 body.mizzey-staff #loginform .submit {
 	position: relative;
 }
 
+/* WordPress's buttons.css greys an aria-disabled .button with !important; the drawn button keeps its label colour,
+   so only !important answers it. */
+body.mizzey-staff #wp-submit[aria-disabled="true"] {
+	background: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-on-primary) !important;
+	pointer-events: none;
+}
+
 body.mizzey-staff #wp-submit[aria-busy="true"] {
-	color: transparent;
-	cursor: progress;
+	color: transparent !important;
+	transition: none;
 }
 
 body.mizzey-staff #loginform .mizzey-loader {
@@ -720,9 +744,24 @@ body.mizzey-staff #loginform .mizzey-loader {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: var(--mizzey-space-1);
+	gap: var(--mizzey-space-2);
 	color: var(--mizzey-color-role-on-primary);
+	font-size: var(--mizzey-type-body-font-size);
+	font-weight: var(--mizzey-font-weight-bold);
+	line-height: var(--mizzey-type-body-line-height);
 	pointer-events: none;
+}
+
+body.mizzey-staff.rtl #loginform .mizzey-loader {
+	font-family: var(--mizzey-font-family-arabic);
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+body.mizzey-staff .mizzey-loader__dots {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-1);
 }
 
 body.mizzey-staff .mizzey-loader__dot {
@@ -763,6 +802,11 @@ body.mizzey-staff .mizzey-loader__dot:nth-child(3) {
 
 /* Desktop: the panel at the start, the keycard and reader at the end, within the content width. */
 @media (min-width: 1200px) {
+	body.mizzey-staff {
+		--staff-card: var(--mizzey-control-staff-card-inline);
+		--staff-reader: var(--mizzey-control-staff-reader-inline);
+	}
+
 	body.login.mizzey-staff {
 		grid-template-columns: var(--mizzey-control-sign-in-panel) minmax(0, 1fr);
 		grid-template-rows: auto 1fr;
