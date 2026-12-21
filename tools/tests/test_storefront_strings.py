@@ -95,6 +95,12 @@ KEYS_NEVER_PRINTED = {
         'Sorry, we do not have enough "%1$s" in stock to fulfill your order (%2$s available). We apologize for any inconvenience caused.',
         'You cannot add that amount to the cart &mdash; we have %1$s in stock and you already have %2$s in your cart.',
     }),
+    # WordPress's own sign-in labels, matched in its gettext filter on the staff door and replaced by the shop's words.
+    "mizzey-site/src/Security/StaffDoor.php": frozenset({
+        'Username or Email Address',
+        'Remember Me',
+        'Log In',
+    }),
 }
 
 

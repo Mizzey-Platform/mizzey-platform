@@ -7323,3 +7323,90 @@ msgstr ""
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff door"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Trouble signing in?"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Work email"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Keep me signed in on this device"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Those details do not match. Check both and try again."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "You are signed out. See you next shift."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Your session ended after a quiet while. Sign in to carry on where you were."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Too many attempts. Try again later."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Too many attempts. Try again in less than a minute."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Try again later"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Try again in less than a minute"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "For the Mizzey team. Sign in to start your shift."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff entrance"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff only"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff member"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "This entrance is for the Mizzey team. We are taking you to your account."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Mizzey staff"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgctxt "staff keycard"
+msgid "Your name"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "Too many attempts. Try again in %d minute."
+msgid_plural "Too many attempts. Try again in %d minutes."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "Try again in %d minute"
+msgid_plural "Try again in %d minutes"
+msgstr[0] ""
+msgstr[1] ""

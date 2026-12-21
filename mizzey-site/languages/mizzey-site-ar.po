@@ -7552,3 +7552,98 @@ msgstr "أنشأت حسابك عبر Google، لذلك لا توجد له كلم
 #: mizzey-theme/inc/account-profile.php
 msgid "Your name on orders and on your Mizzey card."
 msgstr "اسمك في الطلبات وعلى بطاقة ميزي."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff door"
+msgstr "باب الفريق"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Trouble signing in?"
+msgstr "مشكلة في الدخول؟"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Work email"
+msgstr "بريد العمل"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Keep me signed in on this device"
+msgstr "البقاء في وضع الدخول على هذا الجهاز"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Those details do not match. Check both and try again."
+msgstr "البيانات غير متطابقة. راجع الحقلين وحاول مرة أخرى."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "You are signed out. See you next shift."
+msgstr "تم تسجيل خروجك. إلى اللقاء في الوردية القادمة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Your session ended after a quiet while. Sign in to carry on where you were."
+msgstr "انتهت جلستك بعد فترة من عدم النشاط. سجّل الدخول للمتابعة من حيث توقفت."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Too many attempts. Try again later."
+msgstr "محاولات كثيرة. يمكنك المحاولة مرة أخرى لاحقًا."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Too many attempts. Try again in less than a minute."
+msgstr "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد أقل من دقيقة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Try again later"
+msgstr "حاول لاحقًا"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Try again in less than a minute"
+msgstr "حاول بعد أقل من دقيقة"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "For the Mizzey team. Sign in to start your shift."
+msgstr "لفريق ميزي. سجّل الدخول لبدء العمل."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff entrance"
+msgstr "مدخل الفريق"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff only"
+msgstr "للفريق فقط"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Staff member"
+msgstr "عضو في الفريق"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "This entrance is for the Mizzey team. We are taking you to your account."
+msgstr "هذا المدخل لفريق ميزي. جارٍ نقلك إلى حسابك."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Mizzey staff"
+msgstr "فريق ميزي"
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgctxt "staff keycard"
+msgid "Your name"
+msgstr "اسمك"
+
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "Too many attempts. Try again in %d minute."
+msgid_plural "Too many attempts. Try again in %d minutes."
+msgstr[0] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقيقة."
+msgstr[1] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد دقيقة واحدة."
+msgstr[2] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد دقيقتين."
+msgstr[3] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقائق."
+msgstr[4] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقيقة."
+msgstr[5] "محاولات كثيرة. يمكنك المحاولة مرة أخرى بعد %d دقيقة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "Try again in %d minute"
+msgid_plural "Try again in %d minutes"
+msgstr[0] "حاول بعد %d دقيقة"
+msgstr[1] "حاول بعد دقيقة واحدة"
+msgstr[2] "حاول بعد دقيقتين"
+msgstr[3] "حاول بعد %d دقائق"
+msgstr[4] "حاول بعد %d دقيقة"
+msgstr[5] "حاول بعد %d دقيقة"
