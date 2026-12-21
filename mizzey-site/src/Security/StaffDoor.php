@@ -37,7 +37,7 @@ use WP_User;
  */
 final class StaffDoor
 {
-    /** The drawing's state on this response: '', wrong, locked, signed-out or expired. */
+    /** The drawing's state on this response: '', wrong, locked, signed-out, expired, changed or notice. */
     private static string $state = '';
 
     /**
@@ -77,6 +77,7 @@ final class StaffDoor
         add_action('login_init', [self::class, 'init']);
         add_filter('login_redirect', [self::class, 'entrance'], 20, 3);
         StaffChallenge::register();
+        StaffReset::register();
     }
 
     /** The hooks dressing this response, kept so they can be taken off again once wp_login has fired (B2). */
@@ -206,6 +207,10 @@ final class StaffDoor
         if (! $errors->has_errors() && ! empty($_REQUEST['reauth']) && self::expiredCookie()) { // phpcs:ignore WordPress.Security.NonceVerification
             $errors = new WP_Error('expired', 'expired', 'message');
         }
+        // A password just saved through the staff reset (StaffReset::changed): the sign-in form says so.
+        if (! $errors->has_errors() && isset($_GET['password']) && 'changed' === $_GET['password']) { // phpcs:ignore WordPress.Security.NonceVerification
+            $errors = new WP_Error('changed', 'changed', 'message');
+        }
         self::$wait = $locked ? self::remaining() : null;
         [self::$state, $errors] = self::refusal($errors, self::$wait);
         if (in_array(self::$state, ['wrong', 'locked'], true) && isset($_POST['log'])) { // phpcs:ignore WordPress.Security.NonceVerification
@@ -236,6 +241,9 @@ final class StaffDoor
         }
         if ('loggedout' === $code) {
             return ['signed-out', new WP_Error('loggedout', __('You are signed out. See you next shift.', 'mizzey-site'), 'message')];
+        }
+        if ('changed' === $code) {
+            return ['changed', new WP_Error('changed', __('Password changed. Sign in with the new one.', 'mizzey-site'), 'message')];
         }
         if ('expired' === $code) {
             return ['expired', new WP_Error('expired', __('Your session ended after a quiet while. Sign in to carry on where you were.', 'mizzey-site'), 'message')];
@@ -321,7 +329,7 @@ final class StaffDoor
             '<div class="mizzey-staff-notice mizzey-staff-notice--%1$s" role="%2$s"><span class="mizzey-staff-notice__icon" aria-hidden="true"></span>'
             . '<p class="mizzey-staff-notice__text">%3$s</p></div>',
             esc_attr($state),
-            in_array($state, ['signed-out', 'expired'], true) ? 'status' : 'alert',
+            in_array($state, ['signed-out', 'expired', 'changed'], true) ? 'status' : 'alert',
             $html,
         );
     }

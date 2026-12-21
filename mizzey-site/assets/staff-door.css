@@ -194,6 +194,16 @@ body.mizzey-staff #login-message {
 	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
 }
 
+/* "Password changed" (slice 3): the green tick. */
+.mizzey-staff-notice--changed .mizzey-staff-notice__icon {
+	background: var(--mizzey-color-feedback-success-bg);
+	color: var(--mizzey-color-feedback-success);
+}
+
+.mizzey-staff-notice--changed .mizzey-staff-notice__icon::before {
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
 /* WordPress's ".login .notice p" margin is beaten here, so one line stands 56 high and two lines 64. */
 body.mizzey-staff .mizzey-staff-notice .mizzey-staff-notice__text {
 	flex: 1;

@@ -7458,3 +7458,74 @@ msgstr ""
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Welcome in"
 msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type your work email. If it belongs to a staff account, we send a link to set a new password."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Send the link"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Go to sign in"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "If that address belongs to a staff account, a link is on its way."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "This link no longer works"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "It has expired or was already used. Ask for a new one."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgctxt "staff reset"
+msgid "Send a new link"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type it again"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Save password"
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "At least 12 characters, with a number."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "The two passwords do not match. Type it again."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type your work email."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Password changed. Sign in with the new one."
+msgstr ""
+
+#. translators: %d: whole hours a password reset link keeps working.
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgctxt "staff reset link"
+msgid "It works for %d hour."
+msgid_plural "It works for %d hours."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: minutes a password reset link keeps working.
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgctxt "staff reset link"
+msgid "It works for %d minute."
+msgid_plural "It works for %d minutes."
+msgstr[0] ""
+msgstr[1] ""

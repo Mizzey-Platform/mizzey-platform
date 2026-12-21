@@ -7695,3 +7695,82 @@ msgstr "الرمز الاحتياطي غير صحيح. راجعه وحاول م�
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Welcome in"
 msgstr "أهلًا بك"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type your work email. If it belongs to a staff account, we send a link to set a new password."
+msgstr "اكتب بريد العمل. إن كان تابعًا لحساب في الفريق، نرسل رابطًا لتعيين كلمة مرور جديدة."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Send the link"
+msgstr "إرسال الرابط"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Go to sign in"
+msgstr "الذهاب إلى تسجيل الدخول"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "If that address belongs to a staff account, a link is on its way."
+msgstr "إن كان هذا العنوان تابعًا لحساب في الفريق، فالرابط في طريقه إليك."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "This link no longer works"
+msgstr "هذا الرابط لم يعد يعمل"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "It has expired or was already used. Ask for a new one."
+msgstr "انتهت صلاحيته أو سبق استخدامه. اطلب رابطًا جديدًا."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgctxt "staff reset"
+msgid "Send a new link"
+msgstr "إرسال رابط جديد"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type it again"
+msgstr "اكتبها مرة أخرى"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Save password"
+msgstr "حفظ كلمة المرور"
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "At least 12 characters, with a number."
+msgstr "12 حرفًا على الأقل، مع رقم."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "The two passwords do not match. Type it again."
+msgstr "كلمتا المرور غير متطابقتين. اكتبها مرة أخرى."
+
+#: mizzey-site/src/Security/StaffReset.php
+msgid "Type your work email."
+msgstr "اكتب بريد العمل."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "Password changed. Sign in with the new one."
+msgstr "تم تغيير كلمة المرور. سجّل الدخول بالجديدة."
+
+#. translators: %d: whole hours a password reset link keeps working.
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgctxt "staff reset link"
+msgid "It works for %d hour."
+msgid_plural "It works for %d hours."
+msgstr[0] "يعمل لمدة %d ساعة."
+msgstr[1] "يعمل لمدة ساعة واحدة."
+msgstr[2] "يعمل لمدة ساعتين."
+msgstr[3] "يعمل لمدة %d ساعات."
+msgstr[4] "يعمل لمدة %d ساعة."
+msgstr[5] "يعمل لمدة %d ساعة."
+
+#. translators: %d: minutes a password reset link keeps working.
+#: mizzey-site/src/Security/StaffReset.php
+#, php-format
+msgctxt "staff reset link"
+msgid "It works for %d minute."
+msgid_plural "It works for %d minutes."
+msgstr[0] "يعمل لمدة %d دقيقة."
+msgstr[1] "يعمل لمدة دقيقة واحدة."
+msgstr[2] "يعمل لمدة دقيقتين."
+msgstr[3] "يعمل لمدة %d دقائق."
+msgstr[4] "يعمل لمدة %d دقيقة."
+msgstr[5] "يعمل لمدة %d دقيقة."

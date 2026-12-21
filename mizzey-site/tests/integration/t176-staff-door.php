@@ -10,7 +10,7 @@
  * password is never printed back. At the configured limit even the right password is refused with the minutes CoreX's
  * own assessment gives, and once the lock has ended the right password works. A staff password alone gives no session
  * for an administrator, a shop manager nor a customer who is also a shop manager (the second step stays, dressed by
- * slice 2), and the check-your-email and reset-key screens are not dressed. A shopper at the door goes to My Account,
+ * slice 2), the check-your-email screen carries slice 3's reset look and the bare reset-key address is not dressed. A shopper at the door goes to My Account,
  * never the dashboard. Settings are restored and only this scenario's attempt rows, accounts and counters are removed.
  *
  * @package MizzeySite\Tests\Integration
@@ -135,14 +135,13 @@ run(
 			$check( false === strpos( $body, 'corex-login__subtitle' ) && false === stripos( $body, 'Sign in to your workspace' ), "FR-001 [$lang] CoreX's \"Sign in to your workspace\" is absent on the door" );
 		}
 
-		// ---- Screens the door does not dress: CoreX unchanged, no staff look ------------------------------------
+		// ---- The reset screens are dressed by slice 3 (t178); the bare key address is not dressed by either -------
 		$reset = two_factor_http( 'GET', add_query_arg( 'action', 'lostpassword', t176_door_url( 'en' ) ) );
-		$check( 200 === $reset['status'] && false !== strpos( t176_body_class( $reset['body'] ), 'corex-login' ) && false !== strpos( $reset['body'], 'corex-admin-login' ), 'FR-001 a screen the door does not dress (reset) still carries CoreX\'s own sign-in branding' );
-		$check( false === strpos( t176_body_class( $reset['body'] ), 'mizzey-staff' ) && false === strpos( $reset['body'], 'staff-door.css' ), 'FR-001 and none of the staff look' );
-		foreach ( array( 'checkemail=confirm' => '?checkemail=confirm', 'key' => '?key=made-up-key&login=nobody' ) as $name => $query ) {
-			$plain = two_factor_http( 'GET', t176_door_url( 'en' ) . $query );
-			$check( 200 === $plain['status'] && false === strpos( t176_body_class( $plain['body'] ), 'mizzey-staff' ) && false === strpos( $plain['body'], 'staff-door.css' ) && false === strpos( $plain['body'], 'mizzey-staff-aside' ), "FR-001 the ?{$name} screen is not dressed (status {$plain['status']})" );
-		}
+		$check( 200 === $reset['status'] && false === strpos( t176_body_class( $reset['body'] ), 'corex-login' ) && false !== strpos( $reset['body'], 'staff-reset.css' ), 'FR-001 the lost password screen carries the staff reset look (slice 3), not CoreX\'s branding' );
+		$sent = two_factor_http( 'GET', t176_door_url( 'en' ) . '?checkemail=confirm' );
+		$check( 200 === $sent['status'] && false !== strpos( t176_body_class( $sent['body'] ), 'mizzey-staff--sent' ), "FR-001 the ?checkemail=confirm screen carries the staff reset look (status {$sent['status']})" );
+		$plain = two_factor_http( 'GET', t176_door_url( 'en' ) . '?key=made-up-key&login=nobody' );
+		$check( false === strpos( t176_body_class( $plain['body'] ), 'mizzey-staff' ) && false === strpos( $plain['body'], 'mizzey-staff-aside' ), "FR-001 the ?key screen is not dressed (status {$plain['status']})" );
 
 		// ---- AC-3: one notice for every refusal, no account named ------------------------------------------------
 		list( $manager, $manager_pass ) = $make( 'shop_manager', true );

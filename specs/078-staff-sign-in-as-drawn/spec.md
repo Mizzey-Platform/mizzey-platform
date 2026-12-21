@@ -198,6 +198,14 @@ Slices 2 and 3 need 1. The existing protected forms remain available throughout.
 - Links answer in place: Use a backup code and the way back are fetched and swapped in, with a page load only when the script is off. The welcome plays only when the final address is the form's own redirect_to, ends at the card's resting place, and with reduced motion does not move.
 - Limits: when WP 2FA's REST login is turned on (enable_rest), the in-place script is not loaded and the dressed form posts the plain way. WP 2FA keeps one pending login nonce per member, so a second tab's challenge makes the first tab's stale (WP 2FA's own rule; the stale answer is shown as a redirect with no session). Open design gap 6, staff arriving from the shopper password form, is not done in this slice: the shopper form keeps its own answer, and the two-step panel is reached from the staff door.
 
+### Slice 3 note
+
+- The screen decides, never the account: forgotten password and link sent are dressed for anyone who opens them at the sign-in address, because they cannot tell staff from shoppers without revealing it. Set a new password is dressed only once WordPress has accepted the link and the account is staff; a shopper's link keeps WordPress's own screen, and the shopper's My Account reset is unchanged.
+- One answer whatever the address: an address with no account goes to the same Check your email as a staff or shopper address, with no letter sent. WordPress's own letter, key check, password rules (PasswordRules), session handling and the recovery limits (RecoveryLimiter and CoreX's) are unchanged. At the recovery limit the request is refused in the drawn alert, which can tell that an account was asked for three times; that is the existing limit's answer, not a new one.
+- WordPress's password script (user-profile.js) is not loaded on the set screen: it fills a generated password in plain text and hides Type it again, which the board does not draw. The strength meter (WordPress's own) and its weak password check stay; the four drawn levels follow the sign-up meter's mapping, and the bar keeps the board's indigo.
+- A saved password goes to the sign-in form with "Password changed. Sign in with the new one." and no session. Open design gap 4: the link sentence gives the effective lifetime (WordPress's default 24 hours), not the drawn 30 minutes. Open design gaps 3 and 5: a mismatch is said under Type it again, in place and from the server; the guidance line is advice only.
+- Forms answer in place (the request, the mismatch, Send a new link), with a page load when the script is off. Undrawn states follow the door's alert: an empty field, the recovery limit, a password the rules refuse, and a lost connection.
+
 ## Assumptions
 
 - The board's names, addresses, times and strength result are examples. Staff sign-in introduces no new settings,

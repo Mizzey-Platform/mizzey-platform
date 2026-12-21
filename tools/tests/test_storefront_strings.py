@@ -105,6 +105,15 @@ KEYS_NEVER_PRINTED = {
         'Remember Me',
         'Log In',
     }),
+    # WordPress's own reset labels, matched in its gettext filter on the staff reset screens and replaced likewise.
+    "mizzey-site/src/Security/StaffReset.php": frozenset({
+        'Username or Email Address',
+        'Get New Password',
+        'Log in',
+        'New password',
+        'Confirm new password',
+        'Save Password',
+    }),
 }
 
 

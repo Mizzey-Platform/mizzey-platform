@@ -45,6 +45,8 @@ function get_user_by($f, $v) { return $GLOBALS['users'][$v] ?? false; }
 function _x($text, $context, $domain = 'default') { return $text; }
 function esc_html__($text, $domain = 'default') { return htmlspecialchars($text, ENT_QUOTES); }
 function _n($one, $many, $n, $domain = 'default') { return 1 === $n ? $one : $many; }
+function _nx($one, $many, $n, $context, $domain = 'default') { return 1 === $n ? $one : $many; }
+function esc_html_x($text, $context, $domain = 'default') { return htmlspecialchars($text, ENT_QUOTES); }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function esc_url($url) { return (string) $url; }
@@ -92,6 +94,7 @@ function corex_branding() {
 require $argv[1] . '/Security/SignInMessages.php';
 require $argv[1] . '/Security/StaffDoor.php';
 require $argv[1] . '/Security/StaffChallenge.php';
+require $argv[1] . '/Security/StaffReset.php';
 use MizzeySite\Security\StaffDoor;
 $out = (function () use ($argv) {
 """ + "\n"
