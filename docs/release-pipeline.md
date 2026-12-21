@@ -79,6 +79,17 @@ wp mizzey languages provision --publish  # when the copy is in place: publishes 
 It never changes a page staff made or a status staff set, and it exits non-zero naming what is not in place. The Arabic endpoint words are placeholders (`orders-ar`) until
 the client's wording is entered in WPML's string translation, which the command then keeps.
 
+## After a deploy: the store's address list
+
+Refresh the address list from the courier after every deploy, so the store never answers a shopper from the bundled
+list while it waits for the courier's (specs/080; an order placed in that window carries no courier ids):
+
+```bash
+wp cron event run mizzey_address_directory_refresh
+```
+
+Its result is logged (`mizzey-address-list`) and shown in WooCommerce, Settings, Shipping, Address list.
+
 ## The translation plugin family
 
 `mizzey-release.json` lists the five plugins under `plugins.server_supplied`, each with its folder, the version

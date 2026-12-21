@@ -8,9 +8,12 @@
  * for ten seconds and then fails, as a slow courier that times out would. Settings, the plugin's cached district list
  * and the scenario's own queued actions are restored or removed at the end.
  *
- * AC-1: an order for a stock-managed product placed (checkout's order-processed hooks) and paid (moved to processing,
- *       as a gateway's callback does, which reduces the stock and so saves the product) makes no request to Bosta and
- *       takes well under the ten seconds; the sync, the ranking and the product sync are queued.
+ * AC-1: an order for a stock-managed product on the store's own stock placed (checkout's order-processed hooks) and
+ *       paid (moved to processing, as a gateway's callback does, which reduces the stock and so saves the product)
+ *       makes no request to Bosta and takes well under the ten seconds, with the store's address list not yet stored
+ *       (a fresh install: the bundled list answers and the courier's list is queued); the sync, the ranking and the
+ *       product sync are queued. Mail is held, so the timing is the order's own work. The product's store-stock moves
+ *       are deleted at the end.
  * AC-2: the queued sync, run while Bosta fails, never removes or fails the order and asks Bosta with a 45 s limit: it
  *       is tried again five minutes later, and the last try leaves a private note for staff.
  * AC-3: with the plugin's cached district list cold, reading Egypt's governorates (as Place order's address check
@@ -22,7 +25,11 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Shipping\BostaQueue;
+use MizzeySite\Stock\StockIdentity;
+use MizzeySite\Stock\StoreStockSource;
+use MizzeySite\Stock\StockMode;
 
 require_once __DIR__ . '/_bootstrap.php';
 
@@ -42,6 +49,8 @@ run(
 
 		$settings = get_option( 'woocommerce_bosta_settings', null );
 		$zoning   = get_transient( BostaQueue::ZONING );
+		$list     = get_option( AddressDirectory::OPTION, null );
+		$listed   = get_option( AddressDirectory::RESULT, null );
 		$order_id = 0;
 		$product  = null;
 		$calls    = array();
@@ -59,15 +68,23 @@ run(
 			return new \WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' );
 		};
 		add_filter( 'pre_http_request', $slow, 1, 3 );
+		add_filter( 'pre_wp_mail', '__return_false', 1 );
 		$s->on_finish(
-			static function () use ( $settings, $zoning, $slow, &$order_id, &$product ): void {
+			static function () use ( $settings, $zoning, $list, $listed, $slow, &$order_id, &$product ): void {
 				remove_filter( 'pre_http_request', $slow, 1 );
+				remove_filter( 'pre_wp_mail', '__return_false', 1 );
+				null === $list ? delete_option( AddressDirectory::OPTION ) : update_option( AddressDirectory::OPTION, $list, false );
+				null === $listed ? delete_option( AddressDirectory::RESULT ) : update_option( AddressDirectory::RESULT, $listed, false );
+				as_unschedule_all_actions( AddressDirectory::CRON, array(), 'mizzey-address-list' );
 				null === $settings ? delete_option( 'woocommerce_bosta_settings' ) : update_option( 'woocommerce_bosta_settings', $settings );
 				false === $zoning ? delete_transient( BostaQueue::ZONING ) : set_transient( BostaQueue::ZONING, $zoning, DAY_IN_SECONDS );
 				delete_transient( 'mizzey_bosta_zoning_wait' );
 				as_unschedule_all_actions( BostaQueue::WARM, array(), BostaQueue::GROUP );
 				if ( $product instanceof \WC_Product ) {
 					as_unschedule_all_actions( BostaQueue::PRODUCT, array( $product->get_id() ), BostaQueue::GROUP );
+					// The store-stock moves paying and the order's later changes wrote for this product.
+					global $wpdb;
+					$wpdb->delete( StoreStockSource::table(), array( 'item_id' => $product->get_id() ), array( '%d' ) );
 				}
 				if ( $order_id > 0 ) {
 					delete_transient( 'bosta_sync_lock_' . $order_id );
@@ -82,13 +99,20 @@ run(
 		);
 		update_option( 'woocommerce_bosta_settings', array_merge( is_array( $settings ) ? $settings : array(), array( 'EnableAutoSync' => 'yes', 'EnableProductAutoSync' => 'yes', 'APIKey' => 't179-test-key' ) ) );
 
-		// AC-1: a stock-managed product (saving it is a product sync), Place order, then the payment moving it to processing.
+		// AC-1: a stock-managed product on the store's own stock (paying writes its stock, so saves it: a product sync),
+		// Place order, then the payment moving it to processing. The store's address list is not stored yet and the
+		// plugin's district list is cold, as on a fresh install.
 		$tag     = 't179' . wp_rand( 1000, 9999 );
-		$started = microtime( true );
 		$product = $s->simple_product( "{$tag} serum", '120.00', null );
 		$product->set_manage_stock( true );
 		$product->set_stock_quantity( 5 );
 		$product->save();
+		StockMode::choose( StockIdentity::resolve( $product->get_id() ), StockMode::STORE );
+		delete_transient( BostaQueue::ZONING );
+		delete_option( AddressDirectory::OPTION );
+		as_unschedule_all_actions( AddressDirectory::CRON, array(), 'mizzey-address-list' );
+		$calls   = array();
+		$started = microtime( true );
 		$order   = wc_create_order( array( 'status' => 'pending' ) );
 		$order_id = $order->get_id();
 		$s->track_order( $order_id );
@@ -107,8 +131,9 @@ run(
 		$check( $elapsed < 5.0, sprintf( 'AC-1 placing and paying took %.2f s with a Bosta that takes %d s', $elapsed, $delay ) );
 		$check( (bool) as_has_scheduled_action( BostaQueue::SYNC, array( $order_id, 1 ), BostaQueue::GROUP ), 'AC-1 the sync to Bosta is queued' );
 		$check( (bool) as_has_scheduled_action( BostaQueue::RANKING, array( $order_id, 'new' ), BostaQueue::GROUP ), 'AC-1 the consignee ranking is queued' );
+		$check( 'seed' === ( AddressDirectory::stored()['source'] ?? '' ) && (bool) as_has_scheduled_action( AddressDirectory::CRON, array(), 'mizzey-address-list' ), 'AC-1 with no address list stored, the bundled list answered and the courier\'s list is queued for after the request' );
 		$stock = wc_get_product( $product->get_id() );
-		$check( $stock instanceof \WC_Product && 4 === (int) $stock->get_stock_quantity(), 'AC-1 paying reduced the stock, so the product was saved (' . ( $stock instanceof \WC_Product ? (int) $stock->get_stock_quantity() : -1 ) . ' left)' );
+		$check( $stock instanceof \WC_Product && 4 === (int) $stock->get_stock_quantity(), 'AC-1 paying reduced the store\'s own stock, so the product was saved (' . ( $stock instanceof \WC_Product ? (int) $stock->get_stock_quantity() : -1 ) . ' left)' );
 		$queued = as_get_scheduled_actions( array( 'hook' => BostaQueue::PRODUCT, 'args' => array( $product->get_id() ), 'group' => BostaQueue::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING ), 'ids' );
 		$check( 1 === count( $queued ), 'AC-1 the product sync is queued once for its saves (' . count( $queued ) . ' queued)' );
 

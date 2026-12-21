@@ -464,5 +464,111 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
         self.assertFalse(result["hooked"])  # PHP writes an empty map as []
 
 
+# The store's own address list, read the way the order path reads it: `woocommerce_states` (the order's address, its
+# emails, the address check on Place order) -> AddressDirectory::states() -> governorates(). With nothing stored it
+# used to refresh from the courier inside the request (t179, 21 Dec 2026: one 10 s call while placing and paying).
+ADDRESS_HARNESS = r"""
+namespace {
+define('ABSPATH', __DIR__);
+define('HOUR_IN_SECONDS', 3600);
+define('DAY_IN_SECONDS', 86400);
+$flags = array_slice($argv, 3);
+$GLOBALS['hooks'] = []; $GLOBALS['options'] = []; $GLOBALS['transients'] = []; $GLOBALS['courier'] = []; $GLOBALS['queued'] = []; $GLOBALS['logs'] = []; $GLOBALS['flags'] = $flags;
+function add_action($h, $cb, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][$p][] = [$cb, $n]; ksort($GLOBALS['hooks'][$h]); return true; }
+function add_filter($h, $cb, $p = 10, $n = 1) { return add_action($h, $cb, $p, $n); }
+function remove_filter($h, $cb, $p = 10) { foreach ($GLOBALS['hooks'][$h][$p] ?? [] as $i => [$c]) { if ($c === $cb) { unset($GLOBALS['hooks'][$h][$p][$i]); } } return true; }
+function apply_filters($h, $value, ...$args) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach ($cbs as [$cb, $n]) { $value = $cb(...array_slice(array_merge([$value], $args), 0, $n)); } } return $value; }
+function do_action($h, ...$args) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach ($cbs as [$cb, $n]) { $cb(...array_slice($args, 0, $n)); } } }
+function get_option($k, $d = false) { return array_key_exists($k, $GLOBALS['options']) ? $GLOBALS['options'][$k] : $d; }
+function add_option($k, $v, $x = '', $a = null) { $GLOBALS['options'][$k] = $v; do_action('add_option_' . $k); return true; }
+function update_option($k, $v, $a = null) { $GLOBALS['options'][$k] = $v; do_action('update_option_' . $k); return true; }
+function get_transient($k) { return $GLOBALS['transients'][$k] ?? false; }
+function set_transient($k, $v, $t = 0) { $GLOBALS['transients'][$k] = $v; return true; }
+function delete_transient($k) { unset($GLOBALS['transients'][$k]); return true; }
+function is_rtl() { return false; }
+function wc_get_logger() { return new class { public function __call($m, $a) { $GLOBALS['logs'][] = $m . ': ' . ($m === 'log' ? $a[1] : $a[0]); } }; }
+function as_enqueue_async_action($h, $a = [], $g = '', $u = false) { if (in_array('as-throws', $GLOBALS['flags'], true)) { throw new RuntimeException('Action Scheduler is gone'); } $GLOBALS['queued'][] = ['hook' => $h, 'args' => $a, 'unique' => $u]; return 1; }
+// The official plugin's district list, as bosta_get_zoning() reads it: its cached copy when warm, else the courier.
+function bosta_get_zoning() {
+    if (! empty($GLOBALS['transients']['bosta_zoning'])) { return $GLOBALS['transients']['bosta_zoning']; }
+    $GLOBALS['courier'][] = 'zoning';
+    // The plugin asks through wp_remote_get() with a 300 s limit: what WordPress would send.
+    $GLOBALS['timeouts'][] = apply_filters('http_request_args', ['timeout' => 300], 'https://app.bosta.co/api/v2/cities/getAllDistricts')['timeout'];
+    $GLOBALS['timeouts'][] = apply_filters('http_request_args', ['timeout' => 300], 'https://example.com/other')['timeout'];
+    sleep(3);
+    return $GLOBALS['transients']['bosta_zoning'] = json_decode(file_get_contents($GLOBALS['argv'][1] . '/Address/address-directory-seed.json'), true);
+}
+}
+namespace MizzeySite\Address {
+final class CourierAddress { public static function payloadCheck($x = false) { $GLOBALS['logs'][] = 'payload check'; } }
+}
+namespace {
+foreach (['DirectorySource', 'BostaZoningSource', 'SeedSource', 'AddressDirectory'] as $file) { require $argv[1] . '/Address/' . $file . '.php'; }
+use MizzeySite\Address\AddressDirectory;
+AddressDirectory::register();
+if (in_array('plugin-warm', $flags, true)) { bosta_get_zoning(); $GLOBALS['courier'] = []; }
+$start  = microtime(true);
+$states = apply_filters('woocommerce_states', ['EG' => []]);
+$seconds = microtime(true) - $start;
+$after = [];
+if ($argv[2] === 'then-the-queue') {
+    // The queued refresh runs after the request, as Action Scheduler would.
+    foreach ($GLOBALS['queued'] as $job) { do_action($job['hook'], ...$job['args']); }
+    $after = [
+        'source'   => AddressDirectory::stored()['source'] ?? null,
+        'timeouts' => $GLOBALS['timeouts'] ?? [],
+        // After the job, a request to the courier is no longer limited.
+        'later'    => apply_filters('http_request_args', ['timeout' => 300], 'https://app.bosta.co/api/v2/x')['timeout'],
+    ];
+}
+echo json_encode(['seconds' => $seconds, 'courier' => $GLOBALS['courier'], 'states' => count($states['EG']), 'source' => $GLOBALS['options'][AddressDirectory::OPTION]['source'] ?? null, 'queued' => $GLOBALS['queued'], 'logs' => $GLOBALS['logs'], 'after' => $after]);
+}
+"""
+
+
+def read_address(case: str, *flags: str) -> dict:
+    php = shutil.which("php")
+    if php is None:
+        raise unittest.SkipTest("php is not on PATH")
+    done = subprocess.run([php, "-r", ADDRESS_HARNESS, str(SRC), case, *flags], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
+class AStoreWithNoAddressListNeverWaitsOnBostaTest(unittest.TestCase):
+    def test_ac1_the_first_read_of_an_empty_address_list_makes_no_courier_call(self) -> None:
+        # The order path (its address, its emails, Place order's check) reads the governorates; nothing is stored yet
+        # and the plugin's copy is cold: the bundled list answers now, and the courier's list is queued for after.
+        result = read_address("first-read")
+        self.assertEqual(result["courier"], [])
+        self.assertLess(result["seconds"], 1.0)
+        self.assertGreater(result["states"], 20)
+        self.assertEqual(result["source"], "seed")
+        self.assertEqual([(q["hook"], q["unique"]) for q in result["queued"]], [("mizzey_address_directory_refresh", True)])
+
+    def test_ac1_the_queued_refresh_brings_the_courier_list_after_the_request(self) -> None:
+        result = read_address("then-the-queue")
+        self.assertEqual(result["courier"], ["zoning"])
+        self.assertEqual(result["after"]["source"], "bosta")
+
+    def test_ac1_the_queued_refresh_limits_the_courier_to_30_seconds_and_only_while_it_runs(self) -> None:
+        result = read_address("then-the-queue")
+        self.assertEqual(result["after"]["timeouts"], [30, 300])  # the courier capped, any other host untouched
+        self.assertEqual(result["after"]["later"], 300)
+
+    def test_ac1_with_the_plugin_copy_warm_the_first_read_takes_the_courier_list_with_its_ids_and_queues_nothing(self) -> None:
+        result = read_address("first-read", "plugin-warm")
+        self.assertEqual(result["courier"], [])
+        self.assertEqual(result["source"], "bosta")
+        self.assertEqual(result["queued"], [])
+
+    def test_fr008_a_broken_queue_never_breaks_the_first_read(self) -> None:
+        result = read_address("first-read", "as-throws")
+        self.assertEqual(result["courier"], [])
+        self.assertEqual(result["source"], "seed")
+        self.assertTrue(any("Action Scheduler is gone" in line for line in result["logs"]), result["logs"])
+
+
 if __name__ == "__main__":
     unittest.main()

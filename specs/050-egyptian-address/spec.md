@@ -88,6 +88,10 @@ this slice:
 - An address saved or ordered before this change has no kind of place or building: it keeps its old second line, and
   the customer is asked for the new parts the next time it is used at checkout.
 - An address outside Egypt keeps WooCommerce's own form; none of these fields is shown.
+- The first read of the store's address list on a site with nothing stored (ruled 21 December 2026, specs/080): when
+  only the courier could answer, the bundled list is stored at once and one refresh from the courier is queued, so the
+  shopper never waits on it. An order placed before that refresh lands carries no courier ids for its address. Every
+  release refreshes the list on deploy, so production never meets this.
 - An Arabic order's line is in Arabic ("عمارة 5، الدور 4، شقة 18"), whoever saves the order.
 
 ## Native coverage

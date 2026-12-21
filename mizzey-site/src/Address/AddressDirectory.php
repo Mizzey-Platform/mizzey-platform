@@ -23,7 +23,8 @@ defined('ABSPATH') || exit;
  *   or one that drops more than a tenth of the stored governorates, cities or districts unless staff confirm it,
  *   never replaces the copy. Each result is logged (`mizzey-address-list`) and kept for the settings screen; it says
  *   updated only when the copy was written.
- * - **Seeded** from the bundled list when nothing is stored and no source answers.
+ * - **Seeded** from the bundled list when nothing is stored and no source answers, or when only the courier itself
+ *   could answer: a shopper's request never waits on it, so its list comes by a queued refresh (specs/080).
  * - **Not listed**: a district the shopper types is kept as typed; an order whose district is not in the list is
  *   flagged (`_mizzey_district_unlisted`) so staff see it on the order.
  * - **Governorates**: always the stored list's, with the courier's codes as keys, so saved addresses keep their
@@ -40,6 +41,8 @@ final class AddressDirectory
     public const VERSION    = 2;
     public const CRON       = 'mizzey_address_directory_refresh';
     public const LOG_SOURCE = 'mizzey-address-list';
+    /** Seconds a request to the courier may take inside the queued or daily refresh (specs/080). */
+    public const REFRESH_TIMEOUT = 30;
     /** The district choice "My area is not listed": the district is then typed. */
     public const UNLISTED = '__unlisted';
     /** On an order: its district is not in the list (typed by the shopper, or since removed). */
@@ -77,10 +80,34 @@ final class AddressDirectory
         }
     }
 
+    /**
+     * The queued and daily refresh. While it runs, requests to the courier's host are limited to REFRESH_TIMEOUT
+     * seconds (its plugin asks with 300); the limit is removed when the refresh ends, even one that throws.
+     */
     public static function scheduled(): void
     {
-        self::refresh(self::source());
+        add_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX, 2);
+        try {
+            self::refresh(self::source());
+        } finally {
+            remove_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX);
+        }
         CourierAddress::payloadCheck(true);
+    }
+
+    /**
+     * @param mixed $args
+     * @param mixed $url
+     * @return mixed
+     */
+    public static function capTimeout($args, $url)
+    {
+        $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+        if (is_array($args) && ($host === 'bosta.co' || str_ends_with($host, '.bosta.co'))) {
+            $args['timeout'] = min((float) ($args['timeout'] ?? self::REFRESH_TIMEOUT), self::REFRESH_TIMEOUT);
+        }
+
+        return $args;
     }
 
     /** @param bool $fresh ask the courier itself, not its plugin's cached copy (staff's Refresh now) */
@@ -178,8 +205,10 @@ final class AddressDirectory
     }
 
     /**
-     * The list, governorate code => governorate. When nothing is stored: the source's answer when it has one, or the
-     * bundled seed.
+     * The list, governorate code => governorate. When nothing is stored: the source's answer when it has one without
+     * asking the courier (the plugin's cached copy), or the bundled seed. A shopper's request never waits on the
+     * courier (specs/080, the owner's ruling of 14 December 2026): when only the courier could answer, the seed is
+     * stored now and the courier's list is fetched by a queued refresh after the request.
      *
      * @return array<string,array<string,mixed>>
      */
@@ -189,9 +218,16 @@ final class AddressDirectory
         if ($stored === null && ! self::$loading) {
             self::$loading = true;
             try {
-                self::refresh(self::source());
+                $source = self::source();
+                $later  = $source instanceof BostaZoningSource && ! $source->cached();
+                if (! $later) {
+                    self::refresh($source);
+                }
                 if (self::stored() === null) {
                     self::refresh(new SeedSource());
+                }
+                if ($later) {
+                    self::queueRefresh();
                 }
             } finally {
                 self::$loading = false;
@@ -200,6 +236,22 @@ final class AddressDirectory
         }
 
         return $stored['governorates'] ?? [];
+    }
+
+    /** Queues one refresh from the source, run off the shopper's request by Action Scheduler. */
+    private static function queueRefresh(): void
+    {
+        if (! function_exists('as_enqueue_async_action')) {
+            return; // the daily refresh still runs
+        }
+        try {
+            as_enqueue_async_action(self::CRON, [], 'mizzey-address-list', true);
+        } catch (\Throwable $error) {
+            function_exists('wc_get_logger') && wc_get_logger()->warning(
+                sprintf('Address list refresh could not be queued: %s', $error->getMessage()),
+                ['source' => self::LOG_SOURCE]
+            );
+        }
     }
 
     /**

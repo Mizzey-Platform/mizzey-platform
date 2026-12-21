@@ -44,8 +44,15 @@ which waits up to **300 seconds** (`'timeout' => 300`).
 | F-5 | `includes/class-bosta-product-sync.php:26-27` (`handle_product_create`, `handle_product_update` on `woocommerce_new_product` and `woocommerce_update_product`, hooked on `init` at 10) | Every product save while the plugin's product auto sync (`EnableProductAutoSync`) is on, including paying an order, which reduces the stock and so saves each product it holds | PUT or POST to Bosta's products |
 
 The store's own code makes no courier call on the order path: `BostaZoningSource` is read by the daily refresh and
-by staff, and the address form reads `AddressDirectory`'s stored copy. Its one synchronous read is the first read on
-a site with nothing stored (`AddressDirectory::governorates()`), once per install.
+by staff, and the address form reads `AddressDirectory`'s stored copy. Its one synchronous read was the first read on
+a site with nothing stored (`AddressDirectory::governorates()`), once per install; t179 met it on 21 December 2026
+(one 10 s call while placing and paying, on a site whose list had been emptied).
+
+**First read on a cold install (ruled 21 December 2026).** With nothing stored and the plugin's copy cold, the bundled
+seed is stored at once and one refresh is queued (`mizzey_address_directory_refresh`, Action Scheduler); with the
+plugin's copy warm, its list is stored as before. Orders placed in that short window carry no courier ids for their
+address. The queued and daily refresh limit each request to the courier to 30 s while they run. Every release refreshes
+the list on deploy (`docs/release-pipeline.md`), so production never sees the window.
 
 **Measured** (the unit harness below, a fake courier that takes 10 s): with the plugin's hooks as they are, placing
 and paying an order took 90.1 s (nine calls, each up to 300 s against a courier that hangs) and a cold read of the
@@ -115,7 +122,6 @@ Run: `python -m unittest tools.tests.test_bosta_off_checkout`; on a test site,
 
 ## Open items
 
-- The first read on a site with no stored address list still asks the source during the request (once per install).
 - The plugin's order hooks (`handle_new_order`, `handle_order_status_change`) set a 60 s lock
   (`bosta_sync_lock_<id>`) before they hand the order on, and drop silently any second event for that order while it
   is held. The first event has already queued the sync by then, so nothing is lost. A sync that stops (FR-002) deletes
