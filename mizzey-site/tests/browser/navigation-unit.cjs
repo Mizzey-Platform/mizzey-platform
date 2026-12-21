@@ -291,7 +291,7 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 test( 'FR-011 a touch prefetches a storefront page, never the cart, checkout, an account page or sign-out', async ( t ) => {
 	const f = await fixture( { config: {
 		fullLoad: { paths: [ '/cart/', '/checkout/', '/my-account/' ], params: [ 'customer-logout', '_wpnonce' ], except: [ '/my-account/wishlist/' ] },
-		prefetch: { hover: 65, concurrent: 2 },
+		prefetch: { hover: 65, concurrent: 2, exclude: [ '/my-account/wishlist/' ] },
 	} } );
 	t.after( f.cleanup );
 	await f.module( 'in-place-navigation/prefetch' );
@@ -301,7 +301,30 @@ test( 'FR-011 a touch prefetches a storefront page, never the cart, checkout, an
 		const link = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? link : null ) } );
 		f.event( 'touchstart', { target: link, button: 0 } );
 	};
-	[ '/cart/', '/checkout/', '/my-account/', '/my-account/orders/', '/my-account/customer-logout/?_wpnonce=1', '/?customer-logout=1', '/category/skincare/', '/brand/acme/' ].forEach( touch );
+	[ '/cart/', '/checkout/', '/my-account/', '/my-account/orders/', '/my-account/customer-logout/?_wpnonce=1', '/?customer-logout=1', '/my-account/wishlist/', '/category/skincare/', '/brand/acme/' ].forEach( touch );
 	await pause( 5 );
-	assert.deepEqual( asked, [ '/category/skincare/', '/brand/acme/' ] );
+	assert.deepEqual( asked, [ '/category/skincare/', '/brand/acme/' ], 'the wishlist, a private page, is never asked for ahead' );
+} );
+
+test( 'FR-011 prefetch.exclude keeps a page that changes in place from being asked ahead, by a touch or a press; empty, it is asked', async ( t ) => {
+	const run = async ( exclude ) => {
+		const f = await fixture( { config: {
+			fullLoad: { paths: [ '/my-account/' ], params: [], except: [ '/my-account/wishlist/' ] },
+			prefetch: { hover: 65, concurrent: 2, exclude },
+		} } );
+		t.after( f.cleanup );
+		await f.module( 'in-place-navigation/prefetch' );
+		const asked = [];
+		f.router.load = ( href ) => ( asked.push( new URL( href ).pathname ), Promise.resolve( { ok: true, text: '' } ) );
+		const link = ( href ) => {
+			const a = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? a : null ) } );
+			return a;
+		};
+		f.event( 'touchstart', { target: link( '/my-account/wishlist/' ), button: 0 } );
+		f.event( 'pointerdown', { target: link( '/my-account/wishlist/?page=2' ), button: 0 } );
+		await pause( 5 );
+		return asked;
+	};
+	assert.deepEqual( await run( [ '/my-account/wishlist/' ] ), [] );
+	assert.deepEqual( await run( [] ), [ '/my-account/wishlist/', '/my-account/wishlist/' ] );
 } );

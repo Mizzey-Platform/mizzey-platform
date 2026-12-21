@@ -21,7 +21,8 @@
  *   of `mizzey/v1/signup/token` when the field first gets the focus, or on the press if none is held, and is sent no
  *   sooner than the server accepts it (TIMING.tokenAge). A refused token is replaced and sent once more, unseen.
  * - A page script of the in-place navigation (spec 071, FR-005): it starts on a section that arrives in place. Its
- *   listeners are on the section's own elements, so they leave with it.
+ *   listeners are on the section's own elements, so they leave with it. The letter's motion alone listens on the
+ *   document (visibilitychange), and only while it plays: it removes the listener when its animations end.
  */
 
 const TIMING = { busyAfter: 400, busyAtLeast: 500, tokenAge: 3200 };

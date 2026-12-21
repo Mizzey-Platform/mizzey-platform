@@ -567,7 +567,7 @@ function gallery( root, ctx, signal ) {
 	if ( document.readyState === 'complete' ) {
 		early();
 	} else {
-		window.addEventListener( 'load', early, { once: true } );
+		window.addEventListener( 'load', early, { once: true, signal } );
 	}
 	// The direction is read after a few pixels. Sideways at either end there is nothing to move: that pull is held, so
 	// the browser does not take it for Back; an upward drag is always the page's.
@@ -742,6 +742,7 @@ async function wishlist( ctx, root, on ) {
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
+		document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
 		if ( ! on ) {
 			toast( 'removed', '', () => wishlist( ctx, root, true ) );
 		}

@@ -28,7 +28,10 @@ const FILES = {
 	'/signup.js': path.join( REPO, 'mizzey-site', 'src', 'Blocks', 'signup', 'view.js' ),
 	'/buy.js': path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'product', 'buy', 'view.js' ),
 	'/card.js': path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'blocks', 'product-card', 'view.js' ),
+	'/ui.js': path.join( THEME, 'assets', 'js', 'ui.js' ),
 };
+// The steppers' and the toasts' scripts as ui.js imports them: each says it has loaded.
+const STUBS = { '/stub-stepper.js': 'stepper', '/stub-toast.js': 'toast' };
 // MIZZEY_SCRIPTS_FROM=<folder> serves a script from that folder when it holds one of the same name (buy.js, hero.js):
 // the way to see a check fail on an earlier version of a script.
 const source = ( name ) => {
@@ -110,6 +113,7 @@ const islands = ( root ) => root.querySelectorAll( '[data-test-init]' ).forEach(
 	const [ name, callback ] = el.dataset.testInit.split( '::' );
 	window.current = el;
 	window.context = el.dataset.wpContext ? JSON.parse( el.dataset.wpContext ) : {};
+	( window.contexts ||= [] ).push( window.context );
 	const off = window.stores[ name ].callbacks[ callback ]();
 	typeof off === 'function' && cleanups.push( off );
 } );
@@ -141,6 +145,7 @@ const long = ( ar ) => ( ar ? 'نص طويل عن هذه المجموعة يمت
 const CASES = [
 	{
 		type: 'collection or brand page: Read more',
+		firstLoad: true,
 		script: '/term-pages.js',
 		main: ( ar ) => `<main><div class="mizzey-term"><p class="mizzey-term__text" tabindex="-1">${ long( ar ) }</p><button type="button" class="mizzey-term__more" aria-expanded="false" hidden>${ ar ? 'اقرأ المزيد' : 'Read more' }</button></div></main>`,
 		async works( page ) {
@@ -151,6 +156,7 @@ const CASES = [
 	},
 	{
 		type: 'brands index: find a brand',
+		firstLoad: true,
 		script: '/brands.js',
 		main: ( ar ) => `<main><div class="mizzey-brands-index"><input class="mizzey-brands-index__find" type="search" aria-label="${ ar ? 'ابحث' : 'Find a brand' }">
 <nav><a class="mizzey-brands-index__letter" href="#brands-a">A</a><a class="mizzey-brands-index__letter" href="#brands-b">B</a></nav>
@@ -167,6 +173,7 @@ const CASES = [
 	},
 	{
 		type: 'home: the hero slider',
+		firstLoad: true,
 		script: '/hero.js',
 		main: ( ar ) => `<main><section class="mizzey-hero mizzey-hero--slider" data-interval="6"><div class="mizzey-hero__viewport"><div class="mizzey-hero__track" style="display:flex;overflow-x:auto">
 ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 100%;height:200px">${ ar ? 'شريحة' : 'Slide' } ${ n }</div>` ).join( '' ) }</div></div>
@@ -182,6 +189,7 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	},
 	{
 		type: 'home: the sign-up',
+		firstLoad: true,
 		script: '/signup.js',
 		main: ( ar ) => `<main><section class="mizzey-signup"><form class="mizzey-signup__form" action="/posted" method="post" novalidate data-endpoint="/wp-json/mizzey/v1/signup" data-token="/token" data-invalid="${ ar ? 'أدخل بريدا صحيحا' : 'Enter a valid email' }" data-failed="Failed">
 <input class="mizzey-signup__input" name="email" type="email"><p class="mizzey-signup__error" hidden><span class="mizzey-signup__error-text"></span></p>
@@ -215,12 +223,62 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	{
 		type: 'home or listing: product cards and their rail',
 		script: '/card.js',
-		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/card', { state: {} } );</script>`,
+		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/card', { state: { cartRead: '/cart-read', storeNonce: 'n', wishlistApi: '/wish', restNonce: 'n', words: { inCart: {} } } } );</script>`,
 		main: ( ar ) => `<main><section class="mizzey-products" data-test-init="mizzey/card::rail"><div class="mizzey-products__list" style="display:flex;overflow-x:auto;inline-size:300px">${ [ 1, 2, 3 ].map( ( n ) => `<article class="mizzey-card" data-test-init="mizzey/card::quantity" data-wp-context='{"cartIds":[${ n }],"qty":0,"labels":{"add":"+","added":"1"}}' style="flex:0 0 200px"><a>${ ar ? 'منتج' : 'Product' } ${ n }</a><div class="mizzey-card__foot"><span class="mizzey-card__price">EGP 100</span><button type="button" class="mizzey-card__action">+</button></div></article>` ).join( '' ) }</div>
 <button type="button" class="mizzey-products__arrow">&lt;</button><button type="button" class="mizzey-products__arrow">&gt;</button></section></main>`,
-		async works( page ) {
+		async works( page, ar, posted, reads ) {
 			assert.equal( await page.locator( '.mizzey-products__arrow' ).first().isDisabled(), true, 'the rail at its start has no way back' );
 			assert.equal( await page.locator( '.mizzey-products__arrow' ).last().isDisabled(), false, 'and a way on' );
+			const html = this.main( ar );
+			const go = ( events ) => page.evaluate( async ( [ main, away, list ] ) => {
+				list.forEach( ( detail ) => ( detail ? document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) ) : document.dispatchEvent( new Event( 'visibilitychange' ) ) ) );
+				window.change( away );
+				window.change( main );
+				await new Promise( ( done ) => setTimeout( done, 60 ) );
+				return window.contexts.slice( -3 ).map( ( c ) => c.qty );
+			}, [ html, AWAY, events ] );
+			// Cards that left are no longer told of the cart.
+			const cart = { count: 6, cart: { items_count: 6, items: [ 1, 2, 3 ].map( ( id ) => ( { id, quantity: id } ) ) } };
+			const left = await page.evaluate( ( [ away, detail ] ) => {
+				const old = window.contexts.slice( -3 );
+				window.change( away );
+				document.querySelector( '.mizzey-count' ).hidden = false;
+				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
+				return old.map( ( c ) => c.qty );
+			}, [ AWAY, cart ] );
+			assert.deepEqual( left, [ 0, 0, 0 ], 'a card that left is not changed by a later cart' );
+			// The next cards start from the cart the page last heard of, with no read.
+			assert.deepEqual( await go( [] ), [ 1, 2, 3 ], 'cards reached in place show the kept cart' );
+			assert.equal( reads.length, 0, 'and read nothing' );
+			assert.deepEqual( await go( [ { count: 2 } ] ), [ 2, 0, 0 ], 'a change with only a count: the cart is read again' );
+			assert.equal( reads.length, 1, 'once' );
+			await go( [] );
+			assert.equal( reads.length, 1, 'then kept' );
+			await go( [ null ] );
+			assert.equal( reads.length, 2, 'the tab shown again: the cart is read again (another tab may have changed it)' );
+			await go( [ null ] );
+			assert.equal( reads.length, 3, 'a read that fails' );
+			await go( [] );
+			assert.equal( reads.length, 4, 'keeps nothing: the next cards read again' );
+			// The heart tells the page the wishlist changed, so a kept page is dropped.
+			const told = await page.evaluate( async () => {
+				let heard = 0;
+				document.addEventListener( 'mizzey-wishlist-changed', () => heard++ );
+				window.context = Object.assign( window.contexts.at( -1 ), { id: 1, wished: true, labels: { wish: 'Save', wished: 'Saved' } } );
+				const run = window.stores[ 'mizzey/card' ].actions.wish();
+				for ( let step = run.next(); ! step.done; step = run.next( await step.value ) );
+				return heard;
+			} );
+			assert.equal( told, 1, 'a saved heart says the wishlist changed' );
+		},
+	},
+	{
+		type: 'product page: the quantity stepper',
+		script: '/ui.js',
+		main: ( ar ) => `<main><div class="mizzey-buy__stepper"><button type="button">-</button><input value="1" aria-label="${ ar ? 'الكمية' : 'Quantity' }"><button type="button">+</button></div></main>`,
+		async works( page ) {
+			await page.waitForFunction( () => ( window.loaded || [] ).length >= 2 );
+			assert.deepEqual( await page.evaluate( () => [ ...new Set( window.loaded ) ].sort() ), [ 'stepper', 'toast' ], 'a stepper reached in place has its script' );
 		},
 	},
 ];
@@ -234,14 +292,17 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	const failures = [];
 	for ( const engine of ( process.env.MIZZEY_ENGINES || 'chromium,webkit' ).split( ',' ) ) {
 		const browser = await loaded.pw[ engine ].launch( engine === 'chromium' ? loaded.launch : { headless: true } );
-		for ( const item of CASES ) {
+		for ( const [ item, full ] of CASES.flatMap( ( c ) => [ [ c, false ], ...( c.firstLoad ? [ [ c, true ] ] : [] ) ] ) ) {
 			for ( const ar of [ false, true ] ) {
-				const name = `${ engine }, ${ ar ? 'ar' : 'en' }: ${ item.type } starts on content that arrives in place and stops cleanly, ten changes`;
+				const name = full
+					? `${ engine }, ${ ar ? 'ar' : 'en' }: ${ item.type } starts on a page loaded in full, once, and again after a change`
+					: `${ engine }, ${ ar ? 'ar' : 'en' }: ${ item.type } starts on content that arrives in place and stops cleanly, ten changes`;
 				const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: engine === 'webkit' } );
 				context.setDefaultTimeout( 5000 );
 				const page = await context.newPage();
 				const errors = [];
 				const posted = [];
+				const reads = [];
 				page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 				page.on( 'console', ( message ) => message.type() === 'error' && errors.push( message.text() ) );
 				await page.addInitScript( TRACK );
@@ -249,6 +310,17 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 					const url = new URL( route.request().url() );
 					if ( FILES[ url.pathname ] ) {
 						return route.fulfill( { status: 200, contentType: 'text/javascript', body: source( url.pathname ) } );
+					}
+					if ( STUBS[ url.pathname ] ) {
+						return route.fulfill( { status: 200, contentType: 'text/javascript', body: `( window.loaded ||= [] ).push( '${ STUBS[ url.pathname ] }' );` } );
+					}
+					if ( url.pathname === '/cart-read' ) {
+						reads.push( url.pathname );
+						// The third read fails (an empty answer).
+						return route.fulfill( { status: 200, contentType: 'application/json', body: 3 === reads.length ? 'null' : JSON.stringify( { items_count: 2, items: [ { id: 1, quantity: 2 } ] } ) } );
+					}
+					if ( url.pathname.startsWith( '/wish' ) ) {
+						return route.fulfill( { status: 200, contentType: 'application/json', body: '{}' } );
 					}
 					if ( url.pathname === '/api.js' ) {
 						return route.fulfill( { status: 200, contentType: 'text/javascript', body: API } );
@@ -263,7 +335,7 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 						posted.push( url.pathname );
 					}
 					if ( url.pathname === '/' ) {
-						return route.fulfill( { status: 200, contentType: 'text/html', body: `<!doctype html><html lang="${ ar ? 'ar' : 'en' }" dir="${ ar ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>.is-clamped{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}</style><script type="importmap">{"imports":{"@wordpress/interactivity":"/api.js"}}</script></head><body><header>Store${ HEADER }</header>${ AWAY }${ NAV }${ item.before || '' }<script type="module" src="${ item.script }"></script></body></html>` } );
+						return route.fulfill( { status: 200, contentType: 'text/html', body: `<!doctype html><html lang="${ ar ? 'ar' : 'en' }" dir="${ ar ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>.is-clamped{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}</style><script type="importmap">{"imports":{"@wordpress/interactivity":"/api.js","mizzey-theme/stepper":"/stub-stepper.js","mizzey-theme/toast":"/stub-toast.js"}}</script></head><body><header>Store${ HEADER }</header>${ full ? item.main( ar ) : AWAY }${ NAV }${ item.before || '' }<script type="module" src="${ item.script }"></script></body></html>` } );
 					}
 					return route.fulfill( { status: 404, contentType: 'text/plain', body: '' } );
 				} );
@@ -271,6 +343,19 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 					await page.goto( ORIGIN + '/' );
 					await page.waitForFunction( () => window.ready );
 					await page.waitForTimeout( 50 );
+					if ( full ) {
+						// Started once by the full load (no second start from the entry), and again on content that arrives.
+						const at = await page.evaluate( () => window.leftover() );
+						await item.works( page, ar, posted, reads );
+						await page.evaluate( ( [ main, away ] ) => ( window.change( away ), window.change( main ) ), [ item.main( ar ), AWAY ] );
+						await page.waitForTimeout( 50 );
+						assert.deepEqual( await page.evaluate( () => window.leftover() ), at, 'the same listeners, observers and timers as after the full load' );
+						await item.works( page, ar, posted, reads );
+						assert.deepEqual( errors, [], 'no console error' );
+						console.log( 'ok - ' + name );
+						await context.close();
+						continue;
+					}
 					const base = await page.evaluate( () => window.leftover() );
 					let first = null;
 					for ( let n = 1; n <= 10; n++ ) {
@@ -287,12 +372,12 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 					}
 					await page.evaluate( ( html ) => window.change( html ), item.main( ar ) );
 					await page.waitForTimeout( 50 );
-					await item.works( page, ar, posted );
+					await item.works( page, ar, posted, reads );
 					assert.deepEqual( errors, [], 'no console error' );
 					console.log( 'ok - ' + name );
 				} catch ( error ) {
 					failures.push( name );
-					console.log( 'not ok - ' + name + '\n  ' + error.message.split( '\n' ).slice( 0, 6 ).join( '\n  ' ) );
+					console.log( 'not ok - ' + name + '\n  ' + error.message.split( '\n' ).slice( 0, 14 ).join( '\n  ' ) );
 				}
 				await context.close();
 			}

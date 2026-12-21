@@ -211,8 +211,9 @@ function setup( hero ) {
 		}
 		down = null;
 	}, { passive: true } );
-	hero.addEventListener( 'focusin', () => hold( 'focus', true ) );
-	hero.addEventListener( 'focusout', ( e ) => ! hero.contains( e.relatedTarget ) && hold( 'focus', false ) );
+	// On the signal too: a focused control taken away with the page fires focusout after the hero has stopped.
+	hero.addEventListener( 'focusin', () => hold( 'focus', true ), { signal } );
+	hero.addEventListener( 'focusout', ( e ) => ! hero.contains( e.relatedTarget ) && hold( 'focus', false ), { signal } );
 	document.addEventListener( 'visibilitychange', () => hold( 'hidden', document.hidden ), { signal } );
 	document.addEventListener( 'pointerdown', () => hold( 'press', true ), { capture: true, passive: true, signal } );
 	[ 'pointerup', 'pointercancel' ].forEach( ( name ) => document.addEventListener( name, () => hold( 'press', false ), { capture: true, passive: true, signal } ) );

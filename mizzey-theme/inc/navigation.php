@@ -76,7 +76,7 @@ namespace InPlaceNavigation {
                 'attributes' => ['download', 'hreflang'],
                 'languages'  => [],
             ],
-            'prefetch'    => ['hover' => 65, 'concurrent' => 2, 'idle' => '', 'bytes' => 400000],
+            'prefetch'    => ['hover' => 65, 'concurrent' => 2, 'idle' => '', 'bytes' => 400000, 'exclude' => []],
             'cache'       => ['entries' => 10, 'ttl' => 300000, 'fresh' => 0, 'once' => 10000, 'private' => 'logged-in', 'clear' => []],
             'speculation' => ['eagerness' => 'moderate', 'exclude' => []],
             'modules'     => [],
@@ -170,7 +170,8 @@ namespace MizzeySite\Theme\Navigation {
      *
      * - fullLoad.paths: the administration, the sign-in, the account pages, the cart and the checkout (with the
      *   payment step and the pages the payment provider sends a shopper back to).
-     * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place.
+     * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place; private, so
+     *   prefetch.exclude keeps it from being asked for ahead (specs/071 FR-011).
      * - fullLoad.params: a language choice, a nonce, a cart action, a sign-out.
      * - fullLoad.languages: the addresses of another language load in full.
      */
@@ -216,9 +217,9 @@ namespace MizzeySite\Theme\Navigation {
                     \InPlaceNavigation\runs_here() ? loading_look() : []
                 ),
                 'fullLoad'   => $list,
-                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a']),
+                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => $list['except']]),
                 'modules'    => array_merge((array) $config['modules'], named_modules()),
-                'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
+                'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
             ]);
         }
     );

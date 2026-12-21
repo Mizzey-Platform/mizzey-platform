@@ -215,23 +215,30 @@ slice is the scripts on each page.
 | Category, tag, shop, search results | Yes | listing.js, product cards | listing.js registered (slice 1); cards as home | Cards as home |
 | Brand and collection pages | Yes | term-pages.js (Read more), listing.js, product cards | term-pages.js ran once a document, its resize listener kept | Page script with an unmount |
 | Brands index | Yes | brands.js (find a brand) | Ran once a document, its scroll listener kept | Page script with an unmount |
-| Product | Yes | product details, buy box, gallery, Quick Look opener, product cards | Details and opener registered; the buy box's init left its scroll, resize, back-forward cache and screen listeners, its name observer and the bar's mark on the body | The buy box's init returns its cleanup |
+| Product | Yes | product details, buy box, gallery, quantity stepper (ui.js loads stepper.js and toast.js), Quick Look opener, product cards | Details and opener registered; the buy box's init left its scroll, resize, back-forward cache and screen listeners, its name observer and the bar's mark on the body; the stepper's script loaded only when the first page loaded in full had a stepper | The buy box's init returns its cleanup; ui.js registers a page script that loads the stepper's and the toasts' scripts on a page with a stepper reached in place (a page loaded in full keeps the after-load timing, D-21) |
 | Text and policy pages, 404 | Yes | reveal.js only | Registered | Unchanged |
 | Wishlist | Yes (the one account page in place) | wishlist-page.js, product cards | Registered; cards as home | Cards as home |
 | Other My Account sections, cart, checkout, order pay, order received | No, full load by design (FR-006) | account, cart and checkout scripts | Out of this slice | Unchanged |
 
 The scripts that stay as they are: header.js, header-lazy.js, mini-cart.js, search.js, search-panel.js, site-parts.js,
-ui.js, toast.js, overlay-motion.js, haptics.js, early-taps.js, after-load.js and Quick Look's look.js act on the
+ui.js (apart from the stepper loader above), toast.js, stepper.js, overlay-motion.js, haptics.js, early-taps.js, after-load.js and Quick Look's look.js act on the
 persistent parts or by delegation on the document, once a document, which is right across changes. The cards' and the
 buy box's document listeners at module level are the same kind. A card on a page reached in place starts from the
-last cart the page heard of, not from the cart read when the store was first loaded.
+last cart the page heard of, not from the cart read when the store was first loaded. That cart is dropped, and the
+next cards read it again, when a change tells only the count, when a read fails, and when the tab is shown again
+(another tab may have changed the cart). The hero's focus listeners are on its stop signal too: a focused arrow taken
+away with the page fires focusout after the hero has stopped, which restarted its timer on a hero no longer shown.
 
 Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout, the
-account pages and sign-out are never prefetched; a unit test now proves it. The speculation rules exclude the same
-paths.
+account pages and sign-out are never prefetched. The Wishlist changes in place but is private, so the theme names it
+in `prefetch.exclude` (the same path as `fullLoad.except`), checked for every intent (hover, touch, press, idle); unit
+tests prove both. The speculation rules exclude the full-load paths and are off for a signed-in visitor. A change to
+the wishlist (the card's heart, the buy box's, the Wishlist page) says `mizzey-wishlist-changed`, one of the events
+that empty the memory cache, so a page kept or used once cannot show an old heart.
 
 Proof: `mizzey-site/tests/browser/page-scripts-unit.cjs` (K-4, ten changes per page type, Chromium and WebKit with
-touch, English and Arabic, no site needed) and the FR-011 test in `navigation-unit.cjs`.
+touch, English and Arabic, no site needed; hero, sign-up, term pages and brands also from a page loaded in full) and
+the FR-011 tests in `navigation-unit.cjs`.
 
 ## Assumptions
 

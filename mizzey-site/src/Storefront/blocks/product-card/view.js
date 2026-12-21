@@ -50,6 +50,8 @@ const read = ( cache ) => fetch( state.cartRead, { credentials: 'same-origin', c
 	.then( ( cart ) => {
 		if ( cart ) {
 			document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ), cart } } ) );
+		} else {
+			reading = null;
 		}
 		return cart;
 	} )
@@ -128,7 +130,9 @@ window.addEventListener( 'pageshow', ( event ) => {
 } );
 
 /** A cart change made anywhere on the page: every card shows its new number, a card mid-add after its hold. The cards
-    of a page reached in place later start from this cart (spec 071), or read it again when the change did not carry it. */
+    of a page reached in place later start from this cart (spec 071), or read it again when the change did not carry it,
+    the last read failed, or the tab comes back (another tab may have changed the cart). */
+document.addEventListener( 'visibilitychange', () => document.hidden || ( reading = null ) );
 document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 	const cart = event.detail && event.detail.cart;
 	const whole = cart && Array.isArray( cart.items );
@@ -256,6 +260,8 @@ const { state } = store( 'mizzey/card', {
 				if ( ! response.ok ) {
 					throw new Error( String( response.status ) );
 				}
+				// A page kept by the in-place navigation (spec 071) must not show the heart as it was.
+				document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
 			} catch ( e ) {
 				context.wished = was;
 				context.wishLabel = was ? context.labels.wished : context.labels.wish;
