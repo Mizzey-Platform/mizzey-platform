@@ -164,14 +164,17 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
   | Delivered, Delivery Failed, Cancelled | Refund |
   | Refunded | none |
 
-  The first status button is WordPress's primary button; the rest are its secondary buttons. Back steps (Preparing to
-  Confirmed, Out for Delivery to Shipped) and payment states (Pending, Failed, On hold between themselves, Cancelled
-  to Confirmed) are made from the dropdown only.
+  The first forward step is WordPress's primary button; the rest, Cancel order, Delivery failed and Refund included,
+  are its secondary buttons. Back steps (Preparing to Confirmed, Out for Delivery to Shipped) and payment states
+  (Pending, Failed, On hold between themselves, Cancelled to Confirmed) are made from the dropdown only.
 - **FR-003 One validation path.** A status button is a submit button of the order form (`mizzey_next_status`). On
   `woocommerce_process_shop_order_meta`, before `TransitionGuard::screen` (priority 1), a value that is a registered
   order status replaces the posted `order_status`; any other value is ignored. From there the save is the dropdown's
   save: the guard, WooCommerce's own handler at 40, the timeline note and the emails. No second rule set exists on
-  the server (AC-2, AC-3).
+  the server (AC-2, AC-3). Each row also carries the status the screen was built for (`mizzey_next_from`). When the
+  stored status differs from it, or the pressed status is the one the order is already in, the posted status is set
+  back to the stored one, so nothing moves, and the notice names the current status and the pressed one. This is a
+  freshness check only; the guard still decides every move.
 - **FR-004 Cancel.** "Cancel order" needs the reason field filled before it submits, then a browser confirmation
   that names the order number. The server rule is unchanged: no reason, no cancellation (AC-4).
 - **FR-005 Delivery failed.** It asks for confirmation too, since only Refunded can follow it and it voids the

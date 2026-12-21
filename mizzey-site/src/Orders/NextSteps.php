@@ -26,6 +26,9 @@ final class NextSteps
 {
     public const FIELD = 'mizzey_next_status';
 
+    /** The status the row was built for, posted with the form so a press from an out-of-date screen moves nothing. */
+    public const FROM = 'mizzey_next_from';
+
     private const SCRIPT = 'mizzey-order-next-steps';
 
     /**
@@ -95,14 +98,16 @@ final class NextSteps
     public static function notes(\WC_Order $order): array
     {
         $status = StatusModel::bare((string) $order->get_status());
+        $notes  = [];
         if ($status === StatusModel::COD_COLLECTED) {
-            return [__('Next: record the cash the carrier remitted under Cash on delivery and update the order. That marks it Delivered.', 'mizzey-site')];
+            $notes[] = __('Next: record the cash the carrier remitted under Cash on delivery and update the order. That marks it Delivered.', 'mizzey-site');
         }
-        if (in_array($status, [StatusModel::SHIPPED, StatusModel::OUT_FOR_DELIVERY], true) && (string) $order->get_meta('_mizzey_carrier_needs_review') !== '') {
-            return [__('The carrier reported a status that needs review. Tick "Reviewed" on this order and update it before marking it delivered.', 'mizzey-site')];
+        $held = [StatusModel::SHIPPED, StatusModel::OUT_FOR_DELIVERY, StatusModel::COD_COLLECTED];
+        if (in_array($status, $held, true) && (string) $order->get_meta('_mizzey_carrier_needs_review') !== '') {
+            $notes[] = __('The carrier reported a status that needs review. Tick "Reviewed" on this order and update it before marking it delivered.', 'mizzey-site');
         }
 
-        return [];
+        return $notes;
     }
 
     /** @param mixed $order */
@@ -120,6 +125,7 @@ final class NextSteps
         $number = $order->get_order_number();
         echo '<div class="form-field form-field-wide mizzey-next-steps" role="group" aria-labelledby="mizzey-next-steps-title">';
         printf('<p id="mizzey-next-steps-title"><strong>%s</strong></p>', esc_html__('Next step', 'mizzey-site'));
+        printf('<input type="hidden" name="%s" value="%s" />', esc_attr(self::FROM), esc_attr(StatusModel::bare((string) $order->get_status())));
         if ($buttons !== []) {
             echo '<p class="mizzey-next-steps-buttons">';
             foreach ($buttons as $button) {
@@ -135,7 +141,9 @@ final class NextSteps
 
     /**
      * The order form's save: a pressed button's status takes the place of the dropdown's, when it is a registered order
-     * status. Runs after WooCommerce's own nonce check and before the guard (priority 1).
+     * status. Runs after WooCommerce's own nonce check and before the guard (priority 1). When the order is no longer in
+     * the status the row was built for (another tab, a colleague, the courier), or is already in the pressed status,
+     * nothing moves and staff are told what the order is in now.
      */
     public static function take(int $orderId): void
     {
@@ -144,9 +152,26 @@ final class NextSteps
             return;
         }
         $status = StatusModel::bare(wc_clean(wp_unslash($_POST[self::FIELD])));
-        if ($status !== '' && array_key_exists('wc-' . $status, wc_get_order_statuses())) {
-            $_POST['order_status'] = 'wc-' . $status;
+        if ($status === '' || ! array_key_exists('wc-' . $status, wc_get_order_statuses())) {
+            return;
         }
+        $_POST['order_status'] = 'wc-' . $status;
+        $shown = isset($_POST[self::FROM]) && is_string($_POST[self::FROM]) ? StatusModel::bare(wc_clean(wp_unslash($_POST[self::FROM]))) : '';
+        $order = $shown !== '' ? wc_get_order($orderId) : null;
+        if (! $order instanceof \WC_Order) {
+            return;
+        }
+        $stored = TransitionGuard::storedStatus($order);
+        if ($shown === $stored && $stored !== $status) {
+            return;
+        }
+        $_POST['order_status'] = 'wc-' . $stored;
+        TransitionGuard::tell(sprintf(
+            /* translators: 1: the status the order is in now, 2: the status of the button pressed. */
+            __('Order status not changed: the order is now %1$s, so %2$s was not applied. Check the order and choose again.', 'mizzey-site'),
+            StatusModel::name($stored),
+            StatusModel::name($status)
+        ));
         // phpcs:enable WordPress.Security.NonceVerification.Missing
     }
 
@@ -158,8 +183,13 @@ final class NextSteps
     public static function assets($hook): void
     {
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
-        if (! $screen instanceof \WP_Screen || ! in_array($screen->id, ['shop_order', 'woocommerce_page_wc-orders'], true)
-            || ! current_user_can('edit_shop_orders')) {
+        if (! $screen instanceof \WP_Screen || ! current_user_can('edit_shop_orders')) {
+            return;
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which screen this is, not an action.
+        $action = isset($_GET['action']) && is_string($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '';
+        $edit   = ($screen->id === 'woocommerce_page_wc-orders' && $action === 'edit') || ($screen->id === 'shop_order' && $hook === 'post.php');
+        if (! $edit) {
             return;
         }
         $file = WP_PLUGIN_DIR . '/mizzey-site/assets/order-next-steps.js';

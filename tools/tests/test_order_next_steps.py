@@ -22,8 +22,31 @@ SITE = ROOT / "mizzey-site"
 SCRIPT = SITE / "assets" / "order-next-steps.js"
 
 RUN = r"""
+namespace Automattic\WooCommerce\Utilities {
+class OrderUtil { public static function custom_orders_table_usage_is_enabled() { return true; } }
+}
 namespace {
 define('ABSPATH', __DIR__);
+define('WP_PLUGIN_DIR', __DIR__);
+define('MINUTE_IN_SECONDS', 60);
+$GLOBALS['notices'] = [];
+$GLOBALS['stored'] = 'processing';
+$GLOBALS['screen'] = null;
+class WP_Screen { public $id = ''; }
+class StubDb {
+    public $prefix = 'wp_';
+    public function prepare($q, ...$a) { return $q; }
+    public function get_var($q) { return 'wc-' . $GLOBALS['stored']; }
+}
+$GLOBALS['wpdb'] = new StubDb();
+function wc_get_order($id) { return $GLOBALS['order']; }
+function get_current_user_id() { return 5; }
+function get_transient($k) { return $GLOBALS['notices']; }
+function set_transient($k, $v, $t = 0) { $GLOBALS['notices'] = $v; return true; }
+function get_current_screen() { return $GLOBALS['screen']; }
+function sanitize_key($k) { return strtolower(preg_replace('/[^a-z0-9_\-]/i', '', (string) $k)); }
+function plugins_url($p) { return 'https://x/' . $p; }
+function wp_enqueue_script($handle, ...$a) { $GLOBALS['scripts'][] = $handle; }
 $GLOBALS['caps'] = [];
 $GLOBALS['hooks'] = [];
 $GLOBALS['scripts'] = [];
@@ -62,6 +85,10 @@ $out = [];
 foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
     $GLOBALS['caps'] = $case['caps'] ?? ['edit_shop_orders'];
     $order = new WC_Order($case['order'] ?? ['status' => 'processing']);
+    $GLOBALS['order'] = $order;
+    $GLOBALS['stored'] = $case['stored'] ?? 'processing';
+    $GLOBALS['notices'] = [];
+    $_GET = $case['get'] ?? [];
     switch ($case['do']) {
         case 'buttons':
             $out[] = array_map(static fn ($b) => [$b['status'], $b['label'], $b['primary']], NextSteps::buttons($order));
@@ -78,6 +105,19 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
             $_POST = $case['post'];
             NextSteps::take(77);
             $out[] = $_POST['order_status'] ?? null;
+            break;
+        case 'take_notices':
+            $_POST = $case['post'];
+            NextSteps::take(77);
+            $out[] = [$_POST['order_status'] ?? null, $GLOBALS['notices']];
+            break;
+        case 'assets':
+            $GLOBALS['scripts'] = [];
+            $screen = new WP_Screen();
+            $screen->id = $case['screen'];
+            $GLOBALS['screen'] = $screen;
+            NextSteps::assets($case['hook']);
+            $out[] = $GLOBALS['scripts'];
             break;
         case 'candidates':
             $pairs = [];
@@ -214,6 +254,12 @@ class Lines(unittest.TestCase):
         self.assertIn("Cash on delivery", notes[0])
         self.assertIn("remit", notes[0])
 
+    def test_edge_cod_collected_under_carrier_review_shows_both_lines(self) -> None:
+        notes = run([{"do": "notes", "order": order("cod-collected", cash=True, review=True)}])[0]
+        self.assertEqual(len(notes), 2)
+        self.assertIn("Cash on delivery", notes[0])
+        self.assertIn("Reviewed", notes[1])
+
     def test_edge_review_hold_points_to_the_reviewed_box(self) -> None:
         held, clear = run([{"do": "notes", "order": order("shipped", review=True)}, {"do": "notes", "order": order("shipped")}])
         self.assertEqual(len(held), 1)
@@ -255,6 +301,10 @@ class Render(unittest.TestCase):
         self.assertIn("data-mizzey-confirm=", failed)
         self.assertNotIn("data-mizzey-confirm=", forward)
 
+    def test_ac2_the_row_carries_the_status_it_was_built_for(self) -> None:
+        html = run([{"do": "render", "order": order("on-hold"), "caps": caps(True)}])[0]
+        self.assertRegex(html, r'<input type="hidden" name="mizzey_next_from" value="on-hold"\s*/?>')
+
     def test_refunded_order_prints_nothing(self) -> None:
         self.assertEqual(run([{"do": "render", "order": order("refunded"), "caps": caps(True)}])[0], "")
 
@@ -275,6 +325,27 @@ class OneValidationPath(unittest.TestCase):
         got = run([{"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "completed"}}])
         self.assertEqual(got, ["wc-completed"])
 
+    def test_ac2_a_press_from_the_current_screen_goes_to_the_guard_with_no_notice(self) -> None:
+        got = run([{"do": "take_notices", "stored": "processing",
+                    "post": {"order_status": "wc-processing", "mizzey_next_status": "preparing", "mizzey_next_from": "processing"}}])[0]
+        self.assertEqual(got, ["wc-preparing", []])
+
+    def test_ac2_a_stale_press_moves_nothing_and_names_the_current_and_pressed_status(self) -> None:
+        # The screen was built for On hold; the order was cancelled meanwhile; staff press Mark as confirmed.
+        status, notices = run([{"do": "take_notices", "stored": "cancelled",
+                                "post": {"order_status": "wc-on-hold", "mizzey_next_status": "processing", "mizzey_next_from": "on-hold"}}])[0]
+        self.assertEqual(status, "wc-cancelled")
+        self.assertEqual(len(notices), 1)
+        self.assertIn("cancelled", notices[0])
+        self.assertIn("processing", notices[0])
+
+    def test_ac2_a_press_for_the_status_the_order_is_already_in_moves_nothing_with_the_notice(self) -> None:
+        status, notices = run([{"do": "take_notices", "stored": "preparing",
+                                "post": {"order_status": "wc-preparing", "mizzey_next_status": "preparing", "mizzey_next_from": "preparing"}}])[0]
+        self.assertEqual(status, "wc-preparing")
+        self.assertEqual(len(notices), 1)
+        self.assertIn("preparing", notices[0])
+
     def test_fr001_fr003_hooks_and_priorities(self) -> None:
         hooks = run([{"do": "register"}])[0]
         self.assertIn(["woocommerce_admin_order_data_after_order_details", "render", 9], hooks)
@@ -288,6 +359,20 @@ class OneValidationPath(unittest.TestCase):
         main = (SITE / "mizzey-site.php").read_text(encoding="utf-8")
         self.assertIn("require_once __DIR__ . '/src/Orders/NextSteps.php';", main)
         self.assertIn("MizzeySite\\Orders\\NextSteps::register();", main)
+
+
+class Assets(unittest.TestCase):
+    def test_fr005_the_script_loads_on_the_order_edit_screen_only(self) -> None:
+        got = run([
+            {"do": "assets", "screen": "woocommerce_page_wc-orders", "hook": "woocommerce_page_wc-orders", "get": {"action": "edit"}},
+            {"do": "assets", "screen": "woocommerce_page_wc-orders", "hook": "woocommerce_page_wc-orders", "get": {}},
+            {"do": "assets", "screen": "woocommerce_page_wc-orders", "hook": "woocommerce_page_wc-orders", "get": {"action": "new"}},
+            {"do": "assets", "screen": "shop_order", "hook": "post.php"},
+            {"do": "assets", "screen": "shop_order", "hook": "post-new.php"},
+            {"do": "assets", "screen": "edit-shop_order", "hook": "edit.php"},
+            {"do": "assets", "screen": "woocommerce_page_wc-orders", "hook": "woocommerce_page_wc-orders", "get": {"action": "edit"}, "caps": []},
+        ])
+        self.assertEqual(got, [["mizzey-order-next-steps"], [], [], ["mizzey-order-next-steps"], [], [], []])
 
 
 class Script(unittest.TestCase):

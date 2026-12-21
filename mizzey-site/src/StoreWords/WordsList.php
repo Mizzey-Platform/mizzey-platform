@@ -63,6 +63,7 @@ final class WordsList
         'src/Marketing/Events.php::fields',
         'src/Marketing/TagManager.php',
         'src/Orders/CancellationField.php',
+        'src/Orders/NextSteps.php',
         'src/Orders/OrderFilters.php',
         'src/Orders/PackingSlip.php::listAction',
         'src/Orders/PackingSlip.php::maybeDownload',
