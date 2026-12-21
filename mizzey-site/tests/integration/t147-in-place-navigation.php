@@ -92,6 +92,10 @@ run(
 		// account's and the storefront page) is never asked for ahead, and a change to it empties the memory cache.
 		$wish_page = get_page_by_path( 'wishlist' );
 		$wish_path = $wish_page ? (string) wp_parse_url( (string) get_permalink( (int) apply_filters( 'wpml_object_id', $wish_page->ID, 'page', true ) ), PHP_URL_PATH ) : '';
+		// Scenarios run with --skip-themes, so the theme's navigation part is loaded here (as t161 loads its parts).
+		if ( ! function_exists( '\InPlaceNavigation\config' ) ) {
+			require_once dirname( __DIR__, 3 ) . '/mizzey-theme/inc/navigation.php';
+		}
 		foreach ( array( 'a guest' => 0, 'signed in' => (int) $member ) as $who => $user ) {
 			wp_set_current_user( $user );
 			$config  = \InPlaceNavigation\config();
