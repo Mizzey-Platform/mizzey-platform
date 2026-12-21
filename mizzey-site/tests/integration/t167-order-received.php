@@ -159,7 +159,7 @@ run(
 		$check( str_contains( $confirming, '<dt>Order</dt>' ) && 'الطلب' === ( $arabic[ "order number label\4Order" ] ?? '' ), 'C4 the order box says Order, الطلب in Arabic (ckp-63), not الترتيب' );
 		// Fix round C4 (ckp-11, ckp-18, ckp-23, ckd-38, ckd-40): the status line reads the customer's status words, and
 		// the Arabic frames say the board's sentences.
-		$check( storefront_shows( $page, 'Status: Pending payment' ) && ! storefront_shows( $page, 'Pending Payment' ), 'C4 the status line says Status: Pending payment, as drawn' );
+		$check( storefront_shows( $page, 'Status: Pending payment' ) && ! str_contains( $page, 'Pending Payment' ), 'C4 the status line says Status: Pending payment, as drawn' );
 		$drawn = array(
 			'Order #%1$s · Status: %2$s' => 'الطلب #%1$s · الحالة: %2$s',
 			'No money was taken. Your cart and your address are saved. Try again, or pay another way.' => 'لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى أو ادفع بطريقة أخرى.',
