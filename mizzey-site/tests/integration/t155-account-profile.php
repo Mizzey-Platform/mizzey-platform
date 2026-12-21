@@ -604,7 +604,7 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             $bad = [Profile::CARD => 'signin'] + $fields; $bad['billing_phone'] = '01115515515';
             $answer = t155_http($url, $cookies, $bad);
             $catalogue = require dirname(__DIR__, 2) . '/languages/mizzey-site-ar.l10n.php';
-            $phoneInUse = 'This number is already used by another account. Use a different number.';
+            $phoneInUse = 'This number is already used by another account.';
             if ('ar' === $lang) { $phoneInUse = $catalogue['messages'][$phoneInUse]; }
             $check(str_contains($answer['body'], 'id="billing_phone-message"') && str_contains($answer['body'], 'aria-invalid="true"')
                 && str_contains($answer['body'], esc_html($phoneInUse)) && PhoneSignIn::holder('01115515515') === $other->ID,

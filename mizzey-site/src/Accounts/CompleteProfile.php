@@ -108,7 +108,7 @@ final class CompleteProfile
     /** The drawn sentence for a phone number another account signs in with. */
     public static function takenMessage(): string
     {
-        return __('This number is already used by another account. Use a different number.', 'mizzey-site');
+        return PhoneWords::taken();
     }
 
     /** The notice on My account after Save and continue. */
@@ -272,7 +272,7 @@ final class CompleteProfile
         $normal = PhoneSignIn::normalise($phone);
         if (null === $normal || ! EmailCode::lookup()) {
             // Past the lookup limit every number reads as invalid, so the field cannot be used to find accounts.
-            return __('Please enter a mobile number such as 01012345678.', 'mizzey-site');
+            return PhoneWords::refused($phone);
         }
         global $wpdb;
         $lock = PhoneSignIn::lockName($normal);

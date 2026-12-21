@@ -46,7 +46,7 @@ run(
 			'full_name' => 'Enter your full name.', 'state' => 'Choose a governorate.', 'city' => 'Choose a city.',
 			'district' => 'Choose a district.', 'address_1' => 'Enter the street or compound name.',
 			'building' => 'Enter the building number.', 'floor' => 'Enter the floor.', 'apartment' => 'Enter the apartment number.',
-			'phone' => 'Enter a mobile number with 10 digits after +20.',
+			'phone' => 'Enter the 10 digits after +20.',
 			'email' => 'Enter a valid email address, for example name@example.com.',
 		);
 		foreach ( $want as $field => $message ) {
@@ -236,11 +236,11 @@ run(
 		WC()->customer->set_shipping_address_1( '' );
 		$check( 'address' === CheckoutAddress::step(), 'with no address yet, the Address step is open' );
 		$wrong = CheckoutAddress::submit( array( 'phone' => '12', '_mizzey_checkout' => $nonce ) + $good );
-		$check( 400 === $wrong['status'] && array( 'phone' => 'Enter a mobile number with 10 digits after +20.' ) === $wrong['body']['errors'] && ! isset( $wrong['body']['summary'] ), 'a guest error answers in place under the field, no summary' );
+		$check( 400 === $wrong['status'] && array( 'phone' => 'Enter the 10 digits after +20.' ) === $wrong['body']['errors'] && ! isset( $wrong['body']['summary'] ), 'a guest error answers in place under the field, no summary' );
 		$landline = CheckoutAddress::submit( array( 'phone' => '0223456789', '_mizzey_checkout' => $nonce ) + $good );
-		$check( 400 === $landline['status'] && 'Enter a mobile number that starts with 10, 11, 12 or 15 after +20.' === ( $landline['body']['errors']['phone'] ?? '' ), 'ruling 14 December: a landline is refused with the mobile network sentence' );
+		$check( 400 === $landline['status'] && 'Enter a mobile number that starts with 10, 11, 12 or 15.' === ( $landline['body']['errors']['phone'] ?? '' ), 'ruling 14 December: a landline is refused with the mobile network sentence' );
 		$thirteen = CheckoutAddress::submit( array( 'phone' => '01312345678', '_mizzey_checkout' => $nonce ) + $good );
-		$check( 400 === $thirteen['status'] && 'Enter a mobile number that starts with 10, 11, 12 or 15 after +20.' === ( $thirteen['body']['errors']['phone'] ?? '' ), 'ruling 14 December: a 13 prefix is refused' );
+		$check( 400 === $thirteen['status'] && 'Enter a mobile number that starts with 10, 11, 12 or 15.' === ( $thirteen['body']['errors']['phone'] ?? '' ), 'ruling 14 December: a 13 prefix is refused' );
 		$right = CheckoutAddress::submit( array( '_mizzey_checkout' => $nonce ) + $good );
 		$check( 200 === $right['status'] && 'mona@example.com' === WC()->customer->get_billing_email() && '01001234567' === WC()->customer->get_billing_phone(), 'a guest address and email fill the checkout' );
 		$check( str_contains( (string) $right['body']['url'], 'step=shipping' ), 'the answer moves to Shipping' );
@@ -322,7 +322,10 @@ run(
 		$check( 200 === $pasted['status'] && '01016999700' === WC()->customer->get_billing_phone() && '01016999700' === WC()->customer->get_shipping_phone(), 'phone ruling: a pasted +2001016999700 is saved as 01016999700' );
 		// A 13 prefix takes the network sentence (line above, ruling of 14 December); a short mobile takes the length one.
 		$refused_phone = CheckoutAddress::submit( array( 'phone' => '10 1699 970', '_mizzey_checkout' => $nonce ) + $good );
-		$check( 400 === $refused_phone['status'] && 'Enter a mobile number with 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
+		$check( 400 === $refused_phone['status'] && 'Enter the 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
 		CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );
 		$form = \MizzeySite\Theme\Checkout\fields( CheckoutAddress::page( array() ) );
 		$check( (bool) preg_match( '/<input[^>]*name="phone"[^>]*>/', $form, $phone_input ) && str_contains( $phone_input[0], 'value="10 1699 9700"' ) && str_contains( $phone_input[0], 'data-mizzey-phone' ) && ! str_contains( $phone_input[0], 'maxlength' ), 'phone ruling: the saved number opens as 10 1699 9700 in the field the shared script corrects' );

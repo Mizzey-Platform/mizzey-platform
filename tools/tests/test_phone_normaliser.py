@@ -116,5 +116,200 @@ echo json_encode($out);
         self.assertEqual(dict(zip(cases, json.loads(done.stdout))), cases)
 
 
+class PhoneSentencesTest(unittest.TestCase):
+    """C1-Components, final round of 19 December 2026: the three sentences under the +20 field, the same wherever the
+    field appears (the checkout, Complete your profile, the Profile). Too short or too long: "Enter the 10 digits after
+    +20."; a wrong start: "Enter a mobile number that starts with 10, 11, 12 or 15."; a number another account holds:
+    "This number is already used by another account." (the second sentence dropped)."""
+
+    DIGITS = "Enter the 10 digits after +20."
+    START = "Enter a mobile number that starts with 10, 11, 12 or 15."
+    TAKEN = "This number is already used by another account."
+
+    RUN = r"""
+define('ABSPATH', __DIR__);
+define('MINUTE_IN_SECONDS', 60);
+function __($text, $domain = 'default') { return $text; }
+require $argv[1] . '/Accounts/CustomerKey.php';
+require $argv[1] . '/Accounts/PhoneWords.php';
+require $argv[1] . '/Checkout/CheckoutAddress.php';
+$out = ['refused' => [], 'taken' => \MizzeySite\Accounts\PhoneWords::taken(),
+    'checkout' => [\MizzeySite\Checkout\CheckoutAddress::message('phone'), \MizzeySite\Checkout\CheckoutAddress::message('phone_network')]];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $typed) {
+    $out['refused'][] = \MizzeySite\Accounts\PhoneWords::refused($typed);
+}
+echo json_encode($out);
+"""
+
+    def test_too_short_too_long_and_wrong_start_have_the_boards_sentences(self) -> None:
+        php = shutil.which("php")
+        if php is None:
+            raise unittest.SkipTest("php is not on PATH")
+        cases = {"10 1699": self.DIGITS, "10 1699 9700 45": self.DIGITS, "+20 10 1699 9700 45": self.DIGITS,
+                 "١٠١٦٩٩٩٧٠٠٤٥": self.DIGITS, "18 1699 9700": self.START, "02 2345 6789": self.START, "abc": self.DIGITS}
+        done = subprocess.run([php, "-r", self.RUN, str(SRC)], input=json.dumps(list(cases)), capture_output=True, text=True, encoding="utf-8")
+        if done.returncode != 0:
+            raise AssertionError(done.stderr or done.stdout)
+        out = json.loads(done.stdout)
+        self.assertEqual(dict(zip(cases, out["refused"])), cases)
+        self.assertEqual(out["taken"], self.TAKEN)
+        self.assertEqual(out["checkout"], [self.DIGITS, self.START])
+
+    def test_phone_words_file_has_the_accounts_header_and_the_direct_access_guard(self) -> None:
+        text = (SRC / "Accounts" / "PhoneWords.php").read_text(encoding="utf-8")
+        self.assertIn("@package MizzeySite", text)
+        self.assertIn("defined('ABSPATH') || exit;", text)
+
+    def test_no_older_phone_sentence_is_left_where_the_field_appears(self) -> None:
+        older = ["Use a different number.", "Enter a mobile number with 10 digits after +20.",
+                 "Enter a mobile number that starts with 10, 11, 12 or 15 after +20.",
+                 "This mobile number is already used by another account."]
+        files = [p for top in ("mizzey-site/src", "mizzey-theme") for p in (ROOT / top).rglob("*") if p.suffix in (".php", ".js")
+                 and "tests" not in p.parts]
+        for path in files:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for sentence in older:
+                with self.subTest(path=str(path.relative_to(ROOT)), sentence=sentence):
+                    self.assertNotIn(sentence, text)
+
+
+class AddressBookPhoneField(unittest.TestCase):
+    """The owner's ruling of 14 December 2026, "+20 on every phone field": the saved addresses form in My Account
+    shows the same +20 phone field as the checkout and Complete your profile (C1-Components), with the same reading
+    (CustomerKey) and the same sentences (PhoneWords)."""
+
+    DIGITS = "Enter the 10 digits after +20."
+    START = "Enter a mobile number that starts with 10, 11, 12 or 15."
+
+    STUBS = r"""
+namespace MizzeySite\Theme\Icons { function icon($name, $args = []) { return '<svg data-icon="' . $name . '"></svg>'; } }
+namespace {
+define('ABSPATH', __DIR__);
+class WP_Error { public function __construct(public $code = '', public $message = '', public $data = []) {} public function get_error_data() { return $this->data; } }
+function __($text, $domain = 'default') { return $text; }
+function esc_html__($text, $domain = 'default') { return $text; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
+function esc_url($url) { return (string) $url; }
+function sanitize_text_field($text) { return trim((string) $text); }
+function add_action(...$args) {} function add_filter(...$args) {}
+function WC() { return (object) ['countries' => new class { public function get_states($c) { return ['C' => 'Cairo']; } }]; }
+$src = $argv[1]; $theme = $argv[2];
+require $src . '/Accounts/CustomerKey.php';
+require $src . '/Accounts/PhoneWords.php';
+require $src . '/Accounts/PhoneSignIn.php';
+require $src . '/Address/AddressDirectory.php';
+require $src . '/Checkout/EgyptianAddress.php';
+require $src . '/Account/AddressBook.php';
+require $theme . '/inc/components.php';
+require $theme . '/inc/account-addresses.php';
+"""
+
+    def php(self, body: str) -> dict:
+        php = shutil.which("php")
+        if php is None:
+            raise unittest.SkipTest("php is not on PATH")
+        done = subprocess.run([php, "-r", self.STUBS + body + "\n}", str(SRC), str(ROOT / "mizzey-theme")],
+                              capture_output=True, text=True, encoding="utf-8")
+        if done.returncode != 0:
+            raise AssertionError(done.stderr or done.stdout)
+        return json.loads(done.stdout)
+
+    def test_the_address_book_refuses_a_number_with_the_fields_sentences(self) -> None:
+        out = self.php(r"""
+$out = [];
+foreach (['10 1699', '18 1699 9700', '', '+20 10 1699 9700', '10 1699 9700'] as $typed) {
+    $answer = \MizzeySite\Account\AddressBook::clean(['phone' => $typed]);
+    $out[$typed] = $answer->get_error_data()['fields']['phone'] ?? null;
+}
+echo json_encode($out);
+""")
+        self.assertEqual(out, {"10 1699": self.DIGITS, "18 1699 9700": self.START, "": self.DIGITS,
+                               "+20 10 1699 9700": None, "10 1699 9700": None})
+
+    def test_the_address_form_shows_the_plus_20_field_with_the_national_number(self) -> None:
+        out = self.php(r"""
+$f = '\MizzeySite\Theme\AccountAddresses\form_field';
+echo json_encode(['saved' => $f('phone', 'Phone number', ['values' => ['phone' => '01016999700'], 'errors' => []]),
+    'wrong' => $f('phone', 'Phone number', ['values' => ['phone' => '10 1699'], 'errors' => ['phone' => 'Enter the 10 digits after +20.']])]);
+""")
+        saved, wrong = out["saved"], out["wrong"]
+        for needle in ('class="mizzey-field mizzey-addresses__field mizzey-profile-step__phone"', 'data-mizzey-phone',
+                       'type="tel"', 'inputmode="numeric"', 'autocomplete="tel-national"', 'dir="ltr"',
+                       'placeholder="10 1234 5678"', 'value="10 1699 9700"',
+                       '<span class="mizzey-profile-step__prefix" dir="ltr">+20</span>'):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, saved)
+        # phone.js corrects a pasted +20 number; a maxlength would cut it before it could be corrected.
+        self.assertNotIn("maxlength", saved)
+        self.assertNotIn("01012345678", saved)
+        self.assertIn('value="10 1699"', wrong)
+        self.assertIn('aria-invalid="true"', wrong)
+        self.assertIn(self.DIGITS, wrong)
+
+    def test_the_address_screen_loads_the_shared_phone_script(self) -> None:
+        text = (ROOT / "mizzey-theme" / "inc" / "account-addresses.php").read_text(encoding="utf-8")
+        assets = text[text.index("function assets()"):text.index("add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\\\assets');")]
+        self.assertIn("'mizzey-theme/phone'", assets)
+        self.assertIn("assets/js/phone.js", assets)
+        self.assertNotIn("such as 01012345678", (SRC / "Account" / "AddressBook.php").read_text(encoding="utf-8"))
+
+
+class PlusTwentyEverywhere(AddressBookPhoneField):
+    """The owner's ruling of 14 December 2026, "+20 everywhere", covers every phone sentence and every display: the
+    registration and payment checks speak the +20 field's sentences (PhoneWords), the saved-address card shows the
+    number as the field groups it (+20 10 1699 9700, left to right in Arabic too), and the older sentences are gone
+    from the code and from the translation files."""
+
+    OLDER = ["Please enter a mobile number such as 01012345678.", "Enter your phone number."]
+
+    def test_registration_and_payment_refuse_a_number_with_the_fields_sentences(self) -> None:
+        out = self.php(r"""
+class WC_Order { public function __construct(public $phone) {}
+    public function get_billing_country() { return 'EG'; } public function get_shipping_country() { return ''; }
+    public function get_billing_phone() { return $this->phone; } public function get_shipping_phone() { return ''; }
+    public function get_meta($key) { return 'x'; } }
+class Errors extends WP_Error { public $added = []; public function __construct() {} public function add($code, $message) { $this->added[$code] = $message; } }
+function wp_unslash($v) { return $v; }
+require $src . '/Accounts/CodeStep.php';
+$out = ['register' => [], 'payment' => [], 'code' => \MizzeySite\Accounts\CodeStep::refusal('mizzey_phone_invalid', 'a@example.com')];
+foreach (['10 1699', '18 1699 9700'] as $typed) {
+    $_POST = ['billing_phone' => $typed];
+    $errors = new Errors();
+    \MizzeySite\Accounts\PhoneSignIn::validate($errors, '', '');
+    $out['register'][$typed] = $errors->added['mizzey_phone_invalid'] ?? null;
+    $errors = new Errors();
+    \MizzeySite\Checkout\EgyptianAddress::beforePayment(new WC_Order($typed), $errors);
+    $out['payment'][$typed] = $errors->added['mizzey_phone_invalid'] ?? null;
+}
+echo json_encode($out);
+""")
+        both = {"10 1699": self.DIGITS, "18 1699 9700": self.START}
+        self.assertEqual(out["register"], both)
+        self.assertEqual(out["payment"], both)
+        # The code step does not have the typed number (a held sign-up, or the lookup limit that reads as any number).
+        self.assertEqual(out["code"], self.DIGITS)
+
+    def test_the_saved_address_card_shows_the_number_grouped_with_plus_20_left_to_right(self) -> None:
+        out = self.php(r"""
+require $src . '/Checkout/CheckoutAddress.php';
+$f = '\MizzeySite\Theme\AccountAddresses\phone_text';
+echo json_encode([$f('01016999700'), $f('0223456789')]);
+""")
+        self.assertEqual(out, ['<bdi dir="ltr" class="mizzey-addresses__phone">+20 10 1699 9700</bdi>',
+                               '<bdi dir="ltr" class="mizzey-addresses__phone">0223456789</bdi>'])
+        text = (ROOT / "mizzey-theme" / "inc" / "account-addresses.php").read_text(encoding="utf-8")
+        self.assertIn("phone_text((string) $a['phone'])", text)
+
+    def test_no_older_phone_sentence_is_left_in_the_code_or_the_translations(self) -> None:
+        files = [p for top in ("mizzey-site/src", "mizzey-theme") for p in (ROOT / top).rglob("*") if p.suffix in (".php", ".js")]
+        files += [ROOT / "mizzey-site" / "languages" / name for name in ("mizzey-site.pot", "mizzey-site-ar.po", "mizzey-site-ar.l10n.php")]
+        for path in files:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for sentence in self.OLDER:
+                with self.subTest(path=str(path.relative_to(ROOT)), sentence=sentence):
+                    self.assertNotIn(sentence, text)
+
+
 if __name__ == "__main__":
     unittest.main()

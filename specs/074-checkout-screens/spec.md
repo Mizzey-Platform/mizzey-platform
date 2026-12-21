@@ -115,6 +115,9 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    and a bad mobile give a linked message at each field, including the ten digits after +20, and the first field in
    error takes focus. No error summary box (owner ruling, 7 December 2026, over ck-validation summary_error). The
    mobile is Egyptian only: 10, 11, 12 or 15 and eight more digits after +20 (owner ruling, 14 December 2026).
+   Too short or too long reads "Enter the 10 digits after +20.", a wrong start "Enter a mobile number that starts
+   with 10, 11, 12 or 15.", a number another account holds "This number is already used by another account.": one
+   set of sentences (PhoneWords) wherever the +20 field appears (C1-Components, final round of 19 December 2026).
 
 ### User Story 2 - Shipping and the order summary (Priority: High)
 
@@ -365,7 +368,9 @@ own pay action, which brings a refusal back to the frame it came from (choose=1 
   on-hold sentence of Order confirmed; a refunded order "This order was refunded."; each offers View order. Only a
   cancelled order or one past its time says it can no longer be paid and offers to order again. Rule 7: Pay now
   needs the box ticked unless the order already keeps its consent from Place order; the server decides, and a tick
-  here is kept on the order and, when signed in, on the account.
+  here is kept on the order and, when signed in, on the account. Rule 3: a failed picture in the order summary and
+  on Pay for your order takes the tile at the picture's size (44 in 56 on the desktop, 30 in 40 and 36 in Review's 48
+  on the phone), its glyph scaled so it never fills the tile.
 - Limits: the payment page's visitor and per-order limits of checkout; one payment is prepared at a time per order
   (a second press while one is prepared is told to wait); stock is reserved before the gateway is called.
 - Departures, recorded: the compact footer carries Cookie settings (spec 043), as every page footer does; checkout and

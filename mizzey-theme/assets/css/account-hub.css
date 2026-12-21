@@ -256,3 +256,11 @@
 	.mizzey-account *, .mizzey-account *::before, .mizzey-account *::after { transition: none !important; animation: none !important; }
 	.mizzey-account .mizzey-button:is(:active, .is-pressed) { transform: none !important; }
 }
+
+/* A picture that fails to load (components.css): the tile at the picture's size, the glyph scaled to it. */
+.mizzey-hub__thumb { position: relative; --mizzey-failed-size: var(--mizzey-control-account-order-image-phone); --mizzey-failed-radius: var(--mizzey-radius-xs); --mizzey-failed-glyph: calc(var(--mizzey-control-icon-dense) - var(--mizzey-space-1)); }
+.mizzey-hub__wishlist .mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-account-wishlist-image-phone); --mizzey-failed-radius: var(--mizzey-radius-sm); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); }
+@media (min-width: 1024px) {
+	.mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-account-order-image-desktop); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); }
+	.mizzey-hub__wishlist .mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-field); --mizzey-failed-glyph: var(--mizzey-control-icon); }
+}
