@@ -702,34 +702,25 @@ html.mizzey-staff-welcome .mizzey-staff-aside {
 
 /* Through the slot (the board's note, and the owner's report of 21 December): while the welcome plays, the reader's
    front, from the slot's top edge down (::after), lies over the card, so the part of the card inside the reader is
-   hidden; a copy of the slot (::before) and the status stay in front. Both fade in over the drop, so nothing cuts at
-   the start, and fade back out as the card returns, so it ends in front of the reader as at rest (Signed in 3) and the
-   name is never left cut; outside the slot's ends the front's top fades in over a few pixels (the mask; only its alpha
-   counts), so the card's shadow on the reader's top band runs on with no seam. At rest and in reduced motion the card
-   lies in front of the reader as drawn. */
+   hidden and its body is cut cleanly at the slot's top line; the front paints the slot itself, so slot and front fade
+   as one layer and the slot never greys, and the status stays in front. The front fades in over the drop, so nothing
+   cuts at the start, and back out as the card returns, so it ends in front of the reader as at rest (Signed in 3) and
+   the name is never left cut. At rest and in reduced motion the card lies in front of the reader as drawn. */
 @media (prefers-reduced-motion: no-preference) {
-	html.mizzey-staff-welcome .mizzey-staff-reader::before,
 	html.mizzey-staff-welcome .mizzey-staff-reader::after {
+		--staff-slot: linear-gradient(var(--mizzey-color-staff-reader-slot), var(--mizzey-color-staff-reader-slot));
+		--staff-slot-end: radial-gradient(closest-side, var(--mizzey-color-staff-reader-slot) 75%, transparent);
 		content: "";
 		position: absolute;
-		animation: mizzey-staff-cover var(--mizzey-motion-duration-staff-welcome) linear both;
-	}
-
-	html.mizzey-staff-welcome .mizzey-staff-reader::before {
-		inset-block-start: var(--mizzey-control-staff-reader-slot-top);
-		inset-inline: var(--mizzey-space-6);
-		z-index: 4;
-		block-size: var(--mizzey-control-staff-reader-slot);
-		border-radius: var(--mizzey-radius-pill);
-		background: var(--mizzey-color-staff-reader-slot);
-	}
-
-	html.mizzey-staff-welcome .mizzey-staff-reader::after {
 		inset: var(--mizzey-control-staff-reader-slot-top) 0 0;
 		z-index: 3;
 		border-radius: 0 0 var(--mizzey-radius-tile) var(--mizzey-radius-tile);
-		background: var(--mizzey-gradient-staff-reader) bottom / 100% var(--mizzey-control-staff-reader-block);
-		mask: linear-gradient(var(--mizzey-color-staff-reader-slot), var(--mizzey-color-staff-reader-slot)) center / calc(100% - var(--mizzey-space-6) * 2) 100% no-repeat, linear-gradient(transparent, var(--mizzey-color-staff-reader-slot) var(--mizzey-control-staff-cover-fade));
+		background:
+			var(--staff-slot-end) left var(--mizzey-space-6) top 0 / var(--mizzey-control-staff-reader-slot) var(--mizzey-control-staff-reader-slot) no-repeat,
+			var(--staff-slot-end) right var(--mizzey-space-6) top 0 / var(--mizzey-control-staff-reader-slot) var(--mizzey-control-staff-reader-slot) no-repeat,
+			var(--staff-slot) center top / calc(100% - var(--mizzey-space-6) * 2 - var(--mizzey-control-staff-reader-slot)) var(--mizzey-control-staff-reader-slot) no-repeat,
+			var(--mizzey-gradient-staff-reader) bottom / 100% var(--mizzey-control-staff-reader-block);
+		animation: mizzey-staff-cover var(--mizzey-motion-duration-staff-welcome) linear both;
 	}
 
 	html.mizzey-staff-welcome .mizzey-staff-reader__status {

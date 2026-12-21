@@ -328,7 +328,7 @@ function scaled( seen, rtl ) {
 	const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) <= 1, `${ what }: ${ a } against ${ b }` );
 	const W = seen.width;
 	const dir = rtl ? -1 : 1;
-	assert.deepEqual( seen.names, [ 'mizzey-staff-cover', 'mizzey-staff-cover', 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome; the reader\'s front and the slot\'s copy fade in' );
+	assert.deepEqual( seen.names, [ 'mizzey-staff-cover', 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome; the reader\'s front and the slot\'s copy fade in' );
 	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
 	// The card's edge runs to the reader's edge at each end and never past it: min( token run, half the width difference ).
 	const run = Math.max( 0, Math.min( ( seen.readerWidth - W ) / 2 + 0.05 * W, ( seen.readerWidth - W ) / 2 ) );
@@ -356,6 +356,12 @@ function scaled( seen, rtl ) {
  * as drawn; at rest before the welcome, and in reduced motion, the card lies in front of the reader too.
  */
 const SWIPE = { start: 250, mid: 375, end: 500, final: 900 };
+/**
+ * The seam limit outside the slot's ends, where only the card's shadow lies (the UI review of 21 December, item 2): 6 with the
+ * front off (0 and 900 ms). Mid-swipe the front cuts the card cleanly at the slot's top line (the last UI round preferred that to
+ * a soft edge), so the card's shadow is cut there too: a recorded limit (30 in Chromium at 1440, 55 to 58 elsewhere), held under 60.
+ */
+const SEAM = { 0: 6, 375: 60, 900: 6 };
 const through = ( page, at ) => page.evaluate( ( at ) => {
 	const style = document.createElement( 'style' );
 	style.textContent = '.mizzey-staff-aside, .mizzey-staff-aside * { pointer-events: auto !important; }';
@@ -401,7 +407,7 @@ const through = ( page, at ) => page.evaluate( ( at ) => {
 		const low = Math.max( ...[ '.mizzey-staff-card__avatar', '.mizzey-staff-card__name' ].map( ( selector ) => card.querySelector( selector ).getBoundingClientRect().bottom ) );
 		out.clearance = Math.round( ( s.top - low ) * 10 ) / 10;
 		out.edges = [ c.left - r.left, r.right - c.right, c.left, innerWidth - c.right ].map( ( n ) => Math.round( n * 10 ) / 10 );
-		out.front = [ '::before', '::after' ].map( ( part ) => getComputedStyle( reader, part ).opacity );
+		out.front = getComputedStyle( reader, '::after' ).opacity;
 	}
 	style.remove();
 	return out;
@@ -430,7 +436,7 @@ async function slotCheck( browser, label, lang, width, touch ) {
 		const seen = await through( page, at );
 		if ( at > 500 ) {
 			// The ruling of 21 December: the front has faded back out, so the card ends in front of the reader, as at rest.
-			assert.deepEqual( seen.front, [ '0', '0' ], `${ frame } (${ at } ms): the reader's front and the slot copy are gone` );
+			assert.equal( seen.front, '0', `${ frame } (${ at } ms): the reader's front and its slot are gone` );
 		} else {
 			assert.deepEqual( seen.leaks, [], `${ frame } (${ at } ms): the card shows on the reader's face or below it at ${ JSON.stringify( seen.leaks.slice( 0, 6 ) ) }; ${ JSON.stringify( seen.box ) }` );
 			assert.ok( seen.above, `${ frame } (${ at } ms): the card shows just above the slot` );
@@ -503,15 +509,27 @@ const pausedAt = ( page, at ) => page.evaluate( ( at ) => {
 	const y0 = Math.round( r.top );
 	const line = Math.round( s.top ) - y0;
 	const free = [];
+	const body = [];
 	for ( let x = 3; x < Math.round( r.width ) - 3; x++ ) {
 		const outside = x0 + x < s.left - 2 || x0 + x > s.right + 2;
-		const body = [ -3, 0, 3 ].some( ( dx ) => [ -2, 2 ].some( ( dy ) => card.contains( document.elementFromPoint( x0 + x + dx, y0 + line + dy ) ) ) );
-		if ( outside && ! body ) {
+		const near = [ -3, 0, 3 ].some( ( dx ) => [ -2, 2 ].some( ( dy ) => card.contains( document.elementFromPoint( x0 + x + dx, y0 + line + dy ) ) ) );
+		if ( outside && ! near ) {
 			free.push( x );
+		}
+		if ( outside && [ -3, 0, 3 ].every( ( dx ) => card.contains( document.elementFromPoint( x0 + x + dx, y0 + line - 2 ) ) ) ) {
+			body.push( x );
+		}
+	}
+	// The slot's columns clear of the card's box (with its shadow's near edge), where the slot itself shows at every frame.
+	const c = card.getBoundingClientRect();
+	const open = [];
+	for ( let x = Math.ceil( s.left - x0 ) + 6; x < Math.floor( s.right - x0 ) - 6; x++ ) {
+		if ( x0 + x < c.left - 4 || x0 + x > c.right + 4 ) {
+			open.push( x );
 		}
 	}
 	style.remove();
-	return { x: x0, y: y0, width: Math.round( r.width ), height: Math.round( r.height ), line, free };
+	return { x: x0, y: y0, width: Math.round( r.width ), height: Math.round( r.height ), line, slot: Math.round( s.height ), free, body, open };
 }, at );
 
 /**
@@ -523,31 +541,35 @@ const pausedAt = ( page, at ) => page.evaluate( ( at ) => {
 async function pixelCheck( browser, lang, width, touch ) {
 	const { context, page } = await open( browser, lang, '', { width, height: width < 1200 ? 844 : 900, motion: 'no-preference', touch } );
 	const decoder = await context.newPage();
-	const means = [];
-	for ( const at of [ null ].concat( Array.from( { length: 16 }, ( _, i ) => i * 250 / 15 ) ) ) {
+	// Every 1/60 s from the rest through 900 ms: the face's mean below the slot's top edge, and the slot's middle row where it is clear of the card.
+	const all = [];
+	const slots = [];
+	for ( const at of [ null ].concat( Array.from( { length: 55 }, ( _, i ) => i * 900 / 54 ) ) ) {
 		const box = await pausedAt( page, at );
 		const rows = await luma( page, decoder, { x: box.x, y: box.y + box.line, width: box.width, height: box.height - box.line } );
-		means.push( rows.flat().reduce( ( a, b ) => a + b, 0 ) / ( rows.length * box.width ) );
+		all.push( rows.flat().reduce( ( a, b ) => a + b, 0 ) / ( rows.length * box.width ) );
+		const row = rows[ Math.floor( box.slot / 2 ) ];
+		slots.push( box.open.length ? box.open.reduce( ( a, x ) => a + row[ x ], 0 ) / box.open.length : null );
 	}
+	const means = all.slice( 0, 17 );
 	const steps = means.slice( 1 ).map( ( mean, i ) => Math.abs( mean - means[ i ] ) );
 	const fade = Math.max( ...steps );
 	assert.ok( fade <= 10, `the face steps by ${ fade.toFixed( 1 ) } levels between frames in the first 250 ms (means ${ means.map( ( n ) => n.toFixed( 1 ) ).join( ' ' ) })` );
+	// The last UI round of 21 December, item 1: the slot never greys out; its row stays within 6 of the rest at every frame.
+	const read = slots.filter( ( n ) => null !== n );
+	const drift = Math.max( ...read.map( ( n ) => Math.abs( n - read[ 0 ] ) ) );
+	// Where the tilted card covers the slot at rest the first clear frame is the reference; at 320 the card is as wide as the slot,
+	// so no column of it is clear of the card at any frame, and that width is reported, not read.
+	assert.ok( width <= 320 || read.length > 30, `the slot's row is read at rest and in most frames (${ read.length } of ${ slots.length })` );
+	assert.ok( ! read.length || drift <= 6, `the slot's row drifts by ${ drift.toFixed( 1 ) } levels from its rest ${ read.length && read[ 0 ].toFixed( 1 ) } (${ read.map( ( n ) => n.toFixed( 0 ) ).join( ' ' ) })` );
 	// The ruling of 21 December: the front fades back out as the card returns, so the card ends in front, as at rest (Signed in 3).
-	const back = [];
-	for ( let i = 0; i <= 24; i++ ) {
-		const box = await pausedAt( page, 500 + i * 400 / 24 );
-		const rows = await luma( page, decoder, { x: box.x, y: box.y + box.line, width: box.width, height: box.height - box.line } );
-		back.push( rows.flat().reduce( ( a, b ) => a + b, 0 ) / ( rows.length * box.width ) );
-	}
+	const back = all.slice( 31 );
 	const out = Math.max( ...back.slice( 1 ).map( ( mean, i ) => Math.abs( mean - back[ i ] ) ) );
 	assert.ok( out <= 10, `the face steps by ${ out.toFixed( 1 ) } levels between frames from 500 to 900 ms (means ${ back.map( ( n ) => n.toFixed( 1 ) ).join( ' ' ) })` );
 	const end = Math.abs( back[ back.length - 1 ] - means[ 0 ] );
 	assert.ok( end < 6, `at 900 ms the face is ${ end.toFixed( 1 ) } levels from the rest frame` );
-	const shown = await page.evaluate( () => {
-		const r = document.querySelector( '.mizzey-staff-reader' );
-		return [ '::before', '::after' ].map( ( p ) => getComputedStyle( r, p ).opacity );
-	} );
-	assert.deepEqual( shown, [ '0', '0' ], 'at 900 ms the reader\'s front and the slot copy are gone, so the avatar and the name are whole' );
+	const shown = await page.evaluate( () => getComputedStyle( document.querySelector( '.mizzey-staff-reader' ), '::after' ).opacity );
+	assert.equal( shown, '0', 'at 900 ms the reader\'s front and its slot are gone, so the avatar and the name are whole' );
 	const seams = [];
 	for ( const at of [ 0, 375, 900 ] ) {
 		const box = await pausedAt( page, at );
@@ -564,11 +586,28 @@ async function pixelCheck( browser, lang, width, touch ) {
 			}
 		}
 		assert.ok( box.free.length > 0, `${ at } ms: there are columns outside the slot to read` );
-		assert.ok( worst <= 6, `${ at } ms: outside the slot's ends a row steps by ${ worst.toFixed( 1 ) } levels across the slot's top line at ${ where } (${ box.free.length } columns)` );
+		assert.ok( worst <= SEAM[ at ], `${ at } ms: outside the slot's ends a row steps by ${ worst.toFixed( 1 ) } levels across the slot's top line at ${ where } (${ box.free.length } columns)` );
 		seams.push( `${ at } ms ${ worst.toFixed( 1 ) } over ${ box.free.length } columns` );
 	}
+	// The last UI round, item 2: where the card's body passes the slot's ends, it is cut cleanly at the slot's top line, so
+	// below the line (from its second row) nothing of the card hangs: the rows there step by no more than 6.
+	const cuts = [];
+	for ( const at of [ 250, 500 ] ) {
+		const box = await pausedAt( page, at );
+		assert.ok( box.body.length > 0, `${ at } ms: the card's body passes a slot end` );
+		const rows = await luma( page, decoder, { x: box.x, y: box.y, width: box.width, height: box.line + 20 } );
+		const contrast = Math.max( ...box.body.map( ( x ) => Math.abs( rows[ box.line - 2 ][ x ] - rows[ box.line + 2 ][ x ] ) ) );
+		let hang = 0;
+		for ( const x of box.body ) {
+			for ( let y = box.line + 1; y < box.line + 18; y++ ) {
+				hang = Math.max( hang, Math.abs( rows[ y + 1 ][ x ] - rows[ y ][ x ] ) );
+			}
+		}
+		assert.ok( hang <= 6, `${ at } ms: below the slot's top line the card's body still shows, a row steps by ${ hang.toFixed( 1 ) } (${ box.body.length } columns)` );
+		cuts.push( `${ at } ms cut ${ contrast.toFixed( 0 ) } at the line, ${ hang.toFixed( 1 ) } below over ${ box.body.length } columns` );
+	}
 	await context.close();
-	return `fade max step ${ fade.toFixed( 1 ) }; fade-out max step ${ out.toFixed( 1 ) }; 900 vs rest ${ end.toFixed( 1 ) }; seam ${ seams.join( ', ' ) }`;
+	return `fade max step ${ fade.toFixed( 1 ) }; fade-out max step ${ out.toFixed( 1 ) }; 900 vs rest ${ end.toFixed( 1 ) }; slot row ${ read.length ? read[ 0 ].toFixed( 1 ) + ' drift ' + drift.toFixed( 1 ) : 'under the card' } over ${ read.length } frames; seam ${ seams.join( ', ' ) }; ${ cuts.join( ', ' ) }`;
 }
 
 /** Item 2: the loader as C1-Components draws it, read while it shows. */
