@@ -5,7 +5,7 @@
 body.login.mizzey-staff {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	align-content: start;
+	grid-template-rows: auto auto 1fr;
 	min-block-size: 100vh;
 	margin: 0;
 	padding: 0;
@@ -13,10 +13,6 @@ body.login.mizzey-staff {
 	background-attachment: fixed;
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-body);
-}
-
-body.login.mizzey-staff.rtl {
-	background: radial-gradient(var(--mizzey-control-staff-pool-inline) var(--mizzey-control-staff-pool-block) at 27% 47%, var(--mizzey-color-staff-pool) 0%, var(--mizzey-color-staff-pool-clear) 72%), var(--mizzey-gradient-staff-room);
 }
 
 /* The top bar: the logo and the other language. */
@@ -83,7 +79,7 @@ body.mizzey-staff #login {
 	max-inline-size: none;
 	margin: 0;
 	margin-block-start: var(--mizzey-control-staff-panel-top-phone);
-	padding-block: var(--mizzey-space-5) var(--mizzey-space-8);
+	padding-block: var(--mizzey-space-5) calc(var(--mizzey-space-7) + var(--mizzey-space-2));
 	padding-inline: var(--mizzey-space-4);
 	border-start-start-radius: var(--mizzey-radius-sheet);
 	border-start-end-radius: var(--mizzey-radius-sheet);
@@ -104,7 +100,7 @@ body.mizzey-staff #login {
 	text-transform: uppercase;
 }
 
-.mizzey-staff-head__title {
+body.mizzey-staff .mizzey-staff-head__title {
 	margin: 0;
 	padding: 0;
 	color: var(--mizzey-color-role-text);
@@ -153,14 +149,25 @@ body.mizzey-staff #login-message {
 	color: var(--mizzey-color-feedback-danger);
 }
 
-.mizzey-staff-notice__icon svg {
-	inline-size: var(--mizzey-space-5);
-	block-size: var(--mizzey-space-5);
+/* The icon is drawn by this sheet, not printed: WordPress passes notices through wp_kses_post, which strips SVG. */
+.mizzey-staff-notice__icon::before {
+	content: "";
+	inline-size: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	block-size: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	background: currentColor;
+	mask: var(--staff-door-icon) center / contain no-repeat;
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E");
 }
 
-.mizzey-staff-notice--signed-out .mizzey-staff-notice__icon {
+.mizzey-staff-notice--signed-out .mizzey-staff-notice__icon,
+.mizzey-staff-notice--entrance .mizzey-staff-notice__icon {
 	background: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-staff-notice--signed-out .mizzey-staff-notice__icon::before,
+.mizzey-staff-notice--entrance .mizzey-staff-notice__icon::before {
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5.5M12 7.5h.01'/%3E%3C/svg%3E");
 }
 
 .mizzey-staff-notice--expired .mizzey-staff-notice__icon {
@@ -168,14 +175,21 @@ body.mizzey-staff #login-message {
 	color: var(--mizzey-color-feedback-warning);
 }
 
-.mizzey-staff-notice__text {
+.mizzey-staff-notice--expired .mizzey-staff-notice__icon::before {
+	--staff-door-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+
+/* WordPress's ".login .notice p" margin is beaten here, so one line stands 56 high and two lines 64. */
+body.mizzey-staff .mizzey-staff-notice .mizzey-staff-notice__text {
+	flex: 1;
 	margin: 0;
+	padding: 0;
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-label);
 }
 
 /* The notices and the reader's status are drawn 13/20 in Arabic too: the Arabic caption, not the Arabic label (14/24). */
-:root:lang(ar) .mizzey-staff-notice__text,
+body.mizzey-staff:lang(ar) .mizzey-staff-notice .mizzey-staff-notice__text,
 :root:lang(ar) .mizzey-staff-reader__status {
 	font: var(--mizzey-type-arabic-caption);
 }
@@ -184,7 +198,7 @@ body.mizzey-staff #login-message {
 body.mizzey-staff #loginform {
 	display: flex;
 	flex-direction: column;
-	gap: var(--mizzey-control-staff-panel-gap-phone);
+	gap: var(--mizzey-space-3);
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -226,7 +240,12 @@ body.mizzey-staff #loginform .input {
 }
 
 body.mizzey-staff.rtl #loginform .input {
+	padding-inline: var(--mizzey-space-2) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
 	text-align: end;
+}
+
+body.mizzey-staff.rtl #loginform .password-input {
+	padding-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-2)) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
 }
 
 body.mizzey-staff #loginform .input::placeholder {
@@ -344,12 +363,15 @@ body.mizzey-staff #wp-submit {
 	cursor: pointer;
 }
 
-body.mizzey-staff #wp-submit:hover {
-	background: var(--mizzey-color-role-primary-hover);
+@media (hover: hover) {
+	body.mizzey-staff #wp-submit:hover {
+		background: var(--mizzey-color-role-primary-hover);
+	}
 }
 
 body.mizzey-staff #nav {
 	margin: 0;
+	margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-control-staff-panel-gap-phone));
 	padding: 0;
 }
 
@@ -385,6 +407,17 @@ body.mizzey-staff #loginform .input:focus {
 	box-shadow: inset 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary);
 }
 
+/* WordPress's ".wp-core-ui .button:focus" ring is set aside: the glow stays, the ring is the keyboard's only. */
+body.mizzey-staff #wp-submit:focus {
+	outline: none;
+	box-shadow: var(--mizzey-elevation-glow-primary);
+}
+
+body.mizzey-staff #loginform .wp-hide-pw:focus {
+	outline: none;
+	box-shadow: none;
+}
+
 body.mizzey-staff a:focus-visible,
 body.mizzey-staff button:focus-visible,
 body.mizzey-staff input:focus-visible {
@@ -392,7 +425,15 @@ body.mizzey-staff input:focus-visible {
 	outline-offset: var(--mizzey-focus-offset);
 }
 
-html[data-mizzey-input="pointer"] body.mizzey-staff :focus-visible {
+body.mizzey-staff #wp-submit:focus-visible,
+body.mizzey-staff #loginform .wp-hide-pw:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+html[data-mizzey-input="pointer"] body.mizzey-staff :focus-visible,
+html[data-mizzey-input="pointer"] body.mizzey-staff #wp-submit:focus-visible,
+html[data-mizzey-input="pointer"] body.mizzey-staff #loginform .wp-hide-pw:focus-visible {
 	outline: none;
 }
 
@@ -407,6 +448,7 @@ body.mizzey-staff .mizzey-staff-bar a:focus-visible {
 	align-items: center;
 	order: -1;
 	grid-row: 2;
+	margin-block-start: calc(var(--mizzey-space-1) * -1);
 	pointer-events: none;
 	user-select: none;
 }
@@ -433,15 +475,31 @@ body.mizzey-staff #login {
 
 .mizzey-staff-card__watermark {
 	position: absolute;
+	display: block;
+	aspect-ratio: 1;
 	inset-block-end: calc(var(--mizzey-control-staff-watermark-block-phone) * -1);
 	inset-inline-end: calc(var(--mizzey-control-staff-watermark-inline-phone) * -1);
 	inline-size: var(--mizzey-control-staff-watermark-phone);
 	opacity: var(--mizzey-opacity-staff-watermark);
 }
 
+.mizzey-staff-card__watermark > * {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.mizzey-staff-card__watermark .mizzey-zz__indigo {
+	fill: var(--mizzey-color-brand-royal-indigo);
+}
+
+.mizzey-staff-card__watermark .mizzey-zz__persimmon {
+	fill: var(--mizzey-color-brand-persimmon);
+}
+
 .mizzey-staff-card__slot {
 	position: absolute;
-	inset-block-start: var(--mizzey-space-3);
+	inset-block-start: calc(var(--mizzey-space-3) + var(--mizzey-space-1) / 4);
 	inset-inline-start: calc(50% - var(--mizzey-control-staff-chip-inline-phone) / 2);
 	inline-size: var(--mizzey-control-staff-chip-inline-phone);
 	block-size: var(--mizzey-control-staff-chip-block-phone);
@@ -474,7 +532,7 @@ body.mizzey-staff #login {
 	inset-inline-start: var(--mizzey-control-staff-card-inset-phone);
 	display: flex;
 	align-items: center;
-	gap: var(--mizzey-space-2);
+	gap: calc(var(--mizzey-space-2) + var(--mizzey-space-1) / 2);
 }
 
 .mizzey-staff-card__avatar {
@@ -550,6 +608,17 @@ html.mizzey-staff-arriving .mizzey-staff-card {
 	}
 }
 
+html.mizzey-staff-arriving .mizzey-staff-card[dir="rtl"] {
+	animation-name: mizzey-staff-arrival-rtl;
+}
+
+@keyframes mizzey-staff-arrival-rtl {
+	from {
+		opacity: 0;
+		transform: translate(calc(var(--mizzey-control-staff-card-overlap) * -2), calc(var(--mizzey-control-staff-card-overlap) * -2)) rotate(12deg);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	html.mizzey-staff-arriving .mizzey-staff-card {
 		animation: none;
@@ -573,14 +642,14 @@ html.mizzey-staff-arriving .mizzey-staff-card {
 	body.mizzey-staff #login {
 		grid-row: 2;
 		grid-column: 1;
-		gap: var(--mizzey-space-5);
+		gap: var(--mizzey-space-4);
 		margin-block: 0 var(--mizzey-space-9);
 		padding: var(--mizzey-space-7);
 		border-radius: var(--mizzey-radius-staff-panel);
 		box-shadow: var(--mizzey-elevation-staff-panel);
 	}
 
-	.mizzey-staff-head__title {
+	body.mizzey-staff .mizzey-staff-head__title {
 		font: var(--mizzey-type-staff-title);
 		letter-spacing: var(--mizzey-type-staff-title-letter-spacing);
 	}
@@ -590,17 +659,23 @@ html.mizzey-staff-arriving .mizzey-staff-card {
 	}
 
 	body.mizzey-staff #loginform {
-		gap: var(--mizzey-space-5);
+		gap: var(--mizzey-space-4);
 	}
 
-	body.mizzey-staff #loginform .user-pass-wrap {
-		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+	body.mizzey-staff #nav {
+		margin-block-start: 0;
+	}
+
+	.mizzey-staff-head,
+	body.mizzey-staff #login_error,
+	body.mizzey-staff #login-message {
+		margin-block-end: var(--mizzey-space-2);
 	}
 
 	.mizzey-staff-aside {
 		grid-row: 2;
 		grid-column: 2;
-		margin-block-end: var(--mizzey-space-9);
+		margin-block: 0 var(--mizzey-space-9);
 	}
 
 	.mizzey-staff-card {
@@ -667,5 +742,42 @@ html.mizzey-staff-arriving .mizzey-staff-card {
 	body.login.mizzey-staff {
 		column-gap: var(--mizzey-control-staff-gap);
 		padding-inline: max(var(--mizzey-control-staff-gutter), (100% - var(--mizzey-layout-content-width)) / 2);
+	}
+}
+
+/* Arabic (the slice 1 Arabic frames): the card mirrored and tilted the other way, Tajawal with no letter-spacing on
+   Arabic runs, and the drawn 16/24 for the intro, the button, the English link and the typed values (the Arabic body
+   token is 17, which the board does not draw here). */
+.mizzey-staff-card[dir="rtl"] {
+	transform: rotate(4deg);
+	font-family: var(--mizzey-font-family-arabic);
+}
+
+.mizzey-staff-card[dir="rtl"] .mizzey-staff-card__label,
+.mizzey-staff-card[dir="rtl"] .mizzey-staff-card__name {
+	font-family: var(--mizzey-font-family-arabic);
+	letter-spacing: 0;
+}
+
+body.login.mizzey-staff.rtl {
+	font-family: var(--mizzey-font-family-arabic);
+}
+
+body.mizzey-staff.rtl .mizzey-staff-head__intro,
+body.mizzey-staff.rtl #wp-submit {
+	font-family: var(--mizzey-font-family-arabic);
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+body.mizzey-staff.rtl #loginform .input,
+body.mizzey-staff.rtl .mizzey-staff-bar__language {
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+}
+
+@media (min-width: 1200px) {
+	.mizzey-staff-card[dir="rtl"] {
+		transform: rotate(5deg);
 	}
 }

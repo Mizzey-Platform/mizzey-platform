@@ -109,6 +109,7 @@ Provisional until tested in both languages on staging and accepted by the client
 | Challenge, backup codes and enrolment | WP 2FA free and `Security/TwoFactor.php` (008) | Present the existing controls in the code panel |
 | Refusals, limits and sessions | CoreX, `Security/SignInMessages.php`, `Security/RecoveryLimiter.php`, 009 and 070 | The notice and reader must reflect the same server answer |
 | Separate shopper forms | `Accounts/PasswordResetForm.php`, `SignInLink.php` and `GoogleSignIn.php` | The one-field reset and shopper confirmation belong to WooCommerce. Staff need two fields and a neutral WordPress confirmation |
+| CoreX's sign-in branding (its login stylesheet and script, its body classes, its "Sign in to your workspace" line and SSO block) | Set aside on the staff door only: the door dequeues CoreX's login assets after it enqueues them, drops its body classes and its line; CoreX itself is not edited | None; other CoreX screens keep its branding |
 
 ## Requirements
 
@@ -180,6 +181,12 @@ Contractual stage: S1. Engineering timing: Stage 3, December 2026, on 008 and 00
 | 3 | Requesting a link and changing the password | Concept C, forgotten password, link sent, set a new password, password changed (EN 1440 and 390) | #305, #269 |
 
 Slices 2 and 3 need 1. The existing protected forms remain available throughout.
+
+### Slice 1 note
+
+- The staff colours and sizes live in their own scoped tokens (tokens-staff.css, loaded on the door only), so the storefront budgets carry none of them; Arabic sizes that differ from the storefront's Arabic body use scoped staff tokens, never a hard number.
+- His rulings for slice 1: the Arabic keycard is drawn mirrored, as in the slice 1 Arabic frames; session expired keeps the email when it is available (from the browser's own expired, validly signed cookie only, so a made-up cookie never reveals an account email); the pool of light follows the board's Arabic frames (73 percent, not mirrored).
+- The door is dressed only on the sign-in form: not on check-email, a reset key, the interim sign-in, or once a sign-in has happened (the two-step screens print in the same request).
 
 ## Assumptions
 

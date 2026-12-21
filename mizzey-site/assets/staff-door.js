@@ -27,13 +27,16 @@
 		document.documentElement.classList.add('mizzey-staff-arriving');
 	}
 
-	/* Rings are for the keyboard: a tap or a click on a field leaves none, a key brings them back. */
+	/* Rings are for the keyboard: a tap or a click on a field leaves none, and typing into it keeps none;
+	   moving with Tab or the arrows brings them back. */
 	var root = document.documentElement;
 	document.addEventListener('pointerdown', function () {
 		root.setAttribute('data-mizzey-input', 'pointer');
 	}, true);
-	document.addEventListener('keydown', function () {
-		root.removeAttribute('data-mizzey-input');
+	document.addEventListener('keydown', function (event) {
+		if (/^(Tab|Arrow|Home|End|PageUp|PageDown)/.test(event.key || '')) {
+			root.removeAttribute('data-mizzey-input');
+		}
 	}, true);
 
 	if (email && data.placeholder) {
@@ -86,30 +89,108 @@
 		wordToggle();
 	}
 
-	/* While signing in is paused, the words count down by the minute; the server still decides every press. */
+	/* Which notice the two fields are described by, as wp-login sets it: the one standing now, or none. */
+	function describe() {
+		var box = document.getElementById('login_error') || document.getElementById('login-message');
+		[email, password].forEach(function (field) {
+			if (!field) {
+				return;
+			}
+			if (box) {
+				field.setAttribute('aria-describedby', box.id);
+			} else {
+				field.removeAttribute('aria-describedby');
+			}
+		});
+	}
+
+	/* One notice in WordPress's own box, in place of whatever stood there. */
+	function place(state, words, role) {
+		var old = document.getElementById('login_error') || document.getElementById('login-message');
+		var wrap = document.createElement('div');
+		wrap.id = 'login_error';
+		wrap.className = 'notice notice-error';
+		var box = document.createElement('div');
+		box.className = 'mizzey-staff-notice mizzey-staff-notice--' + state;
+		box.setAttribute('role', role);
+		var icon = document.createElement('span');
+		icon.className = 'mizzey-staff-notice__icon';
+		icon.setAttribute('aria-hidden', 'true');
+		var text = document.createElement('p');
+		text.className = 'mizzey-staff-notice__text';
+		text.textContent = words;
+		box.appendChild(icon);
+		box.appendChild(text);
+		wrap.appendChild(box);
+		var intro = document.querySelector('.mizzey-staff-head__intro');
+		if (intro) {
+			intro.remove();
+		}
+		if (old) {
+			old.replaceWith(wrap);
+		} else {
+			var head = document.querySelector('.mizzey-staff-head');
+			if (head) {
+				head.after(wrap);
+			}
+		}
+		describe();
+	}
+
+	/* While signing in is paused the words count down from this page's own clock (the server sends the seconds left);
+	   under a minute they say so, and at the end the notice goes and the form wakes. The server still decides. */
+	var started = Date.now();
+	function wake() {
+		var box = document.getElementById('login_error');
+		if (box) {
+			box.remove();
+		}
+		document.body.classList.remove('mizzey-staff--locked');
+		var reader = document.querySelector('.mizzey-staff-reader');
+		if (reader) {
+			reader.classList.remove('is-locked');
+			reader.querySelector('.mizzey-staff-reader__words').textContent = data.ready || '';
+		}
+		var head = document.querySelector('.mizzey-staff-head');
+		if (head && data.intro && !head.querySelector('.mizzey-staff-head__intro')) {
+			var intro = document.createElement('p');
+			intro.className = 'mizzey-staff-head__intro';
+			intro.textContent = data.intro;
+			head.appendChild(intro);
+		}
+		describe();
+	}
 	function countDown() {
 		window.clearTimeout(timer);
-		var until = Number(data.until || 0);
-		if (!until || !data.minutes) {
+		var wait = Number(data.wait || 0);
+		if (!wait || !data.minutes || !document.body.classList.contains('mizzey-staff--locked')) {
 			return;
 		}
-		var left = Math.max(0, Math.ceil((until * 1000 - Date.now()) / 60000));
-		var words = data.minutes[left] || data.minutes[String(left)];
+		var left = wait - Math.floor((Date.now() - started) / 1000);
+		if (left <= 0) {
+			wake();
+			return;
+		}
+		var words = data.minutes[left < 60 ? 0 : Math.ceil(left / 60)];
 		if (words) {
 			var notice = document.querySelector('.mizzey-staff-notice--locked .mizzey-staff-notice__text');
 			var reader = document.querySelector('.mizzey-staff-reader__words');
-			if (notice) {
+			if (notice && notice.textContent !== words[0]) {
 				notice.textContent = words[0];
 			}
-			if (reader) {
+			if (reader && reader.textContent !== words[1]) {
 				reader.textContent = words[1];
 			}
 		}
-		if (left > 0) {
-			timer = window.setTimeout(countDown, ((until * 1000 - Date.now()) % 60000) || 60000);
-		}
+		timer = window.setTimeout(countDown, 1000);
 	}
 	countDown();
+
+	/* A session that ended keeps its email (the server read it from this browser's own signed cookie). */
+	if (email && data.keep && !email.value) {
+		email.value = data.keep;
+		paintCard();
+	}
 
 	function swap(selector, from) {
 		var mine = document.querySelector(selector);
@@ -149,7 +230,9 @@
 		if (password) {
 			password.value = '';
 		}
+		describe();
 		paintCard();
+		started = Date.now();
 		countDown();
 		var notice = document.querySelector('.mizzey-staff-notice');
 		if (notice && password) {
@@ -158,23 +241,16 @@
 		return true;
 	}
 
+	/* A shopper at the staff door: told where they are going, the form emptied and the card back to "Your name". */
 	function showEntrance() {
-		var old = document.querySelector('.mizzey-staff-notice');
-		var box = document.createElement('div');
-		box.className = 'mizzey-staff-notice mizzey-staff-notice--entrance';
-		box.setAttribute('role', 'status');
-		var text = document.createElement('p');
-		text.className = 'mizzey-staff-notice__text';
-		text.textContent = data.entrance;
-		box.appendChild(text);
-		if (old) {
-			old.replaceWith(box);
-		} else {
-			var head = document.querySelector('.mizzey-staff-head');
-			if (head) {
-				head.after(box);
-			}
+		place('entrance', data.entrance, 'status');
+		if (email) {
+			email.value = '';
 		}
+		if (password) {
+			password.value = '';
+		}
+		paintCard();
 	}
 
 	var busy = false;

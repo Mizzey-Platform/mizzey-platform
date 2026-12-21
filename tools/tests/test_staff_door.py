@@ -38,6 +38,10 @@ class WP_Error {
 class WP_User { public array $caps; public function __construct(array $caps) { $this->caps = $caps; } }
 function user_can($user, $cap) { return in_array($cap, $user->caps, true); }
 function __($text, $domain = 'default') { return $text; }
+function is_rtl() { return !empty($GLOBALS['rtl']); }
+function wp_parse_auth_cookie($c = '', $s = '') { return $GLOBALS['cookie'] ?? false; }
+function wp_hash($d, $s = 'auth') { return hash_hmac('md5', $d, 'salt-' . $s); }
+function get_user_by($f, $v) { return $GLOBALS['users'][$v] ?? false; }
 function _x($text, $context, $domain = 'default') { return $text; }
 function esc_html__($text, $domain = 'default') { return htmlspecialchars($text, ENT_QUOTES); }
 function _n($one, $many, $n, $domain = 'default') { return 1 === $n ? $one : $many; }
@@ -49,6 +53,42 @@ function admin_url($path = '') { return 'https://store.test/wp-admin/' . $path; 
 function wc_get_page_permalink($page) { return 'https://store.test/my-account/'; }
 function add_query_arg($key, $value, $url) { return $url . (str_contains($url, '?') ? '&' : '?') . $key . '=' . rawurlencode($value); }
 function remove_query_arg($key, $url) { return preg_replace('/([?&])' . $key . '=[^&]*&?/', '$1', $url); }
+$GLOBALS['hooks'] = []; $GLOBALS['done'] = []; $GLOBALS['dequeued'] = []; $GLOBALS['moved'] = null;
+function add_filter($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook][$priority][] = [$callback, $args]; return true; }
+function add_action($hook, $callback, $priority = 10, $args = 1) { return add_filter($hook, $callback, $priority, $args); }
+function remove_filter($hook, $callback, $priority = 10) {
+    foreach ($GLOBALS['hooks'][$hook][$priority] ?? [] as $i => $entry) { if ($entry[0] === $callback) { unset($GLOBALS['hooks'][$hook][$priority][$i]); return true; } }
+    return false;
+}
+function remove_action($hook, $callback, $priority = 10) { return remove_filter($hook, $callback, $priority); }
+function apply_filters($hook, $value, ...$rest) {
+    if ('wpml_permalink' === $hook && null !== $GLOBALS['moved']) { return ($GLOBALS['moved'])($value, $rest[0]); }
+    $all = $GLOBALS['hooks'][$hook] ?? []; ksort($all);
+    foreach ($all as $entries) { foreach ($entries as [$callback, $args]) { $value = $callback(...array_slice([$value, ...$rest], 0, $args)); } }
+    return $value;
+}
+function do_action($hook, ...$rest) { $GLOBALS['done'][$hook] = ($GLOBALS['done'][$hook] ?? 0) + 1; apply_filters($hook, ...($rest ?: [null])); }
+function did_action($hook) { return $GLOBALS['done'][$hook] ?? 0; }
+function owned($hook) { $n = 0; foreach ($GLOBALS['hooks'][$hook] ?? [] as $entries) { foreach ($entries as [$cb]) { if ((is_array($cb) && str_contains((string) $cb[0], 'StaffDoor')) || $cb instanceof Closure) { $n++; } } } return $n; }
+function sanitize_key($key) { return strtolower(preg_replace('/[^a-z0-9_\-]/i', '', (string) $key)); }
+function wp_unslash($value) { return $value; }
+function home_url($path = '') { return 'https://store.test' . $path; }
+function get_bloginfo($what = '', $filter = '') { return 'Mizzey'; }
+function wp_lostpassword_url() { return 'https://store.test/corex-login/?action=lostpassword'; }
+function wp_dequeue_style($handle) { $GLOBALS['dequeued'][] = 'style:' . $handle; }
+function wp_dequeue_script($handle) { $GLOBALS['dequeued'][] = 'script:' . $handle; }
+function get_stylesheet_directory() { return __DIR__ . '/no-theme'; }
+function get_stylesheet_directory_uri() { return 'https://store.test/theme'; }
+function plugins_url($path, $main) { return 'https://store.test/plugin/' . $path; }
+function wp_enqueue_style(...$args) {}
+function wp_enqueue_script(...$args) {}
+function wp_strip_all_tags($html) { return trim(strip_tags((string) $html)); }
+function wp_kses_post($html) { return $html; }
+function corex_branding() {
+    add_action('login_enqueue_scripts', static function () { $GLOBALS['enqueued'] = 'corex-admin-login'; }, 20);
+    add_filter('login_body_class', static function ($c) { $c[] = 'corex-login'; $c[] = 'corex-appearance-dark'; return $c; });
+    add_filter('login_message', static fn ($m) => '<p class="corex-login__subtitle">Sign in to your workspace</p><div class="corex-login__sso"><button type="button" class="corex-login__sso-btn" disabled>SSO</button><div class="corex-login__divider"><span>or</span></div></div>' . $m);
+}
 require $argv[1] . '/Security/SignInMessages.php';
 require $argv[1] . '/Security/StaffDoor.php';
 use MizzeySite\Security\StaffDoor;
@@ -132,7 +172,8 @@ class TheNotices(unittest.TestCase):
             [$state, $errors] = StaffDoor::refusal(new WP_Error('mizzey_suspended', 'x'), null);
             return [$state, $errors->get_error_code()];
         """)
-        self.assertEqual(["", "mizzey_suspended"], [state, code])
+        self.assertEqual(["notice", "mizzey_suspended"], [state, code])
+        self.assertEqual("", run("return StaffDoor::refusal(new WP_Error(), null)[0];"))
 
     def test_each_notice_has_its_role_and_a_hidden_icon(self) -> None:
         html = run("""
@@ -142,46 +183,153 @@ class TheNotices(unittest.TestCase):
         for markup, role in zip(html, ["alert", "alert", "status", "status"]):
             self.assertIn(f'role="{role}"', markup)
             self.assertIn('aria-hidden="true"', markup)
-            self.assertIn("<svg", markup)
+
+    def test_s1_the_icon_survives_wp_kses_post_because_the_stylesheet_draws_it(self) -> None:
+        # wp-login prints notices through wp_kses_post, which strips an inline <svg>: the icon is a CSS mask instead.
+        markup = run("return StaffDoor::notice('wrong', 'A');")
+        self.assertNotIn("<svg", markup)
+        self.assertIn('class="mizzey-staff-notice__icon"', markup)
+        self.assertRegex(CSS.read_text(encoding="utf-8"), r"(?m)^\s*mask:", "the icon is not drawn by the stylesheet")
+
+    def test_pass_through_errors_keep_a_styled_notice_with_their_words(self) -> None:
+        state, shown = run("""
+            [$state, $errors] = StaffDoor::refusal(new WP_Error('test_cookie', 'Cookies are blocked. <a href="https://wordpress.org/">Help</a>'), null);
+            $p = new ReflectionProperty(StaffDoor::class, 'state'); $p->setValue(null, $state);
+            return [$state, StaffDoor::shown('<strong>Error:</strong> Cookies are blocked. <a href="https://wordpress.org/">Help</a><br />')];
+        """)
+        self.assertEqual("notice", state)
+        self.assertIn("mizzey-staff-notice--notice", shown)
+        self.assertIn('role="alert"', shown)
+        self.assertIn('<a href="https://wordpress.org/">Help</a>', shown)
 
 
 class TheLanguageLink(unittest.TestCase):
-    def test_english_offers_arabic_and_arabic_offers_english_keeping_the_return(self) -> None:
+    def test_s2_the_link_is_the_real_address_in_the_other_language_when_wpml_runs(self) -> None:
+        en, ar = run("""
+            $GLOBALS['moved'] = static fn ($url, $lang) => 'ar' === $lang
+                ? str_replace('store.test/corex-login/', 'store.test/ar/corex-login/', $url)
+                : str_replace('store.test/ar/', 'store.test/', $url);
+            return [StaffDoor::languageLink('https://store.test/corex-login/?redirect_to=%2Fwp-admin%2F', false),
+                StaffDoor::languageLink('https://store.test/ar/corex-login/?redirect_to=%2Fwp-admin%2F', true)];
+        """)
+        self.assertIn('lang="ar"', en)
+        self.assertIn("العربية", en)
+        self.assertIn('href="https://store.test/ar/corex-login/?redirect_to=%2Fwp-admin%2F"', en)
+        self.assertNotIn("wp_lang", en)
+        self.assertIn('lang="en"', ar)
+        self.assertIn('href="https://store.test/corex-login/?redirect_to=%2Fwp-admin%2F"', ar)
+
+    def test_without_wpml_wordpress_own_wp_lang_choice_stands_in(self) -> None:
         en, ar = run("""
             $url = 'https://store.test/wp-login.php?redirect_to=%2Fwp-admin%2F&wp_lang=en_US';
             return [StaffDoor::languageLink($url, false), StaffDoor::languageLink($url, true)];
         """)
-        self.assertIn('lang="ar"', en)
-        self.assertIn("العربية", en)
         self.assertIn("redirect_to=%2Fwp-admin%2F", en)
         self.assertIn("wp_lang=ar", en)
         self.assertNotIn("wp_lang=en_US", en)
-        self.assertIn('lang="en"', ar)
         self.assertIn(">English<", ar)
         self.assertIn("wp_lang=en_US", ar)
 
 
 class TheWrongEntrance(unittest.TestCase):
     def test_ac7_a_shopper_goes_to_my_account_and_staff_keep_their_way(self) -> None:
+        # WordPress calls login_redirect with three arguments: the redirect, the requested one and the user.
         answers = run("""
             $admin = 'https://store.test/wp-admin/';
+            $go = static fn ($to, $user) => apply_filters('login_redirect', $to, $to, $user);
+            StaffDoor::register();
             return [
-                StaffDoor::entrance($admin, new WP_User(['read'])),
-                StaffDoor::entrance($admin . 'post.php', new WP_User(['read'])),
-                StaffDoor::entrance($admin, new WP_User(['read', 'edit_posts'])),
-                StaffDoor::entrance($admin, new WP_User(['read', 'manage_woocommerce'])),
-                StaffDoor::entrance('https://store.test/cart/', new WP_User(['read'])),
-                StaffDoor::entrance($admin, new WP_Error('incorrect_password', 'x')),
+                $go($admin, new WP_User(['read'])),
+                $go($admin . 'post.php', new WP_User(['read'])),
+                $go('/wp-admin/', new WP_User(['read'])),
+                $go('http://store.test/wp-admin/profile.php', new WP_User(['read'])),
+                $go($admin, new WP_User(['read', 'edit_posts'])),
+                $go($admin, new WP_User(['read', 'manage_woocommerce'])),
+                $go($admin, new WP_User(['read', 'edit_shop_orders'])),
+                $go('https://store.test/cart/', new WP_User(['read'])),
+                $go($admin, new WP_Error('incorrect_password', 'x')),
             ];
         """)
         self.assertEqual([
             "https://store.test/my-account/",
             "https://store.test/my-account/",
+            "https://store.test/my-account/",
+            "https://store.test/my-account/",
+            "https://store.test/wp-admin/",
             "https://store.test/wp-admin/",
             "https://store.test/wp-admin/",
             "https://store.test/cart/",
             "https://store.test/wp-admin/",
         ], answers)
+
+
+class TheCorexBranding(unittest.TestCase):
+    """B1: CoreX's own sign-in branding (AdminBranding) is set aside on the staff door only, never edited."""
+
+    def test_b1_corex_branding_is_set_aside_on_the_sign_in_form(self) -> None:
+        classes, message, dequeued = run("""
+            corex_branding();
+            $_REQUEST = ['action' => 'login'];
+            StaffDoor::init();
+            do_action('login_enqueue_scripts');
+            return [apply_filters('login_body_class', ['login', 'wp-core-ui']), apply_filters('login_message', ''), $GLOBALS['dequeued']];
+        """)
+        self.assertIn("mizzey-staff", classes)
+        self.assertNotIn("corex-login", classes)
+        self.assertEqual([], [c for c in classes if c.startswith("corex-appearance-")])
+        self.assertNotIn("corex-login__", message)
+        self.assertNotIn("Sign in to your workspace", message)
+        self.assertIn("mizzey-staff-head", message)
+        self.assertIn("style:corex-admin-login", dequeued)
+        self.assertIn("script:corex-admin-login", dequeued)
+
+    def test_b1_the_branding_stays_on_any_other_screen(self) -> None:
+        classes = run("""
+            corex_branding();
+            $_REQUEST = ['action' => 'lostpassword'];
+            StaffDoor::init();
+            return apply_filters('login_body_class', ['login']);
+        """)
+        self.assertIn("corex-login", classes)
+
+
+class TheSignInFormOnly(unittest.TestCase):
+    """B2: only the sign-in form is dressed: not a check-your-email or reset screen, not WP 2FA's challenge."""
+
+    def test_b2_check_email_and_reset_key_screens_keep_their_own_look(self) -> None:
+        counts = run("""
+            $out = [];
+            foreach ([['checkemail' => 'confirm'], ['action' => 'login', 'key' => 'abc', 'login' => 'x']] as $request) {
+                $GLOBALS['hooks'] = []; $_REQUEST = $request;
+                StaffDoor::init();
+                $out[] = owned('login_body_class') + owned('login_message') + owned('gettext');
+            }
+            return $out;
+        """)
+        self.assertEqual([0, 0], counts)
+
+    def test_b2_after_wp_login_the_challenge_in_the_same_request_is_left_undressed(self) -> None:
+        classes, word, message, after = run("""
+            $_REQUEST = ['action' => 'login'];
+            StaffDoor::init();
+            do_action('wp_login', 'nour', null);
+            return [apply_filters('login_body_class', ['login']), apply_filters('gettext', 'Log In', 'Log In', 'default'),
+                apply_filters('login_message', ''), owned('login_footer') + owned('login_header')];
+        """)
+        self.assertEqual(["login"], classes)
+        self.assertEqual("Log In", word)
+        self.assertEqual("", message)
+        self.assertEqual(0, after)
+
+    def test_item1_the_theme_faces_are_printed_on_the_sign_in_screen(self) -> None:
+        printed = run("""
+            function wp_print_font_faces() { $GLOBALS['faces'] = ($GLOBALS['faces'] ?? 0) + 1; }
+            $_REQUEST = [];
+            StaffDoor::init();
+            do_action('login_head');
+            return $GLOBALS['faces'] ?? 0;
+        """)
+        self.assertEqual(1, printed)
 
 
 class TheCard(unittest.TestCase):
@@ -202,6 +350,65 @@ class TheCard(unittest.TestCase):
         self.assertIn(">NH<", named)
         self.assertIn("Staff member", named)
         self.assertIn("Try again in 14 minutes", named)
+
+    def test_s5_the_lock_sends_seconds_left_so_the_script_counts_from_its_own_clock(self) -> None:
+        html = run("return StaffDoor::aside('nour@mizzey.com', 840, '', '');")
+        data = json.loads(re.search(r'data-mizzey-staff="([^"]+)"', html).group(1).replace("&quot;", '"'))
+        self.assertEqual(840, data["wait"])
+        self.assertNotIn("until", data)
+        self.assertEqual(1, CLASS.read_text(encoding="utf-8").count("self::remaining()"), "the lock is read once")
+
+
+class TheArabicCardAndMark(unittest.TestCase):
+    def test_item3_the_card_reads_right_to_left_in_arabic_and_left_to_right_in_english(self) -> None:
+        html = run("""
+            $GLOBALS['rtl'] = true; $ar = StaffDoor::aside('', null, '', '');
+            $GLOBALS['rtl'] = false; return [$ar, StaffDoor::aside('', null, '', '')];
+        """)
+        self.assertIn('class="mizzey-staff-card" dir="rtl"', html[0])
+        self.assertIn('class="mizzey-staff-card" dir="ltr"', html[1])
+
+    def test_item10_the_watermark_is_the_square_zz_mark_when_the_theme_gives_it(self) -> None:
+        html = run("""
+            eval('namespace MizzeySite\\Theme\\Components; function zz(): string { return "<svg class=\\"mizzey-zz\\"></svg>"; }');
+            return StaffDoor::aside('', null, '', 'http://x/logo.png');
+        """)
+        self.assertIn('<span class="mizzey-staff-card__watermark"><svg class="mizzey-zz"', html)
+        self.assertNotIn('logo.png', html)
+
+
+class TheExpiredSession(unittest.TestCase):
+    COOKIE = """
+        $user = (object) ['user_login' => 'nour', 'user_email' => 'nour.hassan@mizzey.com', 'user_pass' => '$wp$2y$10$abcdefghijklmnop'];
+        $GLOBALS['users'] = ['nour' => $user];
+        $make = static function (int $expiration, string $who = 'nour') use ($user): array {
+            $key = wp_hash($who . '|' . substr($user->user_pass, 8, 4) . '|' . $expiration . '|tok', 'logged_in');
+            return ['username' => $who, 'expiration' => $expiration, 'token' => 'tok', 'hmac' => hash_hmac('sha256', $who . '|' . $expiration . '|tok', $key), 'scheme' => 'logged_in'];
+        };
+    """
+
+    def test_item17_session_expired_keeps_the_email_from_the_browser_own_signed_cookie(self) -> None:
+        seen = run(self.COOKIE + """
+            $GLOBALS['cookie'] = $make(time() - 60);
+            return StaffDoor::expiredEmail();
+        """)
+        self.assertEqual("nour.hassan@mizzey.com", seen)
+
+    def test_item17_a_made_up_or_live_cookie_shows_no_email(self) -> None:
+        seen = run(self.COOKIE + """
+            $forged = $make(time() - 60); $forged['hmac'] = str_repeat('0', 64);
+            $GLOBALS['cookie'] = $forged; $a = StaffDoor::expiredEmail();
+            $GLOBALS['cookie'] = $make(time() + 600); $b = StaffDoor::expiredEmail();
+            $GLOBALS['cookie'] = $make(time() - 60, 'nobody'); $c = StaffDoor::expiredEmail();
+            return [$a, $b, $c];
+        """)
+        self.assertEqual(["", "", ""], seen)
+
+    def test_item17_the_card_and_field_receive_the_kept_email(self) -> None:
+        html = run("return StaffDoor::aside('nour.hassan@mizzey.com', null, '', '', 'nour.hassan@mizzey.com');")
+        data = json.loads(re.search(r'data-mizzey-staff="([^"]+)"', html).group(1).replace("&quot;", '"'))
+        self.assertEqual("nour.hassan@mizzey.com", data["keep"])
+        self.assertIn(">NH<", html)
 
 
 class TheFiles(unittest.TestCase):

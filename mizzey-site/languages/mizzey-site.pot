@@ -7345,6 +7345,10 @@ msgid "Those details do not match. Check both and try again."
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
+msgid "We could not reach the store. Check your connection and try again."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
 msgid "You are signed out. See you next shift."
 msgstr ""
 

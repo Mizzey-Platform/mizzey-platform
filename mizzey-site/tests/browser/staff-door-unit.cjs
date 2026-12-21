@@ -18,7 +18,7 @@ const { loadPlaywright, REPO, THEME } = require( './_theme-preview.cjs' );
 const http = require( 'node:http' );
 
 const ORIGIN = 'http://127.0.0.1:48078';
-const WP = path.resolve( REPO, '..', 'app', 'wp' );
+const WP = path.resolve( REPO, '..', '..', 'app', 'wp' );
 const SITE = path.join( REPO, 'mizzey-site' );
 const FILES = {
 	'/wp/dashicons.css': path.join( WP, 'wp-includes', 'css', 'dashicons.min.css' ),
@@ -26,6 +26,10 @@ const FILES = {
 	'/wp/forms.css': path.join( WP, 'wp-admin', 'css', 'forms.min.css' ),
 	'/wp/l10n.css': path.join( WP, 'wp-admin', 'css', 'l10n.min.css' ),
 	'/wp/login.css': path.join( WP, 'wp-admin', 'css', 'login.min.css' ),
+	'/wp/buttons-rtl.css': path.join( WP, 'wp-includes', 'css', 'buttons-rtl.min.css' ),
+	'/wp/forms-rtl.css': path.join( WP, 'wp-admin', 'css', 'forms-rtl.min.css' ),
+	'/wp/l10n-rtl.css': path.join( WP, 'wp-admin', 'css', 'l10n-rtl.min.css' ),
+	'/wp/login-rtl.css': path.join( WP, 'wp-admin', 'css', 'login-rtl.min.css' ),
 	'/theme/fonts.css': path.join( THEME, 'assets', 'css', 'fonts.css' ),
 	'/theme/tokens.css': path.join( THEME, 'assets', 'css', 'tokens.css' ),
 	'/theme/tokens-staff.css': path.join( THEME, 'assets', 'css', 'tokens-staff.css' ),
@@ -35,7 +39,7 @@ const FILES = {
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 
 // The staff door's own parts, printed by its class for one language and one state.
-const RENDER = `namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; require $argv[2] . '/tests/wp-shim.php';
+const RENDER = `namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; require $argv[2] . '/tests/wp-shim.php'; require_once $argv[2] . '/inc/components.php';
 class WP_Error { public array $errors = []; public array $error_data = [];
 	public function __construct($c = '', $m = '', $d = '') { if ($c !== '') { $this->errors[$c][] = $m; if ($d !== '') { $this->error_data[$c] = $d; } } }
 	public function get_error_code() { return array_keys($this->errors)[0] ?? ''; } public function get_error_codes() { return array_keys($this->errors); }
@@ -49,6 +53,8 @@ function admin_url($p = '') { return '${ ORIGIN }/wp-admin/' . $p; } function wc
 function add_query_arg($k, $v, $u) { return $u . (str_contains($u, '?') ? '&' : '?') . $k . '=' . rawurlencode($v); }
 function remove_query_arg($k, $u) { foreach ((array) $k as $one) { $u = preg_replace('/([?&])' . $one . '=[^&]*&?/', '$1', $u); } return rtrim($u, '?&'); }
 function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_bloginfo($k = '', $f = '') { return 'Mizzey'; }
+if (!function_exists('apply_filters')) { function apply_filters($t, $v) { return $v; } } if (!function_exists('did_action')) { function did_action($a) { return 0; } }
+if (!function_exists('wp_parse_auth_cookie')) { function wp_parse_auth_cookie() { return false; } }
 function set_url_scheme($u) { return $u; } function is_rtl() { return 'ar' === $GLOBALS['mizzey_preview_locale']; }
 require $argv[3] . '/src/Security/SignInMessages.php'; require $argv[3] . '/src/Security/StaffDoor.php';
 use MizzeySite\\Security\\StaffDoor;
@@ -79,7 +85,9 @@ function screen( lang, state, options = {} ) {
 	const words = html.words;
 	const rtl = 'ar' === lang;
 	const box = '' === state ? '' : ( part.message ? `<div id="login-message" class="notice notice-info message">${ part.notice }</div>` : `<div id="login_error" class="notice notice-error">${ part.notice }</div>` );
-	const styles = [ '/wp/dashicons.css', '/wp/buttons.css', '/wp/forms.css', '/wp/l10n.css', '/wp/login.css' ].concat( options.bare ? [] : [ '/theme/fonts.css', '/theme/tokens.css', '/theme/tokens-staff.css', '/site/staff-door.css' ] );
+	/* WordPress prints its -rtl sheets in place of the left-to-right ones in Arabic. */
+	const sheet = ( name ) => `/wp/${ name }${ rtl && 'dashicons' !== name ? '-rtl' : '' }.css`;
+	const styles = [ 'dashicons', 'buttons', 'forms', 'l10n', 'login' ].map( sheet ).concat( options.bare ? [] : [ '/theme/fonts.css', '/theme/tokens.css', '/theme/tokens-staff.css', '/site/staff-door.css' ] );
 	return `<!DOCTYPE html><html lang="${ rtl ? 'ar' : 'en-US' }"${ rtl ? ' dir="rtl"' : '' }><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Staff door | Mizzey</title>${ styles.map( ( href ) => `<link rel="stylesheet" href="${ href }">` ).join( '' ) }</head>
 <body class="login no-js login-action-login wp-core-ui${ rtl ? ' rtl' : '' } locale-${ rtl ? 'ar' : 'en-us' } mizzey-staff${ state ? ' mizzey-staff--' + state : '' }">
@@ -138,15 +146,6 @@ async function open( browser, lang, state, options = {} ) {
 	const posts = [];
 	current = { lang, state, options, posts };
 	await context.route( ( url ) => ! url.href.startsWith( ORIGIN ), ( route ) => route.abort() );
-	if ( 'locked' === state ) {
-		/* The page's clock starts one second after the lock was printed, whenever this check runs. */
-		const until = Number( ( /until(?:&quot;|")\s*:\s*(\d+)/.exec( rendered( lang ).locked.aside ) || [] )[ 1 ] || 0 );
-		await context.addInitScript( ( start ) => {
-			const shift = start - Date.now();
-			const now = Date.now;
-			Date.now = () => now() + shift;
-		}, ( until - 840 + 1 ) * 1000 );
-	}
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/wp-login.php' );
 	await tab.waitForLoadState( 'load' );
@@ -168,7 +167,9 @@ const measure = ( page ) => page.evaluate( () => {
 	return { overflow: document.documentElement.scrollWidth - innerWidth, bar: box( '.mizzey-staff-bar' ), panel: box( '#login' ), card: box( '.mizzey-staff-card' ),
 		reader: box( '.mizzey-staff-reader' ), field: box( '#user_login' ), password: box( '#user_pass' ), button: box( '#wp-submit' ), toggle: box( '#rememberme' ),
 		title: style( '.mizzey-staff-head__title', 'fontSize' ), intro: style( '.mizzey-staff-head__intro', 'display' ), wpLogo: style( '.wp-login-logo', 'display' ),
-		avatar: box( '.mizzey-staff-card__avatar' ), cardFont: style( '.mizzey-staff-card__label', 'fontFamily' ) };
+		avatar: box( '.mizzey-staff-card__avatar' ), cardFont: style( '.mizzey-staff-card__label', 'fontFamily' ),
+		titleFont: style( '.mizzey-staff-head__title', 'fontFamily' ), titleWeight: style( '.mizzey-staff-head__title', 'fontWeight' ),
+		cardDir: document.querySelector( '.mizzey-staff-card' ).getAttribute( 'dir' ), cardSpacing: style( '.mizzey-staff-card__label', 'letterSpacing' ) };
 } );
 
 ( async () => {
@@ -214,6 +215,14 @@ const measure = ( page ) => page.evaluate( () => {
 			assert.deepEqual( [ m.toggle.w, m.toggle.h ], [ 52, 32 ], 'switch 52 x 32' );
 			assert.equal( m.title, '49px', 'title 49' );
 			assert.equal( m.intro, 'block', 'the line under the title' );
+			if ( 'ar' === lang ) {
+				/* Item 2 and 3: the title beats WordPress's .rtl h1 (Arial 600); the card is the mirrored Arabic one, Tajawal with no tracking. */
+				assert.match( m.titleFont, /Tajawal/, 'the Arabic title in Tajawal' );
+				assert.equal( m.titleWeight, '900', 'the Arabic title at 900' );
+				assert.equal( m.cardDir, 'rtl', 'the Arabic card is mirrored' );
+				assert.match( m.cardFont, /Tajawal/, 'the Arabic card label in Tajawal' );
+				assert.ok( [ '0px', 'normal' ].includes( m.cardSpacing ), 'no tracking on Arabic' );
+			}
 			assert.equal( m.wpLogo, 'none', "WordPress's logo heading is replaced by the bar" );
 			assert.equal( m.avatar.w, 114, 'avatar 114' );
 			assert.match( m.cardFont, /Inter/, 'the card keeps the latin type in Arabic too' );
@@ -304,6 +313,10 @@ const measure = ( page ) => page.evaluate( () => {
 	await check( 'no ring after a click on the button or the switch; a ring from the keyboard', async () => {
 		const { context, page } = await open( browser, 'en', '' );
 		const ring = ( selector ) => page.evaluate( ( s ) => getComputedStyle( document.querySelector( s ) ).outlineStyle, selector );
+		/* Item 13: a clicked field shows no ring, even once a key is typed into it. */
+		await page.click( '#user_login' );
+		await page.keyboard.type( 'n' );
+		assert.equal( await ring( '#user_login' ), 'none', 'a clicked field after typing' );
 		await page.click( '#rememberme' );
 		assert.equal( await ring( '#rememberme' ), 'none', 'switch after a click' );
 		await page.click( '.wp-hide-pw' );

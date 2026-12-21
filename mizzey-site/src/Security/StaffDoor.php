@@ -39,11 +39,34 @@ final class StaffDoor
     /** The drawing's state on this response: '', wrong, locked, signed-out or expired. */
     private static string $state = '';
 
+    /**
+     * The email of the account whose signed-in cookie in this browser ran out, or ''. The cookie's signature is checked
+     * as WordPress checks it (wp_validate_auth_cookie, without the expiry), so a made-up cookie never shows an email.
+     */
+    public static function expiredEmail(): string
+    {
+        $cookie = wp_parse_auth_cookie('', 'logged_in');
+        if (! is_array($cookie) || (int) $cookie['expiration'] >= time() || '' === (string) $cookie['username']) {
+            return '';
+        }
+        $user = get_user_by('login', (string) $cookie['username']);
+        if (! $user) {
+            return '';
+        }
+        $key = wp_hash($cookie['username'] . '|' . substr((string) $user->user_pass, 8, 4) . '|' . $cookie['expiration'] . '|' . $cookie['token'], 'logged_in');
+        $hash = hash_hmac('sha256', $cookie['username'] . '|' . $cookie['expiration'] . '|' . $cookie['token'], $key);
+
+        return hash_equals($hash, (string) $cookie['hmac']) ? (string) $user->user_email : '';
+    }
+
     /** Seconds left on CoreX's lock, when it can be read. */
     private static ?int $wait = null;
 
     /** The email WordPress keeps in the field after a refusal. */
     private static string $typed = '';
+
+    /** The email kept for a session that ended (his ruling, as drawn): put back in the field by the script. */
+    private static string $kept = '';
 
     private const REFUSED = ['authentication_failed', 'invalid_username', 'invalid_email', 'incorrect_password',
         'empty_password', 'empty_username'];
@@ -54,34 +77,76 @@ final class StaffDoor
         add_filter('login_redirect', [self::class, 'entrance'], 20, 3);
     }
 
-    /** Dresses the sign-in screen only; recovery, reset and the challenge keep WordPress's look until their slices. */
+    /** The hooks dressing this response, kept so they can be taken off again once wp_login has fired (B2). */
+    /** @var array<int, array{0: string, 1: callable, 2: int, 3: int}> */
+    private static array $dressed = [];
+
+    /**
+     * Dresses the sign-in form only: not the check-your-email or reset screens, not an interim sign-in, and, through
+     * `wp_login`, not the WP 2FA challenge or grace screen printed in the same request; those keep WordPress's look.
+     */
     public static function init(): void
     {
         $action = isset($_REQUEST['action']) ? sanitize_key(wp_unslash($_REQUEST['action'])) : 'login'; // phpcs:ignore WordPress.Security.NonceVerification
-        if (! in_array($action, ['login', ''], true) || ! empty($_REQUEST['interim-login'])) { // phpcs:ignore WordPress.Security.NonceVerification
+        if (! in_array($action, ['login', ''], true) || ! empty($_REQUEST['interim-login']) // phpcs:ignore WordPress.Security.NonceVerification
+            || isset($_REQUEST['checkemail']) || isset($_REQUEST['key']) || did_action('wp_login')) { // phpcs:ignore WordPress.Security.NonceVerification
             return;
         }
 
-        add_action('login_enqueue_scripts', [self::class, 'assets']);
-        add_filter('login_headerurl', static fn (): string => home_url('/'));
-        add_filter('login_headertext', static fn (): string => get_bloginfo('name', 'display'));
-        add_filter('login_title', static fn (): string => sprintf('%s | %s', __('Staff door', 'mizzey-site'), get_bloginfo('name', 'display')));
-        add_filter('login_body_class', [self::class, 'bodyClass']);
-        add_filter('login_display_language_dropdown', '__return_false');
-        add_filter('login_remember_me_help_text', '__return_empty_string');
-        add_filter('shake_error_codes', '__return_empty_array');
-        add_filter('gettext', [self::class, 'words'], 10, 3);
-        add_filter('lost_password_html_link', static fn (): string => sprintf(
-            '<a class="wp-login-lost-password" href="%s">%s</a>',
-            esc_url(wp_lostpassword_url()),
-            esc_html__('Trouble signing in?', 'mizzey-site'),
-        ));
-        add_filter('wp_login_errors', [self::class, 'errors'], 20);
-        add_filter('login_message', [self::class, 'head']);
-        add_filter('login_errors', [self::class, 'shown']);
-        add_filter('login_messages', [self::class, 'shown']);
-        add_action('login_header', [self::class, 'bar']);
-        add_action('login_footer', [self::class, 'footer']);
+        self::$dressed = [
+            ['login_enqueue_scripts', [self::class, 'assets'], 10, 1],
+            // CoreX's own sign-in branding (AdminBranding) is set aside here, never edited: its sheet and script after
+            // it enqueues them at 20, its body classes and its "Sign in to your workspace" line.
+            ['login_enqueue_scripts', [self::class, 'quietCorex'], 21, 1],
+            ['login_head', [self::class, 'faces'], 10, 1],
+            ['login_headerurl', static fn (): string => home_url('/'), 10, 1],
+            ['login_headertext', static fn (): string => get_bloginfo('name', 'display'), 10, 1],
+            ['login_title', static fn (): string => sprintf('%s | %s', __('Staff door', 'mizzey-site'), get_bloginfo('name', 'display')), 10, 1],
+            ['login_body_class', [self::class, 'bodyClass'], 20, 1],
+            ['login_display_language_dropdown', '__return_false', 10, 1],
+            ['login_remember_me_help_text', '__return_empty_string', 10, 1],
+            ['shake_error_codes', '__return_empty_array', 10, 1],
+            ['gettext', [self::class, 'words'], 10, 3],
+            ['lost_password_html_link', static fn (): string => sprintf(
+                '<a class="wp-login-lost-password" href="%s">%s</a>',
+                esc_url(wp_lostpassword_url()),
+                esc_html__('Trouble signing in?', 'mizzey-site'),
+            ), 10, 1],
+            ['wp_login_errors', [self::class, 'errors'], 20, 1],
+            ['login_message', [self::class, 'head'], 20, 1],
+            ['login_errors', [self::class, 'shown'], 10, 1],
+            ['login_messages', [self::class, 'shown'], 10, 1],
+            ['login_header', [self::class, 'bar'], 10, 1],
+            ['login_footer', [self::class, 'footer'], 10, 1],
+        ];
+        foreach (self::$dressed as [$hook, $callback, $priority, $args]) {
+            add_filter($hook, $callback, $priority, $args);
+        }
+        add_action('wp_login', [self::class, 'undress'], 0);
+    }
+
+    /** Takes the dress off once the password is accepted: what wp-login prints next (2FA) is not the sign-in form. */
+    public static function undress(): void
+    {
+        foreach (self::$dressed as [$hook, $callback, $priority]) {
+            remove_filter($hook, $callback, $priority);
+        }
+        self::$dressed = [];
+    }
+
+    /** CoreX's sign-in sheet and script are not this screen's: dequeued after CoreX enqueues them (priority 20). */
+    public static function quietCorex(): void
+    {
+        wp_dequeue_style('corex-admin-login');
+        wp_dequeue_script('corex-admin-login');
+    }
+
+    /** The theme's own Inter and Tajawal faces (theme.json): wp-login has no wp_head, where WordPress prints them. */
+    public static function faces(): void
+    {
+        if (function_exists('wp_print_font_faces')) {
+            wp_print_font_faces();
+        }
     }
 
     public static function assets(): void
@@ -104,6 +169,7 @@ final class StaffDoor
     /** @param string[] $classes */
     public static function bodyClass(array $classes): array
     {
+        $classes = array_values(array_filter($classes, static fn ($name): bool => 'corex-login' !== $name && ! str_starts_with((string) $name, 'corex-appearance-')));
         $classes[] = 'mizzey-staff';
         if ('' !== self::$state) {
             $classes[] = 'mizzey-staff--' . self::$state;
@@ -137,10 +203,13 @@ final class StaffDoor
         if (! $errors->has_errors() && ! empty($_REQUEST['reauth']) && self::expiredCookie()) { // phpcs:ignore WordPress.Security.NonceVerification
             $errors = new WP_Error('expired', 'expired', 'message');
         }
-        [self::$state, $errors] = self::refusal($errors, $locked ? self::remaining() : null);
         self::$wait = $locked ? self::remaining() : null;
+        [self::$state, $errors] = self::refusal($errors, self::$wait);
         if (in_array(self::$state, ['wrong', 'locked'], true) && isset($_POST['log'])) { // phpcs:ignore WordPress.Security.NonceVerification
             self::$typed = sanitize_text_field(wp_unslash((string) $_POST['log'])); // phpcs:ignore WordPress.Security.NonceVerification
+        }
+        if ('expired' === self::$state) {
+            self::$kept = self::expiredEmail();
         }
 
         return $errors;
@@ -148,7 +217,8 @@ final class StaffDoor
 
     /**
      * The staff answer for a wp-login error: [state, errors]. Credential refusals and the lock become one notice under
-     * `incorrect_password`, signed out and session expired become quiet messages, and anything else passes unchanged.
+     * `incorrect_password`, signed out and session expired become quiet messages, and anything else (suspended, cookies
+     * blocked, WordPress's own expired session) passes unchanged in the same styled notice.
      *
      * @return array{0: string, 1: WP_Error}
      */
@@ -168,7 +238,7 @@ final class StaffDoor
             return ['expired', new WP_Error('expired', __('Your session ended after a quiet while. Sign in to carry on where you were.', 'mizzey-site'), 'message')];
         }
 
-        return ['', $errors];
+        return [$errors->has_errors() ? 'notice' : '', $errors];
     }
 
     /** The lock notice: the wait rounded up to the whole minute, or "later" when it cannot be read. */
@@ -201,9 +271,17 @@ final class StaffDoor
         return sprintf(_n('Try again in %d minute', 'Try again in %d minutes', $minutes, 'mizzey-site'), $minutes);
     }
 
-    /** The eyebrow, the title and, while no notice stands in its place, the line under it. */
+    /**
+     * The eyebrow, the title and, while no notice stands in its place, the line under it. Runs after CoreX's
+     * login_message (priority 10) and drops its subtitle and single sign-on block: the drawn head replaces them.
+     */
     public static function head(string $message): string
     {
+        $message = (string) preg_replace(
+            ['#<p class="corex-login__subtitle">.*?</p>#s', '#<div class="corex-login__sso">.*?<div class="corex-login__divider">.*?</div></div>#s'],
+            '',
+            $message,
+        );
         $intro = '' === self::$state
             ? '<p class="mizzey-staff-head__intro">' . esc_html__('For the Mizzey team. Sign in to start your shift.', 'mizzey-site') . '</p>'
             : '';
@@ -212,30 +290,36 @@ final class StaffDoor
             . '<h2 class="mizzey-staff-head__title">' . esc_html__('Staff door', 'mizzey-site') . '</h2>' . $intro . '</div>' . $message;
     }
 
-    /** WordPress's error or message text, drawn as the state's notice. */
+    /** WordPress's error or message text, drawn as the state's notice; another error keeps its own words and links. */
     public static function shown(string $html): string
     {
-        return '' === self::$state ? $html : self::notice(self::$state, wp_strip_all_tags($html));
+        if ('' === self::$state) {
+            return $html;
+        }
+        if ('notice' === self::$state) {
+            return self::box('notice', trim((string) preg_replace('#<br\s*/?>\s*$#i', '', trim($html))));
+        }
+
+        return self::notice(self::$state, wp_strip_all_tags($html));
     }
 
-    /** One notice: an icon tile and the words, announced as an alert for a refusal and as a status otherwise. */
+    /**
+     * One notice: an icon tile and the words, announced as an alert for a refusal and as a status otherwise. The icon
+     * is drawn by the stylesheet (a mask), as wp-login prints notices through wp_kses_post, which strips an inline SVG.
+     */
     public static function notice(string $state, string $text): string
     {
-        $alert = in_array($state, ['wrong', 'locked'], true);
-        $paths = match ($state) {
-            'signed-out' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>',
-            'expired' => '<path d="M12 4.5l8.5 14.5h-17z"/><path d="M12 10v4"/><path d="M12 16.6v.01"/>',
-            default => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5"/><path d="M12 16.4v.01"/>',
-        };
+        return self::box($state, esc_html($text));
+    }
 
+    private static function box(string $state, string $html): string
+    {
         return sprintf(
-            '<div class="mizzey-staff-notice mizzey-staff-notice--%1$s" role="%2$s"><span class="mizzey-staff-notice__icon" aria-hidden="true">'
-            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">%3$s</svg>'
-            . '</span><p class="mizzey-staff-notice__text">%4$s</p></div>',
+            '<div class="mizzey-staff-notice mizzey-staff-notice--%1$s" role="%2$s"><span class="mizzey-staff-notice__icon" aria-hidden="true"></span>'
+            . '<p class="mizzey-staff-notice__text">%3$s</p></div>',
             esc_attr($state),
-            $alert ? 'alert' : 'status',
-            $paths,
-            esc_html($text),
+            in_array($state, ['signed-out', 'expired'], true) ? 'status' : 'alert',
+            $html,
         );
     }
 
@@ -256,19 +340,27 @@ final class StaffDoor
         );
     }
 
-    /** The other language's link: WordPress's own `wp_lang` choice, keeping the rest of the address. */
+    /**
+     * The other language's link: the same address in the other language as WPML gives it (/ar/ in front of the sign-in
+     * slug), so the screen comes back with lang="ar"; WordPress's own `wp_lang` choice only when WPML is not there.
+     */
     public static function languageLink(string $url, bool $arabic): string
     {
         $url = remove_query_arg('wp_lang', $url);
+        $other = (string) apply_filters('wpml_permalink', $url, $arabic ? 'en' : 'ar', true);
+        if ('' === $other || $other === $url) {
+            $other = add_query_arg('wp_lang', $arabic ? 'en_US' : 'ar', $url);
+        }
 
         return $arabic
-            ? sprintf('<a class="mizzey-staff-bar__language" lang="en" hreflang="en" href="%s">%s</a>', esc_url(add_query_arg('wp_lang', 'en_US', $url)), 'English')
-            : sprintf('<a class="mizzey-staff-bar__language" lang="ar" hreflang="ar" href="%s">%s</a>', esc_url(add_query_arg('wp_lang', 'ar', $url)), 'العربية');
+            ? sprintf('<a class="mizzey-staff-bar__language" lang="en" hreflang="en" href="%s">%s</a>', esc_url($other), 'English')
+            : sprintf('<a class="mizzey-staff-bar__language" lang="ar" hreflang="ar" href="%s">%s</a>', esc_url($other), 'العربية');
     }
 
     public static function footer(): void
     {
-        echo self::aside(self::$typed, 'locked' === self::$state ? (self::$wait ?? -1) : null, self::account(), self::logo()); // phpcs:ignore WordPress.Security.EscapeOutput
+        $typed = '' !== self::$kept ? self::$kept : self::$typed;
+        echo self::aside($typed, 'locked' === self::$state ? (self::$wait ?? -1) : null, self::account(), self::logo(), self::$kept); // phpcs:ignore WordPress.Security.EscapeOutput
     }
 
     /**
@@ -276,7 +368,7 @@ final class StaffDoor
      * email only (never a name from an account), and the reader shows the lock's wait. A wait of -1 is a lock whose
      * time cannot be read. The data the script needs rides on the picture.
      */
-    public static function aside(string $typed, ?int $wait, string $account, string $logo): string
+    public static function aside(string $typed, ?int $wait, string $account, string $logo, string $keep = ''): string
     {
         $initials = self::initials($typed);
         $locked = null !== $wait;
@@ -296,13 +388,21 @@ final class StaffDoor
             'entrance' => __('This entrance is for the Mizzey team. We are taking you to your account.', 'mizzey-site'),
             'account' => $account,
             'placeholder' => 'name@mizzey.com',
-            'until' => null !== $seconds ? time() + $seconds : 0,
+            'ready' => __('Staff only', 'mizzey-site'),
+            'intro' => __('For the Mizzey team. Sign in to start your shift.', 'mizzey-site'),
+            'offline' => __('We could not reach the store. Check your connection and try again.', 'mizzey-site'),
+            'wait' => $seconds ?? 0,
+            'keep' => $keep,
             'minutes' => $minutes,
         ];
-        $watermark = '' !== $logo ? sprintf('<img class="mizzey-staff-card__watermark" src="%s" alt="">', esc_url($logo)) : '';
+        // The square ZZ mark, as the theme draws it; the footer logo only if the theme is not there.
+        $zz = 'MizzeySite\\Theme\\Components\\zz';
+        $watermark = function_exists($zz)
+            ? '<span class="mizzey-staff-card__watermark">' . $zz() . '</span>'
+            : ('' !== $logo ? sprintf('<img class="mizzey-staff-card__watermark" src="%s" alt="">', esc_url($logo)) : '');
 
         return sprintf('<div class="mizzey-staff-aside" aria-hidden="true" data-mizzey-staff="%s">', esc_attr((string) wp_json_encode($data)))
-            . sprintf('<div class="%s" dir="ltr">', 'mizzey-staff-card' . ('' !== $initials ? ' is-named' : '')) . $watermark
+            . sprintf('<div class="%s" dir="%s">', 'mizzey-staff-card' . ('' !== $initials ? ' is-named' : ''), function_exists('is_rtl') && is_rtl() ? 'rtl' : 'ltr') . $watermark
             . '<span class="mizzey-staff-card__slot"></span><span class="mizzey-staff-card__label">' . esc_html__('Mizzey staff', 'mizzey-site') . '</span>'
             . '<span class="mizzey-staff-card__mark"></span><span class="mizzey-staff-card__who"><span class="mizzey-staff-card__avatar">' . esc_html($initials) . '</span>'
             . '<span class="mizzey-staff-card__name">' . esc_html('' !== $initials ? __('Staff member', 'mizzey-site') : _x('Your name', 'staff keycard', 'mizzey-site')) . '</span></span></div>'
@@ -334,10 +434,13 @@ final class StaffDoor
         if (! $user instanceof WP_User || ! is_string($redirect)) {
             return $redirect;
         }
-        if (user_can($user, 'edit_posts') || user_can($user, 'manage_woocommerce')) {
+        // The same staff test as the activity log (StaffActivityLog::isStaff).
+        if (user_can($user, 'edit_posts') || user_can($user, 'manage_woocommerce') || user_can($user, 'edit_shop_orders')) {
             return $redirect;
         }
-        if (! str_starts_with($redirect, admin_url())) {
+        $path = (string) preg_replace('#^https?://[^/]+#i', '', $redirect);
+        $admin = (string) preg_replace('#^https?://[^/]+#i', '', admin_url());
+        if (! str_starts_with($path, $admin) && ! str_starts_with($redirect, admin_url())) {
             return $redirect;
         }
 

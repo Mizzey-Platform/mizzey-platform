@@ -7574,6 +7574,10 @@ msgid "Those details do not match. Check both and try again."
 msgstr "البيانات غير متطابقة. راجع الحقلين وحاول مرة أخرى."
 
 #: mizzey-site/src/Security/StaffDoor.php
+msgid "We could not reach the store. Check your connection and try again."
+msgstr "تعذر الوصول إلى المتجر. تحقق من اتصالك وحاول مرة أخرى."
+
+#: mizzey-site/src/Security/StaffDoor.php
 msgid "You are signed out. See you next shift."
 msgstr "تم تسجيل خروجك. إلى اللقاء في الوردية القادمة."
 
