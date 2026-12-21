@@ -226,9 +226,14 @@ final class ProductQuickLook
         $body  = ProductBuy::gallery($product, $view['images'], $view['first'], null, false);
         $body .= self::el('h3', ['class' => ['mizzey-buy__name', 'mizzey-look__name'], 'dir' => ProductCard::direction($product->get_name())], esc_html($product->get_name()));
         $body .= self::el('a', ['class' => ['mizzey-look__link', 'mizzey-look__details'], 'href' => esc_url((string) $product->get_permalink())], esc_html__('View full details', 'mizzey-site'));
-        $body .= self::el('div', ['class' => 'mizzey-look__prices', 'hidden' => $product->get_price() === ''], ProductBuy::prices($product, $view));
+        // Under the price the board draws only "Only a few left": the product page's stock line stays for its state
+        // (the chosen variant's, kept by the product page's script) and the stylesheet shows the short line from it.
+        $few   = self::el('p', ['class' => 'mizzey-look__few'], esc_html__('Only a few left', 'mizzey-site'));
+        $body .= self::el('div', ['class' => 'mizzey-look__prices', 'hidden' => $product->get_price() === ''], ProductBuy::prices($product, $view) . $few . ProductBuy::stockPart($view));
         if ($view['out']) {
-            $body .= self::el('p', ['class' => 'mizzey-look__out'], self::icon('unavailable', 16) . self::el('span', [], esc_html__('Out of stock. Add it to your wishlist to find it again.', 'mizzey-site')));
+            // The board's notice card: no promise of an alert when it is back (FR-005).
+            $body .= self::el('div', ['class' => 'mizzey-look__out', 'role' => 'status'], self::el('span', ['class' => 'mizzey-look__out-icon', 'aria-hidden' => 'true'], self::icon('info', 20))
+                . self::el('span', [], esc_html__('This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'mizzey-site')));
         }
         $body .= $closed ? self::el('p', ['class' => 'mizzey-look__closed'], esc_html(ProductCard::closedWords())) : ProductBuy::fields($product, $view, 'mizzey-look') . ProductBuy::quantity($view);
         $body .= self::trust();

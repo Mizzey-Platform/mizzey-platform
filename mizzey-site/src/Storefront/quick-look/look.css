@@ -193,6 +193,11 @@
 	box-shadow: var(--mizzey-elevation-glow-primary);
 }
 
+/* Out of stock: the theme's disabled button, on the tint with no glow. */
+.mizzey-look .mizzey-look__foot .mizzey-buy__add:disabled {
+	box-shadow: none;
+}
+
 /* ---------------------------------------------------------------------------------------------------------------
    Loading: the panel at once, the shapes of what comes, pulsing. */
 
@@ -367,20 +372,115 @@
 	color: var(--mizzey-color-role-primary);
 }
 
-.mizzey-look__out {
-	display: flex;
-	gap: var(--mizzey-space-1);
+/* Under the price, 4 down: "Only a few left" in muted label type, from the product page's stock line, which stays
+   hidden here for its state only (C1-Quick-Look-Options; no figure, AC-4). */
+.mizzey-look .mizzey-buy__stock,
+.mizzey-look__few {
+	display: none;
+}
+
+.mizzey-look__prices:has(.mizzey-buy__stock[data-state="low"]) .mizzey-look__few {
+	display: block;
+	margin-block: var(--mizzey-space-1) 0;
+	color: var(--mizzey-color-role-text-muted);
 	font: var(--mizzey-type-label);
 }
 
-.mizzey-look__out svg {
+/* The options as drawn: the legend 14 on 20, its name bold and the choice regular, both in Ink; the chips 44 high in
+   one row, 8 apart, outlined, the chosen one in royal Indigo; sold out on the tint, its value struck, "· sold out"
+   after it, no outline. The board draws no Clear. */
+.mizzey-look .mizzey-buy__group {
+	margin: 0;
+}
+
+.mizzey-look .mizzey-buy__clear {
+	display: none;
+}
+
+.mizzey-look .mizzey-buy__legend,
+.mizzey-look .mizzey-buy__qty-label {
+	font: var(--mizzey-type-code-note);
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+.mizzey-look .mizzey-buy__legend-name {
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-look .mizzey-buy__legend-value {
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-look .mizzey-buy__option:not(.mizzey-buy__option--swatch) {
+	flex-direction: row;
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+	font: var(--mizzey-type-code-note);
+	font-weight: var(--mizzey-font-weight-medium);
+	line-height: var(--mizzey-control-icon-dense);
+	white-space: nowrap;
+}
+
+.mizzey-look .mizzey-buy__option:not(.mizzey-buy__option--swatch)[aria-checked="true"] {
+	box-shadow: none;
+}
+
+.mizzey-look .mizzey-buy__option.is-out:not(.mizzey-buy__option--swatch) {
+	padding-block: 0;
+	color: var(--mizzey-color-role-text-muted);
+	box-shadow: none;
+	cursor: default;
+}
+
+.mizzey-look .mizzey-buy__option.is-out:not(.mizzey-buy__option--swatch) .mizzey-buy__option-note {
+	display: inline;
+	font: inherit;
+	text-transform: lowercase;
+}
+
+.mizzey-look .mizzey-buy__option.is-out .mizzey-buy__option-note::before {
+	content: "\00a0\00b7\0020";
+}
+
+/* Out of stock: the price muted with no sale, and the board's notice card: the info icon on the tint, 12 before the
+   words, 16 at the sides and 12 above and below (no promise of an alert when it is back, FR-005). */
+.mizzey-look__out {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-field);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-2), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look__out-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	flex-shrink: 0;
-	block-size: var(--mizzey-control-icon-dense);
+	inline-size: var(--mizzey-space-6);
+	block-size: var(--mizzey-space-6);
+	border-radius: var(--mizzey-radius-sm);
+	background-color: var(--mizzey-color-role-surface-quiet);
 	color: var(--mizzey-color-role-primary);
 }
 
-/* Out of stock (D9): one line says it, the price is greyed, and no sale is shown. */
-.mizzey-look .is-out :is(.mizzey-buy__stock, .mizzey-buy__old, .mizzey-buy__save, .mizzey-buy__saving) {
+.mizzey-look .is-out :is(.mizzey-buy__old, .mizzey-buy__save, .mizzey-buy__saving) {
+	display: none;
+}
+
+.mizzey-look .mizzey-look__product.is-out .mizzey-buy__price {
+	color: var(--mizzey-color-role-text-muted);
+}
+
+/* On the phone a product with options or out of stock takes the sheet from 56, and the board keeps the store's
+   facts for the simple product only. */
+.mizzey-overlay--sheet.mizzey-look:has(.mizzey-look__product:is(.is-variable, .is-out)) .mizzey-overlay__panel {
+	block-size: calc(100% - var(--mizzey-overlay-sheet-top));
+}
+
+.mizzey-overlay--sheet.mizzey-look .mizzey-look__product:is(.is-variable, .is-out) .mizzey-look__trust {
 	display: none;
 }
 

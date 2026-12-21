@@ -195,8 +195,27 @@ class ThePanelIsTheBoards(unittest.TestCase):
         self.assertNotIn("'status-out-for-delivery'", trust)
 
     def test_ac4_no_stock_figure_in_any_word_or_attribute(self) -> None:
-        for figure in ("get_stock_quantity", "stockPart", "'max'"):
+        # The product page's stock line is there only for its state (hidden by the stylesheet), which says whether
+        # "Only a few left" shows; no figure is read and no limit is written.
+        for figure in ("get_stock_quantity", "'max'", "stock_quantity"):
             self.assertNotIn(figure, self.code, figure)
+        self.assertIn("ProductBuy::stockPart($view)", self.code)
+        self.assertIn("__('Only a few left', 'mizzey-site')", self.code)
+        css = (FOLDER / "look.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.mizzey-look \.mizzey-buy__stock,\s*\.mizzey-look__few\s*\{\s*display:\s*none")
+        self.assertIn('[data-state="low"]', css)
+
+    def test_ac4_out_of_stock_says_the_boards_notice_with_its_info_icon_and_no_restock_promise(self) -> None:
+        self.assertIn("This product is out of stock right now. Save it to your wishlist and we will keep it there for you.", self.code)
+        self.assertNotIn("Out of stock. Add it to your wishlist to find it again.", self.code)
+        self.assertRegex(self.code, r"'class' => 'mizzey-look__out', 'role' => 'status'")
+        self.assertIn("self::icon('info', 20)", self.code)
+        self.assertNotRegex(self.code.lower(), r"restock|back in stock|notify")
+
+    def test_ac3_a_sold_out_choice_cannot_be_chosen_and_says_so(self) -> None:
+        js = (FOLDER / "look.js").read_text(encoding="utf-8")
+        self.assertIn("aria-disabled", js)
+        self.assertRegex(js, r"addEventListener\(\s*'click',\s*\( e \) => \{\s*if \( e\.target\.closest\( '\.mizzey-buy__option\.is-out' \) \)[^}]*\}\s*\},\s*true\s*\)")
 
 
 LIMIT_RUN = r"""

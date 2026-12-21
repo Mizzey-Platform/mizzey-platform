@@ -4842,8 +4842,8 @@ msgid "View full details"
 msgstr "عرض كل التفاصيل"
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "Out of stock. Add it to your wishlist to find it again."
-msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا."
+msgid "This product is out of stock right now. Save it to your wishlist and we will keep it there for you."
+msgstr "هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك."
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "Added to your cart."

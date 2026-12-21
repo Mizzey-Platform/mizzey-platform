@@ -277,6 +277,13 @@ async function show() {
 	shell.innerHTML = answer.html;
 	const el = shell.firstElementChild;
 	document.documentElement.dataset.mizzeyInput = how;
+	// A sold-out choice is drawn unavailable and cannot be chosen (AC-3): stopped before the product page's action.
+	el.addEventListener( 'click', ( e ) => {
+		if ( e.target.closest( '.mizzey-buy__option.is-out' ) ) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
+	}, true );
 	wire( el );
 	heart( el );
 	el.addEventListener( 'submit', () => el.querySelector( '.mizzey-look__said' ).replaceChildren() );
@@ -299,6 +306,11 @@ async function show() {
 	} );
 	fill( el );
 	view.start( el );
+	// What the product page's script marks sold out is said unavailable, as the choices change.
+	const sold = () => el.querySelectorAll( '.mizzey-buy__option' ).forEach( ( o ) => o.setAttribute( 'aria-disabled', String( o.classList.contains( 'is-out' ) ) ) );
+	sold();
+	new MutationObserver( sold ).observe( el, { subtree: true, attributeFilter: [ 'class' ] } );
+	details( el );
 }
 
 /** The way to the product's page keeps what is chosen. */

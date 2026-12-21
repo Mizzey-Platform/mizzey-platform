@@ -21,7 +21,8 @@ const RUNTIME = [ process.env.MIZZEY_WP_PATH && path.join( process.env.MIZZEY_WP
 const LOOK = path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'quick-look' );
 const CSS = [ 'mizzey-theme/assets/css/fonts.css', 'mizzey-theme/assets/css/tokens.css', 'mizzey-theme/assets/css/base.css', 'mizzey-theme/assets/css/components.css', 'mizzey-site/src/Storefront/product/buy/style.css' ];
 const STUBS = {
-	'/buy-view.js': "import { store } from '@wordpress/interactivity'; store( 'mizzey/buy', { state: {}, actions: { submit( e ) { e.preventDefault(); }, qty() {}, step() {} } } ); export function start( el ) { el.dataset.started = '1'; }",
+	// The product page's script: its input mode (no ring after a press, rings from the keyboard) and its actions.
+	'/buy-view.js': "import { store } from '@wordpress/interactivity'; if ( ! document.documentElement.dataset.mizzeyInput ) { const root = document.documentElement; root.dataset.mizzeyInput = 'pointer'; window.addEventListener( 'pointerdown', () => ( root.dataset.mizzeyInput = 'pointer' ), true ); window.addEventListener( 'keydown', ( e ) => ( root.dataset.mizzeyInput = 'keyboard' ), true ); } store( 'mizzey/buy', { state: {}, actions: { submit( e ) { e.preventDefault(); }, qty() {}, step() {}, clear() {}, arrows() {}, choose( e ) { const b = e.currentTarget; const g = b.closest( '.mizzey-buy__group' ); g.querySelectorAll( '.mizzey-buy__option' ).forEach( ( o ) => o.setAttribute( 'aria-checked', String( o === b ) ) ); g.querySelector( 'input' ).value = b.dataset.value; window.chosen = ( window.chosen || 0 ) + 1; } } } ); export function start( el ) { el.dataset.started = '1'; }",
 	'/nothing.js': 'export const show = () => {}; export default {};',
 };
 const svg = ( size ) => `<svg class="mizzey-icon" viewBox="0 0 24 24" width="${ size }" height="${ size }" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>`;
@@ -43,6 +44,23 @@ const PRODUCT = `<div class="mizzey-buy mizzey-look__product" data-product-id="7
 </div>
 <div class="mizzey-overlay__footer mizzey-look__foot"><button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"><span class="mizzey-buy__label">Add to cart</span><span class="mizzey-buy__done">Added</span></button><button type="button" class="mizzey-look__heart" aria-pressed="false">${ svg( 24 ) }${ svg( 24 ) }</button></div>
 </form></div>`;
+// ProductBuy::group() for one option of the product's own: its legend, its chips and the value it sends.
+const group = ( key, label, chosen, options ) => `<div class="mizzey-buy__group" role="radiogroup" aria-labelledby="mizzey-look-group-${ key }" data-key="${ key }" data-label="${ label }"><div class="mizzey-buy__legend-row"><p class="mizzey-buy__legend" id="mizzey-look-group-${ key }"><span class="mizzey-buy__legend-name">${ label }:</span><span class="mizzey-buy__legend-value" data-key="${ key }"> ${ options.find( ( o ) => o[ 0 ] === chosen )[ 1 ] }</span></p><button type="button" class="mizzey-buy__clear" aria-label="Clear ${ label }" hidden data-wp-on--click="actions.clear">Clear</button></div>
+<div class="mizzey-buy__options">${ options.map( ( [ value, text, out ] ) => `<button type="button" role="radio" class="mizzey-buy__option${ out ? ' is-out' : '' }" aria-checked="${ value === chosen }" tabindex="${ value === chosen ? 0 : -1 }" data-key="${ key }" data-value="${ value }" data-wp-on--click="actions.choose" data-wp-on--keydown="actions.arrows"><span class="mizzey-buy__option-label">${ text }</span><span class="mizzey-buy__option-note">Sold out</span></button>` ).join( '' ) }</div><input type="hidden" name="${ key }" value="${ chosen }"></div>`;
+// ProductQuickLook::html() for another product: the same parts, with what this one has in place of the simple one's.
+const another = ( { name, few = false, out = false, groups = '' } ) => PRODUCT
+	.replace( 'class="mizzey-buy mizzey-look__product"', `class="mizzey-buy mizzey-look__product${ out ? ' is-out' : '' }${ groups ? ' is-variable' : '' }"` )
+	.replace( 'MySweetSmile Toothpaste with Strawberry Flavour', name )
+	.replace( /<s class="mizzey-buy__old">.*?<span class="mizzey-buy__save">-14%<\/span>/, '' )
+	.replace( '</p></div>\n<input type="hidden" name="add-to-cart" value="7">', `</p><p class="mizzey-look__few">Only a few left</p><p class="mizzey-buy__stock" data-state="${ out ? 'out' : few ? 'low' : 'in' }" aria-live="polite">${ svg( 16 ) }<span class="mizzey-buy__stock-text">${ few ? 'Only a few left in 300 g, Peach' : '' }</span></p></div>\n${ out ? `<div class="mizzey-look__out" role="status"><span class="mizzey-look__out-icon" aria-hidden="true">${ svg( 20 ) }</span><span>This product is out of stock right now. Save it to your wishlist and we will keep it there for you.</span></div>` : '' }<input type="hidden" name="add-to-cart" value="7">${ groups ? '<input type="hidden" name="product_id" value="7"><input type="hidden" name="variation_id" value="71" class="mizzey-buy__variation">' + groups : '' }` )
+	.replace( /<p class="mizzey-limit"[\s\S]*?<\/div>\n<ul/, out ? '<ul' : ( m ) => m )
+	.replace( '<button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"><span class="mizzey-buy__label">Add to cart</span>', `<button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"${ out ? ' disabled' : '' }><span class="mizzey-buy__label">${ out ? 'Out of stock' : 'Add to cart' }</span>` );
+const SIZES = group( 'attribute_pa_size', 'Size', '300-g', [ [ '150-g', '150 g' ], [ '300-g', '300 g' ], [ '450-g', '450 g' ], [ '900-g', '900 g', true ] ] );
+const FLAVOURS = group( 'attribute_flavour', 'Flavour', 'peach', [ [ 'peach', 'Peach' ], [ 'mango', 'Mango' ], [ 'unflavoured', 'Unflavoured' ] ] );
+const OPTIONS = another( { name: 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', few: true, groups: SIZES + FLAVOURS } );
+const OUT = another( { name: 'PRO SPIN Carbon Fibre Table Tennis Racket', out: true } );
+const LONG_NAME = 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs, Peach Flavour, Micronised for Easy Mixing, No Added Sugar, Suitable for Daily Training and Recovery, 60 Servings in a Resealable Tub, 450 g';
+const LONG = another( { name: LONG_NAME, groups: SIZES + FLAVOURS } );
 const DATA = {
 	url: ORIGIN + '/wp-json/mizzey/v1/quick-look/', css: ORIGIN + '/mizzey-site/src/Storefront/quick-look/look.css', buy: ORIGIN + '/mizzey-site/src/Storefront/product/buy/style.css',
 	eye: svg( 20 ), close: svg( 24 ), zz: '', dots: '',
@@ -115,7 +133,7 @@ const equal = ( got, want, what ) => {
 	};
 	// A page whose product answer waits for page.answer( status ).
 	const open = async ( form, options = {} ) => {
-		const { rtl, ...given } = options;
+		const { rtl, product = PRODUCT, ...given } = options;
 		const context = await browser.newContext( { viewport: BOARD[ form ].viewport, ...given } );
 		const page = await context.newPage();
 		page.asked = [];
@@ -127,7 +145,7 @@ const equal = ( got, want, what ) => {
 			const url = new URL( route.request().url() );
 			if ( url.pathname.startsWith( '/wp-json/' ) ) {
 				const status = await held;
-				return route.fulfill( { status, contentType: 'application/json', headers: 429 === status ? { 'Retry-After': '42' } : {}, body: JSON.stringify( 200 === status ? { html: PRODUCT, state: {} } : { code: 'mizzey_quick_look_limit', message: 'Too many' } ) } );
+				return route.fulfill( { status, contentType: 'application/json', headers: 429 === status ? { 'Retry-After': '42' } : {}, body: JSON.stringify( 200 === status ? { html: product, state: {} } : { code: 'mizzey_quick_look_limit', message: 'Too many' } ) } );
 			}
 			if ( url.pathname === '/interactivity.js' ) {
 				return route.fulfill( { contentType: 'text/javascript', body: fs.readFileSync( RUNTIME ) } );
@@ -165,7 +183,7 @@ const equal = ( got, want, what ) => {
 		}
 		const r = el.getBoundingClientRect();
 		const css = getComputedStyle( el );
-		return { x: r.x - panel.x, y: r.y - panel.y, w: r.width, h: r.height, right: panel.right - r.right, bottom: r.bottom - panel.y, css: { radius: css.borderRadius, font: css.fontSize + '/' + css.lineHeight + ' ' + css.fontWeight, bg: css.backgroundColor, padding: css.padding, gap: css.gap } };
+		return { x: r.x - panel.x, y: r.y - panel.y, w: r.width, h: r.height, right: panel.right - r.right, bottom: r.bottom - panel.y, css: { radius: css.borderRadius, font: css.fontSize + '/' + ( Math.round( parseFloat( css.lineHeight ) ) || css.lineHeight ) + ( 'normal' === css.lineHeight ? '' : 'px' ) + ' ' + css.fontWeight, bg: css.backgroundColor, padding: css.padding, gap: css.gap } };
 	}, selector );
 	const have = async ( page, selector, want, what ) => {
 		const got = await box( page, selector );
@@ -278,6 +296,177 @@ const equal = ( got, want, what ) => {
 		} );
 		await page.context().close();
 	}
+
+	// Slice 2: the frames with options, out of stock and the 200-character name (C1-Quick-Look-Options), relative to
+	// the panel. The phone sheet for these starts at 56 and runs to the foot; its footer is 96 here (no home indicator).
+	const FRAMES = {
+		options: { product: OPTIONS,
+			desktop: { prices: 460, few: 497, groups: [ { legend: 533, chips: 561, x: [ 24, 104, 183 ], w: [ 72, 72, 72 ], out: { x: 24, y: 613, w: 137 } }, { legend: 673, chips: 701, x: [ 24, 106, 192 ], w: [ 74, 78, 112 ] } ], qty: 761, trust: 857 },
+			phone: { prices: 380, few: 417, groups: [ { legend: 453, chips: 481, x: [ 16, 96, 175 ], w: [ 72, 72, 72 ], out: { x: 16, y: 533, w: 137 } }, { legend: 593, chips: 621, x: [ 16, 98, 184 ], w: [ 74, 78, 112 ] } ], qty: 681 } },
+		out: { product: OUT,
+			desktop: { prices: 460, notice: { x: 24, y: 509, w: 372, h: 64 }, icon: { x: 40, y: 525, w: 32, h: 32 }, text: { x: 84, y: 521, w: 296, h: 40 }, trust: 589 },
+			phone: { prices: 380, notice: { x: 16, y: 429, w: 358, h: 84 }, icon: { x: 32, y: 455, w: 32, h: 32 }, text: { x: 76, y: 441, w: 282, h: 60 } } },
+		long: { product: LONG,
+			desktop: { prices: 460, groups: [ { legend: 509, chips: 537, x: [ 24, 104, 183 ], w: [ 72, 72, 72 ], out: { x: 24, y: 589, w: 137 } }, { legend: 649, chips: 677, x: [ 24, 106, 192 ], w: [ 74, 78, 112 ] } ], qty: 737, trust: 833 },
+			phone: { prices: 380, groups: [ { legend: 429, chips: 457, x: [ 16, 96, 175 ], w: [ 72, 72, 72 ], out: { x: 16, y: 509, w: 137 } }, { legend: 569, chips: 597, x: [ 16, 98, 184 ], w: [ 74, 78, 112 ] } ], qty: 657 } },
+	};
+	const shown = ( page, selector ) => page.isVisible( 'dialog.mizzey-look ' + selector );
+	for ( const [ frame, f ] of Object.entries( FRAMES ) ) {
+		for ( const form of [ 'desktop', 'phone' ] ) {
+			const b = BOARD[ form ];
+			const want = f[ form ];
+			const touch = 'phone' === form ? { hasTouch: true, isMobile: 'chromium' === engine } : {};
+			const page = await open( form, { product: f.product, ...touch } );
+			const opened = await press( page, 'phone' === form ? 'tap' : 'mouse' ).then( () => null, ( e ) => e );
+			page.answer( 200 );
+			await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product', { state: 'attached', timeout: 5000 } ).catch( () => {} );
+			await page.waitForTimeout( 100 );
+			await settle( page );
+			const name = { options: 'AC-3 the product with options', out: 'AC-4 the product out of stock', long: 'AC-5 the 200-character name' }[ frame ];
+			await check( `${ form } ${ name }: the panel, the price and the parts under it as drawn`, async () => {
+				if ( opened ) {
+					throw opened;
+				}
+				const p = await page.evaluate( () => {
+					const r = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
+					return { x: r.x, y: r.y, w: r.width, h: r.height };
+				} );
+				const panel = 'phone' === form ? { x: 0, y: 56, w: 390, h: 788 } : b.panel;
+				[ 'x', 'y', 'w', 'h' ].forEach( ( k ) => near( p[ k ], panel[ k ], 'the panel ' + k ) );
+				await have( page, '.mizzey-look__name', { x: b.well.x, y: b.name.y, ...( 'long' === frame ? { h: 56 } : {} ) }, 'the name' );
+				await have( page, '.mizzey-look__prices .mizzey-buy__price', { y: want.prices, h: 33 }, 'the price' );
+				equal( await shown( page, '.mizzey-buy__stock' ), false, 'the product page stock line shows' );
+				if ( want.few ) {
+					const few = await have( page, '.mizzey-look__few', { x: b.well.x, y: want.few, h: 20 }, 'the few-left line' );
+					equal( [ few.css.font, await page.textContent( 'dialog.mizzey-look .mizzey-look__few' ) ], [ '13px/20px 500', 'Only a few left' ], 'its type and words' );
+				} else {
+					equal( await shown( page, '.mizzey-look__few' ), false, 'the few-left line shows' );
+				}
+				for ( const [ i, g ] of ( want.groups || [] ).entries() ) {
+					const name = await page.evaluate( ( n ) => {
+						const el = document.querySelectorAll( 'dialog.mizzey-look .mizzey-buy__group' )[ n ];
+						const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
+						const l = el.querySelector( '.mizzey-buy__legend' ).getBoundingClientRect();
+						const chips = [ ...el.querySelectorAll( '.mizzey-buy__option' ) ].map( ( o ) => {
+							const r = o.getBoundingClientRect();
+							const css = getComputedStyle( o );
+							return { x: r.x - panel.x, y: r.y - panel.y, w: r.width, h: r.height, bg: css.backgroundColor, color: css.color, ring: css.boxShadow, font: css.fontSize + ' ' + css.fontWeight, out: o.classList.contains( 'is-out' ), disabled: o.getAttribute( 'aria-disabled' ), text: ( o.querySelector( '.mizzey-buy__option-label' ).innerText + ( o.classList.contains( 'is-out' ) ? getComputedStyle( o.querySelector( '.mizzey-buy__option-note' ), '::before' ).content.replace( /"/g, '' ) + o.querySelector( '.mizzey-buy__option-note' ).innerText : '' ) ).replace( /\s+/g, ' ' ).trim() };
+						} );
+						const css = getComputedStyle( el.querySelector( '.mizzey-buy__legend' ) );
+						return { legend: { x: l.x - panel.x, y: l.y - panel.y, h: l.height, font: css.fontSize + '/' + Math.round( parseFloat( css.lineHeight ) ) + 'px ' + getComputedStyle( el.querySelector( '.mizzey-buy__legend-name' ) ).fontWeight + ' ' + getComputedStyle( el.querySelector( '.mizzey-buy__legend-value' ) ).fontWeight }, chips };
+					}, i );
+					if ( process.env.LOOK_MEASURE ) {
+						console.log( `  measured group ${ i + 1 }: ${ JSON.stringify( name ) }` );
+					}
+					near( name.legend.y, g.legend, `group ${ i + 1 } legend y` );
+					near( name.legend.h, 20, `group ${ i + 1 } legend height` );
+					equal( name.legend.font, '14px/20px 700 400', `group ${ i + 1 } legend type (name, value)` );
+					const open = name.chips.filter( ( c ) => ! c.out );
+					open.forEach( ( c, n ) => {
+						near( c.y, g.chips, `group ${ i + 1 } chip ${ n + 1 } y` );
+						near( c.x, g.x[ n ], `group ${ i + 1 } chip ${ n + 1 } x` );
+						near( c.w, g.w[ n ], `group ${ i + 1 } chip ${ n + 1 } width` );
+						near( c.h, 44, `group ${ i + 1 } chip ${ n + 1 } height` );
+						equal( c.font, '14px 500', `group ${ i + 1 } chip ${ n + 1 } type` );
+					} );
+					const chosen = name.chips.find( ( c ) => 'rgb(38, 59, 115)' === c.bg );
+					equal( !! chosen && chosen.color, 'rgb(255, 255, 255)', `group ${ i + 1 } the chosen chip is royal indigo with white words` );
+					name.chips.filter( ( c ) => ! c.out && c !== chosen ).forEach( ( c ) => {
+						equal( [ c.bg, c.color, c.ring.includes( 'rgb(123, 132, 160)' ) ], [ 'rgb(255, 255, 255)', 'rgb(30, 30, 30)', true ], `group ${ i + 1 } ${ c.text } outlined` );
+					} );
+					if ( g.out ) {
+						const out = name.chips.find( ( c ) => c.out );
+						[ 'x', 'y', 'w' ].forEach( ( k ) => near( out[ k ], g.out[ k ], `the sold-out chip ${ k }` ) );
+						equal( [ out.bg, out.color, out.disabled, out.text ], [ 'rgb(238, 241, 250)', 'rgb(91, 100, 128)', 'true', '900 g · sold out' ], 'the sold-out chip: muted, unavailable, its words' );
+					}
+				}
+				if ( want.qty ) {
+					await have( page, '.mizzey-buy__qty', { y: want.qty, h: 80 }, 'the quantity' );
+				} else {
+					equal( await shown( page, '.mizzey-buy__qty' ), false, 'the quantity shows' );
+				}
+				if ( want.trust ) {
+					await have( page, '.mizzey-look__trust', { y: want.trust }, 'the trust lines' );
+				} else {
+					equal( await shown( page, '.mizzey-look__trust' ), false, 'the trust lines show on the phone' );
+				}
+				const foot = 'phone' === form ? { y: 692, h: 96 } : b.foot;
+				await have( page, '.mizzey-look__foot', foot, 'the footer' );
+				await have( page, '.mizzey-look__heart', b.heart, 'the heart' );
+			} );
+			if ( 'long' === frame ) {
+				await check( `${ form } AC-5 the 200-character name stops at two lines with an ellipsis, and the whole name is still there`, async () => {
+					const n = await page.evaluate( () => {
+						const el = document.querySelector( 'dialog.mizzey-look .mizzey-look__name' );
+						return { clipped: el.scrollHeight > el.clientHeight + 1, clamp: getComputedStyle( el ).webkitLineClamp, text: el.textContent.length };
+					} );
+					equal( [ n.clipped, n.clamp, n.text > 199 ], [ true, '2', true ], 'the name (clipped, clamp, whole text)' );
+					const scrolls = await page.evaluate( () => { const b = document.querySelector( 'dialog.mizzey-look .mizzey-look__body' ); return b.scrollWidth <= b.clientWidth; } );
+					equal( scrolls, true, 'the body has no sideways scroll' );
+				} );
+			}
+			if ( 'out' === frame ) {
+				await check( `${ form } AC-4 out of stock: the notice card as drawn, no saving, the price muted, no quantity, the button disabled and the heart kept`, async () => {
+					const notice = await have( page, '.mizzey-look__out', want.notice, 'the notice' );
+					equal( [ notice.css.radius, notice.css.bg, notice.css.padding, notice.css.font ], [ '16px', 'rgb(255, 255, 255)', '12px 16px', '13px/20px 500' ], 'the notice card' );
+					equal( await page.getAttribute( 'dialog.mizzey-look .mizzey-look__out', 'role' ), 'status', 'the notice is read out' );
+					const icon = await have( page, '.mizzey-look__out-icon', want.icon, 'the notice icon box' );
+					equal( [ icon.css.radius, icon.css.bg ], [ '12px', 'rgb(238, 241, 250)' ], 'the icon box' );
+					await have( page, '.mizzey-look__out > span:last-child', want.text, 'the notice words' );
+					equal( await page.textContent( 'dialog.mizzey-look .mizzey-look__out' ), 'This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'the notice words' );
+					equal( ( await box( page, '.mizzey-buy__price' ) ).css.font, '25px/33px 700', 'the price type' );
+					equal( await page.evaluate( () => getComputedStyle( document.querySelector( 'dialog.mizzey-look .mizzey-buy__price' ) ).color ), 'rgb(91, 100, 128)', 'the price colour' );
+					equal( await shown( page, '.mizzey-buy__saving' ), false, 'the saving shows' );
+					const add = await have( page, '.mizzey-buy__add', b.add, 'the button' );
+					equal( [ add.css.bg, await page.evaluate( () => { const a = document.querySelector( 'dialog.mizzey-look .mizzey-buy__add' ); return [ a.disabled, getComputedStyle( a ).color, getComputedStyle( a ).boxShadow, a.textContent.trim().startsWith( 'Out of stock' ) ]; } ) ], [ 'rgb(238, 241, 250)', [ true, 'rgb(91, 100, 128)', 'none', true ] ], 'the disabled button' );
+					equal( /restock|back in stock|notify/i.test( await page.textContent( 'dialog.mizzey-look' ) ), false, 'a restock promise' );
+				} );
+			}
+			if ( 'options' === frame ) {
+				await check( `${ form } AC-3 a sold-out choice cannot be chosen, another choice goes to the full details link, and a ${ 'phone' === form ? 'tap' : 'click' } leaves no ring`, async () => {
+					const how = ( s ) => ( 'phone' === form ? page.tap( s ) : page.click( s ) );
+					await how( 'dialog.mizzey-look .mizzey-buy__option.is-out' ).catch( () => {} );
+					equal( await page.evaluate( () => window.chosen || 0 ), 0, 'choices made by the sold-out chip' );
+					await how( 'dialog.mizzey-look .mizzey-buy__option[data-value="mango"]' );
+					equal( await page.evaluate( () => window.chosen || 0 ), 1, 'choices made by Mango' );
+					const href = await page.getAttribute( 'dialog.mizzey-look .mizzey-look__details', 'href' );
+					equal( [ href.includes( 'attribute_flavour=mango' ), href.includes( 'attribute_pa_size=300-g' ) ], [ true, true ], 'the details link carries the choices (' + href + ')' );
+					const ring = await page.evaluate( () => [ ...document.querySelectorAll( 'dialog.mizzey-look *' ) ].filter( ( el ) => el.matches( ':focus-visible' ) && 'none' !== getComputedStyle( el ).outlineStyle && '0px' !== getComputedStyle( el ).outlineWidth ).length );
+					equal( ring, 0, 'rings after the press' );
+					const found = await page.evaluate( () => document.querySelectorAll( 'dialog.mizzey-look [max], dialog.mizzey-look [data-stock], dialog.mizzey-look [data-max]' ).length + ( /\b\d+\s+(left|in stock|available)\b/i.test( document.querySelector( 'dialog.mizzey-look' ).textContent ) ? 1 : 0 ) );
+					equal( found, 0, 'stock figures' );
+				} );
+			}
+			await page.context().close();
+		}
+	}
+	await check( 'AC-3 from the keyboard a chip shows its ring', async () => {
+		const page = await open( 'desktop', { product: OPTIONS } );
+		await press( page, 'mouse' );
+		page.answer( 200 );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product', { state: 'attached', timeout: 5000 } );
+		await page.focus( 'dialog.mizzey-look .mizzey-buy__option[aria-checked="true"]' );
+		await page.keyboard.press( 'Tab' );
+		await page.keyboard.press( 'Shift+Tab' );
+		const ring = await page.evaluate( () => { const el = document.activeElement; return el.matches( '.mizzey-buy__option' ) && el.matches( ':focus-visible' ) && 'none' !== getComputedStyle( el ).outlineStyle || [ el.className, el.matches( ':focus-visible' ), getComputedStyle( el ).outlineStyle ].join( ' ' ); } );
+		equal( ring, true, 'the chip ring from the keyboard' );
+		await page.context().close();
+	} );
+	await check( 'AC-3 in Arabic the chips start at the inline start and nothing runs off the phone sheet', async () => {
+		const page = await open( 'phone', { rtl: true, product: OPTIONS, hasTouch: true, isMobile: 'chromium' === engine } );
+		await press( page, 'tap' );
+		page.answer( 200 );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product', { state: 'attached', timeout: 5000 } );
+		await settle( page );
+		const got = await page.evaluate( () => {
+			const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
+			const chips = [ ...document.querySelectorAll( 'dialog.mizzey-look .mizzey-buy__option' ) ].map( ( o ) => o.getBoundingClientRect() );
+			return { first: panel.right - chips[ 0 ].right, inside: chips.every( ( r ) => r.left >= panel.left + 15 && r.right <= panel.right - 15 ) };
+		} );
+		near( got.first, 16, 'the first chip from the inline start' );
+		equal( got.inside, true, 'every chip inside the sheet' );
+		await page.context().close();
+	} );
 
 	await check( 'AC-1 a screen with no hover shows the control on every card once the browser is idle, and a tap opens the panel; the panel script comes with the tap (K-6)', async () => {
 		const page = await open( 'phone', { hasTouch: true, isMobile: 'chromium' === engine } );

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In progress. Slice 1 built (2026-12-20), awaiting review; slices 2 and 3 not started
+**Status**: In progress. Slices 1 (2026-12-20) and 2 (2026-12-21) built, awaiting review; slice 3 not started
 
 **Work type**: recorded gift (D-26)
 
@@ -196,6 +196,22 @@ Slice 1 is built: the panel shell (drawer from 1024, bottom sheet below), loadin
 limit, with AC-1, AC-2, AC-8, AC-9 and AC-10 exercised for those frames by `tools/tests/test_quick_look.py` and
 `mizzey-site/tests/browser/quick-look-unit.cjs` (Chromium and WebKit, touch and keyboard). The AC statuses stay
 provisional until every slice is built and verified.
+
+Slice 2 is built (2026-12-21), awaiting review: the product with options (the product page's option groups as the
+board's chips, any attribute, a sold-out choice drawn muted with "sold out" and not choosable), "Only a few left"
+under the price read from the product page's stock state (no figure in words or page data), the out of stock
+frame (the board's notice with its info icon, muted price, Add disabled) and the 200-character title held to two
+lines. AC-3, AC-4 and AC-5 are exercised for those frames by `tools/tests/test_quick_look.py` and
+`mizzey-site/tests/browser/quick-look-unit.cjs` (Chromium and WebKit, touch and keyboard); `t138` carries the new
+notice words but is not yet run for this slice.
+
+### K-1 differences kept in slice 2
+
+| Difference | Board | Built | Reason |
+|---|---|---|---|
+| Option chips | Buttons with `aria-pressed`; the sold-out choice a plain text item | The product page's radio chips (`role="radio"`, `aria-checked`); the sold-out chip stays a radio marked `aria-disabled` and ignores a press | The product page and Quick Look share one picker so the two never disagree. |
+| Clear choice | Not drawn | The product page's Clear link hidden in Quick Look | The board draws none; a choice is changed by pressing another chip. |
+| Out of stock notice | "This product is out of stock right now. Save it to your wishlist and we will keep it there for you." | As drawn; the product page keeps its own sentence | The board's sentence governs the panel; aligning the product page is a separate change. |
 
 ## Assumptions
 
