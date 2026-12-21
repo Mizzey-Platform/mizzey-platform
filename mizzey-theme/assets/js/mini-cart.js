@@ -228,8 +228,17 @@ function apply( cart, entering = false ) {
 	const items = Array.isArray( cart.items ) ? cart.items : [];
 	const mizzey = ( cart.extensions && cart.extensions.mizzey ) || {};
 	// The lines that need the shopper, as the cart page knows them (072 D1 to D8): a state by line key, never a figure.
-	const att = mizzey.attention || {};
-	const states = att.lines || {};
+	// With what an answer not drawn had to say once (kept), said now.
+	const given = mizzey.attention || {};
+	const att = { ...given, cut: { ...kept.cut, ...given.cut }, was: { ...given.was } };
+	const states = { ...given.lines };
+	for ( const key in kept.was ) {
+		if ( ! states[ key ] || states[ key ] === 'limit' ) {
+			states[ key ] = 'price';
+			att.was[ key ] = kept.was[ key ];
+		}
+	}
+	kept = { cut: {}, was: {} };
 	const text = ( m ) => m.pre + m.num.trim() + ( m.suf ? ' ' + m.suf : '' );
 	state.lines = items.map( ( item ) => {
 		const limits = item.quantity_limits || {};
@@ -342,7 +351,8 @@ async function ask( path, options = {} ) {
 	nonce = response.headers.get( 'Nonce' ) || nonce;
 	const body = await response.json().catch( () => null );
 	if ( ! response.ok || ! body ) {
-		throw new Error( ( body && body.message ) || state.words.error );
+		// A refusal for a conflict carries the cart the server read (and spent its one-time words on).
+		throw Object.assign( new Error( ( body && body.message ) || state.words.error ), { cart: body && body.data && body.data.cart } );
 	}
 	return body;
 }
@@ -379,10 +389,27 @@ function attentionLook() {
 	return attentionSheet;
 }
 
+const attentionOf = ( cart ) => ( cart && cart.extensions && cart.extensions.mizzey && cart.extensions.mizzey.attention ) || {};
+
+/*
+ * What the server says once (U3, C9): a quantity it lowered and a changed price, both spent when it answers. An answer
+ * not drawn (a load replaced by a newer one, a refused change) keeps them for the next cart drawn.
+ */
+let kept = { cut: {}, was: {} };
+function keep( cart ) {
+	const att = attentionOf( cart );
+	Object.assign( kept.cut, att.cut );
+	for ( const key in att.lines ) {
+		if ( att.lines[ key ] === 'price' && att.was && att.was[ key ] ) {
+			kept.was[ key ] = att.was[ key ];
+		}
+	}
+}
+
 /** A cart with a line that needs the shopper waits for that look, so nothing shows unstyled. */
 const looked = ( cart ) => {
-	const att = ( cart && cart.extensions && cart.extensions.mizzey && cart.extensions.mizzey.attention ) || {};
-	return att.held || Object.keys( att.lines || {} ).length ? attentionLook().then( () => cart ) : cart;
+	const att = attentionOf( cart );
+	return att.held || Object.keys( { ...att.lines, ...kept.was } ).length ? attentionLook().then( () => cart ) : cart;
 };
 
 let loadingNow = null;
@@ -398,6 +425,8 @@ function load() {
 				apply( cart, true );
 				// The header's count is told the server's count too: an add made elsewhere may not have reached it.
 				tell( cart );
+			} else {
+				keep( cart );
 			}
 		} )
 		.catch( () => {
@@ -447,6 +476,7 @@ async function send( path, body, key, atOnce = false ) {
 		apply( cart );
 		tell( cart );
 	} catch ( error ) {
+		keep( error.cart );
 		state.error = decode( error.message ) || state.words.error;
 		// Refused: the number is the server's again.
 		state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );

@@ -300,7 +300,10 @@ function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lower
     $listed = array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state']));
     $form   = CartAttention::form(count($listed), count($gone), count($lowered) + count($cut));
     if ('lowered' === $form && [] !== $cut) {
-        $alone = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), (string) reset($cut));
+        // Named as the line is now, in the page's language, as the grouped row names it.
+        $product = $cart instanceof \WC_Cart ? ($cart->get_cart()[(string) array_key_first($cut)]['data'] ?? null) : null;
+        $name    = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : (string) reset($cut);
+        $alone   = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), $name);
     }
     $first  = match ($form) {
         'grouped' => attention($listed, $gone, $lowered, $cart, $cut),

@@ -455,6 +455,12 @@ run(
 		$check( (bool) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'F2 a join not yet said is kept until the cart page says it, then cleared' );
 		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, time() - DAY_IN_SECONDS - 1 );
 		$check( ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'F2 a join older than 24 hours is not said, and is cleared' );
+		// F2: said on the checkout's Address step first, the joined carts are not said again on the cart page.
+		$joined_line = current( $cart->get_cart() );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, array( (int) ( ( $joined_line['variation_id'] ?? 0 ) ?: ( $joined_line['product_id'] ?? 0 ) ) ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, time() );
+		\MizzeySite\Theme\Checkout\joined( true );
+		$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the joined carts said at checkout are not said again on the cart page' );
 		// U3: a Store API read that lowers a line on its own is said once on the page, in the F3 sentence; the shopper's own
 		// lower quantity is not. Real requests: the page over, a Store API read, then the page.
 		$few = new \WC_Product_Simple();
@@ -482,6 +488,30 @@ run(
 		$cart->set_quantity( $fkey, 1 );
 		\MizzeySite\Cart\CartAttention::asked( null, null, null );
 		$check( array() === \MizzeySite\Cart\CartAttention::take( 'page' ), 'U3 the shopper lowering a quantity is not said' );
+		// U3 edges: asking below what the line is then set to (a least quantity or a step) is still the shopper's own.
+		$mine->set_param( 'quantity', 1 );
+		\MizzeySite\Cart\CartAttention::asked( null, null, $mine );
+		\MizzeySite\Cart\CartAttention::cut( $fkey, 2, 5 );
+		\MizzeySite\Cart\CartAttention::asked( null, null, null );
+		$check( array() === \MizzeySite\Cart\CartAttention::take( 'page' ) && array() === \MizzeySite\Cart\CartAttention::take( 'mini' ), 'U3 the shopper asking below the line\'s new quantity is not told "We lowered"' );
+		// A lowered line the shopper then changes is no longer said.
+		$cart->cart_contents[ $fkey ]['quantity'] = 3;
+		$cart->calculate_totals();
+		rest_do_request( new \WP_REST_Request( 'GET', '/wc/store/v1/cart' ) );
+		$cut_before = \MizzeySite\Cart\CartAttention::take( 'page' );
+		\MizzeySite\Cart\CartAttention::asked( null, null, $mine );
+		\MizzeySite\Cart\CartAttention::asked( null, null, null );
+		$check( isset( $cut_before[ $fkey ] ) && array() === \MizzeySite\Cart\CartAttention::take( 'mini' ), 'U3 a lowered line the shopper changes is no longer to be said' );
+		// The lone sentence names the line as it is now, as the grouped row does, not as it was kept.
+		WC()->session->set( \MizzeySite\Cart\CartAttention::CUT, array( 'page' => array( $fkey => 'A name kept from before' ) ) );
+		$lone_cut = t159_text( \MizzeySite\Theme\CartPage\notices( array(), $cart ) );
+		$check( str_contains( $lone_cut, "We lowered the quantity of {$tag} Few to what is available." ) && ! str_contains( $lone_cut, 'A name kept from before' ), 'U3 the lone sentence names the line as it is now' );
+		// A prefetched cart page spends nothing said once: it waits for the page that is shown.
+		WC()->session->set( \MizzeySite\Cart\CartAttention::CUT, array( 'page' => array( $fkey => "{$tag} Few" ) ) );
+		$_SERVER['HTTP_SEC_PURPOSE'] = 'prefetch';
+		$ahead = \MizzeySite\Cart\CartAttention::take( 'page' );
+		unset( $_SERVER['HTTP_SEC_PURPOSE'] );
+		$check( array() === $ahead && array( $fkey => "{$tag} Few" ) === \MizzeySite\Cart\CartAttention::take( 'page' ), 'U3 a prefetch does not spend the lowered line' );
 		$cart->remove_cart_item( $fkey );
 		// C1: the in-place answer keeps each line's state and the grouped notice (an over line still over after its update).
 		$cart->add_to_cart( $serum->get_id(), 1 );
@@ -561,6 +591,16 @@ run(
 			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C5 an emptied cart is no longer said to be together' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array( $few->get_id() => 0 ) );
 			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C5 together only when a line of each cart is still there after the merge' );
+			// A saved line whose item was deleted since is left out, not lowered, and does not make the carts together.
+			$gone = new \WC_Product_Simple();
+			$gone->set_name( "{$tag} Gone" );
+			$gone->set_regular_price( '15' );
+			$gone->save();
+			$gone_line = $line( $gone, 1 );
+			wp_delete_post( $gone->get_id(), true );
+			$merge( $gone_line, $line( $other, 1 ), array() );
+			$gone_said = array_filter( (array) wc_get_notices( 'notice' ), static fn ( $one ): bool => isset( $one['data'][ \MizzeySite\Cart\CartMerge::LOWERED ] ) );
+			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && array() === $gone_said && ! isset( WC()->cart->get_cart()[ array_key_first( $gone_line ) ] ), 'C5 a saved line whose item is deleted is left out, not lowered, and the carts are not together' );
 			wp_set_current_user( $was_user );
 			require_once ABSPATH . 'wp-admin/includes/user.php';
 			wp_delete_user( $member );
@@ -634,6 +674,22 @@ run(
 		}
 		$cart = t159_cart( array() );
 		$check( true === $moved_ar && true === Wishlist::moveToCart( $rain->get_id() ) && 'Rain' === ( current( $cart->get_cart() )['variation']['attribute_scent'] ?? '' ), '6 an option saved in Arabic comes back in English' );
+		// C6: a line lowered when the carts joined, kept by its English record, finds its Arabic line (a WPML duplicate) and
+		// is named as that line is now.
+		do_action( 'wpml_switch_language', 'ar' );
+		try {
+			$cart    = t159_cart( array( array( $candle_ar->get_id(), 1, $rain_ar->get_id(), array( 'attribute_scent' => 'مطر' ) ) ) );
+			$ar_key  = (string) array_key_first( $cart->get_cart() );
+			$ar_name = wp_strip_all_tags( $cart->get_cart()[ $ar_key ]['data']->get_title() );
+			wc_clear_notices();
+			wc_add_notice( 'lowered', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $rain->get_id() => "{$tag} English kept" ) ) );
+			wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+			$c6 = t159_in( 'ar', static fn () => \MizzeySite\Theme\CartPage\notices( array(), $cart ) );
+		} finally {
+			do_action( 'wpml_switch_language', 'en' );
+			wc_clear_notices();
+		}
+		$check( str_contains( $c6, 'href="#mizzey-cart-' . $ar_key . '"' ) && str_contains( $c6, esc_html( $ar_name ) ) && ! str_contains( $c6, "{$tag} English kept" ), 'C6 an English lowered record finds its Arabic line and is named in Arabic' );
 		$cart = t159_cart( array( array( $candle->get_id(), 2, $rain->get_id(), array( 'attribute_scent' => 'Rain' ) ), array( $serum->get_id(), 1 ) ) );
 		$keys = array_keys( $cart->get_cart() );
 		$check( WindowCounter::read( $session, time(), 60 )['count'] >= 5 && WindowCounter::read( $network, time(), 60 )['count'] >= 5, 'FR-012 both database windows count writes' );

@@ -183,7 +183,167 @@ echo json_encode($out);
 }
 """
 
+CUT = r"""
+namespace {
+define('ABSPATH', __DIR__);
+class WP_REST_Request implements ArrayAccess {
+    public function __construct(private string $route, private array $p = []) {}
+    public function get_route() { return $this->route; }
+    public function offsetExists($k): bool { return isset($this->p[$k]); }
+    public function offsetGet($k): mixed { return $this->p[$k] ?? null; }
+    public function offsetSet($k, $v): void {}
+    public function offsetUnset($k): void {}
+}
+class WC_Product { public function __construct(private string $n) {} public function get_title() { return $this->n; } }
+class WC_Cart { public array $cart_contents = []; public int $saved = 0; public function set_session() { $this->saved++; } }
+class T072Session { public array $d = []; public function get($k) { return $this->d[$k] ?? null; } public function set($k, $v) { $this->d[$k] = $v; } }
+function WC() { static $wc; return $wc ??= (object) ['cart' => new WC_Cart(), 'session' => new T072Session()]; }
+function wp_strip_all_tags($t) { return $t; }
+require $argv[1] . '/Cart/CartAttention.php';
+use MizzeySite\Cart\CartAttention as A;
+WC()->cart->cart_contents = ['k' => ['data' => new WC_Product('Kettle'), 'quantity' => 2], 'j' => ['data' => new WC_Product('Jug'), 'quantity' => 1]];
+$ask = static fn (string $route, array $p = []) => A::asked(null, null, new WP_REST_Request($route, $p));
+$out = [];
+// The shopper asks for 1, the line is set to 2 (its least): their own change, never "We lowered".
+$ask('/wc/store/v1/cart/update-item', ['key' => 'k', 'quantity' => 1]);
+A::cut('k', 2, 5);
+$out['own_below'] = WC()->session->get(A::CUT);
+// The shopper asks for 4, the Store API lowers it to 3: said.
+$ask('/wc/store/v1/cart/update-item', ['key' => 'k', 'quantity' => 4]);
+A::cut('k', 3, 4);
+$out['read_lowered'] = WC()->session->get(A::CUT)['page'] ?? [];
+// A read lowers both lines; then the shopper changes k: k is no longer to be said, j still is.
+$ask('/wc/store/v1/cart');
+A::cut('j', 1, 3);
+$ask('/wc/store/v1/cart/update-item', ['key' => 'k', 'quantity' => 1]);
+$out['after_change'] = WC()->session->get(A::CUT);
+$ask('/wc/store/v1/cart');
+A::cut('k', 1, 2);
+$ask('/wc/store/v1/cart/remove-item', ['key' => 'k']);
+$out['after_remove'] = WC()->session->get(A::CUT);
+// A prefetch spends nothing: take() and seen() wait for the page that is shown.
+$_SERVER['HTTP_SEC_PURPOSE'] = 'prefetch;prerender';
+$out['prefetch_take'] = A::take('page');
+$out['prefetch_kept'] = WC()->session->get(A::CUT);
+A::seen(WC()->cart, ['k' => ['state' => A::PRICE, 'now' => 9.0]]);
+$out['prefetch_saved'] = WC()->cart->saved;
+unset($_SERVER['HTTP_SEC_PURPOSE']);
+$_SERVER['HTTP_PURPOSE'] = 'prefetch';
+$out['purpose_take'] = A::take('mini');
+unset($_SERVER['HTTP_PURPOSE']);
+$out['take'] = A::take('page');
+A::seen(WC()->cart, ['k' => ['state' => A::PRICE, 'now' => 9.0]]);
+$out['saved'] = WC()->cart->saved;
+echo json_encode($out);
+}
+"""
+
+# The mini cart's script with the Interactivity API and the browser stubbed: answers are given by hand.
+MINI_STUBS = r"""
+const T = { fetches: [] };
+globalThis.CustomEvent = class { constructor( type, o ) { this.type = type; this.detail = o && o.detail; } };
+globalThis.document = {
+	documentElement: { dir: 'ltr', lang: 'en' },
+	head: { appendChild( link ) { setTimeout( () => link.onload && link.onload(), 0 ); } },
+	dispatchEvent() {}, querySelector() { return null; }, querySelectorAll() { return []; }, getElementById() { return null; },
+	createElement( tag ) {
+		if ( tag !== 'textarea' ) return { remove() {} };
+		const area = {};
+		Object.defineProperty( area, 'innerHTML', { set( v ) { area.value = v; } } );
+		return area;
+	},
+};
+globalThis.window = { matchMedia: () => ( { matches: false, addEventListener() {} } ), addEventListener() {}, sessionStorage: { getItem: () => null, setItem() {} } };
+globalThis.getComputedStyle = () => ( { getPropertyValue: () => '' } );
+globalThis.fetch = ( url, options ) => new Promise( ( done ) => T.fetches.push( { url, options, done } ) );
+const store = ( ns, def ) => def;
+const getContext = () => ( {} );
+const getElement = () => ( {} );
+"""
+
+MINI_RUN = r"""
+const tick = () => new Promise( ( done ) => setTimeout( done, 5 ) );
+const prices = { price: '4000', currency_minor_unit: 2, currency_thousand_separator: ',', currency_decimal_separator: '.', currency_prefix: 'EGP', currency_suffix: '' };
+const item = ( key, name ) => ( { key, name, quantity: 1, prices, quantity_limits: {}, totals: {}, images: [], variation: [] } );
+const cart = ( attention ) => ( { items: [ item( 'a', 'Kettle' ), item( 'b', 'Lamp' ) ], items_count: 2, totals: { currency_minor_unit: 2 }, extensions: { mizzey: { attention } } } );
+const answer = ( at, status, body ) => T.fetches[ at ].done( { ok: status < 400, status, headers: { get: () => null }, json: async () => body } );
+const lines = () => state.lines.map( ( l ) => [ l.key, l.state, l.cut, l.saysState, l.says ] );
+state.words = {
+	says: { price: 'The price changed from %1$s to %2$s since you added it.', limit: 'You have reached the limit for this item.' },
+	reasons: { price: ': the price changed' }, lowered: 'We lowered the quantity of %s to what is available.',
+	remove: 'Remove %s', listSep: ', ', items: { one: '%d item', other: '%d items' }, error: 'Error', amount: '%s more', percent: '%d%', reached: 'Free', reachedAlt: 'Free',
+};
+state.rest = '/wp-json/wc/store/v1/';
+( async () => {
+	const out = {};
+	// U3: a cut line keeps its own state; the cut is its own field, said in F3's words.
+	apply( cart( { lines: { b: 'limit' }, cut: { a: 'Kettle', b: 'Lamp' } } ) );
+	out.cut = lines();
+	// A load replaced by a newer one: its one-time words are kept for the next cart drawn, then said once.
+	load();
+	load();
+	answer( 1, 200, cart( {} ) );
+	await tick();
+	answer( 0, 200, cart( { lines: { a: 'price' }, was: { a: '5000' }, cut: { b: 'Lamp' } } ) );
+	await tick();
+	out.dropped = lines();
+	load();
+	answer( 2, 200, cart( {} ) );
+	await tick();
+	out.next = lines();
+	load();
+	answer( 3, 200, cart( {} ) );
+	await tick();
+	out.after = lines();
+	// A refused change (409) carries the cart the server read: its one-time words are kept too.
+	send( 'cart/update-item', { key: 'a', quantity: 3 }, 'a' );
+	await tick();
+	answer( 4, 409, { code: 'woocommerce_rest_cart_invalid_quantity', message: 'No', data: { status: 409, cart: cart( { cut: { a: 'Kettle' } } ) } } );
+	await tick();
+	load();
+	answer( 5, 200, cart( {} ) );
+	await tick();
+	out.refused = lines();
+	console.log( JSON.stringify( out ) );
+} )();
+"""
+
+
+def mini_cart(run: str) -> dict:
+    node = shutil.which("node")
+    if node is None:
+        raise unittest.SkipTest("node is not on PATH")
+    source = (ROOT / "mizzey-theme" / "assets" / "js" / "mini-cart.js").read_text(encoding="utf-8")
+    source = re.sub(r"^import .*$", "", source, flags=re.M).replace("export function", "function")
+    done = subprocess.run([node, "-"], input=MINI_STUBS + source + run, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
 class CartReviewFixesTest(unittest.TestCase):
+
+    def test_u3_edges_the_shoppers_own_change_is_never_cut_and_clears_a_cut_and_a_prefetch_spends_nothing(self):
+        out = php(CUT)
+        self.assertIsNone(out["own_below"], "the shopper asking below the line's new quantity is their own change")
+        self.assertEqual({"k": "Kettle"}, out["read_lowered"])
+        self.assertEqual({"page": {"j": "Jug"}, "mini": {"j": "Jug"}}, out["after_change"])
+        self.assertEqual({"page": {"j": "Jug"}, "mini": {"j": "Jug"}}, out["after_remove"])
+        self.assertEqual([], out["prefetch_take"])
+        self.assertEqual({"page": {"j": "Jug"}, "mini": {"j": "Jug"}}, out["prefetch_kept"])
+        self.assertEqual(0, out["prefetch_saved"], "a prefetch does not mark a price seen")
+        self.assertEqual([], out["purpose_take"])
+        self.assertEqual({"j": "Jug"}, out["take"])
+        self.assertEqual(1, out["saved"])
+
+    def test_u3_mini_cart_cut_state_and_c9_answers_not_drawn_keep_their_one_time_words(self):
+        out = mini_cart(MINI_RUN)
+        lowered = "We lowered the quantity of %s to what is available."
+        self.assertEqual([["a", "", True, "cut", lowered % "Kettle"], ["b", "limit", False, "limit", "You have reached the limit for this item."]], out["cut"])
+        self.assertEqual([["a", "", False, "", ""], ["b", "", False, "", ""]], out["dropped"], "the replaced answer is not drawn")
+        self.assertEqual([["a", "price", False, "price", "The price changed from EGP 50 to EGP 40 since you added it."], ["b", "", True, "cut", lowered % "Lamp"]], out["next"])
+        self.assertEqual([["a", "", False, "", ""], ["b", "", False, "", ""]], out["after"], "said once")
+        self.assertEqual([["a", "", True, "cut", lowered % "Kettle"], ["b", "", False, "", ""]], out["refused"])
     def test_cart14_a_line_with_its_added_price_keeps_the_canonical_name(self):
         named, own, canonical = php(LINES)
         self.assertEqual(named, canonical, "a line carrying mizzey_price must get the one-line name, not its own")

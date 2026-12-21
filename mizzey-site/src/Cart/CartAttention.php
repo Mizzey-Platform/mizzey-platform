@@ -51,13 +51,32 @@ final class CartAttention
     public static function asked($response, $handler, $request)
     {
         self::$asked = $request instanceof \WP_REST_Request && str_starts_with($request->get_route(), '/wc/store/') ? $request : null;
+        // The shopper changing or removing a line: a lowered quantity still to be said for it is no longer news (U3).
+        $key = null !== self::$asked && preg_match('~/cart/(?:update|remove)-item/?$~', self::$asked->get_route()) ? (string) self::$asked['key'] : '';
+        if ('' !== $key && function_exists('WC') && WC()->session) {
+            $said = (array) WC()->session->get(self::CUT);
+            foreach ($said as $where => $lines) {
+                unset($lines[$key]);
+                $said[$where] = $lines;
+            }
+            $said = array_filter($said);
+            WC()->session->set(self::CUT, [] === $said ? null : $said);
+        }
 
         return $response;
     }
 
+    /** A prefetched or prerendered page may never be shown: what is said once waits for the page that is (as Events). */
+    public static function ahead(): bool
+    {
+        return 'prefetch' === ($_SERVER['HTTP_X_IN_PLACE_NAVIGATION'] ?? '')
+            || str_contains(strtolower((string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? $_SERVER['HTTP_PURPOSE'] ?? '')), 'prefetch');
+    }
+
     /**
      * A Store API read lowers a line to what may be bought before it answers (U3). That is said once on the cart page
-     * and once in the mini cart, in the F3 sentence, never with a figure. The shopper's own lower quantity is not.
+     * and once in the mini cart, in the F3 sentence, never with a figure. The shopper's own change is not: one asking
+     * for no more than the line now holds (a least quantity or a step may raise what they asked).
      */
     public static function cut($key, $quantity, $old = 0): void
     {
@@ -66,7 +85,7 @@ final class CartAttention
             return;
         }
         if (str_ends_with(rtrim($request->get_route(), '/'), '/update-item') && (string) $request['key'] === (string) $key
-            && (int) $request['quantity'] === (int) $quantity) {
+            && (int) $request['quantity'] <= (int) $quantity) {
             return;
         }
         $product = WC()->cart->cart_contents[(string) $key]['data'] ?? null;
@@ -86,7 +105,7 @@ final class CartAttention
      */
     public static function take(string $where): array
     {
-        if (! function_exists('WC') || ! WC()->session) {
+        if (self::ahead() || ! function_exists('WC') || ! WC()->session) {
             return [];
         }
         $said = (array) WC()->session->get(self::CUT);
@@ -106,6 +125,9 @@ final class CartAttention
      */
     public static function seen(\WC_Cart $cart, array $lines): void
     {
+        if (self::ahead()) {
+            return;
+        }
         $changed = false;
         foreach ($lines as $key => $one) {
             if (self::PRICE === $one['state'] && isset($cart->cart_contents[$key])) {
