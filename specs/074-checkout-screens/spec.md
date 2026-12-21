@@ -374,6 +374,25 @@ own pay action, which brings a refusal back to the frame it came from (choose=1 
 - Board conflict, recorded: the English desktop title keeps the shared title token, 39/48, where the board measures
   differently; the Arabic titles take their own tokens (phone 31/42, desktop frame 34/48).
 
+### Fix round C2 (the card return page and the checkout steps)
+
+- The card return page (failed, cancelled, unknown) uses the pay page's frame parts: a 40 icon on an 80 disc that
+  shakes once over 320 ms (none under reduced motion); failed red on its pale red, cancelled and unknown indigo on
+  pale indigo (ckd-4, ckd-38, ckd-40); title 25/33 on the desktop failed frame and 23/29 elsewhere; text in ink,
+  320 wide (340 for cancelled and unknown); buttons 358 by 52 (342 on the phone). Choose another method and Check
+  again are secondary buttons. The unknown frame shows a clock. These shared rules live in the order received
+  styles, which the pay page already loads.
+- Checkout steps: the method card radio is the pill radio (2 ring, 10 dot); Payment shows the drawn card and cash
+  icons, 24, with 12 between radio, icon and words; summary tiles are white with a hairline ring, 56 on the
+  desktop and 40 in the phone disclosure; the Review terms box, label and error are the pay page's (one set of
+  rules); the legal links sit under the words, 44 high; the Review intro is ink; the phone bar has 14 above. The
+  final step number (Review, and the pay page's Payment) is indigo 12/16/700 with an indigo ring, as drawn; the
+  current Address and Payment numbers keep 12/12/900 as their boards draw them. A busy step button shows its word
+  beside the three marks (ckd-72). Checkout's "Saved on offers" takes the drawn Arabic through its own context;
+  the cart keeps its own words.
+- Limits, recorded: the phone Review section does not yet hold the lines, the code button, the sums and the
+  total as ckp-2 and ckp-17 draw them; the Arabic return titles read 25/35 through the Arabic type tokens.
+
 ## Assumptions
 
 - The board is the authority for look and content (GOVERNING, 25 November 2026), with the owner's standing rules

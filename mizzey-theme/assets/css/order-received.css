@@ -306,3 +306,35 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 	.mizzey-received__copy { transition: none; }
 	.mizzey-received__copy.is-copied .mizzey-received__copy-tick path { animation: none; }
 }
+
+/* The card return page and the pay page's frames share these (specs/074 fix round C2): this sheet loads on both,
+   outside the checkout page's own load. */
+/* The card return page while the order is not paid (C1 ck-payment-failed): one centred card. */
+.mizzey-return__page { display: grid; flex: 1; place-items: center; padding-block: var(--mizzey-space-4); }
+.mizzey-return__card { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-3); inline-size: 100%; max-inline-size: calc(var(--mizzey-space-8) * 14); padding: var(--mizzey-space-6) var(--mizzey-space-4); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); text-align: center; }
+.mizzey-return__card[hidden], .mizzey-pay__frame[hidden] { display: none; }
+.mizzey-return__title { margin: 0; font: var(--mizzey-type-cart-title); }
+.mizzey-return__text { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
+
+/* The answer frames of the card return page and of Pay for your order (ckd-4, ckd-38, ckd-40; C1-Pay-For-Order 4 to 6):
+   the 80 disc with its 40 mark, the title 23/29, the sentence in ink 320 wide, the actions 358 (the phone's width less
+   24 each side). Failed is red; cancelled, not yet confirmed and ended are indigo on the quiet fill. */
+.mizzey-pay__frame { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-4); inline-size: 100%; box-sizing: border-box; padding: var(--mizzey-space-8) var(--mizzey-space-5); text-align: center; }
+.mizzey-pay__disc { display: inline-grid; flex: none; place-items: center; inline-size: var(--mizzey-control-received-disc); block-size: var(--mizzey-control-received-disc); border-radius: 50%; background: var(--mizzey-color-feedback-danger-bg); color: var(--mizzey-color-role-danger); }
+.mizzey-pay__frame.is-paid .mizzey-pay__disc { background: var(--mizzey-color-feedback-success-bg); color: var(--mizzey-color-role-success); }
+.mizzey-pay__frame:is(.is-ended, .is-cancelled, .is-unknown) .mizzey-pay__disc { background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); }
+.mizzey-return .is-failed .mizzey-pay__disc svg { stroke-width: 2.5; }
+/* The disc shakes once over 320 ms from 500 ms (the reduced-motion rule above turns it off). */
+.mizzey-return .mizzey-pay__disc { animation: mizzey-nudge var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-loop) calc(var(--mizzey-motion-duration-10) - var(--mizzey-motion-duration-8)) 1; }
+.mizzey-pay__frame-title { margin: 0; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-cart-title-phone); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
+.mizzey-pay__frame-text { max-inline-size: var(--mizzey-control-cart-empty-text-phone); margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
+.mizzey-return :is(.is-cancelled, .is-unknown) .mizzey-pay__frame-text { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-5) - var(--mizzey-space-1)); }
+.mizzey-pay__actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-7) - var(--mizzey-space-1) / 2); margin-block-start: var(--mizzey-space-4); }
+.mizzey-return .mizzey-pay__actions .mizzey-button { block-size: var(--mizzey-control-button-regular); min-block-size: var(--mizzey-control-button-regular); }
+.mizzey-return__status { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); }
+.mizzey-return__status ~ .mizzey-pay__actions { margin-block-start: var(--mizzey-space-2); }
+.mizzey-return__form { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
+.mizzey-return__link { display: flex; align-items: center; justify-content: center; min-block-size: var(--mizzey-control-button-compact); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-action); }
+@media (min-width: 1024px) {
+	.mizzey-return .is-failed .mizzey-pay__frame-title { font: var(--mizzey-type-panel-title); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
+}

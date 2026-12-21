@@ -7241,6 +7241,11 @@ msgstr ""
 msgid "Set a password and your address is ready next time. Optional."
 msgstr ""
 
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout summary"
+msgid "Saved on offers"
+msgstr ""
+
 #: mizzey-theme/inc/order-received.php
 msgctxt "order confirmed summary"
 msgid "Saved on offers"

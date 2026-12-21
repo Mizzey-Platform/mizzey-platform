@@ -247,7 +247,7 @@ function payable(\WC_Order $order, bool $hidden, string $said): string
     $number = element('span', ['class' => 'mizzey-pay__digits', 'dir' => 'ltr'], esc_html('#' . $order->get_order_number()));
 
     $payment = element('section', ['class' => implode(' ', ['mizzey-checkout__section', 'mizzey-pay__payment']), 'aria-labelledby' => 'mizzey-pay-payment-title'],
-        element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => 'mizzey-checkout__number', 'aria-hidden' => 'true'], '1') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-pay-payment-title'], esc_html__('Payment', 'mizzey-site')))
+        element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current', 'is-final']), 'aria-hidden' => 'true'], '1') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-pay-payment-title'], esc_html__('Payment', 'mizzey-site')))
         // choose=1 keeps this frame when a refusal brings the page back without script; the box is checked by payRefusal.
         . element('form', ['class' => 'mizzey-pay__form', 'id' => 'mizzey-pay-form', 'method' => 'post', 'action' => esc_url(add_query_arg('choose', '1', $order->get_checkout_payment_url())), 'novalidate' => true, 'data-pay-form' => ''],
             hidden($order)

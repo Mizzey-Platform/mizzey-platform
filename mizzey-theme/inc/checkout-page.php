@@ -745,7 +745,7 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
     }
     $rows = row(__('Subtotal', 'mizzey-site'), money($t['subtotal']), 'mizzey-cart__sum--subtotal');
     if ($t['saved'] > 0) {
-        $rows .= row(__('Saved on offers', 'mizzey-site'), money($t['saved'], true), 'mizzey-cart__sum--saved');
+        $rows .= row(_x('Saved on offers', 'checkout summary', 'mizzey-site'), money($t['saved'], true), 'mizzey-cart__sum--saved');
     }
     foreach ($t['codes'] as $code => $amount) {
         if ($amount > 0) {
@@ -903,6 +903,8 @@ function payment(bool $shown, string $named = ''): string
         $cards .= element('label', ['class' => 'mizzey-checkout__method' . ($m['usable'] ? '' : ' is-unavailable')],
             element('input', ['type' => 'radio', 'name' => 'method', 'value' => $m['id'], 'class' => 'mizzey-checkout__method-input', 'checked' => $m['chosen'], 'disabled' => ! $m['usable']])
             . element('span', ['class' => 'mizzey-checkout__method-dot', 'aria-hidden' => 'true'])
+            // The drawn 24 mark of the method, 12 after the radio (C1-Checkout, Payment).
+            . (isset([PayTabsProvider::ID => 1, CheckoutPayment::COD => 1][$m['id']]) ? element('span', ['class' => 'mizzey-checkout__method-icon', 'aria-hidden' => 'true'], icon(PayTabsProvider::ID === $m['id'] ? 'card' : 'cash', ['size' => 24])) : '')
             . element('span', ['class' => 'mizzey-checkout__method-text'],
                 element('span', ['class' => 'mizzey-checkout__method-name'], esc_html($m['name']))
                 . element('span', ['class' => 'mizzey-checkout__method-estimate'], esc_html($m['usable'] ? $m['line'] : __('Not available at the moment.', 'mizzey-site')))));
@@ -941,7 +943,7 @@ function legal(): array
 function review(bool $shown, string $unticked = ''): string
 {
     [$terms, $privacy] = legal();
-    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title', 'tabindex' => '-1'], esc_html__('Review', 'mizzey-site')));
+    $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current', 'is-final']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title', 'tabindex' => '-1'], esc_html__('Review', 'mizzey-site')));
     // Both links open the terms popup on the tab of their page (the owner's ruling of 20 December 2026); without
     // script they open the page itself.
     $links = ('' !== $terms ? element('a', ['class' => 'mizzey-checkout__legal-link', 'href' => esc_url($terms), 'target' => '_blank', 'rel' => 'noopener', 'data-mizzey-policies' => 'terms'], esc_html__('Read the terms and conditions', 'mizzey-site')) : '')
@@ -988,7 +990,7 @@ function returned(\WC_Order $order): string
         . button(['label' => $label, 'type' => 'submit', 'size' => 'large', 'block' => true]));
     /* translators: 1: the order number, as in "10482"; 2: the order's status, as in "Pending payment" */
     $status = sprintf(__('Order #%1$s · Status: %2$s', 'mizzey-site'), $order->get_order_number(), wc_get_order_status_name($order->get_status()));
-    $other = element('a', ['class' => 'mizzey-return__link', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url()))], esc_html__('Choose another method', 'mizzey-site'));
+    $other = element('a', ['class' => 'mizzey-button mizzey-button--secondary mizzey-button--large mizzey-button--block', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url()))], element('span', ['class' => 'mizzey-button__label'], esc_html__('Choose another method', 'mizzey-site')));
     $cart = element('a', ['class' => 'mizzey-return__link', 'href' => esc_url(wc_get_cart_url())], esc_html__('Go to your cart', 'mizzey-site'));
     // A refused Try again or Pay now says why here: filled by the server without script, in place with it.
     $refused = CheckoutPayment::$answer && 200 !== CheckoutPayment::$answer['status'];
@@ -1001,7 +1003,7 @@ function returned(\WC_Order $order): string
     } elseif ('cancelled' === $outcome) {
         $frame = [__('You cancelled the payment', 'mizzey-site'), __('Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged.', 'mizzey-site'), $status, $retry(__('Pay now', 'mizzey-site')) . $cart];
     } else {
-        $check = element('a', ['class' => 'mizzey-button mizzey-button--primary mizzey-button--large mizzey-button--block', 'href' => esc_url($order->get_checkout_order_received_url()), 'data-return-check' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Check again', 'mizzey-site')));
+        $check = element('a', ['class' => 'mizzey-button mizzey-button--secondary mizzey-button--large mizzey-button--block', 'href' => esc_url($order->get_checkout_order_received_url()), 'data-return-check' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Check again', 'mizzey-site')));
         $frame = [__('We’re still confirming your payment', 'mizzey-site'), __('We haven’t received a confirmed result for this order yet. Please don’t pay again. We’ll email you as soon as it’s confirmed.', 'mizzey-site'), $status, $check];
     }
     $verifying = element('div', ['class' => 'mizzey-return__card', 'data-return-verifying' => '', 'hidden' => true, 'role' => 'status'],
@@ -1022,13 +1024,15 @@ function returned(\WC_Order $order): string
         head()
         . element('template', ['data-checkout-offline' => ''], \MizzeySite\Theme\Components\offline_line())
         . element('div', ['class' => 'mizzey-return__page'],
-            element('div', ['class' => 'mizzey-return__card is-' . $outcome, 'data-return-frame' => ''],
-                element('span', ['class' => 'mizzey-return__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 32]))
-                . element('h1', ['class' => 'mizzey-return__title'], esc_html($frame[0]))
-                . element('p', ['class' => 'mizzey-return__text'], esc_html($frame[1]))
+            // The pay page's frame and 80 disc (ckd-4, ckd-38, ckd-40): a cross for failed, the circled i for cancelled, a clock
+            // for a result not yet confirmed; the disc shakes once.
+            element('div', ['class' => 'mizzey-pay__frame is-' . $outcome, 'data-return-frame' => ''],
+                element('span', ['class' => 'mizzey-pay__disc', 'aria-hidden' => 'true'], icon(['failed' => 'close', 'cancelled' => 'info'][$outcome] ?? 'clock', ['size' => 40]))
+                . element('h1', ['class' => 'mizzey-pay__frame-title'], esc_html($frame[0]))
+                . element('p', ['class' => 'mizzey-pay__frame-text'], esc_html($frame[1]))
                 . ('' !== $frame[2] ? element('p', ['class' => 'mizzey-return__status'], esc_html($frame[2])) : '')
                 . $said
-                . element('div', ['class' => 'mizzey-return__actions'], $frame[3]))
+                . element('div', ['class' => 'mizzey-pay__actions'], $frame[3]))
             . $verifying));
 }
 

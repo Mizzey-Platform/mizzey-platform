@@ -7470,6 +7470,11 @@ msgstr "حفظ البيانات وإنشاء حساب"
 msgid "Set a password and your address is ready next time. Optional."
 msgstr "بتعيين كلمة مرور يصبح العنوان جاهزًا في المرة القادمة. اختياري."
 
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "checkout summary"
+msgid "Saved on offers"
+msgstr "التوفير من العروض"
+
 #: mizzey-theme/inc/order-received.php
 msgctxt "order confirmed summary"
 msgid "Saved on offers"

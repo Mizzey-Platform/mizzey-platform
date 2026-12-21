@@ -10,7 +10,7 @@
 }
 
 .mizzey-pay__payable { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
-.mizzey-pay__payable[hidden], .mizzey-pay__frame[hidden] { display: none; }
+.mizzey-pay__payable[hidden] { display: none; }
 
 /* The title 28/34 on the phone (Arabic 31/42), 39/48 from 1024; the number stays left to right inside Arabic. */
 .mizzey-pay__intro { display: flex; flex-direction: column; gap: var(--mizzey-space-1); }
@@ -54,15 +54,8 @@
 	.mizzey-pay__summary { grid-column: 8 / span 5; }
 }
 
-/* Refused, already paid and no longer payable (frames 4 to 6): the disc, the title, the sentence and the actions. */
-.mizzey-pay__frame { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-4); padding: var(--mizzey-space-8) var(--mizzey-space-5); text-align: center; }
-.mizzey-pay__disc { display: inline-grid; flex: none; place-items: center; inline-size: var(--mizzey-control-received-disc); block-size: var(--mizzey-control-received-disc); border-radius: 50%; background: var(--mizzey-color-feedback-danger-bg); color: var(--mizzey-color-role-danger); }
-.mizzey-pay__frame.is-paid .mizzey-pay__disc { background: var(--mizzey-color-feedback-success-bg); color: var(--mizzey-color-role-success); }
-.mizzey-pay__frame.is-ended .mizzey-pay__disc { background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); }
-.mizzey-pay__frame-title { margin: 0; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-cart-title-phone); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
-.mizzey-pay__frame-text { max-inline-size: var(--mizzey-control-cart-empty-text-phone); margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
-.mizzey-pay__actions, .mizzey-pay__again { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
-.mizzey-pay__actions { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-7) - var(--mizzey-space-1) / 2); margin-block-start: var(--mizzey-space-4); }
+/* The frames' disc, title, sentence and actions are checkout's (checkout-page.css); this page's own measures. */
+.mizzey-pay__again { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; }
 .mizzey-pay__again .mizzey-checkout__said { margin: 0; color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
 .mizzey-pay__again .mizzey-checkout__said[hidden] { display: none; }
 .mizzey-checkout :is(.mizzey-pay__form, .mizzey-pay__again) > .mizzey-offline { margin-block-start: 0; }
@@ -83,19 +76,10 @@
 /* Payment: the card with the drawn 24 corners. */
 .mizzey-pay__payment { border-radius: var(--mizzey-radius-tile); }
 
-/* The terms box: the Mizzey box of sign-up, 24 with 8 corners, its tick white on indigo; the words 16/24 (Arabic 17/28). */
-.mizzey-pay .mizzey-checkout__terms-label { position: relative; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
-.mizzey-pay .mizzey-checkout__terms-box { border: var(--mizzey-border-control) solid var(--mizzey-color-indigo-300); border-radius: var(--mizzey-radius-xs); background-color: var(--mizzey-color-brand-white); appearance: none; cursor: pointer; }
-.mizzey-pay .mizzey-checkout__terms-box:checked { border-color: var(--mizzey-color-role-primary); background-color: var(--mizzey-color-role-primary); }
-.mizzey-pay .mizzey-checkout__terms-label:has(.mizzey-checkout__terms-box:checked)::before { content: ""; position: absolute; inset-block-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inset-inline-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); background-color: var(--mizzey-color-role-on-primary); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
-/* Its error: the box's border red, one sentence in ink 13/20 under the words with the 16 red mark before it. */
-.mizzey-pay .mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { border-color: var(--mizzey-color-role-danger); outline: none; }
-.mizzey-pay .mizzey-checkout__terms .mizzey-field__message { display: flex; align-items: flex-start; gap: var(--mizzey-space-2); padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3)); color: var(--mizzey-color-role-text); }
-.mizzey-pay .mizzey-checkout__terms .mizzey-field__message:empty { display: none; }
-.mizzey-pay .mizzey-checkout__terms .mizzey-field__message::before { content: ""; flex: none; inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); margin-block-start: calc((var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height) - var(--mizzey-space-4)) / 2); background-color: var(--mizzey-color-role-danger); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* The terms box and its error are checkout's (checkout-page.css). */
 
-/* The summary tiles: 56, white with an inset hairline ring and 16 corners, the picture 40 inside. */
-.mizzey-pay .mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-brand-white); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+/* The summary tiles: 56 on every width here, 16 corners, the picture 40 (the look is checkout's). */
+.mizzey-pay .mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); border-radius: var(--mizzey-radius-field); }
 .mizzey-pay .mizzey-checkout__line-image { max-inline-size: var(--mizzey-space-7); max-block-size: var(--mizzey-space-7); }
 
 /* The phone bar: 88 high, flat, a hairline on top; the total's word 12/18 regular. */

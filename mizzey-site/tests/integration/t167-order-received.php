@@ -141,6 +141,14 @@ run(
 		[ , $body ] = $fetch( $failed->get_checkout_order_received_url(), $jar );
 		$check( str_contains( $body, 'data-return="failed"' ) && str_contains( $body, 'data-return-retry' ) && ! $woo( $body ), 'N8 an unpaid card order gets the return frame at the real address' );
 		$check( 1 === substr_count( $body, '<main' ), 'the return frame draws no main inside the template\'s main' );
+		// Fix round C2 (ckd-4, ckd-40): the pay page's 80 disc with a 40 mark; Choose another method and Check again are
+		// secondary buttons.
+		$disc = static fn ( string $page, string $mark ): bool => (bool) preg_match( '~<span class="mizzey-pay__disc" aria-hidden="true"><svg class="mizzey-icon mizzey-icon--' . $mark . '[^"]*" viewBox="0 0 24 24" width="40"~', $page );
+		$check( $disc( $body, 'close' ) && (bool) preg_match( '~<a class="mizzey-button mizzey-button--secondary[^"]*"[^>]*><span class="mizzey-button__label">Choose another method~', $body ), 'C2 the failed frame: the cross on the 80 disc, Choose another method a secondary button (ckd-4)' );
+		$waiting = $make( PayTabsProvider::ID, 'pending' );
+		$frame = \MizzeySite\Checkout\CheckoutPayment::outcome( $waiting );
+		[ , $page ] = $fetch( $waiting->get_checkout_order_received_url(), $jar );
+		$check( 'unknown' === $frame && str_contains( $page, 'data-return="unknown"' ) && $disc( $page, 'clock' ) && (bool) preg_match( '~mizzey-button--secondary[^"]*"[^>]*data-return-check~', $page ), 'C2 the unknown frame: the clock on the 80 disc, Check again a secondary button (ckd-40) (' . $frame . ')' );
 
 		// S1 an in-place request (Check again) spends neither the purchase nor the first view; the page then opened does.
 		$paid_late = $make( PayTabsProvider::ID, 'processing' );
