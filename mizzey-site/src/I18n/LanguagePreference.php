@@ -183,7 +183,8 @@ final class LanguagePreference
             return null;
         }
         $endpoint = (string) WC()->query->get_current_endpoint();
-        $page = is_account_page() ? 'myaccount' : (is_checkout() && $endpoint === 'order-received' ? 'checkout' : '');
+        // On the checkout: Order confirmed and Pay for your order, each kept on the same order.
+        $page = is_account_page() ? 'myaccount' : (is_checkout() && in_array($endpoint, ['order-received', 'order-pay'], true) ? 'checkout' : '');
         if ($endpoint === '' || $page === '') {
             return null;
         }
@@ -197,7 +198,9 @@ final class LanguagePreference
         // keeps them in the "WP Endpoints" string context, by endpoint).
         // Read as stored: WooCommerce Multilingual filters the option itself into the request's language.
         global $wpdb;
-        $original = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'woocommerce_' . $page . '_' . str_replace('-', '_', $endpoint) . '_endpoint')); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        // WooCommerce names the pay endpoint's setting woocommerce_checkout_pay_endpoint, the others by their own name.
+        $option   = 'order-pay' === $endpoint ? 'pay' : str_replace('-', '_', $endpoint);
+        $original = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'woocommerce_' . $page . '_' . $option . '_endpoint')); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $original = $original !== '' ? $original : $endpoint;
         $slug     = (string) apply_filters('wpml_translate_single_string', $original, implode(' ', ['WP', 'Endpoints']), $endpoint, $code); // WooCommerce Multilingual's context for the endpoints' names.
         $slug     = $slug !== '' ? $slug : $original;

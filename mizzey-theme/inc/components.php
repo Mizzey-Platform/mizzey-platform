@@ -526,6 +526,21 @@ function notice(array $args): string
 }
 
 /**
+ * The drawn offline line (C1-Checkout-Desktop and -Phone, under Place order): the signal crossed out in the danger
+ * colour and the sentence, 12 under the button of a step that answers in place when the server cannot be reached.
+ * Shown by a script (cloned from a template, or its text filled), never without one: the plain form posts instead.
+ *
+ * @param array<string, mixed> $attributes Extra attributes for the line.
+ */
+function offline_line(array $attributes = [], string $text = ''): string
+{
+    $text = '' === $text ? __('We could not reach Mizzey. Check your connection and try again.', 'mizzey-site') : $text;
+    return element('p', ['class' => trim('mizzey-offline ' . ($attributes['class'] ?? '')), 'role' => 'alert'] + $attributes,
+        icon('offline', ['size' => 16, 'class' => 'mizzey-offline__icon'])
+        . element('span', ['class' => 'mizzey-offline__text'], esc_html($text)));
+}
+
+/**
  * The promo strip's look (its slider is slice 3).
  *
  * @param array{text: string, link?: array{label: string, url: string}} $args

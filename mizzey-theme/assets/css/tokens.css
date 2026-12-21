@@ -384,6 +384,12 @@
 	--mizzey-type-latin-account-inner-heading-phone-line-height: 1.2142857142857142;
 	--mizzey-type-latin-account-inner-heading-phone-letter-spacing: -0.02em;
 	--mizzey-type-latin-account-inner-heading-phone: var(--mizzey-type-latin-account-inner-heading-phone-font-weight) var(--mizzey-type-latin-account-inner-heading-phone-font-size)/var(--mizzey-type-latin-account-inner-heading-phone-line-height) var(--mizzey-type-latin-account-inner-heading-phone-font-family);
+	--mizzey-type-latin-pay-title-phone-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-pay-title-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-pay-title-phone-font-size: 1.75rem;
+	--mizzey-type-latin-pay-title-phone-line-height: 1.2142857142857142;
+	--mizzey-type-latin-pay-title-phone-letter-spacing: -0.02em;
+	--mizzey-type-latin-pay-title-phone: var(--mizzey-type-latin-pay-title-phone-font-weight) var(--mizzey-type-latin-pay-title-phone-font-size)/var(--mizzey-type-latin-pay-title-phone-line-height) var(--mizzey-type-latin-pay-title-phone-font-family);
 	--mizzey-type-latin-account-inner-heading-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-account-inner-heading-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-account-inner-heading-font-size: 1.9375rem;
@@ -456,6 +462,12 @@
 	--mizzey-type-latin-cart-title-tablet-line-height: 1.2580645161290323;
 	--mizzey-type-latin-cart-title-tablet-letter-spacing: -0.02em;
 	--mizzey-type-latin-cart-title-tablet: var(--mizzey-type-latin-cart-title-tablet-font-weight) var(--mizzey-type-latin-cart-title-tablet-font-size)/var(--mizzey-type-latin-cart-title-tablet-line-height) var(--mizzey-type-latin-cart-title-tablet-font-family);
+	--mizzey-type-latin-pay-frame-title-font-family: var(--mizzey-font-family-latin);
+	--mizzey-type-latin-pay-frame-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-latin-pay-frame-title-font-size: 1.9375rem;
+	--mizzey-type-latin-pay-frame-title-line-height: 1.2580645161290323;
+	--mizzey-type-latin-pay-frame-title-letter-spacing: -0.02em;
+	--mizzey-type-latin-pay-frame-title: var(--mizzey-type-latin-pay-frame-title-font-weight) var(--mizzey-type-latin-pay-frame-title-font-size)/var(--mizzey-type-latin-pay-frame-title-line-height) var(--mizzey-type-latin-pay-frame-title-font-family);
 	--mizzey-type-latin-cart-title-phone-font-family: var(--mizzey-font-family-latin);
 	--mizzey-type-latin-cart-title-phone-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-latin-cart-title-phone-font-size: 1.4375rem;
@@ -884,6 +896,12 @@
 	--mizzey-type-arabic-account-inner-heading-phone-line-height: 1.2666666666666666;
 	--mizzey-type-arabic-account-inner-heading-phone-letter-spacing: 0;
 	--mizzey-type-arabic-account-inner-heading-phone: var(--mizzey-type-arabic-account-inner-heading-phone-font-weight) var(--mizzey-type-arabic-account-inner-heading-phone-font-size)/var(--mizzey-type-arabic-account-inner-heading-phone-line-height) var(--mizzey-type-arabic-account-inner-heading-phone-font-family);
+	--mizzey-type-arabic-pay-title-phone-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-pay-title-phone-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-pay-title-phone-font-size: 1.9375rem;
+	--mizzey-type-arabic-pay-title-phone-line-height: 1.3548387096774193;
+	--mizzey-type-arabic-pay-title-phone-letter-spacing: 0;
+	--mizzey-type-arabic-pay-title-phone: var(--mizzey-type-arabic-pay-title-phone-font-weight) var(--mizzey-type-arabic-pay-title-phone-font-size)/var(--mizzey-type-arabic-pay-title-phone-line-height) var(--mizzey-type-arabic-pay-title-phone-font-family);
 	--mizzey-type-arabic-account-inner-heading-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-account-inner-heading-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-account-inner-heading-font-size: 2.0625rem;
@@ -956,6 +974,12 @@
 	--mizzey-type-arabic-cart-title-tablet-line-height: 1.3529411764705883;
 	--mizzey-type-arabic-cart-title-tablet-letter-spacing: 0;
 	--mizzey-type-arabic-cart-title-tablet: var(--mizzey-type-arabic-cart-title-tablet-font-weight) var(--mizzey-type-arabic-cart-title-tablet-font-size)/var(--mizzey-type-arabic-cart-title-tablet-line-height) var(--mizzey-type-arabic-cart-title-tablet-font-family);
+	--mizzey-type-arabic-pay-frame-title-font-family: var(--mizzey-font-family-arabic);
+	--mizzey-type-arabic-pay-frame-title-font-weight: var(--mizzey-font-weight-black);
+	--mizzey-type-arabic-pay-frame-title-font-size: 2.125rem;
+	--mizzey-type-arabic-pay-frame-title-line-height: 1.411764705882353;
+	--mizzey-type-arabic-pay-frame-title-letter-spacing: 0;
+	--mizzey-type-arabic-pay-frame-title: var(--mizzey-type-arabic-pay-frame-title-font-weight) var(--mizzey-type-arabic-pay-frame-title-font-size)/var(--mizzey-type-arabic-pay-frame-title-line-height) var(--mizzey-type-arabic-pay-frame-title-font-family);
 	--mizzey-type-arabic-cart-title-phone-font-family: var(--mizzey-font-family-arabic);
 	--mizzey-type-arabic-cart-title-phone-font-weight: var(--mizzey-font-weight-black);
 	--mizzey-type-arabic-cart-title-phone-font-size: 1.5625rem;
@@ -1759,6 +1783,12 @@
 	--mizzey-type-account-inner-heading-phone-line-height: var(--mizzey-type-latin-account-inner-heading-phone-line-height);
 	--mizzey-type-account-inner-heading-phone-letter-spacing: var(--mizzey-type-latin-account-inner-heading-phone-letter-spacing);
 	--mizzey-type-account-inner-heading-phone: var(--mizzey-type-latin-account-inner-heading-phone);
+	--mizzey-type-pay-title-phone-font-family: var(--mizzey-type-latin-pay-title-phone-font-family);
+	--mizzey-type-pay-title-phone-font-weight: var(--mizzey-type-latin-pay-title-phone-font-weight);
+	--mizzey-type-pay-title-phone-font-size: var(--mizzey-type-latin-pay-title-phone-font-size);
+	--mizzey-type-pay-title-phone-line-height: var(--mizzey-type-latin-pay-title-phone-line-height);
+	--mizzey-type-pay-title-phone-letter-spacing: var(--mizzey-type-latin-pay-title-phone-letter-spacing);
+	--mizzey-type-pay-title-phone: var(--mizzey-type-latin-pay-title-phone);
 	--mizzey-type-account-inner-heading-font-family: var(--mizzey-type-latin-account-inner-heading-font-family);
 	--mizzey-type-account-inner-heading-font-weight: var(--mizzey-type-latin-account-inner-heading-font-weight);
 	--mizzey-type-account-inner-heading-font-size: var(--mizzey-type-latin-account-inner-heading-font-size);
@@ -1831,6 +1861,12 @@
 	--mizzey-type-cart-title-tablet-line-height: var(--mizzey-type-latin-cart-title-tablet-line-height);
 	--mizzey-type-cart-title-tablet-letter-spacing: var(--mizzey-type-latin-cart-title-tablet-letter-spacing);
 	--mizzey-type-cart-title-tablet: var(--mizzey-type-latin-cart-title-tablet);
+	--mizzey-type-pay-frame-title-font-family: var(--mizzey-type-latin-pay-frame-title-font-family);
+	--mizzey-type-pay-frame-title-font-weight: var(--mizzey-type-latin-pay-frame-title-font-weight);
+	--mizzey-type-pay-frame-title-font-size: var(--mizzey-type-latin-pay-frame-title-font-size);
+	--mizzey-type-pay-frame-title-line-height: var(--mizzey-type-latin-pay-frame-title-line-height);
+	--mizzey-type-pay-frame-title-letter-spacing: var(--mizzey-type-latin-pay-frame-title-letter-spacing);
+	--mizzey-type-pay-frame-title: var(--mizzey-type-latin-pay-frame-title);
 	--mizzey-type-cart-title-phone-font-family: var(--mizzey-type-latin-cart-title-phone-font-family);
 	--mizzey-type-cart-title-phone-font-weight: var(--mizzey-type-latin-cart-title-phone-font-weight);
 	--mizzey-type-cart-title-phone-font-size: var(--mizzey-type-latin-cart-title-phone-font-size);
@@ -2262,6 +2298,12 @@
 	--mizzey-type-account-inner-heading-phone-line-height: var(--mizzey-type-arabic-account-inner-heading-phone-line-height);
 	--mizzey-type-account-inner-heading-phone-letter-spacing: var(--mizzey-type-arabic-account-inner-heading-phone-letter-spacing);
 	--mizzey-type-account-inner-heading-phone: var(--mizzey-type-arabic-account-inner-heading-phone);
+	--mizzey-type-pay-title-phone-font-family: var(--mizzey-type-arabic-pay-title-phone-font-family);
+	--mizzey-type-pay-title-phone-font-weight: var(--mizzey-type-arabic-pay-title-phone-font-weight);
+	--mizzey-type-pay-title-phone-font-size: var(--mizzey-type-arabic-pay-title-phone-font-size);
+	--mizzey-type-pay-title-phone-line-height: var(--mizzey-type-arabic-pay-title-phone-line-height);
+	--mizzey-type-pay-title-phone-letter-spacing: var(--mizzey-type-arabic-pay-title-phone-letter-spacing);
+	--mizzey-type-pay-title-phone: var(--mizzey-type-arabic-pay-title-phone);
 	--mizzey-type-account-inner-heading-font-family: var(--mizzey-type-arabic-account-inner-heading-font-family);
 	--mizzey-type-account-inner-heading-font-weight: var(--mizzey-type-arabic-account-inner-heading-font-weight);
 	--mizzey-type-account-inner-heading-font-size: var(--mizzey-type-arabic-account-inner-heading-font-size);
@@ -2334,6 +2376,12 @@
 	--mizzey-type-cart-title-tablet-line-height: var(--mizzey-type-arabic-cart-title-tablet-line-height);
 	--mizzey-type-cart-title-tablet-letter-spacing: var(--mizzey-type-arabic-cart-title-tablet-letter-spacing);
 	--mizzey-type-cart-title-tablet: var(--mizzey-type-arabic-cart-title-tablet);
+	--mizzey-type-pay-frame-title-font-family: var(--mizzey-type-arabic-pay-frame-title-font-family);
+	--mizzey-type-pay-frame-title-font-weight: var(--mizzey-type-arabic-pay-frame-title-font-weight);
+	--mizzey-type-pay-frame-title-font-size: var(--mizzey-type-arabic-pay-frame-title-font-size);
+	--mizzey-type-pay-frame-title-line-height: var(--mizzey-type-arabic-pay-frame-title-line-height);
+	--mizzey-type-pay-frame-title-letter-spacing: var(--mizzey-type-arabic-pay-frame-title-letter-spacing);
+	--mizzey-type-pay-frame-title: var(--mizzey-type-arabic-pay-frame-title);
 	--mizzey-type-cart-title-phone-font-family: var(--mizzey-type-arabic-cart-title-phone-font-family);
 	--mizzey-type-cart-title-phone-font-weight: var(--mizzey-type-arabic-cart-title-phone-font-weight);
 	--mizzey-type-cart-title-phone-font-size: var(--mizzey-type-arabic-cart-title-phone-font-size);
@@ -2745,6 +2793,11 @@
 	letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing);
 }
 
+.mizzey-type--pay-title-phone {
+	font: var(--mizzey-type-pay-title-phone);
+	letter-spacing: var(--mizzey-type-pay-title-phone-letter-spacing);
+}
+
 .mizzey-type--account-inner-heading {
 	font: var(--mizzey-type-account-inner-heading);
 	letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
@@ -2803,6 +2856,11 @@
 .mizzey-type--cart-title-tablet {
 	font: var(--mizzey-type-cart-title-tablet);
 	letter-spacing: var(--mizzey-type-cart-title-tablet-letter-spacing);
+}
+
+.mizzey-type--pay-frame-title {
+	font: var(--mizzey-type-pay-frame-title);
+	letter-spacing: var(--mizzey-type-pay-frame-title-letter-spacing);
 }
 
 .mizzey-type--cart-title-phone {

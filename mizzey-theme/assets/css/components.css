@@ -269,7 +269,7 @@
 }
 
 .mizzey-button:disabled:not([aria-busy="true"]),
-.mizzey-button[aria-disabled="true"] {
+.mizzey-button[aria-disabled="true"]:not([aria-busy="true"]) {
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-neutral-muted);
 	box-shadow: none;
@@ -1118,6 +1118,11 @@ span.mizzey-catimg.is-empty {
 	text-underline-offset: var(--mizzey-border-indicator);
 	white-space: nowrap;
 }
+
+/* The offline line (C1-Checkout, under Place order): the crossed-out signal in the danger colour, then the sentence in
+   ink, 13/20, 12 under the button it answers for. */
+.mizzey-offline { display: flex; align-items: flex-start; gap: var(--mizzey-space-1); margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); text-align: start; }
+.mizzey-offline__icon { flex-shrink: 0; margin-block-start: calc(var(--mizzey-space-1) / 2); color: var(--mizzey-color-role-danger); stroke-width: 2.25; }
 
 .mizzey-notice__close {
 	display: flex;

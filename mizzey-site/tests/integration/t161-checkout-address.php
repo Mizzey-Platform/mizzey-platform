@@ -21,6 +21,10 @@ run(
 			$s->note( ( $pass ? 'ok   ' : 'FAIL ' ) . $line );
 			$ok = $ok && $pass;
 		};
+		// The theme's checkout markup is checked whether or not the theme is the active one (fix 17): its parts load here.
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
+		}
 		$good = array(
 			'full_name' => 'Mona Adel', 'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
 			'place' => 'apartment', 'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3',
@@ -77,6 +81,13 @@ run(
 		$check( is_wp_error( $typed_blank ) && array( 'district' ) === array_keys( $typed_blank->get_error_data()['fields'] ), '"My area is not listed" with nothing typed still asks for the district' );
 		$typed_match = CheckoutAddress::check( array( 'district' => 'abu yousef', 'district_unlisted' => '1' ) + $good, true );
 		$check( is_array( $typed_match ) && 'Abu Yousef' === $typed_match['district'] && '' === $typed_match['unlisted'], 'a typed district that is in the list is that district, not flagged' );
+		// Fix 3, FR-016: the one drawn offline line the steps put under the button when Mizzey cannot be reached.
+		$offline = \MizzeySite\Theme\Components\offline_line();
+		$check(
+			1 === preg_match( '~^<p class="mizzey-offline" role="alert"><svg [^>]*class="[^"]*mizzey-offline__icon[^"]*"[^>]*>.*</svg><span class="mizzey-offline__text">We could not reach Mizzey\. Check your connection and try again\.</span></p>$~s', $offline )
+			&& str_contains( (string) file_get_contents( dirname( __DIR__, 3 ) . '/mizzey-theme/inc/checkout-page.php' ), "element('template', ['data-checkout-offline' => ''], \\MizzeySite\\Theme\\Components\\offline_line())" ),
+			'fix 3 FR-016: the offline line is the drawn one (alert, the crossed-out signal, the sentence), carried by the checkout as a template'
+		);
 		if ( function_exists( '\MizzeySite\Theme\Checkout\district' ) ) {
 			$listed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => '' ), '' );
 			$typed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => 'Nowhere at all', 'district_unlisted' => '1' ), '' );
@@ -85,7 +96,8 @@ run(
 				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1" checked' ) && str_contains( $typed_box, 'Type your district or neighbourhood.' ),
 				'the checkout district ends with "My area is not listed"; chosen, the typed district shows with its helper'
 			);
-			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'My area is not listed' ), 'with no city chosen there is no "not listed" choice' );
+			// The words stay on the helper (data-unlisted-label) for the script; the choice itself is not in the list.
+			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'mizzey-picker__option--unlisted' ), 'with no city chosen there is no "not listed" choice' );
 			// "Not listed" is one box under the field, with script and without, so unticking it clears it; chosen, the
 			// field is a typed box (no chevron, no list) and a status line speaks the change. The search glass and the
 			// typed words do not meet: the field takes the picker's control class. The saved district is the chosen
@@ -105,7 +117,7 @@ run(
 				'the saved district is marked chosen in the checkout list'
 			);
 		} else {
-			$s->note( 'SKIP the checkout markup: the theme is not active' );
+			$check( false, 'the theme\'s checkout functions are loaded, so the checkout markup is checked' );
 		}
 		$bad_mail = CheckoutAddress::check( array( 'email' => 'mona@' ) + $good, true );
 		$check( is_wp_error( $bad_mail ) && array( 'email' ) === array_keys( $bad_mail->get_error_data()['fields'] ), 'a broken email is the only problem' );
@@ -134,6 +146,13 @@ run(
 		unset( $entry );
 		update_user_meta( $user, AddressBook::META, $book );
 		$check( '' === CheckoutAddress::page( array() )['selected'], 'with no default, no address is chosen' );
+		// Fix round C4 (the owner's rule of 20 October, US1.4, spec 069): one saved address that is not the default is
+		// not chosen either; no radio is drawn checked.
+		update_user_meta( $user, AddressBook::META, array( $book[1] ) );
+		$only = CheckoutAddress::page( array() );
+		$check( '' === $only['selected'], 'one saved address and no default: none is chosen' );
+		$check( 0 === preg_match( '~name="address_id" value="[^"]*" checked~', \MizzeySite\Theme\Checkout\address( $only, true ) ), 'the one saved address is drawn unchosen' );
+		update_user_meta( $user, AddressBook::META, $book );
 
 		// A saved address continues to Shipping and fills the customer.
 		$nonce = wp_create_nonce( CheckoutAddress::NONCE );
@@ -343,6 +362,29 @@ run(
 		$sitepress->make_duplicate( $product->get_id(), 'ar' );
 		$product_ar = (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', false, 'ar' );
 		$s->track_post( $product_ar );
+		// Finding 3: the joined note keeps product records, not names: named in the page's language, only the lines still in
+		// the cart, and spent only when the Address step is the open one (a ?step=shipping visit never spends it unseen).
+		$balm = $s->simple_product( "$tag Joined Balm", '90', null );
+		$sitepress->make_duplicate( $balm->get_id(), 'ar' );
+		$balm_ar = (int) apply_filters( 'wpml_object_id', $balm->get_id(), 'product', false, 'ar' );
+		$s->track_post( $balm_ar );
+		wp_update_post( array( 'ID' => $balm_ar, 'post_title' => "$tag بلسم" ) );
+		$gone = $s->simple_product( "$tag Gone Mask", '80', null );
+		WC()->cart->empty_cart();
+		// Set as the cart holds it, past the stock checks that adding would run.
+		WC()->cart->set_cart_contents( array( md5( 't161-joined' ) => array( 'key' => md5( 't161-joined' ), 'product_id' => $balm->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => 1, 'data' => $balm ) ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, array( $balm->get_id(), $gone->get_id() ) );
+		$joined = '\MizzeySite\Theme\Checkout\joined';
+		$unseen = function_exists( $joined ) ? $joined( false ) : 'missing';
+		$kept_record = WC()->session->get( \MizzeySite\Cart\CartMerge::JOINED );
+		do_action( 'wpml_switch_language', 'ar' );
+		$said_ar = function_exists( $joined ) ? wp_strip_all_tags( $joined( true ) ) : 'missing';
+		do_action( 'wpml_switch_language', 'en' );
+		$spent = WC()->session->get( \MizzeySite\Cart\CartMerge::JOINED );
+		$check( '' === $unseen && array( $balm->get_id(), $gone->get_id() ) === $kept_record, 'finding 3 another step open: the joined note is kept for the Address step (' . wp_json_encode( $unseen ) . ')' );
+		$check( str_contains( $said_ar, "$tag بلسم" ) && ! str_contains( $said_ar, 'Joined Balm' ) && ! str_contains( $said_ar, 'Gone Mask' ) && empty( $spent ), 'finding 3 named in the page\'s language, only lines still in the cart, then spent (' . $said_ar . ')' );
+		WC()->cart->empty_cart();
+		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, null );
 		// One zone for Egypt with a flat rate, first in order, every other zone moved behind it until the end.
 		$zone = new \WC_Shipping_Zone();
 		$zone->set_zone_name( "$tag Egypt" );
@@ -370,10 +412,16 @@ run(
 		$shopper = wp_insert_user( array( 'user_login' => "$tag-shopper", 'user_pass' => $password, 'user_email' => "$tag-shopper@example.com", 'first_name' => 'Mona', 'role' => 'customer' ) );
 		$s->track_user( $shopper );
 		AddressBook::add( $shopper, $book_input + array( 'use_default' => '1' ) );
+		// C1-Checkout "back from Sign in, the cart joined" (19 December 2026): the account's saved cart holds an item the
+		// guest cart does not, so the sign-in from the checkout joins them and the Address step names what was added.
+		$kept = $s->simple_product( "$tag Saved Balm", '120', null );
+		$kept_key = md5( 't161-saved-' . $kept->get_id() );
+		update_user_meta( $shopper, '_woocommerce_persistent_cart_' . get_current_blog_id(), array( 'cart' => array( $kept_key => array( 'key' => $kept_key, 'product_id' => $kept->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => 1, 'data_hash' => wc_get_cart_item_data_hash( $kept ) ) ) ) );
 		$plan = array(
 			'rest' => rest_url( 'wc/store/v1/cart' ), 'signin' => wc_get_page_permalink( 'myaccount' ),
 			'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
 			'user' => array( 'login' => "$tag-shopper", 'password' => $password ),
+			'joined' => 'We added the item from your saved cart: ' . $kept->get_name() . '.',
 		);
 		foreach ( array( 'en' => $product->get_id(), 'ar' => $product_ar ) as $lang => $id ) {
 			do_action( 'wpml_switch_language', $lang );
