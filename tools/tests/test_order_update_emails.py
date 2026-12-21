@@ -666,3 +666,20 @@ class PreviewLine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoadsWithTheSite(unittest.TestCase):
+    """OrderUpdates is loaded with the plugin, before WooCommerce: it must name the store's own emails by id, not by
+    their classes' constants, which would load those classes (they extend WC_Email) too early (site fatal, t58)."""
+
+    def test_the_ids_match_the_email_classes_without_naming_them(self) -> None:
+        updates = (SITE / "src/Emails/OrderUpdates.php").read_text(encoding="utf-8")
+        code = re.sub(r"/\*.*?\*/", "", updates, flags=re.S)
+        # A constant is read when the class is loaded or a constant expression is first used; a static call at send
+        # time is fine, WooCommerce has loaded its emails by then.
+        self.assertNotRegex(code, r"(ShippedEmail|ReviewInvitationEmail)::[A-Z][A-Z0-9_]*\b(?!\s*\()")
+        for name, path in (("SHIPPED", "src/Emails/ShippedEmail.php"), ("REVIEW", "src/Reviews/ReviewInvitationEmail.php")):
+            own = re.search(r"const %s = '([^']+)'" % name, updates).group(1)
+            theirs = re.search(r"const ID = '([^']+)'", (SITE / path).read_text(encoding="utf-8")).group(1)
+            self.assertEqual(theirs, own, name)
+

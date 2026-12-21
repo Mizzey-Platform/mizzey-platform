@@ -51,7 +51,14 @@ final class OrderUpdates
     public const DELIVERED_SENT = '_mizzey_delivered_emailed';
 
     /** The emails drawn as Delivered: WooCommerce's completed email and the store's invitation (cash collected). */
-    private const DELIVERED = ['customer_completed_order', ReviewInvitationEmail::ID];
+    /**
+     * The store's own emails by their ids (ShippedEmail::ID, ReviewInvitationEmail::ID): those classes load only with
+     * WooCommerce's emails, and naming their constants here would load them before WooCommerce on every request.
+     */
+    private const SHIPPED = 'mizzey_customer_shipped';
+    private const REVIEW = 'mizzey_review_invitation';
+
+    private const DELIVERED = ['customer_completed_order', self::REVIEW];
 
     /** @var array<int, list<array{name:string,url:string,image:string}>> The review links of an order, read once per request. */
     private static array $reviews = [];
@@ -144,7 +151,7 @@ final class OrderUpdates
     /** True for an email this class draws: WooCommerce's four above and the store's Shipped and review emails. */
     public static function ours($email): bool
     {
-        return $email instanceof \WC_Email && (isset(self::KINDS[$email->id]) || in_array($email->id, [ShippedEmail::ID, ReviewInvitationEmail::ID], true));
+        return $email instanceof \WC_Email && (isset(self::KINDS[$email->id]) || in_array($email->id, [self::SHIPPED, self::REVIEW], true));
     }
 
     /**
