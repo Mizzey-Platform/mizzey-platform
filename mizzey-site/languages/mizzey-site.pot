@@ -5614,15 +5614,6 @@ msgctxt "a password rule that is met"
 msgid "Done:"
 msgstr ""
 
-#: mizzey-site/src/Accounts/CodeStep.php
-#: mizzey-site/src/Account/AddressBook.php
-msgid "Please enter a mobile number such as 01012345678."
-msgstr ""
-
-#: mizzey-site/src/Accounts/CodeStep.php
-msgid "This mobile number is already used by another account."
-msgstr ""
-
 #: mizzey-theme/woocommerce/myaccount/form-login.php
 msgid "Add your name and phone (optional)"
 msgstr ""
@@ -5797,10 +5788,6 @@ msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php
 msgid "District or neighbourhood"
-msgstr ""
-
-#: mizzey-theme/inc/account-addresses.php
-msgid "Enter your phone number."
 msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php
@@ -6369,14 +6356,6 @@ msgid "Enter the apartment number."
 msgstr ""
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number with 10 digits after +20."
-msgstr ""
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number that starts with 10, 11, 12 or 15 after +20."
-msgstr ""
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Full name"
 msgstr ""
 
@@ -6755,10 +6734,6 @@ msgstr ""
 
 #: mizzey-site/src/Accounts/PasswordRules.php
 msgid "This password is easy to guess. Add another word or a few more characters."
-msgstr ""
-
-#: mizzey-site/src/Accounts/CompleteProfile.php
-msgid "This number is already used by another account. Use a different number."
 msgstr ""
 
 #: mizzey-site/src/Accounts/CompleteProfile.php
@@ -7515,36 +7490,8 @@ msgstr ""
 msgid "Enter a mobile number that starts with 10, 11, 12 or 15."
 msgstr ""
 
-#: mizzey-theme/inc/account.php
-msgid "Getting there. A longer password is stronger."
-msgstr ""
-
 #: mizzey-site/src/Accounts/PhoneWords.php
 msgid "This number is already used by another account."
-msgstr ""
-
-#. translators: %s: how many characters are left in the order note, for example 100.
-#: mizzey-theme/inc/checkout-page.php
-#, php-format
-msgid "%s characters left."
-msgstr ""
-
-#. translators: %s: the longest an order note can be, for example 1,000.
-#: mizzey-theme/inc/checkout-page.php
-#, php-format
-msgid "You have reached the limit of %s characters."
-msgstr ""
-
-#: mizzey-theme/inc/checkout-page.php:164
-msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
-msgstr ""
-
-#: mizzey-theme/inc/order-received.php
-msgid "Save your details for next time"
-msgstr ""
-
-#: mizzey-theme/inc/order-received.php
-msgid "Choose a password to create your account. We’ll use the details from this order, and the order will be in your account."
 msgstr ""
 
 #: mizzey-theme/functions.php

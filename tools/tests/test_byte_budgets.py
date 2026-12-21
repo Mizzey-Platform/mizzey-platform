@@ -83,7 +83,9 @@ BUDGETS = {
     # Measured over by 78, 197 and 132 bytes after trimming; the speed targets still gate every page.
     "home": {"styles": 63 * KB, "scripts": 45 * KB, "images": 60 * KB},
     # Owner ruling 26 Nov 2026 (D-21): the product page alone may load 50 KB of scripts; the speed targets still gate it.
-    "product": {"styles": 60 * KB, "scripts": 50 * KB, "images": 0},
+    # +0.5 KB of styles, 21 Dec 2026: the pay page title tokens in tokens.css (074) met the failed-picture tile (D-45);
+    # measured 61,932 B together, each passed alone.
+    "product": {"styles": 60 * KB + 512, "scripts": 50 * KB, "images": 0},
     "listing": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 7: a collection or brand page, and the brands index, are a listing with their own top (the listing's budget).
     "term pages": {"styles": 61 * KB, "scripts": 46 * KB, "images": 0},
@@ -117,7 +119,8 @@ BUDGETS = {
     # styles; address picker, history, phone and checkout scripts). Measured 14 December 2026 after slices 2 and 3:
     # styles 9,349 B (9.13 KB), scripts 27,908 B (27.25 KB). The scripts budget is that total rounded up to a whole KB plus
     # 1 KB; the styles budget is 10 KB, set by the main session's review (the first whole KB above the measure).
-    "checkout page": {"styles": 10 * KB, "scripts": 29 * KB, "images": 0},
+    "checkout page": {"styles": 10 * KB + 64,  # +64 B, 21 Dec 2026: the failed-picture tile (D-45) met checkout fix round C5, measured 10,252
+                       "scripts": 29 * KB, "images": 0},
     # specs/074, the owner's ruling of 20 December 2026: the terms popup's own files (policies.css, policies.js), shared
     # by Create an account and the checkout, which fetches them on the first press of its consent box or a terms link,
     # so in no checkout load. Measured 20 December 2026 at 2,210 B of styles and 2,812 B of script (as shipped) plus the

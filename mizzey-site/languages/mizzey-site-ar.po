@@ -231,14 +231,6 @@ msgstr "أرسلوا لي الأخبار والعروض بالبريد الإل�
 msgid "Phone number"
 msgstr "رقم الهاتف"
 
-#: mizzey-site/src/Accounts/PhoneSignIn.php
-msgid "Please enter a mobile number such as 01012345678."
-msgstr "يرجى إدخال رقم جوال مثل 01012345678."
-
-#: mizzey-site/src/Accounts/PhoneSignIn.php
-msgid "This mobile number is already used by another account."
-msgstr "رقم الجوال هذا مستخدم في حساب آخر."
-
 #: mizzey-site/src/Accounts/SignInLink.php
 msgid "If an account exists for that email, a sign-in link is on its way."
 msgstr "إذا كان هناك حساب بهذا البريد الإلكتروني، فرابط تسجيل الدخول في طريقه إليك."
@@ -6228,10 +6220,6 @@ msgid "Choose a governorate."
 msgstr "اختر محافظة."
 
 #: mizzey-theme/inc/account-addresses.php
-msgid "Enter your phone number."
-msgstr "أدخل رقم هاتفك."
-
-#: mizzey-theme/inc/account-addresses.php
 msgid "Saved"
 msgstr "تم الحفظ"
 
@@ -6631,14 +6619,6 @@ msgid "Enter the apartment number."
 msgstr "اكتب رقم الشقة."
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number with 10 digits after +20."
-msgstr "اكتب رقم موبايل من 10 أرقام بعد +20."
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
-msgid "Enter a mobile number that starts with 10, 11, 12 or 15 after +20."
-msgstr "اكتب رقم موبايل يبدأ بـ 10 أو 11 أو 12 أو 15 بعد +20."
-
-#: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Full name"
 msgstr "الاسم بالكامل"
 
@@ -6990,10 +6970,6 @@ msgstr "استخدم 10 أحرف على الأقل."
 #: mizzey-site/src/Accounts/PasswordRules.php
 msgid "This password is easy to guess. Add another word or a few more characters."
 msgstr "يسهل تخمين كلمة المرور هذه. أضف كلمة أخرى أو بضعة أحرف."
-
-#: mizzey-site/src/Accounts/CompleteProfile.php
-msgid "This number is already used by another account. Use a different number."
-msgstr "هذا الرقم مستخدم في حساب آخر. استخدم رقمًا مختلفًا."
 
 #: mizzey-site/src/Accounts/CompleteProfile.php
 msgid "Your profile is saved."
@@ -7749,37 +7725,9 @@ msgstr "اختر %s أولًا."
 msgid "Enter a mobile number that starts with 10, 11, 12 or 15."
 msgstr "أدخل رقم موبايل يبدأ بـ 10 أو 11 أو 12 أو 15."
 
-#: mizzey-theme/inc/account.php
-msgid "Getting there. A longer password is stronger."
-msgstr "اقتربت. كلمة المرور الأطول أقوى."
-
 #: mizzey-site/src/Accounts/PhoneWords.php
 msgid "This number is already used by another account."
 msgstr "هذا الرقم مستخدم في حساب آخر."
-
-#. translators: %s: how many characters are left in the order note, for example 100.
-#: mizzey-theme/inc/checkout-page.php
-#, php-format
-msgid "%s characters left."
-msgstr "الأحرف المتبقية: %s."
-
-#. translators: %s: the longest an order note can be, for example 1,000.
-#: mizzey-theme/inc/checkout-page.php
-#, php-format
-msgid "You have reached the limit of %s characters."
-msgstr "بلغت الحد الأقصى وهو %s حرف."
-
-#: mizzey-theme/inc/checkout-page.php:164
-msgid "We lost the connection before your order was confirmed. Check your connection and press Place order again. We’ll look for your order first, so it won’t be placed twice."
-msgstr "انقطع الاتصال قبل تأكيد طلبك. تأكّد من اتصالك واضغط «تأكيد الطلب» مرة أخرى، وسنبحث عن طلبك أولًا حتى لا يُسجَّل مرتين."
-
-#: mizzey-theme/inc/order-received.php
-msgid "Save your details for next time"
-msgstr "احفظ بياناتك للمرة القادمة"
-
-#: mizzey-theme/inc/order-received.php
-msgid "Choose a password to create your account. We’ll use the details from this order, and the order will be in your account."
-msgstr "اختر كلمة مرور لإنشاء حسابك. سنستخدم بيانات هذا الطلب، وسيكون الطلب في حسابك."
 
 #: mizzey-theme/functions.php
 msgid "Picture not available"
