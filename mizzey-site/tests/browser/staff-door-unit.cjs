@@ -41,6 +41,7 @@ const FILES = {
 	'/corex/login.js': path.join( COREX, 'assets', 'js', 'corex-login.js' ),
 	'/site/staff-door.css': path.join( SITE, 'assets', 'staff-door.css' ),
 	'/site/staff-door.js': path.join( SITE, 'assets', 'staff-door.js' ),
+	'/site/staff-welcome.js': path.join( SITE, 'assets', 'staff-welcome.js' ),
 };
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 
@@ -89,7 +90,8 @@ $out['corexInput'] = $corex;
 $out['enqueued'] = ['style' => array_keys($GLOBALS['enqueued']['style']), 'script' => array_keys($GLOBALS['enqueued']['script'])];
 $out['words'] = ['email' => __('Work email', 'mizzey-site'), 'remember' => __('Keep me signed in on this device', 'mizzey-site'), 'submit' => __('Sign in', 'mizzey-site'),
 	'lost' => __('Trouble signing in?', 'mizzey-site'), 'nobody' => _x('Your name', 'staff keycard', 'mizzey-site'), 'member' => __('Staff member', 'mizzey-site'),
-	'wrong' => __('Those details do not match. Check both and try again.', 'mizzey-site'), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840), 'entrance' => __('This entrance is for the Mizzey team. We are taking you to your account.', 'mizzey-site')];
+	'wrong' => __('Those details do not match. Check both and try again.', 'mizzey-site'), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840), 'entrance' => __('This entrance is for the Mizzey team. We are taking you to your account.', 'mizzey-site'),
+	'welcome' => __('Welcome in', 'mizzey-site'), 'busy' => __('Checking', 'mizzey-site')];
 echo json_encode($out, JSON_UNESCAPED_UNICODE); }`;
 const parts = {};
 const rendered = ( lang ) => ( parts[ lang ] ??= JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME, SITE ], { encoding: 'utf8' } ) ) );
@@ -125,9 +127,11 @@ ${ part.bar }<h1 class="screen-reader-text">${ words.submit }</h1>
 <p id="backtoblog"><a href="${ ORIGIN }/">&larr; Go to Mizzey</a></p></div>
 ${ part.aside }
 <script>/* WordPress's user-profile.js, the part that shows the password. */ document.querySelector('.wp-hide-pw').addEventListener('click', function () { var p = document.getElementById('user_pass'); p.type = p.type === 'password' ? 'text' : 'password'; });</script>
-${ corexScript }${ options.bare ? '' : '<script src="/site/staff-door.js" defer></script>' }
+${ corexScript }${ options.bare ? '' : '<script src="/site/staff-welcome.js" defer></script><script src="/site/staff-door.js" defer></script>' }
 </body></html>`;
 }
+
+const DASHBOARD = '<div id="wpadminbar"><ul><li id="wp-admin-bar-my-account"><a>Howdy, <span class="display-name">Nour Hassan</span></a></li></ul></div>';
 
 /* One real server on the loopback, so a sign-in's redirect is a real one; the page under test is set per context. */
 let current = null;
@@ -148,14 +152,23 @@ const server = http.createServer( ( request, reply ) => {
 		request.on( 'end', () => {
 			current.posts.push( body );
 			const answer = current.options.answer || 'wrong';
-			if ( 'wrong' === answer ) {
-				return send( 200, 'text/html', screen( current.lang, 'wrong' ) );
-			}
-			return send( 302, 'text/plain', '', { location: 'shopper' === answer ? ORIGIN + '/my-account/' : ORIGIN + '/wp-admin/' } );
+			/* The server's own time to answer, so the waiting state can be read. */
+			setTimeout( () => {
+				if ( 'wrong' === answer ) {
+					return send( 200, 'text/html', screen( current.lang, 'wrong' ) );
+				}
+				const to = { shopper: '/my-account/', profile: '/wp-admin/profile.php' }[ answer ] || '/wp-admin/';
+				return send( 302, 'text/plain', '', { location: ORIGIN + to } );
+			}, current.options.hold || 0 );
 		} );
 		return;
 	}
-	if ( url.pathname === '/my-account/' || url.pathname === '/wp-admin/' ) {
+	if ( url.pathname.startsWith( '/wp-admin/' ) ) {
+		/* WordPress's signed-in page: its admin bar names the member (none when the bar is off). */
+		current.landed.push( Date.now() );
+		return send( 200, 'text/html', `<!doctype html><title>${ url.pathname }</title>${ current.options.nameless ? '' : DASHBOARD }<p>${ url.pathname }</p>` );
+	}
+	if ( url.pathname === '/my-account/' ) {
 		if ( current.options.slowAccount && ++current.hits > 1 ) {
 			return setTimeout( () => send( 200, 'text/html', '<!doctype html><p>account</p>' ), 4000 );
 		}
@@ -168,7 +181,7 @@ async function open( browser, lang, state, options = {} ) {
 	const context = await browser.newContext( { viewport: { width: options.width || 1440, height: options.height || 900 }, reducedMotion: options.motion || 'reduce',
 		hasTouch: !! options.touch, isMobile: !! options.touch, javaScriptEnabled: false !== options.script } );
 	const posts = [];
-	current = { lang, state, options, posts, hits: 0 };
+	current = { lang, state, options, posts, hits: 0, landed: [] };
 	await context.route( ( url ) => ! url.href.startsWith( ORIGIN ), ( route ) => route.abort() );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/wp-login.php' );
@@ -195,6 +208,86 @@ const measure = ( page ) => page.evaluate( () => {
 		titleFont: style( '.mizzey-staff-head__title', 'fontFamily' ), titleWeight: style( '.mizzey-staff-head__title', 'fontWeight' ),
 		cardDir: document.querySelector( '.mizzey-staff-card' ).getAttribute( 'dir' ), cardSpacing: style( '.mizzey-staff-card__label', 'letterSpacing' ) };
 } );
+
+/** FR-009: what the page shows and when, timed on the same clock as the server's answers. */
+async function timeline( page ) {
+	const seen = {};
+	await page.exposeFunction( 'mizzeySeen', ( label, value ) => {
+		seen[ label ] = { at: Date.now(), value };
+	} );
+	await page.evaluate( () => {
+		const once = {};
+		const note = ( label, value ) => {
+			if ( ! once[ label ] ) {
+				once[ label ] = true;
+				window.mizzeySeen( label, value );
+			}
+		};
+		const card = document.querySelector( '.mizzey-staff-card' );
+		const look = () => {
+			const html = document.documentElement.classList;
+			const button = document.getElementById( 'wp-submit' );
+			const loader = document.querySelector( '#loginform .mizzey-loader' );
+			if ( button && 'true' === button.getAttribute( 'aria-busy' ) && loader ) {
+				note( 'busy', [ loader.getAttribute( 'role' ), loader.getAttribute( 'aria-label' ), loader.querySelectorAll( 'svg' ).length, getComputedStyle( button ).color ] );
+			}
+			if ( html.contains( 'mizzey-staff-welcome' ) ) {
+				note( 'welcome', getComputedStyle( card ).animationName );
+			}
+			if ( html.contains( 'mizzey-staff-welcome-on' ) ) {
+				note( 'on', document.querySelector( '.mizzey-staff-reader__words' ).textContent );
+			}
+			if ( 'Nour Hassan' === document.querySelector( '.mizzey-staff-card__name' ).textContent ) {
+				note( 'name', document.querySelector( '.mizzey-staff-card__avatar' ).textContent );
+			}
+			const pose = getComputedStyle( card ).transform + ' ' + getComputedStyle( card ).marginBottom;
+			if ( pose !== window.mizzeyRest ) {
+				note( 'moved', pose );
+			}
+		};
+		window.mizzeyRest = getComputedStyle( card ).transform + ' ' + getComputedStyle( card ).marginBottom;
+		document.addEventListener( 'submit', () => note( 'press', '' ), true );
+		new MutationObserver( look ).observe( document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true } );
+	} );
+	return seen;
+}
+const welcomes = [];
+
+/** One password-only sign-in at the given size, timed phase by phase. */
+async function signIn( engine, name, lang, width, options = {} ) {
+	const words = rendered( lang ).words;
+	const { context, page, posts } = await open( engine, lang, '', Object.assign( { width, height: 900, motion: 'no-preference', answer: 'staff', hold: 600 }, options ) );
+	const seen = await timeline( page );
+	await page.fill( '#user_login', 'nour.hassan@mizzey.com' );
+	await page.fill( '#user_pass', 'secret' );
+	await ( options.touch ? page.tap( '#wp-submit' ) : page.click( '#wp-submit' ) );
+	const ring = await page.evaluate( () => getComputedStyle( document.getElementById( 'wp-submit' ) ).outlineStyle );
+	await page.waitForURL( ORIGIN + '/wp-admin/', { timeout: 5000 } );
+	await context.close();
+	const landed = current.landed;
+	assert.equal( posts.length, 1, 'one request' );
+	assert.equal( ring, 'none', 'no ring on Sign in after a ' + ( options.touch ? 'tap' : 'click' ) );
+	assert.ok( seen.busy, 'the button is busy while the server answers' );
+	assert.deepEqual( seen.busy.value, [ 'img', words.busy, 3, 'rgba(0, 0, 0, 0)' ], 'the loader with three dots, named by the busy word, in place of the words' );
+	assert.ok( seen.busy.at - seen.press.at < 100, 'busy within 100 ms of the press: ' + ( seen.busy.at - seen.press.at ) );
+	assert.ok( seen.name && seen.name.at >= landed[ 0 ], 'no name before the server confirms' );
+	assert.equal( seen.name.value, 'NH', 'the initials of the name' );
+	const reduced = 'reduce' === options.motion;
+	const navigated = landed[ 1 ] - seen.welcome.at;
+	if ( reduced ) {
+		assert.equal( seen.welcome.value, 'none', 'reduced motion: no animation' );
+		assert.ok( ! seen.moved, 'reduced motion: the card never moves from its rest' );
+		assert.ok( navigated < 100, 'reduced motion: on at once: ' + navigated );
+	} else {
+		const lit = seen.on.at - seen.welcome.at;
+		assert.equal( seen.welcome.value, 'mizzey-staff-welcome', 'the welcome animation plays' );
+		assert.ok( seen.welcome.at - landed[ 0 ] < 150, 'the welcome starts as the page lands: ' + ( seen.welcome.at - landed[ 0 ] ) );
+		assert.ok( lit >= 230 && lit <= 330, 'the reader lights at 250 ms: ' + lit );
+		assert.equal( seen.on.value, words.welcome, 'Welcome in' );
+		assert.ok( navigated >= 880 && navigated <= 1050, 'on to the back office at 900 ms: ' + navigated );
+		welcomes.push( `# ${ name } ${ lang } ${ width }: busy +${ seen.busy.at - seen.press.at } ms after the press; server answered after ${ landed[ 0 ] - seen.press.at } ms; welcome +${ seen.welcome.at - landed[ 0 ] } ms after landing; lit +${ lit } ms; navigated +${ navigated } ms` );
+	}
+}
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -314,6 +407,52 @@ const measure = ( page ) => page.evaluate( () => {
 			await context.close();
 		} );
 	}
+
+	// FR-009 on the password-only door (the defect): the busy button while the server answers, then the challenge's welcome.
+	for ( const lang of [ 'en', 'ar' ] ) {
+		for ( const width of [ 1440, 390 ] ) {
+			await check( `[Chromium ${ lang } ${ width }] Signed in: busy at once, the name only from the signed-in page, lit at 250 ms, on at 900 ms`, () => signIn( browser, 'Chromium', lang, width ) );
+		}
+	}
+	await check( 'Signed in (reduced motion): the name, Welcome in, and straight on; the card never moves', () => signIn( browser, 'Chromium', 'en', 1440, { motion: 'reduce' } ) );
+	for ( const [ lang, width ] of [ [ 'en', 1440 ], [ 'ar', 1440 ], [ 'ar', 390 ], [ 'en', 390 ] ] ) {
+		await check( `[${ lang } ${ width }] the welcome ends on the card's own rest (its tilt mirrored in Arabic)`, async () => {
+			const { context, page } = await open( browser, lang, '', { width, motion: 'no-preference' } );
+			const read = () => page.evaluate( () => getComputedStyle( document.querySelector( '.mizzey-staff-card' ) ).transform + ' ' + getComputedStyle( document.querySelector( '.mizzey-staff-card' ) ).marginBottom );
+			await page.evaluate( () => document.getAnimations().forEach( ( a ) => a.finish() ) );
+			const rest = await read();
+			await page.evaluate( () => { document.documentElement.classList.remove( 'mizzey-staff-arriving' ); document.documentElement.classList.add( 'mizzey-staff-welcome' ); } );
+			assert.equal( await page.evaluate( () => getComputedStyle( document.querySelector( '.mizzey-staff-card' ) ).animationName ), 'mizzey-staff-welcome' );
+			await page.evaluate( () => document.getAnimations().forEach( ( a ) => a.finish() ) );
+			assert.equal( await read(), rest );
+			await context.close();
+		} );
+	}
+	for ( const [ name, options, where ] of [ [ 'no name on the signed-in page', { nameless: true }, '/wp-admin/' ], [ 'a redirect that is not the form\'s destination', { answer: 'profile' }, '/wp-admin/profile.php' ] ] ) {
+		await check( `Signed in with ${ name }: straight on, nobody named, no welcome`, async () => {
+			const { context, page } = await open( browser, 'en', '', Object.assign( { motion: 'no-preference', answer: 'staff' }, options ) );
+			const seen = await timeline( page );
+			await page.fill( '#user_login', 'nour.hassan@mizzey.com' );
+			await page.fill( '#user_pass', 'secret' );
+			await Promise.all( [ page.waitForURL( ORIGIN + where, { timeout: 5000 } ), page.click( '#wp-submit' ) ] );
+			await context.close();
+			assert.ok( ! seen.name && ! seen.welcome, 'nobody named, no welcome' );
+		} );
+	}
+	await check( 'a refusal ends the busy state: the label back, the loader gone, the button free', async () => {
+		const { context, page } = await open( browser, 'en', '', { hold: 400 } );
+		const label = await page.getAttribute( '#wp-submit', 'value' );
+		await page.fill( '#user_login', 'nour.hassan@mizzey.com' );
+		await page.fill( '#user_pass', 'not-the-password' );
+		await page.click( '#wp-submit' );
+		await page.waitForSelector( '#loginform .mizzey-loader' );
+		await page.waitForSelector( '.mizzey-staff-notice--wrong' );
+		const after = await page.evaluate( () => ( { loader: !! document.querySelector( '.mizzey-loader' ), busy: document.getElementById( 'wp-submit' ).getAttribute( 'aria-busy' ),
+			value: document.getElementById( 'wp-submit' ).value, color: getComputedStyle( document.getElementById( 'wp-submit' ) ).color } ) );
+		assert.deepEqual( [ after.loader, after.busy, after.value ], [ false, null, label ] );
+		assert.notEqual( after.color, 'rgba(0, 0, 0, 0)', 'the label shows again' );
+		await context.close();
+	} );
 
 	// K-6: the lock and the quiet notices.
 	await check( 'the lock: the notice and the reader name the minutes, the fields fade', async () => {
@@ -482,6 +621,10 @@ const measure = ( page ) => page.evaluate( () => {
 			}
 			await context.close();
 		} );
+		for ( const lang of [ 'en', 'ar' ] ) {
+			await check( `[WebKit, touch, ${ lang } 390] Signed in: busy at once, lit at 250 ms, on at 900 ms, no ring after the tap`, () => signIn( webkit, 'WebKit touch', lang, 390, { touch: true } ) );
+			await check( `[WebKit ${ lang } 1440] Signed in: busy at once, lit at 250 ms, on at 900 ms`, () => signIn( webkit, 'WebKit', lang, 1440 ) );
+		}
 		await webkit.close();
 	} else {
 		console.log( 'SKIP: WebKit is not installed here; the touch check needs it.' );
@@ -490,6 +633,7 @@ const measure = ( page ) => page.evaluate( () => {
 	for ( const [ lang, width, m ] of table ) {
 		console.log( `# ${ lang } ${ width }: panel ${ m.panel.x },${ m.panel.y } ${ m.panel.w }x${ m.panel.h }; card ${ m.card.w }x${ m.card.h } at ${ m.card.x },${ m.card.y }; reader ${ m.reader.w }x${ m.reader.h } at ${ m.reader.x },${ m.reader.y }; field ${ m.field.h }; button ${ m.button.h }; title ${ m.title }` );
 	}
+	welcomes.forEach( ( line ) => console.log( line ) );
 	server.close();
 	if ( failures.length ) {
 		console.log( `${ failures.length } failed` );

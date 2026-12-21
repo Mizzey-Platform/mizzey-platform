@@ -1,6 +1,7 @@
 /* The staff door (specs/078 slice 1). WordPress's own form keeps working without this file; with it, a press is
    answered in place: one request per press, the password is never sent again, a refusal swaps the notice and the
-   keycard, a sign-in moves on, and a shopper at the door is told and taken to their account. */
+   keycard, a sign-in plays the Signed in welcome (staff-welcome.js) and moves on, and a shopper at the door is told
+   and taken to their account. */
 (function () {
 	'use strict';
 
@@ -254,15 +255,70 @@
 		paintCard();
 	}
 
+	/* One dot of the i-dot loader (the theme's components.php loader()). */
+	function dot() {
+		var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.setAttribute('class', 'mizzey-loader__dot');
+		svg.setAttribute('viewBox', '680 406.75 73.5 63.25');
+		svg.setAttribute('fill', 'currentColor');
+		svg.setAttribute('focusable', 'false');
+		svg.setAttribute('aria-hidden', 'true');
+		var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		path.setAttribute('d', 'M692.62,406.81h48.33c8.47,0,14.5,8.22,11.96,16.3l-11.92,38c-1.64,5.23-6.49,8.79-11.97,8.79h-24.75c-5.52,0-10.38-3.6-12-8.87l-11.65-38C678.15,414.97,684.18,406.81,692.62,406.81Z');
+		svg.appendChild(path);
+		return svg;
+	}
+
+	/* Sign in while the server answers: the shopper sign-in's busy button (the board draws no waiting state for the
+	   staff door). The loader lies over WordPress's input button and is named by the busy word. */
+	var button = document.getElementById('wp-submit');
+	var loader = null;
+	function waiting() {
+		form.setAttribute('aria-busy', 'true');
+		if (!button || loader || !button.parentNode) {
+			return;
+		}
+		loader = document.createElement('span');
+		loader.className = 'mizzey-loader';
+		loader.setAttribute('role', 'img');
+		loader.setAttribute('aria-label', data.busy || button.value);
+		loader.appendChild(dot());
+		loader.appendChild(dot());
+		loader.appendChild(dot());
+		button.setAttribute('aria-busy', 'true');
+		button.parentNode.appendChild(loader);
+	}
+
 	var busy = false;
+	function ready() {
+		busy = false;
+		form.removeAttribute('aria-busy');
+		if (button) {
+			button.removeAttribute('aria-busy');
+		}
+		if (loader) {
+			loader.remove();
+			loader = null;
+		}
+	}
+
+	/* Back to this page from the next one (the back button): the button is ready again. */
+	window.addEventListener('pageshow', function (event) {
+		if (event.persisted) {
+			ready();
+		}
+	});
+
 	form.addEventListener('submit', function (event) {
 		event.preventDefault();
 		if (busy) {
 			return;
 		}
 		busy = true;
-		form.setAttribute('aria-busy', 'true');
+		waiting();
 		var body = new FormData(form);
+		var shared = window.mizzeyStaffWelcome;
+		var target = shared ? shared.destination(form, data.admin) : '';
 		fetch(form.action, { method: 'POST', body: body, credentials: 'same-origin' })
 			.then(function (response) {
 				if (response.redirected && data.account && response.url.indexOf(data.account) === 0) {
@@ -270,28 +326,37 @@
 					window.location.assign(response.url);
 					return null;
 				}
-				if (response.redirected) {
-					window.location.assign(response.url);
-					return null;
-				}
-				return response.text();
+				return response.text().then(function (html) {
+					return { response: response, html: html };
+				});
 			})
-			.then(function (html) {
-				if (html === null) {
-					return;
+			.then(function (result) {
+				if (result === null) {
+					return false;
 				}
-				if (!answer(html)) {
+				/* Signed in: the welcome, then on (the button stays busy until the page moves). */
+				if (shared && shared.signedIn(result.response, result.html, target, data.welcome)) {
+					return true;
+				}
+				if (result.response.redirected) {
+					window.location.assign(result.response.url);
+					return true;
+				}
+				if (!answer(result.html)) {
 					document.open();
-					document.write(html);
+					document.write(result.html);
 					document.close();
 				}
+				return false;
 			})
 			.catch(function () {
 				/* The network failed: nothing is sent again by itself; the next press asks once more. */
+				return false;
 			})
-			.then(function () {
-				busy = false;
-				form.removeAttribute('aria-busy');
+			.then(function (leaving) {
+				if (!leaving) {
+					ready();
+				}
 			});
 	});
 }());

@@ -30,6 +30,7 @@ const FILES = {
 	'/site/staff-door.css': path.join( SITE, 'assets', 'staff-door.css' ),
 	'/site/staff-challenge.css': path.join( SITE, 'assets', 'staff-challenge.css' ),
 	'/site/staff-challenge.js': path.join( SITE, 'assets', 'staff-challenge.js' ),
+	'/site/staff-welcome.js': path.join( SITE, 'assets', 'staff-welcome.js' ),
 };
 for ( const name of [ 'buttons', 'forms', 'l10n', 'login' ] ) {
 	const dir = 'buttons' === name ? path.join( WP, 'wp-includes', 'css' ) : path.join( WP, 'wp-admin', 'css' );
@@ -107,7 +108,7 @@ ${ field }
 </form>${ part.links }
 <p id="backtoblog"><a href="${ ORIGIN }/">Go to Mizzey</a></p></div>
 ${ part.aside }
-${ options.bare ? '' : '<script src="/site/staff-challenge.js" defer></script>' }
+${ options.bare ? '' : '<script src="/site/staff-welcome.js" defer></script><script src="/site/staff-challenge.js" defer></script>' }
 <style>.backup-methods-wrap { margin-top: 16px; padding: 0 24px; } #login form > p { margin-bottom: 15px; }</style>
 </body></html>`;
 }

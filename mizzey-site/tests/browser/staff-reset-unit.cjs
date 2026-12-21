@@ -45,7 +45,7 @@ function _x($t, $c, $d = 'default') { $k = $c . "\\4" . $t; $r = __($k, $d); ret
 function _nx($one, $many, $n, $c, $d = 'default') { $k = $c . "\\4" . $one; $r = _n($k, $many, $n, $d); return $r === $k ? _n($one, $many, $n, $d) : $r; }
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function esc_attr__($t, $d = 'default') { return esc_attr(__($t, $d)); } function esc_html_x($t, $c, $d = 'default') { return esc_html(_x($t, $c, $d)); }
 function wp_strip_all_tags($t) { return trim(strip_tags($t)); } function wp_unslash($t) { return $t; }
-function wp_login_url() { return '${ ORIGIN }/corex-login/'; } function add_query_arg(...$a) { $u = array_pop($a); $q = is_array($a[0]) ? $a[0] : [$a[0] => $a[1]]; return $u . (str_contains($u, '?') ? '&' : '?') . http_build_query($q); }
+function wp_login_url() { return '${ ORIGIN }/corex-login/'; } function admin_url($p = '') { return '${ ORIGIN }/wp-admin/' . $p; } function add_query_arg(...$a) { $u = array_pop($a); $q = is_array($a[0]) ? $a[0] : [$a[0] => $a[1]]; return $u . (str_contains($u, '?') ? '&' : '?') . http_build_query($q); }
 function remove_query_arg($k, $u) { foreach ((array) $k as $one) { $u = preg_replace('/([?&])' . $one . '=[^&]*&?/', '$1', $u); } return rtrim($u, '?&'); }
 function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_bloginfo($k = '', $f = '') { return 'Mizzey'; }
 if (!function_exists('apply_filters')) { function apply_filters($t, $v) { return $v; } } if (!function_exists('did_action')) { function did_action($a) { return 0; } }

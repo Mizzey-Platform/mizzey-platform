@@ -650,6 +650,117 @@ html.mizzey-staff-arriving .mizzey-staff-card[dir="rtl"] {
 	}
 }
 
+/* Signed in: the keycard straightens and dips, swipes through the reader, and comes to rest; the reader lights up
+   and says Welcome in. Played only after WordPress has answered with a real session (staff-welcome.js checks it), on
+   the door and on the challenge alike. */
+body.mizzey-staff {
+	--staff-swipe: 1;
+}
+
+body.mizzey-staff.rtl {
+	--staff-swipe: -1;
+}
+
+html.mizzey-staff-welcome .mizzey-staff-card {
+	animation: mizzey-staff-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
+}
+
+@keyframes mizzey-staff-welcome {
+	27.78% {
+		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
+		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe) * -1)) rotate(0deg);
+	}
+
+	55.56% {
+		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
+		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe))) rotate(0deg);
+	}
+
+	/* No end frame: the card comes back to its own rest (margin and tilt per width, mirrored in Arabic). */
+}
+
+html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
+	background: var(--mizzey-color-role-primary);
+	box-shadow: var(--mizzey-elevation-staff-reader-on);
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+/* The swipe never scrolls the page sideways. */
+html.mizzey-staff-welcome,
+html.mizzey-staff-welcome body {
+	overflow-x: clip;
+}
+
+/* Reduced motion: no movement, the card stays at its rest, the reader lit (Signed in 3). */
+@media (prefers-reduced-motion: reduce) {
+	html.mizzey-staff-welcome .mizzey-staff-card {
+		animation: none;
+	}
+
+	html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
+		transition: none;
+	}
+}
+
+/* Sign in while the server answers: the board draws no waiting state for the staff door, so the shopper sign-in's
+   busy button is used (components.css .mizzey-button[aria-busy]): the words give way to the i-dot loader, named by
+   the busy word, the button keeps its size. WordPress's button is an input, so the loader lies over it. */
+body.mizzey-staff #loginform .submit {
+	position: relative;
+}
+
+body.mizzey-staff #wp-submit[aria-busy="true"] {
+	color: transparent;
+	cursor: progress;
+}
+
+body.mizzey-staff #loginform .mizzey-loader {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--mizzey-space-1);
+	color: var(--mizzey-color-role-on-primary);
+	pointer-events: none;
+}
+
+body.mizzey-staff .mizzey-loader__dot {
+	display: block;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-loader-dot-button);
+	block-size: auto;
+	animation: mizzey-staff-dot var(--mizzey-motion-loop-loader) var(--mizzey-motion-easing-loop) 4;
+}
+
+body.mizzey-staff .mizzey-loader__dot:nth-child(2) {
+	rotate: 180deg;
+	animation-delay: var(--mizzey-motion-loop-loader-step);
+}
+
+body.mizzey-staff .mizzey-loader__dot:nth-child(3) {
+	animation-delay: calc(var(--mizzey-motion-loop-loader-step) * 2);
+}
+
+@keyframes mizzey-staff-dot {
+	0%,
+	100% {
+		opacity: 1;
+		scale: 1;
+	}
+
+	50% {
+		opacity: 0.4;
+		scale: 0.6;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.mizzey-staff .mizzey-loader__dot {
+		animation: none;
+	}
+}
+
 /* Desktop: the panel at the start, the keycard and reader at the end, within the content width. */
 @media (min-width: 1200px) {
 	body.login.mizzey-staff {

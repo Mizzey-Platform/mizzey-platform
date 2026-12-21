@@ -86,6 +86,7 @@ function get_stylesheet_directory_uri() { return 'https://store.test/theme'; }
 function plugins_url($path, $main) { return 'https://store.test/plugin/' . $path; }
 function wp_enqueue_style(...$args) {}
 function wp_enqueue_script(...$args) {}
+function wp_register_script(...$args) {}
 function wp_strip_all_tags($html) { return trim(strip_tags((string) $html)); }
 function wp_kses_post($html) { return $html; }
 function corex_branding() {
