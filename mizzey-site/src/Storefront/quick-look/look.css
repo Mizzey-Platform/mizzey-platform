@@ -659,3 +659,109 @@
 		transform: none;
 	}
 }
+
+/* ---- Added (FR-007, C1-Quick-Look Added): the header's mini cart lent to the panel, as the added frame draws it.
+   The list padded 4 24 (4 16 on the phone), lines 12 apart from their hairlines, the photo 52 in the 64 tile, the
+   name 14/20 over the Added mark and the "Qty" words, no stepper or remove; the footer 16 24 24, its buttons 52. -- */
+
+.mizzey-overlay--sheet.mizzey-look.is-cart .mizzey-overlay__panel {
+	block-size: calc(100% - var(--mizzey-overlay-sheet-top));
+}
+
+.mizzey-look .mizzey-overlay__title:focus {
+	outline: none;
+}
+
+.mizzey-look.is-cart .mizzey-minicart__body {
+	padding: var(--mizzey-space-1) var(--mizzey-space-5);
+}
+
+.mizzey-overlay--sheet.mizzey-look.is-cart .mizzey-minicart__body {
+	padding-inline: var(--mizzey-space-4);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__tile img:not([hidden]) {
+	inline-size: calc(var(--mizzey-control-minicart-tile) - var(--mizzey-space-3));
+	block-size: calc(var(--mizzey-control-minicart-tile) - var(--mizzey-space-3));
+}
+
+.mizzey-look.is-cart .mizzey-minicart__main {
+	gap: var(--mizzey-space-1);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__name {
+	font: var(--mizzey-type-code-note);
+	font-weight: var(--mizzey-font-weight-medium);
+	letter-spacing: var(--mizzey-type-code-note-letter-spacing);
+}
+
+.mizzey-look.is-cart :is(.mizzey-minicart__remove, .mizzey-stepper, .mizzey-limit) {
+	display: none;
+}
+
+.mizzey-look.is-cart :is(.mizzey-minicart__option, .mizzey-minicart__row) {
+	margin-block-start: 0;
+}
+
+.mizzey-look .mizzey-minicart__added:not([hidden]) {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: var(--mizzey-space-1);
+	block-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1) / 2);
+	padding-inline: var(--mizzey-space-2);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-feedback-success-bg);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-caption);
+	letter-spacing: var(--mizzey-type-caption-letter-spacing);
+}
+
+.mizzey-look .mizzey-minicart__added .mizzey-icon {
+	color: var(--mizzey-color-feedback-success);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__qty-text {
+	display: inline;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-label);
+	font-weight: var(--mizzey-font-weight-regular);
+	letter-spacing: var(--mizzey-type-label-letter-spacing);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__qty-text bdi {
+	font-family: var(--mizzey-font-family-latin);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__foot {
+	padding: var(--mizzey-space-4) var(--mizzey-space-5) var(--mizzey-space-5);
+	animation: none;
+}
+
+.mizzey-overlay--sheet.mizzey-look.is-cart .mizzey-minicart__foot {
+	padding: var(--mizzey-space-4) var(--mizzey-space-4) max(var(--mizzey-space-5), env(safe-area-inset-bottom));
+}
+
+.mizzey-look.is-cart .mizzey-minicart__note {
+	margin: 0 0 var(--mizzey-space-3);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__actions {
+	gap: var(--mizzey-space-3);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__actions .mizzey-button {
+	block-size: var(--mizzey-control-button-regular);
+}
+
+/* The added line's picture and name rise into place over 200 (FR-009); reduced motion shows them there. */
+@media (prefers-reduced-motion: no-preference) {
+	.mizzey-look.is-cart .mizzey-minicart__line:first-child :is(.mizzey-minicart__tile, .mizzey-minicart__name) {
+		animation: mizzey-minicart-rise var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) both;
+	}
+}
+
+/* The count is a 20-high box as drawn. */
+.mizzey-look.is-cart .mizzey-minicart__count {
+	display: inline-block;
+}

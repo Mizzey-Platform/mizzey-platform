@@ -102,15 +102,66 @@ const DATA = {
 const MAP = ( real ) => ( { imports: {
 	'@wordpress/interactivity': '/interactivity.js', 'mizzey-site/quick-look': '/mizzey-site/src/Storefront/quick-look/look.js',
 	'mizzey-product-buy-view-script-module': real ? '/mizzey-site/src/Storefront/product/buy/view.js' : '/buy-view.js', 'mizzey-theme/stepper': '/nothing.js', 'mizzey-theme/toast': '/nothing.js',
-	'mizzey-theme/overlay-motion': '/mizzey-theme/assets/js/overlay-motion.js',
+	'mizzey-theme/overlay-motion': '/mizzey-theme/assets/js/overlay-motion.js', 'mizzey-theme/mini-cart': '/mizzey-theme/assets/js/mini-cart.js',
 } } );
+// Slice 3: the mini cart as the theme renders it (mizzey-theme/inc/mini-cart.php, by the PHP command line with the
+// theme's test shim and the site's compiled Arabic), so Quick Look is checked against its real markup, words and script.
+const MINI_PHP = `<?php
+namespace MizzeySite\\Theme\\Header { function classes(string ...$n): string { return implode(' ', $n); } }
+namespace {
+$GLOBALS['mizzey_preview_locale'] = $argv[2];
+require $argv[1] . '/mizzey-theme/tests/wp-shim.php';
+function esc_html__($t, $d = '') { return esc_html(__($t, $d)); }
+function _x($t, $c, $d = '') { return __($t, $d); }
+function _nx($s, $p, $n, $c, $d = '') { return _n($s, $p, $n, $d); }
+function WC() { return null; }
+function add_action(...$a) {}
+function add_filter(...$a) {}
+function get_theme_file_uri($p = '') { return '/mizzey-theme/' . $p; }
+function wc_get_cart_url() { return '/cart/'; }
+function wc_get_checkout_url() { return '/checkout/'; }
+function wc_get_page_permalink($p) { return '/shop/'; }
+function is_admin() { return false; }
+function esc_url_raw($u) { return $u; }
+function rest_url($p) { return '${ ORIGIN }/wp-json/' . $p; }
+function get_option($o) { return 'excl'; }
+function home_url($p = '') { return '/'; }
+function wp_enqueue_style($s) {}
+function wp_interactivity_state($s, $st) { $GLOBALS['mini_state'] = $st; }
+require $argv[1] . '/mizzey-theme/inc/icons.php';
+require $argv[1] . '/mizzey-theme/inc/components.php';
+require $argv[1] . '/mizzey-theme/inc/mini-cart.php';
+$html = \\MizzeySite\\Theme\\MiniCart\\render();
+echo json_encode(['html' => $html, 'state' => $GLOBALS['mini_state']]);
+}
+`;
+const minis = {};
+const MINI = ( rtl ) => {
+	const locale = rtl ? 'ar' : 'en';
+	if ( ! minis[ locale ] ) {
+		const file = path.join( require( 'node:os' ).tmpdir(), 'mizzey-quick-look-mini-cart.php' );
+		fs.writeFileSync( file, MINI_PHP );
+		minis[ locale ] = JSON.parse( require( 'node:child_process' ).execFileSync( 'php', [ file, REPO, locale ], { encoding: 'utf8' } ) );
+	}
+	return minis[ locale ];
+};
+// The cart the Store API answers with after the add: the board's four lines, the added one (CREATINE's 300 g Peach) last, as the
+// server keeps them; five items, EGP 9,390.
+const MONEY = { currency_minor_unit: 2, currency_symbol: 'EGP', currency_prefix: 'EGP ', currency_suffix: '', currency_thousand_separator: ',', currency_decimal_separator: '.' };
+const AR_MONEY = { ...MONEY, currency_symbol: 'ج.م', currency_prefix: '', currency_suffix: ' ج.م' };
+const CART = ( rtl, added = 703 ) => {
+	const m = rtl ? AR_MONEY : MONEY;
+	const item = ( id, name, price, quantity ) => ( { key: 'k' + id, id, name, permalink: `${ ORIGIN }/product/${ id }/`, images: [ { src: PHOTO, thumbnail: PHOTO, srcset: '' } ], variation: [], quantity, quantity_limits: { minimum: 1, maximum: 99, multiple_of: 1, editable: true }, prices: { price: String( price * 100 ), ...m } } );
+	const items = [ item( 11, 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', 5200, 1 ), item( 12, 'Bulletproof Brain Octane MCT Oil, 3 oz', 1500, 1 ), item( 13, 'Demita Electric Toothbrush for Teeth', 470, 2 ), item( added, 'MySweetSmile Toothpaste with Strawberry Flavour', 1750, 1 ) ];
+	return { items, items_count: 5, totals: { total_items: '939000', total_items_tax: '0', total_discount: '0', total_discount_tax: '0', ...m }, extensions: {} };
+};
 // The theme's faces as WordPress prints them from theme.json, so Inter's figures are the ones measured.
 const THEME = JSON.parse( fs.readFileSync( path.join( REPO, 'mizzey-theme', 'theme.json' ), 'utf8' ) );
 const FACES = THEME.settings.typography.fontFamilies.flatMap( ( f ) => f.fontFace || [] ).map( ( f ) => `@font-face{font-family:"${ f.fontFamily }";font-weight:${ f.fontWeight };font-style:normal;font-display:block;src:url("/mizzey-theme/assets/fonts/${ path.basename( f.src[ 0 ] ) }") format("woff2");unicode-range:${ f.unicodeRange }}` ).join( '' );
-const PAGE = ( rtl, real ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ FACES }</style>${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }
-<script type="importmap">${ JSON.stringify( MAP( real ) ) }</script>
+const PAGE = ( rtl, real, cart ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ FACES }</style>${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }${ cart ? '<link rel="stylesheet" href="/mizzey-theme/assets/css/mini-cart.css">' : '' }
+<script type="importmap">${ JSON.stringify( MAP( real ) ) }</script>${ cart ? `<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': MINI( rtl ).state } } ) }</script>` : '' }
 <script type="application/json" id="wp-script-module-data-mizzey-site/quick-look-open">${ JSON.stringify( DATA ) }</script></head>
-<body style="margin:0"><ul style="display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:16px;list-style:none;margin:0;padding:16px">${ [ 7, 8 ].map( ( id ) => `<li><article class="mizzey-card" data-product-id="${ id }">
+<body style="margin:0">${ cart ? MINI( rtl ).html : '' }<ul style="display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:16px;list-style:none;margin:0;padding:16px">${ [ 7, 8 ].map( ( id ) => `<li><article class="mizzey-card" data-product-id="${ id }">
 <div class="mizzey-card__well" style="position:relative;block-size:168px"></div><button type="button" class="mizzey-card__heart" aria-pressed="false" aria-label="Save to wishlist">h</button>
 <h3 class="mizzey-card__name"><a href="${ ORIGIN }/product/${ id }/">Paste ${ id }</a></h3></article></li>` ).join( '' ) }</ul>
 <script type="module">import { store } from '@wordpress/interactivity';
@@ -169,19 +220,35 @@ const equal = ( got, want, what ) => {
 	};
 	// A page whose product answer waits for page.answer( status ).
 	const open = async ( form, options = {} ) => {
-		const { rtl, product = PRODUCT, real = false, ...given } = options;
+		const { rtl, product = PRODUCT, real = false, cart = false, ...given } = options;
 		const context = await browser.newContext( { viewport: BOARD[ form ].viewport, ...given } );
 		const page = await context.newPage();
 		page.asked = [];
 		page.cart = [];
 		page.on( 'request', ( r ) => page.asked.push( new URL( r.url() ).pathname ) );
+		if ( process.env.LOOK_DEBUG ) {
+			page.on( 'pageerror', ( e ) => console.log( '  pageerror ' + e.message ) );
+			page.on( 'console', ( m ) => 'error' === m.type() && console.log( '  console ' + m.text() ) );
+		}
 		let release;
 		const held = new Promise( ( done ) => ( release = done ) );
 		page.answer = ( status = 200 ) => release( status );
 		await page.route( ORIGIN + '/**', async ( route ) => {
 			const url = new URL( route.request().url() );
 			if ( url.pathname.startsWith( '/wp-json/wc/' ) ) {
-				page.cart.push( JSON.parse( route.request().postData() || '{}' ) );
+				const post = 'POST' === route.request().method();
+				if ( post ) {
+					page.cart.push( JSON.parse( route.request().postData() || '{}' ) );
+				}
+				// Slice 3: the add answers with the whole cart (page.refuse makes the next add refused), held while page.hold is set.
+				if ( cart ) {
+					await page.hold;
+					if ( post && page.refuse ) {
+						page.refuse = false;
+						return route.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { code: 'woocommerce_rest_cart_product_no_stock', message: 'This item is no longer available.' } ) } );
+					}
+					return route.fulfill( { contentType: 'application/json', body: JSON.stringify( CART( rtl ) ) } );
+				}
 				return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { items_count: 1, items: [] } ) } );
 			}
 			if ( url.pathname.startsWith( '/wp-json/' ) ) {
@@ -199,7 +266,7 @@ const equal = ( got, want, what ) => {
 				const type = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' }[ path.extname( file ) ] || 'application/octet-stream';
 				return route.fulfill( { contentType: type, body: fs.readFileSync( file ) } );
 			}
-			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl, real ) } );
+			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl, real, cart ) } );
 		} );
 		await page.goto( ORIGIN + '/shop/' );
 		await page.waitForFunction( () => 'mizzeyReady' in document.documentElement.dataset );
@@ -768,6 +835,134 @@ const equal = ( got, want, what ) => {
 		equal( [ plain.old, plain.pill, plain.saving, plain.few, plain.legend, plain.qty ], [ '', '', false, 4, sale.legend, sale.qty ], 'not on sale: the same lines in the same places' );
 		await page.context().close();
 	} );
+
+	// Slice 3: Added becomes the mini cart in place (C1-Quick-Look-Added, desktop and phone, EN and AR).
+	const touch = ( form ) => ( 'phone' === form ? { hasTouch: true, isMobile: 'chromium' === engine } : {} );
+	const add = async ( page, form ) => {
+		const button = page.locator( 'dialog.mizzey-look .mizzey-buy__add' );
+		await ( 'phone' === form ? button.tap() : button.click() );
+	};
+	const carted = async ( page ) => {
+		await page.waitForSelector( 'dialog.mizzey-look.is-cart .mizzey-minicart__list > .mizzey-minicart__line', { timeout: 3000 } );
+		await settle( page );
+	};
+	const cartView = ( page ) => page.evaluate( () => {
+		const d = document.querySelector( 'dialog.mizzey-look' );
+		const title = d.querySelector( '#mizzey-look-title' );
+		const shown = ( el ) => !! el && !! el.offsetParent;
+		const lines = [ ...d.querySelectorAll( '.mizzey-minicart__list > .mizzey-minicart__line' ) ];
+		const visible = ( s ) => [ ...d.querySelectorAll( s ) ].filter( shown ).length;
+		return {
+			open: d.open,
+			title: title.firstChild.textContent.trim(),
+			count: d.querySelector( '.mizzey-minicart__count' ).textContent,
+			names: lines.map( ( l ) => l.querySelector( '.mizzey-minicart__name' ).textContent.slice( 0, 12 ) ),
+			added: lines.map( ( l ) => shown( l.querySelector( '.mizzey-minicart__added' ) ) ? l.querySelector( '.mizzey-minicart__added' ).textContent.trim() : '' ),
+			qty: lines.map( ( l ) => l.querySelector( '.mizzey-minicart__qty-text' ).textContent ),
+			digitsLtr: lines.every( ( l ) => 'ltr' === l.querySelector( '.mizzey-minicart__qty-text bdi' ).getAttribute( 'dir' ) ),
+			subtotal: d.querySelector( '.mizzey-minicart__subtotal' ).textContent.replace( /\s+/g, ' ' ).trim(),
+			// The added frame draws no stepper, remove, option or delivery box: the quantity is words.
+			editors: visible( '.mizzey-stepper' ) + visible( '.mizzey-minicart__remove' ) + visible( '.mizzey-minicart__delivery' ),
+			product: !! d.querySelector( '.mizzey-look__product' ),
+			bodies: document.querySelectorAll( '.mizzey-minicart__body' ).length,
+			focus: document.activeElement === title,
+			header: document.getElementById( 'mizzey-mini-cart' ).open,
+		};
+	} );
+	for ( const form of [ 'desktop', 'phone' ] ) {
+		await check( `${ form } AC-6 one confirmed add turns the panel into Your cart in place: the mini cart's own lines, the added one first with Added and its Qty, the count and subtotal from the answer, the focus on the heading, one history entry`, async () => {
+			const page = await ready( form, { product: CREATINE, real: true, cart: true, ...touch( form ) } );
+			const before = await page.evaluate( () => history.length );
+			await add( page, form );
+			await carted( page );
+			equal( await cartView( page ), { open: true, title: 'Your cart', count: '5 items', names: [ 'MySweetSmile', 'Peach Perfec', 'Bulletproof ', 'Demita Elect' ], added: [ 'Added', '', '', '' ], qty: [ 'Qty 1', 'Qty 1', 'Qty 1', 'Qty 2' ], digitsLtr: true, subtotal: 'EGP 9,390', editors: 0, product: false, bodies: 1, focus: true, header: false }, 'the panel after the add' );
+			equal( await page.evaluate( () => history.length ), before, 'the history entries' );
+			equal( page.cart.map( ( b ) => [ b.id, b.quantity ] ), [ [ 703, 1 ] ], 'one add sent' );
+			const w = 'desktop' === form ? 420 : BOARD[ form ].viewport.width;
+			const side = 'desktop' === form ? 24 : 16;
+			await have( page, '#mizzey-look-title', { x: 24, y: 18, h: 28 }, `${ form } added: the heading` );
+			await have( page, '.mizzey-minicart__count', { y: 24, h: 20 }, `${ form } added: the count` );
+			await have( page, '.mizzey-minicart__list > .mizzey-minicart__line', { x: side, y: 68 }, `${ form } added: the first line` );
+			await have( page, '.mizzey-minicart__tile', { x: side, y: 80, w: 64, h: 64 }, `${ form } added: the tile` );
+			await have( page, '.mizzey-minicart__tile img', { w: 52, h: 52 }, `${ form } added: the picture` );
+			await have( page, '.mizzey-minicart__added', { x: side + 76, y: 124, h: 22 }, `${ form } added: Added` );
+			await have( page, '.mizzey-minicart__list > .mizzey-minicart__line .mizzey-minicart__row', { x: side + 76, y: 150, h: 24 }, `${ form } added: the Qty row` );
+			// The phone board's foot ends 34 above the edge, its home indicator's area: here the safe area, at least 24.
+			const foot = 'desktop' === form ? { y: 748, h: 152 } : { y: 636, h: 152 };
+			await have( page, '.mizzey-minicart__foot', { x: 0, w, ...foot }, `${ form } added: the foot` );
+			await have( page, '.mizzey-minicart__view', { x: side, y: foot.y + 76, w: 'desktop' === form ? 180 : 173, h: 52 }, `${ form } added: View cart` );
+			await have( page, '.mizzey-minicart__checkout', { right: side, y: foot.y + 76, w: 'desktop' === form ? 180 : 173, h: 52 }, `${ form } added: Checkout` );
+			await page.context().close();
+		} );
+	}
+	await check( 'AC-6 a refused add leaves the product open, with the refusal, and no cart', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		page.refuse = true;
+		await add( page, 'desktop' );
+		await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-buy__add' ) && ! document.querySelector( 'dialog.mizzey-look .mizzey-buy' ).classList.contains( 'is-busy' ), null, { timeout: 3000 } );
+		await page.waitForTimeout( 300 );
+		const got = await page.evaluate( () => {
+			const d = document.querySelector( 'dialog.mizzey-look' );
+			return { cart: d.classList.contains( 'is-cart' ), product: !! d.querySelector( '.mizzey-look__product' ), lines: d.querySelectorAll( '.mizzey-minicart__line' ).length };
+		} );
+		equal( got, { cart: false, product: true, lines: 0 }, 'after the refusal' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 one Back closes the cart panel, the page stays, the mini cart\'s parts go home, and the next Quick Look is the product again', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const at = page.url();
+		await add( page, 'desktop' );
+		await carted( page );
+		await page.goBack();
+		await shut( page );
+		// The parts go home on the close event, after the way-out motion.
+		await page.waitForFunction( () => ! document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-cart' ), null, { timeout: 3000 } ).catch( () => {} );
+		equal( page.url(), at, 'the address' );
+		const home = await page.evaluate( () => {
+			const mini = document.getElementById( 'mizzey-mini-cart' );
+			return { body: !! mini.querySelector( '.mizzey-minicart__head + .mizzey-minicart__delivery + .mizzey-minicart__body' ), foot: !! mini.querySelector( '.mizzey-minicart__body + .mizzey-minicart__foot' ), count: !! mini.querySelector( '#mizzey-mini-cart-title .mizzey-minicart__count' ), cart: document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-cart' ) };
+		} );
+		equal( home, { body: true, foot: true, count: true, cart: false }, 'after Back' );
+		await page.waitForTimeout( 400 );
+		await press( page );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product' );
+		equal( await page.evaluate( () => [ document.querySelector( '#mizzey-look-title' ).textContent, document.querySelectorAll( 'dialog.mizzey-look .mizzey-minicart__line' ).length ] ), [ 'Quick look', 0 ], 'the next Quick Look' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 Escape on the cart panel returns the focus to the control that opened it', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await add( page, 'desktop' );
+		await carted( page );
+		await page.keyboard.press( 'Escape' );
+		await shut( page );
+		await page.waitForFunction( () => document.activeElement.matches( '.mizzey-look-open' ), null, { timeout: 1000 } ).catch( () => {} );
+		equal( await page.evaluate( () => document.activeElement.matches( '[data-product-id="7"] .mizzey-look-open' ) ), true, 'the focus' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 with reduced motion the cart panel is at its end state at once', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true, reducedMotion: 'reduce' } );
+		await add( page, 'desktop' );
+		await page.waitForSelector( 'dialog.mizzey-look.is-cart .mizzey-minicart__list > .mizzey-minicart__line', { timeout: 3000 } );
+		// The panel's own opening fade is the overlay's reduced-motion form, not the cart's: only the cart's parts count.
+		equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).getAnimations( { subtree: true } ).filter( ( a ) => 'running' === a.playState && ! a.effect.target.matches( '.mizzey-overlay__panel' ) ).map( ( a ) => [ a.animationName || a.transitionProperty, a.effect && a.effect.target && a.effect.target.className ].join( ' ' ) ) ), [], 'running animations' );
+		await page.context().close();
+	} );
+	for ( const form of [ 'desktop', 'phone' ] ) {
+		await check( `${ form } AC-7 in Arabic the cart panel mirrors: سلتك and its count, أُضيف, الكمية with its digits left to right, the tile at the start`, async () => {
+			const page = await ready( form, { rtl: true, product: CREATINE, real: true, cart: true, ...touch( form ) } );
+			await add( page, form );
+			await carted( page );
+			const got = await cartView( page );
+			equal( [ got.title, got.added[ 0 ], got.qty[ 0 ], got.digitsLtr, got.focus ], [ 'سلتك', 'أُضيف', 'الكمية 1', true, true ], 'the words' );
+			const side = 'desktop' === form ? 24 : 16;
+			await have( page, '#mizzey-look-title', { right: 24, y: 18 }, `${ form } ar added: the heading` );
+			await have( page, '.mizzey-minicart__tile', { right: side, y: 80, w: 64 }, `${ form } ar added: the tile` );
+			await have( page, '.mizzey-minicart__added', { right: side + 76, h: 22 }, `${ form } ar added: أُضيف` );
+			await have( page, '.mizzey-look__close', { x: 12, y: 10 }, `${ form } ar added: the close control` );
+			equal( await page.evaluate( () => getComputedStyle( document.querySelector( 'dialog.mizzey-look .mizzey-minicart__added' ) ).letterSpacing ), 'normal', 'Arabic letter spacing' );
+			await page.context().close();
+		} );
+	}
 
 	await browser.close();
 	console.log( failures.length ? `FAIL: ${ failures.length } check(s)` : 'PASS' );

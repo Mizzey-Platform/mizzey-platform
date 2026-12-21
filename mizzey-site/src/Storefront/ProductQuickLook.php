@@ -75,6 +75,7 @@ final class ProductQuickLook
             ['id' => self::BUY_SCRIPT, 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
+            ['id' => 'mizzey-theme/mini-cart', 'import' => 'dynamic'],
         ], (string) filemtime(__DIR__ . '/quick-look/look.js'));
         wp_register_script_module(self::OPEN, $file('open.js'), [['id' => self::WINDOW, 'import' => 'dynamic']], (string) filemtime(__DIR__ . '/quick-look/open.js'));
     }

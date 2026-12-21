@@ -247,7 +247,13 @@ const parts = {
 		hold();
 		await answered();
 		await page.waitForTimeout( 900 );
-		check( ( await said() ).startsWith( words.added ) && await count( page ) === '2', `${ at } added: "${ words.added }" in the panel, and the header counts two after the answer (${ await count( page ) })` );
+		// 075 slice 3: the panel becomes the mini cart in place, the added line first with its pill.
+		const cart = await page.evaluate( ( s ) => {
+			const d = document.querySelector( s );
+			const first = d.querySelector( '.mizzey-minicart__list > .mizzey-minicart__line' );
+			return { open: d.open, is: d.classList.contains( 'is-cart' ), title: d.querySelector( '#mizzey-look-title' ).firstChild.textContent.trim(), product: !! d.querySelector( '.mizzey-look__product' ), pill: first && ! first.querySelector( '.mizzey-minicart__added' ).hidden ? first.querySelector( '.mizzey-minicart__added' ).textContent.trim() : '', qty: first ? first.querySelector( '.mizzey-minicart__qty-text bdi' ).textContent : '', focus: document.activeElement.id };
+		}, LOOK );
+		check( cart.open && cart.is && cart.title === words.cart && ! cart.product && cart.pill === words.tick && cart.qty === '2' && cart.focus === 'mizzey-look-title' && await count( page ) === '2', `${ at } added: the panel is now "${ words.cart }", the line first with "${ words.tick }" and its quantity, the focus on the heading, and the header counts two (${ JSON.stringify( cart ) })` );
 		check( await card.locator( '.mizzey-card__bubble' ).evaluate( ( b ) => ( b.hidden ? '' : b.textContent ) ) === '2', `${ at } and so does the product's card` );
 		check( sent[ sent.length - 1 ].body.quantity === 2 && Number( sent[ sent.length - 1 ].body.id ) === Number( ids.sale ), `${ at } through the store's own cart route, the quantity chosen` );
 		check( ! ( await focused( page ) ).ring && await page.locator( '.mizzey-card-toasts .mizzey-notice' ).count() === 0, `${ at } said in the panel, not in a toast; no ring after the press` );
@@ -255,6 +261,7 @@ const parts = {
 		await shut( page );
 		await page.waitForTimeout( 400 );
 		check( await page.locator( '.mizzey-card-toasts .mizzey-notice' ).count() === 0, `${ at } closed, the page does not say it again` );
+		check( await page.evaluate( () => !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body + .mizzey-minicart__foot' ) && ! document.querySelector( 'dialog.mizzey-look.is-cart' ) ), `${ at } closed, the mini cart's parts are back in the header's mini cart` );
 
 		// Closed before the answer: the page says it, as it says any add.
 		how = 'hold';

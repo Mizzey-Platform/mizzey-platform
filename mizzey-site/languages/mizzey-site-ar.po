@@ -1186,6 +1186,7 @@ msgid "Was"
 msgstr "كان"
 
 #: mizzey-site/src/Storefront/ProductCard.php
+#: ../mizzey-theme/inc/mini-cart.php
 msgid "Added"
 msgstr "أُضيف"
 
@@ -5935,6 +5936,7 @@ msgid "Placed on %s"
 msgstr "تاريخ الطلب %s"
 
 #: ../mizzey-theme/inc/account-order.php
+#: ../mizzey-theme/inc/mini-cart.php
 msgid "Qty %s"
 msgstr "الكمية %s"
 

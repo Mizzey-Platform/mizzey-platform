@@ -213,6 +213,7 @@ function build() {
 			from.querySelector( '.mizzey-look-open' ).focus( { preventScroll: true, focusVisible: false } );
 		}
 		from = null;
+		home();
 		body().replaceChildren();
 		if ( watching ) {
 			watching.disconnect();
@@ -222,6 +223,50 @@ function build() {
 }
 
 const body = () => panel.lastElementChild;
+
+/*
+ * Added (FR-007): the header's own mini cart, its list, count, subtotal and footer, lent to this panel in place, the
+ * added line first and marked. The same nodes, the same store: nothing is drawn twice. They go home on close.
+ */
+let lent = [];
+async function becomeCart( cart, id ) {
+	const mini = document.getElementById( 'mizzey-mini-cart' );
+	const parts = mini && [ '.mizzey-minicart__body', '.mizzey-minicart__foot', '.mizzey-minicart__count' ].map( ( s ) => mini.querySelector( s ) );
+	if ( ! parts || parts.includes( null ) ) {
+		return false;
+	}
+	const now = turn;
+	const module = await import( 'mizzey-theme/mini-cart' );
+	if ( now !== turn || ! dialog.open ) {
+		return true;
+	}
+	const item = ( cart.items || [] ).find( ( i ) => Number( i.id ) === id );
+	module.showAdded( cart, item ? item.key : '' );
+	lent = parts.map( ( node ) => [ node, node.parentNode, node.nextSibling ] );
+	const title = panel.querySelector( '#mizzey-look-title' );
+	const words = mini.querySelector( '#mizzey-mini-cart-title' ).firstChild.textContent.trim();
+	dialog.classList.add( 'is-cart', 'mizzey-minicart' );
+	fill( parts[ 0 ], parts[ 1 ] );
+	title.replaceChildren( words, ' ', parts[ 2 ] );
+	title.tabIndex = -1;
+	// The new heading is said: the focus goes to it, with no ring after a tap.
+	title.focus( { preventScroll: true, focusVisible: false } );
+	return true;
+}
+
+/** The mini cart's parts go back where they were, in the header's dialog. */
+function home() {
+	if ( ! lent.length ) {
+		return;
+	}
+	lent.reverse().forEach( ( [ node, parent, next ] ) => parent.insertBefore( node, next && next.parentNode === parent ? next : null ) );
+	lent = [];
+	dialog.classList.remove( 'is-cart', 'mizzey-minicart' );
+	const title = panel.querySelector( '#mizzey-look-title' );
+	title.replaceChildren( data.words.open );
+	title.removeAttribute( 'tabindex' );
+	import( 'mizzey-theme/mini-cart' ).then( ( m ) => m.leaveAdded() ).catch( () => {} );
+}
 
 /** Another content: the body and the footer under the header. The focus stays where it is. */
 function fill( ...nodes ) {
@@ -354,7 +399,25 @@ async function show() {
 	const sold = choices( el );
 	wire( el );
 	heart( el );
-	el.addEventListener( 'submit', () => el.querySelector( '.mizzey-look__said' ).replaceChildren() );
+	let adding = 0;
+	el.addEventListener( 'submit', () => {
+		el.querySelector( '.mizzey-look__said' ).replaceChildren();
+		adding = Number( el.querySelector( '.mizzey-buy__variation' )?.value ) || Number( el.querySelector( '[name=add-to-cart]' )?.value ) || -1;
+		import( 'mizzey-theme/mini-cart' ).catch( () => {} );
+	} );
+	// The add's answer: the panel becomes the cart (closed before it came, the page's toast says it).
+	const added = ( e ) => {
+		const cart = e.detail && e.detail.cart;
+		if ( ! adding || ! cart || mine !== turn || ! dialog.open || dialog.classList.contains( 'is-closing' ) ) {
+			return;
+		}
+		const id = adding;
+		adding = 0;
+		document.removeEventListener( 'mizzey-cart-changed', added );
+		becomeCart( cart, id ).then( ( done ) => done || say( el, '' ) );
+	};
+	document.addEventListener( 'mizzey-cart-changed', added );
+	dialog.addEventListener( 'close', () => document.removeEventListener( 'mizzey-cart-changed', added ), { once: true } );
 	el.addEventListener( 'click', ( e ) => {
 		if ( e.target.closest( '.mizzey-buy__option, .mizzey-buy__clear' ) ) {
 			el.querySelector( '.mizzey-look__said' ).replaceChildren();
@@ -366,7 +429,11 @@ async function show() {
 		card().storeNonce = state.storeNonce;
 		const { kind, text } = e.detail;
 		if ( dialog.open && mine === turn && ! dialog.classList.contains( 'is-closing' ) ) {
-			say( el, 'error' === kind ? text : '' );
+			// Added is answered by the cart's own event (added, above): the cart, or the line where there is none.
+			if ( 'error' === kind ) {
+				adding = 0;
+				say( el, text );
+			}
 		} else {
 			// Closed before the server answered: the page says it.
 			import( 'mizzey-theme/toast' ).then( ( m ) => m.show( 'card', kind, text ) ).catch( () => {} );

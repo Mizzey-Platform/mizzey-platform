@@ -70,6 +70,7 @@ const { state } = store( 'mizzey/mini-cart', {
 		deliveryAmount: { pre: '', num: '', suf: '' },
 		deliveryAfter: '',
 		deliveryLabel: '',
+		addedKey: '',
 		get loading() {
 			return state.status === 'loading';
 		},
@@ -107,6 +108,10 @@ const { state } = store( 'mizzey/mini-cart', {
 		},
 		get lineBusy() {
 			return getContext().line.key === state.busyKey;
+		},
+		// Quick Look's Added view (specs/075): the line the add just changed.
+		get lineAdded() {
+			return state.addedKey !== '' && getContext().line.key === state.addedKey;
 		},
 		get lineWaiting() {
 			return state.lineBusy && state.waiting;
@@ -164,6 +169,26 @@ export function openMiniCart() {
 	}
 	load();
 	return true;
+}
+
+/**
+ * Quick Look's Added view (specs/075 FR-007): the same lines, count and subtotal, the added line first and marked.
+ * The add's answer is the cart; without it the cart is read again, its loading rows showing meanwhile.
+ */
+export function showAdded( cart, key ) {
+	state.addedKey = key || '';
+	if ( cart && Array.isArray( cart.items ) ) {
+		loadingNow = null;
+		apply( cart, true );
+		state.status = 'ready';
+	} else {
+		load();
+	}
+}
+
+/** The Added view is left: the mini cart is the header's again. */
+export function leaveAdded() {
+	state.addedKey = '';
 }
 
 /** A bottom sheet, or from 1024 wide the end drawer: slice 1's overlay of that kind, its motion and its drag. */
@@ -225,6 +250,11 @@ function apply( cart, entering = false ) {
 			removeLabel: words.remove.replace( '%s', name ),
 		};
 	} );
+	// Quick Look's Added view lists the added line first.
+	const added = state.lines.findIndex( ( line ) => line.key === state.addedKey );
+	if ( added > 0 ) {
+		state.lines.unshift( ...state.lines.splice( added, 1 ) );
+	}
 	const t = cart.totals || {};
 	const shown = Number( t.total_items || 0 ) + ( state.incTax ? Number( t.total_items_tax || 0 ) : 0 );
 	state.subtotal = money( shown, t );

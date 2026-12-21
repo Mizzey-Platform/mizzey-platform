@@ -84,7 +84,8 @@ class TheBuyingIsTheProductPages(unittest.TestCase):
     def test_no_second_copy_of_the_buying(self) -> None:
         # The product page's script buys, prices and draws the choices. Quick Look reads the variations list only to
         # find what is in stock (R1, spec 075 slice 2): it never posts to the cart, formats a price or writes one.
-        for own in ("add-item", "minInlineSize", "items_count", "mizzey-cart-changed", "cartApi", "wc/store",
+        # Slice 3 listens for the cart's own event to become the mini cart; it never sends one.
+        for own in ("add-item", "minInlineSize", "items_count", "CustomEvent( 'mizzey-cart-changed'", "cartApi", "wc/store",
                     "toLocaleString", "NumberFormat", "mizzey-buy__price", "mizzey-buy__old", "v.price", ".price =",
                     "ctx.variations.push", "ctx.variations =", "ctx.attributes ="):
             self.assertNotIn(own, self.js, own)
@@ -98,7 +99,30 @@ class TheBuyingIsTheProductPages(unittest.TestCase):
     def test_nothing_is_said_added_before_the_answer(self) -> None:
         # The line is written only in answer to the product page's script, which speaks after the server.
         self.assertEqual(1, self.js.count("el.addEventListener( 'mizzey-said'"))
-        self.assertEqual(3, len(re.findall(r"\bsay\( el\b", self.js)), "the function, the add's answer and the heart's refusal")
+        self.assertEqual(4, len(re.findall(r"\bsay\( el\b", self.js)),
+                         "the function, the refusal, the added line where no mini cart is (slice 3) and the heart's refusal")
+        self.assertIn("document.addEventListener( 'mizzey-cart-changed', added )", self.js)
+
+
+class AddedIsTheMiniCartInPlace(unittest.TestCase):
+    """AC-6 / FR-007 (slice 3): the header's own mini cart is lent to the panel, never drawn a second time."""
+
+    def setUp(self) -> None:
+        self.js = (FOLDER / "look.js").read_text(encoding="utf-8")
+
+    def test_ac6_the_mini_carts_own_nodes_and_store(self) -> None:
+        self.assertIn("document.getElementById( 'mizzey-mini-cart' )", self.js)
+        self.assertIn("import( 'mizzey-theme/mini-cart' )", self.js)
+        self.assertIn("module.showAdded( cart,", self.js)
+        # No line, price or subtotal of its own: every mini cart class it names is one it finds or borrows.
+        self.assertEqual([], re.findall(r"make\( '[a-z0-9]+', '[^']*mizzey-minicart", self.js))
+        self.assertNotIn("innerHTML = '<", self.js)
+        php = (SITE / "src" / "Storefront" / "ProductQuickLook.php").read_text(encoding="utf-8")
+        self.assertIn("'id' => 'mizzey-theme/mini-cart', 'import' => 'dynamic'", php)
+
+    def test_ac6_the_parts_go_home_on_close(self) -> None:
+        close = self.js[self.js.index("dialog.addEventListener( 'close'"):]
+        self.assertLess(close.index("home();"), close.index("body().replaceChildren();"))
 
 
 class StylesAndScripts(unittest.TestCase):

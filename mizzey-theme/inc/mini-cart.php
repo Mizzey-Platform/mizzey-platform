@@ -234,6 +234,10 @@ function line_template(): string
         . $step('mizzey-minicart__more', __('Increase quantity', 'mizzey-site'), 'plus', 'actions.more', ['data-wp-class--is-limit' => 'state.moreOff', 'data-wp-bind--data-limit' => 'state.moreLimit', 'data-wp-bind--aria-disabled' => 'state.moreAttr'])
     );
 
+    /* translators: %s: how many of the line are in the cart, set left to right, such as "Qty 2". */
+    [$qty_before, $qty_after] = array_pad(explode('%s', __('Qty %s', 'mizzey-site'), 2), 2, '');
+    $qty = element('span', ['class' => 'mizzey-minicart__qty-text'], esc_html($qty_before) . '<bdi dir="ltr" data-wp-text="context.line.quantity"></bdi>' . esc_html($qty_after));
+
     $line = element(
         'li',
         ['class' => 'mizzey-minicart__line', 'data-wp-class--is-busy' => 'state.lineBusy'],
@@ -242,8 +246,11 @@ function line_template(): string
             'span',
             ['class' => 'mizzey-minicart__main'],
             element('span', ['class' => 'mizzey-minicart__top'], element('a', ['class' => 'mizzey-minicart__name', 'data-wp-bind--href' => 'context.line.url', 'data-wp-text' => 'context.line.name']) . $remove)
+            // Quick Look's added frame (specs/075, slice 3): the line just added is marked, and the quantity is words.
+            // The header's mini cart hides both (mini-cart.css).
+            . element('span', ['class' => 'mizzey-minicart__added', 'hidden' => true, 'data-wp-bind--hidden' => '!state.lineAdded'], icon('tick', ['size' => 14]) . esc_html__('Added', 'mizzey-site'))
             . element('span', ['class' => 'mizzey-minicart__option', 'data-wp-text' => 'context.line.option', 'data-wp-bind--hidden' => '!context.line.option'])
-            . element('span', ['class' => 'mizzey-minicart__row'], money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper)
+            . element('span', ['class' => 'mizzey-minicart__row'], $qty . money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper)
             // Empty until a press at the limit (stepper.js).
             . element('span', ['class' => 'mizzey-limit', 'role' => 'status'], element('span', ['class' => 'mizzey-limit__line'], icon('info', ['size' => 16]) . element('span', ['class' => 'mizzey-limit__text'])))
         )
