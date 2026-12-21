@@ -193,6 +193,46 @@ const never = () => new Promise( () => {} );
 		assert.deepEqual( state, { busy: null, label: 'Pay now', paying: false } );
 		await context.close();
 	} );
+	await check( 'A return title is 23/29 black in English and Arabic, at 1440 and 390 (C1-Checkout-Phone return frames, fix round C3)', async () => {
+		for ( const width of [ 1440, 390 ] ) {
+			const { context, tab } = await open( browser, 'payable', never, { viewport: { width, height: 900 } } );
+			const sizes = await tab.evaluate( () => [ 'en', 'ar' ].map( ( lang ) => {
+				document.documentElement.lang = lang;
+				document.documentElement.dir = 'ar' === lang ? 'rtl' : 'ltr';
+				const h = document.createElement( 'h1' );
+				h.className = 'mizzey-return__title';
+				h.textContent = 'ar' === lang ? 'جارٍ تأكيد الدفع' : 'Confirming your payment';
+				document.body.append( h );
+				const s = getComputedStyle( h );
+				const out = `${ lang } ${ s.fontSize }/${ s.lineHeight }/${ s.fontWeight }`;
+				h.remove();
+				return out;
+			} ) );
+			assert.deepEqual( sizes, [ 'en 23px/29px/900', 'ar 23px/29px/900' ], `at ${ width }` );
+			// The card return page's cancelled frame is 23/29 in Arabic too; the pay page's own frame keeps its drawn 25/35 on the phone.
+			const frames = await tab.evaluate( () => {
+				document.documentElement.lang = 'ar';
+				document.documentElement.dir = 'rtl';
+				const box = document.createElement( 'div' );
+				box.innerHTML = '<div class="mizzey-checkout mizzey-return"><div class="mizzey-pay__frame is-cancelled"><h1 class="mizzey-pay__frame-title">أُلغيت عملية الدفع</h1></div></div><div class="mizzey-pay__frame is-ended"><h1 class="mizzey-pay__frame-title">هذا الطلب مدفوع بالفعل.</h1></div>';
+				document.body.append( box );
+				const pay = document.querySelector( 'link[href*="order-pay.css"]' );
+				const size = ( h ) => { const s = getComputedStyle( h ); return `${ s.fontSize }/${ s.lineHeight }`; };
+				const [ back, own ] = box.querySelectorAll( 'h1' );
+				pay.disabled = true; // The return page loads the order received styles, not the pay page's.
+				const out = [ size( back ) ];
+				pay.disabled = false;
+				out.push( size( own ) );
+				box.remove();
+				return out;
+			} );
+			assert.equal( frames[ 0 ], '23px/29px', `return frame at ${ width }` );
+			if ( 390 === width ) {
+				assert.equal( frames[ 1 ], '25px/35px', 'the pay page frame on the phone' );
+			}
+			await context.close();
+		}
+	} );
 	await browser.close();
 
 	const webkit = await pw.pw.webkit.launch( { headless: true } );

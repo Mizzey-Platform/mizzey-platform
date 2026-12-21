@@ -84,7 +84,8 @@ BUDGETS = {
     "listing": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 7: a collection or brand page, and the brands index, are a listing with their own top (the listing's budget).
     "term pages": {"styles": 60 * KB + 512,  # +0.5 KB, 21 Dec 2026: the pay page title tokens
-                    "scripts": 45 * KB, "images": 0},
+                    "scripts": 45 * KB + 256,  # +0.25 KB, 21 Dec 2026: the pagereveal guard in early-taps.js (074 C3)
+                    "images": 0},
     # Slice 12: the mini cart's own files, loaded only where the header renders the cart control.
     "mini cart": {"styles": 20 * KB, "scripts": 25 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
@@ -293,8 +294,8 @@ class EachTemplateStaysInsideItsBudget(unittest.TestCase):
         # The punctuation is kept, only the space around it goes: the size checked is the size printed.
         self.assertTrue(source.startswith("(function(d,l){var root=d.documentElement,"), source[:60])
         # The early taps (636 bytes compressed) and, since the owner's navigation line, its trigger (about 280 more).
-        self.assertLessEqual(len(source.encode()), 2304, "early-taps.js printed")
-        self.assertLessEqual(gz(source.encode()), 960, "early-taps.js printed, gzip")
+        self.assertLessEqual(len(source.encode()), 2368, "early-taps.js printed")  # +64, 21 Dec 2026: pagereveal guard (074 C3)
+        self.assertLessEqual(gz(source.encode()), 992, "early-taps.js printed, gzip")  # +32, same
 
     def test_the_sum_counts_compressed_bytes(self) -> None:
         self.assertLess(gz(b"a" * 10000), 100)

@@ -313,7 +313,8 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 .mizzey-return__page { display: grid; flex: 1; place-items: center; padding-block: var(--mizzey-space-4); }
 .mizzey-return__card { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-3); inline-size: 100%; max-inline-size: calc(var(--mizzey-space-8) * 14); padding: var(--mizzey-space-6) var(--mizzey-space-4); background: var(--mizzey-color-role-surface); box-shadow: var(--mizzey-elevation-1); text-align: center; }
 .mizzey-return__card[hidden], .mizzey-pay__frame[hidden] { display: none; }
-.mizzey-return__title { margin: 0; font: var(--mizzey-type-cart-title); }
+/* C1-Checkout-Phone draws every return title 23/29 black, English and Arabic, phone and desktop (fix round C3). */
+.mizzey-return__title { margin: 0; font: var(--mizzey-type-cart-title-phone); font-size: var(--mizzey-type-latin-cart-title-phone-font-size); line-height: var(--mizzey-type-latin-cart-title-phone-line-height); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
 .mizzey-return__text { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
 
 /* The answer frames of the card return page and of Pay for your order (ckd-4, ckd-38, ckd-40; C1-Pay-For-Order 4 to 6):
@@ -327,6 +328,8 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 /* The disc shakes once over 320 ms from 500 ms (the reduced-motion rule above turns it off). */
 .mizzey-return .mizzey-pay__disc { animation: mizzey-nudge var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-loop) calc(var(--mizzey-motion-duration-10) - var(--mizzey-motion-duration-8)) 1; }
 .mizzey-pay__frame-title { margin: 0; margin-block-start: var(--mizzey-space-2); font: var(--mizzey-type-cart-title-phone); letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing); }
+/* The card return page's frames are 23/29 in Arabic too (C1-Checkout-Phone); the pay page's keep its drawn Arabic 25/35. */
+.mizzey-return .mizzey-pay__frame-title { font-size: var(--mizzey-type-latin-cart-title-phone-font-size); line-height: var(--mizzey-type-latin-cart-title-phone-line-height); }
 .mizzey-pay__frame-text { max-inline-size: var(--mizzey-control-cart-empty-text-phone); margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-body); }
 .mizzey-return :is(.is-cancelled, .is-unknown) .mizzey-pay__frame-text { max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-5) - var(--mizzey-space-1)); }
 .mizzey-pay__actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--mizzey-space-3); inline-size: 100%; max-inline-size: calc(var(--mizzey-control-cart-empty-text-phone) + var(--mizzey-space-7) - var(--mizzey-space-1) / 2); margin-block-start: var(--mizzey-space-4); }

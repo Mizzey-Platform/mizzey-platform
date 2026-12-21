@@ -7291,7 +7291,7 @@ msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. �
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "You cancelled the payment"
-msgstr "ألغيت عملية الدفع"
+msgstr "أُلغيت عملية الدفع"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged."
@@ -7307,7 +7307,7 @@ msgstr "تحقق مرة أخرى"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We’re still confirming your payment"
-msgstr "ما زلنا نتأكد من دفعتك"
+msgstr "ما زلنا نؤكد عملية الدفع"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We haven’t received a confirmed result for this order yet. Please don’t pay again. We’ll email you as soon as it’s confirmed."
@@ -7315,7 +7315,7 @@ msgstr "لم نتلقَّ نتيجة مؤكدة لهذا الطلب بعد. من
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Confirming your payment…"
-msgstr "جارٍ تأكيد دفعتك…"
+msgstr "جارٍ تأكيد الدفع…"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page."

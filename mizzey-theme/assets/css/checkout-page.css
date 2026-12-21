@@ -636,6 +636,14 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__summary-host { order: -1; }
 	.mizzey-checkout:not(.is-summary-open) .mizzey-checkout__summary-host { display: none; }
 	.mizzey-checkout__summary .mizzey-checkout__place { display: none; }
+	/* Review holds the summary (checkout-page.js, C3): lines, code, note, sums, terms, as on C1-Checkout-Phone. */
+	.mizzey-checkout__review.is-summary-in :is(.mizzey-checkout__summary-host, .mizzey-checkout__summary, .mizzey-checkout__place-form) { display: contents; }
+	.is-summary-in :is(.mizzey-checkout__summary-title, .mizzey-checkout__review-intro) { display: none; }
+	.is-summary-in :is(.mizzey-cart__sums, .mizzey-checkout__later, .mizzey-checkout__terms) { order: 1; }
+	.is-summary-in .mizzey-checkout__lines { padding-block-end: var(--mizzey-space-4); border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border); }
+	.is-summary-in .mizzey-checkout__line-tile { --t: var(--mizzey-control-target-preferred); inline-size: var(--t); block-size: var(--t); }
+	.is-summary-in .mizzey-checkout__line-image { max-inline-size: calc(var(--t) * 3 / 4); max-block-size: calc(var(--t) * 3 / 4); }
+	.is-summary-in .mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 }
 
 /* Without a script the disclosure cannot open: the summary stays shown below the steps. */

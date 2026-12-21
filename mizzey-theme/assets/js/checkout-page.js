@@ -352,7 +352,16 @@ if (form) {
             if (on || !wait) { button.removeAttribute('aria-describedby'); } else { button.setAttribute('aria-describedby', wait); }
         }
         for (const wait of root.querySelectorAll('.mizzey-checkout__wait, .mizzey-checkout-bar__wait')) { wait.hidden = on; }
+        // The phone's Review card holds the summary under its title (C1-Checkout-Phone ck-review-place-order, fix round C3).
+        const host = root.querySelector('[data-checkout-part="summary"]');
+        const review = root.querySelector('[data-checkout-review]');
+        if (!host || !review) { return; }
+        const inside = on && phone.matches;
+        review.classList.toggle('is-summary-in', inside);
+        if (inside) { review.firstElementChild.after(host); } else if (host.parentNode === review) { root.querySelector('.mizzey-checkout__main').after(host); }
     };
+    const phone = matchMedia('(max-width: 1023.98px)');
+    phone.addEventListener('change', ready);
     // The Address step stays complete once the server has it, even while Change has it open again.
     let complete = section.classList.contains('is-done');
     const asked = () => {

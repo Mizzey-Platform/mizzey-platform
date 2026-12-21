@@ -192,6 +192,22 @@ async function exercise( browser, lang, width ) {
 		const box = await page.locator( '#mizzey-checkout-note' ).boundingBox();
 		assert.ok( box.height >= 103 && box.height <= 107, 'The field is three rows, about 104 high: ' + box.height );
 		assert.ok( box.y + box.height < ( await page.locator( '[data-checkout-terms]' ).boundingBox() ).y, 'The note sits above the terms box' );
+		// Fix round C3 (C1-Checkout-Phone ck-review-place-order): on the phone the Review card holds the lines, the code
+		// button and the sums with the Total, in the board's order: lines, code, note, sums, terms; no intro above them.
+		if ( phone ) {
+			const card = await page.evaluate( () => {
+				const review = document.querySelector( '[data-checkout-review]' );
+				const top = ( sel ) => {
+					const el = review.querySelector( sel );
+					return el && el.getClientRects().length ? Math.round( el.getBoundingClientRect().top ) : null;
+				};
+				return { lines: top( '.mizzey-checkout__lines' ), code: top( '.mizzey-cart__code-toggle' ), note: top( '.mizzey-checkout__order-note' ), sums: top( '.mizzey-cart__sums' ), total: top( '.mizzey-cart__sum--total' ), terms: top( '[data-checkout-terms]' ), intro: top( '.mizzey-checkout__review-intro' ), title: top( '.mizzey-checkout__summary-title' ) };
+			} );
+			for ( const part of [ 'lines', 'code', 'note', 'sums', 'total', 'terms' ] ) assert.ok( card[ part ] !== null, 'Phone Review shows its ' + part + ': ' + JSON.stringify( card ) );
+			assert.ok( card.lines < card.code && card.code < card.note && card.note < card.sums && card.total < card.terms, 'Phone Review keeps the board order: ' + JSON.stringify( card ) );
+			assert.equal( card.intro, null, 'Phone Review draws no intro sentence' );
+			assert.equal( card.title, null, 'Phone Review draws no second Order summary title' );
+		}
 		// The note grows as it is typed (US3.2).
 		await page.fill( '#mizzey-checkout-note', 'One\nTwo\nThree\nFour\nFive\nSix' );
 		const grown = ( await page.locator( '#mizzey-checkout-note' ).boundingBox() ).height;

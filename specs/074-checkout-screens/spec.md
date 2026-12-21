@@ -390,8 +390,28 @@ own pay action, which brings a refusal back to the frame it came from (choose=1 
   current Address and Payment numbers keep 12/12/900 as their boards draw them. A busy step button shows its word
   beside the three marks (ckd-72). Checkout's "Saved on offers" takes the drawn Arabic through its own context;
   the cart keeps its own words.
-- Limits, recorded: the phone Review section does not yet hold the lines, the code button, the sums and the
-  total as ckp-2 and ckp-17 draw them; the Arabic return titles read 25/35 through the Arabic type tokens.
+- Limits, recorded in C2 and closed in C3: the phone Review section now holds the lines, the code button, the sums
+  and the total; the Arabic return titles are 23/29.
+
+### Fix round C3 (the phone Review, arrival and the return titles)
+
+- The phone Review section holds the summary under its title, as ckp-2 and ckp-17 draw it: the lines on 48 white
+  tiles (36 images, names on two lines at most) above a hairline 16 below them, then the code button, the order
+  note, the sums and the total, then the terms box; the Review intro and the summary's own title are not shown
+  there. The desktop and the no-script page keep the summary beside the steps.
+- A shopper with saved addresses finds the default chosen, and the only one chosen when there is one
+  (saved_address_selected on C1-Checkout-Phone).
+- Arrival at a page answers the page transition's ready promise, so a phone whose viewport settles under the
+  transition (Chromium, after sign-in) shows no script error.
+- Every card return title is 23/29 black in English and Arabic, on the phone and the desktop (the desktop failed
+  frame keeps 25/33); the pay page's own frames keep their drawn Arabic 25/35. The Arabic for Confirming your
+  payment, We're still confirming your payment and You cancelled the payment follows the board.
+- Confirmed as drawn: the current Address and Payment numbers 12/12/900, the final step number (Review, and the
+  pay page's Payment) 12/16/700. The pay page board defines a disc shake but no frame uses it, so the pay page
+  disc does not shake.
+- Limits, recorded: the board's gap from the total to the terms box (26 on ckp-2, 22 on ckp-17) is 16 here; the
+  phone Review does not show the board's free delivery line; the summary disclosure at the top of the phone page
+  stays on the Review step.
 
 ## Assumptions
 
