@@ -207,7 +207,8 @@ async function scripts( all, next, modules ) {
 
 /**
  * The persistent parts as the new page draws them: the current item of each menu, taken from the new page's markup
- * (by class and address, wherever a script moved it), and config.sync part for part. Only what differs is written.
+ * (by class and address, wherever a script moved it), and config.sync part for part (a part with an id: by id). Only
+ * what differs is written.
  */
 function marks( doc ) {
 	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
@@ -227,7 +228,11 @@ function marks( doc ) {
 	}
 	if ( config.sync ) {
 		const theirs = within( doc, config.sync );
-		within( document, config.sync ).forEach( ( el, i ) => theirs[ i ] && theirs[ i ].outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( theirs[ i ] ) );
+		// A part with an id is the new page's part of that id (the toolbar's), the others part for part.
+		within( document, config.sync ).forEach( ( el, i ) => {
+			const their = el.id ? doc.getElementById( el.id ) : theirs[ i ];
+			their && their.outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( their );
+		} );
 	}
 }
 

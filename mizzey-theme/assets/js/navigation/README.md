@@ -113,8 +113,8 @@ custom property, read as the page computes it.
 | Key | Default | Meaning |
 |---|---|---|
 | `region` | `main` | The content region that changes |
-| `persist` | `header` | The persistent parts whose current item follows the page |
-| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account) |
+| `persist` | `header` | The persistent parts whose current item follows the page; with the toolbar shown, the toolbar is added |
+| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account; the toolbar's menus, matched by id) |
 | `links` | `''` | Links outside the region whose address is copied from the new page (the language switch), matched by class and `hreflang` |
 | `head` | meta, canonical, alternates | What of the head changes with the page |
 | `pressed` | `is-pressed` | The class of the tapped link while its page loads |
