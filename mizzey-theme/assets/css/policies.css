@@ -1,0 +1,450 @@
+/*
+ * The terms and privacy popup (C1-Terms-Popup), shared by Create an account and the checkout's Review step (the owner's
+ * rulings of 13 and 20 December 2026). Registered in inc/account.php: the account page enqueues it, the checkout loads
+ * it with policies.js on the first press of its consent box or of a policy link.
+ */
+
+/*
+ * The terms and the privacy policy in one popup (C1-Sign-Up-Flow): a 680 by 720 dialog on desktop, a full-height
+ * sheet on the phone (policies.js picks the kind). Each tab's text scrolls on its own and fades out at the foot.
+ */
+.mizzey-overlay--dialog .mizzey-overlay__handle {
+	display: none;
+}
+
+#mizzey-policies .mizzey-overlay__panel {
+	box-sizing: border-box;
+	padding: 0;
+}
+
+#mizzey-policies.mizzey-overlay--dialog .mizzey-overlay__panel {
+	inline-size: var(--mizzey-overlay-policies);
+	block-size: min(var(--mizzey-overlay-policies-block), 100%);
+	border-radius: var(--mizzey-radius-sheet);
+	box-shadow: var(--mizzey-elevation-3);
+}
+
+#mizzey-policies .mizzey-overlay__header {
+	block-size: var(--mizzey-space-9);
+	padding-inline: var(--mizzey-space-7) var(--mizzey-space-4);
+}
+
+#mizzey-policies .mizzey-overlay__title {
+	font: var(--mizzey-type-panel-title);
+}
+
+#mizzey-policies .mizzey-overlay__header .mizzey-icon {
+	inline-size: calc(var(--mizzey-space-5) - var(--mizzey-border-control));
+	block-size: calc(var(--mizzey-space-5) - var(--mizzey-border-control));
+}
+
+#mizzey-policies .mizzey-overlay__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	padding: 0;
+	color: var(--mizzey-color-role-text);
+}
+
+/* The board's hairline runs under the two tabs only, inset with them. */
+.mizzey-policies__tabs {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	flex: none;
+	margin-inline: var(--mizzey-space-7);
+	border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-hairline-strong);
+}
+
+.mizzey-policies__tab {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--mizzey-space-2);
+	block-size: calc(var(--mizzey-space-6) + var(--mizzey-space-4));
+	padding: 0 var(--mizzey-space-2);
+	border: 0;
+	background: none;
+	color: var(--mizzey-color-neutral-muted);
+	font: var(--mizzey-type-body-strong);
+	cursor: pointer;
+	transition: color var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.mizzey-policies__tab[aria-selected="true"] {
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-policies__tab[aria-selected="true"]::after {
+	content: "";
+	position: absolute;
+	inset-inline: calc(var(--mizzey-space-3) + var(--mizzey-border-control));
+	inset-block-end: calc(var(--mizzey-border-hairline) * -1);
+	block-size: var(--mizzey-border-indicator);
+	border-radius: var(--mizzey-border-indicator);
+	background-color: var(--mizzey-color-role-primary);
+}
+
+/* The ring is for the keyboard only, never after a tap. */
+.mizzey-policies__tab:focus:not(:focus-visible) {
+	outline: none;
+}
+
+.mizzey-policies__tick {
+	display: none;
+	flex: none;
+	order: 1;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-control-icon-dense);
+	block-size: var(--mizzey-control-icon-dense);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-text-on-brand);
+}
+
+.mizzey-policies__tab.is-read .mizzey-policies__tick {
+	display: inline-flex;
+}
+
+.mizzey-policies__tick .mizzey-icon {
+	stroke-width: 3.5;
+}
+
+/* C1-Account-Motion-Additions 5.6 (the label colours of 5.5 cross by the tab's transition): a tab just
+   read grows its tick from 60% and draws it in 200 ms; with both read, I agree, not shown before (account.js keeps
+   it hidden), fades in Indigo (200 to 520 ms), then one soft ring leaves it, once (520 to about 900 ms). */
+.mizzey-policies__tab.is-fresh .mizzey-policies__tick {
+	animation: mizzey-policies-grow var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) both;
+}
+
+.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
+	stroke-dasharray: 24;
+	stroke-dashoffset: 24;
+	animation: mizzey-draw var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) forwards;
+}
+
+#mizzey-policies [data-mizzey-policy-agree].is-ready {
+	animation:
+		mizzey-policies-appear var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-4) both,
+		mizzey-policies-ring var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out) calc(var(--mizzey-motion-duration-4) + var(--mizzey-motion-duration-6));
+}
+
+@keyframes mizzey-policies-grow {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+
+@keyframes mizzey-policies-ring {
+	0% {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--mizzey-color-role-primary) 35%, transparent);
+	}
+
+	100% {
+		box-shadow: 0 0 0 var(--mizzey-space-3) transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	/*
+	 * Reduced motion: the ready moment is a 200 ms fade (board 5.6), no grow and no ring. It has to win over the
+	 * .mizzey-auth rule in account.css that stops every animation, so it carries !important and the id.
+	 */
+	#mizzey-policies .mizzey-policies__tab.is-fresh .mizzey-policies__tick {
+		animation: mizzey-policies-appear var(--mizzey-motion-duration-account-fade) linear both !important;
+	}
+
+	#mizzey-policies [data-mizzey-policy-agree].is-ready {
+		animation: mizzey-policies-appear var(--mizzey-motion-duration-account-fade) linear both !important;
+	}
+
+	.mizzey-policies__tab.is-fresh .mizzey-policies__tick path {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
+}
+
+.mizzey-policies__progress {
+	flex: none;
+	block-size: var(--mizzey-border-indicator);
+}
+
+.mizzey-policies__progress-fill {
+	display: block;
+	inline-size: 0;
+	block-size: 100%;
+	border-start-end-radius: var(--mizzey-border-indicator);
+	border-end-end-radius: var(--mizzey-border-indicator);
+	background-color: color-mix(in srgb, var(--mizzey-color-role-primary) 35%, transparent);
+}
+
+.mizzey-policies__panels {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+}
+
+/* The fade into white at the foot of the text. */
+.mizzey-policies__panels::after {
+	content: "";
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	block-size: var(--mizzey-space-8);
+	background: linear-gradient(to bottom, color-mix(in srgb, var(--mizzey-color-role-surface-raised) 0%, transparent), var(--mizzey-color-role-surface-raised));
+	pointer-events: none;
+	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+}
+
+/* Scrolled to the end: no fade, the end marker whole and 24 above the footer, as drawn. */
+.mizzey-policies__panels.is-end::after {
+	opacity: 0;
+}
+
+.mizzey-policies__panel {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--mizzey-space-2) var(--mizzey-space-7) var(--mizzey-space-5);
+	scrollbar-color: auto;
+	scrollbar-width: auto;
+}
+
+
+/* The board's thumb: 4 px of Indigo 200, 6 px in from the edge, no track. */
+.mizzey-policies__panel::-webkit-scrollbar {
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
+	background: transparent;
+}
+
+.mizzey-policies__panel::-webkit-scrollbar-thumb {
+	border: calc(var(--mizzey-space-2) - var(--mizzey-border-control)) solid transparent;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-indigo-200);
+	background-clip: padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+	.mizzey-policies__panel {
+		scrollbar-color: var(--mizzey-color-indigo-200) transparent;
+		scrollbar-width: thin;
+	}
+}
+
+.mizzey-policies__panel[hidden],
+#mizzey-policies .mizzey-button[hidden] {
+	display: none;
+}
+
+.mizzey-policies__panel:focus:not(:focus-visible) {
+	outline: none;
+}
+
+.mizzey-policies__text {
+	font: var(--mizzey-type-policies-text);
+}
+
+.mizzey-policies__text > :first-child {
+	margin-block-start: 0;
+}
+
+.mizzey-policies__text h2 {
+	margin: var(--mizzey-space-5) 0 var(--mizzey-space-2);
+	font: var(--mizzey-type-policies-heading);
+}
+
+.mizzey-policies__text h3 {
+	margin: var(--mizzey-space-4) 0 var(--mizzey-space-1);
+	font: var(--mizzey-type-policies-subheading);
+}
+
+.mizzey-policies__end {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	margin: var(--mizzey-space-5) 0 0;
+	font: var(--mizzey-type-label);
+	color: var(--mizzey-color-neutral-muted);
+}
+
+.mizzey-policies__rule {
+	flex: 1;
+	block-size: var(--mizzey-border-hairline);
+	background-color: var(--mizzey-color-neutral-hairline-strong);
+}
+
+#mizzey-policies .mizzey-overlay__footer {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--mizzey-space-4);
+	padding: var(--mizzey-space-4) var(--mizzey-space-5) var(--mizzey-space-4) var(--mizzey-space-7);
+	box-shadow: 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-neutral-hairline);
+}
+
+.mizzey-policies__status {
+	display: flex;
+	flex: 1;
+	align-items: flex-start;
+	gap: var(--mizzey-space-2);
+	margin: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-policies-status);
+}
+
+.mizzey-policies__status > .mizzey-icon {
+	flex: none;
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-policies__count {
+	/* "n of 2 read" stays on one line (S4). */
+	white-space: nowrap;
+	font-weight: var(--mizzey-font-weight-regular);
+	color: var(--mizzey-color-neutral-muted);
+}
+
+#mizzey-policies [data-mizzey-policy-next] {
+	gap: var(--mizzey-space-2);
+	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+}
+
+/* The board's arrow points forward, so it turns round in Arabic. */
+[dir="rtl"] #mizzey-policies [data-mizzey-policy-next] .mizzey-icon {
+	transform: scaleX(-1);
+}
+
+/* The phone (au-terms-popup, phone 390): a full-height sheet with its handle, the title at the start and the close
+   button at the end, the two footer buttons side by side. */
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel {
+	block-size: calc(100% - var(--mizzey-overlay-policies-sheet-top));
+	max-block-size: none;
+	padding-block-end: 0;
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel::before {
+	content: "";
+	position: absolute;
+	inset-block-start: var(--mizzey-space-2);
+	inset-inline: 0;
+	inline-size: var(--mizzey-control-handle-inline);
+	block-size: var(--mizzey-control-handle-block);
+	margin-inline: auto;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-indigo-200);
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__header {
+	block-size: var(--mizzey-space-8);
+	padding-block: 0;
+	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1)) var(--mizzey-space-2);
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__title {
+	font: var(--mizzey-type-policies-title-phone);
+	letter-spacing: 0;
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__tabs {
+	margin-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__tab {
+	gap: var(--mizzey-space-1);
+	padding-inline: var(--mizzey-border-control);
+	font: var(--mizzey-type-policies-tab-phone);
+	white-space: nowrap;
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__panel {
+	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+}
+
+/*
+ * A drawn scrollbar sits inside the end inset, so the text column keeps the board's width: the panel's width less
+ * the two insets (600 in the dialog, 350 on the sheet), with or without a scrollbar taking room.
+ */
+#mizzey-policies .mizzey-overlay__panel {
+	container-type: inline-size;
+	--mizzey-policies-inset: var(--mizzey-space-7);
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__panel {
+	--mizzey-policies-inset: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+}
+
+#mizzey-policies .mizzey-policies__text,
+#mizzey-policies .mizzey-policies__end {
+	max-inline-size: calc(100cqi - var(--mizzey-policies-inset) * 2);
+}
+
+@supports selector(::-webkit-scrollbar) {
+	#mizzey-policies .mizzey-overlay__panel .mizzey-policies__panel {
+		padding-inline-end: calc(var(--mizzey-policies-inset) - var(--mizzey-space-4));
+	}
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__text h2 {
+	font: var(--mizzey-type-policies-heading-phone);
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer {
+	flex-wrap: wrap;
+	gap: var(--mizzey-space-3) var(--mizzey-space-2);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4) max(calc(var(--mizzey-space-6) + var(--mizzey-border-control)), env(safe-area-inset-bottom));
+}
+
+#mizzey-policies.mizzey-overlay--sheet .mizzey-policies__status {
+	flex: 1 0 100%;
+	font: var(--mizzey-type-policies-status-phone);
+}
+
+/* Equal halves while both labels fit; a longer label (the Arabic "سياسة الخصوصية") takes its own width and the other
+   button the rest. Never an ellipsis. */
+#mizzey-policies.mizzey-overlay--sheet .mizzey-overlay__footer .mizzey-button {
+	flex: 1 1 0;
+	min-inline-size: max-content;
+	padding-inline: calc(var(--mizzey-space-5) - var(--mizzey-space-1));
+	white-space: nowrap;
+	text-overflow: clip;
+}
+
+/* The reduced-motion fade of the ready moment, here so the checkout has it without account.css. */
+@keyframes mizzey-policies-appear {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-policies__progress-fill {
+		transition: none;
+	}
+}
+
+/* The board's .pr press on the popup's buttons (C1-Terms-Popup), as on the account buttons: scale .96 in 80 ms,
+   released over 450 ms on the account curve. */
+#mizzey-policies .mizzey-button:not(.mizzey-button--icon) {
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
+		color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out),
+		transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release);
+}
+
+#mizzey-policies .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+	transform: scale(var(--mizzey-motion-scale-press-account-action));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#mizzey-policies .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+		transform: none;
+	}
+}

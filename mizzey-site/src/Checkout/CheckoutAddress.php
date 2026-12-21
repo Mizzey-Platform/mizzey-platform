@@ -514,6 +514,7 @@ final class CheckoutAddress
         $book = $userId > 0 ? AddressBook::all($userId) : [];
         // The entry this checkout last wrote or chose, else the default; a failed post keeps what was chosen.
         $kept = $userId > 0 && function_exists('WC') && WC()->session ? (string) WC()->session->get(self::SESSION, '') : '';
+        // The default is chosen; with no default, none is (US1.4, the owner's rule of 20 October, fix round C4).
         $selected = '';
         foreach ($book as $entry) {
             if (! empty($entry['default']) && '' === $selected) {

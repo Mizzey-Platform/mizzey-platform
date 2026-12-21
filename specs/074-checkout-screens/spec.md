@@ -44,6 +44,15 @@ Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace t
 | AUTH-07 | P1 | Guest checkout (017) |
 | AUTH-08 | P1 | Guest order later linked to an account securely (017) |
 | AUTH-11 | P1 | One-step account creation from the order confirmation (017) |
+| AUTH-01 | P1 | Register with email and password: the offer's password rule and meter (068) |
+| JRN-08 | P1 | Confirmation, the journey's last step (FR-015) |
+| ORD-01 | P1 | Pending Payment, said on the confirmation (FR-015) |
+| ORD-02 | P1 | Payment Failed, with Try again while it can still be paid (FR-015) |
+| ORD-08 | P1 | Cancelled, said on the confirmation (FR-015) |
+| ORD-12 | P1 | Refunded, said on the confirmation (FR-015) |
+| SSC-08 | P1 | Footer content, links and columns: the compact after-purchase footer (FR-016) |
+| NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016) |
+| CART-09 | P1 | Cart persists for signed-in customers across devices: the joined-cart note (FR-017) |
 | BR-008 | P1 | Guest checkout, with a route back (016) |
 | SHIP-04 | P1-L | Delivery estimate shown to the customer where available (041) |
 | SHIP-05 | P1 | Free-shipping promotion overrides the shipping rate (041) |
@@ -128,7 +137,11 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    Place order.
 2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
    points to the items and total, repeated in the phone Review. Order notes (optional) grows as the shopper types.
-   Both policies open from their links. Without agreement the checkbox carries its message and Place order is
+   Both policies open from their links in the sign-up terms popup (C1-Terms-Popup, the owner's ruling of 20 December
+   2026), on the tab of their page; pressing the consent box opens it too, and I agree ticks the box only after both
+   tabs are read to the end. A signed-in shopper whose recorded consent matches the current version of both pages
+   ticks the box directly (the links still open the popup); a change to either page asks for the popup again.
+   Without agreement the checkbox carries its message and Place order is
    refused with the focus on the box (the board's terms_unticked draws the button live; the board governs, 14 Dec). With all steps complete and consent given, the button is live (terms_unticked, ready).
 3. **Given** Place order, **Then** the button locks and shows the three marks named "Placing your order" with
    `aria-busy`. A known submit failure keeps the completed rows, Change and the total and allows another try
@@ -166,10 +179,12 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
    (payment_pending).
 3. **Given** the order number, **When** Copy succeeds, **Then** the icon becomes a tick, "Copied" is shown and
    announced for one second, then the icon returns (4.10).
-4. **Given** a guest, **Then** Create an account opens the existing password-only offer. The order is linked
+4. **Given** a guest, **Then** Create an account opens the offer as drawn: the order's email, mobile number and
+   address read-only, a password with Show and the live strength meter, and every Create an account password rule
+   said under the field. The order is linked
    securely and name, email, phone and address carry over without re-entry. Signed in, "This order is saved in
    your account." and View your orders replace the offer (signed_in).
-5. **Given** a guest coming back later, **Then** "Confirm your email to see this order", the order number, Email
+5. **Given** a guest coming back later, **Then** "Sign in to see this order", the order number, Email
    address, Show order and Sign in instead come before any order details (revisited_later).
 
 ### Edge Cases
@@ -211,7 +226,12 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   with the server and the shopper has reviewed any changed charge (AC-2, AC-3).
 - **FR-005**: There MUST be one code box, between lines and totals on both widths. Part 4 settles it: "the code in
   the summary, the note in the main column". Review MUST require agreement to the terms and conditions and privacy
-  policy and keep the optional note on the order (AC-3, AC-4).
+  policy and keep the optional note on the order (AC-3, AC-4). The agreement MUST be given through the sign-up terms
+  popup (both tabs read to the end, then I agree), except for a signed-in shopper whose recorded consent
+  (`mizzey_terms_consent`) matches each page's current version (its id and last change), who ticks the box directly.
+  The popup's module and stylesheet MUST load only on the first press of the box or a link. The placed order MUST keep
+  the consent given (the time and both versions, `_mizzey_terms_consent`), and a signed-in shopper's account the same
+  (the owner's ruling of 20 December 2026).
 - **FR-006**: Payment MUST show only enabled choices, without gateway marks. Card uses 073's PayTabs hosted page.
   No card fields here. Cash on delivery requires the staff switch and eligibility under 070. Hide Mobile wallet
   unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the dimmed card.
@@ -245,6 +265,26 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   validated, sanitised and capped on the server under 070. Apply its open-order, cancellation and cash eligibility
   limits. Invisible Turnstile on guest checkout only, with 070's outage rule. Signed-in checkout has no challenge.
   Provider notices keep 073's signature checks.
+- **FR-015**: The final round (19 December 2026) MUST be built as drawn on C1-Order-Confirmed: an ended order says
+  what happened to it by number (cancelled, refunded, or a failed payment with Try again while it can still be
+  paid), and lists what was ordered. A cash order still waiting shows the pending frame, with "Status: On hold" when
+  on hold. The revisit gate reads Sign in to see this order; a wrong email is said as not matching, and at the
+  limit (5 tries a quarter hour, as C1-Order-Confirmed draws it on 19 December 2026; stricter than the 10 recorded at D-42) Show order goes quiet. The opened account offer asks for the password only: the order's
+  email, mobile number (+20, then 2-4-4, left to right in Arabic) and address are shown read-only, the password has
+  Show and the live strength meter of Create an account (the order's email among its words), the helper "At least
+  10 characters." until it is typed. Its ending says the shopper is signed
+  in, or that no account was created and the order stands. The offer's password meets every Create an account rule
+  on the server (at least 10 characters, not easy to guess, the sign-up limit per connection), and the meter and
+  the server both count the order's email, first name, last name, full name and phone among the words to avoid
+  (JRN-08, IA-10, ORD-01, ORD-02, ORD-08, ORD-12, AUTH-01, AUTH-08, AUTH-11).
+- **FR-016**: Order confirmed and Pay for your order MUST carry the compact after-purchase footer as drawn (brand
+  and language, Help and contact, Returns and delivery, Legal, the legal line). The checkout keeps no footer. An
+  in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed. The
+  language link on either page keeps the shopper on the same order (SSC-08, NAV-02).
+- **FR-017**: Back from Sign in with the account's saved cart joined to this one, the Address step MUST say once, in
+  one quiet note, which items the saved cart added, by name and never with a stock figure (C1-Checkout, the cart
+  joined, 19 December 2026). The names are said in the current language, only for items still in the cart, and the
+  note is spent only when the Address step is the step shown (CART-09).
 
 ### Key Entities
 
@@ -298,6 +338,161 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 
 Each slice ships on its own, keeping the working steps it has yet to replace. Slice 3 uses 073. Slice 4 can be
 checked with saved orders. Slice 5 checks the journey together. Both languages ship with every slice.
 
+Final round, 19 December 2026 (branch 074-closed-design): slice 4 adds the ended states, the waiting cash order,
+the gate's final words and quiet limit, the offer's endings (FR-015) and the compact footer with the offline line
+(FR-016). Slice 1 adds the joined-cart note back from Sign in (FR-017). Slice 4 also adds the offer as drawn on 14 December
+(FR-015): the order's email, mobile number and address read-only, the password with Show and the live meter shared
+with Create an account. Slice 5 adds the widths pass on the checkout: nothing scrolls sideways at 360, 390, 768, 1024
+and 1440 in English and Arabic, one column on the 16 margin below 1024, the form 600 and the 336 summary at 1024 as
+drawn (the 12-column grid from 1280, as the cart), 732 and 516 at 1440.
+
+### Pay for your order (C1-Pay-For-Order, round B3 and fix round C1)
+
+The page "Pay now" opens for an unpaid card order, from checkout, from My Account and from the payment failed email,
+built to C1-Pay-For-Order and C1-Terms-Popup. Its six frames: the page as it opens, the terms box empty, Pay now
+pressed (the busy button: indigo with its shadow and three white marks, no words; the going line under it), the card
+refused again (the failed state of checkout), already paid, and no longer payable. Pay now answers in place: the
+page asks the store for the secure payment page and goes there, and without script the form posts to WooCommerce's
+own pay action, which brings a refusal back to the frame it came from (choose=1 is kept).
+
+- Access: WooCommerce's rule. A guest order opens with its order key; an account's order opens only for its owner.
+  The order is shown as ordered (lines, offers, codes, delivery, fees and total as on Order confirmed); nothing here
+  changes it.
+- Methods: only the enabled online methods. Cash on delivery is never offered for an order paid later, and a post
+  that names it is refused.
+- Rulings of 21 December 2026 (DECISIONS, recorded with D-45). Rule 4: a cash order being prepared answers "Nothing
+  to pay here. You pay in cash when your order arrives."; an order on hold "Your payment is being confirmed" with the
+  on-hold sentence of Order confirmed; a refunded order "This order was refunded."; each offers View order. Only a
+  cancelled order or one past its time says it can no longer be paid and offers to order again. Rule 7: Pay now
+  needs the box ticked unless the order already keeps its consent from Place order; the server decides, and a tick
+  here is kept on the order and, when signed in, on the account.
+- Limits: the payment page's visitor and per-order limits of checkout; one payment is prepared at a time per order
+  (a second press while one is prepared is told to wait); stock is reserved before the gateway is called.
+- Departures, recorded: the compact footer carries Cookie settings (spec 043), as every page footer does; checkout and
+  this page each follow their own board for the method card and the Payment heading; the "Read the terms" links
+  under the box are not on this page (the box opens the popup).
+- Board conflict, recorded: the English desktop title keeps the shared title token, 39/48, where the board measures
+  differently; the Arabic titles take their own tokens (phone 31/42, desktop frame 34/48).
+
+### Fix round C2 (the card return page and the checkout steps)
+
+- The card return page (failed, cancelled, unknown) uses the pay page's frame parts: a 40 icon on an 80 disc that
+  shakes once over 320 ms (none under reduced motion); failed red on its pale red, cancelled and unknown indigo on
+  pale indigo (ckd-4, ckd-38, ckd-40); title 25/33 on the desktop failed frame and 23/29 elsewhere; text in ink,
+  320 wide (340 for cancelled and unknown); buttons 358 by 52 (342 on the phone). Choose another method and Check
+  again are secondary buttons. The unknown frame shows a clock. These shared rules live in the order received
+  styles, which the pay page already loads.
+- Checkout steps: the method card radio is the pill radio (2 ring, 10 dot); Payment shows the drawn card and cash
+  icons, 24, with 12 between radio, icon and words; summary tiles are white with a hairline ring, 56 on the
+  desktop and 40 in the phone disclosure; the Review terms box, label and error are the pay page's (one set of
+  rules); the legal links sit under the words, 44 high; the Review intro is ink; the phone bar has 14 above. The
+  final step number (Review, and the pay page's Payment) is indigo 12/16/700 with an indigo ring, as drawn; the
+  current Address and Payment numbers keep 12/12/900 as their boards draw them. A busy step button shows its word
+  beside the three marks (ckd-72). Checkout's "Saved on offers" takes the drawn Arabic through its own context;
+  the cart keeps its own words.
+- Limits, recorded in C2 and closed in C3: the phone Review section now holds the lines, the code button, the sums
+  and the total; the Arabic return titles are 23/29.
+
+### Fix round C3 (the phone Review, arrival and the return titles)
+
+- The phone Review section holds the summary under its title, as ckp-2 and ckp-17 draw it: the lines on 48 white
+  tiles (36 images, names on two lines at most) above a hairline 16 below them, then the code button, the order
+  note, the sums and the total, then the terms box; the Review intro and the summary's own title are not shown
+  there. The desktop and the no-script page keep the summary beside the steps.
+- A shopper with saved addresses finds the default chosen; with no default, none is chosen (corrected in fix round
+  C4).
+- Arrival at a page answers the page transition's ready promise, so a phone whose viewport settles under the
+  transition (Chromium, after sign-in) shows no script error.
+- Every card return title is 23/29 black in English and Arabic, on the phone and the desktop (the desktop failed
+  frame keeps 25/33); the pay page's own frames keep their drawn Arabic 25/35. The Arabic for Confirming your
+  payment, We're still confirming your payment and You cancelled the payment follows the board.
+- Confirmed as drawn: the current Address and Payment numbers 12/12/900, the final step number (Review, and the
+  pay page's Payment) 12/16/700. The pay page board defines a disc shake but no frame uses it, so the pay page
+  disc does not shake.
+- Limits, recorded: the board's gap from the total to the terms box (26 on ckp-2, 22 on ckp-17) is 16 here; the
+  phone Review does not show the board's free delivery line; the summary disclosure at the top of the phone page
+  stays on the Review step.
+
+### Fix round C4 (busy words, confirming frame, phone Review toggle, terms ring, address choice)
+
+- Only the step buttons (Continue to shipping, payment and review) show their word beside the three marks while they
+  wait (ckd-72); Place order, Pay now and Apply show the marks alone (three white marks, no words).
+- Confirming your payment, after Check again on the order received page (ckp-11, ckp-63, ckd-35), is drawn without a
+  card: the 80 white disc with its elevation holds the three marks, then the title, the sentence 340 wide in ink and
+  the order box (342 by 68 on the phone, 358 at most on the desktop, radius 16, values 16/24/700); gaps 24, 16, 16.
+  The box's label reads الطلب in Arabic (its own context, order number label). Check again moves the focus to the
+  frame's title.
+- On the phone Review, the summary toggle opens the summary above the steps, as on the other steps, and closing it
+  puts the summary back in the Review card (ckp-2).
+- The terms box in error keeps the keyboard ring when reached with Tab, at checkout and on the pay page; a press or
+  a tap still shows none.
+- Saved address, the owner's ruling (US1.4, spec 069, his rule of 20 October): the default saved address is chosen;
+  with no default, none is chosen, even when it is the only saved address.
+- Rulings on board conflicts (the owner, main frames over detail frames): the Review
+  step number is 12/12/900 like the other steps (the pay page keeps its own 12/16/700); the checkout desktop summary
+  tiles are radius 12 with a 44 picture (ckd-2, ckd-3, ckd-26); the phone disclosure tiles stay 40, radius 12,
+  picture 30; the pay page tiles stay radius 16 with a 40 picture. Built in this round.
+- The step button labels are 16/24 in English and Arabic (the Arabic label had been 17/28). The drawn glow stays on
+  every filled button at rest and while busy; the pay page frame buttons are 52 high.
+- Only the failed disc on the order received page moves: it shakes once and its cross draws over 450 ms after
+  150 ms; after Check again it does not move again, and under reduced motion it does not move at all.
+- The status line reads Order #N · Status: and the shopper's own status words (Pending payment), and the Arabic
+  sentences of the failed, cancelled, unknown and confirming frames read as the board draws them.
+- Two faults already on main, fixed here: at 360 the secure header no longer scrolls sideways, and on the phone the
+  Help link keeps its word for screen readers (hidden from sight), so it has an accessible name.
+- The order box rules moved to the order received styles to keep the checkout styles under 10,240 bytes.
+
+Limits of this round, recorded rather than built:
+
+- Go to your cart is drawn as a text link, so it carries no glow; the owner may say otherwise.
+- The pay page refused disc does not shake or draw; only the order received failed disc was named.
+- Arabic sign-in to checkout on a 390 phone: the busy sign-in button's measured width in account.js makes the page
+  1 pixel wide for a moment, the phone zooms out, and the page change to checkout loses its transition. The fix
+  belongs to the account script (measure the width with its padding and border, or cap it at the form), outside
+  this round's files.
+- Not done in this round: the phone Review spacings, the older items of the review, and small tidy-ups (token for the
+  cross stroke, stale comments).
+
+### Fix round C5 (the 1 pixel width, phone Review spacings, older review items, pay page refused disc)
+
+What this round fixes, each with a test written first:
+
+- A busy button keeps its width without widening the page. WooCommerce gives the sign-in button a 1em side margin, so
+  keeping the full width in pixels made the Arabic 390 page 391 wide: the phone zoomed out and the move to checkout
+  lost its transition. The five scripts with a busy button (account, saved addresses, order tracking, checkout, pay
+  page) keep the width in pixels, or 100% when the button fits its box only without its margins. On an Arabic 390
+  phone, sign-in to checkout now completes its transition in 4 runs out of 4, and the page never scrolls sideways.
+- Phone Review spacings as drawn (ckp-2): note to the sums 16, total to the terms box 26, terms words to the legal
+  links 10, the refused state's words to its message 10 and the message to the links 0, the bar total to Place order
+  16. The order note is 106 high with a one-pixel border, and typed text is in ink. The note now sits before the sums
+  in the page's order, not only on screen; it still posts with the order (it names its form).
+- The order note's character counter is removed. No board and no criterion asks for it (it came in with an earlier
+  slice), and the board draws the note without one.
+- The phone summary toggle is 48 high: bag icon, the label in indigo, the chevron after the label, and the total at
+  the end in 16/24/700. Arabic reads "ملخص الطلب · 4 قطع", with the right word for each count.
+- Desktop summary card: an inset hairline and no shadow. The signed-in Contact card shows only on the Address step,
+  as ckd-7 draws it. The Arabic method estimate uses 13/20. The Arabic note placeholder and the finish-the-steps
+  sentence use the board's words. A Latin address in the Arabic done line is cut at its end.
+- The pay page refused disc shakes once and its cross draws itself, like the order received failed disc, and does not
+  move under reduced motion (the main session's ruling).
+- Tidy-ups: the phone Review no longer re-inserts the summary when nothing changed, the page order replaces the
+  CSS order rule, the return page height rule moved to the order received styles, and stale comments are corrected.
+
+Checked and not changed:
+
+- The pay page's Arabic date: the served Arabic page already says "21 ديسمبر 2026". The English month came from a
+  page rendered on the command line, not a served one.
+- Go to your cart stays a text link, as drawn (the main session's ruling).
+
+Limits of this round, recorded rather than built:
+
+- The cross stroke (2.5) and the return page height still use plain values: the theme has no stroke-width token and
+  no full-height token, and adding one means a theme.json change outside this round's files.
+- No --t custom property was found in the theme, so there was nothing to rename.
+- The Arabic method estimate could not be measured on the live site, because the test methods carry no estimate.
+- Two account unit failures were already failing before this round and were not touched: the 1440 sign-in panel
+  (96 against 152) and the motion 4.6 tick.
+
 ## Assumptions
 
 - The board is the authority for look and content (GOVERNING, 25 November 2026), with the owner's standing rules
@@ -320,7 +515,7 @@ Working defaults the owner can overrule. Each uses a drawn part. None adds a scr
 | Address outside coverage, no suggested alternative | Keep no_method_for_zone, Contact us and Change to choose or correct the address. No guessed replacement |
 | Complete place lists, required flags, Office and separate billing | Use 050's one address and validation with 069's localized lists, fixtures in tests. Office uses Building, Floor and Office number in the apartment group. No second billing form |
 | Edit, sign-in and password entry | Reuse 069's edit form and 068's sign-in in place, returning to Address with the refreshed book. Use 017's password-only action from the guest offer |
-| Revisit errors and return after sign-in | Reuse field_error for malformed email and one neutral tracking notice from 069 for any mismatch. Keep the gate until access succeeds, then show the order's current state |
+| Revisit errors and return after sign-in | Reuse field_error for malformed email. A mismatch says "That email does not match this order.", a stale form says "That did not work. Please try again.", and at the limit "Too many tries" shows with Show order quiet. Keep the gate until access succeeds, then show the order's current state |
 | Copy unavailable, timing and Arabic feedback | Keep the number selectable, use the shared notice on failure and never announce success. Use the shared press and tick within 4.10's interval and “تم النسخ” on success in Arabic |
 | Missing Arabic recovery and receipt variants | Mirror the English states with existing translated controls and draft the missing sentences for review, including the villa label and the untranslated Optional tag |
 | Other widths, sticky offset and step or total changes | Use the 600 form and 336 summary at 1024 with the secure header, stick below it, stack as on phone when the columns no longer fit. Use 071's transition for steps and 072's retained amount until totals return |

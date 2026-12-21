@@ -2653,3 +2653,37 @@ Recorded by the main session from the owner's rulings in chat on 20 December 202
 | Delivery (owner, 20 Dec) | Bosta moves the account from demo to live only when the store goes live, so the Bosta work is finished and proven now on the demo account |
 | Analytics (owner, 20 Dec) | Last: the functions are built, and Mizzey's accounts are connected at the end |
 | Decisions while closing Stages 3 and 4 (owner, 20 Dec) | The main session takes the recommended option that fits the business, the Feature Register and the earlier decisions, records it here, and reports it |
+
+## 2026-12-20 - D-45: checkout and cart, closed-design rulings
+
+**Status: decided in the build on 20 December 2026 from the closed boards of 19 December, under the owner's word to
+take the recommended option. Working defaults for the build; none of them is client-confirmed.** They add no
+register row, change no fee, stage or date, and are not Change Requests.
+
+| Question | Ruling or decision |
+|---|---|
+| The order key gate (spec 074 FR-015) | At most 5 email checks a quarter hour, as C1-Order-Confirmed draws it; this replaces the 10 at D-42. A stale form says "That did not work. Please try again." and does not say the email is wrong |
+| The Fair hint on the password meter | "Getting there. Add a number or a symbol." everywhere the meter shows: Create an account, Profile and the offer on Order confirmed. It replaces "A longer password is stronger." |
+| Good on the password meter | Three green segments, as drawn |
+| A picture that fails to load | Takes the no-picture tile (C1-Components 10) at the size of the picture, as the page boards state |
+| Byte budgets (19 December lines) | Home styles 63 KB, term pages 61 KB of styles and 46 KB of scripts, so the boards fit; the speed targets still gate every page |
+
+**The terms at checkout, the owner's ruling of 20 December 2026 (recorded with D-45; it extends D-41's "Terms and
+privacy at sign-up" and "The terms popup" rows, no new D-number).** The checkout's "Read the terms and conditions"
+and "Read the privacy policy" links and pressing the consent box open the sign-up popup (C1-Terms-Popup): two tabs,
+and I agree ticks the box only after both are read to the end. A signed-in shopper whose recorded consent matches the
+current version of both pages (each page's id and last change) ticks the box directly; the links still open the
+popup, and a change to either page asks for the popup again. The order keeps the consent given at Place order (the
+time and both versions), and a signed-in shopper's account keeps it too. The popup's files load only on the first
+press of the box or a link.
+
+**The consent version and Pay for your order (decided in the build on 21 December 2026, recorded with D-45, no new
+D-number; proposed for the owner's confirmation).** The version of the terms and of the privacy policy is read from
+the page in the default language: its id and its last change. An edit to the Arabic translation alone does not ask a
+shopper to agree again; an edit to the default-language page does. Pay for your order (C1-Pay-For-Order) lists only
+the enabled online methods and never cash on delivery. Pay now is refused until the box is ticked, unless the order
+already keeps the consent given at Place order; the server decides this, never a flag the page sends. A tick on this
+page is kept on the order, and on the account when the shopper is signed in. A cash order being prepared says
+"Nothing to pay here. You pay in cash when your order arrives." An order on hold says "Your payment is being
+confirmed". A refunded order says "This order was refunded." Each of these offers View order. Only a cancelled order
+or one past its time says it can no longer be paid and offers to order again.
