@@ -280,57 +280,6 @@ body.mizzey-staff--challenge .mizzey-staff-links__link:is(:hover, :focus, :activ
 	color: var(--mizzey-color-role-link);
 }
 
-/* Signed in: the keycard straightens and dips, swipes through the reader, and comes to rest; the reader lights up
-   and says Welcome in. Played only after WordPress has answered with a real session (the script checks it). */
-body.mizzey-staff--challenge {
-	--staff-swipe: 1;
-}
-
-body.mizzey-staff--challenge.rtl {
-	--staff-swipe: -1;
-}
-
-html.mizzey-staff-welcome .mizzey-staff-card {
-	animation: mizzey-staff-welcome var(--mizzey-motion-duration-staff-welcome) var(--mizzey-motion-easing-travel) both;
-}
-
-@keyframes mizzey-staff-welcome {
-	27.78% {
-		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
-		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe) * -1)) rotate(0deg);
-	}
-
-	55.56% {
-		margin-block-end: calc(var(--mizzey-control-staff-card-dip) * -1);
-		transform: translateX(calc(var(--mizzey-control-staff-card-swipe) * var(--staff-swipe))) rotate(0deg);
-	}
-
-	/* No end frame: the card comes back to its own rest (margin and tilt per width, mirrored in Arabic). */
-}
-
-html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
-	background: var(--mizzey-color-role-primary);
-	box-shadow: var(--mizzey-elevation-staff-reader-on);
-	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), box-shadow var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
-}
-
-/* The swipe never scrolls the page sideways. */
-html.mizzey-staff-welcome,
-html.mizzey-staff-welcome body {
-	overflow-x: clip;
-}
-
-/* Reduced motion: no movement, the card stays at its rest, the reader lit (Signed in 3). */
-@media (prefers-reduced-motion: reduce) {
-	html.mizzey-staff-welcome .mizzey-staff-card {
-		animation: none;
-	}
-
-	html.mizzey-staff-welcome-on .mizzey-staff-reader__dot {
-		transition: none;
-	}
-}
-
 /* Desktop: the drawn panel spacing. */
 @media (min-width: 1200px) {
 	body.mizzey-staff--challenge #login {
