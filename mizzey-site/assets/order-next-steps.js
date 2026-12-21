@@ -37,6 +37,10 @@
 		}
 	}
 
+	// Set once a press is let through, so a second press cannot post the form twice. The button is never disabled:
+	// a disabled submitter drops its name and value from the post.
+	var submitted = false;
+
 	document.addEventListener( 'click', function ( event ) {
 		var button = event.target.closest ? event.target.closest( '.mizzey-next-steps button' ) : null;
 		if ( ! button ) {
@@ -44,6 +48,10 @@
 		}
 		if ( button.classList.contains( 'mizzey-next-refund' ) ) {
 			openRefund( event );
+			return;
+		}
+		if ( submitted ) {
+			event.preventDefault();
 			return;
 		}
 		var needsReason = button.getAttribute( 'data-mizzey-needs-reason' );
@@ -59,6 +67,8 @@
 		var question = button.getAttribute( 'data-mizzey-confirm' );
 		if ( question && ! window.confirm( question ) ) {
 			event.preventDefault();
+			return;
 		}
+		submitted = true;
 	} );
 }() );

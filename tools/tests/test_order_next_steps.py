@@ -311,8 +311,8 @@ class Render(unittest.TestCase):
 
 class OneValidationPath(unittest.TestCase):
     def test_fr003_a_registered_status_replaces_the_posted_status(self) -> None:
-        got = run([{"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "preparing"}},
-                   {"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "wc-shipped"}}])
+        got = run([{"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "preparing", "mizzey_next_from": "processing"}},
+                   {"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "wc-shipped", "mizzey_next_from": "processing"}}])
         self.assertEqual(got, ["wc-preparing", "wc-shipped"])
 
     def test_fr003_any_other_value_is_ignored(self) -> None:
@@ -322,7 +322,7 @@ class OneValidationPath(unittest.TestCase):
 
     def test_d5_a_forged_but_registered_value_is_left_to_the_guard(self) -> None:
         # The server does not check the value was a shown button: the guard decides (D-5).
-        got = run([{"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "completed"}}])
+        got = run([{"do": "take", "post": {"order_status": "wc-processing", "mizzey_next_status": "completed", "mizzey_next_from": "processing"}}])
         self.assertEqual(got, ["wc-completed"])
 
     def test_ac2_a_press_from_the_current_screen_goes_to_the_guard_with_no_notice(self) -> None:
@@ -345,6 +345,17 @@ class OneValidationPath(unittest.TestCase):
         self.assertEqual(status, "wc-preparing")
         self.assertEqual(len(notices), 1)
         self.assertIn("preparing", notices[0])
+
+    def test_ac2_a_press_without_the_status_the_screen_was_built_for_is_treated_as_stale(self) -> None:
+        # A missing, empty or non-text mizzey_next_from cannot prove the screen is current: nothing moves, staff are told.
+        posts = [{"order_status": "wc-on-hold", "mizzey_next_status": "preparing"},
+                 {"order_status": "wc-on-hold", "mizzey_next_status": "preparing", "mizzey_next_from": ""},
+                 {"order_status": "wc-on-hold", "mizzey_next_status": "preparing", "mizzey_next_from": ["processing"]}]
+        got = run([{"do": "take_notices", "stored": "processing", "post": p} for p in posts])
+        for status, notices in got:
+            self.assertEqual(status, "wc-processing")
+            self.assertEqual(len(notices), 1)
+            self.assertIn("preparing", notices[0])
 
     def test_fr001_fr003_hooks_and_priorities(self) -> None:
         hooks = run([{"do": "register"}])[0]
@@ -384,6 +395,14 @@ class Script(unittest.TestCase):
         self.assertIn("button.refund-items", js)
         self.assertIn("scrollIntoView", js)
         self.assertIn("preventDefault", js)
+
+    def test_edge_a_second_press_after_the_form_was_sent_is_stopped_without_disabling_the_button(self) -> None:
+        # A disabled submitter drops its name and value from the post, so the button is never disabled.
+        js = SCRIPT.read_text(encoding="utf-8")
+        self.assertRegex(js, r"var submitted = false;")
+        self.assertRegex(js, r"if \( submitted \) \{\s*event\.preventDefault\(\);\s*return;\s*\}")
+        self.assertIn("submitted = true;", js)
+        self.assertNotRegex(js, r"\.disabled\s*=")
 
 
 if __name__ == "__main__":

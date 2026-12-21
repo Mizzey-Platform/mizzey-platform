@@ -165,11 +165,16 @@ $t181_part_a = static function ( Scenario $s ): bool {
 		return wc_get_order( $id );
 	};
 	$product = $s->simple_product( "{$tag} serum", '120.00', null );
-	$make    = function () use ( $s, $product, $tag ): int {
-		$o = $s->order_for( $product, 1 );
+	// Made in the given status before its first save, so no move goes through the guard (Confirmed to On hold is refused).
+	$make    = function ( string $status = 'processing' ) use ( $s, $product, $tag ): int {
+		$o = wc_create_order();
+		$o->add_product( $product, 1 );
+		$o->calculate_totals();
+		$o->set_status( $status );
 		$o->set_payment_method( 'fixture_card' );
 		$o->set_billing_email( "{$tag}@example.invalid" );
 		$o->save();
+		$s->track_order( $o->get_id() );
 		return $o->get_id();
 	};
 	list( $staff, $cookies ) = t181_staff( $s );
@@ -207,8 +212,7 @@ $t181_part_a = static function ( Scenario $s ): bool {
 	$check( str_contains( $after, 'notice-error' ) && str_contains( $after, esc_html( StatusModel::name( StatusModel::SHIPPED ) ) ) && str_contains( $after, esc_html( StatusModel::name( StatusModel::PREPARING ) ) . ' was not applied' ), 'AC-2 the refused press names the status the order is in now and the one pressed' );
 
 	// An On hold screen, the order cancelled meanwhile, Mark as confirmed pressed.
-	$held = $fresh( $make() );
-	$held->update_status( 'on-hold' );
+	$held = $fresh( $make( 'on-hold' ) );
 	$held_page = t181_screen( $held->get_id(), $cookies );
 	$check( in_array( 'Mark as confirmed', t181_buttons( $held_page['body'] ), true ), 'AC-1 an On hold order offers Mark as confirmed' );
 	$gone = $fresh( $held->get_id() );
@@ -293,8 +297,8 @@ function t181b_list( array $cookies, array $filters = array() ): string {
 
 /** Whether the list's header cell of a column carries WordPress's "hidden" class. */
 function t181b_hidden( string $html, string $column ): ?bool {
-	if ( 1 !== preg_match( '/<th[^>]*id="' . preg_quote( $column, '/' ) . '"[^>]*class="([^"]*)"/', $html, $m )
-		&& 1 !== preg_match( '/<th[^>]*class="([^"]*column-' . preg_quote( $column, '/' ) . '[^"]*)"/', $html, $m ) ) {
+	if ( 1 !== preg_match( '/<th[^>]*id=["\']' . preg_quote( $column, '/' ) . '["\'][^>]*class=["\']([^"\']*)["\']/', $html, $m )
+		&& 1 !== preg_match( '/<th[^>]*class=["\']([^"\']*column-' . preg_quote( $column, '/' ) . '[^"\']*)["\']/', $html, $m ) ) {
 		return null;
 	}
 	return in_array( 'hidden', preg_split( '/\s+/', $m[1] ), true );
@@ -324,9 +328,9 @@ $t181_part_b = static function ( Scenario $s ): bool {
 	$html = t181b_list( $cookies );
 	$check( false === t181b_hidden( $html, 'bosta_customer_info' ) && false === t181b_hidden( $html, 'bosta_delivery_date' ), 'AC-8 a member of staff who showed them in Screen Options keeps them shown' );
 
-	// ---- AC-9: the courier's buttons and filters are still on the list ---------------------------------------
+	// ---- AC-7: the courier's buttons and filters are still on the list ---------------------------------------
 	foreach ( array( 'name="create_pickup"', 'id="send-all-orders-btn"', 'name="fetch_status"', 'id="bosta_status_filter"', 'id="bosta_sync_status_filter"', 'id="bosta_ranking_status_filter"' ) as $mark ) {
-		$check( str_contains( $html, $mark ), "AC-9 the courier's {$mark} is on the list" );
+		$check( str_contains( $html, $mark ), "AC-7 the courier's {$mark} is on the list" );
 	}
 
 	// ---- AC-9: our filters are there, and each returns the right orders --------------------------------------

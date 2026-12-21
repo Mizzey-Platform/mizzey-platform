@@ -142,8 +142,8 @@ final class NextSteps
     /**
      * The order form's save: a pressed button's status takes the place of the dropdown's, when it is a registered order
      * status. Runs after WooCommerce's own nonce check and before the guard (priority 1). When the order is no longer in
-     * the status the row was built for (another tab, a colleague, the courier), or is already in the pressed status,
-     * nothing moves and staff are told what the order is in now.
+     * the status the row was built for (another tab, a colleague, the courier), the post does not say which status that
+     * was, or the order is already in the pressed status, nothing moves and staff are told what the order is in now.
      */
     public static function take(int $orderId): void
     {
@@ -157,7 +157,7 @@ final class NextSteps
         }
         $_POST['order_status'] = 'wc-' . $status;
         $shown = isset($_POST[self::FROM]) && is_string($_POST[self::FROM]) ? StatusModel::bare(wc_clean(wp_unslash($_POST[self::FROM]))) : '';
-        $order = $shown !== '' ? wc_get_order($orderId) : null;
+        $order = wc_get_order($orderId);
         if (! $order instanceof \WC_Order) {
             return;
         }
