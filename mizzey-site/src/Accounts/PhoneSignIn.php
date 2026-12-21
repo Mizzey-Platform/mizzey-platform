@@ -199,7 +199,7 @@ final class PhoneSignIn
         // form refuses it when it holds the registration (PendingRegistration::hold()); elsewhere the new account keeps
         // it for delivery and does not sign in with it (changed()).
         if (self::normalise($given) === null) {
-            $errors->add('mizzey_phone_invalid', __('Please enter a mobile number such as 01012345678.', 'mizzey-site'));
+            $errors->add('mizzey_phone_invalid', PhoneWords::refused($given));
         }
 
         return $errors;

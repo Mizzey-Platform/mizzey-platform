@@ -84,6 +84,8 @@ require_once __DIR__ . '/inc/cart-page.php';
 require_once __DIR__ . '/inc/checkout-page.php';
 // The order received page (spec 074, slice 4).
 require_once __DIR__ . '/inc/order-received.php';
+// The pay for your order page (spec 074, C1-Pay-For-Order).
+require_once __DIR__ . '/inc/order-pay.php';
 // Store pages that change in place, the header staying (spec 071, slice 1).
 require_once __DIR__ . '/inc/navigation.php';
 
@@ -156,6 +158,8 @@ add_action(
     'wp_enqueue_scripts',
     static function (): void {
         wp_enqueue_script_module('mizzey-theme/ui');
+        // The name of a picture that fails to load (ui.js; C1-Product-Desktop, C1-Product-Phone, C1-Cart-Desktop).
+        wp_interactivity_state('mizzey/ui', ['pictureGone' => __('Picture not available', 'mizzey-site')]);
         wp_enqueue_script_module('mizzey-theme/header');
         if (is_front_page() || is_page()) {
             wp_enqueue_script_module('mizzey-theme/reveal');

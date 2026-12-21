@@ -1,7 +1,7 @@
 /**
  * Database-free checks of the checkout steps' spacing against the C1 Checkout boards (C1-Checkout-Desktop and -Phone:
- * ck-address, ck-shipping-method, ck-payment-method, ck-review-place-order and the Checkout steps rows), the order note's
- * count, and the Kind of place label. The steps are written here as checkout-page.php prints them and served with the
+ * ck-address, ck-shipping-method, ck-payment-method, ck-review-place-order and the Checkout steps rows), the order
+ * note, and the Kind of place label. The steps are written here as checkout-page.php prints them and served with the
  * theme's own stylesheets and script on a made-up address, so no site and no database are touched.
  * Run: node mizzey-site/tests/browser/checkout-steps-unit.cjs
  */
@@ -25,7 +25,7 @@ const doneAddress = `<section class="mizzey-checkout__section is-done">${ done( 
 const STEPS = {
 	address: `<section class="mizzey-checkout__section">${ head( 1, 'Address' ) }<form class="mizzey-checkout__form"><div class="mizzey-checkout__fields">${ field( 'district', 'District or neighbourhood' ) }<fieldset class="mizzey-checkout__kind" role="radiogroup"><legend class="mizzey-field__label">Kind of place</legend><div class="mizzey-checkout__chips">${ chip( 'Apartment' ) }${ chip( 'Villa or house' ) }${ chip( 'Office' ) }</div><span class="mizzey-field__message"></span></fieldset>${ field( 'street', 'Street or compound' ) }</div></form></section><div class="mizzey-checkout__shipping-host"></div>${ closed( 2, 'Shipping' ) }${ closed( 3, 'Payment' ) }${ closed( 4, 'Review' ) }`,
 	payment: `${ doneAddress }<div class="mizzey-checkout__shipping-host">${ done( 'shipping', 'Shipping', 'Flat, EGP 50' ) }</div><section class="mizzey-checkout__section mizzey-checkout__payment">${ head( 3, 'Payment' ) }<form class="mizzey-checkout__payment-form"><div class="mizzey-checkout__methods" role="radiogroup" aria-label="Payment method">${ method( 'Card', 'Visa, Mastercard or Meeza', true ) }${ method( 'Cash on delivery', 'Pay in cash when your order arrives', false ) }</div><button type="submit" class="mizzey-button mizzey-checkout__continue mizzey-button--primary mizzey-button--large mizzey-button--block"><span class="mizzey-button__label">Continue to review</span></button></form></section>${ closed( 4, 'Review' ) }`,
-	review: `${ doneAddress }<div class="mizzey-checkout__shipping-host">${ done( 'shipping', 'Shipping', 'Flat, EGP 50' ) }</div>${ done( 'payment', 'Payment', 'Cash on delivery' ) }<section class="mizzey-checkout__section mizzey-checkout__review">${ head( 4, 'Review' ) }<div class="mizzey-checkout__order-note"><label class="mizzey-checkout__order-note-label" for="mizzey-checkout-note">Order notes <span class="mizzey-checkout__optional">(optional)</span></label><textarea class="mizzey-checkout__order-note-field" id="mizzey-checkout-note" name="note" rows="3" maxlength="1000"></textarea><span class="mizzey-checkout__note-count" id="mizzey-checkout-note-count" dir="ltr" hidden data-checkout-note-count data-near-at="900" data-near="100 characters left." data-limit="You have reached the limit of 1,000 characters.">0/1,000</span><span class="mizzey-visually-hidden" role="status" data-checkout-note-said></span></div></section>`,
+	review: `${ doneAddress }<div class="mizzey-checkout__shipping-host">${ done( 'shipping', 'Shipping', 'Flat, EGP 50' ) }</div>${ done( 'payment', 'Payment', 'Cash on delivery' ) }<section class="mizzey-checkout__section mizzey-checkout__review">${ head( 4, 'Review' ) }<div class="mizzey-checkout__order-note"><label class="mizzey-checkout__order-note-label" for="mizzey-checkout-note">Order notes <span class="mizzey-checkout__optional">(optional)</span></label><textarea class="mizzey-checkout__order-note-field" id="mizzey-checkout-note" name="note" rows="3" maxlength="1000"></textarea></div></section>`,
 };
 
 const page = ( step, lang ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -149,28 +149,14 @@ const BOARD = {
 						} );
 					} );
 					await check( `${ tag } review: the note's label sits ${ BOARD.toFirst } under the title`, () => assert.equal( m.note.top - m.head.bottom, BOARD.toFirst ) );
-					await check( `${ tag } review: the note counts as typed at the end edge, says only near and at the limit, and has no grip`, async () => {
-						const field = tab.locator( '#mizzey-checkout-note' );
-						await field.fill( 'abc' );
-						const read = () => tab.evaluate( () => {
-							const count = document.querySelector( '[data-checkout-note-count]' );
+					await check( `${ tag } review: the note is 106 high in ink with no grip, and no count under it (the board draws none, fix round C5)`, async () => {
+						await tab.locator( '#mizzey-checkout-note' ).fill( 'abc' );
+						const now = await tab.evaluate( () => {
 							const note = document.getElementById( 'mizzey-checkout-note' );
-							const a = count.getBoundingClientRect();
-							const b = note.getBoundingClientRect();
-							return { text: count.textContent, hidden: count.hidden, said: document.querySelector( '[data-checkout-note-said]' ).textContent,
-								described: note.getAttribute( 'aria-describedby' ), resize: getComputedStyle( note ).resize,
-								end: Math.round( document.dir === 'rtl' ? a.left - b.left : b.right - a.right ), under: Math.round( a.top - b.bottom ) };
+							const look = getComputedStyle( note );
+							return [ Math.round( note.getBoundingClientRect().height ), look.color, look.resize, document.querySelector( '[data-checkout-note-count]' ), note.getAttribute( 'aria-describedby' ) ];
 						} );
-						let now = await read();
-						assert.deepEqual( [ now.text, now.hidden, now.said, now.described, now.resize, now.end, now.under ], [ '3/1,000', false, '', 'mizzey-checkout-note-count', 'none', 0, 4 ] );
-						await field.fill( 'a'.repeat( 899 ) );
-						assert.equal( ( await read() ).said, '' );
-						await field.fill( 'a'.repeat( 900 ) );
-						now = await read();
-						assert.deepEqual( [ now.text, now.said ], [ '900/1,000', '100 characters left.' ] );
-						await field.fill( 'a'.repeat( 1000 ) );
-						now = await read();
-						assert.deepEqual( [ now.text, now.said ], [ '1,000/1,000', 'You have reached the limit of 1,000 characters.' ] );
+						assert.deepEqual( now, [ 'ar' === lang ? now[ 0 ] : 106, 'rgb(30, 30, 30)', 'none', null, null ] );
 					} );
 				}
 				await tab.close();

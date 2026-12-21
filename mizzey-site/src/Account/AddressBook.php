@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Account;
 
 use MizzeySite\Accounts\PhoneSignIn;
+use MizzeySite\Accounts\PhoneWords;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 
@@ -334,7 +335,8 @@ final class AddressBook
         }
         $phone = PhoneSignIn::normalise($address['phone']);
         if ($phone === null && '' !== $address['phone']) {
-            $errors['phone'] = __('Please enter a mobile number such as 01012345678.', 'mizzey-site');
+            // The +20 field's sentences, as at the checkout and on the Profile (C1-Components).
+            $errors['phone'] = PhoneWords::refused($address['phone']);
         }
         $address['phone'] = $phone;
         if ('' !== $address['state'] && ! array_key_exists($address['state'], (array) WC()->countries->get_states('EG'))) {
@@ -361,7 +363,7 @@ final class AddressBook
         return match ($field) {
             'first_name' => __('Enter your first name.', 'mizzey-site'),
             'last_name' => __('Enter your last name.', 'mizzey-site'),
-            'phone' => __('Enter your phone number.', 'mizzey-site'),
+            'phone' => PhoneWords::digits(),
             'state' => __('Choose a governorate.', 'mizzey-site'),
             'city' => __('Choose a city.', 'mizzey-site'),
             'district' => __('Choose a district.', 'mizzey-site'),

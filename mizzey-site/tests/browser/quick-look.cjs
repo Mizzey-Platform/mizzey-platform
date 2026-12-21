@@ -151,6 +151,8 @@ const parts = {
 		const lay = () => card.evaluate( ( c ) => { const r0 = c.getBoundingClientRect(); return JSON.stringify( [ c.offsetWidth, c.offsetHeight, ...[ ...c.querySelectorAll( '.mizzey-card__name, .mizzey-card__foot, .mizzey-card__well, .mizzey-card__meta' ) ].map( ( e ) => [ Math.round( e.getBoundingClientRect().top - r0.top ), e.offsetHeight ] ) ] ); } );
 		const before = await lay();
 		await hover( page, ids.sale );
+		// The control fades in on hover; read it once the fade has ended (WebKit measured it mid-fade).
+		await card.locator( '.mizzey-look-open' ).evaluate( ( b ) => Promise.all( b.getAnimations().map( ( a ) => a.finished.catch( () => {} ) ) ) );
 		const c = await card.evaluate( ( el ) => {
 			const b = ( sel ) => el.querySelector( sel ).getBoundingClientRect();
 			const q = b( '.mizzey-look-open' );
@@ -416,7 +418,8 @@ const parts = {
 		await page.locator( `${ LOOK } .mizzey-buy__clear[data-key="attribute_size"]` ).click();
 		await page.waitForTimeout( 200 );
 		m = await measure( page );
-		check( m.from && m.message && ! m.stock, `${ at } "Clear": "From" the lowest price, and the line that asks for a size (${ m.from && m.from.text }, ${ m.message && m.message.text })` );
+		// In Quick Look the board asks for a missing choice only after Add, under its group (C1-Quick-Look-Options, D-45).
+		check( m.from && ! m.message && ! m.stock, `${ at } "Clear": "From" the lowest price, and nothing said until Add (${ m.from && m.from.text }, ${ m.message && m.message.text })` );
 		await page.locator( `${ LOOK } .mizzey-buy__add` ).click();
 		await page.waitForTimeout( 300 );
 		check( await count( page ) === '0' && ( await focused( page ) ).cls.includes( 'mizzey-buy__option' ), `${ at } the button then leads to the option, and adds nothing` );

@@ -1161,3 +1161,50 @@
 		overflow: visible;
 	}
 }
+
+/* A review photo that fails to load (components.css), as C1-Photo-Reviews draws it: the tile fills its 72 button and
+   still opens the viewer. In the viewer a 300 tile, radius 20, the 40 glyph and "This photo could not be shown" 8 under
+   it, the two centred in the tile together (the glyph 116 from its top, the line at 164, inside the tile and clear of
+   the count pill); the close, the count and the arrows stay. */
+.mizzey-reviews__photo {
+	--mizzey-failed-size: 100%;
+}
+
+.mizzey-photo-viewer__panel {
+	--mizzey-failed-size: var(--mizzey-control-failed-viewer);
+	--mizzey-failed-radius: var(--mizzey-radius-card);
+	--mizzey-failed-glyph: var(--mizzey-control-disc-icon);
+}
+
+.mizzey-photo-viewer__panel[data-failed]::before {
+	position: relative;
+	display: block;
+	inset: auto;
+	margin-block: 0;
+}
+
+.mizzey-photo-viewer__panel[data-failed]::after {
+	inset-block: calc(var(--mizzey-space-5) + (var(--mizzey-control-failed-viewer) - var(--mizzey-control-disc-icon) - var(--mizzey-space-2) - var(--mizzey-type-cart-meta-line-height) * var(--mizzey-type-cart-meta-font-size)) / 2) auto;
+	margin-block: 0;
+}
+
+.mizzey-photo-viewer__img[data-failed] {
+	position: absolute;
+}
+
+.mizzey-photo-viewer__gone {
+	position: absolute;
+	inset-block-start: calc(var(--mizzey-space-5) + (var(--mizzey-control-failed-viewer) + var(--mizzey-control-disc-icon) + var(--mizzey-space-2) - var(--mizzey-type-cart-meta-line-height) * var(--mizzey-type-cart-meta-font-size)) / 2);
+	inset-inline: var(--mizzey-space-5);
+	z-index: 1;
+	display: none;
+	margin: 0;
+	padding-inline: var(--mizzey-space-3);
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-cart-meta);
+	text-align: center;
+}
+
+.mizzey-photo-viewer__panel[data-failed] .mizzey-photo-viewer__gone {
+	display: block;
+}

@@ -4,6 +4,14 @@
    same rules. */
 import { mobile, network, wrong } from 'mizzey-theme/phone';
 
+// FR-016 (C1-Checkout, the offline line): a press that cannot reach the server stays where it is, keeps what was typed and
+// says the drawn line 12 under what was pressed; the line goes at the next press. The plain post is only the no-script path.
+const calm = () => { for (const line of document.querySelectorAll('.mizzey-checkout .mizzey-offline')) { line.remove(); } };
+const unreachable = (after) => {
+    const line = document.querySelector('template[data-checkout-offline]')?.content.firstElementChild;
+    calm();
+    if (after && line) { after.after(line.cloneNode(true)); }
+};
 const root = document.querySelector('[data-checkout]');
 const form = root?.querySelector('[data-checkout-form]');
 
@@ -344,7 +352,24 @@ if (form) {
             if (on || !wait) { button.removeAttribute('aria-describedby'); } else { button.setAttribute('aria-describedby', wait); }
         }
         for (const wait of root.querySelectorAll('.mizzey-checkout__wait, .mizzey-checkout-bar__wait')) { wait.hidden = on; }
+        // The phone's Review card holds the summary under its title (ckp-2); the disclosure, opened, shows it above the steps.
+        const host = root.querySelector('[data-checkout-part="summary"]');
+        const review = root.querySelector('[data-checkout-review]');
+        if (!host || !review) { return; }
+        const inside = on && phone.matches && !root.classList.contains('is-summary-open');
+        review.classList.toggle('is-summary-in', inside);
+        // Between the code and the sums sits the note, in the order it reads (ckp-2); off the phone it goes back above the terms.
+        const note = root.querySelector('[data-checkout-note]');
+        if (inside) {
+            if (host.previousElementSibling !== review.firstElementChild) { review.firstElementChild.after(host); }
+            if (note) { host.querySelector('.mizzey-cart__sums')?.before(note); }
+        } else {
+            if (host.parentNode === review) { root.querySelector('.mizzey-checkout__main').after(host); }
+            if (note) { root.querySelector('[data-checkout-terms]')?.before(note); }
+        }
     };
+    const phone = matchMedia('(max-width: 1023.98px)');
+    phone.addEventListener('change', ready);
     // The Address step stays complete once the server has it, even while Change has it open again.
     let complete = section.classList.contains('is-done');
     const asked = () => {
@@ -396,15 +421,19 @@ if (form) {
     const why = (answer) => (answer.status === 429 ? messages.wait : answer.body?.message || messages.failed);
 
     // A button while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then waiting";
-    // C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by its busy word, and it
-    // keeps its width. It is never disabled, so the focus stays on it; aria-disabled says a press does nothing now.
+    // C1-Account-Motion-Additions 5.4): only a button that names its busy word (the step buttons, fix round C4) has its
+    // words give way to the i-dot loader alone, named by that word, and it keeps its width. It is never disabled, so
+    // the focus stays on it; aria-disabled says a press does nothing now.
     const resting = new Map();
     const held = (button) => resting.has(button);
     const hold = (button, word = button?.dataset.mizzeyBusy) => {
         if (!button || !word || held(button)) { return; }
         const loader = root.querySelector('[data-checkout-loader]')?.content.querySelector('.mizzey-loader')?.cloneNode(true);
         resting.set(button, [...button.childNodes]);
-        button.style.minInlineSize = `${button.getBoundingClientRect().width}px`;
+        const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.getBoundingClientRect().width, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
+        // Kept in pixels unless it fits its box only without its margins (WooCommerce's 1em on a full-width button made an
+        // Arabic 390 page one pixel wide); then 100% (fix round C5).
+        button.style.minInlineSize = width <= room && width + parseFloat(own.marginInlineStart) + parseFloat(own.marginInlineEnd) > room ? '100%' : `${width}px`;
         if (loader) {
             loader.setAttribute('aria-label', word);
             button.replaceChildren(loader);
@@ -433,7 +462,7 @@ if (form) {
         try {
             const answer = await write('/select-shipping-rate', { package_id: 0, rate_id: input.value }, true);
             if (!answer.ok && !answer.stale) { say(root.querySelector('[data-checkout-shipping]'), why(answer)); }
-        } catch { input.form?.submit(); }
+        } catch { unreachable(input.closest('[role="radiogroup"]') ?? input.closest('.mizzey-checkout__method')); }
     });
 
     // Continue to payment: the method, checked by the server, then the Payment step in place.
@@ -445,6 +474,7 @@ if (form) {
             const button = step.querySelector('[data-checkout-to-payment]');
             if (held(button)) { return; }
             hold(button);
+            calm();
             try {
                 const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
                 const body = await answer.json();
@@ -458,7 +488,7 @@ if (form) {
                 }
                 say(root.querySelector('[data-checkout-shipping]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
             } catch {
-                step.submit();
+                unreachable(button);
             } finally {
                 release(button);
             }
@@ -470,6 +500,7 @@ if (form) {
             const button = step.querySelector('[data-checkout-to-review]');
             if (held(button)) { return; }
             hold(button);
+            calm();
             try {
                 const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
                 const body = await answer.json();
@@ -491,7 +522,7 @@ if (form) {
                 }
                 say(root.querySelector('[data-checkout-payment]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
             } catch {
-                step.submit();
+                unreachable(button);
             } finally {
                 release(button);
             }
@@ -512,6 +543,7 @@ if (form) {
             }
             if (field) { mark(field, ''); }
             hold(apply, messages.applying);
+            calm();
             try {
                 const answer = await write('/apply-coupon', { code });
                 if (answer.ok && !answer.stale) {
@@ -519,7 +551,7 @@ if (form) {
                     announce(messages.applied);
                 }
                 if (!answer.ok && !answer.stale) { say(step, why(answer)); field?.focus(); }
-            } catch { step.submit(); } finally { release(apply); }
+            } catch { unreachable(step); } finally { release(apply); }
         }
     });
 
@@ -543,7 +575,7 @@ if (form) {
                     announce(messages.codeRemoved);
                 }
                 if (!answer.ok && !answer.stale) { say(root.querySelector('[data-checkout-part="summary"] .mizzey-checkout__summary'), why(answer)); }
-            } catch { location.href = remove.href; }
+            } catch { unreachable(remove.parentElement); }
             return;
         }
         // The phone's disclosure opens and closes the summary in place.
@@ -551,6 +583,7 @@ if (form) {
         if (disclosure) {
             const open = root.classList.toggle('is-summary-open');
             disclosure.setAttribute('aria-expanded', String(open));
+            ready();
         }
     });
 
@@ -559,6 +592,7 @@ if (form) {
         const button = form.querySelector('[data-checkout-continue]');
         if (held(button)) { return; }
         hold(button);
+        calm();
         try {
             const answer = await fetch(local(form.action), { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const body = await answer.json();
@@ -579,7 +613,7 @@ if (form) {
             for (const name of names) { touched.add(name); show(name, body.errors[name]); }
             if (!first()) { notice(body.message); }
         } catch {
-            form.submit();
+            unreachable(button);
         } finally {
             release(button);
         }
@@ -605,6 +639,44 @@ if (form) {
         root.querySelector('[data-checkout-terms]')?.classList.toggle('is-error', Boolean(text));
     };
     root.addEventListener('change', (event) => { if (event.target === terms() && terms().checked) { unticked(''); } });
+    // The terms popup is sign-up's (C1-Terms-Popup, the owner's ruling of 20 December 2026): both links and pressing the
+    // box open it, and I agree ticks the box. Its module and stylesheet are fetched on the first press, so they are in
+    // no page load; from then on the module answers. A signed-in shopper whose consent to these versions is recorded
+    // ticks the box directly; the links still open the popup. If the fetch fails, the box and links work as without script.
+    const popup = document.getElementById('mizzey-policies');
+    const recorded = () => root.querySelector('[data-checkout-terms]')?.hasAttribute('data-checkout-terms-recorded') ?? false;
+    let opened = null;
+    let fetching = false;
+    for (const link of root.querySelectorAll('a[data-mizzey-policies]')) {
+        if (popup) { link.setAttribute('aria-haspopup', 'dialog'); link.setAttribute('aria-controls', 'mizzey-policies'); }
+    }
+    const style = () => new Promise((resolve) => {
+        const url = root.dataset.policiesStyle;
+        if (!url || document.querySelector('link[data-policies-style]')) { resolve(); return; }
+        const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: url });
+        link.dataset.policiesStyle = '';
+        link.addEventListener('load', resolve);
+        link.addEventListener('error', resolve);
+        document.head.append(link);
+    });
+    root.addEventListener('click', async (event) => {
+        const link = event.target.closest?.('a[data-mizzey-policies]');
+        const box = terms();
+        const pressed = link ? link : event.target === box && box.checked && !recorded() ? box : null;
+        if (!popup || opened || !pressed || (link && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey))) { return; }
+        event.preventDefault();
+        if (fetching) { return; }
+        fetching = true;
+        try {
+            const [{ policies }] = await Promise.all([import('mizzey-theme/policies'), style()]);
+            opened = policies(root, { box, pointer: event.detail > 0, direct: recorded() });
+            opened?.show(pressed);
+        } catch (error) {
+            if (link) { window.open(link.href, '_blank', 'noopener'); } else { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+        } finally {
+            fetching = false;
+        }
+    });
     // Placing: both Place order buttons wait with the three marks, read as busy, and cannot be pressed twice.
     // The button stays the same element and is never disabled while it waits, so the focus stays on it (a disabled
     // button drops the focus); aria-disabled says it cannot be pressed, and the click handler refuses a second press.
@@ -634,7 +706,8 @@ if (form) {
         .then((a) => (a.ok ? a.json() : Promise.reject(new Error(String(a.status)))))
         .then((b) => String(b.url ?? ''))
         .catch(() => null);
-    const offline = () => problem({ state: 'offline', title: '', text: messages.offline || messages.failed });
+    // The line under the Place order the shopper sees (the summary's, or the phone's bar).
+    const offline = () => unreachable([...root.querySelectorAll('[data-checkout-place]')].find((button) => button.getClientRects().length));
     window.addEventListener('online', async () => {
         if (!lost || placing) { return; }
         const url = await placedOrder();
@@ -657,6 +730,7 @@ if (form) {
         }
         placing = true;
         problem(null);
+        calm();
         busy(true);
         let leaving = false;
         try {
@@ -678,7 +752,7 @@ if (form) {
                     billing_address: cart.body.billing_address, shipping_address: cart.body.shipping_address,
                     payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }],
                     // The Review step's order note; the server cleans it, caps it and puts it on the order once.
-                    customer_note: root.querySelector('[data-checkout-place-form] textarea[name="note"]')?.value ?? '',
+                    customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
                 }),
             });
             root.dataset.storeNonce = answer.headers.get('Nonce') ?? root.dataset.storeNonce;
@@ -764,9 +838,10 @@ if (back) {
         event.preventDefault();
         const frame = back.querySelector('[data-return-frame]');
         const verifying = back.querySelector('[data-return-verifying]');
+        calm();
         frame.hidden = true;
         verifying.hidden = false;
-        verifying.querySelector('.mizzey-return__title')?.focus();
+        verifying.querySelector('h1')?.focus();
         try {
             // Marked in place: a paid answer leaves the first view and the purchase to the page it then opens.
             const answer = await fetch(check.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Mizzey-In-Place': '1' } });
@@ -775,10 +850,14 @@ if (back) {
             if (!fresh) { location.assign(check.href); return; }
             // Still not paid: the newest frame, in place. Paid: the order received page, the one real navigation.
             back.dataset.return = fresh.dataset.return;
+            // The frame drawn again does not shake again.
+            back.dataset.again = 1;
             back.innerHTML = fresh.innerHTML;
+            back.querySelector('[data-return-frame] h1')?.focus();
         } catch {
             frame.hidden = false;
             verifying.hidden = true;
+            unreachable(check);
         }
     });
     back.addEventListener('submit', async (event) => {
@@ -790,11 +869,14 @@ if (back) {
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         let answer;
+        calm();
         try {
             answer = await fetch(retry.action, { method: 'POST', body: new FormData(retry), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
         } catch {
-            // No answer at all: the form posts as it would without script.
-            retry.submit();
+            // No answer at all: the drawn offline line, and the button can be pressed again.
+            unreachable(button);
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
             return;
         }
         // The server answered: a refusal (the limit, the stock, an expired page) is said here, never posted a second time.
@@ -808,29 +890,4 @@ if (back) {
         button.disabled = false;
         button.removeAttribute('aria-busy');
     });
-}
-
-// The order note's count: "N/1,000" at the end under the field, in the store's Western digits. It is said politely only
-// as the note nears its limit and at the limit, never on every key. Without script there is no count; maxlength holds.
-{
-    const count = document.querySelector('[data-checkout-note-count]');
-    const field = count ? document.getElementById('mizzey-checkout-note') : null;
-    if (field instanceof HTMLTextAreaElement) {
-        const digits = new Intl.NumberFormat('en-US');
-        const said = document.querySelector('[data-checkout-note-said]');
-        const near = Number(count.dataset.nearAt);
-        let was = field.value.length;
-        const tell = () => {
-            const length = field.value.length;
-            count.textContent = `${digits.format(length)}/${digits.format(field.maxLength)}`;
-            if (said && length >= field.maxLength && was < field.maxLength) { said.textContent = count.dataset.limit ?? ''; }
-            else if (said && length >= near && was < near) { said.textContent = count.dataset.near ?? ''; }
-            else if (said && length < near) { said.textContent = ''; }
-            was = length;
-        };
-        field.setAttribute('aria-describedby', count.id);
-        count.hidden = false;
-        tell();
-        field.addEventListener('input', tell);
-    }
 }
