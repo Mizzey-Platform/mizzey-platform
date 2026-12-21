@@ -7088,6 +7088,11 @@ msgstr ""
 msgid "We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page."
 msgstr ""
 
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "order number label"
+msgid "Order"
+msgstr ""
+
 #. translators: 1: the delivery method, as in "Standard delivery"; 2: the delivery time staff wrote, as in "2 to 4 days"; 3: its cost, as in "EGP 60" or "free"
 #: mizzey-theme/inc/checkout-page.php
 msgid "%1$s, estimated %2$s, %3$s"

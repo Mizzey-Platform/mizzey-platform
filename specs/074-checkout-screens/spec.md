@@ -399,8 +399,8 @@ own pay action, which brings a refusal back to the frame it came from (choose=1 
   tiles (36 images, names on two lines at most) above a hairline 16 below them, then the code button, the order
   note, the sums and the total, then the terms box; the Review intro and the summary's own title are not shown
   there. The desktop and the no-script page keep the summary beside the steps.
-- A shopper with saved addresses finds the default chosen, and the only one chosen when there is one
-  (saved_address_selected on C1-Checkout-Phone).
+- A shopper with saved addresses finds the default chosen; with no default, none is chosen (corrected in fix round
+  C4).
 - Arrival at a page answers the page transition's ready promise, so a phone whose viewport settles under the
   transition (Chromium, after sign-in) shows no script error.
 - Every card return title is 23/29 black in English and Arabic, on the phone and the desktop (the desktop failed
@@ -412,6 +412,46 @@ own pay action, which brings a refusal back to the frame it came from (choose=1 
 - Limits, recorded: the board's gap from the total to the terms box (26 on ckp-2, 22 on ckp-17) is 16 here; the
   phone Review does not show the board's free delivery line; the summary disclosure at the top of the phone page
   stays on the Review step.
+
+### Fix round C4 (busy words, confirming frame, phone Review toggle, terms ring, address choice)
+
+- Only the step buttons (Continue to shipping, payment and review) show their word beside the three marks while they
+  wait (ckd-72); Place order, Pay now and Apply show the marks alone (three white marks, no words).
+- Confirming your payment, after Check again on the order received page (ckp-11, ckp-63, ckd-35), is drawn without a
+  card: the 80 white disc with its elevation holds the three marks, then the title, the sentence 340 wide in ink and
+  the order box (342 by 68 on the phone, 358 at most on the desktop, radius 16, values 16/24/700); gaps 24, 16, 16.
+  The box's label reads الطلب in Arabic (its own context, order number label). Check again moves the focus to the
+  frame's title.
+- On the phone Review, the summary toggle opens the summary above the steps, as on the other steps, and closing it
+  puts the summary back in the Review card (ckp-2).
+- The terms box in error keeps the keyboard ring when reached with Tab, at checkout and on the pay page; a press or
+  a tap still shows none.
+- Saved address, the owner's ruling (US1.4, spec 069, his rule of 20 October): the default saved address is chosen;
+  with no default, none is chosen, even when it is the only saved address.
+- Rulings on board conflicts (the owner, main frames over detail frames): the Review
+  step number is 12/12/900 like the other steps (the pay page keeps its own 12/16/700); the checkout desktop summary
+  tiles are radius 12 with a 44 picture (ckd-2, ckd-3, ckd-26); the phone disclosure tiles stay 40, radius 12,
+  picture 30; the pay page tiles stay radius 16 with a 40 picture. Built in this round.
+- The step button labels are 16/24 in English and Arabic (the Arabic label had been 17/28). The drawn glow stays on
+  every filled button at rest and while busy; the pay page frame buttons are 52 high.
+- Only the failed disc on the order received page moves: it shakes once and its cross draws over 450 ms after
+  150 ms; after Check again it does not move again, and under reduced motion it does not move at all.
+- The status line reads Order #N · Status: and the shopper's own status words (Pending payment), and the Arabic
+  sentences of the failed, cancelled, unknown and confirming frames read as the board draws them.
+- Two faults already on main, fixed here: at 360 the secure header no longer scrolls sideways, and on the phone the
+  Help link keeps its word for screen readers (hidden from sight), so it has an accessible name.
+- The order box rules moved to the order received styles to keep the checkout styles under 10,240 bytes.
+
+Limits of this round, recorded rather than built:
+
+- Go to your cart is drawn as a text link, so it carries no glow; the owner may say otherwise.
+- The pay page refused disc does not shake or draw; only the order received failed disc was named.
+- Arabic sign-in to checkout on a 390 phone: the busy sign-in button's measured width in account.js makes the page
+  1 pixel wide for a moment, the phone zooms out, and the page change to checkout loses its transition. The fix
+  belongs to the account script (measure the width with its padding and border, or cap it at the form), outside
+  this round's files.
+- Not done in this round: the phone Review spacings, the older items of the review, and small tidy-ups (token for the
+  cross stroke, stale comments).
 
 ## Assumptions
 

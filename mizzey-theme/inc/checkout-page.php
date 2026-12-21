@@ -989,7 +989,7 @@ function returned(\WC_Order $order): string
         element('input', ['type' => 'hidden', 'name' => '_mizzey_retry', 'value' => wp_create_nonce(CheckoutPayment::RETRY)])
         . button(['label' => $label, 'type' => 'submit', 'size' => 'large', 'block' => true]));
     /* translators: 1: the order number, as in "10482"; 2: the order's status, as in "Pending payment" */
-    $status = sprintf(__('Order #%1$s · Status: %2$s', 'mizzey-site'), $order->get_order_number(), wc_get_order_status_name($order->get_status()));
+    $status = sprintf(__('Order #%1$s · Status: %2$s', 'mizzey-site'), $order->get_order_number(), \MizzeySite\Orders\CustomerStatus::get($order->get_status())['label']);
     $other = element('a', ['class' => 'mizzey-button mizzey-button--secondary mizzey-button--large mizzey-button--block', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url()))], element('span', ['class' => 'mizzey-button__label'], esc_html__('Choose another method', 'mizzey-site')));
     $cart = element('a', ['class' => 'mizzey-return__link', 'href' => esc_url(wc_get_cart_url())], esc_html__('Go to your cart', 'mizzey-site'));
     // A refused Try again or Pay now says why here: filled by the server without script, in place with it.
@@ -1006,14 +1006,16 @@ function returned(\WC_Order $order): string
         $check = element('a', ['class' => 'mizzey-button mizzey-button--secondary mizzey-button--large mizzey-button--block', 'href' => esc_url($order->get_checkout_order_received_url()), 'data-return-check' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Check again', 'mizzey-site')));
         $frame = [__('We’re still confirming your payment', 'mizzey-site'), __('We haven’t received a confirmed result for this order yet. Please don’t pay again. We’ll email you as soon as it’s confirmed.', 'mizzey-site'), $status, $check];
     }
-    $verifying = element('div', ['class' => 'mizzey-return__card', 'data-return-verifying' => '', 'hidden' => true, 'role' => 'status'],
-        \MizzeySite\Theme\Components\loader(['label' => __('Working', 'mizzey-site')])
-        . element('h1', ['class' => 'mizzey-return__title', 'tabindex' => '-1'], esc_html__('Confirming your payment…', 'mizzey-site'))
-        . element('p', ['class' => 'mizzey-return__text'], esc_html__('We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.', 'mizzey-site'))
+    // Confirming your payment (ckp-11, ckp-63, ckd-35): no card, the white 80 disc holding the three marks, the title,
+    // the sentence and the order box.
+    $verifying = element('div', ['class' => 'mizzey-pay__frame is-confirming', 'data-return-verifying' => '', 'hidden' => true, 'role' => 'status'],
+        element('span', ['class' => 'mizzey-pay__disc', 'aria-hidden' => 'true'], \MizzeySite\Theme\Components\loader(['label' => __('Working', 'mizzey-site')]))
+        . element('h1', ['class' => 'mizzey-pay__frame-title', 'tabindex' => '-1'], esc_html__('Confirming your payment…', 'mizzey-site'))
+        . element('p', ['class' => 'mizzey-pay__frame-text'], esc_html__('We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.', 'mizzey-site'))
         // The order it is confirming, as drawn (C1 verifying_return, US5.1): its number and its total.
         . element('dl', ['class' => 'mizzey-return__order', 'data-return-order' => ''],
             element('div', ['class' => 'mizzey-return__order-part'],
-                element('dt', [], esc_html__('Order', 'mizzey-site'))
+                element('dt', [], esc_html_x('Order', 'order number label', 'mizzey-site'))
                 // The number sign and the number, as the handoff frame writes it; nothing in it to translate.
                 . element('dd', [], esc_html('#' . $order->get_order_number())))
             . element('div', ['class' => implode(' ', ['mizzey-return__order-part', 'mizzey-return__order-part--total'])],
@@ -1028,7 +1030,7 @@ function returned(\WC_Order $order): string
             // for a result not yet confirmed; the disc shakes once.
             element('div', ['class' => 'mizzey-pay__frame is-' . $outcome, 'data-return-frame' => ''],
                 element('span', ['class' => 'mizzey-pay__disc', 'aria-hidden' => 'true'], icon(['failed' => 'close', 'cancelled' => 'info'][$outcome] ?? 'clock', ['size' => 40]))
-                . element('h1', ['class' => 'mizzey-pay__frame-title'], esc_html($frame[0]))
+                . element('h1', ['class' => 'mizzey-pay__frame-title', 'tabindex' => '-1'], esc_html($frame[0]))
                 . element('p', ['class' => 'mizzey-pay__frame-text'], esc_html($frame[1]))
                 . ('' !== $frame[2] ? element('p', ['class' => 'mizzey-return__status'], esc_html($frame[2])) : '')
                 . $said

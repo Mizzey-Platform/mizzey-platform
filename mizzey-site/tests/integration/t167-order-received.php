@@ -149,6 +149,25 @@ run(
 		$frame = \MizzeySite\Checkout\CheckoutPayment::outcome( $waiting );
 		[ , $page ] = $fetch( $waiting->get_checkout_order_received_url(), $jar );
 		$check( 'unknown' === $frame && str_contains( $page, 'data-return="unknown"' ) && $disc( $page, 'clock' ) && (bool) preg_match( '~mizzey-button--secondary[^"]*"[^>]*data-return-check~', $page ), 'C2 the unknown frame: the clock on the 80 disc, Check again a secondary button (ckd-40) (' . $frame . ')' );
+		// Fix round C4: the frame Check again brings back can take the focus on its title (tabindex -1).
+		$check( (bool) preg_match( '~data-return-frame[^>]*>.*?<h1 class="mizzey-pay__frame-title" tabindex="-1">~s', $page ), 'C4 the unknown frame title takes the focus after Check again (tabindex -1)' );
+		// Fix round C4 (ckp-11, ckp-63, ckd-35): Confirming your payment is a frame with no card, the white 80 disc holding
+		// the three marks, the title that takes the focus, the sentence and the order box; the label is الطلب in Arabic.
+		$confirming = preg_match( '~<div class="mizzey-pay__frame is-confirming" data-return-verifying[^>]*>(.*?)</dl>~s', $page, $found ) ? $found[1] : '';
+		$check( (bool) preg_match( '~^<span class="mizzey-pay__disc" aria-hidden="true"><span class="mizzey-loader~', $confirming ) && (bool) preg_match( '~<h1 class="mizzey-pay__frame-title" tabindex="-1">Confirming your payment~', $confirming ) && str_contains( $confirming, '<p class="mizzey-pay__frame-text">' ) && ! str_contains( $page, 'mizzey-return__card' ), 'C4 Confirming your payment: no card, the disc holds the marks, the title, the sentence (ckp-11)' );
+		$arabic = ( include dirname( __DIR__, 2 ) . '/languages/mizzey-site-ar.l10n.php' )['messages'];
+		$check( str_contains( $confirming, '<dt>Order</dt>' ) && 'الطلب' === ( $arabic[ "order number label\4Order" ] ?? '' ), 'C4 the order box says Order, الطلب in Arabic (ckp-63), not الترتيب' );
+		// Fix round C4 (ckp-11, ckp-18, ckp-23, ckd-38, ckd-40): the status line reads the customer's status words, and
+		// the Arabic frames say the board's sentences.
+		$check( storefront_shows( $page, 'Status: Pending payment' ) && ! storefront_shows( $page, 'Pending Payment' ), 'C4 the status line says Status: Pending payment, as drawn' );
+		$drawn = array(
+			'Order #%1$s · Status: %2$s' => 'الطلب #%1$s · الحالة: %2$s',
+			'No money was taken. Your cart and your address are saved. Try again, or pay another way.' => 'لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى أو ادفع بطريقة أخرى.',
+			'Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged.' => 'طلبك محفوظ لكنه غير مدفوع. ادفع الآن لإتمامه أو اتركه: لم يُخصم أي مبلغ.',
+			'We haven’t received a confirmed result for this order yet. Please don’t pay again. We’ll email you as soon as it’s confirmed.' => 'لم تصلنا نتيجة مؤكدة لهذا الطلب بعد. يرجى عدم الدفع مرة أخرى. سنراسلك بالبريد الإلكتروني فور التأكيد.',
+			'We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.' => 'ننتظر تأكيد صفحة الدفع الآمنة. يرجى عدم الدفع مرة أخرى وعدم إغلاق هذه الصفحة.',
+		);
+		$check( array() === array_keys( array_diff_assoc( $drawn, array_intersect_key( $arabic, $drawn ) ) ), 'C4 the Arabic return frames say the drawn sentences (' . implode( ' | ', array_keys( array_diff_assoc( $drawn, array_intersect_key( $arabic, $drawn ) ) ) ) . ')' );
 
 		// S1 an in-place request (Check again) spends neither the purchase nor the first view; the page then opened does.
 		$paid_late = $make( PayTabsProvider::ID, 'processing' );

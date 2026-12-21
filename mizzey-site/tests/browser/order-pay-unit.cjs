@@ -27,6 +27,7 @@ echo json_encode([
   'again' => button(['label' => 'Try again', 'type' => 'submit', 'size' => 'large', 'block' => true, 'attrs' => ['data-pay-submit' => '']]),
   'busy' => button(['label' => 'Pay now', 'busy' => true, 'busy_label' => 'Taking you to the secure payment page']),
   'offline' => \\MizzeySite\\Theme\\Components\\offline_line(),
+  'loader' => \\MizzeySite\\Theme\\Components\\loader(['label' => 'Working']),
 ]);`;
 const html = JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', THEME ], { encoding: 'utf8' } ) );
 // classed_button() in order-pay.php adds these classes to the rendered buttons.
@@ -114,6 +115,19 @@ const never = () => new Promise( () => {} );
 		await context.close();
 	} );
 
+	await check( 'the terms box in error keeps the keyboard ring when reached with Tab (checkout and pay page share it, fix round C4)', async () => {
+		const { context, tab } = await open( browser, 'payable', never );
+		await tab.click( '.mizzey-pay__now' );
+		await tab.focus( '.mizzey-pay__now' );
+		await tab.keyboard.press( 'Shift+Tab' );
+		const ring = await tab.evaluate( () => {
+			const box = document.activeElement;
+			return { name: box.name, error: box.closest( '[data-pay-terms]' ).classList.contains( 'is-error' ), visible: box.matches( ':focus-visible' ), outline: getComputedStyle( box ).outlineStyle };
+		} );
+		assert.deepEqual( ring, { name: 'terms', error: true, visible: true, outline: 'solid' } );
+		await context.close();
+	} );
+
 	await check( 'frame 3: while the store prepares the page, the button stays indigo with the three marks and no words, the going line shows, the choices at half', async () => {
 		const { context, tab } = await open( browser, 'payable', never );
 		await tab.evaluate( () => { document.querySelector( 'input[name="terms"]' ).checked = true; } );
@@ -123,12 +137,13 @@ const never = () => new Promise( () => {} );
 			const button = document.querySelector( '.mizzey-pay__now' );
 			const label = button.querySelector( '.mizzey-button__label' );
 			return { background: getComputedStyle( button ).backgroundColor, color: getComputedStyle( button ).color,
-				marks: Boolean( button.querySelector( '.mizzey-loader' ) ), label: label ? getComputedStyle( label ).display : 'none', going: document.querySelector( '[data-pay-going]' ).textContent,
+				marks: Boolean( button.querySelector( '.mizzey-loader' ) ), word: getComputedStyle( button.querySelector( '.mizzey-loader' ), '::after' ).content, label: label ? getComputedStyle( label ).display : 'none', going: document.querySelector( '[data-pay-going]' ).textContent,
 				methods: getComputedStyle( document.querySelector( '.mizzey-checkout__methods' ) ).opacity, termsOpacity: getComputedStyle( document.querySelector( '.mizzey-checkout__terms' ) ).opacity,
 				primary: getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-color-indigo-700' ).trim() };
 		} );
 		assert.notEqual( state.background, 'rgba(0, 0, 0, 0)' );
 		assert.notEqual( state.color, 'rgb(107, 114, 128)' );
+		assert.equal( state.word, 'none', 'Pay now shows three white marks, no words (spec.md:353)' );
 		assert.deepEqual( [ state.marks, state.label, state.going, state.methods, state.termsOpacity ], [ true, 'none', 'Taking you to the secure payment page', '0.5', '0.5' ] );
 		const idle = await tab.evaluate( () => { const b = document.createElement( 'button' ); b.className = 'mizzey-button mizzey-button--primary'; b.setAttribute( 'aria-disabled', 'true' ); document.body.append( b ); return getComputedStyle( b ).backgroundColor; } );
 		assert.notEqual( state.background, idle, 'busy must not take the disabled fill' );
@@ -199,11 +214,11 @@ const never = () => new Promise( () => {} );
 			const sizes = await tab.evaluate( () => [ 'en', 'ar' ].map( ( lang ) => {
 				document.documentElement.lang = lang;
 				document.documentElement.dir = 'ar' === lang ? 'rtl' : 'ltr';
-				const h = document.createElement( 'h1' );
-				h.className = 'mizzey-return__title';
-				h.textContent = 'ar' === lang ? 'جارٍ تأكيد الدفع' : 'Confirming your payment';
+				const h = document.createElement( 'div' );
+				h.className = 'mizzey-checkout mizzey-return';
+				h.innerHTML = `<div class="mizzey-pay__frame is-confirming"><h1 class="mizzey-pay__frame-title">${ 'ar' === lang ? 'جارٍ تأكيد الدفع' : 'Confirming your payment' }</h1></div>`;
 				document.body.append( h );
-				const s = getComputedStyle( h );
+				const s = getComputedStyle( h.querySelector( 'h1' ) );
 				const out = `${ lang } ${ s.fontSize }/${ s.lineHeight }/${ s.fontWeight }`;
 				h.remove();
 				return out;
@@ -232,6 +247,69 @@ const never = () => new Promise( () => {} );
 			}
 			await context.close();
 		}
+	} );
+	await check( 'Confirming your payment (ckp-11, ckp-63, ckd-35): no card, the white 80 disc with the marks, gaps 24/16/16, the sentence 340 in ink, the order box 342 (358 at 1440) radius 16, values 16/24/700, no overflow', async () => {
+		for ( const width of [ 1440, 390 ] ) {
+			const { context, tab } = await open( browser, 'payable', never, { viewport: { width, height: 900 } } );
+			const got = await tab.evaluate( ( loader ) => [ 'en', 'ar' ].map( ( lang ) => {
+				document.documentElement.lang = lang;
+				document.documentElement.dir = 'ar' === lang ? 'rtl' : 'ltr';
+				document.body.style.margin = '0'; // As the served page (the block theme's root has no margin).
+				document.body.innerHTML = `<div class="mizzey-checkout mizzey-return" data-return="unknown"><div class="mizzey-return__page">
+<div class="mizzey-pay__frame is-confirming" data-return-verifying role="status"><span class="mizzey-pay__disc" aria-hidden="true">${ loader }</span>
+<h1 class="mizzey-pay__frame-title" tabindex="-1">Confirming your payment…</h1><p class="mizzey-pay__frame-text">We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.</p>
+<dl class="mizzey-return__order"><div class="mizzey-return__order-part"><dt>Order</dt><dd>#10482</dd></div><div class="mizzey-return__order-part mizzey-return__order-part--total"><dt>Total</dt><dd>EGP 10,540</dd></div></dl></div></div></div>`;
+				const box = ( sel ) => document.querySelector( sel ).getBoundingClientRect();
+				const css = ( sel, pseudo ) => getComputedStyle( document.querySelector( sel ), pseudo );
+				const [ frame, disc, title, text, order ] = [ '.is-confirming', '.mizzey-pay__disc', '.mizzey-pay__frame-title', '.mizzey-pay__frame-text', '.mizzey-return__order' ].map( box );
+				const dd = css( '.mizzey-return__order dd' );
+				return { lang, overflow: document.documentElement.scrollWidth > innerWidth, card: css( '.is-confirming' ).boxShadow + ' ' + css( '.is-confirming' ).backgroundColor,
+					disc: `${ disc.width }x${ disc.height } ${ css( '.mizzey-pay__disc' ).backgroundColor } ${ 'none' !== css( '.mizzey-pay__disc' ).boxShadow }`, marks: Boolean( document.querySelector( '.mizzey-pay__disc .mizzey-loader' ) ),
+					gaps: [ title.top - disc.bottom, text.top - title.bottom, order.top - text.bottom ].map( Math.round ), text: `${ text.width <= 340 && text.width > 320 } ${ css( '.mizzey-pay__frame-text' ).color }`,
+					order: `${ Math.round( order.width ) }x${ Math.round( order.height ) } ${ css( '.mizzey-return__order' ).borderRadius }`, dd: `${ dd.fontSize }/${ dd.lineHeight }/${ dd.fontWeight }`, shake: css( '.mizzey-pay__disc' ).animationName, frameW: frame.width };
+			} ), html.loader );
+			for ( const one of got ) {
+				assert.deepEqual( { overflow: one.overflow, card: one.card, disc: one.disc, marks: one.marks, gaps: one.gaps, text: one.text, order: one.order, dd: one.dd, shake: one.shake },
+					{ overflow: false, card: 'none rgba(0, 0, 0, 0)', disc: '80x80 rgb(255, 255, 255) true', marks: true, gaps: [ 24, 16, 16 ], text: 'true rgb(30, 30, 30)', order: `${ 390 === width ? 342 : 358 }x68 16px`, dd: '16px/24px/700', shake: 'none' }, `${ one.lang } at ${ width }` );
+			}
+			await context.close();
+		}
+	} );
+	await check( 'the frame buttons are 52 high (pfo-13 to pfo-24) and Pay now and Try again carry the drawn glow, 0 6px 16px indigo at 22% (fix round C4)', async () => {
+		const glow = 'rgba(38, 59, 115, 0.22) 0px 6px 16px 0px';
+		const measure = ( selectors ) => selectors.map( ( selector ) => {
+			const button = document.querySelector( selector );
+			return [ Math.round( button.getBoundingClientRect().height ), [ getComputedStyle( button ).boxShadow, getComputedStyle( button, '::after' ).boxShadow ].join( ' ' ) ];
+		} );
+		for ( const width of [ 1440, 390 ] ) {
+			const refused = await open( browser, 'refused', never, { viewport: { width, height: 900 } } );
+			const [ again, choose ] = await refused.tab.evaluate( measure, [ '[data-pay-refused] [data-pay-submit]', '[data-pay-choose]' ] );
+			assert.deepEqual( [ again[ 0 ], choose[ 0 ], again[ 1 ].includes( glow ) ], [ 52, 52, true ], `refused frame at ${ width }` );
+			await refused.context.close();
+			const payable = await open( browser, 'payable', never, { viewport: { width, height: 900 } } );
+			const [ pay ] = await payable.tab.evaluate( measure, [ 1440 === width ? '.mizzey-pay__now' : '.mizzey-pay__now-bar' ] );
+			assert.equal( pay[ 1 ].includes( glow ), true, `Pay now at ${ width }` );
+			await payable.context.close();
+		}
+	} );
+	await check( 'only the failed disc shakes, once, and its cross draws itself 0.45s after 0.15s; never again after Check again, none under reduced motion (fix round C4)', async () => {
+		const { context, tab } = await open( browser, 'payable', never, { viewport: { width: 390, height: 900 } } );
+		const read = () => tab.evaluate( () => {
+			const cross = '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+			const frame = ( kind ) => `<div class="mizzey-pay__frame is-${ kind }" data-return-frame><span class="mizzey-pay__disc">${ cross }</span><h1 class="mizzey-pay__frame-title" tabindex="-1">T</h1></div>`;
+			document.body.innerHTML = [ 'failed', 'cancelled', 'unknown' ].map( ( kind ) => `<div class="mizzey-checkout mizzey-return" data-return="${ kind }">${ frame( kind ) }</div>` ).join( '' )
+				+ `<div class="mizzey-checkout mizzey-return" data-return="failed" data-again="1">${ frame( 'failed' ) }</div>`;
+			const discs = [ ...document.querySelectorAll( '.mizzey-pay__disc' ) ].map( ( disc ) => getComputedStyle( disc ).animationName );
+			const path = getComputedStyle( document.querySelector( '.is-failed path' ) );
+			return { discs, draw: `${ path.animationName } ${ path.animationDuration } ${ path.animationDelay }`, offset: path.strokeDashoffset };
+		} );
+		const moving = await read();
+		assert.deepEqual( moving.discs, [ 'mizzey-nudge', 'none', 'none', 'none' ], 'the shake' );
+		assert.equal( moving.draw, 'mizzey-draw 0.45s 0.15s', 'the cross draws itself' );
+		await tab.emulateMedia( { reducedMotion: 'reduce' } );
+		const still = await read();
+		assert.deepEqual( { discs: still.discs, draw: still.draw.split( ' ' )[ 0 ], offset: still.offset }, { discs: [ 'none', 'none', 'none', 'none' ], draw: 'none', offset: '0px' }, 'reduced motion' );
+		await context.close();
 	} );
 	await browser.close();
 

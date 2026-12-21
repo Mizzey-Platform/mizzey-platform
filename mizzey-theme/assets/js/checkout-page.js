@@ -352,11 +352,11 @@ if (form) {
             if (on || !wait) { button.removeAttribute('aria-describedby'); } else { button.setAttribute('aria-describedby', wait); }
         }
         for (const wait of root.querySelectorAll('.mizzey-checkout__wait, .mizzey-checkout-bar__wait')) { wait.hidden = on; }
-        // The phone's Review card holds the summary under its title (C1-Checkout-Phone ck-review-place-order, fix round C3).
+        // The phone's Review card holds the summary under its title (ckp-2); the disclosure, opened, shows it above the steps.
         const host = root.querySelector('[data-checkout-part="summary"]');
         const review = root.querySelector('[data-checkout-review]');
         if (!host || !review) { return; }
-        const inside = on && phone.matches;
+        const inside = on && phone.matches && !root.classList.contains('is-summary-open');
         review.classList.toggle('is-summary-in', inside);
         if (inside) { review.firstElementChild.after(host); } else if (host.parentNode === review) { root.querySelector('.mizzey-checkout__main').after(host); }
     };
@@ -571,6 +571,7 @@ if (form) {
         if (disclosure) {
             const open = root.classList.toggle('is-summary-open');
             disclosure.setAttribute('aria-expanded', String(open));
+            ready();
         }
     });
 
@@ -828,7 +829,7 @@ if (back) {
         calm();
         frame.hidden = true;
         verifying.hidden = false;
-        verifying.querySelector('.mizzey-return__title')?.focus();
+        verifying.querySelector('h1')?.focus();
         try {
             // Marked in place: a paid answer leaves the first view and the purchase to the page it then opens.
             const answer = await fetch(check.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Mizzey-In-Place': '1' } });
@@ -837,7 +838,10 @@ if (back) {
             if (!fresh) { location.assign(check.href); return; }
             // Still not paid: the newest frame, in place. Paid: the order received page, the one real navigation.
             back.dataset.return = fresh.dataset.return;
+            // The frame drawn again does not shake again.
+            back.dataset.again = 1;
             back.innerHTML = fresh.innerHTML;
+            back.querySelector('[data-return-frame] h1')?.focus();
         } catch {
             frame.hidden = false;
             verifying.hidden = true;

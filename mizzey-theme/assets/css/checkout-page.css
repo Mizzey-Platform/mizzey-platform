@@ -264,8 +264,8 @@ body:has(.mizzey-checkout) {
 }
 
 .mizzey-checkout__number.is-current { border-color: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-black); }
-/* Review and the pay page's Payment draw their number 12/16/700 (C1-Checkout ckd-55, C1-Pay-For-Order). */
-.mizzey-checkout__number.is-final { font-weight: var(--mizzey-font-weight-bold); line-height: var(--mizzey-space-4); }
+/* The pay page's Payment draws its number 12/16/700 (C1-Pay-For-Order); Review keeps 12/12/900 like the other steps (C4). */
+.mizzey-pay .mizzey-checkout__number.is-final { font-weight: var(--mizzey-font-weight-bold); line-height: var(--mizzey-space-4); }
 
 /* The Address step once done: one line with the chosen address and a Change link, as the shipping board draws it. */
 .mizzey-checkout__done { display: flex; align-items: center; gap: var(--mizzey-space-3); }
@@ -408,7 +408,7 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__saved.is-new .mizzey-checkout__saved-name { gap: var(--mizzey-space-3); color: var(--mizzey-color-role-text); }
 
 [data-checkout-continue] { min-block-size: var(--mizzey-control-button-regular); box-shadow: var(--mizzey-elevation-glow-primary); font: var(--mizzey-type-checkout-choice); }
-[data-checkout-continue] .mizzey-button__label { font: inherit; }
+:is([data-checkout-continue], .mizzey-checkout__continue) .mizzey-button__label { font: var(--mizzey-type-checkout-choice); }
 
 /* The Address step wrote the contact and the address: the block keeps shipping, payment, review and Place order. */
 .mizzey-checkout__rest :is(.wp-block-woocommerce-checkout-contact-information-block, .wp-block-woocommerce-checkout-shipping-address-block, .wp-block-woocommerce-checkout-billing-address-block, .wp-block-woocommerce-checkout-express-payment-block) { display: none; }
@@ -438,8 +438,16 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__pair { grid-template-columns: 1fr; }
 	/* As drawn on a phone: building and floor side by side, the apartment number under them at half width. */
 	.mizzey-checkout__three { grid-template-columns: 1fr 1fr; }
-	.mizzey-checkout__help-text { display: none; }
+	/* The word stays the link's name on the phone, read but not shown (fix round C4: axe link-name). */
+	.mizzey-checkout__help-text { position: absolute; inline-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.mizzey-checkout__link { padding-inline: var(--mizzey-space-1); }
+}
+
+/* Narrower than the drawn 390 phone (360): the header closes its gaps so nothing scrolls sideways. */
+@media (max-width: 389px) {
+	.mizzey-checkout__head-inner,
+	.mizzey-checkout__head-end,
+	.mizzey-checkout__secure { gap: var(--mizzey-space-1); }
 }
 
 /* Order confirmed's header (C1-Order-Confirmed): the language padded 8 and Help 4 at every width; on a phone 16 from
@@ -449,7 +457,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-received .mizzey-checkout__help { padding-inline: var(--mizzey-space-1); }
 /* The phone Help word is 13/20 in both languages (C1-Order-Confirmed-Phone draws the Arabic at 13 too). */
 @media (max-width: 1023px) {
-	.mizzey-received .mizzey-checkout__help-text { display: inline; font: var(--mizzey-type-label); font-size: var(--mizzey-type-latin-label-font-size); line-height: var(--mizzey-type-latin-label-line-height); }
+	.mizzey-received .mizzey-checkout__help-text { position: static; inline-size: auto; overflow: visible; clip-path: none; font: var(--mizzey-type-label); font-size: var(--mizzey-type-latin-label-font-size); line-height: var(--mizzey-type-latin-label-line-height); }
 	.mizzey-received .mizzey-checkout__help svg { inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
 }
 @media (min-width: 1024px) {
@@ -491,8 +499,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 /* The ring only for the keyboard (no ring after a tap). */
 .mizzey-checkout__method:has(:focus-visible) { outline: var(--mizzey-border-control) solid var(--mizzey-color-role-focus, var(--mizzey-color-role-primary)); outline-offset: var(--mizzey-border-control); }
 .mizzey-checkout__method-icon { display: flex; flex: none; color: var(--mizzey-color-role-primary); }
-/* A busy step button shows its word beside the dots, as drawn (ckd-72). */
-.mizzey-checkout .mizzey-button[aria-busy="true"] > .mizzey-loader::after { content: attr(aria-label); margin-inline-start: var(--mizzey-space-1); }
+/* A busy step button shows its word beside the dots, as drawn (ckd-72); Place order, Pay now and Apply show the dots alone. */
+.mizzey-checkout [data-mizzey-busy][aria-busy="true"] > .mizzey-loader::after { content: attr(aria-label); margin-inline-start: var(--mizzey-space-1); }
 .mizzey-checkout__method-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
 .mizzey-checkout__method-name { font: var(--mizzey-type-checkout-input); font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-checkout__method-estimate,
@@ -561,7 +569,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__lines { display: flex; flex-direction: column; gap: var(--mizzey-space-3); margin: 0; padding: 0; list-style: none; }
 .mizzey-checkout__line { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); }
 /* The summary tiles (C2): white with an inset hairline ring; 40 with 12 corners and the picture 30 on the phone, 56 with
-   16 corners and the picture 40 from 1024, as the pay page. */
+   12 corners and the picture 44 from 1024 (ckd-2, ckd-3, ckd-26, C4). */
 .mizzey-checkout__line-tile { display: grid; flex-shrink: 0; place-items: center; inline-size: var(--mizzey-space-7); block-size: var(--mizzey-space-7); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-brand-white); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
 .mizzey-checkout__line-image { max-inline-size: calc(var(--mizzey-space-7) * 3 / 4); max-block-size: calc(var(--mizzey-space-7) * 3 / 4); inline-size: auto; block-size: auto; object-fit: contain; }
 .mizzey-checkout__line-text { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
@@ -641,8 +649,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.is-summary-in :is(.mizzey-checkout__summary-title, .mizzey-checkout__review-intro) { display: none; }
 	.is-summary-in :is(.mizzey-cart__sums, .mizzey-checkout__later, .mizzey-checkout__terms) { order: 1; }
 	.is-summary-in .mizzey-checkout__lines { padding-block-end: var(--mizzey-space-4); border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border); }
-	.is-summary-in .mizzey-checkout__line-tile { --t: var(--mizzey-control-target-preferred); inline-size: var(--t); block-size: var(--t); }
-	.is-summary-in .mizzey-checkout__line-image { max-inline-size: calc(var(--t) * 3 / 4); max-block-size: calc(var(--t) * 3 / 4); }
+	.is-summary-in .mizzey-checkout__line-tile { inline-size: var(--mizzey-control-target-preferred); block-size: var(--mizzey-control-target-preferred); }
+	.is-summary-in .mizzey-checkout__line-image { max-inline-size: calc(var(--mizzey-control-target-preferred) * 3 / 4); max-block-size: calc(var(--mizzey-control-target-preferred) * 3 / 4); }
 	.is-summary-in .mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 }
 
@@ -657,8 +665,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__bar-host { display: none; }
 	.mizzey-checkout__summary-host { grid-column: 2; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
 	.mizzey-checkout__summary { padding: var(--mizzey-space-5); }
-	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); border-radius: var(--mizzey-radius-field); }
-	.mizzey-checkout__line-image { max-inline-size: var(--mizzey-space-7); max-block-size: var(--mizzey-space-7); }
+	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); }
+	.mizzey-checkout__line-image { max-inline-size: var(--mizzey-control-target-min); max-block-size: var(--mizzey-control-target-min); }
 	/* Two lines of the name on the desktop, one on the phone, as drawn. */
 	.mizzey-checkout__line-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 	.mizzey-checkout__disclosure-host { grid-column: 1 / -1; }
@@ -686,7 +694,9 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__terms-box:checked { border-color: var(--mizzey-color-role-primary); background-color: var(--mizzey-color-role-primary); }
 .mizzey-checkout__terms-label:has(.mizzey-checkout__terms-box:checked)::before { content: ""; position: absolute; inset-block-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inset-inline-start: calc((var(--mizzey-control-choice) - var(--mizzey-control-icon-dense)) / 2); inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); background-color: var(--mizzey-color-role-on-primary); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
 /* Its error: the box's border red, one sentence in ink 13/20 under the words with the 16 red mark before it. */
-.mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { border-color: var(--mizzey-color-role-danger); outline: none; }
+.mizzey-checkout__terms.is-error .mizzey-checkout__terms-box { border-color: var(--mizzey-color-role-danger); }
+/* The script's focus after a press shows no ring; Tab keeps it (fix round C4). */
+.mizzey-checkout__terms-box:focus:not(:focus-visible) { outline: none; }
 .mizzey-checkout__terms .mizzey-field__message { display: flex; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); align-items: flex-start; gap: var(--mizzey-space-2); padding-inline-start: calc(var(--mizzey-control-choice) + var(--mizzey-space-3)); color: var(--mizzey-color-role-text); }
 .mizzey-checkout__terms .mizzey-field__message:empty { display: none; }
 .mizzey-checkout__terms .mizzey-field__message::before { content: ""; flex: none; inline-size: var(--mizzey-space-4); block-size: var(--mizzey-space-4); margin-block-start: calc((var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height) - var(--mizzey-space-4)) / 2); background-color: var(--mizzey-color-role-danger); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -718,16 +728,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout__handoff-text, .mizzey-checkout__handoff-order { margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-body); }
 .mizzey-checkout.is-handoff :is(.mizzey-checkout__page, .mizzey-checkout__bar-host) { display: none; }
 
-/* The card return page (its frames are in order-received.css): the screen's height, from the sheet token (90dvh). */
+/* The card return page (its frames and order box are in order-received.css): the screen's height, from the sheet token (90dvh). */
 .mizzey-return { display: flex; flex-direction: column; min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100); }
 
-/* The order being confirmed (C1 verifying_return): its number at the start, its total at the end. */
-.mizzey-return__order { display: flex; justify-content: space-between; gap: var(--mizzey-space-4); inline-size: 100%; margin: 0; padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); text-align: start; font-variant-numeric: tabular-nums; }
-.mizzey-return__order-part { display: flex; flex-direction: column; }
-.mizzey-return__order-part--total { align-items: flex-end; text-align: end; }
-.mizzey-return__order dt { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-return__order dd { margin: 0; font: var(--mizzey-type-form-action); }
-.mizzey-return__order-part--total dd { color: var(--mizzey-color-role-primary); }
-
 /* A heading or frame given the focus by a step that changed in place: it is read out, it draws no ring. */
-:is(.mizzey-checkout__section-title, .mizzey-checkout__handoff, .mizzey-return__title)[tabindex="-1"]:focus { outline: none; }
+:is(.mizzey-checkout__section-title, .mizzey-checkout__handoff, .mizzey-pay__frame-title)[tabindex="-1"]:focus { outline: none; }

@@ -7271,7 +7271,7 @@ msgstr "أبقِ هذه الصفحة مفتوحة. يستغرق الأمر بض�
 #: mizzey-theme/inc/checkout-page.php
 #, php-format
 msgid "Order #%1$s · Status: %2$s"
-msgstr "الطلب رقم %1$s · الحالة: %2$s"
+msgstr "الطلب #%1$s · الحالة: %2$s"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Choose another method"
@@ -7283,7 +7283,7 @@ msgstr "لم تكتمل عملية الدفع"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "No money was taken. Your cart and your address are saved. Try again, or pay another way."
-msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى، أو ادفع بطريقة أخرى."
+msgstr "لم يُخصم أي مبلغ. سلتك وعنوانك محفوظان. حاول مرة أخرى أو ادفع بطريقة أخرى."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "No money was taken. Your cart and your address are saved. Try again."
@@ -7295,7 +7295,7 @@ msgstr "أُلغيت عملية الدفع"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Your order is saved but not paid. Pay now to complete it, or leave it: nothing has been charged."
-msgstr "طلبك محفوظ لكنه غير مدفوع. ادفع الآن لإكماله، أو اتركه: لم يُخصم أي مبلغ."
+msgstr "طلبك محفوظ لكنه غير مدفوع. ادفع الآن لإتمامه أو اتركه: لم يُخصم أي مبلغ."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Pay now"
@@ -7311,7 +7311,7 @@ msgstr "ما زلنا نؤكد عملية الدفع"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We haven’t received a confirmed result for this order yet. Please don’t pay again. We’ll email you as soon as it’s confirmed."
-msgstr "لم نتلقَّ نتيجة مؤكدة لهذا الطلب بعد. من فضلك لا تدفع مرة أخرى. سنراسلك بالبريد الإلكتروني فور التأكيد."
+msgstr "لم تصلنا نتيجة مؤكدة لهذا الطلب بعد. يرجى عدم الدفع مرة أخرى. سنراسلك بالبريد الإلكتروني فور التأكيد."
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Confirming your payment…"
@@ -7319,7 +7319,12 @@ msgstr "جارٍ تأكيد الدفع…"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page."
-msgstr "ننتظر تأكيد صفحة الدفع الآمنة. من فضلك لا تدفع مرة أخرى ولا تغلق هذه الصفحة."
+msgstr "ننتظر تأكيد صفحة الدفع الآمنة. يرجى عدم الدفع مرة أخرى وعدم إغلاق هذه الصفحة."
+
+#: mizzey-theme/inc/checkout-page.php
+msgctxt "order number label"
+msgid "Order"
+msgstr "الطلب"
 
 #. translators: 1: the delivery method, as in "Standard delivery"; 2: the delivery time staff wrote, as in "2 to 4 days"; 3: its cost, as in "EGP 60" or "free"
 #: mizzey-theme/inc/checkout-page.php

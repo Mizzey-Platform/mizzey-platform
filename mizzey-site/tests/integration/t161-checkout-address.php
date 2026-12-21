@@ -146,12 +146,12 @@ run(
 		unset( $entry );
 		update_user_meta( $user, AddressBook::META, $book );
 		$check( '' === CheckoutAddress::page( array() )['selected'], 'with no default, no address is chosen' );
-		// Fix round C3 (C1-Checkout-Phone saved_address_selected): the only saved address is chosen, default or not, and
-		// its radio is drawn checked.
+		// Fix round C4 (the owner's rule of 20 October, US1.4, spec 069): one saved address that is not the default is
+		// not chosen either; no radio is drawn checked.
 		update_user_meta( $user, AddressBook::META, array( $book[1] ) );
 		$only = CheckoutAddress::page( array() );
-		$check( $work === $only['selected'], 'one saved address and no default: that address is chosen' );
-		$check( 1 === preg_match( '~name="address_id" value="' . preg_quote( (string) $work, '~' ) . '" checked~', \MizzeySite\Theme\Checkout\address( $only, true ) ), 'the only saved address is drawn chosen' );
+		$check( '' === $only['selected'], 'one saved address and no default: none is chosen' );
+		$check( 0 === preg_match( '~name="address_id" value="[^"]*" checked~', \MizzeySite\Theme\Checkout\address( $only, true ) ), 'the one saved address is drawn unchosen' );
 		update_user_meta( $user, AddressBook::META, $book );
 
 		// A saved address continues to Shipping and fills the customer.

@@ -46,6 +46,9 @@
 	.mizzey-pay__grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--mizzey-control-cart-summary); align-items: start; gap: var(--mizzey-layout-gutter-desktop); margin-block-start: var(--mizzey-space-2); }
 	.mizzey-pay__summary { order: 0; position: sticky; inset-block-start: var(--mizzey-space-4); padding: var(--mizzey-space-5); }
 	.mizzey-pay__payment { padding: var(--mizzey-space-5); }
+	/* The pay page keeps its 16 corners and 40 picture (C1-Pay-For-Order); checkout's are 12 and 44 (C4). */
+	.mizzey-pay .mizzey-checkout__line-tile { border-radius: var(--mizzey-radius-field); }
+	.mizzey-pay .mizzey-checkout__line-image { max-inline-size: var(--mizzey-space-7); max-block-size: var(--mizzey-space-7); }
 }
 
 @media (min-width: 1280px) {
@@ -72,6 +75,8 @@
 
 /* The buttons 52 high, as drawn on this page. */
 .mizzey-pay :is(.mizzey-pay__form, .mizzey-pay__bar, .mizzey-pay__actions, .mizzey-pay__again) .mizzey-button { min-block-size: var(--mizzey-control-button-regular); }
+/* The frames' buttons are 52 high (pfo-13 to pfo-24), Try again too (C4). */
+.mizzey-pay :is(.mizzey-pay__actions, .mizzey-pay__again) .mizzey-button { block-size: var(--mizzey-control-button-regular); }
 
 /* Payment: the card with the drawn 24 corners. */
 .mizzey-pay__payment { border-radius: var(--mizzey-radius-tile); }
