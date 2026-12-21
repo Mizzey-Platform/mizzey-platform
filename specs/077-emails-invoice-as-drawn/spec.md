@@ -129,7 +129,7 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
    Indigo head with the supplied logo, Invoice, the prominent order number, invoice number and date. Seller
    and Customer sit side by side above Date of issue and Order date.
 2. **Given** one item or three, **Then** Item, Qty, Unit price and Amount include full names and options.
-   The shaded totals panel stays at the foot of the card. A discount carries its code and rate where known,
+   The shaded totals panel follows the last line (owner's ruling, 21 December 2026; see Slice 4). A discount carries its code and rate where known,
    between Subtotal and Delivery. Fees and tax follow the order. Included tax is identified and never added twice.
    Total precedes the payment pill, Paid by card or Cash on delivery as applicable.
 3. **Given** the twelve-item specimen, **Then** eight lines precede “Continues on page 2”. The short continued
@@ -296,9 +296,16 @@ PyMuPDF, which CI does not install, so it runs locally before each merge.
 Slice 4 seller fix (21 December, the owner's preview of an order with no invoice settings): a seller with no name and
 no lines prints no Seller block and no label, and the customer block takes the start position (the left in English, the
 right in Arabic); any one seller detail set brings the block back as drawn (FR-009). Kept as drawn: the A4 794 by 1123
-page with the 620 px card centred (87 to 707, 40 px page padding), and the totals panel at the foot of the card for a
-short order, as the one-item frame draws it ("The totals block stays at the foot of the card": item line at 528 to 548,
-panel 738 to 969, card foot 997). Proved by `tools/tests/test_invoice_pdf_render.py` (`bare`, `bare_ar`, `phone_only`).
+page with the 620 px card centred (87 to 707, 40 px page padding); the totals panel's place is the owner's ruling of the
+same day, below. Proved by `tools/tests/test_invoice_pdf_render.py` (`bare`, `bare_ar`, `phone_only`).
+
+Slice 4 totals ruling (owner's ruling, 21 December 2026, in chat, departing from C1-Invoice's totals panel pinned to the
+card foot): "the totals come right after the items". On the last page the panel starts the card body's 20 px section gap
+(the board's gap between the parties, the dates and the lines) after the last line, for any number of lines, and the card
+ends its 28 px bottom padding after the panel; it no longer stretches to the page foot. The page foot (note and page
+count) keeps its place at the foot of the page, and pages that continue, the A4 page and the 620 px card are unchanged.
+Proved by `test_us5_the_totals_follow_the_last_line_and_the_card_ends_after_them` (one and three lines, EN and AR, twelve
+lines over two pages).
 
 ## Assumptions
 
