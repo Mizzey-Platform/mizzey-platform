@@ -7960,3 +7960,64 @@ msgstr "الصورة غير متاحة"
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "This photo could not be shown"
 msgstr "تعذّر عرض هذه الصورة"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgctxt "invoice"
+msgid "Order"
+msgstr "الطلب"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgid "Seller"
+msgstr "البائع"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgid "Customer"
+msgstr "العميل"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgid "Date of issue"
+msgstr "تاريخ الإصدار"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgid "Qty"
+msgstr "الكمية"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgid "Amount"
+msgstr "المبلغ"
+
+#. translators: %s: the next page's number
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+#, php-format
+msgid "Continues on page %s"
+msgstr "يتبع في صفحة %s"
+
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+msgid "continued"
+msgstr "تابع"
+
+#. translators: 1: this page's number, 2: the number of pages
+#: mizzey-site/src/Invoices/InvoiceLayout.php
+#, php-format
+msgid "Page %1$s of %2$s"
+msgstr "صفحة %1$s من %2$s"
+
+#. translators: %s: the tax's name and rate, for example VAT 14%
+#: mizzey-site/src/Invoices/InvoiceReceipt.php
+#, php-format
+msgid "Tax · %s"
+msgstr "الضريبة · %s"
+
+#. translators: %s: the tax's name and rate, for example VAT 14%
+#: mizzey-site/src/Invoices/InvoiceReceipt.php
+#, php-format
+msgid "Tax · %s, included"
+msgstr "الضريبة · %s، مشمولة"
+
+#: mizzey-site/src/Invoices/InvoiceSettings.php
+msgid "Contact email"
+msgstr "البريد الإلكتروني للتواصل"
+
+#: mizzey-site/src/Invoices/InvoiceSettings.php
+msgid "Contact phone"
+msgstr "هاتف التواصل"
