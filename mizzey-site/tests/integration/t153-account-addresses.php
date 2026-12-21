@@ -234,7 +234,8 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
             if ('ar' === $locale) {
                 $empty = AddressBook::add($users['owner'], []);
                 $translated = is_wp_error($empty) ? $empty->get_error_data()['fields'] ?? [] : [];
-                $check('أدخل رقم هاتفك.' === ($translated['phone'] ?? '') && 'اختر محافظة.' === ($translated['state'] ?? '')
+                // An empty phone reads the closed design's phone sentence (PhoneWords::digits, D-45).
+                $check('اكتب الأرقام العشرة بعد +20.' === ($translated['phone'] ?? '') && 'اختر محافظة.' === ($translated['state'] ?? '')
                     && 'أدخل الشارع ورقم المبنى والطابق.' === ($translated['address_1'] ?? '') && 11 === count($translated), 'Arabic names every missing required field in the same REST data shape');
                 WindowCounter::write('address_user_' . $users['limit'], 30, time() + 600);
                 $limited = AddressBook::delete($users['limit'], (string) $limitId);
