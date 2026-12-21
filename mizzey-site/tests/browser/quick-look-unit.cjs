@@ -52,7 +52,7 @@ const another = ( { name, few = false, out = false, groups = '' } ) => PRODUCT
 	.replace( 'class="mizzey-buy mizzey-look__product"', `class="mizzey-buy mizzey-look__product${ out ? ' is-out' : '' }${ groups ? ' is-variable' : '' }"` )
 	.replace( 'MySweetSmile Toothpaste with Strawberry Flavour', name )
 	.replace( /<s class="mizzey-buy__old">.*?<span class="mizzey-buy__save">-14%<\/span>/, '' )
-	.replace( '</p></div>\n<input type="hidden" name="add-to-cart" value="7">', `</p><p class="mizzey-look__few">Only a few left</p><p class="mizzey-buy__stock" data-state="${ out ? 'out' : few ? 'low' : 'in' }" aria-live="polite">${ svg( 16 ) }<span class="mizzey-buy__stock-text">${ few ? 'Only a few left in 300 g, Peach' : '' }</span></p></div>\n${ out ? `<div class="mizzey-look__out" role="status"><span class="mizzey-look__out-icon" aria-hidden="true">${ svg( 20 ) }</span><span>This product is out of stock right now. Save it to your wishlist and we will keep it there for you.</span></div>` : '' }<input type="hidden" name="add-to-cart" value="7">${ groups ? '<input type="hidden" name="product_id" value="7"><input type="hidden" name="variation_id" value="71" class="mizzey-buy__variation">' + groups : '' }` )
+	.replace( '</p></div>\n<input type="hidden" name="add-to-cart" value="7">', `</p><p class="mizzey-look__few" aria-live="polite">Only a few left</p><p class="mizzey-buy__stock" data-state="${ out ? 'out' : few ? 'low' : 'in' }" aria-live="polite">${ svg( 16 ) }<span class="mizzey-buy__stock-text">${ few ? 'Only a few left in 300 g, Peach' : '' }</span></p></div>\n${ out ? `<div class="mizzey-look__out" role="status"><span class="mizzey-look__out-icon" aria-hidden="true">${ svg( 20 ) }</span><span>This product is out of stock right now. Save it to your wishlist and we will keep it there for you.</span></div>` : '' }<input type="hidden" name="add-to-cart" value="7">${ groups ? '<input type="hidden" name="product_id" value="7"><input type="hidden" name="variation_id" value="71" class="mizzey-buy__variation">' + groups : '' }` )
 	.replace( /<p class="mizzey-limit"[\s\S]*?<\/div>\n<ul/, out ? '<ul' : ( m ) => m )
 	.replace( '<button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"><span class="mizzey-buy__label">Add to cart</span>', `<button type="submit" class="mizzey-button mizzey-button--primary mizzey-buy__add"${ out ? ' disabled' : '' }><span class="mizzey-buy__label">${ out ? 'Out of stock' : 'Add to cart' }</span>` );
 const SIZES = group( 'attribute_pa_size', 'Size', '300-g', [ [ '150-g', '150 g' ], [ '300-g', '300 g' ], [ '450-g', '450 g' ], [ '900-g', '900 g', true ] ] );
@@ -61,18 +61,54 @@ const OPTIONS = another( { name: 'Peach Perfect Creatine Monohydrate Powder with
 const OUT = another( { name: 'PRO SPIN Carbon Fibre Table Tennis Racket', out: true } );
 const LONG_NAME = 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs, Peach Flavour, Micronised for Easy Mixing, No Added Sugar, Suitable for Daily Training and Recovery, 60 Servings in a Resealable Tub, 450 g';
 const LONG = another( { name: LONG_NAME, groups: SIZES + FLAVOURS } );
+// ProductQuickLook::html() for a product with options, with the context ProductBuy::view() gives the real view.js:
+// every variation, the store's default choice and its stock state ("in", "low" or "out").
+const money = ( n ) => `<span class="woocommerce-Price-amount amount"><bdi>EGP ${ Number( n ).toLocaleString( 'en-US' ) }</bdi></span>`;
+const fits = ( v, want ) => Object.entries( want ).every( ( [ k, value ] ) => '' === ( v.attrs[ k ] || '' ) || v.attrs[ k ] === value );
+const variable = ( { name, attributes, variations, chosen } ) => {
+	const match = variations.find( ( v ) => fits( v, chosen ) );
+	const context = { quick: true, id: 7, variable: true, attributes: attributes.map( ( a ) => ( { key: a.key, name: a.key.replace( 'attribute_', '' ), label: a.label, options: a.options.map( ( [ value, label ] ) => ( { value, label, swatch: '' } ) ) } ) ),
+		variations: variations.map( ( v ) => ( { id: v.id, attrs: v.attrs, set: '', buyable: true, state: v.state, max: 'out' === v.state ? 0 : 99, price: money( v.price ), old: v.old ? money( v.old ) : '', save: v.old ? `-${ Math.round( ( 1 - v.price / v.old ) * 100 ) }%` : '', saving: v.old ? money( v.old - v.price ) : '' } ) ),
+		chosen, sets: { '': [ 0, 1, 2, 3, 4 ] }, set: '', index: 0, qty: 1, max: 99, busy: false, simple: { price: '', old: '', save: '', saving: '', state: 'in', max: 99 }, from: money( Math.min( ...variations.map( ( v ) => v.price ) ) ), zoom: 100 };
+	// ProductBuy::group() draws a chip sold out against the store's default choice; Quick Look redraws it.
+	const groups = attributes.map( ( a ) => group( a.key, a.label, chosen[ a.key ], a.options.map( ( [ value, label ] ) => [ value, label, ! variations.some( ( v ) => 'out' !== v.state && fits( v, { ...chosen, [ a.key ]: value } ) ) ] ) ) ).join( '' );
+	return another( { name, groups } )
+		.replace( 'data-wp-context="{&quot;quick&quot;:true}"', `data-wp-context="${ JSON.stringify( context ).replace( /&/g, '&amp;' ).replace( /"/g, '&quot;' ) }"` )
+		.replace( 'value="71" class="mizzey-buy__variation"', `value="${ match ? match.id : 0 }" class="mizzey-buy__variation"` )
+		.replace( '</span></div><p class="mizzey-buy__saving"', '</span><s class="mizzey-buy__old" hidden></s><span class="mizzey-buy__save" hidden></span></div><p class="mizzey-buy__saving"' );
+};
+const pairs = ( list ) => list.map( ( v ) => [ v, v ] );
+// The reviewers' cases: the store's default (L, Red) sold out with S, Blue in stock; only 100 ml Rose and 250 ml Oud
+// made; and the board's product, where 150 g Unflavoured and every 900 g are sold out and 300 g Peach has few left.
+const SHIRT = variable( { name: 'Cotton Shirt', chosen: { attribute_pa_size: 'L', attribute_pa_colour: 'Red' }, attributes: [ { key: 'attribute_pa_size', label: 'Size', options: pairs( [ 'S', 'L' ] ) }, { key: 'attribute_pa_colour', label: 'Colour', options: pairs( [ 'Red', 'Blue' ] ) } ],
+	variations: [ { id: 21, attrs: { attribute_pa_size: 'L', attribute_pa_colour: 'Red' }, state: 'out', price: 100 }, { id: 22, attrs: { attribute_pa_size: 'S', attribute_pa_colour: 'Blue' }, state: 'in', price: 120 } ] } );
+const SPRAY = variable( { name: 'Linen Room Spray', chosen: { attribute_pa_size: '100 ml', attribute_scent: 'Rose' }, attributes: [ { key: 'attribute_pa_size', label: 'Size', options: pairs( [ '100 ml', '250 ml' ] ) }, { key: 'attribute_scent', label: 'Scent', options: pairs( [ 'Rose', 'Oud' ] ) } ],
+	variations: [ { id: 31, attrs: { attribute_pa_size: '100 ml', attribute_scent: 'Rose' }, state: 'in', price: 310 }, { id: 32, attrs: { attribute_pa_size: '250 ml', attribute_scent: 'Oud' }, state: 'in', price: 520 } ] } );
+// R2: a variation on sale (100 ml Rose, few left) and one not (250 ml Oud).
+const SALE = variable( { name: 'Linen Room Spray', chosen: { attribute_pa_size: '100 ml', attribute_scent: 'Rose' }, attributes: [ { key: 'attribute_pa_size', label: 'Size', options: pairs( [ '100 ml', '250 ml' ] ) }, { key: 'attribute_scent', label: 'Scent', options: pairs( [ 'Rose', 'Oud' ] ) } ],
+	variations: [ { id: 41, attrs: { attribute_pa_size: '100 ml', attribute_scent: 'Rose' }, state: 'low', price: 310, old: 360 }, { id: 42, attrs: { attribute_pa_size: '250 ml', attribute_scent: 'Oud' }, state: 'low', price: 520 } ] } );
+const CREATINE = variable( { name: 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', chosen: { attribute_pa_size: '300-g', attribute_flavour: 'peach' },
+	attributes: [ { key: 'attribute_pa_size', label: 'Size', options: [ [ '150-g', '150 g' ], [ '300-g', '300 g' ], [ '450-g', '450 g' ], [ '900-g', '900 g' ] ] }, { key: 'attribute_flavour', label: 'Flavour', options: [ [ 'peach', 'Peach' ], [ 'mango', 'Mango' ], [ 'unflavoured', 'Unflavoured' ] ] } ],
+	variations: [ '150-g', '300-g', '450-g', '900-g' ].flatMap( ( size, n ) => [ 'peach', 'mango', 'unflavoured' ].map( ( flavour, m ) => ( { id: 700 + n * 3 + m, attrs: { attribute_pa_size: size, attribute_flavour: flavour }, price: [ 3120, 5640, 7900, 14200 ][ n ], state: '900-g' === size || ( '150-g' === size && 'unflavoured' === flavour ) ? 'out' : '300-g' === size && 'peach' === flavour ? 'low' : 'in' } ) ) ) } );
+// The words view.js reads from the answer's state, as ProductBuy gives them.
+const STATE = { cartApi: ORIGIN + '/wp-json/wc/store/v1/cart/add-item', zoomModule: ORIGIN + '/nothing.js', motionModule: ORIGIN + '/nothing.js', wishlistApi: ORIGIN + '/wp-json/mizzey/v1/wishlist/items',
+	words: { in: 'In stock', inWhich: 'In stock in %s', lowWhich: 'Only a few left in %s', low: 'Only a few left', out: 'Out of stock', unknown: 'Availability is being confirmed', combo: '%1$s in %2$s', or: '%1$s or %2$s', soldOut: '%1$s is sold out. Choose another %2$s.', notMade: '%1$s is not made. Choose another %2$s.', chooseShort: 'Choose a %s', unknownShort: 'Availability being confirmed', choose: 'Choose a %s to add this to your cart.', chooseBtn: 'Choose options', add: 'Add to cart', sep: ', ', counter: '%1$d / %2$d', counterOf: ' · %s', showing: 'Showing %s', photoShown: 'Photo %d, shown', photo: 'Photo %d', more: 'Show full name', less: 'Show less', wish: 'Add to wishlist', wished: 'In your wishlist', copied: 'Link copied', copy: 'Copy link', failed: 'This could not be added. Please try again.', wishFailed: 'x' } };
 const DATA = {
 	url: ORIGIN + '/wp-json/mizzey/v1/quick-look/', css: ORIGIN + '/mizzey-site/src/Storefront/quick-look/look.css', buy: ORIGIN + '/mizzey-site/src/Storefront/product/buy/style.css',
 	eye: svg( 20 ), close: svg( 24 ), zz: '', dots: '',
 	words: { open: 'Quick look', openOf: 'Quick look: %s', close: 'Close quick look', loading: 'Loading the product', failed: 'This product could not be loaded.', again: 'Try again', details: 'View full details' },
 };
-const MAP = { imports: {
+// real: the product page's own script (view.js) in place of the stub, for the choices, the price and the cart.
+const MAP = ( real ) => ( { imports: {
 	'@wordpress/interactivity': '/interactivity.js', 'mizzey-site/quick-look': '/mizzey-site/src/Storefront/quick-look/look.js',
-	'mizzey-product-buy-view-script-module': '/buy-view.js', 'mizzey-theme/stepper': '/nothing.js', 'mizzey-theme/toast': '/nothing.js',
+	'mizzey-product-buy-view-script-module': real ? '/mizzey-site/src/Storefront/product/buy/view.js' : '/buy-view.js', 'mizzey-theme/stepper': '/nothing.js', 'mizzey-theme/toast': '/nothing.js',
 	'mizzey-theme/overlay-motion': '/mizzey-theme/assets/js/overlay-motion.js',
-} };
-const PAGE = ( rtl ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1">${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }
-<script type="importmap">${ JSON.stringify( MAP ) }</script>
+} } );
+// The theme's faces as WordPress prints them from theme.json, so Inter's figures are the ones measured.
+const THEME = JSON.parse( fs.readFileSync( path.join( REPO, 'mizzey-theme', 'theme.json' ), 'utf8' ) );
+const FACES = THEME.settings.typography.fontFamilies.flatMap( ( f ) => f.fontFace || [] ).map( ( f ) => `@font-face{font-family:"${ f.fontFamily }";font-weight:${ f.fontWeight };font-style:normal;font-display:block;src:url("/mizzey-theme/assets/fonts/${ path.basename( f.src[ 0 ] ) }") format("woff2");unicode-range:${ f.unicodeRange }}` ).join( '' );
+const PAGE = ( rtl, real ) => `<!doctype html><html lang="${ rtl ? 'ar' : 'en' }" dir="${ rtl ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ FACES }</style>${ CSS.map( ( f ) => `<link rel="stylesheet" href="/${ f }">` ).join( '' ) }
+<script type="importmap">${ JSON.stringify( MAP( real ) ) }</script>
 <script type="application/json" id="wp-script-module-data-mizzey-site/quick-look-open">${ JSON.stringify( DATA ) }</script></head>
 <body style="margin:0"><ul style="display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:16px;list-style:none;margin:0;padding:16px">${ [ 7, 8 ].map( ( id ) => `<li><article class="mizzey-card" data-product-id="${ id }">
 <div class="mizzey-card__well" style="position:relative;block-size:168px"></div><button type="button" class="mizzey-card__heart" aria-pressed="false" aria-label="Save to wishlist">h</button>
@@ -88,13 +124,13 @@ import( '/mizzey-site/src/Storefront/quick-look/open.js' );</script></body></htm
 // home: the phone board draws 34 under the footer's buttons for the home indicator. The panel gives max(24, the
 // safe area): 34 on such a phone, 24 in a browser that has none, as here; the panel is that much shorter and lower.
 const BOARD = {
-	desktop: { viewport: { width: 1440, height: 900 }, panel: { x: 1020, y: 0, w: 420, h: 900, radius: '28px 0px 0px 28px' }, close: { x: 344, y: 10, w: 44, h: 44 },
+	desktop: { viewport: { width: 1440, height: 900 }, panel: { x: 1020, y: 0, w: 420, h: 900, radius: '28px 0px 0px 28px' }, close: { x: 364, y: 10, w: 44, h: 44 },
 		wait: { well: { w: 372, h: 260 }, foot: { h: 56 } },
-		well: { x: 24, y: 88, w: 372, h: 240 }, photo: 208, counter: { h: 22, end: 12, bottom: 8 }, name: { y: 344 }, link: { y: 408, h: 44 }, prices: { y: 460 },
+		well: { x: 24, y: 88, w: 372, h: 240 }, photo: 208, counter: { h: 22, end: 12, bottom: 10 }, name: { y: 344 }, link: { y: 408, h: 44 }, prices: { y: 460 },
 		qty: { y: 509 }, stepper: { w: 140, h: 52 }, trust: { y: 605, w: 372, h: 108 }, foot: { y: 804, h: 96 }, add: { w: 304, h: 56 }, heart: { w: 56, h: 56 } },
 	phone: { viewport: { width: 390, height: 844 }, panel: { x: 0, y: 96, w: 390, h: 748, radius: '28px 28px 0px 0px' }, home: 10, waitTop: 56, close: { x: 334, y: 10, w: 44, h: 44 },
 		handle: { x: 177, y: 8, w: 36, h: 4 }, wait: { well: { w: 358, h: 200 }, foot: { h: 56 } },
-		well: { x: 16, y: 80, w: 358, h: 168 }, photo: 144, counter: { h: 22, end: 12, bottom: 8 }, name: { y: 264 }, link: { y: 328, h: 44 }, prices: { y: 380 },
+		well: { x: 16, y: 80, w: 358, h: 168 }, photo: 144, counter: { h: 22, end: 12, bottom: 10 }, name: { y: 264 }, link: { y: 328, h: 44 }, prices: { y: 380 },
 		qty: { y: 429 }, stepper: { w: 140, h: 52 }, trust: { y: 525, w: 358, h: 108 }, foot: { y: 642, h: 106 }, add: { w: 290, h: 56 }, heart: { w: 56, h: 56 } },
 };
 
@@ -133,19 +169,24 @@ const equal = ( got, want, what ) => {
 	};
 	// A page whose product answer waits for page.answer( status ).
 	const open = async ( form, options = {} ) => {
-		const { rtl, product = PRODUCT, ...given } = options;
+		const { rtl, product = PRODUCT, real = false, ...given } = options;
 		const context = await browser.newContext( { viewport: BOARD[ form ].viewport, ...given } );
 		const page = await context.newPage();
 		page.asked = [];
+		page.cart = [];
 		page.on( 'request', ( r ) => page.asked.push( new URL( r.url() ).pathname ) );
 		let release;
 		const held = new Promise( ( done ) => ( release = done ) );
 		page.answer = ( status = 200 ) => release( status );
 		await page.route( ORIGIN + '/**', async ( route ) => {
 			const url = new URL( route.request().url() );
+			if ( url.pathname.startsWith( '/wp-json/wc/' ) ) {
+				page.cart.push( JSON.parse( route.request().postData() || '{}' ) );
+				return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { items_count: 1, items: [] } ) } );
+			}
 			if ( url.pathname.startsWith( '/wp-json/' ) ) {
 				const status = await held;
-				return route.fulfill( { status, contentType: 'application/json', headers: 429 === status ? { 'Retry-After': '42' } : {}, body: JSON.stringify( 200 === status ? { html: product, state: {} } : { code: 'mizzey_quick_look_limit', message: 'Too many' } ) } );
+				return route.fulfill( { status, contentType: 'application/json', headers: 429 === status ? { 'Retry-After': '42' } : {}, body: JSON.stringify( 200 === status ? { html: product, state: real ? STATE : {} } : { code: 'mizzey_quick_look_limit', message: 'Too many' } ) } );
 			}
 			if ( url.pathname === '/interactivity.js' ) {
 				return route.fulfill( { contentType: 'text/javascript', body: fs.readFileSync( RUNTIME ) } );
@@ -158,10 +199,11 @@ const equal = ( got, want, what ) => {
 				const type = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' }[ path.extname( file ) ] || 'application/octet-stream';
 				return route.fulfill( { contentType: type, body: fs.readFileSync( file ) } );
 			}
-			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl ) } );
+			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl, real ) } );
 		} );
 		await page.goto( ORIGIN + '/shop/' );
 		await page.waitForFunction( () => 'mizzeyReady' in document.documentElement.dataset );
+		await page.evaluate( () => document.fonts.ready );
 		return page;
 	};
 	// The control on the first card, by the mouse (or by a tap where the screen has no hover), and the panel at rest.
@@ -301,14 +343,14 @@ const equal = ( got, want, what ) => {
 	// the panel. The phone sheet for these starts at 56 and runs to the foot; its footer is 96 here (no home indicator).
 	const FRAMES = {
 		options: { product: OPTIONS,
-			desktop: { prices: 460, few: 497, groups: [ { legend: 533, chips: 561, x: [ 24, 104, 183 ], w: [ 72, 72, 72 ], out: { x: 24, y: 613, w: 137 } }, { legend: 673, chips: 701, x: [ 24, 106, 192 ], w: [ 74, 78, 112 ] } ], qty: 761, trust: 857 },
-			phone: { prices: 380, few: 417, groups: [ { legend: 453, chips: 481, x: [ 16, 96, 175 ], w: [ 72, 72, 72 ], out: { x: 16, y: 533, w: 137 } }, { legend: 593, chips: 621, x: [ 16, 98, 184 ], w: [ 74, 78, 112 ] } ], qty: 681 } },
+			desktop: { prices: 460, few: 497, groups: [ { legend: 533, chips: 561, x: [ 24, 99.7, 179 ], w: [ 67.7, 71.3, 71.1 ], out: { x: 258, y: 561, w: 136.6 } }, { legend: 621, chips: 649, x: [ 24, 105.7, 192 ], w: [ 73.7, 78.3, 114 ] } ], qty: 709, trust: 805 },
+			phone: { prices: 380, few: 417, groups: [ { legend: 453, chips: 481, x: [ 16, 91.7, 171 ], w: [ 67.7, 71.3, 71.1 ], out: { x: 16, y: 533, w: 136.6 } }, { legend: 593, chips: 621, x: [ 16, 97.7, 184 ], w: [ 73.7, 78.3, 114 ] } ], qty: 681 } },
 		out: { product: OUT,
 			desktop: { prices: 460, notice: { x: 24, y: 509, w: 372, h: 64 }, icon: { x: 40, y: 525, w: 32, h: 32 }, text: { x: 84, y: 521, w: 296, h: 40 }, trust: 589 },
 			phone: { prices: 380, notice: { x: 16, y: 429, w: 358, h: 84 }, icon: { x: 32, y: 455, w: 32, h: 32 }, text: { x: 76, y: 441, w: 282, h: 60 } } },
 		long: { product: LONG,
-			desktop: { prices: 460, groups: [ { legend: 509, chips: 537, x: [ 24, 104, 183 ], w: [ 72, 72, 72 ], out: { x: 24, y: 589, w: 137 } }, { legend: 649, chips: 677, x: [ 24, 106, 192 ], w: [ 74, 78, 112 ] } ], qty: 737, trust: 833 },
-			phone: { prices: 380, groups: [ { legend: 429, chips: 457, x: [ 16, 96, 175 ], w: [ 72, 72, 72 ], out: { x: 16, y: 509, w: 137 } }, { legend: 569, chips: 597, x: [ 16, 98, 184 ], w: [ 74, 78, 112 ] } ], qty: 657 } },
+			desktop: { prices: 460, groups: [ { legend: 509, chips: 537, x: [ 24, 99.7, 179 ], w: [ 67.7, 71.3, 71.1 ], out: { x: 258, y: 537, w: 136.6 } }, { legend: 597, chips: 625, x: [ 24, 105.7, 192 ], w: [ 73.7, 78.3, 114 ] } ], qty: 685, trust: 781 },
+			phone: { prices: 380, groups: [ { legend: 429, chips: 457, x: [ 16, 91.7, 171 ], w: [ 67.7, 71.3, 71.1 ], out: { x: 16, y: 509, w: 136.6 } }, { legend: 569, chips: 597, x: [ 16, 97.7, 184 ], w: [ 73.7, 78.3, 114 ] } ], qty: 657 } },
 	};
 	const shown = ( page, selector ) => page.isVisible( 'dialog.mizzey-look ' + selector );
 	for ( const [ frame, f ] of Object.entries( FRAMES ) ) {
@@ -377,7 +419,8 @@ const equal = ( got, want, what ) => {
 					if ( g.out ) {
 						const out = name.chips.find( ( c ) => c.out );
 						[ 'x', 'y', 'w' ].forEach( ( k ) => near( out[ k ], g.out[ k ], `the sold-out chip ${ k }` ) );
-						equal( [ out.bg, out.color, out.disabled, out.text ], [ 'rgb(238, 241, 250)', 'rgb(91, 100, 128)', 'true', '900 g · sold out' ], 'the sold-out chip: muted, unavailable, its words' );
+						// Whether it can be pressed is the real script's (the R1 checks below): this stub has no variations to read.
+						equal( [ out.bg, out.color, out.text ], [ 'rgb(238, 241, 250)', 'rgb(91, 100, 128)', '900 g · sold out' ], 'the sold-out chip: muted, its words' );
 					}
 				}
 				if ( want.qty ) {
@@ -423,10 +466,8 @@ const equal = ( got, want, what ) => {
 				} );
 			}
 			if ( 'options' === frame ) {
-				await check( `${ form } AC-3 a sold-out choice cannot be chosen, another choice goes to the full details link, and a ${ 'phone' === form ? 'tap' : 'click' } leaves no ring`, async () => {
+				await check( `${ form } AC-3 a choice goes to the full details link, and a ${ 'phone' === form ? 'tap' : 'click' } leaves no ring`, async () => {
 					const how = ( s ) => ( 'phone' === form ? page.tap( s ) : page.click( s ) );
-					await how( 'dialog.mizzey-look .mizzey-buy__option.is-out' ).catch( () => {} );
-					equal( await page.evaluate( () => window.chosen || 0 ), 0, 'choices made by the sold-out chip' );
 					await how( 'dialog.mizzey-look .mizzey-buy__option[data-value="mango"]' );
 					equal( await page.evaluate( () => window.chosen || 0 ), 1, 'choices made by Mango' );
 					const href = await page.getAttribute( 'dialog.mizzey-look .mizzey-look__details', 'href' );
@@ -551,7 +592,7 @@ const equal = ( got, want, what ) => {
 		await page.context().close();
 	} );
 	for ( const form of [ 'desktop', 'phone' ] ) {
-		await check( `${ form } AC-2 in Arabic the head mirrors: the title 24 from the start, the close control ${ 'phone' === form ? 12 : 32 } from the end`, async () => {
+		await check( `${ form } AC-2 in Arabic the head mirrors: the title 24 from the start, the close control 12 from the end`, async () => {
 			const page = await ready( form, { rtl: true, ...( 'phone' === form ? { hasTouch: true, isMobile: 'chromium' === engine } : {} ) } );
 			const head = await page.evaluate( () => {
 				const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
@@ -560,10 +601,173 @@ const equal = ( got, want, what ) => {
 				return { title: panel.right - title.right, close: close.left - panel.left };
 			} );
 			near( head.title, 24, 'the title from the inline start' );
-			near( head.close, 'phone' === form ? 12 : 32, 'the close control from the inline end' );
+			near( head.close, 12, 'the close control from the inline end' );
 			await page.context().close();
 		} );
 	}
+
+	// The Arabic frames (board 12 and 13): the title 20 on 28, an Arabic name 20 on 30 in two lines, the legend's
+	// name before its value ("الحجم: 300 g" read from the right), and a Latin name past two lines ellipsised.
+	const AR_NAME = 'Peach Perfect مسحوق كرياتين مونوهيدرات مع الكولاجين وأحماض BCAA';
+	const AR_OPTIONS = OPTIONS.replace( ' dir="ltr">Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', `>${ AR_NAME }` ).replace( '>Size:<', '>الحجم:<' );
+	for ( const form of [ 'desktop', 'phone' ] ) {
+		const touch = 'phone' === form ? { hasTouch: true, isMobile: 'chromium' === engine } : {};
+		await check( `${ form } AC-7 in Arabic: the title 20/28, the Arabic name 20/30 in two lines, and the legend "الحجم: 300 g" from the start`, async () => {
+			const page = await ready( form, { rtl: true, product: AR_OPTIONS, ...touch } );
+			const got = await page.evaluate( () => {
+				const d = document.querySelector( 'dialog.mizzey-look' );
+				const title = d.querySelector( '.mizzey-overlay__title' );
+				title.textContent = 'نظرة سريعة';
+				const name = d.querySelector( '.mizzey-look__name' );
+				const css = ( el ) => { const c = getComputedStyle( el ); return `${ c.fontSize }/${ c.lineHeight } ${ c.fontWeight }`; };
+				const legend = d.querySelector( '.mizzey-buy__group[data-key="attribute_pa_size"] .mizzey-buy__legend-name' ).getBoundingClientRect();
+				const value = d.querySelector( '.mizzey-buy__group[data-key="attribute_pa_size"] .mizzey-buy__legend-value' ).getBoundingClientRect();
+				return { title: css( title ), high: Math.round( title.getBoundingClientRect().height ), name: css( name ), lines: Math.round( name.getBoundingClientRect().height / 30 ), order: legend.left > value.left && legend.right > value.right };
+			} );
+			equal( got, { title: '20px/28px 700', high: 28, name: '20px/30px 700', lines: 2, order: true }, 'the Arabic type and order' );
+			await page.context().close();
+		} );
+		await check( `${ form } AC-5 in Arabic a Latin 200-character name stops at two lines (20/30) with an ellipsis, set against the Arabic start`, async () => {
+			const page = await ready( form, { rtl: true, product: LONG, ...touch } );
+			const got = await page.evaluate( () => {
+				const name = document.querySelector( 'dialog.mizzey-look .mizzey-look__name' );
+				const c = getComputedStyle( name );
+				const box = name.getBoundingClientRect();
+				const body = name.parentElement.getBoundingClientRect();
+				return { high: Math.round( box.height ), clamp: c.webkitLineClamp, cut: name.scrollHeight > name.clientHeight + 1, end: Math.abs( body.right - parseFloat( getComputedStyle( name.parentElement ).paddingRight ) - box.right ) < 1 && 'end' === c.textAlign };
+			} );
+			equal( got, { high: 60, clamp: '2', cut: true, end: true }, 'the long Latin name' );
+			await page.context().close();
+		} );
+	}
+
+	// Long option values (any attribute, any words): a 55-character value, an 84-character one with no space to
+	// break at, and a sold-out 55-character one. The chips wrap inside the body and never run past it, and the
+	// picture, the name, Add and the heart keep the widths they have with the board's short values.
+	const V55 = 'Family size tub with a scoop and a resealable lid, 2 kg';
+	const V84 = 'MZ-CREATINE-MONOHYDRATE-MICRONISED-PEACH-FLAVOUR-450G-60-SERVINGS-RESEALABLE-TUB-EG1';
+	const V55_OUT = 'Travel pack of thirty single servings in sealed sachets';
+	const WIDE = another( { name: 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', few: true, groups: group( 'attribute_pa_size', 'Size', '300-g', [ [ '150-g', '150 g' ], [ '300-g', '300 g' ], [ 'tub', V55 ], [ 'code', V84 ], [ 'travel', V55_OUT, true ] ] ) + FLAVOURS } );
+	const widths = ( page ) => page.evaluate( () => {
+		const d = document.querySelector( 'dialog.mizzey-look' );
+		const w = ( s ) => Math.round( d.querySelector( s ).getBoundingClientRect().width * 10 ) / 10;
+		const body = d.querySelector( '.mizzey-look__body' );
+		const box = body.getBoundingClientRect();
+		const c = getComputedStyle( body );
+		const left = box.left + parseFloat( c.paddingLeft ) - 0.5;
+		const right = box.right - parseFloat( c.paddingRight ) + 0.5;
+		const chips = [ ...d.querySelectorAll( '.mizzey-buy__option' ) ].map( ( o ) => o.getBoundingClientRect() );
+		const tall = ( v ) => Math.round( d.querySelector( `.mizzey-buy__option[data-value="${ v }"]` )?.getBoundingClientRect().height || 0 );
+		return {
+			fixed: { picture: w( '.mizzey-gallery__stage' ), name: w( '.mizzey-look__name' ), add: w( '.mizzey-buy__add' ), heart: w( '.mizzey-look__heart' ) },
+			inside: chips.every( ( r ) => r.left >= left && r.right <= right ),
+			scroll: body.scrollWidth <= body.clientWidth,
+			page: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+			wraps: { code: tall( 'code' ) > 44, travel: d.querySelector( '.mizzey-buy__option[data-value="travel"]' )?.classList.contains( 'is-out' ) || false },
+		};
+	} );
+	for ( const [ form, viewport ] of [ [ 'desktop', { width: 1440, height: 900 } ], [ 'desktop', { width: 1024, height: 768 } ], [ 'phone', { width: 390, height: 844 } ], [ 'phone', { width: 360, height: 780 } ] ] ) {
+		for ( const rtl of [ false, true ] ) {
+			await check( `${ viewport.width } ${ rtl ? 'ar' : 'en' } AC-3 long values (55, 84 with no space, a sold-out 55) wrap inside the body, and the picture, name, Add and heart keep their widths`, async () => {
+				const touch = 'phone' === form ? { hasTouch: true, isMobile: 'chromium' === engine } : {};
+				const short = await ready( form, { rtl, product: OPTIONS, viewport, ...touch } );
+				const want = ( await widths( short ) ).fixed;
+				await short.context().close();
+				const page = await ready( form, { rtl, product: WIDE, viewport, ...touch } );
+				const got = await widths( page );
+				equal( [ V55.length, V84.length, V55_OUT.length ], [ 55, 84, 55 ], 'the value lengths' );
+				equal( got, { fixed: want, inside: true, scroll: true, page: true, wraps: { code: true, travel: true } }, 'the long values' );
+				await page.context().close();
+			} );
+		}
+	}
+
+	// The choices with the product page's own script (R1): a value is drawn sold out, and blocked, only when no
+	// in-stock variation has it; any other value moves to the first in-stock combination that has it.
+	const chips = ( page ) => page.evaluate( () => {
+		const d = document.querySelector( 'dialog.mizzey-look' );
+		return { chosen: [ ...d.querySelectorAll( '.mizzey-buy__option[aria-checked="true"]' ) ].map( ( b ) => b.dataset.value ), out: [ ...d.querySelectorAll( '.mizzey-buy__option.is-out' ) ].map( ( b ) => b.dataset.value ), blocked: [ ...d.querySelectorAll( '.mizzey-buy__option[aria-disabled="true"]' ) ].map( ( b ) => b.dataset.value ), variation: d.querySelector( '.mizzey-buy__variation' ).value, price: d.querySelector( '.mizzey-buy__price' ).textContent, add: d.querySelector( '.mizzey-buy__add' ).disabled ? 'off' : d.querySelector( '.mizzey-buy__label' ).textContent, clear: [ ...d.querySelectorAll( '.mizzey-buy__clear' ) ].filter( ( c ) => c.offsetParent ).length };
+	} );
+	const chip = ( value ) => `dialog.mizzey-look .mizzey-buy__option[data-value="${ value }"]`;
+	const choose = async ( page, value ) => {
+		await page.click( chip( value ), { force: true } );
+		await page.waitForTimeout( 50 );
+	};
+	await check( 'AC-3 (R1) when the store\'s default choice is sold out the panel opens on the first in-stock one (L, Red sold out: S, Blue)', async () => {
+		const page = await ready( 'desktop', { product: SHIRT, real: true } );
+		equal( await chips( page ), { chosen: [ 'S', 'Blue' ], out: [ 'L', 'Red' ], blocked: [ 'L', 'Red' ], variation: '22', price: 'EGP 120', add: 'Add to cart', clear: 0 }, 'the panel' );
+		await page.context().close();
+	} );
+	await check( 'AC-3 (R1) a value no in-stock variation has cannot be chosen: a forced click, a dispatched click, Space, Enter or the arrows', async () => {
+		const page = await ready( 'desktop', { product: SHIRT, real: true } );
+		const was = await chips( page );
+		await page.click( chip( 'L' ), { force: true } );
+		await page.dispatchEvent( chip( 'Red' ), 'click' );
+		for ( const key of [ 'Space', 'Enter' ] ) {
+			await page.focus( chip( 'L' ) );
+			await page.keyboard.press( key );
+		}
+		await page.focus( chip( 'S' ) );
+		await page.keyboard.press( 'ArrowRight' );
+		await page.focus( chip( 'Blue' ) );
+		await page.keyboard.press( 'ArrowLeft' );
+		await page.waitForTimeout( 50 );
+		equal( await chips( page ), was, 'the choices after the presses' );
+		await page.context().close();
+	} );
+	await check( 'AC-3 (R1) every in-stock variation can be reached: only 100 ml Rose and 250 ml Oud', async () => {
+		const page = await ready( 'desktop', { product: SPRAY, real: true } );
+		equal( ( await chips( page ) ).out, [], 'chips drawn sold out' );
+		await choose( page, '250 ml' );
+		equal( await chips( page ), { chosen: [ '250 ml', 'Oud' ], out: [], blocked: [], variation: '32', price: 'EGP 520', add: 'Add to cart', clear: 0 }, 'after 250 ml' );
+		await choose( page, 'Rose' );
+		equal( await chips( page ), { chosen: [ '100 ml', 'Rose' ], out: [], blocked: [], variation: '31', price: 'EGP 310', add: 'Add to cart', clear: 0 }, 'after Rose' );
+		await page.context().close();
+	} );
+	await check( 'AC-3 (R1) on the board\'s product, choosing Unflavoured keeps 150 g pressable, and 150 g moves to 150 g, Peach', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true } );
+		await choose( page, 'unflavoured' );
+		const after = await chips( page );
+		equal( [ after.chosen, after.out, after.blocked ], [ [ '300-g', 'unflavoured' ], [ '900-g' ], [ '900-g' ] ], 'after Unflavoured' );
+		await choose( page, '150-g' );
+		equal( await chips( page ), { chosen: [ '150-g', 'peach' ], out: [ '900-g' ], blocked: [ '900-g' ], variation: '700', price: 'EGP 3,120', add: 'Add to cart', clear: 0 }, 'after 150 g' );
+		await page.context().close();
+	} );
+	await check( 'AC-4 with the real script: few left says "Only a few left" once under the price, another choice clears it, and the cart gets the variation and the quantity', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true } );
+		const few = () => page.evaluate( () => {
+			const line = document.querySelector( 'dialog.mizzey-look .mizzey-look__few' );
+			return { state: document.querySelector( 'dialog.mizzey-look .mizzey-buy__stock' ).dataset.state, shown: !! line.offsetParent, live: line.getAttribute( 'aria-live' ), words: line.textContent };
+		} );
+		equal( await few(), { state: 'low', shown: true, live: 'polite', words: 'Only a few left' }, 'on 300 g, Peach' );
+		await choose( page, 'mango' );
+		equal( await few(), { state: 'in', shown: false, live: 'polite', words: '' }, 'on 300 g, Mango' );
+		await choose( page, 'peach' );
+		equal( await few(), { state: 'low', shown: true, live: 'polite', words: 'Only a few left' }, 'back on 300 g, Peach' );
+		await page.click( 'dialog.mizzey-look .mizzey-buy__step[data-step="1"]' );
+		await page.click( 'dialog.mizzey-look .mizzey-buy__add' );
+		await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-buy__count' ), null, { timeout: 2000 } );
+		await page.waitForTimeout( 300 );
+		equal( page.cart.map( ( b ) => [ b.id, b.quantity ] ), [ [ 703, 2 ] ], 'what the cart was sent' );
+		await page.context().close();
+	} );
+	await check( 'AC-2 (R2) a variation on sale is drawn as the board draws it: the old price 14, the pill 12 700, no "You save", and nothing under the price moves', async () => {
+		const page = await ready( 'desktop', { product: SALE, real: true } );
+		const look = () => page.evaluate( () => {
+			const d = document.querySelector( 'dialog.mizzey-look' );
+			const top = ( s ) => Math.round( d.querySelector( s ).getBoundingClientRect().top );
+			const css = ( s ) => { const c = getComputedStyle( d.querySelector( s ) ); return c.fontSize + '/' + c.lineHeight + ' ' + c.fontWeight; };
+			const price = d.querySelector( '.mizzey-buy__price' ).getBoundingClientRect();
+			return { old: d.querySelector( '.mizzey-buy__old' ).offsetParent ? css( '.mizzey-buy__old' ) : '', pill: d.querySelector( '.mizzey-buy__save' ).offsetParent ? css( '.mizzey-buy__save' ) + ' ' + d.querySelector( '.mizzey-buy__save' ).textContent : '', saving: !! d.querySelector( '.mizzey-buy__saving' ).offsetParent,
+				few: top( '.mizzey-look__few' ) - Math.round( price.bottom ), legend: top( '.mizzey-buy__legend' ), qty: top( '.mizzey-buy__qty' ) };
+		} );
+		const sale = await look();
+		equal( [ sale.old, sale.pill, sale.saving, sale.few ], [ '14px/24px 400', '12px/24px 700 -14%', false, 4 ], 'on sale: the old price, the pill, "You save", the few line under the price' );
+		await choose( page, '250 ml' );
+		const plain = await look();
+		equal( [ plain.old, plain.pill, plain.saving, plain.few, plain.legend, plain.qty ], [ '', '', false, 4, sale.legend, sale.qty ], 'not on sale: the same lines in the same places' );
+		await page.context().close();
+	} );
 
 	await browser.close();
 	console.log( failures.length ? `FAIL: ${ failures.length } check(s)` : 'PASS' );

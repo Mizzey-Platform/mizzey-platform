@@ -4838,8 +4838,19 @@ msgid "This product could not be loaded."
 msgstr "تعذّر تحميل هذا المنتج."
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
 msgid "View full details"
-msgstr "عرض كل التفاصيل"
+msgstr "عرض التفاصيل الكاملة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Only a few left"
+msgstr "بقيت كمية قليلة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Sold out"
+msgstr "نفد"
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "This product is out of stock right now. Save it to your wishlist and we will keep it there for you."

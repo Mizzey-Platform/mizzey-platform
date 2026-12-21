@@ -86,20 +86,20 @@
 	block-size: calc(100% - var(--mizzey-overlay-sheet-top));
 }
 
+/* The drawer as drawn: the theme's level 3 shadow with its hairline ring as a third layer. */
+.mizzey-overlay--drawer-end.mizzey-look .mizzey-overlay__panel {
+	box-shadow: var(--mizzey-elevation-3), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
+}
+
 .mizzey-overlay--drawer-end .mizzey-look__handle {
 	display: none;
 }
 
-/* The head: 64, the title 24 in, the close control 32 from the end on the drawer and 12 on the sheet. */
+/* The head: 64, the title 24 in, the close control 12 from the end; the theme's hairline under it on the drawer. */
 .mizzey-look .mizzey-overlay__header {
 	block-size: var(--mizzey-overlay-drawer-header);
 	padding-block: 0;
-	padding-inline: var(--mizzey-space-5) var(--mizzey-space-6);
-	box-shadow: none;
-}
-
-.mizzey-overlay--sheet.mizzey-look .mizzey-overlay__header {
-	padding-inline-end: var(--mizzey-space-3);
+	padding-inline: var(--mizzey-space-5) var(--mizzey-space-3);
 }
 
 .mizzey-look .mizzey-overlay__title {
@@ -150,6 +150,8 @@
 	overscroll-behavior: contain;
 }
 
+/* The board pads the phone body 16, but draws its sheet 7 shorter than that holds (its body scrolls by 7): the end
+   keeps 8, so the sheet and its footer stand where they are drawn. */
 .mizzey-overlay--sheet.mizzey-look .mizzey-look__body {
 	padding: var(--mizzey-space-4) var(--mizzey-space-4) var(--mizzey-space-2);
 }
@@ -289,12 +291,29 @@
 	display: none;
 }
 
+/* The counter 10 from the bottom and 12 from the end, muted, its figures of one width. A variant's own photos are
+   not named here: the board draws no "Showing" label and no name after the count (slice 2). */
 .mizzey-look .mizzey-gallery-counter {
-	inset-block-end: var(--mizzey-space-2);
+	inset-block-end: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
 	inset-inline: auto var(--mizzey-space-3);
 	block-size: auto;
 	padding: calc(var(--mizzey-space-1) / 2) var(--mizzey-space-2);
+	color: var(--mizzey-color-role-text-muted);
 	font: var(--mizzey-type-caption);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-look .mizzey-gallery-counter > span {
+	font-size: 0;
+}
+
+.mizzey-look .mizzey-gallery-counter bdi {
+	font: var(--mizzey-type-caption);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-look .mizzey-gallery__showing {
+	display: none;
 }
 
 .mizzey-look .mizzey-look__name {
@@ -304,6 +323,18 @@
 	-webkit-line-clamp: 2;
 	font: var(--mizzey-type-h3-compact);
 	font-weight: var(--mizzey-font-weight-bold);
+}
+
+/* Arabic as drawn (board 12 and 13): the title 20 on 28 and the name 20 on 30, in Arabic's own face, where the
+   Arabic compact heading would be 21 on 32. */
+:lang(ar) .mizzey-look .mizzey-overlay__title,
+:lang(ar) .mizzey-look .mizzey-look__name {
+	font-size: var(--mizzey-type-latin-h3-compact-font-size);
+	line-height: var(--mizzey-type-latin-h3-compact-line-height);
+}
+
+:lang(ar) .mizzey-look .mizzey-look__name {
+	line-height: calc(var(--mizzey-space-6) - var(--mizzey-space-1) / 2);
 }
 
 /* Words with no Arabic in them keep their own direction on an Arabic page, as on the cards. */
@@ -326,9 +357,23 @@
 	font-weight: var(--mizzey-font-weight-bold);
 }
 
+/* The sale as drawn: the old price 14, the pill 12 bold, and no "You save" line under them, so nothing under the
+   price moves when a choice is on sale (C1-Quick-Look-Options, slice 2). */
+.mizzey-look .mizzey-buy__old {
+	font: var(--mizzey-type-code-note);
+	font-family: var(--mizzey-font-family-numeric);
+	line-height: var(--mizzey-control-icon);
+}
+
 .mizzey-look .mizzey-buy__save {
-	block-size: auto;
-	padding: calc(var(--mizzey-space-1) / 2) var(--mizzey-space-2);
+	block-size: calc(var(--mizzey-space-5) - var(--mizzey-space-1) / 2);
+	padding: 0 var(--mizzey-space-2);
+	font-weight: var(--mizzey-font-weight-bold);
+	line-height: var(--mizzey-control-icon);
+}
+
+.mizzey-look .mizzey-buy__saving {
+	display: none;
 }
 
 /* The quantity: its word, and 8 under it the stepper, 140 by 52. */
@@ -340,13 +385,39 @@
 
 .mizzey-look .mizzey-buy__qty-label {
 	display: block;
-	font: var(--mizzey-type-label);
 }
 
+/* The stepper as drawn: a pill 140 by 52 with the hairline, the minus and plus plain Indigo icons of 20 on presses
+   48 by 52, the count 16 on 24 bold between them. */
 .mizzey-look .mizzey-buy__stepper {
 	inline-size: var(--mizzey-control-stepper-inline);
 	block-size: var(--mizzey-control-stepper-block);
+	padding: 0;
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
+}
+
+.mizzey-look .mizzey-buy__step {
+	flex-shrink: 0;
+	inline-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-1));
+	block-size: var(--mizzey-control-stepper-block);
+	background-color: transparent;
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-look .mizzey-buy__step:is(:disabled, [aria-disabled="true"]) {
+	background-color: transparent;
+	color: var(--mizzey-color-indigo-300);
+}
+
+.mizzey-look .mizzey-buy__step svg {
+	inline-size: var(--mizzey-control-icon-dense);
+	block-size: var(--mizzey-control-icon-dense);
+}
+
+.mizzey-look .mizzey-buy__count {
+	font: var(--mizzey-type-body-strong);
+	font-family: var(--mizzey-font-family-numeric);
+	font-weight: var(--mizzey-font-weight-bold);
 }
 
 .mizzey-look__trust {
@@ -386,14 +457,16 @@
 	font: var(--mizzey-type-label);
 }
 
-/* The options as drawn: the legend 14 on 20, its name bold and the choice regular, both in Ink; the chips 44 high in
-   one row, 8 apart, outlined, the chosen one in royal Indigo; sold out on the tint, its value struck, "· sold out"
-   after it, no outline. The board draws no Clear. */
+/* The options as drawn: the legend 14 on 20, its name bold and the choice regular, both in Ink; the chips 44 high, 8
+   apart, outlined, the chosen one in royal Indigo; sold out (no variation in stock has it) on the tint, its value
+   struck, "· sold out" after it, no outline. A long value wraps inside the panel. The board draws no Clear, and chips
+   only: a value with a colour of its own is a chip with its name here (spec 075, slice 2). */
 .mizzey-look .mizzey-buy__group {
 	margin: 0;
 }
 
-.mizzey-look .mizzey-buy__clear {
+.mizzey-look .mizzey-buy__clear,
+.mizzey-look .mizzey-buy__disc {
 	display: none;
 }
 
@@ -411,27 +484,41 @@
 	font-weight: var(--mizzey-font-weight-regular);
 }
 
-.mizzey-look .mizzey-buy__option:not(.mizzey-buy__option--swatch) {
+.mizzey-look .mizzey-buy__option {
 	flex-direction: row;
+	inline-size: auto;
+	max-inline-size: 100%;
+	min-block-size: var(--mizzey-control-option);
+	padding: 0 var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-surface);
+	color: var(--mizzey-color-role-text);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border-control);
 	font: var(--mizzey-type-code-note);
 	font-weight: var(--mizzey-font-weight-medium);
-	line-height: var(--mizzey-control-icon-dense);
-	white-space: nowrap;
+	line-height: var(--mizzey-control-icon);
+	text-align: center;
+	overflow-wrap: anywhere;
 }
 
-.mizzey-look .mizzey-buy__option:not(.mizzey-buy__option--swatch)[aria-checked="true"] {
+.mizzey-look .mizzey-buy__option-label {
+	min-inline-size: 0;
+}
+
+.mizzey-look .mizzey-buy__option[aria-checked="true"] {
+	background-color: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-on-primary);
 	box-shadow: none;
 }
 
-.mizzey-look .mizzey-buy__option.is-out:not(.mizzey-buy__option--swatch) {
-	padding-block: 0;
+.mizzey-look .mizzey-buy__option.is-out {
+	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-role-text-muted);
 	box-shadow: none;
 	cursor: default;
 }
 
-.mizzey-look .mizzey-buy__option.is-out:not(.mizzey-buy__option--swatch) .mizzey-buy__option-note {
+.mizzey-look .mizzey-buy__option.is-out .mizzey-buy__option-note {
 	display: inline;
 	font: inherit;
 	text-transform: lowercase;

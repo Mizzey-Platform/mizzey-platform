@@ -53,8 +53,8 @@ These are checks on the gift only. Each trace names the contracted action the ch
 | AC-1 | From a listing, search result or rail, the shopper can open Quick Look by keyboard, mouse or touch. The drawer opens at the end edge and the phone sheet at the bottom. A delayed answer leaves a full shell with skeletons and a working close button. Board or rule: D-26, loading. | PLP-04 | provisional |
 | AC-2 | A simple product shows its whole picture, counter, name, details link, current price, any sale saving, quantity, trust lines, Add to cart and heart. Saving it updates the card too. Board or rule: Simple product. | PDP-01 | provisional |
 | AC-3 | With two attributes of arbitrary names, changing a choice updates its label, pressed chip, picture, price and availability. A struck sold-out choice cannot be selected. The cart receives the chosen variation and quantity. Board or rule: Product with options. | PDP-05 | provisional |
-| AC-4 | Scarcity is words only. An unavailable product has a muted price, an explanation, no stepper, a disabled Out of stock button and a working heart. No response or message exposes a stock number. Board or rule: Out of stock, owner rule. | ERP-03 | provisional |
-| AC-5 | A 200-character name ends in an ellipsis after two lines. The footer stays reachable and View full details opens the whole name with the shopper's choices. Board or rule: A 200-character title. | PDP-01 | provisional |
+| AC-4 | Scarcity is words only. An unavailable product has a muted price, an explanation, no stepper, a disabled Out of stock button and a working heart. No response or message exposes a stock number. Board or rule: Out of stock, owner rule. | ERP-03, PDP-06 | provisional |
+| AC-5 | A 200-character name ends in an ellipsis after two lines. The footer stays reachable and View full details opens the whole name with the shopper's choices. Board or rule: A 200-character title. | PDP-01, PDP-03 | provisional |
 | AC-6 | One confirmed add turns the open panel into Your cart. The affected line comes first with Added, the subtotal and counts agree with the cart, and one Back closes the panel. A refused add leaves the product open. Board or rule: Added, 072. | CART-12 | provisional |
 | AC-7 | All states work in both languages. In Arabic the drawer opens from the left, the sheet mirrors, and prices, counts and quantities keep their digit order. Board or rule: Options and added, AR. | PDP-01 | provisional |
 | AC-8 | Focus stays inside and returns to the opener on dismissal. Keyboard focus is visible. Touch leaves no ring or highlight. Reduced motion gives the completed state without travel, scale or spring. Board or rule: D-21, C1-System 11. | PLP-04 | provisional |
@@ -198,12 +198,27 @@ limit, with AC-1, AC-2, AC-8, AC-9 and AC-10 exercised for those frames by `tool
 provisional until every slice is built and verified.
 
 Slice 2 is built (2026-12-21), awaiting review: the product with options (the product page's option groups as the
-board's chips, any attribute, a sold-out choice drawn muted with "sold out" and not choosable), "Only a few left"
-under the price read from the product page's stock state (no figure in words or page data), the out of stock
-frame (the board's notice with its info icon, muted price, Add disabled) and the 200-character title held to two
-lines. AC-3, AC-4 and AC-5 are exercised for those frames by `tools/tests/test_quick_look.py` and
-`mizzey-site/tests/browser/quick-look-unit.cjs` (Chromium and WebKit, touch and keyboard); `t138` carries the new
-notice words but is not yet run for this slice.
+board's chips, any attribute, long values wrapping inside the body; a value is drawn muted with "Sold out" and
+cannot be chosen only when no in-stock variation has it, any other value moves to the first in-stock combination
+that has it), "Only a few left" under the price read from the product page's stock state (no figure in words or
+page data), the sale price with the old price and its percentage pill, the out of stock frame (the board's notice
+with its info icon, muted price, Add disabled) and the 200-character title held to two lines. AC-2 to AC-5 are
+exercised for those frames by `tools/tests/test_quick_look.py` and `mizzey-site/tests/browser/quick-look-unit.cjs`
+(Chromium and WebKit, the product page's own option script, touch and keyboard); `t138` and `t139` (with the
+variable product's part in `quick-look.cjs`) carry the slice's words and states but are not yet run for this slice.
+
+Rulings taken for slice 2 (2026-12-21, working defaults for review):
+
+- **R1 choices**: a value is drawn sold out, and blocked, only when no in-stock variation has it; any other value
+  stays pressable and moves to the first in-stock combination that has it, keeping the other choices where it can.
+  The panel opens on the first in-stock combination when the store's default is sold out. The chosen chip is
+  Indigo; the product page's Clear link is hidden.
+- **R2 sale price**: the old price at 14px, the saving as a "-14%" pill (12px, bold), no "You save" line; nothing
+  under the price moves between a sale and a plain product, and "Only a few left" sits 4 under the price.
+- **R3 words**: Quick Look has its own context ("quick look") for "View full details", "Only a few left" and
+  "Sold out", with the board's Arabic; the product page keeps its own words.
+- **R4 swatches**: a colour value renders as a 44-high chip with its name, as the board's other chips.
+- **R5 counter**: the undrawn "Showing" chip and the counter's value suffix are hidden.
 
 ### K-1 differences kept in slice 2
 
@@ -212,6 +227,9 @@ notice words but is not yet run for this slice.
 | Option chips | Buttons with `aria-pressed`; the sold-out choice a plain text item | The product page's radio chips (`role="radio"`, `aria-checked`); the sold-out chip stays a radio marked `aria-disabled` and ignores a press | The product page and Quick Look share one picker so the two never disagree. |
 | Clear choice | Not drawn | The product page's Clear link hidden in Quick Look | The board draws none; a choice is changed by pressing another chip. |
 | Out of stock notice | "This product is out of stock right now. Save it to your wishlist and we will keep it there for you." | As drawn; the product page keeps its own sentence | The board's sentence governs the panel; aligning the product page is a separate change. |
+| Quick Look words (R3) | Arabic "عرض التفاصيل الكاملة", "بقيت كمية قليلة", "نفد" | As drawn, under the "quick look" context; the product page keeps "عرض كل التفاصيل" and its own stock words | The board's Arabic governs the panel without changing the product page. |
+| Colour swatch (R4) | Not drawn | A 44-high chip with the value's name, as the other chips | Every value is read as a word, as the board's chips are. |
+| Showing chip and counter suffix (R5) | Not drawn | Hidden | The board draws the counter as the picture number and count only ("1 / 5"). |
 
 ## Assumptions
 
@@ -239,7 +257,7 @@ These are working defaults for review. They carry no client confirmation.
 | Incomplete choice | Use the product page's inline prompt at the first missing group and keep Add unavailable until a valid choice is made. |
 | Quantity limit | Disable minus at one. On a refused increase retain the last valid quantity and use the cart's inline quantity notice (072 E5), without a stock count. |
 | Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. Built to the working default in slice 1; an address past its limit gets the same state. |
-| Address limit | 120 reads a minute for each visitor address (`ProductQuickLook::LIMIT`), then 429 with `Retry-After`. Built to the working default in slice 1. IPv6 addresses count by their /64 network and a request with no address is refused; shared addresses (carrier NAT) may need a higher figure. |
+| Address limit | 120 reads a minute for each visitor address (`ProductQuickLook::LIMIT`), then 429 with `Retry-After`. Built to the working default in slice 1. IPv6 addresses count by their /64 network; a request with no address is not counted (`limited()` returns 0); shared addresses (carrier NAT) may need a higher figure. |
 | Add refused or connection lost | Use the failed-add sentence pattern (072 E4) by the action and preserve choices. If the result is unknown, refresh the cart before offering another add. Never resend automatically. |
 | Wishlist answer | Use the card's saved heart and announce its answer in the panel. Restore the prior heart and show the existing notice on failure. |
 | Existing cart line or delayed cart read | Mark the merged line once with its confirmed quantity. While waiting use the mini cart's loading rows. Retry the cart read alone on failure. |

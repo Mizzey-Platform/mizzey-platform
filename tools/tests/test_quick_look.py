@@ -82,8 +82,16 @@ class TheBuyingIsTheProductPages(unittest.TestCase):
         self.js = (FOLDER / "look.js").read_text(encoding="utf-8")
 
     def test_no_second_copy_of_the_buying(self) -> None:
-        for own in ("add-item", "variations", "attributes.map", "minInlineSize", "items_count", "mizzey-cart-changed"):
+        # The product page's script buys, prices and draws the choices. Quick Look reads the variations list only to
+        # find what is in stock (R1, spec 075 slice 2): it never posts to the cart, formats a price or writes one.
+        for own in ("add-item", "minInlineSize", "items_count", "mizzey-cart-changed", "cartApi", "wc/store",
+                    "toLocaleString", "NumberFormat", "mizzey-buy__price", "mizzey-buy__old", "v.price", ".price =",
+                    "ctx.variations.push", "ctx.variations =", "ctx.attributes ="):
             self.assertNotIn(own, self.js, own)
+        reads = re.findall(r"ctx\.variations\b[^\n]*", self.js)
+        self.assertTrue(reads, "R1 reads the variations")
+        for line in reads:
+            self.assertRegex(line, r"ctx\.variations(\?)?\.(filter|find|length)", line)
         self.assertIn("import( 'mizzey-product-buy-view-script-module' )", self.js)
         self.assertIn("export function start(", BUY.read_text(encoding="utf-8"))
 
@@ -200,7 +208,9 @@ class ThePanelIsTheBoards(unittest.TestCase):
         for figure in ("get_stock_quantity", "'max'", "stock_quantity"):
             self.assertNotIn(figure, self.code, figure)
         self.assertIn("ProductBuy::stockPart($view)", self.code)
-        self.assertIn("__('Only a few left', 'mizzey-site')", self.code)
+        # Quick Look's own sentence, in its own context (R3); the page keeps its "Only a few left".
+        self.assertIn("esc_html_x('Only a few left', 'quick look', 'mizzey-site')", self.code)
+        self.assertNotRegex(self.code, r"Only \d|\d+ left|%d left|%s left")
         css = (FOLDER / "look.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"\.mizzey-look \.mizzey-buy__stock,\s*\.mizzey-look__few\s*\{\s*display:\s*none")
         self.assertIn('[data-state="low"]', css)
@@ -215,7 +225,10 @@ class ThePanelIsTheBoards(unittest.TestCase):
     def test_ac3_a_sold_out_choice_cannot_be_chosen_and_says_so(self) -> None:
         js = (FOLDER / "look.js").read_text(encoding="utf-8")
         self.assertIn("aria-disabled", js)
-        self.assertRegex(js, r"addEventListener\(\s*'click',\s*\( e \) => \{\s*if \( e\.target\.closest\( '\.mizzey-buy__option\.is-out' \) \)[^}]*\}\s*\},\s*true\s*\)")
+        # R1: blocked only when no variation in stock has the value, in the capture phase, before the page's script.
+        self.assertRegex(js, r"const gone = \( chip \) => ! stocked\( ctx \)\.some\(")
+        self.assertRegex(js, r"el\.addEventListener\( 'click', \( e \) => \{[^}]*\}\s*if \( gone\( chip \) \) \{\s*e\.preventDefault\(\);\s*e\.stopPropagation\(\);\s*return;\s*\}[\s\S]*?\}, true \);")
+        self.assertRegex(js, r"o\.setAttribute\( 'aria-disabled', String\( out \) \)")
 
 
 LIMIT_RUN = r"""

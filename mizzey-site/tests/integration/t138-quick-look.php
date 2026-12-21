@@ -228,7 +228,7 @@ run(
 		$one  = $ask( 'en', $ids['en']['sale'] );
 		$html = (string) ( $body( $one )['html'] ?? '' );
 		$tags = (string) wp_remote_retrieve_header( $one, 'etag' );
-		$check( 200 === $code( $one ) && str_contains( $html, "{$tag} L-Theanine" ) && str_contains( $html, 'Only' ) === false, 'D-26 the address answers with the product (' . $code( $one ) . ')' );
+		$check( 200 === $code( $one ) && str_contains( $html, "{$tag} L-Theanine" ) && str_contains( $html, 'class="mizzey-buy__stock" data-state="in"' ), 'D-26 the address answers with the product, in stock (' . $code( $one ) . ')' );
 		$check( str_contains( (string) wp_remote_retrieve_header( $one, 'cache-control' ), 'public' ) && '' !== $tags && array() === wp_remote_retrieve_cookies( $one ), 'D-26 the answer may be kept, names its version, and sets no cookie (' . wp_remote_retrieve_header( $one, 'cache-control' ) . ')' );
 		$check( 0 === preg_match( '/nonce/i', (string) wp_remote_retrieve_body( $one ) ) && ! str_contains( $html, '"wished"' ), 'D-26 the answer holds no nonce and no wishlist' );
 		$check( 304 === $code( $ask( 'en', $ids['en']['sale'], array( 'If-None-Match' => $tags ) ) ), 'D-26 asked again while it stands, it is not sent again' );
@@ -243,12 +243,17 @@ run(
 		$sale->save();
 		$next = $ask( 'en', $ids['en']['sale'], array( 'If-None-Match' => $tags ) );
 		$html = (string) ( $body( $next )['html'] ?? '' );
-		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && ! str_contains( $html, 'mizzey-buy__stock' ) && 0 === preg_match( '~Only \d|\d+ left|data-stock~', $html ), 'AC-2 AC-4 a price change is in the next answer, and no stock figure in any word or attribute' );
+		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && str_contains( $html, 'class="mizzey-buy__stock" data-state="low"' ) && 0 === preg_match( '~Only \d|\d+ left|data-stock~', $html ), 'AC-2 AC-4 a price or stock change is in the next answer (few left), and no stock figure in any word or attribute' );
+		$notice = array( 'en' => 'This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'ar' => 'هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك.' );
+		foreach ( $notice as $language => $words ) {
+			$sold = (string) ( $body( $ask( $language, $ids[ $language ]['out'] ) )['html'] ?? '' );
+			$check( str_contains( $sold, 'class="mizzey-buy__stock" data-state="out"' ) && str_contains( $sold, '<div class="mizzey-look__out" role="status">' ) && str_contains( $sold, esc_html( $words ) ), "AC-4 out of stock in '{$language}': the server's notice says it, the stock line says out" );
+		}
 		$sale->set_sale_price( '800' );
 		$sale->set_stock_quantity( 5 );
 		$sale->save();
 		$arabic = $body( $ask( 'ar', $ids['ar']['sale'] ) );
-		$check( str_contains( (string) ( $arabic['html'] ?? '' ), 'عرض كل التفاصيل' ) && str_contains( (string) ( $arabic['html'] ?? '' ), $names['sale'] ) && 'نفدت الكمية' === ( $arabic['state']['words']['out'] ?? '' ), 'D-26 in Arabic: the Arabic product, in Arabic words' );
+		$check( str_contains( (string) ( $arabic['html'] ?? '' ), 'عرض التفاصيل الكاملة' ) && str_contains( (string) ( $arabic['html'] ?? '' ), $names['sale'] ) && 'نفدت الكمية' === ( $arabic['state']['words']['out'] ?? '' ), 'D-26 in Arabic: the Arabic product, in Arabic words' );
 		$check( ! str_contains( $html, 'mizzey-look__feature' ) && ! str_contains( $html, "{$tag} Brand" ) && 1 === substr_count( $html, 'class="mizzey-overlay__body' ) && 1 === substr_count( $html, 'class="mizzey-overlay__footer' ) && str_contains( $html, 'class="mizzey-look__trust"' ) && ! str_contains( $html, 'sold by' ), 'AC-2 the drawn panel: a body and a foot, the trust lines without a seller line, no brand and no feature list' );
 		$check( 404 === $code( $ask( 'en', 999999999 ) ), 'D-26 no product, no answer' );
 		wp_update_post( array( 'ID' => $plain->get_id(), 'post_status' => 'draft' ) );
@@ -287,8 +292,8 @@ run(
 			'tag'  => $tag,
 			'api'  => '/mizzey/v1/quick-look/',
 			'shots' => (string) getenv( 'MIZZEY_SHOTS' ),
-			'en'   => array( 'category' => (string) get_term_link( $cat, 'product_cat' ), 'product' => get_permalink( $var->get_id() ), 'ids' => $ids['en'], 'words' => array( 'open' => 'Quick look', 'loading' => 'Loading the product', 'failed' => 'This product could not be loaded.', 'again' => 'Try again', 'added' => 'Added to your cart.', 'details' => 'View full details', 'out' => 'This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'closed' => 'This product cannot be bought online right now.', 'limit' => 'You have reached the limit for this item' ) ),
-			'ar'   => array( 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'product' => get_permalink( $ids['ar']['var'] ), 'ids' => $ids['ar'], 'words' => array( 'open' => 'نظرة سريعة', 'loading' => 'جارٍ تحميل المنتج', 'failed' => 'تعذّر تحميل هذا المنتج.', 'again' => 'حاول مجددًا', 'added' => 'أُضيف إلى سلتك.', 'details' => 'عرض كل التفاصيل', 'out' => 'هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك.', 'closed' => 'لا يمكن شراء هذا المنتج عبر الإنترنت حاليًا.', 'limit' => 'وصلت إلى الحد المتاح لهذا المنتج' ) ),
+			'en'   => array( 'category' => (string) get_term_link( $cat, 'product_cat' ), 'product' => get_permalink( $var->get_id() ), 'ids' => $ids['en'], 'words' => array( 'open' => 'Quick look', 'loading' => 'Loading the product', 'failed' => 'This product could not be loaded.', 'again' => 'Try again', 'added' => 'Added to your cart.', 'details' => 'View full details', 'few' => 'Only a few left', 'out' => 'This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'closed' => 'This product cannot be bought online right now.', 'limit' => 'You have reached the limit for this item' ) ),
+			'ar'   => array( 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'product' => get_permalink( $ids['ar']['var'] ), 'ids' => $ids['ar'], 'words' => array( 'open' => 'نظرة سريعة', 'loading' => 'جارٍ تحميل المنتج', 'failed' => 'تعذّر تحميل هذا المنتج.', 'again' => 'حاول مجددًا', 'added' => 'أُضيف إلى سلتك.', 'details' => 'عرض التفاصيل الكاملة', 'few' => 'بقيت كمية قليلة', 'out' => 'هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك.', 'closed' => 'لا يمكن شراء هذا المنتج عبر الإنترنت حاليًا.', 'limit' => 'وصلت إلى الحد المتاح لهذا المنتج' ) ),
 		);
 		$page = wp_remote_get( $plan['en']['category'], array( 'timeout' => 60 ) );
 		$html = (string) wp_remote_retrieve_body( $page );

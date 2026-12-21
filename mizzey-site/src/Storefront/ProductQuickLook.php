@@ -113,7 +113,7 @@ final class ProductQuickLook
                 'loading' => __('Loading the product', 'mizzey-site'),
                 'failed'  => __('This product could not be loaded.', 'mizzey-site'),
                 'again'   => __('Try again', 'mizzey-site'),
-                'details' => __('View full details', 'mizzey-site'),
+                'details' => _x('View full details', 'quick look', 'mizzey-site'),
             ],
         ];
     }
@@ -196,6 +196,17 @@ final class ProductQuickLook
             && (string) get_post_field('post_password', $product->get_id()) === '';
     }
 
+    /**
+     * The product page's choices, with Quick Look's own word on a chip that is sold out (spec 075, R3: the board's
+     * Arabic is not the product page's).
+     */
+    private static function fields(\WC_Product $product, array $view): string
+    {
+        $note = '<span class="mizzey-buy__option-note">';
+
+        return str_replace($note . esc_html__('Sold out', 'mizzey-site') . '</span>', $note . esc_html_x('Sold out', 'quick look', 'mizzey-site') . '</span>', ProductBuy::fields($product, $view, 'mizzey-look'));
+    }
+
     private static function el(string $tag, array $attributes = [], string $inner = ''): string
     {
         return ProductCard::el($tag, $attributes, $inner);
@@ -225,17 +236,17 @@ final class ProductQuickLook
 
         $body  = ProductBuy::gallery($product, $view['images'], $view['first'], null, false);
         $body .= self::el('h3', ['class' => ['mizzey-buy__name', 'mizzey-look__name'], 'dir' => ProductCard::direction($product->get_name())], esc_html($product->get_name()));
-        $body .= self::el('a', ['class' => ['mizzey-look__link', 'mizzey-look__details'], 'href' => esc_url((string) $product->get_permalink())], esc_html__('View full details', 'mizzey-site'));
+        $body .= self::el('a', ['class' => ['mizzey-look__link', 'mizzey-look__details'], 'href' => esc_url((string) $product->get_permalink())], esc_html_x('View full details', 'quick look', 'mizzey-site'));
         // Under the price the board draws only "Only a few left": the product page's stock line stays for its state
         // (the chosen variant's, kept by the product page's script) and the stylesheet shows the short line from it.
-        $few   = self::el('p', ['class' => 'mizzey-look__few'], esc_html__('Only a few left', 'mizzey-site'));
+        $few   = self::el('p', ['class' => 'mizzey-look__few', 'aria-live' => 'polite'], esc_html_x('Only a few left', 'quick look', 'mizzey-site'));
         $body .= self::el('div', ['class' => 'mizzey-look__prices', 'hidden' => $product->get_price() === ''], ProductBuy::prices($product, $view) . $few . ProductBuy::stockPart($view));
         if ($view['out']) {
             // The board's notice card: no promise of an alert when it is back (FR-005).
             $body .= self::el('div', ['class' => 'mizzey-look__out', 'role' => 'status'], self::el('span', ['class' => 'mizzey-look__out-icon', 'aria-hidden' => 'true'], self::icon('info', 20))
                 . self::el('span', [], esc_html__('This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'mizzey-site')));
         }
-        $body .= $closed ? self::el('p', ['class' => 'mizzey-look__closed'], esc_html(ProductCard::closedWords())) : ProductBuy::fields($product, $view, 'mizzey-look') . ProductBuy::quantity($view);
+        $body .= $closed ? self::el('p', ['class' => 'mizzey-look__closed'], esc_html(ProductCard::closedWords())) : self::fields($product, $view) . ProductBuy::quantity($view);
         $body .= self::trust();
         // What an add says, in the panel: the words are put in the status line when the server has answered.
         $body .= self::el('div', ['class' => 'mizzey-look__said', 'role' => 'status'])

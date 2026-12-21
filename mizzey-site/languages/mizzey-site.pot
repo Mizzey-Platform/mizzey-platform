@@ -4339,7 +4339,18 @@ msgid "This product could not be loaded."
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
 msgid "View full details"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Only a few left"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Sold out"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php

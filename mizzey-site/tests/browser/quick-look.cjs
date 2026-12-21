@@ -304,6 +304,51 @@ const parts = {
 		await page.context().close();
 	},
 
+	/**
+	 * A product with options (R1): t138's Collagen, Size 10 oz, 24 oz by Flavour Unflavoured, Vanilla, Chocolate;
+	 * 24 oz Chocolate is sold out, 24 oz Unflavoured is few left, the rest in stock. Chips are read by their place
+	 * in each group, so the Arabic copy's words do not matter.
+	 */
+	async choosing( browser, lang, at ) {
+		const { ids, words } = plan[ lang ];
+		const page = await pageAt( browser );
+		await to( page, plan[ lang ].category );
+		await open( page, ids.var );
+		const state = () => page.evaluate( ( s ) => {
+			const d = document.querySelector( s );
+			const groups = {};
+			d.querySelectorAll( '.mizzey-buy__option' ).forEach( ( o ) => {
+				( groups[ o.dataset.key ] = groups[ o.dataset.key ] || [] ).push( o );
+			} );
+			const few = d.querySelector( '.mizzey-look__few' );
+			return {
+				chosen: Object.values( groups ).map( ( g ) => g.findIndex( ( o ) => 'true' === o.getAttribute( 'aria-checked' ) ) ),
+				out: d.querySelectorAll( '.mizzey-buy__option.is-out, .mizzey-buy__option[aria-disabled="true"]' ).length,
+				few: few && few.offsetParent ? few.textContent.trim() : '',
+				price: ( d.querySelector( '.mizzey-buy__price' ) || {} ).textContent || '',
+				add: ! d.querySelector( '.mizzey-buy__add' ).disabled,
+			};
+		}, LOOK );
+		const press = async ( group, place ) => {
+			await page.locator( `${ LOOK } .mizzey-buy__option` ).filter( { has: page.locator( '.mizzey-buy__option-label' ) } ).evaluateAll( ( all, [ g, p ] ) => {
+				const keys = [ ...new Set( all.map( ( o ) => o.dataset.key ) ) ];
+				all.filter( ( o ) => o.dataset.key === keys[ g ] )[ p ].click();
+			}, [ group, place ] );
+			await page.waitForTimeout( 150 );
+		};
+		const first = await state();
+		check( first.chosen.join() === '1,0' && first.out === 0 && first.few === words.few && first.add, `${ at } AC-3 AC-4 it opens on the store's choice, 24 oz Unflavoured, says "${ words.few }" under the price, and no chip is drawn sold out (${ JSON.stringify( first ) })` );
+		await press( 1, 2 );
+		const chocolate = await state();
+		check( chocolate.chosen.join() === '0,2' && chocolate.out === 0 && chocolate.few === '' && chocolate.add && chocolate.price !== first.price, `${ at } AC-3 (R1) Chocolate, sold out only in 24 oz, can be pressed and moves to 10 oz Chocolate, in stock (${ JSON.stringify( chocolate ) })` );
+		await press( 0, 1 );
+		const back = await state();
+		check( back.chosen.join() === '1,0' && back.few === words.few && back.add, `${ at } AC-3 (R1) 24 oz then moves to the first 24 oz in stock, Unflavoured, few left again (${ JSON.stringify( back ) })` );
+		check( ! ( await focused( page ) ).ring, `${ at } no ring after the presses` );
+		await shot( page, `${ lang }-options` );
+		await page.context().close();
+	},
+
 	/** The keyboard, the focus, the ways out, and the page behind. */
 	async ways( browser, lang, at, engine ) {
 		const { ids } = plan[ lang ];

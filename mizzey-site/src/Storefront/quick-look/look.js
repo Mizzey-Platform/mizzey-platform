@@ -96,6 +96,79 @@ async function product( id ) {
 	return ( kept && performance.now() - kept.at < FRESH && ( await kept.answer ) ) || ask( id );
 }
 
+/* ---- The choices ----------------------------------------------------------------------------------------------- */
+
+// What can be bought, in the store's order (as ProductBuy::firstInStock reads it), and whether one fits the values
+// given (a value left empty, or a variation's "any", fits every value).
+const stocked = ( ctx ) => ctx.variations.filter( ( v ) => v.state !== 'out' && false !== v.buyable );
+const fits = ( v, want ) => Object.entries( want ).every( ( [ key, value ] ) => ! value || ! v.attrs[ key ] || v.attrs[ key ] === value );
+
+/**
+ * The combination in stock with the values wanted: of those that have them, the one that keeps most of the choices
+ * already made, the store's first on a tie; an option the variation leaves open keeps its choice, or takes its first.
+ */
+function aim( ctx, want, keep = {} ) {
+	const all = stocked( ctx ).filter( ( v ) => fits( v, want ) );
+	if ( ! all.length ) {
+		return null;
+	}
+	const kept = ( v ) => Object.entries( keep ).filter( ( [ key, value ] ) => value && ( ! v.attrs[ key ] || v.attrs[ key ] === value ) ).length;
+	const best = all.reduce( ( a, v ) => ( kept( v ) > kept( a ) ? v : a ), all[ 0 ] );
+	return Object.fromEntries( ctx.attributes.map( ( a ) => [ a.key, want[ a.key ] || best.attrs[ a.key ] || keep[ a.key ] || a.options[ 0 ]?.value || '' ] ) );
+}
+
+/**
+ * The choices of a product with options, as Quick Look offers them (spec 075, slice 2): a value is sold out, and cannot
+ * be chosen, only when no variation in stock has it; another is pressed and takes the other choices to the first
+ * combination in stock that has it. It opens on a combination in stock: the store's default, or the first.
+ */
+function choices( el ) {
+	const ctx = JSON.parse( el.dataset.wpContext || '{}' );
+	if ( ! ctx.variable || ! ctx.variations?.length || ! stocked( ctx ).length ) {
+		return () => {};
+	}
+	const chosen = ctx.chosen || {};
+	const set = ctx.attributes.every( ( a ) => chosen[ a.key ] );
+	const now = set && ctx.variations.find( ( v ) => fits( v, chosen ) );
+	if ( set && ( ! now || 'out' === now.state || false === now.buyable ) ) {
+		ctx.chosen = aim( ctx, {} );
+		el.dataset.wpContext = JSON.stringify( ctx );
+	}
+	const gone = ( chip ) => ! stocked( ctx ).some( ( v ) => ! v.attrs[ chip.dataset.key ] || v.attrs[ chip.dataset.key ] === chip.dataset.value );
+	const current = () => Object.fromEntries( [ ...el.querySelectorAll( '.mizzey-buy__group' ) ].map( ( g ) => [ g.dataset.key, g.querySelector( 'input' ).value ] ) );
+	let moving = false;
+	el.addEventListener( 'click', ( e ) => {
+		const chip = e.target.closest( '.mizzey-buy__option' );
+		if ( ! chip || moving ) {
+			return;
+		}
+		if ( gone( chip ) ) {
+			e.preventDefault();
+			e.stopPropagation();
+			return;
+		}
+		const { key, value } = chip.dataset;
+		const have = current();
+		if ( stocked( ctx ).some( ( v ) => fits( v, { ...have, [ key ]: value } ) ) ) {
+			return;
+		}
+		const to = aim( ctx, { [ key ]: value }, have );
+		moving = true;
+		Object.entries( to ).filter( ( [ k, v ] ) => k !== key && v !== have[ k ] ).forEach( ( [ k, v ] ) => {
+			[ ...el.querySelectorAll( '.mizzey-buy__option' ) ].find( ( o ) => o.dataset.key === k && o.dataset.value === v )?.click();
+		} );
+		moving = false;
+	}, true );
+	// What the product page's script marks against the other choices is drawn sold out only when it is gone.
+	return () => el.querySelectorAll( '.mizzey-buy__option' ).forEach( ( o ) => {
+		const out = gone( o );
+		if ( o.classList.contains( 'is-out' ) !== out ) {
+			o.classList.toggle( 'is-out', out );
+		}
+		o.setAttribute( 'aria-disabled', String( out ) );
+	} );
+}
+
 /* ---- The window ------------------------------------------------------------------------------------------------ */
 
 const shut = () => store( 'mizzey/ui' ).actions.closeOverlay( dialog );
@@ -278,12 +351,7 @@ async function show() {
 	const el = shell.firstElementChild;
 	document.documentElement.dataset.mizzeyInput = how;
 	// A sold-out choice is drawn unavailable and cannot be chosen (AC-3): stopped before the product page's action.
-	el.addEventListener( 'click', ( e ) => {
-		if ( e.target.closest( '.mizzey-buy__option.is-out' ) ) {
-			e.preventDefault();
-			e.stopPropagation();
-		}
-	}, true );
+	const sold = choices( el );
 	wire( el );
 	heart( el );
 	el.addEventListener( 'submit', () => el.querySelector( '.mizzey-look__said' ).replaceChildren() );
@@ -306,11 +374,29 @@ async function show() {
 	} );
 	fill( el );
 	view.start( el );
-	// What the product page's script marks sold out is said unavailable, as the choices change.
-	const sold = () => el.querySelectorAll( '.mizzey-buy__option' ).forEach( ( o ) => o.setAttribute( 'aria-disabled', String( o.classList.contains( 'is-out' ) ) ) );
+	// Sold out is drawn, and said unavailable, as the choices change.
 	sold();
 	new MutationObserver( sold ).observe( el, { subtree: true, attributeFilter: [ 'class' ] } );
+	few( el );
 	details( el );
+}
+
+/** "Only a few left" is said once when a change of choice comes to a variant with few left, not again for the same. */
+function few( el ) {
+	const line = el.querySelector( '.mizzey-look__few' );
+	const stock = el.querySelector( '.mizzey-buy__stock' );
+	if ( ! line || ! stock ) {
+		return;
+	}
+	const words = line.textContent;
+	let was = stock.dataset.state;
+	new MutationObserver( () => {
+		const now = stock.dataset.state;
+		if ( now !== was ) {
+			was = now;
+			line.textContent = 'low' === now ? words : '';
+		}
+	} ).observe( stock, { attributeFilter: [ 'data-state' ] } );
 }
 
 /** The way to the product's page keeps what is chosen. */
