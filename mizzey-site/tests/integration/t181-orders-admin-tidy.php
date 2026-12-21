@@ -7,7 +7,8 @@
  * and the one pressed; Cancel order needs the reason; a member of staff without the refund permission sees no Refund
  * button and a forged Refund press is refused; and a status the courier reports still moves an
  * order whose earlier steps were made with the buttons. Settings are restored and only this scenario's users and
- * orders are removed.
+ * orders are removed. Part B (slice 2) checks the orders list; part C (slice 3) checks that no Paymob column, filter,
+ * sheet or notice is left on it.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -367,12 +368,44 @@ $t181_part_b = static function ( Scenario $s ): bool {
 	return $ok;
 };
 
-// One scenario, so the runner (which keeps the last verdict line) reports both parts; part B runs even when part A fails.
+/*
+ * Part C (slice 3, AC-10, FR-014): the old Paymob plugin is gone, so the orders list, as the Administrator's browser
+ * gets it, has no Paymob column, filter, sheet or notice. The PayTabs notice (shown only without keys, F-7) is
+ * covered by t157, t158 and t68 and is not repeated here.
+ */
+$t181_part_c = static function ( Scenario $s ): bool {
+	$ok    = true;
+	$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
+		$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
+		$ok = $ok && $condition;
+	};
+	$s->on_finish( static fn () => wp_set_current_user( 0 ) );
+	if ( ! function_exists( 'is_plugin_active' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+	$check( ! is_plugin_active( 'paymob-for-woocommerce/init-paymob.php' ), 'AC-10 the old Paymob plugin is not active (FR-014)' );
+
+	list( , $cookies ) = t181b_admin( $s );
+	$html = t181b_list( $cookies );
+	$check( str_contains( $html, 'id="wc-orders-filter"' ) || str_contains( $html, '<table class="wp-list-table' ), 'setup: the orders list loaded' );
+	$check( ! str_contains( $html, 'paymob-admin-css' ) && ! str_contains( $html, 'paymob-for-woocommerce/assets/css/admin.css' ), 'AC-10 the orders list loads no Paymob admin sheet' );
+	$check( 0 === preg_match( '/<th[^>]*(?:id|class)=["\'][^"\']*paymob/i', $html ), 'AC-10 no column whose key names Paymob' );
+	$headers = preg_match_all( '/<th[^>]*>(.*?)<\/th>/is', $html, $m ) ? $m[1] : array();
+	$check( array() === array_filter( $headers, static fn ( string $cell ): bool => false !== stripos( wp_strip_all_tags( $cell ), 'paymob' ) ), 'AC-10 no column whose label names Paymob' );
+	$check( 0 === preg_match( '/<(?:select|input)[^>]*name=["\'][^"\']*paymob/i', $html ), 'AC-10 no filter whose key names Paymob' );
+	$notices = preg_match_all( '/<div[^>]*class=["\'][^"\']*\bnotice\b[^"\']*["\'][^>]*>(.*?)<\/div>/is', $html, $n ) ? $n[1] : array();
+	$check( array() === array_filter( $notices, static fn ( string $body ): bool => false !== stripos( $body, 'paymob' ) ), 'AC-10 no Paymob notice' );
+	return $ok;
+};
+
+// One scenario, so the runner (which keeps the last verdict line) reports every part; a later part runs even when an
+// earlier one fails.
 run(
-	new Scenario( 't181-orders-admin-tidy', 'ADM-87, ADM-90, ADM-91, ADM-159: next-step buttons on the order screen and a tidier orders list' ),
-	static function ( Scenario $s ) use ( $t181_part_a, $t181_part_b ): bool {
+	new Scenario( 't181-orders-admin-tidy', 'ADM-87, ADM-90, ADM-91, ADM-159: next-step buttons on the order screen, a tidier orders list, and no Paymob on it' ),
+	static function ( Scenario $s ) use ( $t181_part_a, $t181_part_b, $t181_part_c ): bool {
 		$a = $t181_part_a( $s );
 		$b = $t181_part_b( $s );
-		return $a && $b;
+		$c = $t181_part_c( $s );
+		return $a && $b && $c;
 	}
 );

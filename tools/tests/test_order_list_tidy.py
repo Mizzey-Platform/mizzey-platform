@@ -175,5 +175,37 @@ class CourierRow(unittest.TestCase):
                       cod)
 
 
+class PaymobGone(unittest.TestCase):
+    """FR-014, D-12 (slice 3): Paymob goes by removing the plugin wherever its folder is still found."""
+
+    DOC = ROOT / "docs" / "release-pipeline.md"
+
+    def step(self) -> str:
+        text = self.DOC.read_text(encoding="utf-8")
+        at = text.find("## After a deploy: the old Paymob plugin")
+        self.assertGreaterEqual(at, 0, "docs/release-pipeline.md has the Paymob step")
+        end = text.find("\n## ", at + 1)
+        return text[at:end if end > 0 else None]
+
+    def test_fr014_release_pipeline_backs_up_then_deactivates_and_deletes_paymob(self) -> None:
+        step = self.step()
+        backup = step.find("staging.py backup")
+        found = step.find("wp plugin is-installed paymob-for-woocommerce")
+        off = step.find("wp plugin deactivate paymob-for-woocommerce")
+        gone = step.find("wp plugin delete paymob-for-woocommerce")
+        self.assertTrue(0 <= backup < found < off < gone, (backup, found, off, gone))
+        self.assertIn("production", step.lower())
+
+    def test_fr014_release_pipeline_checks_the_orders_list_loads_no_paymob_sheet(self) -> None:
+        step = self.step()
+        self.assertIn("paymob-admin-css", step)
+        self.assertIn("paymob-for-woocommerce/assets/css/admin.css", step)
+        self.assertIn("page=wc-orders", step)
+
+    def test_d12_no_code_of_ours_filters_paymob(self) -> None:
+        for path in list((SITE / "src").rglob("*.php")) + [SITE / "mizzey-site.php"]:
+            self.assertNotIn("paymob", path.read_text(encoding="utf-8").lower(), path.name)
+
+
 if __name__ == "__main__":
     unittest.main()

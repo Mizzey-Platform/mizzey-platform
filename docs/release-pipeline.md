@@ -79,6 +79,31 @@ wp mizzey languages provision --publish  # when the copy is in place: publishes 
 It never changes a page staff made or a status staff set, and it exits non-zero naming what is not in place. The Arabic endpoint words are placeholders (`orders-ar`) until
 the client's wording is entered in WPML's string translation, which the command then keeps.
 
+## After a deploy: the old Paymob plugin
+
+Paymob was dropped as the card gateway (specs/073) and is in no release, but a site set up before that can still
+hold its folder, `wp-content/plugins/paymob-for-woocommerce`. While it is there, it adds two columns to the orders
+list and loads its admin sheet on the order screens, which restyles the list's page field and status tabs
+(specs/084, FR-014). Run this once on staging and once on production, after the deploy. On a site without the
+folder it does nothing.
+
+On staging, where WP-CLI runs in the PHP container, take a backup first:
+
+```bash
+python3 mizzey-site/tests/staging/staging.py backup
+docker exec mizzeystaging-php wp plugin is-installed paymob-for-woocommerce \
+  && docker exec mizzeystaging-php wp plugin deactivate paymob-for-woocommerce \
+  && docker exec mizzeystaging-php wp plugin delete paymob-for-woocommerce
+```
+
+On production, take the host's backup of the database and `wp-content/plugins` first, then run the same three
+`wp plugin` commands with the production site's WP-CLI. Nothing else is touched: the gateway's saved settings stay
+in the options table, unused.
+
+Then check: open WooCommerce > Orders (`admin.php?page=wc-orders`) as an Administrator. Its page source holds no
+`paymob-admin-css` stylesheet and no `paymob-for-woocommerce/assets/css/admin.css`, and the list has no Paymob
+column. `wp plugin is-installed paymob-for-woocommerce` now exits non-zero.
+
 ## The translation plugin family
 
 `mizzey-release.json` lists the five plugins under `plugins.server_supplied`, each with its folder, the version
