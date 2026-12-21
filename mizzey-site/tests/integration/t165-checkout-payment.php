@@ -2,6 +2,7 @@
 /** Spec 074 slice 3: Payment, Review, Place order and recovery. Run through run.py --only t165 on the disposable local site. */
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
@@ -27,7 +28,7 @@ run(
 			$s->note( ( $pass ? 'ok   ' : 'FAIL ' ) . $line );
 			$ok = $ok && $pass;
 		};
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'account', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
 		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes', 'woocommerce_enable_guest_checkout' => 'yes', 'woocommerce_calc_taxes' => 'no' ) );
@@ -170,6 +171,49 @@ run(
 		$check( 200 === $review['status'] && str_contains( (string) $review['body']['url'], 'step=review' ) && CheckoutPayment::ready(), 'Continue to review keeps the method and moves to Review' );
 		$step = \MizzeySite\Theme\Checkout\review( true );
 		$check( str_contains( $step, 'name="terms"' ) && str_contains( $step, 'I agree to the terms and conditions and the privacy policy.' ) && str_contains( \MizzeySite\Theme\Checkout\place( true ), 'data-checkout-place' ), 'ck-review-place-order: the terms box and Place order' );
+		// The terms popup at checkout (the owner's ruling of 20 December 2026): both links open the sign-up popup, which
+		// the page carries once; a signed-in shopper whose consent is recorded for the current versions ticks the box
+		// directly; a change to either page asks for the popup again.
+		$check( 2 === substr_count( $step, 'data-mizzey-policies' ) && 1 === substr_count( \MizzeySite\Theme\Checkout\policies(), 'id="mizzey-policies"' ) && ! str_contains( $step, 'data-checkout-terms-recorded' ), 'C1-Terms-Popup at checkout: the two links open the popup the page carries, and a guest is never treated as recorded' );
+		$terms_page = (int) wc_terms_and_conditions_page_id();
+		$privacy_page = (int) wc_privacy_policy_page_id();
+		$reader = wp_insert_user( array( 'user_login' => "$tag-reader", 'user_email' => "$tag-reader@example.invalid", 'user_pass' => wp_generate_password( 24 ), 'role' => 'customer' ) );
+		$s->track_user( (int) $reader );
+		$versions = RegistrationForm::consent();
+		$no_meta = RegistrationForm::recorded( (int) $reader );
+		update_user_meta( (int) $reader, RegistrationForm::CONSENT_META, $versions );
+		$recorded = RegistrationForm::recorded( (int) $reader );
+		global $wpdb;
+		$was_modified = (string) get_post_field( 'post_modified_gmt', $terms_page );
+		$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => gmdate( 'Y-m-d H:i:s', strtotime( $was_modified . ' UTC' ) + 60 ) ), array( 'ID' => $terms_page ) ); // phpcs:ignore WordPress.DB
+		clean_post_cache( $terms_page );
+		$after_change = RegistrationForm::recorded( (int) $reader );
+		$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => $was_modified ), array( 'ID' => $terms_page ) ); // phpcs:ignore WordPress.DB
+		clean_post_cache( $terms_page );
+		$check( $terms_page > 0 && $privacy_page > 0 && '' !== $versions['terms'] && '' !== $versions['privacy'] && ! $no_meta && $recorded && ! $after_change && RegistrationForm::recorded( (int) $reader ), 'the recorded consent: none recorded asks for the popup, the current versions skip it, a changed terms page asks again (' . wp_json_encode( array( $no_meta, $recorded, $after_change ) ) . ')' );
+		// WPML (the owner's ruling of 20 December 2026): the versions name the default language's pages, so consent given
+		// in one language counts in the other. Each page gets an Arabic translation for the check when it has none.
+		if ( has_filter( 'wpml_object_id' ) ) {
+			do_action( 'wpml_switch_language', 'en' );
+			$default = (string) apply_filters( 'wpml_default_language', null );
+			$arabic = array();
+			foreach ( array( $terms_page, $privacy_page ) as $page_id ) {
+				$base = (int) apply_filters( 'wpml_object_id', $page_id, 'page', true, $default );
+				$ar_id = (int) apply_filters( 'wpml_object_id', $base, 'page', false, 'ar' );
+				if ( $ar_id <= 0 || $ar_id === $base ) {
+					$trid = apply_filters( 'wpml_element_trid', null, $base, 'post_page' );
+					$ar_id = (int) wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => "$tag Arabic policy" ) );
+					$s->track_post( $ar_id );
+					do_action( 'wpml_set_element_language_details', array( 'element_id' => $ar_id, 'element_type' => 'post_page', 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => $default ) );
+				}
+				$arabic[] = $ar_id;
+			}
+			do_action( 'wpml_switch_language', 'ar' );
+			$in_arabic = RegistrationForm::consent();
+			$counts_in_arabic = RegistrationForm::recorded( (int) $reader );
+			do_action( 'wpml_switch_language', 'en' );
+			$check( $versions['terms'] === $in_arabic['terms'] && $versions['privacy'] === $in_arabic['privacy'] && $counts_in_arabic && ! in_array( (int) strtok( $in_arabic['terms'], '@' ), $arabic, true ), 'WPML: the consent versions name the default language\'s pages, so consent given in English counts in Arabic (' . wp_json_encode( array( $versions, $in_arabic, $arabic ) ) . ')' );
+		}
 		// The order note (the owner's ruling of 14 December 2026): on Review, in the Place order form, before the terms box, closed.
 		$form_at = strpos( $step, 'id="mizzey-checkout-place-form"' );
 		$note_at = strpos( $step, 'name="note"' );
@@ -305,6 +349,8 @@ run(
 		$check( $made && str_starts_with( $made->get_customer_note(), 'Ring twice' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $made->get_customer_note() ) && 1 === substr_count( $made->get_customer_note(), 'Ring twice' ), 'the note Place order sends goes on the order once, without markup, capped at ' . CheckoutShipping::NOTE_MAX );
 		$check( '' === CheckoutShipping::note(), 'card order placed: the kept note is cleared' );
 		$check( $made && $made->get_checkout_order_received_url() === CheckoutPayment::placedUrl(), 'S12 an answer lost after the card order was made: the page is sent to that order, not offered a second placement' );
+		$agreed_on = $made ? (array) $made->get_meta( CheckoutPayment::CONSENT ) : array();
+		$check( $made && $versions['terms'] === ( $agreed_on['terms'] ?? '' ) && $versions['privacy'] === ( $agreed_on['privacy'] ?? '' ) && false !== strtotime( (string) ( $agreed_on['at'] ?? '' ) ), 'the order carries the consent given at Place order: both versions and the time (' . wp_json_encode( $agreed_on ) . ')' );
 		[ $status2, $body2 ] = $place();
 		$check( 200 === $status2 && $first > 0 && $first === (int) ( $body2['order_id'] ?? 0 ), 'Place order pressed again for the same cart makes no second order (the same order ' . $first . ' and ' . ( $body2['order_id'] ?? '' ) . '); two at the same moment make one order (the HTTP checks below)' );
 
@@ -417,6 +463,12 @@ run(
 			$fine = CheckoutPayment::payRefusal( array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1', 'terms' => 'on' ) );
 			$check( 'mizzey_checkout_terms' === ( $unticked['code'] ?? '' ) && null === $fine && false !== has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) && has_action( 'woocommerce_before_pay_action', array( CheckoutPayment::class, 'beforePay' ) ) < has_action( 'woocommerce_before_pay_action', array( OrderStock::class, 'beforePay' ) ), 'S5 the classic pay form: terms asked and unticked refused, ticked passes, checked before the stock is held' );
 			// S5 through the pay form's own action: an unticked box goes back to the order's pay page with the sentence, no stock held.
+			// Rule 7 (spec 074): an order that keeps its consent from Place order pays without the box, so this one has none.
+			$consented = PaymentGate::freshOrder( $made->get_id() );
+			$kept_consent = $consented->get_meta( CheckoutPayment::CONSENT, true );
+			$consented->delete_meta_data( CheckoutPayment::CONSENT );
+			$consented->save_meta_data();
+			$made = PaymentGate::freshOrder( $made->get_id() );
 			$held = PaymentGate::freshOrder( $made->get_id() )->get_meta( OrderStock::RECORD, true );
 			$kept_post = $_POST;
 			$_POST = array( 'payment_method' => PayTabsProvider::ID, 'terms-field' => '1' );
@@ -436,6 +488,11 @@ run(
 			$_POST = $kept_post;
 			$said = wp_list_pluck( wc_get_notices( 'error' ), 'notice' );
 			wc_clear_notices();
+			if ( '' !== $kept_consent ) {
+				$consented = PaymentGate::freshOrder( $made->get_id() );
+				$consented->update_meta_data( CheckoutPayment::CONSENT, $kept_consent );
+				$consented->save_meta_data();
+			}
 			$check( $went === $made->get_checkout_payment_url() && in_array( (string) ( $unticked['message'] ?? '-' ), $said, true ) && $held === PaymentGate::freshOrder( $made->get_id() )->get_meta( OrderStock::RECORD, true ), 'S5 the refused pay form returns to the order\'s pay page with the sentence, and no stock is held (' . $went . ')' );
 			$unlimit();
 			unset( $_GET['key'] );
@@ -676,6 +733,7 @@ run(
 		$made_ns = $orders_for( $ns_email );
 		$ns_order = wc_get_order( (int) ( $made_ns[0] ?? 0 ) );
 		$check( $ns_order && 'Call on arrival' === $ns_order->get_customer_note(), '[HTTP] no script: the posted note is on the one order, once' );
+		$check( $ns_order && $versions['terms'] === ( ( (array) $ns_order->get_meta( CheckoutPayment::CONSENT ) )['terms'] ?? '' ) && 1 === count( $made_api ) && $versions['privacy'] === ( ( (array) wc_get_order( (int) $made_api[0] )->get_meta( CheckoutPayment::CONSENT ) )['privacy'] ?? '' ), '[HTTP] the consent is on the order without script and from a Store API client too' );
 		$check( array() !== $jar && 1 === count( $made_ns ) && in_array( 303, $codes, true ), '[HTTP] no script: the steps post (' . implode( ', ', $steps ) . '), and two Place order posts at the same moment make one order, one redirect to the order received page (' . implode( ', ', $codes ) . '; ' . count( $made_ns ) . ' order)' );
 
 		// S12 over HTTP: the lookup a page makes after a lost Place order answer (checkout?mizzey_placed=1).
@@ -755,7 +813,35 @@ run(
 		}
 		// The card return page at the real order received address (slice 4 draws it there): the page, the Try again post,
 		// its answer and the script are the real ones.
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ) );
+		// Two signed-in shoppers brought to Review over HTTP, for the recorded-consent checks: one whose consent matches the
+		// current versions, one whose consent names an older terms page.
+		$signed = array( 'review' => add_query_arg( 'step', 'review', $checkout ) );
+		$was_user = get_current_user_id();
+		foreach ( array( 'recorded' => $versions, 'stale' => array( 'terms' => $terms_page . '@2000-01-01 00:00:00' ) + $versions ) as $kind => $consent ) {
+			$shopper = (int) wp_insert_user( array( 'user_login' => "$tag-$kind", 'user_email' => "$tag-$kind@example.invalid", 'user_pass' => wp_generate_password( 24 ), 'role' => 'customer', 'first_name' => 'Mona', 'last_name' => 'Adel' ) );
+			$s->track_user( $shopper );
+			update_user_meta( $shopper, RegistrationForm::CONSENT_META, $consent );
+			$expiry = time() + HOUR_IN_SECONDS;
+			$token = \WP_Session_Tokens::get_instance( $shopper )->create( $expiry );
+			$auth_jar = array();
+			foreach ( array( AUTH_COOKIE => 'auth', SECURE_AUTH_COOKIE => 'secure_auth', LOGGED_IN_COOKIE => 'logged_in' ) as $name => $scheme ) {
+				$auth_jar[ $name ] = wp_generate_auth_cookie( $shopper, $expiry, $scheme, $token );
+			}
+			$jar = $jar_of( $auth_jar, wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $auth_jar, 'body' => array() ) ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
+			// The step forms' nonces belong to the shopper and the shopper's session.
+			wp_set_current_user( $shopper );
+			$_COOKIE[ LOGGED_IN_COOKIE ] = $auth_jar[ LOGGED_IN_COOKIE ];
+			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => "$tag-$kind@example.invalid" ) ) );
+			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
+			$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
+			unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+			wp_set_current_user( $was_user );
+			$signed[ $kind ] = array();
+			foreach ( $jar as $name => $value ) {
+				$signed[ $kind ][] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
+			}
+		}
+		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ), 'signed' => $signed );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
 			$plan[ $lang ] = array(
@@ -776,6 +862,7 @@ run(
 		$check( 0 === $code && in_array( '8 combinations passed', $out, true ), 'the browser: 8 combinations' );
 		$check( in_array( '2 no-script checks passed', $out, true ), 'the browser without script: a refused post comes back on its step, its sentence shown (Chromium and WebKit)' );
 		$check( in_array( '2 refused retries said in place', $out, true ) && CheckoutAddress::LIMIT === WindowCounter::read( $retry_key, time(), 10 * MINUTE_IN_SECONDS )['count'], 'N8 a refused Try again is said in place, without a page load, sent once (Chromium and WebKit); the shared limit is left where it was, at its ceiling' );
+		$check( in_array( '2 recorded-consent checks passed', $out, true ), 'a signed-in shopper with consent recorded for the current versions ticks the box directly, the links still open the popup; consent for an older terms page needs the popup (Chromium and WebKit)' );
 		WindowCounter::forget( $retry_key );
 		// SF1: the Place order answers lost in the browser made real cash orders; they go with the run.
 		foreach ( array( 'en', 'ar' ) as $lang ) {

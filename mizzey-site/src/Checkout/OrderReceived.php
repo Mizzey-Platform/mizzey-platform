@@ -19,6 +19,7 @@ use Automattic\WooCommerce\Blocks\BlockTypes\OrderConfirmation\Status;
 use Corex\Boot;
 use Corex\Http\ClientAddress;
 use MizzeySite\Accounts\InPlace;
+use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Security\SignupRoutes;
 use MizzeySite\Security\WindowCounter;
@@ -31,9 +32,9 @@ if (! defined('ABSPATH')) {
 
 final class OrderReceived
 {
-    /** The email checks of the revisit gate: ten a quarter hour from one network (FR-014), as order tracking. */
+    /** The email checks of the revisit gate: five a quarter hour from one network (FR-014; C1-Order-Confirmed, 19 December 2026). */
     public const WINDOW = 15 * MINUTE_IN_SECONDS;
-    public const LIMIT = 10;
+    public const LIMIT = 5;
     /** Set on the first full view: the success motion plays once (FR-010). */
     public const SEEN = '_mizzey_received_seen';
     public const VERIFY = 'mizzey_received_verify';
@@ -50,7 +51,7 @@ final class OrderReceived
     /**
      * What the posted form came back with, for the frame drawn in answer.
      *
-     * @var array{email_error?:string,notice?:string,offer?:string,password_error?:string,offer_notice?:string}
+     * @var array{email?:string,email_error?:string,notice?:string,quiet?:bool,offer?:string,password_error?:string,offer_notice?:string}
      */
     public static array $said = [];
 
@@ -359,35 +360,47 @@ final class OrderReceived
     }
 
     /**
-     * The revisit gate: a malformed email under the field, any other miss one neutral notice, every try counted. At the
-     * limit even the right email is refused, with the same neutral notice as order tracking's limit. The match ignores
-     * case, as email addresses are typed.
+     * The revisit gate: a malformed email under the field, a stale form said as such, another email said as not
+     * matching, every try counted. At the limit even the right email is refused, said as drawn (C1-Order-Confirmed,
+     * 19 December 2026) and Show order goes quiet.
+     * The match ignores case, as email addresses are typed.
      */
     private static function verify(\WC_Order $order, mixed $posted): void
     {
         self::$checked = true;
+        $email = is_string($posted) ? sanitize_email(wp_unslash($posted)) : '';
+        // The email typed stays in the field whatever the answer (C1-Order-Confirmed, 19 December 2026).
+        self::$said['email'] = $email;
         if (! self::allowed()) {
-            self::$said['notice'] = __('We couldn’t find an order with these details.', 'mizzey-site');
+            self::$said['email_error'] = __('Too many tries. Wait a few minutes, then try again.', 'mizzey-site');
+            self::$said['quiet'] = true;
             return;
         }
-        $email = is_string($posted) ? sanitize_email(wp_unslash($posted)) : '';
         if (! is_email($email)) {
             self::$said['email_error'] = __('Enter the email address you used for the order.', 'mizzey-site');
             return;
         }
         $nonce = isset($_POST['_wpnonce']) && is_string($_POST['_wpnonce']) ? sanitize_key(wp_unslash($_POST['_wpnonce'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified here.
+        if (false === wp_verify_nonce($nonce, 'wc_verify_email')) {
+            // A stale form is not a wrong email: the shopper is never told the email is wrong when it may be right.
+            self::$said['notice'] = __('That did not work. Please try again.', 'mizzey-site');
+            return;
+        }
         $billing = (string) $order->get_billing_email();
-        if (false !== wp_verify_nonce($nonce, 'wc_verify_email') && '' !== $billing && 0 === strcasecmp($email, $billing)) {
+        if ('' !== $billing && 0 === strcasecmp($email, $billing)) {
             self::$verified = $order->get_id();
             self::keep($order);
             return;
         }
         if ('full' !== self::access($order)) {
-            self::$said['notice'] = __('We couldn’t find an order with these details.', 'mizzey-site');
+            self::$said['email_error'] = __('That email does not match this order.', 'mizzey-site');
         }
     }
 
-    /** The account offer: the password said under its field, then WooCommerce's own account creation. */
+    /**
+     * The account offer: every Create an account rule said under the password field (length, easy to guess against
+     * the order's own details, the sign-up limit as itself), then WooCommerce's own account creation.
+     */
     private static function create(\WC_Order $order): void
     {
         if ('offer' !== self::offer($order) || 'full' !== self::access($order)) {
@@ -405,8 +418,9 @@ final class OrderReceived
             self::$said['password_error'] = __('Choose a password.', 'mizzey-site');
             return;
         }
-        if (! $generated && strlen($password) < 8) {
-            self::$said['password_error'] = __('Use at least 8 characters.', 'mizzey-site');
+        $failed = $generated ? [] : PasswordRules::failed($password, PasswordRules::orderInputs($order));
+        if ([] !== $failed) {
+            self::$said['password_error'] = PasswordRules::message($failed[0]);
             return;
         }
         // The account is made for the order's own email: the posted one was removed in guard().
@@ -414,7 +428,7 @@ final class OrderReceived
         try {
             $make = new \ReflectionMethod(CreateAccount::class, 'process_form_post');
             $make->setAccessible(true);
-            $made = SignupRoutes::insideOrderReceived(static fn () => $make->invoke((new \ReflectionClass(CreateAccount::class))->newInstanceWithoutConstructor(), $order));
+            $made = PasswordRules::forOrder($order, static fn () => SignupRoutes::insideOrderReceived(static fn () => $make->invoke((new \ReflectionClass(CreateAccount::class))->newInstanceWithoutConstructor(), $order)));
         } catch (Throwable) {
             $made = null;
         } finally {
@@ -424,7 +438,12 @@ final class OrderReceived
             self::$said['offer'] = 'done';
             return;
         }
-        self::$said['offer_notice'] = $made instanceof \WP_Error && SignupRoutes::ERROR === $made->get_error_code()
+        $code = $made instanceof \WP_Error ? $made->get_error_code() : '';
+        if (PasswordRules::CODE === $code) {
+            self::$said['password_error'] = $made->get_error_message();
+            return;
+        }
+        self::$said['offer_notice'] = in_array($code, [SignupRoutes::ERROR, PasswordRules::LIMITED], true)
             ? $made->get_error_message()
             : __('That did not work. Please try again.', 'mizzey-site');
     }

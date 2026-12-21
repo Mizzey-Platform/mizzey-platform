@@ -84,6 +84,8 @@ require_once __DIR__ . '/inc/cart-page.php';
 require_once __DIR__ . '/inc/checkout-page.php';
 // The order received page (spec 074, slice 4).
 require_once __DIR__ . '/inc/order-received.php';
+// The pay for your order page (spec 074, C1-Pay-For-Order).
+require_once __DIR__ . '/inc/order-pay.php';
 // Store pages that change in place, the header staying (spec 071, slice 1).
 require_once __DIR__ . '/inc/navigation.php';
 
