@@ -8,7 +8,7 @@
  * measurements against C1-Quick-Look-Options are in quick-look-unit.cjs, which needs no site.
  *
  * Playwright is test tooling on the developer's machine, not a dependency of the site (see _theme-preview.cjs).
- * MIZZEY_ENGINES, MIZZEY_LANGS and MIZZEY_PARTS narrow a run by hand; MIZZEY_LOUD prints each failure as it comes.
+ * MIZZEY_ENGINES, MIZZEY_LANGS and MIZZEY_PARTS narrow a run by hand (a plan's parts narrow it for t138's popup pass); MIZZEY_LOUD prints each failure as it comes.
  */
 
 const fs = require( 'node:fs' );
@@ -19,7 +19,7 @@ const { loadPlaywright } = require( './_theme-preview.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const ENGINES = ( process.env.MIZZEY_ENGINES || 'chromium,webkit' ).split( ',' );
 const LANGS = ( process.env.MIZZEY_LANGS || 'en,ar' ).split( ',' );
-const PARTS = process.env.MIZZEY_PARTS ? process.env.MIZZEY_PARTS.split( ',' ) : null;
+const PARTS = process.env.MIZZEY_PARTS ? process.env.MIZZEY_PARTS.split( ',' ) : plan.parts || null;
 const TIMEOUT = 60000;
 const host = new URL( plan.en.category ).hostname;
 const checks = [];
@@ -413,6 +413,12 @@ const parts = {
 		check( Math.abs( on.w - was.w ) <= ( engine === 'chromium' ? 0 : 20 ) && on.y === was.y, `${ at } opening moves nothing behind it (${ [ was.w, on.w, was.y, on.y ] })` );
 		// The scrim is on the start side: the panel is at the end edge.
 		const panel = await page.locator( `${ LOOK } .mizzey-look__panel` ).boundingBox();
+		if ( ! panelLook ) {
+			// The popup is main's (066): the window 920 wide in the middle, the photo a 400 square.
+			const stage = await page.locator( `${ LOOK } .mizzey-gallery__stage` ).boundingBox();
+			const got = [ Math.round( panel.width ), Math.round( panel.x - ( 1440 - panel.x - panel.width ) ), Math.round( stage.width ), Math.round( stage.height ) ];
+			check( Math.abs( got[ 0 ] - 920 ) <= 1 && Math.abs( got[ 1 ] ) <= 2 && Math.abs( got[ 2 ] - 400 ) <= 1 && Math.abs( got[ 3 ] - 400 ) <= 1, `${ at } the popup: the window 920 in the middle, the photo a 400 square (${ got })` );
+		}
 		const scrimX = lang === 'ar' ? 1380 : 60;
 		check( await page.evaluate( ( s ) => getComputedStyle( document.querySelector( s ), '::backdrop' ).backgroundColor, LOOK ) === 'rgba(16, 24, 48, 0.24)', `${ at } the light scrim of the board` );
 		await page.mouse.click( scrimX, 450 );

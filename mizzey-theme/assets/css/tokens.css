@@ -1467,8 +1467,8 @@
 	--mizzey-overlay-quick-look-photo-phone: 144px;
 	--mizzey-overlay-quick-look-wait: 260px;
 	--mizzey-overlay-quick-look-wait-phone: 200px;
-	--mizzey-overlay-quick-look-popup-lens: 112px;
-	--mizzey-overlay-quick-look-popup-arrow: 36px;
+	--mizzey-overlay-quick-look-popup: 920px;
+	--mizzey-overlay-quick-look-popup-photo: 400px;
 	--mizzey-overlay-policies: 680px;
 	--mizzey-overlay-policies-block: 720px;
 	--mizzey-overlay-policies-sheet-top: 16px;

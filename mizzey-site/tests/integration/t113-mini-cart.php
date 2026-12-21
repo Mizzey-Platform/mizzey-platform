@@ -18,7 +18,8 @@
  * opening frame by frame, the price handles, every bottom sheet's drag and the toasts' place, on the category the
  * products are put in and on the simple product's page.
  *
- * Everything made here is prefixed "s12-" and removed; the options it sets are restored.
+ * Everything made here is prefixed "s12-" and removed; the options it sets are restored. The other zones' orders are
+ * kept in an option while they are moved, so a killed run is put right at the start of the next.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -112,6 +113,22 @@ run(
 		update_option( FixtureStockSource::OPTION, 'yes' );
 
 		// ---- Free delivery from EGP 1,000 in the store's country ------------------------------------------------------
+		// A run that was killed may have left its zone behind, or the other zones moved: what it recorded is put back
+		// first, and the zones test runs make (s12-, t165-, "t47 Egypt") are removed, so a stopped run is recovered.
+		$held = 't113_zone_orders';
+		foreach ( (array) get_option( $held, array() ) as $id => $was ) {
+			$back = new \WC_Shipping_Zone( (int) $id );
+			if ( $back->get_id() ) {
+				$back->set_zone_order( (int) $was );
+				$back->save();
+			}
+		}
+		delete_option( $held );
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( preg_match( '/^(s12-[a-z0-9]{5} |t165-\d{6} |t47 Egypt$)/', (string) $existing['zone_name'] ) ) {
+				( new \WC_Shipping_Zone( (int) $existing['id'] ) )->delete();
+			}
+		}
 		$zone = new \WC_Shipping_Zone();
 		$zone->set_zone_name( "{$tag} Egypt" );
 		$zone->set_zone_order( 0 );
@@ -127,14 +144,29 @@ run(
 		update_option( "woocommerce_free_shipping_{$instance}_settings", array( 'title' => 'Free delivery', 'requires' => 'min_amount', 'min_amount' => '1000', 'ignore_discounts' => 'no' ) );
 		// Any other zone for the same country (one a stopped run left behind, at order 0 with a lower id) would win the
 		// match and leave the line empty (21 Dec 2026): the others move after this one for the scenario.
+		// Their orders are recorded before they move, so a run killed before its end is put right by the next one.
+		$orders = array();
 		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
 			if ( (int) $existing['id'] !== $zone->get_id() ) {
-				$moved = new \WC_Shipping_Zone( (int) $existing['id'] );
-				$order = $moved->get_zone_order();
-				$moved->set_zone_order( $order + 1000 );
-				$moved->save();
-				$s->on_finish( static function () use ( $moved, $order ) { $moved->set_zone_order( $order ); $moved->save(); } );
+				$orders[ (int) $existing['id'] ] = (int) $existing['zone_order'];
 			}
+		}
+		update_option( $held, $orders, false );
+		$s->on_finish(
+			static function () use ( $orders, $held ): void {
+				foreach ( $orders as $id => $order ) {
+					$moved = new \WC_Shipping_Zone( $id );
+					$moved->set_zone_order( $order );
+					$moved->save();
+				}
+				delete_option( $held );
+				\WC_Cache_Helper::get_transient_version( 'shipping', true );
+			}
+		);
+		foreach ( $orders as $id => $order ) {
+			$moved = new \WC_Shipping_Zone( $id );
+			$moved->set_zone_order( $order + 1000 );
+			$moved->save();
 		}
 		\WC_Cache_Helper::get_transient_version( 'shipping', true );
 

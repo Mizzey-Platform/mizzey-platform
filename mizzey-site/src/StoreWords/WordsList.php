@@ -144,6 +144,7 @@ final class WordsList
         'src/Storefront/ProductOrderBox.php',
         'src/Storefront/ProductPage.php::extend',
         'src/Storefront/ProductPage.php::settings',
+        'src/Storefront/ProductQuickLook.php::settings',
         'src/Storefront/PromotionList.php',
         'src/Storefront/Promotions.php',
         'src/Storefront/SiteLogo.php',
@@ -173,7 +174,8 @@ final class WordsList
         'home'     => ['src/Blocks/', 'src/Storefront/HomeSections.php', 'src/Storefront/ProductRail.php'],
         'cards'    => ['src/Storefront/ProductCard.php', 'src/Catalogue/ProductFields.php'],
         'reviews'  => ['src/Reviews/', 'src/Storefront/ProductReviews.php'],
-        'product'  => ['src/Storefront/Product', 'src/Shipping/'],
+        // quick-look/ holds the popup's words (popup.php), read by shoppers on a product's card.
+        'product'  => ['src/Storefront/Product', 'src/Storefront/quick-look/', 'src/Shipping/'],
         'lists'    => ['src/Storefront/Listing.php', 'src/Storefront/TermPages.php', 'src/Storefront/BrandsIndex.php', 'src/Storefront/Search', 'src/Search/', 'theme/inc/listing.php', 'theme/inc/search.php', 'theme/inc/term-pages.php', 'theme/inc/brands-index.php'],
         'cart'     => ['src/Cart/', 'src/Promotions/', 'src/Wishlist/', 'theme/inc/mini-cart.php'],
         'account'  => ['src/Account/', 'src/Accounts/', 'src/Checkout/', 'src/Payments/', 'src/Orders/StatusModel.php', 'src/Orders/ShipmentBox.php', 'src/Security/', 'src/SecondRelease/', 'src/I18n/LanguagePreference.php'],

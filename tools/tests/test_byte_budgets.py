@@ -251,7 +251,9 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     quick = SITE / "src" / "Storefront" / "quick-look"
     for template in (home, product, listing, terms, search):
         template["scripts"] = template["scripts"] + [quick / "open.js"]
-    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
+    # shared.js (21 Dec 2026) is both looks'; the overlay-motion.js it imports is the theme's, loaded by ui.js as any
+    # overlay opens and counted in the phone feel's budget.
+    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", quick / "shared.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}

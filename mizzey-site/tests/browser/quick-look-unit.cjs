@@ -111,6 +111,7 @@ const DATA = {
 const MAP = ( real, popup ) => ( { imports: {
 	'@wordpress/interactivity': '/interactivity.js', 'mizzey-site/quick-look': `/mizzey-site/src/Storefront/quick-look/${ popup ? 'popup' : 'look' }.js`,
 	'mizzey-product-buy-view-script-module': real ? '/mizzey-site/src/Storefront/product/buy/view.js' : '/buy-view.js', 'mizzey-theme/stepper': '/nothing.js', 'mizzey-theme/toast': '/nothing.js',
+	'mizzey-site/quick-look-shared': '/mizzey-site/src/Storefront/quick-look/shared.js',
 	'mizzey-theme/overlay-motion': '/mizzey-theme/assets/js/overlay-motion.js', 'mizzey-theme/mini-cart': '/mizzey-theme/assets/js/mini-cart.js',
 } } );
 // Slice 3: the mini cart as the theme renders it (mizzey-theme/inc/mini-cart.php, by the PHP command line with the
@@ -278,7 +279,7 @@ const equal = ( got, want, what ) => {
 			}
 			if ( url.pathname.startsWith( '/wp-json/' ) ) {
 				const status = await held;
-				return route.fulfill( { status, contentType: 'application/json', headers: 429 === status ? { 'Retry-After': '42' } : {}, body: JSON.stringify( 200 === status ? { html: product, state: real ? STATE : {} } : { code: 'mizzey_quick_look_limit', message: 'Too many' } ) } );
+				return route.fulfill( { status, contentType: 'application/json', headers: 429 === status ? { 'Retry-After': '42' } : {}, body: JSON.stringify( 200 === status ? { html: product, state: real ? STATE : {}, look: page.look || ( popup ? 'popup' : 'panel' ) } : { code: 'mizzey_quick_look_limit', message: 'Too many' } ) } );
 			}
 			if ( url.pathname === '/interactivity.js' ) {
 				return route.fulfill( { contentType: 'text/javascript', body: fs.readFileSync( RUNTIME ) } );
@@ -1596,6 +1597,35 @@ const equal = ( got, want, what ) => {
 			equal( lost, [], 'the presses lost' );
 			await page.context().close();
 		} );
+		await check( `R-fix (21 Dec) ${ look }: a press made on the way out where a card's control is not shown opens nothing`, async () => {
+			const page = await ready( 'desktop', given );
+			const at = await spot( page );
+			await page.mouse.click( 100, 600 );
+			// Not shown, and not shown again by the mouse: as on a card the page's script has not taken yet.
+			await page.evaluate( () => {
+				delete document.documentElement.dataset.mizzeyReady;
+				document.querySelectorAll( '.mizzey-look-open' ).forEach( ( b ) => b.classList.remove( 'is-shown' ) );
+			} );
+			await page.mouse.click( at.x, at.y );
+			await shut( page );
+			await page.waitForTimeout( 400 );
+			equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).open ), false, 'still closed' );
+			await page.context().close();
+		} );
+		await check( `R-fix (21 Dec) ${ look }: a tab opened before the store changed the look shows the failed state, Try again and View full details`, async () => {
+			const page = await open( 'desktop', given );
+			const errors = [];
+			page.on( 'pageerror', ( e ) => errors.push( e.message ) );
+			page.look = 'panel' === look ? 'popup' : 'panel';
+			await press( page, 'mouse' );
+			page.answer( 200 );
+			await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__failed', { timeout: 3000 } );
+			const shown = await page.evaluate( () => [ ...document.querySelectorAll( 'dialog.mizzey-look .mizzey-look__failed :is(button, a)' ) ].map( ( e ) => e.textContent.trim() ) );
+			equal( shown, [ 'Try again', 'View full details' ], 'the ways on' );
+			equal( await page.$$eval( 'dialog.mizzey-look .mizzey-look__product', ( l ) => l.length ), 0, 'no markup of the other look' );
+			equal( errors, [], 'no script error' );
+			await page.context().close();
+		} );
 		await check( `R-fix (21 Dec) ${ look }: opened again between its close and the history step back, it stays open`, async () => {
 			const page = await ready( 'desktop', given );
 			// The press lands at the close event, before the step back the close asked of the history.
@@ -1635,9 +1665,19 @@ const equal = ( got, want, what ) => {
 			await page.context().close();
 		} );
 	}
-	await check( 'R-fix (21 Dec) the popup\'s lens is 112 at twice the photo, its arrows 36 at 4 from the well; the panel keeps 160, 44 at 12', async () => {
+	await check( '066 the popup is main\'s: the window 920 wide in the middle, the photo a 400 square', async () => {
+		const page = await ready( 'desktop', LOOKS[ 1 ][ 1 ] );
+		const got = await page.evaluate( () => {
+			const w = document.querySelector( 'dialog.mizzey-look .mizzey-look__panel' ).getBoundingClientRect();
+			const s = document.querySelector( 'dialog.mizzey-look .mizzey-gallery__stage' ).getBoundingClientRect();
+			return { window: Math.round( w.width ), middle: Math.abs( Math.round( w.left - ( innerWidth - w.right ) ) ) <= 2, photo: [ Math.round( s.width ), Math.round( s.height ) ] };
+		} );
+		equal( got, { window: 920, middle: true, photo: [ 400, 400 ] }, 'the popup' );
+		await page.context().close();
+	} );
+	await check( 'R-fix (21 Dec) the lens is 160 at twice the photo and the arrows 44 at 12 from the well, in the panel and in the popup\'s 400 photo', async () => {
 		for ( const [ look, given ] of LOOKS ) {
-			const want = 'popup' === look ? { lens: 112, arrow: 36, inset: 4 } : { lens: 160, arrow: 44, inset: 12 };
+			const want = { lens: 160, arrow: 44, inset: 12 };
 			const page = await ready( 'desktop', given );
 			const at = await stage( page );
 			await page.mouse.move( at.x, at.y );

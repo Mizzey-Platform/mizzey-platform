@@ -46,6 +46,8 @@ final class ProductQuickLook
     public const ROUTE  = '/quick-look/(?P<id>\d+)';
     public const OPEN   = 'mizzey-site/quick-look-open';
     public const WINDOW = 'mizzey-site/quick-look';
+    /** What both looks share (shared.js): the magnifier, the press on the way out, the wait for the history's step. */
+    public const SHARED = 'mizzey-site/quick-look-shared';
     /** How many products one address may ask for in a minute: a shopper's browsing, not a copy of the catalogue. */
     public const LIMIT = 120;
     /** The store's choice of look: 'panel' (the default) or 'popup'. */
@@ -113,8 +115,12 @@ final class ProductQuickLook
     {
         $file = static fn (string $name): string => plugins_url('quick-look/' . $name, __FILE__);
         $popup = self::look() === 'popup';
+        wp_register_script_module(self::SHARED, $file('shared.js'), [
+            ['id' => 'mizzey-theme/overlay-motion', 'import' => 'static'],
+        ], (string) filemtime(__DIR__ . '/quick-look/shared.js'));
         wp_register_script_module(self::WINDOW, $file($popup ? 'popup.js' : 'look.js'), [
             ['id' => '@wordpress/interactivity', 'import' => 'static'],
+            ['id' => self::SHARED, 'import' => 'static'],
             ['id' => self::BUY_SCRIPT, 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
@@ -190,7 +196,8 @@ final class ProductQuickLook
         if (! $product instanceof \WC_Product || ! self::shown($product)) {
             return new \WP_Error('mizzey_no_product', __('This product could not be found.', 'mizzey-site'), ['status' => 404]);
         }
-        $body     = ['html' => self::look() === 'popup' ? self::popupHtml($product) : self::html($product), 'state' => ProductBuy::script()];
+        // The look it is drawn for: a tab loaded before the store chose the other one shows its failed state (look.js).
+        $body     = ['html' => self::look() === 'popup' ? self::popupHtml($product) : self::html($product), 'state' => ProductBuy::script(), 'look' => self::look()];
         $tag      = '"' . md5((string) wp_json_encode($body)) . '"';
         $same     = in_array($tag, array_map(static fn (string $t): string => (string) preg_replace('~^\s*W/|\s~', '', $t), explode(',', (string) $request->get_header('if_none_match'))), true);
         $response = new \WP_REST_Response($same ? null : $body, $same ? 304 : 200);

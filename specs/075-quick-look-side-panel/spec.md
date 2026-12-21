@@ -9,8 +9,8 @@
 **Work type**: recorded gift (D-26)
 
 **Input**: The owner's choice on C1-Quick-Look-Options, "The side panel is chosen. Alternative 1 is the design."
-The chosen frames replace the centred Quick Look of `066-stage-2-shop-front` slice 11 with a drawer on desktop
-and a bottom sheet on the phone. After an add, the same panel becomes the mini cart of `072-cart-screens`.
+The chosen frames are the default look: a drawer on desktop and a bottom sheet on the phone. The centred Quick
+Look of `066-stage-2-shop-front` slice 11 is kept beside it as a store setting (owner ruling, 21 December 2026). After an add, the same panel becomes the mini cart of `072-cart-screens`.
 
 ## Register trace [checked]
 
@@ -60,6 +60,8 @@ These are checks on the gift only. Each trace names the contracted action the ch
 | AC-8 | Focus stays inside and returns to the opener on dismissal. Keyboard focus is visible. Touch leaves no ring or highlight. Reduced motion gives the completed state without travel, scale or spring. Board or rule: D-21, C1-System 11. | PLP-04 | provisional |
 | AC-9 | With script, opening, choosing, saving, adding, retrying and following the panel's links cause no document reload. Without script the card links to the product page. Board or rule: Owner rule, 071. | PLP-04 | provisional |
 | AC-10 | The read-only preview returns public products only. Private products and unknown ids give the same missing answer. Exceeding the configured limit at one visitor address leaves a second address able to read. Board or rule: Owner's launch security rule. | NFR-05 | provisional |
+| AC-11 | The store's Quick look setting serves only the chosen look's scripts, stylesheet and markup: the side panel by default, or 066's centred popup, a 920 window in the middle with a 400 square photo. A tab loaded before the setting changed shows its failed state with Try again and View full details. Board or rule: Owner ruling, 21 December 2026 (D-26 gift extension). | none (D-26) | provisional |
+| AC-12 | With a mouse, in either look, a round lens of 160 shows the photo at twice its size under the pointer, and previous and next arrows of 44 at 12 from the well's edges move the photo and the counter. Neither shows on touch. Board or rule: Owner ruling, 21 December 2026 (D-26 gift extension). | none (D-26; PDP-01 is the product page gallery) | provisional |
 
 Provisional checks await implementation and verification. Passing them records technical evidence for the gift.
 
@@ -160,6 +162,14 @@ Provisional checks await implementation and verification. Passing them records t
   products. Return only public product data in the requested language. Exclude cart, wishlist, nonce, private
   fields and stock figures. Return 404 for missing, unpublished, hidden or password-protected products and
   direct variation ids. Reject writes and return 429 when the address limit is exceeded (AC-10).
+- **FR-012** (D-26 gift extension, 21 December 2026): A WooCommerce setting, "Quick look" under Settings,
+  Products, MUST choose the side panel (default) or 066's centred popup. Only the chosen look's scripts,
+  stylesheet and markup are served, and the answer names its look, so a tab loaded before a change shows the
+  failed state instead of the wrong window (AC-11).
+- **FR-013** (D-26 gift extension): For a fine pointer with hover, a 160 round lens MUST follow the pointer over
+  the shown photo at twice its size, in both looks, with none on touch and no motion under reduced motion (AC-12).
+- **FR-014** (D-26 gift extension): For a mouse or keyboard focus, previous and next arrows of 44 at 12 from the
+  well's edges MUST move the photo and the counter, in both looks, with none on touch (AC-12).
 
 ### Key Entities
 
@@ -269,7 +279,7 @@ EN and AR, 1440 and 390, touch). `t138` and `quick-look.cjs` carry the cart stat
 
 | Existing coverage | Gap this redraw fills |
 |---|---|
-| WooCommerce and WPML supply the product and language through `ProductQuickLook.php` and `ProductBuy` | `quick-look/open.js` excludes touch and `look.js` opens the old centred dialog. The public route needs its address limit. |
+| WooCommerce and WPML supply the product and language through `ProductQuickLook.php` and `ProductBuy` | `quick-look/open.js` excluded touch and `look.js` opened the centred dialog; the side panel is now the default and the centred popup a store setting beside it (FR-012). The public route needs its address limit. |
 | The theme's `inc/mini-cart.php` and `assets/js/mini-cart.js` read the shopper's cart | Opening the header dialog would add a second overlay. The added frame needs the same cart inside Quick Look. |
 
 **Optional safeguards (not owed)**: none proposed. **Future or Option C items (not built)**: comparison and
@@ -316,7 +326,10 @@ Quick Look carries the same stepper limit as the product page under the owner's 
 
 ### Fix round of 21 December 2026
 
-- **Popup sizes.** In the popup's 208 picture well the lens is 112 (still twice the photo's size) and the arrows are 36 at 4 from the well's edges (`overlay.quick-look-popup-lens`, `overlay.quick-look-popup-arrow`). The side panel keeps a lens of 160 and arrows of 44 at 12.
+- **Popup sizes.** The popup is 066's: a 920 window in the middle and a 400 square photo, from its own tokens (`overlay.quick-look-popup`, `overlay.quick-look-popup-photo`). Both looks use the lens of 160 and arrows of 44 at 12; the earlier 112 lens and 36 arrows are gone with their tokens.
+- **One file for both.** The lens, the way out and the wait for the closing step are in `quick-look/shared.js`, which both looks import; the theme's `overlay-motion.js` exports `settled()`, the end of the history step.
+- **A hidden control.** A press made on the way out opens a card only when that card's control is shown.
+- **A tab from before a change.** The answer carries its look; a tab that loaded the other look shows the failed state with Try again and View full details.
 - **The way out.** Both looks open the card pressed during the way out once the dialog has closed, with a 600 ms fallback, and a dialog opened between its close and the history step back stays open when that step lands.
 - **The lens** shows only once the full-size picture has loaded; the first hover starts the load, and nothing shows while it loads.
 - **One glow.** Add to cart (Quick Look, the product page and its sticky bar) casts only the shared button glow, not a second shadow of its own.

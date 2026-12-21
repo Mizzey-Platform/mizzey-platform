@@ -58,6 +58,9 @@ class ItIsTakenAwayInOneStep(unittest.TestCase):
             code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", path.read_text(encoding="utf-8"), flags=re.S | re.M)
             # The two sizes of its window are design tokens, as every size is.
             code = re.sub(r"--mizzey-overlay-quick-look[a-z-]*", "", code)
+            # Store words' list names its files by path: a path to a file taken away matches nothing, and asks no code.
+            if path.name == "WordsList.php":
+                code = code.replace("'src/Storefront/ProductQuickLook.php::settings'", "").replace("'src/Storefront/quick-look/'", "")
             if re.search(r"QuickLook|quick-look|mizzey-look", code):
                 others.append(path.name)
         self.assertEqual([], others)
@@ -150,14 +153,29 @@ class StylesAndScripts(unittest.TestCase):
 class EveryWordIsTranslated(unittest.TestCase):
     def test_every_word_has_an_arabic_translation(self) -> None:
         translations = po_translations()
-        words = {m.group(1).replace("\\'", "'") for m in TRANSLATED.finditer(CLASS.read_text(encoding="utf-8"))}
+        code = CLASS.read_text(encoding="utf-8")
+        # The setting's words (settings()) are the admin's, in English: Store words does not list them (STAFF).
+        start = code.index("public static function settings(")
+        admin = code[start:code.index("\n    }\n", start)]
+        words = {m.group(1).replace("\\'", "'") for m in TRANSLATED.finditer(code.replace(admin, ""))}
         self.assertGreater(len(words), 8)
         self.assertEqual([], sorted(w for w in words if not translations.get(w)))
+        staff = {m.group(1) for m in TRANSLATED.finditer(admin)} - words
+        self.assertEqual(["Centred popup", "How a product opens from its card without leaving the list.", "Side panel"], sorted(staff))
+        self.assertEqual([], sorted(w for w in staff if translations.get(w)))
 
     def test_store_words_lists_them_with_the_product_page(self) -> None:
         # WordsList's place "product" is every file whose name starts so: no list of its own names this one.
         self.assertIn("'src/Storefront/Product'", (SITE / "src" / "StoreWords" / "WordsList.php").read_text(encoding="utf-8"))
         self.assertTrue(CLASS.name.startswith("Product"))
+
+    def test_r21_store_words_lists_the_popups_words_with_the_product_page_and_the_setting_as_staffs(self) -> None:
+        # The owner's ruling of 21 Dec 2026: the popup's words (quick-look/popup.php) are a shopper's, in the product
+        # page's place; the setting's words are the admin's, not on Store words' list.
+        from tools.tests.test_store_words import php
+        got = php("echo json_encode([WordsList::place('src/Storefront/quick-look/popup.php', 'popupData'), WordsList::place('src/Storefront/ProductQuickLook.php', 'data'),"
+                  " WordsList::staff('src/Storefront/ProductQuickLook.php', 'settings'), WordsList::staff('src/Storefront/ProductQuickLook.php', 'data'), WordsList::staff('src/Storefront/quick-look/popup.php', 'popupData')]);")
+        self.assertEqual(["product", "product", True, False, False], got)
 
     def test_ac3_r3_the_arabic_sold_out_chip_says_nafad_here_and_the_product_pages_own_word_there(self) -> None:
         # R3: the Quick Look board's Arabic chip word is "نفد"; the product page keeps its own "نفدت الكمية".
@@ -386,8 +404,16 @@ class APageWithCardsLoadsOnlyTheOpener(unittest.TestCase):
 
 
 LOOK_RUN = r"""
+namespace MizzeySite\Storefront {
+    class AssetVersions { public static function source($url) { return $url; } }
+}
 namespace {
     define('ABSPATH', __DIR__);
+    function rest_url($path) { return '/wp-json/' . $path; }
+    function apply_filters($name, $value = null) { return $value; }
+    function wp_styles() { return new class { public function query($h) { return false; } }; }
+    function esc_url_raw($url) { return $url; }
+    function _x($text, $context, $domain = '') { return $text; }
     $GLOBALS['saved'] = null;
     $GLOBALS['made'] = [];
     function get_option($name, $default = false) { return $GLOBALS['saved'] ?? $default; }
@@ -402,7 +428,7 @@ namespace {
         $GLOBALS['saved'] = $saved;
         $GLOBALS['made'] = [];
         \MizzeySite\Storefront\ProductQuickLook::scripts();
-        $out[] = ['look' => \MizzeySite\Storefront\ProductQuickLook::look(), 'made' => $GLOBALS['made']];
+        $out[] = ['look' => \MizzeySite\Storefront\ProductQuickLook::look(), 'made' => $GLOBALS['made'], 'css' => \MizzeySite\Storefront\ProductQuickLook::data([])['css']];
     }
     $GLOBALS['saved'] = null;
     $tab = \MizzeySite\Storefront\ProductQuickLook::settings([['type' => 'title', 'id' => 'catalog_options'], ['type' => 'sectionend', 'id' => 'catalog_options']], '');
@@ -431,8 +457,9 @@ class TheLookIsTheStoresChoice(unittest.TestCase):
 
     def test_r21_each_look_registers_only_its_own_scripts(self) -> None:
         panel, popup = self.out[0]["made"], self.out[1]["made"]
-        self.assertEqual({"mizzey-site/quick-look": "/quick-look/look.js", "mizzey-site/quick-look-open": "/quick-look/open.js"}, panel)
-        self.assertEqual({"mizzey-site/quick-look": "/quick-look/popup.js", "mizzey-site/quick-look-open": "/quick-look/popup-open.js"}, popup)
+        shared = {"mizzey-site/quick-look-shared": "/quick-look/shared.js"}
+        self.assertEqual({**shared, "mizzey-site/quick-look": "/quick-look/look.js", "mizzey-site/quick-look-open": "/quick-look/open.js"}, panel)
+        self.assertEqual({**shared, "mizzey-site/quick-look": "/quick-look/popup.js", "mizzey-site/quick-look-open": "/quick-look/popup-open.js"}, popup)
 
     def test_r21_the_setting_is_on_the_products_tab_after_the_shop_pages_options(self) -> None:
         tab = self.out[4]
@@ -443,7 +470,7 @@ class TheLookIsTheStoresChoice(unittest.TestCase):
         self.assertEqual(1, len(self.out[5]))
 
     def test_r21_the_popup_stylesheet_comes_only_with_the_popup(self) -> None:
-        self.assertIn("self::look() === 'popup' ? 'popup.css' : 'look.css'", _code())
+        self.assertEqual(["/quick-look/look.css", "/quick-look/popup.css", "/quick-look/look.css", "/quick-look/look.css"], [run["css"] for run in self.out[:4]])
         for name in ("popup.js", "popup.css", "popup-open.js", "popup.php"):
             self.assertTrue((FOLDER / name).is_file(), name)
 
@@ -461,13 +488,28 @@ class TheLookIsTheStoresChoice(unittest.TestCase):
         self.assertGreater(len(words), 3)
         self.assertEqual([], sorted(w for w in words if not translations.get(w)))
 
-    def test_r21_the_lens_and_the_arrows_are_in_both_looks(self) -> None:
+    def test_r21_the_lens_and_the_way_out_are_one_file_both_looks_import(self) -> None:
+        shared = (FOLDER / "shared.js").read_text(encoding="utf-8")
+        self.assertIn("mizzey-look__lens", shared)
+        self.assertIn("import { settled } from 'mizzey-theme/overlay-motion';", shared)
         for name in ("look", "popup"):
             js = (FOLDER / f"{name}.js").read_text(encoding="utf-8")
             css = (FOLDER / f"{name}.css").read_text(encoding="utf-8")
-            self.assertIn("mizzey-look__lens", js, name)
+            self.assertIn("from 'mizzey-site/quick-look-shared';", js, name)
+            self.assertNotIn("history.state", js, name)
             self.assertIn(".mizzey-look__lens", css, name)
             self.assertIn("(hover: hover) and (pointer: fine)", css, name)
+
+    def test_r21_every_token_either_look_uses_is_in_the_themes_tokens(self) -> None:
+        tokens = (ROOT / "mizzey-theme" / "assets" / "css" / "tokens.css").read_text(encoding="utf-8")
+        defined = set(re.findall(r"(--mizzey-[a-z0-9-]+)\s*:", tokens))
+        for name in ("look.css", "popup.css"):
+            used = set(re.findall(r"var\(\s*(--mizzey-[a-z0-9-]+)", (FOLDER / name).read_text(encoding="utf-8")))
+            # A property the file, or its script, sets itself is not the theme's.
+            own = set(re.findall(r"(--mizzey-[a-z0-9-]+)\s*:", (FOLDER / name).read_text(encoding="utf-8")))
+            own |= set(re.findall(r"setProperty\( '(--mizzey-[a-z0-9-]+)'", (FOLDER / name.replace(".css", ".js")).read_text(encoding="utf-8")))
+            self.assertGreater(len(used), 5, name)
+            self.assertEqual([], sorted(used - defined - own), name)
 
 
 if __name__ == "__main__":

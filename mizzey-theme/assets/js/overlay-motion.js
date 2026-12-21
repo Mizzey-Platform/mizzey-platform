@@ -221,6 +221,18 @@ const layers = [];
 let stepping = false;
 let leaving = '';
 let gone = false;
+// Those waiting for our own step back to land.
+let waiting = [];
+
+/** Our own step back has landed (at once when none is on its way): a dialog opened after it is not closed by it. */
+export function settled() {
+	return stepping ? new Promise( ( done ) => waiting.push( done ) ) : Promise.resolve();
+}
+
+function landed() {
+	stepping = false;
+	waiting.splice( 0 ).forEach( ( done ) => done() );
+}
 
 const depth = () => Number( ( history.state || {} )[ MARK ] ) || 0;
 const phone = () => ! window.matchMedia( '(min-width: 1024px)' ).matches && ( navigator.maxTouchPoints > 0 || window.matchMedia( '(any-pointer: coarse)' ).matches );
@@ -263,7 +275,7 @@ export function hidden( dialog ) {
 }
 
 addEventListener( 'popstate', () => {
-	stepping = false;
+	landed();
 	if ( ! depth() ) {
 		history.scrollRestoration = 'auto';
 	}
@@ -315,7 +327,7 @@ window.addEventListener( 'click', ( event ) => {
 addEventListener( 'pageshow', ( event ) => {
 	if ( event.persisted ) {
 		gone = false;
-		stepping = false;
+		landed();
 		layers.splice( depth() ).forEach( ( dialog ) => dialog.close() );
 	}
 } );

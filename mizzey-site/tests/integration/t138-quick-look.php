@@ -311,6 +311,31 @@ run(
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
 		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 176, 'the browser made every check, 44 for each engine and language (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+
+		// ---- The popup (spec 075, the 21 December ruling: the store picks the look, both are kept) -------------------
+		$look_was = get_option( ProductQuickLook::OPTION );
+		$s->on_finish(
+			static function () use ( $look_was ): void {
+				false === $look_was ? delete_option( ProductQuickLook::OPTION ) : update_option( ProductQuickLook::OPTION, $look_was );
+			}
+		);
+		update_option( ProductQuickLook::OPTION, 'popup' );
+		$page = wp_remote_get( $plan['en']['category'], array( 'timeout' => 60 ) );
+		$html = (string) wp_remote_retrieve_body( $page );
+		storefront_refuse_shell( $plan['en']['category'], (int) wp_remote_retrieve_response_code( $page ), $html );
+		$flat = str_replace( '\\/', '/', $html ); // The import map is JSON, its slashes escaped.
+		$check( str_contains( $flat, 'quick-look/popup-open.js' ) && str_contains( $flat, 'quick-look/popup.js' ) && str_contains( $flat, 'quick-look/shared.js' ) && ! str_contains( $flat, 'quick-look/open.js' ) && ! str_contains( $flat, 'quick-look/look.js' ), 'the popup: the page is served the popup\'s scripts and the shared one, not the panel\'s' );
+		$check( ! str_contains( $html, 'class="mizzey-look' ) && ! str_contains( $html, 'quick-look/popup.css"' ), 'the popup: the page a guest is sent carries neither the window nor its stylesheet' );
+		$popup  = $body( $ask( 'en', $ids['en']['sale'] ) );
+		$markup = (string) ( $popup['html'] ?? '' );
+		$check( 'popup' === ( $popup['look'] ?? '' ) && str_contains( $markup, "{$tag} L-Theanine" ) && str_contains( $markup, 'class="mizzey-look__prices"' ) && ! str_contains( $markup, 'mizzey-overlay__footer' ), 'the popup: the answer says its look and carries the popup\'s markup, not the panel\'s (' . ( $popup['look'] ?? 'none' ) . ')' );
+		$result = t138_browser( array_merge( $plan, array( 'look' => 'popup', 'parts' => array( 'ways', 'buying' ) ) ) );
+		$check( empty( $result['error'] ), 'the popup: the browser ran' . ( empty( $result['error'] ) ? '' : ': ' . substr( (string) $result['error'], 0, 1500 ) ) );
+		$rows = (array) ( $result['checks'] ?? array() );
+		foreach ( $rows as $row ) {
+			$check( true === $row['ok'], 'the popup: ' . (string) $row['what'] );
+		}
+		$check( 4 === count( array_filter( $rows, static fn ( array $row ): bool => str_contains( (string) $row['what'], 'the window 920 in the middle' ) ) ), 'the popup: it opens, adds, and is measured at 920 with a 400 photo in each engine and language (' . count( $rows ) . ' checks)' );
 		return $ok;
 	}
 );

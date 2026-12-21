@@ -8646,18 +8646,6 @@ msgstr "إغلاق النظرة السريعة"
 msgid "Too many requests in a short time. Please wait a minute and try again."
 msgstr "طلبات كثيرة في وقت قصير. يُرجى الانتظار دقيقة ثم المحاولة مرة أخرى."
 
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "Side panel"
-msgstr "لوحة جانبية"
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "Centred popup"
-msgstr "نافذة منبثقة في المنتصف"
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "How a product opens from its card without leaving the list."
-msgstr "طريقة فتح المنتج من بطاقته دون مغادرة القائمة."
-
 #: mizzey-site/src/Storefront/quick-look/popup.php
 msgid "Out of stock. Add it to your wishlist to find it again."
 msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا."

@@ -59,7 +59,7 @@
    The window: 920, radius 24, 32 inside, level 4. */
 
 .mizzey-overlay.mizzey-look .mizzey-look__panel {
-	inline-size: var(--mizzey-overlay-quick-look);
+	inline-size: var(--mizzey-overlay-quick-look-popup);
 	padding: 0;
 }
 
@@ -112,16 +112,16 @@
 /* Loading (D9): the photo's well with the mark, the lines 16 apart, the dots and their words. */
 .mizzey-look__wait {
 	display: grid;
-	grid-template-columns: var(--mizzey-overlay-quick-look-photo) minmax(0, 1fr);
+	grid-template-columns: var(--mizzey-overlay-quick-look-popup-photo) minmax(0, 1fr);
 	gap: var(--mizzey-space-6);
-	min-block-size: var(--mizzey-overlay-quick-look-photo);
+	min-block-size: var(--mizzey-overlay-quick-look-popup-photo);
 }
 
 .mizzey-look__well {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	block-size: var(--mizzey-overlay-quick-look-photo);
+	block-size: var(--mizzey-overlay-quick-look-popup-photo);
 	border-radius: var(--mizzey-radius-tile);
 	background-color: var(--mizzey-color-indigo-50);
 }
@@ -190,7 +190,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--mizzey-space-4);
-	min-block-size: var(--mizzey-overlay-quick-look-photo);
+	min-block-size: var(--mizzey-overlay-quick-look-popup-photo);
 }
 
 .mizzey-look__failed-words {
@@ -202,7 +202,7 @@
    The product: the photos 400, 32, the column; 12 between its parts. */
 
 .mizzey-look .mizzey-look__product {
-	grid-template-columns: var(--mizzey-overlay-quick-look-photo) minmax(0, 1fr);
+	grid-template-columns: var(--mizzey-overlay-quick-look-popup-photo) minmax(0, 1fr);
 	column-gap: var(--mizzey-space-6);
 	animation: mizzey-look-in var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-out);
 }
@@ -219,7 +219,7 @@
 }
 
 .mizzey-look .mizzey-gallery__stage {
-	block-size: var(--mizzey-overlay-quick-look-photo);
+	block-size: var(--mizzey-overlay-quick-look-popup-photo);
 }
 
 .mizzey-look .mizzey-gallery__slides {
@@ -560,24 +560,14 @@
 
 /* The owner's rulings of 21 Dec 2026. For a mouse only: the gallery's previous and next on the picture while the
    mouse is over it or the keyboard is on one of them, and a lens of the full picture at twice the size under the
-   mouse (round, the control border in the surface colour and the raised shadow). The finger swipes. Sized to the
-   popup's 166 photo in its 208 well: the lens 112, the arrows 36 at 4 from the well's edges. */
+   mouse (160, round, the control border in the surface colour and the raised shadow). The finger swipes. The arrows
+   are the product gallery's own, 44 at 12 from the photo's edges, as in the panel. */
 @media (hover: hover) and (pointer: fine) {
 	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
 		z-index: 3;
 		display: flex;
-		inline-size: var(--mizzey-overlay-quick-look-popup-arrow);
-		block-size: var(--mizzey-overlay-quick-look-popup-arrow);
 		opacity: 0;
 		pointer-events: none;
-	}
-
-	.mizzey-look .mizzey-gallery__arrow--prev {
-		inset-inline-start: var(--mizzey-space-1);
-	}
-
-	.mizzey-look .mizzey-gallery__arrow--next {
-		inset-inline-end: var(--mizzey-space-1);
 	}
 
 	.mizzey-look .mizzey-gallery__stage:is(:hover, :has(.mizzey-gallery__arrow:focus-visible)) .mizzey-gallery__arrow {
@@ -591,8 +581,8 @@
 	z-index: 2;
 	inset-block-start: 0;
 	inset-inline-start: 0;
-	inline-size: var(--mizzey-overlay-quick-look-popup-lens);
-	block-size: var(--mizzey-overlay-quick-look-popup-lens);
+	inline-size: calc(var(--mizzey-space-6) * 5);
+	block-size: calc(var(--mizzey-space-6) * 5);
 	border: var(--mizzey-border-control) solid var(--mizzey-color-role-surface);
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-role-surface);
