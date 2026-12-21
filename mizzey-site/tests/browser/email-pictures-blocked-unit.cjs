@@ -13,6 +13,8 @@
  * of a label and value row) never breaks inside a word; each amount, order number, code and date held on one line
  * stays on one line; the review names keep room at 320. Phones (375 and 320) also run dark. The six-digit code stays
  * on one line at 375, 360 and 320 with and without the <style> block (a client that drops it).
+ * Re-check 22 December: Delivered also runs with long review names (a 66-character name whose first word is wider than
+ * its cell); nothing is wider than the screen and only that word may break, at 375 too.
  * Run: node mizzey-site/tests/browser/email-pictures-blocked-unit.cjs   (add --numbers to print the measured boxes;
  * MIZZEY_ENGINES=chromium or webkit runs one engine, both by default)
  */
@@ -113,7 +115,8 @@ const words = ( tab ) => tab.evaluate( () => {
 		}
 	}
 	const holds = [ ...document.querySelectorAll( '[style*="white-space:nowrap"]' ) ].filter( ( el ) => el.tagName !== 'IMG' && el.getClientRects().length && el.textContent.trim() && getComputedStyle( el ).display !== 'none' );
-	const reviews = [ ...document.querySelectorAll( 'td' ) ].filter( ( td ) => ! td.querySelector( 'td' ) && /Peach Perfect|MySweetSmile/.test( td.textContent ) && td.closest( 'table' ).textContent.match( /Write a review|كتابة تقييم/ ) );
+	// The name cell of each review row: the cell before the one holding the Write a review link.
+	const reviews = [ ...document.querySelectorAll( 'a' ) ].filter( ( a ) => /^(Write a review|كتابة تقييم)$/.test( a.textContent.trim() ) ).map( ( a ) => a.closest( 'td' ).previousElementSibling );
 	return {
 		broken,
 		labels,
@@ -174,8 +177,10 @@ async function check( label, run ) {
 					}
 					assert.deepEqual( blocked.pictures.map( ( p ) => [ p.name, p.x, p.y ] ), withPictures.pictures.map( ( p ) => [ p.name, p.x, p.y ] ), 'each picture where it is with pictures' );
 					assert.deepEqual( blocked.holders, withPictures.holders, 'each box that holds a picture keeps its box' );
-					const split = text.broken.filter( ( b ) => ! b.anywhere && ( width >= 375 || b.width < b.room ) );
-					assert.deepEqual( split, [], width >= 375 ? 'at 375 and wider no word breaks (links and long codes aside)' : 'at 320 a word breaks only when it alone is wider than its cell' );
+					// The long-names fixture carries a word wider than its cell at 375 too; the standard fixtures never break a word there.
+					const stress = name.includes( 'long names' );
+					const split = text.broken.filter( ( b ) => ! b.anywhere && ( ( width >= 375 && ! stress ) || b.width < b.room ) );
+					assert.deepEqual( split, [], width >= 375 && ! stress ? 'at 375 and wider no word breaks (links and long codes aside)' : 'a word breaks only when it alone is wider than its cell' );
 					assert.deepEqual( text.labels.filter( ( l ) => l.lines > 1 ), [], 'a label keeps each word whole' );
 					assert.deepEqual( text.holds.filter( ( h ) => h.lines > 1 ), [], 'amounts, numbers, codes and dates held on one line stay on one line' );
 					if ( /^(order|failed|on-hold|shipped|tracking|delivered|refunded)/.test( name ) ) {

@@ -329,7 +329,8 @@ item row, breaking at spaces first, whole labels and one-line amounts, numbers, 
 styled footer alt). Proved by `tools/tests/test_email_pictures.py` (every email, EN and AR) and
 `mizzey-site/tests/browser/email-pictures-blocked-unit.cjs` (Chromium and WebKit, 600, 375 and 320, without web fonts,
 pictures served and blocked, light and, at 375 and 320, dark; the code with and without the style block at 375, 360
-and 320).
+and 320); Delivered also with long review names, one 66 characters whose first word is wider than its cell). A review
+name, like an item name, may split a word only when it alone is wider than its cell (re-check, 22 December).
 
 ## Assumptions
 
@@ -365,8 +366,12 @@ and 320).
 - Outlook for Windows ignores max-width, max-height and overflow on a picture, so there only its width and height
   attributes hold a blocked picture's size.
 - A mail app that drops the style block gets the code at 32 px (40 as drawn, 34 on a phone, with the block), so the
-  code fits 320. Without the block, the Arabic WhatsApp help pill keeps the email 326 px wide at 320 (its 40 px card
-  padding is the block's to narrow); with the block it fits.
+  code itself stays on one line inside 320. Without the block the code email still misses 320 by 6 to 10 px (the
+  Arabic WhatsApp help pill, for one, keeps it 326 px wide: its 40 px card padding is the block's to narrow), and
+  Delivered and Order confirmed stay wider than 320 and 375, as on main. With the block they fit.
+- A seven-figure amount (EGP 1,000,000 and up) widens an order email at 320 by up to 18 px: an amount never splits.
+- When a single word is just wider than the name cell at 320, the split can leave one letter on the next line.
+- The delivery vans carry an empty alt (decorative), though the board's markup carries a phrase for them.
 
 ### Open design gaps
 

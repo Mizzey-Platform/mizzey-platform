@@ -19,6 +19,12 @@ from tools.tests import test_order_confirmed_email as confirmed
 from tools.tests import test_order_update_emails as updates
 
 LANGUAGES = ("en", "ar")
+# Stress names for the review rows (re-check of 22 December 2026): a long real name and a 66-character name whose first
+# word alone is wider than the name cell at 375 and 320.
+LONG_REVIEWS = [
+    {"name": "Phosphatidylserine Complex Capsules", "url": "https://store.test/product/ps/#reviews", "image": "https://store.test/a.png"},
+    {"name": "Pneumonoultramicroscopicsilicovolcanoconiosis Relief Capsules 60ct", "url": "https://store.test/product/long/#reviews", "image": ""},
+]
 
 
 def every_email() -> list[tuple[str, str]]:
@@ -36,6 +42,7 @@ def every_email() -> list[tuple[str, str]]:
         out.append((f"shipped {language}", updates.render("shipped", language, **updates.SHIPMENT)[0]))
         out.append((f"tracking {language}", updates.render("tracking", language, **updates.SHIPMENT)[0]))
         out.append((f"delivered {language}", updates.render("delivered", language, delivered_date="27 November 2026", reviews=updates.REVIEWS, payment="cod")[0]))
+        out.append((f"delivered long names {language}", updates.render("delivered", language, delivered_date="27 November 2026", reviews=LONG_REVIEWS, payment="cod")[0]))
         out.append((f"refunded {language}", updates.render("refunded", language, partial=False, refunded=10540, refunds=[{"date": "2 December 2026", "amount": 10540}], net=0, reference="RF-7Q2K9M41")[0]))
     return out
 
@@ -145,6 +152,16 @@ class EmailPictures(unittest.TestCase):
                     self.assertIn('<span style="white-space:nowrap;">22 November 2026</span>', html)
                 if name.startswith("code"):
                     self.assertRegex(html, r'<span class="mz-code" style="white-space:nowrap;')
+
+    def test_owner_2026_12_22_a_review_name_may_split_a_word_wider_than_its_cell_like_the_item_name(self) -> None:
+        for name, html in self.emails:
+            if not name.startswith("delivered"):
+                continue
+            with self.subTest(email=name):
+                cells = re.findall(r'<td class="mz-ink[^"]*" style="([^"]*)">(?:Peach Perfect|MySweetSmile|Phosphatidylserine|Pneumono)', html)
+                self.assertEqual(len(cells), 2)
+                for css in cells:
+                    self.assertIn("overflow-wrap:anywhere;", css)
 
     def test_owner_2026_12_21_the_vans_are_decorative_and_the_footer_logo_alt_is_styled_like_the_band_logo(self) -> None:
         for name, html in self.emails:
