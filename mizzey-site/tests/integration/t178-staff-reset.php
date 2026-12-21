@@ -167,12 +167,13 @@ function t178_letter( string $who ): array {
 			$_SERVER['REMOTE_ADDR'] = $before;
 		}
 	}
-	$text = (string) ( $mails[0]['message'] ?? '' );
+	// The letter is drawn as HTML since specs/077 slice 5, so its link sits in an href with &amp; between the fields.
+	$text = html_entity_decode( (string) ( $mails[0]['message'] ?? '' ), ENT_QUOTES | ENT_HTML5 );
 	$to   = $mails[0]['to'] ?? '';
 	return array(
 		'sent'  => true === $result && 1 === count( $mails ),
 		'to'    => is_array( $to ) ? (string) reset( $to ) : (string) $to,
-		'url'   => 1 === preg_match( '~https?://[^\s<>"\']+[?&]key=[^\s<>"\']+~', $text, $m ) ? html_entity_decode( $m[0] ) : '',
+		'url'   => 1 === preg_match( '~https?://[^\s<>"\']+[?&]key=[^\s<>"\']+~', $text, $m ) ? $m[0] : '',
 		'mails' => count( $mails ),
 	);
 }
