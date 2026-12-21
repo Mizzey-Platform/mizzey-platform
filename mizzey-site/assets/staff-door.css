@@ -653,18 +653,25 @@ html.mizzey-staff-arriving .mizzey-staff-card[dir="rtl"] {
 /* Signed in: the keycard straightens and drops while the reader rises to meet it (the reader by its group, the aside),
    is swiped through the slot and comes back to rest; the reader lights up and says Welcome in. Played only after
    WordPress has answered with a real session (staff-welcome.js checks it), on the door and on the challenge alike.
-   Transform only. The card's edge swipes to the reader's edge at each end and never past it, at the reader's real width
-   (the aside is the size container while the welcome plays); the card's bottom goes 70 into the reader (Signed in 1 and
-   2), or less where that would cut the avatar or the name line, half by the drop, half by the rise. */
+   Transform only. The card's edge swipes to the reader's edge at each end and never past it: half the width difference,
+   at the reader's real width where container units exist (the aside is the size container while the welcome plays), else
+   at the token width. The card's bottom goes 70 into the reader (Signed in 1 and 2), or less where that would cut the
+   avatar or the name line, half by the drop, half by the rise. */
 body.mizzey-staff {
 	--staff-swipe: 1;
 	--staff-card: var(--mizzey-control-staff-card-inline-phone);
-	--staff-reader: min(100cqi - var(--mizzey-space-6), var(--mizzey-control-staff-reader-inline-phone));
+	--staff-reader: var(--mizzey-control-staff-reader-inline-phone);
 	--staff-overlap: var(--mizzey-control-staff-card-overlap-phone);
 	--staff-inset: var(--mizzey-control-staff-card-inset-phone);
-	--staff-run: max(var(--staff-card) * 0, min((var(--staff-reader) - var(--staff-card)) / 2 + var(--staff-card) * var(--mizzey-control-staff-card-swipe), (var(--staff-reader) - var(--staff-card)) / 2));
+	--staff-run: max(var(--staff-card) * 0, (var(--staff-reader) - var(--staff-card)) / 2);
 	--staff-depth: min(var(--mizzey-control-staff-card-depth), var(--staff-inset) + var(--mizzey-control-staff-reader-slot-top) - var(--mizzey-control-staff-card-clear));
 	--staff-close: calc((var(--staff-depth) - var(--staff-overlap)) / 2);
+}
+
+@supports (inline-size: 1cqi) {
+	body.mizzey-staff {
+		--staff-reader: min(100cqi - var(--mizzey-space-6), var(--mizzey-control-staff-reader-inline-phone));
+	}
 }
 
 body.mizzey-staff.rtl {
@@ -851,9 +858,15 @@ body.mizzey-staff .mizzey-loader__dot:nth-child(3) {
 @media (min-width: 1200px) {
 	body.mizzey-staff {
 		--staff-card: var(--mizzey-control-staff-card-inline);
-		--staff-reader: min(100cqi, var(--mizzey-control-staff-reader-inline));
+		--staff-reader: var(--mizzey-control-staff-reader-inline);
 		--staff-overlap: var(--mizzey-control-staff-card-overlap);
 		--staff-inset: var(--mizzey-control-staff-card-inset);
+	}
+
+	@supports (inline-size: 1cqi) {
+		body.mizzey-staff {
+			--staff-reader: min(100cqi, var(--mizzey-control-staff-reader-inline));
+		}
 	}
 
 	body.login.mizzey-staff {

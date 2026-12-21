@@ -328,10 +328,10 @@ function scaled( seen, rtl ) {
 	const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) <= 1, `${ what }: ${ a } against ${ b }` );
 	const W = seen.width;
 	const dir = rtl ? -1 : 1;
-	assert.deepEqual( seen.names, [ 'mizzey-staff-cover', 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome; the reader\'s front and the slot\'s copy fade in' );
+	assert.deepEqual( seen.names, [ 'mizzey-staff-cover', 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome; the reader\'s front, with the slot painted on it, fades in and out' );
 	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
-	// The card's edge runs to the reader's edge at each end and never past it: min( token run, half the width difference ).
-	const run = Math.max( 0, Math.min( ( seen.readerWidth - W ) / 2 + 0.05 * W, ( seen.readerWidth - W ) / 2 ) );
+	// The card's edge runs to the reader's edge at each end and never past it: half the width difference, at the reader's real width.
+	const run = Math.max( 0, ( seen.readerWidth - W ) / 2 );
 	// The card and the reader close evenly until the card's bottom is 70 into the reader (Signed in 1 and 2), or less where
 	// that would take the avatar or the name line within 4 of the slot's top edge: the largest depth that keeps them clear.
 	const most = seen.clear + seen.slotTop - 4;
@@ -339,9 +339,9 @@ function scaled( seen, rtl ) {
 	assert.ok( depth <= most + 0.5, `the depth ${ depth } keeps the avatar and the name 4 above the slot (at most ${ most })` );
 	assert.ok( depth >= Math.min( 70, most ) - 1, `the depth ${ depth } is 70 where it fits, else the largest that keeps them clear (${ Math.min( 70, most ) })` );
 	const close = ( depth - seen.overlap ) / 2;
-	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends just past the reader\'s edge' );
-	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends just past the reader\'s edge' );
-	near( seen.card[ 250 ][ 1 ], close, 'the card drops half the way to 70 into the reader' );
+	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends with the card\'s edge on the reader\'s edge' );
+	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends with the card\'s edge on the reader\'s edge' );
+	near( seen.card[ 250 ][ 1 ], close, 'the card drops half the depth (70 into the reader where the name stays clear, else less)' );
 	near( seen.reader[ 250 ][ 1 ], -close, 'the reader rises the other half' );
 	near( seen.reader[ 500 ][ 1 ], -close, 'the reader holds its rise' );
 	assert.equal( seen.reader[ 250 ][ 0 ], 0, 'the reader does not move sideways' );
@@ -408,6 +408,10 @@ const through = ( page, at ) => page.evaluate( ( at ) => {
 		out.clearance = Math.round( ( s.top - low ) * 10 ) / 10;
 		out.edges = [ c.left - r.left, r.right - c.right, c.left, innerWidth - c.right ].map( ( n ) => Math.round( n * 10 ) / 10 );
 		out.front = getComputedStyle( reader, '::after' ).opacity;
+		// The status sits above the reader's front: the point at the dot's centre belongs to the status, not to the front.
+		const d = document.querySelector( '.mizzey-staff-reader__dot' ).getBoundingClientRect();
+		const hit = document.elementFromPoint( d.left + d.width / 2, d.top + d.height / 2 );
+		out.status = !! ( hit && hit.closest( '.mizzey-staff-reader__status' ) );
 	}
 	style.remove();
 	return out;
@@ -440,6 +444,8 @@ async function slotCheck( browser, label, lang, width, touch ) {
 		} else {
 			assert.deepEqual( seen.leaks, [], `${ frame } (${ at } ms): the card shows on the reader's face or below it at ${ JSON.stringify( seen.leaks.slice( 0, 6 ) ) }; ${ JSON.stringify( seen.box ) }` );
 			assert.ok( seen.above, `${ frame } (${ at } ms): the card shows just above the slot` );
+			assert.ok( Number( seen.front ) > 0.99, `${ frame } (${ at } ms): the reader's front is fully on (${ seen.front })` );
+			assert.ok( seen.status, `${ frame } (${ at } ms): the status dot and its words stay above the reader's front` );
 			// Items 3 and 4 of the UI review: while the card is straight, its edges stay within the reader's (and the screen's),
 			// and the avatar and the name line stay at least 4 above the slot's top edge.
 			assert.ok( Math.min( ...seen.edges ) >= -0.5, `${ frame } (${ at } ms): the card stays within the reader and the screen, edges ${ seen.edges }` );
@@ -533,10 +539,12 @@ const pausedAt = ( page, at ) => page.evaluate( ( at ) => {
 }, at );
 
 /**
- * The UI review of 21 December, items 1 and 2, in pixels. Item 1: the reader's front comes in over the drop, so from the rest
- * through the first 250 ms (a frame each 1/60 s) the face below the slot's top edge never steps by more than 10 levels of mean
- * luminance from one frame to the next. Item 2: outside the slot's ends, where only the card's shadow lies, nothing steps by more
- * than 6 levels from one row to the next across the slot's top line, at the start, mid-swipe and the final rest.
+ * The UI reviews of 21 December, in pixels. The reader's front comes in over the drop and goes out as the card returns, so
+ * the face below the slot's top edge never steps by more than 10 levels of mean luminance from one 1/60 s frame to the next
+ * (0 to 250 and 500 to 900 ms), and the slot's middle row stays within 6 of its rest at every frame. Outside the slot's ends,
+ * where only the card's shadow lies, a row steps by at most 6 across the slot's top line with the front off (0 and 900 ms),
+ * and by less than the recorded limit of 60 mid-swipe (375 ms), where the front cuts the shadow at that line (SEAM). Where
+ * the card's body passes a slot end (250 and 500 ms) it is cut cleanly at the line: nothing of it hangs below.
  */
 async function pixelCheck( browser, lang, width, touch ) {
 	const { context, page } = await open( browser, lang, '', { width, height: width < 1200 ? 844 : 900, motion: 'no-preference', touch } );
@@ -892,10 +900,23 @@ async function signIn( engine, name, lang, width, options = {} ) {
 		await check( `[Chromium ${ lang } ${ width }] the card is swiped through the slot: the reader's front hides the part inside it`, async () => {
 			welcomes.push( `# slot Chromium ${ lang } ${ width }: ${ await slotCheck( browser, 'chromium', lang, width, false ) }` );
 		} );
-		await check( `[Chromium ${ lang } ${ width }] the reader's front comes in over the drop, leaves no seam outside the slot and fades out as the card returns`, async () => {
+		await check( `[Chromium ${ lang } ${ width }] the reader's front comes in over the drop, cuts the card cleanly at the slot line, keeps the shadow seam within its limit and fades out as the card returns`, async () => {
 			welcomes.push( `# pixels Chromium ${ lang } ${ width }: ${ await pixelCheck( browser, lang, width, false ) }` );
 		} );
 	}
+
+	// The code review of 21 December: at 1200 with a scrollbar the aside is narrower than the reader's token width while the
+	// viewport is not, so the swipe holds only because the aside is the size container (100cqi is its width, not the viewport's).
+	await check( '[Chromium en 1200, scrollbar] the swipe is measured on the aside, not the viewport: the card\'s edge meets the reader\'s edge', async () => {
+		const { context, page } = await open( browser, 'en', '', { width: 1200, height: 900, motion: 'no-preference' } );
+		// The test browser hides scrollbars, so a classic desktop scrollbar is stood in for by taking its 17 from the layout
+		// (html's padding), while the viewport, and so 100vw, stays 1200.
+		await page.addStyleTag( { content: 'html { overflow-y: scroll; padding-inline-end: 17px; }' } );
+		const room = await page.evaluate( () => [ innerWidth, document.documentElement.clientWidth, document.querySelector( '.mizzey-staff-aside' ).offsetWidth ] );
+		const line = scaled( await frames( page ), false );
+		await context.close();
+		welcomes.push( `# frames Chromium en 1200 scrollbar (viewport ${ room[ 0 ] }, client ${ room[ 1 ] }, aside ${ room[ 2 ] }): ${ line }` );
+	} );
 
 	// K-6: the lock and the quiet notices.
 	await check( 'the lock: the notice and the reader name the minutes, the fields fade', async () => {
@@ -1077,7 +1098,7 @@ async function signIn( engine, name, lang, width, options = {} ) {
 				await check( `[WebKit ${ lang } ${ width }] the card is swiped through the slot: the reader's front hides the part inside it`, async () => {
 					welcomes.push( `# slot WebKit ${ lang } ${ width }: ${ await slotCheck( webkit, 'webkit', lang, width, width < 1200 ) }` );
 				} );
-				await check( `[WebKit ${ lang } ${ width }] the reader's front comes in over the drop, leaves no seam outside the slot and fades out as the card returns`, async () => {
+				await check( `[WebKit ${ lang } ${ width }] the reader's front comes in over the drop, cuts the card cleanly at the slot line, keeps the shadow seam within its limit and fades out as the card returns`, async () => {
 					welcomes.push( `# pixels WebKit ${ lang } ${ width }: ${ await pixelCheck( webkit, lang, width, width < 1200 ) }` );
 				} );
 			}
