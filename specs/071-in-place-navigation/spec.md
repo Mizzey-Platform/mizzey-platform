@@ -226,19 +226,22 @@ persistent parts or by delegation on the document, once a document, which is rig
 buy box's document listeners at module level are the same kind. A card on a page reached in place starts from the
 last cart the page heard of, not from the cart read when the store was first loaded. That cart is dropped, and the
 next cards read it again, when a change tells only the count, when a read fails, and when the tab is shown again
-(another tab may have changed the cart). The hero's focus listeners are on its stop signal too: a focused arrow taken
+(another tab may have changed the cart); a read that fails, is refused or never reaches the site is dropped only if no
+later read has taken its place. The hero's focus listeners are on its stop signal too: a focused arrow taken
 away with the page fires focusout after the hero has stopped, which restarted its timer on a hero no longer shown.
 
 Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout, the
 account pages and sign-out are never prefetched. The Wishlist changes in place but is private, so the theme names it
-in `prefetch.exclude` (the same path as `fullLoad.except`), checked for every intent (hover, touch, press, idle); unit
-tests prove both. The speculation rules exclude the full-load paths and are off for a signed-in visitor. A change to
+in `prefetch.exclude` (the account's Wishlist of `fullLoad.except`, and the storefront Wishlist page in the language
+shown), checked for every intent (hover, touch, press, idle); unit tests prove both, and t147 checks the theme's values
+for a guest and signed in. The speculation rules exclude the full-load paths and are off for a signed-in visitor. A change to
 the wishlist (the card's heart, the buy box's, the Wishlist page) says `mizzey-wishlist-changed`, one of the events
 that empty the memory cache, so a page kept or used once cannot show an old heart.
 
 Proof: `mizzey-site/tests/browser/page-scripts-unit.cjs` (K-4, ten changes per page type, Chromium and WebKit with
 touch, English and Arabic, no site needed; hero, sign-up, term pages and brands also from a page loaded in full) and
-the FR-011 tests in `navigation-unit.cjs`.
+the FR-011 tests in `navigation-unit.cjs`. Not proven by a test: the buy box's one-time `load` listener on its stop
+signal (the harness page has always loaded by the time the buy box starts).
 
 ## Assumptions
 

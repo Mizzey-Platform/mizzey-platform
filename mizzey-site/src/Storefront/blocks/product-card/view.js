@@ -44,18 +44,22 @@ let reading = null;
 const pending = new WeakMap();
 const holding = new WeakMap();
 
-/** The Store API's cart, read and told to the page: the header's count takes the same number (one truth). */
-const read = ( cache ) => fetch( state.cartRead, { credentials: 'same-origin', cache, headers: { Nonce: state.storeNonce } } )
-	.then( ( r ) => ( r.ok ? r.json() : null ) )
-	.then( ( cart ) => {
-		if ( cart ) {
-			document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ), cart } } ) );
-		} else {
-			reading = null;
-		}
-		return cart;
-	} )
-	.catch( () => null );
+/** The Store API's cart, read and told to the page: the header's count takes the same number (one truth). A read
+    that fails or is refused is not kept, unless a later read has taken its place. */
+const read = ( cache ) => {
+	const mine = fetch( state.cartRead, { credentials: 'same-origin', cache, headers: { Nonce: state.storeNonce } } )
+		.then( ( r ) => ( r.ok ? r.json() : null ) )
+		.catch( () => null )
+		.then( ( cart ) => {
+			if ( cart ) {
+				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( cart.items_count ), cart } } ) );
+			} else if ( reading === mine ) {
+				reading = null;
+			}
+			return cart;
+		} );
+	return mine;
+};
 
 /** One read of the cart for the page; none when the header's count says the cart is empty (the count of the header's
     cart control on screen: the phone and the desktop header each have one). */

@@ -205,15 +205,24 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	{
 		type: 'product page: the buy box',
 		script: '/buy.js',
-		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/buy', { state: { words: { more: 'More', less: 'Less' } } } );</script>`,
+		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/buy', { state: { wishlistApi: '/wish', restNonce: 'n', words: { more: 'More', less: 'Less', wish: 'Save', wished: 'Saved' } } } );</script>`,
 		main: ( ar ) => `<main><div class="mizzey-buy" data-test-init="mizzey/buy::init" data-wp-context='${ JSON.stringify( { id: 7, variable: false, qty: 1, max: 5, set: '', sets: { '': [] }, chosen: {}, attributes: [], variations: [] } ) }'>
-<h1 class="mizzey-buy__name">${ ar ? 'منتج' : 'A product' }</h1><button type="button" class="mizzey-buy__more">${ ar ? 'المزيد' : 'More' }</button>
+<h1 class="mizzey-buy__name">${ ar ? 'منتج' : 'A product' }</h1><button type="button" class="mizzey-buy__wish" aria-pressed="false"><span class="mizzey-buy__wish-label">Save</span></button><button type="button" class="mizzey-buy__more">${ ar ? 'المزيد' : 'More' }</button>
 <div class="mizzey-gallery__slides" style="display:flex;overflow-x:auto"><div class="mizzey-gallery__slide" data-index="0" style="flex:0 0 100%">1</div><div class="mizzey-gallery__slide" data-index="1" style="flex:0 0 100%">2</div></div>
 <p><span class="mizzey-buy__price"></span><s class="mizzey-buy__old"></s><span class="mizzey-buy__save"></span><span class="mizzey-buy__saving"><span class="mizzey-buy__saving-amount"></span></span></p>
 <form class="mizzey-buy__form"><p class="mizzey-buy__message" hidden><span class="mizzey-buy__message-text"></span></p><button type="submit" class="mizzey-buy__add"><span class="mizzey-buy__label">${ ar ? 'أضف إلى السلة' : 'Add to cart' }</span></button></form>
 <div class="mizzey-buy-bar" aria-hidden="true" inert><span class="mizzey-buy-bar__note"></span><button type="button" class="mizzey-buy-bar__add"><span class="mizzey-buy__label">+</span></button></div></div><div style="block-size:3000px"></div></main>`,
 		async works( page ) {
 			assert.equal( await page.locator( '.mizzey-buy__more' ).isHidden(), true, 'a short name hides its More' );
+			// The buy box's heart tells the page the wishlist changed, so a kept page is dropped.
+			assert.equal( await page.evaluate( async () => {
+				let heard = 0;
+				document.addEventListener( 'mizzey-wishlist-changed', () => heard++ );
+				window.current = document.querySelector( '.mizzey-buy__wish' );
+				window.stores[ 'mizzey/buy' ].actions.wish();
+				await new Promise( ( done ) => setTimeout( done, 150 ) );
+				return heard;
+			} ), 1, 'a saved heart says the wishlist changed' );
 			await page.evaluate( () => window.scrollTo( 0, 2000 ) );
 			await page.waitForFunction( () => document.querySelector( '.mizzey-buy-bar' ).classList.contains( 'is-shown' ) );
 			await page.evaluate( () => window.change( '<main><h1>Another page</h1></main>' ) );
@@ -260,6 +269,10 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 			assert.equal( reads.length, 3, 'a read that fails' );
 			await go( [] );
 			assert.equal( reads.length, 4, 'keeps nothing: the next cards read again' );
+			await go( [ null ] );
+			assert.equal( reads.length, 5, 'a read that never reaches the site' );
+			await go( [] );
+			assert.equal( reads.length, 6, 'keeps nothing either: the next cards read again' );
 			// The heart tells the page the wishlist changed, so a kept page is dropped.
 			const told = await page.evaluate( async () => {
 				let heard = 0;
@@ -275,6 +288,12 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	{
 		type: 'product page: the quantity stepper',
 		script: '/ui.js',
+		firstLoad: true,
+		// Loaded in full, the steppers' scripts wait for the page's after-load (D-21), never the page script.
+		async atFull( page ) {
+			await page.waitForTimeout( 100 );
+			assert.deepEqual( await page.evaluate( () => window.loaded || [] ), [], 'nothing loaded by the page script on a page loaded in full' );
+		},
 		main: ( ar ) => `<main><div class="mizzey-buy__stepper"><button type="button">-</button><input value="1" aria-label="${ ar ? 'الكمية' : 'Quantity' }"><button type="button">+</button></div></main>`,
 		async works( page ) {
 			await page.waitForFunction( () => ( window.loaded || [] ).length >= 2 );
@@ -304,7 +323,8 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 				const posted = [];
 				const reads = [];
 				page.on( 'pageerror', ( error ) => errors.push( error.message ) );
-				page.on( 'console', ( message ) => message.type() === 'error' && errors.push( message.text() ) );
+				// The cart read the card case takes away on purpose is the one error the browser may report.
+				page.on( 'console', ( message ) => message.type() === 'error' && ! ( message.location().url || '' ).endsWith( '/cart-read' ) && errors.push( message.text() ) );
 				await page.addInitScript( TRACK );
 				await page.route( ORIGIN + '/**', ( route ) => {
 					const url = new URL( route.request().url() );
@@ -317,6 +337,10 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 					if ( url.pathname === '/cart-read' ) {
 						reads.push( url.pathname );
 						// The third read fails (an empty answer).
+						// The fifth never reaches the site.
+						if ( 5 === reads.length ) {
+							return route.abort();
+						}
 						return route.fulfill( { status: 200, contentType: 'application/json', body: 3 === reads.length ? 'null' : JSON.stringify( { items_count: 2, items: [ { id: 1, quantity: 2 } ] } ) } );
 					}
 					if ( url.pathname.startsWith( '/wish' ) ) {
@@ -346,7 +370,7 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 					if ( full ) {
 						// Started once by the full load (no second start from the entry), and again on content that arrives.
 						const at = await page.evaluate( () => window.leftover() );
-						await item.works( page, ar, posted, reads );
+						await ( item.atFull || item.works ).call( item, page, ar, posted, reads );
 						await page.evaluate( ( [ main, away ] ) => ( window.change( away ), window.change( main ) ), [ item.main( ar ), AWAY ] );
 						await page.waitForTimeout( 50 );
 						assert.deepEqual( await page.evaluate( () => window.leftover() ), at, 'the same listeners, observers and timers as after the full load' );

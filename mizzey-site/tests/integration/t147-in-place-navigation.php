@@ -88,6 +88,21 @@ run(
 		$s->track_user( (int) $member );
 		wp_set_current_user( 0 );
 
+		// FR-011 (review of slice 2): the theme's wiring of the wishlist, for a guest and signed in. The wishlist (the
+		// account's and the storefront page) is never asked for ahead, and a change to it empties the memory cache.
+		$wish_page = get_page_by_path( 'wishlist' );
+		$wish_path = $wish_page ? (string) wp_parse_url( (string) get_permalink( (int) apply_filters( 'wpml_object_id', $wish_page->ID, 'page', true ) ), PHP_URL_PATH ) : '';
+		foreach ( array( 'a guest' => 0, 'signed in' => (int) $member ) as $who => $user ) {
+			wp_set_current_user( $user );
+			$config  = \InPlaceNavigation\config();
+			$exclude = (array) ( $config['prefetch']['exclude'] ?? array() );
+			$except  = (array) ( $config['fullLoad']['except'] ?? array() );
+			$check( in_array( 'mizzey-wishlist-changed', (array) ( $config['cache']['clear'] ?? array() ), true ), "{$who}: a wishlist change empties the memory cache" );
+			$check( array() !== $except && array() === array_diff( $except, $exclude ), "{$who}: prefetch.exclude holds the account's Wishlist (fullLoad.except)" );
+			$check( '' === $wish_path || in_array( $wish_path, $exclude, true ), "{$who}: and the storefront Wishlist page, {$wish_path}" );
+		}
+		wp_set_current_user( 0 );
+
 		// The owner's findings of 7 December 2026: Offers, Brands and a collection in the header's menu, each marked on its
 		// own page. The header's menu (HeaderMenu::SLUG) is given these links for the run and restored after it.
 		$brand = wp_insert_term( "{$tag} Acme", 'product_brand' );

@@ -171,7 +171,7 @@ namespace MizzeySite\Theme\Navigation {
      * - fullLoad.paths: the administration, the sign-in, the account pages, the cart and the checkout (with the
      *   payment step and the pages the payment provider sends a shopper back to).
      * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place; private, so
-     *   prefetch.exclude keeps it from being asked for ahead (specs/071 FR-011).
+     *   prefetch.exclude keeps it, and the storefront Wishlist page, from being asked for ahead (specs/071 FR-011).
      * - fullLoad.params: a language choice, a nonce, a cart action, a sign-out.
      * - fullLoad.languages: the addresses of another language load in full.
      */
@@ -185,6 +185,10 @@ namespace MizzeySite\Theme\Navigation {
                 }
             }
             $except = function_exists('wc_get_account_endpoint_url') ? [(string) wp_parse_url(wc_get_account_endpoint_url('wishlist'), PHP_URL_PATH)] : [];
+            // The storefront Wishlist page, in the language shown, is as private as the account's.
+            $saved  = get_page_by_path('wishlist');
+            $shown  = $saved ? (int) apply_filters('wpml_object_id', $saved->ID, 'page', true) : 0;
+            $own    = $shown ? (string) wp_parse_url((string) get_permalink($shown), PHP_URL_PATH) : '';
             $languages = [];
             $active    = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
             if (is_array($active)) {
@@ -217,7 +221,7 @@ namespace MizzeySite\Theme\Navigation {
                     \InPlaceNavigation\runs_here() ? loading_look() : []
                 ),
                 'fullLoad'   => $list,
-                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => $list['except']]),
+                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => array_values(array_unique(array_filter(array_merge($list['except'], [$own]), static fn(string $path): bool => '' !== $path && '/' !== $path)))]),
                 'modules'    => array_merge((array) $config['modules'], named_modules()),
                 'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
             ]);
