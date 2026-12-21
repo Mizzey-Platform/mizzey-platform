@@ -4339,14 +4339,6 @@ msgid "This product could not be loaded."
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "View full details"
-msgstr ""
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "Out of stock. Add it to your wishlist to find it again."
-msgstr ""
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "Added to your cart."
 msgstr ""
 
@@ -8417,4 +8409,55 @@ msgstr ""
 #: mizzey-site/src/Emails/OrderUpdates.php
 msgctxt "email preview line"
 msgid "Your order is on its way."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "View full details"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Only a few left"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Sold out"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "This product is out of stock right now. Save it to your wishlist and we will keep it there for you."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Close quick look"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Too many requests in a short time. Please wait a minute and try again."
+msgstr ""
+
+#: src/Storefront/ProductQuickLook.php
+msgid "This product could not be found."
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Side panel"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Centred popup"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "How a product opens from its card without leaving the list."
+msgstr ""
+
+#: mizzey-site/src/Storefront/quick-look/popup.php
+msgid "Out of stock. Add it to your wishlist to find it again."
+msgstr ""
+
+#: mizzey-site/src/Storefront/quick-look/popup.php
+msgid "View full details"
 msgstr ""

@@ -109,6 +109,11 @@
 					"color": "rgba(16,24,48,.48)"
 				},
 				{
+					"slug": "color-neutral-scrim-light",
+					"name": "Neutral Scrim Light",
+					"color": "rgba(16,24,48,.24)"
+				},
+				{
 					"slug": "color-neutral-hairline-strong",
 					"name": "Neutral Hairline Strong",
 					"color": "rgba(38,59,115,.12)"
@@ -262,6 +267,11 @@
 					"slug": "color-role-scrim",
 					"name": "Role Scrim",
 					"color": "rgba(16,24,48,.48)"
+				},
+				{
+					"slug": "color-role-scrim-light",
+					"name": "Role Scrim Light",
+					"color": "rgba(16,24,48,.24)"
 				},
 				{
 					"slug": "color-role-on-member",

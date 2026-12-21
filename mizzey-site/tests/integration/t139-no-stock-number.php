@@ -126,7 +126,7 @@ run(
 			$check( strlen( $html ) > 5000 && 0 === preg_match( T139_FIGURE, $html, $hit ), "[HTTP] PDP-06 the page of '{$which}' prints no stock figure (" . ( $hit[0] ?? '' ) . ')' );
 		}
 		$quick = sign_in_json( 'GET', rest_url( 'mizzey/v1/quick-look/' . $few->get_id() ) );
-		$check( str_contains( (string) ( $quick['data']['html'] ?? '' ), 'Only a few left' ) && 0 === preg_match( T139_FIGURE, (string) $quick['data']['html'] ), '[HTTP] PDP-06 Quick Look says the status, with no figure' );
+		$check( str_contains( (string) ( $quick['data']['html'] ?? '' ), 'class="mizzey-buy__stock" data-state="low"' ) && 0 === preg_match( T139_FIGURE, (string) $quick['data']['html'] ), '[HTTP] PDP-06 Quick Look says the status, with no figure' );
 
 		// ---- A stepper's limit, said without its number: the product page, Quick Look, the card's sheet, the mini cart ----
 		$limit  = array( 'en' => 'You have reached the limit for this item', 'ar' => 'وصلت إلى الحد المتاح لهذا المنتج' );
