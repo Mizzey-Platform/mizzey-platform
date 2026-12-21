@@ -268,10 +268,11 @@ const RING = 6;
 
 /**
  * Items 1 and 3 of the measured review: the welcome moves only the card and the reader, by transform (the reader by its group,
- * the aside, so the reader's front can sit over the card). The card's edge swipes 10 past the reader's edge on a 200 wide card;
- * the card and the reader close until the card's bottom is 70 into the reader, as the board's Signed in 1 and 2 draw it (21 December,
- * the card passes through the slot). Every other rect, the aside's own layout box and the page's scroll size stay as they are at
- * rest, frame by frame.
+ * the aside, so the reader's front can sit over the card). The swipe runs the card's edge to the reader's edge at each end and
+ * never past it, at the reader's real width (the UI review of 21 December, item 3: min of the token's run and half the width
+ * difference); the card and the reader close until the card's bottom is 70 into the reader, as the board's Signed in 1 and 2 draw
+ * it, but never so far that the avatar or the name line comes within 4 of the slot's top edge (item 4). Every other rect, the
+ * aside's own layout box and the page's scroll size stay as they are at rest, frame by frame.
  */
 const frames = ( page ) => page.evaluate( () => {
 	document.getAnimations().forEach( ( animation ) => animation.finish() );
@@ -285,6 +286,16 @@ const frames = ( page ) => page.evaluate( () => {
 	const card = document.querySelector( '.mizzey-staff-card' );
 	const reader = document.querySelector( '.mizzey-staff-reader' );
 	const overlap = card.offsetTop + card.offsetHeight - reader.offsetTop;
+	const lowest = [ '.mizzey-staff-card__avatar', '.mizzey-staff-card__name' ].map( ( selector ) => {
+		const element = card.querySelector( selector );
+		let top = 0;
+		for ( let node = element; node && node !== card; node = node.offsetParent ) {
+			top += node.offsetTop;
+		}
+		return top + element.offsetHeight;
+	} );
+	const clear = card.offsetHeight - Math.max( ...lowest );
+	const slotTop = document.querySelector( '.mizzey-staff-reader__slot' ).offsetTop;
 	const html = document.documentElement.classList;
 	html.remove( 'mizzey-staff-arriving' );
 	html.add( 'mizzey-staff-welcome' );
@@ -294,7 +305,7 @@ const frames = ( page ) => page.evaluate( () => {
 		const matrix = new DOMMatrix( getComputedStyle( element ).transform );
 		return [ Math.round( matrix.m41 * 10 ) / 10, Math.round( matrix.m42 * 10 ) / 10 ];
 	};
-	const out = { width: card.offsetWidth, readerWidth: reader.offsetWidth, overlap, names: playing.map( ( animation ) => animation.animationName ).sort(), moved: [], card: {}, reader: {}, count: 0 };
+	const out = { width: card.offsetWidth, readerWidth: reader.offsetWidth, overlap, clear, slotTop, names: playing.map( ( animation ) => animation.animationName ).sort(), moved: [], card: {}, reader: {}, count: 0 };
 	for ( let at = 0; at <= 900; at += 50 ) {
 		playing.forEach( ( animation ) => ( animation.currentTime = at ) );
 		out.count++;
@@ -317,27 +328,32 @@ function scaled( seen, rtl ) {
 	const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) <= 1, `${ what }: ${ a } against ${ b }` );
 	const W = seen.width;
 	const dir = rtl ? -1 : 1;
-	assert.deepEqual( seen.names, [ 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome' );
+	assert.deepEqual( seen.names, [ 'mizzey-staff-cover', 'mizzey-staff-cover', 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader (by its group) each play the welcome; the reader\'s front and the slot\'s copy fade in' );
 	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
-	// The card's edge runs just past the reader's edge at each end: half the width difference plus 10 on a 200 card.
-	const run = ( seen.readerWidth - W ) / 2 + 0.05 * W;
-	// The card and the reader close evenly until the card's bottom is 70 into the reader (Signed in 1 and 2).
-	const close = ( 70 - seen.overlap ) / 2;
+	// The card's edge runs to the reader's edge at each end and never past it: min( token run, half the width difference ).
+	const run = Math.max( 0, Math.min( ( seen.readerWidth - W ) / 2 + 0.05 * W, ( seen.readerWidth - W ) / 2 ) );
+	// The card and the reader close evenly until the card's bottom is 70 into the reader (Signed in 1 and 2), or less where
+	// that would take the avatar or the name line within 4 of the slot's top edge: the largest depth that keeps them clear.
+	const most = seen.clear + seen.slotTop - 4;
+	const depth = seen.overlap + 2 * seen.card[ 250 ][ 1 ];
+	assert.ok( depth <= most + 0.5, `the depth ${ depth } keeps the avatar and the name 4 above the slot (at most ${ most })` );
+	assert.ok( depth >= Math.min( 70, most ) - 1, `the depth ${ depth } is 70 where it fits, else the largest that keeps them clear (${ Math.min( 70, most ) })` );
+	const close = ( depth - seen.overlap ) / 2;
 	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends just past the reader\'s edge' );
 	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends just past the reader\'s edge' );
 	near( seen.card[ 250 ][ 1 ], close, 'the card drops half the way to 70 into the reader' );
 	near( seen.reader[ 250 ][ 1 ], -close, 'the reader rises the other half' );
 	near( seen.reader[ 500 ][ 1 ], -close, 'the reader holds its rise' );
 	assert.equal( seen.reader[ 250 ][ 0 ], 0, 'the reader does not move sideways' );
-	return `card ${ W } on reader ${ seen.readerWidth } (rest overlap ${ seen.overlap }): swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
+	return `card ${ W } on reader ${ seen.readerWidth } (rest overlap ${ seen.overlap }, content ${ seen.clear } above the card's bottom, depth ${ depth }): swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
 }
 
 /**
  * The owner's report of 21 December and the board's motion note "On success the card is swiped through the slot": during the
  * swipe the part of the card inside the reader is hidden by the reader's front. At 250 (swipe start), 375 (mid), 500 ms (swipe
- * end) and 900 ms (Signed in 3, the card back at its rest in the slot) no point of the reader's face from the slot's top edge down,
- * and no point just below the reader, shows the card; the card shows just above the slot. At rest before the welcome, and in
- * reduced motion, the card still lies in front of the reader as drawn.
+ * end) no point of the reader's face from the slot's top edge down, and no point just below the reader, shows the card; the
+ * card shows just above the slot. By 900 ms (Signed in 3) the front has faded back out, so the card ends in front of the reader
+ * as drawn; at rest before the welcome, and in reduced motion, the card lies in front of the reader too.
  */
 const SWIPE = { start: 250, mid: 375, end: 500, final: 900 };
 const through = ( page, at ) => page.evaluate( ( at ) => {
@@ -382,6 +398,10 @@ const through = ( page, at ) => page.evaluate( ( at ) => {
 		}
 		out.above = onCard( ( left + right ) / 2, s.top - 2 );
 		out.box = { card: [ c.left, c.top, c.right, c.bottom ].map( Math.round ), reader: [ r.left, r.top, r.right, r.bottom ].map( Math.round ), slot: [ s.top, s.bottom ].map( Math.round ) };
+		const low = Math.max( ...[ '.mizzey-staff-card__avatar', '.mizzey-staff-card__name' ].map( ( selector ) => card.querySelector( selector ).getBoundingClientRect().bottom ) );
+		out.clearance = Math.round( ( s.top - low ) * 10 ) / 10;
+		out.edges = [ c.left - r.left, r.right - c.right, c.left, innerWidth - c.right ].map( ( n ) => Math.round( n * 10 ) / 10 );
+		out.front = [ '::before', '::after' ].map( ( part ) => getComputedStyle( reader, part ).opacity );
 	}
 	style.remove();
 	return out;
@@ -403,15 +423,24 @@ async function picture( page, name ) {
 
 /** Through the slot, for one browser, language and width. */
 async function slotCheck( browser, label, lang, width, touch ) {
-	const height = 390 === width ? 844 : 900;
+	const height = width < 1200 ? 844 : 900;
 	const lines = [];
 	for ( const [ frame, at ] of Object.entries( SWIPE ) ) {
 		const { context, page } = await open( browser, lang, '', { width, height, motion: 'no-preference', touch } );
 		const seen = await through( page, at );
-		assert.deepEqual( seen.leaks, [], `${ frame } (${ at } ms): the card shows on the reader's face or below it at ${ JSON.stringify( seen.leaks.slice( 0, 6 ) ) }; ${ JSON.stringify( seen.box ) }` );
-		assert.ok( seen.above, `${ frame } (${ at } ms): the card shows just above the slot` );
+		if ( at > 500 ) {
+			// The ruling of 21 December: the front has faded back out, so the card ends in front of the reader, as at rest.
+			assert.deepEqual( seen.front, [ '0', '0' ], `${ frame } (${ at } ms): the reader's front and the slot copy are gone` );
+		} else {
+			assert.deepEqual( seen.leaks, [], `${ frame } (${ at } ms): the card shows on the reader's face or below it at ${ JSON.stringify( seen.leaks.slice( 0, 6 ) ) }; ${ JSON.stringify( seen.box ) }` );
+			assert.ok( seen.above, `${ frame } (${ at } ms): the card shows just above the slot` );
+			// Items 3 and 4 of the UI review: while the card is straight, its edges stay within the reader's (and the screen's),
+			// and the avatar and the name line stay at least 4 above the slot's top edge.
+			assert.ok( Math.min( ...seen.edges ) >= -0.5, `${ frame } (${ at } ms): the card stays within the reader and the screen, edges ${ seen.edges }` );
+			assert.ok( seen.clearance >= 4, `${ frame } (${ at } ms): the avatar and the name line are ${ seen.clearance } above the slot's top edge, at least 4` );
+		}
 		await picture( page, `${ label }-${ lang }-${ width }-${ frame }`.toLowerCase().replace( /\s+/g, '-' ) );
-		lines.push( `${ frame } ${ at } ms card ${ seen.box.card } reader ${ seen.box.reader } slot ${ seen.box.slot }` );
+		lines.push( `${ frame } ${ at } ms card ${ seen.box.card } reader ${ seen.box.reader } slot ${ seen.box.slot } clear ${ seen.clearance } edges ${ seen.edges }` );
 		await context.close();
 	}
 	for ( const motion of [ 'no-preference', 'reduce' ] ) {
@@ -421,6 +450,125 @@ async function slotCheck( browser, label, lang, width, touch ) {
 		await context.close();
 	}
 	return lines.join( '; ' );
+}
+
+/** A screenshot of part of the page as rows of luminance (0 to 255), decoded on a blank page of the same context. */
+async function luma( page, decoder, clip ) {
+	const png = ( await page.screenshot( { clip } ) ).toString( 'base64' );
+	return decoder.evaluate( async ( [ b64, w, h ] ) => {
+		const image = new Image();
+		image.src = 'data:image/png;base64,' + b64;
+		await image.decode();
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = w;
+		canvas.height = h;
+		const context = canvas.getContext( '2d' );
+		context.drawImage( image, 0, 0, w, h );
+		const data = context.getImageData( 0, 0, w, h ).data;
+		const rows = [];
+		for ( let y = 0; y < h; y++ ) {
+			const row = [];
+			for ( let x = 0; x < w; x++ ) {
+				const i = ( y * w + x ) * 4;
+				row.push( 0.2126 * data[ i ] + 0.7152 * data[ i + 1 ] + 0.0722 * data[ i + 2 ] );
+			}
+			rows.push( row );
+		}
+		return rows;
+	}, [ png, clip.width, clip.height ] );
+}
+
+/** The welcome paused at a time (null: at rest, before it starts); the reader's and the slot's boxes, and the columns outside the
+ * slot where the card's body is not at the slot's top line (only the card's shadow can be there). */
+const pausedAt = ( page, at ) => page.evaluate( ( at ) => {
+	const html = document.documentElement.classList;
+	if ( html.contains( 'mizzey-staff-arriving' ) ) {
+		document.getAnimations().forEach( ( animation ) => animation.finish() );
+		html.remove( 'mizzey-staff-arriving' );
+	}
+	if ( null !== at ) {
+		html.add( 'mizzey-staff-welcome' );
+		document.getAnimations().forEach( ( animation ) => {
+			animation.pause();
+			animation.currentTime = at;
+		} );
+	}
+	const style = document.createElement( 'style' );
+	style.textContent = '.mizzey-staff-aside, .mizzey-staff-aside * { pointer-events: auto !important; }';
+	document.head.appendChild( style );
+	const card = document.querySelector( '.mizzey-staff-card' );
+	const r = document.querySelector( '.mizzey-staff-reader' ).getBoundingClientRect();
+	const s = document.querySelector( '.mizzey-staff-reader__slot' ).getBoundingClientRect();
+	const x0 = Math.round( r.left );
+	const y0 = Math.round( r.top );
+	const line = Math.round( s.top ) - y0;
+	const free = [];
+	for ( let x = 3; x < Math.round( r.width ) - 3; x++ ) {
+		const outside = x0 + x < s.left - 2 || x0 + x > s.right + 2;
+		const body = [ -3, 0, 3 ].some( ( dx ) => [ -2, 2 ].some( ( dy ) => card.contains( document.elementFromPoint( x0 + x + dx, y0 + line + dy ) ) ) );
+		if ( outside && ! body ) {
+			free.push( x );
+		}
+	}
+	style.remove();
+	return { x: x0, y: y0, width: Math.round( r.width ), height: Math.round( r.height ), line, free };
+}, at );
+
+/**
+ * The UI review of 21 December, items 1 and 2, in pixels. Item 1: the reader's front comes in over the drop, so from the rest
+ * through the first 250 ms (a frame each 1/60 s) the face below the slot's top edge never steps by more than 10 levels of mean
+ * luminance from one frame to the next. Item 2: outside the slot's ends, where only the card's shadow lies, nothing steps by more
+ * than 6 levels from one row to the next across the slot's top line, at the start, mid-swipe and the final rest.
+ */
+async function pixelCheck( browser, lang, width, touch ) {
+	const { context, page } = await open( browser, lang, '', { width, height: width < 1200 ? 844 : 900, motion: 'no-preference', touch } );
+	const decoder = await context.newPage();
+	const means = [];
+	for ( const at of [ null ].concat( Array.from( { length: 16 }, ( _, i ) => i * 250 / 15 ) ) ) {
+		const box = await pausedAt( page, at );
+		const rows = await luma( page, decoder, { x: box.x, y: box.y + box.line, width: box.width, height: box.height - box.line } );
+		means.push( rows.flat().reduce( ( a, b ) => a + b, 0 ) / ( rows.length * box.width ) );
+	}
+	const steps = means.slice( 1 ).map( ( mean, i ) => Math.abs( mean - means[ i ] ) );
+	const fade = Math.max( ...steps );
+	assert.ok( fade <= 10, `the face steps by ${ fade.toFixed( 1 ) } levels between frames in the first 250 ms (means ${ means.map( ( n ) => n.toFixed( 1 ) ).join( ' ' ) })` );
+	// The ruling of 21 December: the front fades back out as the card returns, so the card ends in front, as at rest (Signed in 3).
+	const back = [];
+	for ( let i = 0; i <= 24; i++ ) {
+		const box = await pausedAt( page, 500 + i * 400 / 24 );
+		const rows = await luma( page, decoder, { x: box.x, y: box.y + box.line, width: box.width, height: box.height - box.line } );
+		back.push( rows.flat().reduce( ( a, b ) => a + b, 0 ) / ( rows.length * box.width ) );
+	}
+	const out = Math.max( ...back.slice( 1 ).map( ( mean, i ) => Math.abs( mean - back[ i ] ) ) );
+	assert.ok( out <= 10, `the face steps by ${ out.toFixed( 1 ) } levels between frames from 500 to 900 ms (means ${ back.map( ( n ) => n.toFixed( 1 ) ).join( ' ' ) })` );
+	const end = Math.abs( back[ back.length - 1 ] - means[ 0 ] );
+	assert.ok( end < 6, `at 900 ms the face is ${ end.toFixed( 1 ) } levels from the rest frame` );
+	const shown = await page.evaluate( () => {
+		const r = document.querySelector( '.mizzey-staff-reader' );
+		return [ '::before', '::after' ].map( ( p ) => getComputedStyle( r, p ).opacity );
+	} );
+	assert.deepEqual( shown, [ '0', '0' ], 'at 900 ms the reader\'s front and the slot copy are gone, so the avatar and the name are whole' );
+	const seams = [];
+	for ( const at of [ 0, 375, 900 ] ) {
+		const box = await pausedAt( page, at );
+		const rows = await luma( page, decoder, { x: box.x, y: box.y, width: box.width, height: box.line + 18 } );
+		let worst = 0;
+		let where = null;
+		for ( const x of box.free ) {
+			for ( let y = box.line - 3; y < box.line + 15; y++ ) {
+				const step = Math.abs( rows[ y + 1 ][ x ] - rows[ y ][ x ] );
+				if ( step > worst ) {
+					worst = step;
+					where = [ x, y ];
+				}
+			}
+		}
+		assert.ok( box.free.length > 0, `${ at } ms: there are columns outside the slot to read` );
+		assert.ok( worst <= 6, `${ at } ms: outside the slot's ends a row steps by ${ worst.toFixed( 1 ) } levels across the slot's top line at ${ where } (${ box.free.length } columns)` );
+		seams.push( `${ at } ms ${ worst.toFixed( 1 ) } over ${ box.free.length } columns` );
+	}
+	await context.close();
+	return `fade max step ${ fade.toFixed( 1 ) }; fade-out max step ${ out.toFixed( 1 ) }; 900 vs rest ${ end.toFixed( 1 ) }; seam ${ seams.join( ', ' ) }`;
 }
 
 /** Item 2: the loader as C1-Components draws it, read while it shows. */
@@ -695,15 +843,18 @@ async function signIn( engine, name, lang, width, options = {} ) {
 			welcomes.push( `# busy ${ lang } 390: disabled +${ seen.disabled.at - seen.press.at } ms, loader +${ shown } ms, released +${ seen.free.at - seen.press.at } ms (held ${ seen.free.at - seen.busy.at } ms); dots ${ shape.dot.join( ' x ' ) }, gaps ${ shape.gaps }, to the word ${ shape.toWord }, centre ${ shape.centre }/${ shape.middle }` );
 		} );
 	}
-	for ( const [ lang, width ] of [ [ 'en', 1440 ], [ 'ar', 1440 ], [ 'en', 390 ], [ 'ar', 390 ] ] ) {
+	for ( const [ lang, width ] of [ [ 'en', 1440 ], [ 'ar', 1440 ], [ 'en', 390 ], [ 'ar', 390 ], [ 'en', 375 ], [ 'ar', 375 ], [ 'en', 320 ], [ 'ar', 320 ] ] ) {
 		await check( `[Chromium ${ lang } ${ width }] the welcome moves only the card and the reader, by transform, scaled to the card`, async () => {
-			const { context, page } = await open( browser, lang, '', { width, height: 390 === width ? 844 : 900, motion: 'no-preference' } );
+			const { context, page } = await open( browser, lang, '', { width, height: width < 1200 ? 844 : 900, motion: 'no-preference' } );
 			const line = scaled( await frames( page ), 'ar' === lang );
 			await context.close();
 			welcomes.push( `# frames Chromium ${ lang } ${ width }: ${ line }` );
 		} );
 		await check( `[Chromium ${ lang } ${ width }] the card is swiped through the slot: the reader's front hides the part inside it`, async () => {
 			welcomes.push( `# slot Chromium ${ lang } ${ width }: ${ await slotCheck( browser, 'chromium', lang, width, false ) }` );
+		} );
+		await check( `[Chromium ${ lang } ${ width }] the reader's front comes in over the drop, leaves no seam outside the slot and fades out as the card returns`, async () => {
+			welcomes.push( `# pixels Chromium ${ lang } ${ width }: ${ await pixelCheck( browser, lang, width, false ) }` );
 		} );
 	}
 
@@ -877,15 +1028,18 @@ async function signIn( engine, name, lang, width, options = {} ) {
 		for ( const lang of [ 'en', 'ar' ] ) {
 			await check( `[WebKit, touch, ${ lang } 390] Signed in: disabled at once, Checking from 400 ms, lit once the card clears the dot, on at 900 ms, no ring after the tap`, () => signIn( webkit, 'WebKit touch', lang, 390, { touch: true } ) );
 			await check( `[WebKit ${ lang } 1440] Signed in: disabled at once, Checking from 400 ms, lit once the card clears the dot, on at 900 ms`, () => signIn( webkit, 'WebKit', lang, 1440 ) );
-			for ( const width of [ 1440, 390 ] ) {
+			for ( const width of [ 1440, 390, 375, 320 ] ) {
 				await check( `[WebKit ${ lang } ${ width }] the welcome moves only the card and the reader, by transform, scaled to the card`, async () => {
-					const { context, page } = await open( webkit, lang, '', { width, height: 390 === width ? 844 : 900, motion: 'no-preference', touch: 390 === width } );
+					const { context, page } = await open( webkit, lang, '', { width, height: width < 1200 ? 844 : 900, motion: 'no-preference', touch: width < 1200 } );
 					const line = scaled( await frames( page ), 'ar' === lang );
 					await context.close();
 					welcomes.push( `# frames WebKit ${ lang } ${ width }: ${ line }` );
 				} );
 				await check( `[WebKit ${ lang } ${ width }] the card is swiped through the slot: the reader's front hides the part inside it`, async () => {
-					welcomes.push( `# slot WebKit ${ lang } ${ width }: ${ await slotCheck( webkit, 'webkit', lang, width, 390 === width ) }` );
+					welcomes.push( `# slot WebKit ${ lang } ${ width }: ${ await slotCheck( webkit, 'webkit', lang, width, width < 1200 ) }` );
+				} );
+				await check( `[WebKit ${ lang } ${ width }] the reader's front comes in over the drop, leaves no seam outside the slot and fades out as the card returns`, async () => {
+					welcomes.push( `# pixels WebKit ${ lang } ${ width }: ${ await pixelCheck( webkit, lang, width, width < 1200 ) }` );
 				} );
 			}
 			await check( `[WebKit ${ lang }] a fast refusal shows no loader`, async () => {
