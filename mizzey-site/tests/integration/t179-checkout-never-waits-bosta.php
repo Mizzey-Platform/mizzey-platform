@@ -75,7 +75,8 @@ run(
 				remove_filter( 'pre_wp_mail', '__return_false', 1 );
 				null === $list ? delete_option( AddressDirectory::OPTION ) : update_option( AddressDirectory::OPTION, $list, false );
 				null === $listed ? delete_option( AddressDirectory::RESULT ) : update_option( AddressDirectory::RESULT, $listed, false );
-				as_unschedule_all_actions( AddressDirectory::CRON, array(), 'mizzey-address-list' );
+				as_unschedule_all_actions( AddressDirectory::CRON, array(), AddressDirectory::GROUP );
+				as_unschedule_all_actions( AddressDirectory::CRON, array( 1 ), AddressDirectory::GROUP ); // a retry, if the queued refresh ran
 				null === $settings ? delete_option( 'woocommerce_bosta_settings' ) : update_option( 'woocommerce_bosta_settings', $settings );
 				false === $zoning ? delete_transient( BostaQueue::ZONING ) : set_transient( BostaQueue::ZONING, $zoning, DAY_IN_SECONDS );
 				delete_transient( 'mizzey_bosta_zoning_wait' );
@@ -110,8 +111,7 @@ run(
 		StockMode::choose( StockIdentity::resolve( $product->get_id() ), StockMode::STORE );
 		delete_transient( BostaQueue::ZONING );
 		delete_option( AddressDirectory::OPTION );
-		as_unschedule_all_actions( AddressDirectory::CRON, array(), 'mizzey-address-list' );
-		$calls   = array();
+		as_unschedule_all_actions( AddressDirectory::CRON, array(), AddressDirectory::GROUP );
 		$started = microtime( true );
 		$order   = wc_create_order( array( 'status' => 'pending' ) );
 		$order_id = $order->get_id();
@@ -127,11 +127,11 @@ run(
 		do_action( 'woocommerce_checkout_order_processed', $order_id, array(), $order );
 		$order->payment_complete();
 		$elapsed = microtime( true ) - $started;
-		$check( array() === $calls, 'AC-1 placing and paying the order made no request to Bosta (' . count( $calls ) . ' made)' );
+		$check( array() === $calls, 'AC-1 creating the product, placing and paying the order made no request to Bosta (' . count( $calls ) . ' made)' );
 		$check( $elapsed < 5.0, sprintf( 'AC-1 placing and paying took %.2f s with a Bosta that takes %d s', $elapsed, $delay ) );
 		$check( (bool) as_has_scheduled_action( BostaQueue::SYNC, array( $order_id, 1 ), BostaQueue::GROUP ), 'AC-1 the sync to Bosta is queued' );
 		$check( (bool) as_has_scheduled_action( BostaQueue::RANKING, array( $order_id, 'new' ), BostaQueue::GROUP ), 'AC-1 the consignee ranking is queued' );
-		$check( 'seed' === ( AddressDirectory::stored()['source'] ?? '' ) && (bool) as_has_scheduled_action( AddressDirectory::CRON, array(), 'mizzey-address-list' ), 'AC-1 with no address list stored, the bundled list answered and the courier\'s list is queued for after the request' );
+		$check( 'seed' === ( AddressDirectory::stored()['source'] ?? '' ) && (bool) as_has_scheduled_action( AddressDirectory::CRON, array(), AddressDirectory::GROUP ), 'AC-1 with no address list stored, the bundled list answered and the courier\'s list is queued for after the request' );
 		$stock = wc_get_product( $product->get_id() );
 		$check( $stock instanceof \WC_Product && 4 === (int) $stock->get_stock_quantity(), 'AC-1 paying reduced the store\'s own stock, so the product was saved (' . ( $stock instanceof \WC_Product ? (int) $stock->get_stock_quantity() : -1 ) . ' left)' );
 		$queued = as_get_scheduled_actions( array( 'hook' => BostaQueue::PRODUCT, 'args' => array( $product->get_id() ), 'group' => BostaQueue::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING ), 'ids' );

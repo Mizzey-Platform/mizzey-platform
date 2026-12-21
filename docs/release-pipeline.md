@@ -82,13 +82,16 @@ the client's wording is entered in WPML's string translation, which the command 
 ## After a deploy: the store's address list
 
 Refresh the address list from the courier after every deploy, so the store never answers a shopper from the bundled
-list while it waits for the courier's (specs/080; an order placed in that window carries no courier ids):
+list while it waits for the courier's (specs/080, FR-009). An order sent to the courier before that refresh lands goes
+without the courier's district id; its district is in the notes.
 
 ```bash
 wp cron event run mizzey_address_directory_refresh
 ```
 
-Its result is logged (`mizzey-address-list`) and shown in WooCommerce, Settings, Shipping, Address list.
+Then check WooCommerce, Settings, Shipping, Address list: Last attempt says Updated and Source says bosta. If the
+courier does not answer at deploy, the bundled list stays, the refresh tries once more 15 minutes later and then
+daily; run the command again when the courier answers. Each result is also logged (`mizzey-address-list`).
 
 ## The translation plugin family
 

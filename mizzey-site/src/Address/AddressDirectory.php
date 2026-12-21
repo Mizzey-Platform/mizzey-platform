@@ -41,6 +41,10 @@ final class AddressDirectory
     public const VERSION    = 2;
     public const CRON       = 'mizzey_address_directory_refresh';
     public const LOG_SOURCE = 'mizzey-address-list';
+    /** The Action Scheduler group of the queued refresh and its retry. */
+    public const GROUP = 'mizzey-address-list';
+    /** A queued or daily refresh that leaves the bundled list in place tries once more after this many seconds. */
+    public const RETRY_AFTER = 900;
     /** Seconds a request to the courier may take inside the queued or daily refresh (specs/080). */
     public const REFRESH_TIMEOUT = 30;
     /** The district choice "My area is not listed": the district is then typed. */
@@ -82,15 +86,22 @@ final class AddressDirectory
 
     /**
      * The queued and daily refresh. While it runs, requests to the courier's host are limited to REFRESH_TIMEOUT
-     * seconds (its plugin asks with 300); the limit is removed when the refresh ends, even one that throws.
+     * seconds (its plugin asks with 300); the limit is removed when the refresh ends, even one that throws. When it
+     * does not update the list and the bundled list still stands, one more try is queued RETRY_AFTER seconds later;
+     * that try ($retry 1) queues no further one, and the daily refresh goes on.
+     *
+     * @param mixed $retry 1 for the retry, absent for the queued and daily refresh
      */
-    public static function scheduled(): void
+    public static function scheduled($retry = 0): void
     {
         add_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX, 2);
         try {
-            self::refresh(self::source());
+            $result = self::refresh(self::source());
         } finally {
             remove_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX);
+        }
+        if ((int) $retry === 0 && $result['status'] !== 'updated' && (self::stored()['source'] ?? '') === 'seed') {
+            self::queue(static fn () => as_schedule_single_action(time() + self::RETRY_AFTER, self::CRON, [1], self::GROUP, true), 'as_schedule_single_action');
         }
         CourierAddress::payloadCheck(true);
     }
@@ -238,14 +249,29 @@ final class AddressDirectory
         return $stored['governorates'] ?? [];
     }
 
-    /** Queues one refresh from the source, run off the shopper's request by Action Scheduler. */
-    private static function queueRefresh(): void
+    /**
+     * Queues one refresh from the source, run off the shopper's request by Action Scheduler. Read before Action
+     * Scheduler is ready (before init), it waits for init.
+     */
+    public static function queueRefresh(): void
     {
-        if (! function_exists('as_enqueue_async_action')) {
-            return; // the daily refresh still runs
+        if (class_exists('ActionScheduler') && ! \ActionScheduler::is_initialized() && ! did_action('init')) {
+            if (has_action('init', [self::class, 'queueRefresh']) === false) {
+                add_action('init', [self::class, 'queueRefresh'], 20);
+            }
+            return;
         }
+        self::queue(static fn () => as_enqueue_async_action(self::CRON, [], self::GROUP, true), 'as_enqueue_async_action');
+    }
+
+    /** Runs one Action Scheduler call; a missing or failing queue is logged, and the daily refresh still runs. */
+    private static function queue(callable $call, string $function): void
+    {
         try {
-            as_enqueue_async_action(self::CRON, [], 'mizzey-address-list', true);
+            if (! function_exists($function)) {
+                throw new \RuntimeException(sprintf('%s is not available', $function));
+            }
+            $call();
         } catch (\Throwable $error) {
             function_exists('wc_get_logger') && wc_get_logger()->warning(
                 sprintf('Address list refresh could not be queued: %s', $error->getMessage()),

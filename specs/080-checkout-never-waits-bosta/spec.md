@@ -48,15 +48,19 @@ by staff, and the address form reads `AddressDirectory`'s stored copy. Its one s
 a site with nothing stored (`AddressDirectory::governorates()`), once per install; t179 met it on 21 December 2026
 (one 10 s call while placing and paying, on a site whose list had been emptied).
 
-**First read on a cold install (ruled 21 December 2026).** With nothing stored and the plugin's copy cold, the bundled
-seed is stored at once and one refresh is queued (`mizzey_address_directory_refresh`, Action Scheduler); with the
-plugin's copy warm, its list is stored as before. Orders placed in that short window carry no courier ids for their
-address. The queued and daily refresh limit each request to the courier to 30 s while they run. Every release refreshes
-the list on deploy (`docs/release-pipeline.md`), so production never sees the window.
+**First read on a cold install (ruled 21 December 2026, FR-009).** With nothing stored and the plugin's copy cold, the
+bundled seed is stored at once and one refresh is queued (`mizzey_address_directory_refresh`, Action Scheduler); with
+the plugin's copy warm, the first read may take the courier's list from that copy, with no request. An order sent to
+the courier before that refresh lands goes without the courier's district id; its district is in the notes. The queued
+and daily refresh limit each request to the courier to 30 s while they run. Every release refreshes the list on deploy
+(`docs/release-pipeline.md`), so production never sees the window unless the courier does not answer at deploy; the
+release step checks that Last attempt says Updated.
 
 **Measured** (the unit harness below, a fake courier that takes 10 s): with the plugin's hooks as they are, placing
 and paying an order took 90.1 s (nine calls, each up to 300 s against a courier that hangs) and a cold read of the
-governorates took 10.0 s (one call). With slice 1 both make no call and take under a second. Not yet measured on a site: t179.
+governorates took 10.0 s (one call). With slice 1 both make no call and take under a second. On a site, t179 ran on
+21 December 2026 and failed on the cold address list (one 10 s call while placing and paying); the fixed scenario has
+not been rerun.
 
 ## Contractual acceptance criteria [checked]
 
@@ -82,7 +86,7 @@ are.
 - **FR-002** The queued sync does nothing for an order Bosta already has (`bosta_tracking_number`) or when the
   plugin's auto sync is off. It runs while the order is paid and not yet with the courier: processing or preparing
   (`StatusModel`). In any other status it stops and logs that, completed included (completed is Delivered, reached
-  only after shipped; the main session's ruling of 21 Dec 2026), and it deletes the plugin's lock
+  only after shipped; ruled 21 December 2026), and it deletes the plugin's lock
   (`bosta_sync_lock_<id>`), so an order moved back to processing later is queued again. With the plugin's district
   list cold it fetches that list first, under the 15 s limit. A try that ends in
   `API_REQUEST_FAILED`, `INVALID_RESPONSE` or an exception is queued again (5 minutes, then 30); after the third try,
@@ -105,17 +109,30 @@ are.
   while Bosta is still creating the delivery would be sent again by the retry), its district list fetch at 15 s. The
   cap is an `http_request_args` filter added when the job starts and removed in a `finally`, so a
   job that throws leaves no cap behind). Other hosts and the shopper's request keep their own timeouts. A call that
-  times out is a retryable failure under FR-002. Decided by the main session on 21 Dec 2026.
+  times out is a retryable failure under FR-002. Ruled 21 December 2026. The store's address list refresh, queued or
+  daily, caps its requests to the courier at 30 s (FR-009).
+- **FR-009** On a read of the store's address list with nothing stored, when only the courier could answer (the
+  plugin's copy is cold), `AddressDirectory` stores the bundled seed at once and queues one refresh
+  (`mizzey_address_directory_refresh`, group `mizzey-address-list`, Action Scheduler's unique flag); read before
+  Action Scheduler is ready, the queueing waits for `init`. A queued or daily refresh that does not update the list
+  while the seed still stands queues one more try 15 minutes later (unique, same group), and that try queues none.
+  While the refresh runs, every request to a `bosta.co` host waits at most 30 s (`AddressDirectory::REFRESH_TIMEOUT`,
+  an `http_request_args` filter removed in a `finally`). A missing or failing queue is logged; every line goes to the
+  WooCommerce log, source `mizzey-address-list`. Ruled 21 December 2026.
 
 ## Slices
 
-### Slice 1: the courier's calls leave the request (built; t179 not run)
+### Slice 1: the courier's calls leave the request (built; t179 failed on 21 Dec 2026, fixed, not yet rerun)
 
 Files: `mizzey-site/src/Shipping/BostaQueue.php`, `mizzey-site/mizzey-site.php` (require and register),
-`tools/tests/test_bosta_off_checkout.py` (31 tests, AC-1 to AC-3 and FR-001 to FR-008, through a PHP harness with a fake plugin whose
-calls take 10 s), `mizzey-site/tests/integration/t179-checkout-never-waits-bosta.php` (AC-1 to AC-3 on a site, with
-every request to Bosta held 10 s then failed, the product auto sync on and a stock-managed product). t179 has not
-been run on a site yet, so the criteria stay provisional.
+`mizzey-site/src/Address/AddressDirectory.php` and `mizzey-site/src/Address/BostaZoningSource.php` (FR-009),
+`tools/tests/test_bosta_off_checkout.py` (41 tests: 31 for AC-1 to AC-3 and FR-001 to FR-008 through a PHP harness
+with a fake plugin whose calls take 10 s, and 10 for AC-1 and FR-009 through a harness with the store's address list
+and a fake courier that takes 3 s), `mizzey-site/tests/integration/t179-checkout-never-waits-bosta.php` (AC-1 to AC-3
+on a site, with every request to Bosta held 10 s then failed, the product auto sync on, a product on the store's own
+stock, mail held and the store's address list cold), `docs/release-pipeline.md` (the release step) and
+`specs/050-egyptian-address/spec.md` (the first-read rule). t179 ran on a site on 21 December 2026 and failed on the
+cold address list; the fixed scenario has not been rerun, so the criteria stay provisional.
 
 Run: `python -m unittest tools.tests.test_bosta_off_checkout`; on a test site,
 `python mizzey-site/tests/integration/run.py --wp ../app/wp --only t179`.
@@ -133,7 +150,7 @@ Run: `python -m unittest tools.tests.test_bosta_off_checkout`; on a test site,
 - Action Scheduler runs on WP-Cron, which runs only when someone visits. Production needs a real cron: set
   `DISABLE_WP_CRON` and call `wp-cron.php` (or `wp action-scheduler run`) from a server timer every minute.
 - Statuses shipped, out-for-delivery, cod-collected and completed stop a waiting try (logged), as they come after
-  Bosta has the order. Completed is ruled by the main session (21 Dec 2026); the others follow the same reading.
+  Bosta has the order. Completed was ruled 21 December 2026; the others follow the same reading.
 
 ## Known limits
 
@@ -143,6 +160,9 @@ Run: `python -m unittest tools.tests.test_bosta_off_checkout`; on a test site,
 - The plugin's payment method handler sends a PUT to Bosta at shutdown; it is not taken over.
 - A job the server kills (out of time or memory) gets no retry and no note; Action Scheduler marks it failed in its
   own log.
+- A replacement address source set through the `mizzey_address_directory_source` filter (anything but
+  `BostaZoningSource`) is still fetched in the shopper's request when nothing is stored, and its requests are not
+  capped. No such source is set today.
 
 ## Assumptions
 

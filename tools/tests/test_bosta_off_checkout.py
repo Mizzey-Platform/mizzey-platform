@@ -473,12 +473,14 @@ define('ABSPATH', __DIR__);
 define('HOUR_IN_SECONDS', 3600);
 define('DAY_IN_SECONDS', 86400);
 $flags = array_slice($argv, 3);
-$GLOBALS['hooks'] = []; $GLOBALS['options'] = []; $GLOBALS['transients'] = []; $GLOBALS['courier'] = []; $GLOBALS['queued'] = []; $GLOBALS['logs'] = []; $GLOBALS['flags'] = $flags;
+$GLOBALS['hooks'] = []; $GLOBALS['options'] = []; $GLOBALS['transients'] = []; $GLOBALS['courier'] = []; $GLOBALS['queued'] = []; $GLOBALS['later'] = []; $GLOBALS['logs'] = []; $GLOBALS['flags'] = $flags; $GLOBALS['done'] = []; $GLOBALS['as_ready'] = ! in_array('as-not-ready', $flags, true);
 function add_action($h, $cb, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][$p][] = [$cb, $n]; ksort($GLOBALS['hooks'][$h]); return true; }
 function add_filter($h, $cb, $p = 10, $n = 1) { return add_action($h, $cb, $p, $n); }
 function remove_filter($h, $cb, $p = 10) { foreach ($GLOBALS['hooks'][$h][$p] ?? [] as $i => [$c]) { if ($c === $cb) { unset($GLOBALS['hooks'][$h][$p][$i]); } } return true; }
 function apply_filters($h, $value, ...$args) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach ($cbs as [$cb, $n]) { $value = $cb(...array_slice(array_merge([$value], $args), 0, $n)); } } return $value; }
-function do_action($h, ...$args) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach ($cbs as [$cb, $n]) { $cb(...array_slice($args, 0, $n)); } } }
+function has_action($h, $cb = false) { foreach ($GLOBALS['hooks'][$h] ?? [] as $p => $cbs) { foreach ($cbs as [$c]) { if ($cb === false || $c === $cb) { return $p; } } } return false; }
+function did_action($h) { return $GLOBALS['done'][$h] ?? 0; }
+function do_action($h, ...$args) { $GLOBALS['done'][$h] = ($GLOBALS['done'][$h] ?? 0) + 1; foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach ($cbs as [$cb, $n]) { $cb(...array_slice($args, 0, $n)); } } }
 function get_option($k, $d = false) { return array_key_exists($k, $GLOBALS['options']) ? $GLOBALS['options'][$k] : $d; }
 function add_option($k, $v, $x = '', $a = null) { $GLOBALS['options'][$k] = $v; do_action('add_option_' . $k); return true; }
 function update_option($k, $v, $a = null) { $GLOBALS['options'][$k] = $v; do_action('update_option_' . $k); return true; }
@@ -486,12 +488,20 @@ function get_transient($k) { return $GLOBALS['transients'][$k] ?? false; }
 function set_transient($k, $v, $t = 0) { $GLOBALS['transients'][$k] = $v; return true; }
 function delete_transient($k) { unset($GLOBALS['transients'][$k]); return true; }
 function is_rtl() { return false; }
+function wp_next_scheduled($h) { return $GLOBALS['cron'][$h] ?? false; }
+function wp_schedule_event($t, $r, $h) { $GLOBALS['cron'][$h] = $t; return true; }
 function wc_get_logger() { return new class { public function __call($m, $a) { $GLOBALS['logs'][] = $m . ': ' . ($m === 'log' ? $a[1] : $a[0]); } }; }
-function as_enqueue_async_action($h, $a = [], $g = '', $u = false) { if (in_array('as-throws', $GLOBALS['flags'], true)) { throw new RuntimeException('Action Scheduler is gone'); } $GLOBALS['queued'][] = ['hook' => $h, 'args' => $a, 'unique' => $u]; return 1; }
+if (! in_array('as-missing', $flags, true)) {
+    function as_enqueue_async_action($h, $a = [], $g = '', $u = false) { if (in_array('as-throws', $GLOBALS['flags'], true)) { throw new RuntimeException('Action Scheduler is gone'); } $GLOBALS['queued'][] = ['hook' => $h, 'args' => $a, 'group' => $g, 'unique' => $u]; return 1; }
+    function as_schedule_single_action($t, $h, $a = [], $g = '', $u = false) { $GLOBALS['later'][] = ['in' => $t - time(), 'hook' => $h, 'args' => $a, 'group' => $g, 'unique' => $u]; return 1; }
+    // Action Scheduler's own check: its store is ready only once WordPress reaches init.
+    class ActionScheduler { public static function is_initialized($f = null) { return $GLOBALS['as_ready']; } }
+}
 // The official plugin's district list, as bosta_get_zoning() reads it: its cached copy when warm, else the courier.
 function bosta_get_zoning() {
     if (! empty($GLOBALS['transients']['bosta_zoning'])) { return $GLOBALS['transients']['bosta_zoning']; }
     $GLOBALS['courier'][] = 'zoning';
+    if (in_array('courier-down', $GLOBALS['flags'], true)) { return []; }
     // The plugin asks through wp_remote_get() with a 300 s limit: what WordPress would send.
     $GLOBALS['timeouts'][] = apply_filters('http_request_args', ['timeout' => 300], 'https://app.bosta.co/api/v2/cities/getAllDistricts')['timeout'];
     $GLOBALS['timeouts'][] = apply_filters('http_request_args', ['timeout' => 300], 'https://example.com/other')['timeout'];
@@ -511,17 +521,30 @@ $start  = microtime(true);
 $states = apply_filters('woocommerce_states', ['EG' => []]);
 $seconds = microtime(true) - $start;
 $after = [];
+// The end of the shopper's request: what it stored, asked and queued.
+$during = ['source' => $GLOBALS['options'][AddressDirectory::OPTION]['source'] ?? null, 'courier' => $GLOBALS['courier'], 'queued' => count($GLOBALS['queued'])];
+if ($argv[2] === 'then-init') {
+    $GLOBALS['as_ready'] = true;
+    do_action('init');
+}
 if ($argv[2] === 'then-the-queue') {
     // The queued refresh runs after the request, as Action Scheduler would.
     foreach ($GLOBALS['queued'] as $job) { do_action($job['hook'], ...$job['args']); }
+    $retries = $GLOBALS['later'];
+    if (in_array('run-retry', $flags, true)) {
+        // The retry runs fifteen minutes later, the courier still down.
+        foreach ($retries as $job) { do_action($job['hook'], ...$job['args']); }
+    }
     $after = [
+        'retries'  => $retries,
+        'later_all' => $GLOBALS['later'],
         'source'   => AddressDirectory::stored()['source'] ?? null,
         'timeouts' => $GLOBALS['timeouts'] ?? [],
         // After the job, a request to the courier is no longer limited.
         'later'    => apply_filters('http_request_args', ['timeout' => 300], 'https://app.bosta.co/api/v2/x')['timeout'],
     ];
 }
-echo json_encode(['seconds' => $seconds, 'courier' => $GLOBALS['courier'], 'states' => count($states['EG']), 'source' => $GLOBALS['options'][AddressDirectory::OPTION]['source'] ?? null, 'queued' => $GLOBALS['queued'], 'logs' => $GLOBALS['logs'], 'after' => $after]);
+echo json_encode(['seconds' => $seconds, 'courier' => $GLOBALS['courier'], 'states' => count($states['EG']), 'source' => $GLOBALS['options'][AddressDirectory::OPTION]['source'] ?? null, 'queued' => $GLOBALS['queued'], 'during' => $during, 'seconds_ok' => $seconds < 1.0, 'init' => has_action('init', [AddressDirectory::class, 'queueRefresh']), 'logs' => $GLOBALS['logs'], 'after' => $after]);
 }
 """
 
@@ -549,8 +572,13 @@ class AStoreWithNoAddressListNeverWaitsOnBostaTest(unittest.TestCase):
 
     def test_ac1_the_queued_refresh_brings_the_courier_list_after_the_request(self) -> None:
         result = read_address("then-the-queue")
+        # The end of the shopper's request: the bundled list, no courier call, under a second, one refresh queued.
+        self.assertEqual(result["during"], {"source": "seed", "courier": [], "queued": 1})
+        self.assertLess(result["seconds"], 1.0)
+        # Then the queued refresh asks the courier and stores its list.
         self.assertEqual(result["courier"], ["zoning"])
         self.assertEqual(result["after"]["source"], "bosta")
+        self.assertEqual(result["after"]["retries"], [])  # updated: no retry
 
     def test_ac1_the_queued_refresh_limits_the_courier_to_30_seconds_and_only_while_it_runs(self) -> None:
         result = read_address("then-the-queue")
@@ -568,6 +596,37 @@ class AStoreWithNoAddressListNeverWaitsOnBostaTest(unittest.TestCase):
         self.assertEqual(result["courier"], [])
         self.assertEqual(result["source"], "seed")
         self.assertTrue(any("Action Scheduler is gone" in line for line in result["logs"]), result["logs"])
+
+    def test_fr009_the_refresh_is_queued_in_the_address_list_group_and_once(self) -> None:
+        result = read_address("first-read")
+        self.assertEqual([(q["group"], q["unique"]) for q in result["queued"]], [("mizzey-address-list", True)])
+
+    def test_fr009_before_action_scheduler_is_ready_the_refresh_waits_for_init(self) -> None:
+        # Read before init (Action Scheduler's store not ready): nothing queued yet, queued once WordPress reaches init.
+        early = read_address("first-read", "as-not-ready")
+        self.assertEqual(early["queued"], [])
+        self.assertEqual(early["init"], 20)
+        self.assertEqual(early["source"], "seed")
+        late = read_address("then-init", "as-not-ready")
+        self.assertEqual([(q["hook"], q["group"], q["unique"]) for q in late["queued"]], [("mizzey_address_directory_refresh", "mizzey-address-list", True)])
+
+    def test_fr009_without_action_scheduler_the_seed_stands_and_the_missing_queue_is_logged(self) -> None:
+        result = read_address("first-read", "as-missing")
+        self.assertEqual(result["courier"], [])
+        self.assertEqual(result["source"], "seed")
+        self.assertTrue(any("could not be queued" in line for line in result["logs"]), result["logs"])
+
+    def test_fr009_a_refresh_that_leaves_the_seed_tries_once_more_in_fifteen_minutes(self) -> None:
+        result = read_address("then-the-queue", "courier-down")
+        self.assertEqual(result["after"]["source"], "seed")
+        retries = result["after"]["retries"]
+        self.assertEqual([(r["hook"], r["group"], r["unique"]) for r in retries], [("mizzey_address_directory_refresh", "mizzey-address-list", True)])
+        self.assertTrue(895 <= retries[0]["in"] <= 905, retries)
+
+    def test_fr009_the_retry_itself_queues_no_further_try(self) -> None:
+        result = read_address("then-the-queue", "courier-down", "run-retry")
+        self.assertEqual(len(result["after"]["later_all"]), 1)
+        self.assertEqual(result["courier"], ["zoning", "zoning"])
 
 
 if __name__ == "__main__":
