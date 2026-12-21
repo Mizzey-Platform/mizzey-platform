@@ -6,7 +6,10 @@
  * initials as the email is typed; one request per press answered in place (the email kept, the password cleared); a
  * shopper at the door taken to My Account and staff to the dashboard; no ring after a tap (WebKit with touch when it
  * is installed), a ring from the keyboard; reduced motion; with script off, and with our styles absent, WordPress's
- * own form still posts. Every request off the page is refused.
+ * own form still posts. The page is served as the site serves it: CoreX's own sign-in sheet, script, body classes and
+ * "Sign in to your workspace" line are in the input and the door sets them aside; the Arabic words come from the compiled
+ * mizzey-site-ar.l10n.php; the form is WordPress 7.2's own markup. The lock wakes the form when its time is up, and the
+ * wrong entrance notice has the drawn tile, icon and words. Every request off the page is refused.
  * Run: node mizzey-site/tests/browser/staff-door-unit.cjs
  */
 const assert = require( 'node:assert/strict' );
@@ -20,6 +23,7 @@ const http = require( 'node:http' );
 const ORIGIN = 'http://127.0.0.1:48078';
 const WP = path.resolve( REPO, '..', '..', 'app', 'wp' );
 const SITE = path.join( REPO, 'mizzey-site' );
+const COREX = path.resolve( REPO, '..', '..', 'app', 'corex', 'plugins', 'corex-core' );
 const FILES = {
 	'/wp/dashicons.css': path.join( WP, 'wp-includes', 'css', 'dashicons.min.css' ),
 	'/wp/buttons.css': path.join( WP, 'wp-includes', 'css', 'buttons.min.css' ),
@@ -33,6 +37,8 @@ const FILES = {
 	'/theme/fonts.css': path.join( THEME, 'assets', 'css', 'fonts.css' ),
 	'/theme/tokens.css': path.join( THEME, 'assets', 'css', 'tokens.css' ),
 	'/theme/tokens-staff.css': path.join( THEME, 'assets', 'css', 'tokens-staff.css' ),
+	'/corex/admin-login.css': path.join( COREX, 'assets', 'css', 'corex-admin-login.css' ),
+	'/corex/login.js': path.join( COREX, 'assets', 'js', 'corex-login.js' ),
 	'/site/staff-door.css': path.join( SITE, 'assets', 'staff-door.css' ),
 	'/site/staff-door.js': path.join( SITE, 'assets', 'staff-door.js' ),
 };
@@ -55,56 +61,71 @@ function remove_query_arg($k, $u) { foreach ((array) $k as $one) { $u = preg_rep
 function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_bloginfo($k = '', $f = '') { return 'Mizzey'; }
 if (!function_exists('apply_filters')) { function apply_filters($t, $v) { return $v; } } if (!function_exists('did_action')) { function did_action($a) { return 0; } }
 if (!function_exists('wp_parse_auth_cookie')) { function wp_parse_auth_cookie() { return false; } }
+$GLOBALS['enqueued'] = ['style' => ['corex-admin-login' => true], 'script' => ['corex-admin-login' => true]];
+function wp_dequeue_style($h) { unset($GLOBALS['enqueued']['style'][$h]); } function wp_dequeue_script($h) { unset($GLOBALS['enqueued']['script'][$h]); }
 function set_url_scheme($u) { return $u; } function is_rtl() { return 'ar' === $GLOBALS['mizzey_preview_locale']; }
 require $argv[3] . '/src/Security/SignInMessages.php'; require $argv[3] . '/src/Security/StaffDoor.php';
 use MizzeySite\\Security\\StaffDoor;
 $_SERVER['HTTP_HOST'] = '127.0.0.1:48078'; $_SERVER['REQUEST_URI'] = '/wp-login.php';
-$codes = ['' => null, 'wrong' => 'incorrect_password', 'locked' => 'corex_login_locked', 'signed-out' => 'loggedout', 'expired' => 'expired'];
+$codes = ['' => ['', null], 'wrong' => ['wrong', 'incorrect_password'], 'locked' => ['locked', 'corex_login_locked'], 'locked-soon' => ['locked', 'corex_login_locked'],
+	'signed-out' => ['signed-out', 'loggedout'], 'expired' => ['expired', 'expired']];
 $typed = 'nour.hassan@mizzey.com'; $out = [];
-foreach ($codes as $state => $code) {
+/* What CoreX prints on this screen before the door (AdminBranding): its subtitle, its single sign-on block, its classes, its two assets. */
+$corex = '<p class="corex-login__subtitle">Sign in to your workspace</p><div class="corex-login__sso"><button type="button" class="corex-login__sso-btn" disabled><span>SSO is not configured yet.</span></button><div class="corex-login__divider"><span>or</span></div></div>';
+StaffDoor::quietCorex();
+foreach ($codes as $key => [$state, $code]) {
 	$_POST = in_array($state, ['wrong', 'locked'], true) ? ['log' => $typed] : [];
 	$errors = StaffDoor::errors(null === $code ? new WP_Error() : new WP_Error($code, 'core words', in_array($state, ['signed-out', 'expired'], true) ? 'message' : ''));
 	$text = $errors->get_error_message();
-	if ('locked' === $state) { $text = StaffDoor::lockWords(840); }
+	$wait = 'locked-soon' === $key ? 2 : 840;
+	if ('locked' === $state) { $text = StaffDoor::lockWords($wait); }
 	$notice = '' === $state ? '' : StaffDoor::notice($state, $text);
 	ob_start(); StaffDoor::bar(); $bar = ob_get_clean();
-	$out[$state] = ['bar' => $bar, 'head' => StaffDoor::head(''), 'notice' => $notice, 'message' => in_array($state, ['signed-out', 'expired'], true),
-		'aside' => StaffDoor::aside(in_array($state, ['wrong', 'locked'], true) ? $typed : '', 'locked' === $state ? 840 : null, wc_get_page_permalink('myaccount'), '')];
+	$classes = StaffDoor::bodyClass(array_merge(['login-action-login', 'wp-core-ui', 'admin-color-modern'], is_rtl() ? ['rtl'] : [], ['locale-' . (is_rtl() ? 'ar' : 'en-us'), 'corex-login', 'corex-appearance-dark']));
+	$out[$key] = ['state' => $state, 'bar' => $bar, 'head' => StaffDoor::head($corex), 'notice' => $notice, 'message' => in_array($state, ['signed-out', 'expired'], true), 'classes' => implode(' ', $classes),
+		'aside' => StaffDoor::aside(in_array($state, ['wrong', 'locked'], true) ? $typed : '', 'locked' === $state ? $wait : null, wc_get_page_permalink('myaccount'), '')];
 }
+$out['corexInput'] = $corex;
+$out['enqueued'] = ['style' => array_keys($GLOBALS['enqueued']['style']), 'script' => array_keys($GLOBALS['enqueued']['script'])];
 $out['words'] = ['email' => __('Work email', 'mizzey-site'), 'remember' => __('Keep me signed in on this device', 'mizzey-site'), 'submit' => __('Sign in', 'mizzey-site'),
 	'lost' => __('Trouble signing in?', 'mizzey-site'), 'nobody' => _x('Your name', 'staff keycard', 'mizzey-site'), 'member' => __('Staff member', 'mizzey-site'),
-	'wrong' => __('Those details do not match. Check both and try again.', 'mizzey-site')];
+	'wrong' => __('Those details do not match. Check both and try again.', 'mizzey-site'), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840), 'entrance' => __('This entrance is for the Mizzey team. We are taking you to your account.', 'mizzey-site')];
 echo json_encode($out, JSON_UNESCAPED_UNICODE); }`;
 const parts = {};
 const rendered = ( lang ) => ( parts[ lang ] ??= JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME, SITE ], { encoding: 'utf8' } ) ) );
 
 /** wp-login.php's own screen (WordPress 7.2), with the staff door's parts where its hooks put them. */
-function screen( lang, state, options = {} ) {
+function screen( lang, key, options = {} ) {
 	const html = rendered( lang );
-	const part = html[ state ];
+	const part = html[ key ];
+	const state = part.state;
 	const words = html.words;
 	const rtl = 'ar' === lang;
+	/* wp_admin_notice() prints the notice in its own wrapper; the door's box is inside it. */
 	const box = '' === state ? '' : ( part.message ? `<div id="login-message" class="notice notice-info message">${ part.notice }</div>` : `<div id="login_error" class="notice notice-error">${ part.notice }</div>` );
 	/* WordPress prints its -rtl sheets in place of the left-to-right ones in Arabic. */
 	const sheet = ( name ) => `/wp/${ name }${ rtl && 'dashicons' !== name ? '-rtl' : '' }.css`;
-	const styles = [ 'dashicons', 'buttons', 'forms', 'l10n', 'login' ].map( sheet ).concat( options.bare ? [] : [ '/theme/fonts.css', '/theme/tokens.css', '/theme/tokens-staff.css', '/site/staff-door.css' ] );
+	/* CoreX enqueues its sheet and script at 20; the door dequeues them at 21. What is still enqueued is what the page links. */
+	const corexStyle = html.enqueued.style.includes( 'corex-admin-login' ) ? [ '/corex/admin-login.css' ] : [];
+	const corexScript = html.enqueued.script.includes( 'corex-admin-login' ) ? '<script src="/corex/login.js" defer></script>' : '';
+	const styles = [ 'dashicons', 'buttons', 'forms', 'l10n', 'login' ].map( sheet ).concat( corexStyle, options.bare ? [] : [ '/theme/fonts.css', '/theme/tokens.css', '/theme/tokens-staff.css', '/site/staff-door.css' ] );
 	return `<!DOCTYPE html><html lang="${ rtl ? 'ar' : 'en-US' }"${ rtl ? ' dir="rtl"' : '' }><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Staff door | Mizzey</title>${ styles.map( ( href ) => `<link rel="stylesheet" href="${ href }">` ).join( '' ) }</head>
-<body class="login no-js login-action-login wp-core-ui${ rtl ? ' rtl' : '' } locale-${ rtl ? 'ar' : 'en-us' } mizzey-staff${ state ? ' mizzey-staff--' + state : '' }">
+<body class="login no-js ${ part.classes }">
 <script>document.body.className = document.body.className.replace('no-js','js');</script>
 ${ part.bar }<h1 class="screen-reader-text">${ words.submit }</h1>
-<div id="login"><h1 class="wp-login-logo"><a href="${ ORIGIN }/">Mizzey</a></h1>${ part.head }${ box }
+<div id="login"><h1 role="presentation" class="wp-login-logo"><a href="${ ORIGIN }/">Mizzey</a></h1>${ part.head }${ box }
 <form name="loginform" id="loginform" action="${ ORIGIN }/wp-login.php" method="post">
-<p><label for="user_login">${ words.email }</label><input type="text" name="log" id="user_login" class="input" value="${ state === 'wrong' || state === 'locked' ? 'nour.hassan@mizzey.com' : '' }" size="20" autocapitalize="off" autocomplete="username" required="required"></p>
-<div class="user-pass-wrap"><label for="user_pass">Password</label><div class="wp-pwd"><input type="password" name="pwd" id="user_pass" class="input password-input" value="" size="20" autocomplete="current-password" spellcheck="false" required="required">
+<p><label for="user_login">${ words.email }</label><input type="text" name="log" id="user_login" class="input ltr" value="${ state === 'wrong' || state === 'locked' ? 'nour.hassan@mizzey.com' : '' }" size="20" autocapitalize="off" autocomplete="username" required="required"></p>
+<div class="user-pass-wrap"><label for="user_pass">Password</label><div class="wp-pwd"><input type="password" name="pwd" id="user_pass" class="input password-input ltr" value="" size="20" autocomplete="current-password" spellcheck="false" required="required">
 <button type="button" class="button button-secondary wp-hide-pw hide-if-no-js" data-toggle="0" aria-label="Show password"><span class="dashicons dashicons-visibility" aria-hidden="true"></span></button></div></div>
 <p class="forgetmenot"><input name="rememberme" type="checkbox" id="rememberme" value="forever"> <label for="rememberme">${ words.remember }</label></p>
 <p class="submit"><input type="submit" name="wp-submit" id="wp-submit" class="button button-primary button-large" value="${ words.submit }"><input type="hidden" name="redirect_to" value="${ ORIGIN }/wp-admin/"><input type="hidden" name="testcookie" value="1"></p>
 </form><p id="nav"><a class="wp-login-lost-password" href="${ ORIGIN }/wp-login.php?action=lostpassword">${ words.lost }</a></p>
-<p id="backtoblog"><a href="${ ORIGIN }/">Go to Mizzey</a></p></div>
+<p id="backtoblog"><a href="${ ORIGIN }/">&larr; Go to Mizzey</a></p></div>
 ${ part.aside }
 <script>/* WordPress's user-profile.js, the part that shows the password. */ document.querySelector('.wp-hide-pw').addEventListener('click', function () { var p = document.getElementById('user_pass'); p.type = p.type === 'password' ? 'text' : 'password'; });</script>
-${ options.bare ? '' : '<script src="/site/staff-door.js" defer></script>' }
+${ corexScript }${ options.bare ? '' : '<script src="/site/staff-door.js" defer></script>' }
 </body></html>`;
 }
 
@@ -135,6 +156,9 @@ const server = http.createServer( ( request, reply ) => {
 		return;
 	}
 	if ( url.pathname === '/my-account/' || url.pathname === '/wp-admin/' ) {
+		if ( current.options.slowAccount && ++current.hits > 1 ) {
+			return setTimeout( () => send( 200, 'text/html', '<!doctype html><p>account</p>' ), 4000 );
+		}
 		return send( 200, 'text/html', `<!doctype html><title>${ url.pathname }</title><p>${ url.pathname }</p>` );
 	}
 	return send( 200, 'text/html', screen( current.lang, current.state, current.options ) );
@@ -144,7 +168,7 @@ async function open( browser, lang, state, options = {} ) {
 	const context = await browser.newContext( { viewport: { width: options.width || 1440, height: options.height || 900 }, reducedMotion: options.motion || 'reduce',
 		hasTouch: !! options.touch, isMobile: !! options.touch, javaScriptEnabled: false !== options.script } );
 	const posts = [];
-	current = { lang, state, options, posts };
+	current = { lang, state, options, posts, hits: 0 };
 	await context.route( ( url ) => ! url.href.startsWith( ORIGIN ), ( route ) => route.abort() );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/wp-login.php' );
@@ -308,6 +332,97 @@ const measure = ( page ) => page.evaluate( () => {
 			await context.close();
 		} );
 	}
+
+	// FR-001, AC-3: CoreX's own sign-in branding is in the page as CoreX prints it, and the door sets it aside.
+	for ( const lang of [ 'en', 'ar' ] ) {
+		await check( `[${ lang }] CoreX's sheet, script, body classes and "Sign in to your workspace" are set aside on the door`, async () => {
+			const html = rendered( lang );
+			assert.match( html.corexInput, /Sign in to your workspace/, 'the input does carry CoreX\'s subtitle' );
+			assert.match( html.corexInput, /corex-login__sso/, 'and its single sign-on block' );
+			assert.deepEqual( html.enqueued, { style: [], script: [] }, 'both CoreX assets are dequeued' );
+			const { context, page } = await open( browser, lang, '' );
+			const seen = await page.evaluate( () => ( {
+				classes: document.body.className,
+				sheets: [ ...document.querySelectorAll( 'link[rel=stylesheet]' ) ].map( ( link ) => link.getAttribute( 'href' ) ),
+				scripts: [ ...document.scripts ].map( ( script ) => script.getAttribute( 'src' ) || '' ),
+				text: document.body.innerText,
+				wrapped: !! document.querySelector( '.corex-login__field, .corex-login__subtitle, .corex-login__sso' ),
+				userParent: document.getElementById( 'user_login' ).parentElement.tagName,
+			} ) );
+			assert.ok( ! /corex-login|corex-appearance/.test( seen.classes ), 'no CoreX body class: ' + seen.classes );
+			assert.ok( /mizzey-staff/.test( seen.classes ), 'the door\'s body class' );
+			assert.ok( ! seen.sheets.some( ( href ) => /corex/.test( href ) ), 'no CoreX stylesheet' );
+			assert.ok( ! seen.scripts.some( ( src ) => /corex/.test( src ) ), 'no CoreX script' );
+			assert.ok( ! /workspace|SSO is not configured/i.test( seen.text ), 'no CoreX words on the screen' );
+			assert.equal( seen.wrapped, false, 'no CoreX markup, and its script did not wrap the field' );
+			assert.equal( seen.userParent, 'P', 'the email field stays where WordPress put it' );
+			await context.close();
+		} );
+	}
+	await check( 'the Arabic door reads from the compiled Arabic file, the English door from the source words', async () => {
+		const [ en, ar ] = [ rendered( 'en' ).words, rendered( 'ar' ).words ];
+		assert.equal( en.eyebrow, 'Staff entrance' );
+		assert.match( ar.eyebrow, /^[\u0600-\u06FF\s]+$/, 'the Arabic eyebrow is Arabic: ' + ar.eyebrow );
+		assert.match( ar.lock, /[\u0600-\u06FF]/, 'the Arabic lock words are Arabic' );
+		assert.match( ar.wrong, /[\u0600-\u06FF]/, 'the Arabic refusal is Arabic' );
+		assert.notEqual( ar.wrong, en.wrong );
+		assert.match( rendered( 'ar' ).wrong.notice, /[\u0600-\u06FF]/, 'and so is the refusal the door prints' );
+	} );
+
+	// K-6: the lock wakes the form when its time is up, with no page load.
+	for ( const lang of [ 'en', 'ar' ] ) {
+		await check( `[${ lang }] the lock wakes: the notice goes, the form and the reader wake, the line under the title returns`, async () => {
+			const { context, page, posts } = await open( browser, lang, 'locked-soon' );
+			const before = await page.evaluate( () => ( { locked: document.body.classList.contains( 'mizzey-staff--locked' ), notice: !! document.querySelector( '#login_error .mizzey-staff-notice--locked' ),
+				submit: getComputedStyle( document.getElementById( 'wp-submit' ) ).opacity, intro: !! document.querySelector( '.mizzey-staff-head__intro' ) } ) );
+			assert.deepEqual( before, { locked: true, notice: true, submit: '0.45', intro: false }, 'locked at first' );
+			await page.evaluate( () => { window.stayed = true; } );
+			await page.waitForFunction( () => ! document.body.classList.contains( 'mizzey-staff--locked' ), null, { timeout: 8000 } );
+			const after = await page.evaluate( () => ( { stayed: window.stayed, notice: !! document.getElementById( 'login_error' ),
+				submit: getComputedStyle( document.getElementById( 'wp-submit' ) ).opacity, field: getComputedStyle( document.querySelector( '#loginform > p:first-child' ) ).opacity,
+				reader: document.querySelector( '.mizzey-staff-reader' ).classList.contains( 'is-locked' ), words: document.querySelector( '.mizzey-staff-reader__words' ).textContent,
+				intro: document.querySelector( '.mizzey-staff-head__intro' ) ? document.querySelector( '.mizzey-staff-head__intro' ).textContent : '', described: document.getElementById( 'user_login' ).hasAttribute( 'aria-describedby' ) } ) );
+			assert.deepEqual( after, { stayed: true, notice: false, submit: '1', field: '1', reader: false, words: after.words, intro: after.intro, described: false } );
+			assert.ok( after.words.length > 0 && after.intro.length > 0, 'the reader and the line are worded again' );
+			await page.fill( '#user_login', 'nour.hassan@mizzey.com' );
+			assert.equal( await page.inputValue( '#user_login' ), 'nour.hassan@mizzey.com', 'the email can be typed' );
+			assert.equal( posts.length, 0, 'the wake asked the server nothing' );
+			await context.close();
+		} );
+	}
+
+	// AC-7: the wrong entrance notice as drawn for the other notices: a 32px tile in the pale indigo, a 20px icon, its words.
+	await check( 'the wrong entrance notice: a 32px #eef1fa tile, a 20px icon, the words, a status', async () => {
+		const { context, page } = await open( browser, 'en', '', { answer: 'shopper', slowAccount: true } );
+		/* The fetch is answered at once; the page's own move to My Account (the second request) is held by the server, so the notice can be read. */
+		await page.fill( '#user_login', 'someone@example.com' );
+		await page.fill( '#user_pass', 'secret' );
+		/* Read in the page the moment the notice is drawn: the move to My Account follows it. */
+		const reading = page.evaluate( () => new Promise( ( done ) => {
+			const read = () => {
+				const tile = document.querySelector( '.mizzey-staff-notice--entrance .mizzey-staff-notice__icon' );
+				if ( ! tile ) {
+					return false;
+				}
+				const text = document.querySelector( '.mizzey-staff-notice--entrance .mizzey-staff-notice__text' );
+				const icon = getComputedStyle( tile, '::before' );
+				done( { tile: [ tile.offsetWidth, tile.offsetHeight ], background: getComputedStyle( tile ).backgroundColor, icon: [ icon.width, icon.height ], role: document.querySelector( '.mizzey-staff-notice--entrance' ).getAttribute( 'role' ),
+					text: text.textContent, weight: getComputedStyle( text ).fontWeight, size: getComputedStyle( text ).fontSize, email: document.getElementById( 'user_login' ).value } );
+				return true;
+			};
+			new MutationObserver( ( list, observer ) => read() && observer.disconnect() ).observe( document.body, { childList: true, subtree: true } );
+		} ) );
+		await page.click( '#wp-submit' );
+		const look = await reading;
+		console.log( '# entrance notice text: weight ' + look.weight + ', size ' + look.size );
+		assert.deepEqual( look.tile, [ 32, 32 ], 'tile 32' );
+		assert.equal( look.background, 'rgb(238, 241, 250)', 'tile #eef1fa' );
+		assert.deepEqual( look.icon, [ '20px', '20px' ], 'icon 20' );
+		assert.equal( look.role, 'status' );
+		assert.equal( look.text, rendered( 'en' ).words.entrance, 'the drawn words' );
+		assert.equal( look.email, '', 'the form is emptied' );
+		await context.close();
+	} );
 
 	// Rings for the keyboard only; motion only when allowed.
 	await check( 'no ring after a click on the button or the switch; a ring from the keyboard', async () => {

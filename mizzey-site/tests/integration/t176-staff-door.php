@@ -1,13 +1,17 @@
 <?php
 /**
- * t176, specs/078 slice 1 (AC-3, AC-4, AC-7; K-5, K-6): the staff door on wp-login.php.
+ * t176, specs/078 slice 1 (AC-3, AC-4, AC-7; K-5, K-6): the staff door at the sign-in address.
  *
- * Over HTTP, the sign-in screen carries the staff door (its body class, bar, head and keycard) in both languages,
- * while WordPress's own form (its fields, its action and its hidden values) stays as core prints it. An unknown email
- * and a wrong password get the same notice and neither names an account. At the configured limit even the right
- * password is refused, with the staff door's lock words. A shopper signing in at the staff door is sent to My Account,
- * never to the dashboard; a staff member's sign-in still asks for the second step (008, 009). Settings are restored and
- * only this scenario's attempt rows are removed.
+ * Every request is a real one, as a browser makes it: the page at the custom sign-in address (wp_login_url(), and its
+ * Arabic twin), the form's own action, and the answers. The door is dressed in both languages and WordPress's form keeps
+ * its fields and hidden values, its action being the custom address and never wp-login.php. CoreX's own sign-in
+ * branding (its sheet, script, body classes and "Sign in to your workspace") is absent on the door and still present on
+ * a screen the door does not dress. An unknown email and a wrong password get the one notice and name no account; the
+ * password is never printed back. At the configured limit even the right password is refused with the minutes CoreX's
+ * own assessment gives, and once the lock has ended the right password works. A staff password alone gives no session
+ * for an administrator, a shop manager nor a customer who is also a shop manager (the second step stays, undressed), and
+ * the check-your-email, reset-key and challenge screens are not dressed. A shopper at the door goes to My Account,
+ * never the dashboard. Settings are restored and only this scenario's attempt rows, accounts and counters are removed.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -16,6 +20,54 @@ namespace MizzeySite\Tests\Integration;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
+
+/** The custom sign-in address in a language, as WPML gives it (/ar/ in front of the slug). */
+function t176_door_url( string $lang ): string {
+	$stored = (array) get_option( SIGN_IN_COREX_OPTION, array() );
+	$slug   = '' !== (string) ( $stored['custom_slug'] ?? '' ) ? (string) $stored['custom_slug'] : 'corex-login';
+	$url    = user_trailingslashit( home_url( '/' ) . $slug );
+	return 'en' === $lang ? $url : (string) apply_filters( 'wpml_permalink', $url, $lang, true );
+}
+
+/** The attribute class of the body tag. */
+function t176_body_class( string $html ): string {
+	return 1 === preg_match( '/<body[^>]*\sclass="([^"]*)"/', $html, $m ) ? $m[1] : '';
+}
+
+/** The words of the door's notice, or an empty string. */
+function t176_notice( string $html ): string {
+	return 1 === preg_match( '#mizzey-staff-notice__text">(.*?)</p>#s', $html, $m ) ? trim( html_entity_decode( $m[1] ) ) : '';
+}
+
+/** The action of WordPress's form, as the browser would post it. */
+function t176_action( string $html ): string {
+	return 1 === preg_match( '/<form name="loginform" id="loginform" action="([^"]*)"/', $html, $m ) ? html_entity_decode( $m[1] ) : '';
+}
+
+/** Open the door and press Sign in, as a browser does: read the page, then post to the form's own action. */
+function t176_press( string $lang, string $login, string $password ): array {
+	$page   = two_factor_http( 'GET', t176_door_url( $lang ) );
+	$action = t176_action( $page['body'] );
+	$test   = new \WP_Http_Cookie( array( 'name' => 'wordpress_test_cookie', 'value' => 'WP Cookie check' ) );
+	$sent   = two_factor_http( 'POST', '' !== $action ? $action : t176_door_url( $lang ), array( 'log' => $login, 'pwd' => $password, 'testcookie' => 1, 'redirect_to' => admin_url( 'profile.php' ) ), array_merge( $page['cookies'], array( $test ) ) );
+	$sent['action'] = $action;
+	return $sent;
+}
+
+/** Seconds left on CoreX's lock for an identity, from CoreX's own assessment (the address resolves locally). */
+function t176_remaining( string $email ): ?int {
+	if ( ! class_exists( \Corex\Boot::class ) || ! \Corex\Boot::booted() ) {
+		return null;
+	}
+	$service = \Corex\Boot::app()->container()->make( \Corex\Config\Security\LoginProtection\LoginProtectionService::class );
+	foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+		$decision = $service->assess( new \Corex\Config\Security\LoginProtection\LoginProtectionContext( identity: $email, clientIp: $address, userAgent: 'unknown' ), new \DateTimeImmutable( 'now' ) );
+		if ( $decision->locked && null !== $decision->lockedUntil ) {
+			return max( 0, $decision->lockedUntil->getTimestamp() - time() );
+		}
+	}
+	return null;
+}
 
 run(
 	new Scenario( 't176-staff-door', 'specs/078 slice 1: the staff door, one notice for every refusal, the lock, the wrong entrance' ),
@@ -26,60 +78,138 @@ run(
 			$ok = $ok && $condition;
 		};
 		$identities = array();
-		$s->on_finish( static function () use ( &$identities ) { sign_in_forget( $identities ); } );
+		$accounts   = array();
+		$s->on_finish(
+			static function () use ( &$identities, &$accounts ) {
+				sign_in_forget( $identities );
+				// The recovery limit's counters for these accounts, from this machine's two addresses.
+				foreach ( $accounts as $id ) {
+					foreach ( array( '127.0.0.1', '::1' ) as $address ) {
+						\MizzeySite\Security\RecoveryLimiter::forget( (int) $id, $address );
+					}
+				}
+			}
+		);
 		sign_in_baseline( $s );
+		sign_in_corex_set( array( 'custom_slug' => 'corex-login', 'block_default_endpoints' => false ) );
+		two_factor_baseline( $s );
 		$wrong_en = 'Those details do not match. Check both and try again.';
+		$arabic   = (array) ( ( require dirname( __DIR__, 2 ) . '/languages/mizzey-site-ar.l10n.php' )['messages'] ?? array() );
+		$wrong_ar = (string) ( $arabic[ $wrong_en ] ?? '' );
 
-		// ---- K-5: the door is dressed, WordPress's form is WordPress's -------------------------------------------
-		foreach ( array( 'en_US' => 'Staff entrance', 'ar' => 'مدخل الفريق' ) as $lang => $eyebrow ) {
-			$page = two_factor_http( 'GET', add_query_arg( 'wp_lang', $lang, site_url( 'wp-login.php', 'login' ) ) );
-			$body = $page['body'];
-			$check( 200 === $page['status'] && false !== strpos( $body, 'mizzey-staff' ), "K-5 [$lang] the sign-in screen carries the staff door" );
+		/** A fixture account with its own display name, enrolled when asked, remembered for clean-up. */
+		$make = function ( string $role, bool $enrol, string $also = '' ) use ( $s, &$identities, &$accounts ): array {
+			list( $user, $pass ) = two_factor_user( $s, $role );
+			wp_update_user( array( 'ID' => $user->ID, 'display_name' => 'Quill Marrow ' . wp_rand(), 'nickname' => 'quill' . wp_rand() ) );
+			if ( '' !== $also ) {
+				get_userdata( $user->ID )->add_role( $also );
+			}
+			$user         = get_userdata( $user->ID );
+			$identities[] = $user->user_email;
+			$identities[] = $user->user_login;
+			$accounts[]   = $user->ID;
+			if ( $enrol ) {
+				two_factor_enrol( $user );
+			}
+			return array( $user, $pass );
+		};
+
+		// ---- K-5: the door is dressed at the custom address, WordPress's form is WordPress's ----------------------
+		foreach ( array( 'en' => array( 'Staff entrance', '/corex-login/' ), 'ar' => array( 'مدخل الفريق', '/ar/corex-login/' ) ) as $lang => $row ) {
+			list( $eyebrow, $path ) = $row;
+			$page   = two_factor_http( 'GET', t176_door_url( $lang ) );
+			$body   = $page['body'];
+			$action = t176_action( $body );
+			$check( 200 === $page['status'] && false !== strpos( t176_body_class( $body ), 'mizzey-staff' ), "K-5 [$lang] the sign-in address carries the staff door (status {$page['status']})" );
 			$check( false !== strpos( $body, $eyebrow ), "K-5 [$lang] the head is in the language asked for" );
+			$check( str_ends_with( (string) wp_parse_url( $action, PHP_URL_PATH ), $path ) && false === strpos( $action, 'wp-login.php' ), "AC-3 [$lang] the form posts to the custom address (wp_login_url), not wp-login.php ($action)" );
 			$check(
-				1 === preg_match( '/<form name="loginform" id="loginform" action="[^"]*wp-login\.php"/', $body )
-					&& false !== strpos( $body, 'id="user_login"' ) && false !== strpos( $body, 'id="user_pass"' )
-					&& false !== strpos( $body, 'name="testcookie"' ) && false !== strpos( $body, 'id="wp-submit"' ),
-				"K-5 [$lang] WordPress's own form, fields and hidden values stay"
+				false !== strpos( $body, 'id="user_login"' ) && false !== strpos( $body, 'id="user_pass"' ) && false !== strpos( $body, 'name="testcookie"' )
+					&& false !== strpos( $body, 'name="redirect_to"' ) && false !== strpos( $body, 'id="wp-submit"' ),
+				"K-5 [$lang] WordPress's own fields and hidden values stay"
 			);
 			$check( false === strpos( $body, 'shake' ), "K-5 [$lang] no shake" );
+			// CoreX's own sign-in branding is set aside here.
+			$check( 1 !== preg_match( '/\bcorex-(login|appearance)/', t176_body_class( $body ) ), "FR-001 [$lang] CoreX's body classes are absent on the door" );
+			$check( false === strpos( $body, 'corex-admin-login' ) && false === strpos( $body, 'corex-login.js' ), "FR-001 [$lang] CoreX's sign-in stylesheet and script are absent on the door" );
+			$check( false === strpos( $body, 'corex-login__subtitle' ) && false === stripos( $body, 'Sign in to your workspace' ), "FR-001 [$lang] CoreX's \"Sign in to your workspace\" is absent on the door" );
 		}
 
-		// ---- AC-3: one notice for every refusal, no account named --------------------------------------------
-		list( $staff, $staff_pass ) = two_factor_user( $s, 'shop_manager' );
-		$identities[]               = $staff->user_email;
-		$unknown                    = 'nobody-' . wp_generate_password( 8, false ) . '@example.com';
-		$identities[]               = $unknown;
-		$known_wrong                = sign_in_wp_login( $staff->user_email, $staff_pass . '-wrong' );
-		$unknown_wrong              = sign_in_wp_login( $unknown, 'whatever-it-is' );
-		$check( false !== strpos( $known_wrong['body'], $wrong_en ) && false !== strpos( $unknown_wrong['body'], $wrong_en ), 'AC-3 a wrong password and an unknown email get the same notice' );
-		$check( false === strpos( $known_wrong['body'], $staff->display_name ) && false === strpos( $known_wrong['body'], $staff->user_login ), 'AC-3 the answer names no account' );
-		$check( false === strpos( $known_wrong['body'], 'value="' . $staff_pass ), 'AC-3 the password is not printed back' );
-		$check( ! sign_in_has_session( $known_wrong ) && ! sign_in_has_session( $unknown_wrong ), 'AC-3 neither refusal gives a session' );
+		// ---- Screens the door does not dress: CoreX unchanged, no staff look ------------------------------------
+		$reset = two_factor_http( 'GET', add_query_arg( 'action', 'lostpassword', t176_door_url( 'en' ) ) );
+		$check( 200 === $reset['status'] && false !== strpos( t176_body_class( $reset['body'] ), 'corex-login' ) && false !== strpos( $reset['body'], 'corex-admin-login' ), 'FR-001 a screen the door does not dress (reset) still carries CoreX\'s own sign-in branding' );
+		$check( false === strpos( t176_body_class( $reset['body'] ), 'mizzey-staff' ) && false === strpos( $reset['body'], 'staff-door.css' ), 'FR-001 and none of the staff look' );
+		foreach ( array( 'checkemail=confirm' => '?checkemail=confirm', 'key' => '?key=made-up-key&login=nobody' ) as $name => $query ) {
+			$plain = two_factor_http( 'GET', t176_door_url( 'en' ) . $query );
+			$check( 200 === $plain['status'] && false === strpos( t176_body_class( $plain['body'] ), 'mizzey-staff' ) && false === strpos( $plain['body'], 'staff-door.css' ) && false === strpos( $plain['body'], 'mizzey-staff-aside' ), "FR-001 the ?{$name} screen is not dressed (status {$plain['status']})" );
+		}
 
-		// ---- AC-4: at the limit even the right password is refused, with the lock words ---------------------
-		list( $locked, $locked_pass ) = two_factor_user( $s, 'shop_manager' );
-		$identities[]                 = $locked->user_login;
+		// ---- AC-3: one notice for every refusal, no account named ------------------------------------------------
+		list( $manager, $manager_pass ) = $make( 'shop_manager', true );
+		$unknown                        = 'nobody-' . wp_generate_password( 8, false ) . '@example.com';
+		$identities[]                   = $unknown;
+		foreach ( array( 'en', 'ar' ) as $lang ) {
+			$known_wrong   = t176_press( $lang, $manager->user_email, $manager_pass . '-wrong' );
+			$unknown_wrong = t176_press( $lang, $unknown, 'whatever-it-is-' . wp_rand() );
+			$expected      = 'en' === $lang ? $wrong_en : $wrong_ar;
+			$check( '' !== $expected && $expected === t176_notice( $known_wrong['body'] ) && $expected === t176_notice( $unknown_wrong['body'] ), "AC-3 [$lang] a wrong password and an unknown email get the same single notice (\"" . t176_notice( $known_wrong['body'] ) . '")' );
+			// Nothing else of the account: take the typed email out, then no login, name or nickname is left.
+			$left = str_replace( $manager->user_email, '', $known_wrong['body'] );
+			$check( false === strpos( $left, $manager->user_login ) && false === strpos( $left, $manager->display_name ) && false === strpos( $left, (string) $manager->nickname ), "AC-3 [$lang] the answer names no account beyond the typed email" );
+			$check( false === strpos( $known_wrong['body'], $manager_pass ), "AC-3 [$lang] the password is not printed back anywhere" );
+			$check( 1 === preg_match( '/<input[^>]*id="user_pass"[^>]*value=""/', $known_wrong['body'] ) && 0 === preg_match( '/id="user_pass"[^>]*value="[^"]+"/', $known_wrong['body'] ), "AC-3 [$lang] the password field comes back empty" );
+			$check( false !== strpos( $known_wrong['body'], 'value="' . esc_attr( $manager->user_email ) . '"' ), "AC-3 [$lang] the typed email is kept for the next try" );
+			$check( ! sign_in_has_session( $known_wrong ) && ! sign_in_has_session( $unknown_wrong ), "AC-3 [$lang] neither refusal gives a session" );
+			$check( false === strpos( t176_body_class( $known_wrong['body'] ), 'corex-login' ) && false === stripos( $known_wrong['body'], 'Sign in to your workspace' ), "FR-001 [$lang] CoreX's branding stays away from the refusal too" );
+		}
+
+		// ---- AC-4: at the limit the right password is refused with the minutes CoreX assesses; later it works --------
+		list( $locked, $locked_pass ) = $make( 'shop_manager', true );
 		for ( $i = 0; $i < 5; $i++ ) {
-			sign_in_wp_login( $locked->user_login, $locked_pass . '-wrong' );
+			t176_press( 'en', $locked->user_email, $locked_pass . '-wrong' );
 		}
-		$refused = sign_in_wp_login( $locked->user_login, $locked_pass );
-		$check( ! sign_in_has_session( $refused ), 'AC-4 at the limit the right password is refused' );
-		$check( 1 === preg_match( '/Too many attempts\. Try again (in \d+ minutes?|in less than a minute|later)\./', $refused['body'] ), 'AC-4 the staff door says how long, or later' );
-		$check( false !== strpos( $refused['body'], 'mizzey-staff-notice--locked' ), 'AC-4 the lock notice and the faded form' );
+		$refused = t176_press( 'en', $locked->user_email, $locked_pass );
+		$left    = t176_remaining( $locked->user_email );
+		$check( ! sign_in_has_session( $refused ) && false === strpos( $refused['body'], 'validate_2fa_form' ), 'AC-4 at the limit the right password is refused: no session, not even the second step' );
+		$check( null !== $left && $left > 0, 'AC-4 CoreX\'s own assessment reports the identity locked (' . var_export( $left, true ) . ' seconds)' );
+		$said = 1 === preg_match( '/Too many attempts\. Try again in (\d+) minutes?\./', t176_notice( $refused['body'] ), $m ) ? (int) $m[1] : -1;
+		$mins = null === $left ? -2 : (int) ceil( $left / 60 );
+		$check( $said > 0 && ( $said === $mins || $said === $mins + 1 ), "AC-4 the notice names the minutes the assessment gives ($said against $left seconds)" );
+		$check( $said > 0 && 1 === preg_match( '#mizzey-staff-reader__words">Try again in ' . $said . ' minutes?<#', $refused['body'] ), 'AC-4 and the reader names the same wait' );
+		$check( false !== strpos( $refused['body'], 'mizzey-staff-notice--locked' ) && false !== strpos( t176_body_class( $refused['body'] ), 'mizzey-staff--locked' ), 'AC-4 the lock notice and the faded form' );
 
-		// ---- AC-7: the wrong entrance -------------------------------------------------------------------------
-		list( $shopper, $shopper_pass ) = two_factor_user( $s, 'customer' );
-		$identities[]                   = $shopper->user_login;
-		$shopper_in                     = sign_in_wp_login( $shopper->user_login, $shopper_pass );
+		list( $locked_ar, $locked_ar_pass ) = $make( 'shop_manager', true );
+		for ( $i = 0; $i < 5; $i++ ) {
+			t176_press( 'ar', $locked_ar->user_email, $locked_ar_pass . '-wrong' );
+		}
+		$refused_ar = t176_press( 'ar', $locked_ar->user_email, $locked_ar_pass );
+		$words_ar   = t176_notice( $refused_ar['body'] );
+		$check( ! sign_in_has_session( $refused_ar ) && 1 === preg_match( '/[\x{0600}-\x{06FF}]/u', $words_ar ) && false === strpos( $words_ar, 'Too many' ) && false !== strpos( $refused_ar['body'], 'mizzey-staff-notice--locked' ), "AC-4 [ar] the lock is refused in Arabic ($words_ar)" );
+
+		// The lock ends: move its stored time into the past (this identity only), and the right password is let through.
+		global $wpdb;
+		$table = $wpdb->prefix . 'corex_login_attempts';
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET occurred_at = occurred_at - INTERVAL 1 HOUR, locked_until = IF(locked_until IS NULL, NULL, locked_until - INTERVAL 1 HOUR) WHERE identity_hash = %s", hash( 'sha256', mb_strtolower( trim( $locked->user_email ) ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL
+		$check( null === t176_remaining( $locked->user_email ), 'AC-4 once the time has passed CoreX no longer reports a lock' );
+		$after = t176_press( 'en', $locked->user_email, $locked_pass );
+		$check( false !== strpos( $after['body'], 'validate_2fa_form' ) && false === strpos( $after['body'], 'Too many attempts' ), 'AC-4 after the lock the right password works (the second step follows)' );
+
+		// ---- AC-7: a staff password alone gives no session; the second step stays and is not dressed ------------------
+		list( $admin, $admin_pass )   = $make( 'administrator', true );
+		list( $mixed, $mixed_pass )   = $make( 'customer', true, 'shop_manager' );
+		list( $member, $member_pass ) = $make( 'shop_manager', true );
+		foreach ( array( 'an administrator' => array( $admin, $admin_pass ), 'a customer who is also a shop manager' => array( $mixed, $mixed_pass ), 'a shop manager' => array( $member, $member_pass ) ) as $who => $row ) {
+			$step = t176_press( 'en', $row[0]->user_email, $row[1] );
+			$check( ! sign_in_has_session( $step ) && false !== strpos( $step['body'], 'validate_2fa_form' ), "AC-7 $who: the password alone gives no session, the second step stays" );
+			$check( false === strpos( t176_body_class( $step['body'] ), 'mizzey-staff' ) && false === strpos( $step['body'], 'staff-door.css' ), "AC-7 $who: the WP 2FA challenge is not dressed" );
+		}
+
+		// ---- AC-7: the wrong entrance, a shopper goes to My Account --------------------------------------------
+		list( $shopper, $shopper_pass ) = $make( 'customer', false );
+		$shopper_in                     = t176_press( 'en', $shopper->user_email, $shopper_pass );
 		$account                        = (string) wc_get_page_permalink( 'myaccount' );
-		$check( 0 === strpos( $shopper_in['location'], untrailingslashit( $account ) ), 'AC-7 a shopper at the staff door is sent to My Account' );
+		$check( sign_in_has_session( $shopper_in ) && 0 === strpos( $shopper_in['location'], untrailingslashit( $account ) ), 'AC-7 a shopper at the staff door is sent to My Account (' . $shopper_in['location'] . ')' );
 		$check( false === strpos( $shopper_in['location'], '/wp-admin/' ), 'AC-7 and never to the dashboard' );
-
-		list( $member, $member_pass ) = two_factor_user( $s, 'shop_manager' );
-		$identities[]                 = $member->user_login;
-		$member_in                    = sign_in_wp_login( $member->user_login, $member_pass );
-		$check( ! sign_in_has_session( $member_in ), 'AC-7 a staff password alone at the staff door gives no session (the second step stays)' );
 
 		return $ok;
 	}
