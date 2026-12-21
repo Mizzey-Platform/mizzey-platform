@@ -153,6 +153,9 @@ async function ripe( page ) {
 	await page.waitForTimeout( Math.max( 0, 3500 - age ) );
 }
 
+/** Without JavaScript the page's age is counted from when its load resolved (the form was rendered before that): wait out what is left of the 3.5 s. */
+const ripeSince = ( page, since ) => page.waitForTimeout( Math.max( 0, 3500 - ( Date.now() - since ) ) );
+
 async function press( page, touch, selector ) {
 	const target = page.locator( selector );
 	if ( touch ) {
@@ -419,17 +422,19 @@ async function run( engineName, engine ) {
 				return route.continue();
 			} );
 			await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+			let loaded = Date.now();
 			const email = `${ plan.tag }-${ engineName }-stale-${ visitor }@example.com`;
 			await page.fill( '.mizzey-signup__input', email );
-			await page.waitForTimeout( 3500 );
+			await ripeSince( page, loaded );
 			await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
+			loaded = Date.now();
 			let shown = await measure( page );
 			const kept = await page.inputValue( '.mizzey-signup__input' );
 			check( ! shown.done && shown.errorText === 'Your address is kept. Press Sign up again to finish.' && kept === email && shown.invalid !== 'true', `HOME-09 [${ engineName } no script, cached page] the ${ visitor } visitor's first press comes back with the address kept (${ kept }) and the words to press Sign up again ("${ shown.errorText }"), the field not marked invalid` );
 			if ( visitor === 'second' ) {
 				await shoot( page, `${ engineName }-noscript-again` );
 			}
-			await page.waitForTimeout( 3500 );
+			await ripeSince( page, loaded );
 			await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
 			shown = await measure( page );
 			signedUp[ email ] = 'en';
@@ -446,11 +451,12 @@ async function run( engineName, engine ) {
 	await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
 	// The page carried no token; an address that is not one is still answered as such first (it is judged before the
 	// token), and that answer, built for this visitor, carries the token the next press uses.
+	const noscriptLoaded = Date.now();
 	const n = await measure( page );
 	check( n.error && n.errorText === 'Enter an email address like name@example.com.' && n.invalid === 'true' && n.fieldShadow.includes( DANGER ), `HOME-09 [${ engineName } no script] an invalid address comes back with the red field and the words` );
 	const plainEmail = `${ plan.tag }-${ engineName }-noscript@example.com`;
 	await page.fill( '.mizzey-signup__input', plainEmail );
-	await page.waitForTimeout( 3500 );
+	await ripeSince( page, noscriptLoaded );
 	await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
 	const ns = await measure( page );
 	signedUp[ plainEmail ] = 'en';

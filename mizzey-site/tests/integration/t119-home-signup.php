@@ -60,10 +60,34 @@ require_once __DIR__ . '/_signup-cycle.php';
 function t119_browser( array $plan ): array {
 	$file = wp_tempnam( 't119-plan' );
 	file_put_contents( $file, wp_json_encode( $plan ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-	$out  = array();
-	$code = 0;
-	exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/home-signup.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
+	$cmd   = 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/home-signup.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1';
+	$limit = 1500; // seconds: past this the run is stopped, so the scenario fails clearly and its clean-up still runs.
+	// Output goes to a file: pipes cannot be read without blocking on Windows, and a blocked read would defeat the limit.
+	$log  = wp_tempnam( 't119-out' );
+	$proc = proc_open( $cmd, array( 1 => array( 'file', $log, 'w' ) ), $pipes );
+	if ( ! is_resource( $proc ) ) {
+		wp_delete_file( $file );
+		wp_delete_file( $log );
+		return array( 'error' => 'the browser run could not be started' );
+	}
+	$start = time();
+	$late  = false;
+	while ( proc_get_status( $proc )['running'] ?? false ) {
+		if ( time() - $start > $limit ) {
+			$late = true;
+			proc_terminate( $proc );
+			break;
+		}
+		usleep( 200000 );
+	}
+	proc_close( $proc );
+	$text = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	wp_delete_file( $log );
+	$out = explode( "\n", trim( $text ) );
 	wp_delete_file( $file );
+	if ( $late ) {
+		return array( 'error' => "the browser run passed its {$limit} s limit and was stopped" );
+	}
 	$json = json_decode( (string) end( $out ), true );
 	return is_array( $json ) ? $json : array( 'error' => implode( "\n", array_slice( $out, -20 ) ) );
 }
@@ -87,6 +111,10 @@ run(
 	new Scenario( 't119-home-signup', 'AC-3 (HOME-09), slice 5: the home sign-up as drawn, its record, the welcome email, leaving, and the read-only list' ),
 	function ( Scenario $s ): bool {
 		global $wpdb;
+		// Self-heal: an earlier run killed inside its Tag Manager window leaves this fake container on the site.
+		if ( 'GTM-T119TEST' === get_option( TagManager::CONTAINER, null ) ) {
+			delete_option( TagManager::CONTAINER );
+		}
 		$ok    = true;
 		$check = function ( bool $condition, string $line ) use ( &$ok, $s ): void {
 			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
@@ -437,14 +465,20 @@ run(
 			}
 			return $response;
 		};
+		// The fake container is set only around the three requests that need it and put back at once, so a killed run
+		// cannot leave it on the site (a leftover makes every later browser scenario load googletagmanager.com).
 		$was_gtm = get_option( TagManager::CONTAINER, null );
 		$s->on_finish( static function () use ( $was_gtm ): void { null === $was_gtm ? delete_option( TagManager::CONTAINER ) : update_option( TagManager::CONTAINER, $was_gtm ); } );
-		update_option( TagManager::CONTAINER, 'GTM-T119TEST' );
 		$submit( array( 'email' => $mail( 'quiet' ), 'lang' => 'ar' ) );
-		$quiet      = SignupStore::find( $mail( 'quiet' ) );
-		$control    = (string) wp_remote_retrieve_body( $http( (string) get_permalink( $en ) ) );
-		$ask        = $http( SignupService::leaveUrl( (array) $quiet ) );
-		$confirm    = $http( SignupService::leaveUrl( (array) $quiet ), array( 'method' => 'POST', 'body' => array( 'mizzey_leave_confirm' => '1' ) ) );
+		$quiet = SignupStore::find( $mail( 'quiet' ) );
+		try {
+			update_option( TagManager::CONTAINER, 'GTM-T119TEST' );
+			$control = (string) wp_remote_retrieve_body( $http( (string) get_permalink( $en ) ) );
+			$ask     = $http( SignupService::leaveUrl( (array) $quiet ) );
+			$confirm = $http( SignupService::leaveUrl( (array) $quiet ), array( 'method' => 'POST', 'body' => array( 'mizzey_leave_confirm' => '1' ) ) );
+		} finally {
+			null === $was_gtm ? delete_option( TagManager::CONTAINER ) : update_option( TagManager::CONTAINER, $was_gtm );
+		}
 		$no_tracker = static fn ( string $body ): bool => ! str_contains( $body, 'GTM-T119TEST' ) && ! str_contains( $body, 'mizzey-consent-default' ) && ! str_contains( $body, 'mizzeyEvents' ) && ! str_contains( $body, 'dataLayer' );
 		$check( str_contains( $control, 'GTM-T119TEST' ), 'with a Tag Manager container set, an ordinary page loads it (the control for the next check)' );
 		$check( 200 === wp_remote_retrieve_response_code( $ask ) && $no_tracker( (string) wp_remote_retrieve_body( $ask ) ) && $no_tracker( (string) wp_remote_retrieve_body( $confirm ) ) && 'no-referrer' === wp_remote_retrieve_header( $ask, 'referrer-policy' ), 'the leave page, asked and confirmed, loads no Tag Manager container and no data layer, and sends no referrer, so its token reaches no analytics' );
