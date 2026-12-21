@@ -94,6 +94,14 @@ run(
 			return false;
 		}
 		$s->track_user( (int) $admin );
+		// Staff are enrolled in two-factor sign-in where it is enforced, and the cookie carries a real session token: a
+		// cookie without one is refused by WordPress, so the browser would be a guest with no toolbar (as t103 signs in).
+		if ( class_exists( '\WP2FA\Methods\TOTP' ) ) {
+			require_once __DIR__ . '/_two_factor.php';
+			two_factor_enrol( get_userdata( (int) $admin ) );
+		}
+		$expiry = time() + HOUR_IN_SECONDS;
+		$token  = \WP_Session_Tokens::get_instance( (int) $admin )->create( $expiry );
 		wp_set_current_user( 0 );
 
 		$listing = (string) get_term_link( (int) $parent['term_id'], 'product_cat' );
@@ -103,7 +111,7 @@ run(
 		$visitors = array(
 			'guest' => array( 'signIn' => null, 'toolbar' => false ),
 			'staff' => array(
-				'signIn'  => array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( (int) $admin, time() + HOUR_IN_SECONDS, 'logged_in' ) ),
+				'signIn'  => array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( (int) $admin, $expiry, 'logged_in', $token ) ),
 				'toolbar' => true,
 			),
 		);
