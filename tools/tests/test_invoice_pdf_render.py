@@ -129,6 +129,22 @@ foreach ($cases as $name => $o) {
     file_put_contents($argv[2] . '/' . $name . '.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($o));
     $out[$name] = true;
 }
+// The owner's preview: every invoice seller setting empty, a one-line order in English and in Arabic.
+$GLOBALS['opts'] = [];
+$GLOBALS['translated'] = [];
+$bare = [
+    'bare' => $cases['one'],
+    'bare_ar' => $order(['items' => ['line_item' => [$item('Bulletproof زيت MCT برين أوكتين، 3 أونصات', 1, 1400)]], 'get_total' => 1400,
+        'get_formatted_billing_full_name' => 'نور حسن', 'get_billing_address_1' => 'شارع 14، مبنى 3، الطابق 5', 'get_billing_city' => 'مدينة نصر', 'meta' => ['wpml_language' => 'ar', '_wc_billing/mizzey/district' => 'الحي السابع']]),
+];
+foreach ($bare as $name => $o) {
+    file_put_contents($argv[2] . '/' . $name . '.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($o));
+    $out[$name] = true;
+}
+// One seller field set (the phone only): the block shows, label and line, as drawn.
+$GLOBALS['opts'] = ['mizzey_invoice_contact_phone' => '+20 2 2810 4455'];
+file_put_contents($argv[2] . '/phone_only.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($cases['one']));
+$out['phone_only'] = true;
 echo json_encode($out);
 }
 """
@@ -528,6 +544,33 @@ class InvoicePdfRender(unittest.TestCase):
                 self.assertAlmostEqual(22, box["x1"] - box["x0"], delta=0.6)
                 self.assertAlmostEqual(68, box["y0"], delta=0.6)
                 self.assertAlmostEqual(20, box["y1"] - box["y0"], delta=0.6)
+
+    def test_fr009_no_seller_settings_print_no_seller_block_the_customer_at_the_start(self) -> None:
+        # Every seller setting empty: no "Seller" label, and the customer block takes the seller's place at the start,
+        # 119 in English (the board's seller x) and ending at 675 in Arabic (the board's Arabic seller end).
+        for name, label, edge, at in (("bare", "Customer", "x0", 119), ("bare_ar", "العميل", "x1", 675)):
+            with self.subTest(name=name):
+                page = self.pages[name][0]
+                texts = [w["text"] for w in page]
+                self.assertNotIn("Seller", texts)
+                self.assertNotIn("البائع", texts)
+                self.assertAlmostEqual(at, find(page, label)[edge], delta=3)
+
+    def test_fr009_one_seller_field_shows_the_seller_block_as_drawn(self) -> None:
+        page = self.pages["phone_only"][0]
+        seller = find(page, "Seller")
+        self.assertAlmostEqual(119, seller["x0"], delta=3)
+        self.assertAlmostEqual(413, find(page, "Customer")["x0"], delta=3)
+        self.assertIn("2810", [w["text"] for w in page])
+
+    def test_us5_a_one_line_order_keeps_the_totals_at_the_card_foot_as_drawn(self) -> None:
+        # C1-Invoice "one item, A4, EN": the panel stays at the foot of the card, its top at 738 for the board's 148 px
+        # seller block and 997 card foot; the render's card foot depends on the note, so check the panel ends 28 above it.
+        pdf = self.dir / "one.pdf"
+        panel = [d for d in drawings(pdf) if d["fill"] is not None and near(d["fill"], (238 / 255, 241 / 255, 250 / 255))]
+        self.assertTrue(panel)
+        outline = [d for d in drawings(pdf) if near(d["color"]) and d["width"] > 1]
+        self.assertAlmostEqual(max(d["y1"] for d in outline) - 1.5 - 28, max(d["y1"] for d in panel), delta=2)
 
 if __name__ == "__main__":
     unittest.main()

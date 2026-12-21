@@ -212,11 +212,20 @@ final class InvoiceLayout
         return _x('Order', 'invoice', 'mizzey-site');
     }
 
-    /** @param array<string,mixed> $model The seller and the customer side by side, each its own block. */
+    /**
+     * The seller and the customer side by side, each its own block. A seller with no detail set prints no block and no
+     * label: the customer takes the start position (FR-009, empty settings are left off).
+     *
+     * @param array<string,mixed> $model
+     */
     private static function parties(array $model, bool $rtl, int $x, int $y, int $height): string
     {
-        $out = '';
-        foreach ([[__('Seller', 'mizzey-site'), $model['seller']], [__('Customer', 'mizzey-site'), $model['customer']]] as $i => [$label, $party]) {
+        $out     = '';
+        $parties = [[__('Customer', 'mizzey-site'), $model['customer']]];
+        if ($model['seller']['name'] !== '' || $model['seller']['lines'] !== []) {
+            array_unshift($parties, [__('Seller', 'mizzey-site'), $model['seller']]);
+        }
+        foreach ($parties as $i => [$label, $party]) {
             $cell = sprintf('<div style="font-size:12px;line-height:18px;color:%s;">%s</div>', self::MUTED, self::run($label, 500));
             if ($party['name'] !== '') {
                 $cell .= sprintf('<div style="font-size:13px;line-height:20px;padding-top:2px;">%s</div>', self::run($party['name'], 700));

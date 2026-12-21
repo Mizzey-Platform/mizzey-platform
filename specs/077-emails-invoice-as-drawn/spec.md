@@ -293,6 +293,13 @@ refused user the same answer, and limits a customer to 10 downloads a minute (th
 not limited. Limit: the A4 render check needs
 PyMuPDF, which CI does not install, so it runs locally before each merge.
 
+Slice 4 seller fix (21 December, the owner's preview of an order with no invoice settings): a seller with no name and
+no lines prints no Seller block and no label, and the customer block takes the start position (the left in English, the
+right in Arabic); any one seller detail set brings the block back as drawn (FR-009). Kept as drawn: the A4 794 by 1123
+page with the 620 px card centred (87 to 707, 40 px page padding), and the totals panel at the foot of the card for a
+short order, as the one-item frame draws it ("The totals block stays at the foot of the card": item line at 528 to 548,
+panel 738 to 969, card foot 997). Proved by `tools/tests/test_invoice_pdf_render.py` (`bare`, `bare_ar`, `phone_only`).
+
 ## Assumptions
 
 - The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,
