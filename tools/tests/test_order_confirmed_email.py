@@ -376,7 +376,7 @@ class OrderConfirmedEmail(unittest.TestCase):
     def test_fr002_dark_mode_footer_white_logo_plain_promises_and_the_van_on_a_small_chip(self) -> None:
         html, _ = render()
         footer = html[html.index('class="mz-foot"'):]
-        self.assertRegex(footer, r'<img class="mz-dk" src="[^"]*logo-white\.png" width="140"[^>]*display:none;width:140px;height:auto;')
+        self.assertRegex(footer, r'<img class="mz-dk" src="[^"]*logo-white\.png" width="140"[^>]*display:none;width:140px;height:47px;')
         self.assertRegex(footer, r'<img class="mz-lt" src="[^"]*logo-footer\.png"')
         for icon in ("promise-authentic", "promise-returns"):
             self.assertRegex(html, r'<img class="mz-lt" src="[^"]*' + icon + r'\.png"')

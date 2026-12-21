@@ -343,9 +343,9 @@ final class OrderConfirmed
             $done = $index <= $current;
             $out .= sprintf('<td class="mz-step%s" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">', $done ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $done ? Layout::INK : Layout::MUTED);
             if ($done) {
-                $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
+                $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;max-width:48px;max-height:23px;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), esc_attr__('Mizzey delivery van', 'mizzey-site'))
                     : sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span>', '&nbsp;'))
-                    . sprintf('<br><span%s style="display:inline-block;width:24px;height:24px;margin-top:%dpx;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;"></span>', $now ? ' class="mz-mark"' : '', $rtl ? 4 : 6, Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
+                    . sprintf('<br><span%s style="display:inline-block;width:24px;height:24px;margin-top:%dpx;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;max-width:24px;max-height:24px;overflow:hidden;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;max-width:14px;max-height:14px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:14px;"></span>', $now ? ' class="mz-mark"' : '', $rtl ? 4 : 6, Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
             } else {
                 $out .= sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span><br><span class="mz-dot" style="display:inline-block;width:16px;height:16px;border-radius:999px;border:2px solid %s;background:%s;margin-bottom:5px;vertical-align:top;font-size:0;line-height:0;">%s</span>', '&nbsp;', Layout::INDIGO_300, Layout::WHITE, '&nbsp;');
             }
@@ -366,8 +366,8 @@ final class OrderConfirmed
         foreach ((array) $f['items'] as $item) {
             $out .= '<tr>';
             if ('' !== (string) $item['image']) {
-                $out .= sprintf('<td class="mz-bd" width="64" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;"><span class="mz-bd" style="display:block;width:62px;height:62px;border-radius:12px;border:1px solid %s;background:%s;text-align:center;">', $border, Layout::LINE, Layout::WHITE)
-                    . sprintf('<img src="%s" width="48" height="48" alt="" style="display:inline-block;width:48px;height:48px;margin-top:8px;border:0;object-fit:contain;"></span></td>', esc_url((string) $item['image']));
+                $out .= sprintf('<td class="mz-bd" width="64" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;"><span class="mz-bd" style="display:block;width:62px;height:62px;border-radius:12px;border:1px solid %s;background:%s;text-align:center;max-width:62px;max-height:62px;overflow:hidden;">', $border, Layout::LINE, Layout::WHITE)
+                    . sprintf('<img src="%s" width="48" height="48" alt="" style="display:inline-block;width:48px;height:48px;margin-top:8px;border:0;object-fit:contain;max-width:48px;max-height:48px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:48px;"></span></td>', esc_url((string) $item['image']));
             }
             /* translators: %d: how many of the product were ordered. */
             $quantity = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']);
@@ -500,8 +500,8 @@ final class OrderConfirmed
             $pad    = $single ? 'padding:0' : (0 === $index ? 'padding:0;padding-' . ($rtl ? 'left' : 'right') . ':8px' : 'padding:0;padding-' . ($rtl ? 'right' : 'left') . ':8px');
             $out   .= sprintf('<td class="mz-col%s" width="%s" style="%s;vertical-align:top;">', 0 === $index ? '' : ' mz-col2', $single ? '100%' : '50%', $pad)
                 . sprintf('<div class="mz-box mz-ink" style="padding:16px;border-radius:16px;background:%s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', Layout::QUIET, Layout::font($language), Layout::INK, $rtl ? 'right' : 'left')
-                . sprintf('<img class="mz-lt" src="%s" width="20" height="20" alt="" style="display:inline-block;width:20px;height:20px;border:0;vertical-align:middle;">', esc_url(Layout::image($icon)))
-                . sprintf('<img class="mz-dk" src="%s" width="20" height="20" alt="" style="display:none;width:20px;height:20px;border:0;vertical-align:middle;mso-hide:all;">', esc_url(Layout::image($icon . '-dark')))
+                . sprintf('<img class="mz-lt" src="%s" width="20" height="20" alt="" style="display:inline-block;width:20px;height:20px;border:0;vertical-align:middle;max-width:20px;max-height:20px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:20px;">', esc_url(Layout::image($icon)))
+                . sprintf('<img class="mz-dk" src="%s" width="20" height="20" alt="" style="display:none;width:20px;height:20px;border:0;vertical-align:middle;mso-hide:all;max-width:20px;max-height:20px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:20px;">', esc_url(Layout::image($icon . '-dark')))
                 . ' <span style="font-weight:bold;">' . esc_html($title) . '</span><br>'
                 . sprintf('<span class="mz-muted" style="display:inline-block;margin-top:4px;color:%s;">%s</span></div></td>', Layout::MUTED, implode('<br>', $lines));
         }

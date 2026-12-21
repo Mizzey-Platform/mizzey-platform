@@ -144,6 +144,14 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   already issued. A refunded order retains its invoice and shows refunds and net paid.
 - A missing first name leaves a complete greeting. Missing pictures, addresses or links leave no empty controls.
   A free delivery line reads “Free” only when the order supports it.
+- Blocked or broken pictures never move the layout (the owner's report of 21 December 2026: in Gmail the logo
+  circle and the "Fast delivery" box went wide). Every picture carries its drawn width and height as attributes
+  and as inline width, height and max-width, has a short translated alt text (empty for a decorative icon) in a
+  small size that cannot wrap, and has no lazy loading, srcset or sizes. Each box that holds a picture has a fixed
+  width and height and hides what spills out. This sharpens FR-003.
+- Every email fits a 375 and a 320 px screen without web fonts, in English and Arabic (the owner's ruling of
+  21 December 2026: a long product name made the order emails 376 to 382 px wide). A long word wraps inside its
+  cell, amounts stay on one line, and nothing has a fixed width above the space it has.
 
 ## Native coverage
 
@@ -165,8 +173,8 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 - **FR-002**: Layout MUST use presentation tables and inline styles. Gmail, Outlook and Apple Mail MUST retain
   the message and actions without a style sheet or web fonts. Use Inter, Arial Black, Arial, sans-serif for
   English headings, Inter, Arial, Helvetica, sans-serif for body text and Tajawal, Inter, Tahoma, Arial,
-  sans-serif for Arabic. In dark mode, as Emails-Main draws it, show the white logo straight on the footer at
-  140 by 48 with no chip, the authenticity and returns icons plain, only the van on a 48 by 21 light chip, and
+  sans-serif for Arabic. In dark mode, as Emails-Main draws it, show the white logo straight on the footer
+  140 wide, height from the file (47), with no chip, the authenticity and returns icons plain, only the van on a 48 by 21 light chip, and
   lighten Indigo text for contrast.
 - **FR-003**: Images MUST be optional. Give meaningful images text alternatives and decorative ones empty alt
   text. Status, products, codes, totals and actions MUST remain readable with images off. Each send MUST

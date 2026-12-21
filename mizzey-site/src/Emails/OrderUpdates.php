@@ -728,7 +728,7 @@ final class OrderUpdates
             $line   = $index > 0 ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;', Layout::LINE) : '';
             $bd     = $index > 0 ? ' mz-bd' : '';
             $image  = '' !== (string) $review['image']
-                ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
+                ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;max-width:46px;max-height:46px;overflow:hidden;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;max-width:40px;max-height:40px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:40px;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
                 : '&nbsp;';
             $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:middle;">%s</td>', trim($bd), $line, $image)
                 . sprintf('<td class="mz-ink%s" style="padding:8px 12px;%svertical-align:middle;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;">%s</td>', $bd, $line, $font, Layout::INK, $start, esc_html((string) $review['name']))
