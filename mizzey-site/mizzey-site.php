@@ -178,6 +178,7 @@ require_once __DIR__ . '/src/Promotions/WelcomeDiscount.php';
 require_once __DIR__ . '/src/Accounts/VerificationOnRegistration.php';
 require_once __DIR__ . '/src/Accounts/MarketingConsent.php';
 require_once __DIR__ . '/src/Accounts/CustomerKey.php';
+require_once __DIR__ . '/src/Accounts/PhoneWords.php';
 require_once __DIR__ . '/src/Accounts/PhoneSignIn.php';
 require_once __DIR__ . '/src/Accounts/SignInLink.php';
 require_once __DIR__ . '/src/Accounts/GoogleSignIn.php';
