@@ -178,7 +178,8 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 - **FR-005**: The shopper's language MUST govern account mail and the saved order language MUST govern order
   mail and the PDF, even for staff downloads. Translate subjects, labels, actions, notes and page counts.
   Mirror Arabic right to left. Isolate Western digits, codes, references, email addresses and amounts left to
-  right. Keep PDF money right aligned within its cells in both languages, including mirrored columns.
+  right. PDF money follows the board: it ends at its column's or the totals panel's end, the right in English
+  and the left in Arabic, as C1-Invoice draws it (slice 4, on the owner's standing word to take the recommended option, 20 December).
 - **FR-006**: Emails and PDFs MUST use the supplied logo artwork unchanged. No orange smile or arc shape
   anywhere. No orange text or orange progress marker. Never expose a stock number. Ordered quantities remain.
 - **FR-007**: Order mail MUST keep 021's triggers, consent, frequency and recipient checks and 045's sender,
@@ -231,7 +232,7 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | # | Check |
 |---|---|
 | K-1 | Compare each affected output with its named frame at the drawn size. Measure spacing, type, colours and alignment. List differences and fix each or record the owner's acceptance |
-| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, right-aligned PDF money, translation and absence of stock figures, specimen data and added logo decoration |
+| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, PDF money at its column's end as drawn, translation and absence of stock figures, specimen data and added logo decoration |
 | K-3 | For mail, inspect the received HTML and plain text at 600 and 375 in Gmail, Outlook and Apple Mail, light and dark, with images and web fonts blocked. Check links, text contrast, no horizontal scrolling and one send per intended event |
 | K-4 | For invoices, compare rendered A4 pages and a monochrome print. Check the one, three, discounted and twelve-item cases, refunds, missing settings, page counts, access refusals and the unchanged packing slip |
 | K-5 | Automate event, recipient, consent, payment, shipment, amount and permission checks as applicable. Run the regression tests of 021, 023, 045 and 068 and the full suite |
@@ -275,6 +276,22 @@ Slice 2 follow-up (20 December 2026): a cash-on-delivery order refunded or cance
 Slice 3 built: `MizzeySite\Emails\AccountWelcome` draws WooCommerce's own new-account email (its event, recipient, on and off setting and subject kept; it ignores the email's Heading and Additional content settings, as the board draws neither; sent once as HTML with a plain-text part) in the shared layout through `templates/emails/account-welcome.php`: the greeting by first name (or without one), Go to your account, the set-password link only when WooCommerce made the password, and the first-order gift panel (what it gives, the code on its chip in upper case on one line, one use, the minimum, the most it takes off when the gift has a maximum, the days left) only while the gift can be used (BR-001). The Welcome is written in the language the shopper signed up in, saved with the account before WooCommerce sends it. It replaces the welcome line `EmailAdditions` added, and `EmailAdditions` is removed. `CodeEmail` keeps the code step as it is (lifetime, tries, limits, one send per code) and now words its lead, its ignore line and the footer reason for the purpose: a new account or a changed email. The code appears once, in the body only, left to right in Arabic too. Neither email carries marketing content. Proved by `tools/tests/test_account_emails.py` and `mizzey-site/tests/browser/account-emails-unit.cjs` (Emails-Main, Email-Welcome-States and Email-Address frames, EN and AR at 600 and 375, Chromium and WebKit); the send scenario is `t173-account-emails`.
 
 Slice 5 built (AUTH-04, AUTH-16, AUTH-12, ACCT-03, HOME-09, NFR-12a, ACCT-13): `MizzeySite\Emails\AccountLetters` draws the sign-in link, password reset, set-password, password changed, email address changed, the privacy confirm (export and erasure), data ready, request complete and Stay in touch emails in the shared layout, HTML with a plain-text part, each with its board's hidden preview line. `MizzeySite\Emails\LetterMail` takes each over in place: WordPress's own filters for the reset, set-password, password and email changed and privacy emails (their events and recipients kept, and the reset and set-password links keep WordPress's own key and expiry), WooCommerce's own reset email through its template, our sign-in link sender (its rate limits kept) and the Stay in touch email (its List-Unsubscribe headers kept). Subjects follow the boards, in the recipient's language (the body's): Reset your password (WordPress's reset; WooCommerce's only while staff have written no subject of their own), Set your password, Your password was changed, Your email address was changed, Confirm your request (export and erasure requests only), Your request is complete, Your data is ready, and the Arabic Stay in touch subject as drawn. The email changed letter greets the name as it was before the change and never shows the new address. The data ready date is now plus the lifetime WordPress passes in seconds. Another request kind, or an email without the core link, is left as WordPress wrote it. Proving tests: `tools/tests/test_letter_mail.py`, `tools/tests/test_account_letters.py` (with the preview lines of slices 1 to 3 in their own unit tests), the browser check `mizzey-site/tests/browser/account-letters-unit.cjs`, and the scenario `t175-account-letters` (WooCommerce's reset, the plain part at PHPMailer, the Arabic subjects and the language restored after the send).
+
+Slice 4 is built (branch `077-invoice-s4`): the receipt card in mPDF set in Inter and Tajawal, embedded as subsets
+from static TTFs that `tools/invoice_fonts.py` makes from the theme's own woff2 files (kept in
+`mizzey-site/assets/fonts/invoice/` with their OFL licences; DejaVu Sans only as the fallback for a missing glyph), the download from the account order, unit tests and an A4 render check against the frames, and
+scenario t174. It waits for review and the staging checks of K-6.
+
+Slice 4 fix round (21 December, after review): every line set in the receipt is isolated in its own text's direction
+against the receipt's, so a Latin name, address or option reads whole on an Arabic receipt and an Arabic name keeps its
+brackets on an English one; figures and "14%" in Arabic text read left to right as drawn; Arabic money keeps the space
+between the figures and "ج.م"; the seller's legal name, address and note are WPML admin texts, printed in the order's
+language; a totals label that wraps takes its height; a long payment title is cut inside its pill, clear of "Payment
+method"; a customer block that leaves no room moves the lines to the next page; the Arabic outline sits on the card;
+the tick and the head's Persimmon dot are as drawn. The download gives an unknown order, a missing or wrong nonce and a
+refused user the same answer, and limits a customer to 10 downloads a minute (then the same answer with 429); staff are
+not limited. Limit: the A4 render check needs
+PyMuPDF, which CI does not install, so it runs locally before each merge.
 
 ## Assumptions
 
