@@ -158,7 +158,7 @@ run(
 		}
 		$edited  = $flat ? wc_get_order( $flat->get_id() ) : null;
 		$slip2   = $edited ? ( new \ReflectionMethod( \MizzeySite\Orders\PackingSlip::class, 'recipient' ) )->invoke( null, $edited ) : array();
-		$invoice = $edited ? implode( ' | ', ( new \ReflectionMethod( \MizzeySite\Invoices\InvoiceDocument::class, 'customer' ) )->invoke( null, $edited ) ) : '';
+		$invoice = $edited ? implode( ' | ', array_map( static fn ( array $line ): string => implode( '', array_column( $line, 0 ) ), \MizzeySite\Invoices\InvoiceReceipt::customer( $edited )['lines'] ) ) : '';
 		$courier2 = $edited && function_exists( 'bosta_format_address_details' ) ? bosta_format_address_details( $edited ) : null;
 		$check( $edited && 'Building 5, floor 6, apartment 18' === $edited->get_billing_address_2() && 'Building 5, floor 6, apartment 18' === $edited->get_shipping_address_2() && '6' === (string) $edited->get_meta( '_wc_shipping/' . EgyptianAddress::FLOOR ) && in_array( 'Building 5, floor 6, apartment 18', $slip2, true ) && str_contains( $invoice, 'Building 5, floor 6, apartment 18' ) && ( null === $courier2 || 'Building 5, floor 6, apartment 18' === $courier2->secondLine ), 'AC-3, AC-4 a change staff make on the order screen is carried to the line, and the one address\'s delivery copy, packing slip, invoice and courier all show it (' . $invoice . ')' );
 		if ( $edited ) {

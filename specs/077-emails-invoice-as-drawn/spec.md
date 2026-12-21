@@ -167,7 +167,8 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 - **FR-005**: The shopper's language MUST govern account mail and the saved order language MUST govern order
   mail and the PDF, even for staff downloads. Translate subjects, labels, actions, notes and page counts.
   Mirror Arabic right to left. Isolate Western digits, codes, references, email addresses and amounts left to
-  right. Keep PDF money right aligned within its cells in both languages, including mirrored columns.
+  right. PDF money follows the board: it ends at its column's or the totals panel's end, the right in English
+  and the left in Arabic, as C1-Invoice draws it (slice 4, on the owner's standing word to take the recommended option, 20 December).
 - **FR-006**: Emails and PDFs MUST use the supplied logo artwork unchanged. No orange smile or arc shape
   anywhere. No orange text or orange progress marker. Never expose a stock number. Ordered quantities remain.
 - **FR-007**: Order mail MUST keep 021's triggers, consent, frequency and recipient checks and 045's sender,
@@ -220,7 +221,7 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | # | Check |
 |---|---|
 | K-1 | Compare each affected output with its named frame at the drawn size. Measure spacing, type, colours and alignment. List differences and fix each or record the owner's acceptance |
-| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, right-aligned PDF money, translation and absence of stock figures, specimen data and added logo decoration |
+| K-2 | Repeat in Arabic with mixed names and long lines. Check direction, digit order, PDF money at its column's end as drawn, translation and absence of stock figures, specimen data and added logo decoration |
 | K-3 | For mail, inspect the received HTML and plain text at 600 and 375 in Gmail, Outlook and Apple Mail, light and dark, with images and web fonts blocked. Check links, text contrast, no horizontal scrolling and one send per intended event |
 | K-4 | For invoices, compare rendered A4 pages and a monochrome print. Check the one, three, discounted and twelve-item cases, refunds, missing settings, page counts, access refusals and the unchanged packing slip |
 | K-5 | Automate event, recipient, consent, payment, shipment, amount and permission checks as applicable. Run the regression tests of 021, 023, 045 and 068 and the full suite |
@@ -236,6 +237,22 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | 4 | Printable receipt and download | C1-Invoice ac-invoice default three items A4 EN and AR, payment status strip, one item, with a discount, twelve items pages 1 and 2 A4 EN | #280, #308 |
 
 Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
+
+Slice 4 is built (branch `077-invoice-s4`): the receipt card in mPDF set in Inter and Tajawal, embedded as subsets
+from static TTFs that `tools/invoice_fonts.py` makes from the theme's own woff2 files (kept in
+`mizzey-site/assets/fonts/invoice/` with their OFL licences; DejaVu Sans only as the fallback for a missing glyph), the download from the account order, unit tests and an A4 render check against the frames, and
+scenario t174. It waits for review and the staging checks of K-6.
+
+Slice 4 fix round (21 December, after review): every line set in the receipt is isolated in its own text's direction
+against the receipt's, so a Latin name, address or option reads whole on an Arabic receipt and an Arabic name keeps its
+brackets on an English one; figures and "14%" in Arabic text read left to right as drawn; Arabic money keeps the space
+between the figures and "ج.م"; the seller's legal name, address and note are WPML admin texts, printed in the order's
+language; a totals label that wraps takes its height; a long payment title is cut inside its pill, clear of "Payment
+method"; a customer block that leaves no room moves the lines to the next page; the Arabic outline sits on the card;
+the tick and the head's Persimmon dot are as drawn. The download gives an unknown order, a missing or wrong nonce and a
+refused user the same answer, and limits a customer to 10 downloads a minute (then the same answer with 429); staff are
+not limited. Limit: the A4 render check needs
+PyMuPDF, which CI does not install, so it runs locally before each merge.
 
 ## Assumptions
 
