@@ -104,6 +104,10 @@ run(
 
 		// ---- AC-1, AC-2, AC-4: a manual refund of an order paid on delivery, reference typed by staff ----------------
 		$cod = $paid( 'cod', '' );
+		// The cash was collected before the refund. Before collection nothing was paid, so specs/077 (slice 2
+		// follow-up, 20 December 2026) words a refund as an amount taken off, with no refund or reference shown.
+		$cod->update_meta_data( \MizzeySite\Orders\StatusModel::metaKey( \MizzeySite\Orders\StatusModel::COD_COLLECTED ), (string) ( time() - 60 ) );
+		$cod->save_meta_data();
 		$panel( $manager, 'TRF-2026-0042' );
 		$mails = array();
 		$r1    = wc_create_refund( array( 'order_id' => $cod->get_id(), 'amount' => '30', 'reason' => 't69 manual' ) );

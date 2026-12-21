@@ -92,7 +92,8 @@ foreach ([[7, 'export_personal_data'], [8, 'export_personal_data'], [7, 'remove_
     $req = ['request' => new WP_User_Request($id, $GLOBALS['mz_users'][$id]['user_email'], $action)];
     $out['subjects'][] = [LetterMail::requestSubject('core', 'Mizzey', $req), LetterMail::exportSubject('core', 'Mizzey', $req), LetterMail::erasedSubject('core', 'Mizzey', $req)];
 }
-class MzWcEmail extends WC_Email { public $id = 'customer_reset_password'; public $opts = []; public function get_option($k, $d = null) { return $this->opts[$k] ?? $d; } }
+// Like WooCommerce, an unset subject reads as the email's default subject, not as empty.
+class MzWcEmail extends WC_Email { public $id = 'customer_reset_password'; public $opts = []; public function get_default_subject() { return 'Reset your password for {site_title}'; } public function get_option($k, $d = null) { return $this->opts[$k] ?? ('subject' === $k ? $this->get_default_subject() : $d); } }
 $wc = new MzWcEmail(); $staff = new MzWcEmail(); $staff->opts['subject'] = 'Staff words'; $other = new MzWcEmail(); $other->id = 'customer_note';
 $out['wc_subject'] = [LetterMail::wcResetSubject('core', new WP_User(8), $wc), LetterMail::wcResetSubject('Staff words', new WP_User(8), $staff), LetterMail::wcResetSubject('core', new WP_User(8), $other), LetterMail::wcResetSubject('core', new WP_User(7), $wc)];
 $out['lang_after'] = $GLOBALS['mz_lang'];

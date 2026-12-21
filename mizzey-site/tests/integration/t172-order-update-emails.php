@@ -82,7 +82,12 @@ run(
 		$check( 1 === count( $sent ), 'a failed payment sends one email (' . count( $sent ) . ')' );
 		$check( str_contains( $text( $sent ), 'Your payment did not go through.' ) && str_contains( $html, 'Try again' ), 'it says the payment did not go through and offers Try again' );
 		$check( str_contains( $html, esc_url( $order->get_checkout_payment_url() ) ), 'Try again links to the order\'s own pay page' );
-		$check( 1 === preg_match_all( '/href="[^"]*order-pay[^"]*"/', $html ), 'only one link goes to a pay page' );
+		// Spec 077, User Story 2 (1): Choose another way to pay appears only when another method is available, and it
+		// goes through the same pay page; so every pay link is this order's own, Try again plus at most that one.
+		$other = \MizzeySite\Checkout\CheckoutPayment::another( $card );
+		preg_match_all( '/href="([^"]*order-pay[^"]*)"/', $html, $pay_links );
+		$own   = array_filter( $pay_links[1], static fn ( string $href ): bool => html_entity_decode( $href ) === $order->get_checkout_payment_url() );
+		$check( count( $pay_links[1] ) === ( $other ? 2 : 1 ) && count( $own ) === count( $pay_links[1] ) && $other === str_contains( $html, 'Choose another way to pay' ), 'every pay link is the order\'s own pay page: Try again, and Choose another way to pay only when another method is available (' . count( $pay_links[1] ) . ', another: ' . ( $other ? 'yes' : 'no' ) . ')' );
 
 		// On hold: the card payment is being confirmed, never called paid.
 		$order = $order_for( $card );

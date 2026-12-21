@@ -347,6 +347,22 @@ run(
 			foreach ( WC()->mailer()->get_emails() as $name => $one ) {
 				$mail = $name === $key || ( 'MizzeySite_Shipped' === $key && 'mizzey_customer_shipped' === $one->id ) || ( 'MizzeySite_Review_Invitation' === $key && 'mizzey_review_invitation' === $one->id ) ? $one : $mail;
 			}
+			// The email's settings go back as they were when the scenario ends.
+			$kept = get_option( $mail->get_option_key(), null );
+			$s->on_finish( static fn () => null === $kept ? delete_option( $mail->get_option_key() ) : update_option( $mail->get_option_key(), $kept ) );
+			if ( 'MizzeySite_Review_Invitation' === $key ) {
+				// specs/077 slice 2: without a review ask the invitation is the Delivered email alone, under Delivered's
+				// subject, so staff's invitation words are read on an order with a published product to review, the invitation on.
+				$product = new \WC_Product_Simple();
+				$product->set_name( "{$tag} reviewed" );
+				$product->set_status( 'publish' );
+				$product->set_regular_price( '10' );
+				$product->save();
+				$s->track_post( $product->get_id() );
+				$order->add_product( $product, 1 );
+				$order->save();
+				$mail->settings = array_merge( $mail->settings, array( 'enabled' => 'yes' ) );
+			}
 			$read = static fn (): array => array( $mail->get_subject(), $mail->get_heading() );
 			$mail->object = Welcome::EMAIL === $key ? null : $order;
 			$in   = static function ( string $language ) use ( $mail, $read, $order, $key ): array {

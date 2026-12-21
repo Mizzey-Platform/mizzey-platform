@@ -110,6 +110,17 @@ run(
 		foreach ( (array) ( $theme['settings']['color']['palette'] ?? array() ) as $entry ) {
 			$palette[] = strtolower( (string) $entry['color'] );
 		}
+		// Tokens kept out of the editor's palette count too, in any scope: the email-dark colours live in their own
+		// sheet (scope "email" in design/tokens/tokens.json, specs/077) so the storefront sheet stays in its budget.
+		$tokens = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/design/tokens/tokens.json' ), true );
+		array_walk_recursive(
+			$tokens,
+			static function ( $value, $key ) use ( &$palette ): void {
+				if ( '$value' === $key && is_string( $value ) && 1 === preg_match( '/^#[0-9a-fA-F]{6}$|^rgba?\(/', $value ) ) {
+					$palette[] = strtolower( $value );
+				}
+			}
+		);
 		preg_match_all( '/#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)/', $body1, $found );
 		$foreign = array_values( array_diff( array_unique( array_map( 'strtolower', $found[0] ) ), $palette ) );
 		$check( count( $palette ) > 5 && array() === $foreign, 'K-3 every colour in the email is a token of the theme\'s palette (not tokens: ' . wp_json_encode( $foreign ) . ')' );
@@ -142,7 +153,10 @@ run(
 			$code_obj->email_type = $type;
 		}
 		$plain = (string) ( ( $mails[2] ?? array() )['message'] ?? '' );
-		$miss  = array_values( array_filter( $words, static fn ( $w ) => false === strpos( $plain, $w ) ) );
+		// WooCommerce wraps a plain-text email at 70 characters (WC_Email::get_content), so a long sentence such as the
+		// footer's reason spans two lines: the words are compared with their line breaks read as spaces.
+		$flat  = (string) preg_replace( '/\s+/', ' ', $plain );
+		$miss  = array_values( array_filter( $words, static fn ( $w ) => false === strpos( $flat, $w ) ) );
 		$check( 3 === count( $mails ) && false !== strpos( $plain, $code3 ) && array() === $miss && false === strpos( $plain, '<' ), 'FR-005 the plain-text email has the code and the same words, and no markup (missing: ' . wp_json_encode( $miss ) . ')' );
 
 		// FR-005: an email change sends the same email to the new address.
@@ -221,13 +235,23 @@ run(
 			$wpdb->update( $wpdb->posts, array( 'post_status' => 'draft' ), array( 'ID' => $help_id ) );
 			clean_post_cache( $help_id );
 		}
+		// The WhatsApp number, the returns page and the store address read as unset for this one check, whatever the
+		// site holds (another run or the site's own settings may have set them).
+		$unset = array( \MizzeySite\Storefront\ContactLinks::NUMBER, \MizzeySite\Storefront\ProductPage::RETURNS_PAGE, 'woocommerce_store_address', 'woocommerce_store_address_2', 'woocommerce_store_city' );
+		foreach ( $unset as $option ) {
+			add_filter( "pre_option_{$option}", '__return_empty_string' );
+		}
 		try {
 			$links_off = Layout::html( 'en', 't', '<p>b</p>' ) . Layout::plain( 'en', 'b' );
 			$no_links  = Layout::links( 'en' );
+			$no_place  = Layout::address();
 		} finally {
+			foreach ( $unset as $option ) {
+				remove_filter( "pre_option_{$option}", '__return_empty_string' );
+			}
 			$put_back();
 		}
-		$check( array() === $no_links && false === strpos( $links_off, 'Need help?' ) && false === strpos( $links_off, 'class="mz-pill"' ) && '' === Layout::address() && false === strpos( $links_off, 'Mizzey, ' ), 'FR-005 with no WhatsApp number, help page, returns page or store address, the whole "Need help?" row and the address line are left out, in HTML and plain text' );
+		$check( array() === $no_links && false === strpos( $links_off, 'Need help?' ) && false === strpos( $links_off, 'class="mz-pill"' ) && '' === $no_place && false === strpos( $links_off, 'Mizzey, ' ), 'FR-005 with no WhatsApp number, help page, returns page or store address, the whole "Need help?" row and the address line are left out, in HTML and plain text' );
 		$options = array( \MizzeySite\Storefront\ContactLinks::NUMBER => '+20 100 000 0142', \MizzeySite\Storefront\ProductPage::RETURNS_PAGE => 0, 'woocommerce_store_address' => '12 El Nasr Road', 'woocommerce_store_city' => 'Cairo' );
 		$saved   = array();
 		foreach ( array_keys( $options ) as $name ) {
