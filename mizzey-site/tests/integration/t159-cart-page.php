@@ -459,6 +459,9 @@ run(
 		$joined_line = current( $cart->get_cart() );
 		WC()->session->set( \MizzeySite\Cart\CartMerge::JOINED, array( (int) ( ( $joined_line['variation_id'] ?? 0 ) ?: ( $joined_line['product_id'] ?? 0 ) ) ) );
 		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, time() );
+		if ( ! function_exists( '\MizzeySite\Theme\Checkout\joined' ) ) {
+			require_once dirname( __DIR__, 3 ) . '/mizzey-theme/inc/checkout-page.php'; // the runner skips the theme
+		}
 		\MizzeySite\Theme\Checkout\joined( true );
 		$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the joined carts said at checkout are not said again on the cart page' );
 		// U3: a Store API read that lowers a line on its own is said once on the page, in the F3 sentence; the shopper's own
