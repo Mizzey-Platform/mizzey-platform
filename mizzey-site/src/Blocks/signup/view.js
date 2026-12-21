@@ -20,6 +20,8 @@
  *   single-use, so the one printed in the page (for a visitor without JavaScript) is never sent. A fresh one is asked
  *   of `mizzey/v1/signup/token` when the field first gets the focus, or on the press if none is held, and is sent no
  *   sooner than the server accepts it (TIMING.tokenAge). A refused token is replaced and sent once more, unseen.
+ * - A page script of the in-place navigation (spec 071, FR-005): it starts on a section that arrives in place. Its
+ *   listeners are on the section's own elements, so they leave with it.
  */
 
 const TIMING = { busyAfter: 400, busyAtLeast: 500, tokenAge: 3200 };
@@ -208,4 +210,7 @@ function setup( section ) {
 	} );
 }
 
-document.querySelectorAll( '.mizzey-signup' ).forEach( setup );
+( window.inPlaceNavigation ||= [] ).push( ( navigation ) => navigation.register( 'signup', {
+	selector: '.mizzey-signup',
+	mount: ( root ) => root.querySelectorAll( '.mizzey-signup' ).forEach( setup ),
+} ) );

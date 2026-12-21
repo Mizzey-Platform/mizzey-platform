@@ -24,6 +24,9 @@
  *   cross-fades too, so one slide is seen at any moment (the owner, 29 November 2026).
  * - Once the page has loaded, the slides on either side of the one shown load their photos, so none arrives bare.
  *
+ * A page script of the in-place navigation (spec 071, FR-005): it starts on a hero that arrives in place, and its
+ * unmount stops the timer and takes its page, screen and observer listeners away when the page leaves.
+ *
  * How it moves is kept here, in MOTION, and in style.css: another way from C1-Slider-Options is a new name there and
  * its own rules, nothing else.
  */
@@ -46,6 +49,9 @@ function setup( hero ) {
 	if ( ! track || slides.length < 2 ) {
 		return;
 	}
+	const stop = new AbortController();
+	const { signal } = stop;
+	let watch;
 	const seconds = Math.max( MOTION.minSeconds, parseInt( hero.dataset.interval, 10 ) || MOTION.minSeconds );
 	hero.style.setProperty( '--mizzey-hero-interval', `${ seconds }s` );
 	hero.dataset.motion = MOTION.name;
@@ -207,23 +213,37 @@ function setup( hero ) {
 	}, { passive: true } );
 	hero.addEventListener( 'focusin', () => hold( 'focus', true ) );
 	hero.addEventListener( 'focusout', ( e ) => ! hero.contains( e.relatedTarget ) && hold( 'focus', false ) );
-	document.addEventListener( 'visibilitychange', () => hold( 'hidden', document.hidden ) );
-	document.addEventListener( 'pointerdown', () => hold( 'press', true ), { capture: true, passive: true } );
-	[ 'pointerup', 'pointercancel' ].forEach( ( name ) => document.addEventListener( name, () => hold( 'press', false ), { capture: true, passive: true } ) );
+	document.addEventListener( 'visibilitychange', () => hold( 'hidden', document.hidden ), { signal } );
+	document.addEventListener( 'pointerdown', () => hold( 'press', true ), { capture: true, passive: true, signal } );
+	[ 'pointerup', 'pointercancel' ].forEach( ( name ) => document.addEventListener( name, () => hold( 'press', false ), { capture: true, passive: true, signal } ) );
 	holds.hidden = document.hidden;
 	if ( 'IntersectionObserver' in window ) {
-		new IntersectionObserver( ( entries ) => entries.forEach( ( entry ) => hold( 'offscreen', ! entry.isIntersecting ) ) ).observe( hero );
+		watch = new IntersectionObserver( ( entries ) => entries.forEach( ( entry ) => hold( 'offscreen', ! entry.isIntersecting ) ) );
+		watch.observe( hero );
 	}
 	calm.addEventListener( 'change', () => {
 		if ( calm.matches ) {
 			setStopped( true );
 		}
-	} );
+	}, { signal } );
 
 	// Back to the phone's row (a turned tablet): it stands at the slide shown.
-	wide.addEventListener( 'change', () => go( index ) );
-	window.addEventListener( 'load', ready );
+	wide.addEventListener( 'change', () => go( index ), { signal } );
+	window.addEventListener( 'load', ready, { signal } );
 	show( 0 );
+	return () => {
+		stop.abort();
+		watch?.disconnect();
+		window.clearTimeout( timer );
+		window.clearTimeout( settle );
+		window.cancelAnimationFrame( frame );
+	};
 }
 
-document.querySelectorAll( '.mizzey-hero--slider' ).forEach( setup );
+( window.inPlaceNavigation ||= [] ).push( ( navigation ) => navigation.register( 'hero', {
+	selector: '.mizzey-hero--slider',
+	mount( root ) {
+		const stops = [ ...root.querySelectorAll( '.mizzey-hero--slider' ) ].map( setup );
+		return () => stops.forEach( ( stop ) => stop?.() );
+	},
+} ) );

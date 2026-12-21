@@ -6,44 +6,54 @@
  * so the focus never stays on the control that goes away. Without this script the text simply stays whole.
  *
  * Register ids: SSC-05, SSC-06. See specs/066-stage-2-shop-front, slice 7.
+ *
+ * A page script of the in-place navigation (spec 071, FR-005): it starts on every page that has the text, whether
+ * loaded in full or reached in place, and its unmount takes its window listener away when the page leaves.
  */
 
-const text = document.querySelector( '.mizzey-term__text' );
-const more = document.querySelector( '.mizzey-term__more' );
-
-if ( text && more ) {
-	let opened = false;
-
-	/** Clamp, and keep the clamp only when the text runs over its two lines. */
-	const fit = () => {
-		if ( opened ) {
+( window.inPlaceNavigation ||= [] ).push( ( navigation ) => navigation.register( 'term-pages', {
+	selector: '.mizzey-term__more',
+	mount( root ) {
+		const text = root.querySelector( '.mizzey-term__text' );
+		const more = root.querySelector( '.mizzey-term__more' );
+		if ( ! text ) {
 			return;
 		}
-		text.classList.add( 'is-clamped' );
-		const over = text.scrollHeight > text.clientHeight + 1;
-		text.classList.toggle( 'is-clamped', over );
-		more.hidden = ! over;
-	};
+		let opened = false;
 
-	more.addEventListener( 'click', ( event ) => {
-		opened = true;
-		text.classList.remove( 'is-clamped' );
-		more.setAttribute( 'aria-expanded', 'true' );
-		more.hidden = true;
-		// A press shows no ring; a key (a click with no pointer, detail 0) keeps the keyboard's ring.
-		text.focus( { focusVisible: 0 === event.detail, preventScroll: true } );
-	} );
+		/** Clamp, and keep the clamp only when the text runs over its two lines. */
+		const fit = () => {
+			if ( opened ) {
+				return;
+			}
+			text.classList.add( 'is-clamped' );
+			const over = text.scrollHeight > text.clientHeight + 1;
+			text.classList.toggle( 'is-clamped', over );
+			more.hidden = ! over;
+		};
 
-	let width = window.innerWidth;
-	window.addEventListener( 'resize', () => {
-		if ( window.innerWidth !== width ) {
-			width = window.innerWidth;
-			fit();
+		more.addEventListener( 'click', ( event ) => {
+			opened = true;
+			text.classList.remove( 'is-clamped' );
+			more.setAttribute( 'aria-expanded', 'true' );
+			more.hidden = true;
+			// A press shows no ring; a key (a click with no pointer, detail 0) keeps the keyboard's ring.
+			text.focus( { focusVisible: 0 === event.detail, preventScroll: true } );
+		} );
+
+		let width = window.innerWidth;
+		const resize = () => {
+			if ( window.innerWidth !== width ) {
+				width = window.innerWidth;
+				fit();
+			}
+		};
+		window.addEventListener( 'resize', resize, { passive: true } );
+
+		if ( document.fonts && document.fonts.ready ) {
+			document.fonts.ready.then( fit );
 		}
-	}, { passive: true } );
-
-	if ( document.fonts && document.fonts.ready ) {
-		document.fonts.ready.then( fit );
-	}
-	fit();
-}
+		fit();
+		return () => window.removeEventListener( 'resize', resize );
+	},
+} ) );

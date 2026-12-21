@@ -127,10 +127,13 @@ window.addEventListener( 'pageshow', ( event ) => {
 	reading = read( 'no-store' );
 } );
 
-/** A cart change made anywhere on the page: every card shows its new number, a card mid-add after its hold. */
+/** A cart change made anywhere on the page: every card shows its new number, a card mid-add after its hold. The cards
+    of a page reached in place later start from this cart (spec 071), or read it again when the change did not carry it. */
 document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 	const cart = event.detail && event.detail.cart;
-	if ( ! cart || ! Array.isArray( cart.items ) ) {
+	const whole = cart && Array.isArray( cart.items );
+	reading = whole ? Promise.resolve( cart ) : null;
+	if ( ! whole ) {
 		return;
 	}
 	cards.forEach( ( context ) => {
@@ -270,7 +273,8 @@ const { state } = store( 'mizzey/card', {
 		},
 	},
 	callbacks: {
-		/** A card joins the page's one read of the cart, and keeps its price clear of the "+". */
+		/** A card joins the page's one read of the cart, and keeps its price clear of the "+"; it leaves both when its
+		 * page is left in place (spec 071, FR-005). */
 		quantity() {
 			const context = getContext();
 			const { ref } = getElement();
@@ -281,6 +285,10 @@ const { state } = store( 'mizzey/card', {
 					showQty( context, quantityIn( cart, context.cartIds ) );
 				}
 			} ) );
+			return () => {
+				cards.delete( context );
+				fitting?.unobserve( ref );
+			};
 		},
 		image() {
 			const context = getContext();
@@ -310,6 +318,7 @@ const { state } = store( 'mizzey/card', {
 			list.addEventListener( 'scroll', update, { passive: true } );
 			window.addEventListener( 'resize', update );
 			update();
+			return () => window.removeEventListener( 'resize', update );
 		},
 	},
 } );

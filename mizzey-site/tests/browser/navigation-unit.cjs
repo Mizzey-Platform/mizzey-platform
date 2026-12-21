@@ -41,6 +41,7 @@ async function fixture( options = {} ) {
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
 		performance: { getEntriesByType: () => [] },
+		navigator: options.navigator || {}, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		fetch: options.fetch || ( () => new Promise( () => {} ) ),
 	};
 	sandbox.self = sandbox.window = sandbox;
@@ -285,4 +286,22 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	stylesheet.onload();
 	await pending;
 	assert.ok( cancelled >= 1 );
+} );
+
+test( 'FR-011 a touch prefetches a storefront page, never the cart, checkout, an account page or sign-out', async ( t ) => {
+	const f = await fixture( { config: {
+		fullLoad: { paths: [ '/cart/', '/checkout/', '/my-account/' ], params: [ 'customer-logout', '_wpnonce' ], except: [ '/my-account/wishlist/' ] },
+		prefetch: { hover: 65, concurrent: 2 },
+	} } );
+	t.after( f.cleanup );
+	await f.module( 'in-place-navigation/prefetch' );
+	const asked = [];
+	f.router.load = ( href ) => ( asked.push( new URL( href ).pathname + new URL( href ).search ), Promise.resolve( { ok: true, text: '' } ) );
+	const touch = ( href ) => {
+		const link = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? link : null ) } );
+		f.event( 'touchstart', { target: link, button: 0 } );
+	};
+	[ '/cart/', '/checkout/', '/my-account/', '/my-account/orders/', '/my-account/customer-logout/?_wpnonce=1', '/?customer-logout=1', '/category/skincare/', '/brand/acme/' ].forEach( touch );
+	await pause( 5 );
+	assert.deepEqual( asked, [ '/category/skincare/', '/brand/acme/' ] );
 } );
