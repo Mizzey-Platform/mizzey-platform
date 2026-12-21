@@ -11,8 +11,10 @@ const lineFor = ( key ) => root.querySelector( '[data-key="' + key + '"]' );
 const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).content.cloneNode( true );
 // A tap or a click moves the focus with no ring (K-5); keys show it.
 let pointer = false;
-document.addEventListener( 'pointerdown', () => { pointer = true; }, true );
-document.addEventListener( 'keydown', () => { pointer = false; }, true );
+// No ring after a tap (a grouped notice's row brings its line into view), the ring for the keyboard (U4).
+const page = document.documentElement.dataset;
+document.addEventListener( 'pointerdown', () => { pointer = true; page.pointer = ''; }, true );
+document.addEventListener( 'keydown', () => { pointer = false; delete page.pointer; }, true );
 const focus = ( el ) => ( el || root.querySelector( 'h1' ) )?.focus( { preventScroll: true, focusVisible: ! pointer } );
 const leaving = new Set();
 let saving = false;

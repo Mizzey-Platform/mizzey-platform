@@ -156,6 +156,33 @@ echo json_encode($out);
 """
 
 
+ASKED = r"""
+namespace MizzeySite\Cart {
+final class CartStock { public static int $asked = 0; public static function states(): array { self::$asked++; return []; } }
+final class CartAttention { public static function lines($cart, array $states): array { return []; } }
+}
+namespace {
+define('ABSPATH', __DIR__);
+function add_action() {}
+function add_filter() {}
+final class T072Cart { public function is_empty(): bool { return false; } }
+function WC() { return (object) ['cart' => new T072Cart()]; }
+$GLOBALS['t072_checkout'] = false;
+function is_checkout(): bool { return $GLOBALS['t072_checkout']; }
+function is_wc_endpoint_url($name = ''): bool { return false; }
+require $argv[2] . '/checkout-page.php';
+$out = [];
+foreach (json_decode(file_get_contents('php://stdin'), true) as [$checkout, $method]) {
+    $GLOBALS['t072_checkout'] = $checkout;
+    $_SERVER['REQUEST_METHOD'] = $method;
+    \MizzeySite\Cart\CartStock::$asked = 0;
+    \MizzeySite\Theme\Checkout\away();
+    $out[] = \MizzeySite\Cart\CartStock::$asked;
+}
+echo json_encode($out);
+}
+"""
+
 class CartReviewFixesTest(unittest.TestCase):
     def test_cart14_a_line_with_its_added_price_keeps_the_canonical_name(self):
         named, own, canonical = php(LINES)
@@ -214,6 +241,11 @@ class CartReviewFixesTest(unittest.TestCase):
         self.assertEqual(got, [True, False, False, False, False])
         hook = (THEME / "checkout-page.php").read_text(encoding="utf-8")
         self.assertRegex(hook, r"add_action\('template_redirect', __NAMESPACE__ \. '\\\\away'")
+
+    def test_c2_only_a_plain_visit_to_the_checkout_asks_the_stock_source(self):
+        # Every other page with a cart, and a step's post, makes no gateway call (072 review C2).
+        got = php(ASKED, [[False, "GET"], [True, "POST"], [True, "GET"]])
+        self.assertEqual(got, [0, 0, 1])
 
     def test_d8_the_mini_carts_held_checkout_has_no_address_and_stays_focusable(self):
         markup = (THEME / "mini-cart.php").read_text(encoding="utf-8")

@@ -48,6 +48,22 @@ final class T159Empty implements StockSource {
 	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
 }
 
+/** A source that has one left: two or more is over. */
+final class T159One implements StockSource {
+	public function name(): string { return 't159-one'; }
+	public function level( StockItem $item ): int { return 1; }
+	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
+}
+
+/** A source with a level set by record (50 when not set). */
+final class T159Levels implements StockSource {
+	/** @var array<int,int> */
+	public static array $levels = array();
+	public function name(): string { return 't159-levels'; }
+	public function level( StockItem $item ): int { return self::$levels[ $item->id ] ?? 50; }
+	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
+}
+
 /** The save's redirect, caught before its exit. */
 final class T159Redirected extends \Exception {}
 
@@ -398,7 +414,7 @@ run(
 		$lines     = array_keys( $cart->get_cart() );
 		$leads     = array(
 			'en_US' => 'Some items in your cart need your attention.',
-			'ar'    => 'بعض المنتجات في سلتك تحتاج إلى مراجعتك.',
+			'ar'    => 'بعض منتجات سلتك تحتاج إلى انتباهك.',
 		);
 		foreach ( $leads as $locale => $lead ) {
 			$many = t159_in( $locale, static function () use ( $cart, $lines, $attention, $tag ): string {
@@ -424,7 +440,8 @@ run(
 		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
 		wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
 		$both = \MizzeySite\Theme\CartPage\notices( array(), $cart );
-		$check( str_contains( $both, 'mizzey-cart__notice--grouped' ) && 1 === preg_match( '#<a href="\#mizzey-cart-' . preg_quote( $lines[0], '#' ) . '">Toothpaste</a>#', $both ), 'F3 in the grouped notice the lowered row links its line by product or variation id' );
+		$own  = wp_strip_all_tags( $cart->get_cart()[ $lines[0] ]['data']->get_title() );
+		$check( str_contains( $both, 'mizzey-cart__notice--grouped' ) && 1 === preg_match( '#<a href="\#mizzey-cart-' . preg_quote( $lines[0], '#' ) . '">' . preg_quote( esc_html( $own ), '#' ) . '</a><span class="mizzey-cart__attention-why">#', $both ) && ! str_contains( $both, 'Toothpaste' ), 'F3 C6 in the grouped notice the lowered row links its line by product or variation id and names it as the line is named now, the reason straight after the name' );
 		// D7: one line alone says it on its line only; no grouped notice.
 		$lone = \MizzeySite\Theme\CartPage\notices( array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::OUT ) ), $cart );
 		$check( ! str_contains( $lone, 'mizzey-cart__notice--grouped' ), 'D7 a lone line that needs the shopper has no grouped notice' );
@@ -434,6 +451,97 @@ run(
 		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, 1 );
 		wc_add_notice( "{$tag} other", 'error' );
 		$check( ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'together here' ), 'F2 the carts joined is not said beside another notice' );
+		wc_clear_notices();
+		// U3: a Store API read that lowers a line on its own is said once on the page, in the F3 sentence; the shopper's own
+		// lower quantity is not. Real requests: the page over, a Store API read, then the page.
+		$few = new \WC_Product_Simple();
+		$few->set_name( "{$tag} Few" );
+		$few->set_regular_price( '20' );
+		$few->set_manage_stock( true );
+		$few->set_stock_quantity( 1 );
+		$few->save();
+		$s->on_finish( static fn () => wp_delete_post( $few->get_id(), true ) );
+		$fkey = $cart->add_to_cart( $few->get_id(), 1 );
+		$cart->cart_contents[ $fkey ]['quantity'] = 3;
+		$cart->calculate_totals();
+		WC()->session->set( \MizzeySite\Cart\CartAttention::CUT, null );
+		$read = new \WP_REST_Request( 'GET', '/wc/store/v1/cart' );
+		$read_status = rest_do_request( $read )->get_status();
+		$said_page = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( 200 === $read_status && 1 === (int) ( $cart->get_cart_item( $fkey )['quantity'] ?? 0 ) && str_contains( t159_text( $said_page ), "We lowered the quantity of {$tag} Few to what is available." )
+			&& ! str_contains( \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'We lowered' ), 'U3 a Store API read that lowers a line is said once on the cart page, with no figure' );
+		$check( array( $fkey => "{$tag} Few" ) === \MizzeySite\Cart\CartAttention::take( 'mini' ) && array() === \MizzeySite\Cart\CartAttention::take( 'mini' ), 'U3 and once in the mini cart' );
+		$cart->cart_contents[ $fkey ]['quantity'] = 2;
+		$mine = new \WP_REST_Request( 'POST', '/wc/store/v1/cart/update-item' );
+		$mine->set_param( 'key', $fkey );
+		$mine->set_param( 'quantity', 1 );
+		\MizzeySite\Cart\CartAttention::asked( null, null, $mine );
+		$cart->set_quantity( $fkey, 1 );
+		\MizzeySite\Cart\CartAttention::asked( null, null, null );
+		$check( array() === \MizzeySite\Cart\CartAttention::take( 'page' ), 'U3 the shopper lowering a quantity is not said' );
+		$cart->remove_cart_item( $fkey );
+		// C1: the in-place answer keeps each line's state and the grouped notice (an over line still over after its update).
+		$cart->add_to_cart( $serum->get_id(), 1 );
+		$over_keys = array_keys( $cart->get_cart() );
+		foreach ( $over_keys as $over_key ) {
+			$cart->cart_contents[ $over_key ]['quantity'] = 3;
+		}
+		$cart->calculate_totals();
+		$one_left = static fn () => new T159One();
+		add_filter( StockGateway::SOURCE_FILTER, $one_left, 99 );
+		$answer = $send( 'wc/store/v1/cart/update-item', array( 'key' => $over_keys[0], 'quantity' => 2 ), true, array( 'X-Mizzey-Cart' => '1' ) );
+		remove_filter( StockGateway::SOURCE_FILTER, $one_left, 99 );
+		$page_html = (string) ( $answer->get_data()['mizzey_page']['html'] ?? '' );
+		$check( 200 === $answer->get_status() && str_contains( $page_html, 'mizzey-cart__line--over' ) && str_contains( $page_html, 'aria-disabled="true"' ) && str_contains( $page_html, 'mizzey-cart__notice--grouped' ), 'C1 the in-place answer draws the lines\' states, Checkout held and the grouped notice (two lines over, one updated to a quantity still over)' );
+		// C9: a changed price, once shown, is the price the line keeps.
+		$cart->cart_contents[ $over_keys[0] ][ \MizzeySite\Cart\CartAttention::ADDED ] = (float) $cart->cart_contents[ $over_keys[0] ]['data']->get_price() + 100;
+		$priced = \MizzeySite\Cart\CartAttention::lines( $cart, array() );
+		\MizzeySite\Cart\CartAttention::seen( $cart, $priced );
+		$check( \MizzeySite\Cart\CartAttention::PRICE === $priced[ $over_keys[0] ]['state'] && '' === \MizzeySite\Cart\CartAttention::lines( $cart, array() )[ $over_keys[0] ]['state'], 'C9 a changed price once shown is kept, so its sentence clears' );
+		// C4 C5: F2 and F3 as the sign-in merge writes them (CartMerge::merge), then as the cart page says them.
+		$other = new \WC_Product_Simple();
+		$other->set_name( "{$tag} Other" );
+		$other->set_regular_price( '30' );
+		$other->save();
+		$s->on_finish( static fn () => wp_delete_post( $other->get_id(), true ) );
+		$member = wp_insert_user( array( 'user_login' => "t159m{$tag}", 'user_pass' => wp_generate_password(), 'user_email' => "t159m{$tag}@example.test", 'role' => 'customer' ) );
+		$was_user  = get_current_user_id();
+		$was_cart  = WC()->session->get( 'cart' );
+		$levels    = static fn () => new T159Levels();
+		$line      = static function ( \WC_Product $product, int $qty ): array {
+			$key = WC()->cart->generate_cart_id( $product->get_id() );
+			return array( $key => array( 'key' => $key, 'product_id' => $product->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => $qty, 'data_hash' => wc_get_cart_item_data_hash( $product ) ) );
+		};
+		$merge     = static function ( array $saved, array $guest, array $set ) use ( $member, $levels ): void {
+			T159Levels::$levels = $set;
+			wc_clear_notices();
+			WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, null );
+			update_user_meta( $member, '_woocommerce_persistent_cart_' . get_current_blog_id(), array( 'cart' => $saved ) );
+			WC()->session->set( 'cart', $guest );
+			wp_set_current_user( $member );
+			\MizzeySite\Cart\CartMerge::migrated( 0, $member );
+			add_filter( StockGateway::SOURCE_FILTER, $levels, 99 );
+			\MizzeySite\Cart\CartMerge::merge();
+			remove_filter( StockGateway::SOURCE_FILTER, $levels, 99 );
+		};
+		if ( ! is_wp_error( $member ) ) {
+			$merge( $line( $few, 1 ), $line( $few, 1 ), array( $few->get_id() => 1 ) );
+			$low_said = array_values( array_filter( (array) wc_get_notices( 'notice' ), static fn ( $one ): bool => isset( $one['data'][ \MizzeySite\Cart\CartMerge::LOWERED ] ) ) );
+			$check( 1 === count( $low_said ) && array( $few->get_id() => "{$tag} Few" ) === $low_said[0]['data'][ \MizzeySite\Cart\CartMerge::LOWERED ]
+				&& str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), "We lowered the quantity of {$tag} Few to what is available." ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C4 F3 the merge writes the lowered line by record, and the cart page says it' );
+			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
+			$check( 1 === (int) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), 'Your saved cart and the items you just added are together here.' ), 'C4 F2 the merge marks the carts together, and the cart page says it once' );
+			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
+			do_action( 'woocommerce_cart_emptied', false );
+			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C5 an emptied cart is no longer said to be together' );
+			$merge( $line( $few, 1 ), $line( $other, 1 ), array( $few->get_id() => 0 ) );
+			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C5 together only when a line of each cart is still there after the merge' );
+			wp_set_current_user( $was_user );
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+			wp_delete_user( $member );
+		}
+		WC()->session->set( 'cart', $was_cart );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, null );
 		wc_clear_notices();
 		// D1 to D3, D6, D8, F1: the line's state, Checkout held, the amount out of stock left out, the guest line.
 		$first  = $cart->get_cart_item( $lines[0] );

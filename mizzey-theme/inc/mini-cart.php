@@ -175,6 +175,7 @@ function state(): array
                 'unconfirmed' => __(': could not be confirmed', 'mizzey-site'),
                 'price'       => __(': the price changed', 'mizzey-site'),
             ],
+            'lowered'    => __('We lowered the quantity of %s to what is available.', 'mizzey-site'),
             'says'       => [
                 'over'        => __('We do not have that many. Please lower the quantity.', 'mizzey-site'),
                 'out'         => __('This item is out of stock. Remove it or move it to your wishlist.', 'mizzey-site'),
@@ -369,7 +370,7 @@ function render(): string
             element('p', ['class' => 'mizzey-minicart__attention-title'], esc_html__('Some items in your cart need your attention.', 'mizzey-site'))
             . element('ul', ['class' => 'mizzey-minicart__attention-list', 'role' => 'list'],
                 '<template data-wp-each--row="state.attention" data-wp-each-key="context.row.key">'
-                . element('li', [], element('a', ['data-wp-bind--href' => 'context.row.url', 'data-wp-text' => 'context.row.name']) . element('span', ['data-wp-text' => 'context.row.reason']))
+                . element('li', [], element('span', [], element('a', ['data-wp-bind--href' => 'context.row.url', 'data-wp-text' => 'context.row.name']) . element('span', ['data-wp-text' => 'context.row.reason'])))
                 . '</template>'))
     );
     $list  = element('ul', ['class' => 'mizzey-minicart__list', 'hidden' => true, 'data-wp-bind--hidden' => '!state.hasLines'], line_template());

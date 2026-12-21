@@ -164,8 +164,16 @@ function fragment($response, $handler, \WP_REST_Request $request)
     // The Store API leaves a code that no longer applies in place at 0; the page drops it and says so (C3).
     $cart->check_cart_coupons();
     $cart->calculate_totals();
+    // The lines keep what they need (D1 to D6) and the grouped notice is drawn again from them (D7); WooCommerce's
+    // own notices stay for the page, which clears them.
+    $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
+    $first     = first($attention, $cart, [], [], '', false, class_exists(CartAttention::class) ? CartAttention::take('page') : []);
+    $html      = contents($cart, '' !== $first ? element('div', ['class' => 'mizzey-cart__notices'], $first) : '', $attention);
+    if (class_exists(CartAttention::class)) {
+        CartAttention::seen($cart, $attention);
+    }
     $response->set_data($response->get_data() + ['mizzey_page' => [
-        'html' => contents($cart, ''),
+        'html' => $html,
         'count' => $cart->get_cart_contents_count(),
         'items' => array_values(array_map(static fn (array $line): array => [
             'id' => (int) ($line['variation_id'] ?: $line['product_id']), 'quantity' => (int) $line['quantity'],
@@ -209,8 +217,13 @@ function page(): string
     // Both rails, the other one hidden, so emptying or filling the cart in place shows what a fresh load shows.
     $rail = static fn (string $name, string $html, bool $shown): string => '' === $html ? ''
         : (string) preg_replace('/^<(\w+)/', '<$1' . attributes(['data-cart-rail' => $name, 'hidden' => ! $shown]), ltrim($html), 1);
-    return element('div', ['class' => $empty ? 'mizzey-cart mizzey-cart--empty' : 'mizzey-cart'],
+    $html = element('div', ['class' => $empty ? 'mizzey-cart mizzey-cart--empty' : 'mizzey-cart'],
         $undo . contents($cart, $notices, $attention) . $rail('popular', popular(), $empty) . $rail('suggestions', $empty ? '' : suggestions($cart), ! $empty));
+    // A changed price shown once is the price the line keeps from now on (C9).
+    if (class_exists(CartAttention::class)) {
+        CartAttention::seen($cart, $attention);
+    }
+    return $html;
 }
 
 /**
@@ -267,17 +280,40 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
         WC()->session->set(CartMerge::TOGETHER, null);
     }
 
-    $listed = class_exists(CartAttention::class) ? array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state'])) : [];
-    $form   = class_exists(CartAttention::class) ? CartAttention::form(count($listed), count($gone), count($lowered)) : '';
+    $cut   = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
+    $first = first($attention, $cart, $gone, $lowered, $alone, $joined && '' === $html, $cut);
+
+    return $first . $html;
+}
+
+/**
+ * The first notice (D4, D7, F2, F3, U3), from what the lines need and what was said for them, so the page and its
+ * in-place answers draw the same one.
+ *
+ * @param array<string,array{state:string}> $attention CartAttention::lines()
+ * @param list<string> $gone
+ * @param list<array{0:int,1:string}> $lowered Record id and name, the carts joined.
+ * @param array<string,string> $cut Line key and name, lowered by a Store API read.
+ */
+function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lowered = [], string $alone = '', bool $joined = false, array $cut = []): string
+{
+    if (! class_exists(CartAttention::class)) {
+        return '';
+    }
+    $listed = array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state']));
+    $form   = CartAttention::form(count($listed), count($gone), count($lowered) + count($cut));
+    if ('lowered' === $form && [] !== $cut) {
+        $alone = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), (string) reset($cut));
+    }
     $first  = match ($form) {
-        'grouped' => attention($listed, $gone, $lowered, $cart),
+        'grouped' => attention($listed, $gone, $lowered, $cart, $cut),
         'gone'    => notice(['type' => 'info', 'text' => __('An item is no longer sold and was removed from your cart.', 'mizzey-site')]),
         'lowered' => notice(['type' => 'info', 'text' => trim(html_entity_decode(wp_strip_all_tags($alone), ENT_QUOTES, 'UTF-8'))]),
-        // F2: the saved cart and the guest's items together, said only when nothing else is.
-        default   => $joined && '' === $html ? notice(['type' => 'info', 'text' => __('Your saved cart and the items you just added are together here.', 'mizzey-site')]) : '',
+        // F2: the saved cart and the guest's items together, said only when nothing else is (the icon is the cart).
+        default   => $joined ? notice(['type' => 'cart', 'text' => __('Your saved cart and the items you just added are together here.', 'mizzey-site')]) : '',
     };
 
-    return '' === $first ? $html : marked($first, 'mizzey-cart__notice') . $html;
+    return '' === $first ? '' : marked($first, 'mizzey-cart__notice');
 }
 
 /**
@@ -298,7 +334,7 @@ function marked(string $notice, string $class): string
  * @param list<string> $gone
  * @param list<array{0:int,1:string}> $lowered Record id and name.
  */
-function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart): string
+function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, array $cut = []): string
 {
     $reasons = [
         CartAttention::OVER        => __(': too many, lower the quantity', 'mizzey-site'),
@@ -311,19 +347,24 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart):
     foreach ($cart instanceof \WC_Cart ? $cart->get_cart() : [] as $key => $line) {
         if (($line['data'] ?? null) instanceof \WC_Product) {
             $names[(string) $key] = wp_strip_all_tags($line['data']->get_title());
-            $records[(string) $key] = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
+            $records[(string) $key] = same((int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0)));
         }
     }
-    $row = static fn (string $name, string $reason, string $key = ''): string => element('li', [],
+    // The name and its reason are one run of text, so the reason flows on after the name (U6).
+    $row = static fn (string $name, string $reason, string $key = ''): string => element('li', [], element('span', [],
         ('' !== $key ? element('a', ['href' => '#mizzey-cart-' . $key], esc_html($name)) : element('span', ['class' => 'mizzey-cart__attention-name'], esc_html($name)))
-        . element('span', [], esc_html($reason)));
+        . element('span', ['class' => 'mizzey-cart__attention-why'], esc_html($reason))));
     $rows = '';
     foreach ($listed as $key => $one) {
         $rows .= $row($names[$key] ?? '', $reasons[$one['state']] ?? '', (string) $key);
     }
     foreach ($lowered as [$record, $name]) {
-        $key   = $record > 0 ? (string) array_search($record, $records, true) : '';
-        $rows .= $row($name, __(': quantity lowered when your carts joined', 'mizzey-site'), $key);
+        // By record across languages (C6), named as the line is now, in the page's language.
+        $key   = $record > 0 ? (string) array_search(same($record), $records, true) : '';
+        $rows .= $row('' !== $key ? ($names[$key] ?? $name) : $name, __(': quantity lowered when your carts joined', 'mizzey-site'), $key);
+    }
+    foreach ($cut as $key => $name) {
+        $rows .= $row($names[$key] ?? $name, __(': quantity lowered to what is available', 'mizzey-site'), (string) $key);
     }
     foreach ($gone as $name) {
         $rows .= $row($name, __(': no longer sold, removed', 'mizzey-site'));
@@ -337,6 +378,12 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart):
     $empty = element('span', ['class' => 'mizzey-notice__text'], '');
     $at    = strpos($html, $empty);
     return false === $at ? $html : substr_replace($html, $text, $at, strlen($empty));
+}
+
+/** A product's record in the page's language, so a record kept in one language finds its line in another (C6). */
+function same(int $record): int
+{
+    return $record > 0 ? (int) apply_filters('wpml_object_id', $record, get_post_type($record) ?: 'product', true) : $record;
 }
 
 /** @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention */
@@ -355,8 +402,7 @@ function contents(\WC_Cart $cart, string $notices, array $attention = []): strin
         element('h1', ['class' => 'mizzey-cart__title', 'tabindex' => '-1'], esc_html__('Your cart', 'mizzey-site'))
         . element('span', ['class' => 'mizzey-cart__count'], esc_html(count_label($cart->get_cart_contents_count())))
         . element('button', ['class' => implode(' ', ['mizzey-cart__link', 'mizzey-cart__clear']), 'form' => 'mizzey-cart-form', 'name' => 'mizzey_clear', 'value' => '1'], esc_html__('Remove all', 'mizzey-site')))
-        . $notices
-        . element('div', ['class' => 'mizzey-cart__grid'], delivery($totals['bar'] ?? null, 'top') . lines($cart, $attention) . summary($totals, codes($cart, $totals), $held, $guest))
+        . element('div', ['class' => 'mizzey-cart__grid'], $notices . delivery($totals['bar'] ?? null, 'top') . lines($cart, $attention) . summary($totals, codes($cart, $totals), $held, $guest))
         . bar($totals, $held, $guest);
 }
 

@@ -77,10 +77,13 @@ function ours(): bool
  */
 function away(): void
 {
-    if (! function_exists('WC') || ! WC()->cart || WC()->cart->is_empty()) {
+    // The stock is asked only on a plain visit to the checkout's own steps, never on any other page with a cart.
+    $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (! ours() || 'GET' !== strtoupper($method) || ! class_exists(CartAttention::class) || ! class_exists(CartStock::class)
+        || ! function_exists('WC') || ! WC()->cart || WC()->cart->is_empty()) {
         return;
     }
-    if (held_away(ours(), (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), CartAttention::lines(WC()->cart, CartStock::states()))) {
+    if (held_away(true, $method, CartAttention::lines(WC()->cart, CartStock::states()))) {
         wp_safe_redirect(wc_get_cart_url());
         exit;
     }
@@ -401,6 +404,8 @@ function joined(bool $open = true): string
         return '';
     }
     WC()->session->set(\MizzeySite\Cart\CartMerge::JOINED, null);
+    // Said here, the joined carts are not said again on the cart page (072 F2).
+    WC()->session->set(\MizzeySite\Cart\CartMerge::TOGETHER, null);
     // Each record in the page's language, so a line added in English is named in Arabic on the Arabic checkout.
     $here = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, get_post_type($id) ?: 'product', true);
     $lines = [];

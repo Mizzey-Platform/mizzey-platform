@@ -8444,6 +8444,17 @@ msgid ": quantity lowered when your carts joined"
 msgstr ""
 
 #: mizzey-theme/inc/cart-page.php
+msgid ": quantity lowered to what is available"
+msgstr ""
+
+#: mizzey-site/src/Cart/CartMerge.php
+#: mizzey-theme/inc/cart-page.php
+#: mizzey-theme/inc/mini-cart.php
+#, php-format
+msgid "We lowered the quantity of %s to what is available."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
 msgid ": no longer sold, removed"
 msgstr ""
 

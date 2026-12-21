@@ -3,8 +3,14 @@
    that needs it, before the lines show, over mini-cart.css. Every value is a token; every side is logical. */
 
 .mizzey-minicart__attention {
+	flex-shrink: 0;
 	align-items: flex-start;
 	margin-block-end: var(--mizzey-space-3);
+}
+
+/* D3: a line out of stock has no stepper (mini-cart.css shows the stepper's pill whatever its hidden says). */
+.mizzey-minicart .mizzey-stepper[hidden] {
+	display: none;
 }
 
 .mizzey-minicart__attention .mizzey-notice__text,
@@ -24,6 +30,28 @@
 	gap: var(--mizzey-space-1);
 }
 
+/* The line's sentence: a 16 icon drawn at 2.25, the words 20 in (C1-Mini-Cart). */
+.mizzey-minicart__says svg {
+	inline-size: var(--mizzey-space-4);
+	block-size: var(--mizzey-space-4);
+	stroke-width: 2.25;
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+}
+
+/* D3: Not counted in your total, on one line at the row's end; the price in Muted 16/24. */
+.mizzey-minicart__uncounted {
+	white-space: nowrap;
+}
+
+.mizzey-minicart__line.is-out .mizzey-minicart__price {
+	font: var(--mizzey-type-body);
+}
+
+/* D8: with the note hidden, the buttons stay 12 under the Subtotal row. */
+.mizzey-minicart__note[hidden] + .mizzey-minicart__actions {
+	margin-block-start: var(--mizzey-space-3);
+}
+
 /* C1-Mini-Cart's list: a 4 by 4 Muted dot 8 before each name, rows 24 high, the name's underline 3 below it. */
 .mizzey-minicart__attention-list {
 	margin: var(--mizzey-space-1) 0 0;
@@ -34,7 +62,6 @@
 
 .mizzey-minicart__attention-list > li {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: baseline;
 	column-gap: var(--mizzey-space-2);
 	min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
@@ -48,6 +75,10 @@
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-role-text-muted);
 	transform: translateY(calc(var(--mizzey-space-1) * -0.75));
+}
+
+.mizzey-minicart__attention-list a + span {
+	color: var(--mizzey-color-role-text-muted);
 }
 
 .mizzey-minicart__attention-list a {
@@ -69,8 +100,8 @@
 	color: var(--mizzey-color-role-primary);
 }
 
-.mizzey-minicart__says:not([data-state="price"]) .mizzey-minicart__says-info,
-.mizzey-minicart__says[data-state="price"] .mizzey-minicart__says-alert {
+.mizzey-minicart__says:not([data-state="price"], [data-state="cut"]) .mizzey-minicart__says-info,
+.mizzey-minicart__says:is([data-state="price"], [data-state="cut"]) .mizzey-minicart__says-alert {
 	display: none;
 }
 

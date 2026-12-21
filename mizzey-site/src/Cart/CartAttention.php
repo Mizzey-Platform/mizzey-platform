@@ -33,10 +33,89 @@ final class CartAttention
     /** A notice's data: the name of an item WooCommerce removed because it is no longer sold (D4). */
     public const GONE = 'mizzey_gone';
 
+    /** The session's lines a Store API read lowered, by line key and name, still to be said: 'page' and 'mini'. */
+    public const CUT = 'mizzey_cart_cut';
+
+    /** The Store API request being answered, so a quantity it lowers on its own read can be told from the shopper's. */
+    private static ?\WP_REST_Request $asked = null;
+
     public static function register(): void
     {
         add_action('woocommerce_add_to_cart', [self::class, 'added'], 10, 2);
         add_action('woocommerce_remove_cart_item_from_session', [self::class, 'gone'], 10, 2);
+        add_filter('rest_request_before_callbacks', [self::class, 'asked'], 10, 3);
+        add_action('woocommerce_after_cart_item_quantity_update', [self::class, 'cut'], 10, 3);
+    }
+
+    /** @return mixed The response, untouched. */
+    public static function asked($response, $handler, $request)
+    {
+        self::$asked = $request instanceof \WP_REST_Request && str_starts_with($request->get_route(), '/wc/store/') ? $request : null;
+
+        return $response;
+    }
+
+    /**
+     * A Store API read lowers a line to what may be bought before it answers (U3). That is said once on the cart page
+     * and once in the mini cart, in the F3 sentence, never with a figure. The shopper's own lower quantity is not.
+     */
+    public static function cut($key, $quantity, $old = 0): void
+    {
+        $request = self::$asked;
+        if (null === $request || (int) $quantity >= (int) $old || ! function_exists('WC') || ! WC()->session || ! WC()->cart) {
+            return;
+        }
+        if (str_ends_with(rtrim($request->get_route(), '/'), '/update-item') && (string) $request['key'] === (string) $key
+            && (int) $request['quantity'] === (int) $quantity) {
+            return;
+        }
+        $product = WC()->cart->cart_contents[(string) $key]['data'] ?? null;
+        $name    = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : '';
+        $said    = (array) WC()->session->get(self::CUT);
+        foreach (['page', 'mini'] as $where) {
+            $said[$where] = (array) ($said[$where] ?? []);
+            $said[$where][(string) $key] = $name;
+        }
+        WC()->session->set(self::CUT, $said);
+    }
+
+    /**
+     * The lowered lines still to be said in one place ('page' or 'mini'), by line key and name, now said there.
+     *
+     * @return array<string,string>
+     */
+    public static function take(string $where): array
+    {
+        if (! function_exists('WC') || ! WC()->session) {
+            return [];
+        }
+        $said = (array) WC()->session->get(self::CUT);
+        $mine = (array) ($said[$where] ?? []);
+        unset($said[$where]);
+        WC()->session->set(self::CUT, [] === $said ? null : $said);
+        $lines = WC()->cart instanceof \WC_Cart ? WC()->cart->cart_contents : [];
+
+        return array_intersect_key(array_map('strval', $mine), $lines);
+    }
+
+    /**
+     * Once a changed price has been shown, it is the price the line keeps (C9): the sentence and the notice clear on
+     * the next view. Kept in the session at once.
+     *
+     * @param array<string,array{state:string,now:float}> $lines CartAttention::lines()
+     */
+    public static function seen(\WC_Cart $cart, array $lines): void
+    {
+        $changed = false;
+        foreach ($lines as $key => $one) {
+            if (self::PRICE === $one['state'] && isset($cart->cart_contents[$key])) {
+                $cart->cart_contents[$key][self::ADDED] = $one['now'];
+                $changed = true;
+            }
+        }
+        if ($changed && isset($cart->session) && is_object($cart->session) && method_exists($cart->session, 'set_session')) {
+            $cart->session->set_session();
+        }
     }
 
     /** The first price a line was added at stays: adding more of it later does not start it again. */
@@ -193,7 +272,15 @@ final class CartAttention
             return (float) ($tax ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args));
         };
 
-        return self::payload(self::lines($cart, CartStock::states()), $shown, wc_get_price_decimals());
+        $lines = self::lines($cart, CartStock::states());
+        $out   = self::payload($lines, $shown, wc_get_price_decimals());
+        // Only what the mini cart asks: the cart page reads the same answer, then draws its own (U3, C9).
+        if ('1' === (string) ($_SERVER['HTTP_X_MIZZEY_MINI'] ?? '')) {
+            $out['cut'] = self::take('mini');
+            self::seen($cart, $lines);
+        }
+
+        return $out;
     }
 
     /** Which notice: none (a lone line says it on its line), one grouped for several, or D4 or F3 alone in its own. */

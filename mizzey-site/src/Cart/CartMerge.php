@@ -58,6 +58,15 @@ final class CartMerge
         add_action('set_logged_in_cookie', [self::class, 'mark'], 10, 4);
         add_action('woocommerce_guest_session_to_user_id', [self::class, 'migrated'], 10, 2);
         add_action('woocommerce_load_cart_from_session', [self::class, 'merge'], 1);
+        add_action('woocommerce_cart_emptied', [self::class, 'apart']);
+    }
+
+    /** An emptied cart is no longer the two carts together: the cart page's note (072 F2) is not said. */
+    public static function apart(): void
+    {
+        if (function_exists('WC') && WC()->session) {
+            WC()->session->set(self::TOGETHER, null);
+        }
     }
 
     /**
@@ -109,8 +118,8 @@ final class CartMerge
         if ($merged['lowered'] !== []) {
             /* translators: %s: product names. */
             wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', array_unique($merged['lowered']))), 'notice', [self::LOWERED => $merged['lowered']]);
-        } elseif ($saved !== [] && is_array($guest) && $guest !== []) {
-            // Two carts became one: the cart page says so once (072 F2).
+        } elseif ($merged['together']) {
+            // Two carts became one, a line of each still there after the merge: the cart page says so once (072 F2).
             WC()->session->set(self::TOGETHER, 1);
         }
     }
@@ -121,11 +130,13 @@ final class CartMerge
      *
      * @param array<string,array<string,mixed>> $saved
      * @param array<string,array<string,mixed>> $guest
-     * @return array{cart:array<string,array<string,mixed>>,lowered:array<int,string>,added:list<int>} lowered: names by record id
+     * @return array{cart:array<string,array<string,mixed>>,lowered:array<int,string>,added:list<int>,together:bool}
+     *         lowered: names by record id; together: a line of each cart is still there
      */
     public static function combine(array $saved, array $guest, StockGateway $gateway): array
     {
         $cart = CartLines::combine($saved);
+        $mine = $cart;
         $guest = CartLines::combine($guest);
         foreach ($guest as $key => $line) {
             if (isset($cart[$key])) {
@@ -137,6 +148,7 @@ final class CartMerge
         $lowered   = [];
         $added     = [];
         $remaining = [];
+        $kept_from = ['saved' => false, 'guest' => false];
         foreach ($cart as $key => $line) {
             $record  = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
             $product = $record > 0 ? wc_get_product($record) : null;
@@ -167,12 +179,14 @@ final class CartMerge
                 continue;
             }
             $cart[$key]['quantity'] = $kept;
+            $kept_from['saved'] = $kept_from['saved'] || isset($mine[$key]);
+            $kept_from['guest'] = $kept_from['guest'] || isset($guest[$key]);
             if (! isset($guest[$key])) {
                 // By id: the checkout names it in the language it is shown in.
                 $added[] = $record;
             }
         }
 
-        return ['cart' => $cart, 'lowered' => $lowered, 'added' => array_values(array_unique($added))];
+        return ['cart' => $cart, 'lowered' => $lowered, 'added' => array_values(array_unique($added)), 'together' => $kept_from['saved'] && $kept_from['guest']];
     }
 }

@@ -241,10 +241,12 @@ function apply( cart, entering = false ) {
 		if ( lineState === 'price' ) {
 			says = was ? says.replace( '%1$s', text( money( was, item.prices ) ) ).replace( '%2$s', text( price ) ) : '';
 		}
+		// U3: a quantity the store lowered on its own is said once, in F3's words, never with a figure.
+		const cut = ! says && att.cut && att.cut[ item.key ];
 		return {
-			state: lineState,
+			state: cut ? 'cut' : lineState,
+			says: cut ? words.lowered.replace( '%s', name ) : says,
 			out: lineState === 'out',
-			says,
 			alert: lineState === 'over' || lineState === 'out' ? 'alert' : null,
 			key: item.key,
 			name,
@@ -332,6 +334,8 @@ async function ask( path, options = {} ) {
 	if ( nonce ) {
 		headers.Nonce = nonce;
 	}
+	// The mini cart's own reads: a lowered quantity or a changed price is said here once (U3, C9).
+	headers[ 'X-Mizzey-Mini' ] = '1';
 	const response = await fetch( state.rest + path, { credentials: 'same-origin', cache: 'no-store', ...options, headers } );
 	nonce = response.headers.get( 'Nonce' ) || nonce;
 	const body = await response.json().catch( () => null );
@@ -345,14 +349,20 @@ async function ask( path, options = {} ) {
 let attentionSheet = null;
 function attentionLook() {
 	if ( ! attentionSheet ) {
-		attentionSheet = new Promise( ( done ) => {
+		// A failed look is taken out so the next cart asks again; the lines never wait more than 3 s for it (C8).
+		attentionSheet = Promise.race( [ new Promise( ( done ) => {
 			const link = document.createElement( 'link' );
 			link.rel = 'stylesheet';
 			link.href = state.attentionStyle;
 			link.id = 'mizzey-mini-cart-attention-css';
-			link.onload = link.onerror = () => done();
+			link.onload = () => done();
+			link.onerror = () => {
+				link.remove();
+				attentionSheet = null;
+				done();
+			};
 			document.head.appendChild( link );
-		} );
+		} ), new Promise( ( done ) => setTimeout( done, 3000 ) ) ] );
 	}
 	return attentionSheet;
 }

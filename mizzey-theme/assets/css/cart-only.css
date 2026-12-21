@@ -36,10 +36,9 @@
 
 .mizzey-cart__attention > li {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: baseline;
 	column-gap: var(--mizzey-space-2);
-	min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+	min-block-size: var(--mizzey-space-5);
 }
 
 .mizzey-cart__attention > li::before {
@@ -63,8 +62,19 @@
 	color: var(--mizzey-color-role-text);
 }
 
-.mizzey-cart__attention li > span:last-child {
+.mizzey-cart__attention-why {
 	color: var(--mizzey-color-role-text-muted);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/* The notice in the lines' column: 16 under the head on the phone, 24 on wider screens, the lines 16 under it; from
+   1024 the summary's top level with the notice's (C1-Cart-Desktop, C1-Cart-Phone). */
+.mizzey-cart__grid > .mizzey-cart__notices {
+	margin-block: var(--mizzey-space-2) var(--mizzey-space-4);
+}
+
+[data-pointer] .mizzey-cart :focus-visible {
+	outline: none;
 }
 
 /* ---- A line that needs attention (072 D1 to D6): its sentence, 13/20 500, an icon 4 before it. */
@@ -183,6 +193,10 @@ body:has(.mizzey-cart-bar--note) {
 }
 
 @media (min-width: 768px) {
+	.mizzey-cart__grid > .mizzey-cart__notices {
+		margin-block-start: 0;
+	}
+
 	.mizzey-cart__delivery--summary {
 		display: block;
 		grid-column: 1 / -1;
@@ -204,14 +218,22 @@ body:has(.mizzey-cart-bar--note) {
 		margin-block-start: calc(var(--mizzey-space-1) * -1);
 	}
 
-	.mizzey-cart__notices > .mizzey-cart__notice {
-		max-inline-size: calc(100% - var(--mizzey-control-cart-summary) - var(--mizzey-space-5));
+	.mizzey-cart__attention > li {
+		min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+	}
+
+	.mizzey-cart__grid > .mizzey-cart__notices {
+		grid-column: 1;
+		margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+	}
+
+	.mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary {
+		grid-row: 1 / span 2;
 	}
 }
 
 @media (min-width: 1280px) {
-	/* The lines' eight of twelve columns. */
-	.mizzey-cart__notices > .mizzey-cart__notice {
-		max-inline-size: calc((100% - 11 * var(--mizzey-space-5)) * 2 / 3 + 7 * var(--mizzey-space-5));
+	.mizzey-cart__grid > :is(.mizzey-cart__notices, .mizzey-cart__lines) {
+		grid-column: 1 / span 8;
 	}
 }
