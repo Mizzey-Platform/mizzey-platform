@@ -237,6 +237,7 @@ require_once __DIR__ . '/src/Stock/Erp/StandInErp.php';
 require_once __DIR__ . '/src/Stock/Erp/HttpErpAdapter.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpKey.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpOutbox.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpComparison.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpExchange.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpAlert.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpSettings.php';
