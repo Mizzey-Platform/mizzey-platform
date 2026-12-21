@@ -4,12 +4,13 @@
  *
  * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410 or
  *   500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
- *   cannot load, in the language shown; otherwise it throws and the router loads the address in full.
+ *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it (the sign-in state);
+ *   otherwise it throws and the router loads the address in full.
  * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
  *   the page's script data, the parts it keeps at the end of the body, the classic scripts and script modules it has
  *   and this page has not, the Interactivity state and islands (stopped on the old region, started on the new).
- * - In the persistent parts (config.persist): the current item of every menu, and config.sync part for part; the
- *   address of every link outside the region that config.links names (the language switch).
+ * - In the persistent parts (config.persist): the current item of every menu, and config.sync (a part with an id: its
+ *   list items by id, the nodes kept for the scripts that hold them; the others part for part); the address of every link outside the region that config.links names (the language switch).
  * - Focus lands on the new main heading or the region; the title is said in a polite live region.
  * - Motion: a same-document view transition (the stylesheet draws it), or config.transition on the region where a
  *   view transition cannot be used; none under reduced motion.
@@ -56,7 +57,8 @@ export function parse( got, href ) {
 		throw new Error( 'not in place' );
 	}
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
-	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) ) {
+	const toolbar = ( page ) => !! page.getElementById( 'wpadminbar' );
+	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) ) {
 		throw new Error( 'not in place' );
 	}
 	return { doc, url };
@@ -176,10 +178,8 @@ function surroundings( doc, next ) {
 		const have = document.getElementById( el.id );
 		have ? ( have.textContent = el.textContent ) : ( el.matches( 'style' ) ? document.head : document.body ).append( document.importNode( el, true ) );
 	} );
-	// The classes a script added to the body stay; the server's are the new page's.
-	const added = words( document.body.className ).filter( ( name ) => ! words( serverBody ).includes( name ) );
+	document.body.className = bodyClasses( document.body.className, serverBody, doc.body.className );
 	serverBody = doc.body.className;
-	document.body.className = [ ...words( serverBody ), ...added ].join( ' ' );
 	// The parts the new page keeps at the end of the body (a toast, its template) that this page has not.
 	const parts = [ ...doc.body.children ].filter( ( el ) => ! el.contains( next ) && ! el.matches( 'script, style, link, #navigation-status' ) && ( el.id ? ! document.getElementById( el.id ) : el.classList.length && ! document.body.querySelector( ':scope > .' + CSS.escape( el.classList[ 0 ] ) ) ) );
 	document.body.append( ...parts );
@@ -206,9 +206,62 @@ async function scripts( all, next, modules ) {
 }
 
 /**
+ * The body's classes after a change: the new page's (now), without those a script took off the page shown (in was, the
+ * server's, not in live), with those a script added (in live, not in was).
+ */
+export function bodyClasses( live, was, now ) {
+	const [ on, before ] = [ words( live ), words( was ) ];
+	return [ ...new Set( [ ...words( now ).filter( ( name ) => on.includes( name ) || ! before.includes( name ) ), ...on.filter( ( name ) => ! before.includes( name ) ) ] ) ].join( ' ' );
+}
+
+/** Synced parts as pairs [ mine, theirs ]: a part with an id with the new page's of that id, the others in order. */
+export function pairs( mine, theirs ) {
+	const plain = theirs.filter( ( el ) => ! el.id );
+	let i = 0;
+	return mine.map( ( el ) => [ el, el.id ? theirs.find( ( their ) => their.id === el.id ) : plain[ i++ ] ] );
+}
+
+/**
+ * A part with an id (the toolbar's lists) as the new page draws it, without replacing the nodes its scripts hold
+ * (WordPress binds the toolbar's menus once): its list items by id, in the new page's order, each item's link
+ * (.ab-item) given the new page's attributes and words; an item only the new page has is added, one only this page
+ * has goes. A part whose shape differs (a submenu added or gone) is replaced.
+ */
+export function reconcile( mine, theirs ) {
+	const kids = ( el, test ) => [ ...el.children ].filter( test );
+	const link = ( el ) => kids( el, ( kid ) => kid.classList.contains( 'ab-item' ) )[ 0 ];
+	const lists = ( el ) => 'UL' === el.tagName ? [ el ] : kids( el, ( kid ) => kid.classList.contains( 'ab-sub-wrapper' ) ).flatMap( ( wrap ) => kids( wrap, ( kid ) => 'UL' === kid.tagName ) );
+	const [ a, b ] = [ link( mine ), link( theirs ) ];
+	if ( !! a !== !! b || lists( mine ).length !== lists( theirs ).length ) {
+		mine.replaceWith( document.importNode( theirs, true ) );
+		return;
+	}
+	if ( a ) {
+		[ ...a.attributes ].forEach( ( { name } ) => b.hasAttribute( name ) || a.removeAttribute( name ) );
+		[ ...b.attributes ].forEach( ( { name, value } ) => a.getAttribute( name ) !== value && a.setAttribute( name, value ) );
+		a.innerHTML !== b.innerHTML && ( a.innerHTML = b.innerHTML );
+	}
+	lists( theirs ).forEach( ( list, n ) => {
+		const live = lists( mine )[ n ];
+		const items = ( el ) => kids( el, ( kid ) => 'LI' === kid.tagName );
+		const ids = new Set( items( list ).map( ( li ) => li.id ).filter( Boolean ) );
+		items( live ).filter( ( li ) => ! ids.has( li.id ) ).forEach( ( li ) => li.remove() );
+		items( list ).forEach( ( li, i ) => {
+			const have = li.id && items( live ).find( ( kid ) => kid.id === li.id );
+			const at = items( live )[ i ] || null;
+			if ( ! have ) {
+				live.insertBefore( document.importNode( li, true ), at );
+				return;
+			}
+			have !== at && live.insertBefore( have, at );
+			reconcile( have, li );
+		} );
+	} );
+}
+
+/**
  * The persistent parts as the new page draws them: the current item of each menu, taken from the new page's markup
- * (by class and address, wherever a script moved it), and config.sync part for part (a part with an id: by id). Only
- * what differs is written.
+ * (by class and address, wherever a script moved it), and config.sync (pairs, reconcile). Only what differs is written.
  */
 function marks( doc ) {
 	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
@@ -227,11 +280,8 @@ function marks( doc ) {
 		outside( document ).forEach( ( el ) => theirs.get( kind( el ) ) && el.getAttribute( 'href' ) !== theirs.get( kind( el ) ) && el.setAttribute( 'href', theirs.get( kind( el ) ) ) );
 	}
 	if ( config.sync ) {
-		const theirs = within( doc, config.sync );
-		// A part with an id is the new page's part of that id (the toolbar's), the others part for part.
-		within( document, config.sync ).forEach( ( el, i ) => {
-			const their = el.id ? doc.getElementById( el.id ) : theirs[ i ];
-			their && their.outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( their );
+		pairs( within( document, config.sync ), within( doc, config.sync ) ).forEach( ( [ el, their ] ) => {
+			their && ( el.id ? reconcile( el, their ) : their.outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( their ) );
 		} );
 	}
 }

@@ -185,6 +185,10 @@ body {
 	view-transition-name: mizzey-tabbar;
 }
 
+#wpadminbar {
+	view-transition-name: mizzey-toolbar;
+}
+
 ::view-transition-old(root) {
 	animation: mizzey-page-out var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-in) both;
 }
@@ -201,13 +205,17 @@ body {
 ::view-transition-old(mizzey-tabbar),
 ::view-transition-new(mizzey-strip),
 ::view-transition-new(mizzey-header),
-::view-transition-new(mizzey-tabbar) {
+::view-transition-new(mizzey-tabbar),
+::view-transition-group(mizzey-toolbar),
+::view-transition-old(mizzey-toolbar),
+::view-transition-new(mizzey-toolbar) {
 	animation: none;
 }
 
 ::view-transition-old(mizzey-strip),
 ::view-transition-old(mizzey-header),
-::view-transition-old(mizzey-tabbar) {
+::view-transition-old(mizzey-tabbar),
+::view-transition-old(mizzey-toolbar) {
 	display: none;
 }
 

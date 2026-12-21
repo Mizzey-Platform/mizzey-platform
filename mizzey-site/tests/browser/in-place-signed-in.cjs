@@ -97,6 +97,37 @@ function playwright() {
 		const shown = await after( fourth, 'a product link', product.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) );
 		if ( plan.toolbar ) {
 			check( shown.edit && shown.edit !== fourth.edit && /post\.php\?post=\d+/.test( shown.edit ), `${ who }: the toolbar's Edit link follows the product shown (${ fourth.edit } then ${ shown.edit })` );
+			// WordPress binds the toolbar's menus once, at the first load: after the change they still open.
+			const away = async () => {
+				await page.mouse.move( 640, 700 );
+				await page.keyboard.press( 'Escape' );
+				await page.waitForTimeout( 500 );
+			};
+			const opens = async ( id ) => {
+				await away();
+				const box = await page.locator( `#${ id } > .ab-item` ).boundingBox();
+				await page.mouse.move( box.x + 4, box.y + 4 );
+				await page.mouse.move( box.x + box.width / 2, box.y + box.height / 2, { steps: 4 } );
+				await page.waitForTimeout( 600 );
+				return page.locator( `#${ id } > .ab-sub-wrapper` ).isVisible();
+			};
+			check( await opens( 'wp-admin-bar-site-name' ), `${ who }: the toolbar's site menu opens on hover after the change` );
+			check( await opens( 'wp-admin-bar-new-content' ), `${ who }: the toolbar's New menu opens on hover after the change` );
+			check( await opens( 'wp-admin-bar-my-account' ) && await page.locator( '#wp-admin-bar-logout a' ).isVisible() && /_wpnonce=/.test( await page.locator( '#wp-admin-bar-logout a' ).getAttribute( 'href' ) ), `${ who }: Log out shows in the account menu, with its nonce` );
+			await away();
+			await page.focus( '#wp-admin-bar-new-content > .ab-item' );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForTimeout( 400 );
+			const still = await page.evaluate( () => 1 === window.__t180 ).catch( () => false );
+			check( still && await page.locator( '#wp-admin-bar-new-content > .ab-sub-wrapper' ).isVisible().catch( () => false ), `${ who }: Enter on a toolbar menu opens it after the change` );
+			await away();
+			// Customize (classic themes only: a block theme's toolbar has none): core's script takes no-customize-support off
+			// the body at the first load, and the change must not put it back.
+			const customize = page.locator( '#wp-admin-bar-customize > .ab-item' );
+			if ( await customize.count() ) {
+				const url = new URL( await customize.getAttribute( 'href' ), page.url() ).searchParams.get( 'url' );
+				check( await customize.isVisible() && url === page.url(), `${ who }: Customize shows after the change, for the page shown (${ url })` );
+			}
 		}
 		check( 0 === errors.length, `${ who }: no script error (${ errors.join( ' | ' ) })` );
 	} catch ( error ) {

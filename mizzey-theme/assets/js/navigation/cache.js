@@ -14,7 +14,7 @@ const pages = new Map();
 const keyOf = ( href ) => href.split( '#' )[ 0 ];
 
 /** Whether a fetched page may be kept and shown again. */
-const storable = ( got ) => got.ok && ! /no-store|private/i.test( got.control ) && ! new RegExp( `<body[^>]*class="[^"]*\b${ rules.private || '-' }\b` ).test( got.text );
+const storable = ( got ) => got.ok && ! /no-store|private/i.test( got.control ) && ! new RegExp( `<body[^>]*class="[^"]*\\b${ rules.private || '-' }\\b` ).test( got.text );
 
 /** The region's words of a page, its scripts left out: what a refresh compares. */
 const words = ( text ) => {
