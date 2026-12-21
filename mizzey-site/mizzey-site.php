@@ -59,6 +59,7 @@ require_once __DIR__ . '/src/Storefront/ProductCard.php';
 require_once __DIR__ . '/src/Storefront/ProductRail.php';
 require_once __DIR__ . '/src/Storefront/ProductBuy.php';
 require_once __DIR__ . '/src/Storefront/ProductReviews.php';
+require_once __DIR__ . '/src/Storefront/quick-look/popup.php';
 require_once __DIR__ . '/src/Storefront/ProductQuickLook.php';
 require_once __DIR__ . '/src/Storefront/ProductDetails.php';
 require_once __DIR__ . '/src/Catalogue/AttributeSwatch.php';
