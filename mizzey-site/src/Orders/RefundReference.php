@@ -15,7 +15,8 @@ defined('ABSPATH') || exit;
  * gateway made it; this adds the reference of the payment it returns (the order's transaction reference, PAY-06) and,
  * where there is one, the refund's own reference: the provider's, when the gateway made it; the one staff typed, when
  * it was made by hand; or a mark that it was made in the provider's dashboard and recorded from its report (PAY-17).
- * The references are shown on the refund line of the order screen and named in the standard refunded-order email.
+ * The references are shown on the refund line of the order screen; the customer's refund email names the refund
+ * reference itself (OrderUpdates, specs/077 slice 2).
  *
  * Register ids: RET-08, ADM-124. See specs/029-refunds.
  */
@@ -41,7 +42,6 @@ final class RefundReference
         add_action('woocommerce_create_refund', [self::class, 'stamp'], 20, 2);
         add_action('woocommerce_after_order_refund_item_name', [self::class, 'line']);
         add_action('admin_enqueue_scripts', [self::class, 'field'], 20);
-        add_action('woocommerce_email_after_order_table', [self::class, 'email'], 10, 4);
     }
 
     /**
@@ -167,43 +167,5 @@ final class RefundReference
             'label' => __('Refund reference (for a refund made by hand, optional):', 'mizzey-site'),
             'tip'   => __('The reference of the money returned, for example a transfer or a refund from the payment provider\'s dashboard. Kept with the refund and named in the customer\'s refund email.', 'mizzey-site'),
         ]);
-    }
-
-    /**
-     * The refund's reference in the standard refunded-order email, full or partial (WooCommerce gives the partial one
-     * its own id), in the order's language (the email is already switched to it, specs/021).
-     *
-     * @param mixed $order
-     * @param mixed $sentToAdmin
-     * @param mixed $plainText
-     * @param mixed $email
-     */
-    public static function email($order, $sentToAdmin, $plainText, $email = null): void
-    {
-        if ($sentToAdmin || ! $email instanceof \WC_Email || ! in_array($email->id, ['customer_refunded_order', 'customer_partially_refunded_order'], true) || ! $order instanceof \WC_Order) {
-            return;
-        }
-        $refund = isset($email->refund) && $email->refund instanceof \WC_Order_Refund ? $email->refund : null;
-        if ($refund === null) {
-            $refunds = $order->get_refunds();
-            $refund  = $refunds[0] ?? null;
-        }
-        if (! $refund instanceof \WC_Order_Refund) {
-            return;
-        }
-        $r    = self::of($refund);
-        $line = $r['reference'] !== ''
-            ? sprintf(__('Refund reference: %s', 'mizzey-site'), $r['reference'])
-            : ($r['payment'] !== '' ? sprintf(__('Payment reference: %s', 'mizzey-site'), $r['payment']) : '');
-        if ($line === '') {
-            return;
-        }
-        if ($plainText) {
-            // Plain text is not HTML: the reference is already plain text (sanitize_text_field), and an entity here
-            // would reach the customer as written, or be stripped with the character it stands for.
-            echo "\n" . wp_strip_all_tags($line) . "\n\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a plain-text email.
-            return;
-        }
-        printf('<p class="mizzey-refund-reference">%s</p>', esc_html($line));
     }
 }

@@ -32,6 +32,7 @@ final class OrderLanguage
             do_action('wpml_switch_language', $language);
         }
         $switched = $locale !== '' && switch_to_locale($locale);
+        self::calendar();
         try {
             return $work();
         } finally {
@@ -41,6 +42,19 @@ final class OrderLanguage
             if ($language !== '') {
                 do_action('wpml_switch_language', $current !== '' ? $current : null);
             }
+        }
+    }
+
+    /**
+     * Fills the month and day names of the language of the moment before a date is written. WPML's switch leaves a
+     * locale whose names load only when one is first asked for, and WordPress's date functions write English months
+     * while those names are still empty (the Arabic data ready date read "24 December 2026").
+     */
+    public static function calendar(): void
+    {
+        $locale = $GLOBALS['wp_locale'] ?? null;
+        if (is_object($locale) && method_exists($locale, 'get_month')) {
+            $locale->get_month(1);
         }
     }
 }

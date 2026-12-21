@@ -95,47 +95,14 @@ final class ShippedEmail extends \WC_Email
             && (bool) $this->send($this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments());
     }
 
-    /** @return list<string> The lines of the message, in the language of the moment. */
-    private function lines(): array
-    {
-        $order    = $this->object;
-        $shipment = $order instanceof \WC_Order ? Shipped::shipment($order) : ['carrier' => '', 'tracking' => '', 'url' => ''];
-        $lines    = [
-            sprintf(
-                /* translators: %s: customer first name. */
-                __('Hello %s,', 'mizzey-site'),
-                $order instanceof \WC_Order ? $order->get_billing_first_name() : ''
-            ),
-            $this->followUp ? __('Here are the tracking details we promised for your order.', 'mizzey-site') : __('Your order has been handed to the carrier.', 'mizzey-site'),
-        ];
-        if ($shipment['carrier'] !== '' && $shipment['tracking'] !== '') {
-            /* translators: 1: carrier name, 2: tracking number. */
-            $lines[] = sprintf(__('Carrier: %1$s. Tracking number: %2$s.', 'mizzey-site'), $shipment['carrier'], $shipment['tracking']);
-            if ($shipment['url'] !== '') {
-                /* translators: %s: the tracking page's address. */
-                $lines[] = sprintf(__('Track it here: %s', 'mizzey-site'), $shipment['url']);
-            }
-        } else {
-            $lines[] = __('We will send you the tracking details as soon as the carrier gives them to us.', 'mizzey-site');
-        }
-
-        return $lines;
-    }
-
+    /** The message as Email-Shipped draws it: On its way, or the follow-up with the tracking details (specs/077 slice 2). */
     public function get_content_html(): string
     {
-        ob_start();
-        do_action('woocommerce_email_header', $this->get_heading(), $this);
-        foreach ($this->lines() as $line) {
-            printf('<p>%s</p>', esc_html($line));
-        }
-        do_action('woocommerce_email_footer', $this);
-
-        return (string) ob_get_clean();
+        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, $this->followUp ? 'tracking' : 'shipped', false) : '';
     }
 
     public function get_content_plain(): string
     {
-        return implode("\n\n", $this->lines());
+        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, $this->followUp ? 'tracking' : 'shipped', true) : '';
     }
 }

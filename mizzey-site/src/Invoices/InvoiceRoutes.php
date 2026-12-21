@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Invoices;
 
+use MizzeySite\Security\WindowCounter;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -16,12 +18,19 @@ defined('ABSPATH') || exit;
  * customer's sign-in cookie there and not in the admin. Staff find it on the
  * order's screen and in the orders list; the customer in the account's orders list, beside each paid order.
  *
+ * An unknown order, a missing or wrong nonce and a refused user all get the same answer, so the address tells nobody which
+ * orders exist; a customer's downloads are limited to 10 a minute (staff are not), then the same answer with 429
+ * (spec 077, launch security).
+ *
  * See specs/023-invoice.
  */
 final class InvoiceRoutes
 {
     public const ACTION = 'mizzey_invoice';
     public const QUERY  = 'mizzey-invoice';
+    /** A customer's invoice downloads in a window, and the window in seconds. */
+    public const LIMIT  = 10;
+    public const WINDOW = 60;
 
     public static function register(): void
     {
@@ -50,15 +59,17 @@ final class InvoiceRoutes
         if (! isset($_GET[self::QUERY])) {
             return;
         }
-        $id    = absint(wp_unslash($_GET[self::QUERY])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked below, per order.
-        $order = $id > 0 ? wc_get_order($id) : null;
-        if (! $order instanceof \WC_Order || ! check_admin_referer(self::ACTION . '_' . $id) || ! self::allowed($order) || ! InvoiceNumber::issuable($order)) {
-            wp_die(esc_html__('This invoice is not available.', 'mizzey-site'), esc_html__('Invoice', 'mizzey-site'), ['response' => 403]);
+        $id     = absint(wp_unslash($_GET[self::QUERY])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked below, per order.
+        $nonce  = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- this is the check.
+        $order  = $id > 0 ? wc_get_order($id) : null;
+        $status = self::refusal($order instanceof \WC_Order ? $order : null, $id, $nonce);
+        if ($status !== 0) {
+            self::refuse($status);
         }
         InvoiceNumber::issue($id);
         $pdf = InvoicePdf::bytes(wc_get_order($id));
         if ($pdf === '') {
-            wp_die(esc_html__('This invoice is not available.', 'mizzey-site'), esc_html__('Invoice', 'mizzey-site'), ['response' => 403]);
+            self::refuse(403);
         }
         nocache_headers();
         header('Content-Type:application/pdf');
@@ -66,6 +77,35 @@ final class InvoiceRoutes
         header(sprintf('Content-Length:%d', strlen($pdf)));
         echo $pdf; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a PDF file.
         exit;
+    }
+
+    /**
+     * Why a download is refused, as its status: 403 for an unknown order, a missing or wrong nonce, a user who may not
+     * have it or an order with no invoice, all alike; 429 once the customer has had LIMIT in the window; 0 to send it.
+     * A customer's download is counted here; staff are not counted.
+     */
+    public static function refusal(?\WC_Order $order, int $id, string $nonce): int
+    {
+        if ($order === null || $nonce === '' || ! wp_verify_nonce($nonce, self::ACTION . '_' . $id) || ! self::allowed($order) || ! InvoiceNumber::issuable($order)) {
+            return 403;
+        }
+        if (current_user_can('edit_shop_orders')) {
+            return 0;
+        }
+        $key     = 'invoice_user_' . get_current_user_id();
+        $counter = WindowCounter::read($key, time(), self::WINDOW);
+        if ($counter['count'] >= self::LIMIT) {
+            return 429;
+        }
+        WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
+
+        return 0;
+    }
+
+    /** The one answer every refusal gets, with its status. */
+    private static function refuse(int $status): void
+    {
+        wp_die(esc_html__('This invoice is not available.', 'mizzey-site'), esc_html__('Invoice', 'mizzey-site'), ['response' => $status]);
     }
 
     /**

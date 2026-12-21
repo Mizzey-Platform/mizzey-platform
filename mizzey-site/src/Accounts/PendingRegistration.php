@@ -301,10 +301,13 @@ final class PendingRegistration
             $id = wc_create_new_customer($email, $login, wp_generate_password(32, true, true), array_filter([
                 'first_name' => (string) $hold['first_name'],
                 'last_name'  => (string) $hold['last_name'],
+                // The language is saved with the account, before WooCommerce sends the Welcome email, so the Welcome
+                // is written in the language the shopper signed up in.
                 'meta_input' => array_filter([
-                    PhoneSignIn::FIELD   => $phone,
-                    'billing_first_name' => (string) $hold['first_name'],
-                    'billing_last_name'  => (string) $hold['last_name'],
+                    PhoneSignIn::FIELD         => $phone,
+                    'billing_first_name'       => (string) $hold['first_name'],
+                    'billing_last_name'        => (string) $hold['last_name'],
+                    LanguagePreference::META   => (string) $hold['language'],
                 ], static fn (string $value): bool => $value !== ''),
             ]));
         } finally {
