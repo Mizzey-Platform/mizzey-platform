@@ -1,10 +1,12 @@
 """A tidier orders list (specs/084-orders-admin-tidy, slice 2; ADM-159).
 
 `MizzeySite\\Admin\\OrderListTidy` hides the courier's Customer Info and Delivered at columns by default on the
-orders list (FR-010), through WordPress's `default_hidden_columns`, so a member of staff who has saved a choice in
-Screen Options keeps it. Our admin sheet (`assets/admin-plugin-styles.css`, printed by `PluginAdminStyles`) lays the
-courier's buttons and filters out on one row with the list's own filters, keeps the pagination at the row's end and
-keeps each status tab on one line (FR-009, FR-011). The courier's own tablenav callback stays hooked (FR-012). The
+orders list (FR-009), through WordPress's `default_hidden_columns`, so a member of staff who has saved a choice in
+Screen Options keeps it. Our admin sheet (`assets/admin-plugin-styles.css`, printed by `PluginAdminStyles`) keeps the
+list's own filters on their row with the pagination at its end, and puts the courier's buttons and filters together
+on one line of their own below it (FR-010, SC-003). The courier's own tablenav callback stays hooked (FR-010), and our
+filters stay on the list (FR-012). The pagination box and the status tabs are set right by removing Paymob, whose
+admin sheet restyles them on the order screens (FR-011, FR-014, slice 3), so this sheet adds no rule for them. The
 class is run here by the PHP command line with the two WordPress functions it calls stubbed. Each test is named after
 the criterion it proves.
 """
@@ -92,58 +94,77 @@ class HiddenColumns(unittest.TestCase):
                     "screen": "woocommerce_page_wc-orders"}])[0]
         self.assertEqual(got, WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info"])
 
-    def test_fr010_other_screens_left_alone(self) -> None:
+    def test_fr009_other_screens_left_alone(self) -> None:
         cases = [{"do": "hidden", "hidden": ["a"], "screen": s}
                  for s in ("edit-product", "edit-shop_order", "dashboard", "woocommerce_page_wc-settings")]
         cases.append({"do": "hidden", "hidden": ["a"], "screen": None})
         for got in run(cases):
             self.assertEqual(got, ["a"])
 
-    def test_fr010_hooked_on_default_hidden_columns_after_woocommerce(self) -> None:
+    def test_fr009_hooked_on_default_hidden_columns_after_woocommerce(self) -> None:
         hooks = run([{"do": "register"}])[0]
         self.assertIn(["default_hidden_columns", "hidden", 20, 2], hooks)
 
-    def test_fr010_plugin_loads_and_registers_the_class(self) -> None:
+    def test_fr009_plugin_loads_and_registers_the_class(self) -> None:
         main = (SITE / "mizzey-site.php").read_text(encoding="utf-8")
         self.assertIn("require_once __DIR__ . '/src/Admin/OrderListTidy.php';", main)
         self.assertIn("MizzeySite\\Admin\\OrderListTidy::register();", main)
 
 
-class OneRow(unittest.TestCase):
-    def test_ac7_courier_items_join_the_list_filters_on_one_flex_row(self) -> None:
-        row = exact(".wrap .tablenav.top:has(.bosta_custom_buttons_div)")
-        self.assertIn("display: flex", row)
-        self.assertIn("flex-wrap: wrap", row)
-        self.assertIn("display: contents", rule("> .actions:not(.bulkactions)"))
+class CourierRow(unittest.TestCase):
+    ROW = ".wrap .tablenav.top:has(.bosta_custom_buttons_div)"
 
-    def test_ac7_pagination_at_the_row_end(self) -> None:
-        body = rule("> .tablenav-pages")
+    def test_fr010_list_filters_and_courier_items_share_one_flex_bar(self) -> None:
+        bar = exact(self.ROW)
+        self.assertIn("display: flex", bar)
+        self.assertIn("flex-wrap: wrap", bar)
+        self.assertIn("display: contents", exact(self.ROW + " > .actions:not(.bulkactions)"))
+
+    def test_sc003_pagination_ends_the_list_filters_row(self) -> None:
+        body = exact(self.ROW + " > .tablenav-pages")
         self.assertIn("margin-inline-start: auto", body)
         self.assertIn("float: none", body)
+        self.assertIn("order: 1", body)
 
-    def test_ac7_courier_captions_hidden_but_read_by_screen_readers(self) -> None:
+    def test_sc003_courier_group_starts_its_own_line_after_the_pagination(self) -> None:
+        brk = exact(self.ROW + "::after")
+        self.assertIn('content: ""', brk)
+        self.assertIn("order: 2", brk)
+        self.assertIn("flex-basis: 100%", brk)
+        for item in (" .actions:not(.bulkactions) > .bosta_custom_buttons_div",
+                     " .actions:not(.bulkactions) > .bosta_status_search_tags"):
+            self.assertIn("order: 3", rule(self.ROW + item), item)
+
+    def test_fr010_bulk_actions_keep_core_float_and_spacing(self) -> None:
+        for sel, _ in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet()):
+            for part in sel.split(","):
+                if self.ROW in part and re.search(r"\.actions >", part):
+                    self.assertIn(".actions:not(.bulkactions) >", part, part.strip())
+        self.assertEqual("", exact(self.ROW + " > .bulkactions"))
+
+    def test_fr010_courier_captions_hidden_but_read_by_screen_readers(self) -> None:
         body = rule(".bosta_custom_p")
         self.assertIn("clip-path: inset(50%)", body)
         self.assertIn("position: absolute", body)
         self.assertNotIn("display: none", body)
 
-    def test_ac7_one_row_only_on_wide_screens(self) -> None:
+    def test_fr010_courier_row_only_on_wide_screens(self) -> None:
         css = sheet()
         at = css.find("@media screen and (min-width: 783px)")
         self.assertGreaterEqual(at, 0)
         self.assertGreater(css.find(":has(.bosta_custom_buttons_div)"), at)
 
-    def test_fr011_status_tabs_never_break_inside_a_name(self) -> None:
-        self.assertIn("white-space: nowrap", rule(".subsubsub li"))
-
-    def test_fr011_sheet_uses_logical_properties_for_spacing(self) -> None:
+    def test_fr010_sheet_uses_logical_properties_for_spacing(self) -> None:
         for physical in ("margin-left", "margin-right", "padding-left", "padding-right"):
             self.assertNotIn(physical, sheet())
 
-    def test_fr012_courier_tablenav_callback_stays_hooked(self) -> None:
+    def test_fr010_courier_tablenav_callback_stays_hooked(self) -> None:
         for path in (SITE / "src").rglob("*.php"):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("bosta_add_extra_tablenav_components", text, path.name)
+
+    def test_fr011_no_tab_rule_here_the_tabs_are_paymobs(self) -> None:
+        self.assertEqual("", rule(".subsubsub"))
 
     def test_fr012_our_filters_stay_on_the_list(self) -> None:
         filters = (SITE / "src" / "Orders" / "OrderFilters.php").read_text(encoding="utf-8")

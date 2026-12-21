@@ -56,7 +56,7 @@ new status, a new move or a new permission.
 | F-2 | `mizzey-site/src/Shipping/CarrierStatus.php` (`apply`, `move`) | Bosta's status arrives when the courier plugin saves the order. Our mapping moves the order with `update_status()` through the same guard: in transit to Shipped, out for delivery to Out for Delivery, delivered to Delivered (COD Collected for a cash order), returned to Delivery Failed. An unmapped or refused code leaves the order in place and marks it "needs review" |
 | F-3 | Courier plugin 4.5.7, `bosta-woocommerce.php:968-969` | Adds five list columns: Customer Info, Bosta Tracking Number, Bosta Status, Delivered at, Bosta Sync Status |
 | F-4 | Courier plugin, `bosta-woocommerce.php:2455` (`bosta_add_extra_tablenav_components_hpos` on `woocommerce_order_list_table_extra_tablenav`, 20) | Prints three buttons (Create Pickup, Send all Orders to Bosta, Refresh Bosta Status) and three filters with labels and an Apply button, and handles the first and third button in that same callback. specs/063 already restyles them, on two rows |
-| F-5 | Courier plugin, `Css/main.css:188` (`.tablenav .no-pages { display: block !important }`) and `:208` (`.wrap .tablenav .actions` at full width) | The two rules that change the list's top bar. Our sheet answers both today; which rule enlarges the pagination box the owner saw has to be measured (slice 2) |
+| F-5 | Courier plugin, `Css/main.css:188` (`.tablenav .no-pages { display: block !important }`) and `:208` (`.wrap .tablenav .actions` at full width) | The two rules that change the list's top bar; our sheet answers both. They do not size the pagination box: Paymob's `assets/css/admin.css`, loaded on the order screens only, does (unscoped `input[type=text]` at `admin.css:253-263` and its repeats, `button` at `:279`, `.subsubsub` at `:1156-1210`). Removing the plugin (FR-014) removes the cause |
 | F-6 | Paymob plugin, `init-paymob.php:159-170` | Adds the two Paymob columns. The plugin is not in the repository, the release or `stack.lock.json` since specs/073; a site shows the columns only while the old plugin folder is still active on it |
 | F-7 | `mizzey-site/src/Payments/PayTabs/PayTabsCheckout.php:173` (`keyNotice`) | Our PayTabs notice prints only when no PayTabs provider is registered (a key is missing in `wp-config.php`), the gateway is enabled, the user manages the store and has not dismissed it. Covered by t157, t158 and t68 |
 | F-8 | WPML's own installer (`vendor/otgs/installer`) | The registration notice is WPML's, printed for a site address that holds no site key. Our code neither prints nor hides it. Staging is registered; an unregistered local address shows it |
@@ -172,7 +172,8 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
   order status replaces the posted `order_status`; any other value is ignored. From there the save is the dropdown's
   save: the guard, WooCommerce's own handler at 40, the timeline note and the emails. No second rule set exists on
   the server (AC-2, AC-3). Each row also carries the status the screen was built for (`mizzey_next_from`). When the
-  stored status differs from it, or the pressed status is the one the order is already in, the posted status is set
+  stored status differs from it, the field is missing or empty, or the pressed status is the one the order is
+  already in, the posted status is set
   back to the stored one, so nothing moves, and the notice names the current status and the pressed one. This is a
   freshness check only; the guard still decides every move.
 - **FR-004 Cancel.** "Cancel order" needs the reason field filled before it submits, then a browser confirmation
@@ -190,13 +191,17 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
   hidden columns on WordPress's `default_hidden_columns` filter (after WooCommerce's own callback at 10), for the
   screen `woocommerce_page_wc-orders` only. A saved Screen Options choice is never overwritten (AC-8).
 - **FR-010 One courier row.** In `assets/admin-plugin-styles.css`, loaded by `PluginAdminStyles` on
-  `admin_print_styles` (15, after the plugin's sheet), the courier's buttons and filters share one wrapping row; the
+  `admin_print_styles` (15, after the plugin's sheet), the list's own filters keep their row with the pagination at
+  its end, and the courier's buttons and filters form one group on a line of their own below it; the
   three "Filter with..." captions are hidden from sight and kept for screen readers, since each select's first option
   already names it. The plugin's callback on `woocommerce_order_list_table_extra_tablenav` stays hooked, because it
   also handles Create Pickup and Refresh Bosta Status (AC-7).
-- **FR-011 Pagination and tabs.** Same sheet. The pagination block sits at the end of the top bar, and its current
-  page field and arrows measure the same as on the Products list. Each status tab keeps its register name whole on
-  one line (`white-space: nowrap` on the item), with WordPress's own separators and counts (AC-7).
+- **FR-011 Pagination and tabs.** The pagination block sits at the end of the list's filter row (FR-010). Its current
+  page field and arrows measure the same as on the Products list, and each status tab keeps its name whole on one line
+  with WordPress's own separators and counts, once Paymob's admin sheet is gone: its unscoped `input[type=text]`
+  (`admin.css:253-263` and repeats), `button` (`:279`) and `.subsubsub` (`:1156-1210`) rules load on the order screens
+  only and are what make both differ. Those clauses of AC-7 become true with slice 3 (FR-014); WordPress already keeps
+  each tab item on one line, so no rule of ours is added (AC-7).
 - **FR-012 Nothing of ours is lost.** `OrderFilters` (20) and `CodReconciliation::filter` (30) on
   `woocommerce_order_list_table_restrict_manage_orders`, and the invoice and packing slip list actions, are not
   changed (AC-9).
@@ -258,9 +263,9 @@ Decided here with the recommended option, under the owner's standing instruction
 ## For the owner
 
 - No contradiction with the contract or the register was found.
-- One thing only he can confirm by looking: the "oversized pagination box". The cause could not be seen from the
-  code (F-5). Slice 2 measures it on the local preview against the Products list and fixes what it finds; if his
-  screen showed something else, a screenshot settles it.
+- The "oversized pagination box" and the restyled status tabs come from the old Paymob plugin's admin sheet, which
+  loads on the order screens only (F-5). They go when the plugin is removed (slice 3); if his screen still differs
+  after that, a screenshot settles it.
 - Removing the old Paymob plugin folder from staging is a server change, made in the next staging deploy.
 
 ## Optional safeguards (not owed)
@@ -280,7 +285,8 @@ None.
 - **SC-001**: From Confirmed to Delivered a card order needs four presses and no dropdown.
 - **SC-002**: For every status and both payment kinds, the buttons shown are exactly FR-002's row, less what the
   guard refuses for that order and user.
-- **SC-003**: At 1440 wide the order list's top bar is the list's own filter row plus one courier row.
+- **SC-003**: At 1440 wide the order list's top bar is the list's own filter row, with the pagination at its end,
+  plus the courier's buttons and filters kept together as one group on a line of their own.
 
 ## Delivery stage
 
@@ -319,10 +325,11 @@ Criteria: AC-7, AC-8, AC-9. FR-009 to FR-013.
 Files: `mizzey-site/src/Admin/OrderListTidy.php`, `mizzey-site/assets/admin-plugin-styles.css`,
 `mizzey-site/mizzey-site.php`, `tools/tests/test_order_list_tidy.py`, t181 part B.
 
-- First, measure: on the local preview, the pagination block's box and the current page field against the Products
-  list, and name the rule that changes them. The fix goes in the sheet and the numbers go in the pull request.
+- First, find the rule: the pagination block's box and the current page field differ from the Products list because of
+  Paymob's admin sheet (F-5, FR-011). Slice 3 removes it; the numbers against the Products list go in its pull request.
 - Unit (harness): the hidden-columns callback adds the two columns for `woocommerce_page_wc-orders`, keeps what
-  WooCommerce hid, and leaves every other screen alone; the sheet holds the one-row, pagination and tab rules.
+  WooCommerce hid, and leaves every other screen alone; the sheet holds the courier-row and pagination-placement
+  rules and no tab rule.
 - Site (t181 B, as Administrator): the list's HTML carries the two columns as hidden for a new user and shown for a
   user who saved them; the courier's three buttons and three selects are present; our payment, carrier, date and
   cash filters are present and each returns the right orders. t103 and t70 stay green.

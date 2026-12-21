@@ -42,7 +42,7 @@
 .wrap .tablenav .bosta-filter-select { min-height: 32px; padding: 0 24px 0 8px; border-radius: 2px; font-size: 13px; }
 
 /* The courier's "Filter with ..." captions: each select already opens on its own name, so the caption is read out
-   but not shown, as WordPress does for its own filters (specs/084, FR-009). */
+   but not shown, as WordPress does for its own filters (specs/084, FR-010). */
 .wrap .tablenav .bosta_custom_p {
 	position: absolute;
 	inline-size: 1px;
@@ -55,21 +55,22 @@
 	white-space: nowrap;
 }
 
-/* One row on a wide screen: the bulk actions, our filters, the courier's buttons and filters, and the pagination at
-   the row's end, wrapping to a second row only when the window is too narrow (specs/084, FR-009, AC-7). The courier's
-   sheet makes each of its boxes a full-width block; here those boxes join the row of the list's own filters. Phones
-   and browsers without :has() keep the stacked layout above. */
+/* On a wide screen (specs/084, FR-010, SC-003): the bulk actions and the list's own filters on the first row with the
+   pagination at its end, then the courier's buttons and filters together on a line of their own. The courier prints
+   its boxes inside the box of the list's filters, so that box is opened up (display: contents) and its items are
+   ordered: list filters, pagination, a line break, the courier group. The bulk actions keep WordPress's own spacing.
+   Phones and browsers without :has() keep the stacked layout above. */
 @media screen and (min-width: 783px) {
 	.wrap .tablenav.top:has(.bosta_custom_buttons_div) {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		/* The empty line break counts one row gap on each side: 4px twice makes 8px above the courier group. */
+		gap: 4px 8px;
 		height: auto;
 		margin-block-end: 8px;
 	}
 	.wrap .tablenav.top:has(.bosta_custom_buttons_div) > .actions:not(.bulkactions) { display: contents; }
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) > .bulkactions { padding: 0; }
 	.wrap .tablenav.top:has(.bosta_custom_buttons_div) > br.clear { display: none; }
 	.wrap .tablenav.top:has(.bosta_custom_buttons_div) > .tablenav-pages {
 		float: none;
@@ -77,20 +78,18 @@
 		margin: 0;
 		margin-inline-start: auto;
 	}
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions > .alignleft,
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions > select,
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions > input,
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions > label,
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions > .button { float: none; margin: 0; }
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .bosta_custom_buttons_div { width: auto; margin: 0; clear: none; }
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .bosta_status_search_tags { margin: 0; }
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div)::after {
+		content: "";
+		order: 2;
+		flex-basis: 100%;
+	}
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > .alignleft,
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > select,
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > input,
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > label,
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > .button { float: none; margin: 0; }
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > .alignleft:has(> .bosta_custom_p) { display: contents; }
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > .bosta_custom_buttons_div { order: 3; width: auto; margin: 0; clear: none; }
+	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions:not(.bulkactions) > .bosta_status_search_tags { order: 3; margin: 0; }
 	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .bosta-filter-select { min-width: 0; }
-	.wrap .tablenav.top:has(.bosta_custom_buttons_div) .actions > .alignleft:has(> .bosta_custom_p) { display: contents; }
 }
-
-/* Each status tab on one line, its name and count together (specs/084, FR-011). */
-.wrap .subsubsub li { white-space: nowrap; }
-
-/* Our "Cash collected, not remitted" filter: a checkbox the size of one. */
-.wrap .tablenav .mizzey-unremitted { display: inline-flex; align-items: center; gap: 4px; margin: 0 6px 0 0; line-height: 32px; }
-.wrap .tablenav .mizzey-unremitted input[type="checkbox"] { height: 16px; min-height: 0; width: 16px; margin: 0; }
