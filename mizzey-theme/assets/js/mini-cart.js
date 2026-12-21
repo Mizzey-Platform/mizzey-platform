@@ -173,17 +173,13 @@ export function openMiniCart() {
 
 /**
  * Quick Look's Added view (specs/075 FR-007): the same lines, count and subtotal, the added line first and marked.
- * The add's answer is the cart; without it the cart is read again, its loading rows showing meanwhile.
+ * The add's answer is the cart (its caller has it: Quick Look lends the lines only on an answer).
  */
 export function showAdded( cart, key ) {
 	state.addedKey = key || '';
-	if ( cart && Array.isArray( cart.items ) ) {
-		loadingNow = null;
-		apply( cart, true );
-		state.status = 'ready';
-	} else {
-		load();
-	}
+	loadingNow = null;
+	apply( cart, true );
+	state.status = 'ready';
 }
 
 /** The Added view is left: the mini cart is the header's again. */

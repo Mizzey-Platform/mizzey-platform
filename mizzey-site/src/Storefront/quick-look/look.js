@@ -124,13 +124,14 @@ function aim( ctx, want, keep = {} ) {
  */
 function choices( el ) {
 	const ctx = JSON.parse( el.dataset.wpContext || '{}' );
-	if ( ! ctx.variable || ! ctx.variations?.length || ! stocked( ctx ).length ) {
+	if ( ! ctx.variable || ! ctx.variations?.length ) {
 		return () => {};
 	}
 	const chosen = ctx.chosen || {};
 	const set = ctx.attributes.every( ( a ) => chosen[ a.key ] );
 	const now = set && ctx.variations.find( ( v ) => fits( v, chosen ) );
-	if ( set && ( ! now || 'out' === now.state || false === now.buyable ) ) {
+	// Sold out in every variation: the choices stay, and every chip is drawn gone (R1).
+	if ( set && stocked( ctx ).length && ( ! now || 'out' === now.state || false === now.buyable ) ) {
 		ctx.chosen = aim( ctx, {} );
 		el.dataset.wpContext = JSON.stringify( ctx );
 	}
@@ -229,19 +230,29 @@ const body = () => panel.lastElementChild;
  * added line first and marked. The same nodes, the same store: nothing is drawn twice. They go home on close.
  */
 let lent = [];
-async function becomeCart( cart, id ) {
+async function becomeCart( cart, id, picked, from ) {
 	const mini = document.getElementById( 'mizzey-mini-cart' );
 	const parts = mini && [ '.mizzey-minicart__body', '.mizzey-minicart__foot', '.mizzey-minicart__count' ].map( ( s ) => mini.querySelector( s ) );
 	if ( ! parts || parts.includes( null ) ) {
 		return false;
 	}
 	const now = turn;
-	const module = await import( 'mizzey-theme/mini-cart' );
-	if ( now !== turn || ! dialog.open ) {
+	let module;
+	try {
+		module = await import( 'mizzey-theme/mini-cart' );
+	} catch ( e ) {
+		return false;
+	}
+	// Closed, or closing, before the script came: nothing is lent to it.
+	if ( now !== turn || ! dialog.open || dialog.classList.contains( 'is-closing' ) ) {
 		return true;
 	}
-	const item = ( cart.items || [] ).find( ( i ) => Number( i.id ) === id );
+	// One variation can be two lines (an option it leaves open): the line with the options chosen at the add.
+	const same = ( cart.items || [] ).filter( ( i ) => Number( i.id ) === id );
+	const item = same.find( ( i ) => ( i.variation || [] ).every( ( v ) => picked.some( ( p ) => ( ! v.raw_attribute || v.raw_attribute === p.key ) && [ p.value, p.label ].includes( String( v.value ).trim() ) ) ) ) || same[ 0 ];
+	const digits = () => parts[ 1 ].querySelector( '.mizzey-minicart__subtotal .mizzey-minicart__money-digits' );
 	module.showAdded( cart, item ? item.key : '' );
+	countUp( digits, from, cart.totals || {} );
 	lent = parts.map( ( node ) => [ node, node.parentNode, node.nextSibling ] );
 	const title = panel.querySelector( '#mizzey-look-title' );
 	const words = mini.querySelector( '#mizzey-mini-cart-title' ).firstChild.textContent.trim();
@@ -252,6 +263,51 @@ async function becomeCart( cart, id ) {
 	// The new heading is said: the focus goes to it, with no ring after a tap.
 	title.focus( { preventScroll: true, focusVisible: false } );
 	return true;
+}
+
+/*
+ * The subtotal counts up from what it was (nothing for an empty cart) to what it is, from 200 to 600 ms after the cart comes (FR-009), in the
+ * store's own separators and places. Reduced motion shows the end at once; a new render of the subtotal (an
+ * update, the panel going home) stops it where the store put it.
+ */
+function countUp( digits, from, totals ) {
+	if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+		return;
+	}
+	const group = totals.currency_thousand_separator ?? ',';
+	const point = totals.currency_decimal_separator ?? '.';
+	const read = ( text ) => Number( String( text ).split( group ).join( '' ).replace( point, '.' ).replace( /[^\d.]/g, '' ) );
+	let places = 0;
+	const write = ( value ) => {
+		const [ whole, part ] = value.toFixed( places ).split( '.' );
+		return whole.replace( /\B(?=(\d{3})+(?!\d))/g, group ) + ( part ? point + part : '' );
+	};
+	const start = performance.now();
+	requestAnimationFrame( () => {
+		const node = digits();
+		const end = node ? node.textContent : '';
+		// The places the store shows: none for a whole amount, its minor units otherwise.
+		places = point && end.includes( point ) ? Number( totals.currency_minor_unit ) || 0 : 0;
+		const a = read( from );
+		const b = read( end );
+		if ( ! node || ! Number.isFinite( a ) || ! Number.isFinite( b ) || a >= b || write( b ) !== end ) {
+			return;
+		}
+		let shown = write( a );
+		node.textContent = shown;
+		const step = ( now ) => {
+			if ( ! node.isConnected || node.textContent !== shown ) {
+				return;
+			}
+			const t = Math.min( 1, Math.max( 0, ( now - start - 200 ) / 400 ) );
+			shown = 1 === t ? end : write( a + ( b - a ) * ( 1 - Math.pow( 1 - t, 3 ) ) );
+			node.textContent = shown;
+			if ( t < 1 ) {
+				requestAnimationFrame( step );
+			}
+		};
+		requestAnimationFrame( step );
+	} );
 }
 
 /** The mini cart's parts go back where they were, in the header's dialog. */
@@ -270,18 +326,12 @@ function home() {
 
 /** Another content: the body and the footer under the header. The focus stays where it is. */
 function fill( ...nodes ) {
-	const inside = panel.contains( document.activeElement );
-	// The focus is not taken from the close control (the keyboard's): what holds it stays laid out.
-	if ( inside ) {
-		body().style.display = 'none';
-	} else {
+	// The focus is not taken from the close control (the keyboard's); from anything else it goes to the dialog, so
+	// it is never lost with what leaves. Nothing is hidden on the way: the panel's entry runs once (FR-009).
+	if ( ! panel.contains( document.activeElement ) ) {
 		dialog.focus( { preventScroll: true, focusVisible: false } );
-		panel.style.display = 'none';
 	}
-	void dialog.offsetHeight;
 	body().replaceChildren( ...nodes );
-	panel.style.display = '';
-	body().style.display = '';
 }
 
 // How it was opened: the keyboard's rings show from the start.
@@ -400,21 +450,34 @@ async function show() {
 	wire( el );
 	heart( el );
 	let adding = 0;
+	let picked = [];
+	let before = '';
 	el.addEventListener( 'submit', () => {
 		el.querySelector( '.mizzey-look__said' ).replaceChildren();
 		adding = Number( el.querySelector( '.mizzey-buy__variation' )?.value ) || Number( el.querySelector( '[name=add-to-cart]' )?.value ) || -1;
-		import( 'mizzey-theme/mini-cart' ).catch( () => {} );
+		picked = [ ...el.querySelectorAll( '.mizzey-buy__group' ) ].map( ( g ) => {
+			const value = g.querySelector( 'input' ).value;
+			const chip = [ ...g.querySelectorAll( '.mizzey-buy__option' ) ].find( ( o ) => o.dataset.value === value );
+			return { key: g.dataset.key, value, label: ( chip?.querySelector( '.mizzey-buy__option-label' ) || chip )?.textContent.trim() || value };
+		} );
+		// The subtotal before the add, which the cart's answer replaces at once: the count up starts from it.
+		before = document.querySelector( '#mizzey-mini-cart .mizzey-minicart__subtotal .mizzey-minicart__money-digits' )?.textContent || '';
+		// Asked for early only where there is a mini cart to lend (none on the cart and checkout pages).
+		if ( document.getElementById( 'mizzey-mini-cart' ) ) {
+			import( 'mizzey-theme/mini-cart' ).catch( () => {} );
+		}
 	} );
 	// The add's answer: the panel becomes the cart (closed before it came, the page's toast says it).
 	const added = ( e ) => {
 		const cart = e.detail && e.detail.cart;
-		if ( ! adding || ! cart || mine !== turn || ! dialog.open || dialog.classList.contains( 'is-closing' ) ) {
+		// Only this panel's own add: another panel's, or a card's, is not its answer.
+		if ( ! adding || ! cart || e.detail.source !== el || mine !== turn || ! dialog.open || dialog.classList.contains( 'is-closing' ) ) {
 			return;
 		}
 		const id = adding;
 		adding = 0;
 		document.removeEventListener( 'mizzey-cart-changed', added );
-		becomeCart( cart, id ).then( ( done ) => done || say( el, '' ) );
+		becomeCart( cart, id, picked, before ).then( ( done ) => done || say( el, '' ) );
 	};
 	document.addEventListener( 'mizzey-cart-changed', added );
 	dialog.addEventListener( 'close', () => document.removeEventListener( 'mizzey-cart-changed', added ), { once: true } );
@@ -429,9 +492,9 @@ async function show() {
 		card().storeNonce = state.storeNonce;
 		const { kind, text } = e.detail;
 		if ( dialog.open && mine === turn && ! dialog.classList.contains( 'is-closing' ) ) {
-			// Added is answered by the cart's own event (added, above): the cart, or the line where there is none.
+			// Added is answered by the cart's own event (added, above): the cart, or the line where there is none. A
+			// refused add sends no cart event with this form as its source, and the next submit sets what is added.
 			if ( 'error' === kind ) {
-				adding = 0;
 				say( el, text );
 			}
 		} else {

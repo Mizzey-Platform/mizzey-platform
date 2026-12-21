@@ -139,6 +139,12 @@
 	margin: 0;
 }
 
+/* The product page's buy block sits its children at the start; here they stretch, so a short name still fills the
+   panel: the well, the trust card and the foot run the panel's width less its padding (372, 358 on the phone). */
+.mizzey-look .mizzey-look__product {
+	align-items: stretch;
+}
+
 .mizzey-look .mizzey-look__body {
 	display: flex;
 	flex: 1;
@@ -764,4 +770,95 @@
 /* The count is a 20-high box as drawn. */
 .mizzey-look.is-cart .mizzey-minicart__count {
 	display: inline-block;
+}
+
+/* The heading as drawn: the count 8 after "Your cart", on its line. */
+.mizzey-look.is-cart .mizzey-overlay__title {
+	display: flex;
+	align-items: baseline;
+	gap: var(--mizzey-space-2);
+}
+
+/* The tile 12 round with its hairline ring inside and no shadow; the lines parted by a hairline that takes no
+   height; a one-line name stands one line high. */
+.mizzey-look.is-cart .mizzey-minicart__tile {
+	border-radius: var(--mizzey-radius-sm);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__line {
+	border-block-end: 0;
+	box-shadow: 0 var(--mizzey-border-hairline) 0 var(--mizzey-color-neutral-hairline);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__name {
+	block-size: auto;
+}
+
+/* The Added mark 12 on 24 in its 22 pill, and the "Qty" words 13 on 24. */
+.mizzey-look .mizzey-minicart__added:not([hidden]),
+.mizzey-look.is-cart .mizzey-minicart__qty-text {
+	line-height: var(--mizzey-space-5);
+}
+
+/* The subtotal: its label bold, the amount 20 on 24 in a 24 row, 4 above the note. */
+.mizzey-look.is-cart .mizzey-minicart__total {
+	block-size: var(--mizzey-space-5);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__total-label {
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__subtotal {
+	line-height: var(--mizzey-space-5);
+}
+
+.mizzey-look.is-cart .mizzey-minicart__note {
+	margin-block-start: var(--mizzey-space-1);
+}
+
+/* Arabic in the panel as drawn (C1-Quick-Look Arabic): Latin sizes, not the larger Arabic steps, and no tracking.
+   Few left, the cart's count, the note 13 on 20; the "Qty" words 13 on 24; the Added mark 12 on 24; the stepper's
+   count, Add, the subtotal's label and the cart's buttons 16 on 24. */
+:lang(ar) .mizzey-look :is(.mizzey-look__few, .mizzey-minicart__count, .mizzey-minicart__note, .mizzey-minicart__qty-text, .mizzey-minicart__added) {
+	font-size: var(--mizzey-type-latin-label-font-size);
+	line-height: var(--mizzey-type-latin-label-line-height);
+	letter-spacing: 0;
+}
+
+:lang(ar) .mizzey-look__prices:has(.mizzey-buy__stock[data-state="low"]) .mizzey-look__few {
+	font-size: var(--mizzey-type-latin-label-font-size);
+	line-height: var(--mizzey-type-latin-label-line-height);
+	letter-spacing: 0;
+}
+
+:lang(ar) .mizzey-look :is(.mizzey-minicart__qty-text, .mizzey-minicart__added:not([hidden])) {
+	line-height: var(--mizzey-space-5);
+}
+
+:lang(ar) .mizzey-look .mizzey-minicart__added:not([hidden]) {
+	font-size: var(--mizzey-type-latin-caption-font-size);
+}
+
+:lang(ar) .mizzey-look :is(.mizzey-buy__count, .mizzey-buy__add, .mizzey-minicart__total-label, .mizzey-minicart__actions .mizzey-button) {
+	font-size: var(--mizzey-type-latin-body-font-size);
+	line-height: var(--mizzey-type-latin-body-line-height);
+	letter-spacing: 0;
+}
+
+/* The photo counter stands at the same corner in Arabic as in English, in its Latin caption, 12 on 18. */
+[dir="rtl"] .mizzey-look .mizzey-gallery-counter {
+	inset-inline: var(--mizzey-space-3) auto;
+}
+
+:lang(ar) .mizzey-look :is(.mizzey-gallery-counter, .mizzey-gallery-counter bdi) {
+	font: var(--mizzey-type-latin-caption);
+	letter-spacing: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The phone sheet's head carries the hairline under it, as the drawer's does. */
+.mizzey-overlay--sheet.mizzey-look .mizzey-overlay__header {
+	box-shadow: 0 var(--mizzey-border-hairline) 0 var(--mizzey-color-neutral-hairline);
 }

@@ -159,6 +159,17 @@ class EveryWordIsTranslated(unittest.TestCase):
         self.assertIn("'src/Storefront/Product'", (SITE / "src" / "StoreWords" / "WordsList.php").read_text(encoding="utf-8"))
         self.assertTrue(CLASS.name.startswith("Product"))
 
+    def test_ac3_r3_the_arabic_sold_out_chip_says_nafad_here_and_the_product_pages_own_word_there(self) -> None:
+        # R3: the Quick Look board's Arabic chip word is "نفد"; the product page keeps its own "نفدت الكمية".
+        po = (SITE / "languages" / "mizzey-site-ar.po").read_text(encoding="utf-8")
+        compiled = (SITE / "languages" / "mizzey-site-ar.l10n.php").read_text(encoding="utf-8")
+        self.assertRegex(po, r'msgctxt "quick look"\nmsgid "Sold out"\nmsgstr "نفد"\n')
+        self.assertRegex(po, r'\n\n(?:#[^\n]*\n)*msgid "Sold out"\nmsgstr "نفدت الكمية"\n')
+        self.assertIn("quick look\x04Sold out'=>'نفد'", compiled)
+        self.assertIn("'Sold out'=>'نفدت الكمية'", compiled)
+        self.assertIn("esc_html__('Sold out', 'mizzey-site') . '</span>', $note . esc_html_x('Sold out', 'quick look', 'mizzey-site')", _code())
+        self.assertIn("esc_html__('Sold out', 'mizzey-site')", (SITE / "src" / "Storefront" / "ProductBuy.php").read_text(encoding="utf-8"))
+
 
 def _code() -> str:
     return re.sub(r"/\*.*?\*/|//[^\n]*", "", CLASS.read_text(encoding="utf-8"), flags=re.S)

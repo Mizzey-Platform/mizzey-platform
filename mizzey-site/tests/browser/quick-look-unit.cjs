@@ -185,6 +185,16 @@ const BOARD = {
 		qty: { y: 429 }, stepper: { w: 140, h: 52 }, trust: { y: 525, w: 358, h: 108 }, foot: { y: 642, h: 106 }, add: { w: 290, h: 56 }, heart: { w: 56, h: 56 } },
 };
 
+// LOOK_MUTATE=<file.cjs>: a module of { '/served/path': ( text ) => changed text }, to prove that a check fails when the
+// code it guards is broken (each change must apply, or the run stops).
+const MUTATE = Object.fromEntries( Object.entries( process.env.LOOK_MUTATE ? require( path.resolve( process.env.LOOK_MUTATE ) ) : {} ).map( ( [ at, change ] ) => [ at, ( text ) => {
+	const now = change( text );
+	if ( now === text ) {
+		throw new Error( 'the change did not apply to ' + at );
+	}
+	return now;
+} ] ) );
+
 const near = ( got, want, what ) => {
 	if ( Math.abs( got - want ) > 1 ) {
 		throw new Error( `${ what }: ${ got } where the board has ${ want }` );
@@ -209,7 +219,11 @@ const equal = ( got, want, what ) => {
 	}
 	const browser = await loaded.pw[ engine ].launch( loaded.launch );
 	const failures = [];
+	// LOOK_ONLY=<words>[|<words>] runs only the checks whose name holds one of them.
 	const check = async ( name, body ) => {
+		if ( process.env.LOOK_ONLY && ! process.env.LOOK_ONLY.split( '|' ).some( ( w ) => name.includes( w ) ) ) {
+			return;
+		}
 		try {
 			await body();
 			console.log( 'ok - ' + engine + ' ' + name );
@@ -241,13 +255,15 @@ const equal = ( got, want, what ) => {
 					page.cart.push( JSON.parse( route.request().postData() || '{}' ) );
 				}
 				// Slice 3: the add answers with the whole cart (page.refuse makes the next add refused), held while page.hold is set.
+				// page.plans[ n ] holds or refuses the n-th add alone; page.cartAnswer stands in for the cart answered.
 				if ( cart ) {
-					await page.hold;
-					if ( post && page.refuse ) {
+					const plan = post ? ( page.plans || [] )[ page.cart.length - 1 ] : null;
+					await ( plan && plan.hold ? plan.hold : page.hold );
+					if ( post && ( ( plan && plan.refuse ) || page.refuse ) ) {
 						page.refuse = false;
 						return route.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { code: 'woocommerce_rest_cart_product_no_stock', message: 'This item is no longer available.' } ) } );
 					}
-					return route.fulfill( { contentType: 'application/json', body: JSON.stringify( CART( rtl ) ) } );
+					return route.fulfill( { contentType: 'application/json', body: JSON.stringify( page.cartAnswer || CART( rtl ) ) } );
 				}
 				return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { items_count: 1, items: [] } ) } );
 			}
@@ -264,6 +280,9 @@ const equal = ( got, want, what ) => {
 			const file = path.join( REPO, decodeURIComponent( url.pathname ) );
 			if ( url.pathname !== '/' && fs.existsSync( file ) ) {
 				const type = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' }[ path.extname( file ) ] || 'application/octet-stream';
+				if ( MUTATE[ url.pathname ] ) {
+					return route.fulfill( { contentType: type, body: MUTATE[ url.pathname ]( fs.readFileSync( file, 'utf8' ) ) } );
+				}
 				return route.fulfill( { contentType: type, body: fs.readFileSync( file ) } );
 			}
 			return route.fulfill( { contentType: 'text/html; charset=utf-8', body: PAGE( rtl, real, cart ) } );
@@ -845,6 +864,8 @@ const equal = ( got, want, what ) => {
 	const carted = async ( page ) => {
 		await page.waitForSelector( 'dialog.mizzey-look.is-cart .mizzey-minicart__list > .mizzey-minicart__line', { timeout: 3000 } );
 		await settle( page );
+		// The subtotal's count up ends 600 ms after the cart comes (FR-009): its end value is read.
+		await page.waitForTimeout( 450 );
 	};
 	const cartView = ( page ) => page.evaluate( () => {
 		const d = document.querySelector( 'dialog.mizzey-look' );
@@ -943,10 +964,422 @@ const equal = ( got, want, what ) => {
 		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true, reducedMotion: 'reduce' } );
 		await add( page, 'desktop' );
 		await page.waitForSelector( 'dialog.mizzey-look.is-cart .mizzey-minicart__list > .mizzey-minicart__line', { timeout: 3000 } );
-		// The panel's own opening fade is the overlay's reduced-motion form, not the cart's: only the cart's parts count.
-		equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).getAnimations( { subtree: true } ).filter( ( a ) => 'running' === a.playState && ! a.effect.target.matches( '.mizzey-overlay__panel' ) ).map( ( a ) => [ a.animationName || a.transitionProperty, a.effect && a.effect.target && a.effect.target.className ].join( ' ' ) ) ), [], 'running animations' );
+		// Every motion in the dialog counts, the panel's own included: under reduced motion none is running (B-1).
+		equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).getAnimations( { subtree: true } ).filter( ( a ) => 'running' === a.playState ).map( ( a ) => [ a.animationName || a.transitionProperty, a.effect && a.effect.target && a.effect.target.className ].join( ' ' ) ) ), [], 'running animations' );
 		await page.context().close();
 	} );
+	// The reviewers' cases for the cart panel (the header mini cart is its own again after it), and the adds that race.
+	const second = async ( page, id = 8 ) => {
+		await page.hover( `.mizzey-card[data-product-id="${ id }"] .mizzey-card__well` );
+		const control = page.locator( `.mizzey-card[data-product-id="${ id }"] .mizzey-look-open.is-shown` );
+		await control.waitFor( { timeout: 3000 } );
+		await control.click();
+		await page.waitForSelector( 'dialog.mizzey-look[open] .mizzey-look__product' );
+		await settle( page );
+	};
+	const header = ( page ) => page.evaluate( async () => {
+		const m = await import( 'mizzey-theme/mini-cart' );
+		m.openMiniCart();
+		await new Promise( ( r ) => setTimeout( r, 600 ) );
+		const d = document.getElementById( 'mizzey-mini-cart' );
+		const shown = ( el ) => !! el && !! el.offsetParent;
+		const lines = [ ...d.querySelectorAll( '.mizzey-minicart__list > .mizzey-minicart__line' ) ];
+		const { store } = await import( '@wordpress/interactivity' );
+		return {
+			open: d.open,
+			names: lines.map( ( l ) => l.querySelector( '.mizzey-minicart__name' ).textContent.slice( 0, 12 ) ),
+			addedShown: lines.map( ( l ) => shown( l.querySelector( '.mizzey-minicart__added' ) ) ),
+			qtyWords: lines.filter( ( l ) => shown( l.querySelector( '.mizzey-minicart__qty-text' ) ) ).length,
+			steppers: lines.filter( ( l ) => shown( l.querySelector( '.mizzey-stepper' ) ) ).length,
+			removes: lines.filter( ( l ) => shown( l.querySelector( '.mizzey-minicart__remove' ) ) ).length,
+			count: d.querySelector( '.mizzey-minicart__count' ).textContent,
+			order: !! d.querySelector( '.mizzey-minicart__head + .mizzey-minicart__delivery + .mizzey-minicart__body + .mizzey-minicart__foot' ),
+			addedKey: store( 'mizzey/mini-cart' ).state.addedKey,
+			lookCart: document.querySelector( 'dialog.mizzey-look' )?.classList.contains( 'is-cart' ) || false,
+		};
+	} );
+	const OWN = { open: true, names: [ 'Peach Perfec', 'Bulletproof ', 'Demita Elect', 'MySweetSmile' ], addedShown: [ false, false, false, false ], qtyWords: 0, steppers: 4, removes: 4, count: '5 items', order: true, addedKey: '', lookCart: false };
+	const esc = async ( page ) => {
+		await page.keyboard.press( 'Escape' );
+		await shut( page );
+		await page.waitForTimeout( 150 );
+	};
+	const looks = ( page ) => page.evaluate( () => {
+		const d = document.querySelector( 'dialog.mizzey-look' );
+		return { cart: d.classList.contains( 'is-cart' ), product: !! d.querySelector( '.mizzey-look__product' ), said: [ ...d.querySelectorAll( '.mizzey-look__said' ) ].map( ( e ) => e.textContent.trim() ).join( '|' ) };
+	} );
+	const hold = () => {
+		let go;
+		const held = new Promise( ( r ) => ( go = r ) );
+		return { hold: held, go: () => go() };
+	};
+	await check( 'AC-6 (R-1) after the cart panel closes the header mini cart is its own again: its order, steppers and removes, no Added, the added mark cleared', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await add( page, 'desktop' );
+		await carted( page );
+		await esc( page );
+		equal( await header( page ), OWN, 'the header mini cart' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 (R-2) the header mini cart used first, then the cart panel, then the header again', async () => {
+		const page = await open( 'desktop', { product: CREATINE, real: true, cart: true } );
+		equal( ( await header( page ) ).names, OWN.names, 'the header before' );
+		await page.evaluate( () => document.getElementById( 'mizzey-mini-cart' ).close() );
+		await page.waitForTimeout( 100 );
+		await press( page );
+		page.answer( 200 );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product' );
+		await settle( page );
+		await add( page, 'desktop' );
+		await carted( page );
+		const view = await cartView( page );
+		equal( [ view.names, view.added, view.bodies ], [ [ 'MySweetSmile', 'Peach Perfec', 'Bulletproof ', 'Demita Elect' ], [ 'Added', '', '', '' ], 1 ], 'the cart panel' );
+		await esc( page );
+		equal( await header( page ), OWN, 'the header after' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 (R-3) an add answered after the panel closed: the panel stays closed and is no cart, the header is its own', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const a = hold();
+		page.plans = [ a ];
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		await esc( page );
+		a.go();
+		await page.waitForTimeout( 500 );
+		equal( await page.evaluate( () => [ document.querySelector( 'dialog.mizzey-look' ).open, document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-cart' ) ] ), [ false, false ], 'the panel' );
+		equal( await header( page ), OWN, 'the header' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 an add answered while the panel is closing never lends the mini cart to it', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const a = hold();
+		page.plans = [ a ];
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		await page.evaluate( () => {
+			const d = document.querySelector( 'dialog.mizzey-look' );
+			window.wasCart = false;
+			new MutationObserver( () => ( window.wasCart = window.wasCart || d.classList.contains( 'is-cart' ) ) ).observe( d, { attributeFilter: [ 'class' ] } );
+		} );
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-closing' ), null, { timeout: 1000 } );
+		a.go();
+		await shut( page );
+		await page.waitForTimeout( 300 );
+		equal( await page.evaluate( () => [ window.wasCart, !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body' ) ] ), [ false, true ], 'the panel was a cart, the body at home' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 the mini cart\'s script coming while the panel is closing lends nothing to it', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const script = hold();
+		await page.route( ORIGIN + '/mizzey-theme/assets/js/mini-cart.js', async ( route ) => {
+			await script.hold;
+			route.fulfill( { contentType: 'text/javascript', body: fs.readFileSync( path.join( REPO, 'mizzey-theme/assets/js/mini-cart.js' ) ) } );
+		} );
+		await page.evaluate( () => {
+			const d = document.querySelector( 'dialog.mizzey-look' );
+			window.wasCart = false;
+			new MutationObserver( () => ( window.wasCart = window.wasCart || d.classList.contains( 'is-cart' ) ) ).observe( d, { attributeFilter: [ 'class' ] } );
+			document.addEventListener( 'mizzey-cart-changed', () => ( window.sent = true ) );
+		} );
+		await add( page, 'desktop' );
+		await page.waitForFunction( () => window.sent, null, { timeout: 2000 } ).catch( () => {} );
+		await page.waitForTimeout( 100 );
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-closing' ), null, { timeout: 1000 } );
+		script.go();
+		await shut( page );
+		await page.waitForTimeout( 300 );
+		equal( await page.evaluate( () => [ window.wasCart, !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body' ) ] ), [ false, true ], 'the panel was a cart, the body at home' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 (R-4) a second Quick Look and a second add become the cart again, and the header is its own after', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await add( page, 'desktop' );
+		await carted( page );
+		await esc( page );
+		await page.waitForTimeout( 300 );
+		await press( page );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product' );
+		await settle( page );
+		equal( await page.evaluate( () => document.querySelector( '#mizzey-look-title' ).hasAttribute( 'tabindex' ) ), false, 'the product heading takes no focus of its own' );
+		await add( page, 'desktop' );
+		await carted( page );
+		const view = await cartView( page );
+		equal( [ view.title, view.names, view.added, view.bodies, view.focus ], [ 'Your cart', [ 'MySweetSmile', 'Peach Perfec', 'Bulletproof ', 'Demita Elect' ], [ 'Added', '', '', '' ], 1, true ], 'the second cart panel' );
+		await esc( page );
+		equal( await header( page ), OWN, 'the header after' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 (R-10) phone: Back on the cart panel, then the header mini cart is its own again', async () => {
+		const page = await ready( 'phone', { product: CREATINE, real: true, cart: true, ...touch( 'phone' ) } );
+		await add( page, 'phone' );
+		await carted( page );
+		await page.goBack();
+		await shut( page );
+		await page.waitForTimeout( 200 );
+		equal( await header( page ), OWN, 'the header' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 (R-5) a slow add A and then B in another panel: A\'s answer is not B\'s, and B\'s refusal shows in the open product', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const a = hold();
+		const b = hold();
+		page.plans = [ a, { ...b, refuse: true } ];
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		await esc( page );
+		await second( page );
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		a.go();
+		await page.waitForTimeout( 500 );
+		equal( await looks( page ), { cart: false, product: true, said: '' }, 'after A answers' );
+		b.go();
+		await page.waitForTimeout( 500 );
+		equal( await looks( page ), { cart: false, product: true, said: 'This item is no longer available.' }, 'after B is refused' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 a card\'s quick add answering while the panel\'s add waits is not the panel\'s: the panel becomes the cart on its own answer', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const a = hold();
+		page.plans = [ a ];
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		await page.evaluate( ( cart ) => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: 5, cart, landing: 600 } } ) ), CART( false ) );
+		await page.waitForTimeout( 300 );
+		equal( await looks( page ), { cart: false, product: true, said: '' }, 'after the card\'s answer' );
+		a.go();
+		await carted( page );
+		equal( ( await cartView( page ) ).added, [ 'Added', '', '', '' ], 'after its own answer' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 the same product opened again and added again while the first add waits: the first answer is not the second panel\'s', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const a = hold();
+		const b = hold();
+		page.plans = [ a, b ];
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		await esc( page );
+		await second( page, 7 );
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 150 );
+		a.go();
+		await page.waitForTimeout( 500 );
+		equal( await looks( page ), { cart: false, product: true, said: '' }, 'after the first answer' );
+		b.go();
+		await carted( page );
+		equal( ( await cartView( page ) ).added, [ 'Added', '', '', '' ], 'after its own answer' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 two cart lines of one variation (an "any" option): the line with the options chosen at the add is marked', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		const cart = CART( false );
+		cart.items[ 0 ].id = 703;
+		cart.items[ 0 ].variation = [ { raw_attribute: 'attribute_pa_size', attribute: 'Size', value: '300 g' }, { raw_attribute: 'attribute_flavour', attribute: 'Flavour', value: 'Mango' } ];
+		cart.items[ 3 ].variation = [ { raw_attribute: 'attribute_pa_size', attribute: 'Size', value: '300 g' }, { raw_attribute: 'attribute_flavour', attribute: 'Flavour', value: 'Peach' } ];
+		page.cartAnswer = cart;
+		await add( page, 'desktop' );
+		await carted( page );
+		const view = await cartView( page );
+		equal( [ view.names, view.added ], [ [ 'MySweetSmile', 'Peach Perfec', 'Bulletproof ', 'Demita Elect' ], [ 'Added', '', '', '' ] ], 'the marked line' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 (R-9) a page with no mini cart: the add is said in the panel, and the mini cart\'s script is not asked for', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: false } );
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 600 );
+		equal( await looks( page ), { cart: false, product: true, said: 'Added to your cart. View cart' }, 'the panel' );
+		equal( page.asked.includes( '/mizzey-theme/assets/js/mini-cart.js' ), false, 'the mini cart\'s script asked for' );
+		await page.context().close();
+	} );
+	await check( 'AC-6 the mini cart\'s script failing to come: the add is said in the panel', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await page.route( ORIGIN + '/mizzey-theme/assets/js/mini-cart.js', ( route ) => route.abort() );
+		await add( page, 'desktop' );
+		await page.waitForTimeout( 800 );
+		equal( await looks( page ), { cart: false, product: true, said: 'Added to your cart. View cart' }, 'the panel' );
+		await page.context().close();
+	} );
+	await check( 'AC-3 (R1) a product sold out in every variation: every chip is struck and said unavailable, and none can be chosen', async () => {
+		const ALLOUT = variable( { name: 'All out', chosen: { attribute_pa_size: 'S', attribute_pa_colour: 'Red' }, attributes: [ { key: 'attribute_pa_size', label: 'Size', options: pairs( [ 'S', 'L' ] ) }, { key: 'attribute_pa_colour', label: 'Colour', options: pairs( [ 'Red', 'Blue' ] ) } ],
+			variations: [ { id: 51, attrs: { attribute_pa_size: 'S', attribute_pa_colour: 'Red' }, state: 'out', price: 100 }, { id: 52, attrs: { attribute_pa_size: 'L', attribute_pa_colour: 'Blue' }, state: 'out', price: 120 } ] } );
+		const page = await ready( 'desktop', { product: ALLOUT, real: true } );
+		const was = await chips( page );
+		equal( [ was.out, was.blocked, was.add ], [ [ 'S', 'L', 'Red', 'Blue' ], [ 'S', 'L', 'Red', 'Blue' ], 'off' ], 'on opening' );
+		await choose( page, 'L' );
+		await choose( page, 'Blue' );
+		equal( ( await chips( page ) ).chosen, was.chosen, 'after pressing L and Blue' );
+		await page.context().close();
+	} );
+	const HAIR = 'rgba(38, 59, 115, 0.08) 0px 1px 0px 0px';
+	const typeOf = ( page, sel ) => page.evaluate( ( s ) => {
+		const e = document.querySelector( 'dialog.mizzey-look ' + s );
+		if ( ! e ) {
+			return null;
+		}
+		const c = getComputedStyle( e );
+		return [ c.fontSize, Math.round( parseFloat( c.lineHeight ) ) + 'px', c.fontWeight, '0px' === c.letterSpacing || 'normal' === c.letterSpacing ? 0 : c.letterSpacing ].join( ' ' );
+	}, sel );
+	for ( const rtl of [ false, true ] ) {
+		await check( `${ rtl ? 'AR' : 'EN' } FR-007 (B-5, B-6) the cart panel as drawn: 8 after the heading, the tile 12 with its inset ring, hairline lines, a one-line name one line, the subtotal 700 and 20/24 with 4 to the note, and its type`, async () => {
+			const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true, rtl } );
+			await add( page, 'desktop' );
+			await carted( page );
+			await settle( page );
+			const got = await page.evaluate( () => {
+				const d = document.querySelector( 'dialog.mizzey-look' );
+				const title = d.querySelector( '#mizzey-look-title' );
+				const count = d.querySelector( '.mizzey-minicart__count' );
+				const range = document.createRange();
+				range.selectNodeContents( title.firstChild );
+				const words = range.getBoundingClientRect();
+				const c = count.getBoundingClientRect();
+				const rtl = 'rtl' === getComputedStyle( title ).direction;
+				const tile = getComputedStyle( d.querySelector( '.mizzey-minicart__tile' ) );
+				const line = getComputedStyle( d.querySelector( '.mizzey-minicart__line' ) );
+				const lines = [ ...d.querySelectorAll( '.mizzey-minicart__name' ) ].map( ( n ) => {
+					const r = document.createRange();
+					r.selectNodeContents( n );
+					const rows = new Set( [ ...r.getClientRects() ].map( ( x ) => Math.round( x.top ) ) ).size;
+					return Math.round( n.getBoundingClientRect().height ) === Math.round( rows * parseFloat( getComputedStyle( n ).lineHeight ) );
+				} );
+				const total = d.querySelector( '.mizzey-minicart__total' ).getBoundingClientRect();
+				const note = d.querySelector( '.mizzey-minicart__note' ).getBoundingClientRect();
+				return {
+					gap: Math.round( rtl ? words.left - c.right : c.left - words.right ),
+					tile: [ tile.borderRadius, tile.boxShadow ],
+					line: [ line.borderBlockEndWidth, line.boxShadow ],
+					names: lines.every( Boolean ),
+					total: [ Math.round( total.height ), Math.round( note.top - total.bottom ) ],
+				};
+			} );
+			equal( got, { gap: 8, tile: [ '12px', 'rgba(38, 59, 115, 0.08) 0px 0px 0px 1px inset' ], line: [ '0px', HAIR ], names: true, total: [ 24, 4 ] }, 'the shapes' );
+			const type = {};
+			for ( const [ k, s ] of Object.entries( { count: '.mizzey-minicart__count', pill: '.mizzey-minicart__added:not([hidden])', qty: '.mizzey-minicart__qty-text', label: '.mizzey-minicart__total-label', subtotal: '.mizzey-minicart__subtotal', note: '.mizzey-minicart__note', button: '.mizzey-minicart__actions .mizzey-button' } ) ) {
+				type[ k ] = await typeOf( page, s );
+			}
+			equal( type, {
+				count: '13px 20px 500 0',
+				pill: '12px 24px 500 0',
+				qty: '13px 24px 400 0',
+				label: '16px 24px 700 0',
+				subtotal: rtl ? type.subtotal : '20px 24px 700 0',
+				note: '13px 20px 400 0',
+				button: '16px 24px 500 0',
+			}, 'the type' );
+			await page.context().close();
+		} );
+	}
+	await check( 'AR (B-6, B-7) the product in Arabic: few left 13/20, the count and Add 16/24, letter-spacing 0; the photo counter at the English corner, 12/18, 42 by 22', async () => {
+		const at = {};
+		for ( const rtl of [ false, true ] ) {
+			const page = await ready( 'desktop', { product: CREATINE, real: true, rtl } );
+			at[ rtl ? 'ar' : 'en' ] = await page.evaluate( () => {
+				const d = document.querySelector( 'dialog.mizzey-look' );
+				const stage = d.querySelector( '.mizzey-gallery__stage' ).getBoundingClientRect();
+				const e = d.querySelector( '.mizzey-gallery-counter' );
+				if ( ! e ) {
+					return null;
+				}
+				const r = e.getBoundingClientRect();
+				const c = getComputedStyle( e.querySelector( 'bdi' ) || e );
+				return [ Math.round( stage.right - r.right ), Math.round( stage.bottom - r.bottom ), Math.round( r.width ), Math.round( r.height ), c.fontSize + '/' + c.lineHeight ];
+			} );
+			if ( rtl ) {
+				at.type = [ await typeOf( page, '.mizzey-look__few' ), await typeOf( page, '.mizzey-buy__count' ), await typeOf( page, '.mizzey-buy__add' ) ];
+			}
+			await page.context().close();
+		}
+		equal( at.ar, at.en, 'the counter in Arabic against English' );
+		equal( at.en && at.en.slice( 2 ), [ 42, 22, '12px/18px' ], 'the counter' );
+		equal( at.type.map( ( t ) => t && t.split( ' ' ).filter( ( _, i ) => 2 !== i ).join( ' ' ) ), [ '13px 20px 0', '16px 24px 0', '16px 24px 0' ], 'few left, the count, Add' );
+	} );
+	await check( 'phone (B-8) the sheet\'s head carries the hairline under it', async () => {
+		const page = await ready( 'phone', { product: CREATINE, real: true, ...touch( 'phone' ) } );
+		equal( await page.evaluate( () => getComputedStyle( document.querySelector( 'dialog.mizzey-look .mizzey-overlay__header' ) ).boxShadow ), HAIR, 'the head' );
+		await page.context().close();
+	} );
+	await check( 'FR-009 (B-1) the panel enters once: the product coming and the cart coming start no panel motion again', async () => {
+		const page = await open( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await page.evaluate( () => {
+			window.starts = [];
+			document.addEventListener( 'animationstart', ( e ) => e.target.closest( 'dialog.mizzey-look' ) && window.starts.push( e.animationName + ' ' + e.target.className ), true );
+		} );
+		await press( page );
+		await page.waitForTimeout( 150 );
+		page.answer( 200 );
+		await page.waitForSelector( 'dialog.mizzey-look .mizzey-look__product' );
+		await settle( page );
+		await add( page, 'desktop' );
+		await carted( page );
+		await settle( page );
+		equal( await page.evaluate( () => window.starts.filter( ( s ) => s.includes( 'mizzey-overlay__panel' ) ).length ), 1, 'the panel\'s motions started' );
+		await page.context().close();
+	} );
+	await check( 'FR-009 (B-3, B-4) an add from Quick Look flies nothing, lands the header count at 600 ms, and counts the subtotal up to its end', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await page.evaluate( () => document.addEventListener( 'mizzey-cart-changed', ( e ) => ( window.landing = e.detail.landing ) ) );
+		const before = page.asked.filter( ( p ) => '/nothing.js' === p ).length;
+		await add( page, 'desktop' );
+		await page.waitForSelector( 'dialog.mizzey-look.is-cart', { timeout: 3000 } );
+		await page.waitForTimeout( 350 );
+		const mid = await page.evaluate( () => document.querySelector( 'dialog.mizzey-look .mizzey-minicart__subtotal .mizzey-minicart__money-digits' ).textContent );
+		await page.waitForTimeout( 600 );
+		const end = await page.evaluate( () => document.querySelector( 'dialog.mizzey-look .mizzey-minicart__subtotal .mizzey-minicart__money-digits' ).textContent );
+		equal( [ await page.evaluate( () => window.landing ), page.asked.filter( ( p ) => '/nothing.js' === p ).length - before, end ], [ 600, 0, '9,390' ], 'the landing, the flight asked for, the subtotal at the end' );
+		equal( /^[\d,]+$/.test( mid ) && Number( mid.replace( /,/g, '' ) ) < 9390, true, `the subtotal counting at 350 ms (${ mid })` );
+		await page.context().close();
+	} );
+	await check( 'FR-009 (B-4) with reduced motion the header count lands at once and the subtotal is its end value', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true, reducedMotion: 'reduce' } );
+		await page.evaluate( () => document.addEventListener( 'mizzey-cart-changed', ( e ) => ( window.landing = e.detail.landing ) ) );
+		await add( page, 'desktop' );
+		await page.waitForSelector( 'dialog.mizzey-look.is-cart', { timeout: 3000 } );
+		await page.waitForTimeout( 100 );
+		equal( await page.evaluate( () => [ window.landing || 0, document.querySelector( 'dialog.mizzey-look .mizzey-minicart__subtotal .mizzey-minicart__money-digits' ).textContent ] ), [ 0, '9,390' ], 'the landing and the subtotal' );
+		await page.context().close();
+	} );
+	await check( 'AC-8 (B-9) a line name is underlined only under a real pointer: no rule underlines it on touch', async () => {
+		const page = await ready( 'phone', { product: CREATINE, real: true, cart: true, ...touch( 'phone' ) } );
+		const loose = await page.evaluate( () => {
+			const found = [];
+			const walk = ( rules, inHover ) => [ ...rules ].forEach( ( r ) => {
+				if ( r.cssRules && ! r.selectorText ) {
+					walk( r.cssRules, inHover || ( r.media && r.media.mediaText.includes( 'hover: hover' ) ) );
+				} else if ( r.selectorText && r.selectorText.includes( 'mizzey-minicart__name:hover' ) && ! inHover ) {
+					found.push( r.selectorText );
+				}
+			} );
+			[ ...document.styleSheets ].forEach( ( s ) => walk( s.cssRules, false ) );
+			return found;
+		} );
+		equal( loose, [], 'hover rules outside (hover: hover)' );
+		await page.context().close();
+	} );
+	for ( const rtl of [ false, true ] ) {
+		await check( `${ rtl ? 'AR' : 'EN' } B-2 a short name: the product fills the panel as drawn (well and trust 372, Add 304 at 24, the heart at 340; the phone 358, 290, 318)`, async () => {
+			for ( const form of [ 'desktop', 'phone' ] ) {
+				const page = await ready( form, { product: SHIRT, real: true, rtl, ...touch( form ) } );
+				const got = await page.evaluate( ( rtl ) => {
+					const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
+					const box = ( s ) => {
+						const r = document.querySelector( 'dialog.mizzey-look ' + s ).getBoundingClientRect();
+						// The board's physical x, mirrored for Arabic so the two read alike.
+						const x = rtl ? panel.right - r.right : r.left - panel.left;
+						return [ Math.round( x ), Math.round( r.width ) ];
+					};
+					return { well: box( '.mizzey-gallery' )[ 1 ], trust: box( '.mizzey-look__trust' )[ 1 ], add: box( '.mizzey-buy__add' ), heart: box( '.mizzey-look__heart' )[ 0 ] };
+				}, rtl );
+				// The phone sheet leaves the trust card out for a product with options (slice 2): 0 there.
+				const want = 'desktop' === form ? { well: 372, trust: 372, add: [ 24, 304 ], heart: 340 } : { well: 358, trust: 0, add: [ 16, 290 ], heart: 318 };
+				equal( got, want, form );
+				await page.context().close();
+			}
+		} );
+	}
 	for ( const form of [ 'desktop', 'phone' ] ) {
 		await check( `${ form } AC-7 in Arabic the cart panel mirrors: سلتك and its count, أُضيف, الكمية with its digits left to right, the tile at the start`, async () => {
 			const page = await ready( form, { rtl: true, product: CREATINE, real: true, cart: true, ...touch( form ) } );

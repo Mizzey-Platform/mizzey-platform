@@ -169,8 +169,11 @@
 	overflow-wrap: anywhere;
 }
 
-.mizzey-minicart__name:hover {
-	text-decoration: underline;
+/* Only a real pointer underlines the name: a tap leaves no underline behind (no stuck highlight after touch). */
+@media (hover: hover) {
+	.mizzey-minicart__name:hover {
+		text-decoration: underline;
+	}
 }
 
 .mizzey-minicart__name:focus-visible,

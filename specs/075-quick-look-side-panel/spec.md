@@ -97,7 +97,9 @@ Provisional checks await implementation and verification. Passing them records t
    the others. Each shows its picture, name, quantity and price. The foot shows "Subtotal", "Delivery and any
    code are worked out in the cart.", View cart and Checkout. Each link opens its named destination once.
 3. **Given** Arabic, **Then** "نظرة سريعة" becomes "سلتك", the first line says "أُضيف", and "المجموع الفرعي"
-   and "يُحسب التوصيل وأي كود خصم في السلة." sit above "عرض السلة" and "إتمام الطلب".
+   and "يُحسب التوصيل وأي كود في السلة." sit above "عرض السلة" and "إتمام الشراء". These are the mini cart's own
+   words, as the mini cart board draws them: the Quick Look board's "إتمام الطلب" and its note naming a discount
+   code ("خصم") give way to them, because the panel shows the header's own mini cart (owner ruling, 2026-12-21).
 
 ### Edge Cases
 
@@ -227,7 +229,7 @@ Rulings taken for slice 2 (2026-12-21, working defaults for review):
 | Option chips | Buttons with `aria-pressed`; the sold-out choice a plain text item | The product page's radio chips (`role="radio"`, `aria-checked`); the sold-out chip stays a radio marked `aria-disabled` and ignores a press | The product page and Quick Look share one picker so the two never disagree. |
 | Clear choice | Not drawn | The product page's Clear link hidden in Quick Look | The board draws none; a choice is changed by pressing another chip. |
 | Out of stock notice | "This product is out of stock right now. Save it to your wishlist and we will keep it there for you." | As drawn; the product page keeps its own sentence | The board's sentence governs the panel; aligning the product page is a separate change. |
-| Quick Look words (R3) | Arabic "عرض التفاصيل الكاملة", "بقيت كمية قليلة", "نفد" | As drawn, under the "quick look" context; the product page keeps "عرض كل التفاصيل" and its own stock words | The board's Arabic governs the panel without changing the product page. |
+| Quick Look words (R3) | Arabic "عرض التفاصيل الكاملة", "بقيت كمية قليلة", "نفد" | As drawn, under the "quick look" context; the product page keeps its own stock words ("نفدت الكمية" on its sold-out chip) | The board's Arabic governs the panel without changing the product page. |
 | Colour swatch (R4) | Not drawn | A 44-high chip with the value's name, as the other chips | Every value is read as a word, as the board's chips are. |
 | Showing chip and counter suffix (R5) | Not drawn | Hidden | The board draws the counter as the picture number and count only ("1 / 5"). |
 
@@ -236,20 +238,23 @@ cart in place. The mini cart's body and footer nodes move into the dialog and go
 second copy of its markup or logic and no new endpoint. The cart is read from the add answer, the added line comes
 first with "Added" and "Qty n" (digits left to right), and the heading becomes "Your cart" with the count. The focus
 moves to the heading with no ring; Back, Escape and close return the parts and the focus to the opener. A refused add
-leaves the product open. The motion is the 200 ms rise of the first line's picture and name, and reduced motion shows
-the end state. AC-6 and AC-7 are exercised by `mizzey-site/tests/browser/quick-look-unit.cjs` (Chromium and WebKit,
+leaves the product open, with its refusal. Only the panel's own add answers it: the add's event names the form it came
+from, so another panel's late answer, or a card's quick add, is not taken for it. Where one variation is two lines,
+the line with the options chosen at the add is marked. The motion is the 200 ms rise of the first line's picture
+and name, the subtotal counting up from 200 to 600 ms and the header count landing at 600 ms (FR-009); nothing flies
+from the panel, and reduced motion shows the end values at once. On the cart and checkout pages, which have no mini
+cart, nothing is lent and the add is said in the panel. AC-6 and AC-7 are exercised by `mizzey-site/tests/browser/quick-look-unit.cjs` (Chromium and WebKit,
 EN and AR, 1440 and 390, touch). `t138` and `quick-look.cjs` carry the cart state but are not yet run for this slice.
 
 ### K-1 differences kept in slice 3
 
 | Difference | Board | Built | Reason |
 |---|---|---|---|
-| Line price | The line total (EGP 940 for 2 x 470) | The mini cart's unit price | The mini cart's own line is reused unchanged. |
+| Line price | The line total (EGP 940 for 2 x 470) | The unit price | Owner ruling (2026-12-21): the unit price stays, as the header mini cart's own board draws it; the two boards disagree and the shared line follows the component's board. |
 | Option line | Not drawn | The mini cart's option line is kept for a variation | The line names what was added, as for any attribute. |
-| Arabic words | "إتمام الطلب", "5 منتجات" and a note naming a discount code | The mini cart's own Arabic words | One mini cart, one set of words. |
-| Phone footer bottom | 34 (the home indicator area) | The safe area, at least 24 | The device supplies the indicator area. |
-| Subtotal count-up and the header count at 600 ms | Drawn in the motion notes | Not built: the subtotal shows its end value, the header counts on the answer | The product page's add script sends no landing delay; changing it is outside this slice. |
-| Arabic pill text | 12/24 | The Arabic caption token, 13/20 | The type tokens swap for Arabic everywhere. |
+| Arabic words | "إتمام الطلب", "5 منتجات" and a note naming a discount code | The mini cart's own Arabic words ("إتمام الشراء", the note without "خصم") | Owner ruling (2026-12-21): the mini cart's own words stay, as the mini cart board draws them; User Story 3.3 follows. |
+| Phone footer bottom | 34 (the home indicator area) | The safe area, at least 24 | Owner ruling (2026-12-21, recorded): the device supplies the indicator area. |
+| Phone add whose panel closed before the answer | Not drawn | The header count lands on the answer, as on the product page | Owner ruling (2026-12-21, recorded). |
 
 ## Assumptions
 

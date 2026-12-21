@@ -247,7 +247,8 @@ function line_template(): string
             ['class' => 'mizzey-minicart__main'],
             element('span', ['class' => 'mizzey-minicart__top'], element('a', ['class' => 'mizzey-minicart__name', 'data-wp-bind--href' => 'context.line.url', 'data-wp-text' => 'context.line.name']) . $remove)
             // Quick Look's added frame (specs/075, slice 3): the line just added is marked, and the quantity is words.
-            // The header's mini cart hides both (mini-cart.css).
+            // The pill shows only on the line the store's addedKey names (its hidden binding, empty in the header's
+            // mini cart); the Qty words are hidden there by mini-cart.css, and shown by Quick Look's panel.
             . element('span', ['class' => 'mizzey-minicart__added', 'hidden' => true, 'data-wp-bind--hidden' => '!state.lineAdded'], icon('tick', ['size' => 14]) . esc_html__('Added', 'mizzey-site'))
             . element('span', ['class' => 'mizzey-minicart__option', 'data-wp-text' => 'context.line.option', 'data-wp-bind--hidden' => '!context.line.option'])
             . element('span', ['class' => 'mizzey-minicart__row'], $qty . money('span', 'mizzey-minicart__price', 'context.line.price') . $stepper)
