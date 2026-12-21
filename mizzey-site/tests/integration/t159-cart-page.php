@@ -639,6 +639,11 @@ run(
 		$check( abs( $rows - $sums['total'] ) < 0.01, 'D3 with a code and a line out of stock the summary rows add up to the total (' . wp_json_encode( $sums ) . ')' );
 		$cart->remove_coupons();
 		// The page's stock check leaves out WooCommerce's own (its "not in stock" error), as the Store API does, and puts it back.
+		// The Store API calls above ran in this process and unhook WooCommerce's check for the rest of it
+		// (CartController::validate_cart); a cart page view starts with it hooked at 1, as WC_Cart adds it.
+		if ( false === has_action( 'woocommerce_check_cart_items', array( WC()->cart, 'check_cart_items' ) ) ) {
+			add_action( 'woocommerce_check_cart_items', array( WC()->cart, 'check_cart_items' ), 1 );
+		}
 		$during = 'unset';
 		$spy    = static function () use ( &$during ): void {
 			$during = has_action( 'woocommerce_check_cart_items', array( WC()->cart, 'check_cart_items' ) );

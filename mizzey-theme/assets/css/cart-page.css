@@ -57,175 +57,9 @@
 	margin-block-start: var(--mizzey-space-4);
 }
 
-/* The notices about the lines (072 D4, D7, F2, F3) take the lines' width, not the notice's 400. */
-.mizzey-cart__notices > .mizzey-cart__notice {
-	max-inline-size: none;
-}
-
-/* D7, the closed grouped notice: the tile at the top, a lead 32 high, then one row 28 high a line, its 4 by 4 dot,
-   the name a link that brings the line into view and what is wrong in Muted. */
-.mizzey-cart__notice--grouped {
-	align-items: flex-start;
-}
-
-.mizzey-cart__notice--grouped .mizzey-notice__text {
-	display: flex;
-	flex-direction: column;
-	gap: var(--mizzey-space-1);
-	font: var(--mizzey-type-label);
-}
-
-.mizzey-cart__attention-title {
-	display: flex;
-	align-items: center;
-	min-block-size: var(--mizzey-control-notice-icon);
-	margin: 0;
-	color: var(--mizzey-color-role-text);
-}
-
-.mizzey-cart__attention {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.mizzey-cart__attention > li {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	column-gap: var(--mizzey-space-2);
-	min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
-}
-
-.mizzey-cart__attention > li::before {
-	content: "";
-	flex-shrink: 0;
-	inline-size: var(--mizzey-space-1);
-	block-size: var(--mizzey-space-1);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-role-text-muted);
-	transform: translateY(calc(var(--mizzey-space-1) * -0.75));
-}
-
-.mizzey-cart__attention a,
-.mizzey-cart__attention-name {
-	color: var(--mizzey-color-role-link);
-	font-weight: var(--mizzey-font-weight-medium);
-	text-underline-offset: var(--mizzey-border-indicator);
-}
-
-.mizzey-cart__attention-name {
-	color: var(--mizzey-color-role-text);
-}
-
-.mizzey-cart__attention li > span:last-child {
-	color: var(--mizzey-color-role-text-muted);
-}
-
-/* ---- A line that needs attention (072 D1 to D6): its sentence, 13/20 500, an icon 4 before it. */
-
-.mizzey-cart__says {
-	display: flex;
-	align-items: flex-start;
-	gap: var(--mizzey-space-1);
-	margin: 0;
-	color: var(--mizzey-color-role-text);
-	font: var(--mizzey-type-label);
-}
-
-.mizzey-cart__says > .mizzey-icon {
-	flex-shrink: 0;
-}
-
-/* D1: at its limit, quiet and at the end, no icon. */
-.mizzey-cart__says--limit {
-	align-self: flex-end;
-	color: var(--mizzey-color-role-text-muted);
-	text-align: end;
-}
-
-.mizzey-cart__says--over > .mizzey-icon,
-.mizzey-cart__says--out > .mizzey-icon {
-	color: var(--mizzey-color-role-danger);
-}
-
-.mizzey-cart__says--unconfirmed > .mizzey-icon {
-	color: var(--mizzey-color-role-warning);
-}
-
-.mizzey-cart__says--price > .mizzey-icon {
-	color: var(--mizzey-color-role-primary);
-}
-
-/* D3: out of stock, the picture dimmed, the name and price in Muted, and not counted. */
-.mizzey-cart__line--out .mizzey-cart__image {
-	opacity: 0.6;
-}
-
-.mizzey-cart__line--out .mizzey-cart__name,
-.mizzey-cart__line--out .mizzey-cart__price {
-	color: var(--mizzey-color-role-text-muted);
-}
-
-.mizzey-cart__line--out .mizzey-cart__price {
-	font: var(--mizzey-type-body-strong);
-}
-
-.mizzey-cart__uncounted {
-	color: var(--mizzey-color-role-text-muted);
-	font: var(--mizzey-type-label);
-}
-
-/* D8: Checkout held, Quiet and Muted, no shadow; F1 and D8: the line under it, 12 below (the summary's 16 less 4). */
-.mizzey-cart .mizzey-button[aria-disabled="true"],
-.mizzey-cart .mizzey-button[aria-disabled="true"]:hover {
-	background-color: var(--mizzey-color-indigo-50);
-	color: var(--mizzey-color-role-text-muted);
-	box-shadow: none;
-	cursor: default;
-}
-
-.mizzey-cart__note,
-.mizzey-cart-bar__note {
-	margin: 0;
-	color: var(--mizzey-color-role-text-muted);
-	font: var(--mizzey-type-label);
-	text-align: center;
-}
-
-.mizzey-cart__note {
-	display: none;
-}
-
-.mizzey-cart__note--held {
-	color: var(--mizzey-color-role-text);
-}
-
 /* The phone's lines, or its free delivery box, 8 under the head (C1-Cart-Phone A1, B4). */
 .mizzey-cart__grid {
 	margin-block-start: var(--mizzey-space-2);
-}
-
-/* ---- Free delivery (B1 to B4): the mini cart's box, over the lines on a phone and in the summary from a tablet up,
-   16 under Order summary. The tick pops only when a change reaches free delivery (cart-page.js marks it). */
-
-/* The cart boards draw the box in Tint (#EEF1FA); the mini cart keeps its own fill (the owner's comment 19). */
-.mizzey-cart__delivery {
-	margin: 0;
-	background-color: var(--mizzey-color-indigo-50);
-}
-
-.mizzey-cart__delivery--summary {
-	display: none;
-}
-
-.mizzey-cart__delivery:not(.is-arrived) :is(.mizzey-minicart__tick, .mizzey-minicart__tick path) {
-	animation: none;
-	stroke-dashoffset: 0;
-}
-
-.mizzey-cart__delivery.is-arrived {
-	--mizzey-minicart-tick-at: var(--mizzey-motion-duration-9);
 }
 
 /* ---- The lines. */
@@ -537,20 +371,6 @@ body:has(.mizzey-cart-bar) {
 	flex: 1;
 }
 
-/* D8 and F1 on the phone: the line under the row, 8 below it, the whole width. */
-.mizzey-cart-bar--note {
-	flex-wrap: wrap;
-	row-gap: var(--mizzey-space-2);
-}
-
-.mizzey-cart-bar__note {
-	flex-basis: 100%;
-}
-
-body:has(.mizzey-cart-bar--note) {
-	--mizzey-bottom-bar: calc(var(--mizzey-control-cart-bar-top) * 2 + var(--mizzey-control-button-regular) + var(--mizzey-space-2) + var(--mizzey-type-latin-label-font-size) * var(--mizzey-type-latin-label-line-height) + env(safe-area-inset-bottom));
-}
-
 /* ---- The empty cart: the disc, the heading, one sentence and Start shopping, then "Popular now". */
 
 .mizzey-cart__empty {
@@ -682,14 +502,9 @@ body:has(.mizzey-cart-bar--note) {
 		box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
 	}
 
-	.mizzey-cart__summary-title,
-	.mizzey-cart__delivery--summary {
+	.mizzey-cart__summary-title {
 		display: block;
 		grid-column: 1 / -1;
-	}
-
-	.mizzey-cart__delivery--top {
-		display: none;
 	}
 
 	.mizzey-cart__summary .mizzey-cart__sums,
@@ -769,15 +584,6 @@ body:has(.mizzey-cart-bar--note) {
 	}
 
 	/* Taller than the window holds under the header: it scrolls with the page (header-lazy.js marks it). */
-	.mizzey-cart__note {
-		display: block;
-		margin-block-start: calc(var(--mizzey-space-1) * -1);
-	}
-
-	.mizzey-cart__notices > .mizzey-cart__notice {
-		max-inline-size: calc(100% - var(--mizzey-control-cart-summary) - var(--mizzey-space-5));
-	}
-
 	.mizzey-cart__summary.is-too-tall {
 		position: relative;
 		inset-block-start: auto;
@@ -819,11 +625,6 @@ body:has(.mizzey-cart-bar--note) {
 
 	.mizzey-cart__lines {
 		grid-column: span 8;
-	}
-
-	/* The lines' eight of twelve columns. */
-	.mizzey-cart__notices > .mizzey-cart__notice {
-		max-inline-size: calc((100% - 11 * var(--mizzey-space-5)) * 2 / 3 + 7 * var(--mizzey-space-5));
 	}
 
 	.mizzey-cart__summary {

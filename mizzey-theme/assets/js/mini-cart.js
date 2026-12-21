@@ -341,13 +341,35 @@ async function ask( path, options = {} ) {
 	return body;
 }
 
+/** The attention look (072 D1 to D8, mini-cart-attention.css), in no page's load: added once; settles when loaded or failed. */
+let attentionSheet = null;
+function attentionLook() {
+	if ( ! attentionSheet ) {
+		attentionSheet = new Promise( ( done ) => {
+			const link = document.createElement( 'link' );
+			link.rel = 'stylesheet';
+			link.href = state.attentionStyle;
+			link.id = 'mizzey-mini-cart-attention-css';
+			link.onload = link.onerror = () => done();
+			document.head.appendChild( link );
+		} );
+	}
+	return attentionSheet;
+}
+
+/** A cart with a line that needs the shopper waits for that look, so nothing shows unstyled. */
+const looked = ( cart ) => {
+	const att = ( cart && cart.extensions && cart.extensions.mizzey && cart.extensions.mizzey.attention ) || {};
+	return att.held || Object.keys( att.lines || {} ).length ? attentionLook().then( () => cart ) : cart;
+};
+
 let loadingNow = null;
 function load() {
 	state.deliveryHeld = anything() && boxExpected();
 	state.deliveryWay = '';
 	state.status = 'loading';
 	state.error = '';
-	const mine = ( loadingNow = ask( 'cart' ) );
+	const mine = ( loadingNow = ask( 'cart' ).then( looked ) );
 	return mine
 		.then( ( cart ) => {
 			if ( mine === loadingNow ) {
@@ -399,7 +421,7 @@ async function send( path, body, key, atOnce = false ) {
 	state.waiting = atOnce;
 	waiting = setTimeout( () => ( state.waiting = true ), busyAfter() );
 	try {
-		const cart = await ask( path, { method: 'POST', body: JSON.stringify( body ) } );
+		const cart = await looked( await ask( path, { method: 'POST', body: JSON.stringify( body ) } ) );
 		apply( cart );
 		tell( cart );
 	} catch ( error ) {

@@ -224,7 +224,9 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         "images": [],
     }
     # The mini cart (slice 12): its stylesheet and script, on their own budget; the runtime they share is counted too.
-    mini = {"styles": [THEME / "assets" / "css" / "mini-cart.css"], "scripts": [THEME / "assets" / "js" / "mini-cart.js", THEME / "assets" / "js" / "stepper.js"], "images": []}
+    # Spec 072: the lines that need the shopper have their own stylesheet, added by mini-cart.js at the first cart that
+    # needs it, so in no page's load; counted here with the mini cart's own files.
+    mini = {"styles": [THEME / "assets" / "css" / name for name in ("mini-cart.css", "mini-cart-attention.css")], "scripts": [THEME / "assets" / "js" / "mini-cart.js", THEME / "assets" / "js" / "stepper.js"], "images": []}
     # Slice 8: the panel on its own budget (the runtime is counted too, though the panel does not use it); the results
     # page is the listing and its own stylesheet.
     panel = {"styles": [THEME / "assets" / "css" / "search-panel.css"], "scripts": [THEME / "assets" / "js" / "search-panel.js"], "images": []}

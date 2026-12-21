@@ -95,6 +95,9 @@ function assets(): void
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.
     wp_enqueue_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header', 'mizzey-mini-cart'], is_file($file) ? (string) filemtime($file) : null);
+    // The lines that need the shopper and the free delivery box: the cart page's alone (the checkout loads cart-page.css).
+    $only = get_theme_file_path('assets/css/cart-only.css');
+    wp_enqueue_style('mizzey-cart-only', get_theme_file_uri('assets/css/cart-only.css'), ['mizzey-cart-page'], is_file($only) ? (string) filemtime($only) : null);
 }
 
 function render(): string

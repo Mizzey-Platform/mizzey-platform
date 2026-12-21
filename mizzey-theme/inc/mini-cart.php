@@ -64,6 +64,13 @@ function register(): void
     wp_register_style(STYLE, get_theme_file_uri('assets/css/mini-cart.css'), ['mizzey-components'], is_file($style) ? (string) filemtime($style) : null);
 }
 
+/** The attention stylesheet (072 D1 to D8), versioned by its file's time as the other styles are; mini-cart.js loads it. */
+function attention_style(): string
+{
+    $file = get_theme_file_path('assets/css/mini-cart-attention.css');
+    return get_theme_file_uri('assets/css/mini-cart-attention.css') . (is_file($file) ? '?ver=' . filemtime($file) : '');
+}
+
 /** Whether this page carries the mini cart: WooCommerce's cart exists, and this is not the cart or checkout page. */
 function wanted(): bool
 {
@@ -140,6 +147,8 @@ function state(): array
         // press, Enter nor an opened address leads on; the checkout page sends a held cart back as well.
         'checkoutUrl'  => esc_url_raw(wc_get_checkout_url()),
         'checkoutHref' => esc_url_raw(wc_get_checkout_url()),
+        // The look of those lines, in no page's load: mini-cart.js adds it at the first cart that needs it.
+        'attentionStyle' => esc_url_raw(attention_style()),
         'lines'    => [],
         'busyKey'  => '',
         'error'    => '',

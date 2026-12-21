@@ -60,5 +60,28 @@ class MiniCartAttentionTest(unittest.TestCase):
         self.assertEqual(got, {"lines": {"f": "unconfirmed", "g": "price"}, "was": {"g": "113"}, "held": True})
 
 
+THEME = ROOT / "mizzey-theme"
+
+
+class TheAttentionLookIsInNoPagesLoad(unittest.TestCase):
+    """D-21 byte budgets: the D1 to D8 styles load only where they are used, never with every product page or checkout."""
+
+    def test_the_mini_carts_attention_look_is_fetched_by_its_script_at_the_first_cart_that_needs_it(self):
+        css = (THEME / "assets" / "css" / "mini-cart.css").read_text(encoding="utf-8")
+        self.assertNotIn(".mizzey-minicart__says", css)
+        self.assertIn(".mizzey-minicart__says", (THEME / "assets" / "css" / "mini-cart-attention.css").read_text(encoding="utf-8"))
+        self.assertIn("'attentionStyle' => esc_url_raw(attention_style())", (THEME / "inc" / "mini-cart.php").read_text(encoding="utf-8"))
+        script = (THEME / "assets" / "js" / "mini-cart.js").read_text(encoding="utf-8")
+        self.assertIn("link.href = state.attentionStyle;", script)
+        self.assertIn("ask( 'cart' ).then( looked )", script)
+
+    def test_the_cart_pages_own_rules_are_enqueued_on_the_cart_page_and_not_the_checkout(self):
+        self.assertIn("assets/css/cart-only.css", (THEME / "inc" / "cart-page.php").read_text(encoding="utf-8"))
+        self.assertNotIn("cart-only.css", (THEME / "inc" / "checkout-page.php").read_text(encoding="utf-8"))
+        page = (THEME / "assets" / "css" / "cart-page.css").read_text(encoding="utf-8")
+        for selector in (".mizzey-cart__says", ".mizzey-cart__attention", ".mizzey-cart__delivery", ".mizzey-cart-bar--note"):
+            self.assertNotIn(selector, page)
+
+
 if __name__ == "__main__":
     unittest.main()

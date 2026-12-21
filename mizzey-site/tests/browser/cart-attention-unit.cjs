@@ -13,7 +13,7 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const JS = ( name ) => fs.readFileSync( path.join( THEME, 'assets', 'js', name ), 'utf8' );
-const CSS = [ 'tokens', 'base', 'components', 'cart-page' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) ).join( '\n' );
+const CSS = [ 'tokens', 'base', 'components', 'cart-page', 'cart-only' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) ).join( '\n' );
 const PICTURE = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#263b73"/></svg>' );
 const ICON = '<svg class="mizzey-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor"/></svg>';
 

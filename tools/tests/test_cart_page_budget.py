@@ -11,7 +11,7 @@ class CartPageBudget(unittest.TestCase):
         cards = SITE / "src" / "Storefront" / "blocks"
         assets = THEME / "assets"
         styles = common["styles"] + sorted(cards.glob("*/style.css")) + [
-            assets / "css" / name for name in ("header.css", "mini-cart.css", "cart-page.css")
+            assets / "css" / name for name in ("header.css", "mini-cart.css", "cart-page.css", "cart-only.css")
         ]
         scripts = [p for p in common["scripts"] if p.name != "router.js"] + sorted(cards.glob("*/view.js")) + [
             assets / "js" / name for name in ("header.js", "reveal.js", "stepper.js", "cart-page.js")

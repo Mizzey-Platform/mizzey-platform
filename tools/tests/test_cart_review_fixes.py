@@ -228,7 +228,7 @@ class CartReviewFixesTest(unittest.TestCase):
         self.assertRegex(script, r"get attentionOn\(\) \{\s*return state\.hasLines && state\.attention\.length > 1;")
 
     def test_d7_the_mini_carts_grouped_list_has_the_boards_dots_rows_and_underline(self):
-        css = (ROOT / "mizzey-theme" / "assets" / "css" / "mini-cart.css").read_text(encoding="utf-8")
+        css = (ROOT / "mizzey-theme" / "assets" / "css" / "mini-cart-attention.css").read_text(encoding="utf-8")
 
         def rule(selector: str) -> str:
             found = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)

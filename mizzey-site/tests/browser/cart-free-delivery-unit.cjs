@@ -13,7 +13,7 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const JS = ( name ) => fs.readFileSync( path.join( THEME, 'assets', 'js', name ), 'utf8' );
-const CSS = [ 'tokens', 'base', 'components', 'mini-cart', 'cart-page' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) ).join( '\n' );
+const CSS = [ 'tokens', 'base', 'components', 'mini-cart', 'cart-page', 'cart-only' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) ).join( '\n' );
 const PICTURE = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#263b73"/></svg>' );
 const VAN = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="27"><rect width="56" height="27" fill="#ff6a4a"/></svg>' );
 const TICK = '<svg class="mizzey-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" fill="none" stroke="currentColor"/></svg>';
