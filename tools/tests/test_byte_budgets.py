@@ -105,6 +105,9 @@ BUDGETS = {
     "text page": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
     # Slice 11, D-26's gift: what its window needs, fetched when it is wanted, in no page's load but open.js.
     "quick look": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},
+    # Owner ruling 21 December 2026: the store chooses the look; the centred popup's own pair replaces the panel's
+    # when chosen, on the same budget.
+    "quick look popup": {"styles": 14 * KB, "scripts": 40 * KB, "images": 0},
     # Spec 074 slice 1: the checkout's own files (its secure header and Address step), measured 13 December 2026 at
     # 2.5 KB of styles and 3.0 KB of script (as shipped, without comments) plus the runtime, with a small margin.
     # WooCommerce's checkout block is not counted.
@@ -252,7 +255,8 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}
-    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
+    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

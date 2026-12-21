@@ -380,5 +380,90 @@ class APageWithCardsLoadsOnlyTheOpener(unittest.TestCase):
         self.assertIn("requestIdleCallback", self.js)
 
 
+LOOK_RUN = r"""
+namespace {
+    define('ABSPATH', __DIR__);
+    $GLOBALS['saved'] = null;
+    $GLOBALS['made'] = [];
+    function get_option($name, $default = false) { return $GLOBALS['saved'] ?? $default; }
+    function plugins_url($path, $file) { return '/' . $path; }
+    function wp_register_script_module($id, $src, $deps = [], $version = '') { $GLOBALS['made'][$id] = $src; }
+    function __($text, $domain = '') { return $text; }
+    function add_action(...$a) {}
+    function add_filter(...$a) {}
+    require $argv[1];
+    $out = [];
+    foreach (['panel', 'popup', 'other', null] as $saved) {
+        $GLOBALS['saved'] = $saved;
+        $GLOBALS['made'] = [];
+        \MizzeySite\Storefront\ProductQuickLook::scripts();
+        $out[] = ['look' => \MizzeySite\Storefront\ProductQuickLook::look(), 'made' => $GLOBALS['made']];
+    }
+    $GLOBALS['saved'] = null;
+    $tab = \MizzeySite\Storefront\ProductQuickLook::settings([['type' => 'title', 'id' => 'catalog_options'], ['type' => 'sectionend', 'id' => 'catalog_options']], '');
+    $out[] = $tab;
+    $out[] = \MizzeySite\Storefront\ProductQuickLook::settings([['type' => 'sectionend', 'id' => 'catalog_options']], 'downloadable');
+    echo json_encode($out);
+}
+"""
+
+
+class TheLookIsTheStoresChoice(unittest.TestCase):
+    """The owner's ruling of 21 Dec 2026: a WooCommerce setting chooses the look, the side panel (075, the default) or
+    the centred popup (066 slice 11); each look's script and stylesheet come only when it is the one chosen."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.run_ = None
+
+    def setUp(self) -> None:
+        if TheLookIsTheStoresChoice.run_ is None:
+            TheLookIsTheStoresChoice.run_ = _php(self, LOOK_RUN, str(CLASS))
+        self.out = TheLookIsTheStoresChoice.run_
+
+    def test_r21_the_side_panel_is_the_default_and_an_unknown_value_is_the_side_panel(self) -> None:
+        self.assertEqual(["panel", "popup", "panel", "panel"], [run["look"] for run in self.out[:4]])
+
+    def test_r21_each_look_registers_only_its_own_scripts(self) -> None:
+        panel, popup = self.out[0]["made"], self.out[1]["made"]
+        self.assertEqual({"mizzey-site/quick-look": "/quick-look/look.js", "mizzey-site/quick-look-open": "/quick-look/open.js"}, panel)
+        self.assertEqual({"mizzey-site/quick-look": "/quick-look/popup.js", "mizzey-site/quick-look-open": "/quick-look/popup-open.js"}, popup)
+
+    def test_r21_the_setting_is_on_the_products_tab_after_the_shop_pages_options(self) -> None:
+        tab = self.out[4]
+        field = tab[1]
+        self.assertEqual(("select", "mizzey_quick_look_look", "panel"), (field["type"], field["id"], field["default"]))
+        self.assertEqual(["panel", "popup"], list(field["options"]))
+        self.assertEqual("sectionend", tab[2]["type"])
+        self.assertEqual(1, len(self.out[5]))
+
+    def test_r21_the_popup_stylesheet_comes_only_with_the_popup(self) -> None:
+        self.assertIn("self::look() === 'popup' ? 'popup.css' : 'look.css'", _code())
+        for name in ("popup.js", "popup.css", "popup-open.js", "popup.php"):
+            self.assertTrue((FOLDER / name).is_file(), name)
+
+    def test_r21_the_popups_tokens_rings_words_and_small_opener(self) -> None:
+        css = (FOLDER / "popup.css").read_text(encoding="utf-8")
+        self.assertEqual([], literal_values(css) + physical_sides(css))
+        for name in ("popup-open.js", "popup.js"):
+            self.assertEqual([], untranslated_sentences((FOLDER / name).read_text(encoding="utf-8")), name)
+        sent = trim_comments((FOLDER / "popup-open.js").read_text(encoding="utf-8"), True).encode()
+        self.assertLessEqual(len(gzip.compress(sent, 9)), 1400)
+
+    def test_r21_every_popup_word_has_an_arabic_translation(self) -> None:
+        translations = po_translations()
+        words = {m.group(1).replace("\\'", "'") for m in TRANSLATED.finditer((FOLDER / "popup.php").read_text(encoding="utf-8"))}
+        self.assertGreater(len(words), 3)
+        self.assertEqual([], sorted(w for w in words if not translations.get(w)))
+
+    def test_r21_the_lens_and_the_arrows_are_in_both_looks(self) -> None:
+        for name in ("look", "popup"):
+            js = (FOLDER / f"{name}.js").read_text(encoding="utf-8")
+            css = (FOLDER / f"{name}.css").read_text(encoding="utf-8")
+            self.assertIn("mizzey-look__lens", js, name)
+            self.assertIn(".mizzey-look__lens", css, name)
+            self.assertIn("(hover: hover) and (pointer: fine)", css, name)
+
+
 if __name__ == "__main__":
     unittest.main()

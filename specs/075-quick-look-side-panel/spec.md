@@ -282,7 +282,7 @@ These are working defaults for review. They carry no client confirmation.
 | Gap | Working default |
 |---|---|
 | Phone opener and intermediate widths | Reuse the card's Quick look control at the foot of the picture, visible without hover on touch. Keep quick add separate. Follow the mini cart's switch to a drawer at 1024. Built to the working default in slice 1. |
-| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. Built to the working default in slice 1. |
+| Moving between pictures | Keep the product gallery's swipe and keyboard movement and update the counter. The chosen frames draw no arrows, dots or thumbnail strip. Built to the working default in slice 1. Owner ruling (2026-12-21): for a mouse the gallery's own previous and next show on the picture on hover or keyboard focus (none on touch), and move the photo and the counter. |
 | Incomplete choice | Use the product page's inline prompt at the first missing group and keep Add unavailable until a valid choice is made. |
 | Quantity limit | Disable minus at one. On a refused increase retain the last valid quantity and use the cart's inline quantity notice (072 E5), without a stock count. |
 | Failed load or timeout | Keep Close and use slice 11's "This product could not be loaded.", Try again and View full details in the body. Retry in place. Built to the working default in slice 1; an address past its limit gets the same state. |
@@ -305,3 +305,11 @@ These differ from the board on purpose and wait for the owner's acceptance under
 ### Known limit
 
 Quick Look carries the same stepper limit as the product page under the owner's 1 December 2026 ruling: the shop shows no stock figure in words, but the stepper's highest quantity (up to 99) stays in the page data, and Quick Look's answer can be read at most 120 times a minute for each visitor address (FR-005, FR-011). The planned cap of 10 an order closes both.
+
+### Owner rulings of 21 December 2026
+
+- **Magnifier.** For a mouse (fine pointer with hover) a round lens of 160 follows the pointer over the shown photo, at twice the photo's size, from the full-size picture already in the gallery markup. The control border in the surface colour and the raised shadow. None on touch, no popup, no easing with reduced motion. The well clips the lens at its edges.
+- **Arrows.** See "Moving between pictures" above.
+- **A click that opened nothing.** Two causes, both fixed: a panel closed by Escape under a mouse at rest left the card's control hidden until the mouse moved (WebKit), and a press on a card while the panel was on its way out (0.24 s) landed on the scrim. Now the card under the mouse is found again when a panel closes, and a press during the way out opens the card it is on once the panel has closed.
+- **Look setting.** A store setting chooses the centred popup (066 slice 11) or this side panel, side panel by default, each look's script and style loaded only when chosen. Built: "Quick look" in WooCommerce, Settings, Products (option `mizzey_quick_look_look`, `panel` or `popup`, anything else reads as the panel). The popup keeps 066's look and words and gains the magnifier and the arrows; it stays desktop only, as in 066. Each look has its own byte budget (14 KB of styles, 40 KB of scripts).
+- **t138.** The scenario follows this spec: the panel is named by its heading ("Quick look"), and after a confirmed add it is the mini cart (FR-007), so the scenario waits for the cart or for a said line.

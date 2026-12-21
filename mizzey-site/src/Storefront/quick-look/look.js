@@ -181,6 +181,48 @@ const form = () => {
 	dialog.classList.toggle( 'mizzey-overlay--sheet', ! desktop.matches );
 };
 
+// Where the mouse last was: a look closing under a mouse at rest gives no pointerover, so the card under it is told
+// again, and its control is pressable without a move (the owner's report of 21 Dec 2026). Here, not in open.js, which
+// every page loads within its budget.
+let at;
+document.addEventListener( 'pointermove', ( e ) => ( at = e ), true );
+document.addEventListener( 'close', () => 'mouse' === at?.pointerType && document.elementFromPoint( at.x, at.y )?.dispatchEvent( new PointerEvent( 'pointerover', { bubbles: true, pointerType: 'mouse' } ) ), true );
+
+const fine = matchMedia( '(hover: hover) and (pointer: fine)' );
+/**
+ * The magnifier (the owner's ruling of 21 Dec 2026): under a mouse on the shown photo, a lens of its full-size picture
+ * at twice the photo's size, the part under the mouse in its middle. None on touch, and no popup.
+ */
+function magnify( e ) {
+	const stage = e.target.closest?.( '.mizzey-gallery__stage' );
+	const img = stage?.querySelector( '.mizzey-gallery__slide.is-current .mizzey-gallery__image' );
+	const old = dialog.querySelector( '.mizzey-look__lens.is-on' );
+	const r = img?.getBoundingClientRect();
+	const over = r && 'mouse' === e.pointerType && fine.matches && ! e.target.closest( 'button' ) &&
+		e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+	if ( ! over ) {
+		return old?.classList.remove( 'is-on' );
+	}
+	let lens = stage.querySelector( '.mizzey-look__lens' );
+	if ( ! lens ) {
+		lens = make( 'span', 'mizzey-look__lens' );
+		lens.setAttribute( 'aria-hidden', 'true' );
+		stage.append( lens );
+	}
+	const full = img.closest( '.mizzey-gallery__slide' ).dataset.full || img.currentSrc;
+	const s = stage.getBoundingClientRect();
+	const half = lens.offsetWidth / 2;
+	const inner = lens.clientWidth / 2;
+	const rtl = 'rtl' === getComputedStyle( stage ).direction;
+	Object.assign( lens.style, {
+		backgroundImage: `url("${ full.replace( /"/g, '%22' ) }")`,
+		backgroundSize: `${ r.width * 2 }px ${ r.height * 2 }px`,
+		backgroundPosition: `${ inner - ( e.clientX - r.left ) * 2 }px ${ inner - ( e.clientY - r.top ) * 2 }px`,
+		translate: `${ rtl ? e.clientX - s.right + half : e.clientX - s.left - half }px ${ e.clientY - s.top - half }px`,
+	} );
+	lens.classList.add( 'is-on' );
+}
+
 function build() {
 	dialog = make( 'dialog', 'mizzey-overlay mizzey-look' );
 	// The browser's Back closes it (mizzey-theme/overlay-motion).
@@ -203,9 +245,37 @@ function build() {
 	head.append( title, close );
 	panel.append( handle, head, make( 'div', 'mizzey-look__content' ) );
 	dialog.append( panel );
+	dialog.addEventListener( 'pointermove', magnify, { passive: true } );
 	let pressed = false;
 	dialog.addEventListener( 'pointerdown', ( e ) => ( pressed = e.target === dialog ) );
-	dialog.addEventListener( 'click', ( e ) => e.target === dialog && pressed && shut() );
+	dialog.addEventListener( 'click', ( e ) => {
+		if ( e.target !== dialog || ! pressed ) {
+			return;
+		}
+		if ( ! dialog.classList.contains( 'is-closing' ) ) {
+			return shut();
+		}
+		// A press while the panel is on its way out (the owner's report of 21 Dec 2026) was lost: the way out ends
+		// now, through the theme's own end, and a press on a card's control opens that card once the panel closed.
+		let done = false;
+		const again = () => {
+			const card = ! done && ! dialog.open && document.elementFromPoint( e.clientX, e.clientY )?.closest( '.mizzey-card[data-product-id]' );
+			const r = card && card.querySelector( '.mizzey-look-open' )?.getBoundingClientRect();
+			done = true;
+			if ( r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ) {
+				open( card, data, false );
+			}
+		};
+		// The theme's step back in the history for the panel (overlay-motion) lands first, or it would close this one.
+		dialog.addEventListener( 'close', () => {
+			if ( ! ( history.state || {} ).mizzeyOverlay ) {
+				return again();
+			}
+			addEventListener( 'popstate', () => setTimeout( again ), { once: true } );
+			setTimeout( again, 600 );
+		}, { once: true } );
+		panel.dispatchEvent( new AnimationEvent( 'animationend' ) );
+	} );
 	dialog.addEventListener( 'close', () => {
 		turn++;
 		// WebKit gives the focus back to the page, not to the control a click did not focus (AC-8).

@@ -125,6 +125,17 @@ run(
 			}
 		);
 		update_option( "woocommerce_free_shipping_{$instance}_settings", array( 'title' => 'Free delivery', 'requires' => 'min_amount', 'min_amount' => '1000', 'ignore_discounts' => 'no' ) );
+		// Any other zone for the same country (one a stopped run left behind, at order 0 with a lower id) would win the
+		// match and leave the line empty (21 Dec 2026): the others move after this one for the scenario.
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( (int) $existing['id'] !== $zone->get_id() ) {
+				$moved = new \WC_Shipping_Zone( (int) $existing['id'] );
+				$order = $moved->get_zone_order();
+				$moved->set_zone_order( $order + 1000 );
+				$moved->save();
+				$s->on_finish( static function () use ( $moved, $order ) { $moved->set_zone_order( $order ); $moved->save(); } );
+			}
+		}
 		\WC_Cache_Helper::get_transient_version( 'shipping', true );
 
 		// ---- A simple product and a variable product, each in both languages ------------------------------------------

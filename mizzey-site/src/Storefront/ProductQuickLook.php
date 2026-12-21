@@ -14,6 +14,8 @@ use MizzeySite\Signups\SignupService;
 
 defined('ABSPATH') || exit;
 
+require_once __DIR__ . '/quick-look/popup.php';
+
 /**
  * Quick Look (D-26), a recorded gift: no register row names it. A product shown over the page from its card, and added
  * to the cart there, without leaving the list: by a mouse, the keyboard or a touch.
@@ -30,17 +32,24 @@ defined('ABSPATH') || exit;
  *   next opening. Each address may ask it `LIMIT` times a minute; past that it answers 429 with its wait (AC-10).
  * - **The buying** is the product page's own script (`product/buy/view.js`): there is no second copy of it.
  *
+ * - **The look** is the store's choice (the owner's ruling of 21 Dec 2026): the side panel, or the centred popup of
+ *   spec 066 slice 11 (`quick-look/popup.*`), on WooCommerce's Products tab. Only the chosen look's files are sent.
+ *
  * To take it away: the one line in mizzey-site.php that registers this class.
  *
  * See specs/066-stage-2-shop-front, slice 11, and specs/075-quick-look-side-panel.
  */
 final class ProductQuickLook
 {
+    use QuickLookPopup;
+
     public const ROUTE  = '/quick-look/(?P<id>\d+)';
     public const OPEN   = 'mizzey-site/quick-look-open';
     public const WINDOW = 'mizzey-site/quick-look';
     /** How many products one address may ask for in a minute: a shopper's browsing, not a copy of the catalogue. */
     public const LIMIT = 120;
+    /** The store's choice of look: 'panel' (the default) or 'popup'. */
+    public const OPTION = 'mizzey_quick_look_look';
     /** The product page's script and stylesheet, as WordPress names them for the block. */
     private const BUY_SCRIPT = 'mizzey-product-buy-view-script-module';
     private const BUY_STYLE  = 'mizzey-product-buy-style';
@@ -52,6 +61,39 @@ final class ProductQuickLook
         add_filter('render_block_' . ProductCard::BLOCK, [self::class, 'card']);
         add_filter('script_module_data_' . self::OPEN, [self::class, 'data']);
         add_filter('mizzey_navigation_modules', [self::class, 'named']);
+        add_filter('woocommerce_get_settings_products', [self::class, 'settings'], 10, 2);
+    }
+
+    /** The look the store chose; anything else is the side panel. */
+    public static function look(): string
+    {
+        return get_option(self::OPTION, 'panel') === 'popup' ? 'popup' : 'panel';
+    }
+
+    /**
+     * The choice, on the Products tab's general section, after the shop pages' options.
+     *
+     * @param mixed $settings
+     * @param mixed $section
+     * @return mixed
+     */
+    public static function settings($settings, $section)
+    {
+        if ($section !== '' || ! is_array($settings)) {
+            return $settings;
+        }
+        $out = [];
+        foreach ($settings as $field) {
+            if (is_array($field) && ($field['type'] ?? '') === 'sectionend' && ($field['id'] ?? '') === 'catalog_options') {
+                $out[] = ['type' => 'select', 'id' => self::OPTION, 'title' => __('Quick look', 'mizzey-site'), 'default' => 'panel', 'class' => 'wc-enhanced-select', 'options' => [
+                    'panel' => __('Side panel', 'mizzey-site'),
+                    'popup' => __('Centred popup', 'mizzey-site'),
+                ], 'desc_tip' => __('How a product opens from its card without leaving the list.', 'mizzey-site')];
+            }
+            $out[] = $field;
+        }
+
+        return $out;
     }
 
     /**
@@ -70,14 +112,16 @@ final class ProductQuickLook
     public static function scripts(): void
     {
         $file = static fn (string $name): string => plugins_url('quick-look/' . $name, __FILE__);
-        wp_register_script_module(self::WINDOW, $file('look.js'), [
+        $popup = self::look() === 'popup';
+        wp_register_script_module(self::WINDOW, $file($popup ? 'popup.js' : 'look.js'), [
             ['id' => '@wordpress/interactivity', 'import' => 'static'],
             ['id' => self::BUY_SCRIPT, 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
             ['id' => 'mizzey-theme/mini-cart', 'import' => 'dynamic'],
-        ], (string) filemtime(__DIR__ . '/quick-look/look.js'));
-        wp_register_script_module(self::OPEN, $file('open.js'), [['id' => self::WINDOW, 'import' => 'dynamic']], (string) filemtime(__DIR__ . '/quick-look/open.js'));
+        ], (string) filemtime(__DIR__ . '/quick-look/' . ($popup ? 'popup.js' : 'look.js')));
+        $open = $popup ? 'popup-open.js' : 'open.js';
+        wp_register_script_module(self::OPEN, $file($open), [['id' => self::WINDOW, 'import' => 'dynamic']], (string) filemtime(__DIR__ . '/quick-look/' . $open));
     }
 
     /** A page that shows a card loads the script that offers Quick Look. */
@@ -100,9 +144,9 @@ final class ProductQuickLook
         $lang  = (string) apply_filters('wpml_current_language', null);
         $style = wp_styles()->query(self::BUY_STYLE);
 
-        return $data + [
+        $panel = [
             'url'   => esc_url_raw($lang !== '' ? (string) apply_filters('wpml_permalink', $url, $lang) : $url),
-            'css'   => esc_url_raw((string) AssetVersions::source(plugins_url('quick-look/look.css', __FILE__))),
+            'css'   => esc_url_raw((string) AssetVersions::source(plugins_url('quick-look/' . (self::look() === 'popup' ? 'popup.css' : 'look.css'), __FILE__))),
             'buy'   => $style instanceof \_WP_Dependency ? esc_url_raw((string) AssetVersions::source((string) $style->src)) : '',
             'eye'   => self::eye(),
             'close' => self::icon('close', 24),
@@ -117,6 +161,9 @@ final class ProductQuickLook
                 'details' => _x('View full details', 'quick look', 'mizzey-site'),
             ],
         ];
+
+        // The popup's own icon size, loading marks and words come first.
+        return $data + (self::look() === 'popup' ? self::popupData() + $panel : $panel);
     }
 
     public static function routes(): void
@@ -143,7 +190,7 @@ final class ProductQuickLook
         if (! $product instanceof \WC_Product || ! self::shown($product)) {
             return new \WP_Error('mizzey_no_product', __('This product could not be found.', 'mizzey-site'), ['status' => 404]);
         }
-        $body     = ['html' => self::html($product), 'state' => ProductBuy::script()];
+        $body     = ['html' => self::look() === 'popup' ? self::popupHtml($product) : self::html($product), 'state' => ProductBuy::script()];
         $tag      = '"' . md5((string) wp_json_encode($body)) . '"';
         $same     = in_array($tag, array_map(static fn (string $t): string => (string) preg_replace('~^\s*W/|\s~', '', $t), explode(',', (string) $request->get_header('if_none_match'))), true);
         $response = new \WP_REST_Response($same ? null : $body, $same ? 304 : 200);

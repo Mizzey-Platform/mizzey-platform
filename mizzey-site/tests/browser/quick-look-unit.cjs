@@ -27,12 +27,12 @@ const STUBS = {
 };
 const svg = ( size ) => `<svg class="mizzey-icon" viewBox="0 0 24 24" width="${ size }" height="${ size }" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>`;
 const PHOTO = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="#ddd"/></svg>' );
-const slide = ( n ) => `<li class="mizzey-gallery__slide${ n ? '' : ' is-current' }"><span class="mizzey-gallery__loading"></span><img class="mizzey-gallery__image" src="${ PHOTO }" width="800" height="800" alt=""></li>`;
+const slide = ( n ) => `<li class="mizzey-gallery__slide${ n ? '' : ' is-current' }" data-index="${ n }" data-full="${ PHOTO }#full"><span class="mizzey-gallery__loading"></span><img class="mizzey-gallery__image" src="${ PHOTO }" width="800" height="800" alt=""></li>`;
 // ProductQuickLook::html() for a simple product on sale: the body that scrolls and the footer that stays.
 const PRODUCT = `<div class="mizzey-buy mizzey-look__product" data-product-id="7" data-wp-context="{&quot;quick&quot;:true}">
 <form class="mizzey-buy__form" method="post" action="${ ORIGIN }/product/paste/" data-wp-on--submit="actions.submit">
 <div class="mizzey-overlay__body mizzey-look__body">
-<div class="mizzey-gallery"><div class="mizzey-gallery__stage"><ul class="mizzey-gallery__slides">${ [ 0, 1, 2, 3, 4 ].map( slide ).join( '' ) }</ul><span class="mizzey-gallery__showing" hidden></span><span class="mizzey-gallery-counter"><span><bdi dir="ltr">1 / 5</bdi></span></span><button type="button" class="mizzey-gallery__arrow mizzey-gallery__arrow--prev" aria-label="Previous photo">${ svg( 24 ) }</button><button type="button" class="mizzey-gallery__arrow mizzey-gallery__arrow--next" aria-label="Next photo">${ svg( 24 ) }</button></div>
+<div class="mizzey-gallery"><div class="mizzey-gallery__stage"><ul class="mizzey-gallery__slides">${ [ 0, 1, 2, 3, 4 ].map( slide ).join( '' ) }</ul><span class="mizzey-gallery__showing" hidden></span><span class="mizzey-gallery-counter"><span><bdi dir="ltr">1 / 5</bdi></span></span><button type="button" class="mizzey-gallery__arrow mizzey-gallery__arrow--prev" data-step="-1" data-wp-on--click="actions.step" aria-label="Previous photo">${ svg( 24 ) }</button><button type="button" class="mizzey-gallery__arrow mizzey-gallery__arrow--next" data-step="1" data-wp-on--click="actions.step" aria-label="Next photo">${ svg( 24 ) }</button></div>
 <div class="mizzey-gallery__thumbs"><button type="button" class="mizzey-gallery__thumb is-current"><img src="${ PHOTO }" alt=""></button><button type="button" class="mizzey-gallery__thumb"><img src="${ PHOTO }" alt=""></button></div></div>
 <h3 class="mizzey-buy__name mizzey-look__name" dir="ltr">MySweetSmile Toothpaste with Strawberry Flavour</h3>
 <a class="mizzey-look__link mizzey-look__details" href="${ ORIGIN }/product/paste/">View full details</a>
@@ -386,7 +386,7 @@ const equal = ( got, want, what ) => {
 			const counter = await have( page, '.mizzey-gallery-counter', { h: b.counter.h, right: b.well.x + b.counter.end, bottom: b.well.y + b.well.h - b.counter.bottom }, 'the photo counter' );
 			equal( counter.css.font, '12px/18px 500', 'the counter type' );
 			equal( await page.isVisible( 'dialog.mizzey-look .mizzey-gallery__thumbs' ), false, 'the thumbnails show' );
-			equal( await page.isVisible( 'dialog.mizzey-look .mizzey-gallery__arrow' ), false, 'the arrows show' );
+			equal( ( await page.evaluate( () => [ ...document.querySelectorAll( 'dialog.mizzey-look .mizzey-gallery__arrow' ) ].some( ( e ) => e.checkVisibility( { opacityProperty: true } ) && getComputedStyle( e ).pointerEvents !== 'none' ) ) ), false, 'the arrows show' );
 			const name = await have( page, '.mizzey-look__name', { x: b.well.x, y: b.name.y }, 'the name' );
 			equal( name.css.font, '20px/28px 700', 'the name type' );
 			const link = await have( page, '.mizzey-look__details', { y: b.link.y, h: b.link.h }, 'the details link' );
@@ -675,6 +675,61 @@ const equal = ( got, want, what ) => {
 		await page.goBack();
 		await shut( page );
 		equal( page.url(), at, 'the address' );
+		await page.context().close();
+	} );
+	// The owner's report of 21 Dec 2026 (a click on a card sometimes opens nothing): the ways a press was lost.
+	const spot = ( page ) => page.evaluate( () => {
+		const r = document.querySelector( '[data-product-id="7"] .mizzey-look-open' ).getBoundingClientRect();
+		return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+	} );
+	const opened = ( page ) => page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look[open]:not(.is-closing)' ), null, { timeout: 2000 } );
+	await check( 'R-open (21 Dec) closed by Escape with the mouse still on the control, a click there without moving opens it again', async () => {
+		const page = await ready();
+		const at = await spot( page );
+		await page.keyboard.press( 'Escape' );
+		await shut( page );
+		await page.mouse.click( at.x, at.y );
+		await opened( page );
+		await page.context().close();
+	} );
+	await check( 'R-open (21 Dec) a click on the control while the panel is still on its way out opens it again', async () => {
+		const page = await ready();
+		const at = await spot( page );
+		await page.mouse.click( 400, 450 );
+		await page.mouse.click( at.x, at.y );
+		await opened( page );
+		await page.context().close();
+	} );
+	await check( 'R-open (21 Dec) the control pressed twice fast opens one panel, and it stays open', async () => {
+		const page = await open( 'desktop' );
+		await page.hover( '.mizzey-card .mizzey-card__well' );
+		const control = page.locator( '.mizzey-card' ).first().locator( '.mizzey-look-open.is-shown' );
+		await control.waitFor( { timeout: 3000 } );
+		await control.dblclick();
+		page.answer( 200 );
+		await opened( page );
+		await page.waitForTimeout( 400 );
+		equal( await page.evaluate( () => document.querySelectorAll( 'dialog.mizzey-look' ).length + ':' + document.querySelector( 'dialog.mizzey-look' ).open ), '1:true', 'one panel, open' );
+		await page.context().close();
+	} );
+	await check( 'R-open (21 Dec) the control clicked as it fades in opens Quick Look', async () => {
+		const page = await open( 'desktop' );
+		await page.hover( '.mizzey-card .mizzey-card__well' );
+		await page.waitForSelector( '[data-product-id="7"] .mizzey-look-open.is-shown', { state: 'attached', timeout: 3000 } );
+		const at = await spot( page );
+		await page.mouse.click( at.x, at.y );
+		page.answer( 200 );
+		await opened( page );
+		await page.context().close();
+	} );
+	await check( 'R-open (21 Dec) a double click once the panel script is in opens one panel, and its second click does not close it', async () => {
+		const page = await ready();
+		const at = await spot( page );
+		await page.keyboard.press( 'Escape' );
+		await shut( page );
+		await page.mouse.dblclick( at.x, at.y );
+		await page.waitForTimeout( 400 );
+		equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).matches( '[open]:not(.is-closing)' ) ), true, 'open after the double click' );
 		await page.context().close();
 	} );
 	for ( const form of [ 'desktop', 'phone' ] ) {
@@ -1396,6 +1451,115 @@ const equal = ( got, want, what ) => {
 			await page.context().close();
 		} );
 	}
+
+	// The owner's rulings of 21 Dec 2026: arrows for a mouse on the picture, and a magnifier under the mouse.
+	const stage = ( page ) => page.evaluate( () => {
+		const r = document.querySelector( 'dialog.mizzey-look .mizzey-gallery__slide.is-current img' ).getBoundingClientRect();
+		return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.left, top: r.top, w: r.width, h: r.height };
+	} );
+	const seen = ( page, s ) => page.evaluate( ( q ) => [ ...document.querySelectorAll( 'dialog.mizzey-look ' + q ) ].map( ( e ) => e.checkVisibility( { opacityProperty: true, visibilityProperty: true } ) && getComputedStyle( e ).pointerEvents !== 'none' ), s );
+	const counted = ( page ) => page.evaluate( () => document.querySelector( 'dialog.mizzey-look .mizzey-gallery-counter bdi' ).textContent.trim() );
+	for ( const rtl of [ false, true ] ) {
+		await check( `R-arrows (21 Dec) ${ rtl ? 'ar' : 'en' } a mouse over the picture shows previous and next, labelled; next moves the photo and the counter, previous back`, async () => {
+			const page = await ready( 'desktop', { rtl, product: SHIRT, real: true } );
+			equal( await seen( page, '.mizzey-gallery__arrow' ), [ false, false ], 'the arrows before the mouse comes' );
+			const at = await stage( page );
+			await page.mouse.move( at.x, at.y );
+			await settle( page );
+			equal( await seen( page, '.mizzey-gallery__arrow' ), [ true, true ], 'the arrows under the mouse' );
+			const sides = await page.evaluate( () => [ ...document.querySelectorAll( 'dialog.mizzey-look .mizzey-gallery__arrow' ) ].map( ( b ) => [ b.getAttribute( 'aria-label' ), Math.round( b.getBoundingClientRect().x ) ] ) );
+			const well = await box( page, '.mizzey-gallery__stage' );
+			equal( sides.map( ( a ) => a[ 0 ] ), [ 'Previous photo', 'Next photo' ], 'the labels' );
+			equal( rtl ? sides[ 0 ][ 1 ] > sides[ 1 ][ 1 ] : sides[ 0 ][ 1 ] < sides[ 1 ][ 1 ], true, `previous at the inline start (${ JSON.stringify( sides ) } in ${ JSON.stringify( well ) })` );
+			await page.click( 'dialog.mizzey-look .mizzey-gallery__arrow--next' );
+			equal( await counted( page ), '2 / 5', 'the counter after next' );
+			await page.click( 'dialog.mizzey-look .mizzey-gallery__arrow--prev' );
+			equal( await counted( page ), '1 / 5', 'the counter after previous' );
+			await page.mouse.move( 5, 5 );
+			await settle( page );
+			equal( await seen( page, '.mizzey-gallery__arrow' ), [ false, false ], 'the arrows once the mouse left' );
+			await page.context().close();
+		} );
+	}
+	await check( 'R-arrows (21 Dec) the keyboard reaches next, shows it with its ring, and Enter moves the photo', async () => {
+		const page = await ready( 'desktop', { product: SHIRT, real: true } );
+		await page.focus( 'dialog.mizzey-look .mizzey-gallery__arrow--prev' );
+		await page.keyboard.press( 'Tab' );
+		const got = await page.evaluate( () => {
+			const b = document.activeElement;
+			return { next: b.matches( '.mizzey-gallery__arrow--next' ), ring: getComputedStyle( b ).outlineStyle !== 'none' };
+		} );
+		equal( got, { next: true, ring: true }, 'the focused arrow and its ring' );
+		await settle( page );
+		equal( ( await seen( page, '.mizzey-gallery__arrow' ) )[ 1 ], true, 'next shows when focused' );
+		await page.keyboard.press( 'Enter' );
+		equal( await counted( page ), '2 / 5', 'the counter after Enter' );
+		await page.context().close();
+	} );
+	await check( 'R-arrows (21 Dec) on touch no arrows show, a tap on the picture included', async () => {
+		const page = await ready( 'phone', { product: SHIRT, real: true, hasTouch: true, isMobile: 'chromium' === engine } );
+		const at = await stage( page );
+		await page.touchscreen.tap( at.x, at.y );
+		await settle( page );
+		equal( await seen( page, '.mizzey-gallery__arrow' ), [ false, false ], 'the arrows after a tap' );
+		equal( await page.locator( 'dialog.mizzey-look .mizzey-look__lens' ).count(), 0, 'a magnifier on touch' );
+		await page.context().close();
+	} );
+	const lens = ( page ) => page.evaluate( () => {
+		const l = document.querySelector( 'dialog.mizzey-look .mizzey-look__lens' );
+		if ( ! l || ! l.checkVisibility( { opacityProperty: true } ) ) {
+			return null;
+		}
+		const r = l.getBoundingClientRect();
+		const css = getComputedStyle( l );
+		return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, image: css.backgroundImage, size: css.backgroundSize, at: css.backgroundPosition, border: css.borderTopWidth, shadow: 'none' !== css.boxShadow, events: css.pointerEvents, moves: css.transitionProperty, ms: css.transitionDuration };
+	} );
+	for ( const rtl of [ false, true ] ) {
+		await check( `R-lens (21 Dec) ${ rtl ? 'ar' : 'en' } a mouse over the photo shows a 160 lens at twice the size of the full picture, following the mouse; off the photo it goes`, async () => {
+			const page = await ready( 'desktop', { rtl } );
+			equal( await lens( page ), null, 'a lens before the mouse comes' );
+			const at = await stage( page );
+			await page.mouse.move( at.x, at.y );
+			await settle( page );
+			const one = await lens( page );
+			if ( ! one ) {
+				throw new Error( 'no lens under the mouse' );
+			}
+			equal( [ Math.round( one.x ), Math.round( one.y ), one.w, one.h ], [ Math.round( at.x ), Math.round( at.y ), 160, 160 ], 'the lens around the mouse' );
+			equal( one.image.includes( '#full' ), true, 'the full picture in the lens' );
+			equal( one.size, `${ at.w * 2 }px ${ at.h * 2 }px`, 'twice the photo' );
+			// The middle of the photo, doubled, is in the middle of the lens.
+			equal( one.at, `${ 78 - at.w }px ${ 78 - at.h }px`, 'the part shown' );
+			equal( [ one.border, one.shadow, one.events ], [ '2px', true, 'none' ], 'border, shadow, and no press taken' );
+			await page.mouse.move( at.left + 10, at.top + 20 );
+			const two = await lens( page );
+			equal( [ Math.round( two.x ), Math.round( two.y ) ], [ Math.round( at.left + 10 ), Math.round( at.top + 20 ) ], 'the lens follows' );
+			equal( two.at, `${ 78 - 20 }px ${ 78 - 40 }px`, 'the part shown follows' );
+			await page.mouse.move( 5, 5 );
+			await settle( page );
+			equal( await lens( page ), null, 'the lens once the mouse left' );
+			await page.context().close();
+		} );
+	}
+	await check( 'R-lens (21 Dec) with reduced motion the lens comes and goes with no easing', async () => {
+		const page = await ready( 'desktop', { reducedMotion: 'reduce' } );
+		const at = await stage( page );
+		await page.mouse.move( at.x, at.y );
+		const one = await lens( page );
+		equal( one && one.ms.split( ',' ).every( ( t ) => '0s' === t.trim() ), true, `the lens's motion (${ one && one.ms })` );
+		await page.context().close();
+	} );
+	await check( 'R-lens (21 Dec) the photo moved by the arrows is the one in the lens', async () => {
+		const page = await ready( 'desktop', { product: SHIRT, real: true } );
+		await page.evaluate( () => document.querySelectorAll( 'dialog.mizzey-look .mizzey-gallery__slide' )[ 1 ].setAttribute( 'data-full', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=#second' ) );
+		const at = await stage( page );
+		await page.mouse.move( at.x, at.y );
+		await page.click( 'dialog.mizzey-look .mizzey-gallery__arrow--next' );
+		await page.mouse.move( at.x + 1, at.y + 1 );
+		const one = await lens( page );
+		equal( one && one.image.includes( '#second' ), true, 'the second photo in the lens' );
+		await page.context().close();
+	} );
 
 	await browser.close();
 	console.log( failures.length ? `FAIL: ${ failures.length } check(s)` : 'PASS' );

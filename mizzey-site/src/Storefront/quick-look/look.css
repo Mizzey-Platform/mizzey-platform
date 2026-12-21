@@ -293,8 +293,53 @@
 	max-block-size: var(--mizzey-overlay-quick-look-photo-phone);
 }
 
-.mizzey-look :is(.mizzey-gallery__thumbs, .mizzey-gallery__arrow) {
+.mizzey-look .mizzey-gallery__thumbs,
+.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
 	display: none;
+}
+
+/* The owner's rulings of 21 Dec 2026. For a mouse only: the gallery's previous and next on the picture while the
+   mouse is over it or the keyboard is on one of them, and a lens of the full picture at twice the size under the
+   mouse (160, round, the control border in the surface colour and the raised shadow). The finger swipes. */
+@media (hover: hover) and (pointer: fine) {
+	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
+		z-index: 3;
+		display: flex;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.mizzey-look .mizzey-gallery__stage:is(:hover, :has(.mizzey-gallery__arrow:focus-visible)) .mizzey-gallery__arrow {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
+.mizzey-look__lens {
+	position: absolute;
+	z-index: 2;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: calc(var(--mizzey-space-6) * 5);
+	block-size: calc(var(--mizzey-space-6) * 5);
+	border: var(--mizzey-border-control) solid var(--mizzey-color-role-surface);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-surface);
+	background-repeat: no-repeat;
+	box-shadow: var(--mizzey-elevation-3);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.mizzey-look__lens.is-on {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow,
+	.mizzey-look__lens {
+		transition: opacity var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
+	}
 }
 
 /* The counter 10 from the bottom and 12 from the end, muted, its figures of one width. A variant's own photos are

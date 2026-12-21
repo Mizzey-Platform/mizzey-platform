@@ -61,6 +61,12 @@ function playwright( engine ) {
 const CARD = ( id ) => `.mizzey-card[data-product-id="${ id }"]`;
 const OPEN = '.mizzey-look-open';
 const LOOK = 'dialog.mizzey-look';
+// An add answered: said in the product (a refusal, or a page with no mini cart), or the panel became the cart (075
+// slice 3, FR-007), where nothing is said in the product because the product is gone.
+const settled = ( page ) => page.waitForFunction( ( s ) => {
+	const d = document.querySelector( s );
+	return d && ( d.classList.contains( 'is-cart' ) || d.querySelector( '.mizzey-look__said' )?.textContent );
+}, LOOK );
 
 async function pageAt( browser, width = 1440, height = 900, extra = {} ) {
 	const context = await browser.newContext( { viewport: { width, height }, ...extra } );
@@ -230,7 +236,7 @@ const parts = {
 		await step.nth( 1 ).click();
 		check( ( await qty() ).trim() === '2' && ! await step.nth( 0 ).isDisabled(), `${ at } the quantity: two` );
 		const said = () => page.locator( `${ LOOK } .mizzey-look__said` ).textContent();
-		const answered = () => page.waitForFunction( ( s ) => document.querySelector( `${ s } .mizzey-look__said` ).textContent, LOOK );
+		const answered = () => settled( page );
 
 		// Refused (062 at add time): said in the panel, nothing added.
 		how = 'refuse';
@@ -279,6 +285,8 @@ const parts = {
 		await open( page, ids.plain );
 		await page.locator( `${ LOOK } .mizzey-buy__add` ).click();
 		await answered();
+		// As after any add here: the header's count follows the cart the panel became (075 slice 3).
+		await page.waitForTimeout( 900 );
 		check( sent.length - before === 2 && await count( page ) === '4' && ! await page.locator( `${ LOOK } .mizzey-look__said.is-error` ).count(), `${ at } an old nonce: the answer's new one is used, once, and it is added (${ sent.length - before } sent)` );
 		await shut( page );
 		await page.context().close();
@@ -300,7 +308,7 @@ const parts = {
 		check( ! ( await focused( page ) ).ring, `${ at } the heart shows no ring after the press` );
 		await page.route( /wishlist\/items/, ( r ) => r.fulfill( { status: 500, body: '{}' } ) );
 		await ours.click();
-		await page.waitForFunction( ( s ) => document.querySelector( `${ s } .mizzey-look__said` ).textContent, LOOK );
+		await page.waitForFunction( ( s ) => document.querySelector( `${ s } .mizzey-look__said` )?.textContent, LOOK );
 		check( await ours.getAttribute( 'aria-pressed' ) === 'true' && await theirs() === 'true', `${ at } refused: both stay on, and the panel says why` );
 		await page.unroute( /wishlist\/items/ );
 		await shut( page );
@@ -380,7 +388,9 @@ const parts = {
 		check( first.in && first.ring, `${ at } Enter opens it, the focus in the panel with its ring (${ JSON.stringify( first ) })` );
 		check( page.looks().length === 1, `${ at } one request for the product (${ page.looks().length })` );
 		const look = await page.evaluate( ( s ) => { const d = document.querySelector( s ); return { modal: d.matches( ':modal' ), name: d.getAttribute( 'aria-label' ) || ( document.getElementById( d.getAttribute( 'aria-labelledby' ) ) || {} ).textContent || '', ids: [ ...d.querySelectorAll( '[id]' ) ].filter( ( e ) => document.querySelectorAll( `[id="${ e.id }"]` ).length > 1 ).length, labels: [ ...d.querySelectorAll( '[aria-labelledby]' ) ].every( ( e ) => document.getElementById( e.getAttribute( 'aria-labelledby' ) ) ) }; }, LOOK );
-		check( look.modal && look.name.includes( plan.tag ) && look.labels && ! look.ids, `${ at } a modal panel named by the product (${ JSON.stringify( look ) })` );
+		// The side panel is named by its heading, "Quick look" (075, the board's head); the centred popup by the product.
+		const panelLook = 'popup' !== ( plan.look || 'panel' );
+		check( look.modal && ( panelLook ? look.name === plan[ lang ].words.open : look.name.includes( plan.tag ) ) && look.labels && ! look.ids, `${ at } a modal panel named by ${ panelLook ? 'its heading' : 'the product' } (${ JSON.stringify( look ) })` );
 		let kept = true;
 		for ( let i = 0; i < 24; i++ ) {
 			await page.keyboard.press( engine === 'webkit' ? 'Alt+Tab' : 'Tab' );
@@ -440,7 +450,7 @@ const parts = {
 		await to( calm, plan[ lang ].category );
 		await open( calm, ids.sale );
 		await calm.locator( `${ LOOK } .mizzey-buy__add` ).click();
-		await calm.waitForFunction( ( s ) => document.querySelector( `${ s } .mizzey-look__said` ).textContent, LOOK );
+		await settled( calm );
 		check( await calm.locator( '.mizzey-buy-fly' ).count() === 0, `${ at } reduced motion: nothing flies` );
 		await calm.context().close();
 
