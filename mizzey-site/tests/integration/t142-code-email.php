@@ -100,7 +100,7 @@ run(
 		$body1 = (string) ( $m1['message'] ?? '' );
 		$check( is_string( $t1 ) && 1 === count( $mails ) && $e1 === ( is_array( $m1['to'] ?? '' ) ? implode( ',', $m1['to'] ) : (string) ( $m1['to'] ?? '' ) ) && 'Confirm your email for Mizzey' === (string) ( $m1['subject'] ?? '' ), 'FR-005 a held registration sends exactly one mail through wp_mail, to its address, subject "Confirm your email for Mizzey" (' . count( $mails ) . ' mails)' );
 		$check( 1 === preg_match( '/^[0-9]{6}$/', $code1 ) && false !== strpos( $body1, $code1 ) && false === strpos( (string) $m1['subject'], $code1 ) && false === strpos( $headers( $m1 ), $code1 ), 'FR-005, FR-003 the code is in the body, and in neither the subject nor any header' );
-		$words = array( 'Your Mizzey code', 'Enter this code to confirm your email address.', "It works for {$minutes} minutes.", 'If you did not ask for this, you can ignore this email.', 'Need help?', 'Fast delivery', 'Easy returns', 'You get this email because you have an account or an order at Mizzey.' );
+		$words = array( 'Your Mizzey code', 'Enter this code to confirm your email address.', "It works for {$minutes} minutes.", 'If you did not ask for this code, you can ignore this email.', 'Need help?', 'Fast delivery', 'Easy returns', 'You get this email because a confirmation was requested for the email address of an account at Mizzey.' );
 		$miss  = array_values( array_filter( $words, static fn ( $w ) => false === strpos( $body1, esc_html( $w ) ) ) );
 		$check( array() === $miss && 10 === $minutes, 'FR-005 the English body carries the drawn words, and the minutes come from the code\'s lifetime (' . $minutes . '; missing: ' . wp_json_encode( $miss ) . ')' );
 		$check( false !== strpos( $body1, 'lang="en"' ) && false !== strpos( $body1, 'dir="ltr"' ) && false !== strpos( $body1, 'max-width:600px' ) && false !== strpos( $body1, 'alt="Mizzey"' ) && 0 === preg_match( '/<link\b|<script\b/i', $body1 ), 'K-1 the English email is a left-to-right document, 600 wide at most, with the logo as an image with its alt text, and no outside style or script' );
@@ -110,6 +110,17 @@ run(
 		foreach ( (array) ( $theme['settings']['color']['palette'] ?? array() ) as $entry ) {
 			$palette[] = strtolower( (string) $entry['color'] );
 		}
+		// Tokens kept out of the editor's palette count too, in any scope: the email-dark colours live in their own
+		// sheet (scope "email" in design/tokens/tokens.json, specs/077) so the storefront sheet stays in its budget.
+		$tokens = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/design/tokens/tokens.json' ), true );
+		array_walk_recursive(
+			$tokens,
+			static function ( $value, $key ) use ( &$palette ): void {
+				if ( '$value' === $key && is_string( $value ) && 1 === preg_match( '/^#[0-9a-fA-F]{6}$|^rgba?\(/', $value ) ) {
+					$palette[] = strtolower( $value );
+				}
+			}
+		);
 		preg_match_all( '/#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)/', $body1, $found );
 		$foreign = array_values( array_diff( array_unique( array_map( 'strtolower', $found[0] ) ), $palette ) );
 		$check( count( $palette ) > 5 && array() === $foreign, 'K-3 every colour in the email is a token of the theme\'s palette (not tokens: ' . wp_json_encode( $foreign ) . ')' );
@@ -123,7 +134,7 @@ run(
 		$m2    = $mails[1] ?? array();
 		$body2 = (string) ( $m2['message'] ?? '' );
 		$check( is_string( $t2 ) && 2 === count( $mails ) && 'تأكيد بريدك في ميزي' === (string) ( $m2['subject'] ?? '' ), 'FR-005, FR-010 an Arabic registration is sent the Arabic subject "تأكيد بريدك في ميزي" (' . (string) ( $m2['subject'] ?? '' ) . ')' );
-		$ar   = array( 'رمز التأكيد من ميزي', 'أدخل هذا الرمز لتأكيد بريدك الإلكتروني.', "يعمل الرمز لمدة {$minutes} دقائق.", 'إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة.', 'تحتاج مساعدة؟', 'تصلك هذه الرسالة لأن لديك حسابًا أو طلبًا لدى ميزي.' );
+		$ar   = array( 'رمز التأكيد من ميزي', 'أدخل هذا الرمز لتأكيد بريدك الإلكتروني.', "يعمل الرمز لمدة {$minutes} دقائق.", 'إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة.', 'تحتاج مساعدة؟', 'تصلك هذه الرسالة لأن تأكيدًا طُلب لبريد حساب في ميزي.' );
 		$miss = array_values( array_filter( $ar, static fn ( $w ) => false === strpos( $body2, esc_html( $w ) ) ) );
 		$check( array() === $miss && false !== strpos( $body2, 'dir="rtl"' ) && false !== strpos( $body2, 'lang="ar"' ) && 1 === preg_match( '/dir="ltr"[^>]*>\s*<span[^>]*>\s*' . preg_quote( $code2, '/' ) . '</', $body2 ), 'FR-005, K-2 the Arabic email is right to left with lang="ar", carries the drawn Arabic words, and keeps the six digits left to right (missing: ' . wp_json_encode( $miss ) . ')' );
 		$check( 'en' === (string) apply_filters( 'wpml_current_language', 'en' ) || '' === (string) apply_filters( 'wpml_current_language', '' ), 'FR-005 the language is restored after the Arabic email is sent' );
@@ -142,7 +153,10 @@ run(
 			$code_obj->email_type = $type;
 		}
 		$plain = (string) ( ( $mails[2] ?? array() )['message'] ?? '' );
-		$miss  = array_values( array_filter( $words, static fn ( $w ) => false === strpos( $plain, $w ) ) );
+		// WooCommerce wraps a plain-text email at 70 characters (WC_Email::get_content), so a long sentence such as the
+		// footer's reason spans two lines: the words are compared with their line breaks read as spaces.
+		$flat  = (string) preg_replace( '/\s+/', ' ', $plain );
+		$miss  = array_values( array_filter( $words, static fn ( $w ) => false === strpos( $flat, $w ) ) );
 		$check( 3 === count( $mails ) && false !== strpos( $plain, $code3 ) && array() === $miss && false === strpos( $plain, '<' ), 'FR-005 the plain-text email has the code and the same words, and no markup (missing: ' . wp_json_encode( $miss ) . ')' );
 
 		// FR-005: an email change sends the same email to the new address.
@@ -221,13 +235,23 @@ run(
 			$wpdb->update( $wpdb->posts, array( 'post_status' => 'draft' ), array( 'ID' => $help_id ) );
 			clean_post_cache( $help_id );
 		}
+		// The WhatsApp number, the returns page and the store address read as unset for this one check, whatever the
+		// site holds (another run or the site's own settings may have set them).
+		$unset = array( \MizzeySite\Storefront\ContactLinks::NUMBER, \MizzeySite\Storefront\ProductPage::RETURNS_PAGE, 'woocommerce_store_address', 'woocommerce_store_address_2', 'woocommerce_store_city' );
+		foreach ( $unset as $option ) {
+			add_filter( "pre_option_{$option}", '__return_empty_string' );
+		}
 		try {
 			$links_off = Layout::html( 'en', 't', '<p>b</p>' ) . Layout::plain( 'en', 'b' );
 			$no_links  = Layout::links( 'en' );
+			$no_place  = Layout::address();
 		} finally {
+			foreach ( $unset as $option ) {
+				remove_filter( "pre_option_{$option}", '__return_empty_string' );
+			}
 			$put_back();
 		}
-		$check( array() === $no_links && false === strpos( $links_off, 'Need help?' ) && false === strpos( $links_off, 'class="mz-pill"' ) && '' === Layout::address() && false === strpos( $links_off, 'Mizzey, ' ), 'FR-005 with no WhatsApp number, help page, returns page or store address, the whole "Need help?" row and the address line are left out, in HTML and plain text' );
+		$check( array() === $no_links && false === strpos( $links_off, 'Need help?' ) && false === strpos( $links_off, 'class="mz-pill"' ) && '' === $no_place && false === strpos( $links_off, 'Mizzey, ' ), 'FR-005 with no WhatsApp number, help page, returns page or store address, the whole "Need help?" row and the address line are left out, in HTML and plain text' );
 		$options = array( \MizzeySite\Storefront\ContactLinks::NUMBER => '+20 100 000 0142', \MizzeySite\Storefront\ProductPage::RETURNS_PAGE => 0, 'woocommerce_store_address' => '12 El Nasr Road', 'woocommerce_store_city' => 'Cairo' );
 		$saved   = array();
 		foreach ( array_keys( $options ) as $name ) {

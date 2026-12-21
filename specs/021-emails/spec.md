@@ -89,8 +89,8 @@ order is still on its way. AC-9's sending service and its domain authentication 
 |---|---|---|
 | Welcome, confirmation, delivered, refunded, failed payment | WooCommerce's new account, processing and on-hold, completed, refunded and customer failed order emails | Native, verified |
 | Order's language | WooCommerce Multilingual sends WooCommerce's emails in the order's language | Native, verified |
-| Welcome discount details | None | Gap: `EmailAdditions` |
-| Pay again link | WooCommerce's text describes it without a link | Gap: `EmailAdditions` |
+| Welcome discount details | None | Gap: `EmailAdditions` (retired by 077 slice 3) |
+| Pay again link | WooCommerce's text describes it without a link | Gap: `EmailAdditions` (retired by 077 slice 3) |
 | Shipped email | None for the status model's Shipped | Gap: `Shipped`, `ShippedEmail` |
 
 ## Requirements

@@ -344,6 +344,7 @@ final class Welcome
             do_action('wpml_switch_language', $language);
         }
         $switched = $locale !== '' && switch_to_locale($locale);
+        \MizzeySite\Emails\OrderLanguage::calendar();
         try {
             return $work();
         } finally {
