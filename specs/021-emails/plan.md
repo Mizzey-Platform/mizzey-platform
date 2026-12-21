@@ -14,7 +14,7 @@ with the carrier and tracking number for the status model's Shipped. The shared 
 | Item | Value |
 |---|---|
 | Stack | WordPress 7.1.4, WooCommerce 11.1.0, WPML 4.9.7, WCML 5.5.7 (`stack.lock.json`) |
-| Code | `mizzey-site/src/Emails/`: `EmailAdditions`, `Shipped`, `ShippedEmail`, `OrderLanguage` |
+| Code | `mizzey-site/src/Emails/`: `EmailAdditions` (retired by 077 slice 3), `Shipped`, `ShippedEmail`, `OrderLanguage` |
 | Extension points | `woocommerce_email_additional_content_customer_new_account` and `_customer_failed_order`; `woocommerce_email_classes`; `woocommerce_order_status_shipped`; `mizzey_order_shipment` (for #291) |
 | Testing | `t62-emails`: in-process, through WooCommerce's mailer, mail captured |
 
@@ -30,7 +30,7 @@ with the carrier and tracking number for the status model's Shipped. The shared 
 
 | Piece | What it does |
 |---|---|
-| `EmailAdditions` | Appends the welcome code, what it gives and its last day to the new account email; appends the pay-again link to the failed order email while the order still needs payment |
+| `EmailAdditions` (retired by 077 slice 3) | Appends the welcome code, what it gives and its last day to the new account email; appends the pay-again link to the failed order email while the order still needs payment |
 | `Shipped`, `ShippedEmail` | On first entering Shipped, once per order under a lock: a WooCommerce email to the billing email with the carrier, tracking number and tracking page (order meta or `mizzey_order_shipment`), or a note that they follow |
 | `OrderLanguage` | Runs the sending in the order's WPML language and WordPress locale, restored after |
 

@@ -59,7 +59,7 @@ final class CodeMail
                 return;
             }
             $language = (string) $language === 'ar' ? 'ar' : 'en';
-            Welcome::during($language, static fn (): bool => $mail->trigger((string) $email, (string) $code, $language));
+            Welcome::during($language, static fn (): bool => $mail->trigger((string) $email, (string) $code, $language, (string) $purpose));
         } catch (\Throwable $e) {
             // Nothing of the failure is told back or logged with the code; the customer's resend is the remedy.
             unset($e);

@@ -104,6 +104,10 @@ run(
 
 		// ---- AC-1, AC-2, AC-4: a manual refund of an order paid on delivery, reference typed by staff ----------------
 		$cod = $paid( 'cod', '' );
+		// The cash was collected before the refund. Before collection nothing was paid, so specs/077 (slice 2
+		// follow-up, 20 December 2026) words a refund as an amount taken off, with no refund or reference shown.
+		$cod->update_meta_data( \MizzeySite\Orders\StatusModel::metaKey( \MizzeySite\Orders\StatusModel::COD_COLLECTED ), (string) ( time() - 60 ) );
+		$cod->save_meta_data();
 		$panel( $manager, 'TRF-2026-0042' );
 		$mails = array();
 		$r1    = wc_create_refund( array( 'order_id' => $cod->get_id(), 'amount' => '30', 'reason' => 't69 manual' ) );
@@ -113,7 +117,7 @@ run(
 		$check( $ref1 instanceof \WC_Order_Refund && 'TRF-2026-0042' === ( $got1['reference'] ?? '' ) && RefundReference::BY_STAFF === ( $got1['source'] ?? '' ) && '' === ( $got1['payment'] ?? 'x' ), 'AC-1, AC-2 a partial manual refund keeps the reference staff typed, marked as typed; the order paid on delivery has no payment reference (' . wp_json_encode( $got1 ) . ')' );
 		$check( $ref1 instanceof \WC_Order_Refund && str_contains( $line( $ref1 ), 'TRF-2026-0042 (typed by staff)' ) && str_contains( $line( $ref1 ), 'Payment reference: none on the order' ), 'AC-2 the order screen\'s refund line shows it: ' . ( $ref1 ? wp_strip_all_tags( $line( $ref1 ) ) : '' ) );
 		$m1 = $mail( "{$tag}-cod-en@example.invalid" );
-		$check( str_contains( $m1, 'Refund reference: TRF-2026-0042' ) && str_contains( $m1, 'refunded' ), 'AC-4 the customer receives the standard refunded-order email naming the reference' );
+		$check( str_contains( $m1, 'Refund reference' ) && str_contains( $m1, 'TRF-2026-0042' ), 'AC-4 the customer receives the refunded-order email (drawn by specs/077) naming the reference' );
 
 		// ---- AC-5: a typed reference needs the permission and WooCommerce's own refund request ----------------------
 		$panel( $no_cap, 'TRF-NOCAP' );
@@ -172,16 +176,11 @@ run(
 		$check( 403 === $denied->get_status() && count( $fresh( $cod->get_id() )->get_refunds() ) === $before_refunds && null !== $died && 0 === has_action( 'wp_ajax_woocommerce_refund_line_items', array( RefundCapability::class, 'guardAjax' ) ), 'AC-5 staff without the refund permission are refused the refund by the REST API (' . $denied->get_status() . ') and on the order screen before WooCommerce acts (' . var_export( $died, true ) . ')' );
 
 		// A reference with an apostrophe reaches a plain-text email as typed.
-		$plain     = new \WC_Email_Customer_Refunded_Order();
-		$plain->id = 'customer_partially_refunded_order';
 		$apos      = $fresh( $cod->get_id() )->get_refunds()[0];
 		$apos->update_meta_data( RefundReference::REFERENCE, "O'BRIEN-0042" );
 		$apos->update_meta_data( RefundReference::SOURCE, RefundReference::BY_STAFF );
 		$apos->save_meta_data();
-		$plain->refund = $apos;
-		ob_start();
-		RefundReference::email( $fresh( $cod->get_id() ), false, true, $plain );
-		$text = (string) ob_get_clean();
+		$text = \MizzeySite\Emails\OrderUpdates::render( $fresh( $cod->get_id() ), 'refunded', true, true );
 		$check( str_contains( $text, "Refund reference: O'BRIEN-0042" ) && ! str_contains( $text, '&#' ), 'AC-4 a plain-text refund email carries the reference exactly as typed (' . trim( $text ) . ')' );
 
 		// ---- AC-1, AC-2, AC-4: a refund through the gateway keeps the provider's reference, in Arabic ---------------
@@ -200,7 +199,7 @@ run(
 		do_action( 'wpml_switch_language', 'en' );
 		switch_to_locale( 'en_US' );
 		$check( $ref6 instanceof \WC_Order_Refund && str_contains( $line( $ref6 ), 'Payment reference: 991234567' ) && str_contains( $line( $ref6 ), '778001 (made through the payment gateway)' ), 'AC-2 its line: ' . ( $ref6 ? wp_strip_all_tags( $line( $ref6 ) ) : '' ) );
-		$check( str_contains( $m6, 'مرجع الاسترداد: 778001' ), 'AC-4 the Arabic order\'s refunded-order email names the refund reference in Arabic' );
+		$check( str_contains( $m6, 'مرجع الاسترداد' ) && str_contains( $m6, '778001' ), 'AC-4 the Arabic order\'s refunded-order email names the refund reference in Arabic' );
 		do_action( 'wpml_switch_language', 'en' );
 		switch_to_locale( 'en_US' );
 

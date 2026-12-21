@@ -7770,3 +7770,651 @@ msgstr ""
 #: mizzey-site/src/Invoices/InvoiceSettings.php
 msgid "Contact phone"
 msgstr ""
+
+#. translators: %s: the customer's first name, as in "Thank you, Mariam."
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Thank you, %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Thank you."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "We are getting it ready. We will email you when it ships."
+msgstr ""
+
+#. translators: the comma and space that join the parts of an address or a list, as in "Mizzey, 12 Nile Street, Cairo".
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "list joiner in emails"
+msgid ", "
+msgstr ""
+
+#. translators: 1: the order number, as in "MZ-10482"; 2: the date it was placed, as in "22 November 2026".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Order %1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Confirmed"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Packed"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "On its way"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order progress"
+msgid "Delivered"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Mizzey delivery van"
+msgstr ""
+
+#. translators: %d: how many of the product were ordered.
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Quantity %d"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email summary"
+msgid "Saved on offers"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email button"
+msgid "Track your order"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "View order details"
+msgstr ""
+
+#. translators: %s: the amount due, as in "EGP 10,540".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Pay %s when it arrives"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Waiting for confirmation"
+msgstr ""
+
+#. translators: 1: the delivery method, as in "Standard delivery"; 2: its time, as in "2 to 4 days".
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "delivery method and time"
+msgid "%1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "order email date format, PHP date letters"
+msgid "j F Y"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your payment did not go through."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is saved, and it takes a minute to finish it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "What to do"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Try again: your order is saved as you left it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Or choose another way to pay."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "payment failed button"
+msgid "Try again"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Choose another way to pay"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "View your order"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have your order."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We are waiting for your payment to be confirmed. We will get your order ready as soon as it is."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is on its way."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%s, we have handed your order to the carrier."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have handed your order to the carrier."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "You can follow it with the tracking number below."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We will email you the tracking details as soon as the carrier gives them to us."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "order email pill"
+msgid "Order %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "order email"
+msgid "Tracking number"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Track shipment"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Opens the carrier's page."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your tracking details."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Here are the tracking details we promised for your order."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%s, we hope you enjoy it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We hope you enjoy it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Order %1$s, delivered %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "How was your order?"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "order email review link"
+msgid "Write a review"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Each link opens that product's review form. To write a review, sign in to the account that holds this order. Checked out as a guest? Create an account with this email address and confirm it, and the order is linked to it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "delivered order payment"
+msgid "Cash on delivery, paid"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your refund is complete."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%1$s, we have refunded %2$s for your order. The details are below."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "%1$s, we have refunded %2$s of your order. The rest of your order stays as it is."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have refunded %s for your order. The details are below."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "We have refunded %s of your order. The rest of your order stays as it is."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "refund row and its date"
+msgid "Refund, %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Refund reference"
+msgstr ""
+
+#: mizzey-site/src/Reviews/ReviewInvitationEmail.php
+msgid "Your order #{order_number} was delivered"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Welcome to Mizzey, %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Welcome to Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Originals from brands you know, chosen with care and delivered across Egypt. Your account is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Go to your account"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "Set your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "A gift for your first order"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "%s%% off"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "%s off"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgid "One use, on your first order"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Orders over %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Valid for %d day"
+msgid_plural "Valid for %d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "If you did not ask for this code, you can ignore this email."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Enter this code to start using this address for your account."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "You get this email because a confirmation was requested for the email address of an account at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "You get this email because this address was entered as the new email for an account at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is cancelled."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order was updated."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s, %2$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s, your order is cancelled. It was to be paid on delivery, so nothing is owed."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "%1$s was taken off your order. Nothing has been paid yet, so you pay the new total on delivery."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "Your order is cancelled. It was to be paid on delivery, so nothing is owed."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgctxt "amount taken off an unpaid order and its date"
+msgid "Taken off, %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgid "To pay on delivery"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "Your Mizzey order %s was updated"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+#, php-format
+msgid "Your Mizzey order %s is cancelled"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+#, php-format
+msgid "Up to %s off"
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgctxt "email help link"
+msgid "Chat on WhatsApp"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+#, php-format
+msgid "Hello %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Sign in to your account."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Use the button to sign in. You do not need your password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Sign in"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+#, php-format
+msgid "This link works once and expires in %d minute. If you did not ask for this, you can ignore this email."
+msgid_plural "This link works once and expires in %d minutes. If you did not ask for this, you can ignore this email."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "This link works once and expires after a while. If it has expired, ask for a new one from the sign-in page."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because a sign-in link was requested for this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Reset your password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "We received a request to reset your password. Use the button to choose a new one."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Choose a new password"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "If you did not ask for this, you can ignore this email. Your password stays the same."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because a password reset was requested for this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Set your password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your Mizzey account is ready. Choose a password to start using it."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Set your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because an account was created with this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your password was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "The password of your Mizzey account was changed. If you did not change it, contact us."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your email address was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "The email address of your Mizzey account was changed. If you did not change it, contact us."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Confirm your request."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Privacy request"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "We received a request to erase the personal data of this email address. Confirm it to continue."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "We received a request for a copy of the personal data of this email address. Confirm it to continue."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Confirm"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your request is complete."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Complete"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "The personal data of this email address has been erased."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your data is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+#, php-format
+msgid "You can download a copy of your personal data. The link expires on %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email button"
+msgid "Download"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because it concerns your account or your data at Mizzey."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Welcome to the list."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Mizzey list"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "You get this email because this address was signed up on the Mizzey home page."
+msgstr ""
+
+#: mizzey-site/src/Emails/Layout.php
+msgid "If the button does not work, copy this link into your browser:"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgid "Your data"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "Sign in without a password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "Use this link to choose a new password."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "Your Mizzey account is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "The email address of your Mizzey account was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "We received a request to erase the personal data of this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "We received a request for a copy of the personal data of this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "You can download a copy of your personal data."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "This confirms your sign-up."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "The password of your Mizzey account was changed."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Your code to start using this address."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Your code to confirm this email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your password was changed"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your email address was changed"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Confirm your request"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your request is complete"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Your data is ready"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgctxt "email preview line"
+msgid "We are getting it ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "We are confirming your payment."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "Here is your tracking number."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "Tell us what you think of it."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "The refund is recorded on your order."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountLetters.php
+msgctxt "email preview line"
+msgid "The personal data of this email address has been erased."
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgctxt "email preview line"
+msgid "Your account is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Reset your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/LetterMail.php
+msgctxt "email subject"
+msgid "Set your password"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderUpdates.php
+msgctxt "email preview line"
+msgid "Your order is on its way."
+msgstr ""
