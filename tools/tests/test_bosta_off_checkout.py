@@ -26,7 +26,7 @@ define('ABSPATH', __DIR__);
 define('MINUTE_IN_SECONDS', 60);
 const SLOW = 10;
 $GLOBALS['hooks'] = []; $GLOBALS['queued'] = []; $GLOBALS['courier'] = []; $GLOBALS['notes'] = [];
-$GLOBALS['transients'] = []; $GLOBALS['result'] = ['success' => true]; $GLOBALS['case'] = $argv[2];
+$GLOBALS['transients'] = []; $GLOBALS['timeouts'] = []; $GLOBALS['result'] = ['success' => true]; $GLOBALS['case'] = $argv[2];
 function _cb_id($cb) { return is_string($cb) ? $cb : (is_object($cb[0]) ? spl_object_hash($cb[0]) : $cb[0]) . '::' . $cb[1]; }
 function add_action($h, $cb, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][$p][_cb_id($cb)] = [$cb, $n]; ksort($GLOBALS['hooks'][$h]); return true; }
 function add_filter($h, $cb, $p = 10, $n = 1) { return add_action($h, $cb, $p, $n); }
@@ -55,7 +55,8 @@ class WC_Order {
 $GLOBALS['orders'] = [7 => new WC_Order(7)];
 function wc_get_order($o) { return $o instanceof WC_Order ? $o : ($GLOBALS['orders'][(int) $o] ?? false); }
 // Slow only on the shopper's request: the queued actions run where waiting harms no one.
-function slow_courier($what) { $GLOBALS['courier'][] = $what; if (in_array($GLOBALS['case'], ['place', 'draft', 'ranked', 'cold-states'], true)) { sleep(SLOW); } }
+function http_timeout($url) { return apply_filters('http_request_args', ['timeout' => 300], $url)['timeout']; }
+function slow_courier($what) { $GLOBALS['courier'][] = $what; $GLOBALS['timeouts'][] = [http_timeout('https://app.bosta.co/api/v2/deliveries/bulk'), http_timeout('https://secure-egypt.paytabs.com/payment/request')]; if (in_array($GLOBALS['case'], ['place', 'draft', 'ranked', 'cold-states'], true)) { sleep(SLOW); } }
 if (! in_array('no-bosta', $argv, true)) {
     // The official plugin, reduced to what it hooks on the order path and where it calls the courier.
     class Bosta_Auto_Sync {
@@ -152,7 +153,8 @@ $hooked = [];
 foreach (['bosta_auto_sync_order', 'woocommerce_states', 'wp_footer', 'woocommerce_new_order', 'woocommerce_update_order'] as $h) {
     foreach ($GLOBALS['hooks'][$h] ?? [] as $cbs) { foreach (array_keys($cbs) as $id) { $hooked[$h][] = $id; } }
 }
-echo json_encode(['seconds' => microtime(true) - $start, 'courier' => $GLOBALS['courier'], 'queued' => $GLOBALS['queued'],
+$after = [http_timeout('https://app.bosta.co/api/v2/deliveries/bulk'), http_timeout('https://secure-egypt.paytabs.com/payment/request')];
+echo json_encode(['timeouts' => $GLOBALS['timeouts'], 'after' => $after, 'seconds' => microtime(true) - $start, 'courier' => $GLOBALS['courier'], 'queued' => $GLOBALS['queued'],
     'notes' => $GLOBALS['notes'], 'status' => $order->status, 'printed' => $printed, 'hooked' => $hooked]);
 """
 
@@ -242,6 +244,15 @@ class PlacingAnOrderNeverWaitsOnBostaTest(unittest.TestCase):
 
     def test_ac3_the_warm_up_asks_the_courier_off_the_request(self) -> None:
         self.assertEqual(run("warm")["courier"], ["zoning"])
+
+    def test_fr006_a_queued_courier_call_waits_at_most_fifteen_seconds_and_only_for_bosta(self) -> None:
+        for case, calls in (("ok", 3), ("throw", 3), ("run-ranking", 2), ("warm", 1)):
+            with self.subTest(case=case):
+                result = run(case)
+                # Inside the job: Bosta's 300 s becomes 15 s, any other host keeps its own timeout.
+                self.assertEqual(result["timeouts"], [[15, 300]] * calls)
+                # After the job, even one that threw, the cap is gone.
+                self.assertEqual(result["after"], [300, 300])
 
     def test_without_the_bosta_plugin_nothing_is_hooked(self) -> None:
         result = run("place", "no-bosta")

@@ -47,6 +47,9 @@ final class BostaQueue
     /** What the plugin answers when the courier did not answer, or answered nothing it could read. */
     private const RETRYABLE = ['API_REQUEST_FAILED', 'INVALID_RESPONSE', 'EXCEPTION'];
 
+    /** The longest a queued job waits on one courier call; the plugin's own 300 s would hold a queue runner. */
+    public const TIMEOUT = 15;
+
     private const RANKED_ON = ['woocommerce_checkout_order_processed', 'woocommerce_store_api_checkout_order_processed', 'woocommerce_new_order'];
 
     public static function register(): void
@@ -108,7 +111,7 @@ final class BostaQueue
             return;
         }
         try {
-            $result = \Bosta_Auto_Sync::sync_order($order->get_id());
+            $result = self::courier(static fn () => \Bosta_Auto_Sync::sync_order($order->get_id()));
         } catch (\Throwable $e) {
             $result = ['success' => false, 'error_code' => 'EXCEPTION', 'error_message' => $e->getMessage()];
         }
@@ -176,9 +179,9 @@ final class BostaQueue
             return;
         }
         try {
-            $mode === 'update'
+            self::courier(static fn () => $mode === 'update'
                 ? \Bosta_Consignee_Ranking::handle_order_update((int) $orderId)
-                : \Bosta_Consignee_Ranking::fetch_consignee_ranking((int) $orderId);
+                : \Bosta_Consignee_Ranking::fetch_consignee_ranking((int) $orderId));
         } catch (\Throwable $e) {
             wc_get_logger()->warning(sprintf('Bosta ranking for order %d failed: %s', (int) $orderId, $e->getMessage()), ['source' => 'mizzey-bosta']);
         }
@@ -215,8 +218,37 @@ final class BostaQueue
     public static function warm(): void
     {
         if (function_exists('bosta_get_zoning')) {
-            bosta_get_zoning();
+            self::courier(static fn () => bosta_get_zoning());
         }
+    }
+
+    /**
+     * Runs one queued courier call with Bosta's requests capped at TIMEOUT seconds; the cap goes when the call ends,
+     * even one that throws, so no other request in the same process is touched.
+     */
+    private static function courier(callable $call): mixed
+    {
+        add_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX, 2);
+        try {
+            return $call();
+        } finally {
+            remove_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX);
+        }
+    }
+
+    /**
+     * @param mixed $args
+     * @param mixed $url
+     * @return mixed
+     */
+    public static function capTimeout($args, $url)
+    {
+        $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+        if (is_array($args) && ($host === 'bosta.co' || str_ends_with($host, '.bosta.co'))) {
+            $args['timeout'] = min((float) ($args['timeout'] ?? self::TIMEOUT), self::TIMEOUT);
+        }
+
+        return $args;
     }
 
     private static function warmed(): bool

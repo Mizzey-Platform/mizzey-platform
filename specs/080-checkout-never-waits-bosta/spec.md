@@ -77,13 +77,17 @@ are.
 - **FR-004** While `bosta_zoning` is empty, the plugin's states filter and footer script are skipped and one refresh
   (`mizzey_bosta_zoning_warm`) is queued, at most once in 15 minutes. While it is warm they run unchanged.
 - **FR-005** Without the plugin's classes or functions, or without Action Scheduler, nothing is taken over.
+- **FR-006** Inside the queued sync, ranking and warm-up, every request to a `bosta.co` host waits at most 15 s
+  (`BostaQueue::TIMEOUT`, an `http_request_args` filter added when the job starts and removed in a `finally`, so a
+  job that throws leaves no cap behind). Other hosts and the shopper's request keep their own timeouts. A call that
+  times out is a retryable failure under FR-002. Decided by the main session on 21 Dec 2026.
 
 ## Slices
 
 ### Slice 1: the courier's calls leave the request (built)
 
 Files: `mizzey-site/src/Shipping/BostaQueue.php`, `mizzey-site/mizzey-site.php` (require and register),
-`tools/tests/test_bosta_off_checkout.py` (13 tests, AC-1 to AC-3, through a PHP harness with a fake plugin whose
+`tools/tests/test_bosta_off_checkout.py` (14 tests, AC-1 to AC-3 and FR-006, through a PHP harness with a fake plugin whose
 calls take 10 s), `mizzey-site/tests/integration/t179-checkout-never-waits-bosta.php` (AC-1 to AC-3 on a site, with
 every request to Bosta held 10 s then failed).
 
@@ -92,8 +96,6 @@ Run: `python -m unittest tools.tests.test_bosta_off_checkout`; on a test site,
 
 ## Open items
 
-- The plugin's 300 s timeout still applies inside the queued actions; an Action Scheduler run may then end the action
-  as failed, and the next try is not queued by it. A lower timeout for Bosta's background calls is proposed, not built.
 - The first read on a site with no stored address list still asks the source during the request (once per install).
 
 ## Assumptions
