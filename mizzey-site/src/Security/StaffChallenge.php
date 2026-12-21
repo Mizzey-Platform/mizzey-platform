@@ -12,8 +12,8 @@ namespace MizzeySite\Security;
  * WP 2FA's redirect returns (open design gap 1).
  *
  * Only the authenticator code and the backup code are dressed; an email code, an interim sign-in and WP 2FA's grace
- * screen keep WP 2FA's own look. Every printed part waits until WP 2FA is printing its challenge: its login script is
- * enqueued just before login_header(), and its `wp-2fa-login` body class, which only the challenge carries.
+ * screen keep WP 2FA's own look. Every printed part waits until WP 2FA is printing its challenge: its `wp-2fa-login`
+ * body class, which only the challenge carries, added just before login_header().
  *
  * Which screen is dressed follows the provider WP 2FA itself resolves for the user (its own calls), never the request
  * alone, and every call into WP 2FA is guarded: if one fails, the screen keeps WP 2FA's look and WP 2FA goes on.
@@ -137,10 +137,24 @@ final class StaffChallenge
         return ! (is_string($rest) ? ('' !== $rest && ! in_array(strtolower($rest), ['0', 'false', 'no', 'off'], true)) : (bool) $rest);
     }
 
-    /** WP 2FA is printing its challenge: its login script is enqueued before login_header(), its body class after. */
+    /**
+     * WP 2FA is printing its challenge. Its login_html adds the `wp-2fa-login` body class just before login_header(), and
+     * only the challenge carries it, so before the body is printed (the sheets at login_enqueue_scripts, the title) the
+     * screen asks login_body_class what the body will carry. WP 2FA's login script is no signal: it is registered only
+     * with WP 2FA's REST setting on, and then only at login_enqueue_scripts PHP_INT_MAX, after the sheets are chosen.
+     */
     private static function live(): bool
     {
-        return self::$on || ('' !== self::$provider && function_exists('wp_script_is') && wp_script_is('wp_2fa_user_login_scripts', 'enqueued'));
+        if (self::$on || '' === self::$provider || ! function_exists('apply_filters')) {
+            return self::$on;
+        }
+        try {
+            apply_filters('login_body_class', [], $GLOBALS['action'] ?? 'login');
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return self::$on;
     }
 
     private static function onLoginScreen(): bool

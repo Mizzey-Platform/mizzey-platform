@@ -152,7 +152,9 @@ run(
 		$check( false === strpos( t176_body_class( $plain['body'] ), 'mizzey-staff' ) && false === strpos( $plain['body'], 'mizzey-staff-aside' ), "FR-001 the ?key screen is not dressed (status {$plain['status']})" );
 
 		// ---- S6: a made-up key is followed through core's cookie hop to the dressed spent screen -----------------------
-		$hop = two_factor_http( 'GET', t176_door_url( 'en' ) . '?key=made-up-key&login=nobody' );
+		// The link as core writes it in the letter (action=rp): without the action, core's hop lands on the plain sign-in
+		// form, whatever the key, so only a link shaped like a real one reaches the key check.
+		$hop = two_factor_http( 'GET', t176_door_url( 'en' ) . '?action=rp&key=made-up-key&login=nobody' );
 		for ( $i = 0; $i < 3 && '' !== $hop['location']; $i++ ) {
 			$next = str_starts_with( $hop['location'], '/' ) ? untrailingslashit( home_url( '/' ) ) . $hop['location'] : $hop['location'];
 			$hop  = two_factor_http( 'GET', $next, array(), $hop['cookies'] );

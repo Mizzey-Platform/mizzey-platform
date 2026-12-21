@@ -273,7 +273,10 @@ run(
 			$key      = get_password_reset_key( $member );
 			$set_page = t178_open_link( $lang, (string) $key, $member->user_login );
 			$check( 200 === $set_page['status'] && false !== strpos( t178_body_class( $set_page['body'] ), ' mizzey-staff--set ' ) && false !== strpos( $set_page['body'], 'id="resetpassform"' ) && '' !== two_factor_field( $set_page['body'], 'rp_key' ), "$who the link opens the dressed set screen with WordPress's own form and key field (status {$set_page['status']})" );
-			$check( false === strpos( $set_page['body'], $member->user_email ) && false === strpos( $set_page['body'], $member->display_name ) && false === strpos( $set_page['body'], 'user-profile.js' ), "$who the set screen names nobody and offers no generated password" );
+			// Core's hidden user_login field (for password managers) carries the login the link itself names; this
+			// scenario's display name is that login, so the field is set aside: the screen shows no name.
+			$set_shown = (string) preg_replace( '/<input type="hidden" id="user_login"[^>]*>/', '', $set_page['body'] );
+			$check( false === strpos( $set_shown, $member->user_email ) && false === strpos( $set_shown, $member->display_name ) && false === strpos( $set_page['body'], 'user-profile.js' ), "$who the set screen names nobody and offers no generated password" );
 
 			$check( t178_speaks( $set_page['body'], $lang ) && t178_says( $set_page['body'], $lang, 'Set a new password', 'تعيين كلمة مرور جديدة' ), "S7 $who the set screen prints its language in the html tag and says its words in it (" . t178_html_tag( $set_page['body'] ) . ')' );
 

@@ -351,10 +351,13 @@ class TheFixRound(unittest.TestCase):
     def test_m2_nothing_is_dressed_before_wp_2fa_prints_its_challenge(self) -> None:
         before, during = run("""
             $out = [];
-            foreach ([[], ['wp_2fa_user_login_scripts']] as $scripts) {
-                $GLOBALS['hooks'] = []; $GLOBALS['scripts'] = $scripts; $GLOBALS['dequeued'] = [];
+            // WP 2FA's login_html adds its body class just before login_header(); its login script is not registered
+            // then (only with its REST setting, at login_enqueue_scripts PHP_INT_MAX), so it is no signal.
+            foreach ([false, true] as $printing) {
+                $GLOBALS['hooks'] = []; $GLOBALS['scripts'] = []; $GLOBALS['dequeued'] = [];
                 $_POST = ['wp-auth-id' => '7', 'wp-auth-nonce' => 'abc', 'provider' => 'totp']; $_REQUEST = $_POST;
                 StaffChallenge::early();
+                if ($printing) { add_filter('login_body_class', static function ($c) { $c[] = 'wp-2fa-login'; return $c; }, 10, 2); }
                 do_action('login_enqueue_scripts');
                 $out[] = [apply_filters('login_title', 'Log In'), apply_filters('login_headerurl', 'https://wordpress.org/'),
                     apply_filters('wp_2fa_login_button_text', 'Log In'), $GLOBALS['dequeued'], apply_filters('login_errors', 'x')];

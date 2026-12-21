@@ -92,6 +92,30 @@ class OneAnswerForEveryAddress(unittest.TestCase):
         # The limit stands for an account too: the same answer, no letter (the exit comes before core sends).
         self.assertEqual("wp-login.php?checkemail=confirm", kept)
 
+    def test_ac5_a_letter_that_could_not_be_sent_gets_the_same_answer_and_is_logged(self) -> None:
+        where, logged, other, get = run("""
+            $GLOBALS['logged'] = [];
+            function wc_get_logger() { return new class { public function error($m, $c = []) { $GLOBALS['logged'][] = [$m, $c['source'] ?? '']; } }; }
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_REQUEST = $_GET = ['action' => 'lostpassword'];
+            StaffReset::init();
+            """ + leave("do_action('lost_password', new WP_Error('retrieve_password_email_failure', 'The email could not be sent.'));") + """
+            $where = $GLOBALS['redirected'];
+            // Any other refusal keeps its own words (an empty field), and a page opened with GET is never sent away.
+            """ + leave("do_action('lost_password', new WP_Error('empty_username', 'Type it.'));") + """
+            $other = $GLOBALS['redirected'];
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            """ + leave("do_action('lost_password', new WP_Error('retrieve_password_email_failure', 'x'));") + """
+            return [$where, $GLOBALS['logged'], $other, $GLOBALS['redirected']];
+        """)
+        # Core's own literal for a sent link, the same bytes an unknown address gets.
+        self.assertEqual("wp-login.php?checkemail=confirm", where)
+        self.assertEqual(1, len(logged))
+        self.assertEqual("mizzey-staff-reset", logged[0][1])
+        self.assertNotIn("@", logged[0][0])
+        self.assertIsNone(other)
+        self.assertIsNone(get)
+
     def test_b1_the_unknown_address_takes_core_exact_redirect_whatever_host_or_path(self) -> None:
         # Core redirects a sent link to `! empty($_REQUEST['redirect_to']) ? $_REQUEST['redirect_to'] :
         # 'wp-login.php?checkemail=confirm'`; the unknown address takes the very same expression, so both Location
@@ -230,6 +254,28 @@ class SetANewPassword(unittest.TestCase):
         """)
         self.assertEqual("https://store.test/ar/corex-login/?password=changed", where)
         self.assertNotIn("secret", where)
+
+    def test_s7_a_staff_reset_ends_every_earlier_session_of_the_account(self) -> None:
+        ended, other = run("""
+            class WP_Session_Tokens { public static array $ended = []; private int $id;
+                public static function get_instance($id) { $t = new self(); $t->id = (int) $id; return $t; }
+                public function destroy_all() { self::$ended[] = $this->id; } }
+            $member = new class(['edit_shop_orders']) extends WP_User { public int $ID = 7; };
+            $_REQUEST = $_GET = ['action' => 'rp'];
+            StaffReset::init();
+            do_action('validate_password_reset', new WP_Error(), $member);
+            """ + leave("do_action('after_password_reset', $member, 'secret words');") + """
+            $ended = WP_Session_Tokens::$ended; WP_Session_Tokens::$ended = [];
+            // A shopper's link keeps WordPress's own reset: nothing of the staff screen is hooked.
+            $GLOBALS['hooks'] = [];
+            $shopper = new class(['read']) extends WP_User { public int $ID = 8; };
+            StaffReset::init();
+            do_action('validate_password_reset', new WP_Error(), $shopper);
+            """ + leave("do_action('after_password_reset', $shopper, 'secret words');") + """
+            return [$ended, WP_Session_Tokens::$ended];
+        """)
+        self.assertEqual([7], ended)
+        self.assertEqual([], other)
 
     def test_gap3_a_mismatch_is_corrected_under_type_it_again_not_at_the_top(self) -> None:
         state, top, under = run("""

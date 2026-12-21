@@ -58,6 +58,7 @@ final class StaffReset
         if (in_array($action, ['lostpassword', 'retrievepassword'], true)) {
             add_filter('lostpassword_redirect', [self::class, 'sentAddress'], 20, 1);
             add_filter('lostpassword_errors', [self::class, 'same'], 100, 2);
+            add_action('lost_password', [self::class, 'undelivered'], 1, 1);
             self::dress(in_array($error, ['invalidkey', 'expiredkey'], true) ? 'spent' : 'request');
         } elseif (isset($_GET['checkemail']) && 'confirm' === $_GET['checkemail']) {
             self::dress('sent');
@@ -103,10 +104,7 @@ final class StaffReset
             return $errors;
         }
         if (self::hidden($errors, $user)) {
-            // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- core's own expression, checked by wp_safe_redirect.
-            $redirect_to = ! empty($_REQUEST['redirect_to']) ? $_REQUEST['redirect_to'] : 'wp-login.php?checkemail=confirm';
-            wp_safe_redirect($redirect_to);
-            exit;
+            self::answer();
         }
         if (array_diff($errors->get_error_codes(), self::UNKNOWN) !== $errors->get_error_codes()) {
             foreach (self::UNKNOWN as $code) {
@@ -115,6 +113,34 @@ final class StaffReset
         }
 
         return $errors;
+    }
+
+    /**
+     * lost_password, after a posted request: a letter WordPress could not send (wp_mail failed, its
+     * retrieve_password_email_failure) gets the same answer as a sent one, never core's mail error, which only an
+     * account can earn and so would tell that it exists (AC-5). The failure is logged for the shop instead.
+     */
+    public static function undelivered(mixed $errors): void
+    {
+        if (! $errors instanceof WP_Error || 'POST' !== strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+            || ['retrieve_password_email_failure'] !== $errors->get_error_codes()) {
+            return;
+        }
+        if (function_exists('wc_get_logger')) {
+            wc_get_logger()->error('A password reset letter could not be sent (wp_mail failed). The request was answered with Check your email as usual.', ['source' => 'mizzey-staff-reset']);
+        } else {
+            error_log('mizzey-staff-reset: a password reset letter could not be sent (wp_mail failed).'); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+        }
+        self::answer();
+    }
+
+    /** WordPress's own answer to a sent link, the same bytes for every address: the posted redirect_to, else its own. */
+    private static function answer(): never
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- core's own expression, checked by wp_safe_redirect.
+        $redirect_to = ! empty($_REQUEST['redirect_to']) ? $_REQUEST['redirect_to'] : 'wp-login.php?checkemail=confirm';
+        wp_safe_redirect($redirect_to);
+        exit;
     }
 
     /** "Check your email" at the address this screen was opened on (the sign-in slug and its language). */
@@ -146,7 +172,19 @@ final class StaffReset
         }
         $mismatch = $errors instanceof WP_Error && in_array('password_reset_mismatch', $errors->get_error_codes(), true);
         self::dress($mismatch ? 'mismatch' : 'set');
+        add_action('after_password_reset', [self::class, 'endSessions'], 1, 1);
         add_action('after_password_reset', [self::class, 'changed'], PHP_INT_MAX, 1);
+    }
+
+    /**
+     * A staff password reset through the link ends every session the account had: WordPress saves the password but
+     * leaves earlier sessions standing, so a session opened by whoever knew the old password would outlive it.
+     */
+    public static function endSessions(mixed $user): void
+    {
+        if ($user instanceof WP_User && class_exists(\WP_Session_Tokens::class)) {
+            \WP_Session_Tokens::get_instance((int) $user->ID)->destroy_all();
+        }
     }
 
     /** The same staff test as the door's entrance and the activity log. */
