@@ -61,6 +61,8 @@ function playwright( engine ) {
 const CARD = ( id ) => `.mizzey-card[data-product-id="${ id }"]`;
 const OPEN = '.mizzey-look-open';
 const LOOK = 'dialog.mizzey-look';
+// The run's look (075, the staff setting): the side panel unless the plan says the popup, which is main's (066).
+const panelLook = 'popup' !== ( plan.look || 'panel' );
 // An add answered: said in the product (a refusal, or a page with no mini cart), or the panel became the cart (075
 // slice 3, FR-007), where nothing is said in the product because the product is gone.
 const settled = ( page ) => page.waitForFunction( ( s ) => {
@@ -253,13 +255,18 @@ const parts = {
 		hold();
 		await answered();
 		await page.waitForTimeout( 900 );
-		// 075 slice 3: the panel becomes the mini cart in place, the added line first with its pill.
-		const cart = await page.evaluate( ( s ) => {
-			const d = document.querySelector( s );
-			const first = d.querySelector( '.mizzey-minicart__list > .mizzey-minicart__line' );
-			return { open: d.open, is: d.classList.contains( 'is-cart' ), title: d.querySelector( '#mizzey-look-title' ).firstChild.textContent.trim(), product: !! d.querySelector( '.mizzey-look__product' ), pill: first && ! first.querySelector( '.mizzey-minicart__added' ).hidden ? first.querySelector( '.mizzey-minicart__added' ).textContent.trim() : '', qty: first ? first.querySelector( '.mizzey-minicart__qty-text bdi' ).textContent : '', focus: document.activeElement.id };
-		}, LOOK );
-		check( cart.open && cart.is && cart.title === words.cart && ! cart.product && cart.pill === words.tick && cart.qty === '2' && cart.focus === 'mizzey-look-title' && await count( page ) === '2', `${ at } added: the panel is now "${ words.cart }", the line first with "${ words.tick }" and its quantity, the focus on the heading, and the header counts two (${ JSON.stringify( cart ) })` );
+		if ( panelLook ) {
+			// 075 slice 3: the panel becomes the mini cart in place, the added line first with its pill.
+			const cart = await page.evaluate( ( s ) => {
+				const d = document.querySelector( s );
+				const first = d.querySelector( '.mizzey-minicart__list > .mizzey-minicart__line' );
+				return { open: d.open, is: d.classList.contains( 'is-cart' ), title: d.querySelector( '#mizzey-look-title' ).firstChild.textContent.trim(), product: !! d.querySelector( '.mizzey-look__product' ), pill: first && ! first.querySelector( '.mizzey-minicart__added' ).hidden ? first.querySelector( '.mizzey-minicart__added' ).textContent.trim() : '', qty: first ? first.querySelector( '.mizzey-minicart__qty-text bdi' ).textContent : '', focus: document.activeElement.id };
+			}, LOOK );
+			check( cart.open && cart.is && cart.title === words.cart && ! cart.product && cart.pill === words.tick && cart.qty === '2' && cart.focus === 'mizzey-look-title' && await count( page ) === '2', `${ at } added: the panel is now "${ words.cart }", the line first with "${ words.tick }" and its quantity, the focus on the heading, and the header counts two (${ JSON.stringify( cart ) })` );
+		} else {
+			// The popup is main's (066): it stays the product, "Added" in its button and its line, the header counts two.
+			check( ( await said() ).startsWith( words.added ) && await page.locator( `${ LOOK } .mizzey-buy__add.is-done` ).count() === 1 && await count( page ) === '2', `${ at } added: the popup says "${ words.added }", its button is done, and the header counts two (${ [ await said(), await count( page ) ] })` );
+		}
 		check( await card.locator( '.mizzey-card__bubble' ).evaluate( ( b ) => ( b.hidden ? '' : b.textContent ) ) === '2', `${ at } and so does the product's card` );
 		check( sent[ sent.length - 1 ].body.quantity === 2 && Number( sent[ sent.length - 1 ].body.id ) === Number( ids.sale ), `${ at } through the store's own cart route, the quantity chosen` );
 		check( ! ( await focused( page ) ).ring && await page.locator( '.mizzey-card-toasts .mizzey-notice' ).count() === 0, `${ at } said in the panel, not in a toast; no ring after the press` );
@@ -267,7 +274,9 @@ const parts = {
 		await shut( page );
 		await page.waitForTimeout( 400 );
 		check( await page.locator( '.mizzey-card-toasts .mizzey-notice' ).count() === 0, `${ at } closed, the page does not say it again` );
-		check( await page.evaluate( () => !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body + .mizzey-minicart__foot' ) && ! document.querySelector( 'dialog.mizzey-look.is-cart' ) ), `${ at } closed, the mini cart's parts are back in the header's mini cart` );
+		if ( panelLook ) {
+			check( await page.evaluate( () => !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body + .mizzey-minicart__foot' ) && ! document.querySelector( 'dialog.mizzey-look.is-cart' ) ), `${ at } closed, the mini cart's parts are back in the header's mini cart` );
+		}
 
 		// Closed before the answer: the page says it, as it says any add.
 		how = 'hold';
@@ -389,7 +398,6 @@ const parts = {
 		check( page.looks().length === 1, `${ at } one request for the product (${ page.looks().length })` );
 		const look = await page.evaluate( ( s ) => { const d = document.querySelector( s ); return { modal: d.matches( ':modal' ), name: d.getAttribute( 'aria-label' ) || ( document.getElementById( d.getAttribute( 'aria-labelledby' ) ) || {} ).textContent || '', ids: [ ...d.querySelectorAll( '[id]' ) ].filter( ( e ) => document.querySelectorAll( `[id="${ e.id }"]` ).length > 1 ).length, labels: [ ...d.querySelectorAll( '[aria-labelledby]' ) ].every( ( e ) => document.getElementById( e.getAttribute( 'aria-labelledby' ) ) ) }; }, LOOK );
 		// The side panel is named by its heading, "Quick look" (075, the board's head); the centred popup by the product.
-		const panelLook = 'popup' !== ( plan.look || 'panel' );
 		check( look.modal && ( panelLook ? look.name === plan[ lang ].words.open : look.name.includes( plan.tag ) ) && look.labels && ! look.ids, `${ at } a modal panel named by ${ panelLook ? 'its heading' : 'the product' } (${ JSON.stringify( look ) })` );
 		let kept = true;
 		for ( let i = 0; i < 24; i++ ) {
@@ -420,7 +428,7 @@ const parts = {
 			check( Math.abs( got[ 0 ] - 920 ) <= 1 && Math.abs( got[ 1 ] ) <= 2 && Math.abs( got[ 2 ] - 400 ) <= 1 && Math.abs( got[ 3 ] - 400 ) <= 1, `${ at } the popup: the window 920 in the middle, the photo a 400 square (${ got })` );
 		}
 		const scrimX = lang === 'ar' ? 1380 : 60;
-		check( await page.evaluate( ( s ) => getComputedStyle( document.querySelector( s ), '::backdrop' ).backgroundColor, LOOK ) === 'rgba(16, 24, 48, 0.24)', `${ at } the light scrim of the board` );
+		check( await page.evaluate( ( s ) => getComputedStyle( document.querySelector( s ), '::backdrop' ).backgroundColor, LOOK ) === ( panelLook ? 'rgba(16, 24, 48, 0.24)' : 'rgba(16, 24, 48, 0.48)' ), `${ at } ${ panelLook ? 'the light scrim of the board' : 'the theme\'s scrim, as 066' }` );
 		await page.mouse.click( scrimX, 450 );
 		await page.waitForFunction( ( s ) => ! document.querySelector( s ).open, LOOK );
 		await page.waitForTimeout( 300 );

@@ -63,7 +63,9 @@ export function magnify( e, dialog ) {
 /**
  * A press outside the window closes it. A press while it is on its way out (the owner's report of 21 Dec 2026) was
  * lost: the way out ends now, through the theme's own end, and a press on a card's shown control opens that card once
- * the look closed. A control not shown (faded out, or never on that card) opens nothing.
+ * the look closed. The control's place is checked only while it is shown, so a press there opens nothing in the few
+ * cases it is not: on touch before the page is idle, for the popup under 1024 or without hover, or on a card not yet
+ * taken by the page's script.
  */
 export function outside( dialog, panel, shut, reopen ) {
 	let pressed = false;
@@ -73,7 +75,8 @@ export function outside( dialog, panel, shut, reopen ) {
 			return;
 		}
 		if ( ! dialog.classList.contains( 'is-closing' ) ) {
-			return shut();
+			// The second click of a double click that opened the look lands on the scrim: it closes nothing.
+			return e.detail > 1 ? undefined : shut();
 		}
 		const again = () => {
 			const card = ! dialog.open && document.elementFromPoint( e.clientX, e.clientY )?.closest( '.mizzey-card[data-product-id]' );

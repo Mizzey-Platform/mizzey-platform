@@ -116,11 +116,16 @@ run(
 		// A run that was killed may have left its zone behind, or the other zones moved: what it recorded is put back
 		// first, and the zones test runs make (s12-, t165-, "t47 Egypt") are removed, so a stopped run is recovered.
 		$held = 't113_zone_orders';
+		// A zone deleted since (the constructor throws for an id that is gone) is passed over; the record goes either way.
 		foreach ( (array) get_option( $held, array() ) as $id => $was ) {
-			$back = new \WC_Shipping_Zone( (int) $id );
-			if ( $back->get_id() ) {
-				$back->set_zone_order( (int) $was );
-				$back->save();
+			try {
+				$back = new \WC_Shipping_Zone( (int) $id );
+				if ( $back->get_id() ) {
+					$back->set_zone_order( (int) $was );
+					$back->save();
+				}
+			} catch ( \Exception $gone ) {
+				continue;
 			}
 		}
 		delete_option( $held );
@@ -155,9 +160,13 @@ run(
 		$s->on_finish(
 			static function () use ( $orders, $held ): void {
 				foreach ( $orders as $id => $order ) {
-					$moved = new \WC_Shipping_Zone( $id );
-					$moved->set_zone_order( $order );
-					$moved->save();
+					try {
+						$moved = new \WC_Shipping_Zone( $id );
+						$moved->set_zone_order( $order );
+						$moved->save();
+					} catch ( \Exception $gone ) {
+						continue;
+					}
 				}
 				delete_option( $held );
 				\WC_Cache_Helper::get_transient_version( 'shipping', true );

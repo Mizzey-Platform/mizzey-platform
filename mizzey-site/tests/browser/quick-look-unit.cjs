@@ -737,9 +737,26 @@ const equal = ( got, want, what ) => {
 		const at = await spot( page );
 		await page.keyboard.press( 'Escape' );
 		await shut( page );
+		// The history's step back has landed: the first click opens at once, so the second lands on the scrim.
+		await page.waitForTimeout( 300 );
 		await page.mouse.dblclick( at.x, at.y );
 		await page.waitForTimeout( 400 );
 		equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).matches( '[open]:not(.is-closing)' ) ), true, 'open after the double click' );
+		await page.context().close();
+	} );
+	await check( 'R-open (21 Dec) a double click whose second click lands on the panel\'s scrim leaves it open', async () => {
+		const page = await ready();
+		const at = await spot( page );
+		await page.keyboard.press( 'Escape' );
+		await shut( page );
+		await page.waitForTimeout( 300 );
+		await page.mouse.click( at.x, at.y );
+		await opened( page );
+		// The double click's second press (detail 2), now on the scrim the first one opened.
+		await page.mouse.down( { clickCount: 2 } );
+		await page.mouse.up( { clickCount: 2 } );
+		await page.waitForTimeout( 400 );
+		equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).matches( '[open]:not(.is-closing)' ) ), true, 'open after the second click' );
 		await page.context().close();
 	} );
 	for ( const form of [ 'desktop', 'phone' ] ) {
@@ -1628,8 +1645,13 @@ const equal = ( got, want, what ) => {
 		} );
 		await check( `R-fix (21 Dec) ${ look }: opened again between its close and the history step back, it stays open`, async () => {
 			const page = await ready( 'desktop', given );
-			// The press lands at the close event, before the step back the close asked of the history.
-			await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).addEventListener( 'close', () => document.querySelector( '[data-product-id="7"] .mizzey-look-open' ).click(), { once: true } ) );
+			// The press lands at the close event, before the step back the close asked of the history. The step is held
+			// 300 ms, as WebKit's is slow, so Chromium proves the wait for it too (without it the step closes the new look).
+			await page.evaluate( () => {
+				const go = history.go.bind( history );
+				history.go = ( n ) => setTimeout( () => go( n ), 300 );
+				document.querySelector( 'dialog.mizzey-look' ).addEventListener( 'close', () => document.querySelector( '[data-product-id="7"] .mizzey-look-open' ).click(), { once: true } );
+			} );
 			await page.keyboard.press( 'Escape' );
 			await page.waitForTimeout( 1000 );
 			equal( await page.evaluate( () => document.querySelector( 'dialog.mizzey-look' ).matches( '[open]:not(.is-closing)' ) ), true, 'open a second after' );

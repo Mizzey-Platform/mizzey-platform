@@ -101,6 +101,15 @@ run(
 		$tag = 'ql-' . strtolower( wp_generate_password( 5, false, false ) );
 		do_action( 'wpml_switch_language', 'en' );
 
+		// A run killed during its popup pass left the store on the popup: the look it recorded is put back first (t113's
+		// pattern), so the panel's checks below run on the store's own look.
+		$look_held = 't138_look_was';
+		$recorded  = get_option( $look_held );
+		if ( is_array( $recorded ) ) {
+			false === $recorded['was'] ? delete_option( ProductQuickLook::OPTION ) : update_option( ProductQuickLook::OPTION, $recorded['was'] );
+			delete_option( $look_held );
+		}
+
 		// The cart asks the stock source (specs/062): the development stand-in answers for this run.
 		$fixture_was = get_option( FixtureStockSource::OPTION );
 		$s->on_finish(
@@ -314,9 +323,11 @@ run(
 
 		// ---- The popup (spec 075, the 21 December ruling: the store picks the look, both are kept) -------------------
 		$look_was = get_option( ProductQuickLook::OPTION );
+		update_option( $look_held, array( 'was' => $look_was ), false );
 		$s->on_finish(
-			static function () use ( $look_was ): void {
+			static function () use ( $look_was, $look_held ): void {
 				false === $look_was ? delete_option( ProductQuickLook::OPTION ) : update_option( ProductQuickLook::OPTION, $look_was );
+				delete_option( $look_held );
 			}
 		);
 		update_option( ProductQuickLook::OPTION, 'popup' );

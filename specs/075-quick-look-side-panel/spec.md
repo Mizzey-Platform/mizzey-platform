@@ -327,8 +327,8 @@ Quick Look carries the same stepper limit as the product page under the owner's 
 ### Fix round of 21 December 2026
 
 - **Popup sizes.** The popup is 066's: a 920 window in the middle and a 400 square photo, from its own tokens (`overlay.quick-look-popup`, `overlay.quick-look-popup-photo`). Both looks use the lens of 160 and arrows of 44 at 12; the earlier 112 lens and 36 arrows are gone with their tokens.
-- **One file for both.** The lens, the way out and the wait for the closing step are in `quick-look/shared.js`, which both looks import; the theme's `overlay-motion.js` exports `settled()`, the end of the history step.
-- **A hidden control.** A press made on the way out opens a card only when that card's control is shown.
+- **One file for both.** The lens, the way out and the wait for the closing step are in `quick-look/shared.js`, which both looks import; the theme's `overlay-motion.js` exports `settled()`, the end of the history step. A double click that opened a look leaves it open: its second click, on the scrim, closes nothing. The wait for the step back is proven in Chromium and WebKit by `quick-look-unit.cjs`, which holds the step 300 ms in that check.
+- **A hidden control.** A press made on the way out opens a card only when that card's control is shown. That limit bites only where the control is not shown: on touch before the page is idle, for the popup under 1024 or without hover, and on a card the page's script has not yet taken; there the press opens nothing, as before the fix.
 - **A tab from before a change.** The answer carries its look; a tab that loaded the other look shows the failed state with Try again and View full details.
 - **The way out.** Both looks open the card pressed during the way out once the dialog has closed, with a 600 ms fallback, and a dialog opened between its close and the history step back stays open when that step lands.
 - **The lens** shows only once the full-size picture has loaded; the first hover starts the load, and nothing shows while it loads.
