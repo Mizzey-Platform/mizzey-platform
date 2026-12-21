@@ -279,5 +279,37 @@ class CartReviewFixesTest(unittest.TestCase):
         self.assertIn("text-underline-offset: var(--mizzey-border-indicator);", rule(".mizzey-minicart__attention-list a"))
 
 
+    def test_u9_the_cart_and_mini_cart_say_the_limit_in_the_cart_boards_arabic(self):
+        # The cart boards' sentence has its own msgid (context "cart"); the product's steppers keep theirs.
+        for name in ("cart-page.php", "mini-cart.php"):
+            self.assertRegex((THEME / name).read_text(encoding="utf-8"), r"_x\('You have reached the limit for this item', 'cart', 'mizzey-site'\)", name)
+        languages = ROOT / "mizzey-site" / "languages"
+        po = (languages / "mizzey-site-ar.po").read_text(encoding="utf-8")
+        self.assertIn('msgctxt "cart"\nmsgid "You have reached the limit for this item"\nmsgstr "\u0648\u0635\u0644\u062a \u0625\u0644\u0649 \u0627\u0644\u062d\u062f \u0627\u0644\u0645\u062a\u0627\u062d \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u0645\u0646\u062a\u062c"', po)
+        self.assertIn('msgid "You have reached the limit for this item"\nmsgstr "\u0648\u0635\u0644\u062a \u0625\u0644\u0649 \u0627\u0644\u062d\u062f \u0627\u0644\u0645\u062a\u0627\u062d \u0644\u0647\u0630\u0627 \u0627\u0644\u0645\u0646\u062a\u062c"', po)
+        self.assertIn("'cart\x04You have reached the limit for this item'=>", (languages / "mizzey-site-ar.l10n.php").read_text(encoding="utf-8"))
+        self.assertIn('msgctxt "cart"\nmsgid "You have reached the limit for this item"', (languages / "mizzey-site.pot").read_text(encoding="utf-8"))
+
+    def test_u5_desktop_summary_is_placed_in_its_own_column_beside_the_notice(self):
+        # Given two rows, the summary is placed before auto-placed items; without a column it took the lines' column.
+        css = (ROOT / "mizzey-theme" / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")
+        placed = re.escape(".mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary") + r"\s*\{\s*"
+        self.assertRegex(css, placed + r"grid-column: 2;\s*grid-row: 1 / span 2;\s*\}")
+        self.assertRegex(css, placed + r"grid-column: 9 / span 4;\s*\}")
+
+
+    def test_c8_the_attention_look_is_asked_again_after_a_failure_or_3_s_without_an_answer(self):
+        script = (ROOT / "mizzey-theme" / "assets" / "js" / "mini-cart.js").read_text(encoding="utf-8")
+        self.assertRegex(script, r"const drop = \(\) => \{\s*if \( ! loaded \) \{\s*link\.remove\(\);\s*attentionSheet = null;")
+        self.assertIn("link.onerror = () => done( drop() );", script)
+        self.assertIn("setTimeout( () => done( drop() ), 3000 )", script)
+
+    def test_u10_the_cart_lines_sentence_has_a_16_icon_drawn_at_2_25(self):
+        self.assertIn("icon($icon, ['size' => 16])", (THEME / "cart-page.php").read_text(encoding="utf-8"))
+        css = (ROOT / "mizzey-theme" / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.mizzey-cart__says > \.mizzey-icon \{[^}]*stroke-width: 2\.25;")
+        self.assertRegex(css, r"\.mizzey-cart__line--out \.mizzey-cart__price \{\s*font: var\(--mizzey-type-body\);")
+
+
 if __name__ == "__main__":
     unittest.main()

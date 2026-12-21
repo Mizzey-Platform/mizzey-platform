@@ -349,20 +349,23 @@ async function ask( path, options = {} ) {
 let attentionSheet = null;
 function attentionLook() {
 	if ( ! attentionSheet ) {
-		// A failed look is taken out so the next cart asks again; the lines never wait more than 3 s for it (C8).
+		// A failed or unanswered look is taken out so the next cart asks again; the lines never wait more than 3 s (C8).
+		const link = document.createElement( 'link' );
+		let loaded = false;
+		const drop = () => {
+			if ( ! loaded ) {
+				link.remove();
+				attentionSheet = null;
+			}
+		};
 		attentionSheet = Promise.race( [ new Promise( ( done ) => {
-			const link = document.createElement( 'link' );
 			link.rel = 'stylesheet';
 			link.href = state.attentionStyle;
 			link.id = 'mizzey-mini-cart-attention-css';
-			link.onload = () => done();
-			link.onerror = () => {
-				link.remove();
-				attentionSheet = null;
-				done();
-			};
+			link.onload = () => done( ( loaded = true ) );
+			link.onerror = () => done( drop() );
 			document.head.appendChild( link );
-		} ), new Promise( ( done ) => setTimeout( done, 3000 ) ) ] );
+		} ), new Promise( ( done ) => setTimeout( () => done( drop() ), 3000 ) ) ] );
 	}
 	return attentionSheet;
 }

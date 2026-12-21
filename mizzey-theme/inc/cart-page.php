@@ -604,7 +604,7 @@ function says(string $state, ?array $attention, \WC_Product $product, \WC_Cart $
         return (float) (with_tax($cart) ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args));
     };
     [$text, $icon, $alert] = match ($state) {
-        CartAttention::LIMIT       => [esc_html__('You have reached the limit for this item', 'mizzey-site'), '', false],
+        CartAttention::LIMIT       => [esc_html_x('You have reached the limit for this item', 'cart', 'mizzey-site'), '', false],
         CartAttention::OVER        => [esc_html__('We do not have that many. Please lower the quantity.', 'mizzey-site'), 'alert', true],
         CartAttention::OUT         => [esc_html__('This item is out of stock. Remove it or move it to your wishlist.', 'mizzey-site'), 'alert', true],
         CartAttention::UNCONFIRMED => [esc_html__('We could not confirm that this is in stock. Please try again in a few minutes.', 'mizzey-site'), 'alert', false],
@@ -621,7 +621,7 @@ function says(string $state, ?array $attention, \WC_Product $product, \WC_Cart $
     }
 
     return element('p', ['class' => implode(' ', ['mizzey-cart__says', 'mizzey-cart__says--' . $state]), 'role' => $alert ? 'alert' : null],
-        ('' !== $icon ? icon($icon, ['size' => 20]) : '') . element('span', [], $text));
+        ('' !== $icon ? icon($icon, ['size' => 16]) : '') . element('span', [], $text));
 }
 
 /**

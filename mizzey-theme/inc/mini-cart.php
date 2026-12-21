@@ -251,7 +251,7 @@ function line_template(): string
     );
     $stepper = element(
         'span',
-        ['class' => 'mizzey-stepper', 'role' => 'group', 'data-wp-bind--hidden' => 'context.line.out', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => __('You have reached the limit for this item', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
+        ['class' => 'mizzey-stepper', 'role' => 'group', 'data-wp-bind--hidden' => 'context.line.out', 'aria-label' => __('Quantity', 'mizzey-site'), 'data-limit-word' => _x('You have reached the limit for this item', 'cart', 'mizzey-site'), 'data-wp-on--mizzey-hold-end' => 'actions.held'],
         $step('mizzey-minicart__less', __('Decrease quantity', 'mizzey-site'), 'minus', 'actions.less', ['data-wp-bind--disabled' => 'state.lessOff', 'data-wp-bind--aria-disabled' => 'state.lockedAttr'])
         . element(
             'span',

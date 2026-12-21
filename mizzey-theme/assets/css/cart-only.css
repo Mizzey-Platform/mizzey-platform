@@ -68,16 +68,18 @@
 }
 
 /* The notice in the lines' column: 16 under the head on the phone, 24 on wider screens, the lines 16 under it; from
-   1024 the summary's top level with the notice's (C1-Cart-Desktop, C1-Cart-Phone). */
+   1024 the summary's top level with the notice's (C1-Cart-Desktop, C1-Cart-Phone). Its top margin meets the grid's
+   8 and the larger one stands. */
 .mizzey-cart__grid > .mizzey-cart__notices {
-	margin-block: var(--mizzey-space-2) var(--mizzey-space-4);
+	margin-block: var(--mizzey-space-4);
 }
 
 [data-pointer] .mizzey-cart :focus-visible {
 	outline: none;
 }
 
-/* ---- A line that needs attention (072 D1 to D6): its sentence, 13/20 500, an icon 4 before it. */
+/* ---- A line that needs attention (072 D1 to D6): its sentence, 13/20 500, a 16 icon drawn at 2.25, the words 20 in
+   (most of the C1-Cart frames, as the mini cart). */
 
 .mizzey-cart__says {
 	display: flex;
@@ -90,6 +92,8 @@
 
 .mizzey-cart__says > .mizzey-icon {
 	flex-shrink: 0;
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+	stroke-width: 2.25;
 }
 
 /* D1: at its limit, quiet and at the end, no icon. */
@@ -123,7 +127,7 @@
 }
 
 .mizzey-cart__line--out .mizzey-cart__price {
-	font: var(--mizzey-type-body-strong);
+	font: var(--mizzey-type-body);
 }
 
 .mizzey-cart__uncounted {
@@ -227,7 +231,9 @@ body:has(.mizzey-cart-bar--note) {
 		margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
 	}
 
+	/* A summary given its rows is placed before the auto-placed items, so its column is named too. */
 	.mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary {
+		grid-column: 2;
 		grid-row: 1 / span 2;
 	}
 }
@@ -235,5 +241,9 @@ body:has(.mizzey-cart-bar--note) {
 @media (min-width: 1280px) {
 	.mizzey-cart__grid > :is(.mizzey-cart__notices, .mizzey-cart__lines) {
 		grid-column: 1 / span 8;
+	}
+
+	.mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary {
+		grid-column: 9 / span 4;
 	}
 }

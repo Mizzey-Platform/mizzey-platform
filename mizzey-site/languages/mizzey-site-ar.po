@@ -4390,6 +4390,12 @@ msgstr[5] "حُفظت %d مجموعة."
 msgid "You have reached the limit for this item"
 msgstr "وصلت إلى الحد المتاح لهذا المنتج"
 
+#: mizzey-theme/inc/cart-page.php
+#: mizzey-theme/inc/mini-cart.php
+msgctxt "cart"
+msgid "You have reached the limit for this item"
+msgstr "وصلت إلى الحد المتاح من هذا المنتج"
+
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "Poor"
 msgstr "ضعيف"
