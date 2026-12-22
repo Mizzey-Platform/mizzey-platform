@@ -8975,3 +8975,15 @@ msgstr "تم تأكيد طلبك. سنرسل إليك رسالة عند الان
 #: mizzey-site/src/Security/PrivateDoor.php
 msgid "This link has expired or was already used. Ask for a new one from your profile."
 msgstr "انتهت صلاحية هذا الرابط أو سبق استخدامه. يمكنك طلب رابط جديد من ملفك الشخصي."
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "Has writing"
+msgstr "بها كتابة"
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "This picture has words or a logo in it"
+msgstr "في هذه الصورة كلمات أو شعار"
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "Banner pictures turn round on the Arabic pages. Tick this so the words in the picture never read backwards."
+msgstr "تنعكس صور البانرات في الصفحات العربية. ضع علامة هنا حتى لا تظهر كلمات الصورة معكوسة."

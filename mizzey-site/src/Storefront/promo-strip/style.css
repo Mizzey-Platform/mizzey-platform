@@ -1,6 +1,7 @@
 /* The promotional strip (spec 066; SSC-09), as the owner chose it on 30 November 2026 (A). Loaded on a page that shows a
-   banner, and in the editor. Tokens only, logical sides only: one stylesheet serves both reading directions, and the
-   picture itself is never mirrored.
+   banner, and in the editor. Tokens only, logical sides only: one stylesheet serves both reading directions. In
+   Arabic the picture turns with the strip, as the hero's and the offer banner's do,
+   unless staff said it has writing in it (PictureTurn).
 
    Desktop: the content's width, 132 high at least, corners 24, Indigo; the words 32 in, the button beside them; the
    picture fills the last 46 in 100 and has faded out by where the button can end, so nothing ever stands on it. With no
@@ -104,6 +105,12 @@
 	max-inline-size: none;
 	object-fit: cover;
 	object-position: var(--mizzey-photo-focus, 50% 50%);
+}
+
+/* It stands at the other end in Arabic: unturned, its outer end faded into the words and its inner end was cut at the
+   edge (the owner's report of 22 December 2026). */
+[dir="rtl"] .mizzey-promo__image:not(.mizzey-as-is) {
+	transform: scaleX(-1);
 }
 
 .has-picture > .mizzey-promo__body {
