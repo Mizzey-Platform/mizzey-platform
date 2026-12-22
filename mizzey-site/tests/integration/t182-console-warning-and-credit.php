@@ -111,7 +111,9 @@ $t182_part_a = static function ( Scenario $s ): bool {
 	$check( $copy > 0, 'setup: the product has its Arabic record (' . $copy . ')' );
 	$pages   = array(
 		'home'       => array( home_url( '/' ), t182_ar( home_url( '/' ) ) ),
-		'product'    => array( (string) get_permalink( $product->get_id() ), $copy > 0 ? (string) get_permalink( $copy ) : '' ),
+		// Through WPML's filter, as t112 and t133 do: a record made in this run is not yet known to WPML's in-memory
+		// language cache, so get_permalink() alone can give the address without the Arabic prefix (the English page).
+		'product'    => array( (string) get_permalink( $product->get_id() ), $copy > 0 ? t182_ar( (string) get_permalink( $copy ) ) : '' ),
 		'cart'       => array( wc_get_cart_url(), t182_ar( wc_get_cart_url() ) ),
 		'my account' => array( (string) wc_get_page_permalink( 'myaccount' ), t182_ar( (string) wc_get_page_permalink( 'myaccount' ) ) ),
 	);
@@ -123,7 +125,7 @@ $t182_part_a = static function ( Scenario $s ): bool {
 		foreach ( array( 'en' => $urls[0], 'ar' => $urls[1] ) as $lang => $address ) {
 			$page    = t182_get( $address );
 			$scripts = t182_scripts( $page['body'] );
-			$check( 200 === $page['status'], "setup: {$name} ({$lang}) answered 200 ({$page['status']})" );
+			$check( 200 === $page['status'], "setup: {$name} ({$lang}) answered 200 ({$page['status']}, {$address})" );
 			$check( 1 === count( $scripts ), "FR-001 {$name} ({$lang}) carries exactly one console script (" . count( $scripts ) . ')' );
 			$data = $scripts[0] ?? null;
 			$check( is_array( $data ) && $words[ $lang ][0] === $data[0] && str_starts_with( (string) $data[1], $words[ $lang ][1] ), "AC-2 {$name} ({$lang}) holds that language's headline and sentence (" . wp_json_encode( $data, JSON_UNESCAPED_UNICODE ) . ')' );
@@ -179,7 +181,8 @@ $t182_part_b = static function ( Scenario $s ): bool {
 	list( , $admin ) = t182_staff( $s, 'administrator' );
 	$save            = static function ( array $value ) use ( $admin ): array {
 		$form = two_factor_http( 'GET', admin_url( 'options-general.php?page=' . SiteCredit::PAGE ), array(), $admin );
-		preg_match( '/name="_wpnonce" value="([^"]+)"/', $form['body'], $nonce );
+		// The nonce of this form: an admin notice above it (the PayTabs keys notice, for a store manager) has its own.
+		preg_match( '/name="option_page" value="' . preg_quote( SiteCredit::PAGE, '/' ) . '".*?name="_wpnonce" value="([^"]+)"/s', $form['body'], $nonce );
 		$fields = array( 'option_page' => SiteCredit::PAGE, 'action' => 'update', '_wpnonce' => $nonce[1] ?? '', '_wp_http_referer' => '/wp-admin/options-general.php?page=' . SiteCredit::PAGE );
 		foreach ( $value as $key => $field ) {
 			$fields[ SiteCredit::OPTION . "[{$key}]" ] = $field;
