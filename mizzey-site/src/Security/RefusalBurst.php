@@ -10,6 +10,8 @@ namespace MizzeySite\Security;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Accounts\SignInLink;
+
 /**
  * The burst alert (spec 070, FR-014): 100 refusals in 10 minutes on one limit tell the named staff at once, once an hour
  * for each limit at most.
@@ -17,7 +19,9 @@ defined('ABSPATH') || exit;
  * Counted where a refusal is recorded, in one counter a minute for each limit (WindowCounter), so a refused request adds
  * one small write and reads at most eleven rows by their unique name; the refusal record is never searched. Once staff
  * have been told, a refusal reads one row for the rest of the hour. The ten minutes are the current minute and the nine
- * before it. The message goes out at the end of the request, as the limiter may hold its lock while it records.
+ * before it. The message goes out at the end of the request, as the limiter may hold its lock while it records, and after
+ * the visitor has the answer (SignInLink::afterAnswer), as an email can take seconds. A lock that was set (Limiter::LOCKED)
+ * is no refusal and is not counted.
  *
  * Register ids: NFR-05, NFR-10. See specs/070-launch-security, slice 6.
  */
@@ -36,7 +40,7 @@ final class RefusalBurst
     public static function count(string $limit, int $now): void
     {
         // A form let through because Turnstile could not run is no refusal; Monitoring tells staff of that at once.
-        if ($limit === SecuritySummary::TURNSTILE_OPEN || isset(self::$bursts[$limit])) {
+        if ($limit === SecuritySummary::TURNSTILE_OPEN || str_ends_with($limit, Limiter::LOCKED) || isset(self::$bursts[$limit])) {
             return;
         }
         if (WindowCounter::read(self::told($limit), $now, 0)['count'] > 0) {
@@ -59,6 +63,7 @@ final class RefusalBurst
     {
         $bursts       = self::$bursts;
         self::$bursts = [];
+        SignInLink::afterAnswer();
         foreach ($bursts as $limit => $now) {
             $limit = (string) $limit;
             if (! WindowCounter::claim(self::told($limit), $now, $now + self::QUIET)) {

@@ -15,6 +15,10 @@ defined('ABSPATH') || exit;
  * screen, never a developer. Each message goes out as a CoreX notification and one plain email, in the manner of the
  * store's other staff alerts (ErpAlert). A message holds limit names and counts only (SC-003).
  *
+ * A role that runs the store may be named and still not open the Limits screen, so the link to it goes only to people who
+ * can; the others get the same figures without it. A notification goes only to people who can see CoreX's notifications,
+ * and counts as told only then.
+ *
  * Only roles that run the store or its settings may be named, so a shopper's role never hears of an attack. With no
  * valid role kept, the owner's role (Administrator, ROLE-08) is told.
  *
@@ -28,7 +32,7 @@ final class SecurityAlerts
     private const MOST = 50;
     private const TYPE = 'mizzey' . '.security';
 
-    /** @var callable|null A stand-in for CoreX's notifications, for the tests: given the message, says whether it was told. */
+    /** @var callable|null A stand-in for CoreX's notifications, for the tests: given the message and the people's ids, says whether it was told. */
     public static $sink = null;
 
     /**
@@ -81,7 +85,8 @@ final class SecurityAlerts
     }
 
     /**
-     * Tells the named people. Each channel is tried apart, so either still works when the other fails.
+     * Tells the named people. Each channel is tried apart, so either still works when the other fails, and nothing that
+     * fails here is thrown: the caller learns that nobody was told and may try again.
      *
      * @param list<string> $lines The message, a paragraph each; the notification shows the first.
      * @param string $key What this message is about; the same key is one notification.
@@ -89,44 +94,84 @@ final class SecurityAlerts
      */
     public static function send(string $kind, string $title, array $lines, string $key): bool
     {
-        $people  = self::people();
-        $told    = false;
-        $emailed = false;
+        $told  = false;
+        $email = 'not sent';
         try {
-            $entry = ['kind' => $kind, 'title' => $title, 'body' => $lines[0] ?? '', 'key' => $key];
-            $told  = self::notify($entry, array_map(static fn (object $user): int => (int) $user->ID, $people));
-        } catch (\Throwable $e) {
-            unset($e);
-        }
-        try {
-            $to = array_map(static fn (object $user): string => (string) $user->user_email, $people);
-            $to = array_values(array_unique(array_filter($to, static fn (string $address): bool => (bool) is_email($address))));
-            if ($to === [] && is_email((string) get_option('admin_email', ''))) {
-                $to = [(string) get_option('admin_email', '')]; // Nobody holds the role: the site's address, as the ERP alert does.
+            $people = self::people();
+            try {
+                $told = self::notify(['kind' => $kind, 'title' => $title, 'body' => $lines[0] ?? '', 'key' => $key], $people);
+            } catch (\Throwable $e) {
+                unset($e);
             }
-            /* translators: %s: link to the Limits screen. */
-            $lines[] = sprintf(__('Details: %s', 'mizzey-site'), self::screen());
-            $emailed = $to !== [] && (bool) wp_mail($to, $title, implode("\n\n", $lines));
+            $email = self::email($people, $title, $lines);
         } catch (\Throwable $e) {
             unset($e);
         }
-        if ((! $told || ! $emailed) && function_exists('wc_get_logger')) {
-            wc_get_logger()->warning(sprintf('security alert "%s": notification %s, email %s', $kind, $told ? 'sent' : 'not sent', $emailed ? 'sent' : 'not sent'), ['source' => 'mizzey-security']);
+        try {
+            if ((! $told || $email !== 'sent') && function_exists('wc_get_logger')) {
+                wc_get_logger()->warning(sprintf('security alert "%s": notification %s, email %s', $kind, $told ? 'sent' : 'not sent', $email), ['source' => 'mizzey-security']);
+            }
+        } catch (\Throwable $e) {
+            unset($e);
         }
 
-        return $told || $emailed;
+        return $told || $email !== 'not sent';
     }
 
     /**
+     * One plain email to the people who can open the Limits screen, with its link, and one without it to the others.
+     *
+     * @param list<object> $people
+     * @param list<string> $lines
+     * @return string 'sent', 'sent to some' or 'not sent'
+     */
+    private static function email(array $people, string $title, array $lines): string
+    {
+        $people = array_filter($people, static fn (object $user): bool => (bool) is_email((string) $user->user_email));
+        $site   = (string) get_option('admin_email', '');
+        if ($people === [] && is_email($site)) { // Nobody holds the role: the site's address, as the ERP alert does.
+            $user   = get_user_by('email', $site);
+            $people = [(object) ['ID' => is_object($user) ? (int) $user->ID : 0, 'user_email' => $site]];
+        }
+        $groups = ['link' => [], 'plain' => []];
+        foreach ($people as $user) {
+            $groups[user_can((int) $user->ID, LimitsScreen::CAP) ? 'link' : 'plain'][] = (string) $user->user_email;
+        }
+        /* translators: %s: link to the Limits screen. */
+        $details = sprintf(__('Details: %s', 'mizzey-site'), self::screen());
+        $sent    = [];
+        foreach (array_filter($groups) as $group => $to) {
+            try {
+                $sent[] = (bool) wp_mail(array_values(array_unique($to)), $title, implode("\n\n", $group === 'link' ? [...$lines, $details] : $lines));
+            } catch (\Throwable $e) {
+                $sent[] = false;
+            }
+        }
+        if (! in_array(true, $sent, true)) {
+            return 'not sent';
+        }
+
+        return in_array(false, $sent, true) ? 'sent to some' : 'sent';
+    }
+
+    /**
+     * One CoreX notification for the people who can see CoreX's notifications; CoreX shows its link only to those who can
+     * open the Limits screen.
+     *
      * @param array{kind:string,title:string,body:string,key:string} $entry
-     * @param list<int> $people
+     * @param list<object> $people
      */
     private static function notify(array $entry, array $people): bool
     {
-        if (is_callable(self::$sink)) {
-            return (bool) (self::$sink)($entry);
+        $people = array_map(static fn (object $user): int => (int) $user->ID, $people);
+        $people = array_values(array_filter($people, static fn (int $id): bool => user_can($id, \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS)));
+        if ($people === []) {
+            return false;
         }
-        if ($people === [] || ! class_exists('\Corex\Boot') || ! \Corex\Boot::booted() || ! class_exists('\Corex\Notifications\Notification')) {
+        if (is_callable(self::$sink)) {
+            return (bool) (self::$sink)($entry, $people);
+        }
+        if (! class_exists('\Corex\Boot') || ! \Corex\Boot::booted() || ! class_exists('\Corex\Notifications\Notification')) {
             return false;
         }
         \Corex\Boot::app()->container()->make(\Corex\Notifications\NotificationService::class)->publish(\Corex\Notifications\Notification::create(
@@ -142,7 +187,7 @@ final class SecurityAlerts
             occurredAt: new \DateTimeImmutable('now'),
             sourceType: 'mizzey_security',
             sourceId: $entry['key'],
-            action: \Corex\Notifications\NotificationAction::to(self::TYPE . '.limits', self::screen(), null, __('Open the limits', 'mizzey-site')),
+            action: \Corex\Notifications\NotificationAction::to(self::TYPE . '.limits', self::screen(), LimitsScreen::CAP, __('Open the limits', 'mizzey-site')),
         ));
 
         return true;

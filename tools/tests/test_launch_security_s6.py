@@ -26,6 +26,8 @@ define('MINUTE_IN_SECONDS', 60);
 define('HOUR_IN_SECONDS', 3600);
 define('DAY_IN_SECONDS', 86400);
 foreach (['options' => [], 'mails' => [], 'mail_works' => true, 'told' => [], 'events' => [], 'actions' => [],
+    'logged' => [], 'log_breaks' => false, 'users_break' => false, 'answered' => [], 'by_email' => [],
+    'can' => [crc32('owner@example.invalid') % 1000 => ['manage_options', 'corex_manage_notifications']],
     'zone' => 'Africa/Cairo', 'users' => ['administrator' => ['owner@example.invalid'], 'shop_manager' => ['manager@example.invalid']]] as $name => $value) {
     $GLOBALS[$name] = $value;
 }
@@ -40,9 +42,22 @@ function is_email($address) { return str_contains((string) $address, '@'); }
 function wp_timezone() { return new DateTimeZone($GLOBALS['zone']); }
 function wp_date($format, $time) { return (new DateTimeImmutable('@' . $time))->setTimezone(wp_timezone())->format($format); }
 function wp_mail($to, $subject, $body) { $GLOBALS['mails'][] = [$to, $subject, $body]; return $GLOBALS['mail_works']; }
-function wp_next_scheduled($hook) { return $GLOBALS['events'][$hook][0] ?? false; }
+function wp_next_scheduled($hook, $args = []) { return $GLOBALS['events'][$hook . ($args === [] ? '' : json_encode($args))][0] ?? false; }
 function wp_schedule_event($time, $every, $hook) { $GLOBALS['events'][$hook][] = $time; return true; }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['events'][$hook]); return 1; }
+function wp_schedule_single_event($time, $hook, $args = []) { $GLOBALS['events'][$hook . json_encode($args)][] = $time; return true; }
+function wp_unschedule_hook($hook) { foreach (array_keys($GLOBALS['events']) as $key) { if (str_starts_with($key, $hook)) { unset($GLOBALS['events'][$key]); } } return 1; }
+function absint($value) { return abs((int) $value); }
+function wp_hash($text) { return md5('salt' . $text); }
+function user_can($id, $ability) { return in_array($ability, $GLOBALS['can'][$id] ?? [], true); }
+function get_user_by($field, $value) { return $GLOBALS['by_email'][$value] ?? false; }
+function wc_get_logger() { return new class { public function warning($line, $context = []) { $GLOBALS['logged'][] = $line; if ($GLOBALS['log_breaks']) { throw new RuntimeException('log'); } } }; }
+function fastcgi_finish_request() { $GLOBALS['answered'][] = count($GLOBALS['mails']); return true; }
+$GLOBALS['wpdb'] = new class {
+    public function prepare($sql, ...$values) { return $sql; }
+    public function get_var($sql) { return '1'; }
+    public function query($sql) { return 1; }
+};
 function translate_user_role($name) { return $name; }
 function wp_roles() {
     return new class {
@@ -55,6 +70,7 @@ function wp_roles() {
     };
 }
 function get_users($args) {
+    if ($GLOBALS['users_break']) { throw new RuntimeException('users'); }
     $found = [];
     foreach ($args['role__in'] as $role) {
         foreach ($GLOBALS['users'][$role] ?? [] as $n => $email) {
@@ -84,16 +100,32 @@ final class WindowCounter {
 }
 final class RefusalLog {
     public static array $minutes = [];
-    public static int $networks = 0;
     public static array $asked = [];
     public static function minutes(int $from, int $to): array { self::$asked[] = [$from, $to]; return self::$minutes; }
-    public static function keys(string $limit, int $from, int $to): int { return $limit === "sign_in_network" ? self::$networks : 0; }
+    public static function record(string $limit, string $key, int $now): void {
+        $at = $now - $now % 60;
+        self::$minutes[$limit][$at] = (self::$minutes[$limit][$at] ?? 0) + 1;
+        RefusalBurst::count($limit, $now);
+    }
 }');
-foreach (['Limit', 'LimitSettings', 'LimitsScreen', 'SecurityAlerts', 'RefusalBurst', 'SecuritySummary'] as $file) {
+eval('namespace Corex\Access; final class CorexAbility { public const MANAGE_NOTIFICATIONS = "corex_manage_notifications"; }');
+eval('namespace Corex; final class Boot {
+    public static ?array $lockouts = null;
+    public static function booted(): bool { return self::$lockouts !== null; }
+    public static function app(): object { return new class {
+        public function container(): object { return $this; }
+        public function make(string $id): object { return $this; }
+        public function recentLockouts($now, int $limit): array { return array_map(fn ($at) => (object) ["occurredAt" => new \DateTimeImmutable("@" . $at)], array_slice(Boot::$lockouts, 0, $limit)); }
+    }; }
+}');
+eval('namespace Corex\Config\Security\LoginProtection; interface LoginLockoutReader {}');
+require $argv[1] . '/../Accounts/CustomerKey.php';
+require $argv[1] . '/../Accounts/SignInLink.php';
+foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'LimitSettings', 'Limiter', 'LimitsScreen', 'SecurityAlerts', 'RefusalBurst', 'SecuritySummary'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
-use MizzeySite\Security\{LimitsScreen, RefusalBurst, RefusalLog, SecurityAlerts, SecuritySummary, WindowCounter};
-SecurityAlerts::$sink = function (array $entry) { $GLOBALS['told'][] = $entry; return true; };
+use MizzeySite\Security\{Limiter, LimitsScreen, RefusalBurst, RefusalLog, SecurityAlerts, SecuritySummary, WindowCounter};
+SecurityAlerts::$sink = function (array $entry, array $people) { $GLOBALS['told'][] = $entry + ['people' => $people]; return true; };
 $input = json_decode(file_get_contents('php://stdin'), true);
 """
 
@@ -115,12 +147,12 @@ def source(path: str) -> str:
 
 # 22 December 2026 08:00 in Cairo (UTC+2).
 EIGHT = 1797919200
-SUMMARISE = ("$s = SecuritySummary::summarise($input['minutes'], $input['networks'], $input['accounts'], "
-             f"{EIGHT} - 86400, {EIGHT});")
+SUMMARISE = ("$s = SecuritySummary::summarise($input['minutes'], $input['accounts'], "
+             f"{EIGHT} - 86400, {EIGHT}, $input['more']);")
 
 
-def day(minutes: dict, networks: int = 0, accounts: int | None = 0) -> dict:
-    return {"minutes": minutes, "networks": networks, "accounts": accounts}
+def day(minutes: dict, accounts: int | None = 0, more: bool = False) -> dict:
+    return {"minutes": minutes, "accounts": accounts, "more": more}
 
 
 class Fr014Figures(unittest.TestCase):
@@ -145,7 +177,7 @@ class Fr014Figures(unittest.TestCase):
         start = str(EIGHT - 7200)
         out = run(SUMMARISE + " echo json_encode(SecuritySummary::text($s));", day(
             {"email_sends": {start: 25}, "email_sends_signup": {start: 3}, "turnstile": {start: 4},
-             "turnstile_open": {start: 6}}, networks=2, accounts=3))
+             "turnstile_open": {start: 6}, "sign_in_network_locked": {start: 2}}, accounts=3))
         self.assertIn("2026-12-21 08:00", out)
         self.assertIn("2026-12-22 08:00", out)
         self.assertRegex(out, r"2026-12-22 08:00: 32\n")  # The 6 let through without a check are not refusals.
@@ -158,8 +190,14 @@ class Fr014Figures(unittest.TestCase):
         start = str(EIGHT - 7200)
         out = run(SUMMARISE + " echo json_encode(SecuritySummary::text($s));", day({"x": {start: 1}}, accounts=None))
         self.assertIn("by account: not available", out)
-        out = run(SUMMARISE + " echo json_encode(SecuritySummary::text($s));", day({"x": {start: 1}}, accounts=100))
-        self.assertIn("100 or more by account", out)
+        out = run(SUMMARISE + " echo json_encode(SecuritySummary::text($s));", day({"x": {start: 1}}, accounts=2, more=True))
+        self.assertIn("2 or more by account", out)
+
+    def test_fr014_or_more_follows_the_list_corex_returned_not_what_the_period_kept(self) -> None:
+        body = (f"$at = {EIGHT}; \\Corex\\Boot::$lockouts = array_merge(array_fill(0, 3, $at - 60), array_fill(0, $input, $at + 60));"
+                " echo json_encode(SecuritySummary::lockouts(SecuritySummary::collect($at - 86400, $at)));")
+        self.assertIn("3 or more by account", run(body, 97))  # 100 came back, 3 of them in the period.
+        self.assertIn(", 3 by account", run(body, 96))
 
     def test_fr014_a_day_is_empty_only_when_nothing_at_all_was_recorded(self) -> None:
         body = SUMMARISE + " echo json_encode(SecuritySummary::isEmpty($s));"
@@ -169,6 +207,40 @@ class Fr014Figures(unittest.TestCase):
         self.assertFalse(run(body, day({}, accounts=1)))
         self.assertFalse(run(body, day({"cart": {start: 1}})))
         self.assertFalse(run(body, day({"turnstile_open": {start: 1}})))
+        self.assertFalse(run(body, day({"sign_in_network_locked": {start: 1}})))
+
+
+class Fr014Lockouts(unittest.TestCase):
+    """A lock is recorded when it is set (Limiter::fail), so a script that moves on is still counted."""
+
+    FAIL = ("$fail = function (string $address, int $times, int $at) { for ($i = 0; $i < $times; $i++) {"
+            f" Limiter::fail('sign_in_network', $address, {EIGHT} - 7200 + $at); }} }};"
+            " $locks = fn () => array_sum(RefusalLog::$minutes['sign_in_network_locked'] ?? []);")
+
+    def test_fr014_a_network_that_locks_and_moves_on_is_one_lockout_and_no_refusal(self) -> None:
+        out = run(self.FAIL + " $fail('203.0.113.7', 49, 0); $under = $locks(); $fail('203.0.113.7', 1, 5); $fail('203.0.113.7', 9, 6);"
+                  " $fail('198.51.100.20', 50, 9);"
+                  f" $s = SecuritySummary::collect({EIGHT} - 86400, {EIGHT});"
+                  " echo json_encode([$under, $locks(), $s['limits'], SecuritySummary::isEmpty($s), SecuritySummary::text($s)]);")
+        self.assertEqual([0, 2, [], False], out[:4])
+        self.assertRegex(out[4], r"2026-12-22 08:00: 0\n")
+        self.assertIn("Sign-in lockouts: 2 by network address", out[4])
+        self.assertNotIn("_locked", out[4])
+
+    def test_fr014_a_network_locked_again_after_its_lock_ended_is_a_second_lockout(self) -> None:
+        self.assertEqual(2, run(self.FAIL + " $fail('203.0.113.7', 50, 0); $fail('203.0.113.7', 50, 901); echo json_encode($locks());"))
+
+    def test_fr014_a_day_with_lockouts_only_is_sent(self) -> None:
+        out = run(self.FAIL + f" $fail('203.0.113.7', 50, 0); echo json_encode([SecuritySummary::run({EIGHT} + 5), $GLOBALS['mails'][0][2]]);")
+        self.assertTrue(out[0])
+        self.assertIn("Sign-in lockouts: 1 by network address", out[1])
+
+    def test_fr014_locks_are_not_a_burst_of_refusals(self) -> None:
+        self.assertEqual(0, run(BURST + " echo json_encode(count($GLOBALS['mails']));", ["sign_in_network_locked", 300, EIGHT, 0]))
+
+    def test_fr014_a_record_that_fails_never_breaks_the_sign_in(self) -> None:
+        text = source("src/Security/Limiter.php")
+        self.assertRegex(text, r"(?s)try \{\s*RefusalLog::record\(\$limit->name \. self::LOCKED.*?\} catch \(Throwable")
 
 
 class Fr014DailyRun(unittest.TestCase):
@@ -192,6 +264,43 @@ class Fr014DailyRun(unittest.TestCase):
                   f" $GLOBALS['mail_works'] = true; $second = SecuritySummary::run({EIGHT} + 60);"
                   " echo json_encode([$first, $second]);")
         self.assertEqual([False, True], out)
+
+    RETRIES = ("$pending = fn () => array_merge(...array_values(array_filter($GLOBALS['events'], fn ($k) => str_starts_with($k, SecuritySummary::RETRY_EVENT), ARRAY_FILTER_USE_KEY)));"
+               " $fire = function () { foreach ($GLOBALS['events'] as $key => $times) { if (str_starts_with($key, SecuritySummary::RETRY_EVENT)) {"
+               " unset($GLOBALS['events'][$key]); $args = json_decode(substr($key, strlen(SecuritySummary::RETRY_EVENT)));"
+               " return SecuritySummary::retry($args[0], $times[0]); } } return null; };"
+               f" RefusalLog::$minutes = ['email_sends' => [{EIGHT} - 600 => 4]]; SecurityAlerts::$sink = fn () => false; $GLOBALS['mail_works'] = false;")
+
+    def test_fr014_a_summary_that_reached_nobody_is_tried_again_three_times_half_an_hour_apart(self) -> None:
+        out = run(self.RETRIES + f" SecuritySummary::run({EIGHT}); SecuritySummary::run({EIGHT} + 60); $at = [$pending()];"
+                  " for ($i = 0; $i < 4; $i++) { $fire(); $at[] = $pending(); }"
+                  f" SecuritySummary::run({EIGHT} + 9000); $at[] = $pending(); echo json_encode([$at, count($GLOBALS['mails'])]);")
+        self.assertEqual([[[EIGHT + 1800], [EIGHT + 3600], [EIGHT + 5400], [], [], []], 6], out)
+
+    def test_fr014_a_try_that_works_sends_the_same_day_once_and_ends_the_tries(self) -> None:
+        # The run is almost a day late, so the try falls after the next eight o'clock and still sends its own day.
+        out = run(self.RETRIES + f" SecuritySummary::run({EIGHT} + 86400 - 600); $GLOBALS['mail_works'] = true;"
+                  f" $sent = $fire(); echo json_encode([$sent, $pending(), end($GLOBALS['mails'])[1], SecuritySummary::run({EIGHT} + 86400 - 5)]);")
+        self.assertEqual([True, [], "Store limits: daily summary, 2026-12-22", False], out)
+
+    def test_fr014_the_tries_go_with_the_plugin_and_outlast_a_moved_event(self) -> None:
+        out = run(self.RETRIES + f" SecuritySummary::run({EIGHT}); $GLOBALS['events'][SecuritySummary::EVENT] = [{EIGHT} + 90000];"
+                  f" SecuritySummary::schedule({EIGHT}); $kept = count($pending()); SecuritySummary::unschedule(); echo json_encode([$kept, $GLOBALS['events']]);")
+        self.assertEqual([1, []], out)
+        self.assertIn("add_action(self::RETRY_EVENT, [self::class, 'retry']", source("src/Security/SecuritySummary.php"))
+
+    def test_fr014_a_run_more_than_a_day_late_says_what_it_covers_and_what_it_does_not(self) -> None:
+        out = run(f"RefusalLog::$minutes = ['email_sends' => [{EIGHT} => 4]]; foreach ([0, 1, 4, 5] as $day) {{ SecuritySummary::run({EIGHT} + $day * 86400 + 7); }}"
+                  " echo json_encode(array_column($GLOBALS['mails'], 2));")
+        self.assertEqual([False, False, True, False], ["not in any summary" in body for body in out])
+        self.assertRegex(out[2], r"covers one day only, from 2026-12-25 08:00 to 2026-12-26 08:00\. .*from 2026-12-23 08:00 to 2026-12-25 08:00")
+
+    def test_fr014_a_day_nobody_was_told_of_is_named_in_the_next_summary(self) -> None:
+        out = run(self.RETRIES + f" SecuritySummary::run({EIGHT} - 86400 * 2); $GLOBALS['mail_works'] = true; SecuritySummary::run({EIGHT} - 86400);"
+                  " $GLOBALS['mail_works'] = false;"
+                  f" SecuritySummary::run({EIGHT}); $GLOBALS['mail_works'] = true; SecuritySummary::run({EIGHT} + 86400);"
+                  " echo json_encode(end($GLOBALS['mails'])[2]);")
+        self.assertIn("from 2026-12-21 08:00 to 2026-12-22 08:00", out)
 
     def test_fr014_the_event_is_at_eight_in_the_site_time_zone_and_is_scheduled_once(self) -> None:
         out = run(f"SecuritySummary::schedule({EIGHT} - 60); SecuritySummary::schedule({EIGHT} - 30);"
@@ -258,6 +367,27 @@ class Fr014Burst(unittest.TestCase):
                   " echo json_encode([$first, $soon, $later, $quiet]);", EIGHT)
         self.assertEqual([1, 1, 2, 2], out)
 
+    def test_fr014_the_visitor_has_the_answer_before_the_alert_is_sent(self) -> None:
+        self.assertEqual([[0], 1], run(BURST + " echo json_encode([$GLOBALS['answered'], count($GLOBALS['mails'])]);", ["cart", 100, EIGHT, 0]))
+        text = source("src/Security/RefusalBurst.php")
+        self.assertIn("SignInLink::afterAnswer();", text)
+        self.assertNotIn("fastcgi_finish_request", text)
+
+    def test_fr014_a_failure_while_finding_the_people_or_writing_the_log_releases_the_claims(self) -> None:
+        body = (" SecurityAlerts::$sink = fn () => false; $GLOBALS['mail_works'] = false; $GLOBALS[$input] = true;"
+                f" RefusalLog::$minutes = ['cart' => [{EIGHT} - 600 => 4]];"
+                f" for ($i = 0; $i < 100; $i++) {{ RefusalBurst::count('cart', {EIGHT}); }} RefusalBurst::flush(); SecuritySummary::run({EIGHT});"
+                f" echo json_encode([WindowCounter::read(RefusalBurst::told('cart'), {EIGHT} + 61, 0)['count'],"
+                f" WindowCounter::read(SecuritySummary::sent('2026-12-22'), {EIGHT} + 61, 0)['count'], count($GLOBALS['logged'])]);")
+        for failure in ("users_break", "log_breaks"):
+            with self.subTest(failure):
+                self.assertEqual([0, 0, 2], run(body, failure))
+
+    def test_fr014_a_log_that_fails_after_the_message_went_out_does_not_send_it_twice(self) -> None:
+        out = run(f"SecurityAlerts::$sink = fn () => false; $GLOBALS['log_breaks'] = true; RefusalLog::$minutes = ['cart' => [{EIGHT} - 600 => 4]];"
+                  f" echo json_encode([SecuritySummary::run({EIGHT}), SecuritySummary::run({EIGHT} + 60), count($GLOBALS['mails'])]);")
+        self.assertEqual([True, False, 1], out)
+
     def test_fr014_forms_let_through_without_a_check_are_not_a_burst_of_refusals(self) -> None:
         self.assertEqual(0, run(BURST + " echo json_encode(count($GLOBALS['mails']));", ["turnstile_open", 300, EIGHT, 0]))
         self.assertEqual(1, run(BURST + " echo json_encode(count($GLOBALS['mails']));", ["turnstile", 300, EIGHT, 0]))
@@ -293,6 +423,30 @@ class Fr014WhoIsTold(unittest.TestCase):
         self.assertNotRegex(subject + body, r"[^\s:]+@[^\s]+|\d{1,3}(\.\d{1,3}){3}|<")
         self.assertEqual(subject, told["title"])
         self.assertNotIn("@", json.dumps(told["body"]))
+
+    BOTH = ("SecurityAlerts::save(['administrator', 'shop_manager']); $sent = SecurityAlerts::send('summary', 'T', ['Figures'], 'k');"
+            " echo json_encode([$sent, $GLOBALS['mails'], $GLOBALS['told'], $GLOBALS['logged']]);")
+
+    def test_fr014_only_people_who_can_open_the_limits_screen_get_its_link(self) -> None:
+        link = "Details: https://store.invalid/wp-admin/admin.php?page=mizzey-limits"
+        sent, mails, _, _ = run(self.BOTH)
+        self.assertTrue(sent)
+        self.assertEqual([[["owner@example.invalid"], "T", "Figures\n\n" + link], [["manager@example.invalid"], "T", "Figures"]], mails)
+        # CoreX shows a notification's action only to people with its ability.
+        self.assertRegex(source("src/Security/SecurityAlerts.php"), r"NotificationAction::to\([^;]*self::screen\(\), LimitsScreen::CAP,")
+
+    def test_fr014_a_notification_is_told_only_to_people_who_can_see_it(self) -> None:
+        [told] = run(self.BOTH)[2]
+        self.assertEqual(1, len(told["people"]))
+        sent, _, told, logged = run("$GLOBALS['can'] = []; $GLOBALS['mail_works'] = false;" + self.BOTH)
+        self.assertEqual([False, []], [sent, told])
+        self.assertIn("notification not sent, email not sent", logged[0])
+
+    def test_fr014_with_nobody_in_the_role_the_site_address_is_told_and_linked_only_if_it_can_open_it(self) -> None:
+        body = "$GLOBALS['users'] = []; $GLOBALS['options']['admin_email'] = 'site@example.invalid';"
+        self.assertEqual([[["site@example.invalid"], "T", "Figures"]], run(body + self.BOTH)[1])
+        body += " $GLOBALS['by_email']['site@example.invalid'] = (object) ['ID' => 5]; $GLOBALS['can'][5] = ['manage_options'];"
+        self.assertIn("page=mizzey-limits", run(body + self.BOTH)[1][0][2])
 
     def test_fr014_the_command_prints_the_same_text_and_sends_nothing(self) -> None:
         text = source("src/Security/Cli/SecurityCommand.php")

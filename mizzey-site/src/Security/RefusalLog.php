@@ -17,6 +17,9 @@ defined('ABSPATH') || exit;
  * daily summary (FR-014) and swept by a daily event, and at most once an hour as rows are written. The same sweep
  * removes the expired counters (WindowCounter).
  *
+ * A lock that was set is kept too, one count a lock, under the limit's name with Limiter::LOCKED added. It is not a
+ * refusal: the summary counts locks apart and the burst alert leaves them out.
+ *
  * Register ids: NFR-05, NFR-10. See specs/070-launch-security, slice 1.
  */
 final class RefusalLog
@@ -147,7 +150,7 @@ final class RefusalLog
     }
 
     /**
-     * Refusals since a time, by limit name (the minute rows summed).
+     * Refusals since a time, by limit name (the minute rows summed); locks come under their own names.
      *
      * @return array<string,int>
      */
@@ -194,23 +197,6 @@ final class RefusalLog
         }
 
         return $minutes;
-    }
-
-    /** How many different keys (networks, accounts) one limit refused in a period (`$to` not included). */
-    public static function keys(string $limit, int $from, int $to): int
-    {
-        if (! self::ready()) {
-            return 0;
-        }
-        global $wpdb;
-        $table = self::table();
-
-        return (int) $wpdb->get_var($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            "SELECT COUNT(DISTINCT key_hash) FROM {$table} WHERE limit_name = %s AND refused_at >= %s AND refused_at < %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            $limit,
-            self::stamp($from - $from % MINUTE_IN_SECONDS),
-            self::stamp($to)
-        ));
     }
 
     /** A time as the record's UTC datetime column holds it. */

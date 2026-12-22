@@ -3,9 +3,11 @@
  * t190, NFR-05 (spec 070 slice 6, FR-014, SC-003, K-1 to K-5): the daily summary of the store's limits and the burst alert.
  *
  * In the WordPress process, on the site's own database: the counters' single statements (raise, sum, claim); the refusal
- * record read by limit and minute and by distinct key; 100 refusals in 10 minutes on one limit send one email and one
- * notification, and nothing more until the hour has passed; the daily run sends a day once, sends nothing for a day with
- * nothing to report, and tries again when it reached nobody; the event is scheduled once, at eight in the site's time zone,
+ * record read by limit and minute; a lock kept once under its own name; 100 refusals in 10 minutes on one limit send one
+ * email and one notification, and nothing more until the hour has passed; the link to the Limits screen reaches only those
+ * who can open it, and a notification only those who can see CoreX's; the daily run sends a day once, sends nothing for a
+ * day with nothing to report, sends a day with lockouts only, is tried again three times at most when it reached nobody,
+ * and says which day it covers when days before it were left out; the event is scheduled once, at eight in the site's time zone,
  * and removed by the deactivation hook's function; `wp mizzey security summary` prints and sends nothing; the Limits screen
  * shows the same figures, and only the owner names the roles that are told. No message holds a network address.
  *
@@ -16,6 +18,8 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Security\Limit;
+use MizzeySite\Security\Limiter;
 use MizzeySite\Security\LimitSettings;
 use MizzeySite\Security\LimitsScreen;
 use MizzeySite\Security\RefusalBurst;
@@ -45,6 +49,7 @@ run(
 		$before  = ( new \DateTimeImmutable( '2036-05-13 08:00', wp_timezone() ) )->getTimestamp();
 		$roles   = get_option( SecurityAlerts::OPTION, null );
 		$limits  = get_option( LimitSettings::OPTION, null );
+		$last    = get_option( SecuritySummary::LAST, null );
 		$sink    = SecurityAlerts::$sink;
 		$was     = get_current_user_id();
 		$post    = $_POST;
@@ -59,27 +64,34 @@ run(
 		add_filter( 'pre_wp_mail', $hold, PHP_INT_MAX, 2 );
 
 		$s->on_finish(
-			static function () use ( $tag, $roles, $limits, $sink, $was, $post, $request, $hold, $before, $eight, $wpdb ): void {
+			static function () use ( $tag, $roles, $limits, $last, $sink, $was, $post, $request, $hold, $before, $eight, $wpdb ): void {
 				remove_filter( 'pre_wp_mail', $hold, PHP_INT_MAX );
 				SecurityAlerts::$sink = $sink;
 				wp_set_current_user( $was );
 				$_POST    = $post;
 				$_REQUEST = $request;
 				null === $roles ? delete_option( SecurityAlerts::OPTION ) : update_option( SecurityAlerts::OPTION, $roles, false );
+				null === $last ? delete_option( SecuritySummary::LAST ) : update_option( SecuritySummary::LAST, $last, false );
 				null === $limits ? delete_option( LimitSettings::OPTION ) : update_option( LimitSettings::OPTION, $limits );
 				$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", '%' . $wpdb->esc_like( $tag ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				foreach ( array( '2036-05-13', '2036-05-14', '2036-05-15' ) as $day ) {
+				foreach ( array( '2036-05-12', '2036-05-13', '2036-05-14', '2036-05-15', '2036-05-16', '2036-05-17', '2036-05-18' ) as $day ) {
 					WindowCounter::forget( SecuritySummary::sent( $day ) );
+					WindowCounter::forget( SecuritySummary::tries( $day ) );
+					wp_clear_scheduled_hook( SecuritySummary::RETRY_EVENT, array( ( new \DateTimeImmutable( $day . ' 08:00', wp_timezone() ) )->getTimestamp() ) );
 				}
 				$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . RefusalLog::table() . ' WHERE limit_name LIKE %s OR refused_at >= %s', $wpdb->esc_like( $tag ) . '%', '2036-01-01 00:00:00' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 				$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}corex_notifications WHERE source_type = 'mizzey_security' AND source_id LIKE %s", $wpdb->esc_like( $tag ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				SecuritySummary::schedule();
 			}
 		);
-		SecurityAlerts::$sink = static function ( array $entry ) use ( &$told ): bool {
-			$told[] = $entry;
+		$telling = static function ( array $entry, array $people ) use ( &$told ): bool {
+			$told[] = $entry + array( 'people' => $people );
 			return true;
 		};
+		SecurityAlerts::$sink = $telling;
+		delete_option( SecurityAlerts::OPTION );
+		list( $owner )   = two_factor_user( $s, 'administrator' );
+		list( $manager ) = two_factor_user( $s, 'shop_manager' );
 		// A minute's row, written straight to the record: RefusalLog::record would sweep by the time it is given.
 		$row = static function ( string $limit, string $key, int $at, int $refusals ) use ( $wpdb ): void {
 			$wpdb->insert( RefusalLog::table(), array( 'limit_name' => $limit, 'key_hash' => substr( wp_hash( $key ), 0, 38 ), 'refused_at' => gmdate( 'Y-m-d H:i:00', $at ), 'refusals' => $refusals ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -122,36 +134,96 @@ run(
 		// ---- A real CoreX notification ---------------------------------------------------------------------------
 		SecurityAlerts::$sink = null;
 		$works                = false;
-		list( $owner )        = two_factor_user( $s, 'administrator' );
-		list( $manager )      = two_factor_user( $s, 'shop_manager' );
+		update_option( SecurityAlerts::OPTION, array( 'administrator', 'shop_manager' ), false );
+		$sees                 = user_can( $manager->ID, \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS );
+		( new \WP_User( $manager->ID ) )->add_cap( \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS );
 		$published            = SecurityAlerts::send( 'burst', "{$tag} title", array( "{$tag} body" ), "{$tag}|real" );
 		$rows                 = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}corex_notifications WHERE source_type = 'mizzey_security' AND source_id = %s", "{$tag}|real" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$check( $published && 1 === $rows, "with the email failing, the CoreX notification is still stored ({$rows})" );
+		$notification = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}corex_notifications WHERE source_type = 'mizzey_security' AND source_id = %s", "{$tag}|real" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$service      = \Corex\Boot::app()->container()->make( \Corex\Notifications\NotificationService::class );
+		wp_set_current_user( $owner->ID );
+		$owners = $service->findForCurrentActor( $notification );
+		wp_set_current_user( $manager->ID );
+		$managers = $service->findForCurrentActor( $notification );
+		wp_set_current_user( $was );
+		$check( is_array( $owners ) && ! empty( $owners['action'] ), 'the owner\'s notification has the action that opens the Limits screen' );
+		$check( is_array( $managers ) && empty( $managers['action'] ), 'a shop manager who sees CoreX\'s notifications gets the same one without the action' );
+		( new \WP_User( $manager->ID ) )->remove_cap( \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS );
 		$works                = true;
-		SecurityAlerts::$sink = static function ( array $entry ) use ( &$told ): bool {
-			$told[] = $entry;
-			return true;
+		SecurityAlerts::$sink = $telling;
+
+		// ---- Who gets the link, and who is told ------------------------------------------------------------------
+		$mails = array();
+		$told  = array();
+		$check( SecurityAlerts::send( 'burst', "{$tag} link", array( "{$tag} figures" ), "{$tag}|link" ), 'a message to both roles is sent' );
+		$mail_to = static function ( string $email ) use ( &$mails ): string {
+			foreach ( $mails as $mail ) {
+				if ( in_array( $email, (array) $mail['to'], true ) ) {
+					return (string) $mail['message'];
+				}
+			}
+			return '';
 		};
+		$page = 'page=' . LimitsScreen::PAGE;
+		$check( false !== strpos( $mail_to( $owner->user_email ), $page ), 'the owner\'s email links to the Limits screen' );
+		$check( "{$tag} figures" === $mail_to( $manager->user_email ), 'the shop manager\'s email has the same figures and no link' );
+		$check( in_array( $owner->ID, $told[0]['people'] ?? array(), true ) && $sees === in_array( $manager->ID, $told[0]['people'] ?? array(), true ), 'the notification goes to those who can see CoreX\'s notifications' );
+		$told = array();
+		update_option( SecurityAlerts::OPTION, array( 'shop_manager' ), false );
+		$works = false;
+		$check( ( $sees || array() === $told ) && $sees === SecurityAlerts::send( 'burst', "{$tag} nobody", array( 'x' ), "{$tag}|nobody" ), 'with the email failing and nobody who can see a notification, nobody was told' );
+		$works = true;
+		delete_option( SecurityAlerts::OPTION );
+
+		// ---- A lock, kept once -----------------------------------------------------------------------------------
+		$net     = "{$tag}_net";
+		$declare = static function ( array $all ) use ( $net ): array {
+			$all[ $net ] = new Limit( $net, Limit::STORE, 2, 600, $net );
+			return $all;
+		};
+		add_filter( 'mizzey_limits', $declare );
+		$locks = static fn (): int => (int) ( RefusalLog::counts( $now - 60 )[ $net . Limiter::LOCKED ] ?? 0 );
+		Limiter::fail( $net, null, $now );
+		$check( 0 === $locks(), 'a failure under the number sets no lock and keeps none' );
+		Limiter::fail( $net, null, $now );
+		$check( 1 === $locks(), 'the failure that sets the lock keeps it' );
+		Limiter::fail( $net, null, $now );
+		$check( 1 === $locks() && ! isset( RefusalLog::counts( $now - 60 )[ $net ] ), 'more failures keep no second lock, and none is a refusal' );
+		$check( 0 === WindowCounter::sum( array( RefusalBurst::minute( $net . Limiter::LOCKED, intdiv( $now, 60 ) ) ) ), 'a lock does not feed the burst alert' );
+		Limiter::forget( $net );
+		remove_filter( 'mizzey_limits', $declare );
 
 		// ---- The daily run ---------------------------------------------------------------------------------------
 		$limit = "{$tag}_day";
 		$row( $limit, 'one', $eight - 7200, 15 );
 		$row( $limit, 'two', $eight - 6000, 10 );
-		$row( 'sign_in_network', 'one', $eight - 7200, 3 );
-		$row( 'sign_in_network', 'one', $eight - 7140, 2 );
-		$row( 'sign_in_network', 'two', $eight - 7200, 1 );
+		$row( 'sign_in_network', 'one', $eight - 7200, 6 );
+		$row( 'sign_in_network' . Limiter::LOCKED, 'one', $eight - 7260, 1 );
+		$row( 'sign_in_network' . Limiter::LOCKED, 'two', $eight - 7200, 1 );
 		$row( $limit, 'one', $eight, 9 );
 		$row( $limit, 'one', $before - 60, 4 );
 		$minutes = RefusalLog::minutes( $before, $eight );
 		$check( 25 === array_sum( $minutes[ $limit ] ?? array() ) && 6 === array_sum( $minutes['sign_in_network'] ?? array() ), 'a day holds the refusals from eight to eight, its last minute not included (' . wp_json_encode( $minutes ) . ')' );
-		$check( 2 === RefusalLog::keys( 'sign_in_network', $before, $eight ), 'two networks refused five times and once are two lockouts by address' );
+		update_option( SecuritySummary::LAST, $before, false ); // The day before was sent: nothing is missing.
+		$tries = static fn () => wp_next_scheduled( SecuritySummary::RETRY_EVENT, array( $eight ) );
 		$mails = array();
 		$told  = array();
 		$works = false;
-		$fail  = SecurityAlerts::$sink;
 		SecurityAlerts::$sink = static fn (): bool => false;
 		$check( false === SecuritySummary::run( $eight + 30 ) && 1 === count( $mails ), 'a summary that reaches nobody is not called sent' );
-		SecurityAlerts::$sink = $fail;
+		$check( $eight + 30 + SecuritySummary::RETRY === $tries(), 'one more try is planned half an hour later' );
+		SecuritySummary::run( $eight + 40 );
+		$check( 1 === WindowCounter::read( SecuritySummary::tries( '2036-05-14' ), $eight, 0 )['count'], 'a second failed run plans no second try' );
+		$planned = 1;
+		for ( $i = 1; $i <= 4; $i++ ) { // As WordPress does it: the event is taken off, then its function runs.
+			wp_clear_scheduled_hook( SecuritySummary::RETRY_EVENT, array( $eight ) );
+			SecuritySummary::retry( $eight, $eight + 30 + $i * SecuritySummary::RETRY );
+			$planned += false === $tries() ? 0 : 1;
+		}
+		$check( SecuritySummary::RETRIES === $planned && false === $tries(), "three tries are planned for a day, and no more ({$planned})" );
+		SecurityAlerts::$sink = $telling;
+		$told  = array();
 		$works = true;
 		$mails = array();
 		$check( true === SecuritySummary::run( $eight + 60 ), 'and a run made again sends it' );
@@ -160,8 +232,16 @@ run(
 		$check( 1 === count( $mails ) && 1 === count( $told ), 'one email and one notification for the day' );
 		$check( false !== strpos( $body, "- {$limit}: 25 (more than 20 within an hour: up to 25)" ), 'the limit is listed with its sum, and marked for its busiest hour' );
 		$check( false !== strpos( $body, 'Sign-in lockouts: 2 by network address, 0 by account.' ), 'lockouts by address and by account are counts, CoreX\'s own reader answering' );
+		$check( false === strpos( $body, Limiter::LOCKED ) && false === strpos( $body, 'not in any summary' ), 'a lock is not listed as a refusal, and an ordinary day says nothing of missing days' );
 		$count = count( $mails );
 		$check( false === SecuritySummary::run( $before + 60 - DAY_IN_SECONDS ) && $count === count( $mails ), 'a day with nothing to report sends nothing' );
+		// Two days on, with lockouts only: the day between was never run.
+		$later = ( new \DateTimeImmutable( '2036-05-16 08:00', wp_timezone() ) )->getTimestamp();
+		$row( 'sign_in_network' . Limiter::LOCKED, 'three', $later - 7200, 1 );
+		$mails = array();
+		$check( true === SecuritySummary::run( $later + 60 ), 'a day with lockouts only is not an empty day' );
+		$body = (string) ( $mails[0]['message'] ?? '' );
+		$check( false !== strpos( $body, 'Sign-in lockouts: 1 by network address' ) && false !== strpos( $body, 'covers one day only' ) && false !== strpos( $body, 'not in any summary' ), 'a run more than a day late says which period it covers' );
 
 		// ---- The schedule ----------------------------------------------------------------------------------------
 		$events = static function (): array {
@@ -173,8 +253,9 @@ run(
 			}
 			return $found;
 		};
+		wp_schedule_single_event( $later + 600, SecuritySummary::RETRY_EVENT, array( $later ) );
 		SecuritySummary::unschedule();
-		$check( array() === $events(), 'the deactivation function removes the event' );
+		$check( array() === $events() && false === wp_next_scheduled( SecuritySummary::RETRY_EVENT, array( $later ) ), 'the deactivation function removes the event and a try still waiting' );
 		SecuritySummary::schedule();
 		SecuritySummary::schedule();
 		$due = $events();
