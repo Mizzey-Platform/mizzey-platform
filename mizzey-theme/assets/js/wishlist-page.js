@@ -4,10 +4,10 @@
  * Move to cart (WISH-04): one request, POST mizzey/v1/wishlist/items/{id}/cart (the server checks the stock source and
  * limits the requests, CartLimits). A card with options first opens its own options sheet; the sheet's Move to cart then
  * sends the chosen variation in that same request, so nothing else in the cart is ever taken for the move. On success
- * the card's picture flies to the cart (C1-Motion-Moments 4.8) and the header's cart count is told as it lands
- * ("mizzey-cart-changed"); at 800 ms the card's place holds the confirmation with View cart and the count drops; the mini cart
- * does not open. A refusal says the server's reason, or the drawn "Couldn't move
- * it", above the card's button, and nothing else changes.
+ * the card's picture flies to the cart (C1-Motion-Moments 4.8) and the header is told the cart's count from the same
+ * answer, with the time it lands ("mizzey-cart-changed", as a product card's add); at 800 ms the card's place holds
+ * the confirmation with View cart and the count drops; the mini cart does not open. A refusal says the server's
+ * reason, or the drawn "Couldn't move it", above the card's button, and nothing else changes.
  *
  * The heart (WISH-01): the heart empties, the card folds down, the cards after it glide into the gap, the count drops
  * and the notice "Removed from your wishlist" offers Undo, which saves the item again and puts the card back where it
@@ -18,6 +18,9 @@
  */
 const SELECTOR = '[data-mizzey-wishlist]';
 const RELOADED = 'mizzey-wishlist-reloaded';
+// The page's one queue of cart changes (the product card's and the buy box's view.js): each answer is read before the
+// next request goes, so the counts come back in the order they were made.
+const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
 const toasts = () => import( 'mizzey-theme/toast' ).catch( () => null );
 
 /** The visitor's session ended under the page: reload once, so the page carries a fresh nonce. */
@@ -41,6 +44,27 @@ function ms( root, token ) {
 
 function easing( root, name ) {
 	return getComputedStyle( root ).getPropertyValue( `--mizzey-motion-easing-${ name }` ).trim() || 'ease';
+}
+
+// When the last count told lands, and the timer that takes its bump off: the header outlives this page in place.
+let until = 0;
+let landed = 0;
+
+/**
+ * The header told a move's count at once, to show when its picture lands (`flies` ms from now; 0 with no picture), and
+ * never before the count told before it: the header holds it until then, and an older answer cannot replace it. The
+ * badge wears is-landed meanwhile, so its bump is the one drawn for a move (page.css), not the card's. Returns when the
+ * count lands, in ms.
+ */
+function tell( count, flies = 0 ) {
+	const badges = document.querySelectorAll( '.mizzey-header__cart .mizzey-count' );
+	const landing = Math.max( flies, until - performance.now() + 1, 0 );
+	badges.forEach( ( badge ) => badge.classList.toggle( 'is-landed', landing > 0 ) );
+	document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: 'wishlist', count: Number( count ), cart: { items_count: count }, landing } } ) );
+	until = performance.now() + landing;
+	clearTimeout( landed );
+	landed = setTimeout( () => badges.forEach( ( badge ) => badge.classList.remove( 'is-landed' ) ), landing + ms( document.documentElement, 'duration-7' ) + ms( document.documentElement, 'duration-4' ) );
+	return landing;
 }
 
 /** The chosen variation in an options sheet: the one in stock that every chosen option fits. */
@@ -211,11 +235,9 @@ function mount( root ) {
 	 * and no notice comes. Focus moves to the confirmation, so the keyboard is not left on a removed button. Under
 	 * reduced motion the confirmation and the count come at once.
 	 */
-	function moved( item, flight ) {
-		const landing = flight ? flight.go() : 0;
+	function moved( item, flight, count ) {
+		const flies = flight ? flight.go() : 0;
 		item.dataset.leaving = '1';
-		// No count in the detail: the header asks the server for the cart's count, once, as the picture lands.
-		const tell = () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root } } ) );
 		const confirm = () => {
 			if ( ! live || ! item.isConnected ) {
 				return;
@@ -237,12 +259,11 @@ function mount( root ) {
 				done.focus( { preventScroll: true } );
 			}
 		};
-		if ( landing ) {
-			setTimeout( tell, landing );
-			setTimeout( confirm, landing + ms( root, 'duration-4' ) );
+		if ( flies ) {
+			setTimeout( confirm, tell( count, flies ) + ms( root, 'duration-4' ) );
 		} else {
 			confirm();
-			tell();
+			tell( count );
 		}
 	}
 
@@ -268,8 +289,14 @@ function mount( root ) {
 		const flight = lift( item );
 		const back = () => flight && flight.settle();
 		try {
-			const response = await request( `${ api }/${ button.dataset.mizzeyWishlistMove }/cart`, 'POST', choice ? { variation: choice.variation.id, attributes: choice.chosen } : null );
-			const answer = await response.json().catch( () => ( {} ) );
+			const [ response, answer ] = await inTurn( async () => {
+				const r = await request( `${ api }/${ button.dataset.mizzeyWishlistMove }/cart`, 'POST', choice ? { variation: choice.variation.id, attributes: choice.chosen } : null );
+				return [ r, await r.json().catch( () => ( {} ) ) ];
+			} );
+			// The visitor left the page in place meanwhile: the item is in the cart all the same.
+			if ( response.ok && ! live ) {
+				tell( answer.count );
+			}
 			if ( ! live || ( ( response.status === 401 || response.status === 403 ) && reloadOnce() ) ) {
 				back();
 				return false;
@@ -281,7 +308,7 @@ function mount( root ) {
 				return false;
 			}
 			sessionStorage.removeItem( RELOADED );
-			moved( item, flight );
+			moved( item, flight, answer.count );
 			return true;
 		} catch ( e ) {
 			back();

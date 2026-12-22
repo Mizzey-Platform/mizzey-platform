@@ -320,8 +320,9 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	stand( region );
 	region.appendChild( notice );
 	stand( region );
-	notice.addEventListener( 'mouseenter', () => life.hold( 'hover', true ) );
-	notice.addEventListener( 'mouseleave', () => life.hold( 'hover', false ) );
+	// A finger does not hover: after a tap the browser keeps the notice hovered, and it would never go.
+	notice.addEventListener( 'pointerenter', ( e ) => life.hold( 'hover', e.pointerType !== 'touch' ) );
+	notice.addEventListener( 'pointerleave', () => life.hold( 'hover', false ) );
 	notice.addEventListener( 'focusin', () => {
 		life.hold( 'focus', true );
 		life.hold( 'unseen', false );
