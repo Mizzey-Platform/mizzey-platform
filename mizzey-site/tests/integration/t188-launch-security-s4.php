@@ -267,7 +267,7 @@ run(
 
 		// ---- FR-005: order tracking ------------------------------------------------------------------------------------
 		$allow( array( RequestLimits::TRACKING => 1 ) );
-		$ask  = static fn (): array => TrackOrder::answer( array( TrackOrder::NONCE_FIELD => wp_create_nonce( TrackOrder::NONCE ), 'orderid' => '999999999', 'order_email' => 't188@example.invalid' ) );
+		$ask  = static fn ( string $number = '999999999' ): array => TrackOrder::answer( array( TrackOrder::NONCE_FIELD => wp_create_nonce( TrackOrder::NONCE ), 'orderid' => $number, 'order_email' => 't188@example.invalid' ) );
 		$miss = $ask();
 		$over = $ask();
 		$check( ! isset( $miss['refused'] ) && isset( $over['refused'] ), 'FR-005 order tracking: the second lookup is refused by its limit' );
@@ -281,8 +281,8 @@ run(
 		$none  = \MizzeySite\Theme\AccountTracking\failure_notice();
 		$check( $later !== $none && str_contains( \MizzeySite\Theme\AccountTracking\content( $miss ), $none ) && str_contains( \MizzeySite\Theme\AccountTracking\content( $over ), $later ) && ! str_contains( \MizzeySite\Theme\AccountTracking\content( $over ), $none ), 'FR-005 a refused lookup says to try later in the same drawn notice, never that the order was not found' );
 		$allow( array( RequestLimits::TRACKING => 100, RequestLimits::TRACKED_ORDER => 1 ) );
-		$guess = array( $ask(), $ask() );
-		$check( ! isset( $guess[0]['refused'] ) && isset( $guess[1]['refused'] ), 'FR-005 order tracking: one order number has its own count, so guessing at it is held while the address has room' );
+		$guess = array( $ask(), $ask( '0999999999' ), $ask( '#999999999<b>' ) );
+		$check( ! isset( $guess[0]['refused'] ) && isset( $guess[1]['refused'], $guess[2]['refused'] ), 'FR-005 order tracking: one order number has its own count, however it is typed (a leading zero, a tag), so guessing at it is held while the address has room' );
 
 		// ---- FR-011 and FR-005: the wishlist -----------------------------------------------------------------------------
 		$allow( array( RequestLimits::WISHLIST => 100 ) );

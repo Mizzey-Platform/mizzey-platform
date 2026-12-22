@@ -45,7 +45,8 @@ NFR-08, NFR-10 and NFR-12. PBIs: #305 (AUTH), and the NFR-05 hardening of #422.
 - None in `docs/scope/open-items.json` is about security. OD-05 (cash on delivery) and DQ-06 (review eligibility) are
   cited above and not resolved here.
 - The order limits (FR-007 to FR-010) are business rules with recommended numbers, `client_confirmed: false`. Each
-  number is a setting the store can change without a developer.
+  number is a setting the store can change without a developer. FR-007 was narrowed to cash on delivery on 22 December
+  2026, also `client_confirmed: false`.
 
 ## Contractual acceptance criteria [checked]
 
@@ -94,12 +95,12 @@ released on cancel, and the limits read from settings.
 
 **Acceptance Scenarios**:
 
-1. **Given** a phone number has 3 open (not yet delivered) orders, **When** a fourth is placed with that phone,
-   **Then** checkout refuses it: "You already have orders on the way. Please wait for them, or contact us."
+1. **Given** a phone number has 3 open cash on delivery orders, **When** a fourth is placed in cash with that
+   phone, **Then** checkout refuses it with FR-007's sentence, and the same order paid by card goes through.
 2. **Given** a phone number has 2 orders that failed delivery or were refused at the door in 60 days, **When** it
    places an order, **Then** cash on delivery is not offered; card payment still is.
-3. **Given** a customer cancelled 3 orders in 24 hours, **When** they place another, **Then** it is refused for 24
-   hours.
+3. **Given** a customer cancelled more than 3 orders in 24 hours, **When** they place another, **Then** it is refused
+   for 24 hours, whatever the payment method.
 
 ### User Story 3 - Scraping and request floods slow down (Priority: Medium)
 
@@ -116,7 +117,26 @@ header; a normal browsing session never reaches it.
 - A page past the catalogue limit that is reloaded, reached by Back or refreshed quietly: the refusal is shown once as a
   page, or the good page already on screen stays. Nothing reloads itself.
 - Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
-  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed.
+  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed. A form
+  sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds for each
+  pair of keys, from that pair's last siteverify answer or a probe); when it cannot, the form goes through with the
+  alert. A wrong secret for one pair opens only that pair's forms, with the alert. An answer that the request itself
+  was bad (`bad-request`) refuses the form and never marks Cloudflare as unreachable. A form waits at most ten
+  seconds for the check's own script, as for Cloudflare's, then goes and the server decides.
+- Decided limit (fix round A, slice 2): a shopper whose own network blocks Cloudflare while the store's server
+  reaches it is refused on the challenged forms ("Please try again."). The store cannot tell that shopper from a
+  script that drops the token; the forms that matter most (signed-in checkout, Google sign-in) are not challenged.
+  The same happens to everyone if Cloudflare's widget is down while its check still answers: every challenged form
+  refuses, and staff turn the check off by clearing the keys. The first minute of an outage can still refuse, until
+  the 60-second flag runs out.
+- Decided limit (fix round A, slice 2): with keys set, the challenged forms need JavaScript. With script off the slot
+  says "Turn on JavaScript in your browser to continue." and a post without a token is refused as above.
+- wp-login.php is the staff door and has no challenge, so it must not tell a right password from a wrong one: every
+  refused password there, a shopper's right one included, gets the same answer ("Those details do not match. Customers
+  sign in from My Account.", My Account a link), the same status, events and count towards the lock, and no session.
+  One difference stays: WordPress may store a right password again under a newer hash, once per account, which takes
+  a little longer. Its lost password sends a letter to staff accounts only, with the same
+  screen for every address.
 - A staff member: sign-in limits apply to staff too; the order limits do not apply to orders staff create in admin.
 - Machine callbacks (Bosta, the payment gateway, the ERP): never challenged, never limited by the visitor limits;
   they keep their own signature checks.
@@ -151,8 +171,13 @@ header; a normal browsing session never reaches it.
 
 - **FR-001**: Turnstile (managed mode) on sign-in, create account, lost password, the review form and guest order
   tracking; invisible mode on guest checkout only. The token is checked on the server against Cloudflare's siteverify
-  with the secret, once per token, with the action name and the host checked. Google sign-in, signed-in checkout and
-  machine callbacks are not challenged. The site key and secret are settings stored outside the code; the build and
+  with the secret, once per token, with the action name and the host checked. The sign-in link request (the sign-in
+  card's second form, `POST mizzey/v1/sign-in-link`) carries the sign-in token and is checked at its route. Not
+  challenged, each with what covers it: signed-in checkout (the account passed the sign-in challenge; FR-005 checkout
+  submissions, FR-007 and FR-009); pay for order (needs the order's own key from the order email or account, and
+  the order was placed through the challenged or signed-in checkout; FR-005 Store API); Google sign-in (Google's own
+  sign-in checks; FR-002 network sign-in limit); machine callbacks (their own signature checks, see Edge Cases). The
+  site key and secret are settings stored outside the code; the build and
   tests use Cloudflare's published test keys.
 
 **Sign-in and accounts**
@@ -163,6 +188,13 @@ header; a normal browsing session never reaches it.
   support, and the store's staff names list); `mizzey security check` reports any existing account with one.
 - **FR-004**: A store-wide cap on email codes and sign-in links: 300 an hour. Past it, new requests are refused with
   "Please try again in a few minutes" and the owner role is alerted (FR-014). Protects the mail sender's reputation.
+  22 December 2026: the cap is split and counted by network so one host cannot close it for the store. Sign-up codes,
+  asked by visitors with no account, have their own store limit `email_sends_signup` (200 an hour); sign-in links and
+  email change codes keep `email_sends` (300 an hour). Both are on the Limits screen, answer a flat Retry-After of 300
+  seconds, keep each refusal in the refusal record, and alert operations staff at 80% (once a window) as well as on
+  refusal; a cap that could not be checked is reported as such, never as reached. The per-network count on email codes
+  takes an IPv6 /64 as one network. A refused request is never called sent: the link form, the sign-up code step and
+  the email change card say "Please try again in a few minutes".
 
 **Request limits (HTTP 429 with Retry-After)**
 
@@ -181,13 +213,29 @@ header; a normal browsing session never reaches it.
 
 **Orders**
 
-- **FR-007**: At most 3 open orders (placed, not yet delivered, cancelled or failed) per phone number, and per email.
+- **FR-007** (changed 22 December 2026, `client_confirmed: false`): At most 3 open cash on delivery orders
+  (placed in the last 90 days, not yet delivered, cancelled or failed) per phone number, and per email. An open cash
+  order counts whether or not it has a paid date, because WooCommerce can stamp a cash order paid when its gateway was
+  not loaded; the open statuses already leave out delivered and completed orders. Past it, only a cash on delivery
+  placement, or switching an order to cash, is refused. A card order is never counted and never refused by it, so a
+  regular customer whose deliveries are marked late can always pay by card.
 - **FR-008**: Cash on delivery is not offered to a phone number with 2 failed or refused deliveries in 60 days; staff
   can clear that for one customer from the order screen.
-- **FR-009**: More than 3 cancellations by the customer in 24 hours blocks new orders from that phone, email and
-  account for 24 hours.
-- **FR-010**: Stock held by an unpaid card order is released when the gateway session expires (WooCommerce's hold
-  stock setting, set to 30 minutes); a cash on delivery order cancelled by the customer returns its stock at once.
+- FR-007 and FR-008 are one question, "may this phone or email pay cash now", asked by the Payment step and again at
+  Place order, where the phone and the email are locked for a cash placement only. The shopper reads one of these, in
+  the page's drawn places; when cash is the only method on, the end is "Please contact us." instead:
+  - signed in, and the open orders are the account's own: "You already have cash on delivery orders on the way. Please
+    pay by card, or contact us."
+  - everybody else, whatever the reason: "Cash on delivery is not available for this order. Please pay by card."
+- **FR-009**: More than 3 cancellations by the customer in 24 hours blocks new orders, by any payment method, from that
+  phone, email and account for 24 hours. A cancellation counts only when the order really is cancelled afterwards. The
+  message names no day, because the window is a setting. Built, but it has no customer door today: WooCommerce's cancel
+  link is printed nowhere in the store and takes only pending or failed orders.
+- **FR-010**: Stock held by an unpaid card order is released after the payment page has closed. The page lives 20
+  minutes (PayTabs' `paypage_ttl`, sent with each payment) and WooCommerce's hold stock setting is 30, never under 25.
+  `wp mizzey security order-baseline` writes 30 once, only over an unset value or WooCommerce's own 60, and
+  warns when a kept value is empty (unpaid orders then hold their stock with no end) or under 25. A cash on delivery
+  order cancelled by the customer returns its stock at once; it waits for the same customer door as FR-009.
 
 **Inputs**
 
@@ -197,7 +245,9 @@ header; a normal browsing session never reaches it.
   review text 5,000, notes 500; a display name 250 and a full name in one field 201, so two allowed names
   always fit; a line break counts once). The list of write routes is in `docs/security-baseline.md`.
 - **FR-012**: The admin area: the sign-in path stays CoreX's, two-factor for staff stays, `DISALLOW_FILE_EDIT` and
-  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`.
+  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`. The check judges staging and
+  production alike; only a developer's `local` or `development` site is exempt, and the row's detail names the
+  environment it judged.
 - **FR-013**: Review spam: the review form carries the same honeypot and timing token as sign-up (SignupCheck), on top
   of eligibility and Turnstile.
 
@@ -205,15 +255,18 @@ header; a normal browsing session never reaches it.
 
 - **FR-014**: A daily summary to the roles Mizzey names (no developer role after handover): lockouts by address and
   account, refusals by each limit, Turnstile failures, and any limit reached more than 20 times in an hour. A burst
-  (100 refusals in 10 minutes on one limit) sends at once.
+  (100 refusals in 10 minutes on one limit) sends at once. A day with lockouts only is reported. The fixed numbers and the
+  meaning of each figure are in the decided limits of slice 6, under Assumptions.
 
 ### Key Entities
 
-- **Limit**: name, key (address, account, phone, email), number, window, the message shown; stored in one settings
+- **Limit**: name, key (address, account, phone, email, order number or the whole store), number, window, the message shown; stored in one settings
   group, filterable for tests.
 - **Refusal record**: limit name, key hashed, the minute, and how many requests were refused in it (one row a minute for
   each limit and key, so a flood costs one small write a minute); kept 30 days for the summary and swept daily; no raw
   address or phone. Only a refused attempt is kept: a refused check, or a record that could not take its lock, is not.
+  The moment a limit locks a key is kept too, once a lock, under the limit's name with `_locked` added
+  (`sign_in_network_locked`): it is not a refusal, is never summed as one and never feeds the burst alert.
 - **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. The busy
   limits of FR-005 and FR-006 (all but order lookups and reviews) have a small table of their own,
   `{prefix}mizzey_request_counts`: limit, hashed key, window start and count, the first three its primary key,
@@ -301,10 +354,53 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
 - Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials
   detection on; Bot Fight Mode off (it challenges callbacks); AI crawlers allowed (his choice).
 
+- Known limits of slice 4 (recorded 22 December 2026):
+  - Someone who passes the bot check can use up one order number's 10 lookups and keep its buyer out of order tracking
+    for 15 minutes; the buyer still has the order in My Account and in the order's emails.
+  - A page view the store's own script reports for its view count is counted by no limit, and each one runs the page's
+    query. To be given a number of its own if the refusal record or the server's load shows it is used.
+- Known limits of the order rules (slice 5):
+  - Someone who types another person's phone can use up its 3 cash orders, or see that cash is not offered to it. The
+    sentence gives no reason, card payment stays open to the phone's owner, and staff can cancel the false orders.
+  - An order counts until its status says delivered. Bosta's status map must be filled before go-live, or delivered
+    orders left at Shipped keep counting for their phone and email.
+  - Other payment methods inside PayTabs may keep a payment open longer than the page (about 3 hours). A payment that
+    arrives after the stock was released is flagged on the order for staff, as before.
+- Decided limits of slice 3 (recorded 22 December 2026, no code):
+  - Network lock collateral: a shared public address (an office, a mobile carrier's NAT) can be locked out of password
+    sign-in for 15 minutes by 50 failures from anyone behind it, and staff have no other door. To be eased later with
+    the slice 2 challenge in place of the refusal.
+  - A weak account oracle through the cap: requests for an address with no account are not counted, on purpose (so a
+    stranger cannot spend the cap with made-up addresses), which lets someone learn about one address for roughly every
+    299 sends. Accepted: the cost is high and the cap alerts staff.
+  - The staff names list is the `mizzey_reserved_usernames` filter at launch: a developer filter, with no screen.
+  - The network lock feeds CoreX's account lock: a password sign-in the network lock refuses still fires
+    `wp_login_failed`, and CoreX counts it against the login name, so a shopper who keeps trying the right password
+    during the network lock can end with a further 15 minute account lock. CoreX offers no filter or condition to skip a
+    failure it did not cause, and CoreX is not patched from this repository; the CoreX lockout ends by itself, and the
+    sign-in link and password reset stay open. To be raised upstream as a CoreX request.
+
+- Decided limits of slice 6 (recorded 22 December 2026, `client_confirmed: false`):
+  - The day runs from 08:00 to 08:00 in the site's time zone, and its summary is sent at 08:00. An empty day sends
+    nothing. A summary that reached nobody is tried again after 30 minutes, three times at most. A run more than a day
+    late sends the last day only, and its text says which day it covers and which time is in no summary.
+  - A lockout by address is a lock the network limit of FR-002 set, counted once a lock, whether or not the network came
+    back. The sign-ins refused while it lasts are refusals. A lockout by account is CoreX's own; CoreX gives the 100
+    latest at most, so when it gives a full list the figure reads "or more".
+  - Administrator is the default role, until the owner names others on the Limits screen. If nobody holds a named role,
+    the email goes to the site's administration address.
+  - The link to the Limits screen goes only to people who can open it (`manage_options`); the others get the same figures
+    without it. A notification goes only to people who can see CoreX's notifications; the others are told by email.
+  - Fixed numbers, in the code and not on the Limits screen: a burst is 100 refusals in 10 minutes on one limit, told once
+    an hour for each limit at most; a limit is marked above 20 refusals within an hour; the summary goes at 08:00; a try
+    again comes after 30 minutes, three times at most.
+  - Not in the summary yet: the older counters that keep no refusal record (password recovery, email codes and sign-up).
+    Their refusals are still made; only the figures are missing.
+
 ### Open items
 
-1. **Order limits (FR-007 to FR-009)**: these are store rules, not engineering; recommended as written. The owner may
-   change any number before slice 5.
+1. **Order limits (FR-007 to FR-009)**: these are store rules, not engineering; recommended as written, FR-007 as
+   changed on 22 December 2026. Each number is a setting, so it can change at any time.
 2. **AI crawlers**: allowed. Blocking them is a business choice that affects how AI shopping assistants show the
    store; not changed here.
 3. **Repository visibility before the security audit**: the platform repository is public; whether to make it

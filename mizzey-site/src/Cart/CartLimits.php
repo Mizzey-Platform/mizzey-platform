@@ -66,6 +66,10 @@ final class CartLimits
         $wait = self::wait((string) WC()->session->get_customer_id(), $code);
         if ($wait) {
             wc_add_notice(self::message($wait), 'error');
+            // A guest without a session yet would lose the notice: the session cookie is set before the redirect.
+            if (! WC()->session->has_session()) {
+                WC()->session->set_customer_session_cookie(true);
+            }
             wp_safe_redirect(wc_get_cart_url());
             exit;
         }

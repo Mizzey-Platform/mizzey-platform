@@ -14,6 +14,8 @@ use MizzeySite\Security\InputLengths;
 use MizzeySite\Security\LimitVerdict;
 use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\TooManyRequests;
+use MizzeySite\Security\SignupCheck;
+use MizzeySite\Security\Turnstile;
 
 defined('ABSPATH') || exit;
 
@@ -159,6 +161,12 @@ final class ReviewEligibility
         $refused = self::tooMuch($userId, (string) ($prepared['comment_content'] ?? ''));
         if ($refused !== null) {
             return self::refusedError($refused);
+        }
+        // The product page's script posts here what its form carries: the signup token and trap and the bot check's
+        // token (specs/070 FR-001, FR-013), checked as wp-comments-post.php checks them. Staff who moderate are not.
+        $param = static fn (string $name) => $request instanceof \WP_REST_Request ? $request->get_param($name) : null;
+        if (! self::moderator($userId) && ! Turnstile::reviewHolds($param(SignupCheck::FIELD_TOKEN), $param(SignupCheck::FIELD_TRAP), $param(Turnstile::FIELD))) {
+            return new \WP_Error('mizzey_turnstile', Turnstile::reviewMessage($param(SignupCheck::FIELD_TOKEN), $param(SignupCheck::FIELD_TRAP)), ['status' => 403]);
         }
         // A review of a product, as WooCommerce counts reviews for the average.
         $prepared['comment_type'] = 'review';

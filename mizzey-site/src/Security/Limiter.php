@@ -41,6 +41,8 @@ final class Limiter
 {
     /** Seconds a request waits for its counter's lock before it is refused. */
     public const LOCK_WAIT = 3;
+    /** Added to a limit's name in the refusal record for a lock that was set (fail()): counted apart, never a refusal. */
+    public const LOCKED = '_locked';
 
     /** Counts this request against the limit and answers whether it is served. */
     public static function attempt(string $name, ?string $identity = null, ?int $now = null): LimitVerdict
@@ -58,6 +60,23 @@ final class Limiter
     public static function record(string $name, ?string $identity = null, ?int $now = null): void
     {
         self::run($name, $identity, $now ?? time(), false, true);
+    }
+
+    /**
+     * Counts one failure; the failure that reaches the number locks the key for one full window from now, so a lock
+     * lasts its whole length however late in the window the number was reached (FR-002: 50 failed sign-ins lock a
+     * network out for 15 minutes). That failure, once a lock, is kept in the refusal record under the limit's name with
+     * LOCKED added, so a script that moves on after each lock is still counted (FR-014).
+     */
+    public static function fail(string $name, ?string $identity = null, ?int $now = null): void
+    {
+        self::run($name, $identity, $now ?? time(), false, true, hold: true);
+    }
+
+    /** When a counter's window ends after a failure: one full window from now once the count reaches the number. */
+    public static function lockUntil(int $count, int $until, int $number, int $window, int $now): int
+    {
+        return $count === $number ? max($until, $now + $window) : $until;
     }
 
     /** Clears a limit's counter for one key: staff clearing a customer, or a scenario leaving the site as it found it. */
@@ -103,10 +122,15 @@ final class Limiter
                 return VisitorAddress::isReal($address) ? VisitorAddress::network($address) : '';
             case Limit::ACCOUNT:
                 return absint($value) > 0 ? (string) absint($value) : '';
+            case Limit::STORE:
+                return Limit::STORE;
             case Limit::PHONE:
                 return $value === '' ? '' : (CustomerKey::phone($value) ?? (preg_replace('/\D/', '', CustomerKey::digits($value)) ?? ''));
             case Limit::ORDER:
-                return ltrim(CustomerKey::digits($value), '#');
+                // As TrackOrder matches it, so "1234", "01234" and "#1234" are one order and share one count.
+                $number = ltrim(CustomerKey::digits($value), '#');
+
+                return ctype_digit($number) ? (string) (int) $number : $number;
             default:
                 return $value === '' ? '' : CustomerKey::email($value);
         }
@@ -118,7 +142,7 @@ final class Limiter
         return 'limit_' . substr(wp_hash($limit->name . '|' . $limit->key . '|' . $value), 0, 32);
     }
 
-    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count, int $part = 1): LimitVerdict
+    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count, int $part = 1, bool $hold = false): LimitVerdict
     {
         $limit = LimitSettings::get($name);
         if ($limit === null) {
@@ -152,7 +176,15 @@ final class Limiter
                 return self::refused($limit, $key, $verdict, $now, $log);
             }
             if ($count) {
-                WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
+                $until = $hold ? self::lockUntil($counter['count'] + 1, $counter['until'], $limit->number, $limit->window, $now) : $counter['until'];
+                WindowCounter::write($key, $counter['count'] + 1, $until);
+                if ($hold && $counter['count'] + 1 === $limit->number) {
+                    try {
+                        RefusalLog::record($limit->name . self::LOCKED, $key, $now);
+                    } catch (Throwable) {
+                        // The record serves the summary; the lock stands without it.
+                    }
+                }
             }
 
             return $verdict;

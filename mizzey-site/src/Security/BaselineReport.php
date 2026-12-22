@@ -44,6 +44,7 @@ final class BaselineReport
         'account_writers',
         'wordpress_registration',
         'request_counts',
+        'admin_constants',
     ];
 
     /** The WP 2FA release this integration was built and tested against (stack.lock.json). */
@@ -83,7 +84,54 @@ final class BaselineReport
             self::accountWriters(),
             self::row('wordpress_registration', self::wordpressRegistrationGuarded(), get_option('users_can_register') ? __('WordPress registration is open and checked', 'mizzey-site') : __('WordPress registration is closed', 'mizzey-site')),
             self::row('request_counts', RequestCounts::present(), __('The table the request limits count in is there', 'mizzey-site')),
+            [
+                'key'    => 'admin_constants',
+                'status' => self::adminConstants(wp_get_environment_type(), defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT, defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS),
+                'detail' => self::adminConstantsDetail(wp_get_environment_type()),
+            ],
+            self::reservedUsernames(),
         ];
+    }
+
+    /** The environments a developer works in, where the admin constants are only reported (FR-012). */
+    public const DEVELOPER_ENVIRONMENTS = ['local', 'development'];
+
+    /**
+     * FR-012 (spec 070): staging and production need both the file editor and file changes switched off; only a
+     * developer's own site (`local`, `development`) is exempt, where the constants are only reported (the rows
+     * `file_editor_disabled` and `file_changes_disabled`).
+     */
+    public static function adminConstants(string $environment, bool $editDisallowed, bool $modsDisallowed): string
+    {
+        return in_array($environment, self::DEVELOPER_ENVIRONMENTS, true) || ($editDisallowed && $modsDisallowed) ? 'pass' : 'review';
+    }
+
+    /** The admin constants row's detail, naming the environment judged and whether it is judged or only reported. */
+    public static function adminConstantsDetail(string $environment): string
+    {
+        if (in_array($environment, self::DEVELOPER_ENVIRONMENTS, true)) {
+            /* translators: %s: the WordPress environment type, such as local. */
+            return sprintf(__('DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS on this %s site are reported only (a developer site)', 'mizzey-site'), $environment);
+        }
+
+        /* translators: %s: the WordPress environment type, such as staging or production. */
+        return sprintf(__('DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS must both be set on this %s site', 'mizzey-site'), $environment);
+    }
+
+    /**
+     * FR-003 (spec 070): the accounts that hold a reserved username, reported as a count with their logins.
+     *
+     * @return array{key:string,status:string,detail:string}
+     */
+    private static function reservedUsernames(): array
+    {
+        $held = ReservedUsernames::existing();
+
+        return ['key' => 'reserved_usernames', 'status' => (string) count($held), 'detail' => sprintf(
+            /* translators: %s: the logins of the accounts that hold a reserved username, or none. */
+            __('Accounts with a reserved username, to rename: %s (reported, not judged here)', 'mizzey-site'),
+            $held === [] ? __('none', 'mizzey-site') : implode(', ', $held),
+        )];
     }
 
     private static function twoFactorActive(): bool

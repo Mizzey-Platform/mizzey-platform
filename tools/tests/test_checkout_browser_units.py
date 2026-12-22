@@ -1,7 +1,8 @@
 """The checkout's browser units run in Chromium (spec 074).
 
-Runs `mizzey-site/tests/browser/checkout-busy-unit.cjs` (the step buttons, Apply and Place order while they wait)
-and `mizzey-site/tests/browser/order-pay-unit.cjs` (the pay page and its return frames). Each serves the theme's own
+Runs `mizzey-site/tests/browser/checkout-busy-unit.cjs` (the step buttons, Apply and Place order while they wait),
+`mizzey-site/tests/browser/checkout-refused-cash-unit.cjs` (cash on delivery refused on the Payment step) and
+`mizzey-site/tests/browser/order-pay-unit.cjs` (the pay page and its return frames). Each serves the theme's own
 CSS and script on a made-up address, so no WordPress database is needed, but they need node, the PHP command line
 and Playwright on the developer's machine, so they run only when MIZZEY_BROWSER_TESTS=1 is set:
 
@@ -32,6 +33,9 @@ class CheckoutBrowserUnits(unittest.TestCase):
 
     def test_busy_buttons(self) -> None:
         self.run_unit("checkout-busy-unit.cjs")
+
+    def test_refused_cash(self) -> None:
+        self.run_unit("checkout-refused-cash-unit.cjs")
 
     def test_pay_page(self) -> None:
         self.run_unit("order-pay-unit.cjs")

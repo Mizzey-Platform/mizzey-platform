@@ -23,10 +23,13 @@ use MizzeySite\Stock\FixtureStockSource;
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
 
-/** A Store API checkout body: a full Egyptian address, with the parts given. */
+/**
+ * A Store API checkout body: a full Egyptian address, with the parts given. Each email has its own phone: more than three
+ * open cash orders on one phone are refused (specs/070 FR-007).
+ */
 function t90_body( string $email, array $parts ): array {
 	$address = array_merge(
-		array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Dar Misr Al Andalus, 70 Building', 'city' => 'New Cairo', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '01000000090', EgyptianAddress::DISTRICT => '3rd Settlement', EgyptianAddress::LANDMARK => 'Behind the club' ), // a listed city and district (specs/074)
+		array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Dar Misr Al Andalus, 70 Building', 'city' => 'New Cairo', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '010' . sprintf( '%08d', abs( crc32( $email ) ) % 100000000 ), EgyptianAddress::DISTRICT => '3rd Settlement', EgyptianAddress::LANDMARK => 'Behind the club' ), // a listed city and district (specs/074)
 		$parts
 	);
 	// Place order carries the terms agreement the checkout guard asks for (specs/074, CheckoutPayment::TERMS).

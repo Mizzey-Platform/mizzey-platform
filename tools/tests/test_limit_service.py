@@ -109,6 +109,12 @@ class PhoneKey(unittest.TestCase):
                   ["+44 (20) 7946-0958", "44 20 7946 0958", "010 1234 5678", "no digits"])
         self.assertEqual(["442079460958", "442079460958", "01012345678", ""], out)
 
+    def test_one_order_number_has_one_key_however_it_is_typed(self) -> None:
+        out = run("$o = []; $l = new \\MizzeySite\\Security\\Limit('order', 'order', 3, 60, 'Order');"
+                  " foreach ($input as $n) { $o[] = \\MizzeySite\\Security\\Limiter::identity($l, $n); } echo json_encode($o);",
+                  ["1234", "01234", "#001234", "\u0661\u0662\u0663\u0664", "12a"])
+        self.assertEqual(["1234", "1234", "1234", "1234", "12a"], out)
+
 
 class K1LimitDecision(unittest.TestCase):
     BODY = (

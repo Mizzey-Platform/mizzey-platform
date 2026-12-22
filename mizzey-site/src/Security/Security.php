@@ -33,6 +33,13 @@ final class Security
         RequestLimits::register();
         CatalogueLimit::register();
         InputLengths::register();
+        SecuritySummary::register();
+        OrderLimits::register();
+        OrderLimitsPanel::register();
+        OrderLimitsPrivacy::register();
+        Turnstile::register();
+        SignInNetwork::register();
+        ReservedUsernames::register();
         CommentSurface::register();
         TwoFactor::register();
         TwoFactorIssuer::register();
