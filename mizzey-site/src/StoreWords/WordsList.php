@@ -107,6 +107,7 @@ final class WordsList
         'src/Security/EmailCap.php::where',
         'src/Security/LimitSettings.php::labels',
         'src/Security/LimitsScreen.php',
+        'src/Security/TurnstileSettings.php',
         'src/Security/Cli/',
         'src/Security/Monitoring.php',
         'src/Security/SiteCredit.php',

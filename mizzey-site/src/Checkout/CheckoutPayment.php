@@ -455,6 +455,10 @@ final class CheckoutPayment
         if ('mizzey_checkout_limited' === $code) {
             return self::frame('limited', '', $message);
         }
+        // Cloudflare's bot check refused a guest's order (spec 070): its own sentence, never "something went wrong".
+        if ('mizzey_turnstile' === $code) {
+            return self::frame('challenge', '', __('We couldn’t confirm this order came from you. Please try again.', 'mizzey-site'));
+        }
         foreach (['mizzey_checkout_address' => 'address', 'mizzey_checkout_shipping' => 'shipping', 'mizzey_checkout_payment' => 'payment', 'mizzey_checkout_terms' => 'terms'] as $ours => $state) {
             if ($ours === $code) {
                 return self::frame($state, '', $message);

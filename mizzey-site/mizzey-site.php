@@ -149,6 +149,8 @@ require_once __DIR__ . '/src/Security/RefusalLog.php';
 require_once __DIR__ . '/src/Security/Limiter.php';
 require_once __DIR__ . '/src/Security/TooManyRequests.php';
 require_once __DIR__ . '/src/Security/LimitsScreen.php';
+require_once __DIR__ . '/src/Security/TurnstileSettings.php';
+require_once __DIR__ . '/src/Security/Turnstile.php';
 require_once __DIR__ . '/src/Security/SignInNetwork.php';
 require_once __DIR__ . '/src/Security/EmailCap.php';
 require_once __DIR__ . '/src/Security/ReservedUsernames.php';

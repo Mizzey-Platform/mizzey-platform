@@ -7306,8 +7306,14 @@ msgstr ""
 msgid "Keep me signed in on this device"
 msgstr ""
 
+#. translators: %s: My Account, a link to the shoppers' sign-in.
 #: mizzey-site/src/Security/StaffDoor.php
-msgid "Those details do not match. Check both and try again."
+#, php-format
+msgid "Those details do not match. Customers sign in from %s."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "My Account"
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
@@ -7352,10 +7358,6 @@ msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Staff member"
-msgstr ""
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This entrance is for the Mizzey team. We are taking you to your account."
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
@@ -8731,6 +8733,17 @@ msgstr ""
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
 msgstr ""
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Please try again."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We couldn’t confirm this order came from you. Please try again."
+msgstr ""
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Turn on JavaScript in your browser to continue."
 
 #: mizzey-site/src/Security/EmailCap.php:56
 #: mizzey-site/src/Security/LimitSettings.php:46
