@@ -462,6 +462,9 @@ async function resumes( browser ) {
 		for ( let i = 1; i <= 10; i++ ) {
 			await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [ { x: x + way * 22 * i, y } ] } );
 		}
+		// The finger rests before it lifts: released while moving, this made-up finger leaves any snapping row between two
+		// slides, with the hero's script off as well.
+		await sleep( 200 );
 		await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } );
 		await cdp.detach();
 	} else {
