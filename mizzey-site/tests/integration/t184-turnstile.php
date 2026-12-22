@@ -109,12 +109,12 @@ run(
 		$slot = $login();
 		$check( str_contains( $slot, 'data-mizzey-turnstile="sign-in"' ) && str_contains( $slot, 'data-sitekey="' . $pass['site'] . '"' ), 'FR-001 with keys the sign-in form prints its slot with the site key' );
 		$page  = two_factor_http( 'GET', get_permalink( wc_get_page_id( 'myaccount' ) ) )['body'];
-		$named = 1 === preg_match( '#<script type="importmap"[^>]*>(.*?)</script>#s', $page, $map ) && str_contains( $map[1], Turnstile::MODULE );
+		$named = 1 === preg_match( '#<script[^>]*type="importmap"[^>]*>(.*?)</script>#s', $page, $map ) && str_contains( $map[1], Turnstile::MODULE );
 		$rest  = isset( $map[0] ) ? str_replace( $map[0], '', $page ) : $page;
 		$check( $named && str_contains( $page, 'data-mizzey-turnstile="sign-in"' ), 'FR-001 the My Account page carries the slot and names our script module in its import map' );
 		$check( ! str_contains( $rest, 'assets/turnstile.js' ) && ! str_contains( $page, 'challenges.cloudflare.com' ), 'FR-001 the page loads neither our script nor Cloudflare\'s until the shopper starts on the form' );
 		$plain = two_factor_http( 'GET', home_url( '/' ) )['body'];
-		$named = 1 === preg_match( '#<script type="importmap"[^>]*>(.*?)</script>#s', $plain, $map ) && str_contains( $map[1], Turnstile::MODULE );
+		$named = 1 === preg_match( '#<script[^>]*type="importmap"[^>]*>(.*?)</script>#s', $plain, $map ) && str_contains( $map[1], Turnstile::MODULE );
 		$check( $named && ! str_contains( str_replace( $map[0] ?? '', '', $plain ), 'assets/turnstile.js' ), 'FR-001 a page with no slot names the module too and loads nothing, so a move in place to a challenged page is not refused' );
 		$check( 'ar-eg' === Turnstile::language( 'ar' ) && 'en' === Turnstile::language( 'en_US' ), 'K-2 the widget speaks the page\'s language' );
 		$check( str_contains( $slot, '<noscript>' ) && str_contains( $slot, 'Turn on JavaScript in your browser to continue.' ), 'FR-001 with script off the slot asks the shopper to turn it on' );
@@ -232,7 +232,10 @@ run(
 		$cookies = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( (int) $customer, time() + HOUR_IN_SECONDS, 'logged_in' ) ) ) );
 		$page    = two_factor_http( 'GET', get_permalink( $product->get_id() ), array(), $cookies );
 		$fields  = array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 't184: with script off.', 'rating' => '5', 'comment_parent' => '0', SignupCheck::FIELD_TOKEN => two_factor_field( $page['body'], SignupCheck::FIELD_TOKEN ), SignupCheck::FIELD_TRAP => two_factor_field( $page['body'], SignupCheck::FIELD_TRAP ) );
-		$kept    = static fn (): array => get_comments( array( 'post_id' => $product->get_id(), 'status' => 'all', 'fields' => 'ids' ) );
+		$kept    = static function () use ( $product ): array {
+			wp_cache_set_last_changed( 'comment' ); // The review is stored by another process: this one's kept answer is stale.
+			return get_comments( array( 'post_id' => $product->get_id(), 'status' => 'all', 'fields' => 'ids' ) );
+		};
 		$s->on_finish( static function () use ( $kept ): void { foreach ( $kept() as $id ) { wp_delete_comment( (int) $id, true ); } } );
 		$check( '' !== $fields[ SignupCheck::FIELD_TOKEN ], 'setup: the product page\'s form carries the timing token' );
 		sleep( SignupCheck::MIN_AGE + 1 );
