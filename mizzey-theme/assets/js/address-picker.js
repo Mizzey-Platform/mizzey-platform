@@ -18,6 +18,19 @@
     const attribute = (node, name, value) => { if (value) { node.setAttribute(name, value); } else { node.removeAttribute(name); } };
     const desk = matchMedia('(min-width: 1024px)');
 
+    // One row of a list, for a select's own list and for the checkout's district.
+    const row = (list, at, value, label, search) => {
+        const item = document.createElement('li');
+        item.className = 'mizzey-picker__option';
+        item.id = `${list.id}-${at}`;
+        item.setAttribute('role', 'option');
+        item.dataset.value = value;
+        item.dataset.search = search ?? '';
+        if (value === '__unlisted') { item.dataset.unlisted = ''; item.classList.add('mizzey-picker__option--unlisted'); }
+        item.textContent = label;
+        return item;
+    };
+
     const picker = (input, write) => {
         const box = input.closest('.mizzey-picker');
         const popup = box?.querySelector('dialog');
@@ -151,7 +164,8 @@
         });
         popup.addEventListener('focusout', (event) => { if (popup.open && !popup.matches(':modal') && !popup.contains(event.relatedTarget)) { close(); } });
         popup.addEventListener('close', mode);
-        return filter;
+        // A list that arrives while the shopper searches is narrowed by the same words, and stays open.
+        new MutationObserver(filter).observe(list, { childList: true });
     };
 
     // A select's picker: its field takes the label, the list follows the select's options (a refresh that writes new
@@ -170,19 +184,11 @@
         select.before(input);
         select.classList.add('mizzey-picker__native');
         select.tabIndex = -1;
-        let filter;
         const sync = () => {
             const options = [...select.options];
             list.replaceChildren(...options.filter((option) => option.value !== '').map((option, at) => {
-                const item = document.createElement('li');
-                item.className = 'mizzey-picker__option';
-                item.id = `${list.id}-${at}`;
-                item.setAttribute('role', 'option');
-                item.dataset.value = option.value;
-                item.dataset.search = option.dataset.search ?? '';
-                if (option.value === '__unlisted') { item.dataset.unlisted = ''; item.classList.add('mizzey-picker__option--unlisted'); }
+                const item = row(list, at, option.value, option.text, option.dataset.search);
                 item.classList.toggle('is-chosen', option.selected);
-                item.textContent = option.text;
                 return item;
             }));
             input.placeholder = options.find((option) => option.value === '')?.text ?? '';
@@ -190,11 +196,9 @@
             input.value = select.value === '' ? '' : select.selectedOptions[0]?.text ?? '';
             for (const name of ['aria-invalid', 'aria-describedby']) { attribute(input, name, select.getAttribute(name)); }
             attribute(input, 'aria-required', select.required ? 'true' : '');
-            // A list that arrives while the shopper searches is narrowed by the same words, and stays open.
-            filter?.();
         };
         sync();
-        filter = picker(input, (value) => {
+        picker(input, (value) => {
             if (select.value === value) { return; }
             select.value = value;
             select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -209,7 +213,7 @@
         for (const select of root.querySelectorAll('select[data-picker]')) { enhance(select); }
         for (const input of root.querySelectorAll('input[data-picker]')) { picker(input); }
     };
-    window.mizzeyPicker = { scan, fold };
+    window.mizzeyPicker = { scan, fold, row };
     scan();
     // The account's form draws the city and the district again when the governorate or the city changes.
     new MutationObserver(() => scan()).observe(document.body, { childList: true, subtree: true });

@@ -198,6 +198,15 @@ run(
 		$check( 'Standard delivery' === ( $first['name'] ?? '' ) && 0.0 === ( $first['cost'] ?? -1 ) && 60.0 === ( $first['was'] ?? null ) && str_starts_with( (string) ( $first['id'] ?? '' ), 'free_shipping:' ), 'free_shipping_applied: Standard is free with EGP 60 struck' );
 		$check( 2 === count( $freed['methods'] ) && 'Free shipping applies to this order: free delivery on orders over EGP 1,000.' === $text( $freed['free'] ), 'the free rule is said once under the methods' );
 		$check( true === CheckoutShipping::offered( $first['id'] ), 'the free method is one the server accepts' );
+		// The summary's sentence is this zone's rule, and is left out while a paid delivery is chosen beside the free one.
+		$summary = static fn (): string => $text( \MizzeySite\Theme\Checkout\delivery()[2] );
+		$chosen = WC()->session->get( 'chosen_shipping_methods' );
+		WC()->session->set( 'chosen_shipping_methods', array( $first['id'] ) );
+		$rule = $summary();
+		WC()->session->set( 'chosen_shipping_methods', array( $freed['methods'][1]['id'] ?? '' ) );
+		$paid = $summary();
+		WC()->session->set( 'chosen_shipping_methods', $chosen );
+		$check( 'Free delivery on orders over EGP 1,000' === $rule && '' === $paid, "the summary's sentence is the zone's own rule, and is left out beside a paid delivery (\"$rule\", \"$paid\")" );
 
 		// The code, in place through 072's Store API route, with this page's summary in the answer.
 		$coupons = array();

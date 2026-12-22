@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\AccountOrder;
 
 use MizzeySite\Accounts\AccountAccess;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\OrderWords;
@@ -267,10 +268,10 @@ function address(\WC_Order $order): string
 {
     $type = $order->get_meta(EgyptianAddress::ONE_ADDRESS) || '' === $order->get_shipping_address_1() ? 'billing' : 'shipping';
     $saved = $order->get_address($type);
-    $states = (array) WC()->countries->get_states($saved['country']);
+    $state = 'EG' === $saved['country'] ? AddressDirectory::stateName((string) $saved['state']) : (((array) WC()->countries->get_states($saved['country']))[$saved['state']] ?? $saved['state']);
     $district = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::DISTRICT);
     $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => [], 'district' => []];
-    $parts = array_filter([$places['district'][$district] ?? $district, $places['city'][$saved['city']] ?? $saved['city'], $states[$saved['state']] ?? $saved['state']]);
+    $parts = array_filter([$places['district'][$district] ?? $district, $places['city'][$saved['city']] ?? $saved['city'], $state]);
     // As the checkout's done line says it, in the page's language; an order without the parts prints what it has.
     [$street, $area] = OrderWords::address($order, $type) ?? [
         implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']])),

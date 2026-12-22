@@ -305,16 +305,25 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   and in the language of the page: the building and street, floor and apartment; then the district, city and
   governorate; then the phone. Order confirmed, My Account's order, the order emails and the invoice use the same
   words (`OrderWords`). An order without the parts prints what it has. What the courier and staff read is unchanged.
+  The governorate is in the same language as the city beside it, and in Arabic it is spelled in full ("الإسكندرية")
+  wherever a shopper reads or chooses it, the courier still being sent its own list's name. A street typed with its building's number in front
+  ("12 Road 9" for building 12) says the number once, and a district named as its city is said once.
 - **FR-020**: The delivery method's name MUST read in the language of the page, on an order placed in the other
   language too: Free, Standard and Express delivery are the store's own words, and any other name is the one staff
   gave it, with its WPML translation. A product's name is printed without its options, and the options once in the
   muted line under it, in the summary, on Order confirmed, on Pay for your order, on My Account's order page and in the
-  order emails; the invoice, the packing slip and the order screen keep the name as ordered. In the summary the
-  delivery sentence sits under the Delivery row and above the Total's line on every step.
+  order emails; the invoice, the packing slip and the order screen keep the name as ordered. A product renamed since
+  keeps the name as ordered; an option deleted since prints the ordered name's word for it, or its slug when the
+  product is gone or renamed too. In the summary the delivery sentence sits under the Delivery row and above the
+  Total's line on every step. It gives the free delivery rule of the zone the order goes to, the Delivery step's own
+  figure, and is left out where that zone has no rule or a paid delivery is chosen while a free one is offered.
 - **FR-021**: Governorate, City and District MUST open the board's searched list: under the field from 1024, a bottom
   sheet below it, the search inside it, the chosen row ticked. "My area is not listed" ends the districts; chosen,
-  the district is typed under its own helper and "Choose from the list" goes back. My Account's address form uses
-  the same picker. Without script they stay native fields with the "My area is not listed" box.
+  the district is typed under its own helper and "Choose from the list" goes back; that list closed without a
+  choice leaves the typed district as it was. A phone's Back closes the sheet and keeps the step; a list opened as
+  another closes stays open. Only the newest governorate or city is answered; a list that does not come says so in
+  its own field, and choosing again or opening that field asks again. My Account's address form uses the same picker.
+  Without script they stay native fields with the "My area is not listed" box.
 
 ### Key Entities
 

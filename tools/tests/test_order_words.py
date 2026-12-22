@@ -16,10 +16,11 @@ const MINUTE_IN_SECONDS = 60; const ABSPATH = '/';
 function __($t, $d = null) { return $GLOBALS['ar'] ? ($GLOBALS['words'][$t] ?? $t) : $t; }
 function _x($t, $c, $d = null) { return $GLOBALS['ar'] ? ($GLOBALS['words'][$c . "\4" . $t] ?? $t) : $t; }
 function is_rtl() { return $GLOBALS['ar']; }
+function sanitize_title($t) { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($t)), '-'); }
 function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
 function get_option($k, $def = false) { return 'mizzey_address_directory' === $k ? $GLOBALS['directory'] : $def; }
 function apply_filters($h, $v) { return $v; }
-function WC() { return (object) ['countries' => new class { public function get_states($c) { return ['EG-GZ' => $GLOBALS['ar'] ? 'الجيزة' : 'Giza']; } }]; }
+function WC() { return (object) ['countries' => new class { public function get_states($c) { return ['EG-GZ' => 'The request\'s first language']; } }]; }
 class Bag { public function __construct(public array $d = []) {}
     public function __call($n, $a) { return $this->d[$n] ?? ''; }
     public function get_meta($k = '', $s = true, $c = 'view') { return $this->d['meta'][$k] ?? ''; }
@@ -27,7 +28,8 @@ class Bag { public function __construct(public array $d = []) {}
 class WC_Order extends Bag {} class WC_Order_Item_Product extends Bag {}
 class WC_Product extends Bag {} class WC_Product_Variation extends WC_Product {}
 eval('namespace MizzeySite\Address; final class AddressDirectory { public static function shown(string $s, string $c, string $d): array {
-    $ar = ["Sheikh Zayed" => "الشيخ زايد", "7th district" => "الحي السابع"]; return $GLOBALS["ar"] ? [$ar[$c] ?? $c, $ar[$d] ?? $d] : [$c, $d]; } }');
+    $ar = ["Sheikh Zayed" => "الشيخ زايد", "7th district" => "الحي السابع"]; return $GLOBALS["ar"] ? [$ar[$c] ?? $c, $ar[$d] ?? $d] : [$c, $d]; }
+    public static function stateName(string $s): string { return ["EG-GZ" => $GLOBALS["ar"] ? "الجيزة" : "Giza"][$s] ?? $s; } }');
 eval('namespace MizzeySite\Accounts; final class CustomerKey { public static function phone($p) { return null; } public static function national($p) { return $p; } }');
 foreach (['EgyptianAddress', 'CheckoutAddress', 'OrderWords'] as $file) { require $root . '/src/Checkout/' . $file . '.php'; }
 use MizzeySite\Checkout\OrderWords;
@@ -64,6 +66,29 @@ class OrderWords(unittest.TestCase):
         self.assertEqual("Villa 14, Al Nakheel Street",
                          say("return OrderWords::address(order(['place' => 'villa'] + $flat))[0];"))
 
+    def test_a_building_number_the_street_already_begins_with_is_said_once(self):
+        street = lambda building, typed, place="apartment", language="en": say(
+            f"return \\MizzeySite\\Checkout\\CheckoutAddress::street(['place' => '{place}', 'building' => '{building}', 'address_1' => '{typed}'] + $flat);", language)
+        self.assertEqual("12 Road 9, floor 3, apartment 8", street("12", "12 Road 9"))
+        self.assertEqual("١٢ شارع ٩، الدور 3، شقة 8", street("12", "١٢ شارع ٩", language="ar"))
+        self.assertEqual("12 Road 9, floor 3, apartment 8", street("١٢", "12 Road 9"))
+        self.assertEqual("12a Road 9, floor 3, apartment 8", street("12A", "12a Road 9"))
+        # Only a whole word is the same number.
+        self.assertEqual("5 50 Road, floor 3, apartment 8", street("5", "50 Road"))
+        self.assertEqual("5 5th Street, floor 3, apartment 8", street("5", "5th Street"))
+        self.assertEqual("9 Road 9, floor 3, apartment 8", street("9", "Road 9"))
+        self.assertEqual("Villa 12 Road 9", street("12", "12 Road 9", "villa"))
+
+    def test_a_district_named_as_its_city_is_said_once(self):
+        area = "return \\MizzeySite\\Checkout\\CheckoutAddress::area(['district' => '%s', 'city' => '15 May', 'state' => 'EG-GZ']);"
+        self.assertEqual("15 May, Giza", say(area % "15 May"))
+        self.assertEqual("15 May, Giza", say(area % "15  may "))
+        self.assertEqual("15 May City, 15 May, Giza", say(area % "15 May City"))
+
+    def test_the_parts_the_order_keeps_are_not_changed(self):
+        parts = say("return OrderWords::parts(order(['district' => 'Sheikh Zayed', 'building' => '12'] + $flat, ['get_shipping_address_1' => '12 Road 9']));")
+        self.assertEqual(("Sheikh Zayed", "Sheikh Zayed", "12", "12 Road 9"), (parts["district"], parts["city"], parts["building"], parts["address_1"]))
+
     def test_an_order_without_the_parts_or_with_staffs_own_line_prints_what_it_has(self):
         self.assertIsNone(say("return OrderWords::address(order([]));"))
         self.assertIsNone(say("return OrderWords::address(order($flat, ['get_shipping_address_2' => 'Side gate, call first']));"))
@@ -89,6 +114,19 @@ class OrderWords(unittest.TestCase):
             f"return OrderWords::item(new WC_Order_Item_Product(['get_name' => 'Old Mug (Blue)', 'get_product' => {product}, 'all' => meta('Blue'), 'short' => []]));"))
         self.assertEqual(["Vitamin C", ""], say(
             "return OrderWords::item(new WC_Order_Item_Product(['get_name' => 'Vitamin C', 'get_product' => new WC_Product(['get_title' => 'Vitamin C'])]));"))
+
+    def test_a_product_renamed_to_the_start_of_the_ordered_name_loses_no_words(self):
+        item = lambda name, title, *values, language="en": say(
+            f"return OrderWords::item(new WC_Order_Item_Product(['get_name' => '{name}', 'get_product' => new WC_Product_Variation(['get_title' => '{title}']), "
+            f"'all' => meta({', '.join(repr(v) for v in values)}), 'short' => meta({', '.join(repr(v) for v in values)})]));", language)
+        self.assertEqual(["Shirt - Classic", "Red"], item("Shirt - Classic - Red", "Shirt", "Red"))
+        self.assertEqual(["Shirt - Red", "Red"], item("Shirt - Red", "Shirt - Red", "Red"))
+        # An option deleted since prints its slug: the ordered name still has its words.
+        self.assertEqual(["Mug", "24 oz"], item("Mug - 24 oz", "Mug", "24-oz"))
+        self.assertEqual(["Mug", "Blue, 24 oz"], item("Mug - Blue, 24 oz", "Mug", "Blue", "24-oz"))
+        # Ordered in the other language, the product's name the same: the options are the page's.
+        self.assertEqual(["Mug", "Blue"], item("Mug - أزرق", "Mug", "Blue"))
+        self.assertEqual(["كوب - أزرق", "Blue"], item("كوب - أزرق", "Mug", "Blue"))
 
     # A line ordered as "Travel Mug - Blue, Large": its options are in the stored name too.
     LINE = """

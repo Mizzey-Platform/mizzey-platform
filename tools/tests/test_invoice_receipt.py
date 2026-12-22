@@ -20,6 +20,7 @@ RUN = r"""
 namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; }
     final class CheckoutAddress { public static function street(array $p): string { return $p['building'] . ' ' . $p['address_1']; } }
     final class OrderWords { public static ?array $parts = null; public static function parts($o, string $t = ''): ?array { return self::$parts; } } }
+namespace MizzeySite\Address { final class AddressDirectory { public static function stateName(string $state): string { return $state === 'C' ? 'القاهرة' : $state; } } }
 namespace MizzeySite\Payments\PayTabs { final class PayTabsProvider { public const ID = 'mizzey_paytabs'; } }
 namespace MizzeySite\Security { final class WindowCounter {
     public static array $rows = [];
@@ -177,6 +178,15 @@ echo json_encode([
         OrderWords::$parts = null;
         return $lines;
     })(),
+    // An order to Egypt says its governorate in the order's language, and a district named as its city once.
+    'place' => (static function () use ($order): array {
+        $place = static fn (array $set): string => flat_line(InvoiceReceipt::model($order($set), 'INV-1', 1792000000)['customer']['lines'][1]);
+        $stored = $place(['get_billing_country' => 'EG', 'get_billing_city' => '15 May', 'meta' => ['_wc_billing/mizzey/district' => '15  may']]);
+        OrderWords::$parts = ['building' => '14', 'address_1' => 'Street 90', 'city' => '١٥ مايو', 'district' => '١٥ مايو'];
+        $shown = $place(['get_billing_country' => 'EG', 'meta' => ['_wc_billing/mizzey/district' => '15 May', 'wpml_language' => 'ar']]);
+        OrderWords::$parts = null;
+        return [$stored, $shown, $place(['get_billing_country' => 'AE'])];
+    })(),
     'long_word' => ['lines' => $wrapped, 'calls' => $calls],
     'capped' => [mb_strlen($capped['seller']['name']), mb_strlen($capped['customer']['name']), max(array_map(static fn (array $l): int => mb_strlen(flat_line($l)), $capped['customer']['lines']))],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
@@ -233,6 +243,9 @@ class InvoiceReceipt(unittest.TestCase):
         self.assertEqual("14 Street 90", self.out["spoken"][0])
         self.assertIn("الحي السابع", self.out["spoken"][1])
         self.assertIn("الشيخ زايد", self.out["spoken"][1])
+
+    def test_the_place_is_in_the_orders_language_and_says_a_district_named_as_its_city_once(self) -> None:
+        self.assertEqual(["15 May, القاهرة", "١٥ مايو، القاهرة", "Nasr City, Cairo"], self.out["place"])
 
     def test_an_address_written_as_its_district_alone_names_it_once(self) -> None:
         alone, typed, street, longer = self.out["district"]

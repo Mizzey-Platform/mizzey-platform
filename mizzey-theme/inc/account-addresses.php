@@ -133,13 +133,12 @@ function address_part(string $text): string
 
 function address_text(array $a): string
 {
-    $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($a['place'] ?? '', $a['building'] ?? '', $a['floor'] ?? '', $a['apartment'] ?? '');
     $join = _x(', ', 'address parts', 'mizzey-site');
     $places = AddressForm::locations($a);
     $city = $places['city'][$a['city']] ?? $a['city'];
     $district = $places['district'][$a['district']] ?? $a['district'];
-    $parts = [implode($join, array_filter([$a['address_1'], $line])), implode($join, array_filter([$district, $city, $states[$a['state']] ?? $a['state']]))];
+    $parts = [implode($join, array_filter([$a['address_1'], $line])), implode($join, array_filter([$district, $city, AddressDirectory::stateName((string) $a['state'])]))];
     $html = element('strong', [], esc_html(trim($a['first_name'] . ' ' . $a['last_name'])));
     foreach ($parts as $part) { $html .= element('span', [], address_part($part)); }
     if ('' !== ($a['landmark'] ?? '')) {
@@ -246,7 +245,7 @@ function form_field(string $key, string $label, array $state): string
         'aria-invalid' => '' !== $error ? 'true' : null,
         'aria-describedby' => $id . '-message', 'autofocus' => $key === array_key_first(array_intersect_key(field_definitions(), $state['errors']))];
     $options = match ($key) {
-        'state' => ['' => __('Choose a governorate', 'mizzey-site')] + (array) WC()->countries->get_states('EG'),
+        'state' => ['' => __('Choose a governorate', 'mizzey-site')] + AddressDirectory::stateNames(),
         'place' => ['' => __('Choose a type of place', 'mizzey-site'), 'apartment' => __('Apartment', 'mizzey-site'), 'villa' => __('Villa or house', 'mizzey-site'), 'office' => __('Office', 'mizzey-site')],
         default => [],
     };

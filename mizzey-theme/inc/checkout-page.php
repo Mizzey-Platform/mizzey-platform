@@ -24,7 +24,6 @@ use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\Turnstile;
-use MizzeySite\Storefront\ProductBuy;
 
 use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
@@ -524,7 +523,7 @@ function fields(array $page): string
         'id' => 'mizzey-checkout-' . str_replace('_', '-', $part), 'name' => $part, 'label' => CheckoutAddress::label($part, $place),
         'value' => (string) $v[$part], 'error' => (string) ($e[$part] ?? ''),
     ]);
-    $states = ['' => __('Choose a governorate', 'mizzey-site')] + (array) WC()->countries->get_states('EG');
+    $states = ['' => __('Choose a governorate', 'mizzey-site')] + AddressDirectory::stateNames();
     $out = $text('full_name', ['autocomplete' => 'name', 'required' => true])
         . element('div', ['class' => 'mizzey-checkout__pair'],
             choose('state', CheckoutAddress::label('state'), $states, (string) $v['state'], (string) ($e['state'] ?? ''), '', $names['state'])
@@ -718,13 +717,11 @@ function delivery(): array
     }
     foreach ($o['methods'] as $m) {
         if ($m['chosen']) {
-            $from = class_exists(ProductBuy::class) ? ProductBuy::freeDeliveryFrom() : null;
-
             return [
                 $m['cost'] <= 0.0 ? esc_html__('Free', 'mizzey-site') : money($m['cost']),
                 '',
                 /* translators: %s: the order amount that earns free delivery, as in "EGP 1,000" */
-                null === $from ? '' : sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), money($from)),
+                null === $o['from'] ? '' : sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), money($o['from'])),
             ];
         }
     }

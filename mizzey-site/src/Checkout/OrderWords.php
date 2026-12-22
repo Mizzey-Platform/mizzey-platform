@@ -69,7 +69,13 @@ final class OrderWords
         return $name;
     }
 
-    /** @return array{0:string,1:string} An ordered line's name without its options, and its options, said once. */
+    /**
+     * An ordered line's name without its options, and its options, said once. An option deleted since prints its slug:
+     * the words the ordered name has for it are said instead, while the product keeps its name. With the product gone or
+     * renamed too, the slug stays after the name as ordered.
+     *
+     * @return array{0:string,1:string}
+     */
     public static function item(\WC_Order_Item_Product $item): array
     {
         $values = static fn (array $fields): array => array_values(array_filter(array_map(
@@ -82,10 +88,17 @@ final class OrderWords
         // The product's own name while the order still carries it; a product renamed or gone since keeps the name ordered.
         $title = $product instanceof \WC_Product_Variation ? trim(wp_strip_all_tags((string) $product->get_title())) : '';
         $end = ' - ' . implode(', ', $all);
-        if ('' !== $title && ($name === $title || str_starts_with($name, $title . ' - '))) {
+        if ($name === $title) {
             $name = $title;
         } elseif ([] !== $all && str_ends_with($name, $end)) {
+            // Before the title: a product renamed to the start of the ordered name ("Shirt") loses none of its words.
             $name = substr($name, 0, -strlen($end));
+        } elseif ('' !== $title && str_starts_with($name, $title . ' - ')) {
+            $ordered = explode(', ', substr($name, strlen($title . ' - ')));
+            if (count($ordered) === count($all)) {
+                $all = array_map(static fn (string $value, string $words): string => sanitize_title($words) === $value ? $words : $value, $all, $ordered);
+            }
+            $name = $title;
         } else {
             // The name says its options in its own way: only what it does not say follows.
             $all = $values($item->get_formatted_meta_data());

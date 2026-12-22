@@ -478,6 +478,32 @@ final class AddressDirectory
     }
 
     /**
+     * The governorates' Arabic names as they are written (hamza, final teh marbuta), by the courier's codes. Its list
+     * types them short ("الاسكندريه"). For print only: the courier is sent the name its own list has (states()).
+     */
+    private const SPELT = [
+        'EG-01' => 'القاهرة', 'EG-02' => 'الإسكندرية', 'EG-04' => 'البحيرة', 'EG-05' => 'الدقهلية', 'EG-06' => 'القليوبية',
+        'EG-07' => 'الغربية', 'EG-09' => 'المنوفية', 'EG-10' => 'الشرقية', 'EG-11' => 'الإسماعيلية', 'EG-13' => 'بورسعيد',
+        'EG-17' => 'أسيوط', 'EG-21' => 'أسوان', 'EG-22' => 'الأقصر', 'EG-23' => 'البحر الأحمر', 'EG-25' => 'الجيزة', 'EG-28' => 'مطروح',
+    ];
+
+    /** The governorates to choose from, code => name as stateName() prints it. @return array<string,string> */
+    public static function stateNames(): array
+    {
+        $codes = array_map('strval', array_keys((array) WC()->countries->get_states('EG')));
+
+        return array_combine($codes, array_map([self::class, 'stateName'], $codes));
+    }
+
+    /** A saved governorate as shown() names its city: the page's language; one the list does not hold, WooCommerce's name. */
+    public static function stateName(string $state): string
+    {
+        $name = (string) ((is_rtl() ? self::SPELT[$state] ?? null : null) ?? self::governorate($state)[is_rtl() ? 'ar' : 'en'] ?? '');
+
+        return '' !== $name ? $name : (string) (((array) WC()->countries->get_states('EG'))[$state] ?? $state);
+    }
+
+    /**
      * Whether the governorate, city and district are in the list, by their English or Arabic names. A governorate the
      * list has no cities for offers nothing to choose from (its city and district are always typed), so its addresses
      * are not flagged.

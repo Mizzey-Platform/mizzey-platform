@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\OrderReceived;
 
 use MizzeySite\Accounts\PasswordRules;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
@@ -439,7 +440,7 @@ function address(\WC_Order $order): string
     $name = trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name());
     // As the checkout's done line says it, in the page's language; an order without the parts prints what it has.
     /* translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza" */
-    $lines = OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']))]);
+    $lines = OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), AddressDirectory::stateName((string) $order->get_shipping_state())]))]);
     $phone = '' !== $order->get_shipping_phone() ? $order->get_shipping_phone() : $order->get_billing_phone();
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__detail')],
@@ -522,7 +523,7 @@ function account(\WC_Order $order): string
     // The offer asks for the password only (C1-Order-Confirmed, 14 December 2026): the order's email, mobile number and
     // address are shown read-only, the number in the saved form (+20, then 2-4-4), and the account is made for them.
     $phone = '' !== $order->get_billing_phone() ? $order->get_billing_phone() : $order->get_shipping_phone();
-    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']));
+    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), AddressDirectory::stateName((string) $order->get_shipping_state())]));
     $rows = '';
     foreach ([
         [__('Email address', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html($order->get_billing_email()))],

@@ -105,6 +105,7 @@
         locationRequest = request;
         pending = true;
         const payload = new FormData(form);
+        const before = form.elements.district?.value;
         payload.set('mizzey_address_refresh', '1');
         if (changed !== 'district') { payload.set('district', ''); }
         if (changed === 'state') { payload.set('city', ''); }
@@ -127,6 +128,8 @@
             // "My area is not listed" swaps only the district for a typed field.
             for (const name of changed === 'district' ? ['district'] : ['city', 'district']) {
                 if (name === changed && changed !== 'district') { continue; }
+                // Typed by hand while the new city's list was on its way: it stays.
+                if (changed === 'city' && form.elements.district?.matches('[data-picker-typed]') && form.elements.district.value !== before) { continue; }
                 root.querySelector(`[data-field="${name}"]`).replaceWith(next.querySelector(`[data-field="${name}"]`));
             }
             if (changed === 'district') { form.elements.district?.focus(); }
@@ -291,13 +294,22 @@
         if (control.hasAttribute('data-address-listed')) {
             event.preventDefault();
             const { form } = control;
-            const field = form.elements.district, typed = field.value;
+            const field = form.elements.district, typed = field.value, box = field.closest('[data-field]');
             field.value = '';
             await (locationReady = refreshLocations(form, 'district'));
             // The list did not come: what was typed stays.
             if (field.isConnected) { field.value = typed; return; }
             window.mizzeyPicker?.scan(root);
+            const list = form.elements.district?.closest('[data-field]');
             document.getElementById(`${form.elements.district?.id}-search`)?.dispatchEvent(new Event('mizzey-picker-open'));
+            // Closed without a choice (the picker marks one before it closes): the typed district is back as it was.
+            list?.querySelector('dialog')?.addEventListener('close', () => {
+                if (!list.isConnected || list.querySelector('.is-chosen')) { return; }
+                const held = list.contains(document.activeElement);
+                field.value = typed;
+                list.replaceWith(box);
+                if (held) { focus(field); }
+            }, { once: true });
             return;
         }
         if (control.hasAttribute('data-address-delete')) {

@@ -114,6 +114,8 @@ async function exercise( browser, lang, width, place ) {
 		await city.click();
 		assert.equal( await page.locator( '#mizzey-checkout-city-list .is-chosen' ).getAttribute( 'data-value' ), plan.city, 'the chosen city is marked' );
 		await page.keyboard.press( 'Escape' );
+		// On a phone the sheet leaves for a moment, and holds the keyboard until it has gone.
+		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-city-popup' ).open );
 		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
 		// UI 9: the parent hints go once their parent is chosen.
 		for ( const id of [ 'city', 'district' ] ) {
@@ -147,6 +149,7 @@ async function exercise( browser, lang, width, place ) {
 		// "Choose from the list" goes back to the whole list (074 FR-021).
 		await box.click();
 		await listbox.locator( '[data-unlisted]' ).click();
+		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district-popup' ).open && document.querySelector( 'input[name="district_unlisted"]' ).checked );
 		assert.deepEqual( await page.evaluate( () => {
 			const input = document.querySelector( '#mizzey-checkout-district' );
 			const line = document.querySelector( '#mizzey-checkout-district-message' );

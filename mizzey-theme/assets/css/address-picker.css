@@ -66,6 +66,8 @@
 /* The search: a 44 pill, the 24 glass 12 from its start and 8 from the words. */
 .mizzey-picker__search { display: flex; flex: none; align-items: center; gap: var(--mizzey-space-2); block-size: var(--mizzey-control-option); padding-inline: var(--mizzey-space-3); border-radius: var(--mizzey-radius-pill); background: var(--mizzey-color-indigo-50); color: var(--mizzey-color-role-text-muted); }
 .mizzey-picker__search > input { flex: 1; min-inline-size: 0; block-size: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--mizzey-color-role-text); font: var(--mizzey-type-input); }
+/* The store search field's ring, the keyboard's only: header.js marks the form when a key brought the focus. */
+[data-mizzey-key] .mizzey-picker__search:focus-within { box-shadow: 0 0 0 var(--mizzey-border-control) var(--mizzey-color-role-primary); }
 .mizzey-picker__search > input::placeholder { color: var(--mizzey-color-role-text-muted); opacity: 1; }
 
 .mizzey-picker__options { flex: 0 1 auto; min-block-size: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }

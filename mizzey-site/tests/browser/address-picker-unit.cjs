@@ -19,6 +19,7 @@ const popup = ( id, title, search, none, options = '' ) => `<dialog class="mizze
 <span class="mizzey-picker__search">${ ICON }<input type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="${ id }-list" aria-label="${ search }" placeholder="${ search }"></span>
 <ul class="mizzey-picker__options" id="${ id }-list" role="listbox" aria-label="${ title }" tabindex="-1">${ options }</ul>
 <p class="mizzey-picker__none" role="status" data-none="${ none }"></p></div></dialog>`;
+const FAILED = 'That did not work. Please try again.';
 const NONE = 'No area matches. Check the spelling.';
 const NO_DISTRICT = 'No area matches. Check the spelling, or choose My area is not listed.';
 
@@ -50,13 +51,21 @@ const TYPED = `<main class="mizzey-addresses" data-failure="Try again." style="m
 <button type="submit">Save</button></form></main>`;
 const LISTED = `<main class="mizzey-addresses"><div data-field="city"></div>${ select( 'mizzey-address-district', 'district', 'District', [ [ '', 'Choose a district' ], [ 'Maadi', 'Maadi' ], [ '__unlisted', 'My area is not listed' ] ] ).replace( '<div class="', '<div data-field="district" class="' ) }</main>`;
 
+// The checkout as the store serves it: the steps' history script, the overlays' own (ui.js, overlay-motion.js), the
+// header's (which marks the form a key brought the focus to) and the terms popup, with the real files.
+const STORE = `<dialog class="mizzey-overlay mizzey-policies" id="mizzey-policies" aria-label="Terms"><div class="mizzey-overlay__panel" tabindex="-1"><div class="mizzey-overlay__header"><button type="button" aria-label="Close">x</button></div>
+<button type="button" role="tab" data-mizzey-policy-tab="terms">Terms</button><div><div data-mizzey-policy-text="terms" tabindex="0">Words</div></div></div></dialog>
+<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js","@wordpress/interactivity":"/js/stub.js","mizzey-theme/overlay-motion":"/js/overlay-motion.js","mizzey-theme/policies":"/js/policies.js"}}</script>
+<script src="/js/checkout-history.js"></script><script type="module" src="/js/ui.js"></script><script type="module" src="/js/header.js"></script><script type="module" src="/js/checkout-page.js"></script>`;
+const STUB = 'export const store=()=>({state:{},actions:{}});export const getContext=()=>({});export const getElement=()=>({});export const getConfig=()=>({});export const withSyncEvent=(f)=>f;';
+
 const page = ( lang, script = true ) => lang === 'typed' ? `<!doctype html><html lang="en"><head><meta charset="utf-8">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>${ TYPED }
 <script src="/js/address-picker.js" defer></script><script src="/js/account-addresses.js" defer></script></body></html>` : lang === 'account' ? `<!doctype html><html lang="en"><head><meta charset="utf-8">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>${ ACCOUNT }
 <script src="/js/address-picker.js" defer></script></body></html>` : `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>
-<main class="mizzey-checkout" data-checkout style="max-inline-size:480px;padding:16px"><form id="address" data-checkout-form data-checkout-address>
+<main class="mizzey-checkout" data-checkout data-messages='${ JSON.stringify( { failed: FAILED, cityHint: 'Choose a governorate first.' } ) }' style="max-inline-size:480px;padding:16px"><form id="address" data-checkout-form data-checkout-address><div data-checkout-done hidden></div><div data-checkout-open>
 ${ select( 'mizzey-checkout-state', 'state', lang === 'ar' ? 'المحافظة' : 'Governorate', GOVERNORATES[ lang ] ) }
 ${ select( 'mizzey-checkout-city', 'city', lang === 'ar' ? 'المدينة' : 'City or area', [ [ '', 'Choose a city' ] ] ) }
 <div class="mizzey-field mizzey-picker mizzey-checkout__district"><label class="mizzey-field__label" for="mizzey-checkout-district">District</label>
@@ -70,8 +79,9 @@ ${ popup( 'mizzey-checkout-district', 'District', 'Search districts', NO_DISTRIC
 <span class="mizzey-field__helper" id="mizzey-checkout-district-message" data-hint="" data-parent-hint="Choose a city first." data-unlisted-hint="Not on our list: the courier reads it as you type it." data-unlisted-label="My area is not listed"></span>
 <div class="mizzey-checkout__unlisted"><label class="mizzey-check"><input type="checkbox" class="mizzey-check__box" name="district_unlisted" value="1"><span class="mizzey-check__tick" aria-hidden="true">${ ICON }</span><span>My area is not listed</span></label></div>
 <span class="mizzey-visually-hidden" role="status" data-checkout-district-status></span></div>
+<label><input type="checkbox" name="mizzey_terms"> I agree to the <a href="/terms/" data-mizzey-policies="terms">terms</a></label>
 <button type="submit">Pay</button>
-</form></main>
+</div></form></main>
 <script>
 // What the checkout and the account do on a change: a new governorate clears the city and loads its cities.
 window.changes = [];
@@ -79,7 +89,7 @@ window.submits = [];
 document.getElementById('address').addEventListener('submit', (event) => { event.preventDefault(); window.submits.push(new FormData(event.target).get('state')); });
 document.getElementById('address').addEventListener('change', (event) => {
 	window.changes.push(event.target.name + '=' + event.target.value);
-	if (event.target.name === 'state') {
+	if (event.target.name === 'state' && !window.quiet) {
 		const city = event.target.form.elements.city;
 		city.length = 1;
 		const option = new Option(event.target.value === 'EGC' ? 'Nasr City' : 'Dokki', 'c1');
@@ -90,7 +100,7 @@ document.getElementById('address').addEventListener('change', (event) => {
 });
 document.addEventListener('mizzey-picker-choose', (event) => window.changes.push('choose:' + event.detail.value + (event.detail.unlisted ? ':unlisted' : '')));
 </script>
-${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js"}}</script><script type="module" src="/js/checkout-page.js"></script>' : '' }</body></html>`;
+${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js"}}</script><script type="module" src="/js/checkout-page.js"></script>' : '' }${ script === 'store' ? STORE : '' }</body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -115,6 +125,9 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 		tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
 		await tab.route( ORIGIN + '/**', ( route ) => {
 			const url = new URL( route.request().url() );
+			if ( url.pathname === '/js/stub.js' ) {
+				return route.fulfill( { status: 200, contentType: 'text/javascript', body: STUB } );
+			}
 			if ( url.pathname.startsWith( '/css/' ) || url.pathname.startsWith( '/js/' ) ) {
 				const file = path.join( THEME, 'assets', url.pathname.slice( 1 ) );
 				return route.fulfill( { status: 200, contentType: url.pathname.endsWith( '.css' ) ? 'text/css' : 'text/javascript', body: fs.existsSync( file ) ? fs.readFileSync( file ) : '' } );
@@ -140,6 +153,115 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 	const shut = ( tab, id ) => tab.waitForFunction( ( name ) => ! document.getElementById( name ).open, `${ id }-popup` );
 	const DISTRICT = 'mizzey-checkout-district';
 	const STATE = 'mizzey-checkout-state';
+
+	// The answer to a new governorate, held until the test lets it go; later ones come at once.
+	const held = async ( tab ) => {
+		let go;
+		const gate = new Promise( ( resolve ) => ( go = resolve ) );
+		await tab.route( ORIGIN + '/checkout/**', async ( route ) => {
+			if ( route.request().method() !== 'POST' ) {
+				return route.fallback();
+			}
+			await gate;
+			return route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { city: { c1: 'Dokki' }, district: { A: 'Agouza', M: 'Mohandessin', O: 'Omrania' }, search: {} } ) } );
+		} );
+		return () => go();
+	};
+
+	// Review point 1: the steps' history entries (checkout-history.js) and the overlays' (overlay-motion.js) together.
+	const backCloses = async ( browser, extra = {} ) => {
+		const tab = await open( browser, 'en', { viewport: { width: 390, height: 844 }, hasTouch: true, ...extra }, 'store' );
+		( await held( tab ) )();
+		const marked = ( yes ) => tab.waitForFunction( ( on ) => Boolean( history.state?.mizzeyOverlay ) === on, yes );
+		await tab.evaluate( () => history.pushState( { step: 'address' }, '', '/checkout/?step=address' ) );
+		const back = async ( id ) => {
+			await marked( true );
+			await tab.evaluate( () => history.back() );
+			await tab.waitForFunction( ( name ) => ! document.getElementById( name ).open, id, { timeout: 5000 } );
+			await marked( false );
+			assert.deepEqual( await tab.evaluate( () => [ history.state.step, location.search ] ), [ 'address', '?step=address' ], 'the step stays' );
+		};
+		await tab.locator( '#mizzey-checkout-state-search' ).tap();
+		await back( 'mizzey-checkout-state-popup' );
+		await tab.waitForFunction( () => document.getElementById( 'mizzey-checkout-state-search' ).getAttribute( 'aria-expanded' ) === 'false' );
+		// A choice closes the sheet and takes its entry with it; the next sheet has its own.
+		await tab.locator( '#mizzey-checkout-state-search' ).tap();
+		await marked( true );
+		await tab.locator( '#mizzey-checkout-state-list [data-value="EGGZ"]' ).tap();
+		await shut( tab, STATE );
+		await marked( false );
+		await tab.locator( '#mizzey-checkout-city-search' ).tap();
+		await back( 'mizzey-checkout-city-popup' );
+		// The terms popup on Review goes the same way.
+		await tab.locator( 'a[data-mizzey-policies]' ).tap();
+		await tab.waitForFunction( () => document.getElementById( 'mizzey-policies' ).open );
+		await back( 'mizzey-policies' );
+		// The pill has no ring after a tap (the owner's rule), the search focused or not.
+		await tab.locator( '#mizzey-checkout-state-search' ).tap();
+		await search( tab, STATE ).tap();
+		assert.equal( await tab.locator( '#mizzey-checkout-state-popup .mizzey-picker__search' ).evaluate( ( node ) => getComputedStyle( node ).boxShadow ), 'none' );
+		assert.deepEqual( tab.errors, [] );
+		await tab.context().close();
+	};
+
+	// A list opened as soon as another has closed stays open: the first sheet's own step back lands after it.
+	const NEXT = { city: 'mizzey-checkout-city', district: DISTRICT };
+	const nextStays = async ( browser, options ) => {
+		const tab = await open( browser, 'en', options, 'store' );
+		( await held( tab ) )();
+		const wide = options.viewport.width >= 1024;
+		// A slow phone: the step back lands a moment after it was asked for.
+		await tab.evaluate( () => { const go = history.go.bind( history ); history.go = ( by ) => setTimeout( go, 80, by ); } );
+		const press = ( locator ) => ( options.hasTouch ? locator.tap() : locator.click() );
+		const isOpen = ( id ) => tab.evaluate( ( name ) => [ document.getElementById( `${ name }-popup` ).open, document.querySelector( `[aria-controls="${ name }-popup"]` ).getAttribute( 'aria-expanded' ) ], id );
+		await press( tab.locator( '#mizzey-checkout-state-search' ) );
+		await press( tab.locator( '#mizzey-checkout-state-list [data-value="EGGZ"]' ) );
+		await tab.waitForFunction( () => document.querySelector( '#mizzey-checkout-district-list [data-value="M"]' ) );
+		await shut( tab, STATE );
+		await tab.waitForFunction( () => ! history.state?.mizzeyOverlay );
+		const city = tab.locator( '#mizzey-checkout-city-search' );
+		const district = tab.locator( '#' + DISTRICT );
+		const entries = await tab.evaluate( () => history.length );
+		for ( const way of [ 'at once, by a press', 'at once, by a key', 'by a press', 'by a key' ] ) {
+			await press( city );
+			if ( ! wide ) {
+				await tab.waitForFunction( () => history.state?.mizzeyOverlay === 1 );
+			}
+			const now = way.startsWith( 'at once' );
+			if ( now ) {
+				// In the same moment the first list has closed, before its step back can land.
+				await tab.evaluate( ( [ from, to, key ] ) => document.getElementById( `${ from }-popup` ).addEventListener( 'close', () => {
+					const field = document.getElementById( to );
+					field.focus();
+					if ( key ) { field.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'ArrowDown', bubbles: true, cancelable: true } ) ); } else { field.click(); }
+				}, { once: true } ), [ NEXT.city, NEXT.district, way.endsWith( 'key' ) ] );
+			}
+			await tab.keyboard.press( 'Escape' );
+			await shut( tab, NEXT.city );
+			if ( ! now && way.endsWith( 'key' ) ) {
+				await district.focus();
+				await tab.keyboard.press( 'ArrowDown' );
+			} else if ( ! now ) {
+				await press( district );
+			}
+			await tab.waitForFunction( ( id ) => document.getElementById( `${ id }-popup` ).open, DISTRICT );
+			await tab.waitForTimeout( 500 );
+			assert.deepEqual( await isOpen( DISTRICT ), [ true, 'true' ], `${ way }: the next list stays open` );
+			if ( ! wide ) {
+				assert.equal( await tab.evaluate( () => history.state?.mizzeyOverlay ), 1, `${ way }: one entry for the one sheet open` );
+				await tab.evaluate( () => history.back() );
+				await shut( tab, DISTRICT );
+				await tab.waitForFunction( () => ! history.state?.mizzeyOverlay );
+			} else {
+				await tab.keyboard.press( 'Escape' );
+				await shut( tab, DISTRICT );
+				assert.equal( await tab.evaluate( () => history.length ), entries );
+			}
+		}
+		assert.deepEqual( tab.errors, [] );
+		await tab.context().close();
+	};
+	const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true };
 
 	const chromium = await loaded.pw.chromium.launch( loaded.launch );
 	const only = process.argv[ 2 ];
@@ -535,6 +657,239 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 			await tab.context().close();
 		} );
 
+		// Review point 5: the server's answer to the governorate arrives while the district's list is open and searched.
+		await pick( 'a district list that arrives while its list is open is narrowed by what is typed, and the no-match line follows it', async () => {
+			for ( const [ width, hasTouch ] of [ [ 1440, false ], [ 390, true ] ] ) {
+				const tab = await open( chromium, 'en', { viewport: { width, height: 844 }, hasTouch, isMobile: hasTouch, reducedMotion: 'reduce' }, 'checkout' );
+				const answer = await held( tab );
+				await tab.locator( '#mizzey-checkout-state-search' ).click();
+				await tab.locator( '#mizzey-checkout-state-list [data-value="EGGZ"]' ).click();
+				await shut( tab, STATE );
+				await tab.locator( '#' + DISTRICT ).click();
+				await search( tab, DISTRICT ).fill( 'Mohan' );
+				assert.notEqual( await tab.locator( `#${ DISTRICT }-popup [data-none]` ).textContent(), '', 'nothing matches the first list' );
+				await tab.keyboard.press( 'ArrowDown' );
+				await answer();
+				await tab.waitForFunction( () => document.querySelector( '#mizzey-checkout-district-list [data-value="M"]' ) );
+				assert.deepEqual( await listed( tab, DISTRICT ), [ 'Mohandessin', 'My area is not listed' ], String( width ) );
+				assert.equal( await tab.locator( `#${ DISTRICT }-popup [data-none]` ).textContent(), '' );
+				assert.equal( await tab.locator( `#${ DISTRICT }-list [aria-selected="true"]` ).count(), 0, 'no active row is kept from the old list' );
+				assert.equal( await search( tab, DISTRICT ).getAttribute( 'aria-activedescendant' ), '' );
+				assert.deepEqual( tab.errors, [] );
+				await tab.context().close();
+			}
+		} );
+
+		// Review point 3: the shopper loses nothing by looking at the list.
+		await pick( 'not listed: "Choose from the list" closed without a choice gives the typed district back, flagged and editable', async () => {
+			for ( const [ width, how ] of [ [ 1440, 'escape' ], [ 390, 'button' ], [ 390, 'outside' ] ] ) {
+				const tab = await open( chromium, 'en', { viewport: { width, height: 844 }, reducedMotion: 'reduce' }, 'checkout' );
+				const input = tab.locator( '#' + DISTRICT );
+				const flag = tab.locator( 'input[name="district_unlisted"]' );
+				const typed = async ( words ) => {
+					await tab.waitForFunction( () => document.querySelector( '#mizzey-checkout-district' ).hasAttribute( 'data-picker-typed' ) );
+					assert.deepEqual( [ await input.inputValue(), await flag.isChecked(), await input.evaluate( ( node ) => node.readOnly ) ], [ words, true, false ], how );
+					assert.equal( ( await tab.locator( '#mizzey-checkout-district-message' ).textContent() ).trim(), 'Not on our list: the courier reads it as you type it.' );
+				};
+				await input.click();
+				await search( tab, DISTRICT ).fill( 'New Quarter' );
+				await tab.locator( '#d-u' ).click();
+				await shut( tab, DISTRICT );
+				await tab.locator( '.mizzey-picker__back' ).click();
+				assert.equal( await input.getAttribute( 'aria-expanded' ), 'true' );
+				if ( how === 'escape' ) {
+					await tab.keyboard.press( 'Escape' );
+				} else if ( how === 'button' ) {
+					await tab.locator( `#${ DISTRICT }-popup .mizzey-overlay__header button` ).click();
+				} else {
+					await tab.mouse.click( 100, 20 );
+				}
+				await shut( tab, DISTRICT );
+				await typed( 'New Quarter' );
+				// A choice is a choice: closing the list later never brings the old words back.
+				await tab.locator( '.mizzey-picker__back' ).click();
+				await tab.locator( '#d-1' ).click();
+				await shut( tab, DISTRICT );
+				await input.click();
+				await tab.keyboard.press( 'Escape' );
+				await shut( tab, DISTRICT );
+				assert.deepEqual( [ await input.inputValue(), await flag.isChecked() ], [ 'Zamalek', false ] );
+				assert.deepEqual( tab.errors, [] );
+				await tab.context().close();
+			}
+		} );
+
+		await pick( 'a district typed while the new city\'s list is on its way stays typed when it arrives', async () => {
+			const tab = await open( chromium, 'en', { viewport: { width: 1440, height: 900 } }, 'checkout' );
+			const answer = await held( tab );
+			const input = tab.locator( '#' + DISTRICT );
+			await tab.locator( '#mizzey-checkout-state-search' ).click();
+			await tab.locator( '#mizzey-checkout-state-list [data-value="EGGZ"]' ).click();
+			await input.click();
+			await search( tab, DISTRICT ).fill( 'New Quarter' );
+			await tab.locator( '#d-u' ).click();
+			await answer();
+			await tab.waitForFunction( () => document.querySelector( '#mizzey-checkout-district-list [data-value="M"]' ) );
+			assert.deepEqual( [ await input.inputValue(), await tab.locator( 'input[name="district_unlisted"]' ).isChecked(), await input.evaluate( ( node ) => node.readOnly ) ], [ 'New Quarter', true, false ] );
+			assert.equal( ( await tab.locator( '#mizzey-checkout-district-message' ).textContent() ).trim(), 'Not on our list: the courier reads it as you type it.' );
+			// A district typed before the city changed belongs to the old city: it goes, as a chosen one does.
+			await tab.locator( '#mizzey-checkout-state-search' ).click();
+			await tab.locator( '#mizzey-checkout-state-list [data-value="EGC"]' ).click();
+			await tab.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).hasAttribute( 'data-picker-typed' ) );
+			assert.deepEqual( [ await input.inputValue(), await tab.locator( 'input[name="district_unlisted"]' ).isChecked() ], [ '', false ] );
+			await tab.context().close();
+		} );
+
+		await pick( 'My Account: "Choose from the list" closed without a choice gives the typed district back', async () => {
+			const tab = await open( chromium, 'typed' );
+			await tab.route( ORIGIN + '/save/', ( route ) => route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { html: LISTED } ) } ) );
+			const field = tab.locator( '#mizzey-address-district' );
+			const list = () => tab.waitForFunction( () => document.querySelector( '#mizzey-address-district-popup' )?.open );
+			await field.fill( 'New Quarter' );
+			await tab.locator( '.mizzey-picker__back' ).click();
+			await list();
+			await tab.keyboard.press( 'Escape' );
+			await tab.waitForFunction( () => document.querySelector( 'input#mizzey-address-district' )?.value === 'New Quarter' );
+			assert.equal( await tab.evaluate( () => document.activeElement.id ), 'mizzey-address-district', 'the focus is on the field again' );
+			assert.equal( await tab.locator( '[data-field="district"]' ).count(), 1 );
+			// The way back works again, and a choice is kept.
+			await tab.locator( '.mizzey-picker__back' ).click();
+			await list();
+			await tab.locator( '#mizzey-address-district-list [data-value="Maadi"]' ).click();
+			await shut( tab, 'mizzey-address-district' );
+			await tab.waitForTimeout( 100 );
+			assert.equal( await tab.locator( 'select#mizzey-address-district' ).inputValue(), 'Maadi' );
+			assert.deepEqual( tab.errors, [] );
+			await tab.context().close();
+		} );
+
+		// The store's search field's ring (header.css), on the keyboard's focus only.
+		await pick( 'the search shows the keyboard\'s focus: the ring on its pill after a key, none after a press', async () => {
+			for ( const lang of [ 'en', 'ar' ] ) {
+				const tab = await open( chromium, lang, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'store' );
+				const ring = () => tab.locator( '#mizzey-checkout-state-popup .mizzey-picker__search' ).evaluate( ( node ) => getComputedStyle( node ).boxShadow );
+				await tab.locator( '#mizzey-checkout-state-search' ).click();
+				await tab.locator( '#mizzey-checkout-state-popup [role="combobox"]:focus' ).waitFor();
+				assert.equal( await ring(), 'none', 'after a press' );
+				await tab.keyboard.press( 'Escape' );
+				await shut( tab, STATE );
+				await tab.locator( '#mizzey-checkout-state-search' ).focus();
+				await tab.keyboard.press( 'Enter' );
+				await tab.locator( '#mizzey-checkout-state-popup [role="combobox"]:focus' ).waitFor();
+				assert.match( await ring(), /rgb\(38, 59, 115\) 0px 0px 0px 2px/, 'after a key' );
+				await tab.context().close();
+			}
+		} );
+
+		await pick( 'Chromium touch: Back closes the sheet on a step reached by Change, the step stays, and the next sheet too', () => backCloses( chromium, { isMobile: true } ) );
+
+		// The lists of a governorate or a city that do not come, or come late (074 FR-021).
+		const PLACES = { EGC: [ { c1: 'Nasr City', c2: 'Maadi' }, { N: 'Zahraa' } ], EGGZ: [ { c3: 'Dokki', c4: 'Haram' }, { M: 'Mohandessin' } ] };
+		const lists = async ( tab, plan ) => {
+			await tab.evaluate( () => { window.quiet = true; } );
+			await tab.route( ORIGIN + '/checkout/**', async ( route ) => {
+				if ( route.request().method() !== 'POST' ) { return route.fallback(); }
+				const sent = ( name ) => ( new RegExp( `name="${ name }"\\r\\n\\r\\n([^\\r]*)` ).exec( route.request().postData() ) || [] )[ 1 ] || '';
+				const state = sent( 'state' );
+				const city = sent( 'city' );
+				const how = plan( state, city );
+				if ( how === 'offline' ) { return route.abort(); }
+				if ( typeof how === 'string' ) { return route.fulfill( { status: 200, contentType: 'text/html', body: how } ); }
+				if ( how.wait ) { await how.wait; }
+				return route.fulfill( { status: how.status || 200, contentType: 'application/json', body: JSON.stringify( how.status ? { state: 'limited' } : { city: PLACES[ state ][ 0 ], district: city ? { [ city ]: `District of ${ city }` } : {}, search: {} } ) } );
+			} );
+		};
+		const take = async ( tab, id, value ) => {
+			await tab.locator( `#mizzey-checkout-${ id }-search` ).click();
+			await tab.locator( `#mizzey-checkout-${ id }-list [data-value="${ value }"]` ).click();
+			await shut( tab, `mizzey-checkout-${ id }` );
+		};
+		const says = ( tab, id, words ) => tab.waitForFunction( ( [ name, text ] ) => document.getElementById( `mizzey-checkout-${ name }-message` ).textContent === text, [ id, words ], { timeout: 4000 } );
+		const offers = ( tab, id, value ) => tab.waitForFunction( ( [ name, one ] ) => document.querySelector( `#mizzey-checkout-${ name }-list [data-value="${ one }"]` ), [ id, value ], { timeout: 4000 } );
+		for ( const [ name, how ] of [ [ 'no connection', 'offline' ], [ 'a 429', { status: 429 } ], [ 'a 500', { status: 500 } ], [ 'an answer that is no JSON', '<p>Oops</p>' ] ] ) {
+			await pick( `a list that does not come (${ name }) is said in its field, and asked for again`, async () => {
+				for ( const width of [ 390, 1440 ] ) {
+					const tab = await open( chromium, 'en', { viewport: { width, height: 844 }, reducedMotion: 'reduce' }, 'checkout' );
+					let down = true;
+					await lists( tab, () => ( down ? how : {} ) );
+					await take( tab, 'state', 'EGGZ' );
+					await says( tab, 'city', FAILED );
+					const city = tab.locator( '#mizzey-checkout-city-search' );
+					assert.equal( await city.isEnabled(), true, 'the city can be opened' );
+					assert.equal( await city.getAttribute( 'aria-invalid' ), 'true' );
+					// Opening the city asks again.
+					down = false;
+					await city.click();
+					await tab.locator( '#mizzey-checkout-city-list [data-value="c3"]' ).click();
+					await shut( tab, 'mizzey-checkout-city' );
+					assert.equal( await tab.locator( '#mizzey-checkout-city-message' ).textContent(), '' );
+					assert.equal( await city.getAttribute( 'aria-invalid' ), null );
+					await offers( tab, 'district', 'c3' );
+					// The districts of the next city do not come: the old city's go, and the district asks again.
+					down = true;
+					await take( tab, 'city', 'c4' );
+					await says( tab, 'district', FAILED );
+					assert.equal( await tab.locator( '#mizzey-checkout-district-list [role="option"]' ).count(), 0 );
+					down = false;
+					await tab.locator( '#mizzey-checkout-district' ).click();
+					await tab.locator( '#mizzey-checkout-district-list [data-value="c4"]' ).click();
+					await shut( tab, 'mizzey-checkout-district' );
+					assert.equal( await tab.locator( '#mizzey-checkout-district' ).inputValue(), 'District of c4' );
+					// The same governorate chosen again asks again too.
+					down = true;
+					await take( tab, 'state', 'EGC' );
+					await says( tab, 'city', FAILED );
+					down = false;
+					await take( tab, 'state', 'EGC' );
+					await offers( tab, 'city', 'c1' );
+					await says( tab, 'city', '' );
+					assert.deepEqual( tab.errors, [], 'nothing reaches the console' );
+					await tab.context().close();
+				}
+			} );
+		}
+
+		await pick( 'only the newest choice is answered, whichever answer lands last', async () => {
+			const tab = await open( chromium, 'en', { viewport: { width: 1440, height: 844 }, reducedMotion: 'reduce' }, 'checkout' );
+			let late;
+			let slow = 'EGC';
+			let wait = new Promise( ( done ) => ( late = done ) );
+			await lists( tab, ( state, city ) => ( ( city || state ) === slow ? { wait } : {} ) );
+			const landed = () => tab.waitForResponse( ( answer ) => answer.request().method() === 'POST' );
+			await take( tab, 'state', 'EGC' );
+			await take( tab, 'state', 'EGGZ' );
+			await offers( tab, 'city', 'c3' );
+			let last = landed();
+			late();
+			await ( await last ).finished();
+			await tab.waitForTimeout( 100 );
+			assert.deepEqual( await tab.locator( '#mizzey-checkout-city option' ).evaluateAll( ( all ) => all.map( ( one ) => one.value ) ), [ '', 'c3', 'c4' ], 'the cities are the newer governorate\'s' );
+			slow = 'c3';
+			wait = new Promise( ( done ) => ( late = done ) );
+			await take( tab, 'city', 'c3' );
+			await take( tab, 'city', 'c4' );
+			await offers( tab, 'district', 'c4' );
+			last = landed();
+			late();
+			await ( await last ).finished();
+			await tab.waitForTimeout( 100 );
+			assert.equal( await tab.locator( '#mizzey-checkout-district-list [data-value="c3"]' ).count(), 0, 'the districts are the newer city\'s' );
+			// While a new governorate's cities are on their way, the old ones cannot be chosen.
+			slow = 'EGC';
+			wait = new Promise( ( done ) => ( late = done ) );
+			await take( tab, 'state', 'EGC' );
+			assert.equal( await tab.locator( '#mizzey-checkout-city-list [role="option"]' ).count(), 0, 'the old cities are gone' );
+			late();
+			await offers( tab, 'city', 'c1' );
+			assert.deepEqual( tab.errors, [] );
+			await tab.context().close();
+		} );
+
+		await pick( 'a list opened as another closes stays open, on a phone and at 1440, by touch, mouse and keyboard', async () => {
+			await nextStays( chromium, { ...PHONE, isMobile: true } );
+			await nextStays( chromium, { viewport: { width: 1440, height: 900 } } );
+		} );
+
 		await pick( 'a required select makes its text box aria-required', async () => {
 			const tab = await open( chromium, 'account' );
 			assert.equal( await tab.locator( '#mizzey-address-state-search' ).getAttribute( 'aria-required' ), 'true' );
@@ -573,6 +928,13 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 				assert.equal( await tab.locator( '#mizzey-checkout-state-search' ).evaluate( ( node ) => getComputedStyle( node ).boxShadow ), 'none' );
 				assert.equal( await tab.locator( '#mizzey-checkout-state-list [aria-selected="true"]' ).count(), 0 );
 				await tab.context().close();
+			} );
+
+			await pick( 'WebKit touch: Back closes the sheet on a step reached by Change, the step stays, and the next sheet too', () => backCloses( webkit ) );
+
+			await pick( 'WebKit: a list opened as another closes stays open, on a phone and at 1440', async () => {
+				await nextStays( webkit, PHONE );
+				await nextStays( webkit, { viewport: { width: 1440, height: 900 } } );
 			} );
 
 			await pick( 'WebKit Arabic: a typed part does not split an Arabic name (the letters stay joined), English still marks it', async () => {

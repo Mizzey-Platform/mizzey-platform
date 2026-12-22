@@ -383,7 +383,7 @@ final class CheckoutAddress
 
     /**
      * The street line of an address: "12 Al Nakheel Street, floor 3, apartment 8", "Villa 22, Street 9", with the
-     * office's own word for an office.
+     * office's own word for an office. A street typed with its building's number in front says the number once.
      *
      * @param array<string,mixed> $address
      */
@@ -392,12 +392,13 @@ final class CheckoutAddress
         $place = (string) ($address['place'] ?? '');
         $street = (string) ($address['address_1'] ?? '');
         $building = (string) ($address['building'] ?? '');
+        $said = '' !== trim($building) && 1 === preg_match('/^' . preg_quote(self::plain($building), '/') . '(?![\p{L}\p{N}])/u', self::plain($street));
         if (EgyptianAddress::VILLA === $place) {
             /* translators: %s: the villa or house number. */
-            $parts = ['' !== $building ? sprintf(__('Villa %s', 'mizzey-site'), $building) : '', $street];
+            $parts = $said ? [sprintf(__('Villa %s', 'mizzey-site'), $street)] : ['' !== $building ? sprintf(__('Villa %s', 'mizzey-site'), $building) : '', $street];
         } else {
             /* translators: 1: the building number. 2: the street or compound. */
-            $parts = ['' !== $building ? sprintf(_x('%1$s %2$s', 'building number and street', 'mizzey-site'), $building, $street) : $street];
+            $parts = ['' !== $building && ! $said ? sprintf(_x('%1$s %2$s', 'building number and street', 'mizzey-site'), $building, $street) : $street];
             if ('' !== (string) ($address['floor'] ?? '')) {
                 $parts[] = EgyptianAddress::spokenFloor((string) $address['floor']);
             }
@@ -413,13 +414,25 @@ final class CheckoutAddress
         return self::join($parts);
     }
 
-    /** The district, the city and the governorate of an address, on one line. @param array<string,mixed> $address */
+    /**
+     * The district, the city and the governorate of an address, on one line; a district named as its city is said once.
+     *
+     * @param array<string,mixed> $address
+     */
     public static function area(array $address): string
     {
-        $states = function_exists('WC') ? (array) WC()->countries->get_states('EG') : [];
-        $state = (string) ($address['state'] ?? '');
+        $city = (string) ($address['city'] ?? '');
+        $district = (string) ($address['district'] ?? '');
 
-        return self::join([(string) ($address['district'] ?? ''), (string) ($address['city'] ?? ''), (string) ($states[$state] ?? $state)]);
+        return self::join([self::plain($district) === self::plain($city) ? '' : $district, $city, AddressDirectory::stateName((string) ($address['state'] ?? ''))]);
+    }
+
+    /** A part as compared, never as printed: small letters, single spaces, Latin digits. */
+    private static function plain(string $part): string
+    {
+        $digits = array_combine(mb_str_split('٠١٢٣٤٥٦٧٨٩'), array_map('strval', range(0, 9)));
+
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', strtr($part, $digits))));
     }
 
     /** The done Address step's one line: the name, the street line and the area. @param array<string,mixed> $address */

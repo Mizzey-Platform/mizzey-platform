@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Emails;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Checkout\OrderWords;
@@ -179,7 +180,8 @@ final class OrderConfirmed
         $state = (string) $order->get_shipping_state();
         $city  = (string) $order->get_shipping_city();
         if ('' !== $state && function_exists('WC') && WC()->countries) {
-            $state = (string) (WC()->countries->get_states((string) $order->get_shipping_country() ?: 'EG')[$state] ?? $state);
+            $country = (string) $order->get_shipping_country() ?: 'EG';
+            $state = 'EG' === $country ? AddressDirectory::stateName($state) : (string) (((array) WC()->countries->get_states($country))[$state] ?? $state);
         }
         $created = $order->get_date_created();
         $locale  = function_exists('determine_locale') ? (string) determine_locale() : '';
