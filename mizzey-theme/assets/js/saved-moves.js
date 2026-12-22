@@ -149,25 +149,3 @@ export function leave( line, root ) {
 		throw error;
 	}
 }
-
-// The account menu's way back to the list (specs/076 FR-010): its number follows the list as the cart is drawn again,
-// and pressed on this page it opens the list and closes the menu over it. Both need no motion.
-const cart = document.querySelector( '.mizzey-cart' );
-const count = () => {
-	const list = cart.querySelector( '.mizzey-saved' );
-	for ( const way of document.querySelectorAll( '[data-saved-way]' ) ) {
-		way.hidden = ! list;
-		way.querySelector( 'bdi' ).textContent = list?.dataset.savedCount ?? '';
-	}
-};
-if ( cart ) {
-	new MutationObserver( count ).observe( cart, { childList: true } );
-	count();
-	document.addEventListener( 'click', ( event ) => {
-		const way = event.target.closest?.( '[data-saved-way]' );
-		const list = way && cart.querySelector( '.mizzey-saved' );
-		if ( ! list ) return;
-		list.open = true;
-		way.closest( '[popover]' )?.hidePopover();
-	} );
-}

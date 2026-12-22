@@ -47,6 +47,9 @@ export function roll( root, last, time, delay ) {
 	old.inert = true;
 	old.style.position = 'absolute';
 	count.before( old );
+	// The title is a flex row, so an absolute child stands at its start: put over the new number, their start edges in one.
+	const edge = 'rtl' === document.dir ? 'right' : 'left';
+	old.style.transform = `translate(${ rect( count )[ edge ] - rect( old )[ edge ] }px,${ rect( count ).y - rect( old ).y }px)`;
 	const to = ( y ) => ( still() ? 'none' : '0 ' + y );
 	out( old, { translate: [ 'none', to( '-50%' ) ], opacity: [ 1, 0 ] }, time, delay );
 	play( count, { translate: [ to( '50%' ), 'none' ], opacity: [ 0, 1 ] }, time, delay );

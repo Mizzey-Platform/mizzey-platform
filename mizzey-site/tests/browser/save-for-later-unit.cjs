@@ -77,6 +77,7 @@ ${ STEPPER }
 
 /* ---- The moves (C1-Account-Motion-Additions 5.1, 5.2) and where focus goes after them (16b) ------------------------- */
 
+FILES[ '/header-lazy.js' ] = [ 'text/javascript', read( 'js', 'header-lazy.js' ) ];
 FILES[ '/toast.js' ] = [ 'text/javascript', read( 'js', 'toast.js' ) ];
 
 /** A cart line as line() prints it, with its picture, name, stepper and links (Save for later posts value "save"). */
@@ -99,7 +100,7 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 	const state = { keys: [ ...keys ], ids: Array.from( { length: count }, ( _, i ) => i + 1 ), sent: [] };
 	// `late`: the answer's pictures are other files, slow to come.
 	const late = ( text ) => options.late ? text.replaceAll( '/coming-soon.webp', '/late.webp' ) : text;
-	const answer = ( extra ) => JSON.stringify( { ...extra, mizzey_page: { html: late( inside( w, state.keys, state.ids.length, state.ids ) ) + ( w.rail || '' ), count: state.keys.length, nonce: 'n', items: [] } } );
+	const answer = ( extra ) => JSON.stringify( { ...extra, mizzey_page: { html: late( inside( w, state.keys, state.ids.length, state.ids ) ) + ( w.rail || '' ), count: state.keys.length, saved: state.ids.length, nonce: 'n', items: [] } } );
 	const kept = ( body ) => {
 		const said = JSON.parse( body );
 		said.mizzey_page.html = said.mizzey_page.html.replace( /<details class="mizzey-saved"[\s\S]*<\/details>|$/, '<div data-saved-keep hidden></div>' );
@@ -107,7 +108,7 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 	};
 	const html = `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${ CSS }</style>
 <style>${ options.real ? read( 'css', 'components.css' ) : '.mizzey-cart-toasts{position:fixed;inset-block-end:24px;inset-inline-end:24px;display:flex;flex-direction:column}' }</style>
-<script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js","mizzey-theme/saved-room":"/saved-room.js"}}</script></head><body style="margin:0">
+<script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js","mizzey-theme/saved-room":"/saved-room.js","@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/header-lazy":"/header-lazy.js"}}</script></head><body style="margin:0">${ options.ways || '' }
 <div class="mizzey-cart-page"><main class="mizzey-cart${ keys.length ? '' : ' mizzey-cart--empty' }" style="max-inline-size:840px;padding:16px;margin-inline:auto">${ inside( w, keys, count ).replace( '<div class="mizzey-cart__grid">', '$&' + above( options.above ) ) }${ w.rail || '' }</main></div>${ options.foot || '' }
 ${ options.real ? toasts( w, { site: '/wp-json/mizzey/v1/', store: '/wp-json/wc/store/v1/cart', failed: FAILED, note: options.arrived || '' } ) : `<div class="mizzey-cart-toasts" aria-live="polite" data-home=".mizzey-cart__toasts-spot"></div>
 <div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }","removed":"%s removed"}' role="status"></div>` }
@@ -167,7 +168,7 @@ ${ STEPPER }
 		return json( answer( { message: options.say || ( 'wishlist' === kind ? 'Moved to your wishlist' : 'Removed' ), token: 't', ...( kind === 'undo' && options.undoNote ? { note: options.undoNote } : {} ) } ) );
 	} );
 	const tab = await made.newPage();
-	await tab.goto( ORIGIN + '/cart/' );
+	await tab.goto( ORIGIN + '/cart/' + ( options.hash || '' ) );
 	await tab.waitForFunction( () => performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( '/cart-page.js' ) ) );
 	await tab.waitForTimeout( 50 );
 	return { made, tab, state };
@@ -326,6 +327,8 @@ const INTERACTIVITY = ( () => {
 	return process.env.MIZZEY_WP_PATH ? path.join( process.env.MIZZEY_WP_PATH, 'wp-includes', 'js', 'dist', 'script-modules', 'interactivity', 'index.min.js' ) : null;
 } )();
 
+if ( INTERACTIVITY && fs.existsSync( INTERACTIVITY ) ) FILES[ '/wp-interactivity.js' ] = [ 'text/javascript', fs.readFileSync( INTERACTIVITY ) ];
+
 /** render() and its state, from mini-cart.php itself (the shim stands in for WordPress). */
 const RENDER = `namespace MizzeySite\\Theme\\AccountHub { function saved_items(): int { return 0; } }
 namespace MizzeySite\\Theme\\Header { function classes(string ...$n): string { return implode(' ', $n); } }
@@ -351,6 +354,32 @@ const SAVES = [ 1, 2, 3 ].map( ( id ) => ( { id, product_id: 10 + id, variation_
 	options: id === 2 ? [] : OPTIONS, quantity: id === 1 ? 2 : 1, price: 'EGP 1,750', was: '', price_change: null, price_note: '', availability: id === 2 ? 'not_available' : 'available',
 	label: id === 2 ? 'Not available now' : '', image: '/coming-soon.webp', srcset: '' } ) );
 const LINE = { key: 'k1', name: 'Tea', permalink: '#t', images: [], variation: [], prices: { price: '175000', ...PRICES }, quantity: 1, quantity_limits: { minimum: 1, maximum: 10, multiple_of: 1, editable: true } };
+
+/** The two ways back to the saved list (specs/076 FR-010) as account_menu() and section_links() print them. */
+const WAYS = `namespace MizzeySite\\Cart { class SavedForLater { static function count(): int { return (int) $GLOBALS['argv'][3]; } } }
+namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
+function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function _x($t, $c, $d = 'default') { return __($t, $d); }
+function add_action(...$a) {} function add_filter(...$a) {} function get_current_user_id() { return 7; } function wp_interactivity_state(...$a) {}
+function wp_get_current_user() { return (object) ['ID' => 7, 'first_name' => 'Nour', 'user_email' => 'nour@example.test']; }
+function wc_get_cart_url() { return '/cart/'; } function wc_get_account_endpoint_url($e) { return '/account/' . $e . '/'; } function wc_logout_url() { return '/out/'; }
+foreach (['icons', 'components', 'mini-cart', 'account-hub', 'header'] as $file) { require_once $theme . '/inc/' . $file . '.php'; }
+echo json_encode(['menu' => \\MizzeySite\\Theme\\Header\\account_menu(), 'pills' => \\MizzeySite\\Theme\\AccountHub\\section_links('orders')]); }`;
+const wayParts = ( lang, count ) => JSON.parse( execFileSync( 'php', [ '-r', WAYS, '--', lang, THEME, String( count ) ], { encoding: 'utf8' } ) );
+/** Both on one page, with the real Interactivity runtime and header-lazy.js started as header.js starts it. */
+const ways = ( w, count ) => {
+	const { menu, pills } = wayParts( w.lang, count );
+	return `<style>.mizzey-header__account-list:not(:popover-open){display:none}</style><div id="pills">${ pills }</div><button type="button" popovertarget="mizzey-header-account-menu" id="menu-button">Account</button>${ menu }
+<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': { savedCount: count || '' } } } ) }</script>
+<script type="module">import '@wordpress/interactivity'; import { tuck } from 'mizzey-theme/header-lazy'; const root = document.createElement( 'div' );
+root.dataset.wpContext = '{"rest":"/wp-json/mizzey/v1/header","nonce":"n"}'; tuck( root ); document.documentElement.dataset.lazy = '';</script>`;
+};
+/** What each way back says now: "hidden", or its number and its hidden words. */
+const wayWords = ( tab ) => tab.evaluate( () => [ ...document.querySelectorAll( '[data-saved-way]' ) ].map( ( li ) => ( li.hidden ? 'hidden' : li.querySelector( 'bdi' ).textContent + ( li.querySelector( '.mizzey-visually-hidden' )?.textContent || '' ) ) ) );
+const waysSay = async ( tab, want, label = '' ) => {
+	for ( let i = 0; i < 50 && JSON.stringify( await wayWords( tab ) ) !== JSON.stringify( want ); i++ ) await tab.waitForTimeout( 100 );
+	assert.deepEqual( await wayWords( tab ), want, label );
+};
+const allWays = ( count, copies = 1 ) => Array( copies ).fill( count ? [ String( count ), `${ count }, ${ count } saved item${ count > 1 ? 's' : '' }` ] : [ 'hidden', 'hidden' ] ).flat();
 
 /** A shop page with the mini cart open at `width`; the server is this test: `seen` keeps every request to the APIs. */
 async function openMini( browser, w, width, options = {} ) {
@@ -391,14 +420,14 @@ async function openMini( browser, w, width, options = {} ) {
 			if ( act && act[ 2 ] === 'undo' ) return json( { status: 200, message: 'Back in your saved items', note: options.undoNote || '' } );
 			return json( { message: 'no' }, 404 );
 		}
-		const file = { '/mini-cart.js': [ 'text/javascript', read( 'js', 'mini-cart.js' ) ], '/mini-cart-saves.js': [ 'text/javascript', read( 'js', 'mini-cart-saves.js' ) ], '/mini-cart-gap.js': [ 'text/javascript', read( 'js', 'mini-cart-gap.js' ) ], '/stepper.js': [ 'text/javascript', '' ], '/wp-interactivity.js': [ 'text/javascript', fs.readFileSync( INTERACTIVITY ) ],
+		const file = { '/mini-cart.js': [ 'text/javascript', read( 'js', 'mini-cart.js' ) ], '/mini-cart-saves.js': [ 'text/javascript', read( 'js', 'mini-cart-saves.js' ) ], '/mini-cart-gap.js': [ 'text/javascript', read( 'js', 'mini-cart-gap.js' ) ], '/header-lazy.js': FILES[ '/header-lazy.js' ], '/stepper.js': [ 'text/javascript', '' ], '/wp-interactivity.js': [ 'text/javascript', fs.readFileSync( INTERACTIVITY ) ],
 			'/assets/css/mini-cart-saves.css': [ 'text/css', read( 'css', 'mini-cart-saves.css' ) ],
 			'/assets/images/coming-soon-112.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ], '/coming-soon.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ] }[ url.pathname ];
 		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } );
 		const css = [ 'tokens.css', 'components.css', 'mini-cart.css' ].map( ( name ) => read( 'css', name ).toString() ).join( '\n' );
 		return route.fulfill( { contentType: 'text/html', body: `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ css }</style>${ options.context?.hasTouch ? `<script>${ read( 'js', 'early-taps.js' ) }</script>` : '' }
-<script type="importmap">{"imports":{"@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/stepper":"/stepper.js","mizzey-theme/mini-cart-saves":"/mini-cart-saves.js","mizzey-theme/mini-cart-gap":"/mini-cart-gap.js"}}</script>
-<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': state } } ) }</script></head><body style="margin:0">${ html }
+<script type="importmap">{"imports":{"@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/stepper":"/stepper.js","mizzey-theme/mini-cart-saves":"/mini-cart-saves.js","mizzey-theme/mini-cart-gap":"/mini-cart-gap.js","mizzey-theme/header-lazy":"/header-lazy.js"}}</script>
+<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': { ...state, savedCount: options.waysCount ?? state.savedCount } } } ) }</script></head><body style="margin:0">${ options.ways || '' }${ html }
 <script type="module">import '/wp-interactivity.js'; import { openMiniCart } from '/mini-cart.js'; window.told = []; document.addEventListener( 'mizzey-cart-changed', ( e ) => window.told.push( e.detail.count ) ); window.openMini = openMiniCart; document.documentElement.setAttribute( 'data-mizzey-ready', '' );</script></body></html>` } );
 	} );
 	const tab = await made.newPage();
@@ -1599,6 +1628,27 @@ async function touchNotes( browser, name, check ) {
 		await made.close();
 	} );
 
+	for ( const [ how, w, lines, reducedMotion ] of [ [ 'reduced motion, into an empty cart', EN, [], 'reduce' ], [ 'reduced motion, Arabic', AR, [ 'a' ], 'reduce' ], [ 'with the motion', EN, [ 'a' ], 'no-preference' ], [ 'with the motion, Arabic', AR, [ 'a' ], 'no-preference' ] ] ) {
+		await check( `FR-010: the old number goes from the new one's own place, never over the title (${ how })`, async () => {
+			const { made, tab } = await openMoves( chromium, w, lines, 2, { context: { viewport: { width: 1440, height: 1400 }, reducedMotion } } );
+			await tab.evaluate( () => {
+				window.pairs = [];
+				const loop = () => {
+					const [ old, now ] = [ ...document.querySelectorAll( 'main:not(.mizzey-cart--veil) .mizzey-saved__count' ) ].map( ( el ) => el.getBoundingClientRect() );
+					if ( now ) window.pairs.push( [ Math.abs( old.x - now.x ), Math.abs( old.y - now.y ), now.height ] );
+					requestAnimationFrame( loop );
+				};
+				loop();
+			} );
+			await tab.locator( '.mizzey-saved__cart' ).first().click();
+			await tab.waitForTimeout( 2200 );
+			const pairs = await tab.evaluate( () => window.pairs );
+			assert.ok( pairs.length > 3, 'Both numbers are there for a while' );
+			assert.ok( pairs.every( ( [ x, y, high ] ) => x < 2 && y < high ), `In one place (${ JSON.stringify( pairs[ 0 ] ) })` );
+			await made.close();
+		} );
+	}
+
 	/** The card settled after a failure: its own words, links on, the sentence under it, and no frame loop left running. */
 	const settledWith = async ( tab, id, sentence ) => {
 		await tab.waitForFunction( ( one ) => document.querySelector( `[data-saved="${ one }"] .mizzey-cart__error` ), id, { timeout: 5000 } );
@@ -1821,23 +1871,125 @@ async function touchNotes( browser, name, check ) {
 		await made.close();
 	} );
 
-	await check( 'FR-010: the account menu\'s Saved for later keeps its number as items are saved and moved, and opens the list here', async () => {
-		const way = '<button popovertarget="menu" id="menu-button">Account</button><ul id="menu" popover><li data-saved-way><a href="#saved">Saved for later</a><span><bdi>1</bdi></span></li></ul>';
-		const { tab, made } = await openMoves( chromium, EN, [ 'a', 'b' ], 1, { foot: way, context: { viewport: { width: 390, height: 844 } } } );
-		const said = () => tab.evaluate( () => { const li = document.querySelector( '[data-saved-way]' ); return li.hidden ? 'hidden' : li.querySelector( 'bdi' ).textContent; } );
-		const says = ( want ) => tab.waitForFunction( ( words ) => { const li = document.querySelector( '[data-saved-way]' ); return ( li.hidden ? 'hidden' : li.querySelector( 'bdi' ).textContent ) === words; }, want, { timeout: 5000 } );
-		await tab.waitForFunction( () => performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( '/saved-flight.js' ) ) );
-		assert.equal( await said(), '1' );
-		assert.equal( await tab.evaluate( () => document.querySelector( '.mizzey-saved' ).open ), false, 'folded on a phone' );
+	// The number and the press need no motion: the same with saved-moves.js, without it, and with a flight that never comes.
+	for ( const [ how, options ] of [ [ 'with the motion', {} ], [ 'saved-moves.js not loaded', { noMoves: true } ], [ 'the motion still on its way', { slow: 60000 } ] ] ) {
+		await check( `FR-010: the ways back to the saved list keep their number and open the list, ${ how }`, async () => {
+			const { tab, made } = await openMoves( chromium, EN, [ 'a', 'b' ], 1, { ...options, ways: ways( EN, 1 ), context: { viewport: { width: 390, height: 844 } } } );
+			await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
+			await waysSay( tab, allWays( 1 ) );
+			const now = () => tab.evaluate( () => [ document.querySelector( '.mizzey-saved' ).open, document.querySelector( '#mizzey-header-account-menu' ).matches( ':popover-open' ) ] );
+			assert.deepEqual( await now(), [ false, false ], 'folded on a phone' );
+			await tab.locator( '#menu-button' ).click();
+			// A press that asks for a new tab or window is the browser's: nothing opens or closes here.
+			for ( const press of [ { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 } ] ) {
+				await tab.locator( '#mizzey-header-account-menu [data-saved-way] a' ).evaluate( ( a, init ) => {
+					a.addEventListener( 'click', ( event ) => event.preventDefault(), { once: true } );
+					a.dispatchEvent( new MouseEvent( 'click', { bubbles: true, cancelable: true, ...init } ) );
+				}, press );
+				assert.deepEqual( await now(), [ false, true ], 'left to the browser: ' + JSON.stringify( press ) );
+			}
+			await tab.locator( '#mizzey-header-account-menu [data-saved-way] a' ).click();
+			assert.deepEqual( await now(), [ true, false ] );
+			await tab.locator( '.mizzey-cart__save' ).first().click();
+			await waysSay( tab, allWays( 2 ), 'a second save' );
+			for ( const want of [ 1, 0 ] ) {
+				await tab.locator( '.mizzey-saved__cart' ).first().click();
+				await waysSay( tab, allWays( want ), 'moved to the cart' );
+			}
+			await tab.locator( '.mizzey-cart__save' ).first().click();
+			await waysSay( tab, allWays( 1 ), 'the first save from none shows the link' );
+			await made.close();
+		} );
+	}
+	await check( 'FR-010: a press before the header\'s script has come still opens the list and closes the menu', async () => {
+		const early = ways( EN, 1 ).replace( 'tuck( root );', 'await new Promise( ( go ) => ( window.go = go ) ); tuck( root );' );
+		const { tab, made } = await openMoves( chromium, EN, [ 'a' ], 1, { noMoves: true, ways: early, context: { viewport: { width: 390, height: 844 } } } );
+		await tab.waitForFunction( () => window.go );
 		await tab.locator( '#menu-button' ).click();
-		await tab.locator( '[data-saved-way] a' ).click();
-		assert.deepEqual( await tab.evaluate( () => [ document.querySelector( '.mizzey-saved' ).open, document.querySelector( '#menu' ).matches( ':popover-open' ) ] ), [ true, false ] );
-		await tab.locator( '.mizzey-cart__save' ).first().click();
-		await says( '2' );
-		for ( const want of [ '1', 'hidden' ] ) {
-			await tab.locator( '.mizzey-saved__cart' ).first().click();
-			await says( want );
+		await tab.locator( '#mizzey-header-account-menu [data-saved-way] a' ).click();
+		await tab.evaluate( () => window.go() );
+		await tab.waitForFunction( () => document.querySelector( '.mizzey-saved' ).open && ! document.querySelector( '#mizzey-header-account-menu' ).matches( ':popover-open' ), null, { timeout: 3000 } );
+		await made.close();
+	} );
+	if ( INTERACTIVITY && fs.existsSync( INTERACTIVITY ) ) {
+		await check( 'FR-010: Move to cart in the mini cart changes both ways back, a copy put in after the load too', async () => {
+			const { tab, made } = await openMini( chromium, EN, 1440, { count: undefined, ways: ways( EN, 3 ), waysCount: 3 } );
+			await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
+			await waysSay( tab, allWays( 3 ) );
+			// An in-place answer replaces the pills (account.js): the runtime does not bind what comes in.
+			await tab.evaluate( ( html ) => { document.querySelector( '#pills' ).innerHTML = html; }, wayParts( 'en', 3 ).pills );
+			await tab.locator( '.mizzey-minicart__card-cart' ).first().click();
+			await waysSay( tab, allWays( 2 ) );
+			await made.close();
+		} );
+		await check( 'FR-010: in Arabic the hidden words take the number\'s own form', async () => {
+			const { tab, made } = await openMini( chromium, AR, 1440, { ways: ways( AR, 3 ), waysCount: 3 } );
+			await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
+			await waysSay( tab, [ '3', '3, 3 منتجات محفوظة' ] );
+			await tab.locator( '.mizzey-minicart__card-cart' ).first().click();
+			await waysSay( tab, [ '2', '2, منتجان محفوظان' ] );
+			await made.close();
+		} );
+	}
+	await check( 'FR-010: signed in without leaving the page, the menu that comes in gives the count its number', async () => {
+		const { tab, made } = await openMoves( chromium, EN, [ 'a' ], 0, { ways: ways( EN, 0 ) } );
+		await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
+		await waysSay( tab, allWays( 0 ) );
+		await tab.evaluate( ( html ) => {
+			const old = document.querySelector( '#mizzey-header-account-menu' );
+			const holder = document.createElement( 'template' );
+			holder.innerHTML = html;
+			const next = holder.content.firstElementChild;
+			old.replaceWith( next );
+			next.dispatchEvent( new Event( 'mizzey-saved-printed', { bubbles: true } ) );
+		}, wayParts( 'en', 2 ).menu );
+		await waysSay( tab, allWays( 2 ), 'the pills follow it' );
+		// The wishlist page tells the cart's count alone: the saved number stands.
+		await tab.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: 'wishlist', count: 1, cart: { items_count: 1 } } } ) ) );
+		await tab.waitForTimeout( 100 );
+		await waysSay( tab, allWays( 2 ) );
+		await made.close();
+	} );
+	// The browser jumps to #saved once, as soon as it can, and header.js names its height only later: the cart's own
+	// style must keep the header's room by then. No header.js here, so the jump is all there is.
+	for ( const w of [ EN, AR ] ) {
+		for ( const [ width, header ] of [ [ 390, 88 ], [ 1440, 168 ] ] ) {
+			await check( `FR-010: arriving at /cart/#saved lands on the box 16 px under the header before header.js has come, ${ w.lang } at ${ width }`, async () => {
+				const bar = `<div style="position:sticky;top:0;z-index:9;block-size:${ header }px;background:#fff"></div>`;
+				const { tab, made } = await openMoves( chromium, w, [ 'a', 'b', 'c', 'd', 'e' ], 3, { hash: '#saved', noMoves: true, ways: bar, foot: '<div style="block-size:2000px"></div>', context: { viewport: { width, height: 844 } } } );
+				await tab.waitForTimeout( 400 );
+				assert.ok( await tab.evaluate( () => scrollY > 100 ), 'The page went to the part' );
+				assert.equal( Math.round( await tab.evaluate( () => document.querySelector( '.mizzey-saved' ).getBoundingClientRect().top ) ), header + 16 );
+				await made.close();
+			} );
 		}
+	}
+	await check( 'FR-010: the account menu opens at the first press when the page has just scrolled, and closes when it scrolls after', async () => {
+		const { tab, made } = await openMoves( chromium, EN, [ 'a' ], 1, { ways: ways( EN, 1 ), foot: '<div style="block-size:3000px"></div>' } );
+		await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
+		const isOpen = () => tab.evaluate( () => document.querySelector( '#mizzey-header-account-menu' ).matches( ':popover-open' ) );
+		await tab.evaluate( () => document.querySelector( '#menu-button' ).click() ); // wired, as any earlier opening leaves it
+		await tab.evaluate( () => document.querySelector( '#mizzey-header-account-menu' ).hidePopover() );
+		await tab.evaluate( () => scrollTo( 0, 300 ) );
+		await tab.waitForTimeout( 200 );
+		// The scroll's own event comes a frame later, after the press.
+		await tab.evaluate( () => {
+			scrollTo( 0, 0 );
+			document.querySelector( '#menu-button' ).click();
+		} );
+		await tab.waitForTimeout( 200 );
+		assert.equal( await isOpen(), true, 'open at the first press' );
+		await tab.evaluate( () => scrollTo( 0, 120 ) );
+		await tab.waitForTimeout( 200 );
+		assert.equal( await isOpen(), false, 'closed as the page moves under it' );
+		await made.close();
+	} );
+	await check( 'FR-010: back from the back-forward cache, the saved number is asked for again', async () => {
+		const { tab, made } = await openMoves( chromium, EN, [ 'a' ], 3, { ways: ways( EN, 3 ) } );
+		await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
+		await made.route( '**/wp-json/mizzey/v1/header', ( route ) => route.fulfill( { contentType: 'application/json', body: '{"cart":{"count":1},"saved":{"count":1}}' } ) );
+		await tab.evaluate( () => window.dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) );
+		await waysSay( tab, allWays( 1 ) );
 		await made.close();
 	} );
 	await check( 'saved-moves.js failed to load: the move and the save are made without motion, each with its plain words', async () => {

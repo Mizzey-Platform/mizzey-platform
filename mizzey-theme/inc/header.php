@@ -470,7 +470,7 @@ function account_menu(array $d = []): string
                 'a',
                 ['class' => 'mizzey-header__account-item', 'href' => esc_url(\MizzeySite\Theme\AccountHub\saved_url())],
                 icon('bookmark') . element('span', ['class' => 'mizzey-header__account-label'], esc_html__('Saved for later', 'mizzey-site'))
-                    . element('span', ['class' => 'mizzey-header__account-hint'], \MizzeySite\Theme\AccountHub\saved_number())
+                    . element('span', ['class' => 'mizzey-header__account-hint'], \MizzeySite\Theme\AccountHub\saved_number(true) . \MizzeySite\Theme\AccountHub\saved_words())
             ));
         }
     }

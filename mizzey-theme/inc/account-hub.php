@@ -19,6 +19,7 @@ use MizzeySite\Wishlist\Wishlist;
 use function MizzeySite\Theme\Account\member_card;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
+use function MizzeySite\Theme\MiniCart\plural_forms;
 use function MizzeySite\Theme\OrderStatus\status_label;
 use function MizzeySite\Theme\OrderStatus\status_timeline;
 
@@ -78,7 +79,7 @@ function saved_items(): int
 
 /**
  * What keeps the way back true as items are saved and moved: its item follows the mini cart's own count
- * (state.savedCount), and the cart page's script writes it there, where no mini cart is.
+ * (state.savedCount), which header-lazy.js keeps in step with every change of the cart, on the cart page too.
  *
  * @return array<string,string|bool>
  */
@@ -89,10 +90,20 @@ function saved_live(): array
     return ['data-saved-way' => '', 'data-wp-interactive' => 'mizzey/mini-cart', 'data-wp-bind--hidden' => '!state.savedCount', 'hidden' => 0 === saved_items()];
 }
 
-/** The number in it. */
-function saved_number(): string
+/** The number in it, seen and heard; $seen leaves the hearing to saved_words(). */
+function saved_number(bool $seen = false): string
 {
-    return element('bdi', ['data-wp-text' => 'state.savedCount'], saved_items() > 0 ? (string) saved_items() : '');
+    return element('bdi', ['data-wp-text' => 'state.savedCount', 'aria-hidden' => $seen ? 'true' : null], saved_items() > 0 ? (string) saved_items() : '');
+}
+
+/** What the header's menu says for the number, as Wishlist beside it does; header-lazy.js picks the form as it changes. */
+function saved_words(): string
+{
+    $count = saved_items();
+    // translators: %d: the number of saved items.
+    $words = static fn (int $n): string => ', ' . _n('%d saved item', '%d saved items', $n, 'mizzey-site');
+
+    return element('span', ['class' => 'mizzey-visually-hidden', 'data-saved-words' => (string) wp_json_encode(plural_forms($words))], $count > 0 ? esc_html(sprintf($words($count), $count)) : '');
 }
 
 /** The saved list on the cart page, opened. */
@@ -117,7 +128,7 @@ function section_links(string $current): string
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
         if ('wishlist' === $endpoint) {
-            $links .= element('li', saved_live(), element('a', ['href' => esc_url(saved_url())], element('span', [], esc_html__('Saved for later', 'mizzey-site') . ' (' . saved_number() . ')')));
+            $links .= element('li', saved_live(), element('a', ['href' => esc_url(saved_url())], element('span', [], esc_html__('Saved for later', 'mizzey-site') . ' ' . saved_number())));
         }
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));

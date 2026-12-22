@@ -1301,6 +1301,10 @@ const ask = ( address, init ) => {
 	} ).finally( () => window.clearTimeout( timer ) );
 };
 
+// What an in-place answer puts in may hold a way back to the saved list: header-lazy.js keeps every one in step
+// (specs/076 FR-010).
+const savedPrinted = ( el ) => el.dispatchEvent( new Event( 'mizzey-saved-printed', { bubbles: true } ) );
+
 // The header after the confirmed moment: each signed-out account link is replaced by the signed-in one the answer
 // carries, once the flight (fly() above) has landed.
 const signedIn = ( header ) => {
@@ -1318,7 +1322,10 @@ const signedIn = ( header ) => {
 				if ( next && next.matches( parts[ part ].slice( 1 ) ) ) {
 					old.replaceWith( next );
 					const menu = holder.content.firstElementChild;
-					menu && ( next.closest( '.mizzey-tooltip-host' ) || next ).after( menu );
+					if ( menu ) {
+						( next.closest( '.mizzey-tooltip-host' ) || next ).after( menu );
+						savedPrinted( menu );
+					}
 				}
 			} );
 		} );
@@ -1350,6 +1357,7 @@ const swap = ( answer, history ) => {
 	const rail = old.querySelector( '.mizzey-account-nav__links' );
 	const railAt = rail ? rail.scrollLeft : 0;
 	old.replaceWith( next );
+	savedPrinted( next );
 	const nextRail = rail && next.querySelector( '.mizzey-account-nav__links' );
 	if ( nextRail ) {
 		nextRail.scrollLeft = railAt;

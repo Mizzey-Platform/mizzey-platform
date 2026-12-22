@@ -294,7 +294,18 @@ body:has(.mizzey-cart-bar--note) {
    on the box. Below 768 it is folded at first, the lid is the button and the closed box shows under it. The phone's
    numbers are the base; 768 up takes the desktop's. */
 
-/* The mini cart's link lands on it 16 px under the sticky header: header.js keeps that room (scroll-padding). */
+/* A link from another page lands on it under the sticky header, not behind it: the browser makes that jump once, often
+   before header.js has measured the header, so the same room (the header's height and 16 px) stands here first. */
+:root {
+	scroll-padding-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-space-4));
+}
+
+@media (min-width: 1024px) {
+	:root {
+		scroll-padding-block-start: calc(var(--mizzey-control-strip-desktop) + var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row) + var(--mizzey-space-4));
+	}
+}
+
 .mizzey-saved {
 	--mizzey-saved-deep: color-mix(in srgb, var(--mizzey-color-indigo-700) 22%, black);
 	--mizzey-saved-top: color-mix(in srgb, var(--mizzey-color-indigo-700) 78%, black);

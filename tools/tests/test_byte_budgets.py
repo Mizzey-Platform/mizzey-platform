@@ -106,7 +106,7 @@ BUDGETS = {
     # the first one, in no page's load; measured 22 December 2026 at 0.6 KB, on top of the runtime counted for every entry.
     "mini cart gap": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # specs/076: the cart page's saved actions, a module cart-page.js imports when the page is idle or a pointer
-    # or the focus reaches the cart, in no page's load; measured 22 December 2026 at 1.8 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    # or the focus reaches the cart, in no page's load; measured 22 December 2026 at 1.7 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved moves": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/076: the glides and the pictures' way between the cart and the box, asked for with saved-moves.js, in no
     # page's load; measured 22 December 2026 at 2.3 KB (as shipped, without comments), on top

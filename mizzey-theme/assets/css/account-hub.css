@@ -37,6 +37,9 @@
 /* The rail's end padding, which a scroll container leaves out of its scroll range: the last pill stops 16 in, clear of the fade. */
 @media (max-width: 1023px) { .mizzey-account-nav__links ul::after { content: ""; flex: 0 0 calc(var(--mizzey-space-4) - var(--mizzey-space-1)); } }
 .mizzey-account-nav__links a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); padding-inline: var(--mizzey-space-4); border-radius: var(--mizzey-radius-pill); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-account-link); text-decoration: none; white-space: nowrap; }
+/* The number of items saved for later stands in brackets, drawn here so they never stand empty. */
+.mizzey-account-nav__links bdi::before { content: "("; }
+.mizzey-account-nav__links bdi::after { content: ")"; }
 .mizzey-account-nav__links [aria-current="page"] { background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); font-weight: var(--mizzey-font-weight-bold); }
 
 .mizzey-hub { display: grid; gap: var(--mizzey-space-account-head); }

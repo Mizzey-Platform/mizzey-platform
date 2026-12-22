@@ -10,6 +10,7 @@ namespace MizzeySite\Storefront;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Cart\SavedForLater;
 use MizzeySite\Wishlist\Wishlist;
 
 /**
@@ -18,7 +19,8 @@ use MizzeySite\Wishlist\Wishlist;
  * - `GET mizzey/v1/header`: the cart's live item count, the wishlist's count, whether the visitor is signed in, and the
  *   addresses of the cart, the wishlist, the account and the search, in the request's language (NAV-03 to NAV-06,
  *   NAV-09). The cart count is WooCommerce's own (`get_cart_contents_count()`, what its mini cart shows), read from the
- *   visitor's session; nothing is cached.
+ *   visitor's session; nothing is cached. The route adds how many items a signed-in shopper has saved for later, for
+ *   the page the back-forward cache restores (specs/076 FR-010).
  * - `GET mizzey/v1/navigation`: the category tree the mega menu and the mobile menu show (NAV-07, NAV-10), in the
  *   request's language: each category with its name, address, product count, image, menu picture (specs/067) and
  *   children, three levels at most. It is driven by the admin, never by code: the categories themselves, WooCommerce's own drag-and-drop order
@@ -50,7 +52,7 @@ final class HeaderData
         register_rest_route('mizzey/v1', '/header', [
             'methods'             => 'GET',
             'permission_callback' => '__return_true',
-            'callback'            => static fn (): \WP_REST_Response => self::private(self::header()),
+            'callback'            => static fn (): \WP_REST_Response => self::private(self::header() + ['saved' => ['count' => is_user_logged_in() ? SavedForLater::count() : 0]]),
         ]);
         register_rest_route('mizzey/v1', '/navigation', [
             'methods'             => 'GET',
