@@ -94,16 +94,18 @@ function assets(): void
     // Saved for later's actions load on the first one (D-21 budget); the loader shows before they settle.
     // A refused one loads its own module from saved-moves.js (the stepper and the card set back), so a move that goes
     // through never carries it.
+    $flight = 'assets/js/saved-flight.js';
+    wp_register_script_module('mizzey-theme/saved-flight', get_theme_file_uri($flight), [], (string) filemtime(get_theme_file_path($flight)));
     $refusal = 'assets/js/saved-refusal.js';
     wp_register_script_module('mizzey-theme/saved-refusal', get_theme_file_uri($refusal), [], (string) filemtime(get_theme_file_path($refusal)));
     $moves = 'assets/js/saved-moves.js';
     wp_register_script_module('mizzey-theme/saved-moves', get_theme_file_uri($moves), [
-        ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($moves)));
     $script = 'assets/js/cart-page.js';
     wp_enqueue_script_module('mizzey-theme/cart-page', get_theme_file_uri($script), [
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
-        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.

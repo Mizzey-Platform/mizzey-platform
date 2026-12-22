@@ -809,8 +809,8 @@ body:has(.mizzey-cart-bar--note) {
 
 /*
  * The moment the line leaves the cart (C1-Account-Motion-Additions 5.1, saved-moves.js): the line keeps its place
- * unseen and closes from 180, so the line under it rises into the gap; its ghost lifts 6, travels to the lid
- * (--mizzey-saved-to, measured) shrinking and slips under it by 700 while the lid lifts 4.
+ * unseen and closes from 180, so the line under it rises into the gap; its ghost (saved-flight.js) lifts, travels to the
+ * box and closes around its picture, its words gone before it moves, while the lid lifts 4.
  */
 .mizzey-cart__line.is-saving {
 	box-sizing: border-box;
@@ -820,26 +820,106 @@ body:has(.mizzey-cart-bar--note) {
 	pointer-events: none;
 }
 
+/* The cart moves its own blocks: the browser's scroll anchoring would shift the page under them in one frame. */
+body {
+	overflow-anchor: none;
+}
+
+/* What travels may pass the screen's edge (a wide line leaving to the right in Arabic): the page never grows by it. */
+.mizzey-cart-page {
+	position: relative;
+	overflow-x: clip;
+}
+
 .mizzey-cart--flight {
-	display: contents;
+	position: absolute;
+	z-index: 19;
+	inset: 0 auto auto 0;
+	margin: 0;
+	padding: 0;
+	inline-size: 0;
+	block-size: 0;
+	max-inline-size: none;
+	filter: drop-shadow(0 var(--mizzey-space-1) var(--mizzey-space-2) var(--mizzey-color-role-border));
 }
 
 .mizzey-cart__line.is-flying {
-	position: fixed;
-	z-index: 19;
+	position: absolute;
+	box-sizing: border-box;
 	margin: 0;
+	border-color: transparent;
 	background: var(--mizzey-color-role-surface);
-	box-shadow: var(--mizzey-elevation-2);
-	transform-origin: 50% 0;
-	animation: mizzey-saved-travel calc(var(--mizzey-motion-duration-7) + var(--mizzey-motion-duration-5)) linear forwards;
 }
 
-.mizzey-cart__line.is-flying :is(.mizzey-cart__links, .mizzey-stepper, .mizzey-cart__options) {
-	animation: mizzey-saved-fade var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out) forwards;
+.mizzey-cart__line.is-flying > :not(.mizzey-cart__tile) {
+	animation: mizzey-saved-fade var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) forwards;
 }
 
 :has(+ .mizzey-cart--flight) .mizzey-saved__picture {
 	transform: translateY(-4px);
+}
+
+/* The place kept for the card in the box: its frame, no words; with no box yet, only the room the box will open in. */
+.mizzey-saved [data-saved="0"] > * {
+	visibility: hidden;
+}
+
+.mizzey-saved [data-saved="0"] {
+	animation: mizzey-saved-in var(--mizzey-motion-duration-6) linear var(--mizzey-motion-duration-3) backwards;
+}
+
+.mizzey-saved--place * {
+	background: none;
+	box-shadow: none;
+}
+
+.mizzey-saved--place {
+	overflow: hidden;
+	animation: mizzey-saved-open var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-travel) var(--mizzey-motion-duration-3) backwards;
+}
+
+/* On a phone the first box comes closed: the room of its lid, and a picture that fits it. */
+@media (max-width: 767.98px) {
+	.mizzey-saved--place {
+		block-size: var(--mizzey-saved-lid);
+	}
+
+	.mizzey-saved.mizzey-saved--place * {
+		margin: 0;
+		padding: 0;
+	}
+
+	.mizzey-saved.mizzey-saved--place .mizzey-saved__tile {
+		inline-size: var(--mizzey-saved-lid);
+		block-size: var(--mizzey-saved-lid);
+	}
+}
+
+/* A line out of the box crosses it on its way up, and is brought into view clear of the header. */
+.mizzey-cart__line {
+	scroll-margin-block: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-phone)) + var(--mizzey-space-4)) var(--mizzey-space-8);
+}
+
+.mizzey-cart__line.is-landing {
+	position: relative;
+	z-index: 3;
+}
+
+.is-landing > .mizzey-cart__tile {
+	transform-origin: 0 0;
+}
+
+/* What an empty cart (or its first line) takes the place of, fading over it. */
+.mizzey-cart--veil {
+	position: fixed;
+	z-index: 1;
+	box-sizing: border-box;
+	margin: 0;
+	pointer-events: none;
+}
+
+.mizzey-cart--veil .mizzey-saved {
+	visibility: hidden;
 }
 
 @keyframes mizzey-saved-close {
@@ -847,10 +927,13 @@ body:has(.mizzey-cart-bar--note) {
 	to { block-size: 0; padding-block: 0; border-block-end-width: 0; }
 }
 
-@keyframes mizzey-saved-travel {
-	26% { transform: translateY(-6px); animation-timing-function: var(--mizzey-motion-easing-travel); }
-	74% { transform: translateY(var(--mizzey-saved-to)) scale(0.6); opacity: 1; }
-	100% { transform: translateY(var(--mizzey-saved-to)) scale(0.6); opacity: 0; }
+@keyframes mizzey-saved-open {
+	from { max-block-size: 0; margin-block: 0; padding-block: 0; }
+	to { max-block-size: 400px; }
+}
+
+@keyframes mizzey-saved-in {
+	from { opacity: 0; }
 }
 
 @keyframes mizzey-saved-fade {
