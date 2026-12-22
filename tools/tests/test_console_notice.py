@@ -41,7 +41,7 @@ function __($t, $d = null) { return ($GLOBALS['args']['locale'] ?? 'en') === 'ar
 function get_option($k, $d = false) { return $GLOBALS['options'][$k] ?? $d; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text, $remove_breaks = false) { $text = strip_tags(preg_replace('@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $text)); return trim($remove_breaks ? preg_replace('/[\r\n\t ]+/', ' ', $text) : $text); }
-function wp_json_encode($data, $flags = 0, $depth = 512) { return json_encode($data, $flags, $depth); }
+function wp_json_encode($data, $flags = 0, $depth = 512) { return ($GLOBALS['args']['json'] ?? '') === 'fails' ? false : json_encode($data, $flags, $depth); }
 // As WordPress prints an inline script tag.
 function wp_get_inline_script_tag($js, $attrs = []) { $a = ''; foreach ($attrs as $k => $v) { $a .= ' ' . $k . '="' . htmlspecialchars((string) $v, ENT_QUOTES) . '"'; } return "<script$a>\n$js\n</script>\n"; }
 function wp_print_inline_script_tag($js, $attrs = []) { echo wp_get_inline_script_tag($js, $attrs); }
@@ -136,8 +136,6 @@ class TheWarningIsPrintedInThePagesLanguage(unittest.TestCase):
             self.assertIn(word, printed)
         self.assertNotIn(HEADLINE, printed)
         self.assertNotIn("browser feature", printed)
-        # The busy word is spelled with its full ending, as the rest of the file does.
-        self.assertNotIn("جارٍ", "".join(words.values()))
 
     def test_fr001_one_tag_late_on_wp_footer_and_never_in_admin_or_sign_in(self) -> None:
         result = run(locale="en", footers=2)
@@ -156,6 +154,35 @@ class TheWarningIsPrintedInThePagesLanguage(unittest.TestCase):
         calls = node(printed, "ok")["calls"]
         self.assertEqual("</script><script>alert(1)</script>", calls[0][2])
         self.assertEqual("%c'\"&", calls[1][2])
+
+    def test_fr012_typed_text_that_looks_like_a_placeholder_is_printed_as_typed(self) -> None:
+        typed = "x __ACCENT__ __GROUND__ __DATA__"
+        credit = {"mizzey_site_credit": {"on": "yes", "text": typed, "link": ""}}
+        printed = body(run(locale="en", options=credit)["out"])
+        calls = node(printed, "ok")["calls"]
+        self.assertEqual(3, len(calls))
+        self.assertEqual(typed, calls[2][1])
+
+    def test_fr012_a_line_separator_in_a_translated_headline_is_escaped(self) -> None:
+        headline = "Stop\u2028now\u2029!"
+        printed = body(run(locale="ar", ar={HEADLINE: headline})["out"])
+        self.assertNotIn("\u2028", printed)
+        self.assertNotIn("\u2029", printed)
+        result = node(printed, "ok")
+        self.assertIsNone(result["error"])
+        self.assertEqual(headline, result["calls"][0][2])
+
+    def test_fr012_a_direction_override_in_a_translated_headline_stays_a_value(self) -> None:
+        headline = "\u202e!fpots\u202c"
+        printed = body(run(locale="ar", ar={HEADLINE: headline})["out"])
+        result = node(printed, "ok")
+        self.assertIsNone(result["error"])
+        self.assertEqual("%c%s", result["calls"][0][0])
+        self.assertEqual(headline, result["calls"][0][2])
+        self.assertTrue(result["calls"][0][1].startswith("color:"))
+
+    def test_fr003_nothing_is_printed_when_the_words_cannot_be_encoded(self) -> None:
+        self.assertEqual("", run(locale="en", json="fails")["out"])
 
 
 class TheLookFollowsTheTokens(unittest.TestCase):

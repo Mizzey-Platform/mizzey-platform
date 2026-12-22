@@ -60,12 +60,16 @@ final class ConsoleNotice
             return '';
         }
         // Escaped so no value can end the script tag; the Arabic stays as UTF-8 to keep the page small.
-        $data = (string) wp_json_encode(
+        $data = wp_json_encode(
             [__('Stop!', 'mizzey-site'), __('This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account.', 'mizzey-site'), self::credit()],
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         );
+        if (! is_string($data) || $data === '') {
+            return '';
+        }
 
-        return str_replace(['__DATA__', '__ACCENT__', '__GROUND__'], [$data, self::ACCENT, self::GROUND], $source);
+        // One pass, so a typed value that looks like a placeholder is printed as typed.
+        return strtr($source, ['__DATA__' => $data, '__ACCENT__' => self::ACCENT, '__GROUND__' => self::GROUND]);
     }
 
     /** The credit line while it is live (SiteCredit), else ''. */

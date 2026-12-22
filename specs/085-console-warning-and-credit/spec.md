@@ -186,9 +186,12 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 - **FR-009 The setting.** `MizzeySite\Security\SiteCredit` adds Settings, Site credit (`mizzey-site-credit`,
   capability `manage_options`), built with the Settings API like `ReleaseSwitch`. One option, `mizzey_site_credit`,
   holds three fields: `on` (`yes` or `no`, default `no`), `text` (default empty) and `link` (default empty). The
-  sanitise callback keeps `on` to `yes` or `no`; makes `text` one line of plain text with tags, control characters
-  and line breaks removed, at most 120 characters; and keeps `link` only when it is a valid `http` or `https`
-  address of at most 200 characters, otherwise empty (AC-4, AC-7).
+  sanitise callback keeps `on` to `yes` or `no`; makes `text` one line of plain text, at most 120 characters, with
+  tags removed, invisible marks (U+200B, U+200E, U+200F, U+061C, U+2060, U+FEFF) removed so a line of them alone is
+  empty, the joiners U+200C and U+200D kept, and control characters, line breaks, line and paragraph separators and
+  direction overrides turned into spaces, then runs of spaces collapsed and the ends trimmed; and keeps `link` only
+  when it is a valid `http` or `https` address written in Latin letters of at most 200 characters, otherwise empty,
+  with a settings notice that names the dropped address as not kept (AC-4, AC-7).
 - **FR-010 When the credit shows.** The credit is live only while `on` is `yes` and `text` is not empty. The link
   is optional. While it is not live, no credit is printed anywhere and `/humans.txt` is a missing page.
 - **FR-011 The console line.** While live, the credit is one more `console.log` after the sentence: the text, then
@@ -197,7 +200,8 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
   quotes, so no value can end the script tag. The credit is passed to `console.log` as a value after a `'%s'`
   format, so `%c`, `%s` or `%o` typed in the setting print as typed (AC-4).
 - **FR-013 The humans file.** While live, a GET or HEAD for exactly `/humans.txt` under the home address answers
-  200 with `Content-Type: text/plain; charset=utf-8`, `X-Robots-Tag: noindex` and `Cache-Control: no-cache`. The body
+  200 with `Content-Type: text/plain; charset=utf-8`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`
+  and `Cache-Control: no-cache`. The body
   is the line `/* TEAM */`, the credit text, and the link on the next line when there is one. Nothing else: no
   software, no version, no date, no person the setting did not name (AC-5, AC-6).
 - **FR-014 Otherwise 404.** While the credit is not live the callback does nothing, and WordPress answers the
@@ -294,7 +298,7 @@ work, on specs/007 and specs/071.
 
 ## Slices
 
-Each slice is one pull request, test first. Unit tests use the PHP harness pattern of `tools/tests`
+Each slice is built test first. Slices 1 and 2 ship together in one pull request, with t182 parts A and B. Unit tests use the PHP harness pattern of `tools/tests`
 (`test_bosta_off_checkout.py` is the model); the site scenario is
 `mizzey-site/tests/integration/t182-console-warning-and-credit.php`, grown slice by slice. Every slice ends with the
 guards, the review, and a check through real browser requests (#246) with the console read in Chromium and WebKit.

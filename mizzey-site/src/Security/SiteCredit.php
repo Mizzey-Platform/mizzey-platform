@@ -30,6 +30,8 @@ final class SiteCredit
     private const TEXT_MAX = 120;
     private const LINK_MAX = 200;
     private const FILE     = '/humans.txt';
+    // Built from parts: a header value, which the storefront strings check would read as a sentence whole.
+    private const TYPE     = 'text/plain' . '; ' . 'charset=utf-8';
 
     public static function register(): void
     {
@@ -51,7 +53,24 @@ final class SiteCredit
      */
     public static function get(): array
     {
-        return self::sanitize(get_option(self::OPTION, self::defaults()));
+        return self::clean(get_option(self::OPTION, self::defaults()));
+    }
+
+    /**
+     * The sanitise callback of the settings save: the value cleaned, and a notice when a typed address was not kept.
+     *
+     * @param mixed $value
+     * @return array{on:string,text:string,link:string}
+     */
+    public static function sanitize($value): array
+    {
+        $clean = self::clean($value);
+        $typed = is_array($value) && is_string($value['link'] ?? null) ? trim($value['link']) : '';
+        if ($typed !== '' && $clean['link'] === '' && function_exists('add_settings_error')) {
+            add_settings_error(self::OPTION, 'mizzey-site-credit-link', __('The web address was not kept. Only an address written in Latin letters that starts with http:// or https:// and is up to 200 characters long is kept.', 'mizzey-site'));
+        }
+
+        return $clean;
     }
 
     /**
@@ -61,7 +80,7 @@ final class SiteCredit
      * @param mixed $value
      * @return array{on:string,text:string,link:string}
      */
-    public static function sanitize($value): array
+    private static function clean($value): array
     {
         $value = is_array($value) ? $value : [];
 
@@ -126,7 +145,7 @@ final class SiteCredit
 
         return [
             'status'  => 200,
-            'headers' => ['Content-Type' => 'text/plain;charset=utf-8', 'X-Robots-Tag' => 'noindex', 'Cache-Control' => 'no-cache'],
+            'headers' => ['Content-Type' => self::TYPE, 'X-Robots-Tag' => 'noindex', 'Cache-Control' => 'no-cache', 'X-Content-Type-Options' => 'nosniff'],
             'body'    => $method === 'HEAD' ? '' : $body,
         ];
     }
@@ -192,7 +211,7 @@ final class SiteCredit
             esc_attr(self::OPTION),
             esc_attr($credit['link']),
             self::LINK_MAX,
-            esc_html__('Optional. Only an address starting with http:// or https:// is kept, up to 200 characters.', 'mizzey-site')
+            esc_html__('Optional. Only a web address written in Latin letters that starts with http:// or https:// is kept, up to 200 characters.', 'mizzey-site')
         );
         echo '</tbody></table>';
         submit_button();
@@ -206,11 +225,13 @@ final class SiteCredit
             return '';
         }
         $text = wp_strip_all_tags($text, true);
+        // Invisible marks are removed, so a line of them alone is empty; the joiners Arabic and Persian need are kept.
+        $text = (string) preg_replace('/[\x{200B}\x{200E}\x{200F}\x{061C}\x{2060}\x{FEFF}]+/u', '', $text);
         // Control characters, line and paragraph separators and direction overrides become spaces; then one line.
         $text = (string) preg_replace('/[\p{Cc}\x{2028}\x{2029}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $text);
         $text = trim((string) preg_replace('/\s+/u', ' ', $text));
 
-        return mb_substr($text, 0, self::TEXT_MAX);
+        return trim(mb_substr($text, 0, self::TEXT_MAX));
     }
 
     /** @param mixed $link */

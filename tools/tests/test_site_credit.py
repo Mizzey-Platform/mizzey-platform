@@ -34,6 +34,8 @@ function add_filter($h, $cb, $p = 10, $n = 1) { return add_action($h, $cb, $p, $
 function is_admin() { return false; }
 function __($t, $d = null) { return $t; }
 function get_option($k, $d = false) { return $GLOBALS['options'][$k] ?? $d; }
+$GLOBALS['errors'] = [];
+function add_settings_error($setting, $code, $message, $type = 'error') { $GLOBALS['errors'][] = [$setting, $code, $message, $type]; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_json_encode($data, $flags = 0, $depth = 512) { return json_encode($data, $flags, $depth); }
 // As WordPress does it.
@@ -52,6 +54,10 @@ $out = [];
 switch ($args['case']) {
     case 'sanitize':
         foreach ($args['inputs'] as $input) { $out[] = SiteCredit::sanitize($input); }
+        break;
+    case 'save':
+        foreach ($args['inputs'] as $input) { $GLOBALS['errors'] = []; SiteCredit::sanitize($input); $out[] = $GLOBALS['errors']; }
+        $GLOBALS['errors'] = []; SiteCredit::get(); SiteCredit::line(); $out[] = $GLOBALS['errors'];
         break;
     case 'state':
         $out = ['live' => SiteCredit::live(), 'line' => SiteCredit::line(), 'humans' => SiteCredit::humans(), 'script' => \MizzeySite\Security\ConsoleNotice::script()];
@@ -99,6 +105,11 @@ class TheSettingIsCleanedOnSave(unittest.TestCase):
             ({"text": "x" * 300}, {"on": "no", "text": "x" * 120, "link": ""}),
             ({"text": "\u0635" * 300}, {"on": "no", "text": "\u0635" * 120, "link": ""}),
             ({"text": ["not", "a", "line"]}, {"on": "no", "text": "", "link": ""}),
+            ({"text": "\u200b\u200e\u200f\u061c\u2060\ufeff"}, {"on": "no", "text": "", "link": ""}),
+            ({"on": "yes", "text": " \u200b \ufeff "}, {"on": "yes", "text": "", "link": ""}),
+            ({"text": "Example\u200bStudio\u2060"}, {"on": "no", "text": "ExampleStudio", "link": ""}),
+            ({"text": "\u0645\u200c\u0646 \u0644\u200d"}, {"on": "no", "text": "\u0645\u200c\u0646 \u0644\u200d", "link": ""}),
+            ({"text": "x" * 119 + " y"}, {"on": "no", "text": "x" * 119, "link": ""}),
             ({"link": "http://example.com/studio"}, {"on": "no", "text": "", "link": "http://example.com/studio"}),
             ({"link": "  https://example.com  "}, {"on": "no", "text": "", "link": LINK}),
             ({"link": "mailto:studio@example.com"}, {"on": "no", "text": "", "link": ""}),
@@ -114,6 +125,17 @@ class TheSettingIsCleanedOnSave(unittest.TestCase):
         for (given, expected), result in zip(cases, got):
             with self.subTest(given=given):
                 self.assertEqual(expected, result)
+
+    def test_fr009_a_typed_link_that_is_dropped_is_named_on_save(self) -> None:
+        dropped = ["mailto:studio@example.com", "javascript:alert(1)", "https://example.com/" + "a" * 200, "https://\u0645\u062b\u0627\u0644.com"]
+        got = run("save", inputs=[{"link": link} for link in dropped] + [{"link": ""}, {"link": "  "}, {"link": LINK}], **saved(link="tel:+20100000000"))
+        for link, errors in zip(dropped, got):
+            with self.subTest(link=link):
+                self.assertEqual(1, len(errors))
+                self.assertEqual(OPTION, errors[0][0])
+                self.assertIn("not kept", errors[0][2])
+        self.assertEqual([[], [], []], got[len(dropped):-1], "an empty or kept link is not an error")
+        self.assertEqual([], got[-1], "reading a stored value never adds a notice")
 
     def test_fr009_the_hooks_page_and_capability(self) -> None:
         got = run("hooks")
@@ -167,7 +189,7 @@ class TheHumansFileAnswersOnePath(unittest.TestCase):
         for answer in got:
             self.assertEqual(200, answer["status"])
             self.assertEqual(
-                {"Content-Type": "text/plain;charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-cache"},
+                {"Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
                 answer["headers"],
             )
         self.assertEqual("/* TEAM */\n" + LINE + "\n" + LINK + "\n", got[0]["body"])

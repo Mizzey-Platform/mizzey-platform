@@ -18,6 +18,7 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Performance\RedisSettings;
 use MizzeySite\Roles\MarketingRole;
 use MizzeySite\Security\SiteCredit;
 
@@ -49,12 +50,12 @@ function t182_staff( Scenario $s, string $role ): array {
 /**
  * A guest answer with its headers.
  *
- * @return array{status:int,body:string,type:string,robots:string,cache:string}
+ * @return array{status:int,body:string,type:string,robots:string,cache:string,sniff:string}
  */
 function t182_get( string $url, string $method = 'GET' ): array {
 	$r = wp_remote_request( $url, array( 'method' => $method, 'timeout' => 30, 'redirection' => 0 ) ); // storefront-guard: exempt, the scenario reads the raw answer and its headers.
 	if ( is_wp_error( $r ) ) {
-		return array( 'status' => 0, 'body' => '', 'type' => '', 'robots' => '', 'cache' => '' );
+		return array( 'status' => 0, 'body' => '', 'type' => '', 'robots' => '', 'cache' => '', 'sniff' => '' );
 	}
 	return array(
 		'status' => (int) wp_remote_retrieve_response_code( $r ),
@@ -62,6 +63,7 @@ function t182_get( string $url, string $method = 'GET' ): array {
 		'type'   => (string) wp_remote_retrieve_header( $r, 'content-type' ),
 		'robots' => (string) wp_remote_retrieve_header( $r, 'x-robots-tag' ),
 		'cache'  => (string) wp_remote_retrieve_header( $r, 'x-mizzey-cache' ),
+		'sniff'  => (string) wp_remote_retrieve_header( $r, 'x-content-type-options' ),
 	);
 }
 
@@ -80,6 +82,19 @@ function t182_scripts( string $html ): array {
 	return $out;
 }
 
+/** The product's Arabic record, made as t138 makes it; its id, tracked for removal. */
+function t182_arabic( Scenario $s, int $id, string $title ): int {
+	global $sitepress;
+	do_action( 'wpml_set_element_language_details', array( 'element_id' => $id, 'element_type' => 'post_product', 'trid' => apply_filters( 'wpml_element_trid', null, $id, 'post_product' ), 'language_code' => 'en' ) );
+	$sitepress->make_duplicate( $id, 'ar' );
+	$copy = (int) apply_filters( 'wpml_object_id', $id, 'product', false, 'ar' );
+	if ( $copy > 0 ) {
+		$s->track_post( $copy );
+		wp_update_post( array( 'ID' => $copy, 'post_title' => $title ) );
+	}
+	return $copy;
+}
+
 /** The Arabic address of a page. */
 function t182_ar( string $url ): string {
 	return (string) apply_filters( 'wpml_permalink', $url, 'ar' );
@@ -92,18 +107,20 @@ $t182_part_a = static function ( Scenario $s ): bool {
 		$ok = $ok && $condition;
 	};
 	$product = $s->simple_product( 't182 ' . wp_rand( 1000, 9999 ) . ' serum', '120.00', null );
+	$copy    = t182_arabic( $s, $product->get_id(), 'سيروم t182' );
+	$check( $copy > 0, 'setup: the product has its Arabic record (' . $copy . ')' );
 	$pages   = array(
-		'home'       => home_url( '/' ),
-		'product'    => (string) get_permalink( $product->get_id() ),
-		'cart'       => wc_get_cart_url(),
-		'my account' => (string) wc_get_page_permalink( 'myaccount' ),
+		'home'       => array( home_url( '/' ), t182_ar( home_url( '/' ) ) ),
+		'product'    => array( (string) get_permalink( $product->get_id() ), $copy > 0 ? (string) get_permalink( $copy ) : '' ),
+		'cart'       => array( wc_get_cart_url(), t182_ar( wc_get_cart_url() ) ),
+		'my account' => array( (string) wc_get_page_permalink( 'myaccount' ), t182_ar( (string) wc_get_page_permalink( 'myaccount' ) ) ),
 	);
 	$words   = array(
 		'en' => array( 'Stop!', 'This is a browser feature for developers.' ),
 		'ar' => array( 'توقّف!', 'هذه أداة في المتصفح مخصّصة للمطوّرين.' ),
 	);
-	foreach ( $pages as $name => $url ) {
-		foreach ( array( 'en' => $url, 'ar' => t182_ar( $url ) ) as $lang => $address ) {
+	foreach ( $pages as $name => $urls ) {
+		foreach ( array( 'en' => $urls[0], 'ar' => $urls[1] ) as $lang => $address ) {
 			$page    = t182_get( $address );
 			$scripts = t182_scripts( $page['body'] );
 			$check( 200 === $page['status'], "setup: {$name} ({$lang}) answered 200 ({$page['status']})" );
@@ -111,7 +128,7 @@ $t182_part_a = static function ( Scenario $s ): bool {
 			$data = $scripts[0] ?? null;
 			$check( is_array( $data ) && $words[ $lang ][0] === $data[0] && str_starts_with( (string) $data[1], $words[ $lang ][1] ), "AC-2 {$name} ({$lang}) holds that language's headline and sentence (" . wp_json_encode( $data, JSON_UNESCAPED_UNICODE ) . ')' );
 			$check( ! str_contains( $page['body'], 'console-warning.js' ), "AC-1 {$name} ({$lang}) gained no script file" );
-			$check( 0 === preg_match( '/<meta[^>]+name=["\']generator["\'][^>]*mizzey/i', $page['body'] ), "AC-5 {$name} ({$lang}) gained no generator mark" );
+			$check( 0 === preg_match( '/<meta[^>]+name=["\']generator["\']/i', $page['body'] ), "AC-5 {$name} ({$lang}) carries no generator mark at all" );
 		}
 	}
 
@@ -150,6 +167,13 @@ $t182_part_b = static function ( Scenario $s ): bool {
 	$check( '' === $credit(), 'FR-014 on a fresh site the console script holds an empty credit' );
 	t182_get( $home ); // A second guest visit, so the home page is in the page cache before the save.
 	$cached = t182_get( $home )['cache'];
+	// The page cache runs only where Redis is set; there it must have answered from the cache before the save.
+	$redis = null !== RedisSettings::fromEnvironment();
+	if ( $redis ) {
+		$check( 'hit' === $cached, 'FR-015 before the save the home page is answered from the page cache (' . $cached . ')' );
+	} else {
+		$s->note( 'NOTE  FR-015 no Redis on this site, so the page cache is off and only the fresh line is checked' );
+	}
 
 	// ---- Saved on by an Administrator, through the settings form --------------------------------------------------
 	list( , $admin ) = t182_staff( $s, 'administrator' );
@@ -164,16 +188,24 @@ $t182_part_b = static function ( Scenario $s ): bool {
 	};
 	$page = two_factor_http( 'GET', admin_url( 'options-general.php?page=' . SiteCredit::PAGE ), array(), $admin );
 	$check( 200 === $page['status'] && str_contains( $page['body'], SiteCredit::OPTION . '[text]' ), 'AC-7 the Administrator reaches the Site credit page (' . $page['status'] . ')' );
+	$check( str_contains( two_factor_http( 'GET', admin_url( 'index.php' ), array(), $admin )['body'], 'page=' . SiteCredit::PAGE ), 'AC-4 the Administrator menu holds the Site credit entry (the control for the refusals below)' );
+	$forged = two_factor_http( 'POST', admin_url( 'options.php' ), array( 'option_page' => SiteCredit::PAGE, 'action' => 'update', '_wpnonce' => 'not-a-nonce', SiteCredit::OPTION . '[on]' => 'yes', SiteCredit::OPTION . '[text]' => T182_LINE ), $admin );
+	wp_cache_flush();
+	$check( false === get_option( SiteCredit::OPTION ), 'AC-4 an Administrator save with a bad nonce is refused (' . $forged['status'] . ') and nothing is stored' );
 	$saved = $save( array( 'on' => 'yes', 'text' => T182_LINE, 'link' => T182_LINK ) );
 	$check( 302 === $saved['status'], 'setup: the save is accepted and sends the screen back (' . $saved['status'] . ')' );
 	wp_cache_flush();
 	$file = t182_get( $humans );
 	$check( 200 === $file['status'], 'FR-013 switched on with a line, /humans.txt answers 200 (' . $file['status'] . ')' );
-	$check( str_starts_with( strtolower( $file['type'] ), 'text/plain' ), 'FR-013 it is plain text (' . $file['type'] . ')' );
+	$check( 'text/plain; charset=utf-8' === strtolower( $file['type'] ), 'FR-013 it is plain text in UTF-8 (' . $file['type'] . ')' );
+	$check( 'nosniff' === strtolower( $file['sniff'] ), 'FR-013 the browser is told not to guess another type (' . $file['sniff'] . ')' );
 	$check( str_contains( strtolower( $file['robots'] ), 'noindex' ), 'AC-6 it carries noindex (' . $file['robots'] . ')' );
 	$check( "/* TEAM */\n" . T182_LINE . "\n" . T182_LINK . "\n" === $file['body'], 'FR-013 it holds the line and the link and nothing more (' . wp_json_encode( $file['body'] ) . ')' );
 	$check( 200 === t182_get( $humans, 'HEAD' )['status'], 'FR-013 HEAD answers too' );
 	$after = t182_get( $home );
+	if ( $redis ) {
+		$check( 'miss' === $after['cache'], 'FR-015 the first page fetched after the save is built afresh (' . $after['cache'] . ')' );
+	}
 	$check( T182_LINE . ' ' . T182_LINK === ( t182_scripts( $after['body'] )[0][2] ?? null ), 'FR-011, FR-015 the line is in the console script of a page fetched after the save (cache was ' . ( '' !== $cached ? $cached : 'not reported' ) . ', now ' . ( '' !== $after['cache'] ? $after['cache'] : 'not reported' ) . ')' );
 	$check( 404 === t182_get( rtrim( (string) get_option( 'home' ), '/' ) . '/ar/humans.txt' )['status'], 'FR-014 the Arabic address of the file is 404' );
 
@@ -183,9 +215,13 @@ $t182_part_b = static function ( Scenario $s ): bool {
 	$read = array(
 		'home head'       => false === $head ? $after['body'] : $head,
 		'structured data' => implode( "\n", $ld[1] ),
-		'sitemap'         => t182_get( home_url( '/wp-sitemap.xml' ) )['body'] . t182_get( home_url( '/wp-sitemap-posts-page-1.xml' ) )['body'],
 		'robots.txt'      => t182_get( home_url( '/robots.txt' ) )['body'],
 	);
+	foreach ( array( '/wp-sitemap.xml', '/wp-sitemap-posts-page-1.xml' ) as $path ) {
+		$map = t182_get( home_url( $path ) );
+		$check( 200 === $map['status'], "setup: {$path} answered 200 ({$map['status']})" );
+		$read[ "sitemap {$path}" ] = $map['body'];
+	}
 	foreach ( $read as $name => $body ) {
 		$check( ! str_contains( $body, 'Example Studio' ) && ! str_contains( $body, 'example.com' ), "AC-6 the {$name} holds neither the line nor the link" );
 	}
