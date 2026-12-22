@@ -197,6 +197,11 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 $shipped->save();
                 $check(str_contains(page($shipped), esc_html__('Unknown at the moment', 'mizzey-site')),
                     "$locale: unmapped latest carrier status is unknown");
+                // The review an unmapped code opens stays until staff look at it: the next language starts without it.
+                foreach ([CarrierStatus::REVIEW, CarrierStatus::REVIEW_CODES] as $mark) {
+                    $shipped->delete_meta_data($mark);
+                }
+                $shipped->save_meta_data();
                 $check(str_contains(page($orders['preparing']), esc_html__('A tracking number appears here once your order is handed to the carrier.', 'mizzey-site')),
                     "$locale: tracking not yet wording without link");
                 $travelling = t152_order($s, $product, $customers['owner'], $routes['shipped']);
