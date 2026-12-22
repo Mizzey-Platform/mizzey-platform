@@ -37,6 +37,20 @@ run(
 		$sitepress->make_duplicate( $product->get_id(), 'ar' );
 		$s->track_post( (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', false, 'ar' ) );
 
+		// A run stopped before its finish leaves its zone first and the others 1000 back: put that right before this one.
+		foreach ( \WC_Shipping_Zones::get_zones() as $left ) {
+			$zone = new \WC_Shipping_Zone( (int) $left['id'] );
+			if ( preg_match( '/^t165-\d+ Egypt$/', $zone->get_zone_name() ) ) {
+				foreach ( $zone->get_shipping_methods() as $method ) {
+					delete_option( "woocommerce_flat_rate_{$method->get_instance_id()}_settings" );
+				}
+				$zone->delete();
+			} elseif ( $zone->get_zone_order() >= 1000 ) {
+				$zone->set_zone_order( $zone->get_zone_order() - 1000 );
+				$zone->save();
+			}
+		}
+
 		// Egypt, one method: Standard 60. Other zones move after it for the scenario.
 		$egypt = new \WC_Shipping_Zone();
 		$egypt->set_zone_name( "$tag Egypt" );

@@ -126,7 +126,7 @@ custom property, read as the page computes it.
 | `progress` | `{ class, fade, style, label, types, shapes, bone, parts }` | The loading look (see below): the class on the root while loading, the durations of its fade, the skeleton stylesheet, the word said while loading, the page types, their shapes, the classes every shape takes |
 | `analytics` | `null` | The name of a window function told of each page view |
 | `fullLoad` | see below | What always loads in full |
-| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000 }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page |
+| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000, exclude: [] }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page, the paths never prefetched (a private page that changes in place) |
 | `cache` | `{ entries: 10, ttl: 300000, fresh: 0, once: 10000, private: 'logged-in', clear: [] }` | Pages kept, how long, age before a refresh, how long a page that may not be kept can be used once, the body class of a private page, the events that empty it |
 | `speculation` | `{ eagerness: 'moderate', exclude: [] }` | Rules for the links that load in full; `null` for a signed-in visitor |
 | `modules` (not printed) | `[]` | Script modules a page reached in place may load, named in the import map from the start |

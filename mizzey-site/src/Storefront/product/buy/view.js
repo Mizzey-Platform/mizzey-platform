@@ -510,12 +510,14 @@ function named( root ) {
 			more.textContent = state.words.more;
 		}
 	};
-	new ResizeObserver( fit ).observe( name );
+	const sizes = new ResizeObserver( fit );
+	sizes.observe( name );
 	document.fonts.ready.then( fit );
+	return sizes;
 }
 
 /** The phone's row of photos: the set's photos only, the shown one in the frame, and the finger's scroll followed. */
-function gallery( root, ctx ) {
+function gallery( root, ctx, signal ) {
 	const row = q( root, '.mizzey-gallery__slides' );
 	if ( ! row ) {
 		return;
@@ -565,7 +567,7 @@ function gallery( root, ctx ) {
 	if ( document.readyState === 'complete' ) {
 		early();
 	} else {
-		window.addEventListener( 'load', early, { once: true } );
+		window.addEventListener( 'load', early, { once: true, signal } );
 	}
 	// The direction is read after a few pixels. Sideways at either end there is nothing to move: that pull is held, so
 	// the browser does not take it for Back; an upward drag is always the page's.
@@ -598,10 +600,10 @@ function gallery( root, ctx ) {
 	window.matchMedia( DESKTOP ).addEventListener( 'change', () => {
 		reach();
 		align( root, ctx, true );
-	} );
+	}, { signal } );
 }
 
-function bar( root ) {
+function bar( root, signal ) {
 	const el = q( root, '.mizzey-buy-bar' );
 	const add = q( root, '.mizzey-buy__add' );
 	if ( ! el || ! add ) {
@@ -626,8 +628,8 @@ function bar( root ) {
 			requestAnimationFrame( update );
 		}
 	};
-	window.addEventListener( 'scroll', ask, { passive: true } );
-	window.addEventListener( 'resize', ask );
+	window.addEventListener( 'scroll', ask, { passive: true, signal } );
+	window.addEventListener( 'resize', ask, { signal } );
 	update();
 }
 
@@ -749,6 +751,7 @@ async function wishlist( ctx, root, on ) {
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
+		document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
 		if ( ! on ) {
 			toast( 'removed', '', () => wishlist( ctx, root, true ) );
 		}
@@ -953,10 +956,14 @@ const { state } = store( 'mizzey/buy', {
 		init() {
 			const root = getElement().ref;
 			const ctx = data( root );
+			// Its unmount when the page is left in place (spec 071, FR-005): the window's and the screen's listeners go,
+			// with the name's observer and the bar's mark on the body.
+			const stop = new AbortController();
+			const { signal } = stop;
 			start( root, ctx );
-			bar( root );
-			gallery( root, ctx );
-			named( root );
+			bar( root, signal );
+			gallery( root, ctx, signal );
+			const sizes = named( root );
 			qa( root, '.mizzey-gallery__zoom, .mizzey-gallery__slides' ).forEach( ( el ) => el.addEventListener( 'pointerdown', () => zoomModule(), { once: true } ) );
 			root.addEventListener( 'pointerdown', () => motionModule(), { once: true } );
 			root.addEventListener( 'keydown', () => motionModule(), { once: true } );
@@ -971,12 +978,17 @@ const { state } = store( 'mizzey/buy', {
 				} );
 				refresh( root, ctx );
 			};
-			window.addEventListener( 'pagehide', settle );
+			window.addEventListener( 'pagehide', settle, { signal } );
 			window.addEventListener( 'pageshow', ( event ) => {
 				if ( event.persisted ) {
 					settle();
 				}
-			} );
+			}, { signal } );
+			return () => {
+				stop.abort();
+				sizes.disconnect();
+				document.body.classList.remove( 'has-buy-bar' );
+			};
 		},
 	},
 } );

@@ -8,6 +8,8 @@
  * color-email-dark-page, #1B2444 -card, #2A3561 -foot-border, #33406B -rule, #263257 -box, #B9C2DC -muted, #AEBCF0
  * -link, #4A66B8 -button.
  */
+/* The code is 32 px inline so a program that drops this block still fits it in 320; with the block it is 40 as drawn (34 on a phone). */
+.mz-code{font-size:40px !important;line-height:48px !important}
 @media (max-width:600px){
 .mz-page{padding:0 0 12px !important}
 .mz-band{height:160px !important;border-radius:0 !important}
@@ -25,6 +27,8 @@
    one line down to a 320 screen. */
 @media (max-width:374px){
 .mz-gift{font-size:14px !important;letter-spacing:0 !important}
+/* Write a review stays one line as drawn; under 375 it may wrap at its space so the product name keeps its room. */
+.mz-rv{white-space:normal !important}
 }
 /* Gmail's apps darken the email themselves and mark the body with data-ogsc and data-ogsb; there the White logo and the
    light icons on their chips swap in as in dark mode. Gmail keeps its own colours for the rest (a limit, spec 077). */

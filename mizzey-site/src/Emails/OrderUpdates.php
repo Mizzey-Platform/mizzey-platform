@@ -464,10 +464,16 @@ final class OrderUpdates
         return '' !== (string) ($f['carrier'] ?? '') && '' !== (string) ($f['tracking'] ?? '');
     }
 
+    /** A refund reference or tracking number stays on one line up to 16 characters; a longer one may break anywhere (a code, no words to keep). */
+    private static function reference(string $reference): string
+    {
+        return sprintf('<span dir="ltr" style="%s">%s</span>', strlen($reference) <= 16 ? 'white-space:nowrap;' : 'word-break:break-all;', esc_html($reference));
+    }
+
     /** The pill without the date, as Email-Shipped draws it. @param array<string, mixed> $f */
     private static function pillLine(array $f, bool $html = true): string
     {
-        $number = $html ? '<span dir="ltr">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
+        $number = $html ? '<span dir="ltr" style="white-space:nowrap;">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
 
         /* translators: %s: the order number, as in "MZ-10482". */
         return sprintf($html ? esc_html_x('Order %s', 'order email pill', 'mizzey-site') : _x('Order %s', 'order email pill', 'mizzey-site'), $number);
@@ -476,7 +482,7 @@ final class OrderUpdates
     /** @param array<string, mixed> $f */
     private static function deliveredLine(array $f, bool $html = true): string
     {
-        $number = $html ? '<span dir="ltr">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
+        $number = $html ? '<span dir="ltr" style="white-space:nowrap;">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
         $date   = (string) ($f['delivered_date'] ?? '');
 
         /* translators: 1: the order number, as in "MZ-10482"; 2: the day it was delivered, as in "27 November 2026". */
@@ -525,7 +531,7 @@ final class OrderUpdates
             $rows[] = [__('Carrier', 'mizzey-site'), $html ? esc_html((string) $f['carrier']) : (string) $f['carrier'], ''];
         }
         if (self::tracked($f)) {
-            $rows[] = [_x('Tracking number', 'order email', 'mizzey-site'), $html ? '<span dir="ltr">' . esc_html((string) $f['tracking']) . '</span>' : (string) $f['tracking'], '', true];
+            $rows[] = [_x('Tracking number', 'order email', 'mizzey-site'), $html ? self::reference((string) $f['tracking']) : (string) $f['tracking'], '', true];
         }
 
         return $rows;
@@ -565,7 +571,7 @@ final class OrderUpdates
             $rows[] = [__('Net paid', 'mizzey-site'), OrderConfirmed::money($f, (float) $f['net'], $html), 'net'];
         }
         if ('' !== (string) ($f['reference'] ?? '')) {
-            $rows[] = [__('Refund reference', 'mizzey-site'), $html ? '<span dir="ltr">' . esc_html((string) $f['reference']) . '</span>' : (string) $f['reference'], 'ruled', true];
+            $rows[] = [__('Refund reference', 'mizzey-site'), $html ? self::reference((string) $f['reference']) : (string) $f['reference'], 'ruled', true];
         }
 
         return $rows;
@@ -579,7 +585,7 @@ final class OrderUpdates
         $out  = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">';
         foreach ($rows as $row) {
             [$label, $value, $kind] = $row;
-            $wrap   = empty($row[3]) ? 'white-space:nowrap;' : 'word-break:break-all;overflow-wrap:anywhere;';
+            $wrap   = empty($row[3]) ? 'white-space:nowrap;' : '';
             $line   = in_array($kind, ['first', 'ruled'], true) ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;padding-top:8px;', Layout::LINE) : '';
             $size   = 'net' === $kind ? 'font-size:18px;line-height:24px;font-weight:bold;' : ($summary ? 'font-size:14px;line-height:24px;' . ('bold' === $kind ? 'font-weight:bold;' : '') : 'font-size:14px;line-height:20px;');
             $muted  = ! $summary;
@@ -728,11 +734,11 @@ final class OrderUpdates
             $line   = $index > 0 ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;', Layout::LINE) : '';
             $bd     = $index > 0 ? ' mz-bd' : '';
             $image  = '' !== (string) $review['image']
-                ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
+                ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;max-width:46px;max-height:46px;overflow:hidden;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;max-width:40px;max-height:40px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:40px;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
                 : '&nbsp;';
             $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:middle;">%s</td>', trim($bd), $line, $image)
-                . sprintf('<td class="mz-ink%s" style="padding:8px 12px;%svertical-align:middle;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;">%s</td>', $bd, $line, $font, Layout::INK, $start, esc_html((string) $review['name']))
-                . sprintf('<td class="%s" style="padding:12px 0;%svertical-align:middle;text-align:%s;white-space:nowrap;font-size:14px;line-height:20px;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></td></tr>', trim($bd), $line, $end, esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
+                . sprintf('<td class="mz-ink%s" style="padding:8px 12px;%svertical-align:middle;overflow-wrap:anywhere;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;">%s</td>', $bd, $line, $font, Layout::INK, $start, esc_html((string) $review['name']))
+                . sprintf('<td class="mz-rv%s" style="padding:12px 0;%svertical-align:middle;text-align:%s;white-space:nowrap;font-size:14px;line-height:20px;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></td></tr>', $bd, $line, $end, esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
         }
         $out .= sprintf('</table><p class="mz-muted" style="margin:8px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">%s</p>', $font, Layout::MUTED, esc_html(self::reviewNote()));
 

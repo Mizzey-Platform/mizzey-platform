@@ -128,6 +128,7 @@ function WC() { return null; }
 function add_action(...$a) {}
 function add_filter(...$a) {}
 function get_theme_file_uri($p = '') { return '/mizzey-theme/' . $p; }
+function get_theme_file_path($p = '') { return ''; }
 function wc_get_cart_url() { return '/cart/'; }
 function wc_get_checkout_url() { return '/checkout/'; }
 function wc_get_page_permalink($p) { return '/shop/'; }

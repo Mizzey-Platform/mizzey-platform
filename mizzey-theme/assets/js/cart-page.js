@@ -11,8 +11,10 @@ const lineFor = ( key ) => root.querySelector( '[data-key="' + key + '"]' );
 const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).content.cloneNode( true );
 // A tap or a click moves the focus with no ring (K-5); keys show it.
 let pointer = false;
-document.addEventListener( 'pointerdown', () => { pointer = true; }, true );
-document.addEventListener( 'keydown', () => { pointer = false; }, true );
+// No ring after a tap (a grouped notice's row brings its line into view), the ring for the keyboard (U4).
+const page = document.documentElement.dataset;
+document.addEventListener( 'pointerdown', () => { pointer = true; page.pointer = ''; }, true );
+document.addEventListener( 'keydown', () => { pointer = false; delete page.pointer; }, true );
 const focus = ( el ) => ( el || root.querySelector( 'h1' ) )?.focus( { preventScroll: true, focusVisible: ! pointer } );
 const leaving = new Set();
 let saving = false;
@@ -72,11 +74,28 @@ function paint( page ) {
 	fragment.innerHTML = page.html;
 	const empty = ! page.count;
 	const region = document.querySelector( '.mizzey-cart-toasts' );
+	// The free delivery box: the fill and the van go on from where they were (C1-Motion-Moments); the tick pops only
+	// when the change reaches free delivery.
+	const was = {};
+	for ( const box of root.querySelectorAll( '.mizzey-cart__delivery' ) ) was[ box.className.match( /--(top|summary)/ )[ 1 ] ] = box;
+	const boxes = [ ...fragment.content.querySelectorAll( '.mizzey-cart__delivery' ) ].map( ( box ) => {
+		const old = was[ box.className.match( /--(top|summary)/ )[ 1 ] ];
+		const to = box.style.getPropertyValue( '--mizzey-minicart-fill' );
+		if ( old ) {
+			box.style.setProperty( '--mizzey-minicart-fill', old.style.getPropertyValue( '--mizzey-minicart-fill' ) );
+			box.classList.toggle( 'is-arrived', box.classList.contains( 'is-reached' ) && ! old.classList.contains( 'is-reached' ) );
+		}
+		return [ box, to ];
+	} );
 	root.classList.toggle( 'mizzey-cart--empty', empty );
 	for ( const child of [ ...root.children ] ) {
 		if ( ! child.matches( '[data-cart-rail]' ) ) child.remove();
 	}
 	root.prepend( fragment.content );
+	for ( const [ box, to ] of boxes ) {
+		box.getBoundingClientRect();
+		box.style.setProperty( '--mizzey-minicart-fill', to );
+	}
 	if ( region && ! region.isConnected ) document.body.append( region );
 	home();
 	header( empty );
@@ -90,7 +109,9 @@ function paint( page ) {
 		const row = lineFor( id );
 		if ( row ) row.hidden = true;
 	}
-	if ( key ) focus( lineFor( key )?.querySelector( '.' + control + ':not(:disabled)' ) || lineFor( key )?.querySelector( '.mizzey-cart__more' ) );
+	// At its limit "+" is off (072 D1, D2): the focus goes to minus, then to the line's first link.
+	const line = key ? lineFor( key ) : null;
+	if ( line ) focus( [ '.' + control, '.mizzey-stepper__button' ].map( ( one ) => line.querySelector( one + ':not(:disabled)' ) ).find( Boolean ) || line.querySelector( '.mizzey-cart__link' ) );
 }
 
 async function write( action, body ) {
@@ -364,6 +385,15 @@ if ( root && status ) {
 	}, true );
 
 	root.addEventListener( 'click', ( event ) => {
+		// A notice's Close (072 D4, F2, F3), on the page as sent and as repainted: the notice goes, the heading takes the focus.
+		const close = event.target.closest( '.mizzey-cart__notices .mizzey-notice__close' );
+		if ( close ) {
+			const notices = close.closest( '.mizzey-cart__notices' );
+			close.closest( '.mizzey-notice' ).remove();
+			if ( ! notices.children.length ) notices.remove();
+			focus();
+			return;
+		}
 		if ( event.target.closest( '.mizzey-cart__code-toggle' ) ) {
 			openCode();
 			return;
