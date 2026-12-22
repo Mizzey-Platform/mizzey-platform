@@ -131,7 +131,8 @@ function assets(): void
     wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));
     // The terms popup is sign-up's (the owner's ruling of 20 December 2026): its module is in the import map but not
     // loaded with the page; checkout-page.js imports it, with its stylesheet, on the first press of the box or a link.
-    $deps = ['mizzey-theme/phone'];
+    // So is the guest's bot check (spec 070), imported on the first focus or press.
+    $deps = ['mizzey-theme/phone', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])];
     if ($picker) {
         \MizzeySite\Theme\Account\policies_assets();
         $deps[] = ['id' => 'mizzey-theme/policies', 'import' => 'dynamic'];

@@ -7497,9 +7497,15 @@ msgstr "بريد العمل"
 msgid "Keep me signed in on this device"
 msgstr "البقاء في وضع الدخول على هذا الجهاز"
 
+#. translators: %s: My Account, a link to the shoppers' sign-in.
 #: mizzey-site/src/Security/StaffDoor.php
-msgid "Those details do not match. Check both and try again."
-msgstr "البيانات غير متطابقة. راجع الحقلين وحاول مرة أخرى."
+#, php-format
+msgid "Those details do not match. Customers sign in from %s."
+msgstr "البيانات غير متطابقة. تسجيل دخول العملاء من %s."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "My Account"
+msgstr "حسابي"
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "We could not reach the store. Check your connection and try again."
@@ -7544,10 +7550,6 @@ msgstr "للفريق فقط"
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Staff member"
 msgstr "عضو في الفريق"
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This entrance is for the Mizzey team. We are taking you to your account."
-msgstr "هذا المدخل لفريق ميزي. جاري نقلك إلى حسابك."
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Mizzey staff"
@@ -8759,20 +8761,6 @@ msgstr "لم نتمكن من التأكد من أن هذا الطلب منك. ي
 #: mizzey-site/src/Security/Turnstile.php
 msgid "Turn on JavaScript in your browser to continue."
 msgstr "فعّل JavaScript في متصفحك للمتابعة."
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This sign-in is for the Mizzey team. Sign in to your account on the store instead."
-msgstr "تسجيل الدخول هذا لفريق Mizzey. سجّل الدخول إلى حسابك من المتجر بدلًا منه."
-
-#. translators: %s: a link to the My Account sign-in, its words "sign in to your account".
-#: mizzey-site/src/Security/StaffDoor.php
-#, php-format
-msgid "This sign-in is for the Mizzey team. Please %s on the store instead."
-msgstr "تسجيل الدخول هذا لفريق Mizzey. يرجى %s من المتجر بدلًا منه."
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "sign in to your account"
-msgstr "تسجيل الدخول إلى حسابك"
 
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "Stop!"

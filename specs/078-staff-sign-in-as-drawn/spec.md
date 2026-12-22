@@ -62,7 +62,8 @@ Provisional until tested in both languages on staging and accepted by the client
    (`nour.hassan` gives NH). Show reveals the password and Hide masks it again. "Keep me signed in on this device"
    starts off. Below it are Sign in and "Trouble signing in?".
 3. **Given** wrong details, **Then** the notice replaces the introduction with "Those details do not match.
-   Check both and try again." I keep the email and retype the password. During a lockout the form rests and
+   Customers sign in from My Account." (My Account is a link; reworded by spec 070 FR-001.) I keep the email and
+   retype the password. During a lockout the form rests and
    the notice and reader give the same wait. Recovery remains available subject to its own limits.
 
 ### User Story 2 - Entering the code (Priority: High)
@@ -93,8 +94,8 @@ Provisional until tested in both languages on staging and accepted by the client
 ### Edge Cases
 
 - A shopper opening the staff address sees the same public form as anyone else. Wrong details always get the
-  same error. After valid shopper credentials, send the shopper to My Account in their language, with no staff
-  destination, staff welcome or new permissions. Honour any existing challenge before completing sign-in.
+  same error. A shopper's right email and password get that same error too, with no session: the notice links to My
+  Account, where shoppers sign in (spec 070 FR-001, so the door cannot be used to test stolen passwords).
 - A staff member using the shopper password form continues through the protected challenge of 008. Google,
   shopper sign-in links and the email verification code of 068 cannot stand in for either factor. Someone with
   both roles follows the staff rule. Never switch screens on the strength of a typed address.
@@ -238,5 +239,6 @@ Slices 2 and 3 need 1. The existing protected forms remain available throughout.
    lifetime, otherwise use the actual duration or omit the duration sentence.
 5. **Password guidance.** Keep the drawn strength line under New password. Show the actual strength and current
    guidance. The example of 12 characters with a number creates no new rule. Without a live result show the hint.
-6. **Wrong entrance.** Neither handoff is drawn. Use the existing My Account landing page for a verified shopper
-   and the same two-step panel for staff arriving from the shopper password form. Add no role picker.
+6. **Wrong entrance.** Neither handoff is drawn. A shopper is not handed over: the wrong details notice links to My
+   Account for every refused password (spec 070 FR-001). Use the same two-step panel for staff arriving from the
+   shopper password form. Add no role picker.

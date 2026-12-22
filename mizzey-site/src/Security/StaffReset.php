@@ -23,8 +23,8 @@ use WP_User;
  * with an account, and no email, through WordPress's own redirect expression, so both Location headers are the same. A
  * request the recovery limit stops (RecoveryLimiter, which still counts it) gets the same answer and no letter, so no
  * limit tells an account exists (his ruling on S1). Any other refusal reads the same for an account and for none. An
- * account that is not staff keeps WordPress's own letter and its own plain reset screen, so only staff open a dressed
- * link. The duration on "Check your email" is the effective link lifetime (password_reset_expiration), not the
+ * account that is not staff gets the same screens and no letter from here (StaffDoor::staffLetter, specs/070): shoppers
+ * reset on My Account, whose link opens there, so only staff open a dressed link. The duration on "Check your email" is the effective link lifetime (password_reset_expiration), not the
  * drawn 30 minutes unless that is the lifetime (open design gap 4).
  *
  * The new password screen is dressed only after WordPress itself accepted the link (validate_password_reset runs after

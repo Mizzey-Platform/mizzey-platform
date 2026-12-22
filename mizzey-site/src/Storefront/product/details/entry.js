@@ -3,6 +3,45 @@
    The button holds the i-dot loader until the server answers; only then does the thank-you show. Without this script
    the form posts as WordPress's own comment form, without photos. Every word comes from the page or the server. */
 
+// The bot check (specs/070, FR-001): its module is imported on the first focus or press in a form that carries its slot,
+// never with the page. A form sent before the module is here waits for it, then is sent as the shopper sent it; if it
+// cannot be fetched the form goes as it is and the server decides. The same lines stand in account.js,
+// account-tracking.js and the review form's entry.js.
+let botReady = false;
+const botCheck = ( event ) => {
+	const form = event.target.closest?.( 'form' );
+	const slot = form?.querySelector( '[data-mizzey-turnstile]' );
+	if ( botReady || ! slot ) {
+		return;
+	}
+	const check = import( 'mizzey-site/turnstile' ).then( ( bot ) => {
+		botReady = true;
+		bot.start( slot );
+	}, () => {} );
+	if ( event.type !== 'submit' ) {
+		return;
+	}
+	event.preventDefault();
+	event.stopImmediatePropagation();
+	if ( form.dataset.mizzeyBotWait ) {
+		return;
+	}
+	const { submitter } = event;
+	form.dataset.mizzeyBotWait = '1';
+	form.setAttribute( 'aria-busy', 'true' );
+	check.then( () => {
+		const here = botReady;
+		delete form.dataset.mizzeyBotWait;
+		form.removeAttribute( 'aria-busy' );
+		botReady = true;
+		form.requestSubmit( submitter );
+		botReady = here;
+	} );
+};
+for ( const type of [ 'focusin', 'pointerdown', 'submit' ] ) {
+	document.addEventListener( type, botCheck, true );
+}
+
 const form = document.querySelector( '.mizzey-review-entry__form' );
 
 if ( form ) {

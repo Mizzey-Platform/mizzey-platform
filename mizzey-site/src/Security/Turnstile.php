@@ -12,8 +12,9 @@ defined('ABSPATH') || exit;
 
 /**
  * Cloudflare Turnstile on the six shopper forms (FR-001): sign-in, create account, lost password, the review form and
- * guest order tracking in managed mode, and guest checkout in invisible mode. Each form prints a slot; our script
- * loads Cloudflare's only when the shopper starts using a form that has one, and the server checks the token with
+ * guest order tracking in managed mode, and guest checkout in invisible mode. Each form prints a slot; the form's own
+ * script imports our module, which loads Cloudflare's, only when the shopper starts using that form, and the server
+ * checks the token with
  * siteverify, once, for that form's action and this store's host. Google sign-in, signed-in checkout and the machine
  * callbacks never pass through these hooks.
  *
@@ -49,13 +50,17 @@ final class Turnstile
     public const REFUSED = 'turnstile';
     public const OPENED  = 'turnstile_open';
 
-    public const SCRIPT = 'mizzey-turnstile';
+    /** Our script module, registered and never enqueued: the forms' own scripts import it on the first step. */
+    public const MODULE = 'mizzey-site/turnstile';
+    public const FILE   = 'assets/turnstile.js';
 
-    private const API    = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     private const VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
-    /** Error codes that say the fault is ours or Cloudflare's, not the visitor's: the check fails open. */
-    private const OURS = ['missing-input-secret', 'invalid-input-secret', 'internal-error', 'bad-request'];
+    /**
+     * Error codes that say the fault is ours or Cloudflare's, not the visitor's: the check fails open. `bad-request` is
+     * not one: a visitor's own malformed token can cause it, so it refuses.
+     */
+    private const OURS = ['missing-input-secret', 'invalid-input-secret', 'internal-error'];
 
     /** Cloudflare's published test secrets answer with no action and a test host: those checks are skipped. */
     private const TEST_SECRET = '/^[123]x0{31}AA$/';
@@ -64,8 +69,11 @@ final class Turnstile
     private const CLAIM     = 'mizzey_turnstile_claim_';
     private const CLAIM_TTL = 300;
 
-    /** Whether this server reached Cloudflare at its last try, kept for a minute. */
-    private const REACH     = 'mizzey_turnstile_reach';
+    /**
+     * Whether this server's last try with a secret reached Cloudflare, kept for a minute under a hash of that secret, so
+     * one wrong key never opens the forms that use the other pair.
+     */
+    private const REACH     = 'mizzey_turnstile_reach_';
     private const REACH_TTL = 60;
 
     /** @var array<string,bool> Verdicts already taken in this request, by form and token: siteverify is asked once. */
@@ -74,6 +82,7 @@ final class Turnstile
     public static function register(): void
     {
         TurnstileSettings::register();
+        add_action('init', [self::class, 'module'], 9);
         add_action('woocommerce_login_form', static fn () => self::show('sign-in'));
         add_action('woocommerce_register_form', static fn () => self::show('register'));
         add_action('woocommerce_lostpassword_form', static fn () => self::show('lost-password'));
@@ -85,6 +94,29 @@ final class Turnstile
         add_filter('preprocess_comment', [self::class, 'review'], 6, 1);
         add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'checkout'], 4, 2);
         add_action('woocommerce_after_checkout_validation', [self::class, 'classicCheckout'], 4, 2);
+    }
+
+    /** Registered on the front end while a pair of keys is set, never enqueued. */
+    public static function module(): void
+    {
+        if (is_admin() || ! function_exists('wp_register_script_module') || ! (TurnstileSettings::ready('managed') || TurnstileSettings::ready('invisible'))) {
+            return;
+        }
+        $file = dirname(__DIR__, 2) . '/' . self::FILE;
+        wp_register_script_module(self::MODULE, plugins_url('mizzey-site/' . self::FILE), [], is_readable($file) ? (string) filemtime($file) : false);
+    }
+
+    /**
+     * What a form's own script module adds to its dependencies: our module, in the page's import map and not loaded.
+     * Nothing when it is not registered, since WordPress drops a module with an unknown dependency.
+     *
+     * @return list<array{id:string,import:string}>
+     */
+    public static function imports(): array
+    {
+        return function_exists('wp_script_modules') && null !== wp_script_modules()->get_registered(self::MODULE)
+            ? [['id' => self::MODULE, 'import' => 'dynamic']]
+            : [];
     }
 
     /**
@@ -142,14 +174,13 @@ final class Turnstile
         );
     }
 
-    /** A form's slot, with our script queued; empty when the keys are not set. */
+    /** A form's slot; empty when the keys are not set. */
     public static function slot(string $form): string
     {
         $mode = self::FORMS[$form] ?? null;
         if ($mode === null || ! TurnstileSettings::ready($mode)) {
             return '';
         }
-        self::script();
 
         return self::markup($form, TurnstileSettings::keys($mode)['site'], self::language(determine_locale()));
     }
@@ -171,6 +202,12 @@ final class Turnstile
         $valid = SignupCheck::inspect('review', $token, $trap);
 
         return $valid !== null && ! SignupCheck::spent($valid) && self::verify('review', $challenge) && SignupCheck::spend($valid);
+    }
+
+    /** The sentence a refused review reads: a page open past the signup token's life needs a reload, not another try. */
+    public static function reviewMessage(mixed $token, mixed $trap): string
+    {
+        return SignupCheck::expired('review', $token, $trap) ? __('Please reload the page and try again.', 'mizzey-site') : self::message();
     }
 
     /**
@@ -215,7 +252,7 @@ final class Turnstile
             $reply   = is_array($decoded) ? $decoded : null;
         }
         $verdict = self::judge($reply, $form, (string) wp_parse_url(home_url(), PHP_URL_HOST), $secret);
-        self::reached($verdict !== 'open');
+        self::reached($secret, $verdict !== 'open');
         if ($verdict === 'open') {
             self::opened($form, is_wp_error($answer) ? $answer->get_error_message() : 'answer ' . (int) wp_remote_retrieve_response_code($answer));
         } elseif ($verdict === 'refuse') {
@@ -240,7 +277,7 @@ final class Turnstile
      */
     private static function reachable(string $secret): bool
     {
-        $kept = get_transient(self::REACH);
+        $kept = get_transient(self::reach($secret));
         if ($kept === '1' || $kept === '0') {
             return $kept === '1';
         }
@@ -251,14 +288,19 @@ final class Turnstile
             $reply   = is_array($decoded) ? $decoded : null;
         }
         $up = self::judge($reply, 'probe', 'probe', $secret) !== 'open';
-        self::reached($up);
+        self::reached($secret, $up);
 
         return $up;
     }
 
-    private static function reached(bool $up): void
+    private static function reach(string $secret): string
     {
-        set_transient(self::REACH, $up ? '1' : '0', self::REACH_TTL);
+        return self::REACH . substr(hash('sha256', $secret), 0, 16);
+    }
+
+    private static function reached(string $secret, bool $up): void
+    {
+        set_transient(self::reach($secret), $up ? '1' : '0', self::REACH_TTL);
     }
 
     /** The check failed open: the operations role is told, and the record keeps it. */
@@ -289,13 +331,13 @@ final class Turnstile
         return $inserted === 1;
     }
 
-    /** The sentence a refused shopper reads. */
     /** Tells the owner role through the site's monitoring (FR-013 fail open); staff-only English. */
     private static function error(string $where, string $line): void
     {
         Monitoring::error('integration', $where, $line, 'error');
     }
 
+    /** The sentence a refused shopper reads. */
     public static function message(): string
     {
         return __('Please try again.', 'mizzey-site');
@@ -338,10 +380,12 @@ final class Turnstile
             return $data;
         }
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- the review form has no nonce; these are its checks.
-        $passed = self::reviewHolds(wp_unslash($_POST[SignupCheck::FIELD_TOKEN] ?? null), wp_unslash($_POST[SignupCheck::FIELD_TRAP] ?? null), wp_unslash($_POST[self::FIELD] ?? null));
+        $token  = wp_unslash($_POST[SignupCheck::FIELD_TOKEN] ?? null);
+        $trap   = wp_unslash($_POST[SignupCheck::FIELD_TRAP] ?? null);
+        $passed = self::reviewHolds($token, $trap, wp_unslash($_POST[self::FIELD] ?? null));
         // phpcs:enable
         if (! $passed) {
-            wp_die(esc_html(self::message()), esc_html__('Review not accepted', 'mizzey-site'), ['response' => 403, 'back_link' => true]);
+            wp_die(esc_html(self::reviewMessage($token, $trap)), esc_html__('Review not accepted', 'mizzey-site'), ['response' => 403, 'back_link' => true]);
         }
 
         return $data;
@@ -401,16 +445,6 @@ final class Turnstile
         }
 
         return $errors;
-    }
-
-    private static function script(): void
-    {
-        if (wp_script_is(self::SCRIPT, 'enqueued')) {
-            return;
-        }
-        $file = WP_PLUGIN_DIR . '/mizzey-site/assets/turnstile.js';
-        wp_enqueue_script(self::SCRIPT, plugins_url('mizzey-site/assets/turnstile.js'), [], is_readable($file) ? (string) filemtime($file) : null, ['in_footer' => true, 'strategy' => 'defer']);
-        wp_localize_script(self::SCRIPT, 'mizzeyTurnstile', ['src' => self::API]);
     }
 
     private static function refused(): void

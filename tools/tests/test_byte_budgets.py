@@ -136,11 +136,11 @@ BUDGETS = {
     # confirmed's files. Measured 21 December 2026 at 1,981 B of styles and 2,166 B of script (as shipped) plus the
     # runtime as found locally (17,342 B), each rounded up to a whole KB with one more for the styles.
     "pay page": {"styles": 3 * KB, "scripts": 20 * KB, "images": 0},
-    # specs/070 slice 2: the bot check's own script (mizzey-site/assets/turnstile.js), enqueued only where a challenged
-    # form is drawn with keys set (sign-in, create account, lost password, tracking, the review form, guest checkout).
-    # Counted on its own: added to the product page it measures 52,527 B against 51,200 B, and to the checkout page
-    # 31,051 B against 29,696 B (22 December 2026, runtime as recorded), so those budgets wait for the main session.
-    # Measured at 1,461 B (as shipped) plus the runtime as recorded (16,070 B), rounded up to a whole KB.
+    # specs/070 slice 2: the bot check's own script module (mizzey-site/assets/turnstile.js), imported by a challenged
+    # form's own script on the first focus or press in that form while keys are set (sign-in, create account, lost
+    # password, tracking, the review form, guest checkout), so in no page's load. The few lines that import it are in
+    # those scripts and count in their pages' budgets. Measured 22 December 2026 at 1,491 B (as shipped) plus the
+    # runtime as recorded (16,070 B), rounded up to a whole KB.
     "bot check": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/085: the console warning, a script module ui.js imports after the page's load event, in no page's load.
     # Measured 22 December 2026 at 314 B gzip-compressed (as shipped) plus the runtime as recorded (16,070 B) or as

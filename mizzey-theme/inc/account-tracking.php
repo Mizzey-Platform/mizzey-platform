@@ -170,6 +170,6 @@ function assets(): void
     $css = get_theme_file_path('assets/css/account-tracking.css');
     wp_enqueue_style('mizzey-account-tracking', get_theme_file_uri('assets/css/account-tracking.css'), ['mizzey-account-order', 'mizzey-order-status'], (string) filemtime($css));
     $js = get_theme_file_path('assets/js/account-tracking.js');
-    wp_enqueue_script_module('mizzey-theme/account-tracking', get_theme_file_uri('assets/js/account-tracking.js'), [], (string) filemtime($js));
+    wp_enqueue_script_module('mizzey-theme/account-tracking', get_theme_file_uri('assets/js/account-tracking.js'), class_exists(Turnstile::class) ? Turnstile::imports() : [], (string) filemtime($js));
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');

@@ -2,7 +2,7 @@
 
 `MizzeySite\\Security\\StaffDoor` changes only what the supported wp-login hooks hand it, so each part is checked here
 with WordPress's functions stood in by plain PHP: the notices (AC-3, AC-4, FR-006), the language link (FR-003), the
-wrong entrance (AC-7, open design gap 6) and the card's initials. The stylesheet and the script are read as text: tokens
+shopper at the staff door (AC-7, amended by spec 070) and the card's initials. The stylesheet and the script are read as text: tokens
 and logical sides only (K-3), no em dash, and the script imports nothing.
 """
 
@@ -133,7 +133,7 @@ class TheNotices(unittest.TestCase):
         self.assertEqual("wrong", state)
         # WordPress keeps the typed email only for these codes (wp-login.php), so every refusal keeps it alike.
         self.assertEqual(["incorrect_password"], codes)
-        self.assertEqual("Those details do not match. Check both and try again.", words)
+        self.assertEqual('Those details do not match. Customers sign in from <a href="https://store.test/my-account/">My Account</a>.', words)
 
     def test_ac4_the_lock_says_the_real_wait_rounded_up_or_try_again_later(self) -> None:
         words = run("""
@@ -253,35 +253,62 @@ class TheLanguageLink(unittest.TestCase):
 
 
 class TheWrongEntrance(unittest.TestCase):
-    def test_ac7_a_shopper_goes_to_my_account_and_staff_keep_their_way(self) -> None:
-        # WordPress calls login_redirect with three arguments: the redirect, the requested one and the user.
-        answers = run("""
-            $admin = 'https://store.test/wp-admin/';
-            $go = static fn ($to, $user) => apply_filters('login_redirect', $to, $to, $user);
-            StaffDoor::register();
-            return [
-                $go($admin, new WP_User(['read'])),
-                $go($admin . 'post.php', new WP_User(['read'])),
-                $go('/wp-admin/', new WP_User(['read'])),
-                $go('http://store.test/wp-admin/profile.php', new WP_User(['read'])),
-                $go($admin, new WP_User(['read', 'edit_posts'])),
-                $go($admin, new WP_User(['read', 'manage_woocommerce'])),
-                $go($admin, new WP_User(['read', 'edit_shop_orders'])),
-                $go('https://store.test/cart/', new WP_User(['read'])),
-                $go($admin, new WP_Error('incorrect_password', 'x')),
-            ];
+    """AC-7 as spec 070 FR-001 amends it: wp-login is the team's door and cannot be used to test shoppers' passwords."""
+
+    DOOR = """
+        $GLOBALS['pagenow'] = 'wp-login.php';
+        StaffDoor::register();
+        do_action('login_init');
+        $GLOBALS['hooks']['login_init'] = [];
+        \\MizzeySite\\Security\\SignInMessages::register();
+        $in = static fn ($user) => apply_filters('authenticate', $user);
+        $page = static function ($user) use ($in) {
+            $error = $in($user);
+            [$state, $errors] = StaffDoor::refusal($error, null);
+            (new ReflectionProperty(StaffDoor::class, 'state'))->setValue(null, $state);
+            return [$error->get_error_codes(), $error->get_error_message(), $error->error_data, $state, $errors->get_error_codes(),
+                StaffDoor::shown($errors->get_error_message() . '<br />')];
+        };
+    """
+
+    def test_ac7_a_shoppers_right_password_answers_exactly_as_a_wrong_one(self) -> None:
+        right, wrong, unknown = run(self.DOOR + """
+            return [$page(new WP_User(['read'])), $page(new WP_Error('incorrect_password', 'core words')),
+                $page(new WP_Error('invalid_email', 'core words'))];
         """)
-        self.assertEqual([
-            "https://store.test/my-account/",
-            "https://store.test/my-account/",
-            "https://store.test/my-account/",
-            "https://store.test/my-account/",
-            "https://store.test/wp-admin/",
-            "https://store.test/wp-admin/",
-            "https://store.test/wp-admin/",
-            "https://store.test/cart/",
-            "https://store.test/wp-admin/",
-        ], answers)
+        self.assertEqual(wrong, right)
+        self.assertEqual(unknown, right)
+        self.assertIn("Those details do not match. Customers sign in from "
+                      '<a href="https://store.test/my-account/">My Account</a>.', right[5])
+        self.assertIn("mizzey-staff-notice--wrong", right[5])
+
+    def test_ac7_the_code_is_the_wrong_passwords_own_before_any_later_filter_reads_it(self) -> None:
+        codes = run(self.DOOR + "return StaffDoor::wrongDoor(new WP_User(['read']))->get_error_codes();")
+        self.assertEqual(["incorrect_password"], codes)
+
+    def test_ac7_staff_go_in_and_other_doors_are_left_alone(self) -> None:
+        answers = run(self.DOOR + """
+            $out = [];
+            foreach (['edit_posts', 'manage_woocommerce', 'edit_shop_orders'] as $cap) { $out[] = $in(new WP_User(['read', $cap])) instanceof WP_User; }
+            $GLOBALS['pagenow'] = 'index.php';
+            $out[] = $in(new WP_User(['read'])) instanceof WP_User;
+            return $out;
+        """)
+        self.assertEqual([True, True, True, True], answers)
+
+    def test_ac7_without_a_my_account_page_the_words_stand_alone(self) -> None:
+        self.assertEqual("Those details do not match. Customers sign in from My Account.", run("return StaffDoor::wrongWords('');"))
+
+    def test_fr001_the_reset_letter_goes_to_staff_only(self) -> None:
+        # WordPress asks send_retrieve_password_email with three arguments: send, the login and the user.
+        answers = run(self.DOOR + """
+            $send = static fn ($send, $caps) => apply_filters('send_retrieve_password_email', $send, 'name', new WP_User($caps));
+            $out = [$send(true, ['read']), $send(true, ['read', 'edit_posts']), $send(false, ['read', 'edit_posts'])];
+            $GLOBALS['pagenow'] = 'index.php';
+            $out[] = $send(true, ['read']);
+            return $out;
+        """)
+        self.assertEqual([False, True, False, True], answers)
 
 
 class TheCorexBranding(unittest.TestCase):
@@ -361,19 +388,19 @@ class TheCard(unittest.TestCase):
         """))
 
     def test_the_card_and_reader_are_pictures_hidden_from_assistive_technology(self) -> None:
-        html = run("return StaffDoor::aside('', null, 'https://store.test/my-account/', 'https://store.test/logo.png');")
+        html = run("return StaffDoor::aside('', null, 'https://store.test/logo.png');")
         self.assertIn('aria-hidden="true"', html.split(">", 1)[0])
         self.assertIn('dir="ltr"', html)
         self.assertIn("Your name", html)
         self.assertIn("Staff only", html)
         self.assertNotIn('id="', html)
-        named = run("return StaffDoor::aside('nour.hassan@mizzey.com', 840, '', '');")
+        named = run("return StaffDoor::aside('nour.hassan@mizzey.com', 840, '');")
         self.assertIn(">NH<", named)
         self.assertIn("Staff member", named)
         self.assertIn("Try again in 14 minutes", named)
 
     def test_s5_the_lock_sends_seconds_left_so_the_script_counts_from_its_own_clock(self) -> None:
-        html = run("return StaffDoor::aside('nour@mizzey.com', 840, '', '');")
+        html = run("return StaffDoor::aside('nour@mizzey.com', 840, '');")
         data = json.loads(re.search(r'data-mizzey-staff="([^"]+)"', html).group(1).replace("&quot;", '"'))
         self.assertEqual(840, data["wait"])
         self.assertNotIn("until", data)
@@ -383,8 +410,8 @@ class TheCard(unittest.TestCase):
 class TheArabicCardAndMark(unittest.TestCase):
     def test_item3_the_card_reads_right_to_left_in_arabic_and_left_to_right_in_english(self) -> None:
         html = run("""
-            $GLOBALS['rtl'] = true; $ar = StaffDoor::aside('', null, '', '');
-            $GLOBALS['rtl'] = false; return [$ar, StaffDoor::aside('', null, '', '')];
+            $GLOBALS['rtl'] = true; $ar = StaffDoor::aside('', null, '');
+            $GLOBALS['rtl'] = false; return [$ar, StaffDoor::aside('', null, '')];
         """)
         self.assertIn('class="mizzey-staff-card" dir="rtl"', html[0])
         self.assertIn('class="mizzey-staff-card" dir="ltr"', html[1])
@@ -392,7 +419,7 @@ class TheArabicCardAndMark(unittest.TestCase):
     def test_item10_the_watermark_is_the_square_zz_mark_when_the_theme_gives_it(self) -> None:
         html = run("""
             eval('namespace MizzeySite\\Theme\\Components; function zz(): string { return "<svg class=\\"mizzey-zz\\"></svg>"; }');
-            return StaffDoor::aside('', null, '', 'http://x/logo.png');
+            return StaffDoor::aside('', null, 'http://x/logo.png');
         """)
         self.assertIn('<span class="mizzey-staff-card__watermark"><svg class="mizzey-zz"', html)
         self.assertNotIn('logo.png', html)
@@ -426,7 +453,7 @@ class TheExpiredSession(unittest.TestCase):
         self.assertEqual(["", "", ""], seen)
 
     def test_item17_the_card_and_field_receive_the_kept_email(self) -> None:
-        html = run("return StaffDoor::aside('nour.hassan@mizzey.com', null, '', '', 'nour.hassan@mizzey.com');")
+        html = run("return StaffDoor::aside('nour.hassan@mizzey.com', null, '', 'nour.hassan@mizzey.com');")
         data = json.loads(re.search(r'data-mizzey-staff="([^"]+)"', html).group(1).replace("&quot;", '"'))
         self.assertEqual("nour.hassan@mizzey.com", data["keep"])
         self.assertIn(">NH<", html)

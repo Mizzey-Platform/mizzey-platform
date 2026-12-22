@@ -31,6 +31,7 @@ use MizzeySite\Accounts\PasswordResetForm;
 use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Accounts\SignInLink;
+use MizzeySite\Security\Turnstile;
 
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
@@ -1226,7 +1227,7 @@ function assets(): void
     // The terms popup's style comes after the card's, so its press and motion rules win where both style a button.
     policies_assets(['mizzey-account']);
     wp_enqueue_style('mizzey-policies');
-    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies'], is_file($js) ? (string) filemtime($js) : false);
+    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])], is_file($js) ? (string) filemtime($js) : false);
     wp_enqueue_script_module('mizzey-theme/account');
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.

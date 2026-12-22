@@ -7304,8 +7304,14 @@ msgstr ""
 msgid "Keep me signed in on this device"
 msgstr ""
 
+#. translators: %s: My Account, a link to the shoppers' sign-in.
 #: mizzey-site/src/Security/StaffDoor.php
-msgid "Those details do not match. Check both and try again."
+#, php-format
+msgid "Those details do not match. Customers sign in from %s."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "My Account"
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
@@ -7350,10 +7356,6 @@ msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Staff member"
-msgstr ""
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This entrance is for the Mizzey team. We are taking you to your account."
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
@@ -8575,18 +8577,4 @@ msgstr ""
 
 #: mizzey-site/src/Security/Turnstile.php
 msgid "Turn on JavaScript in your browser to continue."
-msgstr ""
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This sign-in is for the Mizzey team. Sign in to your account on the store instead."
-msgstr ""
-
-#. translators: %s: a link to the My Account sign-in, its words "sign in to your account".
-#: mizzey-site/src/Security/StaffDoor.php
-#, php-format
-msgid "This sign-in is for the Mizzey team. Please %s on the store instead."
-msgstr ""
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "sign in to your account"
 msgstr ""
