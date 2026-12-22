@@ -272,8 +272,9 @@ function address(\WC_Order $order): string
     $saved = $order->get_address($type);
     $states = (array) WC()->countries->get_states($saved['country']);
     $district = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::DISTRICT);
-    $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => [], 'district' => []];
-    $parts = array_filter([$places['district'][$district] ?? $district, $places['city'][$saved['city']] ?? $saved['city'], $states[$saved['state']] ?? $saved['state']]);
+    $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => []];
+    $area = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::district($saved + ['district' => $district]) : $district;
+    $parts = array_filter([$area, $places['city'][$saved['city']] ?? $saved['city'], $states[$saved['state']] ?? $saved['state']]);
     $body = element('strong', [], esc_html(trim($saved['first_name'] . ' ' . $saved['last_name'])))
         . element('span', [], esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']]))))
         . element('span', [], esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $parts)));

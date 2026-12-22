@@ -1,0 +1,128 @@
+/* The press of what draws none that can be seen, and the look of the pressed place while its page is on its way
+   (specs/071 FR-018 to FR-021; the owner's word of 22 December 2026). Loaded by going.js once the page has loaded. */
+
+/* A press starts at once and eases out. No weight, so a component's own transition wins. */
+:where(a[href], button, summary, label, [role="option"]) {
+	transition: scale var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), opacity var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+:where(a[href], button, summary, label, [role="option"]):where(:active, .is-pressed) {
+	transition: none;
+}
+
+/* The header's controls press on the ground they already have under a pointer, on White and on the indigo bar. */
+.mizzey-header :is(.mizzey-header__language, .mizzey-header__help, .mizzey-header__account--named) {
+	transition: scale var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-header :is(.mizzey-header__language, .mizzey-header__help, .mizzey-header__account--named, .mizzey-header__all:not([aria-expanded="true"])):is(:active, .is-pressed) {
+	background-color: var(--mizzey-color-indigo-50);
+	opacity: 1;
+	transition: none;
+}
+
+.mizzey-header--indigo .mizzey-header__bar :is(.mizzey-header__menu, .mizzey-button--icon, .mizzey-header__language, .mizzey-header__help, .mizzey-header__account--named):is(:active, .is-pressed) {
+	background-color: var(--mizzey-color-neutral-on-brand-hover);
+}
+
+/* A category link is its words alone: the ground is drawn round them, 8 past each end, and moves nothing. */
+.mizzey-header__links > .mizzey-header__item > .mizzey-header__link {
+	position: relative;
+	isolation: isolate;
+}
+
+.mizzey-header__links > .mizzey-header__item > .mizzey-header__link::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset-block: var(--mizzey-space-1);
+	inset-inline: calc(var(--mizzey-space-2) * -1);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: transparent;
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-header__links > .mizzey-header__item > .mizzey-header__link:is(:active, .is-pressed) {
+	color: var(--mizzey-color-role-primary);
+	opacity: 1;
+}
+
+.mizzey-header__links > .mizzey-header__item > .mizzey-header__link:is(:active, .is-pressed)::before {
+	background-color: var(--mizzey-color-indigo-50);
+	transition: none;
+}
+
+.mizzey-header__links:has(> .mizzey-header__item > .mizzey-header__link:is(:active, .is-pressed)) {
+	overflow: visible;
+}
+
+/* The place pressed looks current and the page's own does not; aria-current moves with the page (going.js). */
+.mizzey-header__links .mizzey-header__link.is-left {
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-header__links .mizzey-header__link.is-left::after {
+	content: none;
+}
+
+.mizzey-header__links .mizzey-header__link.is-chosen,
+.mizzey-tabbar__item.is-chosen {
+	color: var(--mizzey-color-role-primary);
+}
+
+.mizzey-tabbar .mizzey-tabbar__item.is-left {
+	color: var(--mizzey-color-neutral-muted);
+}
+
+.mizzey-tabbar__item.is-chosen .mizzey-tabbar__dot {
+	visibility: visible;
+}
+
+.mizzey-tabbar .mizzey-tabbar__item.is-left .mizzey-tabbar__dot {
+	visibility: hidden;
+}
+
+.mizzey-tabbar .is-left .mizzey-tabbar__on,
+.mizzey-tabbar__item.is-chosen .mizzey-tabbar__rest {
+	display: none;
+}
+
+.mizzey-tabbar .is-left .mizzey-tabbar__rest,
+.mizzey-tabbar__item.is-chosen .mizzey-tabbar__on {
+	display: inline-block;
+}
+
+.mizzey-tabbar__wishlist.is-chosen .mizzey-icon {
+	fill: currentColor;
+}
+
+.mizzey-tabbar__wishlist.is-left .mizzey-icon {
+	fill: none;
+}
+
+/* The product card, its heart and its button draw their press for :active alone, which a quick tap ends unseen. */
+.mizzey-card:not(.mizzey-card--skeleton):has(a[href].is-pressed:not(.mizzey-card__add, .mizzey-card__heart)) {
+	scale: var(--mizzey-motion-scale-press-card);
+	transition: scale var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-card__heart.is-pressed {
+	transform: scale(var(--mizzey-motion-scale-press-icon));
+}
+
+.mizzey-card__add.is-pressed:not([aria-busy="true"]) {
+	transform: scale(var(--mizzey-motion-scale-press-button));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-card:not(.mizzey-card--skeleton):has(a[href].is-pressed:not(.mizzey-card__add, .mizzey-card__heart)) {
+		scale: none;
+		background-color: var(--mizzey-color-indigo-50);
+	}
+
+	.mizzey-card__heart.is-pressed,
+	.mizzey-card__add.is-pressed:not([aria-busy="true"]) {
+		transform: none;
+		background-color: var(--mizzey-color-indigo-50);
+	}
+}

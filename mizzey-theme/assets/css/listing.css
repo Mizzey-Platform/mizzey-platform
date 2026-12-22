@@ -185,7 +185,7 @@ a.mizzey-listing__tile:focus-visible {
 	background-color: var(--mizzey-color-indigo-50);
 }
 
-.mizzey-listing__tool:active {
+.mizzey-listing__tool:is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-button));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -1246,7 +1246,7 @@ details.mizzey-filter:not([open]) {
 		transition: none;
 	}
 
-	.mizzey-listing__tool:active {
+	.mizzey-listing__tool:is(:active, .is-pressed) {
 		transform: none;
 	}
 }

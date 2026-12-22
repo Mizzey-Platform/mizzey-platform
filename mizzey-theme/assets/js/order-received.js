@@ -38,6 +38,28 @@ function copy( button ) {
     } );
 }
 
+// The pressed control says it waits: the page's own i-dot loader in the button's kept width (the page draws it in a
+// template), a quieter look on the No thanks link. Gives back the function that puts the words back.
+function waiting( form, control ) {
+    if ( ! control ) {
+        return () => {};
+    }
+    const resting = [ ...control.childNodes ];
+    const loader = control.classList.contains( 'mizzey-button' ) && form.querySelector( '[data-received-busy]' );
+    if ( loader ) {
+        control.style.minInlineSize = `${ control.getBoundingClientRect().width }px`;
+        control.replaceChildren( loader.content.cloneNode( true ) );
+    }
+    control.setAttribute( 'aria-busy', 'true' );
+    control.setAttribute( 'aria-disabled', 'true' );
+    return () => {
+        control.replaceChildren( ...resting );
+        control.removeAttribute( 'aria-busy' );
+        control.removeAttribute( 'aria-disabled' );
+        control.style.minInlineSize = '';
+    };
+}
+
 async function send( form, submitter ) {
     // One request at a time: a second tap while the first is answered sends nothing.
     if ( form.hasAttribute( 'aria-busy' ) ) {
@@ -48,6 +70,7 @@ async function send( form, submitter ) {
         data.append( submitter.name, submitter.value );
     }
     form.setAttribute( 'aria-busy', 'true' );
+    const rested = waiting( form, submitter );
     const offline = form.querySelector( '[data-received-offline]' );
     const said = offline?.querySelector( '.mizzey-offline__text' );
     if ( offline ) {
@@ -61,6 +84,7 @@ async function send( form, submitter ) {
     } catch {
         // Mizzey could not be reached (C1-Notices): said under the button, the form kept as typed, nothing posted.
         form.removeAttribute( 'aria-busy' );
+        rested();
         if ( offline ) {
             said.textContent = offline.dataset.receivedOffline;
             offline.hidden = false;
@@ -103,6 +127,7 @@ async function send( form, submitter ) {
         target?.focus( { preventScroll: true } );
         target?.scrollIntoView( { block: 'nearest' } );
     } catch {
+        rested();
         // The page could not answer in place: the plain post gives the same answer.
         form.removeAttribute( 'data-received-form' );
         form.requestSubmit( submitter );

@@ -17,12 +17,19 @@ async function fixture( options = {} ) {
 	location.assign = ( href ) => assigned.push( href );
 	location.reload = () => assigned.push( location.href );
 	class Anchor {
-		constructor() { this.classList = { add() {}, remove() {} }; }
+		constructor() {
+			this.classes = new Set();
+			this.classList = { add: ( ...names ) => names.forEach( ( n ) => this.classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => this.classes.delete( n ) ), contains: ( n ) => this.classes.has( n ) };
+			this.style = { setProperty() {} };
+		}
 		closest() { return null; }
 		getAttribute() { return null; }
 		hasAttribute() { return false; }
 	}
-	const html = { dataset: {}, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
+	const observers = [];
+	// Only the state of a change is observed (going.js): its records arrive in a microtask, as in a browser.
+	const dataset = new Proxy( {}, { set( values, name, value ) { values[ name ] = value; observers.forEach( ( tell ) => queueMicrotask( tell ) ); return true; } } );
+	const html = { dataset, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
 	const on = ( name, callback ) => ( listeners[ name ] ||= [] ).push( callback );
 	const history = {
 		state: options.state || { navigationKey: 'product', wpInteractivityId: 'session' },
@@ -36,13 +43,14 @@ async function fixture( options = {} ) {
 	const api = { sessionId: 'session' };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
-		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
 		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
-		performance: { getEntriesByType: () => [] },
+		performance: { getEntriesByType: () => [], now: () => Date.now() },
+		MutationObserver: class { constructor( tell ) { this.tell = tell; } observe() { observers.push( this.tell ); } },
 		navigator: options.navigator || {}, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		fetch: options.fetch || ( () => new Promise( () => {} ) ),
 	};
@@ -71,9 +79,9 @@ async function fixture( options = {} ) {
 	} );
 	async function moduleOf( id ) {
 		if ( ! modules.has( id ) ) {
-			const filename = path.join( directory, id.split( '/' ).pop() + '.js' );
+			const filename = path.join( id.startsWith( 'mizzey-theme/' ) ? path.dirname( directory ) : directory, id.split( '/' ).pop() + '.js' );
 			modules.set( id, new vm.SourceTextModule( fs.readFileSync( filename, 'utf8' ), {
-				context, importModuleDynamically: async ( name ) => {
+				context, initializeImportMeta: ( meta ) => { meta.url = 'https://store.test/going.js?ver=1'; }, importModuleDynamically: async ( name ) => {
 					if ( options.rejectImports?.includes( name ) ) { throw new TypeError( 'Importing a module script failed.' ); }
 					const module = await moduleOf( name ); if ( module.status === 'linked' ) { await module.evaluate(); } return module;
 				},
@@ -552,4 +560,94 @@ test( 'a page drawn for a signed-in visitor (its body class) is never kept, even
 	await pause( 1 );
 	f.advance( 11 );
 	assert.equal( cache.ready( f.location.href ), false );
+} );
+
+/* ---- The look moves on the press (going.js, specs/071 FR-020 to FR-022) ---------------------------------------- */
+
+/** A bar of three places, the first one current, with the router and going.js both listening. */
+async function bar( t, options = {} ) {
+	const f = await fixture( { config: { timeout: 500 }, ...options } ); t.after( f.cleanup );
+	const { start } = await f.module( 'mizzey-theme/going' );
+	start( () => {} );
+	const links = [ 'product', 'orders', 'addresses' ].map( ( name ) => f.anchor( `https://store.test/${ name }/` ) );
+	links[ 0 ].getAttribute = ( name ) => 'aria-current' === name ? 'page' : null;
+	links[ 0 ].hasAttribute = ( name ) => 'aria-current' === name;
+	const group = { matches: () => false, querySelector: () => links[ 0 ], querySelectorAll: () => links };
+	// `data-navigation="off"` stands for any page that loads in full: the router leaves those links to the browser.
+	links.forEach( ( link ) => { link.closest = ( q ) => q.includes( 'mizzey-tabbar' ) ? group : 'a[href]' === q ? link : options.full && q.includes( 'data-navigation' ) ? {} : null; } );
+	const press = ( link, event = {} ) => {
+		const click = { target: link, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...event };
+		f.event( 'click', click );
+		return click;
+	};
+	const look = () => links.map( ( link ) => [ 'is-chosen', 'is-left', 'is-pressed' ].filter( ( n ) => link.classes.has( n ) ).join( ' ' ) );
+	return { f, links, press, look };
+}
+const REST = [ '', '', '' ];
+const MOVED = [ 'is-left', 'is-chosen is-pressed', '' ];
+
+test( 'the current look moves on the press, for a change in place and for a full load', async ( t ) => {
+	for ( const full of [ false, true ] ) {
+		const { f, links, press, look } = await bar( t, { full } );
+		f.router.take = () => new Promise( () => {} );
+		assert.equal( press( links[ 1 ] ).defaultPrevented, ! full );
+		await pause( 1 );
+		assert.deepEqual( look(), MOVED );
+		assert.equal( links[ 0 ].getAttribute( 'aria-current' ), 'page', 'the page itself has not changed yet' );
+	}
+} );
+
+test( 'the look returns when the change is cancelled', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	f.router.take = () => new Promise( () => {} );
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), MOVED );
+	press( links[ 0 ] ); // the page shown: the router cancels
+	await pause( 5 );
+	assert.deepEqual( look(), REST );
+} );
+
+test( 'the look returns when the change fails', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	f.router.take = async () => { await pause( 10 ); throw new TypeError( 'offline' ); };
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), MOVED );
+	await pause( 40 );
+	assert.deepEqual( look(), REST );
+	assert.deepEqual( f.assigned, [ 'https://store.test/orders/' ] );
+} );
+
+test( 'a page shown again from the browser\'s cache has its true look', async ( t ) => {
+	const { f, links, press, look } = await bar( t, { full: true } );
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), MOVED );
+	f.event( 'pageshow', { persisted: true } );
+	assert.deepEqual( look(), REST );
+} );
+
+test( 'of two quick presses the last one wins', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	f.router.take = () => new Promise( () => {} );
+	press( links[ 1 ] );
+	press( links[ 2 ] );
+	await pause( 5 );
+	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
+} );
+
+test( 'a modified click, a new tab and the current place leave the look where it is', async ( t ) => {
+	for ( const event of [ { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 } ] ) {
+		const { links, press, look } = await bar( t );
+		press( links[ 1 ], event );
+		await pause( 1 );
+		assert.deepEqual( look(), REST );
+	}
+	const { links, press, look } = await bar( t );
+	links[ 1 ].target = '_blank';
+	press( links[ 1 ] );
+	press( links[ 0 ] );
+	await pause( 1 );
+	assert.ok( ! look().join().includes( 'is-chosen' ) && ! look().join().includes( 'is-left' ) );
 } );

@@ -226,9 +226,13 @@
         message.tabIndex = -1;
         focus(message);
     };
-    const navigate = async (href, push = true) => {
+    const navigate = async (href, push = true, link = null) => {
         if (pending) { return; }
         pending = true;
+        // The pressed link waits as pressed until the form is here, and a slow answer shows the store's loading line
+        // (specs/071 FR-022, FR-023).
+        const line = setTimeout(() => document.documentElement.classList.add('mizzey-nav'), 300);
+        link?.setAttribute('aria-busy', 'true');
         try {
             const target = local(href);
             const answer = await fetch(target, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' });
@@ -239,7 +243,12 @@
             show(next);
         } catch (error) {
             failure();
-        } finally { pending = false; }
+        } finally {
+            pending = false;
+            clearTimeout(line);
+            link?.removeAttribute('aria-busy');
+            document.documentElement.classList.remove('mizzey-nav');
+        }
     };
     document.addEventListener('pointerdown', () => { pointer = true; root.dataset.pointer = ''; }, true);
     document.addEventListener('keydown', (event) => {
@@ -301,7 +310,7 @@
         }
         if (control.hasAttribute('data-address-nav') || control.hasAttribute('data-address-keep')) {
             event.preventDefault();
-            navigate(control.href);
+            navigate(control.href, true, control);
         }
     });
     document.addEventListener('submit', async (event) => {

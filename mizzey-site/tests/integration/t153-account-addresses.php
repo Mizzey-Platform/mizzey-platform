@@ -226,6 +226,11 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
             $summary = \MizzeySite\Theme\AccountHub\address_summary($address);
             $check('ar' === $locale ? str_contains($summary, 'مدينة نصر') && str_contains($summary, 'القاهرة') && ! str_contains($summary, 'Nasr City')
                 : str_contains($summary, 'Nasr City') && str_contains($summary, 'Cairo'), $locale . ' hub maps carrier names for display without changing values');
+            // An address written as its district alone names it once, in either language (specs/071 FR-024).
+            foreach (['Nasr City', 'nasr  city', 'مدينة نصر'] as $street) {
+                $once = wp_strip_all_tags(\MizzeySite\Theme\AccountAddresses\address_text(['address_1' => $street] + $address));
+                $check(1 === preg_match_all('/nasr\s+city|مدينة نصر/iu', $once), $locale . ' card names the area once: ' . $street);
+            }
             $orderAddress = \MizzeySite\Theme\AccountOrder\address($order);
             $check('ar' === $locale ? str_contains($orderAddress, 'مدينة نصر') && str_contains($orderAddress, 'القاهرة') && ! str_contains($orderAddress, 'Nasr City')
                 : str_contains($orderAddress, 'Nasr City') && str_contains($orderAddress, 'Cairo'), $locale . ' order address maps carrier names without rewriting its snapshot');

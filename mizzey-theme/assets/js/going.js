@@ -1,0 +1,149 @@
+/**
+ * On the way to another page (specs/071 FR-020 to FR-022; the owner's word of 22 December 2026): the pressed link keeps
+ * its pressed look until the next page is here, and in a bar of places (the account's section links, the header's
+ * category links, the tab bar) the look of the current place moves to the pressed one at once.
+ *
+ * Only the look moves: `is-chosen` on the pressed place, `is-left` on the current one. `aria-current` stays the page's
+ * own and changes with the page. The look returns when the change fails, is cancelled or the page is shown again from
+ * the browser's cache; of two quick presses the last one wins. A change in place is read from the layer's state on
+ * <html> (`data-navigation-state`), so this works the same for a page put in place and for one that loads in full,
+ * where the loading line is early-taps.js's.
+ *
+ * Imported by header-lazy.js once the page has loaded, with its stylesheet, so neither is in a page's budget.
+ */
+const html = document.documentElement;
+const PLACES = '.mizzey-account-nav__links, .mizzey-header__links, .mizzey-tabbar';
+/** A link that never leaves the page (a file to download) lets go after this long, in ms. */
+const GIVE_UP = 15000;
+
+let letGo = () => {};
+/** The link on its way: { link, full, at, timer }. */
+let held = null;
+/** The bar whose look moved: { group, chosen, left }. */
+let moved = null;
+/** The last plain press, until the layer says that it is loading for it. */
+let asked = null;
+
+/**
+ * The account's filled pill slides from the place it is on to the chosen one (account-hub.css). In a change in place
+ * only: WebKit holds a page's motion while the next page loads in full, so there the look moves with no slide.
+ */
+function slide( list, from, to ) {
+	const at = ( link ) => {
+		const box = link.getBoundingClientRect();
+		const all = list.getBoundingClientRect();
+		const start = 'rtl' === getComputedStyle( list ).direction ? all.right - box.right : box.left - all.left;
+		Object.entries( { start, top: box.top - all.top, width: box.width, height: box.height } )
+			.forEach( ( [ name, value ] ) => list.style.setProperty( `--mizzey-pill-${ name }`, `${ value }px` ) );
+	};
+	at( from );
+	list.classList.add( 'is-moving' );
+	void list.offsetWidth; // its place is taken at once; only what follows moves
+	at( to );
+}
+
+const tell = () => document.dispatchEvent( new CustomEvent( 'mizzey-place' ) );
+
+function putBack() {
+	if ( ! moved ) {
+		return;
+	}
+	moved.chosen.classList.remove( 'is-chosen' );
+	moved.left?.classList.remove( 'is-left' );
+	moved.group.querySelector( '.is-moving' )?.classList.remove( 'is-moving' );
+	moved = null;
+	tell();
+}
+
+function choose( link, full ) {
+	const group = link.closest( PLACES );
+	const before = moved?.group === group ? moved.chosen : null;
+	putBack();
+	if ( ! group || link.hasAttribute( 'aria-current' ) ) {
+		return;
+	}
+	const left = group.querySelector( '[aria-current]' );
+	moved = { group, chosen: link, left };
+	link.classList.add( 'is-chosen' );
+	left?.classList.add( 'is-left' );
+	if ( ! full && left && group.matches( '.mizzey-account-nav__links' ) ) {
+		slide( link.closest( 'ul' ), before || left, link );
+	}
+	tell();
+}
+
+function clear() {
+	if ( held ) {
+		clearTimeout( held.timer );
+		held.link.classList.remove( 'is-pressed' );
+		held = null;
+	}
+	putBack();
+}
+
+function take( link, full ) {
+	if ( held ) {
+		clearTimeout( held.timer );
+		held.link.classList.remove( 'is-pressed' );
+	}
+	letGo(); // the short press of header.js ends here, and this one goes on
+	link.classList.add( 'is-pressed' );
+	held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
+	choose( link, full );
+}
+
+/** A full load that was stopped: the line goes too, also the one early-taps.js is still waiting to show. */
+function stopped() {
+	if ( ! held?.full ) {
+		return;
+	}
+	clear();
+	const line = () => held || html.classList.remove( 'mizzey-nav' );
+	line();
+	setTimeout( line, 350 );
+}
+
+/** A press that leads to another page: not a new tab, a download or a place on this page. */
+function leading( event ) {
+	const link = event.target.closest?.( 'a[href]' );
+	if ( ! link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ( link.target && '_self' !== link.target ) || link.hasAttribute( 'download' ) ) {
+		return null;
+	}
+	const to = new URL( link.href, location.href );
+	const here = to.pathname + to.search === location.pathname + location.search;
+	return to.origin === location.origin && ! ( to.hash && here ) ? link : null;
+}
+
+export function start( release ) {
+	letGo = release;
+	const sheet = document.createElement( 'link' );
+	sheet.rel = 'stylesheet';
+	sheet.href = new URL( `../css/going.css${ new URL( import.meta.url ).search }`, import.meta.url ).href;
+	document.head.append( sheet );
+
+	addEventListener( 'click', ( event ) => {
+		const link = leading( event );
+		asked = link && { link, at: performance.now() };
+	}, true );
+	// Last in the click's path, so whoever answers the press in place has said so.
+	addEventListener( 'click', ( event ) => {
+		if ( asked && ! event.defaultPrevented ) {
+			take( asked.link, true );
+			asked = null;
+		}
+	} );
+	new MutationObserver( () => {
+		const loading = 'loading' === html.dataset.navigationState;
+		// An open panel closes first, so the layer's answer may come a moment after the press.
+		if ( loading && asked && performance.now() - asked.at < 1000 ) {
+			take( asked.link, false );
+			asked = null;
+		} else if ( ! loading && ! held?.full ) {
+			clear();
+		}
+	} ).observe( html, { attributes: true, attributeFilter: [ 'data-navigation-state' ] } );
+	addEventListener( 'pageshow', ( event ) => event.persisted && clear() );
+	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && stopped() );
+	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.
+	window.navigation?.addEventListener( 'navigateerror', () => held && performance.now() - held.at > 100 && stopped() );
+}

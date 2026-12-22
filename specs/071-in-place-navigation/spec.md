@@ -178,6 +178,26 @@ page by a normal load. 2. Given a page that must load in full (Classification of
   `tools/tests/test_byte_budgets.py`, and keeps every page's own title, meta, canonical and structured data in the
   full response.
 
+### Added by the owner on 22 December 2026
+
+Every press MUST feel answered at once, whether the next page is put in place or loads in full.
+
+- **FR-018 Press**: Every link and button MUST show its press in the first frame after the pointer goes down. A quick
+  tap's press stays 160 ms, then eases out. One shared mechanism; a component that draws its own press keeps it.
+  Nothing stays pressed or ringed after a tap. Reduced motion changes the ground without movement.
+- **FR-019 Header**: The header's controls and category links MUST press on the ground they have under a pointer,
+  readable on White and on the indigo header.
+- **FR-020 Places**: Pressing an account section, a header category or a tab bar item MUST move the current look to it
+  at once. `aria-current` changes only with the page. Never for a modified press, a new tab or the current place.
+- **FR-021 Return**: The look MUST return when the change fails, is cancelled or the page is shown again from the
+  browser's cache. Of two quick presses the last one wins.
+- **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
+  after 300 ms. No invented progress and no skeleton.
+- **FR-023 Waiting**: A button or link that waits for an answer MUST show it within 100 ms.
+- **FR-024 Address card**: The account's address card has even space on its sides (24, and 32 from 1024), measured to
+  the words. An address names an area once when the street line is the area itself: on the card, on the Overview and on
+  an order's page. Stored addresses do not change.
+
 ## Delivery stage
 
 Built after 068 slice 5, before 069. Every later screen spec (069, cart, checkout, order confirmed) states that it is

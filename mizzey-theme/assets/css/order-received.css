@@ -62,7 +62,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__number-row { position: relative; display: inline-flex; align-items: center; gap: var(--mizzey-space-1); }
 .mizzey-received__number-value { font: var(--mizzey-type-latin-cart-title-phone); font-family: var(--mizzey-font-family-numeric); color: var(--mizzey-color-role-primary); user-select: all; }
 .mizzey-received__copy { position: relative; display: grid; place-items: center; inline-size: var(--mizzey-control-target-min); block-size: var(--mizzey-control-target-min); padding: 0; border: 0; border-radius: var(--mizzey-radius-pill); background: transparent; color: var(--mizzey-color-role-primary); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out); }
-.mizzey-received__copy:active { background: color-mix(in srgb, var(--mizzey-color-role-primary) 12%, transparent); transform: scale(.94); }
+.mizzey-received__copy:is(:active, .is-pressed) { background: color-mix(in srgb, var(--mizzey-color-role-primary) 12%, transparent); transform: scale(.94); }
 .mizzey-received__copy > * { grid-area: 1 / 1; }
 .mizzey-received__copy-tick { opacity: 0; color: var(--mizzey-color-role-success); }
 .mizzey-received__copy-tick path { stroke-dasharray: 24; stroke-dashoffset: 0; }
@@ -123,6 +123,7 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__ending-text .mizzey-received__quiet-title { padding-block-start: var(--mizzey-space-1); }
 .mizzey-received__ending .mizzey-received__quiet-text { margin: 0; }
 .mizzey-received__quiet.mizzey-received__ending[data-received-offer="declined"] { gap: var(--mizzey-space-1); }
+.mizzey-received__link[aria-busy="true"] { opacity: .6; cursor: default; }
 .mizzey-received__link:focus:not(:focus-visible), .mizzey-received a:focus:not(:focus-visible), .mizzey-received button:focus:not(:focus-visible) { outline: none; }
 
 .mizzey-received__offer, .mizzey-received__quiet { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--mizzey-space-1); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-quiet); }
