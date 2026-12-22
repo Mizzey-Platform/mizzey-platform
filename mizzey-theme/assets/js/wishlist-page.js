@@ -137,11 +137,16 @@ function mount( root ) {
 	}
 
 	function request( url, method, body ) {
-		return fetch( url, {
+		const send = () => fetch( url, {
 			method,
 			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce() },
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce(), 'X-Mizzey-Nonce': root.dataset.wishlistNonce || '' },
 			body: body ? JSON.stringify( body ) : undefined,
+		} );
+		return send().then( ( r ) => {
+			// The visitor's session began or changed after the page was made: the refusal carries the nonce to use now.
+			const fresh = 403 === r.status && r.headers.get( 'X-Mizzey-Nonce' );
+			return fresh ? ( ( root.dataset.wishlistNonce = fresh ), send() ) : r;
 		} ).then( ( r ) => {
 			// A page kept by the in-place navigation (spec 071) must not show the list as it was.
 			r.ok && document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );

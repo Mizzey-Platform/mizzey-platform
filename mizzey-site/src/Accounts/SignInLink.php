@@ -70,7 +70,7 @@ final class SignInLink
         register_rest_route('mizzey/v1', '/sign-in-link', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'requestRoute'],
-            'permission_callback' => '__return_true',
+            'permission_callback' => [InPlace::class, 'fromThisSite'],
             'args'                => ['email' => ['type' => 'string', 'required' => true]],
         ]);
     }

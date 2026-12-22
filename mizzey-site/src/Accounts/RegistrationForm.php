@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Accounts;
 
+use MizzeySite\Security\InputLengths;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -20,14 +22,14 @@ defined('ABSPATH') || exit;
  * the browser) is refused with the drawn messages and makes no account. The checks run only for WooCommerce's registration form
  * (`woocommerce_process_registration_errors`), not for accounts made at the checkout or by Google, where the box is not
  * offered. The consent is kept on the account (CONSENT_META) with the time and each policy's version. clean() gives a name as
- * plain text, cut to NAME_MAX characters, for the step that asks it.
+ * plain text, at most NAME_MAX characters, for the step that asks it.
  *
  * Register ids: AUTH-01, AUTH-14. See specs/068-email-code-sign-in.
  */
 final class RegistrationForm
 {
     public const TERMS    = 'mizzey_terms';
-    public const NAME_MAX = 60;
+    public const NAME_MAX = InputLengths::NAME;
 
     /** The consent kept on the account: when the terms were agreed and the version of each policy page then. */
     public const CONSENT_META = 'mizzey_terms_consent';
@@ -121,7 +123,7 @@ final class RegistrationForm
     }
 
     /**
-     * Refuses a registration posted without a first or a last name, each with its own message.
+     * Refuses a registration posted without a first or a last name, or with one over NAME_MAX, each with its own message.
      *
      * @param mixed $errors
      * @return mixed
@@ -134,9 +136,13 @@ final class RegistrationForm
         $names = self::postedNames();
         if ('' === $names['first']) {
             $errors->add(CompleteProfile::FIRST, self::firstMessage());
+        } elseif (InputLengths::tooLong($names['first'], self::NAME_MAX)) {
+            $errors->add(CompleteProfile::FIRST, InputLengths::message(self::NAME_MAX));
         }
         if ('' === $names['last']) {
             $errors->add(CompleteProfile::LAST, self::lastMessage());
+        } elseif (InputLengths::tooLong($names['last'], self::NAME_MAX)) {
+            $errors->add(CompleteProfile::LAST, InputLengths::message(self::NAME_MAX));
         }
         return $errors;
     }
@@ -221,10 +227,9 @@ final class RegistrationForm
         return $page . '@' . $post->post_modified_gmt;
     }
 
-    /** A name as plain text: tags and line breaks removed, spaces trimmed, cut to NAME_MAX characters. */
+    /** A name as plain text: tags and line breaks removed, spaces trimmed. Its length is checked, not cut (names()). */
     public static function clean(string $raw): string
     {
-        $name = sanitize_text_field($raw);
-        return trim(function_exists('mb_substr') ? mb_substr($name, 0, self::NAME_MAX) : substr($name, 0, self::NAME_MAX));
+        return trim(sanitize_text_field($raw));
     }
 }

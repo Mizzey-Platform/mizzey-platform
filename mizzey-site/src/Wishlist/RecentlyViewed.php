@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Wishlist;
 
+use MizzeySite\Accounts\InPlace;
 use MizzeySite\Catalogue\CanonicalProduct;
 
 defined('ABSPATH') || exit;
@@ -69,7 +70,7 @@ final class RecentlyViewed
         register_rest_route(WishlistRoutes::NS, '/recently-viewed', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'viewed'],
-            'permission_callback' => '__return_true',
+            'permission_callback' => [InPlace::class, 'fromThisSite'],
             'args'                => ['id' => ['type' => 'integer', 'required' => true, 'minimum' => 1]],
         ]);
     }

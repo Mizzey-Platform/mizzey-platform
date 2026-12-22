@@ -27,7 +27,9 @@ const FILES = {
 	'/hero.js': path.join( REPO, 'mizzey-site', 'src', 'Blocks', 'hero', 'view.js' ),
 	'/signup.js': path.join( REPO, 'mizzey-site', 'src', 'Blocks', 'signup', 'view.js' ),
 	'/buy.js': path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'product', 'buy', 'view.js' ),
+	'/motion.js': path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'product', 'buy', 'motion.js' ),
 	'/card.js': path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'blocks', 'product-card', 'view.js' ),
+	'/card-extras.js': path.join( REPO, 'mizzey-site', 'src', 'Storefront', 'blocks', 'product-card', 'card-extras.js' ),
 	'/ui.js': path.join( THEME, 'assets', 'js', 'ui.js' ),
 };
 // The steppers' and the toasts' scripts as ui.js imports them: each says it has loaded.
@@ -205,7 +207,7 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	{
 		type: 'product page: the buy box',
 		script: '/buy.js',
-		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/buy', { state: { wishlistApi: '/wish', restNonce: 'n', words: { more: 'More', less: 'Less', wish: 'Save', wished: 'Saved' } } } );</script>`,
+		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/buy', { state: { wishlistApi: '/wish', motionModule: '/motion.js', restNonce: 'n', wishNonce: 'before-the-session', words: { more: 'More', less: 'Less', wish: 'Save', wished: 'Saved' } } } );</script>`,
 		main: ( ar ) => `<main><div class="mizzey-buy" data-test-init="mizzey/buy::init" data-wp-context='${ JSON.stringify( { id: 7, variable: false, qty: 1, max: 5, set: '', sets: { '': [] }, chosen: {}, attributes: [], variations: [] } ) }'>
 <h1 class="mizzey-buy__name">${ ar ? 'منتج' : 'A product' }</h1><button type="button" class="mizzey-buy__wish" aria-pressed="false"><span class="mizzey-buy__wish-label">Save</span></button><button type="button" class="mizzey-buy__more">${ ar ? 'المزيد' : 'More' }</button>
 <div class="mizzey-gallery__slides" style="display:flex;overflow-x:auto"><div class="mizzey-gallery__slide" data-index="0" style="flex:0 0 100%">1</div><div class="mizzey-gallery__slide" data-index="1" style="flex:0 0 100%">2</div></div>
@@ -220,9 +222,12 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 				document.addEventListener( 'mizzey-wishlist-changed', () => heard++ );
 				window.current = document.querySelector( '.mizzey-buy__wish' );
 				window.stores[ 'mizzey/buy' ].actions.wish();
-				await new Promise( ( done ) => setTimeout( done, 150 ) );
+				await new Promise( ( done ) => setTimeout( done, 300 ) );
 				return heard;
 			} ), 1, 'a saved heart says the wishlist changed' );
+			// specs/070, FR-011: a nonce made before the session began is refused once; the write goes again with the fresh one.
+			assert.deepEqual( await page.evaluate( () => window.stores[ 'mizzey/buy' ].state.wishNonce ), 'fresh', 'the refusal\'s nonce is kept for the next save' );
+			assert.equal( await page.locator( '.mizzey-buy__wish' ).getAttribute( 'aria-pressed' ), 'true', 'and the heart stays filled' );
 			await page.evaluate( () => window.scrollTo( 0, 2000 ) );
 			await page.waitForFunction( () => document.querySelector( '.mizzey-buy-bar' ).classList.contains( 'is-shown' ) );
 			await page.evaluate( () => window.change( '<main><h1>Another page</h1></main>' ) );
@@ -232,7 +237,7 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 	{
 		type: 'home or listing: product cards and their rail',
 		script: '/card.js',
-		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/card', { state: { cartRead: '/cart-read', storeNonce: 'n', wishlistApi: '/wish', restNonce: 'n', words: { inCart: {} } } } );</script>`,
+		before: `<script type="module">import { store } from '@wordpress/interactivity'; store( 'mizzey/card', { state: { extras: '/card-extras.js', cartRead: '/cart-read', storeNonce: 'n', wishlistApi: '/wish', restNonce: 'n', words: { inCart: {} } } } );</script>`,
 		main: ( ar ) => `<main><section class="mizzey-products" data-test-init="mizzey/card::rail"><div class="mizzey-products__list" style="display:flex;overflow-x:auto;inline-size:300px">${ [ 1, 2, 3 ].map( ( n ) => `<article class="mizzey-card" data-test-init="mizzey/card::quantity" data-wp-context='{"cartIds":[${ n }],"qty":0,"labels":{"add":"+","added":"1"}}' style="flex:0 0 200px"><a>${ ar ? 'منتج' : 'Product' } ${ n }</a><div class="mizzey-card__foot"><span class="mizzey-card__price">EGP 100</span><button type="button" class="mizzey-card__action">+</button></div></article>` ).join( '' ) }</div>
 <button type="button" class="mizzey-products__arrow">&lt;</button><button type="button" class="mizzey-products__arrow">&gt;</button></section></main>`,
 		async works( page, ar, posted, reads ) {
@@ -323,8 +328,8 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 				const posted = [];
 				const reads = [];
 				page.on( 'pageerror', ( error ) => errors.push( error.message ) );
-				// The cart read the card case takes away on purpose is the one error the browser may report.
-				page.on( 'console', ( message ) => message.type() === 'error' && ! ( message.location().url || '' ).endsWith( '/cart-read' ) && errors.push( message.text() ) );
+				// The browser may report two errors: the cart read taken away on purpose, and the first save, refused for its old nonce.
+				page.on( 'console', ( message ) => message.type() === 'error' && ! /\/(cart-read|wish(\/\d+)?)$/.test( message.location().url || '' ) && errors.push( message.text() ) );
 				await page.addInitScript( TRACK );
 				await page.route( ORIGIN + '/**', ( route ) => {
 					const url = new URL( route.request().url() );
@@ -344,7 +349,8 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 						return route.fulfill( { status: 200, contentType: 'application/json', body: 3 === reads.length ? 'null' : JSON.stringify( { items_count: 2, items: [ { id: 1, quantity: 2 } ] } ) } );
 					}
 					if ( url.pathname.startsWith( '/wish' ) ) {
-						return route.fulfill( { status: 200, contentType: 'application/json', body: '{}' } );
+						const good = 'fresh' === route.request().headers()[ 'x-mizzey-nonce' ];
+						return route.fulfill( { status: good ? 200 : 403, contentType: 'application/json', headers: good ? {} : { 'X-Mizzey-Nonce': 'fresh' }, body: '{}' } );
 					}
 					if ( url.pathname === '/api.js' ) {
 						return route.fulfill( { status: 200, contentType: 'text/javascript', body: API } );

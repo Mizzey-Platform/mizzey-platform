@@ -14,6 +14,7 @@ defined('ABSPATH') || exit;
  * The wishlist and recently viewed lists over the REST API, for the storefront's screens (the designed screens wait for
  * PRE-03b). Each request acts on the visitor's own lists: a customer's when signed in (WordPress's REST cookie
  * authentication, with its nonce), a guest's otherwise (the signed cookie). Items come back in the request's language.
+ * Every write carries the wishlist's own nonce as X-Mizzey-Nonce (fromVisitorsPage(); specs/070, FR-011).
  *
  * - `GET  mizzey/v1/wishlist`                    the saved items
  * - `POST mizzey/v1/wishlist/items`              `{ "id": n }` saves a product or variation
@@ -39,9 +40,9 @@ final class WishlistRoutes
     {
         $id = ['id' => ['type' => 'integer', 'required' => true, 'minimum' => 1]];
         register_rest_route(self::NS, '/wishlist', ['methods' => 'GET', 'callback' => [self::class, 'list'], 'permission_callback' => '__return_true']);
-        register_rest_route(self::NS, '/wishlist/items', ['methods' => 'POST', 'callback' => [self::class, 'add'], 'permission_callback' => '__return_true', 'args' => $id]);
-        register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)', ['methods' => 'DELETE', 'callback' => [self::class, 'remove'], 'permission_callback' => '__return_true', 'args' => $id]);
-        register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)/cart', ['methods' => 'POST', 'callback' => [self::class, 'move'], 'permission_callback' => '__return_true', 'args' => $id + [
+        register_rest_route(self::NS, '/wishlist/items', ['methods' => 'POST', 'callback' => [self::class, 'add'], 'permission_callback' => [self::class, 'fromVisitorsPage'], 'args' => $id]);
+        register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)', ['methods' => 'DELETE', 'callback' => [self::class, 'remove'], 'permission_callback' => [self::class, 'fromVisitorsPage'], 'args' => $id]);
+        register_rest_route(self::NS, '/wishlist/items/(?P<id>\d+)/cart', ['methods' => 'POST', 'callback' => [self::class, 'move'], 'permission_callback' => [self::class, 'fromVisitorsPage'], 'args' => $id + [
             'variation'  => ['type' => 'integer', 'minimum' => 1],
             'attributes' => ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'maxLength' => 200], 'maxProperties' => 20],
         ]]);
@@ -87,9 +88,10 @@ final class WishlistRoutes
     }
 
     /**
-     * A cart line is changed only by a request from the visitor's own pages: the nonce is tied to the visitor's session
+     * The wishlist and a cart line are changed only by a request from the visitor's own pages: the nonce is tied to the visitor's session
      * (a guest's WooCommerce session, a customer's sign-in), so a page elsewhere cannot use the visitor's cookies to
-     * empty their cart.
+     * change their list or empty their cart. A refusal carries the nonce to use now, in a header no other site's script
+     * can read (WordPress does not expose it), for a page kept in a cache or made before the visitor's session began.
      */
     public static function fromVisitorsPage(\WP_REST_Request $request): bool|\WP_Error
     {
@@ -98,9 +100,14 @@ final class WishlistRoutes
         }
         $nonce = (string) $request->get_header('x_mizzey_nonce');
 
-        return $nonce !== '' && wp_verify_nonce($nonce, self::NONCE)
-            ? true
-            : new \WP_Error('mizzey_wishlist_bad_nonce', __('Please reload the page and try again.', 'mizzey-site'), ['status' => 403]);
+        if ($nonce !== '' && wp_verify_nonce($nonce, self::NONCE)) {
+            return true;
+        }
+        if (! headers_sent()) {
+            rest_get_server()->send_header('X-Mizzey-Nonce', self::nonce());
+        }
+
+        return new \WP_Error('mizzey_wishlist_bad_nonce', __('Please reload the page and try again.', 'mizzey-site'), ['status' => 403]);
     }
 
     public static function fromCart(\WP_REST_Request $request): \WP_REST_Response|\WP_Error

@@ -11,6 +11,9 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Accounts\TrackOrder;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\Limiter;
+use MizzeySite\Security\LimitSettings;
+use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Shipping\BostaCarrier;
 use MizzeySite\Shipping\CarrierStatus;
@@ -22,11 +25,10 @@ use function MizzeySite\Theme\OrderStatus\status_timeline;
 
 require_once __DIR__ . '/_bootstrap.php';
 
-/** Removes this scenario's tracking counter row (reserved test addresses only). */
-function t154_clear(string $key): void
+/** Clears this scenario's tracking count (a reserved test address only). */
+function t154_clear(string $address): void
 {
-    global $wpdb;
-    $wpdb->delete($wpdb->options, ['option_name' => WindowCounter::PREFIX . $key]); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    Limiter::forget(RequestLimits::TRACKING, $address);
 }
 
 function t154_order(Scenario $s, \WC_Product $product, array $route): \WC_Order
@@ -77,10 +79,14 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
         update_option(CarrierStatus::MAP, ['1541' => 'in-transit', '1542' => 'out-for-delivery'], false);
         $address = $_SERVER['REMOTE_ADDR'] ?? null;
         $_SERVER['REMOTE_ADDR'] = '198.51.100.154';
-        $key = TrackOrder::counter();
+        $key = '198.51.100.154';
+        // The scenario runs under WP-CLI, which the store never counts (specs/070): this one is counted.
+        $counted = static fn (): bool => false;
+        add_filter('mizzey_request_exempt', $counted);
         // This reserved test address is owned by this scenario; it never clears a real visitor's counter.
         t154_clear($key);
-        $s->on_finish(static function () use ($previous, $address, $key): void {
+        $s->on_finish(static function () use ($previous, $address, $key, $counted): void {
+            remove_filter('mizzey_request_exempt', $counted);
             wp_set_current_user($previous);
             if (null === $address) { unset($_SERVER['REMOTE_ADDR']); } else { $_SERVER['REMOTE_ADDR'] = $address; }
             t154_clear($key);
@@ -253,11 +259,14 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                     for ($i = 0; $i < 10; ++$i) {
                         $check($ask($shipped->get_order_number())['order'] instanceof \WC_Order, "$locale: lookup within limit succeeds");
                     }
-                    $before = WindowCounter::read($key, time(), TrackOrder::WINDOW);
+                    $limit = LimitSettings::get(RequestLimits::TRACKING);
+                    $counter = Limiter::counter($limit, $key);
+                    $before = WindowCounter::read($counter, time(), $limit->window);
                     $refused = $ask($shipped->get_order_number());
                     $check(null === $refused['order'] && 10 === $lookups && 10 === $before['count']
                         && $before['until'] > time() && $before['until'] <= time() + 15 * MINUTE_IN_SECONDS
-                        && $before === WindowCounter::read($key, time(), TrackOrder::WINDOW)
+                        && $before === WindowCounter::read($counter, time(), $limit->window)
+                        && null !== $refused['refused'] && $refused['refused']->retryAfter > 0
                         && str_contains(content($refused), failure_notice()), "$locale: eleventh lookup refused before resolution, fixed window unchanged");
                 } finally {
                     remove_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
@@ -305,13 +314,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 'billingEmail' => 'buyer154@example.invalid', 'statusText' => $status,
                 'privateText' => ['PrivateItem154', 'PrivateStreet154', '01015415415', '987.65', 'PrivatePerson154']];
         }
-        // The browser asks from 127.0.0.1: start its window empty and leave it empty.
-        $held = $_SERVER['REMOTE_ADDR'] ?? null;
-        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
-        $browserKey = TrackOrder::counter();
-        if (null === $held) { unset($_SERVER['REMOTE_ADDR']); } else { $_SERVER['REMOTE_ADDR'] = $held; }
-        t154_clear($browserKey);
-        $s->on_finish(static fn () => t154_clear($browserKey));
+        // The browser asks from 127.0.0.1, which is no visitor's address: nothing is counted for it.
         $file = wp_tempnam('t154-plan');
         file_put_contents($file, wp_json_encode($plan)); // phpcs:ignore WordPress.WP.AlternativeFunctions
         $output = [];

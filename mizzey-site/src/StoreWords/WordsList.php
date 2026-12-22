@@ -104,6 +104,7 @@ final class WordsList
         'src/Security/ApplicationPasswords.php',
         'src/Security/BaselineReport.php',
         'src/Security/LimitsScreen.php',
+        'src/Security/RequestLimits.php::limits',
         'src/Security/Cli/',
         'src/Security/Monitoring.php',
         'src/Security/SiteCredit.php',

@@ -27,7 +27,7 @@ function absint($value) { return abs((int) $value); }
 function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
 $GLOBALS['options'] = [];
 require $argv[1] . '/../Accounts/CustomerKey.php';
-foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'LimitSettings', 'Limiter'] as $file) {
+foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'RequestLimits', 'RequestCounts', 'LimitSettings', 'Limiter'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
 $input = json_decode(file_get_contents('php://stdin'), true);

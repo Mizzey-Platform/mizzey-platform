@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Checkout;
 
+use MizzeySite\Security\InputLengths;
 use MizzeySite\Shipping\DeliveryEstimate;
 
 /**
@@ -21,7 +22,7 @@ final class CheckoutShipping
     public const RECONFIRM = 'mizzey_checkout_reconfirm';
     /** The session key of the order note until the order takes it. */
     public const NOTE = 'mizzey_checkout_note';
-    public const NOTE_MAX = 1000;
+    public const NOTE_MAX = InputLengths::NOTE;
     /** Rate meta: the fee a free delivery replaced, shown struck. */
     public const WAS = 'mizzey_was';
 
@@ -198,13 +199,19 @@ final class CheckoutShipping
         return function_exists('WC') && WC()->session ? (string) WC()->session->get(self::NOTE, '') : '';
     }
 
-    /** Keeps the order note: without markup, trimmed, at most NOTE_MAX characters; an empty one clears it. */
+    /**
+     * Keeps the order note: without markup, trimmed; an empty one clears it. One over NOTE_MAX characters is not kept and
+     * never cut: Place order refuses it with its own sentence (CheckoutPayment::guard()).
+     */
     public static function keep(string $raw): void
     {
         if (! function_exists('WC') || ! WC()->session) {
             return;
         }
-        $note = mb_substr(trim(sanitize_textarea_field($raw)), 0, self::NOTE_MAX);
+        $note = trim(sanitize_textarea_field($raw));
+        if (InputLengths::tooLong($note, self::NOTE_MAX)) {
+            return;
+        }
         WC()->session->set(self::NOTE, '' === $note ? null : $note);
     }
 

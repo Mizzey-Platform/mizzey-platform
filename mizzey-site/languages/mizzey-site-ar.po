@@ -8755,3 +8755,15 @@ msgstr "توقّف!"
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
 msgstr "هذه أداة في المتصفح مخصّصة للمطوّرين. إذا طلب منك أحد أن تنسخ شيئًا وتلصقه هنا، فهذه عملية احتيال وقد تمنحه الدخول إلى حسابك."
+
+#: mizzey-site/src/Security/CatalogueLimit.php
+msgid "Please wait a minute"
+msgstr "يرجى الانتظار دقيقة"
+
+#: mizzey-site/src/Security/CatalogueLimit.php
+msgid "Too many pages were opened from your network in a short time. Wait a minute, then open the page again."
+msgstr "فُتحت صفحات كثيرة من شبكتك خلال وقت قصير. انتظر دقيقة، ثم افتح الصفحة مرة أخرى."
+
+#: mizzey-site/src/Reviews/ReviewEligibility.php
+msgid "Too many reviews were sent from your network. Please try again later."
+msgstr "أُرسلت تقييمات كثيرة من شبكتك. يرجى المحاولة مرة أخرى لاحقًا."

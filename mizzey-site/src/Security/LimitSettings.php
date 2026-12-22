@@ -37,7 +37,7 @@ final class LimitSettings
      */
     public static function declared(): array
     {
-        return [];
+        return RequestLimits::limits(); // FR-005 and FR-006, slice 4.
     }
 
     /**

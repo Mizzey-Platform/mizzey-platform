@@ -200,6 +200,7 @@ require $src . '/Accounts/PhoneWords.php';
 require $src . '/Accounts/PhoneSignIn.php';
 require $src . '/Address/AddressDirectory.php';
 require $src . '/Checkout/EgyptianAddress.php';
+require $src . '/Security/InputLengths.php';
 require $src . '/Account/AddressBook.php';
 require $theme . '/inc/components.php';
 require $theme . '/inc/account-addresses.php';

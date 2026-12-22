@@ -52,8 +52,8 @@ function t56_as( int $id ): void {
 }
 
 /** @return array{status:int,body:array,cookies:array} */
-function t56_http( string $method, string $url, array $cookies, array $body = array() ): array {
-	$response = wp_remote_request( $url, array( 'method' => $method, 'timeout' => 30, 'cookies' => $cookies, 'headers' => array( 'Content-Type' => 'application/json' ), 'body' => $body ? wp_json_encode( $body ) : null ) ); // storefront-guard: exempt, the wishlist routes answer JSON, not a storefront page.
+function t56_http( string $method, string $url, array $cookies, array $body = array(), string $wish = '' ): array {
+	$response = wp_remote_request( $url, array( 'method' => $method, 'timeout' => 30, 'cookies' => $cookies, 'headers' => array( 'Content-Type' => 'application/json' ) + ( '' === $wish ? array() : array( 'X-Mizzey-Nonce' => $wish ) ), 'body' => $body ? wp_json_encode( $body ) : null ) ); // storefront-guard: exempt, the wishlist routes answer JSON, not a storefront page.
 	if ( is_wp_error( $response ) ) {
 		return array( 'status' => 0, 'body' => array(), 'cookies' => $cookies );
 	}
@@ -65,6 +65,11 @@ function t56_http( string $method, string $url, array $cookies, array $body = ar
 		if ( '' === (string) $cookie->value || ( $cookie->expires && $cookie->expires < time() ) ) {
 			unset( $kept[ $name ] );
 		}
+	}
+	// A write without a current nonce is refused with the one to use (070 FR-011), sent once more as the scripts do.
+	$fresh = (string) wp_remote_retrieve_header( $response, 'x-mizzey-nonce' );
+	if ( 'GET' !== $method && '' === $wish && 403 === (int) wp_remote_retrieve_response_code( $response ) && '' !== $fresh ) {
+		return t56_http( $method, $url, array_values( $kept ), $body, $fresh );
 	}
 	return array( 'status' => (int) wp_remote_retrieve_response_code( $response ), 'body' => (array) json_decode( wp_remote_retrieve_body( $response ), true ), 'cookies' => array_values( $kept ) );
 }

@@ -9,6 +9,7 @@ use MizzeySite\Account\AddressForm;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Security\InputLengths;
 
 /**
  * The checkout's Address step (specs/074 slice 1): the contact, one address or a saved one, checked on the server
@@ -294,10 +295,15 @@ final class CheckoutAddress
         $errors = [];
         if ($clean instanceof \WP_Error) {
             foreach ($clean->get_error_data()['fields'] as $field => $unused) {
-                $part = 'first_name' === $field ? 'full_name' : $field;
-                $errors[$part] = self::message($part, $book['place']);
+                $part = in_array($field, ['first_name', 'last_name'], true) ? 'full_name' : $field;
+                $max = AddressBook::LENGTHS[$field] ?? InputLengths::ADDRESS;
+                $long = ! in_array($field, ['phone', 'state', 'place'], true) && InputLengths::tooLong((string) ($book[$field] ?? ''), $max);
+                $errors[$part] = $long ? InputLengths::message($max) : self::message($part, $book['place']);
             }
             $clean = null;
+        }
+        if (InputLengths::tooLong($text('full_name'), InputLengths::NAME)) {
+            $errors['full_name'] = InputLengths::message(InputLengths::NAME);
         }
         if (null === $phone) {
             $errors['phone'] = self::message(self::network($text('phone')) ? 'phone_network' : 'phone');

@@ -10,6 +10,7 @@ namespace MizzeySite\Storefront;
 
 use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Reviews\ReviewPhotos;
+use MizzeySite\Security\InputLengths;
 use MizzeySite\Wishlist\RecentlyViewed;
 
 defined('ABSPATH') || exit;
@@ -451,6 +452,8 @@ final class ProductDetails
         $reason = ReviewEligibility::refusal($user, $product->get_id());
         $held   = isset($_GET['unapproved']) ? absint(wp_unslash((string) $_GET['unapproved'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says thank you.
         $mine   = $held > 0 && ($comment = get_comment($held)) instanceof \WP_Comment && $user > 0 && (int) $comment->user_id === $user;
+        // A form post sent back for its length or the limit (specs/070): the drawn error line says why.
+        $back   = isset($_GET[ReviewEligibility::BACK]) ? ReviewEligibility::backMessage(sanitize_key(wp_unslash((string) $_GET[ReviewEligibility::BACK]))) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks a sentence.
         if ($mine) {
             $body = self::el('p', ['class' => 'mizzey-review-entry__note', 'role' => 'status'], esc_html__('Thanks, your review is waiting for approval.', 'mizzey-site'));
         } elseif ($reason === null) {
@@ -491,9 +494,9 @@ final class ProductDetails
                 self::el('p', ['class' => 'mizzey-review-entry__title', 'id' => 'mizzey-review-entry-title'], esc_html__('How was it?', 'mizzey-site'))
                 . self::el('fieldset', ['class' => 'mizzey-review-entry__stars', 'data-words' => (string) wp_json_encode([__('Poor', 'mizzey-site'), __('Fair', 'mizzey-site'), __('Good', 'mizzey-site'), __('Very good', 'mizzey-site'), __('Excellent', 'mizzey-site')])], self::el('legend', ['class' => 'mizzey-visually-hidden'], esc_html__('Your rating', 'mizzey-site')) . $stars)
                 . self::el('label', ['class' => 'mizzey-review-entry__label', 'for' => 'mizzey-review-text'], esc_html__('Your review', 'mizzey-site'))
-                . self::el('textarea', ['id' => 'mizzey-review-text', 'name' => 'comment', 'rows' => '4', 'required' => true, 'placeholder' => __('What did you like, and what could be better?', 'mizzey-site')], '')
+                . self::el('textarea', ['id' => 'mizzey-review-text', 'name' => 'comment', 'rows' => '4', 'maxlength' => (string) InputLengths::REVIEW, 'required' => true, 'placeholder' => __('What did you like, and what could be better?', 'mizzey-site')], '')
                 . $photos
-                . self::el('p', ['class' => 'mizzey-review-entry__error', 'role' => 'alert'], '')
+                . self::el('p', ['class' => 'mizzey-review-entry__error', 'role' => 'alert'], esc_html($back))
                 . self::el('button', ['type' => 'submit', 'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-review-entry__send']],
                     self::el('span', ['class' => 'mizzey-button__label'], esc_html__('Send review', 'mizzey-site')) . self::el('span', ['class' => 'mizzey-review-entry__loader'], $loader))
                 . self::input(['type' => 'hidden', 'name' => 'comment_post_ID', 'value' => (string) $product->get_id()]) . self::input(['type' => 'hidden', 'name' => 'comment_parent', 'value' => '0']));
@@ -502,7 +505,7 @@ final class ProductDetails
             $body = self::el('p', ['class' => 'mizzey-review-entry__note'], esc_html(ReviewEligibility::message($reason)) . ($sign !== '' ? ' ' . $sign : ''));
         }
 
-        return self::el('div', ['class' => 'mizzey-review-entry', 'id' => 'mizzey-review-entry', 'hidden' => ! $mine], $body);
+        return self::el('div', ['class' => 'mizzey-review-entry', 'id' => 'mizzey-review-entry', 'hidden' => ! $mine && ($back === '' || $reason !== null)], $body);
     }
 
     /** The "all reviews" view (E8): back to the product, the title, the filters, then the reviews with "Load more". */

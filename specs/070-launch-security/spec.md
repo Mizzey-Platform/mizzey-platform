@@ -128,8 +128,8 @@ header; a normal browsing session never reaches it.
 | Email code limits | 068 slice 1 | Store-wide send cap (FR-004) |
 | Staff two-factor | WP 2FA (t42 to t45) | none |
 | Order limits, cash on delivery eligibility | none in WooCommerce | FR-007 to FR-010 |
-| Request rate limits | Search suggestions only (600 a minute) | FR-005, FR-006 |
-| Wishlist request check | Only from-cart checks a nonce | FR-011 |
+| Request rate limits | Search suggestions (600 a minute), and the seven limits of slice 4 | FR-005, FR-006 |
+| Wishlist request check | Every wishlist write checks a nonce (slice 4) | FR-011 |
 | A request limiter | CoreX ThrottleMiddleware, not used: it counts in transients (an object cache can drop them), its read and raise are not atomic, it sends no Retry-After, and it guards only CoreX controllers, not the Store API, AJAX or WooCommerce forms | The one limit service (slice 1) |
 
 ## Requirements
@@ -169,6 +169,9 @@ header; a normal browsing session never reaches it.
 - **FR-006**: Scraping: anonymous product and category pages, the Store API product routes and search, 300 a minute
   per network address, then 429 for one minute. Known search engines verified by Cloudflare are left to the edge rules
   (V-03). The REST routes that list users, orders or customers stay closed to visitors (already the case, re-checked).
+  **Limit of this rule:** a page the server's page cache answers never reaches PHP, so it is not counted here; the edge
+  rule V-02 covers those. Search suggestions keep their own limit and are not counted again. A Store API product call
+  also counts towards the 120 of FR-005, which it reaches first. In a batch each sub-request counts, not the envelope.
 
 **Orders**
 
@@ -184,7 +187,7 @@ header; a normal browsing session never reaches it.
 
 - **FR-011**: Every write route checks a nonce and its capability: wishlist add, remove and move to cart included;
   every route's input is validated and sanitised on the server, with lengths capped (names 100, address lines 200,
-  review text 5,000, notes 500).
+  review text 5,000, notes 500). The list of write routes is in `docs/security-baseline.md`.
 - **FR-012**: The admin area: the sign-in path stays CoreX's, two-factor for staff stays, `DISALLOW_FILE_EDIT` and
   `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`.
 - **FR-013**: Review spam: the review form carries the same honeypot and timing token as sign-up (SignupCheck), on top
@@ -203,9 +206,12 @@ header; a normal browsing session never reaches it.
 - **Refusal record**: limit name, key hashed, the minute, and how many requests were refused in it (one row a minute for
   each limit and key, so a flood costs one small write a minute); kept 30 days for the summary and swept daily; no raw
   address or phone. Only a refused attempt is kept: a refused check, or a record that could not take its lock, is not.
-- **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. Whether
-  the request limits of FR-005 and FR-006 need a counter table of their own is decided before slice 4, from the
-  volumes they produce.
+- **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. The busy
+  limits of FR-005 and FR-006 (all but order lookups and reviews) have a small table of their own,
+  `{prefix}mizzey_request_counts`: limit, hashed key, window start and count, the first three its primary key. Each
+  request raises it with one atomic `INSERT ... ON DUPLICATE KEY UPDATE` and no named lock, so shoppers of one network
+  never wait for each other. The request past the number starts a hold of one full window. A failed count lets the
+  request through. Finished rows go with the refusal record's sweep. No raw address is kept.
 
 ## Optional safeguards (not owed)
 
@@ -257,7 +263,7 @@ applied when the production server is set up, each item with the owner's OK.
 | 6 | The daily summary and burst alert | FR-014 | #422 |
 
 Slice 1 comes first; the others need it and may then go in any order. The guest tracking limit of 069 FR-008 is built
-once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands first.
+once, on the shared service: slice 4 moved 069's lookup limit onto it, so a lookup is counted once.
 
 ## Server and Cloudflare list (each item needs the owner's OK before it is applied)
 
@@ -278,8 +284,9 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
   fails closed (refuses for three seconds) when a lock cannot be taken.
 - A Store API batch request carries each refused sub-request's 429 and Retry-After only inside the batch body; the
   batch answer itself is not 429 and has no Retry-After header.
-- A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 uses a drawn 429
-  page or the drawn notice for any limit on a page request.
+- A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 answers a
+  refused page with the theme's drawn not-found page and its own words (status 429), and a refused form with the
+  notice its page already draws.
 - Working defaults (owner decisions, `client_confirmed: false`): every number above. They are recommendations sized
   for a new store; each is a setting.
 - Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials

@@ -34,6 +34,8 @@ final class Limit
         public readonly int $window,
         public readonly string $label,
         public readonly string $message = '',
+        /** Counted in the request table, with no lock (RequestCounts): the limits of pages and frequent requests. */
+        public readonly bool $busy = false,
     ) {
         if (preg_match('/^[a-z0-9_]{1,64}$/', $name) !== 1) {
             throw new InvalidArgumentException('limit_name_not_1_to_64_lower_case_letters_digits_or_underscores');
@@ -49,6 +51,6 @@ final class Limit
     /** The same limit with another number and window, as the store's settings give them. */
     public function with(int $number, int $window): self
     {
-        return new self($this->name, $this->key, $number, $window, $this->label, $this->message);
+        return new self($this->name, $this->key, $number, $window, $this->label, $this->message, $this->busy);
     }
 }

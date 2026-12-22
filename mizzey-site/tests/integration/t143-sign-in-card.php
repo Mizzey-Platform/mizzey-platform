@@ -299,7 +299,7 @@ run(
 
 		t143_fresh_network();
 		$s->on_finish( static function (): void { t143_fresh_network(); } );
-		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', 80 );
+		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', RegistrationForm::NAME_MAX - 12 );
 		$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
 		$made  = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => $name, CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
 		// specs/068 FR-001: the card holds the registration and sends a code; the account is made when it is confirmed.
@@ -310,7 +310,7 @@ run(
 		$check(
 			0 === strpos( $kept, 'Noor Hassan x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept )
 				&& $user && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'last_name', true ) && $kept === (string) get_user_meta( (int) $user->ID, 'billing_first_name', true ) && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'billing_last_name', true ),
-			'the names typed on Create an account are kept when the code is confirmed, as plain text cut to ' . RegistrationForm::NAME_MAX . ' characters, in the account and the billing names (the owner\'s ruling of 19 December 2026; "' . $kept . '")'
+			'the names typed on Create an account are kept when the code is confirmed, as plain text of up to ' . RegistrationForm::NAME_MAX . ' characters, in the account and the billing names (the owner\'s ruling of 19 December 2026; "' . $kept . '")'
 		);
 		// Complete your profile then asks only the phone.
 		$check(

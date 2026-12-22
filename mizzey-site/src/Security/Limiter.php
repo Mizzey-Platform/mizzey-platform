@@ -30,6 +30,9 @@ use Throwable;
  * server passes it (FR-000, V-01). The key is hashed with the site's salt before it is stored: no raw address, phone or
  * email is kept (SC-003).
  *
+ * A limit marked busy (pages and frequent requests) is counted in a table of its own instead, with no lock, and a count
+ * that fails lets the request through (RequestCounts).
+ *
  * The answer to a refused request is TooManyRequests' (HTTP 429 with Retry-After).
  *
  * Register id: NFR-05. See specs/070-launch-security, slice 1.
@@ -62,7 +65,9 @@ final class Limiter
     {
         $limit = LimitSettings::get($name);
         $value = $limit === null ? '' : self::identity($limit, $identity);
-        if ($value !== '') {
+        if ($value !== '' && $limit->busy) {
+            RequestCounts::forget($limit, self::counter($limit, $value));
+        } elseif ($value !== '') {
             WindowCounter::forget(self::counter($limit, $value));
         }
     }
@@ -123,6 +128,11 @@ final class Limiter
         $key = self::counter($limit, $value);
 
         $log = $decide && $count;
+        if ($limit->busy) {
+            $verdict = RequestCounts::attempt($limit, $key, $now, $decide, $count);
+
+            return $verdict->allowed ? $verdict : self::refused($limit, $key, $verdict, $now, $log);
+        }
 
         global $wpdb;
         $lock = self::lock($key);

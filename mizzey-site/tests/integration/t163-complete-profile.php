@@ -247,11 +247,11 @@ run(
 		);
 
 		// Skip keeps the typed name and never the number.
-		$skip = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '<b>Zed</b> ' . str_repeat( 'x', 80 ), CompleteProfile::LAST => 'Ali', CompleteProfile::PHONE => $phone( 'two' ) ) );
+		$skip = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '<b>Zed</b> ' . str_repeat( 'x', RegistrationForm::NAME_MAX - 4 ), CompleteProfile::LAST => 'Ali', CompleteProfile::PHONE => $phone( 'two' ) ) );
 		$kept = t163_meta( (int) $two['user']->ID, 'first_name' );
 		$check(
 			0 === strpos( $kept, 'Zed x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept ) && '' === t163_meta( (int) $two['user']->ID, 'billing_phone' ) && $my === $skip['location'],
-			'Skip for now keeps the typed name as plain text cut to ' . RegistrationForm::NAME_MAX . ' characters, never the phone, and opens My account ("' . $kept . '")'
+			'Skip for now keeps the typed name as plain text of up to ' . RegistrationForm::NAME_MAX . ' characters, never the phone, and opens My account ("' . $kept . '")'
 		);
 
 		// A number another account signs in with: one sentence under the field, the typed values kept, nothing saved.
