@@ -13,7 +13,9 @@
     let pointer = matchMedia('(hover: none)').matches; // A touch screen's first focus is no keyboard's.
     let locationRequest = null;
     let locationReady = Promise.resolve();
-    let viewURL = location.href;
+    // A part of the page the address points at (#main, the skip link) is the same view.
+    const here = () => location.href.split('#')[0];
+    let viewURL = here();
     const local = (href) => {
         const target = new URL(href, location.href);
         if (target.origin !== location.origin) { throw new Error('Cross-origin address request'); }
@@ -122,7 +124,7 @@
                 mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
             const result = await answer.json();
             const next = parse(result.html);
-            if (!answer.ok && next?.querySelector('.mizzey-addresses__error')) {
+            if (next?.querySelector('.mizzey-addresses__error')) {
                 form.elements[changed].value = { state: form.dataset.addressState, city: form.dataset.addressCity }[changed] ?? '';
                 form.elements[changed].dispatchEvent(new Event('mizzey-picker-sync'));
                 failure(form, next.querySelector('.mizzey-addresses__error').textContent);
@@ -253,7 +255,7 @@
             if (answer.ok && !next) { location.assign(target); return; }
             if (!next) { throw new Error('Address view unavailable'); }
             if (push) { history.pushState({ ...history.state, mizzeyAddresses: true }, '', target); }
-            viewURL = target.href;
+            viewURL = here();
             show(next);
         } catch (error) {
             if (!signal.aborted) { failure(); }
@@ -277,6 +279,23 @@
         pointer = false;
         delete root.dataset.pointer;
     }, { capture: true, signal });
+    // A refused field put right loses its error at once, as the sign-in card's do (account.js); a new one waits for Save.
+    const passes = (field) => field.checkValidity() && (!field.required || field.value.trim())
+        && (field.name !== 'phone' || /^1[0125]\d{8}$/.test(field.value.replace(/\D/g, '').replace(/^(00)?20|^0/, '')));
+    const corrected = ({ target }) => {
+        if (!root.contains(target) || !target.name || target.getAttribute('aria-invalid') !== 'true' || !passes(target)) { return; }
+        const field = target.closest('.mizzey-field');
+        const line = field.querySelector('.mizzey-field__message');
+        field.classList.remove('is-error', 'mizzey-field--status');
+        field.querySelector('.mizzey-field__status')?.remove();
+        target.removeAttribute('aria-invalid');
+        if (!line) { return; }
+        line.className = 'mizzey-field__helper';
+        line.removeAttribute('role');
+        line.textContent = line.dataset.helper || '';
+    };
+    document.addEventListener('input', corrected, { signal });
+    document.addEventListener('change', corrected, { signal });
     document.addEventListener('input', (event) => {
         if (root.contains(event.target) && event.target.matches('input[name="city"]')) {
             const district = event.target.form.elements.district;
@@ -311,7 +330,7 @@
     // takes the list for the page shown and would only scroll. A link in a menu loads the list in full, which closes it.
     document.addEventListener('click', (event) => {
         const link = event.target.closest('a[href]');
-        if (!link || root.contains(link) || link.href !== local(root.dataset.bookUrl).href || link.href === location.href
+        if (!link || root.contains(link) || link.href !== local(root.dataset.bookUrl).href || link.href === here()
             || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
         event.preventDefault();
         if (link.closest('.mizzey-account-nav')) { navigate(link.href); } else { location.assign(link.href); }
@@ -387,8 +406,8 @@
                 await fold(leaving, deleting ? 5 : 7);
                 if (signal.aborted) { return; }
                 const target = local(result.url);
-                history[target.href === location.href ? 'replaceState' : 'pushState']({ ...history.state, mizzeyAddresses: true }, '', target);
-                viewURL = location.href;
+                history[target.href === here() ? 'replaceState' : 'pushState']({ ...history.state, mizzeyAddresses: true }, '', target);
+                viewURL = here();
             }
             show(next, result.title);
             document.title = result.document_title || document.title;
@@ -408,7 +427,7 @@
     addEventListener('popstate', () => setTimeout(() => {
         if (signal.aborted || document.documentElement.dataset.navigationState === 'loading') { return; }
         // overlay-motion owns its own history entries; those keep the same URL.
-        if (location.href !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) { navigate(location.href, false); }
+        if (here() !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) { navigate(location.href, false); }
     }), { signal });
     place();
     notices();

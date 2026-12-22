@@ -306,6 +306,8 @@ function form_field(string $key, string $label, array $state): string
         . element('span', ['class' => 'mizzey-field__box'], $control . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']) . ('' === $error ? '' : element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert'))))
         . element('span', ['id' => $id . '-message', 'class' => '' === $error ? 'mizzey-field__helper' : 'mizzey-field__message',
             'data-parent-hint' => 'district' === $key ? __('Choose a city first.', 'mizzey-site') : null,
+            // The helper comes back once the field is put right (account-addresses.js).
+            'data-helper' => '' === $error || '' === $helper ? null : $helper,
             'role' => '' === $error ? null : 'alert'], ('' === $error ? '' : icon('alert', ['size' => 16])) . esc_html('' === $error ? $helper : $error)));
 }
 

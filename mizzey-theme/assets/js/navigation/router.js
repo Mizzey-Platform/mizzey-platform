@@ -238,8 +238,12 @@ if ( api && mainOf( document ) ) {
 	addEventListener( 'pagehide', () => { saveScroll(); cancel(); } );
 	document.addEventListener( 'click', ( event ) => {
 		const link = event.target.closest?.( 'a[href]' );
-		// A part of the page shown: the browser goes there, and Back returns to here.
-		if ( link?.hash && page( link ) === shown ) { lastScroll = scrollY; }
+		// A part of the page shown, also at an address the page's own script gave it (an address form): the browser goes
+		// there, and Back returns to here.
+		if ( link?.hash && page( link ) === page( location ) ) {
+			shown = page( link );
+			lastScroll = scrollY;
+		}
 		if ( link && inPlace( link, event ) ) {
 			event.preventDefault();
 			press( link );

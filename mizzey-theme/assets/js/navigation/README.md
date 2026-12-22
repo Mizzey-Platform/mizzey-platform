@@ -100,6 +100,9 @@ count until Show products applies them. The theme's `mizzey-leave` event accepts
 `{ go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
 apply in place instead of the overlay performing a full load. The router sends every in-place link through the same
 event; overlay-motion cancels it only while an overlay holds a history entry, so Back and Forward skip that entry.
+A link to a part of the page shown (`#main`) is the browser's own, also at an address the page's script set with
+`pushState`: nothing is fetched, then or on Back. A hash set by a script with no link pressed is not covered.
+
 Overlay-motion's popstate listener runs after the router's (a static module listens before a dynamic import), which
 this relies on. After an option changes the page's address, the page's own entry still counts as the page shown.
 Known limit: until an overlay steps back, the router's idea of the page shown keeps the address from before an
@@ -125,6 +128,7 @@ custom property, read as the page computes it.
 | `region` | `main` | The content region that changes |
 | `persist` | `header` | The persistent parts whose current item follows the page; with the toolbar shown, the toolbar is added |
 | `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account; the toolbar's menus, matched by id) |
+| `form` (site) | none | `{ root, prefix, part, needs }`: a persistent part drawn in a form of its own on some pages. `root` takes the new page's class starting with `prefix`, and gains or loses `part`; the element itself, its state and its other classes stay. A form that has the control `needs` is not taken by a root printed without it |
 | `links` | `''` | Links outside the region whose address is copied from the new page (the language switch), matched by class and `hreflang` |
 | `head` | meta, canonical, alternates | What of the head changes with the page |
 | `pressed` | `is-pressed` | The class of the tapped link while its page loads |
@@ -168,6 +172,9 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 the panel to one of its `types` only the panel shows the skeleton (`<class>-skeleton--panel`) and moves; from any other
 page the shape is `frame`, then the type's own. A panel that matches `untitled` (its page's title stands in it, not in
 the head) takes `frame` too, and the site's stylesheet hides what the page still shows of it.
+
+The header that shows over a skeleton is drawn in the form the next page gives it (`form`; `navigation.css`), so nothing
+under it moves when the page lands.
 
 The page type is, in this order: the tapped link's (or an ancestor's) `data-navigation-skeleton`; the first key of
 `progress.types` whose `paths` appear in the address or whose `params` it has; else `page`.

@@ -72,8 +72,8 @@ $content = fn($html) => $element('div', ['class' => 'woocommerce-MyAccount-conte
 $framed = fn($on, $html) => ($hub . 'inner_head')() . ($hub . 'navigation')() . $content($html);
 $panel = fn($name) => $element('section', ['class' => 'mizzey-order__panel mizzey-order__' . $name], '<h2>One</h2><p>Line</p>');
 $back = fn($width) => $element('a', ['class' => 'mizzey-order__back mizzey-order__back--' . $width, 'href' => '#'], MizzeySite\\Theme\\Icons\\icon('back', ['size' => 20]) . 'All orders');
-$card = '<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished"><p>Card</p></article></li>';
-foreach (['orders' => '<div class="mizzey-orders"><ul class="mizzey-orders__list" role="list">' . str_repeat('<li><a class="mizzey-orders__card" href="#">One order</a></li>', 3) . '</ul></div>',
+$card = '<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished"><p>Card</p><span class="x-foot"></span></article></li>';
+foreach (['orders' => '<div class="mizzey-orders"><ul class="mizzey-orders__list" role="list">' . str_repeat('<li><a class="mizzey-orders__card" href="#">One order<span class="x-pictures"></span></a></li>', 3) . '</ul></div>',
 	'wishlist' => '<div class="mizzey-wishlist"><div class="mizzey-wishlist__banner"><div class="mizzey-wishlist__intro"><div class="mizzey-wishlist__heading"><h1 class="mizzey-wishlist__title">' . __('Wishlist', 'mizzey-site') . '</h1><span class="mizzey-wishlist__count">3 items</span></div><p class="mizzey-wishlist__lead">' . __('Things worth coming back for. They wait here until you’re ready.', 'mizzey-site') . '</p></div><span class="mizzey-wishlist__heart"></span></div><ul class="mizzey-wishlist__list" role="list">' . str_repeat($card, 5) . '</ul></div>',
 	'empty' => '<div class="mizzey-wishlist mizzey-wishlist--empty"><div class="mizzey-wishlist__empty"><h1 class="mizzey-wishlist__empty-title">Your wishlist is empty</h1></div></div>'] as $key => $html) {
 	$GLOBALS['on'] = 'empty' === $key ? 'wishlist' : $key;
@@ -85,7 +85,12 @@ $pages['view-order'] = ['path' => parse_url(wc_get_account_endpoint_url('view-or
 	. '<header class="mizzey-order__head"><div class="mizzey-order__heading"><h1 class="mizzey-account__title">Order #412</h1></div><p class="mizzey-order__placed">Placed on 3 December 2026</p></header><div class="mizzey-order"><div class="mizzey-order__main">'
 	. $panel('status') . $panel('tracking') . $panel('address') . $panel('invoice') . '</div><div class="mizzey-order__summary mizzey-order__panel"><h2>Summary</h2></div></div></div>'];
 $GLOBALS['on'] = 'edit-address';
-$pages['form'] = ['path' => '/form/', 'body' => '<div class="mizzey-account">' . $framed('form', $element('div', ['class' => 'mizzey-addresses', 'data-view' => 'add'], MizzeySite\\Theme\\AccountAddresses\\address_form(['view' => 'add', 'id' => '', 'values' => ['phone' => '+20 100 000 0000'] + ['state' => 'C', 'city' => 'nasr'] + array_fill_keys(['first_name', 'last_name', 'district', 'place', 'address_1', 'building', 'floor', 'apartment', 'landmark'], ''), 'address' => [], 'errors' => [], 'error' => '', 'notice' => '', 'saved_id' => '']))) . '</div>'];
+$filled = fn($errors) => $element('div', ['class' => 'mizzey-addresses', 'data-view' => 'add', 'data-book-url' => wc_get_account_endpoint_url('edit-address'), 'data-title' => 'form', 'data-document-title' => 'form', 'data-failure' => 'Failed'], MizzeySite\\Theme\\AccountAddresses\\address_form(['view' => 'add', 'id' => '', 'values' => ['phone' => '+20 100 000 0000'] + ['state' => 'C', 'city' => 'nasr'] + array_fill_keys(['first_name', 'last_name', 'district', 'place', 'address_1', 'building', 'floor', 'apartment', 'landmark'], ''), 'address' => [], 'errors' => $errors, 'error' => '', 'notice' => '', 'saved_id' => '']));
+$pages['form'] = ['path' => '/form/', 'body' => '<div class="mizzey-account">' . $framed('form', $filled([])) . '</div>', 'refused' => $filled(['first_name' => 'Enter your first name.', 'phone' => 'Enter a mobile number.'])];
+// An Overview with an order, and a shop page, for the measuring pass (their heights are in TYPICAL).
+$one = fn($class) => $element('section', ['class' => 'mizzey-hub__tile ' . $class], '<p>One</p>');
+$pages['typical'] = ['path' => '/typical/', 'body' => preg_replace('~<div class="mizzey-hub__grid">.*~s', '<div class="mizzey-hub__grid">' . $one('mizzey-hub__latest') . $one('mizzey-hub__wishlist') . str_repeat($one(''), 3) . '<div class="mizzey-hub__sign-out"><p>Out</p></div></div></div></div></div>', $pages['dashboard']['body'])];
+$pages['shop'] = ['path' => ($ar ? '/ar' : '') . '/shop/', 'body' => ''];
 $pages['home'] = ['path' => $ar ? '/ar/' : '/', 'body' => ''];
 // The prompt for a name and the greeting read the same name (account-hub.php).
 $GLOBALS['on'] = 'edit-account'; $crumbs = ($hub . 'inner_head')();
@@ -104,9 +109,19 @@ for ( const part of [ 'lifecycle', 'events', 'progress', 'swap', 'cache', 'prefe
 }
 // What each section loads of its own, as its assets() does.
 const OWN = { dashboard: {}, 'edit-address': { css: [ 'account-addresses' ], js: [ 'account-addresses' ] }, 'edit-account': { css: [ 'account-profile', 'password-meter' ], modules: [ 'phone', 'account' ] },
-	orders: { css: [ 'account-orders' ] }, 'view-order': { css: [ 'account-order' ] }, wishlist: {}, empty: {}, home: {}, form: { css: [ 'address-picker', 'account-addresses' ], js: [ 'address-picker' ] } };
+	orders: { css: [ 'account-orders' ] }, 'view-order': { css: [ 'account-order' ] }, wishlist: {}, empty: {}, home: {}, shop: {}, typical: {}, form: { css: [ 'address-picker', 'account-addresses' ], js: [ 'address-picker' ] } };
 // The room the page keeps above its region (theme.json's block gap), and the heights the site's own cards were measured at.
-const ROOM = '.wp-site-blocks{display:flex;flex-direction:column}.wp-site-blocks>main{margin-block-start:24px}.wp-site-blocks>.mizzey-home-page{margin-block-start:0}body{margin:0}';
+const ROOM = '.wp-site-blocks{display:flex;flex-direction:column}.wp-site-blocks>main{margin-block-start:24px}.wp-site-blocks>:is(.mizzey-home-page,.mizzey-listing-page){margin-block-start:0}body{margin:0}';
+// What a customer with an order, an address and saved items sees, at the heights measured on the built site (1440 and 390,
+// English): the pass below holds the placeholders to them.
+const TYPICAL = `.mizzey-hub__tile,.mizzey-order__panel,.mizzey-orders__card,.mizzey-wishlist .mizzey-card{box-sizing:border-box}
+.mizzey-orders__card{position:relative;display:block;min-height:196px}.x-pictures{position:absolute;inset-inline:16px;top:88px;height:56px}.x-pictures:lang(ar){top:92px}
+.mizzey-wishlist .mizzey-card{display:block;position:relative}.x-foot{position:absolute;inset-inline:0;bottom:0;height:56px}
+.mizzey-hub__tile{height:377px}.mizzey-hub__tile:nth-child(2){height:136px}.mizzey-hub__tile:nth-child(3){height:116px}.mizzey-hub__tile:nth-child(4){height:204px}.mizzey-hub__tile:nth-child(5){height:236px}.mizzey-hub__sign-out{height:52px}
+.mizzey-order__status{height:461px}.mizzey-order__tracking{height:117px}.mizzey-order__address{height:191px}.mizzey-order__invoice{height:121px}.mizzey-order__summary{height:308px}
+@media(min-width:1024px){.x-foot{height:60px}.mizzey-hub__greeting{box-sizing:border-box;min-height:75px}.mizzey-hub__tile:nth-child(-n+2){height:345px}.mizzey-hub__tile:nth-child(n+3){height:252px}
+.mizzey-order__status{height:241px}.mizzey-order__tracking{height:109px}.mizzey-order__address{height:183px}.mizzey-order__invoice{height:137px}.mizzey-order__summary{height:324px}}`;
+let extra = '';
 // Counts the listeners on the page and the window that are still there: one taken off, or whose signal ended, is not.
 const COUNT = `window.held = new Map(); for ( const on of [ window, document ] ) { const add = on.addEventListener.bind( on ), drop = on.removeEventListener.bind( on );
 on.addEventListener = ( type, does, how ) => { const key = [ on === window ? 'w' : 'd', type, !! ( how === true || how?.capture ) ].join( ' ' ); const one = { key, does }; if ( ! ( how && how.once ) ) { held.set( one, key ); how?.signal?.addEventListener( 'abort', () => held.delete( one ) ); } return add( type, does, how ); };
@@ -118,12 +133,12 @@ const WOO = '.woocommerce-account main .woocommerce{max-width:1000px}';
 const document_ = ( { pages, config }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
 	const own = OWN[ name ];
 	const sheet = ( file ) => `<link rel="stylesheet" id="mizzey-${ file }-css" href="/assets/css/${ file }.css">`;
-	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }${ WOO }</style>
-${ [ 'tokens', 'base', 'components', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
+	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }${ WOO }${ extra }</style>
+${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
 <script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page">
-<div class="wp-site-blocks"><header><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
+<div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ 'home' === name ? 'home' : 'listing' }"><div class="mizzey-header__bar"><div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
 <nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav></header>
-${ 'home' === name ? '<main class="mizzey-home-page"><h1>Home</h1></main>' : `<main class="entry-content mizzey-page wp-block-post-content"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
+${ [ 'home', 'shop' ].includes( name ) ? `<main class="${ 'home' === name ? 'mizzey-home-page' : 'mizzey-listing-page' }"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
 <script src="/assets/js/account-hub.js" defer></script>
@@ -135,22 +150,83 @@ const FACES = JSON.parse( fs.readFileSync( path.join( THEME, 'theme.json' ), 'ut
 const PILLS = '.mizzey-account-nav__links';
 const CONTENT = { 'edit-address': '.mizzey-addresses__list', 'edit-account': '[data-mizzey-profile]', dashboard: '.mizzey-hub__grid' };
 
+/** The page's own parts and its assets, for the checks below; `page( name, route )` answers a page of the store. */
+const serve = ( context, page ) => context.route( '**/*', async ( route ) => {
+	const { pathname } = new URL( route.request().url() );
+	const script = { '/wp.js': WP, '/start.js': `import { start } from 'mizzey-theme/going'; start( () => {} );` }[ pathname ];
+	const file = path.join( THEME, pathname );
+	if ( script || pathname.startsWith( '/assets/' ) ) return route.fulfill( script || fs.existsSync( file ) ? { contentType: script || pathname.endsWith( '.js' ) ? 'text/javascript' : pathname.endsWith( '.css' ) ? 'text/css' : 'application/octet-stream', body: script || fs.readFileSync( file ) } : { status: 404, body: '' } );
+	return page( pathname, route );
+} );
+const html_ = ( route, body ) => route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body } ).catch( () => {} );
+
+/** An address form keeps what is typed when only the part after # changes, and a field put right loses its error. */
+async function forms( { pw, launch }, sites ) {
+	const site = sites.en;
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		const context = await browser.newContext( { viewport: { width: 1280, height: 900 } } );
+		let asked = 0;
+		await serve( context, ( pathname, route ) => {
+			if ( 'POST' === route.request().method() ) return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { ok: false, missing: false, url: ORIGIN + site.pages[ 'edit-address' ].path, html: site.pages.form.refused, title: 'form', document_title: 'form' } ) } );
+			asked++;
+			return html_( route, document_( site, 'en', route.request().url().includes( 'address_view=' ) ? 'form' : 'edit-address' ) );
+		} );
+		const tab = await context.newPage();
+		const said = [];
+		tab.on( 'console', ( line ) => 'error' === line.type() && said.push( line.text() ) );
+		tab.on( 'pageerror', ( error ) => said.push( error.message ) );
+		await tab.goto( ORIGIN + site.pages[ 'edit-address' ].path );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 400 );
+		await tab.click( '.mizzey-addresses [data-address-nav]' );
+		await tab.waitForSelector( '[data-address-form]' );
+		await tab.fill( '#mizzey-address-first_name', 'Salma' );
+		for ( const hash of [ '#main', '#other', '' ] ) {
+			const before = asked;
+			await tab.focus( '#mizzey-address-first_name' );
+			if ( hash ) await tab.evaluate( ( to ) => { const skip = document.createElement( 'a' ); skip.href = to; document.querySelector( 'header' ).append( skip ); skip.click(); }, hash ); else await tab.goBack();
+			await tab.waitForTimeout( 500 );
+			assert.deepEqual( await tab.evaluate( () => [ document.querySelector( '#mizzey-address-first_name' )?.value, document.activeElement.id ] ), [ 'Salma', 'mizzey-address-first_name' ], `${ engine }: the form stays as it was typed, and its focus (${ hash || 'Back' })` );
+			assert.equal( asked, before, `${ engine }: nothing is asked for` );
+		}
+		console.log( `ok - ${ engine }: a change after # leaves an address form alone` );
+
+		await tab.click( '[data-address-form] [type="submit"]' );
+		await tab.waitForSelector( '#mizzey-address-phone[aria-invalid="true"]' );
+		const state = ( key ) => tab.evaluate( ( name ) => { const field = document.querySelector( `[data-field="${ name }"]` ); return [ field.classList.contains( 'is-error' ), field.querySelector( '.mizzey-field__control' ).getAttribute( 'aria-invalid' ), !! field.querySelector( '.mizzey-field__status, [role="alert"]' ), field.querySelector( '[id$="-message"]' ).textContent ]; }, key );
+		const helper = 'For the courier, on the day of delivery.';
+		await tab.fill( '#mizzey-address-phone', '10 1699' );
+		await tab.press( '#mizzey-address-phone', 'Tab' );
+		assert.equal( ( await state( 'phone' ) )[ 1 ], 'true', `${ engine }: half a number is not put right yet` );
+		await tab.fill( '#mizzey-address-phone', '10 1699 9700' );
+		await tab.fill( '#mizzey-address-first_name', 'Salma' );
+		await tab.press( '#mizzey-address-first_name', 'Tab' );
+		assert.deepEqual( [ await state( 'phone' ), await state( 'first_name' ) ], [ [ false, null, false, helper ], [ false, null, false, '' ] ], `${ engine }: a field put right loses its error` );
+		assert.deepEqual( said, [], `${ engine }: the console stays clean` );
+		console.log( `ok - ${ engine }: a refused field put right loses its error, and the phone its helper back` );
+		await browser.close();
+	}
+}
+
 /** Every way into and across the account, both widths and languages: each part lands where its bone was drawn. */
 async function measure( { pw, launch }, sites ) {
 	const browser = await pw.chromium.launch( launch );
 	const wrong = [];
+	extra = TYPICAL;
 	const BONE = '.mizzey-nav-skeleton__';
 	const nav = [ [ 'member', BONE + 'member', '.mizzey-account-nav > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ] ];
 	const heading = [ 'title', BONE + 'account-title', '.mizzey-account__title', 'start' ];
-	const list = [ [ 'banner', BONE + 'banner', '.mizzey-wishlist__banner' ], [ 'first card', BONE + 'card', '.mizzey-wishlist__item > .mizzey-card', 'place' ], [ 'second card', BONE + 'card:nth-child(2)', '.mizzey-wishlist__item:nth-child(2) > .mizzey-card', 'place' ] ];
+	const list = [ [ 'banner', BONE + 'banner', '.mizzey-wishlist__banner' ], [ 'first card', BONE + 'card', '.mizzey-wishlist__item > .mizzey-card', 'place' ], [ 'second card', BONE + 'card:nth-child(2)', '.mizzey-wishlist__item:nth-child(2) > .mizzey-card', 'place' ], [ 'foot', BONE + 'foot', '.x-foot', 'height' ] ];
 	const parts = {
-		dashboard: [ [ 'member', BONE + 'hub-head ' + BONE + 'member', '.mizzey-hub__head > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ], [ 'grid', BONE + 'hub', '.mizzey-hub__grid', 'place' ] ],
-		orders: [ heading, [ 'card', BONE + 'order-card', '.mizzey-orders__card', 'place' ] ],
+		dashboard: [ [ 'member', BONE + 'hub-head ' + BONE + 'member', '.mizzey-hub__head > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ], [ 'grid', BONE + 'hub', '.mizzey-hub__grid', 'place' ],
+			[ 'greeting', BONE + 'greeting', '.mizzey-hub__greeting', 'near' ], ...[ 1, 2, 3, 4, 5, 6 ].map( ( n ) => [ `tile ${ n }`, `${ BONE }hub > :nth-child(${ n })`, `.mizzey-hub__grid > :nth-child(${ n })`, 'near' ] ) ],
+		orders: [ heading, [ 'card', BONE + 'order-card', '.mizzey-orders__card', 'place' ], [ 'pictures', BONE + 'pictures', '.x-pictures', 'near' ] ],
 		'edit-address': [ heading, [ 'card', BONE + 'address-card', '.mizzey-addresses__card', 'lines' ] ],
 		'edit-account': [ heading, [ 'Personal', BONE + 'profile-card', '[data-mizzey-profile-card="details"]' ], [ 'Sign-in', BONE + 'profile-card--signin', '[data-mizzey-profile-card="signin"]' ], [ 'Emails', BONE + 'profile-card--news', '[data-mizzey-profile-card="news"]' ], [ 'Password', BONE + 'profile-card--short', '[data-mizzey-profile-card="password"]' ] ],
 		wishlist: list,
 		empty: [ [ 'empty card', BONE + 'blank', '.mizzey-wishlist__empty', 'place' ] ],
-		'view-order': [ heading, [ 'panel', BONE + 'order-panel', '.mizzey-order__panel', 'place' ] ],
+		'view-order': [ heading, [ 'panel', BONE + 'order-panel', '.mizzey-order__panel', 'place' ], ...[ 'status', 'tracking', 'address', 'invoice', 'summary' ].map( ( one ) => [ one, `${ BONE }order-panel--${ 'summary' === one ? 'totals' : one }`, `.mizzey-order__${ one }`, 'near' ] ) ],
 	};
 	const box = ( tab, query ) => tab.evaluate( ( q ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); if ( ! el ) return null; const b = el.getBoundingClientRect(); return { top: Math.round( b.top + scrollY ), left: Math.round( b.left ), width: Math.round( b.width ), height: Math.round( b.height ), right: Math.round( b.right ) }; }, query );
 	await Promise.all( [ [ 'en', 1440 ], [ 'en', 390 ], [ 'ar', 1440 ], [ 'ar', 390 ] ].map( async ( [ lang, width ] ) => {
@@ -166,10 +242,11 @@ async function measure( { pw, launch }, sites ) {
 			let name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
 			if ( ! name ) return route.fulfill( { status: 404, contentType: 'text/html', body: '' } );
 			if ( 'wishlist' === name && ! saved ) name = 'empty';
+			if ( 'dashboard' === name ) name = 'typical';
 			'document' !== route.request().resourceType() && await held;
 			return route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body: document_( site, lang, name, true, saved ) } ).catch( () => {} );
 		} );
-		for ( const [ from, to ] of [ ...[ 'home', 'dashboard' ].flatMap( ( start ) => Object.keys( parts ).filter( ( end ) => end !== start ).map( ( end ) => [ start, end ] ) ),
+		for ( const [ from, to ] of [ ...[ 'home', 'dashboard', 'shop' ].flatMap( ( start ) => Object.keys( parts ).filter( ( end ) => end !== start ).map( ( end ) => [ start, end ] ) ),
 			[ 'orders', 'dashboard' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ], [ 'orders', 'wishlist' ], [ 'orders', 'empty' ], [ 'orders', 'edit-account' ], [ 'orders', 'edit-address' ], [ 'wishlist', 'orders' ], [ 'wishlist', 'edit-account' ], [ 'wishlist', 'edit-address' ], [ 'empty', 'orders' ] ] ) {
 			const label = `${ lang } ${ width } ${ from } to ${ to }`;
 			const page = 'empty' === to ? 'wishlist' : to;
@@ -199,19 +276,56 @@ async function measure( { pw, launch }, sites ) {
 				const real = await box( tab, there );
 				const bone = drawn[ at ];
 				if ( ! bone || ! real ) { wrong.push( `${ label }: ${ name } ${ bone ? 'is not on the page' : 'has no bone' }` ); continue; }
-				// Arabic letters stand taller than the bones, and a phone's Arabic Profile title takes two lines (known limits).
-				const near = 'ar' === lang ? ( 'edit-account' === to && width < 600 ? 48 : 8 ) : ( 'wishlist' === to && width < 600 ? 3 : 2 );
+				// Arabic letters stand taller than the bones (a known limit), the most down a phone's Profile, card after card. 'near' is a height only an order's own words settle.
+				const near = 'ar' === lang ? ( 'edit-account' === to && width < 600 && 'box' === how ? 27 : 8 ) : ( 'wishlist' === to && width < 600 ? 3 : 2 );
 				const start = 'ar' === lang ? 'right' : 'left';
-				const sides = { lines: [ 'top', 'left', 'width', ...( 'en' === lang ? [ 'height' ] : [] ) ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ] }[ how ];
-				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] ) > ( [ 'top', 'height' ].includes( side ) ? near : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
+				const sides = { lines: [ 'top', 'left', 'width', ...( 'en' === lang ? [ 'height' ] : [] ) ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ], height: [ 'height' ], near: [ 'top', 'left', 'width', 'height' ] }[ how ];
+				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] ) > ( [ 'top', 'height' ].includes( side ) ? ( 'near' === how ? 20 : near ) : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
 			}
 			await tab.close();
 		}
 		await context.close();
 	} ) );
 	await browser.close();
+	extra = '';
 	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
 	console.log( 'ok - every part of the account lands where its placeholder was, 390 and 1440, both directions' );
+}
+
+/** The header becomes the next page's: the chips row and the form of the bar go and come, and what a script did stays. */
+async function header( { pw, launch }, sites ) {
+	const site = sites.en;
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true } );
+		let held = null, answer = () => {};
+		await serve( context, async ( pathname, route ) => {
+			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+			'document' !== route.request().resourceType() && await held;
+			return name ? html_( route, document_( site, 'en', name ) ) : route.fulfill( { status: 404, body: '' } );
+		} );
+		const tab = await context.newPage();
+		const look = () => tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); return [ [ ...el.classList ].filter( ( one ) => ! one.startsWith( 'is-' ) ).pop(), [ ...el.children ].map( ( one ) => one.className ).join( ' ' ), Math.round( el.getBoundingClientRect().height ) ]; } );
+		const open = async ( name ) => { await tab.goto( ORIGIN + site.pages[ name ].path ); await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState ); return look(); };
+		const account = await open( 'dashboard' );
+		const home = await open( 'home' );
+		assert.notDeepEqual( account, home );
+		await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); el.classList.add( 'is-bound' ); window.kept = [ el, el.querySelector( '.mizzey-header__bar' ) ]; } );
+		held = new Promise( ( done ) => { answer = done; } );
+		await tab.click( '#menu-profile' );
+		await tab.waitForSelector( '.mizzey-nav-skeleton', { state: 'attached' } );
+		assert.equal( ( await look() )[ 2 ], account[ 2 ], `${ engine }: the header has the account's height while the placeholder shows` );
+		answer();
+		await tab.waitForSelector( '[data-mizzey-profile]' );
+		assert.deepEqual( await look(), account, `${ engine }: the account has the header a full load draws` );
+		await tab.goBack();
+		await tab.waitForSelector( '.mizzey-home-page' );
+		await tab.waitForTimeout( 300 );
+		assert.deepEqual( await look(), home, `${ engine }: Back brings the home page's header, chips and all` );
+		assert.ok( await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); return el === window.kept[ 0 ] && el.firstElementChild === window.kept[ 1 ] && el.classList.contains( 'is-bound' ); } ), `${ engine }: the header itself was kept` );
+		await browser.close();
+		console.log( `ok - ${ engine }: the header is the next page's, and is never replaced` );
+	}
 }
 
 /** The built sections against their boards (C1-Account, C1-Profile-Reorganised, C1-Addresses, C1-Wishlist). */
@@ -301,9 +415,11 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	await boards( loaded, sites );
-	await measure( loaded, sites );
-	if ( process.argv.includes( '--measure' ) ) return;
+	// `--only=forms` (or header, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, header, boards, measure };
+	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
+	if ( only ) return checks[ only ]( loaded, sites );
+	for ( const check of Object.values( checks ) ) await check( loaded, sites );
 	for ( const [ engine, lang, width, touch ] of [ [ 'chromium', 'en', 1280, false ], [ 'chromium', 'ar', 390, true ], [ 'webkit', 'en', 390, true ], [ 'webkit', 'ar', 1280, false ] ] ) {
 		let browser;
 		try {

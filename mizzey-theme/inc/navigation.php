@@ -223,6 +223,8 @@ namespace MizzeySite\Theme\Navigation {
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
                 'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-item,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                // The home page's chips row, and the search row a product page keeps behind a control (inc/header.php).
+                'form'       => ['root' => '.mizzey-header', 'prefix' => 'mizzey-header--form-', 'part' => '.mizzey-header__chips', 'needs' => '.mizzey-header__search-toggle'],
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',
@@ -377,8 +379,8 @@ namespace MizzeySite\Theme\Navigation {
         $look['shapes'] = array_merge($look['shapes'], [
             'overview'  => [['hub-head', 'member', ['greeting', 'account-title', 'text']], ['pills', 'pill*5'], ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
             'orders'    => [['orders', ['order-card*4', 'text', 'text short', ['pictures', 'picture*3'], 'text']]],
-            // One order has a way back above its head, and its date under the title.
-            'order'     => ['back', $links, ['account-heading', 'crumb', 'account-title', 'text short'], ['order', ['order-panel status', 'text', 'text short', 'text', 'text short'], ['order-panel items', ['row*2', 'picture', 'text']], ['order-panel totals', 'text*3', 'text short']]],
+            // One order has a way back above its head, and its date under the title. Its panels in the page's order.
+            'order'     => ['back', $links, ['account-heading', 'crumb', 'account-title', 'text short'], ['order', ['order-panel status', 'text short', 'text*3', 'text short'], ['order-panel tracking', 'text short', 'text'], ['order-panel totals', 'text short', 'text*4', 'text short'], ['order-panel address', 'text short', 'text*2', 'text short'], ['order-panel invoice', 'text short', 'text']]],
             'addresses' => [['addresses', 'action', ['address-list', ['address-card*2', 'text short', 'text*3', 'text short']]]],
             'profile'   => [['profile', ['profile-card', 'card-title', 'text', ['pair', 'field*2'], 'field', 'action'], ['profile-card signin', 'card-title', 'text', 'field*2', 'action'], ['profile-card news', 'card-title', 'text'], ['profile-card short', 'card-title', 'text']]],
             // The blank card stands alone when the page already knows that nothing is saved (navigation.css).

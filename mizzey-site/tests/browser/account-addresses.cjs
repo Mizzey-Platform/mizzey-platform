@@ -180,7 +180,7 @@ async function scenario(browser, entry, width) {
     await choices;
     let answer = waitForPost(page);
     await page.locator(`${form} [type="submit"]`).click();
-    await answer;
+    assert.equal((await answer).status(), 200, 'fields to put right are an answer: a refused status prints in the console');
     await page.locator(`${form} [name="phone"][aria-invalid="true"]`).waitFor();
     assert.equal(await page.locator(`${form} [name="phone"]`).evaluate((el) => el === document.activeElement), true);
     assert.equal(await page.locator(`${form} [name="first_name"]`).inputValue(), plan.address.first_name);

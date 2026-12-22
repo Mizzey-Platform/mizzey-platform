@@ -284,7 +284,8 @@ export function reconcile( mine, theirs ) {
 
 /**
  * The persistent parts as the new page draws them: the current item of each menu, taken from the new page's markup
- * (by class and address, wherever a script moved it), and config.sync (pairs, reconcile). Only what differs is written.
+ * (by class and address, wherever a script moved it), config.form (what the header is by page) and config.sync (pairs,
+ * reconcile). Only what differs is written.
  */
 function marks( doc ) {
 	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
@@ -301,6 +302,19 @@ function marks( doc ) {
 		const theirs = new Map();
 		outside( doc ).forEach( ( el ) => theirs.has( kind( el ) ) || theirs.set( kind( el ), el.getAttribute( 'href' ) ) );
 		outside( document ).forEach( ( el ) => theirs.get( kind( el ) ) && el.getAttribute( 'href' ) !== theirs.get( kind( el ) ) && el.setAttribute( 'href', theirs.get( kind( el ) ) ) );
+	}
+	if ( config.form ) {
+		// The header's form by page: its class and the part only one form has. A form whose control this header was not
+		// printed with (nothing would answer it) is not taken.
+		const { root, prefix, part, needs } = config.form;
+		const [ [ live ], [ their ] ] = [ within( document, root ), within( doc, root ) ];
+		const named = ( el ) => [ ...el.classList ].find( ( name ) => name.startsWith( prefix ) );
+		if ( live && their && named( live ) !== named( their ) && ( ! their.querySelector( needs ) || live.querySelector( needs ) ) ) {
+			live.classList.replace( named( live ), named( their ) );
+			live.querySelector( part )?.remove();
+			const fresh = their.querySelector( part );
+			fresh && live.insertBefore( document.importNode( fresh, true ), live.children[ [ ...their.children ].indexOf( fresh ) ] || null );
+		}
 	}
 	if ( config.sync ) {
 		pairs( within( document, config.sync ), within( doc, config.sync ) ).forEach( ( [ el, their ] ) => {
