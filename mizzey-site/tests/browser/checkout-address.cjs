@@ -221,8 +221,11 @@ async function exercise( browser, lang, width, place ) {
 		await tap( page.locator( '[data-checkout-continue]' ) );
 		const cut = page.locator( '[data-checkout-form] .mizzey-offline' );
 		await cut.waitFor( { state: 'visible' } );
-		const under = await page.evaluate( () => {
-			const button = document.querySelector( '[data-checkout-continue]' ).getBoundingClientRect();
+		const under = await page.evaluate( async () => {
+			// Measured once the button has eased back from its press (specs/071 FR-022).
+			const pressed = document.querySelector( '[data-checkout-continue]' );
+			await Promise.all( pressed.getAnimations().map( ( one ) => one.finished.catch( () => {} ) ) );
+			const button = pressed.getBoundingClientRect();
 			const line = document.querySelector( '[data-checkout-form] .mizzey-offline' );
 			const css = getComputedStyle( line );
 			return [ Math.round( line.getBoundingClientRect().top - button.bottom ), css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', line.getAttribute( 'role' ), getComputedStyle( line.querySelector( 'svg' ) ).stroke ];
