@@ -105,6 +105,10 @@ final class InvoiceReceipt
     public static function customer(\WC_Order $order): array
     {
         $district = (string) $order->get_meta('_wc_billing/' . EgyptianAddress::DISTRICT);
+        // An address written as its district alone names it once.
+        if (html_entity_decode($district, ENT_QUOTES, 'UTF-8') === html_entity_decode($order->get_billing_address_1(), ENT_QUOTES, 'UTF-8')) {
+            $district = '';
+        }
         $states   = (array) WC()->countries->get_states($order->get_billing_country());
         $state    = (string) ($states[$order->get_billing_state()] ?? $order->get_billing_state());
         $rtl      = InvoiceDocument::rtl($order);

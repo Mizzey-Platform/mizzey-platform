@@ -167,6 +167,7 @@ echo json_encode([
     'cash' => $pill(['get_status' => 'cod-collected']), 'cash_pending' => $pill(['get_status' => 'processing']), 'other' => $pill(['get_payment_method' => 'bacs', 'get_payment_method_title' => 'Bank transfer']),
     'options' => InvoiceReceipt::model($withStock, 'INV-1', 1792000000)['items'][0],
     'seller' => InvoiceReceipt::model($order([]), 'INV-1', 1792000000)['seller'], 'missing' => $missing['seller'], 'missing_note' => $missing['note'],
+    'district' => array_map(static fn (string $street): string => implode('|', array_map('flat_line', InvoiceReceipt::model($order(['get_billing_address_1' => $street, 'meta' => ['_wc_billing/mizzey/district' => 'Dar Masr &#8211; ElAndalos']]), 'INV-1', 1792000000)['customer']['lines'])), ['Dar Masr – ElAndalos', 'Street 14']),
     'long_word' => ['lines' => $wrapped, 'calls' => $calls],
     'capped' => [mb_strlen($capped['seller']['name']), mb_strlen($capped['customer']['name']), max(array_map(static fn (array $l): int => mb_strlen(flat_line($l)), $capped['customer']['lines']))],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
@@ -218,6 +219,11 @@ class InvoiceReceipt(unittest.TestCase):
     def test_edge_a_long_wrapped_name_moves_the_break_earlier(self) -> None:
         self.assertEqual(12, sum(self.out["long"]))
         self.assertLess(self.out["long"][0], 8)
+
+    def test_an_address_written_as_its_district_alone_names_it_once(self) -> None:
+        alone, street = self.out["district"]
+        self.assertEqual(1, alone.count("Dar Masr"), alone)
+        self.assertRegex(street, r"Street 14.*\|Dar Masr")
 
     def test_us5_the_discount_carries_its_code_and_rate_between_subtotal_and_delivery(self) -> None:
         self.assertEqual(["Subtotal=EGP\u00a010,540", "Discount · WELCOME10, 10%=-EGP\u00a01,054", "Delivery=Free"], self.out["discount"])

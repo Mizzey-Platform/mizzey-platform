@@ -110,6 +110,8 @@ body:has(.mizzey-received) .mizzey-checkout-page { display: flex; flex: 1; flex-
 .mizzey-received__link { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--mizzey-control-target-min); padding: 0; border: 0; background: none; font: var(--mizzey-type-body); font-weight: var(--mizzey-font-weight-medium); color: var(--mizzey-color-role-primary); text-decoration: underline; text-underline-offset: var(--mizzey-space-1); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* The signed-in note's link sits at the card's inline start (frames 6 and 5). */
 .mizzey-received__quiet .mizzey-received__link { align-self: flex-start; justify-content: flex-start; }
+/* The note's 44 link has 10 of air over and under its words: the box gives it back, so 16 shows on every side, 8 between. */
+.mizzey-received__quiet:not(.mizzey-received__ending) > .mizzey-received__link { margin-block: calc(-1 * var(--mizzey-space-2) + var(--mizzey-space-1) / 2) calc(-1 * var(--mizzey-space-3) + var(--mizzey-space-1) / 2); }
 /* The offer's endings (C1-Order-Confirmed, created and No thanks): a white card 24 in (16 on a phone), the card
    elevation; made, the 32 success tile (radius 12) with its 20 tick, the words 12 after it, the title 4 lower to sit
    on the tile's centre, the sentence 4 under it and the link 16 under the row. */
@@ -224,6 +226,7 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 
 @media (min-width: 1024px) {
 	.mizzey-received__page { max-inline-size: var(--mizzey-control-received-column); gap: var(--mizzey-space-5); padding: var(--mizzey-space-8) 0; box-sizing: content-box; }
+	.mizzey-received.is-first .mizzey-received__dots { --step: calc(var(--mizzey-space-1) * 1.25); }
 	.mizzey-received__art { max-inline-size: var(--mizzey-control-received-art-inline); block-size: var(--mizzey-control-received-art-block); }
 	.mizzey-received__title { margin-block-start: var(--mizzey-space-6); font: var(--mizzey-type-account-heading); letter-spacing: -.02em; }
 	.mizzey-received__number-value { font: var(--mizzey-type-panel-title); font-family: var(--mizzey-font-family-numeric); }
@@ -268,33 +271,40 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 .mizzey-received.is-first .mizzey-received__intro { animation-delay: calc(var(--mizzey-motion-delay-received) + var(--mizzey-motion-stagger-list)); }
 .mizzey-received.is-first .mizzey-received__number { animation-delay: calc(var(--mizzey-motion-delay-received) + 2 * var(--mizzey-motion-stagger-list)); }
 
-/* The brand dots ("Option: brand dots", .bdots on both boards): five of the logo's i-dots in Persimmon, turned -36, 36,
-   108, 180 and 252 degrees around the disc's centre, move out from 44 to 68 (the disc's half and 4, then 28 more)
-   and grow from .4 to 1 over 360 on the pop easing, at 500 then every 50 (the heading's 700 less 200, in quarters of
-   200), after the disc and its tick. The first view only, never under reduced motion. */
+/* The celebration (owner, 22 December): the logo's i-dots as paper confetti. As the disc pops (320), each piece bursts
+   from behind it to its place (--x, --y in steps of 4, of 5 from 768) turning and flipping, then falls and fades, all gone by 2000. Persimmon,
+   Indigo and light Indigo in turn. The first view only, never under reduced motion. */
 .mizzey-received__dots { position: absolute; inset: 0; display: none; pointer-events: none; }
-.mizzey-received.is-first .mizzey-received__dots { display: block; }
+.mizzey-received.is-first .mizzey-received__dots { --step: var(--mizzey-space-1); display: block; }
 .mizzey-received__dot {
-	--mizzey-received-dot-from: calc(-1 * (var(--mizzey-control-received-disc) / 2 + var(--mizzey-space-1)));
-	--mizzey-received-dot-to: calc(-1 * (var(--mizzey-control-received-disc) / 2 + var(--mizzey-space-5) + var(--mizzey-space-1)));
 	position: absolute;
 	inset: 0;
-	margin: auto;
+	display: grid;
+	place-items: center;
 	color: var(--mizzey-color-role-accent);
-	transform: rotate(var(--mizzey-received-dot-turn)) translateY(var(--mizzey-received-dot-to));
-	animation: mizzey-received-dot var(--mizzey-motion-duration-received-disc) var(--mizzey-motion-easing-pop) calc(var(--mizzey-motion-delay-received) - var(--mizzey-motion-stagger-max) + var(--mizzey-received-dot-step) * var(--mizzey-motion-stagger-max) / 4) both;
+	animation: mizzey-received-burst calc(var(--mizzey-motion-loop-breathe) + var(--mizzey-received-late, 0) * var(--mizzey-motion-stagger-grid)) var(--mizzey-motion-duration-6) both;
 }
-.mizzey-received__dot:nth-child(1) { --mizzey-received-dot-turn: -36deg; --mizzey-received-dot-step: 0; }
-.mizzey-received__dot:nth-child(2) { --mizzey-received-dot-turn: 36deg; --mizzey-received-dot-step: 1; }
-.mizzey-received__dot:nth-child(3) { --mizzey-received-dot-turn: 108deg; --mizzey-received-dot-step: 2; }
-.mizzey-received__dot:nth-child(4) { --mizzey-received-dot-turn: 180deg; --mizzey-received-dot-step: 3; }
-.mizzey-received__dot:nth-child(5) { --mizzey-received-dot-turn: 252deg; --mizzey-received-dot-step: 4; }
+.mizzey-received__dot:nth-child(3n + 2) { --mizzey-received-late: 2; color: var(--mizzey-color-role-primary); }
+.mizzey-received__dot:nth-child(3n) { --mizzey-received-late: 4; color: var(--mizzey-color-indigo-300); }
+.mizzey-received__dot:nth-child(even) .mizzey-received__paper { scale: .7; }
+.mizzey-received__paper { animation: mizzey-received-turn calc(var(--mizzey-motion-loop-breathe) + var(--mizzey-motion-duration-6)) var(--mizzey-motion-easing-account-press) var(--mizzey-motion-duration-6) both; }
 
 @keyframes mizzey-received-zz { from { opacity: 0; transform: translateY(var(--mizzey-space-4)); } to { opacity: .08; transform: none; } }
 @keyframes mizzey-received-disc { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes mizzey-received-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 @keyframes mizzey-received-rise { from { opacity: 0; transform: translateY(var(--mizzey-space-2)); } to { opacity: 1; transform: none; } }
-@keyframes mizzey-received-dot { from { opacity: 0; transform: rotate(var(--mizzey-received-dot-turn)) translateY(var(--mizzey-received-dot-from)) scale(.4); } }
+@keyframes mizzey-received-burst {
+	0% { opacity: 0; transform: none; animation-timing-function: var(--mizzey-motion-easing-out); }
+	6% { opacity: 1; }
+	38% { opacity: 1; transform: translate(calc(var(--x) * var(--step)), calc(var(--y) * var(--step))); animation-timing-function: var(--mizzey-motion-easing-in); }
+	70% { opacity: 1; }
+	100% { opacity: 0; transform: translate(calc(var(--x) * 1.15 * var(--step)), calc((var(--y) + 18) * var(--step))); }
+}
+/* Each piece starts its flip at its own angle, so they never flip as one. */
+@keyframes mizzey-received-turn {
+	from { transform: rotateX(calc(var(--x) * 23deg)); }
+	to { transform: rotate(var(--turn)) rotateX(calc(var(--x) * 23deg + 900deg)); }
+}
 
 /* Reduced motion: the finished frame at once, the ZZ at its rest, the tick drawn. */
 @media (prefers-reduced-motion: reduce) {
