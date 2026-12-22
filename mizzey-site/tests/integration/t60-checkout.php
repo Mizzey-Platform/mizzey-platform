@@ -67,8 +67,9 @@ function t60_order( Scenario $s, array $lines ): \WC_Order {
 
 /** A Store API checkout body in the Egyptian structure. */
 function t60_body( string $email, ?string $district ): array {
+	// Each email has its own phone: more than three open cash orders on one phone are refused (specs/070 FR-007).
 	// A city and district from the store's address list (specs/074): Qasr ElNile, Garden City in Cairo.
-	$address = array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Tahrir Street', 'city' => 'Qasr ElNile', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '01000000000', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS, EgyptianAddress::BUILDING => '5', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '12' );
+	$address = array( 'first_name' => 'Mona', 'last_name' => 'Sayed', 'address_1' => 'Tahrir Street', 'city' => 'Qasr ElNile', 'state' => 'EG-01', 'country' => 'EG', 'postcode' => '', 'email' => $email, 'phone' => '010' . sprintf( '%08d', abs( crc32( $email ) ) % 100000000 ), EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS, EgyptianAddress::BUILDING => '5', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '12' );
 	if ( null !== $district ) {
 		$address[ EgyptianAddress::DISTRICT ] = $district;
 		$address[ EgyptianAddress::LANDMARK ] = 'Next to the metro';
@@ -682,12 +683,14 @@ run(
 		wp_cache_flush();
 		$paid = wc_get_order( $unpaid->get_id() );
 		$check( 200 !== $pay_none['status'] && 200 === $pay_with['status'] && $paid && 'Heliopolis' === (string) $paid->get_meta( '_wc_billing/' . EgyptianAddress::DISTRICT ) && 'pending' !== $paid->get_status(), '[HTTP] CHK-01 paying an existing Egyptian order through the Store API keeps the district sent with it, and is refused without one (' . $pay_none['status'] . ' ' . ( $pay_none['data']['code'] ?? '' ) . ', ' . $pay_with['status'] . ' ' . wp_strip_all_tags( (string) ( $pay_with['data']['message'] ?? '' ) ) . ')' );
-		update_option( FixtureStockSource::OPTION, 'no' );
+		// The item goes into the cart while the source answers; without that the checkout would refuse an empty cart.
 		$store2 = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ), null );
 		$auth2  = array( 'Cart-Token' => sign_in_header( $store2, 'cart-token' ), 'Nonce' => sign_in_header( $store2, 'nonce' ) );
 		$cart2  = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $two->get_id(), 'quantity' => 1 ), $auth2, $store2['cookies'] );
+		update_option( FixtureStockSource::OPTION, 'no' );
 		$blocked = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), t60_body( "{$tag}-b@example.invalid", 'Zamalek' ), $auth2, $cart2['cookies'] );
-		$check( 200 !== $blocked['status'], '[HTTP] CHK-12, D-19 with no stock source bound, the checkout is refused (status ' . $blocked['status'] . ': ' . wp_strip_all_tags( (string) ( $blocked['data']['message'] ?? '' ) ) . ')' );
+		// The cart check that runs before the order is made says it, with WooCommerce's code for a cart line it refuses.
+		$check( 201 === $cart2['status'] && 409 === $blocked['status'] && 'woocommerce_rest_cart_item_error' === ( $blocked['data']['code'] ?? '' ) && str_contains( (string) ( $blocked['data']['message'] ?? '' ), 'We could not confirm that' ), '[HTTP] CHK-12, D-19 with no stock source bound, the checkout is refused for its stock (cart ' . $cart2['status'] . ', status ' . $blocked['status'] . ' ' . ( $blocked['data']['code'] ?? '' ) . ': ' . wp_strip_all_tags( (string) ( $blocked['data']['message'] ?? '' ) ) . ')' );
 
 		return $ok;
 	}

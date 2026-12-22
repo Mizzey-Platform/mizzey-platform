@@ -4,6 +4,7 @@
  * terms says why and sends nothing; a refused Place order shows its frame with the way on; a card order shows the
  * handoff frame; a double press sends one request. Those Place order answers are drawn by this script (route). On
  * the phone runs one cash order is made for real with its answers lost on the way (SF1); no payment page is called.
+ * A phone with three open cash orders (070 FR-007): Continue on Address brings the Payment step with cash dimmed.
  */
 const fs = require( 'node:fs' );
 const assert = require( 'node:assert/strict' );
@@ -95,7 +96,7 @@ async function agree( page, tap, phone, still, keys ) {
 	if ( still ) await page.emulateMedia( { reducedMotion: null } );
 }
 
-async function address( page, lang, width, tap ) {
+async function address( page, lang, width, tap, number = '' ) {
 	await page.fill( '#mizzey-checkout-full-name', 'Mona Adel' );
 	// The governorate and the city are chosen in their drawn pickers; the selects are the hidden fields behind them.
 	await page.locator( '#mizzey-checkout-state-search' ).click();
@@ -112,8 +113,9 @@ async function address( page, lang, width, tap ) {
 	await page.fill( '#mizzey-checkout-building', '14' );
 	await page.fill( '#mizzey-checkout-floor', '3' );
 	await page.fill( '#mizzey-checkout-apartment', '8' );
-	await page.fill( '#mizzey-checkout-phone', '01001234567' );
-	await page.fill( '#mizzey-checkout-email', 'payment-' + lang + width + '@example.com' );
+	// A phone and an email of their own for each language, width and run: more than three open cash orders are refused.
+	await page.fill( '#mizzey-checkout-phone', number || '010' + ( lang === 'ar' ? 1 : 2 ) + ( width === 390 ? 1 : 2 ) + String( Date.now() ).slice( -6 ) );
+	await page.fill( '#mizzey-checkout-email', plan.run + '-' + lang + width + ( number && '-open' ) + '@example.com' );
 	await tap( page.locator( '[data-checkout-continue]' ) );
 	await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );
 }
@@ -460,6 +462,53 @@ async function retry( browser ) {
 
 // A signed-in shopper at Review (t165 brings two there): consent recorded for the current versions ticks the box
 // directly and the links still open the popup; consent recorded for an older terms page needs the popup again.
+// 070 FR-007: the phone t165 gave three open cash orders. The page was drawn before the phone was known, so the Payment
+// step that says it can only come with the Address answer, in place.
+let cashless = 0;
+async function refusedCash( browser, lang ) {
+	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	const page = await context.newPage();
+	page.setDefaultTimeout( 15000 );
+	const tap = ( locator ) => locator.tap();
+	let loads = 0;
+	try {
+		await seed( context, lang );
+		await page.goto( plan[ lang ].checkout );
+		const decline = page.locator( '.mizzey-consent [data-mizzey-consent="denied"]' );
+		if ( await decline.isVisible() ) await tap( decline );
+		page.on( 'request', ( request ) => { if ( request.isNavigationRequest() && request.frame() === page.mainFrame() ) loads++; } );
+		const cash = page.locator( `[data-checkout-payment] input[name="method"][value="${ plan.cod }"]` );
+		assert.ok( await cash.isEnabled(), 'Cash on delivery can be chosen before the phone is known' );
+		await address( page, lang, 390, tap, plan.open );
+		await tap( page.locator( '[data-checkout-to-payment]' ) );
+		await page.locator( '[data-checkout-payment]' ).waitFor( { state: 'visible' } );
+		const drawn = await cash.evaluate( ( input ) => {
+			const card = input.closest( '.mizzey-checkout__method' );
+			const line = card.querySelector( '.mizzey-checkout__method-estimate' );
+			const group = input.closest( '[role="radiogroup"]' );
+			return {
+				off: input.disabled && card.classList.contains( 'is-unavailable' ),
+				dimmed: getComputedStyle( card.querySelector( '.mizzey-checkout__method-name' ) ).opacity,
+				strength: getComputedStyle( line ).opacity,
+				line: line.textContent.trim(),
+				// The group is described by the line; with no other method to use there is no group, and the notice says it.
+				heard: group ? ( group.getAttribute( 'aria-describedby' ) || '' ).split( ' ' ).includes( line.id )
+					: ( document.querySelector( '[data-checkout-payment] [role="status"]' )?.textContent || '' ).includes( line.textContent.trim() ),
+				another: Boolean( document.querySelector( '[data-checkout-payment] input[name="method"]:not(:disabled)' ) ),
+			};
+		} );
+		assert.deepEqual( drawn, { off: true, dimmed: '0.5', strength: '1', line: plan[ lang ].refused[ drawn.another ? 'another' : 'alone' ], heard: true, another: drawn.another }, 'Three open cash orders: cash is dimmed and says why' );
+		assert.equal( loads, 0, 'The Payment step came in place' );
+		cashless++;
+	} catch ( error ) {
+		console.log( 'refused cash', lang, page.url() );
+		throw error;
+	} finally {
+		await context.close();
+	}
+}
+
 let shortcut = 0;
 async function recordedConsent( browser ) {
 	for ( const kind of [ 'recorded', 'stale' ] ) {
@@ -505,6 +554,7 @@ async function recordedConsent( browser ) {
 			await retry( browser );
 			await recordedConsent( browser );
 			for ( const lang of [ 'en', 'ar' ] ) {
+				await refusedCash( browser, lang );
 				for ( const width of [ 390, 1440 ] ) {
 					console.log( engine, lang, width );
 					await exercise( browser, lang, width );
@@ -520,5 +570,6 @@ async function recordedConsent( browser ) {
 		quiet + ' no-script checks passed',
 		retried + ' refused retries said in place',
 		shortcut + ' recorded-consent checks passed',
+		cashless + ' refused-cash checks passed',
 	].join( '\n' ) );
 } )().catch( fail );

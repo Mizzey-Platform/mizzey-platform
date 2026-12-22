@@ -46,7 +46,27 @@ final class LimitSettings
             'email_sends'        => new Limit('email_sends', Limit::STORE, 300, 3600, $labels['email_sends'], __('Please try again in a few minutes.', 'mizzey-site')),
             // FR-004: sign-up codes, asked by visitors with no account, on a cap of their own.
             'email_sends_signup' => new Limit('email_sends_signup', Limit::STORE, 200, 3600, $labels['email_sends_signup'], __('Please try again in a few minutes.', 'mizzey-site')),
+        ] + self::orders();
+    }
+
+    /**
+     * Slice 5: the limits on orders (OrderLimits applies them). An open cash order has no window of its own, so its
+     * window is how far back orders are counted.
+     *
+     * @return array<string,Limit>
+     */
+    private static function orders(): array
+    {
+        $limits = [
+            new Limit('open_orders_phone', Limit::PHONE, 3, self::MAX_WINDOW, __('Open cash on delivery orders that stop another one in cash', 'mizzey-site')),
+            new Limit('open_orders_email', Limit::EMAIL, 3, self::MAX_WINDOW, __('Open cash on delivery orders that stop another one in cash', 'mizzey-site')),
+            new Limit('cod_failed_deliveries', Limit::PHONE, 2, 5184000, __('Failed deliveries that stop cash on delivery', 'mizzey-site')),
+            new Limit('cancellations_phone', Limit::PHONE, 3, 86400, __('Cancellations by the customer, more than the number stops new orders', 'mizzey-site')),
+            new Limit('cancellations_email', Limit::EMAIL, 3, 86400, __('Cancellations by the customer, more than the number stops new orders', 'mizzey-site')),
+            new Limit('cancellations_account', Limit::ACCOUNT, 3, 86400, __('Cancellations by the customer, more than the number stops new orders', 'mizzey-site')),
         ];
+
+        return array_column($limits, null, 'name');
     }
 
     /**

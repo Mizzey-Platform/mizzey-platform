@@ -23,6 +23,7 @@ use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\Turnstile;
 
 use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
@@ -130,7 +131,8 @@ function assets(): void
     wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));
     // The terms popup is sign-up's (the owner's ruling of 20 December 2026): its module is in the import map but not
     // loaded with the page; checkout-page.js imports it, with its stylesheet, on the first press of the box or a link.
-    $deps = ['mizzey-theme/phone'];
+    // So is the guest's bot check (spec 070), imported on the first focus or press.
+    $deps = ['mizzey-theme/phone', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])];
     if ($picker) {
         \MizzeySite\Theme\Account\policies_assets();
         $deps[] = ['id' => 'mizzey-theme/policies', 'import' => 'dynamic'];
@@ -923,24 +925,28 @@ function payment(bool $shown, string $named = ''): string
     $said = '' !== $said ? element('p', ['class' => 'mizzey-checkout__said', 'role' => 'alert', 'data-checkout-said' => ''], said($said)) : '';
     $cards = '';
     foreach ($methods as $m) {
-        $cards .= element('label', ['class' => 'mizzey-checkout__method' . ($m['usable'] ? '' : ' is-unavailable')],
+        $cards .= element('label', ['class' => 'mizzey-checkout__method' . ($m['usable'] ? '' : ' is-unavailable' . ($m['said'] ? ' is-refused' : ''))],
             element('input', ['type' => 'radio', 'name' => 'method', 'value' => $m['id'], 'class' => 'mizzey-checkout__method-input', 'checked' => $m['chosen'], 'disabled' => ! $m['usable']])
             . element('span', ['class' => 'mizzey-checkout__method-dot', 'aria-hidden' => 'true'])
             // The drawn 24 mark of the method, 12 after the radio (C1-Checkout, Payment).
             . (isset([PayTabsProvider::ID => 1, CheckoutPayment::COD => 1][$m['id']]) ? element('span', ['class' => 'mizzey-checkout__method-icon', 'aria-hidden' => 'true'], icon(PayTabsProvider::ID === $m['id'] ? 'card' : 'cash', ['size' => 24])) : '')
             . element('span', ['class' => 'mizzey-checkout__method-text'],
                 element('span', ['class' => 'mizzey-checkout__method-name'], esc_html($m['name']))
-                . element('span', ['class' => 'mizzey-checkout__method-estimate'], esc_html($m['usable'] ? $m['line'] : __('Not available at the moment.', 'mizzey-site')))));
+                . element('span', ['class' => 'mizzey-checkout__method-estimate', 'id' => $m['usable'] ? null : 'mizzey-method-' . $m['id']], esc_html($m['usable'] ? $m['line'] : ($m['said'] ?: __('Not available at the moment.', 'mizzey-site'))))));
     }
     if (! in_array(true, array_column($methods, 'usable'), true)) {
+        // Cash on delivery refused to this shopper says so (CheckoutPayment::methods), and never "try again later".
+        $refused = implode('', array_column($methods, 'said'));
         $inner = $cards . element('div', ['class' => 'mizzey-checkout__no-method', 'role' => 'status'],
             element('span', ['class' => 'mizzey-checkout__no-method-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 20]))
             . element('span', ['class' => 'mizzey-checkout__no-method-text'],
-                element('strong', [], esc_html__('Payment isn’t available at the moment.', 'mizzey-site'))
-                . element('span', [], esc_html__('Your cart and your details are kept. Please try again later.', 'mizzey-site'))
+                element('strong', [], esc_html($refused ?: __('Payment isn’t available at the moment.', 'mizzey-site')))
+                . ($refused ? '' : element('span', [], esc_html__('Your cart and your details are kept. Please try again later.', 'mizzey-site')))
                 . element('span', [], esc_html__('Place order is blocked until payment is available.', 'mizzey-site'))));
     } else {
-        $inner = element('div', ['class' => 'mizzey-checkout__methods', 'role' => 'radiogroup', 'aria-label' => __('Payment method', 'mizzey-site')], $cards)
+        // A screen reader skips a switched off option, so the group is described by the line that says why.
+        $off = array_map(static fn (array $m): string => 'mizzey-method-' . $m['id'], array_filter($methods, static fn (array $m): bool => ! $m['usable']));
+        $inner = element('div', ['class' => 'mizzey-checkout__methods', 'role' => 'radiogroup', 'aria-label' => __('Payment method', 'mizzey-site'), 'aria-describedby' => $off ? implode(' ', $off) : null], $cards)
             . classed_button(button(['label' => __('Continue to review', 'mizzey-site'), 'type' => 'submit', 'size' => 'large', 'block' => true, 'attrs' => ['data-checkout-to-review' => '', 'data-mizzey-busy' => __('Checking', 'mizzey-site')]]), 'mizzey-checkout__continue');
     }
 
@@ -986,7 +992,9 @@ function review(bool $shown, string $unticked = ''): string
                     element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
                     . element('span', [], esc_html__('I agree to the terms and conditions and the privacy policy.', 'mizzey-site')))
                 . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-terms-message', 'data-checkout-terms-message' => ''], esc_html($unticked))
-                . ('' !== $links ? element('p', ['class' => 'mizzey-checkout__legal'], $links) : '')))
+                . ('' !== $links ? element('p', ['class' => 'mizzey-checkout__legal'], $links) : ''))
+            // Guest checkout's invisible bot check (spec 070 FR-001); Place order asks it for a token. Signed in, none.
+            . (is_user_logged_in() ? '' : Turnstile::slot('checkout')))
         . element('template', ['data-checkout-busy' => ''], button(['label' => __('Place order', 'mizzey-site'), 'busy' => true, 'busy_label' => __('Placing your order', 'mizzey-site')])));
 }
 
@@ -1062,7 +1070,8 @@ function returned(\WC_Order $order): string
 }
 
 /**
- * The summary, the bar and the disclosure drawn again for a refused Place order, the lines it could not cover marked.
+ * The summary, the bar and the disclosure drawn again for a refused Place order, the lines it could not cover marked,
+ * and the closed Payment step, whose methods may be what refused it.
  *
  * @param mixed $parts
  * @param mixed $cart
@@ -1076,12 +1085,13 @@ function parts($parts, $cart, array $lines = [])
     }
     $cart->calculate_totals();
 
-    return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart)];
+    return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart), 'payment' => payment(false)];
 }
 
 /**
  * The checkout's in-place answers: a Store API cart write sent with X-Mizzey-Checkout (choosing a method, the code)
- * comes back with the summary, the bar, the disclosure and the Shipping step as the server now works them out.
+ * comes back with the summary, the bar, the disclosure and the Shipping step as the server now works them out. The cart
+ * read again after a step also brings the closed Payment step, for the phone and email saved by then.
  */
 function fragment($response, $handler, \WP_REST_Request $request)
 {
@@ -1094,7 +1104,7 @@ function fragment($response, $handler, \WP_REST_Request $request)
     $cart->calculate_totals();
     $response->set_data((array) $response->get_data() + ['mizzey_checkout' => [
         'summary' => summary($cart), 'bar' => bar($cart), 'disclosure' => disclosure($cart), 'shipping' => shipping(true),
-    ]]);
+    ] + (preg_match('~/cart/?$~', $request->get_route()) ? ['payment' => payment(false)] : [])]);
 
     return $response;
 }

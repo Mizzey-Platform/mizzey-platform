@@ -1,4 +1,48 @@
 /** 069 slice 5: one POST path, enhanced in place. No credentials or order state enter history or storage. */
+// The bot check (specs/070, FR-001): its module is imported on the first focus or press in a form that carries its slot,
+// never with the page. A form sent before the module is here waits for it, then is sent as the shopper sent it; if it
+// cannot be fetched, or is not here in ten seconds (turnstile.js's WAIT), the form goes as it is and the server decides. The same lines stand in account.js,
+// account-tracking.js and the review form's entry.js. The form is told of the wait (mizzey-hold: its button waits, or it
+// stops the send) and of a send the browser's own checks then stop (mizzey-free), as turnstile.js does.
+let botReady = false;
+const botTell = ( form, name, submitter ) => form.dispatchEvent( new CustomEvent( name, { bubbles: true, cancelable: true, detail: { submitter } } ) );
+const botCheck = ( event ) => {
+	const form = event.target.closest?.( 'form' );
+	const slot = form?.querySelector( '[data-mizzey-turnstile]' );
+	if ( botReady || ! slot ) {
+		return;
+	}
+	const check = import( 'mizzey-site/turnstile' ).then( ( bot ) => {
+		botReady = true;
+		bot.start( slot );
+	}, () => {} );
+	if ( event.type !== 'submit' ) {
+		return;
+	}
+	event.preventDefault();
+	event.stopImmediatePropagation();
+	const { submitter } = event;
+	if ( form.dataset.mizzeyBotWait || ! botTell( form, 'mizzey-hold', submitter ) ) {
+		return;
+	}
+	form.dataset.mizzeyBotWait = '1';
+	form.setAttribute( 'aria-busy', 'true' );
+	Promise.race( [ check, new Promise( ( go ) => { setTimeout( go, 10000 ); } ) ] ).then( () => {
+		const here = botReady;
+		delete form.dataset.mizzeyBotWait;
+		form.removeAttribute( 'aria-busy' );
+		botReady = true;
+		form.requestSubmit( submitter );
+		botReady = here;
+		if ( ! form.noValidate && form.matches( ':invalid' ) ) {
+			botTell( form, 'mizzey-free', submitter );
+		}
+	} );
+};
+for ( const type of [ 'focusin', 'pointerdown', 'submit' ] ) {
+	document.addEventListener( type, botCheck, true );
+}
+
 const root = document.querySelector('[data-mizzey-tracking]');
 if (root) {
     // The drawn waiting state (C1-Account-Motion-Additions 5.4, as account.js's waiting()): the words give way to the
@@ -28,9 +72,11 @@ if (root) {
         loader.append(idot(), idot(), idot());
         button.replaceChildren(loader);
         button.setAttribute('aria-busy', 'true');
+        button.setAttribute('aria-disabled', 'true');
         return () => {
             button.replaceChildren(...resting);
             button.removeAttribute('aria-busy');
+            button.removeAttribute('aria-disabled');
             button.style.minInlineSize = '';
         };
     };
@@ -48,17 +94,32 @@ if (root) {
         target?.focus();
     };
     if (restoreFocus) focusAnswer();
-    root.addEventListener('submit', async (event) => {
+    // The bot check holds the send (specs/070, FR-001): the button waits from the press, and the send goes on with it.
+    let early = null;
+    const stopped = () => { early?.(); early = null; };
+    root.addEventListener('mizzey-hold', (event) => {
+        const form = event.target.closest('[data-mizzey-tracking-form]');
+        if (pending) { event.preventDefault(); return; }
+        // An empty or mistyped field needs no bot check: the server marks it before it asks for one.
+        if (form?.matches(':invalid') && window.fetch) { event.preventDefault(); stopped(); send(form); return; }
+        if (form && window.fetch) { early = early || waiting(form.querySelector('[type="submit"]')); }
+    });
+    root.addEventListener('mizzey-free', stopped);
+    root.addEventListener('submit', (event) => {
         const form = event.target.closest('[data-mizzey-tracking-form]');
         if (!form || !window.fetch) return;
         event.preventDefault();
+        send(form);
+    });
+    const send = async (form) => {
         if (pending) return;
         const url = new URL(form.action, location.href);
-        if (url.origin !== location.origin) return;
+        if (url.origin !== location.origin) { stopped(); return; }
         pending = true;
         live.textContent = '';
         // A second press is ignored (pending) rather than refused by a disabled button, so the focus stays on it.
-        const restore = waiting(form.querySelector('[type="submit"]'));
+        const restore = early || waiting(form.querySelector('[type="submit"]'));
+        early = null;
         const controller = new AbortController();
         // A lost connection must also release the form and leave its values available for retry.
         const timeout = setTimeout(() => controller.abort(), 15000);
@@ -84,7 +145,7 @@ if (root) {
             pending = false;
             restore();
         }
-    });
+    };
     root.addEventListener('click', (event) => {
         const another = event.target.closest('[data-mizzey-track-another]');
         if (!another || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
