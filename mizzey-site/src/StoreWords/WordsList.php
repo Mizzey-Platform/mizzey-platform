@@ -88,6 +88,7 @@ final class WordsList
         'src/Payments/RefundLedger.php',
         'src/Promotions/Combination.php',
         'src/Promotions/PromotionSettings.php',
+        'src/Promotions/WelcomeDiscount.php::issue',
         'src/Reporting/',
         'src/Reviews/ReviewEligibility.php::checkWooRest',
         'src/Reviews/ReviewEligibility.php::commentsRest',

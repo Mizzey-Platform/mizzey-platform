@@ -98,6 +98,8 @@ KEYS_NEVER_PRINTED = {
     # WP 2FA's own challenge label, matched on the staff challenge and replaced by the shop's words.
     "mizzey-site/src/Security/StaffChallenge.php": frozenset({
         'Verification Code:',
+        # Not words: the preg_replace pattern around the backup-code link; the shop's words go in as the replacement.
+        r'#(<p class="backup-methods">\s*<a [^>]*>).*?(</a>)#s',
     }),
     # WordPress's own sign-in labels, matched in its gettext filter on the staff door and replaced by the shop's words.
     "mizzey-site/src/Security/StaffDoor.php": frozenset({
@@ -113,6 +115,46 @@ KEYS_NEVER_PRINTED = {
         'New password',
         'Confirm new password',
         'Save Password',
+    }),
+    # Not words at all, found when a `//` inside a URL stopped hiding the lines after it (22 Dec 2026). Each is
+    # code written as a string: a pattern, a style sheet, a script, SQL, markup with placeholders, or a joining
+    # template whose parts are translated where they are made. Allowed only as these exact strings in these files.
+    "mizzey-site/src/Invoices/InvoicePdf.php": frozenset({
+        # The invoice PDF's style sheet, passed to mPDF as CSS.
+        'body { font-family: inter400; font-size: 13px; line-height: 20px; color: #1e1e1e; } table { border-collapse: collapse; } td { padding: 0; }',
+    }),
+    "mizzey-site/src/Stock/Erp/ErpSettings.php": frozenset({
+        # The key field's markup; the label and the state sentence are translated and filled in.
+        '<tr valign="top"><th scope="row" class="titledesc"><label for="%1$s">%2$s</label></th><td class="forminp forminp-text"><input type="password" name="%1$s" id="%1$s" value="" autocomplete="new-password" spellcheck="false" class="regular-input"%3$s><p class="description">%4$s</p></td></tr>',
+        # SQL pieces joined into the $wpdb->prepare() query a line below.
+        " LEFT JOIN {$wpdb->prefix}icl_translations t ON t.element_id = p.ID AND t.element_type IN ('post_product', 'post_product_variation')",
+        ' AND t.source_language_code IS NULL',
+    }),
+    "mizzey-site/src/Storefront/Preview.php": frozenset({
+        # A CSS selector for the admin form's submit button.
+        '#edittag [type=submit]',
+        # Joining templates: the refused word and its reason, a header name and value, a page and its language.
+        '{$text}: {$why}',
+        '{$name}: {$value}',
+        '{$page} {$language}',
+        # The preview's markup with its inline style; the title and lines are filled in escaped.
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>%1$s</title><style>body{max-inline-size:40em;margin:10vh auto;padding-inline:16px;font:16px/1.5 system-ui,sans-serif}h1{font-size:24px}</style></head><body><h1>%1$s</h1>',
+        '<style>%1$s</style><div class="mizzey-preview-bar" role="region" lang="en" dir="ltr" aria-label="%2$s"><p class="mizzey-preview-bar__words"><strong class="mizzey-preview-bar__title">%2$s</strong>%3$s</p><nav class="mizzey-preview-bar__pages" aria-label="%2$s">%4$s</nav><a class="mizzey-preview-bar__back" href="%5$s" onclick="%6$s">%7$s</a></div>',
+        # The back link's onclick script.
+        'try { if (window.opener && !window.opener.closed) { event.preventDefault(); window.opener.focus(); window.close(); } } catch (e) {}',
+    }),
+    "mizzey-site/src/Wishlist/WishlistPage.php": frozenset({
+        # A preg_replace pattern for the card picker's actions.
+        '#<div class="mizzey-card-picker__actions"#',
+    }),
+    "mizzey-theme/inc/account.php": frozenset({
+        # A preg_replace_callback pattern for the provider button's return address.
+        '/(<a class="button" href="[^"]*?redirect_to=)[^"&#]*/',
+    }),
+    "mizzey-theme/inc/checkout-page.php": frozenset({
+        # CSS classes of the pay page's frame.
+        'mizzey-pay__frame is-confirming',
+        'mizzey-pay__frame is-',
     }),
 }
 
@@ -133,9 +175,39 @@ def strip_noise(line: str) -> str:
     """Remove the parts of a line that cannot hold a user-facing string: comments, and declare/namespace/use."""
     if re.match(r"\s*(declare|namespace|use|require|require_once|include|include_once)\b", line):
         return ""
-    line = re.sub(r"//.*$", "", line)
-    line = re.sub(r"#(?!\[).*$", "", line)
+    # A comment starts at `//` or `#` (not `#[`, an attribute) only outside a quoted string: "https://..." and
+    # "say \"#1\"" are text, and cutting them leaves a call looking open, which once hid the lines after it.
+    code = code_only(line)
+    for i, ch in enumerate(code):
+        if code.startswith("//", i) or (ch == "#" and not code.startswith("#[", i)):
+            return line[:i]
     return line
+
+
+def code_only(line: str) -> str:
+    """The line with every quoted string's contents blanked to spaces, same length, so brackets and comment marks
+    are read only where they are code. A literal's `(` or `)` is text: counting it once opened or closed the
+    exempt window wrongly."""
+    out = list(line)
+    quote = None
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if quote:
+            if ch == "\\":
+                out[i] = " "
+                if i + 1 < len(line):
+                    out[i + 1] = " "
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            else:
+                out[i] = " "
+        elif ch in "'\"":
+            quote = ch
+        i += 1
+    return "".join(out)
 
 
 def looks_user_facing(text: str) -> bool:
@@ -159,12 +231,13 @@ def looks_user_facing(text: str) -> bool:
 def _call_spans(line: str, pattern: re.Pattern[str]) -> list[tuple[int, int]]:
     """Character ranges of this line covered by a call matching `pattern`."""
     spans = []
+    code = code_only(line)
     for m in pattern.finditer(line):
         depth, i = 0, m.end() - 1
         while i < len(line):
-            if line[i] == "(":
+            if code[i] == "(":
                 depth += 1
-            elif line[i] == ")":
+            elif code[i] == ")":
                 depth -= 1
                 if depth == 0:
                     break
@@ -211,11 +284,14 @@ def findings(root: Path = ROOT) -> list[str]:
                 continue
             spans = exempt_spans(line)
             # A call can span lines, as sprintf() in a log call usually does. If a line opens an exempt call and
-            # does not close it, the following lines stay exempt until the parentheses balance.
-            if spans and spans[-1][1] >= len(line) - 1 and line.count("(") > line.count(")"):
-                open_exempt = line.count("(") - line.count(")")
+            # does not close it, the following lines stay exempt until the parentheses balance. Only brackets in
+            # code count; one inside a string literal is text.
+            code = code_only(line)
+            opened = code.count("(") - code.count(")")
+            if spans and spans[-1][1] >= len(line) - 1 and opened > 0:
+                open_exempt = opened
             elif open_exempt:
-                open_exempt += line.count("(") - line.count(")")
+                open_exempt += opened
                 spans = [(0, len(line))]
                 if open_exempt <= 0:
                     open_exempt = 0
@@ -362,6 +438,38 @@ class StorefrontStrings(unittest.TestCase):
             found = self._scan_file("mizzey-site/src/Stock/StockFigures.php",
                                     f"<?php\n$k = ['{key} today' => 'a'];\n")
             self.assertEqual(len(found), 1, found)
+
+    def test_a_bracket_inside_a_string_does_not_open_or_close_the_exempt_window(self):
+        """Same defect class as the `//` one: brackets in a literal are text, not code, and must not be counted."""
+        with self.subTest("an unbalanced ( in a translated string does not open the window"):
+            found = self._scan_snippet(
+                "<?php\n$a = __('Sizes (S to XL', 'mizzey-site');\necho 'Your cart could not be loaded.';\n"
+            )
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(":3:", found[0])
+        with self.subTest("a ) in a string inside an open log call does not close the window early"):
+            found = self._scan_snippet(
+                "<?php\nself::log(sprintf(\n    'Stock :)) diverged for product %d.',\n    'Cost %s was kept.',\n    $id\n));\n"
+            )
+            self.assertEqual(found, [])
+        with self.subTest("an unbalanced ) in a string does not end a call's span early"):
+            line = "$a = __('Done :) now', 'mizzey-site') . 'x';"
+            self.assertEqual(_call_spans(line, CALL), [(5, line.index("') .") + 1)])
+
+    def test_a_double_slash_inside_a_string_does_not_cut_the_line(self):
+        """Found 22 Dec 2026: `//` in "https://..." was read as a comment, which left the call looking open, so the
+        lines after it were treated as exempt and their hard-coded text was never judged."""
+        with self.subTest("the literal holding // is kept whole"):
+            self.assertEqual(strip_noise("$u = esc_url('https://x.test/a'); // note"), "$u = esc_url('https://x.test/a'); ")
+            self.assertEqual(strip_noise('$u = "a // b"; # note'), '$u = "a // b"; ')
+            self.assertEqual(strip_noise("$u = 'it\\'s // here'; // gone"), "$u = 'it\\'s // here'; ")
+            self.assertEqual(strip_noise('$u = "say \\"#1\\" now";'), '$u = "say \\"#1\\" now";')
+        with self.subTest("the line after a translated call holding a URL is still judged"):
+            found = self._scan_snippet(
+                "<?php\n$a = sprintf(__('See %s', 'mizzey-site'), 'https://x.test/');\necho 'Your cart could not be loaded.';\n"
+            )
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(":3:", found[0])
 
     def test_an_unreadable_file_fails_rather_than_being_skipped(self):
         """A check that silently skips is how the board-metadata check once exempted its five largest rows."""
