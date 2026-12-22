@@ -62,7 +62,7 @@ Live status. First action each session: read this, then continue from **Next**.
 
 ## Next (22 December 2026)
 
-1. Finish Stage 3: save for later (076), the baseline scenario fixes and the remaining scenario failures.
+1. Finish Stage 3: the baseline scenario fixes and the remaining scenario failures; alongside it, save for later (076, a change request).
 2. The Stage 3 staging release.
 3. Stage 4: the payment sandbox on staging, the courier proof, SEO, and analytics last.
 4. The full regression across the four stages.

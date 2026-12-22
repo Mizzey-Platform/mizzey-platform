@@ -2707,7 +2707,7 @@ change no fee, stage or date.
 | Question | Ruling or decision |
 |---|---|
 | Orders admin (spec 084, #679) | Each order shows next-step buttons taken from the status transitions; the orders list is tidier; the old Paymob plugin is removed by a documented release step. Page numbers are placed last: at the end of the courier line where there is room, otherwise on their own line. Known limits, recorded and not fixed: a sideways scroll between 783 and 1247 px, a tall bar on a phone, and the core focus ring after a mouse press |
-| Save for later (spec 076) | Approved for build as Stage 3 work (owner, 21 December). It reaches the client repository only with the stage-end release |
+| Save for later (spec 076) | A change request (MS-CHG-2026-028), built now alongside the Stage 3 work ahead of its paperwork (21 December). It stays a change request, and it reaches the client repository only with the stage-end release |
 | Busy words in Arabic | Spelled "جاري" (never with tanween) across the store |
 | Emails with pictures blocked (spec 077, #680) | Emails keep their drawn layout when pictures are blocked: fixed picture sizes and alt text, and no lazy loading in email |
 | Page changes for staff (spec 071, #674) | The in-place router runs for staff with the WordPress toolbar showing. This reverses the earlier exclusion of that case |
