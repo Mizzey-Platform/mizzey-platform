@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace MizzeySite\Reviews;
 
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\SignupCheck;
+use MizzeySite\Security\Turnstile;
 
 defined('ABSPATH') || exit;
 
@@ -113,6 +115,12 @@ final class ReviewEligibility
 
         if ($reason !== null) {
             return new \WP_Error('mizzey_review_' . $reason, self::message($reason), ['status' => $reason === self::NO_RATING ? 400 : 403]);
+        }
+        // The product page's script posts here what its form carries: the signup token and trap and the bot check's
+        // token (specs/070 FR-001, FR-013), checked as wp-comments-post.php checks them. Staff who moderate are not.
+        $param = static fn (string $name) => $request instanceof \WP_REST_Request ? $request->get_param($name) : null;
+        if (! self::moderator($userId) && ! Turnstile::reviewHolds($param(SignupCheck::FIELD_TOKEN), $param(SignupCheck::FIELD_TRAP), $param(Turnstile::FIELD))) {
+            return new \WP_Error('mizzey_turnstile', Turnstile::message(), ['status' => 403]);
         }
         // A review of a product, as WooCommerce counts reviews for the average.
         $prepared['comment_type'] = 'review';

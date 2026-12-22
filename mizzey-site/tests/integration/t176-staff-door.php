@@ -234,12 +234,13 @@ run(
 			$check( false !== strpos( t176_body_class( $step['body'] ), 'mizzey-staff--challenge' ) && false !== strpos( $step['body'], 'staff-challenge.css' ), "AC-7 $who: the WP 2FA challenge is dressed as the staff door (slice 2)" );
 		}
 
-		// ---- AC-7: the wrong entrance, a shopper goes to My Account --------------------------------------------
+		// ---- AC-7 as spec 070 FR-001 amends it: the wrong entrance gives a shopper no session, and points to My Account --
 		list( $shopper, $shopper_pass ) = $make( 'customer', false );
 		$shopper_in                     = t176_press( 'en', $shopper->user_email, $shopper_pass );
 		$account                        = (string) wc_get_page_permalink( 'myaccount' );
-		$check( sign_in_has_session( $shopper_in ) && 0 === strpos( $shopper_in['location'], untrailingslashit( $account ) ), 'AC-7 a shopper at the staff door is sent to My Account (' . $shopper_in['location'] . ')' );
-		$check( false === strpos( $shopper_in['location'], '/wp-admin/' ), 'AC-7 and never to the dashboard' );
+		$check( ! sign_in_has_session( $shopper_in ) && false !== strpos( $shopper_in['body'], 'This sign-in is for the Mizzey team.' ), 'AC-7 a shopper\'s right password at the staff door gives no session, the notice says this door is the team\'s' );
+		$check( false !== strpos( $shopper_in['body'], 'href="' . esc_url( $account ) . '"' ) && false !== strpos( $shopper_in['body'], 'mizzey-staff-notice' ), 'AC-7 the staff door\'s own notice links to the My Account sign-in' );
+		$check( false === strpos( (string) ( $shopper_in['location'] ?? '' ), '/wp-admin/' ), 'AC-7 and never to the dashboard' );
 
 		return $ok;
 	}

@@ -78,12 +78,15 @@ function link_to_account(string $label): string
     return element('a', ['href' => esc_url(wc_get_page_permalink('myaccount'))], esc_html($label));
 }
 
-/** No match, or (offline) the request never reached the store, so the visitor is not told their details were wrong. */
-function failure_notice(bool $offline = false): string
+/**
+ * No match, a refused bot check (spec 070 FR-001: "Please try again.", never a claim the details were wrong), or
+ * (offline) the request never reached the store, so the visitor is not told their details were wrong.
+ */
+function failure_notice(bool $offline = false, bool $refused = false): string
 {
     $text = $offline ? element('strong', [], esc_html__('We could not reach Mizzey. Check your connection and try again.', 'mizzey-site'))
-        : element('strong', [], esc_html__('We couldn’t find an order with these details.', 'mizzey-site'))
-            . element('span', [], esc_html__('Check the order number and the email address, then try again.', 'mizzey-site'));
+        : ($refused ? element('strong', [], esc_html__('Please try again.', 'mizzey-site')) : element('strong', [], esc_html__('We couldn’t find an order with these details.', 'mizzey-site'))
+            . element('span', [], esc_html__('Check the order number and the email address, then try again.', 'mizzey-site')));
     return element('div', ['class' => implode(' ', ['mizzey-notice', 'mizzey-notice--error', 'mizzey-tracking__notice']),
         'tabindex' => '-1', 'data-mizzey-tracking-failure' => true, 'data-mizzey-tracking-focus' => true, 'autofocus' => true],
         element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 20]))
@@ -106,7 +109,7 @@ function lookup_form(array $answer): string
         . Turnstile::slot('track-order')
         . button(['label' => __('Track order', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-mizzey-busy' => __('Checking', 'mizzey-site')]]));
     return element('div', ['class' => 'mizzey-tracking__form'], $head
-        . element('div', ['data-mizzey-tracking-notice' => true], $answer['failed'] ? failure_notice() : '')
+        . element('div', ['data-mizzey-tracking-notice' => true], $answer['failed'] ? failure_notice(false, ! empty($answer['refused'])) : '')
         . $form . element('p', ['class' => 'mizzey-tracking__account'], esc_html__('Have an account?', 'mizzey-site')
             . link_to_account(__('Sign in to see all your orders', 'mizzey-site'))));
 }
@@ -134,7 +137,8 @@ function reply(): void
     }
     $answer = TrackOrder::current();
     $announcement = $answer['order'] instanceof \WC_Order ? __('Order found.', 'mizzey-site')
-        : (empty($answer['errors']) ? __('We couldn’t find an order with these details.', 'mizzey-site') : implode(' ', $answer['errors']));
+        : (! empty($answer['refused']) ? __('Please try again.', 'mizzey-site')
+            : (empty($answer['errors']) ? __('We couldn’t find an order with these details.', 'mizzey-site') : implode(' ', $answer['errors'])));
     wp_send_json(['html' => content($answer), 'announcement' => $announcement]);
 }
 add_action('template_redirect', __NAMESPACE__ . '\\reply', -9);

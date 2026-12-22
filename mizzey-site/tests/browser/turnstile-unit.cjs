@@ -3,7 +3,8 @@
  * loads until the shopper starts on a form with a slot; the widget then renders once into the slot with the form's
  * key, action and the page's language, shown only when Cloudflare needs the shopper; a form sent before its token is
  * ready waits and its own handler sees one send that carries the token; if Cloudflare's script cannot load the form
- * is still sent, without a token, for the server to decide; the invisible checkout slot gives Place order its token;
+ * is still sent, without a token, for the server to decide, and the load is tried again on a later send after a
+ * pause, never given up for the page; the invisible checkout slot gives Place order its token;
  * and a tap on the form leaves no focus ring on the slot. Cloudflare's script is a stub served on a made-up address.
  * Run: node mizzey-site/tests/browser/turnstile-unit.cjs
  */
@@ -34,7 +35,7 @@ const page = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-
 <div class="mizzey-turnstile" data-mizzey-turnstile="sign-in" data-mode="managed" data-sitekey="1x00000000000000000000AA" data-action="sign-in" data-language="ar-eg"></div>
 <button type="submit">Sign in</button></form>
 <form id="place"><div class="mizzey-turnstile" data-mizzey-turnstile="checkout" data-mode="invisible" data-sitekey="1x00000000000000000000BB" data-action="checkout" data-language="ar-eg"></div></form>
-<script>window.mizzeyTurnstile = { src: '${ ORIGIN }/cf/api.js', wait: 2000 };
+<script>window.mizzeyTurnstile = { src: '${ ORIGIN }/cf/api.js', wait: 2000, backoff: 300 };
 document.getElementById( 'sign-in' ).addEventListener( 'submit', ( event ) => {
   event.preventDefault();
   window.__sent = ( window.__sent || [] ).concat( [ new FormData( event.target ).get( 'cf-turnstile-response' ) ] );
@@ -43,6 +44,7 @@ document.getElementById( 'sign-in' ).addEventListener( 'submit', ( event ) => {
 
 async function open( browser, options = {} ) {
 	const { blocked = false, ...contextOptions } = options;
+	const gate = { blocked };
 	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, ...contextOptions } );
 	const loads = [];
 	await context.route( '**/*', async ( route ) => {
@@ -52,7 +54,7 @@ async function open( browser, options = {} ) {
 		}
 		if ( '/cf/api.js' === url.pathname ) {
 			loads.push( url.pathname );
-			return blocked ? route.abort() : route.fulfill( { status: 200, contentType: 'text/javascript', body: STUB } );
+			return gate.blocked ? route.abort() : route.fulfill( { status: 200, contentType: 'text/javascript', body: STUB } );
 		}
 		if ( '/turnstile.js' === url.pathname ) {
 			return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
@@ -62,7 +64,7 @@ async function open( browser, options = {} ) {
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/account/' );
 	await tab.waitForFunction( () => document.readyState === 'complete' );
-	return { context, tab, loads };
+	return { context, tab, loads, gate };
 }
 
 const failures = [];
@@ -108,6 +110,20 @@ async function check( name, run ) {
 		await tab.click( 'button' );
 		await tab.waitForFunction( () => ( window.__sent || [] ).length > 0, null, { timeout: 3000 } );
 		assert.deepEqual( await tab.evaluate( () => window.__sent ), [ null ] );
+		await context.close();
+	} );
+
+	await check( 'a failed load of Cloudflare\'s script is tried again on a later send after a pause, and that send carries the token', async () => {
+		const { context, tab, loads, gate } = await open( browser, { blocked: true } );
+		await tab.click( 'button' );
+		await tab.waitForFunction( () => ( window.__sent || [] ).length > 0, null, { timeout: 3000 } );
+		assert.equal( loads.length, 1 );
+		gate.blocked = false;
+		await tab.waitForTimeout( 450 );
+		await tab.click( 'button' );
+		await tab.waitForFunction( () => ( window.__sent || [] ).length > 1, null, { timeout: 4000 } );
+		assert.deepEqual( await tab.evaluate( () => window.__sent ), [ null, 'token-sign-in' ] );
+		assert.equal( loads.length, 2 );
 		await context.close();
 	} );
 

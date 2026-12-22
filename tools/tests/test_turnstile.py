@@ -30,6 +30,7 @@ define('ABSPATH', __DIR__);
 function apply_filters($name, $value) { return $value; }
 function __($text, $domain = '') { return $text; }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function get_option($name, $default = false) { return $GLOBALS['option'] ?? $default; }
 foreach (['TurnstileSettings', 'Turnstile'] as $file) {
     require $argv[1] . '/' . $file . '.php';
@@ -146,6 +147,11 @@ class Fr001Forms(unittest.TestCase):
         self.assertNotIn("tabindex", out)
         self.assertNotIn("<script", out)
 
+    def test_fr001_with_script_off_the_slot_tells_the_shopper_to_turn_it_on(self) -> None:
+        out = run(f"echo json_encode({TS}::markup('track-order', '1x00000000000000000000AA', 'en'));", None)
+        self.assertIn('<noscript><p class="mizzey-turnstile__noscript">Turn on JavaScript in your browser to continue.</p></noscript>', out)
+        self.assertLess(out.index('data-mizzey-turnstile'), out.index('<noscript>'))
+
     def test_fr001_an_unknown_form_prints_nothing(self) -> None:
         self.assertEqual("", run(f"echo json_encode({TS}::markup('newsletter', 'k', 'en'));", None))
 
@@ -155,10 +161,10 @@ class Fr001Wiring(unittest.TestCase):
 
     def test_fr001_the_six_forms_print_the_slot(self) -> None:
         turnstile = read(SECURITY / "Turnstile.php")
-        for hook in ("woocommerce_login_form", "woocommerce_register_form", "woocommerce_lostpassword_form",
-                     "comment_form_logged_in_after"):
+        for hook in ("woocommerce_login_form", "woocommerce_register_form", "woocommerce_lostpassword_form"):
             with self.subTest(hook=hook):
                 self.assertIn(f"'{hook}'", turnstile)
+        self.assertIn("Turnstile::slot('review')", read(SITE / "src" / "Storefront" / "ProductDetails.php"))
         self.assertIn("Turnstile::slot('track-order')", read(THEME / "inc" / "account-tracking.php"))
         self.assertIn("Turnstile::slot('checkout')", read(THEME / "inc" / "checkout-page.php"))
 
@@ -173,6 +179,41 @@ class Fr001Wiring(unittest.TestCase):
         self.assertIn("Security\\Turnstile;", read(SITE / "src" / "Accounts" / "TrackOrder.php"))
         self.assertIn("Turnstile::register()", read(SECURITY / "Security.php"))
 
+    def test_fr001_a_refused_form_says_try_again_and_never_blames_the_details(self) -> None:
+        payment = read(SITE / "src" / "Checkout" / "CheckoutPayment.php")
+        case = payment[payment.index("'mizzey_turnstile' ==="):] if "'mizzey_turnstile' ===" in payment else payment
+        self.assertIn("mizzey_turnstile", payment)
+        self.assertIn("We couldn’t confirm this order came from you. Please try again.", case)
+        tracking = read(SITE / "src" / "Accounts" / "TrackOrder.php")
+        self.assertIn("'refused' => true", tracking)
+        theme = read(THEME / "inc" / "account-tracking.php")
+        self.assertIn("! empty($answer['refused']) ? __('Please try again.', 'mizzey-site')", theme)
+        self.assertIn("failure_notice(false, ! empty($answer['refused']))", theme)
+
+    def test_fr001_the_sign_in_link_checks_the_forms_token_at_its_route(self) -> None:
+        link = read(SITE / "src" / "Accounts" / "SignInLink.php")
+        route = link[link.index("function requestRoute("):]
+        route = route[:route.index("\n    }\n")]
+        self.assertIn("Turnstile::verify('sign-in'", route)
+        self.assertIn("'mizzey_turnstile'", route)
+        form = read(SITE / "src" / "Accounts" / "LinkRequestForm.php")
+        self.assertIn("set_param(Turnstile::FIELD", form)
+        self.assertIn("'refused'", form)
+        self.assertIn("Turnstile::slot('sign-in')", read(THEME / "woocommerce" / "myaccount" / "form-login.php"))
+        self.assertIn("'refused' === $answer['state']", read(THEME / "inc" / "account.php"))
+
+    def test_fr001_the_wordpress_sign_in_and_reset_are_for_staff_only(self) -> None:
+        door = read(SECURITY / "StaffDoor.php")
+        self.assertIn("add_filter('authenticate', [self::class, 'wrongDoor'], 30, 1)", door)
+        self.assertIn("add_filter('send_retrieve_password_email', [self::class, 'staffLetter'], 10, 3)", door)
+        guard = door[door.index("function wrongDoor("):]
+        guard = guard[:guard.index("\n    }\n")]
+        self.assertIn("StaffReset::staff(", guard)
+        self.assertIn("'wp-login.php'", guard)
+        letter = door[door.index("function staffLetter("):]
+        letter = letter[:letter.index("\n    }\n")]
+        self.assertIn("StaffReset::staff(", letter)
+
     def test_fr001_signed_in_checkout_is_not_challenged(self) -> None:
         turnstile = read(SECURITY / "Turnstile.php")
         body = turnstile[turnstile.index("function checkout("):]
@@ -186,9 +227,19 @@ class Fr001Wiring(unittest.TestCase):
 
     def test_fr013_the_review_form_carries_the_honeypot_and_timing_token(self) -> None:
         turnstile = read(SECURITY / "Turnstile.php")
-        self.assertIn("SignupCheck::fields('review')", turnstile)
-        self.assertIn("SignupCheck::verify('review'", turnstile)
+        self.assertIn("SignupCheck::fields('review')", read(SITE / "src" / "Storefront" / "ProductDetails.php"))
+        self.assertIn("SignupCheck::inspect('review'", turnstile)
         self.assertIn("'review'", re.search(r"ROUTES\s*=\s*\[[^\]]*\]", read(SECURITY / "SignupCheck.php")).group(0))
+
+    def test_fr001_the_review_form_sends_its_checks_through_both_doors(self) -> None:
+        script = read(SITE / "src" / "Storefront" / "product" / "details" / "entry.js")
+        for name in ("mizzey_signup_token", "mizzey_signup_extra", "cf-turnstile-response"):
+            with self.subTest(name=name):
+                self.assertIn(f"'{name}'", script)
+        rest = read(SITE / "src" / "Reviews" / "ReviewEligibility.php")
+        body = rest[rest.index("function checkRest("):]
+        self.assertIn("Turnstile::reviewHolds(", body[:body.index("\n    }\n")])
+        self.assertIn("self::reviewHolds(", read(SECURITY / "Turnstile.php"))
 
     def test_k3_machine_callbacks_are_never_challenged(self) -> None:
         turnstile = read(SECURITY / "Turnstile.php")
@@ -207,6 +258,87 @@ class Fr013Review(unittest.TestCase):
                 " \\MizzeySite\\Security\\SignupCheck::inspect('account', $t, '') !== null,"
                 " \\MizzeySite\\Security\\SignupCheck::inspect('review', $t, 'filled') !== null]);")
         self.assertEqual([True, False, False], run(self.PRE + body, None))
+
+
+class Fr001Verify(unittest.TestCase):
+    """verify() with WordPress stubbed: each token is claimed once before siteverify, a token passes only the form it
+    was made for, and an empty token is refused only while this server can reach Cloudflare (B-2, B-4)."""
+
+    STUBS = r"""
+$GLOBALS['option'] = ['site' => '1x00000000000000000000AA', 'secret' => '1x0000000000000000000000000000000AA'];
+$GLOBALS['calls'] = []; $GLOBALS['kept'] = []; $GLOBALS['alerts'] = 0; $GLOBALS['transients'] = $input['transients'] ?? [];
+$GLOBALS['claims'] = $input['claims'] ?? [];
+class WP_Error { public function get_error_message() { return 'unreachable'; } }
+function is_wp_error($v) { return $v instanceof WP_Error; }
+function wp_remote_post($url, $args) {
+    $GLOBALS['calls'][] = $args['body']['response'] ?? '';
+    if (! empty($GLOBALS['input']['down'])) { return new WP_Error(); }
+    $ok = ($args['body']['response'] ?? '') !== '' && ($args['body']['response'] ?? '') !== 'probe';
+    return ['code' => 200, 'body' => json_encode($ok ? ['success' => true] : ['success' => false, 'error-codes' => ['invalid-input-response']])];
+}
+function wp_remote_retrieve_response_code($a) { return $a['code']; }
+function wp_remote_retrieve_body($a) { return $a['body']; }
+function wp_parse_url($u, $p) { return 'mizzey.com'; }
+function home_url() { return 'https://mizzey.com'; }
+function get_transient($n) { return $GLOBALS['transients'][$n] ?? false; }
+function set_transient($n, $v, $ttl) { $GLOBALS['transients'][$n] = $v; $GLOBALS['ttl'][$n] = $ttl; return true; }
+final class FakeDb {
+    public $options = 'wp_options';
+    public function esc_like($s) { return $s; }
+    public function prepare($sql, ...$args) { return [$sql, $args]; }
+    public function query($q) {
+        if (! str_starts_with($q[0], 'INSERT IGNORE')) { return 0; }
+        if (isset($GLOBALS['claims'][$q[1][0]])) { return 0; }
+        $GLOBALS['claims'][$q[1][0]] = $q[1][1];
+        return 1;
+    }
+}
+$GLOBALS['wpdb'] = new FakeDb();
+eval('namespace MizzeySite\Security;
+final class RefusalLog { public static function record($l, $k, $t) { $GLOBALS["kept"][] = $l; return true; } }
+final class Monitoring { public static function error(...$a) { $GLOBALS["alerts"]++; } }
+final class VisitorAddress { public static function current() { return "203.0.113.9"; } public static function isReal($a) { return true; } public static function network($a) { return "203.0.113.0"; } }');
+function wp_hash($v) { return md5($v); }
+"""
+
+    def verify(self, steps: str, payload: dict | None = None) -> dict:
+        body = self.STUBS + steps + (
+            " echo json_encode(['out' => $out, 'calls' => $GLOBALS['calls'], 'kept' => $GLOBALS['kept'],"
+            " 'alerts' => $GLOBALS['alerts'], 'claims' => array_keys($GLOBALS['claims']),"
+            " 'transients' => $GLOBALS['transients'], 'ttl' => $GLOBALS['ttl'] ?? []]);")
+        return run(body, payload or {})
+
+    def test_fr001_a_token_is_checked_once_and_a_sign_in_token_never_passes_register(self) -> None:
+        out = self.verify(f"$out = [{TS}::verify('sign-in', 'tok'), {TS}::verify('sign-in', 'tok'), {TS}::verify('register', 'tok')];")
+        self.assertEqual([True, True, False], out["out"])
+        self.assertEqual(["tok"], out["calls"], "siteverify was asked more than once for one token")
+        self.assertEqual(["turnstile"], out["kept"])
+
+    def test_fr001_a_token_claimed_by_another_request_is_refused_before_siteverify(self) -> None:
+        first = self.verify(f"$out = {TS}::verify('sign-in', 'tok');")
+        self.assertEqual(1, len(first["claims"]))
+        self.assertTrue(first["claims"][0].startswith("mizzey_turnstile_claim_"))
+        self.assertNotIn("tok", first["claims"][0])
+        again = self.verify(f"$out = {TS}::verify('sign-in', 'tok');", {"claims": {first["claims"][0]: "1"}})
+        self.assertEqual([False, []], [again["out"], again["calls"]])
+
+    def test_edge_case_an_empty_token_is_refused_while_cloudflare_can_be_reached(self) -> None:
+        out = self.verify(f"$out = {TS}::verify('sign-in', '');")
+        self.assertEqual([False, ["turnstile"], 0], [out["out"], out["kept"], out["alerts"]])
+        self.assertEqual("1", out["transients"]["mizzey_turnstile_reach"])
+        self.assertEqual(60, out["ttl"]["mizzey_turnstile_reach"])
+
+    def test_edge_case_an_empty_token_goes_through_with_the_alert_when_cloudflare_cannot_be_reached(self) -> None:
+        out = self.verify(f"$out = {TS}::verify('sign-in', '');", {"down": True})
+        self.assertEqual([True, ["turnstile_open"], 1], [out["out"], out["kept"], out["alerts"]])
+        self.assertEqual("0", out["transients"]["mizzey_turnstile_reach"])
+
+    def test_edge_case_the_reach_flag_comes_from_the_last_siteverify_and_spares_a_probe(self) -> None:
+        down = self.verify(f"$out = [{TS}::verify('sign-in', 'tok'), {TS}::verify('register', '')];", {"down": True})
+        self.assertEqual([True, True], down["out"])
+        self.assertEqual(["tok"], down["calls"], "the empty token probed again inside the 60 seconds")
+        up = self.verify(f"$out = {TS}::verify('register', '');", {"transients": {"mizzey_turnstile_reach": "1"}})
+        self.assertEqual([False, []], [up["out"], up["calls"]])
 
 
 class Sc003NoSecret(unittest.TestCase):

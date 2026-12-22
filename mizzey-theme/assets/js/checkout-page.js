@@ -744,7 +744,8 @@ if (form) {
             const held = await fetch(local(root.dataset.cart), { credentials: 'same-origin', cache: 'no-store', headers: { Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' } });
             root.dataset.storeNonce = held.headers.get('Nonce') ?? root.dataset.storeNonce;
             const cart = { body: await held.json() };
-            // A guest's invisible bot check (spec 070): its token, or '' when Cloudflare cannot be reached.
+            // A guest's invisible bot check (spec 070): its token, or '' when Cloudflare's script did not load; the server
+            // refuses an empty token while it can reach Cloudflare, and lets the order through when it cannot.
             const slot = root.querySelector('[data-mizzey-turnstile]');
             const challenge = slot ? await (window.mizzeyTurnstile?.token?.(slot) ?? '') : '';
             window.mizzeyTurnstile?.reset?.(slot);

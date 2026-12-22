@@ -113,7 +113,17 @@ header; a normal browsing session never reaches it.
 - Many shoppers behind one mobile network address (carrier NAT): the network limits are set high enough that a
   normal household or office never reaches them, and per-account and per-phone limits do the narrow work.
 - Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
-  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed.
+  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed. A form
+  sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds, from the
+  last siteverify answer or a probe); when it cannot, the form goes through with the alert.
+- Decided limit (fix round A, slice 2): a shopper whose own network blocks Cloudflare while the store's server
+  reaches it is refused on the challenged forms ("Please try again."). The store cannot tell that shopper from a
+  script that drops the token; the forms that matter most (signed-in checkout, Google sign-in) are not challenged.
+- Decided limit (fix round A, slice 2): with keys set, the challenged forms need JavaScript. With script off the slot
+  says "Turn on JavaScript in your browser to continue." and a post without a token is refused as above.
+- wp-login.php is the staff door and has no challenge: a shopper's right password there gives no session and the
+  notice points to My Account's sign-in; its lost password sends a letter to staff accounts only, with the same
+  screen for every address.
 - A staff member: sign-in limits apply to staff too; the order limits do not apply to orders staff create in admin.
 - Machine callbacks (Bosta, the payment gateway, the ERP): never challenged, never limited by the visitor limits;
   they keep their own signature checks.
@@ -148,8 +158,13 @@ header; a normal browsing session never reaches it.
 
 - **FR-001**: Turnstile (managed mode) on sign-in, create account, lost password, the review form and guest order
   tracking; invisible mode on guest checkout only. The token is checked on the server against Cloudflare's siteverify
-  with the secret, once per token, with the action name and the host checked. Google sign-in, signed-in checkout and
-  machine callbacks are not challenged. The site key and secret are settings stored outside the code; the build and
+  with the secret, once per token, with the action name and the host checked. The sign-in link request (the sign-in
+  card's second form, `POST mizzey/v1/sign-in-link`) carries the sign-in token and is checked at its route. Not
+  challenged, each with what covers it: signed-in checkout (the account passed the sign-in challenge; FR-005 checkout
+  submissions, FR-007 and FR-009); pay for order (needs the order's own key from the order email or account, and
+  the order was placed through the challenged or signed-in checkout; FR-005 Store API); Google sign-in (Google's own
+  sign-in checks; FR-002 network sign-in limit); machine callbacks (their own signature checks, see Edge Cases). The
+  site key and secret are settings stored outside the code; the build and
   tests use Cloudflare's published test keys.
 
 **Sign-in and accounts**

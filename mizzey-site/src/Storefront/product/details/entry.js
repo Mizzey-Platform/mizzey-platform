@@ -58,6 +58,9 @@ if ( form ) {
 					post: Number( form.elements.comment_post_ID.value ),
 					content: form.elements.comment.value,
 					rating: Number( ( form.querySelector( 'input[name="rating"]:checked' ) || {} ).value ),
+					// What the form carries for the bot checks (specs/070): the signup token, the trap, Cloudflare's token.
+					...Object.fromEntries( [ 'mizzey_signup_token', 'mizzey_signup_extra', 'cf-turnstile-response' ]
+						.map( ( name ) => [ name, form.elements[ name ] ? form.elements[ name ].value : '' ] ) ),
 				} ),
 			} ) );
 			if ( files.length ) {

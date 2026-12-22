@@ -134,6 +134,12 @@ BUDGETS = {
     # confirmed's files. Measured 21 December 2026 at 1,981 B of styles and 2,166 B of script (as shipped) plus the
     # runtime as found locally (17,342 B), each rounded up to a whole KB with one more for the styles.
     "pay page": {"styles": 3 * KB, "scripts": 20 * KB, "images": 0},
+    # specs/070 slice 2: the bot check's own script (mizzey-site/assets/turnstile.js), enqueued only where a challenged
+    # form is drawn with keys set (sign-in, create account, lost password, tracking, the review form, guest checkout).
+    # Counted on its own: added to the product page it measures 52,527 B against 51,200 B, and to the checkout page
+    # 31,051 B against 29,696 B (22 December 2026, runtime as recorded), so those budgets wait for the main session.
+    # Measured at 1,461 B (as shipped) plus the runtime as recorded (16,070 B), rounded up to a whole KB.
+    "bot check": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -260,7 +266,8 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
-    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    bot = {"styles": [], "scripts": [SITE / "assets" / "turnstile.js"], "images": []}
+    return {"bot check": bot, "checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

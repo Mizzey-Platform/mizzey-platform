@@ -77,6 +77,9 @@ final class StaffDoor
         add_action('login_init', [self::class, 'init']);
         add_action('login_init', [self::class, 'speak'], 10, 1);
         add_filter('login_redirect', [self::class, 'entrance'], 20, 3);
+        // wp-login is the staff door only (spec 070 FR-001): shoppers sign in and reset on My Account, behind the check.
+        add_filter('authenticate', [self::class, 'wrongDoor'], 30, 1);
+        add_filter('send_retrieve_password_email', [self::class, 'staffLetter'], 10, 3);
         StaffChallenge::register();
         StaffReset::register();
     }
@@ -479,6 +482,43 @@ final class StaffDoor
         }
 
         return self::account() ?: $redirect;
+    }
+
+    /**
+     * A shopper's right password at wp-login gives no session (spec 070 FR-001): this door has no bot check, so it is
+     * the team's only, and the notice sends the shopper to My Account's sign-in. Only after WordPress has checked the
+     * password (20), so a wrong password still gets the one staff notice and nothing here tells an account apart.
+     * WooCommerce's own sign-in, application passwords and WP-CLI never reach wp-login.php and are left alone.
+     */
+    public static function wrongDoor(mixed $user): mixed
+    {
+        if (! $user instanceof WP_User || 'wp-login.php' !== ($GLOBALS['pagenow'] ?? '') || ! did_action('login_init')
+            || StaffReset::staff($user)) {
+            return $user;
+        }
+        $account = self::account();
+
+        return new WP_Error('mizzey_shopper_door', '' === $account
+            ? esc_html__('This sign-in is for the Mizzey team. Sign in to your account on the store instead.', 'mizzey-site')
+            : sprintf(
+                /* translators: %s: a link to the My Account sign-in, its words "sign in to your account". */
+                esc_html__('This sign-in is for the Mizzey team. Please %s on the store instead.', 'mizzey-site'),
+                sprintf('<a href="%s">%s</a>', esc_url($account), esc_html__('sign in to your account', 'mizzey-site')),
+            ));
+    }
+
+    /**
+     * wp-login's lost password sends its letter to staff only (spec 070 FR-001); a shopper's address gets the same
+     * "check your email" screen and no letter, so the screen tells no one which addresses are shoppers. Shoppers reset
+     * on My Account, behind the check.
+     */
+    public static function staffLetter(mixed $send, mixed $login = '', mixed $user = null): mixed
+    {
+        if (! $send || 'wp-login.php' !== ($GLOBALS['pagenow'] ?? '') || ! $user instanceof WP_User) {
+            return $send;
+        }
+
+        return StaffReset::staff($user);
     }
 
     private static function account(): string

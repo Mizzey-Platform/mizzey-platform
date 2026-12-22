@@ -19,10 +19,12 @@ defined('ABSPATH') || exit;
  *
  * When Cloudflare cannot be reached, or answers that the fault is ours or its own, the request goes through (the
  * challenge fails open, never the forms' other checks), the fault is logged and the operations role is told, at most
- * once an hour. A refused token is kept in the refusal record under the name `turnstile`, keyed by the visitor's
- * network hashed, for the daily summary (FR-014).
+ * once an hour. A form that arrives with no token is refused while this server can reach Cloudflare, and goes
+ * through the same way when it cannot (the last outcome, or a probe, kept for a minute). A refused token is kept in
+ * the refusal record under the name `turnstile`, keyed by the visitor's network hashed, for the daily summary (FR-014).
  *
- * The review form also carries SignupCheck's hidden token and trap field (FR-013), whether or not keys are set.
+ * The review form (ProductDetails) also carries SignupCheck's hidden token and trap field (FR-013), whether or not keys
+ * are set, and both doors it posts through check them with the challenge (reviewHolds()).
  *
  * Register id: NFR-05. See specs/070-launch-security, slice 2.
  */
@@ -58,7 +60,15 @@ final class Turnstile
     /** Cloudflare's published test secrets answer with no action and a test host: those checks are skipped. */
     private const TEST_SECRET = '/^[123]x0{31}AA$/';
 
-    /** @var array<string,bool> Verdicts already taken in this request, by token: siteverify is asked once. */
+    /** Where a token's claim is kept (a hash of it, never the token), and for how long: a token lives five minutes. */
+    private const CLAIM     = 'mizzey_turnstile_claim_';
+    private const CLAIM_TTL = 300;
+
+    /** Whether this server reached Cloudflare at its last try, kept for a minute. */
+    private const REACH     = 'mizzey_turnstile_reach';
+    private const REACH_TTL = 60;
+
+    /** @var array<string,bool> Verdicts already taken in this request, by form and token: siteverify is asked once. */
     private static array $taken = [];
 
     public static function register(): void
@@ -67,13 +77,12 @@ final class Turnstile
         add_action('woocommerce_login_form', static fn () => self::show('sign-in'));
         add_action('woocommerce_register_form', static fn () => self::show('register'));
         add_action('woocommerce_lostpassword_form', static fn () => self::show('lost-password'));
-        add_action('comment_form_logged_in_after', [self::class, 'reviewSlot']);
-        add_action('comment_form_after_fields', [self::class, 'reviewSlot']);
 
         add_filter('woocommerce_process_login_errors', [self::class, 'signIn'], 1, 1);
         add_filter('woocommerce_process_registration_errors', [self::class, 'registration'], 1, 1);
         add_action('lostpassword_post', [self::class, 'lostPassword'], 0, 1);
-        add_filter('preprocess_comment', [self::class, 'review'], 4, 1);
+        // After ReviewEligibility::checkPost (5), so a shopper who may not review is told why, not "Please try again".
+        add_filter('preprocess_comment', [self::class, 'review'], 6, 1);
         add_action('woocommerce_store_api_checkout_update_order_from_request', [self::class, 'checkout'], 4, 2);
         add_action('woocommerce_after_checkout_validation', [self::class, 'classicCheckout'], 4, 2);
     }
@@ -112,7 +121,10 @@ final class Turnstile
         return str_starts_with(strtolower($locale), 'ar') ? 'ar-eg' : 'en';
     }
 
-    /** The slot a form carries: our script renders Cloudflare's widget into it. It takes no focus of its own. */
+    /**
+     * The slot a form carries: our script renders Cloudflare's widget into it. It takes no focus of its own. With the
+     * keys set the challenged forms need script (a decided limit, spec 070), so the slot says so when script is off.
+     */
     public static function markup(string $form, string $siteKey, string $language): string
     {
         if (! isset(self::FORMS[$form]) || $siteKey === '') {
@@ -120,11 +132,13 @@ final class Turnstile
         }
 
         return sprintf(
-            '<div class="mizzey-turnstile" data-mizzey-turnstile="%1$s" data-mode="%2$s" data-sitekey="%3$s" data-action="%1$s" data-language="%4$s"></div>',
+            '<div class="mizzey-turnstile" data-mizzey-turnstile="%1$s" data-mode="%2$s" data-sitekey="%3$s" data-action="%1$s" data-language="%4$s"></div>'
+            . '<noscript><p class="mizzey-turnstile__noscript">%5$s</p></noscript>',
             esc_attr($form),
             esc_attr(self::FORMS[$form]),
             esc_attr($siteKey),
-            esc_attr($language)
+            esc_attr($language),
+            esc_html(__('Turn on JavaScript in your browser to continue.', 'mizzey-site'))
         );
     }
 
@@ -146,17 +160,26 @@ final class Turnstile
         echo self::slot($form); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup() escapes every value.
     }
 
-    public static function reviewSlot(): void
+    /**
+     * The review form's checks, through whichever door it came: the product page's form posted to
+     * wp-comments-post.php without script, or its script's post to the REST comments route (ReviewEligibility::
+     * checkRest). SignupCheck's token and trap (FR-013), then Turnstile; the signup token is spent only when both
+     * hold, so a refused challenge can be sent again from the same page.
+     */
+    public static function reviewHolds(mixed $token, mixed $trap, mixed $challenge): bool
     {
-        if (get_post_type() !== 'product') {
-            return;
-        }
-        echo SignupCheck::fields('review'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fields() escapes every value.
-        self::show('review');
+        $valid = SignupCheck::inspect('review', $token, $trap);
+
+        return $valid !== null && ! SignupCheck::spent($valid) && self::verify('review', $challenge) && SignupCheck::spend($valid);
     }
 
     /**
      * Whether a form's token holds. True when the keys are not set, or when the check fails open.
+     *
+     * A token is claimed (a hash of it, for five minutes) before siteverify is asked, so it serves one request only,
+     * and a verdict is remembered in this request for its token and form together: a sign-in token never passes the
+     * register form. An empty token is refused only while this server can reach Cloudflare; when it cannot, the
+     * shopper's widget could not have loaded either, so the form goes through with the alert, as for a present token.
      */
     public static function verify(string $form, mixed $token): bool
     {
@@ -164,35 +187,106 @@ final class Turnstile
         if ($mode === null || ! TurnstileSettings::ready($mode)) {
             return true;
         }
-        $token = is_string($token) ? trim($token) : '';
+        $token  = is_string($token) ? trim($token) : '';
+        $secret = TurnstileSettings::keys($mode)['secret'];
         if ($token === '' || strlen($token) > 2048) {
+            if ($token === '' && ! self::reachable($secret)) {
+                self::opened($form, 'unreachable'); // The log line's reason (self::error): no token, Cloudflare unreachable.
+
+                return true;
+            }
             self::refused();
 
             return false;
         }
-        if (isset(self::$taken[$token])) {
-            return self::$taken[$token];
+        $memo = $form . '|' . $token;
+        if (isset(self::$taken[$memo])) {
+            return self::$taken[$memo];
         }
-        $secret = TurnstileSettings::keys($mode)['secret'];
-        $answer = wp_remote_post(self::VERIFY, [
-            'timeout' => 5,
-            'body'    => array_filter(['secret' => $secret, 'response' => $token, 'remoteip' => VisitorAddress::current()]),
-        ]);
-        $reply = null;
+        if (! self::claim($token)) {
+            self::refused();
+
+            return self::$taken[$memo] = false;
+        }
+        $answer = self::siteverify($secret, $token);
+        $reply  = null;
         if (! is_wp_error($answer) && (int) wp_remote_retrieve_response_code($answer) === 200) {
             $decoded = json_decode((string) wp_remote_retrieve_body($answer), true);
             $reply   = is_array($decoded) ? $decoded : null;
         }
         $verdict = self::judge($reply, $form, (string) wp_parse_url(home_url(), PHP_URL_HOST), $secret);
+        self::reached($verdict !== 'open');
         if ($verdict === 'open') {
-            $why = is_wp_error($answer) ? $answer->get_error_message() : 'answer ' . (int) wp_remote_retrieve_response_code($answer);
-            self::error('Cloudflare Turnstile', 'Cloudflare Turnstile could not check a ' . $form . ' form (' . $why . '); the form was let through.');
-            RefusalLog::record(self::OPENED, self::key(), time());
+            self::opened($form, is_wp_error($answer) ? $answer->get_error_message() : 'answer ' . (int) wp_remote_retrieve_response_code($answer));
         } elseif ($verdict === 'refuse') {
             self::refused();
         }
 
-        return self::$taken[$token] = $verdict !== 'refuse';
+        return self::$taken[$memo] = $verdict !== 'refuse';
+    }
+
+    /** @return mixed The HTTP answer, or a WP_Error. */
+    private static function siteverify(string $secret, string $token)
+    {
+        return wp_remote_post(self::VERIFY, [
+            'timeout' => 5,
+            'body'    => array_filter(['secret' => $secret, 'response' => $token, 'remoteip' => VisitorAddress::current()]),
+        ]);
+    }
+
+    /**
+     * Whether this server reached Cloudflare lately: the last siteverify's outcome, kept for a minute, or, when none
+     * is kept, a probe (siteverify with a stand-in token; any proper answer means Cloudflare is there).
+     */
+    private static function reachable(string $secret): bool
+    {
+        $kept = get_transient(self::REACH);
+        if ($kept === '1' || $kept === '0') {
+            return $kept === '1';
+        }
+        $answer = self::siteverify($secret, 'probe');
+        $reply  = null;
+        if (! is_wp_error($answer) && (int) wp_remote_retrieve_response_code($answer) === 200) {
+            $decoded = json_decode((string) wp_remote_retrieve_body($answer), true);
+            $reply   = is_array($decoded) ? $decoded : null;
+        }
+        $up = self::judge($reply, 'probe', 'probe', $secret) !== 'open';
+        self::reached($up);
+
+        return $up;
+    }
+
+    private static function reached(bool $up): void
+    {
+        set_transient(self::REACH, $up ? '1' : '0', self::REACH_TTL);
+    }
+
+    /** The check failed open: the operations role is told, and the record keeps it. */
+    private static function opened(string $form, string $why): void
+    {
+        self::error('Cloudflare Turnstile', 'Cloudflare Turnstile could not check a ' . $form . ' form (' . $why . '); the form was let through.');
+        RefusalLog::record(self::OPENED, self::key(), time());
+    }
+
+    /**
+     * Claims a token for five minutes (Cloudflare's own life for one), atomically, so two requests carrying the same
+     * token cannot both pass. Only a hash of the token is stored.
+     */
+    private static function claim(string $token): bool
+    {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d LIMIT 50",
+            $wpdb->esc_like(self::CLAIM) . '%',
+            time(),
+        ));
+        $inserted = $wpdb->query($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+            self::CLAIM . substr(hash('sha256', $token), 0, 40),
+            (string) (time() + self::CLAIM_TTL),
+        ));
+
+        return $inserted === 1;
     }
 
     /** The sentence a refused shopper reads. */
@@ -230,7 +324,8 @@ final class Turnstile
     }
 
     /**
-     * The product page's review form, as wp-comments-post.php posts it: the signup token and trap, then Turnstile.
+     * The product page's review form, as wp-comments-post.php posts it (no script): the signup token and trap, then
+     * Turnstile.
      * Staff who moderate, replies from the admin and reviews made by WP-CLI are not this form.
      *
      * @param mixed $data
@@ -243,8 +338,7 @@ final class Turnstile
             return $data;
         }
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- the review form has no nonce; these are its checks.
-        $passed = SignupCheck::verify('review', wp_unslash($_POST[SignupCheck::FIELD_TOKEN] ?? null), wp_unslash($_POST[SignupCheck::FIELD_TRAP] ?? null))
-            && self::verify('review', wp_unslash($_POST[self::FIELD] ?? null));
+        $passed = self::reviewHolds(wp_unslash($_POST[SignupCheck::FIELD_TOKEN] ?? null), wp_unslash($_POST[SignupCheck::FIELD_TRAP] ?? null), wp_unslash($_POST[self::FIELD] ?? null));
         // phpcs:enable
         if (! $passed) {
             wp_die(esc_html(self::message()), esc_html__('Review not accepted', 'mizzey-site'), ['response' => 403, 'back_link' => true]);

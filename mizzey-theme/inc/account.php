@@ -64,7 +64,7 @@ function current_mode(): string
 
 /**
  * The sign-in link view's state, as mizzey-site answered the request (LinkRequestForm): 'request', 'retry' (the form
- * expired), 'invalid' (not an email) or 'sent' (with the address once). This only prints the matching notice.
+ * expired), 'refused' (the bot check said no), 'invalid' (not an email) or 'sent' (with the address once). This only prints the matching notice.
  *
  * @return array{state: string, email: string}
  */
@@ -77,6 +77,9 @@ function link_request(): array
     // An invalid address is shown under its field only (the owner's ruling of 7 December 2026: no error summary).
     if ('retry' === $answer['state']) {
         wc_add_notice(esc_html(LinkRequestForm::retryMessage()), 'error');
+    }
+    if ('refused' === $answer['state']) {
+        wc_add_notice(esc_html__('Please try again.', 'mizzey-site'), 'error');
     }
     return $answer;
 }

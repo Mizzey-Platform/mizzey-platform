@@ -10,6 +10,8 @@ namespace MizzeySite\Storefront;
 
 use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Reviews\ReviewPhotos;
+use MizzeySite\Security\SignupCheck;
+use MizzeySite\Security\Turnstile;
 use MizzeySite\Wishlist\RecentlyViewed;
 
 defined('ABSPATH') || exit;
@@ -493,6 +495,8 @@ final class ProductDetails
                 . self::el('label', ['class' => 'mizzey-review-entry__label', 'for' => 'mizzey-review-text'], esc_html__('Your review', 'mizzey-site'))
                 . self::el('textarea', ['id' => 'mizzey-review-text', 'name' => 'comment', 'rows' => '4', 'required' => true, 'placeholder' => __('What did you like, and what could be better?', 'mizzey-site')], '')
                 . $photos
+                // The bot checks (specs/070 FR-001, FR-013): the signup token and trap, and Cloudflare's slot when keys are set.
+                . SignupCheck::fields('review') . Turnstile::slot('review')
                 . self::el('p', ['class' => 'mizzey-review-entry__error', 'role' => 'alert'], '')
                 . self::el('button', ['type' => 'submit', 'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-review-entry__send']],
                     self::el('span', ['class' => 'mizzey-button__label'], esc_html__('Send review', 'mizzey-site')) . self::el('span', ['class' => 'mizzey-review-entry__loader'], $loader))

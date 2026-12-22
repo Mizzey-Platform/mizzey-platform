@@ -8751,3 +8751,25 @@ msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد 
 #: mizzey-site/src/Security/Turnstile.php
 msgid "Please try again."
 msgstr "يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We couldn’t confirm this order came from you. Please try again."
+msgstr "لم نتمكن من التأكد من أن هذا الطلب منك. يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Turn on JavaScript in your browser to continue."
+msgstr "فعّل JavaScript في متصفحك للمتابعة."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "This sign-in is for the Mizzey team. Sign in to your account on the store instead."
+msgstr "تسجيل الدخول هذا لفريق Mizzey. سجّل الدخول إلى حسابك من المتجر بدلًا منه."
+
+#. translators: %s: a link to the My Account sign-in, its words "sign in to your account".
+#: mizzey-site/src/Security/StaffDoor.php
+#, php-format
+msgid "This sign-in is for the Mizzey team. Please %s on the store instead."
+msgstr "تسجيل الدخول هذا لفريق Mizzey. يرجى %s من المتجر بدلًا منه."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "sign in to your account"
+msgstr "تسجيل الدخول إلى حسابك"

@@ -10,6 +10,7 @@ namespace MizzeySite\Accounts;
 
 use MizzeySite\Emails\LetterMail;
 use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\Turnstile;
 use MizzeySite\Signups\Welcome;
 
 defined('ABSPATH') || exit;
@@ -78,8 +79,13 @@ final class SignInLink
     /** @var list<string> Emails asked for in this request, handled after the answer is sent. */
     private static array $queued = [];
 
-    public static function requestRoute(\WP_REST_Request $request): \WP_REST_Response
+    public static function requestRoute(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
+        // The bot check (spec 070 FR-001): the sign-in card's token, checked here so the route is no way around it.
+        $token = $request->get_param(Turnstile::FIELD);
+        if (! Turnstile::verify('sign-in', is_string($token) ? $token : null)) {
+            return new \WP_Error('mizzey_turnstile', Turnstile::message(), ['status' => 403]);
+        }
         if (self::$queued === []) {
             add_action('shutdown', [self::class, 'afterAnswer'], 0);
         }
