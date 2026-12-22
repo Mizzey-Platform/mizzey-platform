@@ -205,7 +205,8 @@
 }
 
 .mizzey-auth .mizzey-auth__card form.mizzey-auth__form {
-	display: grid;
+	/* With script off WooCommerce forces the sign-in form to display: block !important, which drops its gaps */
+	display: grid !important;
 	gap: var(--mizzey-space-4);
 	margin: 0;
 	padding: 0;

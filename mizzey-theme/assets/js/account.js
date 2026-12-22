@@ -10,8 +10,10 @@ import { policies } from 'mizzey-theme/policies';
 // The bot check (specs/070, FR-001): its module is imported on the first focus or press in a form that carries its slot,
 // never with the page. A form sent before the module is here waits for it, then is sent as the shopper sent it; if it
 // cannot be fetched, or is not here in ten seconds (turnstile.js's WAIT), the form goes as it is and the server decides. The same lines stand in account.js,
-// account-tracking.js and the review form's entry.js.
+// account-tracking.js and the review form's entry.js. The form is told of the wait (mizzey-hold: its button waits, or it
+// stops the send) and of a send the browser's own checks then stop (mizzey-free), as turnstile.js does.
 let botReady = false;
+const botTell = ( form, name, submitter ) => form.dispatchEvent( new CustomEvent( name, { bubbles: true, cancelable: true, detail: { submitter } } ) );
 const botCheck = ( event ) => {
 	const form = event.target.closest?.( 'form' );
 	const slot = form?.querySelector( '[data-mizzey-turnstile]' );
@@ -27,10 +29,10 @@ const botCheck = ( event ) => {
 	}
 	event.preventDefault();
 	event.stopImmediatePropagation();
-	if ( form.dataset.mizzeyBotWait ) {
+	const { submitter } = event;
+	if ( form.dataset.mizzeyBotWait || ! botTell( form, 'mizzey-hold', submitter ) ) {
 		return;
 	}
-	const { submitter } = event;
 	form.dataset.mizzeyBotWait = '1';
 	form.setAttribute( 'aria-busy', 'true' );
 	Promise.race( [ check, new Promise( ( go ) => { setTimeout( go, 10000 ); } ) ] ).then( () => {
@@ -40,6 +42,9 @@ const botCheck = ( event ) => {
 		botReady = true;
 		form.requestSubmit( submitter );
 		botReady = here;
+		if ( ! form.noValidate && form.matches( ':invalid' ) ) {
+			botTell( form, 'mizzey-free', submitter );
+		}
 	} );
 };
 for ( const type of [ 'focusin', 'pointerdown', 'submit' ] ) {
@@ -355,7 +360,8 @@ const card = ( root ) => {
 				}
 			} );
 		} );
-		form.addEventListener( 'submit', ( event ) => {
+		// The drawn field errors: marked, the first one focused, how many said. True when the form must not go.
+		const refused = () => {
 			const found = [];
 			inputs.forEach( ( input ) => {
 				const message = problem( input, form ) || '';
@@ -365,9 +371,20 @@ const card = ( root ) => {
 				}
 			} );
 			if ( found.length ) {
-				event.preventDefault();
 				found[ 0 ].input.focus();
 				say( count( found.length ) );
+			}
+			return found.length > 0;
+		};
+		// A form that would wait for the bot check is checked first, so its errors show at the press.
+		form.addEventListener( 'mizzey-hold', ( event ) => {
+			if ( refused() ) {
+				event.preventDefault();
+			}
+		} );
+		form.addEventListener( 'submit', ( event ) => {
+			if ( refused() ) {
+				event.preventDefault();
 				return;
 			}
 			// A reset request or a new password really sent as a page: one press only, as WooCommerce's own script did
@@ -1413,8 +1430,33 @@ window.addEventListener( 'popstate', () => {
 // and `options.restore` gives it back to the answer's form (or plays the answer's moment with it).
 const inPlace = ( form, options = {} ) => {
 	let busy = false;
+	const pressed = ( submitter ) => submitter || form.querySelector( 'button[type="submit"], input[type="submit"]' );
+	const wait = ( submitter ) => options.honest
+		? press( submitter, options.shown && ( () => options.shown( form ) ), 'dots' !== options.honest )
+		: { settle: ( then ) => then(), reset: waiting( submitter ) };
+	// The bot check holds the send (specs/070, FR-001): the button waits from the press, and the send goes on with the
+	// same wait. A send that is stopped after all gives the button back.
+	let early = null;
+	const stopped = () => {
+		if ( early ) {
+			early.reset();
+			early = null;
+		}
+	};
+	form.addEventListener( 'mizzey-hold', ( event ) => {
+		if ( busy ) {
+			event.preventDefault();
+		}
+		if ( event.defaultPrevented ) {
+			stopped();
+			return;
+		}
+		early = early || wait( pressed( event.detail.submitter ) );
+	} );
+	form.addEventListener( 'mizzey-free', stopped );
 	form.addEventListener( 'submit', ( event ) => {
 		if ( event.defaultPrevented ) {
+			stopped();
 			return;
 		}
 		event.preventDefault();
@@ -1422,17 +1464,17 @@ const inPlace = ( form, options = {} ) => {
 			return;
 		}
 		busy = true;
-		const submitter = event.submitter || form.querySelector( 'button[type="submit"], input[type="submit"]' );
+		const submitter = pressed( event.submitter );
 		const fields = new FormData( form );
 		if ( submitter && submitter.name ) {
 			fields.append( submitter.name, submitter.value );
 		}
 		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back and
 		// can be sent again.
-		const honest = options.honest ? press( submitter, options.shown && ( () => options.shown( form ) ), 'dots' !== options.honest ) : null;
-		const rest = honest ? honest.reset : waiting( submitter );
+		const shown = early || wait( submitter );
+		early = null;
 		shownAgain.add( () => {
-			rest();
+			shown.reset();
 			busy = false;
 		} );
 		// The attribute, never form.action: a field named "action" (the profile form has one) hides that property.
@@ -1456,11 +1498,7 @@ const inPlace = ( form, options = {} ) => {
 				}
 			};
 			// A loader on screen stays its 500 ms before the answer (or its moment) takes the button's place.
-			if ( honest ) {
-				honest.settle( land );
-			} else {
-				land();
-			}
+			shown.settle( land );
 		}, ( failed ) => {
 			if ( options.recover ) {
 				// The change may have been saved: the page as it now stands, asked for in place, shows whether it was. The

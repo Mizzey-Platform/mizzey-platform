@@ -57,12 +57,25 @@ function t176_press( string $lang, string $login, string $password ): array {
 	return $sent;
 }
 
-/** Seconds left on CoreX's lock for an identity, from CoreX's own assessment (the address resolves locally). */
+/** CoreX's sign-in protection settings as they are stored now, not as they were when this process started. */
+function t176_protection(): ?\Corex\Config\Security\LoginProtection\LoginProtectionSettings {
+	return class_exists( \Corex\Config\Security\LoginProtection\LoginProtectionSettingsStore::class ) ? ( new \Corex\Config\Security\LoginProtection\LoginProtectionSettingsStore() )->current() : null;
+}
+
+/**
+ * Seconds left on CoreX's lock for an identity, from CoreX's own assessment (the address resolves locally). The
+ * container's service is a singleton with the settings read at the start; the scenario may have turned the protection
+ * on since, so the service is built here from the stored settings.
+ */
 function t176_remaining( string $email ): ?int {
-	if ( ! class_exists( \Corex\Boot::class ) || ! \Corex\Boot::booted() ) {
+	$settings = t176_protection();
+	if ( null === $settings || ! class_exists( \Corex\Boot::class ) || ! \Corex\Boot::booted() ) {
 		return null;
 	}
-	$service = \Corex\Boot::app()->container()->make( \Corex\Config\Security\LoginProtection\LoginProtectionService::class );
+	$service = new \Corex\Config\Security\LoginProtection\LoginProtectionService(
+		new \Corex\Config\Security\LoginProtection\LoginProtectionPolicy( $settings ),
+		\Corex\Boot::app()->container()->make( \Corex\Config\Security\LoginProtection\LoginAttemptStore::class )
+	);
 	foreach ( array( '127.0.0.1', '::1' ) as $address ) {
 		$decision = $service->assess( new \Corex\Config\Security\LoginProtection\LoginProtectionContext( identity: $email, clientIp: $address, userAgent: 'unknown' ), new \DateTimeImmutable( 'now' ) );
 		if ( $decision->locked && null !== $decision->lockedUntil ) {
@@ -225,7 +238,7 @@ run(
 		global $wpdb;
 		$table = $wpdb->prefix . 'corex_login_attempts';
 		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET occurred_at = occurred_at - INTERVAL 1 HOUR, locked_until = IF(locked_until IS NULL, NULL, locked_until - INTERVAL 1 HOUR) WHERE identity_hash = %s", hash( 'sha256', mb_strtolower( trim( $locked->user_email ) ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL
-		$check( null === t176_remaining( $locked->user_email ), 'AC-4 once the time has passed CoreX no longer reports a lock' );
+		$check( true === t176_protection()?->enabled && null === t176_remaining( $locked->user_email ), 'AC-4 once the time has passed CoreX, with its protection on, no longer reports a lock' );
 		$after = t176_press( 'en', $locked->user_email, $locked_pass );
 		$check( false !== strpos( $after['body'], 'validate_2fa_form' ) && false === strpos( $after['body'], 'Too many attempts' ), 'AC-4 after the lock the right password works (the second step follows)' );
 

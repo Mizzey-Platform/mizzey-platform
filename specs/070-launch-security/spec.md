@@ -128,6 +128,12 @@ header; a normal browsing session never reaches it.
   the 60-second flag runs out.
 - Decided limit (fix round A, slice 2): with keys set, the challenged forms need JavaScript. With script off the slot
   says "Turn on JavaScript in your browser to continue." and a post without a token is refused as above.
+- Decided limit (fix round D, slice 2): the forms keep the height they have without the check until Cloudflare asks the
+  shopper something. Its widget then arrives above the button and moves what is below it down, once; it stays until the
+  form is sent.
+- Decided limit (fix round D, slice 2): a check that fails shows no widget, so nothing tells the shopper before the
+  form answers. The button stays busy, the form is sent after ten seconds at most, and the server refuses it with
+  "Please try again.".
 - wp-login.php is the staff door and has no challenge, so it must not tell a right password from a wrong one: every
   refused password there, a shopper's right one included, gets the same answer ("Those details do not match. Customers
   sign in from My Account.", My Account a link), the same status, events and count towards the lock, and no session.
