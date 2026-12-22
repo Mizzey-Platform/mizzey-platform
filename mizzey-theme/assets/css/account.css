@@ -37,6 +37,17 @@
 	--mizzey-type-input-line-height: var(--mizzey-type-latin-input-line-height);
 }
 
+/* WooCommerce's block theme style caps ".woocommerce-account main .woocommerce" at 1000 px; the page has its own widths. */
+.woocommerce-account main.mizzey-page > .woocommerce {
+	max-inline-size: none;
+}
+
+/* A field the browser filled in keeps the store's white, not the browser's blue (its own colour cannot be set, only covered). */
+.mizzey-field__control:autofill {
+	box-shadow: inset 0 0 0 var(--mizzey-space-9) var(--mizzey-color-brand-white);
+	-webkit-text-fill-color: var(--mizzey-color-role-text);
+}
+
 /* The page frame: the card starts its own spacing under the header, so the page's flow gap is dropped here only */
 .mizzey-page:has(> .woocommerce > .mizzey-auth) {
 	margin-block-start: 0;
