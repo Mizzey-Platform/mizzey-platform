@@ -334,11 +334,13 @@ async function tapChecks( pw, part, urls, check ) {
 				const tag = `[webkit ${ lang } 390 touch] ${ selector }`;
 				try {
 					await load( page, urls[ lang ], { reveal: false } );
-					await page.evaluate( () => document.addEventListener( 'click', ( event ) => {
+					// On the window's capture, before the store's own listeners: a listener added later on the document comes
+					// after the in-place router, which would change the page and hold the press until the next one answers.
+					await page.evaluate( () => window.addEventListener( 'click', ( event ) => {
 						if ( event.target.closest && event.target.closest( 'a[href]' ) ) {
 							event.preventDefault();
 						}
-					} ) );
+					}, true ) );
 					const target = page.locator( selector ).filter( { visible: true } ).first();
 					if ( ! await target.count() ) {
 						// The strip's link shows only when the message has one.
@@ -737,8 +739,9 @@ async function preferencesOnPhones( pw, urls, check ) {
  * One header and one footer on every page (the owner's report, 26 November 2026; SHARED PARTS): on each page type,
  * whatever WooCommerce or the blocks load there, the logos, the strip, the footer (its height, its logo, its
  * watermark, its columns) are the home page's; the header differs only in the form its page board draws: the home
- * page and not-found with chips, product, cart and checkout compact (C1-Product-Phone, 52), every other page with the
- * search row and no chips (C1-Category-Phone, 128).
+ * page and not-found with chips, product and cart compact (C1-Product-Phone, C1-Cart-Phone, 52), every other page with
+ * the search row and no chips (C1-Category-Phone, 128). The checkout's address with an empty cart answers with the cart;
+ * with lines it draws its own secure header instead (C1-Checkout-Phone 52, C1-Checkout-Desktop 72; specs/074).
  */
 async function sharedParts( pw, urls, check ) {
 	const measure = () => {
@@ -800,7 +803,7 @@ async function sharedParts( pw, urls, check ) {
 			path: location.pathname.replace( /\/$/, '' ),
 		};
 	};
-	const formOf = ( type ) => ( [ 'home', '404' ].includes( type ) ? 'home' : [ 'product', 'cart', 'checkout' ].includes( type ) ? 'compact' : 'listing' );
+	const formOf = ( type ) => ( [ 'home', '404' ].includes( type ) ? 'home' : [ 'product', 'cart' ].includes( type ) ? 'compact' : 'listing' );
 	const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b ) || ( Array.isArray( a ) && Array.isArray( b ) && a.every( ( v, i ) => Math.abs( v - b[ i ] ) <= 1 ) );
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		for ( const width of [ 390, 1440 ] ) {
@@ -822,6 +825,12 @@ async function sharedParts( pw, urls, check ) {
 							await page.waitForFunction( () => ! document.querySelector( '.mizzey-header__row' ) || document.querySelector( '.mizzey-header__row.has-indicator' ), null, { timeout: 30000 } ).catch( () => {} );
 							await page.waitForTimeout( 500 );
 							const got = await page.evaluate( measure );
+							if ( 'checkout' === type ) {
+								// This visitor's cart is empty; the cart's own row above checks the header it lands on.
+								const cart = new URL( urls.pages[ lang ].cart ).pathname.replace( /\/$/, '' );
+								check( got.path === cart, `SSC-07 ${ tag }: with an empty cart the checkout's address answers with the cart (${ got.path })` );
+								continue;
+							}
 							const form = formOf( type );
 							const bar = phone ? { home: home.bar[ 1 ], compact: 52, listing: 128 }[ form ] : 72;
 							const diffs = [ 'logo', 'strip', 'footer', 'footerLogo', 'zz', 'columns' ].filter( ( k ) => ! same( home[ k ], got[ k ] ) ).map( ( k ) => `${ k } ${ JSON.stringify( home[ k ] ) } -> ${ JSON.stringify( got[ k ] ) }` );
@@ -850,6 +859,39 @@ async function sharedParts( pw, urls, check ) {
 						} catch ( error ) {
 							check( false, `SSC-07 ${ tag }: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
 						}
+					}
+					// Then the same visitor adds a product: the cart is compact with no tab bar (C1-Cart-Phone), and the checkout
+					// draws the secure header alone, no store header and no tab bar (C1-Checkout-Phone, C1-Checkout-Desktop).
+					const tag = `[${ engine } ${ lang } ${ width }]`;
+					try {
+						const add = new URL( urls[ lang ] );
+						add.searchParams.set( 'add-to-cart', urls.add[ lang ] );
+						await page.goto( add.href, { waitUntil: 'load', timeout: TIMEOUT } );
+						const filled = () => {
+							const shown = ( el ) => !! el && el.getBoundingClientRect().height > 0;
+							const height = ( sel ) => Math.round( document.querySelector( sel )?.getBoundingClientRect().height || 0 );
+							return {
+								path: location.pathname.replace( /\/$/, '' ),
+								compact: !! document.querySelector( '.mizzey-header--form-compact' ),
+								store: shown( document.querySelector( '.mizzey-header' ) ),
+								bar: height( '.mizzey-header__bar' ),
+								secure: height( '.mizzey-checkout__head' ),
+								lock: shown( document.querySelector( '.mizzey-checkout__secure' ) ),
+								tabs: shown( document.querySelector( '.mizzey-tabbar' ) ),
+							};
+						};
+						const tall = phone ? 52 : 72;
+						await page.goto( urls.pages[ lang ].cart, { waitUntil: 'load', timeout: TIMEOUT } );
+						await page.waitForTimeout( 500 );
+						const cart = await page.evaluate( filled );
+						check( cart.compact && Math.abs( cart.bar - tall ) <= 1 && ! cart.tabs, `SSC-07 SSC-08 ${ tag } cart with a line: the compact header ${ tall } and no tab bar (${ JSON.stringify( cart ) })` );
+						await page.goto( urls.pages[ lang ].checkout, { waitUntil: 'load', timeout: TIMEOUT } );
+						await page.waitForTimeout( 500 );
+						const out = await page.evaluate( filled );
+						const own = new URL( urls.pages[ lang ].checkout ).pathname.replace( /\/$/, '' );
+						check( out.path === own && ! out.store && ! out.tabs && out.lock && Math.abs( out.secure - tall ) <= 1, `SSC-07 SSC-08 ${ tag } checkout with a line: the secure header ${ tall } alone, no store header or tab bar (${ JSON.stringify( out ) })` );
+					} catch ( error ) {
+						check( false, `SSC-07 ${ tag } with a line: stopped, ${ String( error && error.message ).split( '\n' )[ 0 ] }` );
 					}
 				} finally {
 					await browser.close();
@@ -1038,22 +1080,43 @@ async function headerMore( page, { width, tag, check, engine } ) {
 		return { strip: strip ? Math.round( strip.getBoundingClientRect().top ) : 0, part: Math.round( document.querySelector( '.mizzey-header' ).closest( '.wp-block-template-part' ).getBoundingClientRect().top ) };
 	} );
 	check( up.strip === 0 && up.part === 0, `K-1 ${ tag } scrolling up, the strip comes back above the header row: ${ JSON.stringify( up ) }` );
-	// The page change: a cross-document view transition (not in WebKit: base.css).
+	// The page change, in place in every engine (specs/071 FR-001, FR-002): from the home page a category link of the row;
+	// the old page goes out in 120 ms and the new one comes in over 320 ms after 80, as the root's view transition, in
+	// WebKit on the content region itself (swap.js).
 	if ( width > 1000 ) {
 		await page.evaluate( () => window.scrollTo( 0, 0 ) );
-		const reveal = await page.context().newPage();
-		await reveal.addInitScript( () => {
-			window.addEventListener( 'pagereveal', ( event ) => {
-				window.__mizzeyTransition = !! event.viewTransition;
-			} );
+		const change = await page.context().newPage();
+		await load( change, page.url() );
+		await change.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 30000 } );
+		let documents = 0;
+		change.on( 'request', ( request ) => request.isNavigationRequest() && request.frame() === change.mainFrame() && documents++ );
+		await change.evaluate( () => {
+			window.__mizzeyDrawn = [];
+			const seen = new WeakSet();
+			const look = () => {
+				document.getAnimations().forEach( ( animation ) => {
+					const effect = animation.effect || {};
+					const pseudo = String( effect.pseudoElement || '' );
+					const target = pseudo || ( effect.target && effect.target.tagName === 'MAIN' ? 'main' : '' );
+					if ( ( 'main' === target || target.includes( '(root)' ) ) && ! seen.has( animation ) ) {
+						seen.add( animation );
+						const timing = effect.getTiming();
+						window.__mizzeyDrawn.push( `${ target }:${ Math.round( timing.duration ) }+${ Math.round( timing.delay ) }` );
+					}
+				} );
+				requestAnimationFrame( look );
+			};
+			requestAnimationFrame( look );
 		} );
-		await load( reveal, page.url() );
-		await reveal.locator( '.mizzey-header__logo' ).click();
-		await reveal.waitForLoadState( 'load' );
-		await reveal.waitForTimeout( 600 );
-		const moved = await reveal.evaluate( () => window.__mizzeyTransition );
-		check( engine === 'webkit' ? ! moved : moved === true, `K-1 ${ tag } changing pages runs the view transition, in every engine but WebKit (${ moved })` );
-		await reveal.close();
+		const from = change.url();
+		await change.locator( '.mizzey-header__links a[href*="product-category"]' ).first().click();
+		await change.waitForURL( ( url ) => url.href !== from, { timeout: 30000 } );
+		await change.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 30000 } );
+		await change.waitForTimeout( 800 );
+		const drawn = await change.evaluate( () => window.__mizzeyDrawn || [] );
+		const [ out, enter ] = engine === 'webkit' ? [ 'main', 'main' ] : [ '::view-transition-old(root)', '::view-transition-new(root)' ];
+		check( 0 === documents && drawn.includes( `${ out }:120+0` ) && drawn.includes( `${ enter }:320+80` ), `K-1 ${ tag } changing pages draws the transition in place, with no page load (${ documents } loads; ${ drawn.join( ', ' ) || 'no animation' })` );
+		await change.close();
 	}
 }
 

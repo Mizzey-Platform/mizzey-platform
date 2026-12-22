@@ -197,6 +197,7 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.
+  Leaving for another page MUST end a change still in flight, so the page asked for last is the one that opens.
 - **FR-023 Waiting**: A button or link that waits for an answer MUST show it within 100 ms.
 - **FR-024 Address card**: The account's address card has even space on its sides (24, and 32 from 1024), measured to
   the words. An address names an area once when the street line is the area itself: on the card, on the Overview and on

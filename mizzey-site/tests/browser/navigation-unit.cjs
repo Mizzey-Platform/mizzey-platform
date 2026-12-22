@@ -45,6 +45,7 @@ async function fixture( options = {} ) {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
 		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		removeEventListener( name, callback ) { listeners[ name ] = ( listeners[ name ] || [] ).filter( ( one ) => one !== callback ); },
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
 		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
@@ -97,6 +98,7 @@ async function fixture( options = {} ) {
 	await module.evaluate();
 	return {
 		router, config, progress, commits, assigned, history, location, html, sandbox,
+		heard: ( name ) => ( listeners[ name ] || [] ).length,
 		event: ( name, event = {} ) => ( listeners[ name ] || [] ).forEach( ( callback ) => callback( event ) ),
 		anchor: ( href ) => Object.assign( new Anchor(), { href } ),
 		advance: ( ms ) => { now += ms; },
@@ -111,6 +113,29 @@ test( 'a tapped prefetch that never answers falls back at the configured deadlin
 	void f.router.go( 'https://store.test/category/' );
 	await pause( 70 );
 	assert.deepEqual( f.assigned, [ 'https://store.test/category/' ] );
+} );
+
+test( 'FR-022 leaving for another page while a change loads: the fetch Safari stops then does not load the old page', async ( t ) => {
+	let stop;
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	f.router.take = () => new Promise( ( resolve, reject ) => { stop = reject; } );
+	void f.router.go( 'https://store.test/category/' );
+	await pause( 10 );
+	f.event( 'beforeunload' );
+	stop( new TypeError( 'Load failed' ) );
+	await pause( 10 );
+	assert.deepEqual( [ f.assigned.length, f.commits.length, f.router.busy() ], [ 0, 0, false ], 'left: nothing is loaded over the new page' );
+	// Not left, the same failure still loads the page in full; and nothing listens for the leaving between changes, which
+	// would keep the page out of a browser's page cache.
+	void f.router.go( 'https://store.test/category/' );
+	await pause( 10 );
+	stop( new TypeError( 'Load failed' ) );
+	await pause( 10 );
+	assert.deepEqual( f.assigned, [ 'https://store.test/category/' ] );
+	let heard = 0;
+	f.router.take = () => { heard++; return Promise.resolve( { status: 200 } ); };
+	await f.router.go( 'https://store.test/other/' );
+	assert.deepEqual( [ heard, f.commits.length, f.heard( 'beforeunload' ) ], [ 1, 1, 0 ] );
 } );
 
 test( 'failed idle imports do not surface as script errors', async ( t ) => {
@@ -682,6 +707,22 @@ test( 'a page shown again from the browser\'s cache has its true look', async ( 
 	assert.deepEqual( look(), MOVED );
 	f.event( 'pageshow', { persisted: true } );
 	assert.deepEqual( look(), REST );
+} );
+
+test( 'FR-022 a link that loads in full ends the change in flight by its press (an iPhone tells nothing of the leaving)', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	let stop;
+	f.router.take = () => new Promise( ( resolve, reject ) => { stop = reject; } );
+	press( links[ 1 ] );
+	await pause( 1 );
+	const closest = links[ 2 ].closest;
+	links[ 2 ].closest = ( q ) => q.includes( 'data-navigation' ) ? {} : closest( q );
+	assert.equal( press( links[ 2 ] ).defaultPrevented, false );
+	await pause( 5 );
+	stop( new TypeError( 'Load failed' ) );
+	await pause( 5 );
+	assert.deepEqual( [ f.assigned, f.router.busy() ], [ [], false ] );
+	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
 } );
 
 test( 'of two quick presses the last one wins', async ( t ) => {
