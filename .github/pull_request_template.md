@@ -19,6 +19,13 @@ Requirement ids: <!-- obligation ids from the Feature Register, e.g. ADM-27, RPT
 Spec: <!-- specs/NNN-slug/spec.md; a new spec's directory must match this branch name -->
 
 <!--
+A Change Request the owner released (docs/scope/open-items.json, change_requests). It never cites a register id.
+Classification: change-request
+Change request: MS-CHG-nnnn-nnn (specs/NNN-slug)
+Client-facing behaviour change: <what changes for users>
+-->
+
+<!--
 Classification: internal:governance
 Client-facing behaviour change: none
 -->

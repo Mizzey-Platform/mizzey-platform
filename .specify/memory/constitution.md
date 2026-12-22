@@ -1,6 +1,6 @@
 # Mizzey Launch Platform Constitution
 
-**Version**: 2.0.0 | **Ratified**: 2026-09-22 (governance PR #235, merged as `7986d85`) | **Last Amended**: 2026-10-31 (D-24)
+**Version**: 2.1.0 | **Ratified**: 2026-09-22 (governance PR #235, merged as `7986d85`) | **Last Amended**: 2026-12-22 (D-48)
 
 This constitution governs every specification, plan, task and pull request in this repository. Spec Kit reads it
 through `/speckit-plan` (Constitution Check) and `/speckit-analyze`.
@@ -42,6 +42,10 @@ rows create no obligation.
 A register id is **necessary but not sufficient**. Each acceptance criterion must be supported by the wording of the
 row it cites. A behaviour that goes beyond that wording is out of scope, even when the id is valid. It becomes a
 Change Request under MS-CHG-2026-028, or is recorded goodwill, and never a task.
+
+One exception: the owner may release a Change Request for building at his own risk, before the client agrees to it.
+It is listed with `client_confirmed: false` under `change_requests` in `docs/scope/open-items.json`, its PR is
+classified `change-request`, and it cites no register row. It is not delivered or charged until it is agreed in writing.
 
 ### M-2. Contradictions are escalated, never resolved in code
 
@@ -131,6 +135,7 @@ unchanged.
 | Category | Needs a register id | May change client-facing behaviour |
 |---|---|---|
 | `requirement` | Yes, at least one obligation id, cited in a spec | Yes, within M-1 |
+| `change-request` | No, and it may cite none | Yes, within its own spec, once the owner has released it (M-1) |
 | `internal:governance` | No | No |
 | `internal:ci` | No | No |
 | `internal:test-infrastructure` | No | No |
