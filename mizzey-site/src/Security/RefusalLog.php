@@ -123,6 +123,11 @@ final class RefusalLog
             set_transient(self::SWEPT, 1, HOUR_IN_SECONDS);
             self::sweep(self::SWEEP, $now);
         }
+        try {
+            RefusalBurst::count($limit, $now);
+        } catch (\Throwable $e) {
+            unset($e); // The alert never changes what the refused visitor is answered.
+        }
     }
 
     /**
@@ -163,6 +168,49 @@ final class RefusalLog
         }
 
         return $counts;
+    }
+
+    /**
+     * Refusals in a period (`$to` not included), by limit and minute, for the daily summary. Bounded by the period on the
+     * refused_at key; at most one row a minute for each limit comes back.
+     *
+     * @return array<string,array<int,int>> limit => (minute, a Unix time => refusals)
+     */
+    public static function minutes(int $from, int $to): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+        global $wpdb;
+        $table = self::table();
+        $rows  = $wpdb->get_results($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            "SELECT limit_name, refused_at, SUM(refusals) AS refusals FROM {$table} WHERE refused_at >= %s AND refused_at < %s GROUP BY limit_name, refused_at", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            self::stamp($from - $from % MINUTE_IN_SECONDS),
+            self::stamp($to)
+        ), ARRAY_A);
+        $minutes = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $minutes[(string) $row['limit_name']][(int) strtotime($row['refused_at'] . ' UTC')] = (int) $row['refusals'];
+        }
+
+        return $minutes;
+    }
+
+    /** How many different keys (networks, accounts) one limit refused in a period (`$to` not included). */
+    public static function keys(string $limit, int $from, int $to): int
+    {
+        if (! self::ready()) {
+            return 0;
+        }
+        global $wpdb;
+        $table = self::table();
+
+        return (int) $wpdb->get_var($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            "SELECT COUNT(DISTINCT key_hash) FROM {$table} WHERE limit_name = %s AND refused_at >= %s AND refused_at < %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $limit,
+            self::stamp($from - $from % MINUTE_IN_SECONDS),
+            self::stamp($to)
+        ));
     }
 
     /** A time as the record's UTC datetime column holds it. */

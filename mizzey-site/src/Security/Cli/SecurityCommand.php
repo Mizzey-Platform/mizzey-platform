@@ -11,6 +11,7 @@ namespace MizzeySite\Security\Cli;
 defined('ABSPATH') || exit;
 
 use MizzeySite\Security\BaselineReport;
+use MizzeySite\Security\SecuritySummary;
 use WP_CLI;
 
 /**
@@ -50,6 +51,23 @@ final class SecurityCommand
             ));
         }
         WP_CLI::success(__('Every baseline check passes. Request behaviour is verified by the integration scenarios.', 'mizzey-site'));
+    }
+
+    /**
+     * Prints the summary of the store's limits for the last 24 hours, and sends nothing.
+     *
+     * ## EXAMPLES
+     *
+     *     wp mizzey security summary
+     *
+     * @param list<string>          $args
+     * @param array<string, string> $assoc
+     *
+     * Register id: NFR-05. See specs/070-launch-security, FR-014.
+     */
+    public function summary(array $args, array $assoc): void
+    {
+        WP_CLI::line(SecuritySummary::text(SecuritySummary::last24Hours(time())));
     }
 
     /**
