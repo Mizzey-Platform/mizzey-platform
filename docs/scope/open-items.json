@@ -1,11 +1,19 @@
 {
- "about": "Contract items that specs must cite and must not resolve, with the record of how each was closed. Maintained by hand through internal:governance PRs. tools/scope_trace.py reads `gates` and `contradictions`; A contradiction is closed only by an owner `resolution`, which keeps the evidence and says whether the client has confirmed it. A resolved contradiction may list `engineering_ids`, which the checker lets a spec trace with every dependent criterion `pending CX-nn`. `working_decisions` is the record of owner decisions on open client items (DECISIONS.md D-10 to D-12) and is read by people, not by the checker.",
+ "about": "Contract items that specs must cite and must not resolve, with the record of how each was closed. Maintained by hand through internal:governance PRs. tools/scope_trace.py reads `gates`, `contradictions` and `change_requests` (Change Requests the owner released for building; an unlisted one is not built); A contradiction is closed only by an owner `resolution`, which keeps the evidence and says whether the client has confirmed it. A resolved contradiction may list `engineering_ids`, which the checker lets a spec trace with every dependent criterion `pending CX-nn`. `working_decisions` is the record of owner decisions on open client items (DECISIONS.md D-10 to D-12) and is read by people, not by the checker.",
  "gates": {
   "PRE-09": {
    "title": "ERP Integration Specification",
    "approved": false,
    "governs_scope": "P1-E",
    "note": "Not yet written. Until approved, no P1-E criterion may be marked final (constitution M-3)."
+  }
+ },
+ "change_requests": {
+  "076-save-for-later": {
+   "reference": "MS-CHG-2026-028",
+   "title": "Save for later",
+   "released_by_owner": "2026-12-21",
+   "decision": "D-46"
   }
  },
  "contradictions": {

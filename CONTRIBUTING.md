@@ -40,8 +40,8 @@ Internal categories: `governance`, `ci`, `test-infrastructure`, `tooling`, `secu
 
 | Path class | Examples | Allowed for |
 |---|---|---|
-| feature-spec | `specs/NNN-*/` | requirement |
-| site-code | `mizzey-site/`, `mizzey-theme/` (not their `tests/`) | requirement, security-maintenance |
+| feature-spec | `specs/NNN-*/` | requirement, change-request |
+| site-code | `mizzey-site/`, `mizzey-theme/` (not their `tests/`) | requirement, change-request, security-maintenance |
 | site-tests | `mizzey-site/tests/`, `mizzey-theme/tests/` | requirement, test-infrastructure, security-maintenance |
 | delivery-tooling | `tools/build-dist.mjs`, `tools/corex-sync.mjs` | requirement, tooling, security-maintenance |
 | version-lock | `corex.lock`, `composer.*`, `package*.json` | requirement, security-maintenance |

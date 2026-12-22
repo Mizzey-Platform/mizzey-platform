@@ -107,6 +107,8 @@ ALLOWED: dict[str, set[str]] = {
     "governance": {"governance-control", "stack-record", "workflow-config", "test-infra", "tooling", "docs", "design"},
     "ci": {"governance-control", "stack-record", "workflow-config", "test-infra", "docs"},
     "test-infrastructure": {"test-infra", "site-tests", "docs"},
+    # A Change Request the owner released (docs/scope/open-items.json, change_requests). It cannot touch that list.
+    "change-request": {"feature-spec", "site-code", "site-tests", "test-infra", "docs"},
     "tooling": {"tooling", "test-infra", "delivery-tooling", "docs"},
     "documentation": {"docs", "design"},
     "security-maintenance": {"site-code", "site-tests", "test-infra", "tooling", "delivery-tooling", "version-lock",
@@ -118,6 +120,8 @@ TEST_CLASSES = {"site-tests", "test-infra"}
 
 STATUS_FIXED = {"final", "provisional"}
 STATUS_PENDING = re.compile(r"^pending (CX-\d{2}|PRE-09|OD-\d{2})$")
+CR_FIELD = re.compile(r"^(MS-CHG-\d{4}-\d{3}) \(specs/(\d{3}-[a-z0-9-]+)\)$")
+CR_REQUIREMENT = re.compile(r"^FR-\d{3}$")
 EVIDENCE_RE = re.compile(r"(CVE-\d{4}-\d{4,}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|https?://\S+|^local:\s*\S.{15,})",
                          re.I)
 
@@ -197,9 +201,39 @@ def engineering_ids(open_items: dict) -> dict[str, str]:
     return out
 
 
+def check_change_request_spec(path: str, md: str, ids: dict, released: dict) -> list[str]:
+    """A spec on the owner's list of released Change Requests. It has no register row, so it must say what it is,
+    claim no register id, and trace its criteria to its own requirements."""
+    errs: list[str] = []
+    if "change request" not in [v.lower() for v in fields(md, "Work type")]:
+        errs.append(f"{path}: a released Change Request must state 'Work type: change request'")
+    trace = section(md, "Register trace") or ""
+    if released.get("reference", "") not in trace:
+        errs.append(f"{path}: the Register trace must name {released.get('reference')}")
+    if table_rows(trace):
+        errs.append(f"{path}: a Change Request traces no Feature Register row; move rows to 'Context rows'")
+    crit = table_rows(section(md, "Contractual acceptance criteria") or "")
+    if not crit:
+        errs.append(f"{path}: missing or empty '## Contractual acceptance criteria' table")
+    for r in crit:
+        label = r.get("#", "?")
+        tokens = [t for t in re.split(r"[,;\s]+", r.get("traces", "").replace("`", "")) if t]
+        if not tokens or not all(CR_REQUIREMENT.match(t) for t in tokens):
+            errs.append(f"{path}: criterion {label} of a Change Request traces its own FR-nnn requirements only")
+        if r.get("status", "").strip() not in STATUS_FIXED:
+            errs.append(f"{path}: criterion {label} status {r.get('status', '')!r} is not allowed; use final or provisional")
+        claimed = sorted({i for i in ID_RE.findall(r.get("criterion", "")) if i in ids})
+        if claimed:
+            errs.append(f"{path}: criterion {label} claims {', '.join(claimed)}; a Change Request delivers no register row")
+    return errs
+
+
 def check_spec(path: str, md: str, ids: dict, open_items: dict) -> list[str]:
     errs: list[str] = []
     md = strip_comments(md)
+    released = open_items.get("change_requests", {}).get(path.split("/")[1])
+    if released is not None:
+        return check_change_request_spec(path, md, ids, released)
     trace_body = section(md, "Register trace")
     if trace_body is None:
         return [f"{path}: missing '## Register trace' section"]
@@ -326,7 +360,27 @@ def check_spec_branch(changes: list[tuple[str, str, str | None]], head_ref: str 
     return errs
 
 
-def check_pr(body: str, changes: list[tuple[str, str, str | None]], ids: dict, traced_in_specs: set[str]) -> list[str]:
+def check_change_request_pr(body: str, changes: list[tuple[str, str, str | None]], released: dict) -> list[str]:
+    errs: list[str] = []
+    named = CR_FIELD.match(one_field(body, "Change request", errs))
+    if not named:
+        return errs + ["PR: change-request needs 'Change request: MS-CHG-nnnn-nnn (specs/NNN-name)'"]
+    reference, spec = named.groups()
+    if released.get(spec, {}).get("reference") != reference:
+        errs.append(f"PR: {reference} for {spec} is not a Change Request the owner released "
+                    "(docs/scope/open-items.json, change_requests). Stop and ask")
+    if fields(body, "Requirement ids"):
+        errs.append("PR: a Change Request cites no 'Requirement ids:'; it is never delivered as a register row")
+    if one_field(body, "Client-facing behaviour change", errs).lower() in ("", "none"):
+        errs.append("PR: a Change Request must describe its 'Client-facing behaviour change:'")
+    for path in touched_paths(changes):
+        if classify(path) == "feature-spec" and path.split("/")[1] != spec:
+            errs.append(f"PR: change-request for {spec} may not change {path}")
+    return errs
+
+
+def check_pr(body: str, changes: list[tuple[str, str, str | None]], ids: dict, traced_in_specs: set[str],
+             released: dict | None = None) -> list[str]:
     body = strip_comments(body or "")
     errs: list[str] = []
     cls = one_field(body, "Classification", errs).lower()
@@ -345,6 +399,9 @@ def check_pr(body: str, changes: list[tuple[str, str, str | None]], ids: dict, t
                 errs.append(f"PR: {rid} is {ids[rid]['scope']} and creates no obligation")
             elif rid not in traced_in_specs:
                 errs.append(f"PR: {rid} is not traced in any specs/NNN-*/spec.md Register trace")
+    elif cls == "change-request":
+        cat = "change-request"
+        errs += check_change_request_pr(body, changes, released or {})
     elif cls.startswith("internal:"):
         cat = cls.split(":", 1)[1]
         if cat not in INTERNAL:
@@ -366,7 +423,8 @@ def check_pr(body: str, changes: list[tuple[str, str, str | None]], ids: dict, t
             if not one_field(body, "Security change", errs):
                 errs.append("PR: security-maintenance needs 'Security change:' describing what changes and for whom")
     else:
-        errs.append("PR: 'Classification:' must be 'requirement' or 'internal:<category>'")
+        errs.append("PR: 'Classification:' must be 'requirement', 'internal:<category>' or, for a Change Request the "
+                    "owner released, 'change-request'")
         return errs
 
     allowed = ALLOWED[cat]
@@ -434,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     elif a.body_file:
         body = a.body_file.read_text(encoding="utf-8")
     if body is not None:
-        errs += check_pr(body, changes, ids, spec_trace_ids(repo, ids))
+        errs += check_pr(body, changes, ids, spec_trace_ids(repo, ids), open_items.get("change_requests", {}))
         errs += check_spec_branch(changes, head_ref or current_branch(repo))
 
     gh = "GITHUB_ACTIONS" in os.environ

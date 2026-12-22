@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -418,6 +419,66 @@ class PrChecks(unittest.TestCase):
     def test_rename_checks_both_paths(self):
         errs = self.check(body("internal:documentation"), [("R", "docs/moved.md", "mizzey-site/src/Old.php")])
         self.assertError(errs, "mizzey-site/src/Old.php (site-code)")
+
+
+RELEASED = {"900-extra": {"reference": "MS-CHG-2026-028"}}
+
+
+class ChangeRequests(unittest.TestCase):
+    """Only a Change Request the owner released gets through, and never as contracted work."""
+
+    PATH = "specs/900-extra/spec.md"
+    SPEC = ("# Feature Specification: extra\n\n**Work type**: change request\n\n## Register trace [checked]\n\n"
+            "A change request under MS-CHG-2026-028 with no Feature Register id.\n\n"
+            "## Contractual acceptance criteria [checked]\n\n| # | Criterion | Traces | Status |\n|---|---|---|---|\n"
+            "| AC-1 | A line can be set aside | FR-001, FR-002 | provisional |\n\n## Requirements\n\ntext\n")
+    BODY = ("Classification: change-request\nChange request: MS-CHG-2026-028 (specs/900-extra)\n"
+            "Client-facing behaviour change: the cart gains a list")
+
+    def spec(self, md, released=RELEASED):
+        return st.check_spec(self.PATH, md, IDS, {**OPEN, "change_requests": released})
+
+    def pr(self, text, changes=("mizzey-site/src/Cart/Extra.php", "specs/900-extra/spec.md"), released=RELEASED):
+        return st.check_pr(text, m(*changes), IDS, TRACED, released)
+
+    def assertError(self, errs, text):
+        self.assertTrue(any(text in e for e in errs), f"expected {text!r} in {errs}")
+
+    def test_a_released_change_request_passes(self):
+        self.assertEqual(self.spec(self.SPEC), [])
+        self.assertEqual(self.pr(self.BODY), [])
+
+    def test_one_the_owner_did_not_release_is_refused(self):
+        self.assertError(self.spec(self.SPEC, {}), "Register trace table has no rows")
+        self.assertError(self.pr(self.BODY, released={}), "not a Change Request the owner released")
+        self.assertError(self.pr(self.BODY.replace("028", "029")), "not a Change Request the owner released")
+        self.assertError(st.check_pr(self.BODY, m("mizzey-site/a.php"), IDS, TRACED), "not a Change Request the owner released")
+
+    def test_it_cannot_release_itself(self):
+        self.assertError(self.pr(self.BODY, ("docs/scope/open-items.json",)), "may not change docs/scope/open-items.json")
+        self.assertError(self.pr(self.BODY, ("tools/scope_trace.py",)), "may not change tools/scope_trace.py")
+
+    def test_it_never_passes_as_contracted_work(self):
+        self.assertError(self.pr(self.BODY + "\nRequirement ids: ADM-27"), "cites no 'Requirement ids:'")
+        self.assertError(self.spec(self.SPEC.replace("change request\n", "requirement\n", 1)), "Work type: change request")
+        self.assertError(self.spec(self.SPEC.replace("FR-001, FR-002", "ADM-27")), "its own FR-nnn requirements only")
+        self.assertError(self.spec(self.SPEC.replace("set aside", "set aside (ADM-27)")), "claims ADM-27")
+        row = "\n\n| ID | Scope | Stage |\n|---|---|---|\n| ADM-27 | P1 | S1 |\n\n## Contractual"
+        self.assertError(self.spec(self.SPEC.replace("\n\n## Contractual", row)), "traces no Feature Register row")
+        self.assertError(self.spec(self.SPEC.replace("MS-CHG-2026-028", "a paper")), "must name MS-CHG-2026-028")
+
+    def test_it_says_what_changes_and_touches_its_own_spec_only(self):
+        self.assertError(self.pr(self.BODY.replace("the cart gains a list", "none")), "must describe")
+        self.assertError(self.pr(self.BODY.replace(" (specs/900-extra)", "")), "change-request needs")
+        self.assertError(self.pr(self.BODY, ("specs/001-product-cost-capture/spec.md",)), "may not change specs/001")
+        self.assertError(self.pr(self.BODY + "\nClassification: requirement"), "appears 2 times")
+
+    def test_the_owners_list_names_a_decision_for_each(self):
+        for name, item in OPEN["change_requests"].items():
+            self.assertRegex(name, r"^\d{3}-[a-z0-9-]+$")
+            self.assertRegex(item["reference"], r"^MS-CHG-\d{4}-\d{3}$")
+            decisions = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
+            self.assertRegex(decisions, rf"(?m)^## \d{{4}}-\d\d-\d\d - {re.escape(item['decision'])}:")
 
 
 class SpecBranch(unittest.TestCase):
