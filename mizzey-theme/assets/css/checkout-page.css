@@ -680,9 +680,10 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 	.mizzey-checkout__summary-host { grid-column: span 5; }
 }
 
-/* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). */
-.mizzey-checkout__method.is-unavailable { opacity: 0.5; cursor: not-allowed; }
-.mizzey-checkout__method.is-unavailable .mizzey-checkout__method-input { cursor: not-allowed; }
+/* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). When the store
+   refuses the order the method (is-refused), the line that says why is not dimmed, so it can be read. */
+.mizzey-checkout__method.is-unavailable:not(.is-refused), .is-refused :is(.mizzey-checkout__method-dot, .mizzey-checkout__method-icon, .mizzey-checkout__method-name) { opacity: 0.5; }
+.mizzey-checkout__method.is-unavailable, .mizzey-checkout__method.is-unavailable input { cursor: not-allowed; }
 .mizzey-checkout__payment-form, .mizzey-checkout__review { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 /* The methods sit 16 under the step's title, as on Shipping. */
 .mizzey-checkout__payment-form { margin-block-start: var(--mizzey-space-4); }

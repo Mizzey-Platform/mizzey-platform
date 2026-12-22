@@ -30,6 +30,10 @@ final class Security
         TooManyRequests::register();
         LimitsScreen::register();
         SecuritySummary::register();
+        OrderLimits::register();
+        OrderLimitsPanel::register();
+        OrderLimitsPrivacy::register();
+        Turnstile::register();
         SignInNetwork::register();
         ReservedUsernames::register();
         CommentSurface::register();

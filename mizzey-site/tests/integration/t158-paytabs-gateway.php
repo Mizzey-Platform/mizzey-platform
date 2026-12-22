@@ -232,7 +232,7 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
             $tr = array_key_last($sales);
             $cart = $prefix . '-' . $o->get_id() . '-1';
             $check('ecom' === $body['tran_class'] && $cart === $body['cart_id'] && 'EGP' === $body['cart_currency']
-                && '12.30' === $body['cart_amount'] && true === $body['hide_shipping'] && '' !== $body['cart_description']
+                && '12.30' === $body['cart_amount'] && true === $body['hide_shipping'] && PayTabsProvider::PAGE_MINUTES === $body['paypage_ttl'] && '' !== $body['cart_description']
                 && 'Nour Hassan' === $body['customer_details']['name'] && $o->get_billing_email() === $body['customer_details']['email']
                 && $o->get_billing_phone() === $body['customer_details']['phone'] && 'Fixture street' === $body['customer_details']['street1'],
                 "FR-003 $lang hosted sale and billing");

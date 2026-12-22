@@ -10,6 +10,8 @@ use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderStock;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\LimitSettings;
+use MizzeySite\Security\OrderLimits;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Stock\StockGateway;
@@ -143,10 +145,13 @@ run(
 			$cart->calculate_shipping();
 			$cart->calculate_totals();
 		};
+		// Each shopper has their own phone, as each has their own email: more than three open cash orders on one phone are
+		// refused (specs/070 FR-007). The form's phone has no leading 0; the Store API's has it.
+		$phone_of = static fn ( string $email ): string => '10' . sprintf( '%08d', abs( crc32( $email ) ) % 100000000 );
 		$address = array(
 			'full_name' => 'Mona Adel', 'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
 			'place' => 'apartment', 'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3',
-			'apartment' => '8', 'landmark' => '', 'phone' => '1001234567', 'email' => "$tag@example.invalid",
+			'apartment' => '8', 'landmark' => '', 'phone' => $phone_of( "$tag@example.invalid" ), 'email' => "$tag@example.invalid",
 		);
 		$placed = CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
 		$refresh();
@@ -684,10 +689,10 @@ run(
 			}
 			return $jar;
 		};
-		$http_address = static function ( string $email, string $city ): array {
+		$http_address = static function ( string $email, string $city ) use ( $phone_of ): array {
 			return array(
 				'first_name' => 'Mona', 'last_name' => 'Adel', 'address_1' => '14 Al Nakheel Street', 'city' => $city, 'state' => 'EG-02', 'country' => 'EG', 'postcode' => '',
-				'email' => $email, 'phone' => '01001234567', EgyptianAddress::DISTRICT => 'Abu Yousef', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS,
+				'email' => $email, 'phone' => '0' . $phone_of( $email ), EgyptianAddress::DISTRICT => 'Abu Yousef', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS,
 				EgyptianAddress::BUILDING => '14', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '8', EgyptianAddress::LANDMARK => '',
 			);
 		};
@@ -729,7 +734,7 @@ run(
 			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 		};
 		$steps = array(
-			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email ) ) ),
+			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email, 'phone' => $phone_of( $ns_email ) ) ) ),
 			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) ),
 			$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) ),
 		);
@@ -768,7 +773,7 @@ run(
 		// above both write the same session when they end, so which one's session is kept is WooCommerce's race.)
 		$jar = $jar_of( array(), wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'body' => array() ) ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
 		$own_email = "{$tag}-own@example.invalid";
-		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email ) ) );
+		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email, 'phone' => $phone_of( $own_email ) ) ) );
 		$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 		$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
 		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes' ) );
@@ -845,7 +850,7 @@ run(
 			// The step forms' nonces belong to the shopper and the shopper's session.
 			wp_set_current_user( $shopper );
 			$_COOKIE[ LOGGED_IN_COOKIE ] = $auth_jar[ LOGGED_IN_COOKIE ];
-			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => "$tag-$kind@example.invalid" ) ) );
+			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => "$tag-$kind@example.invalid", 'phone' => $phone_of( "$tag-$kind@example.invalid" ) ) ) );
 			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 			$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
 			unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
@@ -855,16 +860,33 @@ run(
 				$signed[ $kind ][] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
 			}
 		}
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ), 'signed' => $signed );
+		// 070 FR-007: a phone with three open cash orders, the recommended number. The browser gives an email of its own.
+		sign_in_keep_option( $s, LimitSettings::OPTION );
+		delete_option( LimitSettings::OPTION );
+		$open_phone = '0' . $phone_of( "$tag-open@example.invalid" );
+		for ( $i = 0; $i < 3; $i++ ) {
+			$open = wc_create_order();
+			$s->track_order( $open->get_id() );
+			$open->set_billing_phone( $open_phone );
+			$open->set_billing_email( "$tag-open@example.invalid" );
+			$open->set_payment_method( CheckoutPayment::COD );
+			$open->save();
+			$open->update_status( 'processing' );
+		}
+		$plan = array( 'run' => $tag, 'open' => $open_phone, 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ), 'signed' => $signed );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
+			switch_to_locale( 'ar' === $lang ? 'ar' : 'en_US' );
 			$plan[ $lang ] = array(
+				'refused'  => array( 'another' => OrderLimits::codMessage( OrderLimits::NO, true ), 'alone' => OrderLimits::codMessage( OrderLimits::NO, false ) ),
 				'product'  => (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', true, $lang ),
 				'checkout' => (string) apply_filters( 'wpml_permalink', wc_get_checkout_url(), $lang ),
 				'district' => (string) ( CheckoutAddress::choices( 'EG-02', 'Abu Yousef' )['district']['Abu Yousef'] ?? 'Abu Yousef' ),
 			);
+			restore_previous_locale();
 		}
 		do_action( 'wpml_switch_language', 'en' );
+		$check( $plan['en']['refused'] !== $plan['ar']['refused'], 'the refused cash sentence is translated' );
 		$file = wp_tempnam( 't165-plan' );
 		file_put_contents( $file, wp_json_encode( $plan ) );
 		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/checkout-payment.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
@@ -877,11 +899,12 @@ run(
 		$check( in_array( '2 no-script checks passed', $out, true ), 'the browser without script: a refused post comes back on its step, its sentence shown (Chromium and WebKit)' );
 		$check( in_array( '2 refused retries said in place', $out, true ) && CheckoutAddress::LIMIT === WindowCounter::read( $retry_key, time(), 10 * MINUTE_IN_SECONDS )['count'], 'N8 a refused Try again is said in place, without a page load, sent once (Chromium and WebKit); the shared limit is left where it was, at its ceiling' );
 		$check( in_array( '2 recorded-consent checks passed', $out, true ), 'a signed-in shopper with consent recorded for the current versions ticks the box directly, the links still open the popup; consent for an older terms page needs the popup (Chromium and WebKit)' );
+		$check( in_array( '4 refused-cash checks passed', $out, true ), '070 FR-007 a phone with three open cash orders: Continue on Address brings the Payment step in place, cash dimmed with the sentence (Chromium and WebKit, English and Arabic)' );
 		WindowCounter::forget( $retry_key );
 		// SF1: the Place order answers lost in the browser made real cash orders; they go with the run.
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			foreach ( array( 390, 1440 ) as $width ) {
-				$orders_for( "payment-{$lang}{$width}@example.com" );
+				$orders_for( "{$tag}-{$lang}{$width}@example.com" );
 			}
 		}
 

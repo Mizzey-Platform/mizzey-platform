@@ -55,7 +55,9 @@ final class LimitsScreen
         self::lastDay();
         $limits = LimitSettings::all();
         if ($limits === []) {
-            echo '<p>' . esc_html__('No limits are set up yet.', 'mizzey-site') . '</p></div>';
+            echo '<p>' . esc_html__('No limits are set up yet.', 'mizzey-site') . '</p>';
+            TurnstileSettings::section();
+            echo '</div>';
 
             return;
         }
@@ -98,7 +100,9 @@ final class LimitsScreen
         echo '</tbody></table>';
         self::roles();
         submit_button(__('Save the limits', 'mizzey-site'));
-        echo '</form></div>';
+        echo '</form>';
+        TurnstileSettings::section();
+        echo '</div>';
     }
 
     /** The screen's form, sent by the owner with its nonce; a window arrives in its row's unit and is kept in seconds. */

@@ -10,8 +10,8 @@
  * password is never printed back. At the configured limit even the right password is refused with the minutes CoreX's
  * own assessment gives, and once the lock has ended the right password works. A staff password alone gives no session
  * for an administrator, a shop manager nor a customer who is also a shop manager (the second step stays, dressed by
- * slice 2), the check-your-email screen carries slice 3's reset look and the bare reset-key address is not dressed. A shopper at the door goes to My Account,
- * never the dashboard. Settings are restored and only this scenario's attempt rows, accounts and counters are removed.
+ * slice 2), the check-your-email screen carries slice 3's reset look and the bare reset-key address is not dressed. A
+ * shopper's right password at the door gets the wrong password's answer and no session (specs/070 FR-001). Settings are restored and only this scenario's attempt rows, accounts and counters are removed.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -96,9 +96,14 @@ run(
 		sign_in_baseline( $s );
 		sign_in_corex_set( array( 'custom_slug' => 'corex-login', 'block_default_endpoints' => false ) );
 		two_factor_baseline( $s );
-		$wrong_en = 'Those details do not match. Check both and try again.';
+		$wrong_en = 'Those details do not match. Customers sign in from %s.';
 		$arabic   = (array) ( ( require dirname( __DIR__, 2 ) . '/languages/mizzey-site-ar.l10n.php' )['messages'] ?? array() );
 		$wrong_ar = (string) ( $arabic[ $wrong_en ] ?? '' );
+		/** My Account in a language, by WPML: the door's own address carries no language, so it must name it. */
+		$account  = static fn ( string $lang ): string => (string) apply_filters( 'wpml_permalink', (string) get_permalink( (int) apply_filters( 'wpml_object_id', wc_get_page_id( 'myaccount' ), 'page', true, $lang ) ), $lang );
+		$names    = array( 'en' => 'My Account', 'ar' => (string) ( $arabic['My Account'] ?? '' ) );
+		$wrong_en = sprintf( $wrong_en, $names['en'] );
+		$wrong_ar = '' === $wrong_ar ? '' : sprintf( $wrong_ar, $names['ar'] );
 
 		/** A fixture account with its own display name, enrolled when asked, remembered for clean-up. */
 		$make = function ( string $role, bool $enrol, string $also = '' ) use ( $s, &$identities, &$accounts ): array {
@@ -182,7 +187,7 @@ run(
 			$known_wrong   = t176_press( $lang, $manager->user_email, $manager_pass . '-wrong' );
 			$unknown_wrong = t176_press( $lang, $unknown, 'whatever-it-is-' . wp_rand() );
 			$expected      = 'en' === $lang ? $wrong_en : $wrong_ar;
-			$check( '' !== $expected && $expected === t176_notice( $known_wrong['body'] ) && $expected === t176_notice( $unknown_wrong['body'] ), "AC-3 [$lang] a wrong password and an unknown email get the same single notice (\"" . t176_notice( $known_wrong['body'] ) . '")' );
+			$check( '' !== $expected && $expected === wp_strip_all_tags( t176_notice( $known_wrong['body'] ) ) && t176_notice( $known_wrong['body'] ) === t176_notice( $unknown_wrong['body'] ), "AC-3 [$lang] a wrong password and an unknown email get the same single notice (\"" . t176_notice( $known_wrong['body'] ) . '")' );
 			// Nothing else of the account: take the typed email out, then no login, name or nickname is left.
 			$left = str_replace( $manager->user_email, '', $known_wrong['body'] );
 			$check( false === strpos( $left, $manager->user_login ) && false === strpos( $left, $manager->display_name ) && false === strpos( $left, (string) $manager->nickname ), "AC-3 [$lang] the answer names no account beyond the typed email" );
@@ -234,12 +239,28 @@ run(
 			$check( false !== strpos( t176_body_class( $step['body'] ), 'mizzey-staff--challenge' ) && false !== strpos( $step['body'], 'staff-challenge.css' ), "AC-7 $who: the WP 2FA challenge is dressed as the staff door (slice 2)" );
 		}
 
-		// ---- AC-7: the wrong entrance, a shopper goes to My Account --------------------------------------------
+		// ---- AC-7 as spec 070 FR-001 amends it: a shopper's right password is answered as a wrong one, in all we can read --
 		list( $shopper, $shopper_pass ) = $make( 'customer', false );
-		$shopper_in                     = t176_press( 'en', $shopper->user_email, $shopper_pass );
-		$account                        = (string) wc_get_page_permalink( 'myaccount' );
-		$check( sign_in_has_session( $shopper_in ) && 0 === strpos( $shopper_in['location'], untrailingslashit( $account ) ), 'AC-7 a shopper at the staff door is sent to My Account (' . $shopper_in['location'] . ')' );
-		$check( false === strpos( $shopper_in['location'], '/wp-admin/' ), 'AC-7 and never to the dashboard' );
+		$attempts                       = static function ( string $email ) use ( $wpdb, $table ): array {
+			return (array) $wpdb->get_col( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE identity_hash = %s", hash( 'sha256', mb_strtolower( trim( $email ) ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		};
+		/** An answer with what changes on every request (nonces) taken out. */
+		$plain = static fn ( string $html ): string => (string) preg_replace( '/(nonce"?\s*[:=]\s*")[^"]*/i', '$1', $html );
+		foreach ( array( 'en' => $wrong_en, 'ar' => $wrong_ar ) as $lang => $expected ) {
+			$start = (int) ( $attempts( $shopper->user_email )[0] ?? 0 );
+			$wrong = t176_press( $lang, $shopper->user_email, $shopper_pass . '-wrong' );
+			$mid   = (int) ( $attempts( $shopper->user_email )[0] ?? 0 );
+			$right = t176_press( $lang, $shopper->user_email, $shopper_pass );
+			$end   = (int) ( $attempts( $shopper->user_email )[0] ?? 0 );
+			$check( ! sign_in_has_session( $right ) && ! sign_in_has_session( $wrong ), "AC-7 [$lang] a shopper's right password at the staff door gives no session" );
+			$check( 200 === $right['status'] && $right['status'] === $wrong['status'] && $right['location'] === $wrong['location'], "AC-7 [$lang] and has the wrong password's status, with no move to another page ({$wrong['status']}, {$right['status']})" );
+			$check( '' !== $expected && $expected === wp_strip_all_tags( t176_notice( $right['body'] ) ) && $plain( $right['body'] ) === $plain( $wrong['body'] ), "AC-7 [$lang] and the wrong password's page, word for word (\"" . wp_strip_all_tags( t176_notice( $right['body'] ) ) . '")' );
+			$check( $mid > $start && $mid - $start === $end - $mid, "AC-7 [$lang] and counts towards CoreX's lock as the wrong one does (" . ( $mid - $start ) . ', ' . ( $end - $mid ) . ')' );
+			$href = 1 === preg_match( '#<a href="([^"]+)">([^<]+)</a>#', t176_notice( $right['body'] ), $m ) ? $m[1] : '';
+			$check( '' !== $href && esc_url( $account( $lang ) ) === $href && $names[ $lang ] === $m[2], "AC-7 [$lang] the door's own notice links to My Account in the door's language ($href)" );
+			$landed = two_factor_http( 'GET', '' !== $href ? $href : home_url( '/' ) );
+			$check( '' !== $href && 200 === $landed['status'] && 1 === preg_match( '/<html[^>]*\slang="' . $lang . '/', $landed['body'] ) && str_contains( $landed['body'], 'name="woocommerce-login-nonce"' ), "AC-7 [$lang] and the link opens the $lang sign-in form ({$landed['status']})" );
+		}
 
 		return $ok;
 	}

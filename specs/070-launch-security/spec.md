@@ -45,7 +45,8 @@ NFR-08, NFR-10 and NFR-12. PBIs: #305 (AUTH), and the NFR-05 hardening of #422.
 - None in `docs/scope/open-items.json` is about security. OD-05 (cash on delivery) and DQ-06 (review eligibility) are
   cited above and not resolved here.
 - The order limits (FR-007 to FR-010) are business rules with recommended numbers, `client_confirmed: false`. Each
-  number is a setting the store can change without a developer.
+  number is a setting the store can change without a developer. FR-007 was narrowed to cash on delivery on 22 December
+  2026, also `client_confirmed: false`.
 
 ## Contractual acceptance criteria [checked]
 
@@ -94,12 +95,12 @@ released on cancel, and the limits read from settings.
 
 **Acceptance Scenarios**:
 
-1. **Given** a phone number has 3 open (not yet delivered) orders, **When** a fourth is placed with that phone,
-   **Then** checkout refuses it: "You already have orders on the way. Please wait for them, or contact us."
+1. **Given** a phone number has 3 open cash on delivery orders, **When** a fourth is placed in cash with that
+   phone, **Then** checkout refuses it with FR-007's sentence, and the same order paid by card goes through.
 2. **Given** a phone number has 2 orders that failed delivery or were refused at the door in 60 days, **When** it
    places an order, **Then** cash on delivery is not offered; card payment still is.
-3. **Given** a customer cancelled 3 orders in 24 hours, **When** they place another, **Then** it is refused for 24
-   hours.
+3. **Given** a customer cancelled more than 3 orders in 24 hours, **When** they place another, **Then** it is refused
+   for 24 hours, whatever the payment method.
 
 ### User Story 3 - Scraping and request floods slow down (Priority: Medium)
 
@@ -113,7 +114,26 @@ header; a normal browsing session never reaches it.
 - Many shoppers behind one mobile network address (carrier NAT): the network limits are set high enough that a
   normal household or office never reaches them, and per-account and per-phone limits do the narrow work.
 - Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
-  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed.
+  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed. A form
+  sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds for each
+  pair of keys, from that pair's last siteverify answer or a probe); when it cannot, the form goes through with the
+  alert. A wrong secret for one pair opens only that pair's forms, with the alert. An answer that the request itself
+  was bad (`bad-request`) refuses the form and never marks Cloudflare as unreachable. A form waits at most ten
+  seconds for the check's own script, as for Cloudflare's, then goes and the server decides.
+- Decided limit (fix round A, slice 2): a shopper whose own network blocks Cloudflare while the store's server
+  reaches it is refused on the challenged forms ("Please try again."). The store cannot tell that shopper from a
+  script that drops the token; the forms that matter most (signed-in checkout, Google sign-in) are not challenged.
+  The same happens to everyone if Cloudflare's widget is down while its check still answers: every challenged form
+  refuses, and staff turn the check off by clearing the keys. The first minute of an outage can still refuse, until
+  the 60-second flag runs out.
+- Decided limit (fix round A, slice 2): with keys set, the challenged forms need JavaScript. With script off the slot
+  says "Turn on JavaScript in your browser to continue." and a post without a token is refused as above.
+- wp-login.php is the staff door and has no challenge, so it must not tell a right password from a wrong one: every
+  refused password there, a shopper's right one included, gets the same answer ("Those details do not match. Customers
+  sign in from My Account.", My Account a link), the same status, events and count towards the lock, and no session.
+  One difference stays: WordPress may store a right password again under a newer hash, once per account, which takes
+  a little longer. Its lost password sends a letter to staff accounts only, with the same
+  screen for every address.
 - A staff member: sign-in limits apply to staff too; the order limits do not apply to orders staff create in admin.
 - Machine callbacks (Bosta, the payment gateway, the ERP): never challenged, never limited by the visitor limits;
   they keep their own signature checks.
@@ -148,8 +168,13 @@ header; a normal browsing session never reaches it.
 
 - **FR-001**: Turnstile (managed mode) on sign-in, create account, lost password, the review form and guest order
   tracking; invisible mode on guest checkout only. The token is checked on the server against Cloudflare's siteverify
-  with the secret, once per token, with the action name and the host checked. Google sign-in, signed-in checkout and
-  machine callbacks are not challenged. The site key and secret are settings stored outside the code; the build and
+  with the secret, once per token, with the action name and the host checked. The sign-in link request (the sign-in
+  card's second form, `POST mizzey/v1/sign-in-link`) carries the sign-in token and is checked at its route. Not
+  challenged, each with what covers it: signed-in checkout (the account passed the sign-in challenge; FR-005 checkout
+  submissions, FR-007 and FR-009); pay for order (needs the order's own key from the order email or account, and
+  the order was placed through the challenged or signed-in checkout; FR-005 Store API); Google sign-in (Google's own
+  sign-in checks; FR-002 network sign-in limit); machine callbacks (their own signature checks, see Edge Cases). The
+  site key and secret are settings stored outside the code; the build and
   tests use Cloudflare's published test keys.
 
 **Sign-in and accounts**
@@ -179,13 +204,29 @@ header; a normal browsing session never reaches it.
 
 **Orders**
 
-- **FR-007**: At most 3 open orders (placed, not yet delivered, cancelled or failed) per phone number, and per email.
+- **FR-007** (changed 22 December 2026, `client_confirmed: false`): At most 3 open cash on delivery orders
+  (placed in the last 90 days, not yet delivered, cancelled or failed) per phone number, and per email. An open cash
+  order counts whether or not it has a paid date, because WooCommerce can stamp a cash order paid when its gateway was
+  not loaded; the open statuses already leave out delivered and completed orders. Past it, only a cash on delivery
+  placement, or switching an order to cash, is refused. A card order is never counted and never refused by it, so a
+  regular customer whose deliveries are marked late can always pay by card.
 - **FR-008**: Cash on delivery is not offered to a phone number with 2 failed or refused deliveries in 60 days; staff
   can clear that for one customer from the order screen.
-- **FR-009**: More than 3 cancellations by the customer in 24 hours blocks new orders from that phone, email and
-  account for 24 hours.
-- **FR-010**: Stock held by an unpaid card order is released when the gateway session expires (WooCommerce's hold
-  stock setting, set to 30 minutes); a cash on delivery order cancelled by the customer returns its stock at once.
+- FR-007 and FR-008 are one question, "may this phone or email pay cash now", asked by the Payment step and again at
+  Place order, where the phone and the email are locked for a cash placement only. The shopper reads one of these, in
+  the page's drawn places; when cash is the only method on, the end is "Please contact us." instead:
+  - signed in, and the open orders are the account's own: "You already have cash on delivery orders on the way. Please
+    pay by card, or contact us."
+  - everybody else, whatever the reason: "Cash on delivery is not available for this order. Please pay by card."
+- **FR-009**: More than 3 cancellations by the customer in 24 hours blocks new orders, by any payment method, from that
+  phone, email and account for 24 hours. A cancellation counts only when the order really is cancelled afterwards. The
+  message names no day, because the window is a setting. Built, but it has no customer door today: WooCommerce's cancel
+  link is printed nowhere in the store and takes only pending or failed orders.
+- **FR-010**: Stock held by an unpaid card order is released after the payment page has closed. The page lives 20
+  minutes (PayTabs' `paypage_ttl`, sent with each payment) and WooCommerce's hold stock setting is 30, never under 25.
+  `wp mizzey security order-baseline` writes 30 once, only over an unset value or WooCommerce's own 60, and
+  warns when a kept value is empty (unpaid orders then hold their stock with no end) or under 25. A cash on delivery
+  order cancelled by the customer returns its stock at once; it waits for the same customer door as FR-009.
 
 **Inputs**
 
@@ -297,6 +338,13 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
 - Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials
   detection on; Bot Fight Mode off (it challenges callbacks); AI crawlers allowed (his choice).
 
+- Known limits of the order rules (slice 5):
+  - Someone who types another person's phone can use up its 3 cash orders, or see that cash is not offered to it. The
+    sentence gives no reason, card payment stays open to the phone's owner, and staff can cancel the false orders.
+  - An order counts until its status says delivered. Bosta's status map must be filled before go-live, or delivered
+    orders left at Shipped keep counting for their phone and email.
+  - Other payment methods inside PayTabs may keep a payment open longer than the page (about 3 hours). A payment that
+    arrives after the stock was released is flagged on the order for staff, as before.
 - Decided limits of slice 3 (recorded 22 December 2026, no code):
   - Network lock collateral: a shared public address (an office, a mobile carrier's NAT) can be locked out of password
     sign-in for 15 minutes by 50 failures from anyone behind it, and staff have no other door. To be eased later with
@@ -330,8 +378,8 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
 
 ### Open items
 
-1. **Order limits (FR-007 to FR-009)**: these are store rules, not engineering; recommended as written. The owner may
-   change any number before slice 5.
+1. **Order limits (FR-007 to FR-009)**: these are store rules, not engineering; recommended as written, FR-007 as
+   changed on 22 December 2026. Each number is a setting, so it can change at any time.
 2. **AI crawlers**: allowed. Blocking them is a business choice that affects how AI shopping assistants show the
    store; not changed here.
 3. **Repository visibility before the security audit**: the platform repository is public; whether to make it

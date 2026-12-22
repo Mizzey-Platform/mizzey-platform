@@ -1,7 +1,6 @@
 /* The staff door (specs/078 slice 1). WordPress's own form keeps working without this file; with it, a press is
    answered in place: one request per press, the password is never sent again, a refusal swaps the notice and the
-   keycard, a sign-in plays the Signed in welcome (staff-welcome.js) and moves on, and a shopper at the door is told
-   and taken to their account. */
+   keycard, and a sign-in plays the Signed in welcome (staff-welcome.js) and moves on. */
 (function () {
 	'use strict';
 
@@ -104,39 +103,6 @@
 				field.removeAttribute('aria-describedby');
 			}
 		});
-	}
-
-	/* One notice in WordPress's own box, in place of whatever stood there. */
-	function place(state, words, role) {
-		var old = document.getElementById('login_error') || document.getElementById('login-message');
-		var wrap = document.createElement('div');
-		wrap.id = 'login_error';
-		wrap.className = 'notice notice-error';
-		var box = document.createElement('div');
-		box.className = 'mizzey-staff-notice mizzey-staff-notice--' + state;
-		box.setAttribute('role', role);
-		var icon = document.createElement('span');
-		icon.className = 'mizzey-staff-notice__icon';
-		icon.setAttribute('aria-hidden', 'true');
-		var text = document.createElement('p');
-		text.className = 'mizzey-staff-notice__text';
-		text.textContent = words;
-		box.appendChild(icon);
-		box.appendChild(text);
-		wrap.appendChild(box);
-		var intro = document.querySelector('.mizzey-staff-head__intro');
-		if (intro) {
-			intro.remove();
-		}
-		if (old) {
-			old.replaceWith(wrap);
-		} else {
-			var head = document.querySelector('.mizzey-staff-head');
-			if (head) {
-				head.after(wrap);
-			}
-		}
-		describe();
 	}
 
 	/* While signing in is paused the words count down from this page's own clock (the server sends the seconds left);
@@ -243,18 +209,6 @@
 		return true;
 	}
 
-	/* A shopper at the staff door: told where they are going, the form emptied and the card back to "Your name". */
-	function showEntrance() {
-		place('entrance', data.entrance, 'status');
-		if (email) {
-			email.value = '';
-		}
-		if (password) {
-			password.value = '';
-		}
-		paintCard();
-	}
-
 	/* Sign in while the server answers: C1-Components "Honest feedback" (staff-welcome.js press()). */
 	var button = document.getElementById('wp-submit');
 	var busy = false;
@@ -287,19 +241,11 @@
 		var target = shared ? shared.destination(form, data.admin) : '';
 		fetch(form.action, { method: 'POST', body: body, credentials: 'same-origin' })
 			.then(function (response) {
-				if (response.redirected && data.account && response.url.indexOf(data.account) === 0) {
-					showEntrance();
-					window.location.assign(response.url);
-					return null;
-				}
 				return response.text().then(function (html) {
 					return { response: response, html: html };
 				});
 			})
 			.then(function (result) {
-				if (result === null) {
-					return false;
-				}
 				/* Signed in: once the busy button's hold allows, the welcome, then on (the button stays busy until the page moves). */
 				if (shared && shared.signedIn(result.response, result.html, target, data.welcome, mine ? mine.settle : null)) {
 					return true;

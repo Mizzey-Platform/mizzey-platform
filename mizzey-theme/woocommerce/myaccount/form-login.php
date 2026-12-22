@@ -187,6 +187,8 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				<form method="post" class="mizzey-auth__form" action="<?php echo esc_url(add_query_arg('mode', 'link', tab_url('sign-in'))); ?>" data-mizzey-auth-form="link">
 					<?php echo field(['id' => 'mizzey_link_email', 'name' => 'mizzey_link_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_link['email'], 'required' => true, 'error' => 'invalid' === $mizzey_link['state'] ? __('Enter a valid email address, for example name@example.com.', 'mizzey-site') : '']); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 					<?php wp_nonce_field('mizzey-link', 'mizzey-link-nonce', false); ?>
+					<?php // The bot check's slot (spec 070 FR-001), checked at the sign-in link route. ?>
+					<?php echo MizzeySite\Security\Turnstile::slot('sign-in'); // phpcs:ignore WordPress.Security.EscapeOutput -- markup() escapes every value. ?>
 					<?php echo button(['label' => __('Email me a link', 'mizzey-site'), 'block' => true, 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Sending', 'mizzey-site')]]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				</form>
 			<?php endif; ?>
