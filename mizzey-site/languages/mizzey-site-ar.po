@@ -8653,3 +8653,11 @@ msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسه�
 #: mizzey-site/src/Storefront/quick-look/popup.php
 msgid "View full details"
 msgstr "عرض كل التفاصيل"
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "Stop!"
+msgstr "توقّف!"
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
+msgstr "هذه أداة في المتصفح مخصّصة للمطوّرين. إذا طلب منك أحد أن تنسخ شيئًا وتلصقه هنا، فهذه عملية احتيال وقد تمنحه الدخول إلى حسابك."

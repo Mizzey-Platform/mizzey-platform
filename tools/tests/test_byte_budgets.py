@@ -185,7 +185,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         "styles": [THEME / "assets" / "css" / f"{name}.css" for name in ("tokens", "fonts", "base", "components", "consent", "footer", "strip")],
         "scripts": [THEME / "assets" / "js" / name for name in ("early-taps.js", "ui.js", "site-parts.js", "search.js")]
         + [THEME / "assets" / "js" / "navigation" / name for name in ("index.js", "lifecycle.js", "events.js", "router.js")]
-        + [SITE / "assets" / name for name in ("consent-default.js", "consent.js", "gtm.js", "events.js", "language-cache.js")],
+        + [SITE / "assets" / name for name in ("consent-default.js", "consent.js", "gtm.js", "events.js", "language-cache.js", "console-warning.js")],
         "images": [],
     }
     blocks = SITE / "src" / "Blocks"

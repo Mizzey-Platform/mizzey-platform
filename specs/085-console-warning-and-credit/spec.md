@@ -124,7 +124,8 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
   never as the format string, and is encoded so it cannot close the script tag (FR-012).
 - **A link that is not a web address.** Only `http` and `https` are kept. `mailto:`, `tel:`, `javascript:` and
   anything else are saved as empty, so the credit cannot become a contact (FR-009).
-- **Too long.** The text is cut at 120 characters and the link at 200 on save.
+- **Too long.** The text is cut at 120 characters on save; a link longer than 200 characters is emptied, since a cut
+  address would usually be broken (FR-009).
 - **Signed-in staff on the storefront.** They see the same warning. Staff accounts are the more valuable target.
 - **wp-admin and the WordPress sign-in screen.** Nothing is printed there (AC-5).
 - **Language prefix.** Only the root `/humans.txt` is answered. `/ar/humans.txt`, `/humans.txt/` and `/HUMANS.TXT`

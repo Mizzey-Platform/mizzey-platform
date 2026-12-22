@@ -163,6 +163,7 @@ Owner, Manager and Content may approve. There is no setting to fill in.
 | Settings, Marketing tags | The Tag Manager container and the product feeds | Manager, Marketing | Both | Empty | No tag is loaded |
 | Settings, Email delivery | Shows how email is sent, and sends you a test message | Owner only | Both | Set on the server | WordPress sends email itself |
 | Settings, Second release | "The second release is live" shows customers and staff the reorder button, account deletion and data requests, notification preferences and customer figures | Owner only | Both | Off | They are not shown |
+| Settings, Site credit | One line crediting who designed and built the store, with an optional web address, shown only in the browser's developer console and in `/humans.txt`. Not a support contact | Owner only | Both, one value | Off and empty | Nothing is shown and `/humans.txt` is a missing page |
 | Users, Activity log | What staff changed, and when. Nothing is set here | Owner only | Both | Not applicable | It says that there is none |
 
 ## Search engines and redirects
