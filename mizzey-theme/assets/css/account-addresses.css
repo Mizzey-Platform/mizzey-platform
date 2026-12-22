@@ -62,9 +62,23 @@
     .mizzey-addresses > .mizzey-button { align-self: start; inline-size: auto; }
     .mizzey-addresses__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mizzey-space-5); }
     .mizzey-addresses__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--mizzey-space-4); }
-    .mizzey-addresses__field:not([data-field="first_name"]):not([data-field="last_name"]):not([data-field="floor"]):not([data-field="apartment"]) { grid-column: 1 / -1; }
+    .mizzey-addresses__field:not([data-field="first_name"]):not([data-field="last_name"]):not([data-field="city"]):not([data-field="district"]):not([data-field="floor"]):not([data-field="apartment"]) { grid-column: 1 / -1; }
     .mizzey-addresses__form-actions, .mizzey-addresses__delete-actions { flex-direction: row; }
+    .mizzey-addresses__form-actions { gap: var(--mizzey-space-2); }
     .mizzey-addresses__form-actions .mizzey-button { inline-size: auto; }
+    .mizzey-addresses__form-actions [data-address-nav] { min-inline-size: 0; padding-inline: var(--mizzey-space-3); background: none; box-shadow: none; }
+    /* C1-Addresses, add and edit: one 640 card with the page's title in it. The title stays in the page's head, for the
+       script and for the skeleton; the grid lays it over the card's first line. */
+    .mizzey-account:has(.mizzey-addresses__form):not(:has(.mizzey-nav-skeleton)) {
+        --mizzey-address-title: calc(var(--mizzey-type-wishlist-title-phone-font-size) * var(--mizzey-type-wishlist-title-phone-line-height));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        > .mizzey-account__head { display: contents; }
+        > .mizzey-account-nav { grid-row: 1; }
+        .mizzey-account__crumbs { grid-row: 2; margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-6)); }
+        .mizzey-account__title { grid-area: 3 / 1; z-index: 1; align-self: start; max-inline-size: var(--mizzey-layout-measure-body); margin: var(--mizzey-space-7); font: var(--mizzey-type-wishlist-title-phone); letter-spacing: var(--mizzey-type-wishlist-title-phone-letter-spacing); }
+        > .woocommerce-MyAccount-content { grid-area: 3 / 1; max-inline-size: calc(var(--mizzey-layout-measure-body) + var(--mizzey-space-7) * 2); padding: var(--mizzey-space-7); padding-block-start: calc(var(--mizzey-space-7) + var(--mizzey-address-title) + var(--mizzey-space-4)); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
+    }
     .mizzey-addresses__delete-actions { gap: var(--mizzey-space-2); }
     .mizzey-addresses__delete-actions .mizzey-button { flex: 1; min-inline-size: 0; }
     .mizzey-addresses__dialog h2 { margin: 0; }

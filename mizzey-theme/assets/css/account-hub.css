@@ -2,7 +2,8 @@
 .mizzey-account {
 	display: grid;
 	gap: var(--mizzey-space-4);
-	margin-block: var(--mizzey-space-4) var(--mizzey-space-6);
+	/* The page keeps 24 under the header itself; the Overview's card stands 16 under it on a phone, 32 from 1024. */
+	margin-block: calc(var(--mizzey-space-4) - var(--mizzey-space-5)) var(--mizzey-space-6);
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-latin-body);
 }
@@ -80,18 +81,16 @@
 
 .mizzey-hub__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mizzey-space-4); }
 /* The note to add a name or phone: the width of the hub's column, its action at weight 500 (specs/069, the C1-Account board). */
-/* C1-Sign-Up-Flow, My account after a skip: a white card holding one tinted row a prompt, a white icon tile, the
-   words 15/24 500 and a white pill. No phone board: below the desktop width the pill goes under the words. */
-.mizzey-hub__note-card { display: grid; gap: var(--mizzey-space-3); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
+/* C1-Profile-Reorganised, the Overview's prompt: one tinted row a prompt on the page's own ground, a white icon tile,
+   the words 15/24 500 and a white pill; on a phone the pill stands 12 under the row, in line with the icon. */
+.mizzey-hub__note-card { display: grid; gap: var(--mizzey-space-3); }
 .mizzey-hub__note-card .mizzey-notice { max-inline-size: none; min-block-size: 0; border-radius: var(--mizzey-radius-card); background-color: var(--mizzey-color-indigo-50); box-shadow: none; font: var(--mizzey-type-account-summary); font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-hub__note-card .mizzey-notice__icon { background-color: var(--mizzey-color-role-surface-raised); }
 .mizzey-hub__note-card .mizzey-notice__action { margin-block: 0; padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-space-1)); border-radius: var(--mizzey-radius-pill); background-color: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); text-decoration: none; }
 @media (max-width: 1023px) {
-	.mizzey-hub__note-card .mizzey-notice { flex-wrap: wrap; row-gap: var(--mizzey-space-2); }
+	.mizzey-hub__note-card .mizzey-notice { flex-wrap: wrap; }
 	.mizzey-hub__note-card .mizzey-notice__text { flex-basis: calc(100% - var(--mizzey-control-notice-icon) - var(--mizzey-space-3)); }
-	.mizzey-hub__note-card .mizzey-notice__action { margin-inline-start: calc(var(--mizzey-control-notice-icon) + var(--mizzey-space-3)); }
 }
-@media (min-width: 1024px) { .mizzey-hub__note-card { padding: var(--mizzey-space-5); } }
 .mizzey-hub__tile {
 	position: relative;
 	display: flex;
@@ -160,7 +159,7 @@
 .mizzey-hub__route:focus-visible::after { outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus); outline-offset: var(--mizzey-focus-offset); }
 
 @media (min-width: 1024px) {
-	.mizzey-account { gap: var(--mizzey-space-6); margin-block: var(--mizzey-space-6) var(--mizzey-space-9); }
+	.mizzey-account { gap: var(--mizzey-space-6); margin-block: calc(var(--mizzey-space-6) - var(--mizzey-space-5)) var(--mizzey-space-9); }
 	/* ac-orders and ac-addresses (1440, 1920): the member strip first, 32, the breadcrumb, 4, the title, 32, the content. */
 	.mizzey-account__head { gap: var(--mizzey-space-1); }
 	.mizzey-account:not(:has(.mizzey-hub)) { margin-block: 0 var(--mizzey-space-9); }

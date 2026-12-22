@@ -82,15 +82,17 @@ function section_links(string $current): string
 /** The drawn inner-page head: breadcrumbs on desktop; its title follows the member rail on a phone. */
 function inner_head(): string
 {
-    $title = (string) apply_filters('mizzey_account_inner_title', 'edit-account' === current_section() ? __('Profile and password', 'mizzey-site') : sections()[current_section()]);
+    $profile = 'edit-account' === current_section();
+    $title = (string) apply_filters('mizzey_account_inner_title', $profile ? __('Profile and password', 'mizzey-site') : sections()[current_section()]);
+    // The breadcrumb names Profile as its link does (C1-Profile-Reorganised); the title above the cards is the long one.
     $crumbs = element('a', ['href' => esc_url((string) apply_filters('wpml_home_url', home_url('/')))], esc_html__('Home', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
         . element('a', ['href' => esc_url(wc_get_account_endpoint_url('dashboard'))], esc_html__('My account', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
-        . element('span', ['aria-current' => 'page'], esc_html($title));
+        . element('span', ['aria-current' => 'page'], esc_html($profile ? sections()['edit-account'] : $title));
     // Profile and password: the title stands in this head at every width (C1-Account-Phone);
     // in the email change's code step the card's eyebrow names the page and no title stands above it (C1-Account).
-    $codeStep = 'edit-account' === current_section() && null !== \MizzeySite\Theme\AccountProfile\step();
+    $codeStep = $profile && null !== \MizzeySite\Theme\AccountProfile\step();
     return element('header', ['class' => 'mizzey-account__head'],
         element('nav', ['class' => 'mizzey-account__crumbs', 'aria-label' => __('Breadcrumb', 'mizzey-site')], $crumbs)
         // The Wishlist's banner holds its title (C1-Wishlist), so no second one stands here.
@@ -124,7 +126,7 @@ function hub(): string
 function profile_notice(\WP_User $customer): string
 {
     $prompts = [];
-    if ('' === trim((string) $customer->first_name)) {
+    if ('' === greeting_name($customer)) {
         $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
     }
     if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
@@ -142,10 +144,16 @@ function profile_notice(\WP_User $customer): string
     )));
 }
 
+/** The first name the account knows, or the one of the last order: the greeting and the prompt for a name read the same one. */
+function greeting_name(\WP_User $customer): string
+{
+    $name = trim((string) $customer->first_name);
+    return '' === $name ? trim((string) get_user_meta($customer->ID, 'billing_first_name', true)) : $name;
+}
+
 function page_head(\WP_User $customer, ?\WC_Order $latest): string
 {
-    $name = trim($customer->first_name);
-    $name = '' === $name ? trim((string) get_user_meta($customer->ID, 'billing_first_name', true)) : $name;
+    $name = greeting_name($customer);
     /* translators: %s: the customer's account first name, or billing first name. Never the email-derived display name. */
     $greeting = '' === $name ? __('Hello', 'mizzey-site') : sprintf(__('Hello, %s', 'mizzey-site'), $name);
     return element('div', ['class' => 'mizzey-hub__head'], member_card($customer)

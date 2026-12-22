@@ -164,9 +164,10 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
   durations in `progress.fade`, added up, then neither class.
 
-`progress.panel` (optional, `{ selector, types, frame }`) is for pages that share a head and links: from a page with
+`progress.panel` (optional, `{ selector, types, frame, untitled }`) is for pages that share a head and links: from a page with
 the panel to one of its `types` only the panel shows the skeleton (`<class>-skeleton--panel`) and moves; from any other
-page the shape is `frame`, then the type's own.
+page the shape is `frame`, then the type's own. A panel that matches `untitled` (its page's title stands in it, not in
+the head) takes `frame` too, and the site's stylesheet hides what the page still shows of it.
 
 The page type is, in this order: the tapped link's (or an ancestor's) `data-navigation-skeleton`; the first key of
 `progress.types` whose `paths` appear in the address or whose `params` it has; else `page`.

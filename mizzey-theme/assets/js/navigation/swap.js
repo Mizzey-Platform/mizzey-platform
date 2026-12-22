@@ -124,9 +124,10 @@ function build( items, into ) {
  * <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
  * config.progress.types whose paths are in the address (or whose params it has), else "page". No address: it goes.
  *
- * config.progress.panel (optional: { selector, types, frame }) names pages that share a head and links: from a page with
+ * config.progress.panel (optional: { selector, types, frame, untitled }) names pages that share a head and links: from a page with
  * the panel (selector, in the region) to one of its types, only the panel shows the skeleton. From any other page the
- * region shows it, with frame (a shape: the shared head and links) before the shape.
+ * region shows it, with frame (a shape: the shared head and links) before the shape. So does the panel when it matches
+ * untitled (a selector: the page being left keeps its title in the panel, so the head has none to show).
  */
 export function skeleton( href = '', link = null ) {
 	const status = document.getElementById( 'navigation-status' );
@@ -146,7 +147,7 @@ export function skeleton( href = '', link = null ) {
 	covered = main;
 	main.classList.add( skin.class + '-busy' );
 	const bones = Object.assign( document.createElement( 'div' ), { className: bone + ( panel ? ' ' + bone + '--panel' : '' ) } );
-	shared && ! panel && build( skin.panel.frame || [], bones );
+	shared && ( ! panel || ( skin.panel.untitled && panel.matches( skin.panel.untitled ) ) ) && build( skin.panel.frame || [], bones );
 	build( ( skin.shapes || {} )[ type ] || ( skin.shapes || {} ).page || [], bones );
 	bones.dataset.type = type;
 	bones.setAttribute( 'aria-hidden', 'true' );

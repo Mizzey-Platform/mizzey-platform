@@ -11,6 +11,8 @@
 .mizzey-profile__names, .mizzey-profile__fields { display: grid; gap: var(--mizzey-space-1); min-inline-size: 0; }
 .mizzey-profile .mizzey-field__label { margin: 0; }
 .mizzey-profile .mizzey-field__message:empty, .mizzey-profile .mizzey-field__helper:empty { min-block-size: 1lh; }
+/* Sign-in details: Save 20 below the phone; the phone's message takes its line only when it says something. */
+.mizzey-profile [data-mizzey-profile-card="signin"] .mizzey-profile-step__phone .mizzey-field__message:empty { min-block-size: 0; margin-block-start: calc(var(--mizzey-space-1) * -1); }
 /* "Optional" at the label's inline end; the display name's note "Shown with your reviews" 8 after the label. */
 .mizzey-profile .mizzey-field__label:has(> .mizzey-profile__optional) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--mizzey-space-2); }
 .mizzey-profile .mizzey-field__label--note:has(> .mizzey-profile__optional) .mizzey-field__note { flex-basis: 100%; order: 3; }

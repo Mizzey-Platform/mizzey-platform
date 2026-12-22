@@ -222,7 +222,7 @@ namespace MizzeySite\Theme\Navigation {
 
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
-                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-out,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-out,.mizzey-header__account-item:has(>.mizzey-icon--heart),.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',
@@ -372,20 +372,25 @@ namespace MizzeySite\Theme\Navigation {
             ['account' => ['paths' => $list($saved ? $path(get_permalink($saved)) : '')], 'overview' => ['paths' => encodings(account_path())]]
         );
         // A card with bones in it is drawn as the real card is (navigation.css); only the words in it are skeletons.
-        $look['parts']  = array_merge($look['parts'], array_fill_keys(['member', 'pill', 'hub-tile', 'field', 'action', 'picture'], 'mizzey-skeleton mizzey-skeleton--block'));
+        $look['parts']  = array_merge($look['parts'], array_fill_keys(['member', 'pill', 'hub-tile', 'field', 'action', 'picture', 'banner'], 'mizzey-skeleton mizzey-skeleton--block'));
+        $links = ['account-nav', 'member', ['pills', 'pill*5']];
         $look['shapes'] = array_merge($look['shapes'], [
             'overview'  => [['hub-head', 'member', ['greeting', 'account-title', 'text']], ['pills', 'pill*5'], ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
             'orders'    => [['orders', ['order-card*4', 'text', 'text short', ['pictures', 'picture*3'], 'text']]],
-            'order'     => [['account-heading', 'crumb', 'account-title'], ['order', ['order-panel status', 'text', 'text short', 'text', 'text short'], ['order-panel items', ['row*2', 'picture', 'text']], ['order-panel totals', 'text*3', 'text short']]],
+            // One order has a way back above its head, and its date under the title.
+            'order'     => ['back', $links, ['account-heading', 'crumb', 'account-title', 'text short'], ['order', ['order-panel status', 'text', 'text short', 'text', 'text short'], ['order-panel items', ['row*2', 'picture', 'text']], ['order-panel totals', 'text*3', 'text short']]],
             'addresses' => [['addresses', 'action', ['address-list', ['address-card*2', 'text short', 'text*3', 'text short']]]],
-            'profile'   => [['profile', ['profile-card', 'text short', 'field*3', 'field phone', 'action'], ['profile-card', 'text short', 'field*3', 'action']]],
-            'wishlist'  => [['grid', ['card*8', 'well', 'name', 'name short', 'meta', ['foot', 'price', 'add']]]],
+            'profile'   => [['profile', ['profile-card', 'card-title', 'text', ['pair', 'field*2'], 'field', 'action'], ['profile-card signin', 'card-title', 'text', 'field*2', 'action'], ['profile-card news', 'card-title', 'text'], ['profile-card short', 'card-title', 'text']]],
+            // The blank card stands alone when the page already knows that nothing is saved (navigation.css).
+            'wishlist'  => [['wishlist', 'banner', ['grid', ['card*8', 'well', 'name', 'name short', 'meta', ['foot', 'price', 'add']]], ['blank', 'picture', 'text', 'text short']]],
         ]);
-        // From one inner section to another only the panel under the heading and the links changes.
+        // From one inner section to another only the panel under the heading and the links changes. The Wishlist's title
+        // stands in its panel, so from there the panel shows the next section's title too.
         $look['panel']  = [
-            'selector' => '.mizzey-account__head ~ .woocommerce-MyAccount-content',
+            'selector' => '.mizzey-account__head~.woocommerce-MyAccount-content',
+            'untitled' => '.mizzey-account__head:not(:has(h1))~.woocommerce-MyAccount-content',
             'types'    => ['orders', 'addresses', 'profile', 'wishlist'],
-            'frame'    => [['account-nav', 'member', ['pills', 'pill*5']], ['account-heading', 'crumb', 'account-title']],
+            'frame'    => [$links, ['account-heading', 'crumb', 'account-title']],
         ];
         return $look;
     }
