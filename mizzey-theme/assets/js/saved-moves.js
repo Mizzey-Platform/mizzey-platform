@@ -2,7 +2,7 @@
  * Saved for later (specs/076), loaded once the cart is idle: their motion only. What they say, their Undo and their focus
  * are cart-page.js's, there with or without this module (a refusal is saved-refusal.js's).
  */
-import { SEEN, TILE, awake, bare, boxed, known, places, rect, roll, still, stop as rest, top } from 'mizzey-theme/saved-room';
+import { SEEN, TILE, awake, bare, boxed, cut, known, places, play, rect, roll, still, stop as rest, top } from 'mizzey-theme/saved-room';
 
 // Where everything stood in the last frame.
 let last;
@@ -12,7 +12,9 @@ const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( (
 /**
  * The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place.
  * At the end of a page that got shorter the browser scrolls up in one frame: that is taken back, and under() closes the
- * room lent for it, so the page comes down with its foot.
+ * room lent for it, so the page comes down with its foot. Returns the summary's own move, when it is sticky: the room
+ * given back would carry it past its place, so it leaves the edge it sticks to and goes straight from where it stood to
+ * where it will rest.
  */
 function hold( root, last ) {
 	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
@@ -23,6 +25,25 @@ function hold( root, last ) {
 	// Room to scroll in until the foot's own move has it.
 	root.style.marginBlockEnd = '100vh';
 	scrollBy( { top: by, behavior: 'instant' } );
+	const far = scrollY;
+	root.style.marginBlockEnd = '';
+	last.end = places( root );
+	last.back = far - scrollY;
+	const side = root.querySelector( '.mizzey-cart__summary' );
+	const [ old, rest ] = [ last, last.end ].map( ( all ) => all.get( 'mizzey-cart__summary' )?.y );
+	let from;
+	if ( old && last.back > 1 && getComputedStyle( side ).position === 'sticky' ) {
+		side.style.position = 'static';
+		from = rect( side ).y;
+		side.style.position = '';
+	}
+	root.style.marginBlockEnd = '100vh';
+	scrollTo( { top: far, behavior: 'instant' } );
+	return from && ( ( time ) => {
+		// The scroll starts back once the foot has used up what page there was under the window.
+		const turn = Math.max( 0, 1 - last.back / ( last.back + last.foot - last.end.foot ) );
+		play( side, { top: Array( 3 ).fill( '-100vh' ), transform: [ old + last.back, old + ( rest - old ) * turn + last.back, rest ].map( ( y ) => `translateY(${ y - from }px)` ), offset: [ 0, turn, 1 ] }, time, 0, getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' ) );
+	} );
 }
 
 /** To or from an empty cart, what leaves fades where it stood; a saved section with nothing left closes there (320 ms). */
@@ -65,14 +86,31 @@ function calm( root ) {
 	roll( root, last, 200 );
 }
 
+/**
+ * All that moves takes one time: the change's own, longer only where a block, or the cart's foot, has so far to go on the
+ * screen that it would step over 24 px in a frame (1.9 ms a px keeps the easing's fastest frame, and its rounding, under it).
+ */
+function glide( root, time, delay, pic ) {
+	rest();
+	const end = last.end ||= places( root );
+	const at = ( one ) => Math.max( cut( one.y ), -one.height );
+	for ( const [ key, to ] of [ ...end, [ 'foot', { y: end.foot, width: 1, height: 0 } ] ] ) {
+		const from = key === 'foot' ? { ...to, y: last.foot } : last.get( key );
+		if ( isNaN( key ) && to.width && from?.width ) time = Math.max( time, 1.9 * Math.abs( at( to ) - at( from ) ) );
+	}
+	flight.glide( last, root, time, delay, pic );
+	return time;
+}
+
 /** The answer is drawn: all of it goes on from where it stood. An error here never costs the change. */
 function go( root, time, pic, hooks ) {
 	try {
 		rest();
-		hold( root, last );
+		const side = hold( root, last );
 		veil( root, last );
 		if ( still() ) return calm( root );
-		flight.glide( last, root, time, 0, pic );
+		time = glide( root, time, 0, pic );
+		side?.( time );
 		hooks?.arrive( time, last );
 		roll( root, last, 240, time - 180 );
 	} catch {
@@ -93,7 +131,7 @@ function go( root, time, pic, hooks ) {
 export function fly( subject, root, hooks ) {
 	last = places( root );
 	if ( ! subject ) return;
-	if ( hooks ) flight.glide( last, root, 340, 180, hooks.place() );
+	if ( hooks ) glide( root, 340, 180, hooks.place() );
 	const start = performance.now();
 	const twin = `[data-${ subject.dataset.key ? 'key' : 'saved' }="${ known( subject ) }"]`;
 	let on = 1, done, pic;
@@ -108,7 +146,7 @@ export function fly( subject, root, hooks ) {
 		} else {
 			stop();
 			// Refused: the line is back in place, so its ghost and the place kept for it go.
-			if ( hooks ) flight.glide( last, root, 340, 0, hooks.gone() );
+			if ( hooks ) glide( root, 340, 0, hooks.gone() );
 		}
 	};
 	// After the repaint's own callbacks: they tell the subject's own answer from another change's.

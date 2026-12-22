@@ -109,7 +109,7 @@ BUDGETS = {
     # the first one, in no page's load; measured 22 December 2026 at 0.6 KB, on top of the runtime counted for every entry.
     "mini cart gap": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # specs/076: the cart page's saved actions, a module cart-page.js imports when the page is idle or a pointer
-    # or the focus reaches the cart, in no page's load; measured 22 December 2026 at 1.7 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    # or the focus reaches the cart, in no page's load; measured 23 December 2026 at 2.3 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved moves": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/076: the glides and the pictures' way between the cart and the box, asked for with saved-moves.js, in no
     # page's load; measured 22 December 2026 at 2.3 KB (as shipped, without comments), on top
@@ -117,14 +117,14 @@ BUDGETS = {
     "saved flight": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/076: where all on the cart stands, the room a change needs and what an answer says, shared by the two above
     # and loaded with them, or by cart-page.js for an answer;
-    # measured 22 December 2026 at 2.2 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    # measured 23 December 2026 at 2.3 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved room": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/076: a refused saved action's own module (the stepper and the card set back), which cart-page.js imports
     # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved refusal": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # 072 C1 to C4: the discount code's answers on the cart, a module cart-page.js imports when the code row is opened,
-    # typed in or pressed, in no page's load; measured 22 December 2026 at 0.8 KB (as shipped, without comments), on
+    # typed in or pressed, in no page's load; measured 23 December 2026 at 0.7 KB (as shipped, without comments), on
     # top of the runtime counted for every entry.
     "cart code": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.

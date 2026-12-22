@@ -64,6 +64,7 @@ const BLOCK = 'mizzey/cart';
 const TILE_SIZES = ['(min-width:768px)', '80px', '56px'];
 
 add_filter('rest_request_after_callbacks', __NAMESPACE__ . '\\fragment', 20, 3);
+add_filter('rest_post_dispatch', __NAMESPACE__ . '\\code_refused', 100, 3);
 add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 
@@ -247,6 +248,25 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // The mini cart's "Saved for later (N)": the count only, which asks nothing about stock.
         'saved' => class_exists(SavedForLater::class) ? SavedForLater::count() : 0,
     ]]);
+    return $response;
+}
+
+/**
+ * A refused discount code is said on the cart page itself, so the answer to the page's own request is a 200 that carries
+ * the refusal and the browser writes no failed request in its console. The refusal is decided, counted and worded before
+ * (specs/072), and Retry-After stays. A session that ran out (401, 403), the lines' own writes and every other request
+ * keep their status.
+ */
+function code_refused($response, $server, \WP_REST_Request $request)
+{
+    if ('1' !== $request->get_header('X-Mizzey-Cart') || ! $response instanceof \WP_REST_Response || ! in_array($response->get_status(), [400, 429], true)
+        || ! preg_match('~^/wc/store/v1/cart/(?:apply|remove)-coupon/?$~', $request->get_route())) {
+        return $response;
+    }
+    $response->set_data((array) $response->get_data() + ['mizzey_refused' => $response->get_status()]);
+    $response->set_status(200);
+    // A limit's refusal is answered before WooCommerce, which would have said no-store; nothing may keep it.
+    $response->header('Cache-Control', 'no-store');
     return $response;
 }
 

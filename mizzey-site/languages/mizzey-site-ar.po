@@ -7060,7 +7060,7 @@ msgstr "لم ينجح ذلك. حاول مرة أخرى."
 
 #: mizzey-theme/inc/cart-page.php mizzey-theme/inc/checkout-page.php
 msgid "Enter a code."
-msgstr "أدخل الرمز."
+msgstr "أدخل الكود."
 
 #: mizzey-theme/inc/checkout-page.php
 #, php-format

@@ -869,9 +869,13 @@ body {
 	transform: translateY(-4px);
 }
 
-/* The place kept for the card in the box: its frame, no words. */
+/* The place kept for the card in the box: its frame and its picture, no words. */
 .mizzey-saved [data-saved="0"] > * {
 	visibility: hidden;
+}
+
+.mizzey-saved [data-saved="0"] .mizzey-saved__tile {
+	visibility: visible;
 }
 
 /* A line out of the box crosses it on its way up. */

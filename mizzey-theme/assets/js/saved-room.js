@@ -73,19 +73,25 @@ export function sums( root, last, ...move ) {
 	}
 }
 
-/** What stands under the cart follows its foot, never in one frame: with the page itself (hold() lent it room), at most 24 px in one. */
-export function under( root, last, time, ...move ) {
-	const by = last.foot - rect( root ).bottom;
-	if ( Math.abs( by ) > 1 ) play( root, { marginBlockEnd: [ by + 'px', '0px' ] }, root.style.marginBlockEnd ? Math.max( time, 2 * by ) : time, ...move );
+// The way the cart's foot goes, as the window shows it: what goes on under its edge takes no time.
+export const cut = ( y ) => Math.min( y, innerHeight );
+
+/** What stands under the cart follows its foot, never in one frame: with the page itself (hold() lent it room). */
+export function under( root, last, ...move ) {
+	const end = last.end.foot - ( last.back || 0 );
+	play( root, { marginBlockEnd: [ cut( last.foot ) - rect( root ).bottom + 'px', cut( end ) - end + 'px' ] }, ...move );
 	root.style.marginBlockEnd = '';
 }
 
-// The place kept in the box for a line's card, known by its line; its fade is its own, so no repaint plays it again.
+// The place kept in the box for a line's card, known by its line, with the line's own picture (loaded, so never a blank
+// square, whatever becomes of the one that travels); its fade is its own, so no repaint plays it again.
 export const nook = ( row, line ) => {
 	const el = row.cloneNode( true );
 	el.dataset.saved = 0;
 	el.dataset.place = '0' + known( line );
 	el.inert = true;
+	const [ to, from ] = [ el, line ].map( ( one ) => one.querySelector( TILE + ' img' ) );
+	if ( to && from ) Object.assign( to, { loading: 'eager', srcset: '', src: from.currentSrc } );
 	el.animate( { opacity: [ 0, 1 ] }, { duration: 320, delay: 160, fill: 'backwards' } );
 	return el;
 };
@@ -103,9 +109,9 @@ export const edge = ( from, to, high ) => {
 	return at === to ? 1 : Math.min( 1, Math.max( 0.05, ( at - from ) / ( to - from ) ) );
 };
 
-// Safari shows a new lazy picture some frames late: an empty tile on the way.
+// Safari shows a new lazy picture some frames late: an empty tile on the way. (One with no width is out of sight: it waits.)
 export const awake = ( el ) => {
-	for ( const img of el.querySelectorAll( 'img' ) ) img.loading = 'eager';
+	for ( const img of el.querySelectorAll( 'img' ) ) if ( rect( img ).width ) img.loading = 'eager';
 };
 
 // The picture on its way to its line: from its card's size, gone by the window's edge when its line is out of view.

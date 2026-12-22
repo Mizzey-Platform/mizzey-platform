@@ -264,7 +264,10 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       goes to its place as before, and only a focus outside the window comes into view, by the least distance.
     - Everything that changes place does so in the same movement: a second waiting card keeps its waiting look and its
       own movement when the first answer lands, the box and its heading come in with the first saved item, and a box
-      left empty closes over 320 ms. Between an empty cart and its first line the two headings are never both readable.
+      left empty closes over 320 ms. A long close may take longer, so that no frame steps over 24 px on the screen (at
+      60 frames a second): the shortest time that does it, by what is seen of the way, and all that moves takes that one
+      time, the order summary too. The place kept for a saved item shows its picture from the press to its card.
+      Between an empty cart and its first line the two headings are never both readable.
       The count rolls from the old number to the new one. The totals come back in a fade, a row of the summary that
       leaves closes, and a refusal's sentence makes its room. A picture not loaded yet travels with its tile.
     - In the drawer, the card shows at the press that it is working, and Move to cart takes it up to its line as the

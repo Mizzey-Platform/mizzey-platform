@@ -1,6 +1,7 @@
 /**
- * The cart's discount code (072, C1 to C4), once the field is open: cart-page.js opens it and asks for this file at the
- * same press. `cart` is what cart-page.js lends. Without this file a press goes the page's own way, as with no script.
+ * The cart's discount code (072, C1 to C4). cart-page.js opens the field, asks for this file as the code box is reached,
+ * and at a press holds the cart and puts the button in its waiting look (`was` is the button before it). `cart` is what
+ * cart-page.js lends. Without this file a press goes the page's own way, as with no script.
  */
 
 /** The field in the state the server would draw, refused with its sentence, the shopper's code still in it. */
@@ -20,20 +21,15 @@ function refused( { root, template, focus }, code, message ) {
 const total = ( root ) => ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
 
 /** C2 to C4: the code answers in place; the old totals stay until the new ones are back. */
-export function apply( cart, form ) {
-	const { root, status, words, change, focus, template } = cart;
+export function apply( cart, form, was ) {
+	const { root, status, words, change, focus } = cart;
 	const code = form.coupon_code.value.trim();
 	const button = form.querySelector( '.mizzey-cart__code-apply' );
-	// While a code is checked, Apply keeps focus and ignores presses (aria-disabled, not disabled).
-	if ( button.matches( '[aria-disabled]' ) ) return;
 	if ( ! code ) {
+		button.replaceWith( was );
 		status.textContent = words.enterCode;
 		return refused( cart, '', words.enterCode );
 	}
-	const was = button.cloneNode( true );
-	button.setAttribute( 'aria-disabled', true );
-	button.setAttribute( 'aria-busy', true );
-	button.replaceChildren( template( 'applying' ) );
 	change( 'apply-coupon', { code }, () => {
 		focus( root.querySelector( '.mizzey-cart__code-chip' ) );
 		status.textContent = words.applied + total( root );
@@ -48,11 +44,15 @@ export function remove( { root, status, words, change, focus, refuse }, link ) {
 	change( 'remove-coupon', { code: link.dataset.code }, () => {
 		focus( root.querySelector( '.mizzey-cart__code-toggle' ) );
 		status.textContent = words.codeRemoved + total( root );
-	}, ( message ) => refuse( link.closest( '.mizzey-cart__code' ), message ) );
+	}, ( message ) => {
+		// The box as it is now: the answer's repaint may have brought a new one.
+		link.removeAttribute( 'aria-busy' );
+		refuse( root.querySelector( '.mizzey-cart__code' ), message );
+	} );
 }
 
 /** The code's sentence goes as soon as the shopper types again; the field is back at rest. */
-export function typed( cart, input ) {
+export function typed( input ) {
 	if ( ! input.matches( '[aria-invalid="true"]' ) ) return;
 	const box = input.closest( '.mizzey-field' );
 	box.classList.remove( 'is-error', 'mizzey-field--status' );

@@ -1,5 +1,5 @@
 /** Saved for later (specs/076), asked for with saved-moves.js: the glides, the line's ghost and its way into the box. */
-import { SEEN, TILE, awake, edge, grow, known, lend, nook, play, put, rect, shelf, stop, sums, under } from 'mizzey-theme/saved-room';
+import { SEEN, TILE, awake, edge, grow, known, lend, nook, play, put, rect, shelf, sums, under } from 'mizzey-theme/saved-room';
 
 // The picture's corner, as its tile's.
 const ROUND = 'round 8px';
@@ -10,7 +10,6 @@ const ROUND = 'round 8px';
  */
 export function glide( last, root, time, delay, pic ) {
 	const easing = getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' );
-	stop();
 	sums( root, last, time, delay, easing );
 	// The box's height first: what stands under it is measured, and carried, by it.
 	const list = shelf( root );
@@ -68,8 +67,8 @@ export function ghost( line, root ) {
 	const [ left, up, right, down ] = [ t.x - a.x, t.y - a.y, a.right - t.right, a.bottom - t.bottom ];
 	copy.className = 'mizzey-cart__line is-flying';
 	copy.style.cssText = `left:${ -left }px;top:${ -up }px;width:${ a.width }px;height:${ a.height }px;transform-origin:${ left }px ${ up }px`;
-	awake( copy );
 	holder.append( copy );
+	awake( copy );
 	const wait = ! root.querySelector( '.mizzey-saved' ) || root.querySelectorAll( '.mizzey-cart__line:not([hidden], .is-saving)' ).length < 2;
 	// Its gap stays open.
 	if ( wait ) line.style.animation = 'none';
@@ -150,9 +149,8 @@ export function ghost( line, root ) {
 				follow();
 			}
 			if ( lid ) return;
-			const own = spot.querySelector( TILE );
-			lend( own, copy.querySelector( 'img' )?.currentSrc );
-			play( own, { opacity: [ 0, 0 ] }, way );
+			// Its own picture is there from the first frame: the one that travels lands on it.
+			lend( spot.querySelector( TILE ), copy.querySelector( 'img' )?.currentSrc );
 			if ( ! wait ) copy.animate( { opacity: 0 }, { duration: 120, delay: way, fill: 'forwards' } ).onfinish = () => holder.remove();
 		},
 	};
