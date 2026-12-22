@@ -79,7 +79,7 @@ run(
 		// The sheet without its comments and spacing, so a rule reads as one string.
 		$sheet = (string) preg_replace( '/\s*([{};:,])\s*/', '$1', (string) preg_replace( '#/\*.*?\*/#s', '', $sheet ) );
 		$check( str_contains( $sheet, '.wp-core-ui .wrap .bulkactions .button,' ) && str_contains( $sheet, '.wrap .wp-heading-inline{font-size:23px' ) && str_contains( $sheet, 'var(--wp-admin-theme-color' ), 'AC-1 our sheet gives the title and the bulk-action buttons back to WordPress, in the admin colour scheme' );
-		$check( str_contains( $sheet, '.wrap .tablenav .actions{float:left;width:auto' ) && str_contains( $sheet, '.wrap .widefat thead tr th,.wrap .widefat tfoot tr th{color:inherit' ), 'AC-1 the list\'s own filters stay on one row and its table header in WordPress\'s size' );
+		$check( str_contains( $sheet, '.wrap .tablenav .actions{float:left;width:auto' ) && str_contains( $sheet, '.wrap .widefat thead tr th,.wrap .widefat tfoot tr th{color:#2c3338' ), 'AC-1 the list\'s own filters stay on one row and its table header in WordPress\'s size' );
 		$check( str_contains( $sheet, '.wrap .tablenav .bosta_status_search_tags{width:auto' ) && str_contains( $sheet, '.wrap .tablenav .bosta_custom_button.orders-button' ), 'AC-2 Bosta\'s filters are set on one row and its buttons in WordPress\'s button style' );
 
 		// AC-3: our own filter is a checkbox the size of one.

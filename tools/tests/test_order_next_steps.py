@@ -47,6 +47,7 @@ function get_current_screen() { return $GLOBALS['screen']; }
 function sanitize_key($k) { return strtolower(preg_replace('/[^a-z0-9_\-]/i', '', (string) $k)); }
 function plugins_url($p) { return 'https://x/' . $p; }
 function wp_enqueue_script($handle, ...$a) { $GLOBALS['scripts'][] = $handle; }
+function remove_query_arg($key, $url) { return preg_replace('/([?&])' . preg_quote($key, '/') . '=[^&]*(&|$)/', '$1', $url); }
 $GLOBALS['caps'] = [];
 $GLOBALS['hooks'] = [];
 $GLOBALS['scripts'] = [];
@@ -110,6 +111,15 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
             $_POST = $case['post'];
             NextSteps::take(77);
             $out[] = [$_POST['order_status'] ?? null, $GLOBALS['notices']];
+            break;
+        case 'take_hooks':
+            $_POST = $case['post'];
+            $GLOBALS['hooks'] = [];
+            NextSteps::take(77);
+            $out[] = $GLOBALS['hooks'];
+            break;
+        case 'without_updated':
+            $out[] = NextSteps::withoutUpdated($case['url']);
             break;
         case 'assets':
             $GLOBALS['scripts'] = [];
@@ -305,6 +315,11 @@ class Render(unittest.TestCase):
         html = run([{"do": "render", "order": order("on-hold"), "caps": caps(True)}])[0]
         self.assertRegex(html, r'<input type="hidden" name="mizzey_next_from" value="on-hold"\s*/?>')
 
+    def test_fr001_the_title_is_a_plain_label_like_the_fields_beside_it(self) -> None:
+        html = run([{"do": "render", "order": order("processing"), "caps": caps(True)}])[0]
+        self.assertIn('<p id="mizzey-next-steps-title" class="mizzey-next-steps-title">Next step</p>', html)
+        self.assertNotIn("<strong>", html)
+
     def test_refunded_order_prints_nothing(self) -> None:
         self.assertEqual(run([{"do": "render", "order": order("refunded"), "caps": caps(True)}])[0], "")
 
@@ -357,6 +372,21 @@ class OneValidationPath(unittest.TestCase):
             self.assertEqual(len(notices), 1)
             self.assertIn("preparing", notices[0])
 
+    def test_ac2_a_refused_stale_press_shows_only_the_red_notice_not_order_updated(self) -> None:
+        stale = {"order_status": "wc-on-hold", "mizzey_next_status": "processing", "mizzey_next_from": "on-hold"}
+        fresh = {"order_status": "wc-processing", "mizzey_next_status": "preparing", "mizzey_next_from": "processing"}
+        refused, applied = run([{"do": "take_hooks", "stored": "cancelled", "post": stale},
+                                {"do": "take_hooks", "stored": "processing", "post": fresh}])
+        self.assertIn(["woocommerce_redirect_order_location", "withoutUpdated", 10], refused)
+        self.assertIn(["redirect_post_location", "withoutUpdated", 10], refused)
+        self.assertEqual(applied, [])
+
+    def test_ac2_the_redirect_after_a_refused_press_drops_the_order_updated_message(self) -> None:
+        got = run([{"do": "without_updated", "url": "https://x/wp-admin/admin.php?page=wc-orders&action=edit&id=77&message=1"},
+                   {"do": "without_updated", "url": "https://x/wp-admin/post.php?post=77&action=edit&message=1"}])
+        self.assertEqual(got, ["https://x/wp-admin/admin.php?page=wc-orders&action=edit&id=77&",
+                               "https://x/wp-admin/post.php?post=77&action=edit&"])
+
     def test_fr001_fr003_hooks_and_priorities(self) -> None:
         hooks = run([{"do": "register"}])[0]
         self.assertIn(["woocommerce_admin_order_data_after_order_details", "render", 9], hooks)
@@ -395,6 +425,27 @@ class Script(unittest.TestCase):
         self.assertIn("button.refund-items", js)
         self.assertIn("scrollIntoView", js)
         self.assertIn("preventDefault", js)
+
+    def test_us2_1_cancel_without_a_reason_marks_the_field_as_an_error_in_reserved_space(self) -> None:
+        js = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("'aria-invalid', 'true'", js)
+        self.assertIn("'aria-describedby'", js)
+        self.assertIn("form-invalid", js)
+        self.assertIn("mizzey-next-steps-error", js)
+        self.assertIn("'input'", js, "the error clears once a reason is typed")
+        self.assertIn("removeAttribute( 'aria-invalid' )", js)
+        self.assertNotIn("'role', 'alert'", js)
+        css = (SITE / "assets" / "admin-plugin-styles.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.mizzey-next-steps-error \{[^}]*min-height:")
+        self.assertRegex(css, r"\.form-invalid textarea \{[^}]*border-color: #d63638")
+
+    def test_fr001_title_and_buttons_spaced_like_the_neighbouring_fields(self) -> None:
+        css = (SITE / "assets" / "admin-plugin-styles.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.mizzey-next-steps p \{ margin: 0; \}")
+        self.assertRegex(css, r"\.mizzey-next-steps \.mizzey-next-steps-title \{[^}]*margin-block-end: 4px;[^}]*font-size: 13px;"
+                              r"[^}]*font-weight: 400;[^}]*color: #1e1e1e;")
+        self.assertRegex(css, r"\.mizzey-next-steps \.mizzey-next-steps-buttons \{[^}]*display: flex;[^}]*flex-wrap: wrap;"
+                              r"[^}]*gap: 8px;")
 
     def test_edge_a_second_press_after_the_form_was_sent_is_stopped_without_disabling_the_button(self) -> None:
         # A disabled submitter drops its name and value from the post, so the button is never disabled.

@@ -83,7 +83,7 @@ Provisional until checked on staging through real browser requests and accepted 
 
 ### User Story 1 - Moving an order to its next step (Priority: High)
 
-A shop manager opens a paid order and sees, under the status, the one thing to do next.
+A shop manager opens a paid order and sees, in the order details under Customer, the one thing to do next.
 
 1. **Given** a Confirmed order, **When** I open it, **Then** I see "Mark as preparing" as the main button, with
    "Cancel order" and "Refund" beside it, and the status dropdown above them (AC-1, AC-3).
@@ -98,7 +98,9 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
 ### User Story 2 - Cancelling and refunding with care (Priority: High)
 
 1. **Given** a Preparing order, **When** I press "Cancel order" with no reason typed, **Then** the reason field is
-   focused with a short line asking for it, and nothing is sent (AC-4).
+   marked as an error in WordPress's own error look, with a line under it asking for the reason in space kept free
+   beforehand so nothing below moves, the field is focused, and nothing is sent. The error clears once a reason is
+   typed (AC-4).
 2. **Given** a reason, **When** I press "Cancel order", **Then** I am asked to confirm, and only on OK is the order
    cancelled with its reason in the timeline (AC-4).
 3. **Given** I hold the refund permission, **When** I press "Refund", **Then** the standard refund panel opens in the
@@ -107,9 +109,10 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
 
 ### User Story 3 - Reading the order list (Priority: High)
 
-1. **Given** the order list at 1440 wide, **Then** the courier's buttons and filters sit on one row under the list's
-   own filters, the page numbers sit at the end of the top bar at the size they have on the Products list, and each
-   status tab stays on one line (AC-7).
+1. **Given** the order list at 1440 wide, **Then** the list's own filters wrap over as many rows as they need, the
+   courier's buttons and filters sit together on a line of their own under them, the page numbers sit at the end of
+   that line at the size they have on the Products list, where they also come last for the keyboard, and each status
+   tab stays on one line (AC-7).
 2. **Given** a member of staff who never changed Screen Options, **Then** the table shows the columns of AC-8 and no
    Paymob column (AC-8, AC-10).
 3. **Given** I filter by carrier and by "Cash collected, not remitted", **Then** the list answers as before (AC-9).
@@ -127,7 +130,8 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
 - **A forged or stale button value.** It is handed to the guard like a dropdown choice and gets the guard's answer.
   The buttons give no power the dropdown did not already give.
 - **Phone width.** At 782 px and below the buttons wrap and stay full height, and the courier row stacks the way
-  WordPress stacks its own filters.
+  WordPress stacks its own filters: the courier's buttons and selects and the bulk Apply are 40 px high, WordPress's
+  phone size, and the courier's take the full content width.
 - **A courier plugin update.** If it renames a class or handle, its controls show as the plugin prints them and the
   scenario fails by name (the rule of specs/063).
 
@@ -146,7 +150,7 @@ A shop manager opens a paid order and sees, under the status, the one thing to d
 ### Functional Requirements
 
 - **FR-001 Where the buttons are.** `MizzeySite\Orders\NextSteps` prints a "Next step" row in the order data panel,
-  directly under the status field, on `woocommerce_admin_order_data_after_order_details` at a priority before
+  in the order details under Customer (no script moves it), titled and spaced like the fields beside it, on `woocommerce_admin_order_data_after_order_details` at a priority before
   `CancellationField` (10). It prints nothing for a new or draft order (AC-1).
 - **FR-002 Which buttons.** The candidates are this fixed list, a subset of `StatusModel::TRANSITIONS`. A candidate
   is shown only when `TransitionGuard::check()` allows it for this order and this user, with the cancellation reason
@@ -285,8 +289,9 @@ None.
 - **SC-001**: From Confirmed to Delivered a card order needs four presses and no dropdown.
 - **SC-002**: For every status and both payment kinds, the buttons shown are exactly FR-002's row, less what the
   guard refuses for that order and user.
-- **SC-003**: At 1440 wide the order list's top bar is the list's own filter row, with the pagination at its end,
-  plus the courier's buttons and filters kept together as one group on a line of their own.
+- **SC-003**: At 1440 wide the order list's top bar is the list's own filters, wrapping over as many rows as they
+  need, then the courier's buttons and filters kept together as one group on a line of their own, with the pagination
+  at the end of that line, where it also comes last for the keyboard: the keyboard order follows what is seen.
 
 ## Delivery stage
 
@@ -357,6 +362,11 @@ found), t181 part C.
   returns results on the current order tables is recorded in slice 2; a filter that does nothing is reported, not
   repaired here.
 - The courier's three bulk actions and its order preview are unchanged.
+- Between 783 and 1247 px wide the order list scrolls sideways. The table is WooCommerce's own with the courier's
+  columns; our table header has WordPress's size and padding, so it adds no width of its own.
+- A next-step button keeps WordPress's own focus ring after a mouse press when the press does not submit (a
+  confirmation answered Cancel, or Cancel order without a reason). The ring is WordPress core's `:focus` rule.
+- On a phone the order list's top bar is tall: it holds some twenty controls, each at WordPress's 40 px phone height.
 
 ## Assumptions
 

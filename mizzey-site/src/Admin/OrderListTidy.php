@@ -4,8 +4,9 @@
  *
  * The courier's Customer Info and Delivered at columns repeat what the list already shows, so they start hidden on
  * the orders list. This goes through WordPress's own default for Screen Options: a member of staff who has saved a
- * choice there keeps it, and each can show the two columns again from Screen Options. The one-row layout of the
- * list's filters lives in assets/admin-plugin-styles.css, printed by PluginAdminStyles.
+ * choice there keeps it, and each can show the two columns again from Screen Options. A status cut short in the
+ * Status column shows its full name as a tip. The one-row layout of the list's filters lives in
+ * assets/admin-plugin-styles.css, printed by PluginAdminStyles.
  */
 
 declare(strict_types=1);
@@ -26,6 +27,27 @@ final class OrderListTidy
     {
         // After WooCommerce (10), which hides its own address and actions columns on the same screen.
         add_filter('default_hidden_columns', [self::class, 'hidden'], 20, 2);
+        add_filter('woocommerce_get_order_status_labels', [self::class, 'labels'], 10, 2);
+    }
+
+    /**
+     * The tip on a status mark in the Status column. WooCommerce gives one only to its own statuses, so a longer status
+     * of ours, cut short in the column, gets its full name as the tip. WooCommerce's own tips stay.
+     *
+     * @param mixed $labels
+     * @param mixed $order
+     * @return mixed
+     */
+    public static function labels($labels, $order)
+    {
+        if (!is_array($labels) || !$order instanceof \WC_Order) {
+            return $labels;
+        }
+        $status = (string) $order->get_status();
+        if ($status !== '' && empty($labels[$status])) {
+            $labels[$status] = wc_get_order_status_name($status);
+        }
+        return $labels;
     }
 
     /**

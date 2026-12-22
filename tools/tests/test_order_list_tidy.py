@@ -2,9 +2,9 @@
 
 `MizzeySite\\Admin\\OrderListTidy` hides the courier's Customer Info and Delivered at columns by default on the
 orders list (FR-009), through WordPress's `default_hidden_columns`, so a member of staff who has saved a choice in
-Screen Options keeps it. Our admin sheet (`assets/admin-plugin-styles.css`, printed by `PluginAdminStyles`) keeps the
-list's own filters on their row with the pagination at its end, and puts the courier's buttons and filters together
-on one line of their own below it (FR-010, SC-003). The courier's own tablenav callback stays hooked (FR-010), and our
+Screen Options keeps it. Our admin sheet (`assets/admin-plugin-styles.css`, printed by `PluginAdminStyles`) lets the
+list's own filters wrap as they need, and puts the courier's buttons and filters together on a line of their own below
+them with the pagination at its end, all in the page's order so the keyboard follows what is seen (FR-010, SC-003). The courier's own tablenav callback stays hooked (FR-010), and our
 filters stay on the list (FR-012). The pagination box and the status tabs are set right by removing Paymob, whose
 admin sheet restyles them on the order screens (FR-011, FR-014, slice 3), so this sheet adds no rule for them. The
 class is run here by the PHP command line with the two WordPress functions it calls stubbed. Each test is named after
@@ -31,6 +31,8 @@ $GLOBALS['hooks'] = [];
 function add_action($hook, $cb, $priority = 10, $args = 1) { $GLOBALS['hooks'][] = [$hook, $cb[1], $priority, $args]; }
 function add_filter($hook, $cb, $priority = 10, $args = 1) { $GLOBALS['hooks'][] = [$hook, $cb[1], $priority, $args]; }
 class WP_Screen { public $id; public function __construct($id) { $this->id = $id; } }
+class WC_Order { public function __construct(private string $s) {} public function get_status() { return $this->s; } }
+function wc_get_order_status_name($s) { return ['delivery-failed' => 'Delivery Failed / Returned to Origin', 'processing' => 'Processing'][$s] ?? $s; }
 require $argv[1] . '/src/Admin/OrderListTidy.php';
 use MizzeySite\Admin\OrderListTidy;
 
@@ -40,6 +42,9 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
         case 'register':
             OrderListTidy::register();
             $out[] = $GLOBALS['hooks'];
+            break;
+        case 'labels':
+            $out[] = OrderListTidy::labels($case['labels'], $case['status'] === null ? null : new WC_Order($case['status']));
             break;
         case 'hidden':
             $screen = $case['screen'] === null ? null : new WP_Screen($case['screen']);
@@ -105,6 +110,20 @@ class HiddenColumns(unittest.TestCase):
         hooks = run([{"do": "register"}])[0]
         self.assertIn(["default_hidden_columns", "hidden", 20, 2], hooks)
 
+    def test_fr009_cut_status_marks_carry_the_full_status_name(self) -> None:
+        own = {"processing": "Payment has been received."}
+        cut, kept, odd = run([{"do": "labels", "labels": own, "status": "delivery-failed"},
+                              {"do": "labels", "labels": own, "status": "processing"},
+                              {"do": "labels", "labels": own, "status": None}])
+        self.assertEqual(cut["delivery-failed"], "Delivery Failed / Returned to Origin")
+        self.assertEqual(cut["processing"], own["processing"])
+        self.assertEqual(kept, own, "WooCommerce's own tip for its own status stays")
+        self.assertEqual(odd, own)
+
+    def test_fr009_status_names_hooked_on_woocommerces_own_status_tip(self) -> None:
+        hooks = run([{"do": "register"}])[0]
+        self.assertIn(["woocommerce_get_order_status_labels", "labels", 10, 2], hooks)
+
     def test_fr009_plugin_loads_and_registers_the_class(self) -> None:
         main = (SITE / "mizzey-site.php").read_text(encoding="utf-8")
         self.assertIn("require_once __DIR__ . '/src/Admin/OrderListTidy.php';", main)
@@ -120,27 +139,65 @@ class CourierRow(unittest.TestCase):
         self.assertIn("flex-wrap: wrap", bar)
         self.assertIn("display: contents", exact(self.ROW + " > .actions:not(.bulkactions)"))
 
-    def test_sc003_pagination_ends_the_list_filters_row(self) -> None:
+    def test_sc003_pagination_ends_the_courier_line(self) -> None:
         body = exact(self.ROW + " > .tablenav-pages")
         self.assertIn("margin-inline-start: auto", body)
         self.assertIn("float: none", body)
-        self.assertIn("order: 1", body)
 
-    def test_sc003_courier_group_starts_its_own_line_after_the_pagination(self) -> None:
-        brk = exact(self.ROW + "::after")
+    def test_sc003_courier_group_starts_its_own_line_after_the_list_filters(self) -> None:
+        # The courier's buttons box is opened up so its ::before becomes an item of the bar: a full-width break.
+        div = " .actions:not(.bulkactions) > .bosta_custom_buttons_div"
+        self.assertIn("display: contents", exact(self.ROW + div))
+        brk = exact(self.ROW + div + "::before")
         self.assertIn('content: ""', brk)
-        self.assertIn("order: 2", brk)
         self.assertIn("flex-basis: 100%", brk)
-        for item in (" .actions:not(.bulkactions) > .bosta_custom_buttons_div",
-                     " .actions:not(.bulkactions) > .bosta_status_search_tags"):
-            self.assertIn("order: 3", rule(self.ROW + item), item)
+
+    def test_wcag_2_4_3_keyboard_order_follows_what_is_seen_no_flex_order(self) -> None:
+        self.assertNotRegex(sheet(), r"(?<![-\w])order\s*:")
+        self.assertEqual("", exact(self.ROW + "::after"))
 
     def test_fr010_bulk_actions_keep_core_float_and_spacing(self) -> None:
         for sel, _ in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet()):
             for part in sel.split(","):
                 if self.ROW in part and re.search(r"\.actions >", part):
                     self.assertIn(".actions:not(.bulkactions) >", part, part.strip())
-        self.assertEqual("", exact(self.ROW + " > .bulkactions"))
+        # Only the space after the bulk Apply goes, so it sits 16px from the first filter as on Products.
+        self.assertEqual("padding-inline-end: 0;", exact(self.ROW + " > .bulkactions").strip())
+
+    def test_fr010_customer_filter_and_courier_selects_carry_no_margin_of_their_own(self) -> None:
+        self.assertIn("margin: 0", exact(self.ROW + " .actions:not(.bulkactions) .select2-container"))
+        self.assertIn("margin: 0", exact(self.ROW + " .bosta-filter-select"))
+
+    def test_fr010_unpaid_cash_checkbox_sits_on_the_row_and_keeps_wordpress_size_on_phones(self) -> None:
+        self.assertIn("display: inline-flex", exact(".wrap .tablenav .mizzey-unremitted"))
+        self.assertIn("gap: 4px", exact(".wrap .tablenav .mizzey-unremitted"))
+        css = sheet()
+        box = css.find('.wrap .tablenav .mizzey-unremitted input[type="checkbox"] {')
+        self.assertGreater(box, css.find("@media screen and (min-width: 783px)"), "16px only on wide screens")
+        self.assertIn("height: 16px", exact('.wrap .tablenav .mizzey-unremitted input[type="checkbox"]'))
+
+    def test_fr010_courier_and_bulk_buttons_keep_wordpress_hover_and_keyboard_focus(self) -> None:
+        for state in (":hover", ":focus-visible"):
+            for sel in (".wp-core-ui .wrap .bulkactions .button", ".wrap .tablenav .bosta_custom_button.orders-button",
+                        ".wrap .tablenav .bosta_custom_button.danger-button", ".wrap .tablenav .bosta-filter-button"):
+                self.assertIn(sel + state, sheet(), sel + state)
+        self.assertIn("box-shadow: 0 0 0 2px var(--wp-admin-theme-color, #3858e9)", rule(":focus-visible"))
+        self.assertIn("outline: 2px solid transparent", rule(":focus-visible"))
+        self.assertIn("background: rgba(var(--wp-admin-theme-color--rgb, 56, 88, 233), 0.04)", rule(":hover"))
+
+    def test_fr010_phone_width_courier_and_bulk_controls_take_wordpress_phone_size(self) -> None:
+        css = sheet()
+        at = css.find("@media screen and (max-width: 782px)")
+        self.assertGreaterEqual(at, 0)
+        phone = css[at:]
+        self.assertRegex(phone, r"\.bulkactions \.button,[^{]*\{[^}]*min-height: 40px;")
+        self.assertRegex(phone, r"\.bosta-filter-select \{[^}]*inline-size: 100%;[^}]*min-height: 40px;")
+        self.assertRegex(phone, r"\.bosta_custom_button \{[^}]*inline-size: 100%;")
+
+    def test_fr011_title_and_table_header_take_wordpress_colours(self) -> None:
+        self.assertIn("color: #1d2327", exact(".wrap .wp-heading-inline"))
+        self.assertIn("color: #2c3338", rule(".wrap .widefat thead tr th"))
+        self.assertNotIn("color: inherit", sheet())
 
     def test_fr010_courier_captions_hidden_but_read_by_screen_readers(self) -> None:
         body = rule(".bosta_custom_p")

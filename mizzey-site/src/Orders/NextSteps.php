@@ -124,7 +124,7 @@ final class NextSteps
         }
         $number = $order->get_order_number();
         echo '<div class="form-field form-field-wide mizzey-next-steps" role="group" aria-labelledby="mizzey-next-steps-title">';
-        printf('<p id="mizzey-next-steps-title"><strong>%s</strong></p>', esc_html__('Next step', 'mizzey-site'));
+        printf('<p id="mizzey-next-steps-title" class="mizzey-next-steps-title">%s</p>', esc_html__('Next step', 'mizzey-site'));
         printf('<input type="hidden" name="%s" value="%s" />', esc_attr(self::FROM), esc_attr(StatusModel::bare((string) $order->get_status())));
         if ($buttons !== []) {
             echo '<p class="mizzey-next-steps-buttons">';
@@ -172,7 +172,22 @@ final class NextSteps
             StatusModel::name($stored),
             StatusModel::name($status)
         ));
+        // Nothing was applied, so the screen after the save shows the red notice alone, without "Order updated.".
+        add_filter('woocommerce_redirect_order_location', [self::class, 'withoutUpdated']);
+        add_filter('redirect_post_location', [self::class, 'withoutUpdated']);
         // phpcs:enable WordPress.Security.NonceVerification.Missing
+    }
+
+    /**
+     * The order screen's address after a save, less its "Order updated." message (the `message` argument). Hooked only
+     * when a press was refused.
+     *
+     * @param mixed $location
+     * @return mixed
+     */
+    public static function withoutUpdated($location)
+    {
+        return is_string($location) ? remove_query_arg('message', $location) : $location;
     }
 
     /**
