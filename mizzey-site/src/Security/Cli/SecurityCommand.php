@@ -134,6 +134,60 @@ final class SecurityCommand
         WP_CLI::success(__('The sign-in limit is on: five failures in five minutes lock that sign-in for fifteen minutes.', 'mizzey-site'));
     }
 
+    /** Minutes an unpaid card order holds its stock (specs/070-launch-security, FR-010), and the mark that it was set. */
+    public const HOLD_STOCK_MINUTES = 30;
+    public const HOLD_STOCK_SET     = 'mizzey_hold_stock_set';
+
+    /**
+     * Sets how long an unpaid card order holds its stock, once.
+     *
+     * Sets WooCommerce's hold stock setting to 30 minutes and marks it as set. Run again, it changes nothing, so a value
+     * staff chose afterwards is kept (WooCommerce, Settings, Products, Inventory).
+     *
+     * ## EXAMPLES
+     *
+     *     wp mizzey security order-baseline
+     *
+     * @subcommand order-baseline
+     *
+     * @param list<string>          $args
+     * @param array<string, string> $assoc
+     *
+     * Register id: NFR-05. See specs/070-launch-security, FR-010.
+     */
+    public function orderBaseline(array $args, array $assoc): void
+    {
+        if (! function_exists('wc_format_option_hold_stock_minutes')) {
+            WP_CLI::error(__('WooCommerce is not active.', 'mizzey-site'));
+        }
+        if (! self::holdStock()) {
+            WP_CLI::success(sprintf(
+                /* translators: %s: a number of minutes, or nothing when stock is not held. */
+                __('The hold stock setting was set before and is kept: %s minutes.', 'mizzey-site'),
+                (string) get_option('woocommerce_hold_stock_minutes'),
+            ));
+            return;
+        }
+        if ((string) get_option('woocommerce_hold_stock_minutes') !== (string) self::HOLD_STOCK_MINUTES) {
+            WP_CLI::error(__('The hold stock setting did not persist.', 'mizzey-site'));
+        }
+        WP_CLI::success(__('An unpaid order now holds its stock for 30 minutes.', 'mizzey-site'));
+    }
+
+    /** Sets the hold stock minutes the first time only; false when it was set before. */
+    public static function holdStock(): bool
+    {
+        if (get_option(self::HOLD_STOCK_SET, '') !== '') {
+            return false;
+        }
+        // WooCommerce's own save step for this setting: it also plans the next release of unpaid orders.
+        $minutes = wc_format_option_hold_stock_minutes((string) self::HOLD_STOCK_MINUTES, [], (string) self::HOLD_STOCK_MINUTES);
+        update_option('woocommerce_hold_stock_minutes', (string) $minutes);
+        update_option(self::HOLD_STOCK_SET, gmdate('Y-m-d'), false);
+
+        return true;
+    }
+
     /**
      * The CoreX settings the sign-in baseline owns (specs/009-sign-in-protection, FR-001), in the store's input keys.
      *

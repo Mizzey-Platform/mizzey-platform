@@ -8755,3 +8755,19 @@ msgstr "توقّف!"
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
 msgstr "هذه أداة في المتصفح مخصّصة للمطوّرين. إذا طلب منك أحد أن تنسخ شيئًا وتلصقه هنا، فهذه عملية احتيال وقد تمنحه الدخول إلى حسابك."
+
+#: mizzey-site/src/Security/OrderLimits.php
+msgid "We can’t take a new order from you at the moment. Please try again tomorrow, or contact us."
+msgstr "لا يمكننا استقبال طلب جديد منك في الوقت الحالي. يُرجى المحاولة غدًا أو التواصل معنا."
+
+#: mizzey-site/src/Security/OrderLimits.php
+msgid "You already have orders on the way. Please wait for them, or contact us."
+msgstr "لديك طلبات في الطريق إليك بالفعل. يُرجى انتظار وصولها أو التواصل معنا."
+
+#: mizzey-site/src/Security/OrderLimits.php
+msgid "Cash on delivery is not available for this order. Please pay by card."
+msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى الدفع بالبطاقة."
+
+#: mizzey-site/src/Security/OrderLimits.php
+msgid "Cash on delivery is not available for this order. Please contact us."
+msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى التواصل معنا."

@@ -118,6 +118,18 @@ Then check WooCommerce, Settings, Shipping, Address list: Last attempt says Upda
 courier does not answer at deploy, the bundled list stays, the refresh tries once more 15 minutes later and then
 daily; run the command again when the courier answers. Each result is also logged (`mizzey-address-list`).
 
+## After a deploy: how long an unpaid order holds its stock
+
+An unpaid card order holds its stock for 30 minutes (specs/070, FR-010). Run once on staging and once on production,
+after the deploy; run again, it changes nothing, so a value staff choose later is kept:
+
+```bash
+wp mizzey security order-baseline
+```
+
+Then check WooCommerce, Settings, Products, Inventory: Hold stock (minutes) says 30. WooCommerce checks for unpaid
+orders every 30 minutes, so an order is released 30 to 60 minutes after its last change.
+
 ## The translation plugin family
 
 `mizzey-release.json` lists the five plugins under `plugins.server_supplied`, each with its folder, the version

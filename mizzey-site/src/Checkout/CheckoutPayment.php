@@ -8,6 +8,7 @@ use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use MizzeySite\Payments\PaymentEvent;
 use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\OrderLimits;
 use MizzeySite\Stock\StockGateway;
 
 /**
@@ -82,7 +83,7 @@ final class CheckoutPayment
             if (! $gateway instanceof \WC_Payment_Gateway || 'yes' !== $gateway->enabled) {
                 continue;
             }
-            $out[] = ['id' => $id, 'name' => $name, 'line' => $line, 'usable' => (bool) $gateway->is_available(), 'chosen' => false];
+            $out[] = ['id' => $id, 'name' => $name, 'line' => $line, 'usable' => $gateway->is_available() && ! (self::COD === $id && self::codRefused()), 'chosen' => false];
         }
         $chosen = self::chosen($out);
         foreach ($out as $i => $method) {
@@ -175,11 +176,11 @@ final class CheckoutPayment
             return $refused;
         }
         $method = isset($input['method']) && is_scalar($input['method']) ? sanitize_key((string) $input['method']) : '';
-        if (! in_array(true, array_column(self::methods(), 'usable'), true)) {
+        if (! in_array(true, array_column(self::methods(), 'usable'), true) && ! (self::COD === $method && self::codRefused())) {
             return self::refuse(400, __('Payment isn’t available at the moment.', 'mizzey-site'));
         }
         if (! self::usable($method)) {
-            return self::refuse(400, __('Choose a payment method.', 'mizzey-site'));
+            return self::refuse(400, self::unusable($method));
         }
         WC()->session->set(self::CHOSEN, $method);
         WC()->session->set('chosen_payment_method', $method);
@@ -213,8 +214,11 @@ final class CheckoutPayment
         if (null === $refused && ! $existing && '' !== $chosen && $chosen !== $method) {
             $refused = ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
         }
+        if (null === $refused && $order instanceof \WC_Order && ($existing || 'POST' === $request->get_method())) {
+            $refused = self::orderLimits((string) $order->get_billing_phone(), (string) $order->get_billing_email(), get_current_user_id(), $method, $order->get_id(), $existing);
+        }
         if (null !== $refused) {
-            throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status']);
+            throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status'], isset($refused['retry_after']) ? ['retry_after' => $refused['retry_after']] : []);
         }
     }
 
@@ -231,7 +235,9 @@ final class CheckoutPayment
         }
         $data = (array) $data;
         $agreed = ! empty($data['terms']) || (isset($_POST[self::TERMS]) && 'yes' === $_POST[self::TERMS]); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
-        $refused = self::refusal(sanitize_key((string) ($data['payment_method'] ?? '')), $agreed);
+        $method = sanitize_key((string) ($data['payment_method'] ?? ''));
+        $refused = self::refusal($method, $agreed)
+            ?? ($errors->has_errors() ? null : self::orderLimits((string) ($data['billing_phone'] ?? ''), (string) ($data['billing_email'] ?? ''), get_current_user_id(), $method, 0, false));
         if (null !== $refused) {
             $errors->add($refused['code'], $refused['message'], ['status' => $refused['status']]);
         }
@@ -298,7 +304,7 @@ final class CheckoutPayment
             return ['code' => 'mizzey_checkout_shipping', 'message' => __('Choose a delivery option.', 'mizzey-site'), 'status' => 400];
         }
         if (! self::usable($method)) {
-            return ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
+            return ['code' => 'mizzey_checkout_payment', 'message' => self::unusable($method), 'status' => 400];
         }
         if (! $agreed) {
             return ['code' => 'mizzey_checkout_terms', 'message' => __('To place your order, agree to the terms and conditions and the privacy policy.', 'mizzey-site'), 'status' => 400];
@@ -359,7 +365,9 @@ final class CheckoutPayment
         }
         $frame += self::failure((string) ($body['code'] ?? ''), (string) ($body['message'] ?? ''));
 
-        return ['status' => max(400, $response->get_status()), 'headers' => [], 'body' => ['ok' => false, 'message' => (string) ($frame['text'] ?? ''), 'frame' => $frame]];
+        $wait = (int) ($body['data']['retry_after'] ?? 0);
+
+        return ['status' => max(400, $response->get_status()), 'headers' => $wait > 0 ? ['Retry-After' => (string) $wait] : [], 'body' => ['ok' => false, 'message' => (string) ($frame['text'] ?? ''), 'frame' => $frame]];
     }
 
     /** Whether the Store API payment data carries the ticked terms box. @param array<mixed> $data */
@@ -610,6 +618,33 @@ final class CheckoutPayment
         }
 
         return 'unknown';
+    }
+
+    /** Whether the shopper's phone, once known, may not pay cash on delivery (OrderLimits, 070 FR-008). */
+    private static function codRefused(): bool
+    {
+        return function_exists('WC') && WC()->customer instanceof \WC_Customer && OrderLimits::codBlocked((string) WC()->customer->get_billing_phone());
+    }
+
+    /** What a method that cannot be used answers: the cash on delivery sentence for a refused phone. */
+    private static function unusable(string $method): string
+    {
+        return self::COD === $method && self::codRefused() ? OrderLimits::codMessage(self::another(self::COD)) : __('Choose a payment method.', 'mizzey-site');
+    }
+
+    /**
+     * The limits on orders for the order about to be placed, before stock and payment (070, FR-007 to FR-009). Paying an
+     * order already placed by card is never counted; changing it to cash on delivery places it, so the limits are asked.
+     *
+     * @return array{code:string,message:string,status:int,retry_after?:int}|null
+     */
+    private static function orderLimits(string $phone, string $email, int $account, string $method, int $order, bool $existing): ?array
+    {
+        if ($existing && self::COD !== $method) {
+            return null;
+        }
+
+        return OrderLimits::refusal($phone, $email, $account, $method, $order, self::another(self::COD));
     }
 
     /** Whether the Payment step offers a method, other than the one named, that can take a payment now. */
