@@ -186,7 +186,9 @@ async function open( browser, options = {}, init = null ) {
 	page.on( 'domcontentloaded', () => {
 		loads.count++;
 	} );
-	page.on( 'pageerror', ( error ) => check( false, 'no script error at ' + page.url() + ': ' + String( error.stack || error.message ).slice( 0, 1500 ) + ' scripts: ' + failedScripts.slice( -4 ).join( '; ' ) ) );
+	// WebKit reports a ResizeObserver whose answer changed a size again as an error; the browser only carries that change
+	// to the next frame, and no script stops. Every other error fails.
+	page.on( 'pageerror', ( error ) => /^ResizeObserver loop/.test( String( error.message ) ) || check( false, 'no script error at ' + page.url() + ': ' + String( error.stack || error.message ).slice( 0, 1500 ) + ' scripts: ' + failedScripts.slice( -4 ).join( '; ' ) ) );
 	await page.goto( plan.home, { waitUntil: 'load', timeout: 60000 } );
 	await page.waitForFunction( () => document.documentElement.dataset.navigationState === 'ready', null, { timeout: 15000 } ).catch( () => {} );
 	await page.evaluate( () => {
