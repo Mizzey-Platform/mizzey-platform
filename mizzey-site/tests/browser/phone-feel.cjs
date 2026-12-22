@@ -1114,7 +1114,9 @@ async function switches( lang ) {
 	check( /A:1/.test( links ), `4 ${ where } the tab bar's items carry them (${ links })` );
 	await Promise.all( [ list.waitForURL( ( u ) => u.href !== L.category, { timeout: TIMEOUT } ), list.tap( '.mizzey-tabbar__item[href*="account"], .mizzey-tabbar__home' ) ] );
 	check( list.url().replace( /\/$/, '' ).startsWith( target.replace( /\/$/, '' ) ), `4 ${ where } a link under one opens its page (${ list.url() })` );
+	// Back is in place: the list is shown when the router is done, not at a page load.
 	await list.goBack( { waitUntil: 'load' } );
+	await list.waitForFunction( ( q ) => 'ready' === document.documentElement.dataset.navigationState && document.querySelector( q ), add, { timeout: TIMEOUT } );
 	await list.waitForSelector( '.mizzey-touch-switch', { state: 'attached', timeout: TIMEOUT } );
 	await list.waitForTimeout( 800 );
 	const modified = await list.evaluate( async () => {
@@ -1128,6 +1130,9 @@ async function switches( lang ) {
 		if ( ! el ) {
 			return null;
 		}
+		// A mouse's press, as a real one: its pointerdown comes first (the tab bar stays across pages, so the switch
+		// still holds the finger's tap that opened the page before).
+		el.dispatchEvent( new PointerEvent( 'pointerdown', { bubbles: true, isPrimary: true, pointerType: 'mouse' } ) );
 		el.dispatchEvent( new MouseEvent( 'click', { bubbles: true, cancelable: true, ctrlKey: true } ) );
 		return seen;
 	} );
@@ -1336,6 +1341,8 @@ async function back( lang ) {
 	check( new URL( page.url() ).pathname === new URL( href ).pathname, `5 ${ where } a link in the menu opens its page` );
 	await page.goBack( { waitUntil: 'load', timeout: TIMEOUT } ).catch( () => {} );
 	await page.waitForTimeout( 1200 );
+	// Back is in place: a slower engine shows the loading line, which fades once the page is shown (progress.js).
+	await page.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && ! document.documentElement.classList.contains( 'mizzey-nav' ), null, { timeout: 5000 } ).catch( () => {} );
 	check( stay( L.category ) && await page.evaluate( () => ! document.querySelector( 'dialog[open]' ) && ! document.documentElement.classList.contains( 'mizzey-nav' ) ), `5 ${ where } Back from it is this page with the menu closed, in one step (${ page.url() })` );
 	await page.goForward( { waitUntil: 'load', timeout: TIMEOUT } ).catch( () => {} );
 	await page.waitForTimeout( 900 );

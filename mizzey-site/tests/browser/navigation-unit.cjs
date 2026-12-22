@@ -36,8 +36,10 @@ async function fixture( options = {} ) {
 	const api = { sessionId: 'session' };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
-		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, getElementById: () => null },
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
+		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
 		performance: { getEntriesByType: () => [] },
@@ -130,6 +132,22 @@ test( 'returning to the shown entry cancels Back before its late answer can comm
 	assert.equal( f.html.dataset.navigationState, 'ready' );
 } );
 
+test( 'an overlay stepping back to the shown entry, whose address the page itself changed, asks for nothing', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	// A product's option chosen: the page writes it into its own entry's address, keeping the entry's state.
+	f.location.href = 'https://store.test/product/?attribute_flavour=Vanilla';
+	// A menu opened and closed: its entry is taken back, and the browser lands on the page's own entry.
+	f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ], 'the page on screen is not loaded again' );
+	// And it is the page shown now: a link to that address is not asked for either.
+	f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/?attribute_flavour=Vanilla' ) }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ] );
+} );
+
 test( 'tapping the shown page cancels a pending different page', async ( t ) => {
 	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
 	let answer;
@@ -152,7 +170,7 @@ test( 'a link inside an open overlay lets the overlay take its history entry bac
 	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
 	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
 	await pause( 20 );
-	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, asked[ 0 ]?.cancelable, asked[ 0 ]?.detail?.url, f.commits.length ], [ 1, 'mizzey-leave', true, 'https://store.test/category/', 0 ] );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, asked[ 0 ]?.cancelable, f.commits.length ], [ 1, 'mizzey-leave', true, 0 ] );
 	await asked[ 0 ].detail.go();
 	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );

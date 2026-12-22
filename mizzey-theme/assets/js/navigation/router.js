@@ -238,14 +238,10 @@ if ( api && mainOf( document ) ) {
 			event.preventDefault();
 			press( link );
 			// The page shown, or the one loading, is not asked for again.
-			const same = page( new URL( link.href ) ) === shown && ! new URL( link.href ).hash && loading !== link.href;
-			if ( same || loading !== link.href ) {
-				const run = same ? () => { cancel(); scrollTo( 0, 0 ); press( null ); } : () => go( link.href );
-				// A link in an open overlay waits for the overlay to take its history entry back (overlay-motion),
-				// whose popstate listener runs after this module's: a static module listens before a dynamic import.
-				if ( ! link.closest( 'dialog[open]' ) || document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { url: link.href, go: run } } ) ) ) {
-					run();
-				}
+			if ( loading !== link.href ) {
+				const run = page( new URL( link.href ) ) === shown && ! link.hash ? () => { cancel(); scrollTo( 0, 0 ); } : () => go( link.href );
+				// An open overlay takes its entry back first (overlay-motion; see the navigation README).
+				document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { go: run } } ) ) && run();
 			}
 		}
 	} );
@@ -253,8 +249,10 @@ if ( api && mainOf( document ) ) {
 		saveScroll();
 		cancel();
 		key = event.state?.navigationKey || String( Date.now() );
-		// The page shown, or an entry of an earlier load of the page (the Interactivity runtime loads it in full).
-		if ( page( location ) === shown ) {
+		// The page shown (also its own entry after an option changed its address), or an entry of an earlier
+		// load of the page (the Interactivity runtime loads it in full).
+		if ( page( location ) === shown || key === shownKey ) {
+			shown = page( location );
 			shownKey = key;
 			lastScroll = positions.get( key ) ?? event.state?.navigationScroll ?? 0;
 			scrollTo( 0, lastScroll );

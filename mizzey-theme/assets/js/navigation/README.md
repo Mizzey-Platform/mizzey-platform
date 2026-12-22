@@ -93,9 +93,11 @@ the requested address in full.
 
 The listing uses this mode (spec 071 slice 3). Its phone drawer keeps staging choices and requesting its preview
 count until Show products applies them. The theme's `mizzey-leave` event accepts either its original URL string or
-`{ url, go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
-apply in place instead of the overlay performing a full load. The router sends a link tapped inside an open dialog through the same event, so Back and Forward
-skip the overlay entry. Full server-region swaps keep the filter counts,
+`{ go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
+apply in place instead of the overlay performing a full load. The router sends every in-place link through the same
+event; overlay-motion cancels it only while an overlay holds a history entry, so Back and Forward skip that entry.
+Overlay-motion's popstate listener runs after the router's (a static module listens before a dynamic import), which
+this relies on. After an option changes the page's address, the page's own entry still counts as the page shown. Full server-region swaps keep the filter counts,
 controls, results, chips, paging, head and persistent cart/account marks on the same render. The listing restores
 expanded filter groups and price fields, and the router restores scroll and control focus. It remembers each
 group's open or closed state across renders that omit the group; unseen groups keep their server default.
