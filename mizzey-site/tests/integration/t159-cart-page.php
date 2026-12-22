@@ -1461,7 +1461,8 @@ run(
 		$check( str_contains( $screen, 'at most 24' ) && str_contains( $screen, '2 were left out' ), 'FR-008 more than 24 sent: the notice says how many were left out' );
 		$check( str_contains( $screen, 'data-sortable="true"' ), 'FR-008 the list is put in order on its screen (the search field can be reordered)' );
 
-		// The phone's tab bar: the cart page is compact (no tab bar) only while the cart has lines (C1-Cart-Phone 8).
+		// The cart page keeps the compact header, empty or not (C1-Cart-Phone 8); that only the empty one shows the tab bar is
+		// seen in the browser (cart-changes.cjs, SF1).
 		foreach ( array( 'canvas', 'header' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
@@ -1474,7 +1475,7 @@ run(
 		} finally {
 			remove_filter( 'woocommerce_is_cart', '__return_true' );
 		}
-		$check( is_string( $full ) && 'compact' === $full && 'compact' !== $none, "C1-Cart-Phone 8 the cart page drops the tab bar only while the cart has lines ({$full}, {$none})" );
+		$check( 'compact' === $full && 'compact' === $none, "C1-Cart-Phone 8 the cart page has the compact header, with lines and empty ({$full}, {$none})" );
 
 		return $ok;
 	}
