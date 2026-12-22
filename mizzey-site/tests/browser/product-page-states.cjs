@@ -299,9 +299,10 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 						}
 						return false;
 					};
+					// Not counted: words for a screen reader only, and WPML's own strip on a site registered for development.
 					const out = [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => {
 						const r = el.getBoundingClientRect();
-						return r.width > 0 && ( r.right > innerWidth + 0.5 || r.left < -0.5 ) && ! el.closest( '[inert], dialog:not([open]), .screen-reader-text, .mizzey-visually-hidden' ) && ! clipped( el );
+						return r.width > 0 && ( r.right > innerWidth + 0.5 || r.left < -0.5 ) && ! el.closest( '[inert], dialog:not([open]), .screen-reader-text, .mizzey-visually-hidden, .otgs-development-site-front-end' ) && ! clipped( el );
 					} ).slice( 0, 4 ).map( ( el ) => `${ el.tagName.toLowerCase() }.${ el.className.toString().split( ' ' )[ 0 ] } ${ Math.round( el.getBoundingClientRect().left ) }..${ Math.round( el.getBoundingClientRect().right ) }` );
 					// Text running out of its own box does not widen the box: named here, to find the cause.
 					const spill = [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle( el ).overflowX === 'visible' && ! el.closest( '.mizzey-gallery__slides' ) ).slice( -3 ).map( ( el ) => `${ el.tagName.toLowerCase() }.${ el.className.toString().split( ' ' )[ 0 ] } ${ el.clientWidth }<${ el.scrollWidth }` );

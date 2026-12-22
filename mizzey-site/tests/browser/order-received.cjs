@@ -588,7 +588,7 @@ async function gate( page, c, label ) {
 	const drawn = await page.evaluate( () => {
 		const line = document.querySelector( '.mizzey-received__offline' );
 		const css = getComputedStyle( line );
-		const button = line.previousElementSibling.getBoundingClientRect();
+		const button = line.closest( '.mizzey-received__gate' ).querySelector( 'button[type="submit"]' ).getBoundingClientRect();
 		return [ line.classList.contains( 'mizzey-offline' ), css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', getComputedStyle( line.querySelector( 'svg' ) ?? line ).stroke, Math.round( line.getBoundingClientRect().top - button.bottom ) ];
 	} );
 	assert.deepEqual( drawn, [ true, ...( c.lang === 'ar' ? [ '14px', '24px' ] : [ '13px', '20px' ] ), 'rgb(205, 41, 73)', 12 ], label + ' offline: the drawn offline line, 12 under the button ' + drawn );

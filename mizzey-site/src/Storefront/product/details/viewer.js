@@ -7,7 +7,7 @@ const $ = ( s, el = root ) => el.querySelector( s );
 
 function viewer( dialog ) {
 	const img = $( 'img', dialog );
-	const label = $( 'p', dialog );
+	const label = $( '[data-template]', dialog );
 	let photos = [];
 	let name = '';
 	let at = 0;

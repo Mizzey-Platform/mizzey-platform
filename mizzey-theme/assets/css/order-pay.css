@@ -34,8 +34,8 @@
 .mizzey-pay__form.is-paying :is(.mizzey-checkout__methods, .mizzey-checkout__terms) { opacity: 0.5; }
 
 @media (max-width: 1023.98px) {
-	/* Room for the sticky Pay now bar, which only the payable state has. */
-	.mizzey-pay[data-pay="payable"] .mizzey-pay__page { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
+	/* Room for the fixed Pay now bar, which only the payable state has, in the footer's own colour under it. */
+	.mizzey-pay[data-pay="payable"] .mizzey-after { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
 	.mizzey-pay__form .mizzey-pay__now { display: none; }
 }
 

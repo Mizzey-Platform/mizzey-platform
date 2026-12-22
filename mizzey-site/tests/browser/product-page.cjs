@@ -385,15 +385,30 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 				if ( ! pop || ! pop.matches( ':popover-open, [open]' ) ) {
 					return null;
 				}
-				return { links: [ ...pop.querySelectorAll( 'a' ) ].map( ( a ) => a.href ), copy: !! pop.querySelector( '.mizzey-share__copy' ), focus: pop.contains( document.activeElement ) };
+				return { links: [ ...pop.querySelectorAll( 'a' ) ].map( ( a ) => a.href ), copy: !! pop.querySelector( '.mizzey-share__copy' ), text: pop.querySelector( '.mizzey-share__copy' )?.dataset.text, name: document.querySelector( '.mizzey-buy__name' ).textContent.trim(), focus: pop.contains( document.activeElement ) };
 			} );
 			const url = encodeURIComponent( plan.urls.simple );
 			check( share && share.copy && share.links.some( ( l ) => l.startsWith( 'https://wa.me/' ) ) && share.links.some( ( l ) => l.includes( 'facebook.com' ) && l.includes( url ) ) && share.links.some( ( l ) => l.includes( 'x.com' ) ) && share.links.some( ( l ) => l.startsWith( 'mailto:' ) ), `PDP-21 [en 1440] Share opens Copy link and the WhatsApp, Facebook, X and email addresses (${ JSON.stringify( share ) })` );
+			const words = share ? encodeURIComponent( share.text ) : '-';
+			// The letter says the whole name; its subject the first 49 characters of one longer than 50.
+			const subject = share && ( share.name.length > 50 ? share.text.replace( share.name, share.name.slice( 0, 49 ) + '…' ) : share.text );
+			check( share && share.text.replace( /[\u200e\u200f]/g, '' ) === 'Found this on Mizzey: ' + share.name && share.links.some( ( l ) => l.startsWith( 'https://wa.me/' ) && l.includes( words + '%0A' + url ) ) && share.links.some( ( l ) => l.includes( 'x.com' ) && l.includes( words ) ) && share.links.some( ( l ) => l.startsWith( 'mailto:' ) && l.includes( 'body=' + words + '%0D%0A' ) && new URL( l ).searchParams.get( 'subject' ) === subject ), `PDP-21 [en 1440] WhatsApp, X, email and the copied text say where the product was found, before the link (${ JSON.stringify( share ) })` );
 			await shot( page, 'en-1440-share' );
 			await page.keyboard.press( 'Escape' );
 			await page.waitForTimeout( 300 );
 			check( await page.evaluate( () => document.activeElement && document.activeElement.classList.contains( 'mizzey-buy__share' ) ), 'NFR-11 [en 1440] Escape closes Share and focus returns to it' );
 			await page.evaluate( () => window.scrollTo( 0, 0 ) );
+			// The magnifier: under the mouse on the photo, in place of the cursor; gone with the mouse.
+			const photo = await page.locator( '.mizzey-gallery__slide.is-current .mizzey-gallery__image' ).boundingBox();
+			await page.mouse.move( photo.x + photo.width / 2, photo.y + photo.height / 2 );
+			await page.mouse.move( photo.x + photo.width / 2 + 4, photo.y + photo.height / 2 + 4 );
+			await page.waitForSelector( '.mizzey-lens.is-on', { timeout: TIMEOUT } ).catch( () => {} );
+			const glass = await page.evaluate( () => ( { on: !! document.querySelector( '.mizzey-lens.is-on' ), wide: document.querySelector( '.mizzey-lens' )?.offsetWidth, cursor: document.querySelector( '.mizzey-gallery__slides' ).style.cursor } ) );
+			check( glass.on && glass.wide === 160 && glass.cursor === 'none', `PDP-01 [en 1440] a mouse over the photo shows the magnifier in place of the cursor (${ JSON.stringify( glass ) })` );
+			await shot( page, 'en-1440-lens' );
+			await page.mouse.move( 2, 2 );
+			await page.waitForTimeout( 400 );
+			check( await page.evaluate( () => ! document.querySelector( '.mizzey-lens.is-on' ) ), 'PDP-01 [en 1440] the magnifier goes with the mouse' );
 			await axe( page, 'en 1440 simple' );
 			check( page.errors.length === 0, `[en 1440] no script error (${ JSON.stringify( page.errors.slice( 0, 3 ) ) })` );
 		}

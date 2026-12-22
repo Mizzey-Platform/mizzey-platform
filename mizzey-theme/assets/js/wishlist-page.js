@@ -168,9 +168,11 @@ function mount( root ) {
 			body: body ? JSON.stringify( body ) : undefined,
 		} );
 		return send().then( ( r ) => {
-			// The visitor's session began or changed after the page was made: the refusal carries the nonce to use now.
-			const fresh = 403 === r.status && r.headers.get( 'X-Mizzey-Nonce' );
-			return fresh ? ( ( root.dataset.wishlistNonce = fresh ), send() ) : r;
+			// The visitor's session began or changed after the page was made: a refusal carries the nonce to use now, and so
+			// does a move to the cart, which may be what began it.
+			const fresh = r.headers.get( 'X-Mizzey-Nonce' );
+			root.dataset.wishlistNonce = fresh || root.dataset.wishlistNonce || '';
+			return fresh && 403 === r.status ? send() : r;
 		} ).then( ( r ) => {
 			// A page kept by the in-place navigation (spec 071) must not show the list as it was.
 			r.ok && document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
