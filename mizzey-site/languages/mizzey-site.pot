@@ -8553,3 +8553,11 @@ msgstr ""
 #: mizzey-site/src/Storefront/quick-look/popup.php
 msgid "View full details"
 msgstr ""
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "Stop!"
+msgstr ""
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
+msgstr ""
