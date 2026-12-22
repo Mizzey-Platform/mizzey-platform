@@ -149,6 +149,8 @@ require_once __DIR__ . '/src/Security/RefusalLog.php';
 require_once __DIR__ . '/src/Security/Limiter.php';
 require_once __DIR__ . '/src/Security/TooManyRequests.php';
 require_once __DIR__ . '/src/Security/LimitsScreen.php';
+require_once __DIR__ . '/src/Security/TurnstileSettings.php';
+require_once __DIR__ . '/src/Security/Turnstile.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteRefused.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteGuard.php';
 require_once __DIR__ . '/src/Catalogue/Import/ExportReader.php';

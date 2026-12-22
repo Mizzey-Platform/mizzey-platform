@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\AccountTracking;
 
 use MizzeySite\Accounts\TrackOrder;
+use MizzeySite\Security\Turnstile;
 use function MizzeySite\Theme\AccountHub\order_number;
 use function MizzeySite\Theme\AccountOrder\tracking;
 use function MizzeySite\Theme\Components\button;
@@ -101,6 +102,8 @@ function lookup_form(array $answer): string
         . wp_nonce_field(TrackOrder::NONCE, TrackOrder::NONCE_FIELD, false, false)
         . element('p', ['class' => 'mizzey-tracking__required'], esc_html__('All fields are required unless marked optional.', 'mizzey-site'))
         . element('div', ['class' => 'mizzey-tracking__fields'], $fields)
+        // The bot check's slot (spec 070 FR-001): empty until the shopper starts on the form, then Cloudflare's widget.
+        . Turnstile::slot('track-order')
         . button(['label' => __('Track order', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'attrs' => ['data-mizzey-busy' => __('Checking', 'mizzey-site')]]));
     return element('div', ['class' => 'mizzey-tracking__form'], $head
         . element('div', ['data-mizzey-tracking-notice' => true], $answer['failed'] ? failure_notice() : '')

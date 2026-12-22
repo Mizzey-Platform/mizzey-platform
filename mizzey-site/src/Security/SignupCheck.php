@@ -27,7 +27,7 @@ final class SignupCheck
 {
     public const FIELD_TOKEN = 'mizzey_signup_token';
     public const FIELD_TRAP  = 'mizzey_signup_extra';
-    public const ROUTES      = ['account', 'checkout', 'order-received', 'wordpress'];
+    public const ROUTES      = ['account', 'checkout', 'order-received', 'wordpress', 'review'];
     public const MIN_AGE     = 3;
     public const MAX_AGE     = 7200;
 

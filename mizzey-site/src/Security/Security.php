@@ -29,6 +29,7 @@ final class Security
         RefusalLog::register();
         TooManyRequests::register();
         LimitsScreen::register();
+        Turnstile::register();
         CommentSurface::register();
         TwoFactor::register();
         TwoFactorIssuer::register();

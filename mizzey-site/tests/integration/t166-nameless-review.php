@@ -14,6 +14,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\DisplayName;
+use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\WindowCounter;
 
 require_once __DIR__ . '/_bootstrap.php';
@@ -115,7 +116,7 @@ run(
 
 		// Through the product page's form, as the browser posts it.
 		$signed = sign_in_account( 'en', $form_user->user_login, $password );
-		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0' ), $signed['cookies'] );
+		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0', SignupCheck::FIELD_TOKEN => SignupCheck::issue( 'review', time() - 10 ), SignupCheck::FIELD_TRAP => '' ) /* the form's timing token, specs/070 FR-013 */, $signed['cookies'] );
 		$by_form = get_comments( array( 'post_id' => $product->get_id(), 'user_id' => $form_user->ID, 'status' => 'all' ) );
 		$form_id = $by_form ? (int) $by_form[0]->comment_ID : 0;
 		if ( $form_id ) {

@@ -744,13 +744,17 @@ if (form) {
             const held = await fetch(local(root.dataset.cart), { credentials: 'same-origin', cache: 'no-store', headers: { Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' } });
             root.dataset.storeNonce = held.headers.get('Nonce') ?? root.dataset.storeNonce;
             const cart = { body: await held.json() };
+            // A guest's invisible bot check (spec 070): its token, or '' when Cloudflare cannot be reached.
+            const slot = root.querySelector('[data-mizzey-turnstile]');
+            const challenge = slot ? await (window.mizzeyTurnstile?.token?.(slot) ?? '') : '';
+            window.mizzeyTurnstile?.reset?.(slot);
             const answer = await fetch(local(root.dataset.cart.replace(/\/cart\/?$/, '/checkout')), {
                 method: 'POST', credentials: 'same-origin', cache: 'no-store',
                 headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
                 body: JSON.stringify({
                     // The method Review shows, as the server keeps it (data-method).
                     billing_address: cart.body.billing_address, shipping_address: cart.body.shipping_address,
-                    payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }],
+                    payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge }],
                     // The Review step's order note; the server cleans it, caps it and puts it on the order once.
                     customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
                 }),

@@ -8747,3 +8747,7 @@ msgstr "عرض كل التفاصيل"
 #: mizzey-site/src/Security/Limiter.php:82
 msgid "Too many requests. Please try again in a few minutes."
 msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Please try again."
+msgstr "يرجى المحاولة مرة أخرى."

@@ -8557,3 +8557,7 @@ msgstr ""
 #: mizzey-site/src/Security/Limiter.php:82
 msgid "Too many requests. Please try again in a few minutes."
 msgstr ""
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Please try again."
+msgstr ""
