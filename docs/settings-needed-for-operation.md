@@ -212,3 +212,4 @@ Open Settings, Marketing tags.
 | Tools, Erase Personal Data | Removes a person's data after they confirm by email | Owner only | The person's | Not applicable | No request is waiting |
 | Settings, Privacy | The privacy policy page | Owner only | Each, through the page's translation | None | Links to the policy are hidden |
 | WooCommerce, Settings, Accounts & Privacy | What an erasure removes, and how long records are kept | Manager | Both | As WooCommerce ships it | Records are kept |
+| WooCommerce, Limits | How many requests each limit allows in its window, by address, account, phone or email; the line above the table shows the address the store reads and whether limits by address are on | Owner only | Both | The recommended numbers each limit declares | A value that is empty or not a whole number above zero keeps the recommended one |

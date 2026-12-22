@@ -8553,3 +8553,7 @@ msgstr ""
 #: mizzey-site/src/Storefront/quick-look/popup.php
 msgid "View full details"
 msgstr ""
+
+#: mizzey-site/src/Security/Limiter.php:82
+msgid "Too many requests. Please try again in a few minutes."
+msgstr ""

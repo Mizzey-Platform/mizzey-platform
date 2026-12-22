@@ -26,6 +26,9 @@ final class Security
         ApplicationPasswords::register();
         SignInMessages::register();
         RecoveryLimiter::register();
+        RefusalLog::register();
+        TooManyRequests::register();
+        LimitsScreen::register();
         CommentSurface::register();
         TwoFactor::register();
         TwoFactorIssuer::register();

@@ -8743,3 +8743,7 @@ msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسه�
 #: mizzey-site/src/Storefront/quick-look/popup.php
 msgid "View full details"
 msgstr "عرض كل التفاصيل"
+
+#: mizzey-site/src/Security/Limiter.php:82
+msgid "Too many requests. Please try again in a few minutes."
+msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد بضع دقائق."
