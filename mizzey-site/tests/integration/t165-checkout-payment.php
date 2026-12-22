@@ -143,10 +143,13 @@ run(
 			$cart->calculate_shipping();
 			$cart->calculate_totals();
 		};
+		// Each shopper has their own phone, as each has their own email: more than three open cash orders on one phone are
+		// refused (specs/070 FR-007). The form's phone has no leading 0; the Store API's has it.
+		$phone_of = static fn ( string $email ): string => '10' . sprintf( '%08d', abs( crc32( $email ) ) % 100000000 );
 		$address = array(
 			'full_name' => 'Mona Adel', 'state' => 'EG-02', 'city' => 'Abu Yousef', 'district' => 'Abu Yousef',
 			'place' => 'apartment', 'address_1' => '14 Al Nakheel Street', 'building' => '14', 'floor' => '3',
-			'apartment' => '8', 'landmark' => '', 'phone' => '1001234567', 'email' => "$tag@example.invalid",
+			'apartment' => '8', 'landmark' => '', 'phone' => $phone_of( "$tag@example.invalid" ), 'email' => "$tag@example.invalid",
 		);
 		$placed = CheckoutAddress::submit( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + $address );
 		$refresh();
@@ -684,10 +687,10 @@ run(
 			}
 			return $jar;
 		};
-		$http_address = static function ( string $email, string $city ): array {
+		$http_address = static function ( string $email, string $city ) use ( $phone_of ): array {
 			return array(
 				'first_name' => 'Mona', 'last_name' => 'Adel', 'address_1' => '14 Al Nakheel Street', 'city' => $city, 'state' => 'EG-02', 'country' => 'EG', 'postcode' => '',
-				'email' => $email, 'phone' => '01001234567', EgyptianAddress::DISTRICT => 'Abu Yousef', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS,
+				'email' => $email, 'phone' => '0' . $phone_of( $email ), EgyptianAddress::DISTRICT => 'Abu Yousef', EgyptianAddress::PLACE => EgyptianAddress::APARTMENTS,
 				EgyptianAddress::BUILDING => '14', EgyptianAddress::FLOOR => '3', EgyptianAddress::APARTMENT => '8', EgyptianAddress::LANDMARK => '',
 			);
 		};
@@ -729,7 +732,7 @@ run(
 			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 		};
 		$steps = array(
-			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email ) ) ),
+			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email, 'phone' => $phone_of( $ns_email ) ) ) ),
 			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) ),
 			$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) ),
 		);
@@ -768,7 +771,7 @@ run(
 		// above both write the same session when they end, so which one's session is kept is WooCommerce's race.)
 		$jar = $jar_of( array(), wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'body' => array() ) ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
 		$own_email = "{$tag}-own@example.invalid";
-		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email ) ) );
+		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email, 'phone' => $phone_of( $own_email ) ) ) );
 		$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 		$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
 		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes' ) );
@@ -845,7 +848,7 @@ run(
 			// The step forms' nonces belong to the shopper and the shopper's session.
 			wp_set_current_user( $shopper );
 			$_COOKIE[ LOGGED_IN_COOKIE ] = $auth_jar[ LOGGED_IN_COOKIE ];
-			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => "$tag-$kind@example.invalid" ) ) );
+			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => "$tag-$kind@example.invalid", 'phone' => $phone_of( "$tag-$kind@example.invalid" ) ) ) );
 			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 			$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
 			unset( $_COOKIE[ LOGGED_IN_COOKIE ] );

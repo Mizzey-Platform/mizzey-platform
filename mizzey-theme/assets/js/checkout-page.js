@@ -207,6 +207,9 @@ if (form) {
             step.outerHTML = html.shipping;
             root.querySelector('[data-checkout-shipping]').hidden = !shown;
         }
+        // The Payment step too while it is closed: cash on delivery depends on the phone and email just saved.
+        const pay = root.querySelector('[data-checkout-payment]');
+        if (html.payment && pay?.hidden) { pay.outerHTML = html.payment; }
         root.querySelector('[data-checkout-disclosure]')?.setAttribute('aria-expanded', String(root.classList.contains('is-summary-open')));
         if (root.dataset.step) { ready(); }
     };

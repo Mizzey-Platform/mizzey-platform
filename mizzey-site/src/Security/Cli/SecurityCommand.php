@@ -141,8 +141,9 @@ final class SecurityCommand
     /**
      * Sets how long an unpaid card order holds its stock, once.
      *
-     * Sets WooCommerce's hold stock setting to 30 minutes and marks it as set. Run again, it changes nothing, so a value
-     * staff chose afterwards is kept (WooCommerce, Settings, Products, Inventory).
+     * Sets WooCommerce's hold stock setting to 30 minutes when it is unset or still WooCommerce's own 60, and marks it
+     * as set. A value staff chose, before or after, is kept (WooCommerce, Settings, Products, Inventory). Says when
+     * WooCommerce's stock management is off, as nothing is held or released then.
      *
      * ## EXAMPLES
      *
@@ -160,32 +161,47 @@ final class SecurityCommand
         if (! function_exists('wc_format_option_hold_stock_minutes')) {
             WP_CLI::error(__('WooCommerce is not active.', 'mizzey-site'));
         }
-        if (! self::holdStock()) {
-            WP_CLI::success(sprintf(
+        $done = self::holdStock();
+        if ('failed' === $done) {
+            WP_CLI::error(__('The hold stock setting did not persist. Run the command again.', 'mizzey-site'));
+        }
+        if (get_option('woocommerce_manage_stock') !== 'yes') {
+            WP_CLI::warning(__('WooCommerce stock management is off, so no stock is held or released.', 'mizzey-site'));
+        }
+        WP_CLI::success('set' === $done
+            ? __('An unpaid order now holds its stock for 30 minutes.', 'mizzey-site')
+            : sprintf(
                 /* translators: %s: a number of minutes, or nothing when stock is not held. */
-                __('The hold stock setting was set before and is kept: %s minutes.', 'mizzey-site'),
-                (string) get_option('woocommerce_hold_stock_minutes'),
+                __('The hold stock setting was chosen before and is kept: %s minutes.', 'mizzey-site'),
+                (string) get_option('woocommerce_hold_stock_minutes')
             ));
-            return;
-        }
-        if ((string) get_option('woocommerce_hold_stock_minutes') !== (string) self::HOLD_STOCK_MINUTES) {
-            WP_CLI::error(__('The hold stock setting did not persist.', 'mizzey-site'));
-        }
-        WP_CLI::success(__('An unpaid order now holds its stock for 30 minutes.', 'mizzey-site'));
     }
 
-    /** Sets the hold stock minutes the first time only; false when it was set before. */
-    public static function holdStock(): bool
+    /**
+     * Sets the hold stock minutes the first time only, over an unset value or WooCommerce's own 60. The mark is not set
+     * when the write failed, so the command can be run again.
+     *
+     * @return string set, kept (a value staff chose, now marked), marked (done before) or failed
+     */
+    public static function holdStock(): string
     {
         if (get_option(self::HOLD_STOCK_SET, '') !== '') {
-            return false;
+            return 'marked';
         }
-        // WooCommerce's own save step for this setting: it also plans the next release of unpaid orders.
-        $minutes = wc_format_option_hold_stock_minutes((string) self::HOLD_STOCK_MINUTES, [], (string) self::HOLD_STOCK_MINUTES);
-        update_option('woocommerce_hold_stock_minutes', (string) $minutes);
-        update_option(self::HOLD_STOCK_SET, gmdate('Y-m-d'), false);
+        $done = 'kept';
+        // An empty value is a choice too: staff switched the hold off.
+        if (in_array(get_option('woocommerce_hold_stock_minutes', false), [false, '60', 60], true)) {
+            // WooCommerce's own save step for this setting: it also plans the next release of unpaid orders.
+            $minutes = (string) wc_format_option_hold_stock_minutes((string) self::HOLD_STOCK_MINUTES, [], (string) self::HOLD_STOCK_MINUTES);
+            update_option('woocommerce_hold_stock_minutes', $minutes);
+            if ((string) get_option('woocommerce_hold_stock_minutes') !== $minutes) {
+                return 'failed';
+            }
+            $done = 'set';
+        }
+        update_option(self::HOLD_STOCK_SET, '1', false);
 
-        return true;
+        return $done;
     }
 
     /**

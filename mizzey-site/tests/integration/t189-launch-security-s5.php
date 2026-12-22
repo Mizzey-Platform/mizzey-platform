@@ -2,14 +2,16 @@
 /**
  * t189, NFR-05 (spec 070 slice 5, FR-007 to FR-010, K-1, K-2): the limits on orders.
  *
- * In the WordPress process, on the runtime's own order storage, with a fresh phone and email each run. Three open orders
- * (the third placed through the Store API checkout itself) refuse the fourth at the Store API and at the classic form,
- * before stock moves; an unpaid card order counts nothing; a second connection holding the phone's lock refuses
- * (FR-007). Two failed deliveries take cash on delivery off the Payment step and refuse it at Place order, with the
+ * In the WordPress process, on the runtime's own order storage, with a fresh phone and email each run. Three open unpaid
+ * cash orders (the third placed through the Store API checkout itself) refuse the fourth in cash on the Payment step, at
+ * the Store API, at the classic form and when an existing order is paid in cash through its own address, before stock
+ * moves; a card order is never counted and never refused; a second connection holding the phone's lock refuses cash only.
+ * The account that owns the orders reads its own sentence, everybody else the neutral one, in English and Arabic, on the
+ * page the theme draws, with the card on and off (FR-007). Two failed deliveries take cash on delivery off the Payment step and refuse it at Place order, with the
  * sentence, until staff clear it on the order screen (FR-008). The customer's own cancellations through WooCommerce's
  * own handler stop new orders after the third, staff cancellations count nothing, and staff clear it (FR-009). A
  * cancelled cash on delivery order gives its stock back once, and the hold stock setting is set once (FR-010). The
- * privacy export and erasure cover what is kept.
+ * privacy export and erasure cover what is kept. PayTabs is answered here: nothing leaves this process.
  *
  * The scenarios run from the command line, which the limits do not count: `mizzey_order_limits_exempt` turns that off.
  *
@@ -23,6 +25,8 @@ use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\OrderStock;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Payments\PayTabs\PayTabsCheckout;
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\Cli\SecurityCommand;
 use MizzeySite\Security\Limiter;
 use MizzeySite\Security\LimitSettings;
@@ -77,6 +81,9 @@ run(
 		$phone = '010' . wp_rand( 10000000, 99999999 );
 		$email = "$tag@example.invalid";
 		$who   = array( 'phone' => $phone, 'email' => $email );
+		// The signed-in customer whose own orders are on the way.
+		$own_phone = '011' . wp_rand( 10000000, 99999999 );
+		$own_email = "$tag-shopper@example.invalid";
 		$was   = get_current_user_id();
 		wp_set_current_user( 0 );
 		$public = '__return_false';
@@ -86,8 +93,33 @@ run(
 		$source = new T189Source();
 		$bind   = static fn () => $source;
 		add_filter( StockGateway::SOURCE_FILTER, $bind, PHP_INT_MAX );
-		$no_http = static fn ( $pre ) => new \WP_Error( 'http_request_failed', 't189 sends nothing' );
-		add_filter( 'pre_http_request', $no_http, PHP_INT_MAX );
+		// PayTabs as the test keys would make it, answered here (as t165); every other address is refused.
+		$secret    = 'T189SK' . wp_generate_password( 30, false );
+		$endpoint  = 'https://payments.example.invalid';
+		$provider  = PayTabsProvider::with( (string) wp_rand( 100000000, 999999999 ) . '189', $secret, $endpoint );
+		$providers = static fn (): array => array( $provider );
+		$sales     = array();
+		$http      = static function ( $pre, $args, $url ) use ( $endpoint, &$sales ) {
+			if ( ! str_starts_with( (string) $url, $endpoint . '/' ) ) {
+				return new \WP_Error( 'http_request_failed', 't189 sends nothing' );
+			}
+			$body = (array) json_decode( (string) $args['body'], true );
+			if ( str_ends_with( (string) $url, '/payment/query' ) ) {
+				$ref    = (string) ( $body['tran_ref'] ?? '' );
+				$sale   = (array) ( $sales[ $ref ] ?? array() );
+				$answer = array(
+					'tran_ref' => $ref, 'cart_id' => $sale['cart_id'] ?? '', 'cart_amount' => $sale['cart_amount'] ?? '', 'cart_currency' => $sale['cart_currency'] ?? '',
+					'tran_type' => 'Sale', 'payment_result' => array( 'response_status' => 'P', 'transaction_time' => gmdate( 'c' ) ),
+				);
+			} else {
+				$ref           = 'T189' . wp_generate_password( 18, false );
+				$sales[ $ref ] = $body;
+				$answer        = array( 'tran_ref' => $ref, 'redirect_url' => $endpoint . '/pay/' . $ref );
+			}
+			return array( 'body' => wp_json_encode( $answer ), 'response' => array( 'code' => 200 ), 'headers' => array(), 'cookies' => array() );
+		};
+		add_filter( 'mizzey_payment_providers', $providers, PHP_INT_MAX );
+		add_filter( 'pre_http_request', $http, PHP_INT_MAX, 3 );
 		add_filter( 'pre_wp_mail', '__return_true' );
 
 		$product = $s->simple_product( "$tag Serum", '300', null );
@@ -112,34 +144,41 @@ run(
 			}
 		}
 		\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		$card    = WC()->payment_gateways()->payment_gateways()[ PayTabsProvider::ID ];
+		$card_on = $card->enabled;
+		$card->enabled = 'yes';
 		$cod     = WC()->payment_gateways()->payment_gateways()[ CheckoutPayment::COD ];
 		$enabled = $cod->enabled;
 		$cod->enabled = 'yes';
 		$methods      = $cod->enable_for_methods;
 		$cod->enable_for_methods = array();
 		$s->on_finish(
-			static function () use ( $s, $egypt, $flat, $public, $bind, $no_http, $cod, $enabled, $methods, $who, $phone, $email, $was, $wpdb ): void {
+			static function () use ( $s, $egypt, $flat, $public, $bind, $http, $providers, $card, $card_on, $cod, $enabled, $methods, $who, $phone, $email, $own_phone, $own_email, $was, $wpdb ): void {
 				OrderLimits::release();
 				OrderLimits::clearCancellations( $who );
 				OrderLimits::forgetCod( $phone );
 				foreach ( array_merge( OrderLimits::OPEN_LIMITS, OrderLimits::CANCEL_LIMITS, array( 'cod' => OrderLimits::COD_LIMIT ) ) as $name ) {
 					$limit = LimitSettings::get( $name );
-					foreach ( array( $phone, $email ) as $identity ) {
+					foreach ( array( $phone, $email, $own_phone, $own_email ) as $identity ) {
 						$value = Limiter::identity( $limit, $identity );
 						if ( '' !== $value ) {
 							$wpdb->delete( RefusalLog::table(), array( 'limit_name' => $name, 'key_hash' => Limiter::counter( $limit, $value ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 						}
 					}
 				}
-				foreach ( wc_get_orders( array( 'billing_phone' => $phone, 'limit' => -1, 'status' => array_merge( array_keys( wc_get_order_statuses() ), array( 'checkout-draft' ) ), 'return' => 'ids' ) ) as $id ) {
-					$s->track_order( (int) $id );
+				foreach ( array( $phone, $own_phone ) as $by ) {
+					foreach ( wc_get_orders( array( 'billing_phone' => $by, 'limit' => -1, 'status' => array_merge( array_keys( wc_get_order_statuses() ), array( 'checkout-draft' ) ), 'return' => 'ids' ) ) as $id ) {
+						$s->track_order( (int) $id );
+					}
 				}
 				$egypt->delete();
 				delete_option( "woocommerce_flat_rate_{$flat}_settings" );
 				\WC_Cache_Helper::get_transient_version( 'shipping', true );
 				remove_filter( 'mizzey_order_limits_exempt', $public, 99 );
 				remove_filter( StockGateway::SOURCE_FILTER, $bind, PHP_INT_MAX );
-				remove_filter( 'pre_http_request', $no_http, PHP_INT_MAX );
+				remove_filter( 'pre_http_request', $http, PHP_INT_MAX );
+				remove_filter( 'mizzey_payment_providers', $providers, PHP_INT_MAX );
+				$card->enabled = $card_on;
 				remove_filter( 'pre_wp_mail', '__return_true' );
 				$cod->enabled = $enabled;
 				$cod->enable_for_methods = $methods;
@@ -148,18 +187,19 @@ run(
 				WC()->session->set( CheckoutPayment::PLACED, null );
 				WC()->session->set( 'store_api_draft_order', null );
 				WindowCounter::forget( CheckoutAddress::key() );
+				WindowCounter::forget( PayTabsCheckout::visitorCounter( 'page' ) );
 				wp_set_current_user( $was );
 				unset( $_POST[ OrderLimitsPanel::NONCE . '_nonce' ], $_POST[ OrderLimitsPanel::COD ], $_POST[ OrderLimitsPanel::CANCELLATIONS ] );
 				unset( $_GET['cancel_order'], $_GET['order'], $_GET['order_id'], $_GET['_wpnonce'] );
 			}
 		);
 
-		$order = static function ( string $status ) use ( $s, $product, $phone, $email ): \WC_Order {
-			$made = wc_create_order();
+		$order = static function ( string $status, string $method = 'cod', int $account = 0 ) use ( $s, $product, $phone, $email, $own_phone, $own_email ): \WC_Order {
+			$made = wc_create_order( array( 'customer_id' => $account ) );
 			$made->add_product( $product, 1 );
-			$made->set_billing_phone( $phone );
-			$made->set_billing_email( $email );
-			$made->set_payment_method( 'cod' );
+			$made->set_billing_phone( $account > 0 ? $own_phone : $phone );
+			$made->set_billing_email( $account > 0 ? $own_email : $email );
+			$made->set_payment_method( $method );
 			$made->calculate_totals();
 			$made->save();
 			$s->track_order( $made->get_id() );
@@ -191,14 +231,28 @@ run(
 		$unlimit = static function (): void {
 			WindowCounter::forget( CheckoutAddress::key() );
 			WindowCounter::forget( CheckoutAddress::key( true ) );
+			WindowCounter::forget( PayTabsCheckout::visitorCounter( 'page' ) );
+		};
+		// In one process the Store API checkout route keeps its last order object, which a request over HTTP never sees.
+		$apart = static function (): void {
+			WC()->session->set( 'store_api_draft_order', null );
+			foreach ( (array) ( rest_get_server()->get_routes()['/wc/store/v1/checkout'] ?? array() ) as $definition ) {
+				$callback = $definition['callback'] ?? null;
+				$callback = is_object( $callback ) && method_exists( $callback, 'original' ) ? $callback->original() : $callback;
+				$route    = is_array( $callback ) ? $callback[0] : null;
+				if ( is_object( $route ) && property_exists( $route, 'order' ) ) {
+					( new \ReflectionProperty( $route, 'order' ) )->setValue( $route, null );
+				}
+			}
 		};
 		$refresh = static function (): void {
 			WC()->session->set( 'shipping_for_package_0', null );
 			WC()->cart->calculate_shipping();
 			WC()->cart->calculate_totals();
 		};
-		$steps = static function () use ( $unlimit, $refresh, $address, $product ): bool {
+		$steps = static function () use ( $unlimit, $apart, $refresh, $address, $product ): bool {
 			$unlimit();
+			$apart();
 			WC()->cart->empty_cart( false );
 			WC()->session->set( CheckoutPayment::CHOSEN, null );
 			// Nothing left over from the order placed before.
@@ -211,11 +265,11 @@ run(
 			$unlimit();
 			return 200 === $a['status'] && 200 === $b['status'];
 		};
-		$pay = static function () use ( $unlimit ): array {
+		$pay = static function ( string $method = CheckoutPayment::COD ) use ( $unlimit ): array {
 			$unlimit();
-			return CheckoutPayment::submit( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
+			return CheckoutPayment::submit( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => $method ) );
 		};
-		$place = static function () use ( $unlimit ): array {
+		$place = static function ( string $method = CheckoutPayment::COD ) use ( $unlimit ): array {
 			$unlimit();
 			$read    = rest_do_request( new \WP_REST_Request( 'GET', '/wc/store/v1/cart' ) )->get_data();
 			$request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
@@ -225,7 +279,7 @@ run(
 			$request->set_body( (string) wp_json_encode( array(
 				'billing_address'  => $read['billing_address'] ?? array(),
 				'shipping_address' => $read['shipping_address'] ?? array(),
-				'payment_method'   => CheckoutPayment::COD,
+				'payment_method'   => $method,
 				'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) ),
 			) ) );
 			$answer = rest_do_request( $request );
@@ -234,53 +288,139 @@ run(
 			OrderLimits::release();
 			return array( $answer->get_status(), (string) ( $body['message'] ?? '' ), (string) ( $body['mizzey_checkout']['state'] ?? '' ), (int) ( $body['order_id'] ?? 0 ) );
 		};
-		$ask = static function ( string $method = 'paytabs' ) use ( $phone, $email ): ?array {
+		// Paying an order already made, at its own address in the Store API.
+		$again = static function ( int $id, string $method ) use ( $unlimit ): array {
+			$unlimit();
+			$made    = wc_get_order( $id );
+			$request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout/' . $id );
+			$request->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( (string) wp_json_encode( array(
+				'key'             => $made->get_order_key(),
+				'billing_email'   => $made->get_billing_email(),
+				'billing_address' => $made->get_address( 'billing' ),
+				'payment_method'  => $method,
+				'payment_data'    => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) ),
+			) ) );
+			$answer = rest_do_request( $request );
+			$body   = (array) $answer->get_data();
+			OrderLimits::release();
+			return array( $answer->get_status(), (string) ( $body['message'] ?? '' ), (string) ( $body['code'] ?? '' ) );
+		};
+		$neutral = 'Cash on delivery is not available for this order. Please pay by card.';
+		$contact = 'Cash on delivery is not available for this order. Please contact us.';
+		$owner   = 'You already have cash on delivery orders on the way. Please pay by card, or contact us.';
+		$alone   = 'You already have cash on delivery orders on the way. Please contact us.';
+		$ask = static function ( string $method = 'cod' ) use ( $phone, $email ): ?array {
 			$answer = OrderLimits::refusal( $phone, $email, 0, $method, 0, true );
 			OrderLimits::release();
 			return $answer;
 		};
 
-		// ---- FR-007: three open orders ---------------------------------------------------------------------------
+		// ---- FR-007: three open, unpaid cash orders --------------------------------------------------------------
 		$order( 'processing' );
 		$last = $order( StatusModel::SHIPPED );
 		$order( 'pending' );
 		$order( 'failed' );
-		$check( null === $ask(), 'FR-007 K-1 two open orders, one unpaid and one failed: the next is served' );
+		// Never counted: card orders, however many, and a cash order whose money is in.
+		for ( $i = 0; $i < 3; $i++ ) {
+			$order( 'processing', PayTabsProvider::ID );
+		}
+		$paid = $order( 'processing' );
+		$paid->set_date_paid( time() );
+		$paid->save();
+		$check( null === $ask(), 'FR-007 K-1 two open cash orders, beside one unpaid, one failed, one paid in cash and three by card: the next is served' );
 		$ready = $steps() && 200 === $pay()['status'];
 		$check( $ready, 'the Address, Shipping and Payment steps complete' );
 		$before = $source->level;
 		list( $status, $said, , $placed ) = $place();
-		$check( $status < 300 && $placed > 0 && $source->level === $before - 1, "FR-007 the third order is placed through the Store API and takes its stock ({$status} {$said})" );
-		$check( $steps() && 200 === $pay()['status'], 'the steps complete again' );
+		$check( $status < 300 && $placed > 0 && $source->level === $before - 1, "FR-007 the third cash order is placed through the Store API and takes its stock ({$status} {$said})" );
+
+		$check( $steps(), 'the Address and Shipping steps complete again' );
+		$refused = $pay();
+		$check( 400 === $refused['status'] && $neutral === $refused['body']['message'], 'FR-007 K-1 the Payment step refuses the fourth in cash with the neutral sentence (' . $refused['body']['message'] . ')' );
+		$html = \MizzeySite\Theme\Checkout\payment( true );
+		$check( str_contains( $html, $neutral ) && ! str_contains( $html, 'Not available at the moment.' ), 'FR-007 the page prints that sentence on the dimmed method' );
+		$read = new \WP_REST_Request( 'GET', '/wc/store/v1/cart' );
+		$read->set_header( 'X-Mizzey-Checkout', '1' );
+		$parts = (array) ( rest_do_request( $read )->get_data()['mizzey_checkout'] ?? array() );
+		$check( str_contains( (string) ( $parts['payment'] ?? '' ), $neutral ), 'FR-007 the cart read after the Address step brings the Payment step with it' );
+		// Chosen before the third order was placed, or sent by another client: Place order asks again.
+		WC()->session->set( CheckoutPayment::CHOSEN, CheckoutPayment::COD );
 		$before = $source->level;
 		list( $status, $said, $frame ) = $place();
-		$check( 400 === $status && 'limited' === $frame && str_starts_with( $said, 'You already have orders on the way.' ), "FR-007 K-1 the fourth is refused with the limited notice ({$status} {$frame}: {$said})" );
+		$check( 400 === $status && 'payment' === $frame && $neutral === $said, "FR-007 K-1 Place order refuses the fourth in cash, back on the Payment step ({$status} {$frame}: {$said})" );
 		$check( $before === $source->level, 'FR-007 the refusal takes no stock' );
 		$errors = new \WP_Error();
 		CheckoutPayment::classic( array( 'payment_method' => 'cod', 'terms' => 1, 'billing_phone' => '+2' . $phone, 'billing_email' => 'other-' . $email ), $errors );
 		OrderLimits::release();
-		$check( in_array( OrderLimits::LIMITED, $errors->get_error_codes(), true ), 'FR-007 the classic form is refused too, the phone typed with +20 and another email (' . implode( ',', $errors->get_error_codes() ) . ')' );
+		$check( array( 'mizzey_checkout_payment' ) === $errors->get_error_codes() && array( $neutral ) === $errors->get_error_messages(), 'FR-007 the classic form is refused too, the phone typed with +20 and another email (' . implode( ',', $errors->get_error_messages() ) . ')' );
 		$limit = LimitSettings::get( 'open_orders_phone' );
 		$key   = Limiter::counter( $limit, Limiter::identity( $limit, $phone ) );
 		$kept  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . RefusalLog::table() . ' WHERE limit_name = %s AND key_hash = %s', 'open_orders_phone', $key ) ); // phpcs:ignore WordPress.DB
 		$check( $kept > 0 && ! str_contains( $key, substr( $phone, 1 ) ), 'the refusal is in the record under a hashed key' );
-		$existing = static function ( string $method ) use ( $phone, $email ): ?array {
-			$answer = ( new \ReflectionMethod( CheckoutPayment::class, 'orderLimits' ) )->invoke( null, $phone, $email, 0, $method, 0, true );
+
+		// Cash the only method on: nothing to pay with instead, so the sentence says contact us.
+		$card->enabled = 'no';
+		$refused       = $pay();
+		$html          = \MizzeySite\Theme\Checkout\payment( true );
+		list( $status, $said ) = $place();
+		$card->enabled = 'yes';
+		$check( 400 === $refused['status'] && $contact === $refused['body']['message'] && 400 === $status && $contact === $said, "FR-007 with the card off, both steps say contact us ({$refused['body']['message']} / {$said})" );
+		$check( str_contains( $html, $contact ) && ! str_contains( $html, 'try again later' ) && ! str_contains( $html, 'pay by card' ), 'FR-007 with the card off, the page prints that sentence and never "try again later"' );
+
+		// The card is never refused by it: a new order, and paying the same order again.
+		$check( $steps() && 200 === $pay( PayTabsProvider::ID )['status'], 'FR-007 three open cash orders: the Payment step takes the card' );
+		list( $status, $said, $frame, $by_card ) = $place( PayTabsProvider::ID );
+		$check( $status < 300 && $by_card > 0 && 1 === count( $sales ), "FR-007 the card order goes through to the payment page ({$status} {$frame} {$said})" );
+		if ( $by_card > 0 ) {
+			list( $status, $said, $code ) = $again( $by_card, CheckoutPayment::COD );
+			$check( 400 === $status && 'mizzey_checkout_payment' === $code && $neutral === $said && PayTabsProvider::ID === wc_get_order( $by_card )->get_payment_method(), "FR-007 changing that order to cash at its own address is refused, and it stays a card order ({$status} {$code}: {$said})" );
+			list( $status, $said, $code ) = $again( $by_card, PayTabsProvider::ID );
+			$check( $status < 300, "FR-007 trying the card again on it is served ({$status} {$code} {$said})" );
+		}
+
+		// Whose orders they are decides the words.
+		$shopper = (int) wp_insert_user( array( 'user_login' => "$tag-shopper", 'user_email' => $own_email, 'user_pass' => wp_generate_password( 24 ), 'role' => 'customer' ) );
+		$s->track_user( $shopper );
+		for ( $i = 0; $i < 3; $i++ ) {
+			$order( 'processing', 'cod', $shopper );
+		}
+		$words = static function ( string $a_phone, string $an_email, int $account ) use ( $card ): array {
+			wp_set_current_user( $account );
+			WC()->customer->set_billing_phone( $a_phone );
+			WC()->customer->set_billing_email( $an_email );
+			$out = array( (string) ( OrderLimits::refusal( $a_phone, $an_email, $account, 'cod', 0, true )['message'] ?? '' ) );
 			OrderLimits::release();
-			return $answer;
+			$out[]         = \MizzeySite\Theme\Checkout\payment( true );
+			$card->enabled = 'no';
+			$out[]         = \MizzeySite\Theme\Checkout\payment( true );
+			$card->enabled = 'yes';
+			wp_set_current_user( 0 );
+			return $out;
 		};
-		$check( null === $existing( 'paytabs' ) && 400 === ( $existing( 'cod' )['status'] ?? 0 ), 'FR-007 trying the card again on an order already made is never counted; changing it to cash is' );
+		$mine = $words( $own_phone, $own_email, $shopper );
+		$check( $owner === $mine[0] && str_contains( $mine[1], $owner ) && str_contains( $mine[2], $alone ) && ! str_contains( $mine[2], 'try again later' ), "FR-007 the account that has the orders is told of them, with the card on and off ({$mine[0]})" );
+		$guest = $words( $own_phone, $own_email, 0 );
+		$other = $words( $phone, $own_email . '.other', $shopper );
+		$check( $neutral === $guest[0] && str_contains( $guest[1], $neutral ) && ! str_contains( $guest[1] . $guest[2], 'already have' ), "K-2 a visitor who types that phone and email reads the neutral sentence ({$guest[0]})" );
+		$check( $neutral === $other[0] && str_contains( $other[1], $neutral ) && ! str_contains( $other[1] . $other[2], 'already have' ), "K-2 so does a signed-in customer who types somebody else's phone ({$other[0]})" );
+		OrderLimits::cash( $phone, $email, 0 );
+		$queries = $wpdb->num_queries;
+		OrderLimits::cash( $phone, $email, 0 );
+		$check( $queries === $wpdb->num_queries, 'the Payment step asks the database once a request for one phone and email' );
 		remove_filter( 'mizzey_order_limits_exempt', $public, 99 );
 		$check( null === $ask(), 'K-3 the command line is not limited' );
 		add_filter( 'mizzey_order_limits_exempt', $public, 99 );
-		$check( null !== $ask(), 'the same question is refused for a shopper' );
+		$check( $neutral === ( $ask()['message'] ?? '' ) && null === $ask( PayTabsProvider::ID ), 'the same question is refused for a shopper in cash, not by card' );
 		wc_get_order( $last->get_id() )->update_status( StatusModel::COD_COLLECTED, 't189' );
 		$check( null === $ask(), 'FR-007 one delivered: the next is served' );
-		$other = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
-		$held  = (string) $other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', Limiter::lock( $key ) ) );
+		$second_db = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$held  = (string) $second_db->get_var( $second_db->prepare( 'SELECT GET_LOCK(%s, 0)', Limiter::lock( $key ) ) );
 		$busy  = $ask();
-		$other->query( $other->prepare( 'SELECT RELEASE_LOCK(%s)', Limiter::lock( $key ) ) );
-		$check( '1' === $held && 429 === ( $busy['status'] ?? 0 ), 'FR-007 while another checkout holds this phone, a second one is refused, never counted beside it' );
+		$by    = $ask( PayTabsProvider::ID );
+		$second_db->query( $second_db->prepare( 'SELECT RELEASE_LOCK(%s)', Limiter::lock( $key ) ) );
+		$check( '1' === $held && 429 === ( $busy['status'] ?? 0 ) && null === $by, 'FR-007 while another cash checkout holds this phone, a second one is refused, never counted beside it; a card order waits for no lock' );
 
 		// ---- FR-010: a cancelled cash on delivery order gives its stock back once ---------------------------------
 		$before = $source->level;
@@ -301,20 +441,18 @@ run(
 		$second = $order( StatusModel::DELIVERY_FAILED );
 		$second->update_status( 'refunded', 't189' );
 		$ok = $ok && 'refunded' === wc_get_order( $second->get_id() )->get_status();
-		$check( 400 === ( $ask( 'cod' )['status'] ?? 0 ) && null === $ask(), 'FR-008 K-1 two failed deliveries, one refunded since: cash is refused, the card is not' );
+		$check( $neutral === ( $ask( 'cod' )['message'] ?? '' ) && null === $ask( PayTabsProvider::ID ), 'FR-008 K-1 two failed deliveries, one refunded since: cash is refused, the card is not' );
 		$check( $steps(), 'the Address and Shipping steps complete for the refused phone' );
 		$usable = array_column( CheckoutPayment::methods(), 'usable', 'id' );
 		$check( false === ( $usable[ CheckoutPayment::COD ] ?? null ), 'FR-008 the Payment step shows cash on delivery as not available once the phone is known' );
 		$refused = $pay();
-		$check( 400 === $refused['status'] && str_starts_with( (string) $refused['body']['message'], 'Cash on delivery is not available for this order.' ), 'FR-008 choosing it is refused with the sentence (' . $refused['body']['message'] . ')' );
+		$check( 400 === $refused['status'] && $neutral === $refused['body']['message'], 'FR-008 choosing it is refused with the sentence (' . $refused['body']['message'] . ')' );
 		$before = $source->level;
 		list( $status, $said, $frame ) = $place();
-		$check( 400 === $status && 'payment' === $frame && str_starts_with( $said, 'Cash on delivery is not available for this order.' ) && $before === $source->level, "FR-008 Place order refuses it again on the server ({$status} {$frame}: {$said})" );
+		$check( 400 === $status && 'payment' === $frame && $neutral === $said && $before === $source->level, "FR-008 Place order refuses it again on the server ({$status} {$frame}: {$said})" );
 
 		$manager = (int) wp_insert_user( array( 'user_login' => "$tag-manager", 'user_email' => "$tag-manager@example.invalid", 'user_pass' => wp_generate_password( 24 ), 'role' => 'shop_manager' ) );
-		$shopper = (int) wp_insert_user( array( 'user_login' => "$tag-shopper", 'user_email' => "$tag-shopper@example.invalid", 'user_pass' => wp_generate_password( 24 ), 'role' => 'customer' ) );
 		$s->track_user( $manager );
-		$s->track_user( $shopper );
 		$panel = static function () use ( $failed ): string {
 			ob_start();
 			OrderLimitsPanel::panel( wc_get_order( $failed->get_id() ) );
@@ -354,11 +492,17 @@ run(
 			$order( 'pending' )->update_status( 'cancelled', 't189 staff, gateway or timer' );
 		}
 		$check( 0 === OrderLimits::cancellations( 'cancellations_phone', $phone ), 'FR-009 five cancellations by status change (staff, the gateway, the stock timer) count nothing' );
+		// WooCommerce announces the customer's cancellation even when the order refused the change (TransitionGuard).
+		$stays = $order( 'processing', PayTabsProvider::ID );
+		do_action( 'woocommerce_cancelled_order', $stays->get_id() );
+		$check( 0 === OrderLimits::cancellations( 'cancellations_phone', $phone ), 'FR-009 a cancellation that did not happen counts nothing' );
 		$states = array( $cancel(), $cancel(), $cancel() );
 		$check( array( 'cancelled' ) === array_unique( $states ) && 3 === OrderLimits::cancellations( 'cancellations_phone', $phone ) && null === $ask(), 'FR-009 K-1 three by the customer: the next order is served' );
 		$cancel();
 		$stopped = $ask();
-		$check( 429 === ( $stopped['status'] ?? 0 ) && ( $stopped['retry_after'] ?? 0 ) > 86000, 'FR-009 K-1 the fourth stops new orders for 24 hours' );
+		$by_card = $ask( PayTabsProvider::ID );
+		$check( 429 === ( $stopped['status'] ?? 0 ) && ( $stopped['retry_after'] ?? 0 ) > 86000 && 429 === ( $by_card['status'] ?? 0 ), 'FR-009 K-1 the fourth stops new orders for 24 hours, by card too' );
+		$check( 'We can’t take a new order from you at the moment. Please try again later, or contact us.' === ( $stopped['message'] ?? '' ), 'FR-009 the sentence names no day, as the window is a setting (' . ( $stopped['message'] ?? '' ) . ')' );
 		$check( 429 === ( OrderLimits::refusal( '01000000001', $email, 0, 'paytabs', 0, true )['status'] ?? 0 ), 'FR-009 by the email too, with another phone' );
 		OrderLimits::release();
 
@@ -391,17 +535,31 @@ run(
 		update_option( 'woocommerce_hold_stock_minutes', '60' );
 		$set   = SecurityCommand::holdStock();
 		$value = (string) get_option( 'woocommerce_hold_stock_minutes' );
-		$check( $set && '30' === $value && false !== as_next_scheduled_action( 'woocommerce_cancel_unpaid_orders' ), "FR-010 the release sets 30 minutes and WooCommerce plans the next release ({$value})" );
+		$check( 'set' === $set && '30' === $value && false !== as_next_scheduled_action( 'woocommerce_cancel_unpaid_orders' ), "FR-010 the release sets 30 minutes and WooCommerce plans the next release ({$value})" );
 		update_option( 'woocommerce_hold_stock_minutes', '45' );
-		$check( ! SecurityCommand::holdStock() && '45' === (string) get_option( 'woocommerce_hold_stock_minutes' ), 'FR-010 a value staff chose afterwards is kept' );
+		$check( 'marked' === SecurityCommand::holdStock() && '45' === (string) get_option( 'woocommerce_hold_stock_minutes' ), 'FR-010 a value staff chose afterwards is kept' );
+		delete_option( SecurityCommand::HOLD_STOCK_SET );
+		$check( 'kept' === SecurityCommand::holdStock() && '45' === (string) get_option( 'woocommerce_hold_stock_minutes' ) && '' !== (string) get_option( SecurityCommand::HOLD_STOCK_SET, '' ), 'FR-010 a value staff chose before the first run is kept, and the command marks itself done' );
+		delete_option( SecurityCommand::HOLD_STOCK_SET );
+		delete_option( 'woocommerce_hold_stock_minutes' );
+		$check( 'set' === SecurityCommand::holdStock() && '30' === (string) get_option( 'woocommerce_hold_stock_minutes' ), 'FR-010 an unset value becomes 30' );
 
 		// ---- K-2: Arabic ------------------------------------------------------------------------------------------
 		do_action( 'wpml_switch_language', 'ar' );
 		switch_to_locale( 'ar' );
-		$arabic = OrderLimits::codMessage( true );
+		$arabic = array(
+			$neutral => OrderLimits::codMessage( OrderLimits::NO, true ),
+			$contact => OrderLimits::codMessage( OrderLimits::NO, false ),
+			$owner   => OrderLimits::codMessage( OrderLimits::OWN, true ),
+			$alone   => OrderLimits::codMessage( OrderLimits::OWN, false ),
+		);
+		$mine  = $words( $own_phone, $own_email, $shopper );
+		$guest = $words( $own_phone, $own_email, 0 );
 		restore_previous_locale();
 		do_action( 'wpml_switch_language', 'en' );
-		$check( 1 === preg_match( '/\p{Arabic}/u', $arabic ), "K-2 the sentence is in Arabic ({$arabic})" );
+		$check( 4 === count( array_unique( $arabic ) ) && 4 === count( preg_grep( '/\p{Arabic}/u', $arabic ) ) && array() === preg_grep( '/[A-Za-z]/', $arabic ), 'K-2 the four sentences are in Arabic (' . implode( ' / ', $arabic ) . ')' );
+		$check( str_contains( $mine[1], $arabic[ $owner ] ) && str_contains( $mine[2], $arabic[ $alone ] ) && str_contains( $guest[1], $arabic[ $neutral ] ) && str_contains( $guest[2], $arabic[ $contact ] ), 'K-2 the page prints them in Arabic: the owner\'s and the neutral one, with the card on and off' );
+		$check( array( $neutral, $contact, $owner, $alone ) === array( OrderLimits::codMessage( OrderLimits::NO, true ), OrderLimits::codMessage( OrderLimits::NO, false ), OrderLimits::codMessage( OrderLimits::OWN, true ), OrderLimits::codMessage( OrderLimits::OWN, false ) ), 'K-2 and in English' );
 
 		return $ok;
 	}

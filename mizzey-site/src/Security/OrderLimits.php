@@ -16,16 +16,18 @@ use MizzeySite\Orders\StatusModel;
 /**
  * The limits on orders (spec 070, FR-007 to FR-009), asked by the checkout before stock is taken and payment starts.
  *
- * Open orders (FR-007): orders that are placed and not delivered, cancelled or failed, counted from the orders
- * themselves by phone and by email. A draft, an order still waiting for its card payment and a failed card do not count,
- * so a shopper who tries a card again is never stopped by their own unpaid attempts. The phone and the email are locked
- * until the request ends, so two checkouts sent together cannot both pass at the limit.
+ * May this phone or email pay cash now? One question, asked by the Payment step (cash()) and again at Place order
+ * (refusal()). It is no in two cases, and neither ever stops a card order:
  *
- * Cash on delivery (FR-008): a phone with the number of failed or refused deliveries in the window, read from the time
- * each order entered "delivery failed" (StatusModel), is not offered cash on delivery, until staff clear it.
+ * - Open orders (FR-007): the unpaid cash on delivery orders that are placed and not delivered, cancelled or failed,
+ *   counted from the orders themselves by phone and by email. For a cash placement the phone and the email are locked
+ *   until the request ends, so two sent together cannot both pass at the limit.
+ * - Failed deliveries (FR-008): a phone with the number of failed or refused deliveries in the window, read from the
+ *   time each order entered "delivery failed" (StatusModel), until staff clear it.
  *
  * Cancellations (FR-009): only the customer's own, which WooCommerce announces with `woocommerce_cancelled_order`; staff,
- * the gateway and the stock timer change the status without it. More than the number stops new orders for the window.
+ * the gateway and the stock timer change the status without it. More than the number stops new orders for the window,
+ * however they are paid.
  *
  * Staff, WP-CLI and cron are not limited. What is kept besides the orders is WindowCounter rows under hashed keys.
  *
@@ -43,12 +45,24 @@ final class OrderLimits
     public const OPEN_LIMITS = ['phone' => 'open_orders_phone', 'email' => 'open_orders_email'];
     public const CANCEL_LIMITS = ['phone' => 'cancellations_phone', 'email' => 'cancellations_email', 'account' => 'cancellations_account'];
 
+    /** cash(): refused for a reason only the store knows, or for open orders the signed-in account can see itself. */
+    public const NO = 'no';
+    public const OWN = 'own';
+
+    /** Paid cash orders are left out after the query, so it reads this many more than the number. */
+    private const PAID_ROOM = 20;
+
     /** @var array<string,true> the database locks this request holds */
     private static array $held = [];
+
+    /** @var array<string,string> cash()'s answers in this request, by phone, email and account */
+    private static array $answers = [];
 
     public static function register(): void
     {
         add_action('woocommerce_cancelled_order', [self::class, 'cancelled'], 10, 1);
+        add_action('woocommerce_new_order', [self::class, 'forget'], 1, 0);
+        add_action('woocommerce_order_status_changed', [self::class, 'forget'], 1, 0);
         add_action('shutdown', [self::class, 'release'], 30);
     }
 
@@ -78,31 +92,67 @@ final class OrderLimits
             if ($until > $now) {
                 self::log($name, $who[$kind], $now);
 
-                return ['code' => self::LIMITED, 'message' => __('We can’t take a new order from you at the moment. Please try again tomorrow, or contact us.', 'mizzey-site'), 'status' => 429, 'retry_after' => $until - $now];
+                return ['code' => self::LIMITED, 'message' => __('We can’t take a new order from you at the moment. Please try again later, or contact us.', 'mizzey-site'), 'status' => 429, 'retry_after' => $until - $now];
             }
         }
-        if ('cod' === $method && self::codRefused($phone, $now)) {
-            return self::codRefusal($phone, $another, $now);
+        if ('cod' !== $method) {
+            return null;
         }
         if (! self::hold($who)) {
             return ['code' => self::LIMITED, 'message' => __('Too many requests. Please try again in a few minutes.', 'mizzey-site'), 'status' => 429, 'retry_after' => Limiter::LOCK_WAIT];
         }
-        foreach (self::OPEN_LIMITS as $kind => $name) {
-            if (self::tooManyOpen($name, $kind, $who[$kind], $exclude, $now)) {
-                self::release();
-                self::log($name, $who[$kind], $now);
-
-                return ['code' => self::LIMITED, 'message' => __('You already have orders on the way. Please wait for them, or contact us.', 'mizzey-site'), 'status' => 400];
-            }
+        // Asked again under the locks, never answered from what the page was told.
+        self::forget();
+        [$answer, $name] = self::ask($who, $exclude, $now);
+        if ('' === $answer) {
+            return null;
         }
+        self::release();
+        self::log($name, $who[self::OPEN_LIMITS['email'] === $name ? 'email' : 'phone'], $now);
 
-        return null;
+        return ['code' => 'mizzey_checkout_payment', 'message' => self::codMessage($answer, $another), 'status' => 400];
     }
 
-    /** Whether this shopper's phone may not pay cash on delivery; staff are not limited. */
-    public static function codBlocked(string $phone): bool
+    /**
+     * Whether this shopper may not pay cash on delivery now: '' when they may, else NO or OWN, which pick the sentence.
+     * Asked once a request for a phone, an email and an account, until an order is placed or staff clear the phone.
+     */
+    public static function cash(string $phone, string $email, int $account): string
     {
-        return ! self::exempt() && self::codRefused($phone);
+        if (self::exempt()) {
+            return '';
+        }
+        $who = ['phone' => $phone, 'email' => $email, 'account' => (string) $account];
+        $key = implode('|', [self::key(self::COD_LIMIT, $phone)[1] ?: $phone, strtolower(trim($email)), $account]);
+
+        return self::$answers[$key] ??= self::ask($who, 0, time())[0];
+    }
+
+    /** Drops the answers kept in this request: an order was placed or changed, or staff cleared a phone. */
+    public static function forget(): void
+    {
+        self::$answers = [];
+    }
+
+    /**
+     * @param array{phone:string,email:string,account:string} $who
+     * @return array{0:string,1:string} the answer, and the limit that gave it
+     */
+    private static function ask(array $who, int $exclude, int $now): array
+    {
+        if (self::codRefused($who['phone'], $now)) {
+            return [self::NO, self::COD_LIMIT];
+        }
+        $by = '';
+        foreach (self::OPEN_LIMITS as $kind => $name) {
+            $answer = self::open($name, $kind, $who[$kind], (int) $who['account'], $exclude, $now);
+            if (self::OWN === $answer) {
+                return [self::OWN, $name];
+            }
+            $by = '' !== $answer && '' === $by ? $name : $by;
+        }
+
+        return ['' === $by ? '' : self::NO, $by];
     }
 
     /** Whether a phone has the number of failed deliveries in the window, counted after the last time staff cleared it. */
@@ -132,32 +182,35 @@ final class OrderLimits
         return count($ids) >= $limit->number;
     }
 
-    /** The sentence for a phone cash on delivery is refused to; it asks for the card only when there is one to use. */
-    public static function codMessage(bool $another): string
+    /**
+     * The sentence cash on delivery is refused with. Only the account that has the open orders is told of them; everybody
+     * else reads the same neutral words for every reason, so typing a phone tells nothing. It asks for the card only
+     * when there is one to use.
+     */
+    public static function codMessage(string $answer, bool $another): string
     {
+        if (self::OWN === $answer) {
+            return $another
+                ? __('You already have cash on delivery orders on the way. Please pay by card, or contact us.', 'mizzey-site')
+                : __('You already have cash on delivery orders on the way. Please contact us.', 'mizzey-site');
+        }
+
         return $another
             ? __('Cash on delivery is not available for this order. Please pay by card.', 'mizzey-site')
             : __('Cash on delivery is not available for this order. Please contact us.', 'mizzey-site');
     }
 
-    /** @return array{code:string,message:string,status:int} */
-    private static function codRefusal(string $phone, bool $another, int $now): array
-    {
-        self::log(self::COD_LIMIT, $phone, $now);
-
-        return ['code' => 'mizzey_checkout_payment', 'message' => self::codMessage($another), 'status' => 400];
-    }
-
     /**
      * The customer cancelled an order: counted for its phone, its email and its account, and past the number new orders
-     * from each are stopped for the window.
+     * from each are stopped for the window. WooCommerce announces it even when the order refused the change
+     * (TransitionGuard), so the order is read again and one that is not cancelled is not counted.
      *
      * @param mixed $orderId
      */
     public static function cancelled($orderId): void
     {
         $order = wc_get_order($orderId);
-        if (! $order instanceof \WC_Order || self::exempt()) {
+        if (! $order instanceof \WC_Order || 'cancelled' !== $order->get_status() || self::exempt()) {
             return;
         }
         $now = time();
@@ -203,6 +256,7 @@ final class OrderLimits
     /** Staff allow cash on delivery again for a phone: the failed deliveries up to now no longer count. */
     public static function clearCod(string $phone, ?int $now = null): void
     {
+        self::forget();
         [$limit, $value] = self::key(self::COD_LIMIT, $phone);
         if (null !== $limit && '' !== $value) {
             $now ??= time();
@@ -212,6 +266,7 @@ final class OrderLimits
 
     public static function forgetCod(string $phone): void
     {
+        self::forget();
         [$limit, $value] = self::key(self::COD_LIMIT, $phone);
         if (null !== $limit && '' !== $value) {
             WindowCounter::forget(self::clearedKey($limit, $value));
@@ -250,25 +305,32 @@ final class OrderLimits
         self::$held = [];
     }
 
-    private static function tooManyOpen(string $name, string $kind, string $identity, int $exclude, int $now): bool
+    /** Whether one phone or email has the number of open, unpaid cash orders: '', NO, or OWN when the account has them. */
+    private static function open(string $name, string $kind, string $identity, int $account, int $exclude, int $now): string
     {
         [$limit, $value] = self::key($name, $identity);
         if (null === $limit || '' === $value) {
-            return false;
+            return '';
         }
         $by = 'phone' === $kind
             ? ['billing_phone' => $value]
             : ['meta_query' => [['key' => CustomerKey::EMAIL_META, 'value' => $value]]]; // phpcs:ignore WordPress.DB.SlowDBQuery -- one exact, indexed key.
-        $ids = wc_get_orders($by + [
+        $orders = wc_get_orders($by + [
             'type' => 'shop_order',
+            'payment_method' => 'cod',
             'status' => self::OPEN,
             'date_created' => '>' . ($now - $limit->window),
             'exclude' => $exclude > 0 ? [$exclude] : [],
-            'limit' => $limit->number,
-            'return' => 'ids',
+            'limit' => $limit->number + self::PAID_ROOM,
+            'return' => 'objects',
         ]);
+        $unpaid = array_filter($orders, static fn (\WC_Order $order): bool => ! $order->get_date_paid());
+        if (count($unpaid) < $limit->number) {
+            return '';
+        }
+        $own = $account > 0 ? array_filter($unpaid, static fn (\WC_Order $order): bool => $account === (int) $order->get_customer_id()) : [];
 
-        return count($ids) >= $limit->number;
+        return count($own) >= $limit->number ? self::OWN : self::NO;
     }
 
     /**

@@ -66,9 +66,10 @@ final class CheckoutPayment
 
     /**
      * The methods the Payment step shows, in the drawn order: the card, then cash on delivery. A method staff switched
-     * off is not shown; one switched on that cannot take a payment now is shown dimmed.
+     * off is not shown; one switched on that cannot take a payment now is shown dimmed. `said` is the sentence for cash on
+     * delivery refused to this shopper (OrderLimits, 070 FR-007 and FR-008), else empty.
      *
-     * @return list<array{id:string,name:string,line:string,usable:bool,chosen:bool}>
+     * @return list<array{id:string,name:string,line:string,usable:bool,chosen:bool,said:string}>
      */
     public static function methods(): array
     {
@@ -83,7 +84,17 @@ final class CheckoutPayment
             if (! $gateway instanceof \WC_Payment_Gateway || 'yes' !== $gateway->enabled) {
                 continue;
             }
-            $out[] = ['id' => $id, 'name' => $name, 'line' => $line, 'usable' => $gateway->is_available() && ! (self::COD === $id && self::codRefused()), 'chosen' => false];
+            $out[] = ['id' => $id, 'name' => $name, 'line' => $line, 'usable' => $gateway->is_available(), 'chosen' => false, 'said' => ''];
+        }
+        $usable = array_column($out, 'usable', 'id');
+        $refused = ! empty($usable[self::COD]) ? self::cash() : '';
+        if ('' !== $refused) {
+            unset($usable[self::COD]);
+            foreach ($out as $i => $method) {
+                if (self::COD === $method['id']) {
+                    $out[$i] = ['usable' => false, 'said' => OrderLimits::codMessage($refused, in_array(true, $usable, true))] + $method;
+                }
+            }
         }
         $chosen = self::chosen($out);
         foreach ($out as $i => $method) {
@@ -176,11 +187,13 @@ final class CheckoutPayment
             return $refused;
         }
         $method = isset($input['method']) && is_scalar($input['method']) ? sanitize_key((string) $input['method']) : '';
-        if (! in_array(true, array_column(self::methods(), 'usable'), true) && ! (self::COD === $method && self::codRefused())) {
+        $methods = array_column(self::methods(), null, 'id');
+        $said = (string) ($methods[$method]['said'] ?? '');
+        if ('' === $said && ! in_array(true, array_column($methods, 'usable'), true)) {
             return self::refuse(400, __('Payment isn’t available at the moment.', 'mizzey-site'));
         }
-        if (! self::usable($method)) {
-            return self::refuse(400, self::unusable($method));
+        if (empty($methods[$method]['usable'])) {
+            return self::refuse(400, '' !== $said ? $said : __('Choose a payment method.', 'mizzey-site'));
         }
         WC()->session->set(self::CHOSEN, $method);
         WC()->session->set('chosen_payment_method', $method);
@@ -303,8 +316,10 @@ final class CheckoutPayment
         if ($delivery && ! CheckoutShipping::ready()) {
             return ['code' => 'mizzey_checkout_shipping', 'message' => __('Choose a delivery option.', 'mizzey-site'), 'status' => 400];
         }
-        if (! self::usable($method)) {
-            return ['code' => 'mizzey_checkout_payment', 'message' => self::unusable($method), 'status' => 400];
+        // Cash refused to this shopper is not answered here but by orderLimits(), for the order's own phone and email.
+        $offered = array_column(self::methods(), null, 'id')[$method] ?? null;
+        if (null === $offered || (! $offered['usable'] && '' === $offered['said'])) {
+            return ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
         }
         if (! $agreed) {
             return ['code' => 'mizzey_checkout_terms', 'message' => __('To place your order, agree to the terms and conditions and the privacy policy.', 'mizzey-site'), 'status' => 400];
@@ -620,16 +635,12 @@ final class CheckoutPayment
         return 'unknown';
     }
 
-    /** Whether the shopper's phone, once known, may not pay cash on delivery (OrderLimits, 070 FR-008). */
-    private static function codRefused(): bool
+    /** Whether the shopper, once their phone or email is known, may not pay cash on delivery (OrderLimits::cash). */
+    private static function cash(): string
     {
-        return function_exists('WC') && WC()->customer instanceof \WC_Customer && OrderLimits::codBlocked((string) WC()->customer->get_billing_phone());
-    }
+        $customer = function_exists('WC') ? WC()->customer : null;
 
-    /** What a method that cannot be used answers: the cash on delivery sentence for a refused phone. */
-    private static function unusable(string $method): string
-    {
-        return self::COD === $method && self::codRefused() ? OrderLimits::codMessage(self::another(self::COD)) : __('Choose a payment method.', 'mizzey-site');
+        return $customer instanceof \WC_Customer ? OrderLimits::cash((string) $customer->get_billing_phone(), (string) $customer->get_billing_email(), get_current_user_id()) : '';
     }
 
     /**

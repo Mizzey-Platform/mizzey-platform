@@ -111,7 +111,8 @@ async function address( page, lang, width, tap ) {
 	await page.fill( '#mizzey-checkout-building', '14' );
 	await page.fill( '#mizzey-checkout-floor', '3' );
 	await page.fill( '#mizzey-checkout-apartment', '8' );
-	await page.fill( '#mizzey-checkout-phone', '01001234567' );
+	// A phone of its own for each language, width and run: more than three open cash orders on one phone are refused.
+	await page.fill( '#mizzey-checkout-phone', '010' + ( lang === 'ar' ? 1 : 2 ) + ( width === 390 ? 1 : 2 ) + String( Date.now() ).slice( -6 ) );
 	await page.fill( '#mizzey-checkout-email', 'payment-' + lang + width + '@example.com' );
 	await tap( page.locator( '[data-checkout-continue]' ) );
 	await page.locator( '[data-checkout-shipping]' ).waitFor( { state: 'visible' } );

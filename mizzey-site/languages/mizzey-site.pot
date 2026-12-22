@@ -8566,11 +8566,15 @@ msgid "This is a browser feature for developers. If someone told you to copy and
 msgstr ""
 
 #: mizzey-site/src/Security/OrderLimits.php
-msgid "We can’t take a new order from you at the moment. Please try again tomorrow, or contact us."
+msgid "We can’t take a new order from you at the moment. Please try again later, or contact us."
 msgstr ""
 
 #: mizzey-site/src/Security/OrderLimits.php
-msgid "You already have orders on the way. Please wait for them, or contact us."
+msgid "You already have cash on delivery orders on the way. Please pay by card, or contact us."
+msgstr ""
+
+#: mizzey-site/src/Security/OrderLimits.php
+msgid "You already have cash on delivery orders on the way. Please contact us."
 msgstr ""
 
 #: mizzey-site/src/Security/OrderLimits.php
