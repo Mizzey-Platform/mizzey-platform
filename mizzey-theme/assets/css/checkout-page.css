@@ -682,7 +682,7 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 
 /* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). When the store
    refuses the order the method (is-refused), the line that says why is not dimmed, so it can be read. */
-.is-unavailable:not(.is-refused), .is-refused :is(.mizzey-checkout__method-dot, .mizzey-checkout__method-icon, .mizzey-checkout__method-name) { opacity: 0.5; }
+.is-unavailable:not(.is-refused), .is-refused > [aria-hidden], .is-refused .mizzey-checkout__method-name { opacity: 0.5; }
 .is-unavailable, .is-unavailable input { cursor: not-allowed; }
 .mizzey-checkout__payment-form, .mizzey-checkout__review { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 /* The methods sit 16 under the step's title, as on Shipping. */
