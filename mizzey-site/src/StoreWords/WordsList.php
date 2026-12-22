@@ -35,6 +35,7 @@ final class WordsList
         'src/Cart/PopularNow.php::menu',
         'src/Cart/PopularNow.php::save',
         'src/Cart/PopularNow.php::screen',
+        'src/Cart/SavedRoutes.php::storeApi',
         'src/Catalogue/AttributeFilter.php',
         'src/Catalogue/AttributeSwatch.php',
         'src/Catalogue/Collections.php',
