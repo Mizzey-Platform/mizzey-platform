@@ -128,6 +128,13 @@ const ringAfterTap = ( page ) => page.evaluate( () => {
 	return el ? ( el.className || el.tagName ).toString().slice( 0, 60 ) : '';
 } );
 
+// A press that changes the page, in place or in full: until its address is another one and the change has ended. The
+// page keeps its scroll in its own history entry, which waitForNavigation takes for a navigation.
+async function gone( page, act ) {
+	const from = page.url().split( '#' )[ 0 ];
+	await Promise.all( [ page.waitForURL( ( url ) => url.href.split( '#' )[ 0 ] !== from, { waitUntil: 'load', timeout: TIMEOUT } ), act() ] );
+	await page.waitForFunction( () => document.documentElement.dataset.navigationState !== 'loading', null, { timeout: TIMEOUT } );
+}
 async function open( page, url, rails = 0 ) {
 	// A guest's view is recorded after the load: until it is answered the next page does not know it. The wait for it
 	// counts from the load (a test server answers one request at a time: counted from before it, a slow page used the
@@ -277,26 +284,26 @@ async function full( page, label, wide, rtl ) {
 
 		// The order: lowest first.
 		await page.click( '#mizzey-review-sort' );
-		await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.click( '.mizzey-reviews__sort .mizzey-select__option[data-value="low"]' ) ] );
+		await gone( page, () => page.click( '.mizzey-reviews__sort .mizzey-select__option[data-value="low"]' ) );
 		m = await measure( page );
 		check( m.ratings[ 0 ] === 'Rated 1 out of 5' && new URL( page.url() ).searchParams.get( 'review_sort' ) === 'low', `[en 1440] "Lowest rating" puts the one-star review first (${ m.ratings[ 0 ] })` );
 
 		// With photos, in place.
-		await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.click( '.mizzey-reviews__tools .mizzey-chip' ) ] );
+		await gone( page, () => page.click( '.mizzey-reviews__tools .mizzey-chip' ) );
 		m = await measure( page );
 		check( m.cards.length === 2 && m.photos.every( ( n ) => n > 0 ) && m.chip && m.chip.text.includes( 'With photos' ), `[en 1440] "With photos" keeps the two reviews with photos (${ m.photos.join( ',' ) })` );
 
 		// Show all: the "all reviews" view, then Load more and one star.
 		await page.goto( plan.urls.full, { waitUntil: 'load' } );
-		await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.click( '.mizzey-reviews__more' ) ] );
+		await gone( page, () => page.click( '.mizzey-reviews__more' ) );
 		m = await measure( page );
 		check( m.allTitle && m.allTitle.text === `All ${ plan.reviews.count } reviews` && m.cards.length === 10 && ! m.buy && m.filters.length === 7, `[en 1440] E8 "Show all ${ plan.reviews.count } reviews" opens all of them: the title, the filters (All, With photos, 5 to 1 stars), ten reviews, the buying area stepped aside (${ m.allTitle && m.allTitle.text }, ${ m.cards.length }, ${ m.filters.length })` );
 		check( m.html.includes( '/ <span class="breadcrumb_last" aria-current="page">Reviews' ) || m.html.includes( '>Reviews</' ), `[en 1440] the breadcrumb ends with the product, then "Reviews"` );
 		await shot( page, 'en-1440-all', { fullPage: true } );
-		await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.click( '.mizzey-reviews__more' ) ] );
+		await gone( page, () => page.click( '.mizzey-reviews__more' ) );
 		m = await measure( page );
 		check( m.cards.length === plan.reviews.count && ! m.showAll, `[en 1440] "Load more reviews" brings the rest, and then is gone (${ m.cards.length })` );
-		await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.click( '.mizzey-details__filters .mizzey-chip:last-child' ) ] );
+		await gone( page, () => page.click( '.mizzey-details__filters .mizzey-chip:last-child' ) );
 		m = await measure( page );
 		check( m.cards.length === 1 && m.ratings[ 0 ] === 'Rated 1 out of 5', `[en 1440] "1 star" keeps the one-star review (${ m.cards.length })` );
 		await desk.close();
@@ -364,7 +371,7 @@ async function full( page, label, wide, rtl ) {
 			await phone.tap( '#mizzey-review-sort' );
 			// In the middle of the screen, as a person taps it, clear of the stuck bar.
 			await phone.evaluate( () => document.querySelector( '.mizzey-reviews__tools .mizzey-chip' ).scrollIntoView( { block: 'center' } ) );
-			await Promise.all( [ phone.waitForNavigation( { timeout: TIMEOUT } ), phone.tap( '.mizzey-reviews__tools .mizzey-chip' ) ] );
+			await gone( phone, () => phone.tap( '.mizzey-reviews__tools .mizzey-chip' ) );
 			ring = await ringAfterTap( phone );
 			const chips = await measure( phone );
 			check( chips.cards.length === 2 && ring === '', `[${ label }] one tap on "With photos" keeps the reviews with photos, with no ring (${ chips.cards.length }, ${ ring })` );

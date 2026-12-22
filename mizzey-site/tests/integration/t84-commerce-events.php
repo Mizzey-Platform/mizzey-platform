@@ -249,6 +249,8 @@ run(
 			$GLOBALS['wp_query']     = $query;
 			$GLOBALS['wp_the_query'] = $query;
 		};
+		// A customer's order is shown in full to them alone (specs/074), so they are signed in, as after a real checkout.
+		wp_set_current_user( $welcomer );
 		$receipt = static function ( \WC_Order $o ) use ( $as_page ): ?array {
 			$_GET['key'] = $o->get_order_key();
 			$as_page( wc_get_page_id( 'checkout' ) );
