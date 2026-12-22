@@ -2726,3 +2726,15 @@ from the admin screens after handover). Settles I-08 (specs/041-bosta).
 | Repeats and order of codes | A second code joins the open review, which mapping closes only when every code in it is mapped. A code Bosta sends again after staff cleared its review opens a new one; a plain save does not. A late code never moves an order back from where the carrier or staff put it |
 | Known limit | With the default table no code sets Delivery Failed by itself: staff set it after a review, and the failed delivery limit (specs/070) counts only that. A parcel the courier lost or damaged (100, 101) should not be set to it |
 | Staff control | The default applies while no table is saved and is shown on WooCommerce, Settings, Shipping, Carrier statuses as the starting values; once staff save the screen, their table wins entirely, a blank row included. Applied once, never backwards, never delivered without a mapping, unchanged |
+
+## 2026-12-22 - D-48: a Change Request the owner releases may be built before its paperwork
+
+**Status: approved by the owner on 22 December 2026.** It amends M-1 of the
+constitution (version 2.1.0). It adds no register row and changes no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| May a Change Request be built before the client agrees to it? | Only when the owner releases it, at his own risk, by listing its spec under `change_requests` in `docs/scope/open-items.json` with `client_confirmed: false` |
+| How is it recorded? | Its pull request is `change-request`, cites no register row and never passes as contracted work. It cannot list itself |
+| What does the client owe? | Nothing. It is not delivered or charged until it is agreed in writing under MS-CHG-2026-028 |
+| First entry | Save for later (spec 076), released on 21 December 2026 (D-46) |
