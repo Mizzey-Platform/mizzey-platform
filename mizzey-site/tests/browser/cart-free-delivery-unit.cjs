@@ -148,6 +148,19 @@ const PAGE = ( dir, args ) => `<!doctype html><html lang="${ 'rtl' === dir ? 'ar
 		await desk.waitForTimeout( 1400 );
 		await geometry( desk, S, 0.94, false );
 	} );
+	await check( 'In place, the change that reaches free delivery: the van drives on from where it was, never there in one frame', async () => {
+		const van = () => desk.$eval( S + ' .mizzey-minicart__van--ltr', ( el ) => el.getBoundingClientRect().left );
+		const from = await van();
+		const first = await desk.evaluate( ( [ html, van ] ) => new Promise( ( done ) => {
+			document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { cart: { mizzey_page: { html, count: 1 } } } } ) );
+			requestAnimationFrame( () => done( document.querySelector( van ).getBoundingClientRect().left ) );
+		} ), [ contents( 'reached', null, 100 ), S + ' .mizzey-minicart__van--ltr' ] );
+		await desk.waitForTimeout( 1500 );
+		const to = await van();
+		assert.ok( to - from > 8, `It has a way to go (${ from } to ${ to })` );
+		assert.ok( first - from < ( to - from ) / 3, `The first frame: ${ first } on the way from ${ from } to ${ to }` );
+		await geometry( desk, S, 1, false );
+	} );
 	await desk.close();
 
 	const reached = await open( 1440, [ 'reached', null, 100 ] );

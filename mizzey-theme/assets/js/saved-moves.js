@@ -2,21 +2,27 @@
  * Saved for later (specs/076), loaded once the cart is idle: their motion only. What they say, their Undo and their focus
  * are cart-page.js's, there with or without this module (a refusal is saved-refusal.js's).
  */
-import { SEEN, TILE, bare, boxed, known, places, rect, roll, still } from 'mizzey-theme/saved-room';
+import { SEEN, TILE, awake, bare, boxed, known, places, rect, roll, still, stop as rest, top } from 'mizzey-theme/saved-room';
 
 // Where everything stood in the last frame.
 let last;
 // The glides and the ghost; without them (reduced motion, a failed download) things only change place.
 const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( () => 0 );
 
-/** The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place. */
+/**
+ * The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place.
+ * At the end of a page that got shorter the browser scrolls up in one frame: that is taken back, and under() closes the
+ * room lent for it, so the page comes down with its foot.
+ */
 function hold( root, last ) {
 	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
-	if ( ! ( rect( line ).y < 0 ) ) return;
-	const by = [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite );
+	const by = rect( line ).y < 0
+		? [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite )
+		: last.scroll && last.bare === bare( root ) && top( root ) - last.top;
+	if ( ! ( Math.abs( by ) > 1 ) ) return;
 	// Room to scroll in until the foot's own move has it.
 	root.style.marginBlockEnd = '100vh';
-	scrollBy( { top: by || 0, behavior: 'instant' } );
+	scrollBy( { top: by, behavior: 'instant' } );
 }
 
 /** To or from an empty cart, what leaves fades where it stood; a saved section with nothing left closes there (320 ms). */
@@ -50,6 +56,7 @@ function veil( root, last ) {
 function calm( root ) {
 	const wait = document.querySelector( '.mizzey-cart--veil' ) ? 100 : 0;
 	const done = [];
+	awake( root );
 	for ( const el of root.querySelectorAll( SEEN ) ) {
 		if ( last.has( known( el ) ) || done.some( ( up ) => up.contains( el ) ) ) continue;
 		done.push( el );
@@ -61,6 +68,7 @@ function calm( root ) {
 /** The answer is drawn: all of it goes on from where it stood. An error here never costs the change. */
 function go( root, time, pic, hooks ) {
 	try {
+		rest();
 		hold( root, last );
 		veil( root, last );
 		if ( still() ) return calm( root );
@@ -113,6 +121,8 @@ export function fly( subject, root, hooks ) {
 			stop();
 			// The picture is on its line now, not in a box that closes.
 			subject.querySelector( TILE ).style.visibility = 'hidden';
+			// The place its card takes over from is its own, not another waiting line's.
+			last.set( '0', last.get( '0' + known( subject ) ) );
 			go( root, hooks?.wait ? 520 : Math.max( start + 700 - performance.now(), 340 ), pic, hooks );
 		} );
 	};

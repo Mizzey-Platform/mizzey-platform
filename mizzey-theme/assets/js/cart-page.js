@@ -106,7 +106,8 @@ function paint( page ) {
 		const to = box.style.getPropertyValue( '--mizzey-minicart-fill' );
 		if ( old ) {
 			box.style.setProperty( '--mizzey-minicart-fill', old.style.getPropertyValue( '--mizzey-minicart-fill' ) );
-			box.classList.toggle( 'is-arrived', box.classList.contains( 'is-reached' ) && ! old.classList.contains( 'is-reached' ) );
+			// (Its own look comes with the way there: the van's end is that look's.)
+			if ( ! old.classList.contains( 'is-reached' ) ) box.classList.replace( 'is-reached', 'is-arrived' );
 		}
 		return [ box, to ];
 	} );
@@ -121,6 +122,7 @@ function paint( page ) {
 	for ( const [ box, to ] of boxes ) {
 		box.getBoundingClientRect();
 		box.style.setProperty( '--mizzey-minicart-fill', to );
+		if ( box.matches( '.is-arrived' ) ) box.classList.add( 'is-reached' );
 	}
 	if ( region && ! region.isConnected ) document.body.append( region );
 	home();
@@ -276,51 +278,12 @@ function remove( line, how = '' ) {
 	}, ready );
 }
 
-/** The code form open, with the field in the state the server would draw (C1 to C3). */
-function openCode( value = '', message = '' ) {
-	const form = root.querySelector( '.mizzey-cart__code-form' );
-	const toggle = root.querySelector( '.mizzey-cart__code-toggle' );
-	if ( ! form ) return;
-	if ( toggle ) toggle.hidden = true;
-	form.hidden = false;
-	if ( message ) {
-		const field = template( 'code-refused' ).firstElementChild;
-		field.querySelector( '.mizzey-field__message-text' ).textContent = message;
-		form.querySelector( '.mizzey-cart__code-field' ).replaceWith( field );
-	}
-	const input = form.coupon_code;
-	if ( value ) input.value = value;
-	focus( input );
-}
-
-/** C2 to C4: the code answers in place; the old totals stay until the new ones are back. */
-function applyCode( form ) {
-	const input = form.coupon_code;
-	const code = input.value.trim();
-	const apply = form.querySelector( '.mizzey-cart__code-apply' );
-	// While a code is checked, Apply keeps focus and ignores presses (aria-disabled, not disabled).
-	if ( apply.matches( '[aria-disabled]' ) ) return;
-	if ( ! code ) return openCode( '', status.textContent = words.enterCode );
-	const was = apply.cloneNode( true );
-	apply.setAttribute( 'aria-disabled', true );
-	apply.setAttribute( 'aria-busy', true );
-	apply.replaceChildren( template( 'applying' ) );
-	change( 'apply-coupon', { code }, () => {
-		focus( root.querySelector( '.mizzey-cart__code-chip' ) );
-		status.textContent = words.applied + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
-	}, ( message ) => {
-		apply.replaceWith( was );
-		openCode( code, message );
-		status.textContent = message;
-	} );
-}
-
-function removeCode( link ) {
-	change( 'remove-coupon', { code: link.dataset.code }, () => {
-		focus( root.querySelector( '.mizzey-cart__code-toggle' ) );
-		status.textContent = words.codeRemoved + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText;
-	}, ( message ) => refuse( link.closest( '.mizzey-cart__code' ), message ) );
-}
+/** The code row's press (cart-code.js, there from the first one). Never there: the same press again, the page's own way. */
+let plain;
+const coded = ( act, el, press ) => import( 'mizzey-theme/cart-code' ).then( ( m ) => m[ act ]?.( tools, el ), () => {
+	plain = press;
+	press?.click();
+} );
 
 /** A notice; from the keyboard a saved action's takes the focus to its Undo (16b), a tap moves no focus. */
 async function notice( kind, text, undo, keyboard ) {
@@ -374,8 +337,8 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 		() => refuse( savedFor( id, row?.replaceWith( row.spare ) ), message ) ), soon( ( all ) => ( landed = all.fly( row, root ) ) ) );
 }
 
-// What it lends to saved-room.js and saved-refusal.js.
-const tools = { focus, refuse, root, savedFor };
+// What it lends to saved-room.js, saved-refusal.js and cart-code.js.
+const tools = { focus, refuse, root, savedFor, change, status, template, words };
 
 function quantity( line, button ) {
 	const key = line.dataset.key;
@@ -413,21 +376,12 @@ function quantity( line, button ) {
 
 if ( root && status ) {
 	home();
-	// The code's sentence goes as soon as the shopper types again; the field is back at rest.
-	root.addEventListener( 'input', ( event ) => {
-		const input = event.target;
-		if ( ! input.matches?.( '.mizzey-cart__code-form input[aria-invalid="true"]' ) ) return;
-		const box = input.closest( '.mizzey-field' );
-		box.classList.remove( 'is-error', 'mizzey-field--status' );
-		box.querySelector( '.mizzey-field__status' )?.remove();
-		input.removeAttribute( 'aria-invalid' );
-		document.getElementById( input.getAttribute( 'aria-describedby' ) )?.replaceChildren();
-	} );
+	root.addEventListener( 'input', ( { target } ) => target.name === 'coupon_code' && coded( 'typed', target ) );
 	root.addEventListener( 'submit', ( event ) => {
 		const button = event.submitter;
-		if ( event.target.matches( '.mizzey-cart__code-form' ) ) {
+		if ( ! plain && event.target.matches( '.mizzey-cart__code-form' ) ) {
 			event.preventDefault();
-			return applyCode( event.target );
+			return coded( 'apply', event.target, button );
 		}
 		// Without SubmitEvent.submitter the browser sends the form itself, as with no script.
 		if ( ! event.target.matches( '.mizzey-cart__form, .mizzey-saved__form' ) || ! button ) return;
@@ -485,11 +439,18 @@ if ( root && status ) {
 			if ( ! notices.children.length ) notices.remove();
 			return focus();
 		}
-		if ( event.target.closest( '.mizzey-cart__code-toggle' ) ) return openCode();
+		const toggle = event.target.closest( '.mizzey-cart__code-toggle' );
+		if ( toggle ) {
+			const form = toggle.nextElementSibling;
+			toggle.hidden = true;
+			form.hidden = false;
+			focus( form.coupon_code );
+			return coded();
+		}
 		const code = event.target.closest( 'a.mizzey-cart__code-remove' );
-		if ( code && ! aside( event ) ) {
+		if ( code && ! plain && ! aside( event ) ) {
 			event.preventDefault();
-			return removeCode( code );
+			return coded( 'remove', code, code );
 		}
 		const link = event.target.closest( 'a.mizzey-cart__link' );
 		if ( ! link || aside( event ) ) return;

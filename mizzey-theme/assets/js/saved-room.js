@@ -3,12 +3,14 @@
 // saved cards. Never the lines block itself: a transform there would carry the fixed notice inside it (N1).
 export const SEEN = '.mizzey-cart > :not(.mizzey-cart__grid, .mizzey-cart__toasts-spot), .mizzey-cart__grid > :not(.mizzey-cart__lines), .mizzey-cart__lines > :not(.mizzey-cart__toasts-spot), .mizzey-cart__line, [data-saved]';
 export const TILE = '[class$="__tile"]';
-export const known = ( el ) => el.dataset.key || el.dataset.saved || el.dataset.cartRail || el.classList[ 0 ];
+export const known = ( el ) => el.dataset.key || el.dataset.place || el.dataset.saved || el.dataset.cartRail || el.classList[ 0 ];
 export const rect = ( el ) => el?.getBoundingClientRect() || {};
 export const still = () => matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 export const shelf = ( root ) => root.querySelector( '.mizzey-saved[open] .mizzey-saved__list' );
 export const bare = ( root ) => root.matches( '.mizzey-cart--empty' );
 export const boxed = ( root ) => root.querySelector( '.mizzey-saved' );
+// Where what the shopper reads begins: the lines, or an empty cart's words.
+export const top = ( root ) => rect( root.querySelector( '.mizzey-cart__lines, .mizzey-cart__empty' ) ).y;
 const counted = ( root ) => root.querySelector( '.mizzey-saved__count:not([inert])' );
 const foot = ( root ) => rect( root ).bottom + parseFloat( getComputedStyle( root ).marginBlockEnd );
 
@@ -34,7 +36,7 @@ export const stop = () => {
 
 export function places( root ) {
 	return Object.assign( new Map( [ ...root.querySelectorAll( SEEN ) ].map( ( el ) => [ known( el ), Object.assign( rect( el ), { tile: rect( el.querySelector( TILE ) ) } ) ] ) ), {
-		kids: [ ...root.children ], bare: bare( root ), root: rect( root ), foot: foot( root ), box: boxed( root ), count: counted( root ),
+		kids: [ ...root.children ], bare: bare( root ), root: rect( root ), foot: foot( root ), top: top( root ), box: boxed( root ), count: counted( root ),
 		sums: [ ...root.querySelectorAll( '.mizzey-cart__sum:not([inert])' ) ], shelf: rect( shelf( root ) ).height, scroll: scrollY,
 	} );
 }
@@ -71,12 +73,22 @@ export function sums( root, last, ...move ) {
 	}
 }
 
-/** What stands under the cart follows its foot, never in one frame. */
-export function under( root, last, ...move ) {
+/** What stands under the cart follows its foot, never in one frame: with the page itself (hold() lent it room), at most 24 px in one. */
+export function under( root, last, time, ...move ) {
 	const by = last.foot - rect( root ).bottom;
-	if ( Math.abs( by ) > 1 ) play( root, { marginBlockEnd: [ by + 'px', '0px' ] }, ...move );
+	if ( Math.abs( by ) > 1 ) play( root, { marginBlockEnd: [ by + 'px', '0px' ] }, root.style.marginBlockEnd ? Math.max( time, 2 * by ) : time, ...move );
 	root.style.marginBlockEnd = '';
 }
+
+// The place kept in the box for a line's card, known by its line; its fade is its own, so no repaint plays it again.
+export const nook = ( row, line ) => {
+	const el = row.cloneNode( true );
+	el.dataset.saved = 0;
+	el.dataset.place = '0' + known( line );
+	el.inert = true;
+	el.animate( { opacity: [ 0, 1 ] }, { duration: 320, delay: 160, fill: 'backwards' } );
+	return el;
+};
 
 // Its own place in the window, whatever stands around it.
 export const put = ( el, x, y ) => {

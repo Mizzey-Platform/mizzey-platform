@@ -61,7 +61,7 @@ const rendered = ( lang ) => JSON.parse( execFileSync( 'php', [ '-r', RENDER, '-
 
 const head = ( lang ) => `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ name }.css">` ).join( '' ) }
-<script type="importmap">{"imports":{"mizzey-theme/phone":"/theme/assets/js/phone.js","mizzey-theme/stepper":"/theme/assets/js/stepper.js"}}</script></head>`;
+<script type="importmap">{"imports":{"mizzey-theme/phone":"/theme/assets/js/phone.js","mizzey-theme/stepper":"/theme/assets/js/stepper.js","mizzey-theme/cart-code":"/theme/assets/js/cart-code.js"}}</script></head>`;
 
 // The checkout with its three steps open at once (each answers on its own form) and the summary's code box.
 const checkout = ( lang, html ) => `${ head( lang ) }<body><main class="mizzey-checkout" data-checkout data-step="address" data-cart="/store/cart" data-store-nonce="n"
@@ -102,6 +102,7 @@ async function open( browser, body, options = {} ) {
 			await new Promise( ( done ) => setTimeout( done, HOLD ) );
 			return route.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { ok: false, errors: {}, message: 'No.', code: 'refused' } ) } ).catch( () => {} );
 		}
+		if ( options.lost && url.pathname.endsWith( options.lost ) ) return route.abort();
 		if ( url.pathname.startsWith( '/theme/' ) ) {
 			const file = path.join( THEME, url.pathname.replace( /^\/theme\//, '' ) );
 			const types = { '.css': 'text/css', '.js': 'text/javascript' };
@@ -309,6 +310,37 @@ const field = ( tab ) => tab.evaluate( () => {
 			const cleared = await field( tab );
 			assert.deepEqual( { error: cleared.error, invalid: cleared.invalid, said: cleared.said, icon: cleared.icon }, { error: false, invalid: null, said: '', icon: false } );
 			assert.deepEqual( posts, [], 'nothing is sent' );
+			assert.deepEqual( errors, [] );
+			await context.close();
+		} );
+		await check( `[${ lang }] cart: Apply waits with the loader, a second press sends nothing, and it comes back with the answer (cart-code.js)`, async () => {
+			const { context, tab, posts, errors } = await open( browser, cart( lang, html ), { path: '/cart/' } );
+			await tab.click( '.mizzey-cart__code-toggle' );
+			assert.equal( ( await field( tab ) ).focused, true, 'the opened field has the focus at the press' );
+			await tab.fill( 'input[name="coupon_code"]', 'SAVE10' );
+			const before = await button( tab, '.mizzey-cart__code-apply' );
+			await tab.click( '.mizzey-cart__code-apply' );
+			await tab.click( '.mizzey-cart__code-apply', { force: true } );
+			await tab.waitForTimeout( 150 );
+			const during = await button( tab, '.mizzey-cart__code-apply' );
+			assert.deepEqual( { busy: during.busy, words: during.words, dots: during.dots }, { busy: 'true', words: '', dots: 3 } );
+			await tab.waitForTimeout( HOLD + 300 );
+			assert.equal( posts.length, 1, 'one request only' );
+			const after = await button( tab, '.mizzey-cart__code-apply' );
+			assert.deepEqual( { busy: after.busy, words: after.words }, { busy: null, words: before.words } );
+			assert.deepEqual( errors, [] );
+			await context.close();
+		} );
+		await check( `[${ lang }] cart: with cart-code.js lost, the row still opens and Apply sends WooCommerce's own form, as with no script`, async () => {
+			const { context, tab, posts, errors } = await open( browser, cart( lang, html ), { path: '/cart/', lost: '/cart-code.js' } );
+			await tab.click( '.mizzey-cart__code-toggle' );
+			await tab.fill( 'input[name="coupon_code"]', 'SAVE10' );
+			const sent = tab.waitForRequest( ( request ) => request.isNavigationRequest() && request.method() === 'POST', { timeout: 3000 } );
+			await tab.click( '.mizzey-cart__code-apply' );
+			const body = new URLSearchParams( ( await sent ).postData() );
+			assert.deepEqual( [ body.get( 'coupon_code' ), body.get( 'apply_coupon' ) ], [ 'SAVE10', '1' ] );
+			await tab.waitForTimeout( 100 );
+			assert.equal( posts.length, 1, 'sent once' );
 			assert.deepEqual( errors, [] );
 			await context.close();
 		} );

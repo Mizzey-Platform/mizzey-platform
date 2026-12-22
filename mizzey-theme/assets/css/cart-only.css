@@ -874,10 +874,6 @@ body {
 	visibility: hidden;
 }
 
-.mizzey-saved [data-saved="0"] {
-	animation: mizzey-saved-in var(--mizzey-motion-duration-6) linear var(--mizzey-motion-duration-3) backwards;
-}
-
 /* A line out of the box crosses it on its way up. */
 .mizzey-cart__line.is-landing {
 	position: relative;
@@ -904,10 +900,6 @@ body {
 @keyframes mizzey-saved-close {
 	from { block-size: var(--mizzey-saved-height); }
 	to { block-size: 0; padding-block: 0; border-block-end-width: 0; }
-}
-
-@keyframes mizzey-saved-in {
-	from { opacity: 0; }
 }
 
 @keyframes mizzey-saved-fade {

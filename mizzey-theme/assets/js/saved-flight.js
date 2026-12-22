@@ -1,5 +1,5 @@
 /** Saved for later (specs/076), asked for with saved-moves.js: the glides, the line's ghost and its way into the box. */
-import { SEEN, TILE, awake, edge, grow, known, lend, play, put, rect, shelf, stop, sums, under } from 'mizzey-theme/saved-room';
+import { SEEN, TILE, awake, edge, grow, known, lend, nook, play, put, rect, shelf, stop, sums, under } from 'mizzey-theme/saved-room';
 
 // The picture's corner, as its tile's.
 const ROUND = 'round 8px';
@@ -20,9 +20,10 @@ export function glide( last, root, time, delay, pic ) {
 	const seen = [ ...root.querySelectorAll( SEEN ) ].map( ( el ) => [ el, last.get( known( el ) ), rect( el ), rect( el.querySelector( TILE ) ) ] );
 	for ( const [ el, before, box, tile ] of seen ) {
 		// Out of sight (a hidden line, a folded card) before or now: nothing to travel from or to.
-		if ( ! box.width || el.dataset.saved === '0' ) continue;
-		awake( el );
 		const old = before?.width;
+		// (A place kept in the box comes in by itself, then moves over like a card.)
+		if ( ! box.width || ! old && el.dataset.saved === '0' ) continue;
+		awake( el );
 		const from = ! old && pic && el.dataset.key;
 		// A saved line's card takes over from the place kept for it.
 		const source = old ? before : from ? { x: pic.x - tile.x + box.x, y: pic.y - tile.y + box.y } : el.dataset.saved && last.get( '0' );
@@ -83,13 +84,8 @@ export function ghost( line, root ) {
 		// Another change's repaint can leave the box, and the place in it, as they were.
 		if ( spot?.isConnected ) return;
 		const row = shelf( root )?.querySelector( '[data-saved]' );
-		spot = null;
-		if ( row ) {
-			spot = row.cloneNode( true );
-			spot.dataset.saved = 0;
-			spot.inert = true;
-			row.before( spot );
-		}
+		// Put back after a repaint it is the same place, as lit as it was.
+		if ( row ) row.before( spot ||= nook( row, line ) );
 	};
 	// Where the picture is going now: the tile of its card (or of the place kept for it), else the lid.
 	const goal = () => {

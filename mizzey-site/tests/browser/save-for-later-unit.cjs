@@ -1492,6 +1492,102 @@ async function touchNotes( browser, name, check ) {
 			await made.close();
 		}
 	} );
+	/* ---- Round 5 (the design check of 22 December): the end of the page, and two saves at once ---- */
+
+	/** The case in a browser of its own, closed whatever happens (none on this machine: nothing to run). */
+	const inWebkit = async ( body ) => {
+		const own = await loaded.pw.webkit.launch().catch( () => null );
+		if ( ! own ) return console.log( 'SKIP: WebKit is not installed.' );
+		try {
+			await body( own );
+		} finally {
+			await own.close();
+		}
+	};
+	/** The most a thing went in one frame of 16.7 ms while it was seen. */
+	const most = ( frames, at ) => Math.max( ...frames.slice( 1 ).map( ( one, i ) => {
+		const [ a, b ] = [ at( frames[ i ] ), at( one ) ];
+		return a === undefined || b === undefined ? 0 : Math.abs( b - a ) / Math.max( 1, ( one.at - frames[ i ].at ) / 16.7 );
+	} ) );
+	for ( const [ name, run, viewport ] of [ [ 'chromium', ( body ) => body( chromium ), DESK ], [ 'chromium', ( body ) => body( chromium ), HAND ], [ 'webkit', inWebkit, DESK ] ] ) for ( const kind of [ 'remove', 'cart' ] ) await check( `round 5, ${ name } ${ viewport.width }: at the end of the page, the last saved item leaves (${ kind }) and the cart never steps`, () => run( async ( own ) => {
+		const { made, tab } = await openMoves( own, EN, [ 'k11', 'k12', 'k13', 'k14' ], 1, { delay: 300, foot: '<footer class="foot" style="block-size:200px">Foot</footer>', context: { viewport } } );
+		if ( viewport === HAND ) await tab.locator( '.mizzey-saved__summary' ).click();
+		await tab.waitForTimeout( 500 );
+		await tab.evaluate( () => scrollTo( 0, document.documentElement.scrollHeight ) );
+		await tab.waitForTimeout( 100 );
+		const was = await tab.evaluate( () => scrollY );
+		await film( tab, [ '.mizzey-cart__lines', '[data-key="k14"]', '.foot' ], 2200 );
+		await tab.locator( press( 1, kind ) ).evaluate( ( el ) => el.click() );
+		const frames = await filmed( tab, 2200 );
+		const now = frames.at( -1 ).scroll;
+		assert.ok( was - now > 40, `The page got shorter (${ was } to ${ now })` );
+		for ( const [ i, what ] of [ 'the lines', 'the last line', 'the foot' ].entries() ) {
+			const step = most( frames, ( one ) => one.seen[ i ]?.y );
+			assert.ok( step <= 24, `${ what }: ${ Math.round( step ) } px in one frame` );
+		}
+		assert.ok( most( frames, ( one ) => one.scroll ) <= 24, 'The scroll goes with them' );
+		await level( tab );
+		await made.close();
+	} ) );
+	for ( const w of [ EN, AR ] ) for ( const viewport of [ DESK, HAND ] ) await check( `round 5, ${ w.lang } ${ viewport.width }: two saves at once: a waiting place neither hops nor blinks`, async () => {
+		const { made, tab } = await openMoves( chromium, w, [ 'k11', 'k12', 'k13', 'k14' ], 1, { delay: 900, context: { viewport } } );
+		if ( viewport === HAND ) await tab.locator( '.mizzey-saved__summary' ).click();
+		await tab.waitForTimeout( 500 );
+		await tab.evaluate( () => {
+			const start = performance.now();
+			window.places_ = [];
+			const loop = ( now ) => {
+				const box = ( el ) => {
+					const at = el.getBoundingClientRect();
+					return { x: at.x, y: at.y, light: +getComputedStyle( el ).opacity };
+				};
+				window.places_.push( { at: now - start, places: [ ...document.querySelectorAll( '.mizzey-cart:not(.mizzey-cart--flight) [data-saved="0"]' ) ].map( box ), flights: [ ...document.querySelectorAll( '.mizzey-cart--flight' ) ].reverse().map( box ), cards: [ ...document.querySelectorAll( '.mizzey-saved [data-saved]:not([data-saved="0"])' ) ].length } );
+				if ( now - start < 3000 ) requestAnimationFrame( loop );
+			};
+			requestAnimationFrame( loop );
+		} );
+		await tab.locator( '[data-key="k11"] .mizzey-cart__save' ).evaluate( ( el ) => el.click() );
+		await tab.waitForTimeout( 150 );
+		await tab.locator( '[data-key="k12"] .mizzey-cart__save' ).evaluate( ( el ) => el.click() );
+		await tab.waitForTimeout( 3000 );
+		const all = await tab.evaluate( () => window.places_ );
+		const two = all.filter( ( one ) => one.places.length === 2 ), one = all.filter( ( { places, cards } ) => places.length === 1 && cards === 2 );
+		assert.ok( two.length > 20 && one.length > 20, `Both waited, then one (${ two.length }, ${ one.length } frames)` );
+		// The first picture goes to its own place: it moves over with it, never in one step.
+		const early = all.filter( ( { flights } ) => flights.length === 2 );
+		for ( const axis of [ 'x', 'y' ] ) {
+			const step = most( early, ( { flights } ) => flights[ 0 ][ axis ] );
+			assert.ok( step <= 40, `The first picture: ${ Math.round( step ) } px along ${ axis } in one frame` );
+			const own = most( two, ( { places } ) => places[ 1 ][ axis ] );
+			assert.ok( own <= 40, `The first place: ${ Math.round( own ) } px along ${ axis } in one frame` );
+		}
+		// The first answer (the cart sends one change at a time): the second place, still waiting, goes on from where it stood, as lit as it was.
+		const left = two.at( -1 ).places[ 0 ];
+		assert.ok( Math.hypot( one[ 0 ].places[ 0 ].x - left.x, one[ 0 ].places[ 0 ].y - left.y ) <= 24, `It goes on from its place (${ JSON.stringify( [ left, one[ 0 ].places[ 0 ] ] ) })` );
+		assert.ok( Math.min( ...one.map( ( { places } ) => places[ 0 ].light ) ) > 0.95, `It never blinks (${ Math.min( ...one.map( ( { places } ) => places[ 0 ].light ) ) })` );
+		assert.equal( await tab.locator( '.mizzey-cart--flight, .is-saving, [data-saved="0"]' ).count(), 0, 'Nothing of the flights stays' );
+		await made.close();
+	} );
+	for ( const w of [ EN, AR ] ) await check( `round 5, webkit ${ w.lang } reduced motion: a repaint never leaves a line's picture unloaded for a frame`, () => inWebkit( async ( own ) => {
+		const { made, tab } = await openMoves( own, w, [ 'k11', 'k12', 'k13', 'k14' ], 2, { delay: 300, context: { viewport: HAND, reducedMotion: 'reduce' } } );
+		await tab.waitForTimeout( 500 );
+		await tab.evaluate( () => {
+			window.blank_ = [];
+			window.drawn_ = 0;
+			document.addEventListener( 'mizzey-cart-changed', () => ( window.drawn_ = 1 ) );
+			const loop = () => {
+				if ( window.drawn_ ) window.drawn_++;
+				for ( const img of document.querySelectorAll( '.mizzey-cart__line:not([hidden]) .mizzey-cart__tile img' ) ) if ( ! img.complete || ! img.naturalWidth ) window.blank_.push( [ window.drawn_, img.closest( '[data-key]' ).dataset.key ] );
+				requestAnimationFrame( loop );
+			};
+			requestAnimationFrame( loop );
+		} );
+		await tab.locator( '[data-key="k11"] .mizzey-cart__save' ).evaluate( ( el ) => el.click() );
+		await tab.waitForTimeout( 1200 );
+		assert.ok( await tab.evaluate( () => window.drawn_ ) > 10, 'The answer was drawn' );
+		assert.deepEqual( await tab.evaluate( () => window.blank_ ), [], 'No picture was missing on any frame' );
+		await made.close();
+	} ) );
 	for ( const viewport of [ { width: 1280, height: 900 }, { width: 390, height: 844 } ] ) await check( `round 3, ${ viewport.width }: the mini cart's "See all" lands the box 16 to 60 px under the header`, async () => {
 		const { made, tab } = await openMoves( chromium, EN, [ 'k11', 'k12', 'k13', 'k14', 'k15', 'k16', 'k17' ], 3, { context: { viewport }, foot } );
 		const high = viewport.width < 768 ? 104 : 170;

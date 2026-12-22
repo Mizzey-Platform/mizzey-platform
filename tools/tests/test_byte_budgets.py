@@ -50,6 +50,8 @@ sends; KB is 1024 bytes):
 - **Saved moves**, **saved flight** and **saved refusal** (specs/076): the cart page's saved actions and their motion,
   imported on the first one, and a refused one's module, imported by them only on a refusal; each on its own budget
   with the runtime (18 KB, 18 KB, 17 KB).
+- **Cart code** (072 C1 to C4): the discount code's answers on the cart, imported when the code row is opened, typed
+  in or pressed, so in no page's load; on its own budget with the runtime (17 KB).
 - **Password meter**: WordPress's own zxcvbn.min.js (specs/068), fetched on the first focus of a password field, so
   in no page's load; counted on its own budget (406 KB with the runtime) because the meter is ours to load.
 - **Console warning** (specs/085): `console-warning.js`, a script module `ui.js` imports in a timer after the page's
@@ -121,6 +123,10 @@ BUDGETS = {
     # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved refusal": {"styles": 0, "scripts": 17 * KB, "images": 0},
+    # 072 C1 to C4: the discount code's answers on the cart, a module cart-page.js imports when the code row is opened,
+    # typed in or pressed, in no page's load; measured 22 December 2026 at 0.8 KB (as shipped, without comments), on
+    # top of the runtime counted for every entry.
+    "cart code": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
     "search panel": {"styles": 10 * KB, "scripts": 25 * KB, "images": 0},
     "search": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
@@ -275,6 +281,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     moves = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-moves.js"], "images": []}
     gap = {"styles": [], "scripts": [THEME / "assets" / "js" / "mini-cart-gap.js"], "images": []}
     refusal = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-refusal.js"], "images": []}
+    code = {"styles": [], "scripts": [THEME / "assets" / "js" / "cart-code.js"], "images": []}
     flight = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-flight.js"], "images": []}
     room = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-room.js"], "images": []}
     # Slice 8: the panel on its own budget (the runtime is counted too, though the panel does not use it); the results
@@ -309,7 +316,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     console = {"styles": [], "scripts": [SITE / "assets" / "console-warning.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
     bot = {"styles": [], "scripts": [SITE / "assets" / "turnstile.js"], "images": []}
-    return {"bot check": bot, "checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "search panel": panel, "search": search,
+    return {"bot check": bot, "checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "cart code": code, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

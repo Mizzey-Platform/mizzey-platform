@@ -105,11 +105,15 @@ function assets(): void
     wp_register_script_module('mizzey-theme/saved-moves', get_theme_file_uri($moves), [
         'mizzey-theme/saved-room', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($moves)));
+    // The discount code's answers (cart-code.js): asked for when the code row is opened, typed in or pressed.
+    $code = 'assets/js/cart-code.js';
+    wp_register_script_module('mizzey-theme/cart-code', get_theme_file_uri($code), [], (string) filemtime(get_theme_file_path($code)));
     $script = 'assets/js/cart-page.js';
     wp_enqueue_script_module('mizzey-theme/cart-page', get_theme_file_uri($script), [
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
         ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
         ['id' => 'mizzey-theme/saved-room', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/cart-code', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.
