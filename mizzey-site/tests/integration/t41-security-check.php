@@ -16,9 +16,11 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Security\BaselineReport;
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_storefront.php';
 
 run(
 	new Scenario( 't41-security-check', 'NFR-05: comments closed outside products; the security check reports the baseline' ),
@@ -46,8 +48,17 @@ run(
 		$check( ! comments_open( $closed->get_id() ), 'AC-7: a product with reviews off stays closed' );
 
 		// Over HTTP, as a visitor: the comment form endpoint and the trackback endpoint.
-		$comment = function ( int $post, string $text, array $cookies = array() ): int {
-			$r = wp_remote_post( site_url( '/wp-comments-post.php' ), array( 'timeout' => 30, 'redirection' => 0, 'cookies' => $cookies, 'body' => array( 'comment_post_ID' => $post, 'comment' => $text, 'author' => 't41 visitor', 'email' => 't41-' . wp_rand() . '@example.invalid', 'rating' => 5 ) ) );
+		$comment = function ( int $post, string $text, array $cookies = array() ) use ( $product ): int {
+			// The form's own nonce, printed for a signed-in customer (specs/070, FR-011).
+			$nonce = '';
+			if ( array() !== $cookies ) {
+				$url  = (string) get_permalink( $product->get_id() );
+				$form = wp_remote_get( $url, array( 'timeout' => 30, 'cookies' => $cookies ) );
+				$html = (string) wp_remote_retrieve_body( $form );
+				storefront_refuse_shell( $url, (int) wp_remote_retrieve_response_code( $form ), $html );
+				$nonce = 1 === preg_match( '/name="' . ReviewEligibility::NONCE_FIELD . '" value="([^"]+)"/', $html, $m ) ? $m[1] : '';
+			}
+			$r = wp_remote_post( site_url( '/wp-comments-post.php' ), array( 'timeout' => 30, 'redirection' => 0, 'cookies' => $cookies, 'body' => array( 'comment_post_ID' => $post, 'comment' => $text, 'author' => 't41 visitor', 'email' => 't41-' . wp_rand() . '@example.invalid', 'rating' => 5, ReviewEligibility::NONCE_FIELD => $nonce ) ) );
 			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 		};
 		$on_post = $comment( $post_id, 't41 comment on a post' );

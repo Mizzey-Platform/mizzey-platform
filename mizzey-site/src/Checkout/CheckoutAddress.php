@@ -302,8 +302,8 @@ final class CheckoutAddress
             }
             $clean = null;
         }
-        if (InputLengths::tooLong($text('full_name'), InputLengths::NAME)) {
-            $errors['full_name'] = InputLengths::message(InputLengths::NAME);
+        if (InputLengths::tooLong($text('full_name'), InputLengths::FULL_NAME)) {
+            $errors['full_name'] = InputLengths::message(InputLengths::FULL_NAME);
         }
         if (null === $phone) {
             $errors['phone'] = self::message(self::network($text('phone')) ? 'phone_network' : 'phone');
@@ -329,7 +329,8 @@ final class CheckoutAddress
 
     /**
      * A full name as the first and the last name. One word is a whole name; an Arabic first name of two words
-     * (عبد الرحمن, أبو بكر) stays together.
+     * (عبد الرحمن, أبو بكر) stays together. When the rest is longer than a last name may be, its first words go to
+     * the first name while they fit, so two names each within the cap always split into two that are.
      *
      * @return array{0:string,1:string}
      */
@@ -339,6 +340,13 @@ final class CheckoutAddress
         $first = (string) array_shift($words);
         if ([] !== $words && in_array(mb_strtolower($first), self::NAME_PREFIXES, true)) {
             $first .= ' ' . array_shift($words);
+        }
+        $split = [$first, $words];
+        while ([] !== $words && InputLengths::tooLong(implode(' ', $words), InputLengths::NAME)) {
+            $first .= ' ' . array_shift($words);
+        }
+        if (InputLengths::tooLong($first, InputLengths::NAME)) {
+            [$first, $words] = $split;
         }
 
         return [$first, implode(' ', $words)];

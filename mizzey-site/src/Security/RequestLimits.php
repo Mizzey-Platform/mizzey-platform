@@ -15,7 +15,9 @@ use WP_REST_Request;
 /**
  * How often one network address may use the store (spec 070, slice 4, FR-005 and FR-006): the limits themselves, who
  * is never counted, and the REST doors. The numbers are owner defaults (`client_confirmed: false`), each a setting on
- * the Limits screen.
+ * the Limits screen. Many shoppers share one mobile operator's address, so the numbers by address are set for a crowd;
+ * what one browser, account or order number may ask for is held on its own (the cart's session window, account_reviews,
+ * order_number_lookups). Only the pages keep a hold of one full minute.
  *
  * Every other door calls `attempt()` where the action is handled: the cart's AJAX, form and link doors in CartLimits,
  * every way an order is placed or paid in CheckoutPayment, order tracking in TrackOrder, reviews in ReviewEligibility, and
@@ -32,36 +34,41 @@ final class RequestLimits
     public const CHECKOUT  = 'checkout_submissions';
     public const STORE_API = 'store_api';
     public const TRACKING  = 'order_tracking';
+    /** Lookups of one order number, from any address: guessing at one order stays held. */
+    public const TRACKED_ORDER   = 'order_number_lookups';
     public const REVIEWS   = 'review_submissions';
+    public const ACCOUNT_REVIEWS = 'account_reviews';
     public const WISHLIST  = 'wishlist_writes';
     public const CATALOGUE = 'catalogue_views';
 
     public static function register(): void
     {
-        // Before CartLimits (10), so a refused request is not charged to the cart's session window too.
-        add_filter('rest_pre_dispatch', [self::class, 'rest'], 9, 3);
+        // After CartLimits (10): a browser past its own cart window uses up nothing of its address's numbers.
+        add_filter('rest_pre_dispatch', [self::class, 'rest'], 11, 3);
     }
 
     /** @return array<string,Limit> */
     public static function limits(): array
     {
         $limits = [
-            new Limit(self::CART, Limit::ADDRESS, 60, 60, __('Cart changes from one network address', 'mizzey-site'), '', true),
-            new Limit(self::CHECKOUT, Limit::ADDRESS, 10, 60, __('Orders placed or paid from one network address', 'mizzey-site'), '', true),
-            new Limit(self::STORE_API, Limit::ADDRESS, 120, 60, __('Store API requests from one network address', 'mizzey-site'), '', true),
-            new Limit(self::TRACKING, Limit::ADDRESS, 10, 900, __('Order tracking lookups from one network address', 'mizzey-site')),
-            new Limit(self::REVIEWS, Limit::ADDRESS, 5, 3600, __('Reviews sent from one network address', 'mizzey-site')),
-            new Limit(self::WISHLIST, Limit::ADDRESS, 60, 60, __('Wishlist changes from one network address', 'mizzey-site'), '', true),
-            new Limit(self::CATALOGUE, Limit::ADDRESS, 300, 60, __('Product, category and search views from one network address', 'mizzey-site'), '', true),
+            new Limit(self::CART, Limit::ADDRESS, 240, 60, __('Cart changes from one network address', 'mizzey-site'), '', true),
+            new Limit(self::CHECKOUT, Limit::ADDRESS, 30, 60, __('Orders placed or paid from one network address', 'mizzey-site'), '', true),
+            new Limit(self::STORE_API, Limit::ADDRESS, 600, 60, __('Store API requests from one network address', 'mizzey-site'), '', true),
+            new Limit(self::TRACKING, Limit::ADDRESS, 60, 900, __('Order tracking lookups from one network address', 'mizzey-site')),
+            new Limit(self::TRACKED_ORDER, Limit::ORDER, 10, 900, __('Order tracking lookups of one order number', 'mizzey-site')),
+            new Limit(self::REVIEWS, Limit::ADDRESS, 30, 3600, __('Reviews sent from one network address', 'mizzey-site')),
+            new Limit(self::ACCOUNT_REVIEWS, Limit::ACCOUNT, 5, 3600, __('Reviews sent by one account', 'mizzey-site')),
+            new Limit(self::WISHLIST, Limit::ADDRESS, 240, 60, __('Wishlist changes from one network address', 'mizzey-site'), '', true),
+            new Limit(self::CATALOGUE, Limit::ADDRESS, 1200, 60, __('Product, category and search views from one network address', 'mizzey-site'), '', true, true),
         ];
 
         return array_combine(array_map(static fn (Limit $limit): string => $limit->name, $limits), $limits);
     }
 
-    /** Counts this request against a limit, unless the request is one that is never counted. */
-    public static function attempt(string $name): LimitVerdict
+    /** Counts this request against a limit, unless it is one that is never counted; $identity for a key not the address. */
+    public static function attempt(string $name, ?string $identity = null): LimitVerdict
     {
-        return self::exempt() ? LimitVerdict::serve(false) : Limiter::attempt($name);
+        return self::exempt() ? LimitVerdict::serve(false) : Limiter::attempt($name, $identity);
     }
 
     /**

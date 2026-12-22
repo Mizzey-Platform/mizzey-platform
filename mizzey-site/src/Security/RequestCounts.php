@@ -17,10 +17,12 @@ use Throwable;
  * checkout submissions. One row for each limit, hashed key and window start, raised with one atomic statement and no
  * named lock, so shoppers of one network never wait for each other.
  *
- * The request that passes the number starts a hold of one full window, kept in the same table as the row whose window
- * start is 0 with the hold's end as its count; while it lasts requests are refused and not counted, so a flood does not
- * extend it. A count that cannot be made (no table yet, a database error) lets the request through: a busy page must
- * not go down with its counter.
+ * Past the number a request is refused until its window ends. A limit with a hold (Limit::$hold: the pages) refuses for
+ * one full window from the request that passed the number, kept in the same table as the row whose window start is 0
+ * with the hold's end as its count; while it lasts requests are refused and not counted, so a flood does not extend it.
+ * A count that cannot be made (no table yet, a database error) lets the request through: a busy page must
+ * not go down with its counter. A table that is gone is noticed when a count fails, and made again by the next request;
+ * one that cannot be made is tried again after RETRY seconds, and `wp mizzey security check` says so (BaselineReport).
  *
  * The key is Limiter's, hashed with the site's salt: no raw address is kept (SC-003). Finished rows go with the
  * refusal record's sweep (RefusalLog).
@@ -30,7 +32,11 @@ use Throwable;
 final class RequestCounts
 {
     public const SCHEMA  = 'mizzey_request_counts_schema';
-    public const VERSION = '1';
+    public const VERSION = '2';
+
+    /** Set while the table could not be made, so only one request in this many seconds tries. */
+    private const FAILED = 'mizzey_request_counts_failed';
+    private const RETRY  = 300;
 
     /** The window start of a hold's row. */
     private const HOLD = 0;
@@ -52,10 +58,25 @@ final class RequestCounts
         return get_option(self::SCHEMA) === self::VERSION;
     }
 
-    /** Creates the table (idempotent); one request installs it while others count nothing. */
+    /** Whether the table is there in this version's form, asked of the database itself. */
+    public static function present(): bool
+    {
+        global $wpdb;
+        $shown = $wpdb->suppress_errors(true);
+        try {
+            return self::ready() && (string) $wpdb->get_var('SHOW INDEX FROM ' . self::table() . " WHERE Key_name = 'window_start'") !== ''; // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+        } finally {
+            $wpdb->suppress_errors($shown);
+        }
+    }
+
+    /**
+     * Creates the table, or brings it to this version (idempotent; version 1 had no key on window_start, which the
+     * sweep reads by). One request installs it while others count nothing, and a failure is not tried on every request.
+     */
     public static function install(): void
     {
-        if (self::ready()) {
+        if (self::ready() || get_transient(self::FAILED) !== false) {
             return;
         }
         global $wpdb;
@@ -64,17 +85,26 @@ final class RequestCounts
             return;
         }
         try {
-            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            wp_cache_delete(self::SCHEMA, 'options');
+            if (self::ready()) {
+                return;
+            }
+            if (! function_exists('dbDelta')) {
+                require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            }
             $table = self::table();
             dbDelta("CREATE TABLE {$table} (
   limit_name varchar(64) NOT NULL,
   key_hash char(38) NOT NULL,
   window_start int(10) unsigned NOT NULL,
   hits int(10) unsigned NOT NULL DEFAULT 1,
-  PRIMARY KEY  (limit_name,key_hash,window_start)
+  PRIMARY KEY  (limit_name,key_hash,window_start),
+  KEY window_start (window_start)
 ) " . $wpdb->get_charset_collate() . ';');
-            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            if (self::exists()) {
                 update_option(self::SCHEMA, self::VERSION, true);
+            } else {
+                set_transient(self::FAILED, 1, self::RETRY);
             }
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -90,19 +120,25 @@ final class RequestCounts
         global $wpdb;
         $shown = $wpdb->suppress_errors(true);
         try {
-            $hold = $decide ? self::hold($limit, $key) : 0;
+            $hold = $decide && $limit->hold ? (int) self::read($limit, $key, self::HOLD) : 0;
             if ($hold > $now) {
                 return LimitVerdict::refuse($hold - $now);
             }
+            $rest = $limit->window - $now % $limit->window;
             if (! $count) {
-                return LimitVerdict::serve();
+                return (int) self::read($limit, $key, $now - $now % $limit->window) < $limit->number ? LimitVerdict::serve() : LimitVerdict::refuse($rest);
             }
             $hits = self::hit($limit, $key, $now);
             if ($hits === null) {
+                self::noticeMissing();
+
                 return LimitVerdict::serve(false);
             }
             if (! $decide || $hits <= $limit->number) {
                 return LimitVerdict::serve();
+            }
+            if (! $limit->hold) {
+                return LimitVerdict::refuse($rest);
             }
             self::raise($limit, $key, self::HOLD, $now + $limit->window);
 
@@ -148,16 +184,33 @@ final class RequestCounts
         // phpcs:enable
     }
 
-    /** When the key's hold ends, 0 when it has none. */
-    private static function hold(Limit $limit, string $key): int
+    private static function exists(): bool
+    {
+        global $wpdb;
+
+        return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', self::table())) === self::table(); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    }
+
+    /** After a count that failed: a table the database answers is not there is made again by the next request. */
+    private static function noticeMissing(): void
+    {
+        global $wpdb;
+        if (! self::exists() && $wpdb->last_error === '') {
+            delete_option(self::SCHEMA);
+        }
+    }
+
+    /** One row's count, null when it has none; a hold's row holds its end. */
+    private static function read(Limit $limit, string $key, int $start): ?string
     {
         global $wpdb;
         $table = self::table();
 
-        return (int) $wpdb->get_var($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            "SELECT hits FROM {$table} WHERE limit_name = %s AND key_hash = %s AND window_start = 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        return $wpdb->get_var($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            "SELECT hits FROM {$table} WHERE limit_name = %s AND key_hash = %s AND window_start = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             $limit->name,
-            $key
+            $key,
+            $start
         ));
     }
 

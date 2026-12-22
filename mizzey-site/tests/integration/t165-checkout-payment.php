@@ -352,7 +352,8 @@ run(
 		// The card: one order, the amount the server works out, the handoff frame.
 		$sales = array();
 		[ $status, $body ] = $place( array( 'customer_note' => str_repeat( 'ن', CheckoutShipping::NOTE_MAX + 1 ) ) );
-		$check( 400 === $status && 'shipping' === ( $body['mizzey_checkout']['state'] ?? '' ) && 0 === (int) ( $body['order_id'] ?? 0 ), '070 FR-011 a note over ' . CheckoutShipping::NOTE_MAX . ' characters is refused with its sentence, no order made (' . $why( $body ) . ')' );
+		$check( 400 === $status && 'note' === ( $body['mizzey_checkout']['state'] ?? '' ) && 0 === (int) ( $body['order_id'] ?? 0 ), '070 FR-011 a note over ' . CheckoutShipping::NOTE_MAX . ' characters is refused on Review, where the note is, no order made (' . $why( $body ) . ')' );
+		$check( str_repeat( 'ن', CheckoutShipping::NOTE_MAX + 1 ) === CheckoutShipping::typed(), '070 FR-011 the refused note keeps its text' );
 		$sales = array();
 		[ $status, $body ] = $place( array( 'customer_note' => '<b>Ring twice</b> ' . str_repeat( 'a', CheckoutShipping::NOTE_MAX - 11 ) ) );
 		$first = (int) ( $body['order_id'] ?? 0 );

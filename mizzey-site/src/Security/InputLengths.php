@@ -25,6 +25,9 @@ final class InputLengths {
 	public const REVIEW  = 5000;
 	public const NOTE    = 500;
 
+	/** Two names, each within its cap, and the space between them. */
+	public const FULL_NAME = 2 * self::NAME + 1;
+
 	/** WooCommerce's own doors for an address; the store's own forms check where they read the fields. */
 	public static function register(): void {
 		// Before CheckoutOnce (5), so a refused order holds nothing.
@@ -98,7 +101,7 @@ final class InputLengths {
 		foreach ( self::over( $address ) as $field => $cap ) {
 			$errors->add( $field . '_length', self::message( $cap ), array( 'id' => $field ) );
 		}
-		if ( self::tooLong( (string) ( $data['order_comments'] ?? '' ), self::NOTE ) ) {
+		if ( self::noteTooLong( (string) ( $data['order_comments'] ?? '' ) ) ) {
 			$errors->add( 'order_comments_length', self::message( self::NOTE ), array( 'id' => 'order_comments' ) );
 		}
 	}
@@ -118,13 +121,32 @@ final class InputLengths {
 	}
 
 	/**
-	 * Whether a text is over its cap.
+	 * Whether a text is over its cap. A form posts a line break as two characters (CRLF); it counts as the one typed.
 	 *
 	 * @param string $value The text as typed.
 	 * @param int    $max   The cap, in characters.
 	 */
 	public static function tooLong( string $value, int $max ): bool {
-		return mb_strlen( trim( $value ), 'UTF-8' ) > $max;
+		return mb_strlen( trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) ), 'UTF-8' ) > $max;
+	}
+
+	/**
+	 * An order note as it is kept: without markup, trimmed.
+	 *
+	 * @param string $raw The note as typed.
+	 */
+	public static function note( string $raw ): string {
+		return trim( sanitize_textarea_field( str_replace( array( "\r\n", "\r" ), "\n", $raw ) ) );
+	}
+
+	/**
+	 * Whether an order note is over its cap: the one rule of every door that takes one. The note is measured without its
+	 * markup, and a character the cleaning writes as an entity (a lone "<") counts as the one typed.
+	 *
+	 * @param string $raw The note as typed.
+	 */
+	public static function noteTooLong( string $raw ): bool {
+		return self::tooLong( wp_specialchars_decode( self::note( $raw ), ENT_QUOTES ), self::NOTE );
 	}
 
 	/**

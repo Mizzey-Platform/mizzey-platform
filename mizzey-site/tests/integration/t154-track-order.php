@@ -25,10 +25,18 @@ use function MizzeySite\Theme\OrderStatus\status_timeline;
 
 require_once __DIR__ . '/_bootstrap.php';
 
-/** Clears this scenario's tracking count (a reserved test address only). */
-function t154_clear(string $address): void
+/** Clears this scenario's tracking counts: a reserved test address, and the order numbers it asked for ($asked adds one). */
+function t154_clear(string $address, ?string $asked = null): void
 {
+    static $numbers = [];
+    if (null !== $asked) {
+        $numbers[$asked] = true;
+        return;
+    }
     Limiter::forget(RequestLimits::TRACKING, $address);
+    foreach (array_keys($numbers) as $number) {
+        Limiter::forget(RequestLimits::TRACKED_ORDER, (string) $number);
+    }
 }
 
 function t154_order(Scenario $s, \WC_Product $product, array $route): \WC_Order
@@ -147,7 +155,8 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 $check(load_textdomain('mizzey-site', dirname(__DIR__, 2) . '/languages/mizzey-site-ar.mo', 'ar'), 'Arabic catalogue loads');
             }
             try {
-                $ask = static function (string $number, string $email = 'buyer154@example.invalid', ?string $nonce = null): array {
+                $ask = static function (string $number, string $email = 'buyer154@example.invalid', ?string $nonce = null) use ($key): array {
+                    t154_clear($key, $number);
                     return TrackOrder::answer(['orderid' => $number, 'order_email' => $email,
                         'woocommerce-order-tracking-nonce' => $nonce ?? wp_create_nonce('woocommerce-order_tracking')]);
                 };
@@ -259,15 +268,16 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                     for ($i = 0; $i < 10; ++$i) {
                         $check($ask($shipped->get_order_number())['order'] instanceof \WC_Order, "$locale: lookup within limit succeeds");
                     }
-                    $limit = LimitSettings::get(RequestLimits::TRACKING);
-                    $counter = Limiter::counter($limit, $key);
+                    // Ten for one order number; the address itself has sixty (specs/070, FR-005).
+                    $limit = LimitSettings::get(RequestLimits::TRACKED_ORDER);
+                    $counter = Limiter::counter($limit, Limiter::identity($limit, $shipped->get_order_number()));
                     $before = WindowCounter::read($counter, time(), $limit->window);
                     $refused = $ask($shipped->get_order_number());
                     $check(null === $refused['order'] && 10 === $lookups && 10 === $before['count']
                         && $before['until'] > time() && $before['until'] <= time() + 15 * MINUTE_IN_SECONDS
                         && $before === WindowCounter::read($counter, time(), $limit->window)
                         && null !== $refused['refused'] && $refused['refused']->retryAfter > 0
-                        && str_contains(content($refused), failure_notice()), "$locale: eleventh lookup refused before resolution, fixed window unchanged");
+                        && str_contains(content($refused), failure_notice(false, true)) && ! str_contains(content($refused), failure_notice()), "$locale: eleventh lookup of one order refused, told to try later, before resolution, fixed window unchanged");
                 } finally {
                     remove_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
                 }

@@ -2,8 +2,8 @@
  * The swap (README.md, "How a change runs"): checks a page the router fetched and puts it on screen, loaded by the
  * router after the page, on idle, or at the first change if it comes sooner (while the page is fetched).
  *
- * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410 or
- *   500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
+ * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410,
+ *   429 or 500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
  *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it (the sign-in state);
  *   otherwise it throws and the router loads the address in full.
  * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
@@ -53,7 +53,7 @@ export async function load( href, signal, prefetch = false ) {
 export function parse( got, href ) {
 	const url = new URL( got.url );
 	url.hash = new URL( href ).hash;
-	if ( ! ( got.ok || /^(404|410|500)$/.test( got.status ) ) || url.origin !== location.origin || ! /text\/html/.test( got.type ) || ( got.redirected && ! router.inPlace( Object.assign( document.createElement( 'a' ), { href: url.href } ) ) ) ) {
+	if ( ! ( got.ok || /^(404|410|429|500)$/.test( got.status ) ) || url.origin !== location.origin || ! /text\/html/.test( got.type ) || ( got.redirected && ! router.inPlace( Object.assign( document.createElement( 'a' ), { href: url.href } ) ) ) ) {
 		throw new Error( 'not in place' );
 	}
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
@@ -61,6 +61,8 @@ export function parse( got, href ) {
 	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) ) {
 		throw new Error( 'not in place' );
 	}
+	// A page the limit refused: a quiet refresh keeps the one on screen (show).
+	doc.refused = 429 === got.status;
 	return { doc, url };
 }
 
@@ -368,6 +370,7 @@ async function transition( update, signal ) {
 
 /** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
 export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
+	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
 	const update = async () => ( fresh = await swap( doc, url, scroll, current, commit, refresh ) );
 	await ( quiet ? update() : transition( update, signal ) );

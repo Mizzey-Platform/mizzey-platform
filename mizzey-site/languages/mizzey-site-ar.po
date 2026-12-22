@@ -8765,5 +8765,5 @@ msgid "Too many pages were opened from your network in a short time. Wait a minu
 msgstr "فُتحت صفحات كثيرة من شبكتك خلال وقت قصير. انتظر دقيقة، ثم افتح الصفحة مرة أخرى."
 
 #: mizzey-site/src/Reviews/ReviewEligibility.php
-msgid "Too many reviews were sent from your network. Please try again later."
-msgstr "أُرسلت تقييمات كثيرة من شبكتك. يرجى المحاولة مرة أخرى لاحقًا."
+msgid "Too many reviews were sent. Please try again later."
+msgstr "أُرسلت تقييمات كثيرة. يرجى المحاولة مرة أخرى لاحقًا."

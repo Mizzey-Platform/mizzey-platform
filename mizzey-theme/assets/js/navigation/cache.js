@@ -24,7 +24,8 @@ const words = ( text ) => {
 };
 
 /**
- * Keep a page, or a prefetch on its way (a promise): a page fetched that may not be kept is dropped, the oldest goes
+ * Keep a page, or a prefetch on its way (a promise): a page fetched that may not be kept is dropped, a prefetch the
+ * limit refused (429) is no page at all, so a tap asks for it itself, the oldest goes
  * when there are more than the cap.
  */
 export function keep( href, page ) {
@@ -34,7 +35,7 @@ export function keep( href, page ) {
 	}
 	pages.delete( key );
 	if ( page.then || storable( page ) ) {
-		const entry = { page: Promise.resolve( page ).catch( () => null ), at: Date.now() };
+		const entry = { page: Promise.resolve( page ).then( ( got ) => ( 429 === got.status ? null : got ) ).catch( () => null ), at: Date.now() };
 		entry.page.then( ( got ) => { entry.done = !! got; entry.storable = !! got && storable( got ); } );
 		pages.set( key, entry );
 		pages.size > ( rules.entries || 10 ) && pages.delete( pages.keys().next().value );

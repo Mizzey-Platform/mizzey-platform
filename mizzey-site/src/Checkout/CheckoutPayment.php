@@ -216,9 +216,9 @@ final class CheckoutPayment
             $refused = ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
         }
         $note = $request->get_param('customer_note');
-        if (null === $refused && is_scalar($note) && InputLengths::tooLong((string) $note, InputLengths::NOTE)) {
-            // The note belongs to the Shipping step, so its refusal is said there.
-            $refused = ['code' => 'mizzey_checkout_shipping', 'message' => InputLengths::message(InputLengths::NOTE), 'status' => 400];
+        if (null === $refused && is_scalar($note) && InputLengths::noteTooLong((string) $note)) {
+            // The note is written on the Review step, so its refusal is said there, in the frame above the steps.
+            $refused = ['code' => 'mizzey_checkout_note', 'message' => InputLengths::message(InputLengths::NOTE), 'status' => 400];
         }
         if (null !== $refused) {
             throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status'], isset($refused['retry_after']) ? ['retry_after' => (int) $refused['retry_after']] : []);
@@ -472,7 +472,7 @@ final class CheckoutPayment
         if ('mizzey_checkout_limited' === $code) {
             return self::frame('limited', '', $message);
         }
-        foreach (['mizzey_checkout_address' => 'address', 'mizzey_checkout_shipping' => 'shipping', 'mizzey_checkout_payment' => 'payment', 'mizzey_checkout_terms' => 'terms'] as $ours => $state) {
+        foreach (['mizzey_checkout_address' => 'address', 'mizzey_checkout_shipping' => 'shipping', 'mizzey_checkout_payment' => 'payment', 'mizzey_checkout_terms' => 'terms', 'mizzey_checkout_note' => 'note'] as $ours => $state) {
             if ($ours === $code) {
                 return self::frame($state, '', $message);
             }

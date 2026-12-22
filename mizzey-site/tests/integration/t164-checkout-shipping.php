@@ -156,6 +156,8 @@ run(
 		$long = '<b>Ring twice</b> ' . str_repeat( 'a', 1200 );
 		CheckoutShipping::keep( $long );
 		$check( '' === CheckoutShipping::note(), 'FR-011 a note over ' . CheckoutShipping::NOTE_MAX . ' characters is not kept and not cut' );
+		CheckoutShipping::keep( "Floor <3, ring\r\ntwice" );
+		$check( str_contains( CheckoutShipping::note(), '3, ring' ) && str_contains( CheckoutShipping::note(), 'twice' ), 'FR-011 a note with one "<" is kept, not lost (' . CheckoutShipping::note() . ')' );
 		$long = '<b>Ring twice</b> ' . str_repeat( 'a', CheckoutShipping::NOTE_MAX - 11 );
 		CheckoutShipping::keep( $long );
 		$note = CheckoutShipping::note();

@@ -55,7 +55,7 @@ final class LimitsScreen
 
             return;
         }
-        echo '<p>' . esc_html__('Each limit allows a number of requests in a window of minutes. Past the number, the request is refused until the window ends. A value left empty keeps the recommended one. A window that is not a whole number of minutes is shown in seconds.', 'mizzey-site') . '</p>';
+        echo '<p>' . esc_html__('Each limit allows a number of requests in a window of minutes. Past the number, the request is refused until the window ends; page views are refused for one full window. A value left empty keeps the recommended one. A window that is not a whole number of minutes is shown in seconds.', 'mizzey-site') . '</p>';
         printf('<form method="post" action="%s">', esc_url(admin_url('admin-post.php')));
         printf('<input type="hidden" name="action" value="%s">', esc_attr(self::ACTION));
         wp_nonce_field(self::ACTION);
@@ -155,6 +155,7 @@ final class LimitsScreen
             Limit::ADDRESS => __('Network address', 'mizzey-site'),
             Limit::ACCOUNT => __('Account', 'mizzey-site'),
             Limit::PHONE   => __('Phone number', 'mizzey-site'),
+            Limit::ORDER   => __('Order number', 'mizzey-site'),
             default        => __('Email', 'mizzey-site'),
         };
     }

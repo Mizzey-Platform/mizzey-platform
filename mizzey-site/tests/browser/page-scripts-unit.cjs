@@ -328,8 +328,16 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 				const posted = [];
 				const reads = [];
 				page.on( 'pageerror', ( error ) => errors.push( error.message ) );
-				// The browser may report two errors: the cart read taken away on purpose, and the first save, refused for its old nonce.
-				page.on( 'console', ( message ) => message.type() === 'error' && ! /\/(cart-read|wish(\/\d+)?)$/.test( message.location().url || '' ) && errors.push( message.text() ) );
+				// The browser may report the cart reads taken away on purpose, and one refusal from the wishlist: the first save,
+				// sent with its old nonce. A second one is a fault: the script did not keep the nonce the refusal gave it.
+				let refused = 0;
+				page.on( 'console', ( message ) => {
+					const from = message.location().url || '';
+					if ( message.type() !== 'error' || /\/cart-read$/.test( from ) || ( /\/wish(\/\d+)?$/.test( from ) && 1 === ++refused ) ) {
+						return;
+					}
+					errors.push( message.text() );
+				} );
 				await page.addInitScript( TRACK );
 				await page.route( ORIGIN + '/**', ( route ) => {
 					const url = new URL( route.request().url() );

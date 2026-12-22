@@ -14,6 +14,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\DisplayName;
+use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Security\WindowCounter;
 
 require_once __DIR__ . '/_bootstrap.php';
@@ -115,7 +116,8 @@ run(
 
 		// Through the product page's form, as the browser posts it.
 		$signed = sign_in_account( 'en', $form_user->user_login, $password );
-		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0' ), $signed['cookies'] );
+		$nonce  = two_factor_field( two_factor_http( 'GET', (string) get_permalink( $product->get_id() ), array(), $signed['cookies'] )['body'], ReviewEligibility::NONCE_FIELD );
+		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0', ReviewEligibility::NONCE_FIELD => $nonce ), $signed['cookies'] );
 		$by_form = get_comments( array( 'post_id' => $product->get_id(), 'user_id' => $form_user->ID, 'status' => 'all' ) );
 		$form_id = $by_form ? (int) $by_form[0]->comment_ID : 0;
 		if ( $form_id ) {

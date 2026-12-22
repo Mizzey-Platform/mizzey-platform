@@ -111,8 +111,8 @@ final class TrackOrder
         if (! wp_verify_nonce($nonce, self::NONCE)) {
             return array_replace($answer, ['failed' => true]);
         }
-        // Ten lookups in 15 minutes for one network address, on the shared service (specs/070, FR-005). The refusal looks
-        // like any other failed lookup; its status says the rest.
+        // On the shared service (specs/070, FR-005): the lookups of one network address, then, below, those of the one
+        // order number asked, found or not. A refusal says to try again later, never whether the order exists.
         $verdict = RequestLimits::attempt(RequestLimits::TRACKING);
         if (! $verdict->allowed) {
             return array_replace($answer, ['failed' => true, 'refused' => $verdict]);
@@ -127,6 +127,10 @@ final class TrackOrder
         }
         if ([] !== $answer['errors']) {
             return $answer;
+        }
+        $verdict = RequestLimits::attempt(RequestLimits::TRACKED_ORDER, $number);
+        if (! $verdict->allowed) {
+            return array_replace($answer, ['failed' => true, 'refused' => $verdict]);
         }
         $answer['order'] = self::match($number, $email);
         $answer['failed'] = null === $answer['order'];

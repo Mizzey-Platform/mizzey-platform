@@ -61,8 +61,10 @@ async function fixture( options = {} ) {
 	if ( ! options.realProgress ) { synthetic( 'in-place-navigation/progress', { progress } ); }
 	synthetic( 'in-place-navigation/swap', {
 		skeleton() {},
-		parse: ( got, href ) => ( { doc: got, url: new URL( href ) } ),
+		// real: the exports of swap.js itself (swapModule), for what it decides from an answer's status.
+		parse: ( got, href ) => ( options.real ? options.real.parse( got, href ) : { doc: got, url: new URL( href ) } ),
 		async show( doc, url, scroll, silent, controls ) {
+			if ( options.real && controls.refresh ) { return options.real.show( doc, url, scroll, silent, controls ); }
 			await options.beforeCommit?.();
 			if ( ! controls.current() ) { return null; }
 			controls.commit(); commits.push( { url: url.href, silent, feedback: controls.feedback, scroll } );
@@ -492,6 +494,59 @@ test( 'a page whose toolbar state differs from the one shown loads in full', asy
 		const swap = await swapModule( { document: { getElementById: ( id ) => 'wpadminbar' === id ? ( shown ? {} : null ) : {} }, parsed: fetched( next ) } );
 		ok ? assert.ok( swap.parse( got, 'https://store.test/b/' ).doc ) : assert.throws( () => swap.parse( got, 'https://store.test/b/' ), /not in place/ );
 	}
+} );
+
+/** The router with swap.js's own decisions, and a page the server drew with status 429. */
+async function limited( t, options = {} ) {
+	const parsed = { querySelector: ( s ) => ( 'main' === s ? {} : null ), getElementById: () => null };
+	const real = await swapModule( { document: { getElementById: ( id ) => ( 'wpadminbar' === id ? null : {} ) }, parsed } );
+	const f = await fixture( { real, config: { timeout: 500 }, ...options } ); t.after( f.cleanup );
+	f.answer = ( href ) => ( { ok: false, status: 429, url: href, type: 'text/html', control: 'private,no-store', text: '' } );
+	f.router.take = ( href ) => Promise.resolve( f.answer( href ) );
+	return f;
+}
+
+test( 'FR-006 a link answered 429 shows its drawn page at its address, with no load in full', async ( t ) => {
+	const f = await limited( t );
+	await f.router.go( 'https://store.test/category/' );
+	assert.deepEqual( f.assigned, [] );
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+	assert.equal( f.location.href, 'https://store.test/category/' );
+} );
+
+test( 'FR-006 Back to an address answered 429 shows its drawn page and never reloads', async ( t ) => {
+	const f = await limited( t );
+	f.location.href = 'https://store.test/category/';
+	f.event( 'popstate', { state: { navigationKey: 'category' } } );
+	await pause( 20 );
+	assert.deepEqual( f.assigned, [] );
+	assert.equal( f.commits.length, 1 );
+} );
+
+test( 'FR-006 a reload, or Back from the browser\'s caches, answered 429 keeps the page on screen and never reloads', async ( t ) => {
+	for ( const type of [ 'reload', 'back_forward', 'persisted' ] ) {
+		const f = await limited( t );
+		f.sandbox.performance.getEntriesByType = () => [ { type: 'persisted' === type ? 'navigate' : type } ];
+		let asked = 0;
+		f.router.take = ( href ) => ( asked++, Promise.resolve( f.answer( href ) ) );
+		f.event( 'pageshow', { persisted: 'persisted' === type } );
+		await pause( 20 );
+		assert.equal( asked, 1, `${ type }: asked again once` );
+		assert.deepEqual( f.assigned, [], `${ type }: not reloaded` );
+		assert.deepEqual( f.commits, [], `${ type }: the page on screen stays` );
+		assert.equal( f.router.busy(), false, `${ type }: the next link is taken` );
+	}
+} );
+
+test( 'FR-006 a prefetch answered 429 is never the page a tap shows: the tap asks for it itself', async ( t ) => {
+	const f = await fixture( { config: { cache: { once: 10000 } } } ); t.after( f.cleanup );
+	const cache = await f.module( 'in-place-navigation/cache' );
+	const href = 'https://store.test/category/';
+	cache.keep( href, Promise.resolve( { ok: false, status: 429, control: 'private,no-store', text: '' } ) );
+	await pause( 1 );
+	assert.equal( cache.ready( href ), false );
+	f.router.load = () => Promise.resolve( { ok: true, status: 200, control: '', text: '' } );
+	assert.equal( ( await cache.take( href ) ).status, 200 );
 } );
 
 test( 'body classes a script took off stay off, those it added stay on, the rest are the new page\'s', async () => {

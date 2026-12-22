@@ -452,7 +452,7 @@ final class ProductDetails
         $reason = ReviewEligibility::refusal($user, $product->get_id());
         $held   = isset($_GET['unapproved']) ? absint(wp_unslash((string) $_GET['unapproved'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says thank you.
         $mine   = $held > 0 && ($comment = get_comment($held)) instanceof \WP_Comment && $user > 0 && (int) $comment->user_id === $user;
-        // A form post sent back for its length or the limit (specs/070): the drawn error line says why.
+        // A form post sent back for its length, the limit or a stale page (specs/070): the drawn error line says why.
         $back   = isset($_GET[ReviewEligibility::BACK]) ? ReviewEligibility::backMessage(sanitize_key(wp_unslash((string) $_GET[ReviewEligibility::BACK]))) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks a sentence.
         if ($mine) {
             $body = self::el('p', ['class' => 'mizzey-review-entry__note', 'role' => 'status'], esc_html__('Thanks, your review is waiting for approval.', 'mizzey-site'));
@@ -499,7 +499,7 @@ final class ProductDetails
                 . self::el('p', ['class' => 'mizzey-review-entry__error', 'role' => 'alert'], esc_html($back))
                 . self::el('button', ['type' => 'submit', 'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-review-entry__send']],
                     self::el('span', ['class' => 'mizzey-button__label'], esc_html__('Send review', 'mizzey-site')) . self::el('span', ['class' => 'mizzey-review-entry__loader'], $loader))
-                . self::input(['type' => 'hidden', 'name' => 'comment_post_ID', 'value' => (string) $product->get_id()]) . self::input(['type' => 'hidden', 'name' => 'comment_parent', 'value' => '0']));
+                . self::input(['type' => 'hidden', 'name' => 'comment_post_ID', 'value' => (string) $product->get_id()]) . self::input(['type' => 'hidden', 'name' => 'comment_parent', 'value' => '0']) . ReviewEligibility::nonceField());
         } else {
             $sign = $user > 0 ? '' : self::el('a', ['class' => 'mizzey-review-entry__sign-in', 'href' => esc_url(function_exists('wc_get_page_permalink') ? wc_get_page_permalink('myaccount') : wp_login_url())], esc_html__('Sign in', 'mizzey-site'));
             $body = self::el('p', ['class' => 'mizzey-review-entry__note'], esc_html(ReviewEligibility::message($reason)) . ($sign !== '' ? ' ' . $sign : ''));

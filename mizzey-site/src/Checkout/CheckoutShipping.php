@@ -199,19 +199,31 @@ final class CheckoutShipping
         return function_exists('WC') && WC()->session ? (string) WC()->session->get(self::NOTE, '') : '';
     }
 
+    /** A note over its length that this request sent, for the page that says so: never kept, never on an order. */
+    private static ?string $refused = null;
+
+    /** What the note field shows: the refused note as it was typed, else the kept one. */
+    public static function typed(): string
+    {
+        return self::$refused ?? wp_specialchars_decode(self::note(), ENT_QUOTES);
+    }
+
     /**
      * Keeps the order note: without markup, trimmed; an empty one clears it. One over NOTE_MAX characters is not kept and
-     * never cut: Place order refuses it with its own sentence (CheckoutPayment::guard()).
+     * never cut: Place order refuses it by the same rule (CheckoutPayment::guard()), and the page drawn for that answer
+     * still shows it (typed()).
      */
     public static function keep(string $raw): void
     {
         if (! function_exists('WC') || ! WC()->session) {
             return;
         }
-        $note = trim(sanitize_textarea_field($raw));
-        if (InputLengths::tooLong($note, self::NOTE_MAX)) {
+        self::$refused = null;
+        if (InputLengths::noteTooLong($raw)) {
+            self::$refused = $raw;
             return;
         }
+        $note = InputLengths::note($raw);
         WC()->session->set(self::NOTE, '' === $note ? null : $note);
     }
 

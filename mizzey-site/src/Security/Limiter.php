@@ -17,7 +17,7 @@ use Throwable;
  * The one limit service of launch security (spec 070, slice 1; NFR-05 "rate limiting").
  *
  * A limit (LimitSettings) allows a number of requests in a fixed window, counted by a key: the visitor's real network
- * address (VisitorAddress, FR-000), an account, a phone number or an email. `attempt()` counts a request and answers
+ * address (VisitorAddress, FR-000), an account, a phone number, an email or an order number. `attempt()` counts a request and answers
  * whether it is served; `check()` only answers, and `record()` only counts, for limits that count failures (a wrong
  * password counts, a right one does not). A refused request is not counted and does not extend the window, and every
  * refused attempt is kept in the refusal record (RefusalLog) with its key hashed; a refused check, or a record that
@@ -48,10 +48,10 @@ final class Limiter
         return self::run($name, $identity, $now ?? time(), true, true);
     }
 
-    /** Answers whether a request would be served, counting nothing. */
-    public static function check(string $name, ?string $identity = null, ?int $now = null): LimitVerdict
+    /** Answers whether a request would be served, counting nothing; $part 2 asks against half the limit's number. */
+    public static function check(string $name, ?string $identity = null, ?int $now = null, int $part = 1): LimitVerdict
     {
-        return self::run($name, $identity, $now ?? time(), true, false);
+        return self::run($name, $identity, $now ?? time(), true, false, $part);
     }
 
     /** Counts one request (a failure) without deciding anything. */
@@ -90,7 +90,8 @@ final class Limiter
 
     /**
      * The value a limit counts by, in the form that makes one person one key: the visitor's network for an address
-     * (empty when the address is not real), the store's one phone form, the mailbox an email reaches, an account id.
+     * (empty when the address is not real), the store's one phone form, the mailbox an email reaches, an account id,
+     * an order number's digits.
      */
     public static function identity(Limit $limit, ?string $identity): string
     {
@@ -104,6 +105,8 @@ final class Limiter
                 return absint($value) > 0 ? (string) absint($value) : '';
             case Limit::PHONE:
                 return $value === '' ? '' : (CustomerKey::phone($value) ?? (preg_replace('/\D/', '', CustomerKey::digits($value)) ?? ''));
+            case Limit::ORDER:
+                return ltrim(CustomerKey::digits($value), '#');
             default:
                 return $value === '' ? '' : CustomerKey::email($value);
         }
@@ -115,11 +118,14 @@ final class Limiter
         return 'limit_' . substr(wp_hash($limit->name . '|' . $limit->key . '|' . $value), 0, 32);
     }
 
-    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count): LimitVerdict
+    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count, int $part = 1): LimitVerdict
     {
         $limit = LimitSettings::get($name);
         if ($limit === null) {
             return LimitVerdict::serve(false);
+        }
+        if ($part > 1) {
+            $limit = $limit->with(max(1, intdiv($limit->number, $part)), $limit->window);
         }
         $value = self::identity($limit, $identity);
         if ($value === '') {

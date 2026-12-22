@@ -10,13 +10,18 @@ namespace MizzeySite\Security;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Cart\CartAttention;
 use MizzeySite\Performance\PageCache;
 use MizzeySite\Seo\Redirects;
+use MizzeySite\Storefront\Listing;
 
 /**
  * How many product, category and search pages one network address may open (spec 070, FR-006): counted when WordPress
  * has read the address and before any query for its products, signed-in visitors left out. A page the page cache
  * answers never reaches this code, so it is not counted; the edge rule (V-02) covers those.
+ *
+ * A page fetched ahead of a click is served up to half the number and refused past it with no hold, so what nobody
+ * opened never closes the store to the person reading. A listing's count of its filters (?mizzey_count=1) is no page.
  *
  * Over the limit the visitor gets the theme's drawn page for an address with nothing to show (inc/not-found.php), with
  * its own words, status 429 and Retry-After, and nobody keeps it. Nothing is queried for it.
@@ -46,13 +51,37 @@ final class CatalogueLimit
             return;
         }
         $vars = array_filter($wp->query_vars, static fn ($value): bool => $value !== '' && $value !== null && $value !== []);
-        if (! self::isCatalogue($vars, self::taxonomyVars(), self::isShopOrProduct($vars))) {
+        $named = self::isShopOrProduct($vars);
+        if (! self::isCatalogue($vars, self::taxonomyVars(), $named) || self::isTally($vars, $_GET[Listing::COUNT] ?? null, $named) || RequestLimits::exempt()) { // phpcs:ignore WordPress.Security.NonceVerification
             return;
         }
-        $verdict = RequestLimits::attempt(RequestLimits::CATALOGUE);
+        $verdict = self::ask(CartAttention::ahead());
         if (! $verdict->allowed) {
             self::refuse($wp, $verdict);
         }
+    }
+
+    /** The answer for one page; one fetched ahead is first asked against half the number, which counts and holds nothing. */
+    public static function ask(bool $ahead, ?int $now = null): LimitVerdict
+    {
+        $half = $ahead ? Limiter::check(RequestLimits::CATALOGUE, null, $now, 2) : null;
+
+        return $half !== null && ! $half->allowed ? $half : Limiter::attempt(RequestLimits::CATALOGUE, null, $now);
+    }
+
+    /**
+     * Whether the address is a listing's own count of its filters, which draws no page (Listing::count). A product's
+     * address is never one, so the count's variable cannot carry a product past the limit.
+     *
+     * @param array<string,mixed> $vars  the variables that carry a value
+     * @param mixed               $asked the count's variable as sent
+     * @param bool                $named whether the address names the shop page or a product
+     */
+    public static function isTally(array $vars, $asked, bool $named): bool
+    {
+        return $asked === '1' && ! isset($vars['product']) && ! isset($vars['name']) && ! isset($vars['p'])
+            && ($named || ! isset($vars['page_id']))
+            && (! isset($vars['s']) || in_array('product', (array) ($vars['post_type'] ?? []), true));
     }
 
     /**

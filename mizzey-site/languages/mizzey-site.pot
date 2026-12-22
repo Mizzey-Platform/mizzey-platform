@@ -8575,5 +8575,5 @@ msgid "Too many pages were opened from your network in a short time. Wait a minu
 msgstr ""
 
 #: mizzey-site/src/Reviews/ReviewEligibility.php
-msgid "Too many reviews were sent from your network. Please try again later."
+msgid "Too many reviews were sent. Please try again later."
 msgstr ""

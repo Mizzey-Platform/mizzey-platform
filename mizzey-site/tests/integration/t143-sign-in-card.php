@@ -294,6 +294,15 @@ run(
 				&& 'Enter your first name.' === t143_under( $only_last['body'], 'reg_mizzey_first_name' ) && '' === t143_under( $only_last['body'], 'reg_mizzey_last_name' ) && 1 === preg_match( '/name="' . CompleteProfile::LAST . '"[^>]*value="Hassan"|value="Hassan"[^>]*name="' . CompleteProfile::LAST . '"/', $only_last['body'] ),
 			'a sign-up without both names is refused by the server, each sentence under its own field, the typed email and name kept, nothing held (the owner\'s ruling of 19 December 2026)'
 		);
+		// specs/070 FR-011: a name past its longest length is refused under its field and kept as typed, never cut.
+		$typed    = str_repeat( 'n', RegistrationForm::NAME_MAX + 1 );
+		$bare     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$too_long = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => $typed, CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$check(
+			'Use at most 100 characters.' === t143_under( $too_long['body'], 'reg_mizzey_first_name' ) && '' === t143_under( $too_long['body'], 'reg_mizzey_last_name' ) && false !== strpos( $too_long['body'], 'value="' . $typed . '"' )
+				&& false === get_user_by( 'email', $email ) && null === PendingRegistration::held( $email ),
+			'a first name of 101 characters is refused under its field, kept as typed, nothing held (070 FR-011)'
+		);
 		sign_in_forget( array( $email ) );
 		sign_in_forget( array( $email ) );
 

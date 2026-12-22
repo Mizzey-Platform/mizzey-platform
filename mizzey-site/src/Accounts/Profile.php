@@ -32,7 +32,7 @@ final class Profile
     public const LIMIT_NETWORK = 120;
     public const WINDOW = 900;
     /** The longest value each field takes, in characters; a longer one is refused, never cut. */
-    private const LONGEST = ['account_first_name' => 100, 'account_last_name' => 100, 'account_display_name' => 100,
+    private const LONGEST = ['account_first_name' => 100, 'account_last_name' => 100, 'account_display_name' => 250,
         'account_email' => 100, 'billing_phone' => 32, 'password_current' => 256, 'password_1' => 256, 'password_2' => 256];
     private const SUCCESS = 'mizzey_profile_success';
     /** The refused new email, kept for the page after WooCommerce's redirect (never in the address). */
