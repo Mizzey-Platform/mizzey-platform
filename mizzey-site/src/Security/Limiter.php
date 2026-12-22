@@ -38,6 +38,8 @@ final class Limiter
 {
     /** Seconds a request waits for its counter's lock before it is refused. */
     public const LOCK_WAIT = 3;
+    /** Added to a limit's name in the refusal record for a lock that was set (fail()): counted apart, never a refusal. */
+    public const LOCKED = '_locked';
 
     /** Counts this request against the limit and answers whether it is served. */
     public static function attempt(string $name, ?string $identity = null, ?int $now = null): LimitVerdict
@@ -60,7 +62,8 @@ final class Limiter
     /**
      * Counts one failure; the failure that reaches the number locks the key for one full window from now, so a lock
      * lasts its whole length however late in the window the number was reached (FR-002: 50 failed sign-ins lock a
-     * network out for 15 minutes).
+     * network out for 15 minutes). That failure, once a lock, is kept in the refusal record under the limit's name with
+     * LOCKED added, so a script that moves on after each lock is still counted (FR-014).
      */
     public static function fail(string $name, ?string $identity = null, ?int $now = null): void
     {
@@ -156,6 +159,13 @@ final class Limiter
             if ($count) {
                 $until = $hold ? self::lockUntil($counter['count'] + 1, $counter['until'], $limit->number, $limit->window, $now) : $counter['until'];
                 WindowCounter::write($key, $counter['count'] + 1, $until);
+                if ($hold && $counter['count'] + 1 === $limit->number) {
+                    try {
+                        RefusalLog::record($limit->name . self::LOCKED, $key, $now);
+                    } catch (Throwable) {
+                        // The record serves the summary; the lock stands without it.
+                    }
+                }
             }
 
             return $verdict;

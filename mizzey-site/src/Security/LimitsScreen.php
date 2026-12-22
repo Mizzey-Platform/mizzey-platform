@@ -16,6 +16,9 @@ defined('ABSPATH') || exit;
  * FR-000: from two devices on two networks the two addresses differ; when the line says the address is the proxy's
  * or the server's, the limits by address are off until the server passes the visitor's address (V-01).
  *
+ * The screen also shows what the limits refused in the last 24 hours (SecuritySummary) and keeps the roles that receive the
+ * daily summary and the burst alert (SecurityAlerts).
+ *
  * Staff screen, English only (ADM-159). The form posts to admin-post.php with its nonce; LimitSettings keeps it.
  *
  * Register id: NFR-05. See specs/070-launch-security, slice 1.
@@ -49,6 +52,7 @@ final class LimitsScreen
             echo '<div class="notice notice-error"><p>' . esc_html__('Nothing was saved. Each number and window must be a whole number above zero, within its limit, or left empty for the recommended value.', 'mizzey-site') . '</p></div>';
         }
         self::address();
+        self::lastDay();
         $limits = LimitSettings::all();
         if ($limits === []) {
             echo '<p>' . esc_html__('No limits are set up yet.', 'mizzey-site') . '</p>';
@@ -94,6 +98,7 @@ final class LimitsScreen
             );
         }
         echo '</tbody></table>';
+        self::roles();
         submit_button(__('Save the limits', 'mizzey-site'));
         echo '</form>';
         TurnstileSettings::section();
@@ -109,6 +114,9 @@ final class LimitsScreen
         check_admin_referer(self::ACTION);
         $posted  = isset($_POST['limits']) && is_array($_POST['limits']) ? wp_unslash($_POST['limits']) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is validated as a whole number by LimitSettings.
         $invalid = LimitSettings::save(self::seconds($posted));
+        if ($invalid === [] && isset($_POST['alert_roles_shown'])) {
+            SecurityAlerts::save(isset($_POST['alert_roles']) ? wp_unslash($_POST['alert_roles']) : []); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- SecurityAlerts keeps only the roles it offers.
+        }
         wp_safe_redirect(add_query_arg(['page' => self::PAGE, ($invalid === [] ? 'saved' : 'invalid') => '1'], admin_url('admin.php')));
         exit;
     }
@@ -151,6 +159,37 @@ final class LimitsScreen
             /* translators: %s: a network address, or nothing. */
             : sprintf(__('The store reads your address as %s, which is the proxy\'s or the server\'s own: the limits by address are off until the server passes the visitor\'s address.', 'mizzey-site'), $address === '' ? '-' : $address);
         printf('<div class="notice notice-%s inline"><p>%s</p></div>', VisitorAddress::isReal($address) ? 'info' : 'warning', esc_html($line));
+    }
+
+    /** What the limits refused in the last 24 hours, the figures of the daily summary. */
+    private static function lastDay(): void
+    {
+        $summary = SecuritySummary::last24Hours(time());
+        echo '<h2>' . esc_html__('Last 24 hours', 'mizzey-site') . '</h2>';
+        if ($summary['limits'] === []) {
+            echo '<p>' . esc_html__('No request was refused.', 'mizzey-site') . '</p>';
+        } else {
+            echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__('Limit', 'mizzey-site') . '</th><th scope="col">'
+                . esc_html__('Requests', 'mizzey-site') . '</th><th scope="col">' . esc_html__('Note', 'mizzey-site') . '</th></tr></thead><tbody>';
+            foreach ($summary['limits'] as $limit) {
+                printf('<tr><td>%s</td><td>%d</td><td>%s</td></tr>', esc_html($limit['label']), (int) $limit['refusals'], esc_html($limit['marked'] ? SecuritySummary::mark($limit['peak']) : ''));
+            }
+            echo '</tbody></table>';
+        }
+        echo '<p>' . esc_html(SecuritySummary::lockouts($summary)) . '</p>';
+    }
+
+    /** Who receives the daily summary and the burst alert. */
+    private static function roles(): void
+    {
+        $named = SecurityAlerts::roles();
+        echo '<h2>' . esc_html__('Alerts', 'mizzey-site') . '</h2><fieldset><legend>'
+            . esc_html__('Everyone with a role ticked here receives the daily summary and the alert when one limit refuses many requests at once. With none ticked, administrators receive them.', 'mizzey-site')
+            . '</legend><input type="hidden" name="alert_roles_shown" value="1">';
+        foreach (SecurityAlerts::offered() as $role => $name) {
+            printf('<p><label><input type="checkbox" name="alert_roles[]" value="%s"%s> %s</label></p>', esc_attr($role), checked(in_array($role, $named, true), true, false), esc_html($name));
+        }
+        echo '</fieldset>';
     }
 
     private static function counted(string $key): string

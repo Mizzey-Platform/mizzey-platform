@@ -251,7 +251,8 @@ header; a normal browsing session never reaches it.
 
 - **FR-014**: A daily summary to the roles Mizzey names (no developer role after handover): lockouts by address and
   account, refusals by each limit, Turnstile failures, and any limit reached more than 20 times in an hour. A burst
-  (100 refusals in 10 minutes on one limit) sends at once.
+  (100 refusals in 10 minutes on one limit) sends at once. A day with lockouts only is reported. The fixed numbers and the
+  meaning of each figure are in the decided limits of slice 6, under Assumptions.
 
 ### Key Entities
 
@@ -260,6 +261,8 @@ header; a normal browsing session never reaches it.
 - **Refusal record**: limit name, key hashed, the minute, and how many requests were refused in it (one row a minute for
   each limit and key, so a flood costs one small write a minute); kept 30 days for the summary and swept daily; no raw
   address or phone. Only a refused attempt is kept: a refused check, or a record that could not take its lock, is not.
+  The moment a limit locks a key is kept too, once a lock, under the limit's name with `_locked` added
+  (`sign_in_network_locked`): it is not a refusal, is never summed as one and never feeds the burst alert.
 - **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. Whether
   the request limits of FR-005 and FR-006 need a counter table of their own is decided before slice 4, from the
   volumes they produce.
@@ -362,6 +365,23 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
     during the network lock can end with a further 15 minute account lock. CoreX offers no filter or condition to skip a
     failure it did not cause, and CoreX is not patched from this repository; the CoreX lockout ends by itself, and the
     sign-in link and password reset stay open. To be raised upstream as a CoreX request.
+
+- Decided limits of slice 6 (recorded 22 December 2026, `client_confirmed: false`):
+  - The day runs from 08:00 to 08:00 in the site's time zone, and its summary is sent at 08:00. An empty day sends
+    nothing. A summary that reached nobody is tried again after 30 minutes, three times at most. A run more than a day
+    late sends the last day only, and its text says which day it covers and which time is in no summary.
+  - A lockout by address is a lock the network limit of FR-002 set, counted once a lock, whether or not the network came
+    back. The sign-ins refused while it lasts are refusals. A lockout by account is CoreX's own; CoreX gives the 100
+    latest at most, so when it gives a full list the figure reads "or more".
+  - Administrator is the default role, until the owner names others on the Limits screen. If nobody holds a named role,
+    the email goes to the site's administration address.
+  - The link to the Limits screen goes only to people who can open it (`manage_options`); the others get the same figures
+    without it. A notification goes only to people who can see CoreX's notifications; the others are told by email.
+  - Fixed numbers, in the code and not on the Limits screen: a burst is 100 refusals in 10 minutes on one limit, told once
+    an hour for each limit at most; a limit is marked above 20 refusals within an hour; the summary goes at 08:00; a try
+    again comes after 30 minutes, three times at most.
+  - Not in the summary yet: the older counters that keep no refusal record (password recovery, email codes and sign-up).
+    Their refusals are still made; only the figures are missing.
 
 ### Open items
 
