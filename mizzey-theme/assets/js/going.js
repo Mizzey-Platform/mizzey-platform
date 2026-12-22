@@ -28,7 +28,7 @@ let up = true;
 let downAt = 0;
 const SHOWN = 160;
 /** Safari, and every browser on an iPhone: it stops drawing the page as soon as another starts to load. */
-const FREEZES = navigator.vendor.startsWith( 'Apple' );
+const FREEZES = navigator.vendor?.startsWith( 'Apple' );
 
 /**
  * The account's filled pill slides from the place it is on to the chosen one (account-hub.css). In a change in place
@@ -109,13 +109,14 @@ function stopped() {
 	setTimeout( line, 350 );
 }
 
-/** The press is drawn first and the page asked for after, one frame later; a newer press or Escape in between wins. */
+/** The press is drawn first and the page asked for after, one frame later; a newer press or Escape in between wins.
+    An open window's step in the browser's history is taken back first (overlay-motion.js), so Back is this page, closed. */
 function follow( link ) {
 	let gone = false;
 	const go = () => {
 		if ( ! gone && held?.link === link ) {
 			gone = true;
-			location.assign( link.href );
+			document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: link.href } ) ) && location.assign( link.href );
 		}
 	};
 	requestAnimationFrame( () => requestAnimationFrame( go ) );
@@ -131,7 +132,7 @@ function leading( event ) {
 	}
 	const to = new URL( link.href, location.href );
 	const here = to.pathname + to.search === location.pathname + location.search;
-	return to.origin === location.origin && ! ( to.hash && here ) ? link : null;
+	return to.origin === location.origin && ! ( here && link.href.includes( '#' ) ) ? link : null;
 }
 
 /** A product was saved, on this page or in a panel over it: the header's heart moves once (going.css). */

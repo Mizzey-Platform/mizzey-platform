@@ -304,6 +304,38 @@ async function run() {
 				await context.close();
 			}
 		}
+		// A link in an open window that leads to a page loaded in full (Checkout in the mini cart): the window's own step in
+		// the browser's history is taken back first, whichever script listens first, so one Back is this page, closed.
+		for ( const first of [ 'going', 'overlay' ] ) {
+			const context = await browser.newContext( { viewport: { width: 390, height: 800 }, hasTouch: true } );
+			await context.route( '**/*', ( route ) => {
+				const url = new URL( route.request().url() ).pathname;
+				const js = { '/wp.js': WP, '/header.js': HEADER, '/js/going.js': read( 'js/going.js' ), '/overlay.js': read( 'js/overlay-motion.js' ) }[ url ];
+				if ( js ) return route.fulfill( { contentType: 'text/javascript', body: js } );
+				if ( url.endsWith( '.css' ) ) return route.fulfill( { contentType: 'text/css', body: '' } );
+				const load = first === 'going' ? "await going(); await overlay();" : "await overlay(); await going();";
+				return route.fulfill( { contentType: 'text/html; charset=utf-8', body: `<!doctype html><script type="importmap">{"imports":{"@wordpress/interactivity":"/wp.js"}}</script><h1>${ url }</h1><dialog data-back><a id="out" href="/checkout/">Checkout</a></dialog><script type="module">
+const going = async () => ( await import( '/js/going.js' ) ).start( ( await import( '/header.js' ) ).init );
+const overlay = async () => { const m = await import( '/overlay.js' ); window.open_ = () => { const d = document.querySelector( 'dialog' ); d.showModal(); m.shown( d ); }; };
+${ load } window.ready = true;</script>` } );
+			} );
+			const tab = await context.newPage();
+			await tab.goto( ORIGIN + 'before/' );
+			await tab.goto( ORIGIN + 'shop/' );
+			await tab.waitForFunction( () => window.ready );
+			await tab.evaluate( () => window.open_() );
+			await tab.waitForFunction( () => history.state?.mizzeyOverlay );
+			await tab.tap( '#out' );
+			await tab.waitForURL( '**/checkout/' );
+			await tab.waitForFunction( () => window.ready );
+			await tab.goBack();
+			await tab.waitForURL( '**/shop/' );
+			ok( ! ( await tab.evaluate( () => history.state?.mizzeyOverlay ) ), `${ engine }, ${ first } first: Back from a window's link is the page, closed` );
+			await tab.goBack();
+			await tab.waitForURL( '**/before/' );
+			ok( true, `${ engine }, ${ first } first: and one more Back is the page before it` );
+			await context.close();
+		}
 		// The parts of the store, a quick tap on a phone, with and without reduced motion.
 		for ( const reducedMotion of [ 'no-preference', 'reduce' ] ) {
 			const still = 'reduce' === reducedMotion;
@@ -327,8 +359,15 @@ async function run() {
 				const rest = look();
 				el.dispatchEvent( new PointerEvent( 'pointerdown', { bubbles: true, button: 0 } ) );
 				el.dispatchEvent( new PointerEvent( 'pointerup', { bubbles: true, button: 0 } ) );
-				await wait( 100 );
-				const on = look();
+				// Read as each frame comes, up to 100 ms: a machine busy with other work may be late for one look at 100.
+				const on = { ...look(), grounds: [] };
+				for ( const from = performance.now(); performance.now() - from < 100; ) {
+					await wait( 10 );
+					const now = look();
+					on.grounds.push( now.ground );
+					on.ground = now.ground === rest.ground ? on.ground : now.ground;
+					on.moved ||= now.moved;
+				}
 				await wait( 700 );
 				return { rest, on, after: look() };
 			}, [ id, box ] );
@@ -336,7 +375,7 @@ async function run() {
 			const [ indigo100, onBrand ] = [ await token( '--mizzey-color-indigo-100' ), await token( '--mizzey-color-neutral-on-brand-hover' ) ];
 			for ( const [ id, ground ] of [ [ '#language', indigo100 ], [ '#help', indigo100 ], [ '#named', indigo100 ], [ '#chip', indigo100 ], [ '#on-indigo', onBrand ] ] ) {
 				const seen = await tapped( id );
-				ok( seen.on.ground === ground && seen.rest.ground !== ground && seen.after.ground === seen.rest.ground, `${ where } ${ id }: the press ground ${ JSON.stringify( seen ) }` );
+				ok( seen.on.grounds.includes( ground ) && seen.rest.ground !== ground && seen.after.ground === seen.rest.ground, `${ where } ${ id }: the press ground ${ JSON.stringify( seen ) }` );
 				ok( ! ( still && seen.on.moved ), `${ where } ${ id }: moves nothing with reduced motion` );
 			}
 			for ( const [ id, box ] of [ [ '#save' ], [ '#copy' ], [ '#more' ], [ '#product', '#card' ] ] ) {
