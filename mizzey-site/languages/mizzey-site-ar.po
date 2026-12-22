@@ -7497,9 +7497,15 @@ msgstr "بريد العمل"
 msgid "Keep me signed in on this device"
 msgstr "البقاء في وضع الدخول على هذا الجهاز"
 
+#. translators: %s: My Account, a link to the shoppers' sign-in.
 #: mizzey-site/src/Security/StaffDoor.php
-msgid "Those details do not match. Check both and try again."
-msgstr "البيانات غير متطابقة. راجع الحقلين وحاول مرة أخرى."
+#, php-format
+msgid "Those details do not match. Customers sign in from %s."
+msgstr "البيانات غير متطابقة. تسجيل دخول العملاء من %s."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "My Account"
+msgstr "حسابي"
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "We could not reach the store. Check your connection and try again."
@@ -7544,10 +7550,6 @@ msgstr "للفريق فقط"
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Staff member"
 msgstr "عضو في الفريق"
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This entrance is for the Mizzey team. We are taking you to your account."
-msgstr "هذا المدخل لفريق ميزي. جاري نقلك إلى حسابك."
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Mizzey staff"
@@ -8747,6 +8749,23 @@ msgstr "عرض كل التفاصيل"
 #: mizzey-site/src/Security/Limiter.php:82
 msgid "Too many requests. Please try again in a few minutes."
 msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Please try again."
+msgstr "يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We couldn’t confirm this order came from you. Please try again."
+msgstr "لم نتمكن من التأكد من أن هذا الطلب منك. يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Turn on JavaScript in your browser to continue."
+msgstr "فعّل JavaScript في متصفحك للمتابعة."
+
+#: mizzey-site/src/Security/EmailCap.php:56
+#: mizzey-site/src/Security/LimitSettings.php:46
+msgid "Please try again in a few minutes."
+msgstr "يرجى المحاولة مرة أخرى بعد بضع دقائق."
 
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "Stop!"

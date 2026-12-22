@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Accounts;
 
 use MizzeySite\I18n\LanguagePreference;
+use MizzeySite\Security\EmailCap;
 use WP_Error;
 
 defined('ABSPATH') || exit;
@@ -97,6 +98,8 @@ final class CodeStep
         $name    = trim($names['first'] . ' ' . $names['last']);
         $phone   = '';
         $step    = self::step();
+        // Asked before hold(), so the request that takes the cap's last allowance still reads as sent.
+        $closed  = EmailCap::closed(EmailCap::SIGNUP);
         $token   = PendingRegistration::hold([
             'email'      => $address,
             'password'   => is_string($password) ? $password : '',
@@ -112,13 +115,15 @@ final class CodeStep
             $errors->add((string) $token->get_error_code(), self::refusal((string) $token->get_error_code(), $address));
             return $errors;
         }
+        // Busy whenever the sign-up cap is closed (spec 070, FR-004), also when hold() kept another browser's live
+        // code and sent nothing, so an address with a hold reads the same as a fresh one.
         self::keep([
             'email'  => $address,
             'token'  => $token,
             'at'     => EmailCode::now(),
             'return' => $return,
             'kept'   => ['email' => $address, 'name' => $name, 'first' => $names['first'], 'last' => $names['last'], 'phone' => $phone, 'consent' => $consent],
-        ]);
+        ] + (EmailCap::refused() || $closed ? ['notice' => ['kind' => 'busy']] : []));
         wp_safe_redirect(self::url($return));
         exit;
     }
@@ -175,7 +180,8 @@ final class CodeStep
             $driver->send($step);
             $step['at'] = EmailCode::now();
             unset($step['gone']);
-            self::answer($step, ['kind' => 'sent']);
+            // Past the store-wide cap on email codes (spec 070, FR-004) nothing was sent: say so, never "sent".
+            self::answer($step, ['kind' => EmailCap::refused() ? 'busy' : 'sent']);
         }
         if (null === $input) {
             self::refuse($driver, $step, 'malformed');
@@ -355,6 +361,7 @@ final class CodeStep
             'retry'     => __('This page has been open a long time. Reload it and try again.', 'mizzey-site'),
             'limited'   => __('Too many changes in a short time. Please wait a few minutes and try again.', 'mizzey-site'),
             'expired'   => __('This code has expired. A code works for 10 minutes.', 'mizzey-site'),
+            'busy'      => EmailCap::message(),
             default     => '',
         };
     }

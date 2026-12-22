@@ -12,8 +12,11 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Reviews\ReviewInvitation;
+use MizzeySite\Security\SignupCheck;
+use MizzeySite\Storefront\ProductDetails;
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_two_factor.php';
 
 /** A customer for the scenario, tracked for removal; 0 when WordPress refuses it. */
 function t61_customer( Scenario $s, string $login ): int {
@@ -193,7 +196,15 @@ run(
 		// Every route needs a rating; the REST comments endpoint keeps it; one review there too.
 		$no_rating = t61_post( $eligible_rest, $cream->get_id(), 0 );
 		wp_set_current_user( $eligible_rest );
+		// What the product page's script sends: the drawn form's own timing token and trap (specs/070 FR-013), no sooner
+		// than a person could.
+		$form = ProductDetails::render( wc_get_product( $cream->get_id() ) );
+		$carried = two_factor_field( $form, SignupCheck::FIELD_TOKEN );
+		$check( '' !== $carried && str_contains( $form, 'name="' . SignupCheck::FIELD_TRAP . '"' ), 'setup: the drawn review form carries the timing token and the trap' );
+		sleep( SignupCheck::MIN_AGE + 1 );
 		$rest_review = new \WP_REST_Request( 'POST', '/wp/v2/comments' );
+		$rest_review->set_param( SignupCheck::FIELD_TOKEN, $carried );
+		$rest_review->set_param( SignupCheck::FIELD_TRAP, two_factor_field( $form, SignupCheck::FIELD_TRAP ) );
 		$rest_review->set_param( 'post', $cream->get_id() );
 		$rest_review->set_param( 'content', 'Through the API, rated.' );
 		$unrated = rest_do_request( $rest_review );

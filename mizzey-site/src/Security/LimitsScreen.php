@@ -51,7 +51,9 @@ final class LimitsScreen
         self::address();
         $limits = LimitSettings::all();
         if ($limits === []) {
-            echo '<p>' . esc_html__('No limits are set up yet.', 'mizzey-site') . '</p></div>';
+            echo '<p>' . esc_html__('No limits are set up yet.', 'mizzey-site') . '</p>';
+            TurnstileSettings::section();
+            echo '</div>';
 
             return;
         }
@@ -93,7 +95,9 @@ final class LimitsScreen
         }
         echo '</tbody></table>';
         submit_button(__('Save the limits', 'mizzey-site'));
-        echo '</form></div>';
+        echo '</form>';
+        TurnstileSettings::section();
+        echo '</div>';
     }
 
     /** The screen's form, sent by the owner with its nonce; a window arrives in its row's unit and is kept in seconds. */
@@ -155,6 +159,7 @@ final class LimitsScreen
             Limit::ADDRESS => __('Network address', 'mizzey-site'),
             Limit::ACCOUNT => __('Account', 'mizzey-site'),
             Limit::PHONE   => __('Phone number', 'mizzey-site'),
+            Limit::STORE   => __('Whole store', 'mizzey-site'),
             default        => __('Email', 'mizzey-site'),
         };
     }

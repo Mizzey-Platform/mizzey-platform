@@ -680,6 +680,11 @@ if (form) {
             fetching = false;
         }
     });
+    // The invisible bot check's module (spec 070) comes on a guest's first focus or press here, not with the page;
+    // Place order waits for it ten seconds at most (turnstile.js's WAIT), then goes and the server decides.
+    const slot = root.querySelector('[data-mizzey-turnstile]');
+    const robot = () => Promise.race([import('mizzey-site/turnstile'), new Promise((go) => { setTimeout(go, 10000); })]).catch(() => {});
+    if (slot) { for (const type of ['focusin', 'pointerdown']) { root.addEventListener(type, robot, { once: true }); } }
     // Placing: both Place order buttons wait with the three marks, read as busy, and cannot be pressed twice.
     // The button stays the same element and is never disabled while it waits, so the focus stays on it (a disabled
     // button drops the focus); aria-disabled says it cannot be pressed, and the click handler refuses a second press.
@@ -747,13 +752,18 @@ if (form) {
             const held = await fetch(local(root.dataset.cart), { credentials: 'same-origin', cache: 'no-store', headers: { Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' } });
             root.dataset.storeNonce = held.headers.get('Nonce') ?? root.dataset.storeNonce;
             const cart = { body: await held.json() };
+            // A guest's invisible bot check (spec 070): its token, or '' when Cloudflare's script did not load; the server
+            // refuses an empty token while it can reach Cloudflare, and lets the order through when it cannot.
+            const bot = slot && await robot();
+            const challenge = await bot?.token(slot) ?? '';
+            bot?.reset(slot);
             const answer = await fetch(local(root.dataset.cart.replace(/\/cart\/?$/, '/checkout')), {
                 method: 'POST', credentials: 'same-origin', cache: 'no-store',
                 headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
                 body: JSON.stringify({
                     // The method Review shows, as the server keeps it (data-method).
                     billing_address: cart.body.billing_address, shipping_address: cart.body.shipping_address,
-                    payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }],
+                    payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge }],
                     // The Review step's order note; the server cleans it, caps it and puts it on the order once.
                     customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
                 }),

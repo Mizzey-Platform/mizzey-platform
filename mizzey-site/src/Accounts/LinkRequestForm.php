@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Accounts;
 
+use MizzeySite\Security\Turnstile;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -17,8 +19,11 @@ defined('ABSPATH') || exit;
  *
  * - a form whose nonce has expired is not sent and is not called an invalid address: it asks to reload ('retry');
  * - an address that is not an email is refused with the drawn correction, on the same page ('invalid');
+ * - a request the bot check refuses (spec 070 FR-001, checked at 017's route) is not sent and asks to try again
+ *   ('refused');
  * - a valid address goes to 017's own request (SignInLink::requestRoute, which sends after the answer and says nothing
- *   about whether an account exists), then the browser is sent on to the sent page (Post/Redirect/Get), so a refresh
+ *   about whether an account exists); when the store's email cap refuses it (429, spec 070 FR-004) the same page says
+ *   "Please try again in a few minutes" ('busy') and nothing is called sent; otherwise the browser is sent on to the sent page (Post/Redirect/Get), so a refresh
  *   sends nothing again. The address is kept in this browser's WooCommerce session, never in the URL, and shown once,
  *   as PasswordResetForm does for the reset link.
  *
@@ -61,15 +66,28 @@ final class LinkRequestForm
         }
         $request = new \WP_REST_Request('POST', '/mizzey/v1/sign-in-link');
         $request->set_param('email', $email);
-        SignInLink::requestRoute($request);
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the nonce was verified above.
+        $request->set_param(Turnstile::FIELD, isset($_POST[Turnstile::FIELD]) && is_string($_POST[Turnstile::FIELD]) ? sanitize_text_field(wp_unslash($_POST[Turnstile::FIELD])) : '');
+        $response = SignInLink::requestRoute($request);
+        if ($response instanceof \WP_Error) {
+            self::$answer = ['state' => 'refused', 'email' => $typed];
+            return;
+        }
+        if ($response instanceof \WP_REST_Response && 429 === $response->get_status()) {
+            // FR-004 (spec 070): the store's cap refused the link, so nothing is on its way; the shopper reads the cap's
+            // sentence on the same page, never the sent page.
+            self::$answer = ['state' => 'busy', 'email' => $email];
+            return;
+        }
         self::keep($email);
         wp_safe_redirect(self::sentUrl());
         exit;
     }
 
     /**
-     * The state the link view shows: 'request' (nothing asked), 'retry' (the form expired), 'invalid' (not an email,
-     * with the text typed) or 'sent' (with the address once, then an empty one on a refresh).
+     * The state the link view shows: 'request' (nothing asked), 'retry' (the form expired), 'refused' (the bot check
+     * said no), 'invalid' (not an email, with the text typed), 'busy' (the store's email cap refused the link) or 'sent'
+     * (with the address once, then an empty one on a refresh).
      *
      * @return array{state: string, email: string}
      */
@@ -89,6 +107,12 @@ final class LinkRequestForm
     public static function retryMessage(): string
     {
         return __('This page has been open a long time. Reload it and try again.', 'mizzey-site');
+    }
+
+    /** The message for a request the store's email cap refused: nothing was sent. */
+    public static function busyMessage(): string
+    {
+        return \MizzeySite\Security\EmailCap::message();
     }
 
     /** The message for a sent page whose address has already been shown (a refresh). */

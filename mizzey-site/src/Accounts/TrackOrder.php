@@ -14,6 +14,7 @@ namespace MizzeySite\Accounts;
 use Corex\Boot;
 use Corex\Http\ClientAddress;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\Turnstile;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Signups\SignupService;
 use Throwable;
@@ -49,7 +50,8 @@ final class TrackOrder
 
     private static function emptyAnswer(): array
     {
-        return ['order' => null, 'errors' => [], 'values' => ['orderid' => '', 'order_email' => ''], 'failed' => false];
+        return ['order' => null, 'errors' => [], 'values' => ['orderid' => '', 'order_email' => ''], 'failed' => false,
+            'refused' => false];
     }
 
     public static function prepare(): void
@@ -120,6 +122,11 @@ final class TrackOrder
         }
         if ([] !== $answer['errors']) {
             return $answer;
+        }
+        // The bot check (spec 070 FR-001), once the fields are complete, so a mistyped form keeps the shopper's token.
+        if (! Turnstile::verify('track-order', is_string($posted[Turnstile::FIELD] ?? null) ? $posted[Turnstile::FIELD] : null)) {
+            // Refused, not missed: the shopper is told to try again, never that the order details were wrong.
+            return array_replace($answer, ['failed' => true, 'refused' => true]);
         }
         $answer['order'] = self::match($number, $email);
         $answer['failed'] = null === $answer['order'];

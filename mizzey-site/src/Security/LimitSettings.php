@@ -37,7 +37,16 @@ final class LimitSettings
      */
     public static function declared(): array
     {
-        return self::orders();
+        $labels = self::labels();
+
+        return [
+            // FR-002: failed sign-ins from one network (an IPv6 /64 is one), on top of CoreX's lockout per account.
+            'sign_in_network'    => new Limit('sign_in_network', Limit::ADDRESS, 50, 900, $labels['sign_in_network']),
+            // FR-004 (split 22 December 2026): sign-in links and email change codes, which only reach accounts.
+            'email_sends'        => new Limit('email_sends', Limit::STORE, 300, 3600, $labels['email_sends'], __('Please try again in a few minutes.', 'mizzey-site')),
+            // FR-004: sign-up codes, asked by visitors with no account, on a cap of their own.
+            'email_sends_signup' => new Limit('email_sends_signup', Limit::STORE, 200, 3600, $labels['email_sends_signup'], __('Please try again in a few minutes.', 'mizzey-site')),
+        ] + self::orders();
     }
 
     /**
@@ -58,6 +67,20 @@ final class LimitSettings
         ];
 
         return array_column($limits, null, 'name');
+    }
+
+    /**
+     * The labels staff read on the Limits screen, in English (the admin area's words).
+     *
+     * @return array<string,string>
+     */
+    public static function labels(): array
+    {
+        return [
+            'sign_in_network'    => __('Failed sign-ins from one network', 'mizzey-site'),
+            'email_sends'        => __('Sign-in links and email change codes sent by the store', 'mizzey-site'),
+            'email_sends_signup' => __('Sign-up codes sent by the store', 'mizzey-site'),
+        ];
     }
 
     /**

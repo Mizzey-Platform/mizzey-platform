@@ -23,6 +23,7 @@ use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\Turnstile;
 
 use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
@@ -130,7 +131,8 @@ function assets(): void
     wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], (string) filemtime(get_theme_file_path('assets/js/phone.js')));
     // The terms popup is sign-up's (the owner's ruling of 20 December 2026): its module is in the import map but not
     // loaded with the page; checkout-page.js imports it, with its stylesheet, on the first press of the box or a link.
-    $deps = ['mizzey-theme/phone'];
+    // So is the guest's bot check (spec 070), imported on the first focus or press.
+    $deps = ['mizzey-theme/phone', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])];
     if ($picker) {
         \MizzeySite\Theme\Account\policies_assets();
         $deps[] = ['id' => 'mizzey-theme/policies', 'import' => 'dynamic'];
@@ -985,6 +987,8 @@ function review(bool $shown, string $unticked = ''): string
         . element('form', ['class' => 'mizzey-checkout__place-form', 'id' => 'mizzey-checkout-place-form', 'method' => 'post', 'action' => esc_url(wc_get_checkout_url()), 'novalidate' => true, 'data-checkout-place-form' => ''],
             element('input', ['type' => 'hidden', 'name' => '_mizzey_place', 'value' => wp_create_nonce(CheckoutPayment::PLACE)])
             . note()
+            // Guest checkout's invisible bot check (spec 070 FR-001); Place order asks it for a token. Signed in, none.
+            . (is_user_logged_in() ? '' : Turnstile::slot('checkout'))
             . element('div', ['class' => 'mizzey-checkout__terms' . ('' !== $unticked ? ' is-error' : ''), 'data-checkout-terms' => '', 'data-checkout-terms-recorded' => $recorded],
                 element('label', ['class' => 'mizzey-checkout__terms-label'],
                     element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])

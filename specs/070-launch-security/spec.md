@@ -114,7 +114,26 @@ header; a normal browsing session never reaches it.
 - Many shoppers behind one mobile network address (carrier NAT): the network limits are set high enough that a
   normal household or office never reaches them, and per-account and per-phone limits do the narrow work.
 - Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
-  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed.
+  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed. A form
+  sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds for each
+  pair of keys, from that pair's last siteverify answer or a probe); when it cannot, the form goes through with the
+  alert. A wrong secret for one pair opens only that pair's forms, with the alert. An answer that the request itself
+  was bad (`bad-request`) refuses the form and never marks Cloudflare as unreachable. A form waits at most ten
+  seconds for the check's own script, as for Cloudflare's, then goes and the server decides.
+- Decided limit (fix round A, slice 2): a shopper whose own network blocks Cloudflare while the store's server
+  reaches it is refused on the challenged forms ("Please try again."). The store cannot tell that shopper from a
+  script that drops the token; the forms that matter most (signed-in checkout, Google sign-in) are not challenged.
+  The same happens to everyone if Cloudflare's widget is down while its check still answers: every challenged form
+  refuses, and staff turn the check off by clearing the keys. The first minute of an outage can still refuse, until
+  the 60-second flag runs out.
+- Decided limit (fix round A, slice 2): with keys set, the challenged forms need JavaScript. With script off the slot
+  says "Turn on JavaScript in your browser to continue." and a post without a token is refused as above.
+- wp-login.php is the staff door and has no challenge, so it must not tell a right password from a wrong one: every
+  refused password there, a shopper's right one included, gets the same answer ("Those details do not match. Customers
+  sign in from My Account.", My Account a link), the same status, events and count towards the lock, and no session.
+  One difference stays: WordPress may store a right password again under a newer hash, once per account, which takes
+  a little longer. Its lost password sends a letter to staff accounts only, with the same
+  screen for every address.
 - A staff member: sign-in limits apply to staff too; the order limits do not apply to orders staff create in admin.
 - Machine callbacks (Bosta, the payment gateway, the ERP): never challenged, never limited by the visitor limits;
   they keep their own signature checks.
@@ -149,8 +168,13 @@ header; a normal browsing session never reaches it.
 
 - **FR-001**: Turnstile (managed mode) on sign-in, create account, lost password, the review form and guest order
   tracking; invisible mode on guest checkout only. The token is checked on the server against Cloudflare's siteverify
-  with the secret, once per token, with the action name and the host checked. Google sign-in, signed-in checkout and
-  machine callbacks are not challenged. The site key and secret are settings stored outside the code; the build and
+  with the secret, once per token, with the action name and the host checked. The sign-in link request (the sign-in
+  card's second form, `POST mizzey/v1/sign-in-link`) carries the sign-in token and is checked at its route. Not
+  challenged, each with what covers it: signed-in checkout (the account passed the sign-in challenge; FR-005 checkout
+  submissions, FR-007 and FR-009); pay for order (needs the order's own key from the order email or account, and
+  the order was placed through the challenged or signed-in checkout; FR-005 Store API); Google sign-in (Google's own
+  sign-in checks; FR-002 network sign-in limit); machine callbacks (their own signature checks, see Edge Cases). The
+  site key and secret are settings stored outside the code; the build and
   tests use Cloudflare's published test keys.
 
 **Sign-in and accounts**
@@ -161,6 +185,13 @@ header; a normal browsing session never reaches it.
   support, and the store's staff names list); `mizzey security check` reports any existing account with one.
 - **FR-004**: A store-wide cap on email codes and sign-in links: 300 an hour. Past it, new requests are refused with
   "Please try again in a few minutes" and the owner role is alerted (FR-014). Protects the mail sender's reputation.
+  22 December 2026: the cap is split and counted by network so one host cannot close it for the store. Sign-up codes,
+  asked by visitors with no account, have their own store limit `email_sends_signup` (200 an hour); sign-in links and
+  email change codes keep `email_sends` (300 an hour). Both are on the Limits screen, answer a flat Retry-After of 300
+  seconds, keep each refusal in the refusal record, and alert operations staff at 80% (once a window) as well as on
+  refusal; a cap that could not be checked is reported as such, never as reached. The per-network count on email codes
+  takes an IPv6 /64 as one network. A refused request is never called sent: the link form, the sign-up code step and
+  the email change card say "Please try again in a few minutes".
 
 **Request limits (HTTP 429 with Retry-After)**
 
@@ -203,7 +234,9 @@ header; a normal browsing session never reaches it.
   every route's input is validated and sanitised on the server, with lengths capped (names 100, address lines 200,
   review text 5,000, notes 500).
 - **FR-012**: The admin area: the sign-in path stays CoreX's, two-factor for staff stays, `DISALLOW_FILE_EDIT` and
-  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`.
+  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`. The check judges staging and
+  production alike; only a developer's `local` or `development` site is exempt, and the row's detail names the
+  environment it judged.
 - **FR-013**: Review spam: the review form carries the same honeypot and timing token as sign-up (SignupCheck), on top
   of eligibility and Turnstile.
 
@@ -309,6 +342,19 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
     orders left at Shipped keep counting for their phone and email.
   - Other payment methods inside PayTabs may keep a payment open longer than the page (about 3 hours). A payment that
     arrives after the stock was released is flagged on the order for staff, as before.
+- Decided limits of slice 3 (recorded 22 December 2026, no code):
+  - Network lock collateral: a shared public address (an office, a mobile carrier's NAT) can be locked out of password
+    sign-in for 15 minutes by 50 failures from anyone behind it, and staff have no other door. To be eased later with
+    the slice 2 challenge in place of the refusal.
+  - A weak account oracle through the cap: requests for an address with no account are not counted, on purpose (so a
+    stranger cannot spend the cap with made-up addresses), which lets someone learn about one address for roughly every
+    299 sends. Accepted: the cost is high and the cap alerts staff.
+  - The staff names list is the `mizzey_reserved_usernames` filter at launch: a developer filter, with no screen.
+  - The network lock feeds CoreX's account lock: a password sign-in the network lock refuses still fires
+    `wp_login_failed`, and CoreX counts it against the login name, so a shopper who keeps trying the right password
+    during the network lock can end with a further 15 minute account lock. CoreX offers no filter or condition to skip a
+    failure it did not cause, and CoreX is not patched from this repository; the CoreX lockout ends by itself, and the
+    sign-in link and password reset stay open. To be raised upstream as a CoreX request.
 
 ### Open items
 
