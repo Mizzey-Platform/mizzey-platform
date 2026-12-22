@@ -243,7 +243,11 @@ if ( api && mainOf( document ) ) {
 				scrollTo( 0, 0 );
 				press( null );
 			} else if ( loading !== link.href ) {
-				go( link.href );
+				// A link in an open overlay waits for the overlay to take its history entry back (overlay-motion).
+				const run = () => go( link.href );
+				if ( ! link.closest( 'dialog[open]' ) || document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { url: link.href, go: run } } ) ) ) {
+					run();
+				}
 			}
 		}
 	} );

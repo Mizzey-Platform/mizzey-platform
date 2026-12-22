@@ -142,6 +142,31 @@ test( 'tapping the shown page cancels a pending different page', async ( t ) => 
 	assert.equal( f.commits.length, 0 );
 } );
 
+test( 'a link inside an open overlay lets the overlay take its history entry back before the page is pushed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, asked[ 0 ]?.cancelable, asked[ 0 ]?.detail?.url, f.commits.length ], [ 1, 'mizzey-leave', true, 'https://store.test/category/', 0 ] );
+	await asked[ 0 ].detail.go();
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'a link inside an overlay with no history entry of its own changes the page at once', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = () => true;
+	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
 test( 'history drops action feedback and can take a filtered listing from memory', async ( t ) => {
 	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
 	let taken = 0;
