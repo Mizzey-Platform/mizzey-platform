@@ -172,7 +172,9 @@ async function shoot( page, name ) {
 }
 
 async function run( engineName, engine ) {
-	const browser = await engine.launch( engineName === 'chromium' ? playwright.launch : { headless: true } );
+	// The cached page is answered by this script, not by the server, and Chromium lets no such page load files from this
+	// machine (its local network check, for a store on a name that is not localhost): that one check is off here.
+	const browser = await engine.launch( engineName === 'chromium' ? { ...playwright.launch, args: [ '--disable-features=LocalNetworkAccessChecks' ] } : { headless: true } );
 	const ends = {};
 	for ( const width of [ 390, 1440 ] ) {
 		for ( const lang of [ 'en', 'ar' ] ) {
