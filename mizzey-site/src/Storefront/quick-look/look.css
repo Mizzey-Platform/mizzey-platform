@@ -201,7 +201,8 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Loading: the panel at once, the shapes of what comes, pulsing. */
+   Loading: the panel at once, the photo's well with the mark, the shapes of what comes, pulsing, then the dots and
+   their words, as the popup has them. */
 
 .mizzey-look__bone {
 	display: block;
@@ -209,8 +210,17 @@
 }
 
 .mizzey-look__bone--well {
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	block-size: var(--mizzey-overlay-quick-look-wait);
 	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-look__bone--well .mizzey-zz {
+	inline-size: calc(var(--mizzey-control-disc) + var(--mizzey-space-1));
+	block-size: calc(var(--mizzey-control-disc) + var(--mizzey-space-1));
 }
 
 .mizzey-overlay--sheet .mizzey-look__bone--well {
@@ -238,8 +248,19 @@
 	border-radius: var(--mizzey-radius-pill);
 }
 
-.mizzey-look__bone--trust {
+/* It keeps the place of the lines under the button, so nothing moves when the product comes. */
+.mizzey-look__loading {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
 	block-size: calc(var(--mizzey-space-9) + var(--mizzey-space-5));
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look__dots .mizzey-loader {
+	--mizzey-control-loader-dot: var(--mizzey-control-loader-dot-button);
 }
 
 .mizzey-look__bone--add {
@@ -293,8 +314,7 @@
 }
 
 /* The owner's rulings of 21 Dec 2026. For a mouse only: the gallery's previous and next on the picture while the
-   mouse is over it or the keyboard is on one of them, and a lens of the full picture at twice the size under the
-   mouse (160, round, the control border in the surface colour and the raised shadow). The finger swipes. */
+   mouse is over it or the keyboard is on one of them; the magnifier is the gallery's own. The finger swipes. */
 @media (hover: hover) and (pointer: fine) {
 	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
 		z-index: 3;
@@ -309,29 +329,8 @@
 	}
 }
 
-.mizzey-look__lens {
-	position: absolute;
-	z-index: 2;
-	inset-block-start: 0;
-	inset-inline-start: 0;
-	inline-size: calc(var(--mizzey-space-6) * 5);
-	block-size: calc(var(--mizzey-space-6) * 5);
-	border: var(--mizzey-border-control) solid var(--mizzey-color-role-surface);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-role-surface);
-	background-repeat: no-repeat;
-	box-shadow: var(--mizzey-elevation-3);
-	opacity: 0;
-	pointer-events: none;
-}
-
-.mizzey-look__lens.is-on {
-	opacity: 1;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow,
-	.mizzey-look__lens {
+	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
 		transition: opacity var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
 	}
 }

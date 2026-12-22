@@ -162,10 +162,12 @@ run(
 		$links = (array) ( $page_data['share']['links'] ?? array() );
 		$url   = (string) get_permalink( $lamp->get_id() );
 		$check( $url === ( $page_data['share']['url'] ?? '' ) && str_contains( (string) ( $links['whatsapp'] ?? '' ), rawurlencode( $url ) ) && str_contains( (string) ( $links['facebook'] ?? '' ), rawurlencode( $url ) ) && str_contains( (string) ( $links['x'] ?? '' ), rawurlencode( $url ) ) && str_starts_with( (string) ( $links['email'] ?? '' ), 'mailto:' ), 'AC-5 PDP-21 the share addresses carry the product\'s own address' );
+		$words = "Found this on Mizzey: {$tag} Lamp";
+		$check( $words === ( $page_data['share']['text'] ?? '' ) && 'https://wa.me/?text=' . rawurlencode( $words . "\n" . $url ) === ( $links['whatsapp'] ?? '' ) && str_contains( (string) ( $links['x'] ?? '' ), rawurlencode( $words ) ) && str_contains( (string) ( $links['email'] ?? '' ), 'subject=' . rawurlencode( $words ) ), 'AC-5 PDP-21 WhatsApp, X and email say "Found this on Mizzey" with the name before the link' );
 		$html = wp_remote_get( $url, array( 'timeout' => 60 ) );
 		$body = (string) wp_remote_retrieve_body( $html );
 		storefront_refuse_shell( $url, (int) wp_remote_retrieve_response_code( $html ), $body );
-		$check( str_contains( $body, 'property="og:title" content="' . "{$tag} Lamp" . '"' ) && str_contains( $body, 'property="og:type" content="product"' ) && str_contains( $body, 'property="product:price:amount" content="150' ) && str_contains( $body, 'property="og:url"' ), 'AC-5 the product page carries Open Graph tags, so a shared link shows its title and price' );
+		$check( str_contains( $body, 'property="og:title" content="' . "{$tag} Lamp" . '"' ) && str_contains( $body, 'property="og:type" content="product"' ) && str_contains( $body, 'property="product:price:amount" content="150' ) && str_contains( $body, 'property="og:url"' ) && str_contains( $body, 'property="og:site_name" content="' . esc_attr( wp_strip_all_tags( html_entity_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ) ) ) . '"' ), 'AC-5 the product page carries Open Graph tags, so a shared link shows the store\'s name, its title and price' );
 
 		return $ok;
 	}

@@ -96,7 +96,7 @@
 
 /* A link lands its part under the stuck bar. */
 .mizzey-details :is(#details, #specifications, #reviews) {
-	scroll-margin-block-start: calc(var(--mizzey-details-land, var(--mizzey-details-top, 0px)) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
+	scroll-margin-block-start: calc(var(--mizzey-details-land, 0px) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -469,7 +469,7 @@
 	border-radius: var(--mizzey-radius-card);
 	background-color: var(--mizzey-color-role-surface-raised);
 	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
-	scroll-margin-block-start: calc(var(--mizzey-details-land, var(--mizzey-details-top, 0px)) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
+	scroll-margin-block-start: calc(var(--mizzey-details-land, 0px) + var(--mizzey-control-target-preferred) + var(--mizzey-space-5));
 }
 
 .mizzey-review__head {
@@ -1036,7 +1036,7 @@
 
 	.mizzey-details :is(#details, #specifications, #reviews),
 	.mizzey-review {
-		scroll-margin-block-start: calc(var(--mizzey-details-land, var(--mizzey-details-top, 0px)) + var(--mizzey-control-button-large) + var(--mizzey-space-6));
+		scroll-margin-block-start: calc(var(--mizzey-details-land, 0px) + var(--mizzey-control-button-large) + var(--mizzey-space-6));
 	}
 
 	.mizzey-details__about {

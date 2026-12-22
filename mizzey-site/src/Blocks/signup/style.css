@@ -32,13 +32,16 @@
 /* The form posted without JavaScript comes back at #mizzey-signup, and the sticky header, which nothing tucks then, must
    not cover it. Its height there, on the home page: the strip, the bar, the search field and the chips with their
    spaces (200 on a phone; from 1024 wide 168: the strip, the bar and the links), then 32 of air, which also takes a
-   second line of the strip on the narrowest phones. The message takes the focus, so it has the same margin. */
-.mizzey-section.mizzey-signup,
-.mizzey-signup__done {
-	scroll-margin-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-control-target-preferred) + var(--mizzey-control-chip) + 2 * var(--mizzey-space-3) + var(--mizzey-space-1) + var(--mizzey-space-6));
+   second line of the strip on the narrowest phones. The message takes the focus, so it has the same margin. With
+   scripts the page's own scroll padding does this (header.js). */
+@media (scripting: none) {
+	.mizzey-section.mizzey-signup,
+	.mizzey-signup__done {
+		scroll-margin-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-control-target-preferred) + var(--mizzey-control-chip) + 2 * var(--mizzey-space-3) + var(--mizzey-space-1) + var(--mizzey-space-6));
+	}
 }
 
-@media (min-width: 1024px) {
+@media (scripting: none) and (min-width: 1024px) {
 	.mizzey-section.mizzey-signup,
 	.mizzey-signup__done {
 		scroll-margin-block-start: calc(var(--mizzey-control-strip-desktop) + var(--mizzey-control-header-desktop) + var(--mizzey-control-button-large) + var(--mizzey-space-6));
