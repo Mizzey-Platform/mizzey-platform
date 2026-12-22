@@ -113,8 +113,8 @@ custom property, read as the page computes it.
 | Key | Default | Meaning |
 |---|---|---|
 | `region` | `main` | The content region that changes |
-| `persist` | `header` | The persistent parts whose current item follows the page |
-| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account) |
+| `persist` | `header` | The persistent parts whose current item follows the page; with the toolbar shown, the toolbar is added |
+| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account; the toolbar's menus, matched by id) |
 | `links` | `''` | Links outside the region whose address is copied from the new page (the language switch), matched by class and `hreflang` |
 | `head` | meta, canonical, alternates | What of the head changes with the page |
 | `pressed` | `is-pressed` | The class of the tapped link while its page loads |
@@ -176,8 +176,10 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
   checkout) and not under `fullLoad.except` (this site's account Wishlist), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
   in another language of `fullLoad.languages`, ending in `.php` or a file extension of `fullLoad.extensions`.
 - A page whose answer is not HTML, not 200 (a drawn 404 or 410 shows at its address, a drawn 500 at the address
-  shown), redirected to one of the above, needs a script module the first page did not name, or does not come in
-  time.
+  shown), redirected to one of the above, needs a script module the first page did not name, has the WordPress
+  toolbar when the page shown has not or the other way round (the sign-in state changed), or does not come in time.
+- With the toolbar, nothing loads in full for it: the toolbar stays, its menus keep the handlers WordPress bound at
+  the first load, and its page items (Edit Product, Edit Category) follow the page shown.
 
 ## Prefetch and the memory cache
 

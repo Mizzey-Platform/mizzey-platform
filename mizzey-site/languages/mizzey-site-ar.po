@@ -784,7 +784,7 @@ msgstr "ج.م"
 
 #: mizzey-site/src/Stock/StockWriteGuard.php
 msgid "Being read, reload the page in a moment"
-msgstr "جارٍ القراءة، أعد تحميل الصفحة بعد لحظة"
+msgstr "جاري القراءة، أعد تحميل الصفحة بعد لحظة"
 
 #: mizzey-site/src/Stock/StockWriteGuard.php
 msgid "Stock not known"
@@ -899,11 +899,11 @@ msgstr "التوصيل المتوقع: من %1$d إلى %2$d أيام عمل"
 # Spec 066, slice 1: the theme's base components and the section library (K-4).
 #: mizzey-theme/inc/components.php:67 mizzey-theme/inc/components.php:541
 msgid "Loading"
-msgstr "جارٍ التحميل"
+msgstr "جاري التحميل"
 
 #: mizzey-theme/inc/components.php:115
 msgid "Working"
-msgstr "جارٍ التنفيذ"
+msgstr "جاري التنفيذ"
 
 #. translators: shown on a count badge when the number is over 99.
 #: mizzey-theme/inc/components.php:152
@@ -1121,7 +1121,7 @@ msgstr "أضف %s إلى السلة"
 
 #: mizzey-site/src/Storefront/ProductCard.php
 msgid "Adding"
-msgstr "جارٍ الإضافة"
+msgstr "جاري الإضافة"
 
 #: mizzey-site/src/Storefront/ProductCard.php
 #, php-format
@@ -2320,12 +2320,12 @@ msgstr "صفحة الفئة: البانر والفلاتر والترتيب وا
 
 #: mizzey-theme/inc/listing.php:136 mizzey-theme/inc/listing.php:218
 msgid "Updating"
-msgstr "جارٍ التحديث"
+msgstr "جاري التحديث"
 
 #. The busy word of Save address while it waits for the store.
 #: mizzey-theme/inc/account-addresses.php:225
 msgid "Saving"
-msgstr "جارٍ الحفظ"
+msgstr "جاري الحفظ"
 
 #: mizzey-theme/inc/listing.php:145
 msgid "Breadcrumb"
@@ -2387,7 +2387,7 @@ msgstr "إلى، %s"
 
 #: mizzey-theme/inc/listing.php:329 mizzey-theme/inc/listing.php:330
 msgid "Updating the count"
-msgstr "جارٍ تحديث العدد"
+msgstr "جاري تحديث العدد"
 
 #: mizzey-theme/inc/listing.php:372
 msgid "Sort"
@@ -2462,7 +2462,7 @@ msgstr "راسلني بالأخبار والعروض. اختياري، ومنف�
 
 #: mizzey-site/src/Blocks/Banners.php
 msgid "Signing up"
-msgstr "جارٍ الاشتراك"
+msgstr "جاري الاشتراك"
 
 #: mizzey-site/src/Blocks/Banners.php
 msgid "You are on the list"
@@ -2672,7 +2672,7 @@ msgstr "، "
 
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Availability is being confirmed"
-msgstr "جارٍ تأكيد التوفر"
+msgstr "جاري تأكيد التوفر"
 
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Buy now"
@@ -2851,7 +2851,7 @@ msgstr "اختر %s"
 
 #: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Availability being confirmed"
-msgstr "جارٍ تأكيد التوفر"
+msgstr "جاري تأكيد التوفر"
 
 #: mizzey-site/src/Catalogue/AttributeSwatch.php
 msgid "No colour: show this value as text"
@@ -2950,7 +2950,7 @@ msgstr "سلتك"
 
 #: mizzey-theme/inc/mini-cart.php
 msgid "Loading your cart"
-msgstr "جارٍ تحميل سلتك"
+msgstr "جاري تحميل سلتك"
 
 #: mizzey-theme/inc/mini-cart.php
 msgid "Your cart is empty"
@@ -3236,7 +3236,7 @@ msgstr "إضافة صور"
 
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "Sending"
-msgstr "جارٍ الإرسال"
+msgstr "جاري الإرسال"
 
 #: mizzey-site/src/Storefront/ProductDetails.php
 msgid "Send review"
@@ -3491,7 +3491,7 @@ msgstr "صفحة نتائج البحث: عبارة البحث والفلاتر �
 
 #: search.php:108 search.php:113
 msgid "Finding suggestions"
-msgstr "جارٍ البحث عن اقتراحات"
+msgstr "جاري البحث عن اقتراحات"
 
 #: search.php:111
 msgid "Suggestions"
@@ -4786,19 +4786,11 @@ msgstr "نظرة سريعة: %s"
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "Loading the product"
-msgstr "جارٍ تحميل المنتج"
+msgstr "جاري تحميل المنتج"
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "This product could not be loaded."
 msgstr "تعذّر تحميل هذا المنتج."
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "View full details"
-msgstr "عرض كل التفاصيل"
-
-#: mizzey-site/src/Storefront/ProductQuickLook.php
-msgid "Out of stock. Add it to your wishlist to find it again."
-msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا."
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgid "Added to your cart."
@@ -5533,7 +5525,7 @@ msgstr "تأكيد"
 
 #: mizzey-theme/inc/account.php
 msgid "Checking"
-msgstr "جارٍ التحقق"
+msgstr "جاري التحقق"
 
 #. translators: %s: the time left before a new code can be asked for, such as 0:42.
 #: mizzey-theme/inc/account.php
@@ -6494,7 +6486,7 @@ msgstr "تطبيق"
 
 #: mizzey-theme/inc/cart-page.php
 msgid "Applying"
-msgstr "جارٍ التطبيق"
+msgstr "جاري التطبيق"
 
 #: mizzey-theme/inc/cart-page.php
 msgid "Discount code"
@@ -7178,11 +7170,11 @@ msgstr "راجع العنوان والتوصيل والدفع في الأعلى�
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Placing your order"
-msgstr "جارٍ تقديم طلبك"
+msgstr "جاري تقديم طلبك"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Taking you to the secure payment page"
-msgstr "جارٍ نقلك إلى صفحة الدفع الآمنة"
+msgstr "جاري نقلك إلى صفحة الدفع الآمنة"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Keep this page open. It takes a few seconds."
@@ -7235,7 +7227,7 @@ msgstr "لم تصلنا نتيجة مؤكدة لهذا الطلب بعد. يرج
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Confirming your payment…"
-msgstr "جارٍ تأكيد الدفع…"
+msgstr "جاري تأكيد الدفع…"
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page."
@@ -7327,7 +7319,7 @@ msgstr "المنتجات المطلوبة"
 
 #: mizzey-theme/inc/order-received.php
 msgid "Card · being confirmed"
-msgstr "بطاقة · جارٍ التأكيد"
+msgstr "بطاقة · جاري التأكيد"
 
 #: mizzey-theme/inc/order-received.php
 msgid "No delivery estimate until the payment is confirmed"
@@ -7553,7 +7545,7 @@ msgstr "عضو في الفريق"
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "This entrance is for the Mizzey team. We are taking you to your account."
-msgstr "هذا المدخل لفريق ميزي. جارٍ نقلك إلى حسابك."
+msgstr "هذا المدخل لفريق ميزي. جاري نقلك إلى حسابك."
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Mizzey staff"
@@ -7889,7 +7881,7 @@ msgstr "ستدفع نقدًا عند وصول طلبك."
 
 #: mizzey-theme/inc/order-pay.php
 msgid "Your payment is being confirmed"
-msgstr "جارٍ تأكيد الدفع"
+msgstr "جاري تأكيد الدفع"
 
 #: mizzey-theme/inc/order-pay.php
 msgid "This order was refunded."
@@ -8626,3 +8618,38 @@ msgstr "يسعدنا أن نعرف رأيك."
 msgctxt "email preview line"
 msgid "The refund is recorded on your order."
 msgstr "الاسترداد مسجّل على الطلب."
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "View full details"
+msgstr "عرض التفاصيل الكاملة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Only a few left"
+msgstr "بقيت كمية قليلة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgctxt "quick look"
+msgid "Sold out"
+msgstr "نفد"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "This product is out of stock right now. Save it to your wishlist and we will keep it there for you."
+msgstr "هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك."
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Close quick look"
+msgstr "إغلاق النظرة السريعة"
+
+#: mizzey-site/src/Storefront/ProductQuickLook.php
+msgid "Too many requests in a short time. Please wait a minute and try again."
+msgstr "طلبات كثيرة في وقت قصير. يُرجى الانتظار دقيقة ثم المحاولة مرة أخرى."
+
+#: mizzey-site/src/Storefront/quick-look/popup.php
+msgid "Out of stock. Add it to your wishlist to find it again."
+msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا."
+
+#: mizzey-site/src/Storefront/quick-look/popup.php
+msgid "View full details"
+msgstr "عرض كل التفاصيل"

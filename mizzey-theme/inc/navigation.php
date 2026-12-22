@@ -91,6 +91,12 @@ namespace InPlaceNavigation {
          */
         $config = (array) apply_filters('in_place_navigation_config', $config);
 
+        // The toolbar of a signed-in member of staff stays, and what belongs to the page shown (its Edit link) follows it.
+        if (is_admin_bar_showing()) {
+            $config['persist'] = implode(',', array_filter([(string) ($config['persist'] ?? ''), '#wpadminbar']));
+            $config['sync']    = implode(',', array_filter([(string) ($config['sync'] ?? ''), '#wp-admin-bar-root-default', '#wp-admin-bar-top-secondary']));
+        }
+
         // Speculation rules: never for a signed-in visitor, never into the pages that load in full by path.
         if (is_user_logged_in() || ! is_array($config['speculation'] ?? null)) {
             $config['speculation'] = null;
@@ -109,12 +115,13 @@ namespace InPlaceNavigation {
     }
 
     /**
-     * Whether this page changes in place. Not with the toolbar shown (its links are the page's own), in a preview, or
-     * in the editor's canvas; a site adds its own pages through `in_place_navigation_runs`.
+     * Whether this page changes in place. Not in the administration, a preview, an embed, a feed or the editor's canvas;
+     * with the toolbar shown it does, and the toolbar follows the page (config()). A site adds its own pages through
+     * `in_place_navigation_runs`.
      */
     function runs_here(): bool
     {
-        $runs = ! (is_admin() || is_customize_preview() || is_admin_bar_showing() || is_embed() || is_feed());
+        $runs = ! (is_admin() || is_customize_preview() || is_embed() || is_feed());
         return (bool) apply_filters('in_place_navigation_runs', $runs);
     }
 

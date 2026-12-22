@@ -216,7 +216,7 @@ const never = () => new Promise( () => {} );
 				document.documentElement.dir = 'ar' === lang ? 'rtl' : 'ltr';
 				const h = document.createElement( 'div' );
 				h.className = 'mizzey-checkout mizzey-return';
-				h.innerHTML = `<div class="mizzey-pay__frame is-confirming"><h1 class="mizzey-pay__frame-title">${ 'ar' === lang ? 'جارٍ تأكيد الدفع' : 'Confirming your payment' }</h1></div>`;
+				h.innerHTML = `<div class="mizzey-pay__frame is-confirming"><h1 class="mizzey-pay__frame-title">${ 'ar' === lang ? 'جاري تأكيد الدفع' : 'Confirming your payment' }</h1></div>`;
 				document.body.append( h );
 				const s = getComputedStyle( h.querySelector( 'h1' ) );
 				const out = `${ lang } ${ s.fontSize }/${ s.lineHeight }/${ s.fontWeight }`;
