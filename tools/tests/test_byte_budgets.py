@@ -46,6 +46,8 @@ sends; KB is 1024 bytes):
   on its own budget only.
 - **Password meter**: WordPress's own zxcvbn.min.js (specs/068), fetched on the first focus of a password field, so
   in no page's load; counted on its own budget (406 KB with the runtime) because the meter is ours to load.
+- **Console warning** (specs/085): `console-warning.js`, a script module `ui.js` imports in a timer after the page's
+  load event, so in no page's load; counted on its own budget (18 KB with the runtime).
 
 Not counted: WordPress's and WooCommerce's own assets, which this repository does not ship, the web fonts (their
 own budget), and the content images staff upload.
@@ -134,6 +136,10 @@ BUDGETS = {
     # confirmed's files. Measured 21 December 2026 at 1,981 B of styles and 2,166 B of script (as shipped) plus the
     # runtime as found locally (17,342 B), each rounded up to a whole KB with one more for the styles.
     "pay page": {"styles": 3 * KB, "scripts": 20 * KB, "images": 0},
+    # specs/085: the console warning, a script module ui.js imports after the page's load event, in no page's load.
+    # Measured 22 December 2026 at 314 B gzip-compressed (as shipped) plus the runtime as recorded (16,070 B) or as
+    # found locally (17,342 B), rounded up to a whole KB.
+    "console warning": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -259,8 +265,10 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}
+    # specs/085: the console warning, imported by ui.js after the load event on every page, so in no page's load.
+    console = {"styles": [], "scripts": [SITE / "assets" / "console-warning.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
-    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    return {"checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 
