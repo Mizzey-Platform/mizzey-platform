@@ -498,13 +498,17 @@ run(
 		$fresh2 = wp_remote_get( rest_url( SignupRoutes::NS . '/signup/token' ), array( 'timeout' => 60 ) ); // storefront-guard: exempt, a JSON endpoint
 		$given  = array( json_decode( (string) wp_remote_retrieve_body( $fresh ), true )['token'] ?? '', json_decode( (string) wp_remote_retrieve_body( $fresh2 ), true )['token'] ?? '' );
 		$check( 200 === wp_remote_retrieve_response_code( $fresh ) && str_contains( (string) wp_remote_retrieve_header( $fresh, 'cache-control' ), 'no-store' ) && null !== SignupCheck::inspect( SignupService::ROUTE, $given[0], null, time() + 10 ) && $given[0] !== $given[1], 'the script\'s token route answers a fresh, valid token each time, never cached (Cache-Control: no-store)' );
-		SignupService::forget( $address );
-		for ( $i = 0; $i < $limits['address']; $i++ ) {
-			$submit( array( 'email' => $mail( "fill{$i}" ) ) );
+		// The site's request to itself arrives from this machine by IPv4 or by IPv6, as the machine resolves its name.
+		$loopback = array( $address, '::1' );
+		foreach ( $loopback as $n => $from ) {
+			SignupService::forget( $from );
+			for ( $i = 0; $i < $limits['address']; $i++ ) {
+				$submit( array( 'email' => $mail( "fill{$n}-{$i}" ) ), $from );
+			}
 		}
 		$limited = $rest( array( 'email' => $mail( 'overflow' ) ) );
 		$answer  = json_decode( (string) wp_remote_retrieve_body( $limited ), true );
-		SignupService::forget( $address );
+		array_map( static fn ( string $from ) => SignupService::forget( $from ), $loopback );
 		$check( 429 === wp_remote_retrieve_response_code( $limited ) && 'limited' === ( $answer['state'] ?? '' ) && null === SignupStore::find( $mail( 'overflow' ) ), 'past the limit the storefront\'s request is answered 429 "limited" and nothing is stored' );
 
 		$shopper = wp_insert_user( array( 'user_login' => "{$tag}-shopper", 'user_email' => "{$tag}-shopper@staff.example", 'user_pass' => wp_generate_password( 24 ), 'role' => 'customer' ) );

@@ -593,14 +593,15 @@ async function run( engineName, engine ) {
 
 const playwright = loadPlaywright();
 
+/** Prints the answer and ends: after a step that failed, a browser still open would keep this script waiting for ever. */
+const answer = ( more = {} ) => process.stdout.write( `${ JSON.stringify( { checks, shots, signedUp, ...more } ) }\n`, () => process.exit( 0 ) );
+
 ( async () => {
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { checks: [ { ok: false, what: 'Playwright is not available' } ], shots, signedUp } ) );
-		return;
+		check( false, 'Playwright is not available' );
+	} else {
+		await run( 'chromium', playwright.pw.chromium );
+		await run( 'webkit', playwright.pw.webkit );
 	}
-	await run( 'chromium', playwright.pw.chromium );
-	await run( 'webkit', playwright.pw.webkit );
-	console.log( JSON.stringify( { checks, shots, signedUp } ) );
-} )().catch( ( error ) => {
-	console.log( JSON.stringify( { checks, shots, signedUp, error: String( error && error.stack ? error.stack : error ).slice( 0, 1500 ) } ) );
-} );
+	answer();
+} )().catch( ( error ) => answer( { error: String( error && error.stack ? error.stack : error ).slice( 0, 1500 ) } ) );
