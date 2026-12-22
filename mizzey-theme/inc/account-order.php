@@ -13,6 +13,7 @@ namespace MizzeySite\Theme\AccountOrder;
 
 use MizzeySite\Accounts\AccountAccess;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Invoices\InvoiceNumber;
@@ -284,7 +285,7 @@ function address(\WC_Order $order): string
     }
     $phone = $saved['phone'] ?? '';
     if ('' !== $phone) {
-        $body .= element('bdi', ['dir' => 'ltr', 'class' => implode(' ', ['mizzey-order__note', 'mizzey-order__numeric'])], esc_html($phone));
+        $body .= element('bdi', ['dir' => 'ltr', 'class' => implode(' ', ['mizzey-order__note', 'mizzey-order__numeric'])], esc_html(CheckoutAddress::grouped((string) $phone)));
     }
     return panel('address', __('Delivery address', 'mizzey-site'), element('address', [], $body));
 }
