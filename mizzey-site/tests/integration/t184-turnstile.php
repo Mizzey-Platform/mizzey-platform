@@ -23,6 +23,8 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Accounts\CompleteProfile;
+use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Security\Monitoring;
@@ -34,6 +36,7 @@ use MizzeySite\Storefront\ProductDetails;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_two_factor.php';
+require_once __DIR__ . '/_sign_in.php';
 
 run(
 	new Scenario( 't184-turnstile', 'NFR-05 FR-001: Turnstile on the six forms, test keys, failing open with an alert' ),
@@ -47,12 +50,13 @@ run(
 
 		$pass   = array( 'site' => '1x00000000000000000000AA', 'secret' => '1x0000000000000000000000000000000AA' );
 		$fail   = array( 'site' => '2x00000000000000000000AB', 'secret' => '2x0000000000000000000000000000000AA' );
+		$real   = array( 'site' => $pass['site'], 'secret' => 't184-not-a-published-secret' );
 		$stored = get_option( TurnstileSettings::OPTION, null );
 		$quiet  = 'mizzey_monitor_' . md5( 'integration|Cloudflare Turnstile' );
 		// The record keeps one row per minute and key, so rows are read from this minute's start, as counts.
 		$since  = gmdate( 'Y-m-d H:i:00', time() );
 		// The "Cloudflare reachable" flag is kept per secret.
-		$reach  = array_map( static fn ( array $keys ): string => 'mizzey_turnstile_reach_' . substr( hash( 'sha256', $keys['secret'] ), 0, 16 ), array( $pass, $fail ) );
+		$reach  = array_map( static fn ( array $keys ): string => 'mizzey_turnstile_reach_' . substr( hash( 'sha256', $keys['secret'] ), 0, 16 ), array( $pass, $fail, $real ) );
 		$sink   = Monitoring::$sink;
 		$told   = array();
 		$post   = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -121,11 +125,20 @@ run(
 
 		// ---- Cloudflare's test secrets (network) ------------------------------------------------------------------------
 		$before = $counted( Turnstile::REFUSED );
-		$once   = $token( 'pass' );
-		$check( Turnstile::verify( 'sign-in', $once ), 'FR-001 the always-pass test secret lets a token through' );
+		$check( Turnstile::verify( 'sign-in', $token( 'pass' ) ), 'FR-001 the always-pass test secret lets a token through' );
+		// One use is for real keys: with the published ones every widget makes the same token. So a secret that is not
+		// one of them, and siteverify's answer to a real token.
+		$answer = static fn ( $pre, $args, $url ) => str_contains( (string) $url, '/turnstile/v0/siteverify' )
+			? array( 'headers' => array(), 'body' => (string) wp_json_encode( array( 'success' => true, 'action' => 'sign-in', 'hostname' => wp_parse_url( home_url(), PHP_URL_HOST ), 'error-codes' => array() ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array() )
+			: $pre;
+		update_option( TurnstileSettings::OPTION, $real, false );
+		add_filter( 'pre_http_request', $answer, 10, 3 );
+		$once = $token( 'real' );
+		$check( Turnstile::verify( 'sign-in', $once ), 'FR-001 a real token passes its own form' );
 		$check( ! Turnstile::verify( 'register', $once ), 'FR-001 a sign-in token never passes the register form' );
 		$fresh();
 		$check( ! Turnstile::verify( 'sign-in', $once ), 'FR-001 a token serves one request: a second request with it is refused' );
+		remove_filter( 'pre_http_request', $answer, 10 );
 		update_option( TurnstileSettings::OPTION, $fail, false );
 		$check( ! Turnstile::verify( 'sign-in', $token( 'fail' ) ), 'FR-001 the always-fail test secret refuses a token' );
 		$check( ! Turnstile::verify( 'sign-in', '' ), 'FR-001 an empty token is refused while Cloudflare can be reached' );
@@ -243,6 +256,12 @@ run(
 		$check( 403 === $posted['status'] && array() === $kept() && str_contains( $posted['body'], esc_html( Turnstile::message() ) ), 'FR-001 with script off the review form\'s post is refused with "Please try again." and nothing is stored (' . $posted['status'] . ')' );
 		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), $fields + array( Turnstile::FIELD => $token( 'review' ) ), $cookies );
 		$check( 302 === $posted['status'] && 1 === count( $kept() ), 'FR-001 the same post with a good token is stored: only the challenge refused it (' . $posted['status'] . ')' );
+		// A registration the challenge refuses in place, every field right: the emptied password takes the focus.
+		$account = wc_get_page_permalink( 'myaccount' );
+		$page    = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$email   = uniqid( 't184-', false ) . '@example.invalid';
+		$posted  = sign_in_in_place( 'POST', $account, array( CompleteProfile::FIRST => 'Nour', CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $page['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', SignupCheck::FIELD_TOKEN => SignupCheck::issue( 'account', time() - 10 ), SignupCheck::FIELD_TRAP => '' ), $page['cookies'] );
+		$check( false === get_user_by( 'email', $email ) && Turnstile::message() === ( $posted['json']['notice'] ?? '' ) && '#reg_password' === ( $posted['json']['focus'] ?? '' ), 'FR-001 a registration the check refuses says "Please try again." and gives the focus to the emptied password (' . ( $posted['json']['focus'] ?? 'no answer' ) . ')' );
 		$review = SignupCheck::issue( 'review', time() - 10 );
 		$check( null !== SignupCheck::inspect( 'review', $review, '' ) && null === SignupCheck::inspect( 'account', $review, '' ), 'FR-013 a review token is good for reviews only' );
 

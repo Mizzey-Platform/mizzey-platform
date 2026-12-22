@@ -100,13 +100,18 @@ if (root) {
     root.addEventListener('mizzey-hold', (event) => {
         const form = event.target.closest('[data-mizzey-tracking-form]');
         if (pending) { event.preventDefault(); return; }
+        // An empty or mistyped field needs no bot check: the server marks it before it asks for one.
+        if (form?.matches(':invalid') && window.fetch) { event.preventDefault(); stopped(); send(form); return; }
         if (form && window.fetch) { early = early || waiting(form.querySelector('[type="submit"]')); }
     });
     root.addEventListener('mizzey-free', stopped);
-    root.addEventListener('submit', async (event) => {
+    root.addEventListener('submit', (event) => {
         const form = event.target.closest('[data-mizzey-tracking-form]');
         if (!form || !window.fetch) return;
         event.preventDefault();
+        send(form);
+    });
+    const send = async (form) => {
         if (pending) return;
         const url = new URL(form.action, location.href);
         if (url.origin !== location.origin) { stopped(); return; }
@@ -140,7 +145,7 @@ if (root) {
             pending = false;
             restore();
         }
-    });
+    };
     root.addEventListener('click', (event) => {
         const another = event.target.closest('[data-mizzey-track-another]');
         if (!another || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

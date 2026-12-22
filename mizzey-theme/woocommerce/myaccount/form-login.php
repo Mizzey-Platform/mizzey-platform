@@ -93,6 +93,8 @@ $mizzey_errors   = field_errors();
 $mizzey_notices  = notices();
 $mizzey_in_use   = email_in_use();
 $mizzey_failed   = isset($_POST['login']) && '' !== $mizzey_notices; // phpcs:ignore WordPress.Security.NonceVerification -- the outcome only.
+// A registration refused with no field in error (the bot check, a limit): its password, emptied, takes the focus as Sign in's does.
+$mizzey_again    = isset($_POST['register']) && '' !== $mizzey_notices && [] === $mizzey_errors && ! $mizzey_in_use; // phpcs:ignore WordPress.Security.NonceVerification -- the outcome only.
 $mizzey_providers = providers();
 // phpcs:disable WordPress.Security.NonceVerification -- values a failed form posted, shown back to the shopper.
 $mizzey_username = isset($_POST['username']) && is_string($_POST['username']) ? wp_unslash($_POST['username']) : '';
@@ -214,7 +216,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				?>
 				<?php echo field(['id' => 'reg_email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_email, 'required' => true, 'error' => $mizzey_in_use ? __('This email address is already registered.', 'mizzey-site') : ($mizzey_errors['reg_email'] ?? '')]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php if ('no' === get_option('woocommerce_registration_generate_password')) : ?>
-					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('At least 10 characters. A few words together work well.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? '']) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('At least 10 characters. A few words together work well.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? ''], $mizzey_again) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php else : ?>
 					<p class="mizzey-auth__intro"><?php esc_html_e('A link to set a new password will be sent to your email address.', 'woocommerce'); ?></p>
 				<?php endif; ?>
