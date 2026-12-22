@@ -2,7 +2,7 @@
  * Database-free checks of the cart lines that need attention and of who is shopping (specs/072-cart-screens slice 4,
  * C1-Cart-Desktop and C1-Cart-Phone D1 to D8, F1 to F3, and the closed grouped notice of the 14 December round),
  * measured against the boards' numbers with the theme's own CSS and the cart's script. The markup is the shape
- * mizzey-theme/inc/cart-page.php renders; t159 checks the server's markup itself. Served by Playwright's request routing
+ * mizzey-theme/inc/cart-page.php renders (the notices first in the grid, as contents() puts them); t159 checks the server's markup itself. Served by Playwright's request routing
  * on a made-up address, so no site is touched.
  * Run: node mizzey-site/tests/browser/cart-attention-unit.cjs
  */
@@ -34,14 +34,14 @@ const PAGE = ( guest, held ) => `<!doctype html><html lang="en"><head><style>${ 
 <script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js"}}</script></head><body class="mizzey-cart-page">
 <span data-cart-status="{}" aria-live="polite" class="mizzey-visually-hidden"></span>
 <div class="mizzey-cart"><div class="mizzey-cart__head"><h1 class="mizzey-cart__title" tabindex="-1">Your cart</h1><span class="mizzey-cart__count">4 items</span></div>
-<div class="mizzey-cart__notices">
+<div class="mizzey-cart__grid"><div class="mizzey-cart__notices">
 <div class="mizzey-notice mizzey-notice--warning mizzey-cart__notice mizzey-cart__notice--grouped" role="status"><span class="mizzey-notice__icon" aria-hidden="true">${ ICON }</span>
 <div class="mizzey-notice__text"><p class="mizzey-cart__attention-title">Some items in your cart need your attention.</p>
-<ul class="mizzey-cart__attention" role="list"><li><a href="#mizzey-cart-a2">Line a2</a><span>: too many, lower the quantity</span></li>
-<li><a href="#mizzey-cart-a3">Line a3</a><span>: out of stock</span></li><li><span class="mizzey-cart__attention-name">Gone item</span><span>: no longer sold, removed</span></li></ul></div></div>
+<ul class="mizzey-cart__attention" role="list"><li><span><a href="#mizzey-cart-a2">Line a2</a><span class="mizzey-cart__attention-why">: too many, lower the quantity</span></span></li>
+<li><span><a href="#mizzey-cart-a3">Line a3</a><span class="mizzey-cart__attention-why">: out of stock</span></span></li><li><span><span class="mizzey-cart__attention-name">Gone item</span><span class="mizzey-cart__attention-why">: no longer sold, removed</span></span></li></ul></div></div>
 <div class="mizzey-notice mizzey-notice--info mizzey-cart__notice" role="status" id="joined"><span class="mizzey-notice__icon" aria-hidden="true">${ ICON }</span><span class="mizzey-notice__text">Your saved cart and the items you just added are together here.</span>${ close }</div>
 </div>
-<div class="mizzey-cart__grid"><section class="mizzey-cart__lines"><form class="mizzey-cart__form"><ul class="mizzey-cart__list" role="list">
+<section class="mizzey-cart__lines"><form class="mizzey-cart__form"><ul class="mizzey-cart__list" role="list">
 ${ line( 'a1', 'limit', prices( 'EGP 5,250' ) + stepper( 'a1', 3, true ), says( 'limit', 'You have reached the limit for this item' ) ) }
 ${ line( 'a2', 'over', prices( 'EGP 5,250' ) + stepper( 'a2', 3, true ), says( 'over', 'We do not have that many. Please lower the quantity.', true ) ) }
 ${ line( 'a3', 'out', prices( 'EGP 1,400' ) + '<span class="mizzey-cart__uncounted">Not counted in your total</span>', says( 'out', 'This item is out of stock. Remove it or move it to your wishlist.', true ) ) }
@@ -144,7 +144,7 @@ ${ held ? '<button type="button" class="mizzey-button mizzey-button--primary miz
 		} );
 		assert.deepEqual( dot, [ '4px', '4px', MUTED, '999px' ] );
 		assert.deepEqual( await style( desk, '.mizzey-cart__attention a', [ 'color', 'font-weight' ] ), { color: INDIGO, 'font-weight': '500' } );
-		assert.equal( ( await style( desk, '.mizzey-cart__attention li > span:last-child', [ 'color' ] ) ).color, MUTED );
+		assert.equal( ( await style( desk, '.mizzey-cart__attention-why', [ 'color' ] ) ).color, MUTED );
 		assert.equal( await gap( desk, '.mizzey-cart__attention-title', '.mizzey-cart__attention' ), 4 );
 	} );
 	await check( 'D8 Checkout held: 56 high, Quiet fill, Muted words, no shadow, default cursor; the sentence 12 under it in Ink 13/20 500, centred', async () => {
