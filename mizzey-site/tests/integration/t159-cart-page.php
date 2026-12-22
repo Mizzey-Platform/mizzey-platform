@@ -724,6 +724,9 @@ run(
 		// status and Retry-After are the ones sent; the window of the guest session they share is full).
 		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 			$loop = array();
+			// A real request reads its stock from the fixture source, as the checkout link's below.
+			$fixture_was = get_option( FixtureStockSource::OPTION );
+			update_option( FixtureStockSource::OPTION, 'yes' );
 			$first = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ) );
 			$guest = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $extra->get_id(), 'quantity' => 1 ), array( 'Nonce' => sign_in_header( $first, 'nonce' ) ), $first['cookies'] );
 			$wish  = (string) ( $guest['data']['extensions']['mizzey']['wishlist_nonce'] ?? '' );
@@ -734,7 +737,7 @@ run(
 					WindowCounter::write( $bucket, 9999, time() + 55 );
 				}
 			}
-			$check( 1 === count( $loop ) && '' !== $wish, 'B2 a guest with a cart, whose session window is full' );
+			$check( 1 === count( $loop ) && '' !== $wish, "B2 a guest with a cart, whose session window is full ({$guest['status']} " . ( $guest['data']['code'] ?? 'added' ) . ')' );
 			try {
 				$fields = array(
 					'add_to_cart'      => array( 'product_id' => $extra->get_id(), 'quantity' => 1 ),
@@ -753,6 +756,7 @@ run(
 						&& str_contains( (string) wp_remote_retrieve_body( $r ), 'mizzey_cart_limit' ), "B2 {$name} refuses with 429 and Retry-After" );
 				}
 			} finally {
+				update_option( FixtureStockSource::OPTION, $fixture_was );
 				foreach ( $loop as $bucket => $counter ) {
 					if ( $counter['count'] && $counter['until'] > time() ) {
 						WindowCounter::write( $bucket, $counter['count'], $counter['until'] );
@@ -1298,8 +1302,17 @@ run(
 				}
 				$r     = $link( strtoupper( $ok_code ) );
 				$held  = wp_remote_retrieve_response_code( $r );
-				$check( 429 === $held && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0 && str_contains( (string) wp_remote_retrieve_body( $r ), 'Please wait a minute before changing your cart again.' ) && '' === (string) wp_remote_retrieve_header( $r, 'location' ),
-					"Checkout link: over the code window the link is refused with 429 and Retry-After, and nothing is applied ({$held})" );
+				$jar   = wp_remote_retrieve_cookies( $r );
+				foreach ( $jar as $cookie ) {
+					if ( str_starts_with( $cookie->name, 'wp_woocommerce_session_' ) && preg_match( '/^(t_[a-zA-Z0-9]+)/', rawurldecode( (string) $cookie->value ), $m ) ) {
+						$guests[] = $m[1];
+					}
+				}
+				$to    = (string) wp_remote_retrieve_header( $r, 'location' );
+				$shown = (string) wp_remote_retrieve_body( wp_remote_get( wc_get_cart_url(), array( 'timeout' => 30, 'cookies' => $jar ) ) ); // storefront-guard: exempt, one sentence is read, not the page's drawing.
+				$mine  = json_decode( (string) wp_remote_retrieve_body( wp_remote_get( rest_url( 'wc/store/v1/cart' ), array( 'timeout' => 30, 'cookies' => $jar ) ) ), true ); // storefront-guard: exempt, reads the link's cart.
+				$check( 302 === $held && wc_get_cart_url() === $to && str_contains( $shown, 'Please wait a minute before changing your cart again.' ) && array() === ( $mine['coupons'] ?? null ) && array() === ( $mine['items'] ?? null ),
+					"Checkout link: over the code window the shopper goes to the cart, which says to wait, and nothing is added or applied ({$held} {$to})" );
 			} finally {
 				update_option( FixtureStockSource::OPTION, $fixture_was );
 				foreach ( array_filter( $guests ) as $guest ) {
