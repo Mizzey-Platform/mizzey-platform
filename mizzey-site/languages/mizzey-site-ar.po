@@ -8967,3 +8967,11 @@ msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. 
 #: mizzey-site/src/Security/OrderLimits.php
 msgid "Cash on delivery is not available for this order. Please contact us."
 msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى التواصل معنا."
+
+#: mizzey-site/src/Security/PrivateDoor.php
+msgid "Your request is confirmed. We will email you when it is done."
+msgstr "تم تأكيد طلبك. سنرسل إليك رسالة عند الانتهاء منه."
+
+#: mizzey-site/src/Security/PrivateDoor.php
+msgid "This link has expired or was already used. Ask for a new one from your profile."
+msgstr "انتهت صلاحية هذا الرابط أو سبق استخدامه. يمكنك طلب رابط جديد من ملفك الشخصي."
