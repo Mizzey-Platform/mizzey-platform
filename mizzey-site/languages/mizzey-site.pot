@@ -8564,3 +8564,8 @@ msgstr ""
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
 msgstr ""
+
+#: mizzey-site/src/Security/EmailCap.php:56
+#: mizzey-site/src/Security/LimitSettings.php:46
+msgid "Please try again in a few minutes."
+msgstr ""

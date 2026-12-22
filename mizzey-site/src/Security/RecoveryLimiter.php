@@ -84,9 +84,10 @@ final class RecoveryLimiter
         if ($user instanceof WP_User) {
             $counters[] = [self::key('account', (string) $user->ID), $limits['account']];
         }
+        // Counted by network (spec 070, FR-004): an IPv6 /64 is one host's, so its addresses share one count.
         $address = self::address();
         if ($address !== '') {
-            $counters[] = [self::key('address', $address), $limits['address']];
+            $counters[] = [self::key('address', VisitorAddress::network($address)), $limits['address']];
         }
 
         if ($counters === []) {
@@ -140,7 +141,7 @@ final class RecoveryLimiter
     public static function forget(int $userId, string $address): void
     {
         WindowCounter::forget(self::key('account', (string) $userId));
-        WindowCounter::forget(self::key('address', $address));
+        WindowCounter::forget(self::key('address', VisitorAddress::network($address)));
     }
 
     /**
