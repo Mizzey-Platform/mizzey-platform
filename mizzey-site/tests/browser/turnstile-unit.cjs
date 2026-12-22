@@ -274,6 +274,21 @@ async function check( name, run ) {
 		await context.close();
 	} );
 
+	await check( 'account-tracking.js: an empty field is answered at the press, with no wait for the check', async () => {
+		for ( const slow of [ 0, 3000 ] ) {
+			const { context, tab, sends } = await open( browser, { script: 'account-tracking', slow } );
+			await tab.fill( '#field', '' );
+			await tab.evaluate( () => { document.querySelector( '#form' ).noValidate = true; } ); // as the page prints it
+			await tab.click( '#form [type="submit"]' );
+			await tab.waitForTimeout( 400 );
+			assert.equal( sends.length, 1, `the server marks the empty field at once (module after ${ slow } ms)` );
+			await tab.waitForTimeout( slow + 1200 );
+			assert.equal( sends.length, 1, 'one press, one send' );
+			assert.equal( await tab.evaluate( () => document.querySelector( '#form [type="submit"]' ).getAttribute( 'aria-busy' ) ), null );
+			await context.close();
+		}
+	} );
+
 	const height = () => document.getElementById( 'form' ).getBoundingClientRect().height;
 	for ( const script of Object.keys( REAL ) ) {
 		await check( `${ script }.js: the form keeps its height while the check runs unseen, and grows once by the widget and one gap when Cloudflare asks`, async () => {
