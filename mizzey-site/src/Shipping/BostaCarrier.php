@@ -59,6 +59,14 @@ final class BostaCarrier implements Carrier
         return ['code' => $code, 'label' => mb_substr(sanitize_text_field((string) $order->get_meta(self::LABEL)), 0, 120), 'at' => self::deliveredAt($order) ?? time()];
     }
 
+    /** The plugin's webhook route. The plugin checks its secret; a request it refuses saves no order. */
+    public function reportedOrder(\WP_REST_Request $request): int
+    {
+        $match = preg_match('#^/bosta/v1/webhook/orders/(\d+)/?$#', (string) $request->get_route(), $m) === 1;
+
+        return $match && $request->get_method() === 'POST' ? (int) $m[1] : 0;
+    }
+
     /**
      * Bosta's own delivery time, as its plugin stores it for a delivered parcel, so a cash collection is dated when the
      * courier collected, not when the store read the code (ADR-0002). The plugin writes it two ways, both Cairo time:

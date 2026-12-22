@@ -93,6 +93,8 @@ $mizzey_errors   = field_errors();
 $mizzey_notices  = notices();
 $mizzey_in_use   = email_in_use();
 $mizzey_failed   = isset($_POST['login']) && '' !== $mizzey_notices; // phpcs:ignore WordPress.Security.NonceVerification -- the outcome only.
+// A registration refused with no field in error (the bot check, a limit): its password, emptied, takes the focus as Sign in's does.
+$mizzey_again    = isset($_POST['register']) && '' !== $mizzey_notices && [] === $mizzey_errors && ! $mizzey_in_use; // phpcs:ignore WordPress.Security.NonceVerification -- the outcome only.
 $mizzey_providers = providers();
 // phpcs:disable WordPress.Security.NonceVerification -- values a failed form posted, shown back to the shopper.
 $mizzey_username = isset($_POST['username']) && is_string($_POST['username']) ? wp_unslash($_POST['username']) : '';
@@ -145,7 +147,6 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				echo field(['id' => 'username', 'name' => 'username', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'username', 'value' => $mizzey_username, 'required' => true, 'dir' => 'ltr']); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
 				echo password_field(['id' => 'password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'current-password', 'required' => true], $mizzey_failed); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes.
 				?>
-				<?php do_action('woocommerce_login_form'); ?>
 				<?php // Keep me signed in, unticked (the owner's ruling of 7 December 2026): WordPress's rememberme, so ticked keeps the shopper signed in on this device and unticked ends the session with the browser. ?>
 				<label class="<?php echo esc_attr(implode(' ', ['mizzey-check', 'mizzey-auth__remember'])); ?>">
 					<input type="checkbox" class="mizzey-check__box" name="rememberme" id="rememberme" value="forever" />
@@ -153,6 +154,8 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 					<span><?php esc_html_e('Keep me signed in', 'mizzey-site'); ?></span>
 				</label>
 				<p class="mizzey-auth__forgot"><a href="<?php echo esc_url(wp_lostpassword_url()); ?>"><?php esc_html_e('Forgot your password?', 'mizzey-site'); ?></a></p>
+				<?php // Directly above the button: the bot check's widget (spec 070 FR-001) stands here when it is shown. ?>
+				<?php do_action('woocommerce_login_form'); ?>
 				<?php if ('' !== $mizzey_return) : ?>
 					<input type="hidden" name="redirect" value="<?php echo esc_url($mizzey_return); ?>" />
 				<?php endif; ?>
@@ -185,8 +188,10 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				<?php echo button(['label' => __('Back to sign in', 'mizzey-site'), 'variant' => 'secondary', 'block' => true, 'url' => tab_url('sign-in')]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 			<?php else : ?>
 				<form method="post" class="mizzey-auth__form" action="<?php echo esc_url(add_query_arg('mode', 'link', tab_url('sign-in'))); ?>" data-mizzey-auth-form="link">
-					<?php echo field(['id' => 'mizzey_link_email', 'name' => 'mizzey_link_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_link['email'], 'required' => true, 'error' => 'invalid' === $mizzey_link['state'] ? __('Enter a valid email address, for example name@example.com.', 'mizzey-site') : '']); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+					<?php echo field(['id' => 'mizzey_link_email', 'name' => 'mizzey_link_email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_link['email'], 'required' => true, 'autofocus' => 'request' !== $mizzey_link['state'], 'error' => 'invalid' === $mizzey_link['state'] ? __('Enter a valid email address, for example name@example.com.', 'mizzey-site') : '']); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 					<?php wp_nonce_field('mizzey-link', 'mizzey-link-nonce', false); ?>
+					<?php // The bot check's slot (spec 070 FR-001), checked at the sign-in link route. ?>
+					<?php echo MizzeySite\Security\Turnstile::slot('sign-in'); // phpcs:ignore WordPress.Security.EscapeOutput -- markup() escapes every value. ?>
 					<?php echo button(['label' => __('Email me a link', 'mizzey-site'), 'block' => true, 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Sending', 'mizzey-site')]]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				</form>
 			<?php endif; ?>
@@ -211,7 +216,7 @@ $mizzey_required = '<p class="mizzey-auth__required">' . esc_html__('All fields 
 				?>
 				<?php echo field(['id' => 'reg_email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'value' => $mizzey_email, 'required' => true, 'error' => $mizzey_in_use ? __('This email address is already registered.', 'mizzey-site') : ($mizzey_errors['reg_email'] ?? '')]); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php if ('no' === get_option('woocommerce_registration_generate_password')) : ?>
-					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('At least 10 characters. A few words together work well.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? '']) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
+					<?php echo password_field(['id' => 'reg_password', 'name' => 'password', 'label' => __('Password', 'mizzey-site'), 'autocomplete' => 'new-password', 'required' => true, 'helper' => __('At least 10 characters. A few words together work well.', 'mizzey-site'), 'error' => $mizzey_errors['reg_password'] ?? ''], $mizzey_again) . strength('reg_password'); // phpcs:ignore WordPress.Security.EscapeOutput -- the component escapes. ?>
 				<?php else : ?>
 					<p class="mizzey-auth__intro"><?php esc_html_e('A link to set a new password will be sent to your email address.', 'woocommerce'); ?></p>
 				<?php endif; ?>

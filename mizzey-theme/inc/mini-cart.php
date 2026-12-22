@@ -48,6 +48,8 @@ const ID     = 'mizzey-mini-cart';
 const STORE  = 'mizzey/mini-cart';
 const MODULE = 'mizzey-theme/mini-cart';
 const STYLE  = 'mizzey-mini-cart';
+// Saved for later under an empty cart (specs/076): registered, never enqueued; mini-cart.js adds it when it is wanted.
+const SAVES_STYLE = 'mizzey-mini-cart-saves';
 
 add_action('init', __NAMESPACE__ . '\\register');
 
@@ -62,6 +64,14 @@ function register(): void
     );
     $style = get_theme_file_path('assets/css/mini-cart.css');
     wp_register_style(STYLE, get_theme_file_uri('assets/css/mini-cart.css'), ['mizzey-components'], is_file($style) ? (string) filemtime($style) : null);
+    wp_register_style(SAVES_STYLE, saves_style(), [STYLE], null);
+}
+
+/** The saved items' stylesheet, versioned by its file's time as the other styles are; loaded by mini-cart.js only. */
+function saves_style(): string
+{
+    $file = get_theme_file_path('assets/css/mini-cart-saves.css');
+    return get_theme_file_uri('assets/css/mini-cart-saves.css') . (is_file($file) ? '?ver=' . filemtime($file) : '');
 }
 
 /** The attention stylesheet (072 D1 to D8), versioned by its file's time as the other styles are; mini-cart.js loads it. */
@@ -154,7 +164,25 @@ function state(): array
         'error'    => '',
         'subtotal' => ['pre' => '', 'num' => '', 'suf' => ''],
         'count'    => '',
+        'saved'    => '',
+        // Saved for later (specs/076): the first two saves under an empty cart, read from mizzey/v1/saved.
+        'site'      => esc_url_raw(rest_url('mizzey/v1/')),
+        'restNonce' => wp_create_nonce('wp_rest'),
+        'signedIn'  => is_user_logged_in(),
+        'savesStyle' => esc_url_raw(saves_style()),
+        'savedItems' => [],
+        'savedCount' => '',
+        'savedBusy' => 0,
+        'note'      => '',
+        'undo'      => '',
+        'emptyText' => __('Add something you like and it will wait for you here.', 'mizzey-site'),
         'words'    => [
+            /* translators: %d: how many items are saved for later; a link from the mini cart to that list on the cart page. */
+            'saved'      => __('Saved for later (%d)', 'mizzey-site'),
+            /* translators: %d: how many items are saved for later; under an empty mini cart, a link to them on the cart page. */
+            'savedAll'   => __('See all %d saved items', 'mizzey-site'),
+            'savedBelow' => __('Your saved items are below.', 'mizzey-site'),
+            'emptyText'  => __('Add something you like and it will wait for you here.', 'mizzey-site'),
             /* translators: %d: how many items the cart holds, beside the mini cart's title ("Your cart 4 items"). */
             'items'      => plural_forms(static fn (int $n): string => _nx('%d item', '%d items', $n, 'mini cart count', 'mizzey-site')),
             /* translators: %s: an amount of money, such as EGP 530. */
@@ -168,6 +196,10 @@ function state(): array
             /* translators: %d: a percentage, how far the cart is towards free delivery. */
             'percent'    => __('%d percent of the way to free delivery', 'mizzey-site'),
             'error'      => __('Something went wrong with your cart. Please try again.', 'mizzey-site'),
+            /* translators: %d: how many of one product are saved, after its options, such as "Qty 2". */
+            'qty'        => __('Qty %d', 'mizzey-site'),
+            /* translators: 1: an option's name such as Colour, 2: its value such as Rain. */
+            'pair'       => __('%1$s: %2$s', 'mizzey-site'),
             // The lines that need the shopper (072 D1 to D8, the board's 14 December round): the cart page's words.
             'reasons'    => [
                 'over'        => __(': too many, lower the quantity', 'mizzey-site'),
@@ -329,6 +361,94 @@ function delivery(): string
     );
 }
 
+/**
+ * Saved for later under an empty cart (specs/076, C1-Save-For-Later "Mini cart, empty cart with saves"): the lid ("Saved
+ * for later (N)", "Not part of your order"), the Indigo box with the first two saves as cards, and "See all N saved
+ * items". Each card is the cart page's saved row made small: the picture, the price now, the name, the options, the
+ * server's word on the price or availability (never a stock figure), Move to cart (not while the product is not sold or
+ * not available now), Remove, and Move to Wishlist for a signed-in shopper only, as on the cart page. The actions are
+ * the cart page's own routes (mizzey/v1/saved/{id}/...), with their checks and limits.
+ */
+function saves(): string
+{
+    $act = static fn (string $class, string $label, string $action, array $more = []): string => element('button', [
+        'type' => 'button', 'class' => $class, 'data-wp-on--click' => $action, 'data-wp-bind--aria-describedby' => 'context.save.nameId',
+        'data-wp-bind--aria-disabled' => 'state.savedLock',
+    ] + $more, esc_html($label));
+    $card = element('li', ['class' => 'mizzey-minicart__card', 'data-wp-class--is-busy' => 'state.cardBusy'],
+        element('span', ['class' => 'mizzey-minicart__card-side'],
+            element('a', ['class' => 'mizzey-minicart__card-tile', 'data-wp-bind--href' => 'context.save.url', 'tabindex' => '-1', 'aria-hidden' => 'true'],
+                '<img alt="" width="92" height="92" loading="lazy" decoding="async" sizes="92px" data-wp-bind--src="context.save.image" data-wp-bind--srcset="context.save.srcset" data-wp-bind--hidden="!context.save.image">' . icon('image'))
+            . element('bdi', ['class' => 'mizzey-minicart__card-price', 'dir' => 'ltr', 'data-wp-text' => 'context.save.price'], ''))
+        . element('span', ['class' => 'mizzey-minicart__card-main'],
+            element('a', ['class' => 'mizzey-minicart__card-name', 'data-wp-bind--id' => 'context.save.nameId', 'data-wp-bind--href' => 'context.save.url', 'data-wp-bind--title' => 'context.save.name', 'data-wp-text' => 'context.save.name'], '')
+            . element('span', ['class' => 'mizzey-minicart__card-options', 'data-wp-text' => 'context.save.options', 'data-wp-bind--hidden' => '!context.save.options'], '')
+            . element('span', ['class' => 'mizzey-minicart__card-note', 'data-wp-text' => 'context.save.note', 'data-wp-bind--hidden' => '!context.save.note', 'data-wp-class--is-alert' => 'context.save.alert'], '')
+            . $act('mizzey-minicart__card-cart', __('Move to cart', 'mizzey-site'), 'actions.savedCart', ['data-wp-bind--hidden' => '!context.save.movable']))
+        // The board's links row: across the card, under the picture and the words.
+        . element('span', ['class' => 'mizzey-minicart__card-links'],
+            $act('mizzey-minicart__card-link', __('Remove', 'mizzey-site'), 'actions.savedRemove')
+            . $act('mizzey-minicart__card-link', __('Move to Wishlist', 'mizzey-site'), 'actions.savedWishlist', ['data-wp-bind--hidden' => '!state.cardWish'])));
+    $logo = function_exists('MizzeySite\\Theme\\CartPage\\saved_logo') ? \MizzeySite\Theme\CartPage\saved_logo() : '';
+    $wave = '<svg class="mizzey-minicart__saves-wave" viewBox="0 0 172 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 12C28 0 52 22 86 12S144 2 172 12V24H0Z"/></svg>';
+
+    return element('section', ['class' => 'mizzey-minicart__saves', 'aria-labelledby' => ID . '-saves', 'hidden' => true, 'data-wp-bind--hidden' => '!state.savesOn'],
+        element('div', ['class' => 'mizzey-minicart__saves-lid'],
+            element('img', ['class' => 'mizzey-minicart__saves-picture', 'src' => esc_url(get_theme_file_uri('assets/images/coming-soon-112.webp')), 'alt' => '', 'width' => '40', 'height' => '40', 'loading' => 'lazy', 'decoding' => 'async'])
+            . element('h3', ['class' => 'mizzey-minicart__saves-title', 'id' => ID . '-saves'],
+                esc_html__('Saved for later', 'mizzey-site') . ' ' . element('bdi', ['class' => 'mizzey-minicart__saves-count', 'data-wp-text' => 'state.savedCount'], ''))
+            . element('span', ['class' => 'mizzey-minicart__saves-aside'], esc_html__('Not part of your order', 'mizzey-site')))
+        . element('div', ['class' => 'mizzey-minicart__saves-box'],
+            element('div', ['class' => 'mizzey-minicart__saves-inside'],
+                $wave . str_replace('mizzey-saved__logo', 'mizzey-minicart__saves-logo', $logo)
+                . element('ul', ['class' => 'mizzey-minicart__saves-list', 'role' => 'list'],
+                    '<template data-wp-each--save="state.savedItems" data-wp-each-key="context.save.id">' . $card . '</template>')))
+        . element('a', ['class' => 'mizzey-minicart__saves-all', 'href' => esc_url(wc_get_cart_url() . '#saved'), 'data-wp-text' => 'state.saved'], ''));
+}
+
+/**
+ * The answer to a saved action, in the drawer: the server's words, and after a removal its Undo for the server's five
+ * seconds (SavedForLater::UNDO), held while the pointer or the focus is on it. The board draws no notice here; the
+ * site's toast is held under an open desktop drawer, so the drawer says it itself, where the action was.
+ */
+function saved_note(): string
+{
+    return element('div', ['class' => 'mizzey-minicart__note-saved', 'role' => 'status', 'aria-live' => 'polite'],
+        element('span', ['class' => 'mizzey-minicart__note-box', 'hidden' => true, 'data-wp-bind--hidden' => '!state.note',
+            'data-wp-on--focusin' => 'actions.savedHold', 'data-wp-on--focusout' => 'actions.savedHold', 'data-wp-on--mouseenter' => 'actions.savedHold', 'data-wp-on--mouseleave' => 'actions.savedHold'],
+            icon('info', ['size' => 20]) . element('span', ['data-wp-text' => 'state.note'], '')
+            . element('button', ['type' => 'button', 'class' => 'mizzey-minicart__undo', 'hidden' => true, 'data-wp-bind--hidden' => '!state.undo', 'data-wp-on--click' => 'actions.savedUndo'], esc_html__('Undo', 'mizzey-site'))));
+}
+
+/**
+ * The saves' pictures for the mini cart: mizzey/v1/saved answers without them (the cart page prints its own), so on
+ * the mini cart's read (its X-Mizzey-Mini header, 'open' on the first after the drawer opens, '1' after) each item gets
+ * its product's image, as the cart line's is given.
+ */
+add_filter('rest_post_dispatch', __NAMESPACE__ . '\\saved_images', 10, 3);
+
+function saved_images($response, $server, $request)
+{
+    if (! $response instanceof \WP_REST_Response || ! $request instanceof \WP_REST_Request || 'GET' !== $request->get_method()
+        || '/mizzey/v1/saved' !== $request->get_route() || ! in_array($request->get_header('X-Mizzey-Mini'), ['1', 'open'], true) || ! function_exists('wc_get_product')) {
+        return $response;
+    }
+    $data = $response->get_data();
+    foreach ((array) ($data['items'] ?? []) as $i => $item) {
+        $product = wc_get_product((int) (($item['variation_id'] ?? 0) ?: ($item['product_id'] ?? 0)));
+        $image = $product instanceof \WC_Product ? (int) $product->get_image_id() : 0;
+        if (0 === $image && $product instanceof \WC_Product && $product->get_parent_id()) {
+            $parent = wc_get_product($product->get_parent_id());
+            $image = $parent instanceof \WC_Product ? (int) $parent->get_image_id() : 0;
+        }
+        $data['items'][$i]['image'] = $image ? (string) wp_get_attachment_image_url($image, 'woocommerce_thumbnail') : '';
+        $data['items'][$i]['srcset'] = $image ? (string) wp_get_attachment_image_srcset($image, 'woocommerce_thumbnail') : '';
+    }
+    $response->set_data($data);
+
+    return $response;
+}
+
 /** The mini cart's markup, once per page, with its assets. Empty where the page does not carry it. */
 function render(): string
 {
@@ -359,13 +479,14 @@ function render(): string
     $empty = element(
         'div',
         ['class' => 'mizzey-minicart__empty', 'hidden' => true, 'data-wp-bind--hidden' => '!state.empty'],
-        empty_state([
+        // While items are saved, the empty cart's sentence points to them (C1-Save-For-Later, mini cart).
+        str_replace('<p class="mizzey-empty__text">', '<p class="mizzey-empty__text" data-wp-text="state.emptyText">', empty_state([
             'icon'   => 'cart',
             'title'  => __('Your cart is empty', 'mizzey-site'),
             'text'   => __('Add something you like and it will wait for you here.', 'mizzey-site'),
             'level'  => 3,
             'action' => ['label' => __('Start shopping', 'mizzey-site'), 'url' => $shop],
-        ])
+        ]))
     );
     $error = element('p', ['class' => 'mizzey-minicart__error', 'role' => 'alert', 'hidden' => true, 'data-wp-text' => 'state.error', 'data-wp-bind--hidden' => '!state.error']);
     // D7 in the drawer (14 December round): one grouped notice above the lines, scrolling with them, when more than one
@@ -382,6 +503,13 @@ function render(): string
                 . '</template>'))
     );
     $list  = element('ul', ['class' => 'mizzey-minicart__list', 'hidden' => true, 'data-wp-bind--hidden' => '!state.hasLines'], line_template());
+    // Saved for later (specs/076): one entry to the cart page's saved list while anything is saved, the small Mizzey box
+    // at 32 beside the words (no count on it, the words carry it). Flat shapes: the box, its lifted lid, the Indigo band.
+    $mark  = element('span', ['class' => 'mizzey-savedmark', 'aria-hidden' => 'true'],
+        element('span', ['class' => 'mizzey-savedmark__lid'], '') . element('span', ['class' => 'mizzey-savedmark__box'], ''));
+    $saved = element('a', ['class' => 'mizzey-minicart__saved', 'href' => esc_url(wc_get_cart_url() . '#saved'), 'hidden' => true, 'data-wp-bind--hidden' => '!state.savedLink'],
+        $mark . element('span', ['class' => 'mizzey-minicart__saved-words', 'data-wp-text' => 'state.saved'], '')
+        . '<svg class="mizzey-minicart__saved-go" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
 
     $button = static fn (string $class, string $variant, string $label, string $url, array $more = []): string => element(
         'a',
@@ -412,8 +540,17 @@ function render(): string
     $panel = element('span', ['class' => classes('mizzey-overlay__handle', 'mizzey-minicart__handle'), 'aria-hidden' => 'true'])
         . element('div', ['class' => 'mizzey-minicart__head'], $title . $close)
         . delivery()
-        . element('div', ['class' => 'mizzey-minicart__body', 'data-wp-bind--aria-busy' => 'state.busy'], $loading . $empty . $error . $attention . $list)
-        . $foot;
+        . element('div', ['class' => 'mizzey-minicart__body', 'data-wp-bind--aria-busy' => 'state.busy', 'data-wp-class--has-saves' => 'state.savesOn'],
+            $loading . $empty . $error . $attention . $list . saves() . saved_note()
+            // Under the saves the empty cart's own button moves to the foot of the drawer, as the board places it.
+            // A plain wrapper holds `hidden`: the button's own display would beat it.
+            . element('div', ['class' => 'mizzey-minicart__shop-spot', 'hidden' => true, 'data-wp-bind--hidden' => '!state.savesOn'],
+                element('a', ['class' => classes('mizzey-button', 'mizzey-button--primary', 'mizzey-minicart__shop'), 'href' => esc_url($shop)],
+                    element('span', ['class' => 'mizzey-button__label'], esc_html__('Start shopping', 'mizzey-site')))))
+        // The saved row stays pinned on the footer, outside the scroll area: the lines scroll under it (C1-Save-For-Later).
+        // It is read after the summary (16a) and drawn above it (its stylesheet orders the footer last), so the body
+        // and the footer stay side by side for Quick Look's cart panel, which lends them.
+        . $foot . $saved;
 
     return element(
         'dialog',

@@ -6599,10 +6599,12 @@ msgid "Choose the %s to move it to your cart."
 msgstr ""
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
+#: mizzey-theme/inc/cart-page.php
 msgid "Move to cart"
 msgstr ""
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
+#: mizzey-site/src/Cart/SavedForLater.php
 msgid "Moved to your cart"
 msgstr ""
 
@@ -7304,8 +7306,14 @@ msgstr ""
 msgid "Keep me signed in on this device"
 msgstr ""
 
+#. translators: %s: My Account, a link to the shoppers' sign-in.
 #: mizzey-site/src/Security/StaffDoor.php
-msgid "Those details do not match. Check both and try again."
+#, php-format
+msgid "Those details do not match. Customers sign in from %s."
+msgstr ""
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "My Account"
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
@@ -7350,10 +7358,6 @@ msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Staff member"
-msgstr ""
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This entrance is for the Mizzey team. We are taking you to your account."
 msgstr ""
 
 #: mizzey-site/src/Security/StaffDoor.php
@@ -8502,6 +8506,7 @@ msgstr[1] ""
 
 #: mizzey-site/src/Cart/FreeShippingProgress.php
 msgid "The cart lines that need the shopper: each line's state, the price a changed line was added at, and whether Checkout is held."
+msgstr ""
 
 #: mizzey-site/src/Storefront/ProductQuickLook.php
 msgctxt "quick look"
@@ -8554,6 +8559,170 @@ msgstr ""
 msgid "View full details"
 msgstr ""
 
+#: mizzey-theme/inc/cart-page.php
+msgid "We could not confirm that these items are in stock. Please try again in a few minutes."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "No longer sold"
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Not available now"
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Back in stock"
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Price rose"
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Price dropped"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Save for later"
+msgstr ""
+
+#. translators: %d: how many items are saved for later, in the heading of the list under the cart.
+#. translators: %d: how many items are saved for later; a link from the mini cart to that list on the cart page.
+#: mizzey-theme/inc/cart-page.php
+#: mizzey-theme/inc/mini-cart.php
+#, php-format
+msgid "Saved for later (%d)"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Move to Wishlist"
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedRoutes.php
+msgid "How many items the shopper has saved for later."
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "We could not confirm that %s is in stock. Please try again in a few minutes."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "This saved item is no longer here."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "We kept your 50 most recent saved items."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "This item is not in your cart."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Saved for later"
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Not available now. It stays in your saved items."
+msgstr ""
+
+#. translators: 1: the price now, 2: the price when the item was saved.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "Moved to your cart. Price changed: %1$s, was %2$s."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Not that many are available. Choose a lower quantity."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Your cart already has as many of this item as it can take. It stays in your saved items."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Removed"
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "%s saved for later."
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "%s removed from your saved items."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Undo is no longer available."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Please sign in to move items to your Wishlist."
+msgstr ""
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "%s moved to your wishlist."
+msgstr ""
+
+#: mizzey-site/src/Cart/SavedRoutes.php
+msgid "Please reload the page and try again."
+msgstr ""
+
+#: mizzey-site/src/Cart/CartLimits.php
+msgid "Please wait a minute before changing your saved items again."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Not part of your order"
+msgstr ""
+
+#. translators: %d: how many items are saved for later; opens the whole list under the cart.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Show all %d saved items"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Saved items are kept for 180 days."
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Saved items are kept for 30 days on this device."
+msgstr ""
+
+#. translators: %s: the price when the item was saved, such as EGP 3,650.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Was %s"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Your saved items are waiting below."
+msgstr ""
+
+#. translators: %d: how many items are saved for later; under an empty mini cart, a link to them on the cart page.
+#: mizzey-theme/inc/mini-cart.php
+#, php-format
+msgid "See all %d saved items"
+msgstr ""
+
+#: mizzey-theme/inc/mini-cart.php
+msgid "Your saved items are below."
+msgstr ""
+
 #: mizzey-site/src/Security/Limiter.php:82
 msgid "Too many requests. Please try again in a few minutes."
 
@@ -8564,6 +8733,17 @@ msgstr ""
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
 msgstr ""
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Please try again."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We couldn’t confirm this order came from you. Please try again."
+msgstr ""
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Turn on JavaScript in your browser to continue."
 
 #: mizzey-site/src/Security/EmailCap.php:56
 #: mizzey-site/src/Security/LimitSettings.php:46

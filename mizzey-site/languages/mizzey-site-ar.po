@@ -6788,10 +6788,12 @@ msgid "Choose the %s to move it to your cart."
 msgstr "اختر %s لنقله إلى السلة."
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
+#: mizzey-theme/inc/cart-page.php
 msgid "Move to cart"
-msgstr "نقل إلى السلة"
+msgstr "انقل إلى السلة"
 
 #: mizzey-site/src/Wishlist/WishlistPage.php
+#: mizzey-site/src/Cart/SavedForLater.php
 msgid "Moved to your cart"
 msgstr "نُقل إلى سلتك"
 
@@ -7497,9 +7499,15 @@ msgstr "بريد العمل"
 msgid "Keep me signed in on this device"
 msgstr "البقاء في وضع الدخول على هذا الجهاز"
 
+#. translators: %s: My Account, a link to the shoppers' sign-in.
 #: mizzey-site/src/Security/StaffDoor.php
-msgid "Those details do not match. Check both and try again."
-msgstr "البيانات غير متطابقة. راجع الحقلين وحاول مرة أخرى."
+#, php-format
+msgid "Those details do not match. Customers sign in from %s."
+msgstr "البيانات غير متطابقة. تسجيل دخول العملاء من %s."
+
+#: mizzey-site/src/Security/StaffDoor.php
+msgid "My Account"
+msgstr "حسابي"
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "We could not reach the store. Check your connection and try again."
@@ -7544,10 +7552,6 @@ msgstr "للفريق فقط"
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Staff member"
 msgstr "عضو في الفريق"
-
-#: mizzey-site/src/Security/StaffDoor.php
-msgid "This entrance is for the Mizzey team. We are taking you to your account."
-msgstr "هذا المدخل لفريق ميزي. جاري نقلك إلى حسابك."
 
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "Mizzey staff"
@@ -8744,9 +8748,170 @@ msgstr "نفدت الكمية. أضفه إلى المفضلة لتجده بسه�
 msgid "View full details"
 msgstr "عرض كل التفاصيل"
 
+#: mizzey-site/src/Accounts/CompleteProfile.php
+msgid "Nothing was saved. You can add your details in My account at any time."
+msgstr "لم يُحفظ شيء. يمكنك إضافة بياناتك في حسابي في أي وقت."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Back in stock"
+msgstr "عاد إلى المخزون"
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "%s moved to your wishlist."
+msgstr "تم نقل %s إلى المفضلة."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "Moved to your cart. Price changed: %1$s, was %2$s."
+msgstr "تم النقل إلى سلتك. تغيّر السعر: %1$s، وكان %2$s."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "No longer sold"
+msgstr "لم يعد متاحًا للبيع"
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Not available now"
+msgstr "غير متوفر حاليًا"
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Not available now. It stays in your saved items."
+msgstr "غير متوفر حاليًا. سيبقى في منتجاتك المحفوظة."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "We kept your 50 most recent saved items."
+msgstr "احتفظنا بأحدث 50 منتجًا محفوظًا."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Please sign in to move items to your Wishlist."
+msgstr "يرجى تسجيل الدخول لنقل المنتجات إلى المفضلة."
+
+#: mizzey-site/src/Cart/CartLimits.php
+msgid "Please wait a minute before changing your saved items again."
+msgstr "يرجى الانتظار دقيقة قبل تعديل منتجاتك المحفوظة مرة أخرى."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Price dropped"
+msgstr "انخفض السعر"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Save for later"
+msgstr "احفظ لوقت لاحق"
+
+#. translators: %d: how many items are saved for later, in the heading of the list under the cart.
+#. translators: %d: how many items are saved for later; a link from the mini cart to that list on the cart page.
+#: mizzey-theme/inc/cart-page.php
+#: mizzey-theme/inc/mini-cart.php
+#, php-format
+msgid "Saved for later (%d)"
+msgstr "محفوظ لوقت لاحق (%d)"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Move to Wishlist"
+msgstr "انقل إلى المفضلة"
+
+#: mizzey-site/src/Cart/SavedRoutes.php
+msgid "How many items the shopper has saved for later."
+msgstr "عدد المنتجات التي حفظها المتسوق لوقت لاحق."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Price rose"
+msgstr "ارتفع السعر"
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Removed"
+msgstr "تمت الإزالة"
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "%s saved for later."
+msgstr "تم حفظ %s لوقت لاحق."
+
+#. translators: %s: product name.
+#: mizzey-site/src/Cart/SavedForLater.php
+#, php-format
+msgid "%s removed from your saved items."
+msgstr "تمت إزالة %s من المحفوظات."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Saved for later"
+msgstr "محفوظ لوقت لاحق"
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Something went wrong. Please try again."
+msgstr "حدث خطأ ما. يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "This saved item is no longer here."
+msgstr "هذا المنتج المحفوظ لم يعد موجودًا."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Undo is no longer available."
+msgstr "لم يعد التراجع متاحًا."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Not that many are available. Choose a lower quantity."
+msgstr "هذه الكمية غير متوفرة. اختر كمية أقل."
+
+#: mizzey-site/src/Cart/SavedForLater.php
+msgid "Your cart already has as many of this item as it can take. It stays in your saved items."
+msgstr "سلتك فيها بالفعل أقصى ما يمكن من هذا المنتج. سيبقى في منتجاتك المحفوظة."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Not part of your order"
+msgstr "ليست ضمن طلبك"
+
+#. translators: %d: how many items are saved for later; opens the whole list under the cart.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Show all %d saved items"
+msgstr "عرض كل المنتجات المحفوظة (%d)"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Saved items are kept for 180 days."
+msgstr "تبقى المنتجات المحفوظة 180 يومًا."
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Saved items are kept for 30 days on this device."
+msgstr "تبقى المنتجات المحفوظة 30 يومًا على هذا الجهاز."
+
+#. translators: %s: the price when the item was saved, such as EGP 3,650.
+#: mizzey-theme/inc/cart-page.php
+#, php-format
+msgid "Was %s"
+msgstr "كان %s"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Your saved items are waiting below."
+msgstr "منتجاتك المحفوظة في انتظارك بالأسفل."
+
+#. translators: %d: how many items are saved for later; under an empty mini cart, a link to them on the cart page.
+#: mizzey-theme/inc/mini-cart.php
+#, php-format
+msgid "See all %d saved items"
+msgstr "عرض كل المنتجات المحفوظة (%d)"
+
+#: mizzey-theme/inc/mini-cart.php
+msgid "Your saved items are below."
+msgstr "منتجاتك المحفوظة بالأسفل."
+
 #: mizzey-site/src/Security/Limiter.php:82
 msgid "Too many requests. Please try again in a few minutes."
 msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Please try again."
+msgstr "يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "We couldn’t confirm this order came from you. Please try again."
+msgstr "لم نتمكن من التأكد من أن هذا الطلب منك. يرجى المحاولة مرة أخرى."
+
+#: mizzey-site/src/Security/Turnstile.php
+msgid "Turn on JavaScript in your browser to continue."
+msgstr "فعّل JavaScript في متصفحك للمتابعة."
 
 #: mizzey-site/src/Security/EmailCap.php:56
 #: mizzey-site/src/Security/LimitSettings.php:46

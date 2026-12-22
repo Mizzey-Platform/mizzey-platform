@@ -134,6 +134,12 @@ add_action(
         if (null !== wp_script_modules()->get_registered('mizzey-site/console')) {
             $ui[] = ['id' => 'mizzey-site/console', 'import' => 'dynamic'];
         }
+        // The bot check's module (specs/070) is imported by the challenged forms' own scripts, not by ui.js. It is
+        // named here, while it is registered, so every page's import map has it: the in-place navigation (specs/071)
+        // loads a page in full when its map has a name the page on screen lacks.
+        if (null !== wp_script_modules()->get_registered('mizzey-site/turnstile')) {
+            $ui[] = ['id' => 'mizzey-site/turnstile', 'import' => 'dynamic'];
+        }
         $file = get_theme_file_path('assets/js/ui.js');
         wp_register_script_module(
             'mizzey-theme/ui',

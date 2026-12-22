@@ -29,4 +29,7 @@ interface Carrier
 
     /** @return array{code:string,label:string,at:int}|null The latest status the integration recorded, or null. */
     public function status(\WC_Order $order): ?array;
+
+    /** The order the carrier's own request is reporting a status for, or 0 when the request is not the carrier's. */
+    public function reportedOrder(\WP_REST_Request $request): int;
 }

@@ -113,7 +113,33 @@ header; a normal browsing session never reaches it.
 - Many shoppers behind one mobile network address (carrier NAT): the network limits are set high enough that a
   normal household or office never reaches them, and per-account and per-phone limits do the narrow work.
 - Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
-  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed.
+  failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed. A form
+  sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds for each
+  pair of keys, from that pair's last siteverify answer or a probe); when it cannot, the form goes through with the
+  alert. A wrong secret for one pair opens only that pair's forms, with the alert. An answer that the request itself
+  was bad (`bad-request`) refuses the form and never marks Cloudflare as unreachable. A form waits at most ten
+  seconds for the check's own script, as for Cloudflare's, then goes and the server decides.
+- Decided limit (fix round A, slice 2): a shopper whose own network blocks Cloudflare while the store's server
+  reaches it is refused on the challenged forms ("Please try again."). The store cannot tell that shopper from a
+  script that drops the token; the forms that matter most (signed-in checkout, Google sign-in) are not challenged.
+  The same happens to everyone if Cloudflare's widget is down while its check still answers: every challenged form
+  refuses, and staff turn the check off by clearing the keys. The first minute of an outage can still refuse, until
+  the 60-second flag runs out.
+- Decided limit (fix round A, slice 2): with keys set, the challenged forms need JavaScript. With script off the slot
+  says "Turn on JavaScript in your browser to continue." and a post without a token is refused as above.
+- Decided limit (fix round D, slice 2): the forms keep the height they have without the check until Cloudflare asks the
+  shopper something. Its widget then arrives above the button and moves what is below it down, once; it stays until the
+  form is sent.
+- Decided limit (fix round D, slice 2): a check that fails shows no widget, so nothing tells the shopper before the
+  form answers. The button stays busy, the form is sent after ten seconds at most, and the server refuses it with
+  "Please try again." (seen up to 11.4 seconds after the press, the answer included). A widget left unsolved ends the
+  same way. After a refusal the widget goes, and comes back when a field takes the focus again.
+- wp-login.php is the staff door and has no challenge, so it must not tell a right password from a wrong one: every
+  refused password there, a shopper's right one included, gets the same answer ("Those details do not match. Customers
+  sign in from My Account.", My Account a link), the same status, events and count towards the lock, and no session.
+  One difference stays: WordPress may store a right password again under a newer hash, once per account, which takes
+  a little longer. Its lost password sends a letter to staff accounts only, with the same
+  screen for every address.
 - A staff member: sign-in limits apply to staff too; the order limits do not apply to orders staff create in admin.
 - Machine callbacks (Bosta, the payment gateway, the ERP): never challenged, never limited by the visitor limits;
   they keep their own signature checks.
@@ -148,8 +174,13 @@ header; a normal browsing session never reaches it.
 
 - **FR-001**: Turnstile (managed mode) on sign-in, create account, lost password, the review form and guest order
   tracking; invisible mode on guest checkout only. The token is checked on the server against Cloudflare's siteverify
-  with the secret, once per token, with the action name and the host checked. Google sign-in, signed-in checkout and
-  machine callbacks are not challenged. The site key and secret are settings stored outside the code; the build and
+  with the secret, once per token, with the action name and the host checked. The sign-in link request (the sign-in
+  card's second form, `POST mizzey/v1/sign-in-link`) carries the sign-in token and is checked at its route. Not
+  challenged, each with what covers it: signed-in checkout (the account passed the sign-in challenge; FR-005 checkout
+  submissions, FR-007 and FR-009); pay for order (needs the order's own key from the order email or account, and
+  the order was placed through the challenged or signed-in checkout; FR-005 Store API); Google sign-in (Google's own
+  sign-in checks; FR-002 network sign-in limit); machine callbacks (their own signature checks, see Edge Cases). The
+  site key and secret are settings stored outside the code; the build and
   tests use Cloudflare's published test keys.
 
 **Sign-in and accounts**
