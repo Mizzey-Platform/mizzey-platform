@@ -275,7 +275,9 @@ run(
 		$check( array() === $apart && array() === $apart_ar && $only( $find( "{$tag} مثبت" ), array( $belt['en'] ) ), 'AC-8 a translation disconnected in WPML lends nothing to either record; connected again, it does' );
 		// The job the category asked for when it was connected runs first, as a quick cron does in the middle of an import: the
 		// rename in this same process has to ask again.
-		foreach ( as_get_scheduled_actions( array( 'hook' => SearchIndex::REINDEX, 'args' => array( $child_ar, 'product_cat', Normalise::text( "{$tag} مشدات" ) ), 'group' => SearchIndex::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING ), 'ids' ) as $waiting ) {
+		$connected = array( 'hook' => SearchIndex::REINDEX, 'args' => array( $child_ar, 'product_cat', Normalise::text( "{$tag} مشدات" ) ), 'group' => SearchIndex::GROUP );
+		$check( array() !== as_get_scheduled_actions( $connected, 'ids' ), 'AC-8 a category connected in WPML is queued' );
+		foreach ( as_get_scheduled_actions( $connected + array( 'status' => \ActionScheduler_Store::STATUS_PENDING ), 'ids' ) as $waiting ) {
 			\ActionScheduler::runner()->process_action( $waiting );
 		}
 		do_action( 'wpml_switch_language', 'ar' );
