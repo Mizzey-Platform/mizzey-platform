@@ -458,7 +458,8 @@ const find = ( view, type ) => view.sections.find( ( s ) => s.type === type ) ||
 		const toggle = page.locator( '.editor-preview-dropdown__toggle' );
 		if ( await toggle.count() ) {
 			await toggle.first().click();
-			const [ popup ] = await Promise.all( [ editor.waitForEvent( 'page', { timeout: TIMEOUT } ), page.getByRole( 'menuitem', { name: /Preview in new tab/ } ).click() ] );
+			// WordPress 7.2 names the item "Preview" with an "(opens in a new tab)" mark; earlier releases said "Preview in new tab".
+			const [ popup ] = await Promise.all( [ editor.waitForEvent( 'page', { timeout: TIMEOUT } ), page.getByRole( 'menuitem', { name: /^Preview\b.*new tab/ } ).click() ] );
 			await popup.waitForURL( /[?&]preview(?:_id)?=/, { timeout: TIMEOUT } );
 			await popup.waitForLoadState( 'domcontentloaded', { timeout: TIMEOUT } );
 			preview = popup.url();
