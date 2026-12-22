@@ -162,7 +162,7 @@ a.mizzey-term__media:focus-visible {
 
 /* With the brand's Banner picture (the owner's choice of 30 November 2026, "inside"): the card keeps its height, and the
    picture fills its end, 56 in 100, fading in from the words' side, so the logo and the name always stand on the plain
-   part. The picture is never mirrored. */
+   part. In Arabic it turns with the card, as the hero's does, its fade with it. */
 .mizzey-term--brand.has-picture {
 	position: relative;
 	isolation: isolate;
@@ -194,6 +194,12 @@ a.mizzey-term__picture {
 	object-position: 100% 50%;
 	-webkit-mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%);
 	mask-image: linear-gradient(calc(90deg * var(--mizzey-dir)), transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%);
+}
+
+[dir="rtl"] .mizzey-term--brand .mizzey-term__picture img:not(.mizzey-as-is) {
+	transform: scaleX(-1);
+	-webkit-mask-image: linear-gradient(90deg, transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%);
+	mask-image: linear-gradient(90deg, transparent 2%, color-mix(in srgb, var(--mizzey-color-brand-ink) 80%, transparent) 55%);
 }
 
 a.mizzey-term__picture:is(:active, .is-pressed) img {

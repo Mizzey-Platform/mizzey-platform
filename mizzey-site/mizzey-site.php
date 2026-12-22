@@ -82,6 +82,7 @@ require_once __DIR__ . '/src/Storefront/SearchSuggestions.php';
 require_once __DIR__ . '/src/Storefront/ContactLinks.php';
 require_once __DIR__ . '/src/Storefront/Promotions.php';
 require_once __DIR__ . '/src/Storefront/PromoStrip.php';
+require_once __DIR__ . '/src/Storefront/PictureTurn.php';
 require_once __DIR__ . '/src/Storefront/PromoPlaces.php';
 require_once __DIR__ . '/src/Storefront/TermContent.php';
 require_once __DIR__ . '/src/Storefront/Preview.php';
@@ -439,6 +440,7 @@ MizzeySite\Storefront\ContactLinks::register();
 
 // Promotional banners and each category's, brand's and collection's page content: specs/060-store-content.
 MizzeySite\Storefront\Promotions::register();
+MizzeySite\Storefront\PictureTurn::register();
 // Their strip and where it stands: specs/066, slice 7 (SSC-09).
 MizzeySite\Storefront\PromoPlaces::register();
 MizzeySite\Storefront\TermContent::register();

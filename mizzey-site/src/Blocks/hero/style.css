@@ -76,7 +76,7 @@
 
 /* In Arabic the photo is mirrored, as C1-Home-Phone-Arabic draws it (as the offer banner's). Its arrival moves it by
    the translate property, so the mirror holds while it settles. */
-[dir="rtl"] .mizzey-hero__image {
+[dir="rtl"] .mizzey-hero__image:not(.mizzey-as-is) {
 	transform: scaleX(-1);
 }
 

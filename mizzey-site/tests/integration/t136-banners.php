@@ -22,6 +22,7 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Catalogue\Collections;
 use MizzeySite\I18n\LanguagesCheck;
+use MizzeySite\Storefront\PictureTurn;
 use MizzeySite\Storefront\Promotions;
 use MizzeySite\Storefront\TermContent;
 use MizzeySite\Storefront\TermPages;
@@ -406,6 +407,15 @@ run(
 			$check( 1 === count( $got ) && 'span' === $got[0]->nodeName && 1 === count( $img ) && '' === $img[0]->getAttribute( 'alt' ) && (int) $img[0]->getAttribute( 'width' ) > 0 && 'lazy' !== $img[0]->getAttribute( 'loading' ), 'D SSC-05 US-03-09 the brand\'s Banner picture shows inside its card; with no link it only decorates' );
 			$got = $of( $get( $url['brand']['ar'] ) );
 			$check( 1 === count( $got ), 'D SSC-12 the Arabic brand shows the shared picture' );
+			// A picture with writing in it, ticked by staff on the picture, is the one that never turns in Arabic.
+			$art  = (int) get_term_meta( $brand['en'], TermContent::BANNER, true );
+			$kept = static fn (): array => array_map( static fn ( string $l ): bool => str_contains( $get( $url['brand'][ $l ] ), PictureTurn::KEPT ), array( 'en', 'ar' ) );
+			$form = apply_filters( 'attachment_fields_to_edit', array(), get_post( $art ) );
+			$check( array( false, false ) === $kept() && str_contains( $form['mizzey_as_is']['html'] ?? '', "attachments[{$art}][mizzey_as_is]" ) && ! str_contains( $form['mizzey_as_is']['html'], 'checked' ), 'D SSC-12 a picture turns in Arabic unless staff say it has writing; the tick is beside the picture' );
+			apply_filters( 'attachment_fields_to_save', array( 'ID' => $art ), array( 'mizzey_as_is' => '1' ) );
+			$check( array( true, true ) === $kept(), 'D SSC-12 ticked, the brand\'s picture is marked to stay as it is' );
+			apply_filters( 'attachment_fields_to_save', array( 'ID' => $art ), array( 'mizzey_as_is' => '0' ) );
+			$check( array( false, false ) === $kept(), 'D SSC-12 unticked, it turns again' );
 			$a = $of( $get( $url['wide']['en'] ) );
 			$check( 1 === count( $a ) && 'a' === $a[0]->nodeName && home_url( '/shop/' ) === $a[0]->getAttribute( 'href' ) && str_contains( $a[0]->getAttribute( 'aria-label' ) . $a[0]->textContent, "{$tag} Laboratoire" ), 'D with its Banner link, the picture is the link, named for who cannot see it (' . ( $a ? $a[0]->getAttribute( 'aria-label' ) : 'none' ) . ')' );
 			update_term_meta( $wide['en'], TermContent::BANNER_ALT, "{$tag} an arch & a bench" );

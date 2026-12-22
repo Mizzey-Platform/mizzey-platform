@@ -168,6 +168,7 @@ final class WordsList
         'src/Storefront/Promotions.php',
         'src/Storefront/SiteLogo.php',
         'src/Storefront/TermAccess.php',
+        'src/Storefront/PictureTurn.php',
         'src/Storefront/TermContent.php',
         'theme/inc/brands-index.php::register',
         'theme/inc/footer.php::register',

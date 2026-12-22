@@ -8957,3 +8957,15 @@ msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. 
 #: mizzey-site/src/Security/OrderLimits.php
 msgid "Cash on delivery is not available for this order. Please contact us."
 msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى التواصل معنا."
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "Has writing"
+msgstr "بها كتابة"
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "This picture has words or a logo in it"
+msgstr "في هذه الصورة كلمات أو شعار"
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "Banner pictures turn round on the Arabic pages. Tick this so the words in the picture never read backwards."
+msgstr "تنعكس صور البانرات في الصفحات العربية. ضع علامة هنا حتى لا تظهر كلمات الصورة معكوسة."
