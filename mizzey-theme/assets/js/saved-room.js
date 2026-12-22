@@ -112,10 +112,10 @@ export const lend = ( tile, src ) => {
 	own.decode().catch( () => 0 ).then( () => held.replaceWith( own ) );
 };
 
-/** What a saved action's answer says and where the focus goes, with its motion or without (cart-page.js lends its tools). */
-export function answered( kind, id, keyboard, row, { focus, notice, root, savedFor, status }, answer, token ) {
-	if ( kind === 'wishlist' ) notice( 'moved', answer.message );
-	else status.textContent = answer.message;
+/** Where the focus goes after a saved action's answer, with its motion or without (cart-page.js said the words and lends its tools). */
+export function answered( id, keyboard, row, { focus, root, savedFor }, answer, token ) {
+	// This file came late and the shopper has gone on: the focus stays with them.
+	if ( document.activeElement !== document.body ) return;
 	// An Undo (or the line's Undo, a token) from the keyboard focuses what came back (its first stop); a move from the card,
 	// the next card's first action (the one before when it was the last; a partial move: its own Move to cart, the card
 	// stays), or the lid when none is left.

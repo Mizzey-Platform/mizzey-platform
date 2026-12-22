@@ -164,7 +164,7 @@ ${ STEPPER }
 			return json( answer( { key: 'k' + id, message: 'Moved to cart' } ) );
 		}
 		if ( kind === 'undo' ) state.ids = [ ...state.ids, Number( id ) ].sort( ( a, b ) => a - b );
-		return json( answer( { message: options.say || 'Removed', token: 't', ...( kind === 'undo' && options.undoNote ? { note: options.undoNote } : {} ) } ) );
+		return json( answer( { message: options.say || ( 'wishlist' === kind ? 'Moved to your wishlist' : 'Removed' ), token: 't', ...( kind === 'undo' && options.undoNote ? { note: options.undoNote } : {} ) } ) );
 	} );
 	const tab = await made.newPage();
 	await tab.goto( ORIGIN + '/cart/' );
@@ -1677,7 +1677,7 @@ async function touchNotes( browser, name, check ) {
 		await check( `answer, the motion ${ name }: Move to Wishlist says so, and the 50 most recent are said (AC-4)`, async () => {
 			const { made, tab } = await openMoves( chromium, EN, [ 'a', 'b' ], 3, { ...how, undoNote: NEWEST.en } );
 			await tab.locator( press( 1, 'wishlist' ) ).click();
-			await tab.locator( '.mizzey-notice__text' ).first().waitFor( { timeout: 4000 } );
+			await tab.locator( '.mizzey-notice__text', { hasText: /wishlist/i } ).waitFor( { timeout: 4000 } );
 			await tab.waitForTimeout( 300 );
 			await tab.locator( press( 2, 'remove' ) ).click();
 			await tab.waitForFunction( () => ! document.querySelector( '[data-saved="2"]' ), null, { timeout: 4000 } );
@@ -1687,6 +1687,31 @@ async function touchNotes( browser, name, check ) {
 			await made.close();
 		} );
 	}
+
+	// The file that moves the focus late or lost: the words come at once, and the focus is never taken from the shopper.
+	for ( const [ name, wait ] of [ [ 'lost', 0 ], [ 'late', 2500 ] ] ) for ( const kind of [ 'cart', 'wishlist' ] ) await check( `answer, the focus file ${ name }, ${ kind }: the words are said at once, nothing is thrown, the focus stays the shopper's`, async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'a', 'b' ], 3 );
+		await made.route( '**/saved-room.js', async ( route ) => {
+			if ( ! wait ) return route.abort();
+			await new Promise( ( done ) => setTimeout( done, wait ) );
+			return route.fallback();
+		} );
+		await tab.reload();
+		const thrown = [];
+		tab.on( 'pageerror', ( error ) => thrown.push( error.message ) );
+		await tab.locator( press( 1, kind ) ).focus();
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForFunction( ( where ) => /moved|wishlist/i.test( document.querySelector( where )?.textContent ), 'cart' === kind ? '[data-cart-status]' : '.mizzey-notice__text', { timeout: 2200 } );
+		if ( wait ) {
+			await tab.locator( '[data-key="b"] .mizzey-cart__save' ).focus();
+			await tab.waitForTimeout( wait );
+			assert.ok( await tab.locator( '[data-key="b"] .mizzey-cart__save' ).evaluate( ( el ) => el === document.activeElement ), 'The focus stays where the shopper has gone' );
+		} else {
+			await tab.waitForFunction( () => document.activeElement.matches( 'h1' ), null, { timeout: 3000 } );
+		}
+		assert.deepEqual( thrown, [] );
+		await made.close();
+	} );
 
 	await check( 'answer, the motion lost: no press waits for it, nothing is thrown, and only a press asks for it again', async () => {
 		const { made, tab, state } = await openMoves( chromium, EN, [ 'a', 'b' ], 2, { noMoves: true, delay: 1 } );

@@ -48,7 +48,7 @@ function show_all( more, open ) {
 function home() {
 	const region = document.querySelector( '.mizzey-cart-toasts' );
 	const spot = root.querySelector( '.mizzey-cart__toasts-spot' );
-	if ( region && spot && ( ! region.isConnected || ! region.closest( 'dialog' ) ) ) spot.append( region );
+	if ( region && spot && ! region.closest( 'dialog' ) ) spot.append( region );
 }
 
 /** The header as a fresh load draws it: compact with the tab bar gone while the cart has lines (C1-Cart-Phone 8). */
@@ -70,7 +70,7 @@ function begin() {
 }
 
 function end() {
-	if ( ! --busy ) root.removeAttribute( 'aria-busy' );
+	--busy || root.removeAttribute( 'aria-busy' );
 }
 
 function refuse( target, message ) {
@@ -143,13 +143,9 @@ function paint( page ) {
 
 /** One write. `keepalive`: a link followed while it is on its way does not take it back. */
 async function write( action, body ) {
-	const store = /^(update-item|remove-item|apply-coupon|remove-coupon)$/.test( action );
+	const store = /^(apply|remove|update)-/.test( action );
 	const headers = { 'Content-Type': 'application/json', 'X-Mizzey-Cart': '1', 'X-WP-Nonce': words.restNonce };
-	if ( store ) {
-		headers.Nonce = words.nonce;
-	} else {
-		headers[ 'X-Mizzey-Nonce' ] = action === 'wishlist/from-cart' ? words.wishlistNonce : words.cartNonce;
-	}
+	headers[ store ? 'Nonce' : 'X-Mizzey-Nonce' ] = store ? words.nonce : action === 'wishlist/from-cart' ? words.wishlistNonce : words.cartNonce;
 	const response = await fetch( ( store ? words.store : words.site ) + action, { method: 'POST', credentials: 'same-origin', keepalive: true, headers, body: JSON.stringify( body ) } );
 	words.nonce = response.headers.get( 'Nonce' ) || words.nonce;
 	const answer = await response.json().catch( () => 0 );
@@ -234,7 +230,7 @@ function undo( keys ) {
 
 /** Remove a line, move it to the wishlist (`move`) or save it for later (`save`). */
 function remove( line, how = '' ) {
-	const move = how === 'move', save = how === 'save';
+	const save = how === 'save';
 	const keys = line ? [ line.dataset.key ] : [ ...root.querySelectorAll( '[data-key]' ) ].map( ( el ) => el.dataset.key );
 	let after = line?.nextElementSibling;
 	while ( after?.hidden || leaving.has( after?.dataset.key ) ) after = after.nextElementSibling;
@@ -242,7 +238,7 @@ function remove( line, how = '' ) {
 	const name = line?.querySelector( '.mizzey-cart__name' ).textContent;
 	const keyboard = ! pointer;
 	import( 'mizzey-theme/toast' );
-	const action = move ? 'wishlist/from-cart' : save ? 'saved/save' : line ? 'remove-item' : 'cart/remove-all';
+	const action = how === 'move' ? 'wishlist/from-cart' : save ? 'saved/save' : line ? 'remove-item' : 'cart/remove-all';
 	const body = { key: line?.dataset.key, request: save ? receipt() : undefined };
 	keys.forEach( leaving.add, leaving );
 	// The moment a saved line leaves the cart (C1-Account-Motion-Additions 5.1) is saved-moves.js's. The request goes at
@@ -258,7 +254,7 @@ function remove( line, how = '' ) {
 		if ( ! next && land ) focus();
 		const note = dropped();
 		if ( note ) status.textContent = note.trim();
-		if ( move ) {
+		if ( how === 'move' ) {
 			notice( 'moved', '', null, keyboard );
 		} else if ( save ) {
 			// Its Undo brings the line back as a move to the cart (a token marks it); it asks how it was pressed when it is.
@@ -352,8 +348,8 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 		row.classList.add( 'is-moving' );
 		row.querySelectorAll( 'button' ).forEach( ( el ) => el.setAttribute( 'aria-disabled', true ) );
 	}
-	const button = kind === 'cart' && row?.querySelector( '.mizzey-saved__cart' );
-	if ( button ) {
+	const button = row?.querySelector( '.mizzey-saved__cart' );
+	if ( button && kind === 'cart' ) {
 		button.setAttribute( 'aria-busy', true );
 		button.replaceChildren( template( 'updating' ) );
 	}
@@ -368,7 +364,10 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 		landed?.();
 		// Removed, with Undo: from the keyboard focus goes to Undo (16b); a tap moves none.
 		if ( kind === 'remove' ) return notice( 'unsaved', answer.message, () => saved( 'undo', id, undefined, answer.token ), keyboard );
-		import( 'mizzey-theme/saved-room' ).then( ( m ) => m.answered( kind, id, keyboard, row, tools, answer, token ) );
+		// Said here, so a slow or lost file never holds the answer; the file moves the focus. Lost, the heading takes it.
+		if ( kind === 'wishlist' ) notice( 'moved', answer.message );
+		else status.textContent = answer.message;
+		import( 'mizzey-theme/saved-room' ).then( ( m ) => m.answered( id, keyboard, row, tools, answer, token ), () => document.activeElement === document.body && focus() );
 	// Refused: saved-refusal.js settles the card (the loader stays until it answers) and its sentence makes room. If it never
 	// comes, the card is back as it was, with the sentence. (A row a repaint already took has no parent.)
 	}, ( message, code ) => import( 'mizzey-theme/saved-refusal' ).then( ( m ) => gently( () => m.refused( kind, id, keyboard, row, tools, message, code ) ),
@@ -376,7 +375,7 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 }
 
 // What it lends to saved-room.js and saved-refusal.js.
-const tools = { focus, refuse, root, status, notice, savedFor };
+const tools = { focus, refuse, root, savedFor };
 
 function quantity( line, button ) {
 	const key = line.dataset.key;
@@ -443,7 +442,7 @@ if ( root && status ) {
 		} else if ( event.target.matches( '.mizzey-saved__form' ) && button.value !== 'save' ) {
 			saved( button.value, button.closest( '[data-saved]' ).dataset.saved );
 		} else {
-			remove( line, button.matches( '.mizzey-cart__move' ) ? 'move' : button.value === 'save' ? 'save' : '' );
+			remove( line, button.matches( '.mizzey-cart__move' ) ? 'move' : button.value );
 		}
 	} );
 
