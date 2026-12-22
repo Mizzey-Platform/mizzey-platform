@@ -182,7 +182,8 @@ $t182_part_b = static function ( Scenario $s ): bool {
 	$save            = static function ( array $value ) use ( $admin ): array {
 		$form = two_factor_http( 'GET', admin_url( 'options-general.php?page=' . SiteCredit::PAGE ), array(), $admin );
 		// The nonce of this form: an admin notice above it (the PayTabs keys notice, for a store manager) has its own.
-		preg_match( '/name="option_page" value="' . preg_quote( SiteCredit::PAGE, '/' ) . '".*?name="_wpnonce" value="([^"]+)"/s', $form['body'], $nonce );
+		// settings_fields() writes its option_page field in single quotes, wp_nonce_field() in double quotes.
+		preg_match( '/name=[\'"]option_page[\'"] value=[\'"]' . preg_quote( SiteCredit::PAGE, '/' ) . '[\'"].*?name=[\'"]_wpnonce[\'"] value=[\'"]([^\'"]+)/s', $form['body'], $nonce );
 		$fields = array( 'option_page' => SiteCredit::PAGE, 'action' => 'update', '_wpnonce' => $nonce[1] ?? '', '_wp_http_referer' => '/wp-admin/options-general.php?page=' . SiteCredit::PAGE );
 		foreach ( $value as $key => $field ) {
 			$fields[ SiteCredit::OPTION . "[{$key}]" ] = $field;
