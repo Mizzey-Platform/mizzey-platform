@@ -140,6 +140,8 @@ document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 	if ( ! whole ) {
 		return;
 	}
+	// A guest's first add begins their session, and the wishlist's nonce follows it: the cart's answer has the new one.
+	state.wishNonce = cart.extensions?.mizzey?.wishlist_nonce || state.wishNonce;
 	cards.forEach( ( context ) => {
 		const qty = quantityIn( cart, context.cartIds );
 		if ( context.busy || context.added ) {

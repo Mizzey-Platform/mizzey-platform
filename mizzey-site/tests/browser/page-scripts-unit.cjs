@@ -228,6 +228,12 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 			// specs/070, FR-011: a nonce made before the session began is refused once; the write goes again with the fresh one.
 			assert.deepEqual( await page.evaluate( () => window.stores[ 'mizzey/buy' ].state.wishNonce ), 'fresh', 'the refusal\'s nonce is kept for the next save' );
 			assert.equal( await page.locator( '.mizzey-buy__wish' ).getAttribute( 'aria-pressed' ), 'true', 'and the heart stays filled' );
+			// A guest's first add begins the session: the cart's answer brings the nonce, so the next save is not refused.
+			const key = ( store ) => page.evaluate( ( name ) => window.stores[ name ].state.wishNonce, store );
+			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { cart: { items: [], extensions: { mizzey: { wishlist_nonce: 'begun' } } } } } ) ) );
+			assert.equal( await key( 'mizzey/buy' ), 'begun', 'the cart\'s nonce is taken' );
+			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: 2 } } ) ) );
+			assert.equal( await key( 'mizzey/buy' ), 'begun', 'and kept when a change brings none' );
 			await page.evaluate( () => window.scrollTo( 0, 2000 ) );
 			await page.waitForFunction( () => document.querySelector( '.mizzey-buy-bar' ).classList.contains( 'is-shown' ) );
 			await page.evaluate( () => window.change( '<main><h1>Another page</h1></main>' ) );
@@ -251,6 +257,9 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 				await new Promise( ( done ) => setTimeout( done, 60 ) );
 				return window.contexts.slice( -3 ).map( ( c ) => c.qty );
 			}, [ html, AWAY, events ] );
+			// The cart's answer brings the wishlist's nonce for the session it began.
+			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { cart: { items: [], extensions: { mizzey: { wishlist_nonce: 'begun' } } } } } ) ) );
+			assert.equal( await page.evaluate( () => window.stores[ 'mizzey/card' ].state.wishNonce ), 'begun', 'the cart\'s nonce is taken' );
 			// Cards that left are no longer told of the cart.
 			const cart = { count: 6, cart: { items_count: 6, items: [ 1, 2, 3 ].map( ( id ) => ( { id, quantity: id } ) ) } };
 			const left = await page.evaluate( ( [ away, detail ] ) => {
