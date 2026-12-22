@@ -251,7 +251,7 @@ final class Wishlist
      * An open option kept so it reads the same in every language (FR-008): a global attribute's term as its
      * default-language id, a product's own attribute as its place in the product's list (translations keep the order).
      */
-    private static function neutral(string $key, string $value, int $parent): array|string
+    public static function neutral(string $key, string $value, int $parent): array|string
     {
         $name = substr($key, strlen('attribute_'));
         if (taxonomy_exists($name)) {
@@ -261,13 +261,15 @@ final class Wishlist
             }
             return $value;
         }
-        $attribute = wc_get_product($parent)?->get_attributes()[sanitize_title($name)] ?? null;
+        $product = wc_get_product($parent);
+        // A product deleted since keeps its stored option, so it still reads, and stays removable.
+        $attribute = $product instanceof \WC_Product ? ($product->get_attributes()[sanitize_title($name)] ?? null) : null;
         $index = $attribute instanceof \WC_Product_Attribute ? array_search($value, $attribute->get_options(), true) : false;
         return false === $index ? $value : ['i' => (int) $index, 'v' => $value];
     }
 
     /** The kept option in the language now shown. A plain string, as saved before, is used as it is. */
-    private static function option(string $key, mixed $kept, int $parent): string
+    public static function option(string $key, mixed $kept, int $parent): string
     {
         if (! is_array($kept)) {
             return (string) $kept;
@@ -277,9 +279,26 @@ final class Wishlist
             $term = get_term((int) apply_filters('wpml_object_id', (int) $kept['t'], $name, true), $name);
             return $term instanceof \WP_Term ? $term->slug : '';
         }
-        $attribute = wc_get_product($parent)?->get_attributes()[sanitize_title($name)] ?? null;
+        $product = wc_get_product($parent);
+        // A product deleted since keeps its stored option, so it still reads, and stays removable.
+        $attribute = $product instanceof \WC_Product ? ($product->get_attributes()[sanitize_title($name)] ?? null) : null;
         $options = $attribute instanceof \WC_Product_Attribute ? $attribute->get_options() : [];
         return (string) ($options[(int) ($kept['i'] ?? -1)] ?? ($kept['v'] ?? ''));
+    }
+
+    /**
+     * Keeps the options chosen for a saved product of the signed-in shopper, as `neutral()` gives them (076 FR-006:
+     * a save moved to the Wishlist keeps its exact options).
+     *
+     * @param array<string, array|string> $choices Attribute key => language-neutral option.
+     */
+    public static function keep(int $canonicalId, array $choices): void
+    {
+        $user = get_current_user_id();
+        if ($user <= 0 || $choices === [] || ! in_array($canonicalId, self::stored($user), true)) {
+            return;
+        }
+        self::saveChoices($user, [$canonicalId => $choices] + self::choices($user));
     }
 
     /** Adds a guest's list to the account's, without duplicates, and clears the guest's. Idempotent. */
