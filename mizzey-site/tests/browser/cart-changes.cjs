@@ -5,6 +5,7 @@ const { loadPlaywright } = require( './_theme-preview.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const { pw, launch } = loadPlaywright();
 const path = require( 'node:path' );
+const { say, fail } = require( './_answer.cjs' );
 const cache = path.join( require( 'node:os' ).homedir(), 'AppData', 'Local', 'npm-cache', '_npx' );
 const axe = process.env.AXE_PATH || ( fs.existsSync( cache ) ? fs.readdirSync( cache ) : [] )
 	.map( ( dir ) => path.join( cache, dir, 'node_modules', 'axe-core', 'axe.min.js' ) ).find( ( file ) => fs.existsSync( file ) );
@@ -420,5 +421,5 @@ async function codes( browser, lang, width, n ) {
 			await browser.close();
 		}
 	}
-	console.log( passed + ' combinations passed' );
-} )().catch( ( e ) => { console.error( e ); process.exitCode = 1; } );
+	say( passed + ' combinations passed' );
+} )().catch( fail );
