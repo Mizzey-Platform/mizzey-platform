@@ -273,6 +273,11 @@ run(
 		$apart_ar = $find( "{$tag} belt", 'ar' );
 		do_action( 'wpml_set_element_language_details', array( 'element_id' => $belt['ar'], 'element_type' => 'post_product', 'trid' => $trid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
 		$check( array() === $apart && array() === $apart_ar && $only( $find( "{$tag} مثبت" ), array( $belt['en'] ) ), 'AC-8 a translation disconnected in WPML lends nothing to either record; connected again, it does' );
+		// The job the category asked for when it was connected runs first, as a quick cron does in the middle of an import: the
+		// rename in this same process has to ask again.
+		foreach ( as_get_scheduled_actions( array( 'hook' => SearchIndex::REINDEX, 'args' => array( $child_ar, 'product_cat', Normalise::text( "{$tag} مشدات" ) ), 'group' => SearchIndex::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING ), 'ids' ) as $waiting ) {
+			\ActionScheduler::runner()->process_action( $waiting );
+		}
 		do_action( 'wpml_switch_language', 'ar' );
 		wp_update_term( $child_ar, 'product_cat', array( 'name' => "{$tag} أحزمة طبية" ) );
 		do_action( 'wpml_switch_language', 'en' );
