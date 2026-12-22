@@ -101,7 +101,7 @@ function refresh( root, ctx ) {
 		const want = { ...ctx.chosen, [ key ]: button.dataset.value };
 		const available = ctx.variations.some( ( v ) => v.state !== 'out' && fits( v, want, true ) );
 		const checked = ctx.chosen[ key ] === button.dataset.value;
-		button.setAttribute( 'aria-checked', checked ? 'true' : 'false' );
+		button.setAttribute( 'aria-checked', checked );
 		button.classList.toggle( 'is-out', ! available );
 	} );
 	qa( root, '.mizzey-buy__group' ).forEach( ( group ) => {
@@ -451,7 +451,7 @@ function show( root, ctx, from = '' ) {
 	qa( root, '.mizzey-gallery__thumb, .mizzey-zoom__thumb' ).forEach( ( thumb ) => {
 		const index = thumb.dataset.index;
 		thumb.hidden = ! items.includes( index );
-		thumb.setAttribute( 'aria-current', index === key ? 'true' : 'false' );
+		thumb.setAttribute( 'aria-current', index === key );
 		if ( index !== 'video' && thumb.classList.contains( 'mizzey-gallery__thumb' ) ) {
 			const n = items.indexOf( index ) + 1;
 			thumb.setAttribute( 'aria-label', fill( index === key ? state.words.photoShown : state.words.photo, n ) );
@@ -729,7 +729,7 @@ async function wishlist( ctx, root, on ) {
 	const button = q( root, '.mizzey-buy__wish' );
 	const set = ( value ) => {
 		ctx.wished = value;
-		button.setAttribute( 'aria-pressed', value ? 'true' : 'false' );
+		button.setAttribute( 'aria-pressed', !! value );
 		q( button, '.mizzey-buy__wish-label' ).textContent = value ? state.words.wished : state.words.wish;
 	};
 	set( on );
@@ -833,7 +833,7 @@ const { state } = store( 'mizzey/buy', {
 		more: withSyncEvent( ( event ) => {
 			const button = event.currentTarget;
 			const open = button.getAttribute( 'aria-expanded' ) !== 'true';
-			button.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+			button.setAttribute( 'aria-expanded', !! open );
 			button.textContent = open ? state.words.less : state.words.more;
 			button.closest( '.mizzey-buy' ).querySelector( '.mizzey-buy__name' ).classList.toggle( 'is-open', open );
 		} ),
