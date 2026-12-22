@@ -29,6 +29,10 @@ final class Security
         RefusalLog::register();
         TooManyRequests::register();
         LimitsScreen::register();
+        RequestCounts::register();
+        RequestLimits::register();
+        CatalogueLimit::register();
+        InputLengths::register();
         SecuritySummary::register();
         OrderLimits::register();
         OrderLimitsPanel::register();

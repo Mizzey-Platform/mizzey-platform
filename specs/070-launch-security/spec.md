@@ -111,8 +111,11 @@ header; a normal browsing session never reaches it.
 
 ### Edge Cases
 
-- Many shoppers behind one mobile network address (carrier NAT): the network limits are set high enough that a
-  normal household or office never reaches them, and per-account and per-phone limits do the narrow work.
+- Many shoppers behind one mobile network address (carrier NAT): the network limits are set for hundreds
+  of shoppers behind one address, and the limits per session, account, order number and phone do the narrow work. A
+  session past its own cart limit uses up nothing of its address's.
+- A page past the catalogue limit that is reloaded, reached by Back or refreshed quietly: the refusal is shown once as a
+  page, or the good page already on screen stays. Nothing reloads itself.
 - Turnstile down or unreachable: sign-in and checkout fail open for Turnstile only (the limits still apply), and the
   failure is logged and alerted. A store that cannot take orders is a worse outcome than one challenge missed. A form
   sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds for each
@@ -155,8 +158,8 @@ header; a normal browsing session never reaches it.
 | Email code limits | 068 slice 1 | Store-wide send cap (FR-004) |
 | Staff two-factor | WP 2FA (t42 to t45) | none |
 | Order limits, cash on delivery eligibility | none in WooCommerce | FR-007 to FR-010 |
-| Request rate limits | Search suggestions only (600 a minute) | FR-005, FR-006 |
-| Wishlist request check | Only from-cart checks a nonce | FR-011 |
+| Request rate limits | Search suggestions (600 a minute), and the nine limits of slice 4 | FR-005, FR-006 |
+| Wishlist request check | Every wishlist write checks a nonce (slice 4) | FR-011 |
 | A request limiter | CoreX ThrottleMiddleware, not used: it counts in transients (an object cache can drop them), its read and raise are not atomic, it sends no Retry-After, and it guards only CoreX controllers, not the Store API, AJAX or WooCommerce forms | The one limit service (slice 1) |
 
 ## Requirements
@@ -202,12 +205,18 @@ header; a normal browsing session never reaches it.
 
 **Request limits (HTTP 429 with Retry-After)**
 
-- **FR-005**: Per network address, per minute: add to cart and cart changes 60; checkout submissions 10; the Store API
-  as a whole 120; order tracking lookups 10 in 15 minutes (069 FR-008); review submissions 5 in an hour; wishlist
-  writes 60.
-- **FR-006**: Scraping: anonymous product and category pages, the Store API product routes and search, 300 a minute
-  per network address, then 429 for one minute. Known search engines verified by Cloudflare are left to the edge rules
-  (V-03). The REST routes that list users, orders or customers stay closed to visitors (already the case, re-checked).
+- **FR-005**: Per network address, per minute: add to cart and cart changes 240; checkout submissions 30; the
+  Store API as a whole 600; wishlist writes 240; order tracking lookups 60 in 15 minutes; review submissions 30 in an
+  hour. Beside them: cart changes 60 a minute for one session, asked first; lookups 10 in 15 minutes for one order
+  number, whatever the address (069 FR-008); reviews 5 in an hour for one account. Each ends with its window. A refused
+  form or link shows the notice of the page it belongs to, a checkout link the cart's; none is a bare page.
+- **FR-006**: Scraping: anonymous product and category pages, the Store API product routes and search, 1,200 a
+  minute per network address, then 429 for one full minute, the only limit with a hold. A page fetched ahead of a tap is
+  refused past half the number and starts no hold; a listing's count of its filters is not counted as a page. Known
+  search engines verified by Cloudflare are left to the edge rules (V-03). The REST routes that list users, orders or customers stay closed to visitors (already the case, re-checked).
+  **Limit of this rule:** a page the server's page cache answers never reaches PHP, so it is not counted here; the edge
+  rule V-02 covers those. Search suggestions keep their own limit and are not counted again. A Store API product call
+  also counts towards the 600 of FR-005, which it reaches first. In a batch each sub-request counts, not the envelope.
 
 **Orders**
 
@@ -237,9 +246,11 @@ header; a normal browsing session never reaches it.
 
 **Inputs**
 
-- **FR-011**: Every write route checks a nonce and its capability: wishlist add, remove and move to cart included;
+- **FR-011**: Every write route checks its capability and a nonce, or the same-site check where the page is cached and cannot
+  carry one (a public write that changes only the sender's own state): wishlist add, remove and move to cart included;
   every route's input is validated and sanitised on the server, with lengths capped (names 100, address lines 200,
-  review text 5,000, notes 500).
+  review text 5,000, notes 500; a display name 250 and a full name in one field 201, so two allowed names
+  always fit; a line break counts once). The list of write routes is in `docs/security-baseline.md`.
 - **FR-012**: The admin area: the sign-in path stays CoreX's, two-factor for staff stays, `DISALLOW_FILE_EDIT` and
   `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`. The check judges staging and
   production alike; only a developer's `local` or `development` site is exempt, and the row's detail names the
@@ -256,16 +267,20 @@ header; a normal browsing session never reaches it.
 
 ### Key Entities
 
-- **Limit**: name, key (address, account, phone, email), number, window, the message shown; stored in one settings
+- **Limit**: name, key (address, account, phone, email, order number or the whole store), number, window, the message shown; stored in one settings
   group, filterable for tests.
 - **Refusal record**: limit name, key hashed, the minute, and how many requests were refused in it (one row a minute for
   each limit and key, so a flood costs one small write a minute); kept 30 days for the summary and swept daily; no raw
   address or phone. Only a refused attempt is kept: a refused check, or a record that could not take its lock, is not.
   The moment a limit locks a key is kept too, once a lock, under the limit's name with `_locked` added
   (`sign_in_network_locked`): it is not a refusal, is never summed as one and never feeds the burst alert.
-- **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. Whether
-  the request limits of FR-005 and FR-006 need a counter table of their own is decided before slice 4, from the
-  volumes they produce.
+- **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. The busy
+  limits of FR-005 and FR-006 (all but order lookups and reviews) have a small table of their own,
+  `{prefix}mizzey_request_counts`: limit, hashed key, window start and count, the first three its primary key,
+  with a key on the window start for the sweep. A table that is missing is made again, one that cannot be made is not
+  tried on every request, and `mizzey security check` reports it. Each request raises it with one atomic `INSERT ... ON DUPLICATE KEY UPDATE` and no named lock, so shoppers of one network
+  never wait for each other. Only the catalogue limit starts a hold of one full window with the request past its
+  number; every other ends with its window. A failed count lets the request through. Finished rows go with the refusal record's sweep. No raw address is kept.
 
 ## Optional safeguards (not owed)
 
@@ -317,16 +332,16 @@ applied when the production server is set up, each item with the owner's OK.
 | 6 | The daily summary and burst alert | FR-014 | #422 |
 
 Slice 1 comes first; the others need it and may then go in any order. The guest tracking limit of 069 FR-008 is built
-once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands first.
+once, on the shared service: slice 4 moved 069's lookup limit onto it, so a lookup is counted once.
 
 ## Server and Cloudflare list (each item needs the owner's OK before it is applied)
 
 | # | Item | Where |
 |---|---|---|
-| V-01 | Caddy trusts only Cloudflare's address ranges and passes the visitor address; origin answers only Cloudflare (origin lock). The PHP half: CoreX trusted proxy mode on, with trusted proxy ranges covering the Docker network Caddy runs in and Cloudflare's ranges. Until both halves are set, PHP sees a private address and the limits by address stay off (the Limits screen says so). Cloudflare's ranges (cloudflare.com/ips) are compared with the site's list in each security check | Server, CoreX setting |
+| V-01 | Caddy trusts only Cloudflare's address ranges and passes the visitor address; origin answers only Cloudflare (origin lock). The PHP half: CoreX trusted proxy mode on, with trusted proxy ranges covering the Docker network Caddy runs in and Cloudflare's ranges. Until both halves are set, PHP sees a private address and the limits by address stay off (the Limits screen says so), order lookups among them, so V-01 is done before go-live. Cloudflare's ranges (cloudflare.com/ips) are compared with the site's list in each security check | Server, CoreX setting |
 | V-02 | Cloudflare rate rules on sign-in, checkout and the Store API, above the site's own numbers | Cloudflare, free tier |
 | V-03 | Precursor from Monitor to Arm at launch, with exceptions for the callback paths | Cloudflare |
-| V-04 | Headers: HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy; CSP report-only, then enforced | Server |
+| V-04 | Headers: HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy (`strict-origin-when-cross-origin`), Permissions-Policy; CSP report-only, then enforced | Server |
 | V-05 | No PHP runs under uploads; dot files, backups and readme files refused | Server |
 | V-06 | Version disclosure off; no server banner | Server |
 | V-07 | A weekly dependency and plugin vulnerability check | Server |
@@ -338,13 +353,19 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
   fails closed (refuses for three seconds) when a lock cannot be taken.
 - A Store API batch request carries each refused sub-request's 429 and Retry-After only inside the batch body; the
   batch answer itself is not 429 and has no Retry-After header.
-- A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 uses a drawn 429
-  page or the drawn notice for any limit on a page request.
+- A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 answers a
+  refused page with the theme's drawn not-found page and its own words (status 429), and a refused form or
+  link with the notice its page already draws.
 - Working defaults (owner decisions, `client_confirmed: false`): every number above. They are recommendations sized
   for a new store; each is a setting.
 - Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials
   detection on; Bot Fight Mode off (it challenges callbacks); AI crawlers allowed (his choice).
 
+- Known limits of slice 4 (recorded 22 December 2026):
+  - Someone who passes the bot check can use up one order number's 10 lookups and keep its buyer out of order tracking
+    for 15 minutes; the buyer still has the order in My Account and in the order's emails.
+  - A page view the store's own script reports for its view count is counted by no limit, and each one runs the page's
+    query. To be given a number of its own if the refusal record or the server's load shows it is used.
 - Known limits of the order rules (slice 5):
   - Someone who types another person's phone can use up its 3 cash orders, or see that cash is not offered to it. The
     sentence gives no reason, card payment stays open to the phone's owner, and staff can cancel the false orders.

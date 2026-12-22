@@ -12,6 +12,7 @@ use MizzeySite\Accounts\PhoneSignIn;
 use MizzeySite\Accounts\PhoneWords;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Security\InputLengths;
 
 defined('ABSPATH') || exit;
 
@@ -44,8 +45,8 @@ final class AddressBook
     private const REQUIRED = ['first_name', 'last_name', 'phone', 'state', 'city', 'district', 'place', 'address_1', 'building'];
     /** Asked of a flat or an office, not of a villa. */
     private const STACKED = ['floor', 'apartment'];
-    /** The longest each part is kept. */
-    public const LENGTHS = ['first_name' => 60, 'last_name' => 60, 'phone' => 32, 'state' => 10, 'city' => 80, 'district' => 80, 'place' => 10, 'address_1' => 200, 'building' => 40, 'floor' => 20, 'apartment' => 20, 'landmark' => 120];
+    /** The longest each part may be, in characters; a longer one is refused, never cut (specs/070, FR-011). */
+    public const LENGTHS = ['first_name' => InputLengths::NAME, 'last_name' => InputLengths::NAME, 'phone' => 32, 'state' => 10, 'city' => 80, 'district' => 80, 'place' => 10, 'address_1' => InputLengths::ADDRESS, 'building' => 40, 'floor' => 20, 'apartment' => 20, 'landmark' => 120];
     /** The book's part and the checkout's field it is kept in. */
     private const CHECKOUT = ['district' => EgyptianAddress::DISTRICT, 'place' => EgyptianAddress::PLACE, 'building' => EgyptianAddress::BUILDING, 'floor' => EgyptianAddress::FLOOR, 'apartment' => EgyptianAddress::APARTMENT, 'landmark' => EgyptianAddress::LANDMARK];
 
@@ -310,9 +311,8 @@ final class AddressBook
     {
         $address = [];
         foreach (self::FIELDS as $field) {
-            // Text only, each part cut to its length (a list or an object is an empty part).
-            $value           = isset($input[$field]) && is_scalar($input[$field]) ? sanitize_text_field((string) $input[$field]) : '';
-            $address[$field] = mb_substr($value, 0, self::LENGTHS[$field] ?? 80);
+            // Text only (a list or an object is an empty part).
+            $address[$field] = isset($input[$field]) && is_scalar($input[$field]) ? sanitize_text_field((string) $input[$field]) : '';
         }
         // "My area is not listed" chosen but nothing typed yet: the district is still to be given.
         if ($address['district'] === AddressDirectory::UNLISTED) {
@@ -331,6 +331,11 @@ final class AddressBook
         foreach ($required as $field) {
             if ($address[$field] === '') {
                 $errors[$field] = self::requiredMessage($field);
+            }
+        }
+        foreach (self::LENGTHS as $field => $max) {
+            if (InputLengths::tooLong((string) $address[$field], $max)) {
+                $errors[$field] = InputLengths::message($max);
             }
         }
         $phone = PhoneSignIn::normalise($address['phone']);

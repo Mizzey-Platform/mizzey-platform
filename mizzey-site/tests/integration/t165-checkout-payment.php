@@ -356,7 +356,11 @@ run(
 
 		// The card: one order, the amount the server works out, the handoff frame.
 		$sales = array();
-		[ $status, $body ] = $place( array( 'customer_note' => '<b>Ring twice</b> ' . str_repeat( 'a', 1200 ) ) );
+		[ $status, $body ] = $place( array( 'customer_note' => str_repeat( 'ن', CheckoutShipping::NOTE_MAX + 1 ) ) );
+		$check( 400 === $status && 'note' === ( $body['mizzey_checkout']['state'] ?? '' ) && 0 === (int) ( $body['order_id'] ?? 0 ), '070 FR-011 a note over ' . CheckoutShipping::NOTE_MAX . ' characters is refused on Review, where the note is, no order made (' . $why( $body ) . ')' );
+		$check( str_repeat( 'ن', CheckoutShipping::NOTE_MAX + 1 ) === CheckoutShipping::typed(), '070 FR-011 the refused note keeps its text' );
+		$sales = array();
+		[ $status, $body ] = $place( array( 'customer_note' => '<b>Ring twice</b> ' . str_repeat( 'a', CheckoutShipping::NOTE_MAX - 11 ) ) );
 		$first = (int) ( $body['order_id'] ?? 0 );
 		if ( $first > 0 ) {
 			$s->track_order( $first );
@@ -365,7 +369,7 @@ run(
 		$sale = (array) ( array_values( $sales )[0] ?? array() );
 		$check( 200 === $status && 'handoff' === ( $body['mizzey_checkout']['state'] ?? '' ) && str_starts_with( (string) ( $body['mizzey_checkout']['url'] ?? '' ), $endpoint . '/pay/' ), 'ck-payment-handoff: the card order hands off to the secure payment page (' . $status . ' ' . ( $body['code'] ?? '' ) . ')' );
 		$check( $made && 360.0 === (float) ( $sale['cart_amount'] ?? 0 ) && 360.0 === (float) $made->get_total(), 'the amount sent to the payment page is the server total, 360 (300 and 60 delivery): ' . wp_json_encode( $sale['cart_amount'] ?? null ) );
-		$check( $made && str_starts_with( $made->get_customer_note(), 'Ring twice' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $made->get_customer_note() ) && 1 === substr_count( $made->get_customer_note(), 'Ring twice' ), 'the note Place order sends goes on the order once, without markup, capped at ' . CheckoutShipping::NOTE_MAX );
+		$check( $made && str_starts_with( $made->get_customer_note(), 'Ring twice' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $made->get_customer_note() ) && 1 === substr_count( $made->get_customer_note(), 'Ring twice' ), 'the note Place order sends goes on the order once, without markup, up to ' . CheckoutShipping::NOTE_MAX );
 		$check( '' === CheckoutShipping::note(), 'card order placed: the kept note is cleared' );
 		$check( $made && $made->get_checkout_order_received_url() === CheckoutPayment::placedUrl(), 'S12 an answer lost after the card order was made: the page is sent to that order, not offered a second placement' );
 		$agreed_on = $made ? (array) $made->get_meta( CheckoutPayment::CONSENT ) : array();

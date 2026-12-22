@@ -355,7 +355,7 @@ final class LanguagePreference
             ],
             [
                 'methods'             => 'POST',
-                'permission_callback' => '__return_true',
+                'permission_callback' => [\MizzeySite\Accounts\InPlace::class, 'fromThisSite'],
                 'args'                => ['language' => ['required' => true, 'type' => 'string', 'enum' => self::LANGUAGES]],
                 'callback'            => static function (\WP_REST_Request $request): \WP_REST_Response {
                     self::choose((string) $request->get_param('language'));

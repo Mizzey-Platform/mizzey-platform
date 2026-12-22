@@ -8,6 +8,8 @@ use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use MizzeySite\Payments\PaymentEvent;
 use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\InputLengths;
+use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\OrderLimits;
 use MizzeySite\Stock\StockGateway;
 
@@ -227,6 +229,11 @@ final class CheckoutPayment
         if (null === $refused && ! $existing && '' !== $chosen && $chosen !== $method) {
             $refused = ['code' => 'mizzey_checkout_payment', 'message' => __('Choose a payment method.', 'mizzey-site'), 'status' => 400];
         }
+        $note = $request->get_param('customer_note');
+        if (null === $refused && is_scalar($note) && InputLengths::noteTooLong((string) $note)) {
+            // The note is written on the Review step, so its refusal is said there, in the frame above the steps.
+            $refused = ['code' => 'mizzey_checkout_note', 'message' => InputLengths::message(InputLengths::NOTE), 'status' => 400];
+        }
         if (null === $refused && $order instanceof \WC_Order && ($existing || 'POST' === $request->get_method())) {
             $refused = self::orderLimits((string) $order->get_billing_phone(), (string) $order->get_billing_email(), get_current_user_id(), $method, $order->get_id(), $existing);
         }
@@ -252,6 +259,10 @@ final class CheckoutPayment
         $refused = self::refusal($method, $agreed)
             ?? ($errors->has_errors() ? null : self::orderLimits((string) ($data['billing_phone'] ?? ''), (string) ($data['billing_email'] ?? ''), get_current_user_id(), $method, 0, false));
         if (null !== $refused) {
+            if (isset($refused['retry_after']) && ! headers_sent()) {
+                status_header(429);
+                self::send(self::retryAfter($refused));
+            }
             $errors->add($refused['code'], $refused['message'], ['status' => $refused['status']]);
         }
     }
@@ -302,13 +313,15 @@ final class CheckoutPayment
     /**
      * What stops a placement, in the order the steps come, or null when every step holds.
      *
-     * @return array{code:string,message:string,status:int}|null
+     * @return array{code:string,message:string,status:int,retry_after?:int}|null
      */
     public static function refusal(string $method, bool $agreed, bool $delivery = true): ?array
     {
-        $retry = CheckoutAddress::limited();
+        // One submission: counted for its network address (specs/070, FR-005), then in the checkout's own window.
+        $verdict = RequestLimits::attempt(RequestLimits::CHECKOUT);
+        $retry = $verdict->allowed ? CheckoutAddress::limited() : $verdict->retryAfter;
         if (null !== $retry) {
-            return ['code' => 'mizzey_checkout_limited', 'message' => __('Too many changes in a short time. Please wait a few minutes and try again.', 'mizzey-site'), 'status' => 429];
+            return ['code' => 'mizzey_checkout_limited', 'message' => __('Too many changes in a short time. Please wait a few minutes and try again.', 'mizzey-site'), 'status' => 429, 'retry_after' => $retry];
         }
         if ($delivery && 'shipping' !== CheckoutAddress::step()) {
             return ['code' => 'mizzey_checkout_address', 'message' => __('Check your delivery address, then place your order again.', 'mizzey-site'), 'status' => 400];
@@ -342,6 +355,7 @@ final class CheckoutPayment
             exit;
         }
         self::$answer = $answer;
+        self::send($answer['headers']);
         status_header($answer['status']);
     }
 
@@ -433,6 +447,9 @@ final class CheckoutPayment
             $body['message'] = $frame['text'];
             $body['mizzey_checkout'] = $frame + self::parts($frame['lines']);
             $response->set_data($body);
+            if ('limited' === $frame['state'] && ! empty($body['data']['retry_after'])) {
+                $response->header('Retry-After', (string) (int) $body['data']['retry_after']);
+            }
 
             return $response;
         }
@@ -482,7 +499,7 @@ final class CheckoutPayment
         if ('mizzey_turnstile' === $code) {
             return self::frame('challenge', '', __('We couldn’t confirm this order came from you. Please try again.', 'mizzey-site'));
         }
-        foreach (['mizzey_checkout_address' => 'address', 'mizzey_checkout_shipping' => 'shipping', 'mizzey_checkout_payment' => 'payment', 'mizzey_checkout_terms' => 'terms'] as $ours => $state) {
+        foreach (['mizzey_checkout_address' => 'address', 'mizzey_checkout_shipping' => 'shipping', 'mizzey_checkout_payment' => 'payment', 'mizzey_checkout_terms' => 'terms', 'mizzey_checkout_note' => 'note'] as $ours => $state) {
             if ($ours === $code) {
                 return self::frame($state, '', $message);
             }
@@ -688,6 +705,7 @@ final class CheckoutPayment
         }
         nocache_headers();
         $answer = self::again((array) wp_unslash($_POST)); // phpcs:ignore WordPress.Security.NonceVerification -- again() verifies the nonce.
+        self::send($answer['headers']);
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             wp_send_json($answer['body'], $answer['status']);
         }
@@ -718,7 +736,7 @@ final class CheckoutPayment
         // this form asks none), then the order's stock held again if it was released, failing closed.
         $refused = self::refusal(PayTabsProvider::ID, true, false);
         if (null !== $refused) {
-            return self::refuse($refused['status'], $refused['message']);
+            return self::refuse($refused['status'], $refused['message'], self::retryAfter($refused));
         }
         if (! OrderStock::reserve($order, StockGateway::make())) {
             return self::refuse(409, OrderStock::message());
@@ -765,6 +783,7 @@ final class CheckoutPayment
         nocache_headers();
         $key = isset($_GET['key']) && is_string($_GET['key']) ? (string) wp_unslash($_GET['key']) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput -- payOrder() compares it to the order's key.
         $answer = self::payOrder((array) wp_unslash($_POST), absint(get_query_var('order-pay')), $key); // phpcs:ignore WordPress.Security.NonceVerification -- payOrder() verifies the nonce.
+        self::send($answer['headers']);
         wp_send_json($answer['body'], $answer['status']);
     }
 
@@ -788,7 +807,7 @@ final class CheckoutPayment
         }
         $refused = self::payRefusal($input, $order);
         if (null !== $refused) {
-            return self::refuse($refused['status'], $refused['message']);
+            return self::refuse($refused['status'], $refused['message'], self::retryAfter($refused));
         }
         $method = sanitize_key((string) ($input['payment_method'] ?? ''));
         $gateway = (WC()->payment_gateways()->payment_gateways())[$method] ?? null;
@@ -948,6 +967,25 @@ final class CheckoutPayment
         }
         nocache_headers();
         wp_send_json(['url' => (string) self::placedUrl()]);
+    }
+
+    /**
+     * The seconds a refusal by a limit asks to wait, as its header.
+     *
+     * @param array<string,mixed> $refused
+     * @return array<string,string>
+     */
+    private static function retryAfter(array $refused): array
+    {
+        return isset($refused['retry_after']) ? ['Retry-After' => (string) $refused['retry_after']] : [];
+    }
+
+    /** @param array<string,string> $headers */
+    private static function send(array $headers): void
+    {
+        foreach (headers_sent() ? [] : $headers as $name => $value) {
+            header($name . ': ' . $value);
+        }
     }
 
     /** @return array{status:int,headers:array<string,string>,body:array<string,mixed>} */

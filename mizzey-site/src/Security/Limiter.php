@@ -17,7 +17,7 @@ use Throwable;
  * The one limit service of launch security (spec 070, slice 1; NFR-05 "rate limiting").
  *
  * A limit (LimitSettings) allows a number of requests in a fixed window, counted by a key: the visitor's real network
- * address (VisitorAddress, FR-000), an account, a phone number or an email. `attempt()` counts a request and answers
+ * address (VisitorAddress, FR-000), an account, a phone number, an email or an order number. `attempt()` counts a request and answers
  * whether it is served; `check()` only answers, and `record()` only counts, for limits that count failures (a wrong
  * password counts, a right one does not). A refused request is not counted and does not extend the window, and every
  * refused attempt is kept in the refusal record (RefusalLog) with its key hashed; a refused check, or a record that
@@ -29,6 +29,9 @@ use Throwable;
  * by address counts nothing when the request has no real visitor address: the limits by address stay off until the
  * server passes it (FR-000, V-01). The key is hashed with the site's salt before it is stored: no raw address, phone or
  * email is kept (SC-003).
+ *
+ * A limit marked busy (pages and frequent requests) is counted in a table of its own instead, with no lock, and a count
+ * that fails lets the request through (RequestCounts).
  *
  * The answer to a refused request is TooManyRequests' (HTTP 429 with Retry-After).
  *
@@ -47,10 +50,10 @@ final class Limiter
         return self::run($name, $identity, $now ?? time(), true, true);
     }
 
-    /** Answers whether a request would be served, counting nothing. */
-    public static function check(string $name, ?string $identity = null, ?int $now = null): LimitVerdict
+    /** Answers whether a request would be served, counting nothing; $part 2 asks against half the limit's number. */
+    public static function check(string $name, ?string $identity = null, ?int $now = null, int $part = 1): LimitVerdict
     {
-        return self::run($name, $identity, $now ?? time(), true, false);
+        return self::run($name, $identity, $now ?? time(), true, false, $part);
     }
 
     /** Counts one request (a failure) without deciding anything. */
@@ -67,7 +70,7 @@ final class Limiter
      */
     public static function fail(string $name, ?string $identity = null, ?int $now = null): void
     {
-        self::run($name, $identity, $now ?? time(), false, true, true);
+        self::run($name, $identity, $now ?? time(), false, true, hold: true);
     }
 
     /** When a counter's window ends after a failure: one full window from now once the count reaches the number. */
@@ -81,7 +84,9 @@ final class Limiter
     {
         $limit = LimitSettings::get($name);
         $value = $limit === null ? '' : self::identity($limit, $identity);
-        if ($value !== '') {
+        if ($value !== '' && $limit->busy) {
+            RequestCounts::forget($limit, self::counter($limit, $value));
+        } elseif ($value !== '') {
             WindowCounter::forget(self::counter($limit, $value));
         }
     }
@@ -104,7 +109,8 @@ final class Limiter
 
     /**
      * The value a limit counts by, in the form that makes one person one key: the visitor's network for an address
-     * (empty when the address is not real), the store's one phone form, the mailbox an email reaches, an account id.
+     * (empty when the address is not real), the store's one phone form, the mailbox an email reaches, an account id,
+     * an order number's digits.
      */
     public static function identity(Limit $limit, ?string $identity): string
     {
@@ -120,6 +126,11 @@ final class Limiter
                 return Limit::STORE;
             case Limit::PHONE:
                 return $value === '' ? '' : (CustomerKey::phone($value) ?? (preg_replace('/\D/', '', CustomerKey::digits($value)) ?? ''));
+            case Limit::ORDER:
+                // As TrackOrder matches it, so "1234", "01234" and "#1234" are one order and share one count.
+                $number = ltrim(CustomerKey::digits($value), '#');
+
+                return ctype_digit($number) ? (string) (int) $number : $number;
             default:
                 return $value === '' ? '' : CustomerKey::email($value);
         }
@@ -131,11 +142,14 @@ final class Limiter
         return 'limit_' . substr(wp_hash($limit->name . '|' . $limit->key . '|' . $value), 0, 32);
     }
 
-    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count, bool $hold = false): LimitVerdict
+    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count, int $part = 1, bool $hold = false): LimitVerdict
     {
         $limit = LimitSettings::get($name);
         if ($limit === null) {
             return LimitVerdict::serve(false);
+        }
+        if ($part > 1) {
+            $limit = $limit->with(max(1, intdiv($limit->number, $part)), $limit->window);
         }
         $value = self::identity($limit, $identity);
         if ($value === '') {
@@ -144,6 +158,11 @@ final class Limiter
         $key = self::counter($limit, $value);
 
         $log = $decide && $count;
+        if ($limit->busy) {
+            $verdict = RequestCounts::attempt($limit, $key, $now, $decide, $count);
+
+            return $verdict->allowed ? $verdict : self::refused($limit, $key, $verdict, $now, $log);
+        }
 
         global $wpdb;
         $lock = self::lock($key);

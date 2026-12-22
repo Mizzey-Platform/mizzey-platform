@@ -11,13 +11,10 @@ declare(strict_types=1);
 
 namespace MizzeySite\Accounts;
 
-use Corex\Boot;
-use Corex\Http\ClientAddress;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\RequestLimits;
+use MizzeySite\Security\TooManyRequests;
 use MizzeySite\Security\Turnstile;
-use MizzeySite\Security\WindowCounter;
-use MizzeySite\Signups\SignupService;
-use Throwable;
 
 defined('ABSPATH') || exit;
 
@@ -25,8 +22,6 @@ final class TrackOrder
 {
     public const NONCE = 'woocommerce-order_tracking';
     public const NONCE_FIELD = 'woocommerce-order-tracking-nonce';
-    public const WINDOW = 15 * MINUTE_IN_SECONDS;
-    public const LIMIT = 10;
 
     /** @var array|null Request-local only: never put an order or email in a session, URL or cache. */
     private static ?array $response = null;
@@ -50,8 +45,9 @@ final class TrackOrder
 
     private static function emptyAnswer(): array
     {
+        // 'refused' is the limit's verdict, 'challenged' the bot check's refusal: neither says anything about the order.
         return ['order' => null, 'errors' => [], 'values' => ['orderid' => '', 'order_email' => ''], 'failed' => false,
-            'refused' => false];
+            'refused' => null, 'challenged' => false];
     }
 
     public static function prepare(): void
@@ -73,6 +69,12 @@ final class TrackOrder
         // Raw values are retained for escaped presentation only. answer() validates its separate lookup values.
         $posted = wp_unslash($_POST); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in answer().
         self::$response = self::sameOrigin() ? self::answer($posted) : array_replace(self::emptyAnswer(), ['failed' => true]);
+        if (null !== self::$response['refused']) {
+            status_header(TooManyRequests::STATUS);
+            foreach (TooManyRequests::headers(self::$response['refused']) as $name => $value) {
+                header($name . ': ' . $value);
+            }
+        }
     }
 
     /** Match scheme, host and effective port; never trust forwarding headers supplied by a visitor. */
@@ -109,8 +111,14 @@ final class TrackOrder
             $answer['values'][$field] = is_string($posted[$field] ?? null) ? $posted[$field] : '';
         }
         $nonce = is_string($posted[self::NONCE_FIELD] ?? null) ? sanitize_text_field($posted[self::NONCE_FIELD]) : '';
-        if (! wp_verify_nonce($nonce, self::NONCE) || ! self::allowed()) {
+        if (! wp_verify_nonce($nonce, self::NONCE)) {
             return array_replace($answer, ['failed' => true]);
+        }
+        // On the shared service (specs/070, FR-005): the lookups of one network address, then, below, those of the one
+        // order number asked, found or not. A refusal says to try again later, never whether the order exists.
+        $verdict = RequestLimits::attempt(RequestLimits::TRACKING);
+        if (! $verdict->allowed) {
+            return array_replace($answer, ['failed' => true, 'refused' => $verdict]);
         }
         $number = trim($answer['values']['orderid']);
         $email = trim($answer['values']['order_email']);
@@ -126,20 +134,32 @@ final class TrackOrder
         // The bot check (spec 070 FR-001), once the fields are complete, so a mistyped form keeps the shopper's token.
         if (! Turnstile::verify('track-order', is_string($posted[Turnstile::FIELD] ?? null) ? $posted[Turnstile::FIELD] : null)) {
             // Refused, not missed: the shopper is told to try again, never that the order details were wrong.
-            return array_replace($answer, ['failed' => true, 'refused' => true]);
+            return array_replace($answer, ['failed' => true, 'challenged' => true]);
         }
-        $answer['order'] = self::match($number, $email);
+        // Counted after the bot check, so an automated visitor cannot use up the lookups of someone else's order.
+        // By the order it resolves to, so no other way of typing its number has a count of its own.
+        $id = self::orderId($number);
+        $verdict = RequestLimits::attempt(RequestLimits::TRACKED_ORDER, $id > 0 ? (string) $id : $number);
+        if (! $verdict->allowed) {
+            return array_replace($answer, ['failed' => true, 'refused' => $verdict]);
+        }
+        $answer['order'] = self::match($id, $email);
         $answer['failed'] = null === $answer['order'];
         return $answer;
     }
 
-    private static function match(string $number, string $email): ?\WC_Order
+    /** The order number as typed, as an order id; 0 when it is not one. */
+    private static function orderId(string $number): int
     {
         // An Arabic keyboard types Arabic-Indic digits; the number is matched as ASCII, as the account forms do.
         $number = ltrim(CustomerKey::digits(wc_clean($number)), '#');
         $id = apply_filters('woocommerce_shortcode_order_tracking_order_id', $number);
         // Malformed numbers still take the miss path; never let a numeric prefix resolve an unrelated order.
-        $id = (is_int($id) || is_string($id)) && ctype_digit((string) $id) ? (int) $id : 0;
+        return (is_int($id) || is_string($id)) && ctype_digit((string) $id) ? (int) $id : 0;
+    }
+
+    private static function match(int $id, string $email): ?\WC_Order
+    {
         // A joint native query avoids hydrating an existing order just because the number was right. Wrong number,
         // wrong email, no email and drafts all return no ids through this same query before an object is loaded.
         $hidden = array_map(static fn (string $status): string => 'wc-' . $status, [...StatusModel::STARTING, 'trash']);
@@ -153,49 +173,5 @@ final class TrackOrder
         $eligible = $order instanceof \WC_Order && $id === $order->get_id() && 'shop_order' === $order->get_type()
             && ! in_array($order->get_status(), [...StatusModel::STARTING, 'trash'], true);
         return $same && '' !== $billing && $eligible ? $order : null;
-    }
-
-    /** A keyed hash, with the same IPv4/IPv6 network normalization as the existing storefront limits. */
-    public static function counter(): string
-    {
-        return 'mizzey_tracking_' . substr(wp_hash('address|' . SignupService::network(self::address())), 0, 32);
-    }
-
-    /**
-     * A fixed window, not extended on refusal, kept in the shared database counter so no object cache can reset it
-     * (NFR-02). Serialised so concurrent requests cannot bypass ten.
-     */
-    private static function allowed(): bool
-    {
-        global $wpdb;
-        $key = self::counter();
-        $lock = substr($key . '_' . $wpdb->prefix, 0, 64);
-        if ('1' !== (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, 2))) {
-            return false;
-        }
-        try {
-            $window = WindowCounter::read($key, time(), self::WINDOW);
-            if ($window['count'] >= self::LIMIT) {
-                return false;
-            }
-            WindowCounter::write($key, $window['count'] + 1, $window['until']);
-            return true;
-        } finally {
-            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
-        }
-    }
-
-    /** CoreX resolves trusted proxies just as it does for sign-in and recovery. Unknown addresses share a bucket. */
-    private static function address(): string
-    {
-        if (class_exists(Boot::class) && Boot::booted()) {
-            try {
-                return (string) Boot::app()->container()->make(ClientAddress::class)->current();
-            } catch (Throwable) {
-                // A connection-address limit remains useful if the container cannot resolve the service.
-            }
-        }
-        $address = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
-        return false === $address ? '' : (string) $address;
     }
 }

@@ -294,12 +294,27 @@ run(
 				&& 'Enter your first name.' === t143_under( $only_last['body'], 'reg_mizzey_first_name' ) && '' === t143_under( $only_last['body'], 'reg_mizzey_last_name' ) && 1 === preg_match( '/name="' . CompleteProfile::LAST . '"[^>]*value="Hassan"|value="Hassan"[^>]*name="' . CompleteProfile::LAST . '"/', $only_last['body'] ),
 			'a sign-up without both names is refused by the server, each sentence under its own field, the typed email and name kept, nothing held (the owner\'s ruling of 19 December 2026)'
 		);
+		// specs/070 FR-011: a name past its longest length is refused under its field and kept as typed, never cut.
+		$typed    = str_repeat( 'n', RegistrationForm::NAME_MAX + 1 );
+		$bare     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$too_long = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => $typed, CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$check(
+			'Use at most 100 characters.' === t143_under( $too_long['body'], 'reg_mizzey_first_name' ) && '' === t143_under( $too_long['body'], 'reg_mizzey_last_name' ) && false !== strpos( $too_long['body'], 'value="' . $typed . '"' )
+				&& false === get_user_by( 'email', $email ) && null === PendingRegistration::held( $email ),
+			'a first name of 101 characters is refused under its field, kept as typed, nothing held (070 FR-011; ' . $too_long['status'] . ' "' . t143_under( $too_long['body'], 'reg_mizzey_first_name' ) . '" "' . t143_notice( $too_long['body'] ) . '" kept ' . (int) str_contains( $too_long['body'], 'value="' . $typed . '"' ) . ')'
+		);
+		$bare     = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$both     = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => $typed, CompleteProfile::LAST => $typed, 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $bare['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $bare['cookies'] );
+		$check(
+			'Use at most 100 characters.' === t143_under( $both['body'], 'reg_mizzey_first_name' ) && 'Use at most 100 characters.' === t143_under( $both['body'], 'reg_mizzey_last_name' ) && '' === t143_notice( $both['body'] ),
+			'both names too long: the sentence stands under each field, with no message above the form'
+		);
 		sign_in_forget( array( $email ) );
 		sign_in_forget( array( $email ) );
 
 		t143_fresh_network();
 		$s->on_finish( static function (): void { t143_fresh_network(); } );
-		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', 80 );
+		$name  = '<b>Noor</b> Hassan ' . str_repeat( 'x', RegistrationForm::NAME_MAX - 12 );
 		$form  = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
 		$made  = two_factor_http( 'POST', $account, array( CompleteProfile::FIRST => $name, CompleteProfile::LAST => 'Hassan', 'email' => $email, 'password' => 'Pw1-' . wp_generate_password( 18, false ), RegistrationForm::TERMS => 'yes', 'woocommerce-register-nonce' => two_factor_field( $form['body'], 'woocommerce-register-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'register' => 'Register', 'mizzey_signup_token' => SignupCheck::issue( 'account', time() - 10 ), 'mizzey_signup_extra' => '' ), $form['cookies'] );
 		// specs/068 FR-001: the card holds the registration and sends a code; the account is made when it is confirmed.
@@ -310,7 +325,7 @@ run(
 		$check(
 			0 === strpos( $kept, 'Noor Hassan x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept )
 				&& $user && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'last_name', true ) && $kept === (string) get_user_meta( (int) $user->ID, 'billing_first_name', true ) && 'Hassan' === (string) get_user_meta( (int) $user->ID, 'billing_last_name', true ),
-			'the names typed on Create an account are kept when the code is confirmed, as plain text cut to ' . RegistrationForm::NAME_MAX . ' characters, in the account and the billing names (the owner\'s ruling of 19 December 2026; "' . $kept . '")'
+			'the names typed on Create an account are kept when the code is confirmed, as plain text of up to ' . RegistrationForm::NAME_MAX . ' characters, in the account and the billing names (the owner\'s ruling of 19 December 2026; "' . $kept . '")'
 		);
 		// Complete your profile then asks only the phone.
 		$check(

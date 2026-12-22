@@ -30,7 +30,7 @@ function username_exists($login) { return in_array(strtolower($login), $GLOBALS[
 $GLOBALS['options'] = [];
 $GLOBALS['logins'] = [];
 require $argv[1] . '/../Accounts/CustomerKey.php';
-foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'LimitSettings', 'Limiter', 'ReservedUsernames', 'EmailCap'] as $file) {
+foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'RequestLimits', 'RequestCounts', 'LimitSettings', 'Limiter', 'ReservedUsernames', 'EmailCap'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
 $input = json_decode(file_get_contents('php://stdin'), true);

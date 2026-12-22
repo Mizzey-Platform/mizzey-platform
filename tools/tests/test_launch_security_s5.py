@@ -108,7 +108,7 @@ namespace {
 $src = $argv[1] . '/src/';
 require $src . 'Accounts/CustomerKey.php';
 require $src . 'Orders/StatusModel.php';
-foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'LimitSettings', 'WindowCounter', 'Limiter', 'OrderLimits'] as $file) { require $src . 'Security/' . $file . '.php'; }
+foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'RequestLimits', 'RequestCounts', 'LimitSettings', 'WindowCounter', 'Limiter', 'OrderLimits'] as $file) { require $src . 'Security/' . $file . '.php'; }
 use MizzeySite\Security\OrderLimits as L;
 const NOW = 1800000000;
 const PHONE = '01012345678';

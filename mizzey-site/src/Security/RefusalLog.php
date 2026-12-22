@@ -15,7 +15,7 @@ defined('ABSPATH') || exit;
  * the number refused in that minute, so a flood costs one small write a minute for each key. The key is hashed with
  * the site's salt (Limiter::counter); no raw address, phone or email is kept (SC-003). Rows are kept 30 days for the
  * daily summary (FR-014) and swept by a daily event, and at most once an hour as rows are written. The same sweep
- * removes the expired counters (WindowCounter).
+ * removes the expired counters (WindowCounter, RequestCounts).
  *
  * A lock that was set is kept too, one count a lock, under the limit's name with Limiter::LOCKED added. It is not a
  * refusal: the summary counts locks apart and the burst alert leaves them out.
@@ -147,6 +147,7 @@ final class RefusalLog
             $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE refused_at < %s{$cap}", self::stamp($now - self::KEEP_DAYS * DAY_IN_SECONDS))); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         }
         WindowCounter::sweep($limit, $now);
+        RequestCounts::sweep(LimitSettings::all(), $limit, $now);
     }
 
     /**

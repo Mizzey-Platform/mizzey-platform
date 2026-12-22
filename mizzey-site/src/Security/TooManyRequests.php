@@ -18,8 +18,8 @@ use WP_REST_Response;
  * The answer to a request a limit refused: HTTP 429 with a Retry-After header in seconds, and the limit's sentence for
  * the shopper (spec 070, FR-005 "HTTP 429 with Retry-After"). One form for each way a request arrives: a REST route
  * (a response, or an error a route or a `rest_pre_dispatch` filter returns) and WordPress's AJAX. There is no page
- * form: a shopper never sees a bare error page (no stopgap look); a limit on a page waits for a drawn 429 page or the
- * drawn notice (slice 4).
+ * form: a shopper never sees a bare error page. A form's refusal is said in its page's drawn notice, and a page's own
+ * is the theme's drawn page (CatalogueLimit).
  *
  * Register id: NFR-05. See specs/070-launch-security, slice 1.
  */
@@ -50,7 +50,7 @@ final class TooManyRequests
     }
 
     /**
-     * Adds Retry-After to a REST response built from `error()`.
+     * Adds Retry-After to a REST response that says how long to wait: one built from `error()`, or a route's own 429.
      *
      * @param mixed $response
      * @return mixed
@@ -61,7 +61,7 @@ final class TooManyRequests
             return $response;
         }
         $data = $response->get_data();
-        if (is_array($data) && in_array($data['code'] ?? '', [self::CODE, OrderLimits::LIMITED], true) && isset($data['data']['retry_after']) && ! isset($response->get_headers()['Retry-After'])) {
+        if (is_array($data) && isset($data['data']['retry_after']) && ! isset($response->get_headers()['Retry-After'])) {
             $response->header('Retry-After', (string) max(1, (int) $data['data']['retry_after']));
         }
 

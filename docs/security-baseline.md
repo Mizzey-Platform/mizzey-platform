@@ -3,7 +3,7 @@
 The handover list US-27-03 asks for: "The security controls are listed in the handover documentation". It names
 each control, where it acts, its setting and the test that proves it. Run `wp mizzey security check` to see the state
 of every control on a site. Register rows: NFR-05, ADM-131, AUTH-15. Specifications: `specs/007-security-baseline`,
-`specs/008-admin-two-factor`, `specs/009-sign-in-protection`. Standard: D-21.
+`specs/008-admin-two-factor`, `specs/009-sign-in-protection`, `specs/070-launch-security`. Standard: D-21.
 
 This list grows as each part of the baseline lands. It does not claim the whole of NFR-05.
 
@@ -30,6 +30,10 @@ This list grows as each part of the baseline lands. It does not claim the whole 
 | Check against scripted account creation | Every place an account can be created (account page, checkout, the order-received offer, WordPress registration if opened) needs a token the page issued for it, used once, between 3 seconds and 2 hours after the page was shown, with a hidden field left empty. Otherwise no account is created and a translated message asks the person to reload | `SignupCheck`, `SignupRoutes` | none | t47, t49 |
 | Sessions | WordPress's own: see "Sessions" below | WordPress | filter `auth_cookie_expiration` | t48 |
 | The home page's sign-up form | A sign-up needs a token the page issued for this form, used once, between 3 seconds and 2 hours after the page was shown, with a hidden field left empty; at most 20 sign-ups from one network address (an IPv6 address by its /64) and 3 for one email in 10 minutes; at most 200 welcome emails an hour, the rest sent later. The answer never says whether an address was already on the list; a record that could not be written is answered as a failure and logged without the address. Its REST route is declared a public submission, so CoreX maintenance closes it. The leave page loads no Tag Manager or data layer and sends no referrer, so its token reaches no analytics | `SignupService`, `SignupRoutes`, `Welcome`, `LeavePage` (with `SignupCheck`) | filters `mizzey_signup_limits` (`address`, `email`, `window` in seconds) and `mizzey_signup_welcome_ceiling` | t119 |
+| Request limits | From one network address: 240 cart changes, 240 wishlist changes, 30 checkout submissions or 600 Store API calls in a minute, 60 order lookups in 15 minutes and 30 reviews in an hour. Beside them, one browser session has 60 cart changes a minute, asked first, one order number 10 lookups in 15 minutes and one account 5 reviews in an hour. The next is refused with status 429 and `Retry-After`, or without script with the page's own notice; a checkout link goes to the cart, which says why; one refused call inside a Store API batch answers 429 in the batch. The limits by address start only when the visitor's real address is set up (V-01 of specs/070); `mizzey security check` reports the table they count in. Signed-in staff, machine callbacks, scheduled work and WP-CLI are never counted | `RequestLimits`, `RequestCounts`, `Limiter` | WooCommerce, Limits | t188, `test_launch_security_s4` |
+| Page limit against scraping | A visitor who is not signed in and opens more than 1,200 product, category or search pages (or Store API product calls) in a minute from one network address gets the store's drawn notice page with status 429 for a full minute, the only limit that holds past its window; it is never cached. Pages fetched ahead of a tap are refused past half the number, with no hold, and a listing's count of its filters is not counted. It too waits for V-01. Pages the server's page cache answers are not counted | `CatalogueLimit` | WooCommerce, Limits | t188, `test_launch_security_s4` |
+| Longest inputs | Names take 100 characters (a full name typed in one field 201, the name shown on reviews 250), address lines 200, a review 5,000 and a note 500, counted in characters, a line break as one; a longer one is refused with a message and never cut | `InputLengths` | none | t188, `test_launch_security_s4` |
+| Request checks | Every write route checks a nonce or, where a cached page cannot carry one, that the request came from the store's own pages: the list is below | each route | none | t188, `test_launch_security_s4`, t56 |
 
 **Known boundary:** an administrator's application password reaches the REST API without a second factor, as WordPress
 designs it; D-21 keeps application passwords for administrators. Revoke one that is no longer needed.
@@ -72,8 +76,52 @@ behind the proxy and an HTTPS home address; that is checked on staging.
 | Two-factor sign-in for administrators | ADM-131 (#275) | In place: see the site controls above |
 | Security headers, refused files, edge rate limits | Server and edge, each change on the owner's approval | Partly: see the hosting configuration |
 
+## Every write route, its request check and its permission
+
+Read from the code for specs/070 FR-011. "Same-site check" refuses a request the browser says came from another site
+(`Sec-Fetch-Site` or `Origin`); a program that sends neither header passes, so it stands alone only where the request
+changes nothing but the sender's own guest state, or where the route has another check beside it. Product, category and
+content pages are cached for visitors, so a nonce printed in them goes stale: the wishlist asks for a fresh one instead.
+A page drawn for a signed-in customer is never cached, so the review form on it carries its own nonce. WordPress
+treats a REST request with cookies and no REST nonce as a signed-out one.
+
+| Route | Request check | Who may |
+|---|---|---|
+| REST wishlist: add, remove, move to cart, save from cart | `X-Mizzey-Nonce`; a stale one answers 403 with a fresh one and the script tries once more | Anyone, on their own list |
+| REST cart: remove all, undo | `X-Mizzey-Nonce` (`woocommerce-cart`) | Anyone, on their own cart |
+| Store API: cart and checkout | WooCommerce's `Nonce` or `Cart-Token` | Anyone, on their own cart |
+| REST account addresses: add, change, delete, default | WordPress's REST nonce | Signed in, own addresses |
+| REST review photos | WordPress's REST nonce | Signed in, own review while it is pending |
+| REST sign-up | Signed form token used once, hidden field, limits | Anyone |
+| REST language, recently viewed, sign-in link request | Same-site check | Anyone, on their own state; the link request also has its limits |
+| REST stock | Sign-in with a machine key | The stock feed's capability |
+| REST site title and logo | WordPress's REST nonce | The route's capability check |
+| `?add-to-cart=`, buy now | None, as WooCommerce builds it: it only adds to the sender's cart, and it is limited | Anyone |
+| Cart form without script | `woocommerce-cart` | Anyone, on their own cart |
+| Checkout steps, retry, pay | A nonce and the same-site check; paying also needs the order's key | Anyone, on their own order |
+| Order received: confirm the email | `wc_verify_email` | Who knows the order's email |
+| Address, profile, email change, complete profile | A nonce and the same-site check | Signed in, own account |
+| Notification choices, personal data request | A nonce | Signed in, own account |
+| Track order | A nonce and the same-site check | Who knows the number and the email |
+| Sign-in link and code steps | A nonce | Who holds the link or code |
+| Sign in, register, reset | WooCommerce's, WordPress's and the two-factor plugin's own | Anyone |
+| Review form | A nonce and the same-site check; a refused post goes back to the product page, which says to reload | Signed in and eligible to review |
+| Leave the mailing list | The secret link sent by email | Who holds the link |
+| Language switch by address | A nonce when signed in | Anyone, own choice |
+| Payment and courier callbacks | The sender's signature or key, never a nonce | The service |
+| Popular now, search synonyms, ERP settings, payment notice (`admin-post`) | A nonce | `manage_woocommerce` |
+| Limits, search settings, store words (`admin-post`) | A nonce | The screen's own capability |
+| Preview of a screen before it is saved (`admin-post`) | A nonce for that screen | The screen's own capability |
+| Export of the sign-up list (`admin-post`) | None needed: it is always refused | Nobody |
+| Customer data export, test email, banner order (`admin-post`) | A nonce | `export_others_personal_data`, `manage_options`, `edit_post` |
+| Order status buttons, refunds, shipment and cash records | WooCommerce's or the box's nonce | `edit_shop_orders`; refunds also the refund capability |
+| Product, banner, category, SEO and customer screens | The screen's nonce | The capability to edit that record |
+
 ## When something is locked out
 
+- A visitor refused by a request limit waits for its window to pass (one minute for most, 15 for order lookups, an
+  hour for reviews); the page limit against scraping holds a full minute from the refusal. The numbers are on
+  WooCommerce, Limits.
 - A visitor refused by the recovery limit waits for the window to pass (15 minutes by default).
 - Anyone locked out by the sign-in limit waits for the lockout to pass (15 minutes by default), or signs in from
   another address.

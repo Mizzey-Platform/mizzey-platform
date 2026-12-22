@@ -129,7 +129,7 @@ if (root) {
                 cache: 'no-store', redirect: 'error', signal: controller.signal,
                 headers: { Accept: 'application/json', 'X-Mizzey-Tracking': '1' },
             });
-            if (!response.ok) throw new Error('Tracking request refused');
+            if (!response.ok && response.status !== 429) throw new Error('Tracking request refused');
             const answer = await response.json();
             if (typeof answer.html !== 'string' || typeof answer.announcement !== 'string') throw new Error('Invalid tracking answer');
             area.innerHTML = answer.html;
