@@ -47,12 +47,13 @@ run(
 
 		$pass   = array( 'site' => '1x00000000000000000000AA', 'secret' => '1x0000000000000000000000000000000AA' );
 		$fail   = array( 'site' => '2x00000000000000000000AB', 'secret' => '2x0000000000000000000000000000000AA' );
+		$real   = array( 'site' => $pass['site'], 'secret' => 't184-not-a-published-secret' );
 		$stored = get_option( TurnstileSettings::OPTION, null );
 		$quiet  = 'mizzey_monitor_' . md5( 'integration|Cloudflare Turnstile' );
 		// The record keeps one row per minute and key, so rows are read from this minute's start, as counts.
 		$since  = gmdate( 'Y-m-d H:i:00', time() );
 		// The "Cloudflare reachable" flag is kept per secret.
-		$reach  = array_map( static fn ( array $keys ): string => 'mizzey_turnstile_reach_' . substr( hash( 'sha256', $keys['secret'] ), 0, 16 ), array( $pass, $fail ) );
+		$reach  = array_map( static fn ( array $keys ): string => 'mizzey_turnstile_reach_' . substr( hash( 'sha256', $keys['secret'] ), 0, 16 ), array( $pass, $fail, $real ) );
 		$sink   = Monitoring::$sink;
 		$told   = array();
 		$post   = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -121,11 +122,20 @@ run(
 
 		// ---- Cloudflare's test secrets (network) ------------------------------------------------------------------------
 		$before = $counted( Turnstile::REFUSED );
-		$once   = $token( 'pass' );
-		$check( Turnstile::verify( 'sign-in', $once ), 'FR-001 the always-pass test secret lets a token through' );
+		$check( Turnstile::verify( 'sign-in', $token( 'pass' ) ), 'FR-001 the always-pass test secret lets a token through' );
+		// One use is for real keys: with the published ones every widget makes the same token. So a secret that is not
+		// one of them, and siteverify's answer to a real token.
+		$answer = static fn ( $pre, $args, $url ) => str_contains( (string) $url, '/turnstile/v0/siteverify' )
+			? array( 'headers' => array(), 'body' => (string) wp_json_encode( array( 'success' => true, 'action' => 'sign-in', 'hostname' => wp_parse_url( home_url(), PHP_URL_HOST ), 'error-codes' => array() ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array() )
+			: $pre;
+		update_option( TurnstileSettings::OPTION, $real, false );
+		add_filter( 'pre_http_request', $answer, 10, 3 );
+		$once = $token( 'real' );
+		$check( Turnstile::verify( 'sign-in', $once ), 'FR-001 a real token passes its own form' );
 		$check( ! Turnstile::verify( 'register', $once ), 'FR-001 a sign-in token never passes the register form' );
 		$fresh();
 		$check( ! Turnstile::verify( 'sign-in', $once ), 'FR-001 a token serves one request: a second request with it is refused' );
+		remove_filter( 'pre_http_request', $answer, 10 );
 		update_option( TurnstileSettings::OPTION, $fail, false );
 		$check( ! Turnstile::verify( 'sign-in', $token( 'fail' ) ), 'FR-001 the always-fail test secret refuses a token' );
 		$check( ! Turnstile::verify( 'sign-in', '' ), 'FR-001 an empty token is refused while Cloudflare can be reached' );
