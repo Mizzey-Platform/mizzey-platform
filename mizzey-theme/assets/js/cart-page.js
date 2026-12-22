@@ -17,7 +17,7 @@ const gone = ( el ) => el.remove();
 // A press that opens another tab or window is the browser's.
 const aside = ( event ) => event.ctrlKey || event.metaKey || event.shiftKey;
 const leaving = new Set();
-let saving, adding;
+let saving, adding, moves, motion;
 // Once the cart has been empty, its old suggestions are stale: that rail stays hidden until the next load.
 let emptied;
 let queue = Promise.resolve();
@@ -210,6 +210,8 @@ function change( action, body, success, failure, ready ) {
 		}
 		remembered( '' );
 		gently( () => tell( answer.mizzey_page, 'items_count' in answer ? answer : undefined ), action );
+		// The 50 newest kept: said first, so an Undo stays the nearest.
+		if ( answer.note ) notice( 'note', answer.note );
 		success( answer );
 	} ).catch( () => refuse( null, words.failed ) ).then( end );
 }
@@ -239,7 +241,7 @@ function remove( line, how = '' ) {
 	const next = after?.querySelector( '.mizzey-cart__more' );
 	const name = line?.querySelector( '.mizzey-cart__name' ).textContent;
 	const keyboard = ! pointer;
-	const notices = import( 'mizzey-theme/toast' );
+	import( 'mizzey-theme/toast' );
 	const action = move ? 'wishlist/from-cart' : save ? 'saved/save' : line ? 'remove-item' : 'cart/remove-all';
 	const body = { key: line?.dataset.key, request: save ? receipt() : undefined };
 	keys.forEach( leaving.add, leaving );
@@ -251,22 +253,19 @@ function remove( line, how = '' ) {
 	// A tapped Save for later moves no focus (16b).
 	const land = keyboard || ! save;
 	if ( land ) focus( next );
-	change( action, body, async ( answer ) => {
+	change( action, body, ( answer ) => {
 		keys.forEach( leaving.delete, leaving );
 		if ( ! next && land ) focus();
 		const note = dropped();
 		if ( note ) status.textContent = note.trim();
-		const { show } = await notices;
 		if ( move ) {
-			show( 'cart', 'moved', '', null, keyboard );
+			notice( 'moved', '', null, keyboard );
 		} else if ( save ) {
-			// Its Undo brings the line back as a move to the cart (a token marks it); from the keyboard focus goes to Undo.
-			// The Undo asks how it was pressed when it is pressed. Without saved-moves.js, the plain notice.
-			const back = () => saved( 'cart', answer.id, undefined, 1 );
-			motion?.notice( 'saved', answer.message, back, keyboard, focus, answer.note ) || show( 'cart', 'saved', answer.message, back, keyboard );
+			// Its Undo brings the line back as a move to the cart (a token marks it); it asks how it was pressed when it is.
+			notice( 'saved', answer.message, () => saved( 'cart', answer.id, undefined, 1 ), keyboard );
 		} else if ( line || answer.keys?.length !== 0 ) {
 			// Not for a second Remove all that found the cart already empty: nothing to undo, so no toast.
-			show( 'cart', 'removed', line ? words.removed.replace( '%s', () => name ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
+			notice( 'removed', line ? words.removed.replace( '%s', () => name ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
 		}
 	}, ( message ) => {
 		// A save refused: the line is back (saved-moves.js takes its own ghost away).
@@ -327,16 +326,21 @@ function removeCode( link ) {
 	}, ( message ) => refuse( link.closest( '.mizzey-cart__code' ), message ) );
 }
 
-// The saved actions' motion and notices, loaded when the page is idle or a pointer or the focus reaches the cart.
-// (Never there: null, so what asked for it fails and its own catch answers; the next press asks again.)
-let moves, motion;
-const saves = () => ( moves ||= import( 'mizzey-theme/saved-moves' ).then( ( m ) => ( motion = m ), () => ( moves = null ) ) );
+/** A notice; from the keyboard a saved action's takes the focus to its Undo (16b), a tap moves no focus. */
+async function notice( kind, text, undo, keyboard ) {
+	const { show } = await import( 'mizzey-theme/toast' );
+	show( 'cart', kind, text, undo, keyboard );
+	if ( keyboard && /saved/.test( kind ) ) focus( document.querySelector( '.mizzey-cart-toasts > :last-child a' ) );
+}
+
+// The saved actions' motion, loaded when the page is idle or a pointer or the focus reaches the cart.
+// (Never there: 0, so a press goes on without it at once; only the next press asks again.)
+const saves = ( event ) => event && moves === 0 || ( moves ||= import( 'mizzey-theme/saved-moves' ).then( ( m ) => ( motion = m ), () => ( moves = 0 ) ) );
 
 /** The motion of a saved action already sent: its answer waits for it a second at most, then lands without it (`none`). */
-const soon = ( run, none ) => new Promise( ( done ) => {
-	let late;
-	setTimeout( () => done( late = 1 ), 1000 );
-	saves().then( ( all ) => late || run( all ) ).catch( none ).then( done );
+const soon = ( run, none = () => 0 ) => new Promise( ( done ) => {
+	let late = setTimeout( () => done( late = 0 ), 1000 );
+	saves().then( ( all ) => late && run( all ) ).catch( none ).then( done );
 } );
 
 /** A saved row's action, in place: the loader shows and the request leaves at the press. */
@@ -353,20 +357,26 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 		button.setAttribute( 'aria-busy', true );
 		button.replaceChildren( template( 'updating' ) );
 	}
-	// The card back as it was, with the failure sentence: saved-moves.js never came, or its refusal module did not.
-	// (A row a repaint already took has no parent, so only the server's fresh card is told.)
-	const back = () => refuse( savedFor( id, row?.replaceWith( row.spare ) ), words.failed );
 	// The token is an Undo's; the other routes take none and pass it by.
 	// 1 is the Undo of a save: the server puts the line back in its old place.
-	const body = { request: receipt(), token, undo: token === 1 || undefined };
+	const body = { request: receipt(), token, undo: token === 1 };
 	// The stepper after a refusal, or the no-script field a ?mizzey_fewer page printed.
 	const chosen = row?.querySelector( '.mizzey-cart__qty, .mizzey-saved__amount' );
 	if ( chosen ) body.quantity = +( chosen.value || chosen.textContent );
-	let said = [ ( answer ) => ( status.textContent = answer.message ), back ];
-	change( 'saved/' + id + '/' + kind, body, ( ...all ) => said[ 0 ]( ...all ), ( ...all ) => said[ 1 ]( ...all ), soon( ( all ) => {
-		said = all.act( kind, id, keyboard, token, row, { focus, refuse, root, status, words, saved, savedFor }, back );
-	} ) );
+	let landed;
+	change( 'saved/' + id + '/' + kind, body, ( answer ) => {
+		landed?.();
+		// Removed, with Undo: from the keyboard focus goes to Undo (16b); a tap moves none.
+		if ( kind === 'remove' ) return notice( 'unsaved', answer.message, () => saved( 'undo', id, undefined, answer.token ), keyboard );
+		import( 'mizzey-theme/saved-room' ).then( ( m ) => m.answered( kind, id, keyboard, row, tools, answer, token ) );
+	// Refused: saved-refusal.js settles the card (the loader stays until it answers) and its sentence makes room. If it never
+	// comes, the card is back as it was, with the sentence. (A row a repaint already took has no parent.)
+	}, ( message, code ) => import( 'mizzey-theme/saved-refusal' ).then( ( m ) => gently( () => m.refused( kind, id, keyboard, row, tools, message, code ) ),
+		() => refuse( savedFor( id, row?.replaceWith( row.spare ) ), message ) ), soon( ( all ) => ( landed = all.fly( row, root ) ) ) );
 }
+
+// What it lends to saved-room.js and saved-refusal.js.
+const tools = { focus, refuse, root, status, notice, savedFor };
 
 function quantity( line, button ) {
 	const key = line.dataset.key;
@@ -452,17 +462,13 @@ if ( root && status ) {
 	root.addEventListener( 'focusin', saves );
 	if ( root.querySelector( '.mizzey-cart__link' ) ) ( window.requestIdleCallback || setTimeout )( saves );
 	// What the saved list says once on arrival (two lists joined, the 50 newest kept).
-	if ( words.note ) saves().then( ( m ) => m?.notice( 'note', words.note ) );
+	if ( words.note ) notice( 'note', words.note );
 	// Toggle does not bubble: the capture keeps the shopper's choice for the next repaint.
 	root.addEventListener( 'toggle', ( event ) => {
 		if ( event.target.matches?.( '.mizzey-saved' ) ) unfolded = event.target.open;
 	}, true );
 
 	root.addEventListener( 'click', ( event ) => {
-		const stepper = event.target.closest( '.mizzey-saved__stepper' );
-		const button = stepper && event.target.closest( 'button:not([aria-disabled="true"])' );
-		// The refused card's stepper: saved-refusal.js is there by the time a stepper is.
-		if ( button ) return import( 'mizzey-theme/saved-refusal' ).then( ( { step } ) => step( stepper, button.matches( '.mizzey-cart__less' ) ? -1 : 1, focus ) );
 		const more = event.target.closest( '.mizzey-saved__more' );
 		if ( more ) return show_all( more, ! all );
 		// Checkout stays Indigo while the totals wait; a press goes on once the new total is back.

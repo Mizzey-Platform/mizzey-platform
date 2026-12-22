@@ -1,4 +1,4 @@
-/** Saved for later (specs/076), loaded with saved-moves.js: where all on the cart stands, and the room a change leaves or needs. */
+/** Saved for later (specs/076), loaded with saved-moves.js, and by cart-page.js for an answer: where all on the cart stands, the room a change leaves or needs, and what an answer says. */
 // What a move keeps an eye on, each known by its key or its class: the page's blocks, its lines, Continue shopping and the
 // saved cards. Never the lines block itself: a transform there would carry the fixed notice inside it (N1).
 export const SEEN = '.mizzey-cart > :not(.mizzey-cart__grid, .mizzey-cart__toasts-spot), .mizzey-cart__grid > :not(.mizzey-cart__lines), .mizzey-cart__lines > :not(.mizzey-cart__toasts-spot), .mizzey-cart__line, [data-saved]';
@@ -7,8 +7,8 @@ export const known = ( el ) => el.dataset.key || el.dataset.saved || el.dataset.
 export const rect = ( el ) => el?.getBoundingClientRect() || {};
 export const still = () => matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 export const shelf = ( root ) => root.querySelector( '.mizzey-saved[open] .mizzey-saved__list' );
-const bare = ( root ) => root.matches( '.mizzey-cart--empty' );
-const boxed = ( root ) => root.querySelector( '.mizzey-saved' );
+export const bare = ( root ) => root.matches( '.mizzey-cart--empty' );
+export const boxed = ( root ) => root.querySelector( '.mizzey-saved' );
 const counted = ( root ) => root.querySelector( '.mizzey-saved__count:not([inert])' );
 const foot = ( root ) => rect( root ).bottom + parseFloat( getComputedStyle( root ).marginBlockEnd );
 
@@ -37,43 +37,6 @@ export function places( root ) {
 		kids: [ ...root.children ], bare: bare( root ), root: rect( root ), foot: foot( root ), box: boxed( root ), count: counted( root ),
 		sums: [ ...root.querySelectorAll( '.mizzey-cart__sum:not([inert])' ) ], shelf: rect( shelf( root ) ).height, scroll: scrollY,
 	} );
-}
-
-/** The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place. */
-export function hold( root, last ) {
-	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
-	if ( ! ( rect( line ).y < 0 ) ) return;
-	const by = [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite );
-	// Room to scroll in until the foot's own move has it.
-	root.style.marginBlockEnd = '100vh';
-	scrollBy( { top: by || 0, behavior: 'instant' } );
-}
-
-/** To or from an empty cart, what leaves fades where it stood; a saved section with nothing left closes there (320 ms). */
-export function veil( root, last ) {
-	const swap = last.bare !== bare( root );
-	const box = ! boxed( root ) && last.box;
-	if ( ! swap && ! box ) return;
-	const old = root.cloneNode();
-	old.inert = true;
-	old.classList.toggle( 'mizzey-cart--empty', last.bare );
-	old.classList.add( 'mizzey-cart--veil' );
-	old.style.cssText = `left:${ last.root.x }px;top:${ last.root.y }px;width:${ last.root.width }px`;
-	if ( swap ) {
-		for ( const el of last.kids.filter( ( one ) => ! one.isConnected ) ) {
-			old.append( el );
-			el.animate( { opacity: 0 }, { duration: still() ? 100 : 160, fill: 'forwards' } );
-		}
-	}
-	if ( box ) {
-		const at = last.get( 'mizzey-saved' );
-		box.style.cssText = `position:absolute;visibility:visible;margin:0;left:${ at.x - last.root.x }px;top:${ at.y - last.root.y }px;width:${ at.width }px`;
-		old.append( box );
-		box.animate( { clipPath: [ 'inset(0)', still() ? 'inset(0)' : 'inset(0 0 100%)' ], opacity: [ 1, 0 ] }, { duration: still() ? 200 : 320, easing: 'ease-out', fill: 'forwards' } );
-	}
-	// Out of the page's block, whose padding knows an empty cart by its class (cart-page.css).
-	document.body.append( old );
-	setTimeout( () => old.remove(), 330 );
 }
 
 /** The count goes from the old number to the new one: one rolls out as the other rolls in (a fade under reduced motion). */
@@ -148,3 +111,18 @@ export const lend = ( tile, src ) => {
 	own.replaceWith( held );
 	own.decode().catch( () => 0 ).then( () => held.replaceWith( own ) );
 };
+
+/** What a saved action's answer says and where the focus goes, with its motion or without (cart-page.js lends its tools). */
+export function answered( kind, id, keyboard, row, { focus, notice, root, savedFor, status }, answer, token ) {
+	if ( kind === 'wishlist' ) notice( 'moved', answer.message );
+	else status.textContent = answer.message;
+	// An Undo (or the line's Undo, a token) from the keyboard focuses what came back (its first stop); a move from the card,
+	// the next card's first action (the one before when it was the last; a partial move: its own Move to cart, the card
+	// stays), or the lid when none is left.
+	const near = ( row?.nextElementSibling || row?.previousElementSibling )?.dataset.saved;
+	const to = token ? root.querySelector( `[data-key="${ answer.key }"], [data-saved="${ id }"]` )?.querySelector( ':is(a, button):not([tabindex])' )
+		: ( savedFor( answer.remaining ? id : near ) || root ).querySelector( '.mizzey-saved__summary, .mizzey-saved__cart, .mizzey-saved__remove' );
+	if ( keyboard || ! token ) focus( to );
+	// Out of the window it comes into view by the least way, once all stands; a tap moves nothing.
+	if ( keyboard ) setTimeout( () => to === document.activeElement && to.scrollIntoView( { block: 'nearest', behavior: still() ? 'instant' : 'smooth' } ), still() ? 0 : 720 );
+}

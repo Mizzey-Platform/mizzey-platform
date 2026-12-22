@@ -112,10 +112,11 @@ BUDGETS = {
     # page's load; measured 22 December 2026 at 2.3 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved flight": {"styles": 0, "scripts": 18 * KB, "images": 0},
-    # specs/076: where all on the cart stands and the room a change needs, shared by the two above and loaded with them;
+    # specs/076: where all on the cart stands, the room a change needs and what an answer says, shared by the two above
+    # and loaded with them, or by cart-page.js for an answer;
     # measured 22 December 2026 at 2.2 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved room": {"styles": 0, "scripts": 18 * KB, "images": 0},
-    # specs/076: a refused saved action's own module (the stepper and the card set back), which saved-moves.js imports
+    # specs/076: a refused saved action's own module (the stepper and the card set back), which cart-page.js imports
     # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved refusal": {"styles": 0, "scripts": 17 * KB, "images": 0},

@@ -93,8 +93,8 @@ function assets(): void
     }
     // Saved for later's motion is no part of the page's load (D-21 budget): cart-page.js asks for it when the page is
     // idle, or when a pointer or the focus reaches the cart. The loader and the request never wait for it.
-    // A refused one loads its own module from saved-moves.js (the stepper and the card set back), so a move that goes
-    // through never carries it.
+    // cart-page.js itself asks for what an answer says (saved-room.js) and for a refusal's stepper and card set back
+    // (saved-refusal.js), so both come without the motion too, and a move that goes through never carries the refusal.
     $room = 'assets/js/saved-room.js';
     wp_register_script_module('mizzey-theme/saved-room', get_theme_file_uri($room), [], (string) filemtime(get_theme_file_path($room)));
     $flight = 'assets/js/saved-flight.js';
@@ -109,6 +109,7 @@ function assets(): void
     wp_enqueue_script_module('mizzey-theme/cart-page', get_theme_file_uri($script), [
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
         ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-room', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.

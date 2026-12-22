@@ -1,10 +1,50 @@
-/** Saved for later (specs/076), loaded once the cart is idle: their motion and notices (a refusal is saved-refusal.js's). */
-import { SEEN, TILE, hold, known, places, rect, roll, still, veil } from 'mizzey-theme/saved-room';
+/**
+ * Saved for later (specs/076), loaded once the cart is idle: their motion only. What they say, their Undo and their focus
+ * are cart-page.js's, there with or without this module (a refusal is saved-refusal.js's).
+ */
+import { SEEN, TILE, bare, boxed, known, places, rect, roll, still } from 'mizzey-theme/saved-room';
 
 // Where everything stood in the last frame.
 let last;
 // The glides and the ghost; without them (reduced motion, a failed download) things only change place.
 const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( () => 0 );
+
+/** The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place. */
+function hold( root, last ) {
+	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
+	if ( ! ( rect( line ).y < 0 ) ) return;
+	const by = [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite );
+	// Room to scroll in until the foot's own move has it.
+	root.style.marginBlockEnd = '100vh';
+	scrollBy( { top: by || 0, behavior: 'instant' } );
+}
+
+/** To or from an empty cart, what leaves fades where it stood; a saved section with nothing left closes there (320 ms). */
+function veil( root, last ) {
+	const swap = last.bare !== bare( root );
+	const box = ! boxed( root ) && last.box;
+	if ( ! swap && ! box ) return;
+	const old = root.cloneNode();
+	old.inert = true;
+	old.classList.toggle( 'mizzey-cart--empty', last.bare );
+	old.classList.add( 'mizzey-cart--veil' );
+	old.style.cssText = `left:${ last.root.x }px;top:${ last.root.y }px;width:${ last.root.width }px`;
+	if ( swap ) {
+		for ( const el of last.kids.filter( ( one ) => ! one.isConnected ) ) {
+			old.append( el );
+			el.animate( { opacity: 0 }, { duration: still() ? 100 : 160, fill: 'forwards' } );
+		}
+	}
+	if ( box ) {
+		const at = last.get( 'mizzey-saved' );
+		box.style.cssText = `position:absolute;visibility:visible;margin:0;left:${ at.x - last.root.x }px;top:${ at.y - last.root.y }px;width:${ at.width }px`;
+		old.append( box );
+		box.animate( { clipPath: [ 'inset(0)', still() ? 'inset(0)' : 'inset(0 0 100%)' ], opacity: [ 1, 0 ] }, { duration: still() ? 200 : 320, easing: 'ease-out', fill: 'forwards' } );
+	}
+	// Out of the page's block, whose padding knows an empty cart by its class (cart-page.css).
+	document.body.append( old );
+	setTimeout( () => old.remove(), 330 );
+}
 
 /** Reduced motion: only what is new fades in (200 ms, after an empty cart's or its first line's old page has gone). */
 function calm( root ) {
@@ -29,6 +69,9 @@ function go( root, time, pic, hooks ) {
 		roll( root, last, 240, time - 180 );
 	} catch {
 		hooks?.gone();
+	} finally {
+		// hold()'s room to scroll in never stays, whatever the motion did.
+		root.style.marginBlockEnd = '';
 	}
 }
 
@@ -39,7 +82,7 @@ function go( root, time, pic, hooks ) {
  * twin for a refusal), and `hooks.place` keeps a line's place in the box. Returns what the move's own answer calls as it
  * lands (a partial move: the fresh card stays).
  */
-function fly( subject, root, hooks ) {
+export function fly( subject, root, hooks ) {
 	last = places( root );
 	if ( ! subject ) return;
 	if ( hooks ) flight.glide( last, root, 340, 180, hooks.place() );
@@ -63,7 +106,8 @@ function fly( subject, root, hooks ) {
 	// After the repaint's own callbacks: they tell the subject's own answer from another change's.
 	const land = () => {
 		const now = root.querySelector( twin );
-		if ( now ) hooks ? hooks.place( subject = now ) : ( subject.spare = now ).replaceWith( subject );
+		// (An answer that is not a saved one keeps the box on the page: the twin is then the waiting card itself.)
+		if ( now ) hooks ? hooks.place( subject = now ) : now !== subject && ( subject.spare = now ).replaceWith( subject );
 		queueMicrotask( () => {
 			if ( now && ! done ) return;
 			stop();
@@ -104,45 +148,4 @@ export function leave( line, root ) {
 		document.querySelectorAll( '.mizzey-cart--flight, [data-saved="0"]' ).forEach( ( el ) => el.remove() );
 		throw error;
 	}
-}
-
-/** A notice; from the keyboard the focus goes to its Undo (16b), a tap moves no focus. */
-export async function notice( kind, text, undo, keyboard, focus, note ) {
-	const { show } = await import( 'mizzey-theme/toast' );
-	// The 50 newest kept: said first, so the Undo stays the nearest.
-	if ( note ) show( 'cart', 'note', note );
-	show( 'cart', kind, text, undo, keyboard );
-	if ( keyboard && undo ) focus( document.querySelector( '.mizzey-cart-toasts > :last-child a' ) );
-}
-
-/**
- * A saved row's action, its request already on its way: back to the cart, remove (with Undo), to the wishlist, or an Undo.
- * cart-page.js lends its tools and `back`, which puts the card back with the failure sentence. Returns what the answer
- * and a refusal do.
- */
-export function act( kind, id, keyboard, token, row, tools, back ) {
-	const { focus, root, status, words, saved, savedFor } = tools;
-	// The card after this one (the one before when it is the last) takes the focus once it has gone.
-	const near = ( row?.nextElementSibling || row?.previousElementSibling )?.dataset.saved;
-	const landed = fly( row, root );
-	// From the keyboard, a focus out of the window comes into view by the least way, once all stands; a tap moves nothing.
-	const to = ( el ) => {
-		focus( el );
-		if ( keyboard ) setTimeout( () => el === document.activeElement && el.scrollIntoView( { block: 'nearest', behavior: still() ? 'instant' : 'smooth' } ), still() ? 0 : 720 );
-	};
-	return [ ( answer ) => {
-		landed?.();
-		// Removed, with Undo: from the keyboard focus goes to Undo (16b); a tap moves none.
-		if ( kind === 'remove' ) return notice( 'unsaved', answer.message, () => saved( 'undo', id, undefined, answer.token ), keyboard, focus );
-		if ( kind === 'wishlist' ) notice( 'moved', answer.message );
-		else status.textContent = answer.message || words.changed;
-		// An Undo of a removal past the 50: the oldest other save went, said as a save says it.
-		if ( answer.note ) notice( 'note', answer.note );
-		// An Undo (or the line's Undo, a token) from the keyboard focuses what came back (its first stop); a move from the card,
-		// the next card's first action (a partial move: its own Move to cart, the card stays), or the lid when none is left.
-		if ( ! token ) to( savedFor( answer.remaining ? id : near )?.querySelector( '.mizzey-saved__cart, .mizzey-saved__remove' ) || root.querySelector( '.mizzey-saved__summary' ) );
-		else if ( keyboard ) to( root.querySelector( `[data-key="${ answer.key }"], [data-saved="${ id }"]` )?.querySelector( ':is(a, button):not([tabindex])' ) );
-	// Refused: saved-refusal.js settles the card (the loader stays until it answers) and its sentence makes room; if it never
-	// comes, cart-page.js puts the card back with the failure sentence.
-	}, ( ...said ) => import( 'mizzey-theme/saved-refusal' ).then( ( m ) => ease( root, () => m.refused( kind, id, keyboard, row, tools, ...said ) ), back ) ];
 }

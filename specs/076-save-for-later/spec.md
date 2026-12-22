@@ -274,7 +274,9 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       motion fails, the change is made without it.
     - Reduced motion: only the changed row, the count and the notice fade (200 ms); every other row takes its place at
       once and nothing travels.
-    - Limits. A motion that could not be loaded in that second is not shown: the cart is repainted in one step. A save
+    - Limits. A motion that could not be loaded in that second is not shown: the cart is repainted in one step.
+      The answer always comes all the same: the notice with its Undo, the words of a refusal, the note of the 50
+      most recent, and the focus. A save
       pressed while an earlier change is still on its way waits for it, so another link followed in that time (not
       Checkout, which waits) can lose it, as before. In the drawer, the words of the answer wait for the motion's file,
       and the last saved card's removal changes to the empty state in one step.
