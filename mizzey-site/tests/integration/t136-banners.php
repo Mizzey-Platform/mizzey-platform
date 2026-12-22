@@ -215,7 +215,7 @@ run(
 		}
 
 		// ---- A: the places -------------------------------------------------------------------------------------------------
-		$part( 'A', static function () use ( $check, $tag, $get, $has, $says, $first, $url, $link, $perm, $cat, $other, $coll, $brand, $page, $h1, $hand, $one, $two, $to, $here, $product, $in ): void {
+		$part( 'A', static function () use ( $check, $tag, $get, $has, $says, $first, $url, $link, $perm, $cat, $other, $coll, $brand, $page, $h1, $hand, $one, $two, $to, $here, $product, $in, $para ): void {
 			$body = $get( $url['cat']['en'] );
 			$after = t136_find( $body, '//*[' . t136_class( 'mizzey-listing__banner' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']/section' );
 			$check( 1 === count( $after ) && 1 === count( $has( $body ) ), 'A SSC-09 a category: one strip, straight after its title card' );
@@ -252,10 +252,14 @@ run(
 			}
 			$home = (int) get_option( 'page_on_front' );
 			$kept = (string) get_post_field( 'post_content', $home, 'raw' );
-			wp_update_post( array( 'ID' => $home, 'post_content' => wp_slash( $kept . '<!-- wp:mizzey/promo-banners /-->' ) ) );
+			// Placed after a paragraph of its own, so "there" and "under the hero" are two different places: this front page
+			// holds only its hero, and a block put straight after it would stand under the hero by the staff's own hand.
+			wp_update_post( array( 'ID' => $home, 'post_content' => wp_slash( $kept . $para( "{$tag} home words" ) . '<!-- wp:mizzey/promo-banners /-->' ) ) );
 			$body = $get( $url['home']['en'] );
 			wp_update_post( array( 'ID' => $home, 'post_content' => wp_slash( $kept ) ) );
-			$check( 1 === count( $has( $body ) ) && array() === t136_find( $body, '//section[' . t136_class( 'mizzey-hero' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' ), 'A a home page that places the block itself shows it there, not under the hero' );
+			$there = t136_find( $body, '//p[contains(., "' . $tag . ' home words")]/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' );
+			$under = t136_find( $body, '//section[' . t136_class( 'mizzey-hero' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' );
+			$check( 1 === count( $has( $body ) ) && 1 === count( $there ) && array() === $under, 'A a home page that places the block itself shows it there, not under the hero (' . count( $has( $body ) ) . ' strips, ' . count( $there ) . ' there, ' . count( $under ) . ' under the hero)' );
 			$check( in_array( 'mizzey/promo-banners', (array) apply_filters( 'allowed_block_types_all', true, new \WP_Block_Editor_Context( array( 'post' => get_post( $home ) ) ) ), true ), 'A and its editor offers the block beside the sections' );
 
 			$to( $one, array( 'all' ) );
