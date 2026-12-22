@@ -149,6 +149,19 @@ final class ProductPage
         ];
     }
 
+    /**
+     * The staff's two statements in the shopper's language, alone: the returns summary (PDP-15) and the authenticity
+     * statement (PDP-16). For a part that shows them without the rest of data(), which reads the shopper's address.
+     *
+     * @return array{returns:string,authenticity:string}
+     */
+    public static function statements(): array
+    {
+        $language = self::language();
+
+        return ['returns' => self::text(self::RETURNS, $language), 'authenticity' => self::text(self::AUTHENTIC, $language)];
+    }
+
     private static function language(): string
     {
         $current = (string) apply_filters('wpml_current_language', null);

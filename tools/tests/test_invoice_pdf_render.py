@@ -109,6 +109,8 @@ $cases = [
     // The board's three-ar frame, in the site's own Arabic labels and money form.
     'arabic' => $order(['items' => ['line_item' => [$item('Peach Perfect مسحوق كرياتين مونوهيدرات مع الكولاجين وأحماض BCAA', 1, 5640, [(object) ['key' => 'pa_size', 'display_key' => 'الحجم', 'display_value' => '300 جم، خوخ']]), $item('MySweetSmile معجون أسنان بنكهة الفراولة', 2, 3500), $item('Bulletproof زيت MCT برين أوكتين، 3 أونصات', 1, 1400)], 'tax' => [$tax(1294, 'ضريبة القيمة المضافة')]], 'get_total' => 10540, 'get_prices_include_tax' => true,
         'get_formatted_billing_full_name' => 'نور حسن', 'get_billing_address_1' => 'شارع 14، مبنى 3، الطابق 5', 'get_billing_city' => 'مدينة نصر', 'meta' => ['wpml_language' => 'ar', '_wc_billing/mizzey/district' => 'الحي السابع']]),
+    'one_ar' => $order(['items' => ['line_item' => [$item('Bulletproof زيت MCT برين أوكتين، 3 أونصات', 1, 1400)]], 'get_total' => 1400,
+        'get_formatted_billing_full_name' => 'نور حسن', 'get_billing_address_1' => 'شارع 14، مبنى 3، الطابق 5', 'get_billing_city' => 'مدينة نصر', 'meta' => ['wpml_language' => 'ar', '_wc_billing/mizzey/district' => 'الحي السابع']]),
     // One line whose long name and options must stay clear of the totals panel, with a coupon, tax, delivery and a refund.
     'long' => $order(['items' => ['line_item' => [$item('Peach Perfect Creatine Monohydrate Powder for Women with Collagen, BCAAs and Electrolytes, Unflavoured Micronised Formula for Lean Muscle, Recovery and Hydration, 60 Servings, Vegan Friendly, 300 g Tub', 1, 5640, [(object) ['key' => 'pa_size', 'display_key' => 'Size', 'display_value' => '300 g, Peach, Extra Large Family Pack with Scoop']])], 'coupon' => [$coupon], 'tax' => [$tax(616)]], 'get_discount_total' => 564, 'get_shipping_total' => 60, 'get_total' => 5136, 'get_total_refunded' => 1400]),
     // An 87 character word in a name: it breaks inside its cell at the table's own size.
@@ -129,6 +131,22 @@ foreach ($cases as $name => $o) {
     file_put_contents($argv[2] . '/' . $name . '.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($o));
     $out[$name] = true;
 }
+// The owner's preview: every invoice seller setting empty, a one-line order in English and in Arabic.
+$GLOBALS['opts'] = [];
+$GLOBALS['translated'] = [];
+$bare = [
+    'bare' => $cases['one'],
+    'bare_ar' => $order(['items' => ['line_item' => [$item('Bulletproof زيت MCT برين أوكتين، 3 أونصات', 1, 1400)]], 'get_total' => 1400,
+        'get_formatted_billing_full_name' => 'نور حسن', 'get_billing_address_1' => 'شارع 14، مبنى 3، الطابق 5', 'get_billing_city' => 'مدينة نصر', 'meta' => ['wpml_language' => 'ar', '_wc_billing/mizzey/district' => 'الحي السابع']]),
+];
+foreach ($bare as $name => $o) {
+    file_put_contents($argv[2] . '/' . $name . '.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($o));
+    $out[$name] = true;
+}
+// One seller field set (the phone only): the block shows, label and line, as drawn.
+$GLOBALS['opts'] = ['mizzey_invoice_contact_phone' => '+20 2 2810 4455'];
+file_put_contents($argv[2] . '/phone_only.pdf', \MizzeySite\Invoices\InvoicePdf::bytes($cases['one']));
+$out['phone_only'] = true;
 echo json_encode($out);
 }
 """
@@ -371,8 +389,10 @@ class InvoicePdfRender(unittest.TestCase):
         self.assertAlmostEqual(40, foot["x0"], delta=3)
 
     def pill(self, name: str) -> dict:
-        # mPDF draws a rounded border as separate pieces (two sides, two rounded ends): the pill is their union.
-        parts = [d for d in drawings(self.dir / f"{name}.pdf", len(self.pages[name]) - 1) if near(d["color"]) and 900 < d["y0"] < 1000 and abs(d["width"] - 1.5) < 0.1]
+        # mPDF draws a rounded border as separate pieces (two sides, two rounded ends): the pill is their union, the pieces
+        # inside the totals panel (the card outline's are as wide but start above it or end below it).
+        panel = self.last_page_blocks(name)[1]
+        parts = [d for d in drawings(self.dir / f"{name}.pdf", len(self.pages[name]) - 1) if near(d["color"]) and panel["y0"] < d["y0"] and d["y1"] < panel["y1"] and abs(d["width"] - 1.5) < 0.1]
         self.assertTrue(parts, name)
         return {key: (min if key in ("x0", "y0") else max)(d[key] for d in parts) for key in ("x0", "y0", "x1", "y1")}
 
@@ -384,12 +404,13 @@ class InvoicePdfRender(unittest.TestCase):
         self.assertAlmostEqual(525 + 0.75, pill["x0"], delta=1)
         self.assertAlmostEqual(651 - 0.75, pill["x1"], delta=1)
         pill = self.pill("arabic")
-        label = [s for s in spans(self.dir / "arabic.pdf", len(self.pages["arabic"]) - 1) if 930 < s["y0"] < 975 and s["x0"] < 400]
+        label = [s for s in spans(self.dir / "arabic.pdf", len(self.pages["arabic"]) - 1) if pill["y0"] - 4 < s["y0"] < pill["y1"] and s["x0"] < 400]
         self.assertTrue(label)
         self.assertAlmostEqual(143 + 0.75, pill["x0"], delta=1)
         self.assertAlmostEqual(label[0]["x1"] - label[0]["x0"] + 48 - 1.5, pill["x1"] - pill["x0"], delta=1.5)
         # The tick as drawn: a stroke of 2 in a 24 box set at 16 px, so 1.33 px on the page, its path inside the 16 px box.
-        ticks = [d for d in drawings(self.dir / "three.pdf", len(self.pages["three"]) - 1) if near(d["color"]) and 900 < d["y0"] < 1000 and abs(d["width"] - 1.5) > 0.1]
+        three = self.pill("three")
+        ticks = [d for d in drawings(self.dir / "three.pdf", len(self.pages["three"]) - 1) if near(d["color"]) and three["y0"] < d["y0"] < three["y1"] and abs(d["width"] - 1.5) > 0.1]
         self.assertTrue(ticks)
         self.assertAlmostEqual(2 * 16 / 24, ticks[0]["width"], delta=0.05)
         self.assertAlmostEqual((19 - 5) * 16 / 24, ticks[0]["x1"] - ticks[0]["x0"], delta=0.6)
@@ -528,6 +549,56 @@ class InvoicePdfRender(unittest.TestCase):
                 self.assertAlmostEqual(22, box["x1"] - box["x0"], delta=0.6)
                 self.assertAlmostEqual(68, box["y0"], delta=0.6)
                 self.assertAlmostEqual(20, box["y1"] - box["y0"], delta=0.6)
+
+    def test_fr009_no_seller_settings_print_no_seller_block_the_customer_at_the_start(self) -> None:
+        # Every seller setting empty: no "Seller" label, and the customer block takes the seller's place at the start,
+        # 119 in English (the board's seller x) and ending at 675 in Arabic (the board's Arabic seller end).
+        for name, label, edge, at in (("bare", "Customer", "x0", 119), ("bare_ar", "العميل", "x1", 675)):
+            with self.subTest(name=name):
+                page = self.pages[name][0]
+                texts = [w["text"] for w in page]
+                self.assertNotIn("Seller", texts)
+                self.assertNotIn("البائع", texts)
+                self.assertAlmostEqual(at, find(page, label)[edge], delta=3)
+
+    def test_fr009_one_seller_field_shows_the_seller_block_as_drawn(self) -> None:
+        page = self.pages["phone_only"][0]
+        seller = find(page, "Seller")
+        self.assertAlmostEqual(119, seller["x0"], delta=3)
+        self.assertAlmostEqual(413, find(page, "Customer")["x0"], delta=3)
+        self.assertIn("2810", [w["text"] for w in page])
+
+    def last_page_blocks(self, name: str) -> tuple[list[dict], dict, dict, list[dict]]:
+        """The last page's words, its totals panel box, its card outline box and its row rules above the panel."""
+        pdf = self.dir / f"{name}.pdf"
+        index = len(self.pages[name]) - 1
+        drawn = drawings(pdf, index)
+        box = lambda found: {"y0": min(d["y0"] for d in found), "y1": max(d["y1"] for d in found)}  # noqa: E731
+        panel = [d for d in drawn if d["fill"] is not None and near(d["fill"], (238 / 255, 241 / 255, 250 / 255))]
+        outline = [d for d in drawn if near(d["color"]) and d["width"] > 1]
+        self.assertTrue(panel and outline, name)
+        rules = [d for d in drawn if near(d["color"], (220 / 255, 224 / 255, 233 / 255)) and d["y0"] < box(panel)["y0"]]
+        return self.pages[name][index], box(panel), box(outline), rules
+
+    def test_us5_the_totals_follow_the_last_line_and_the_card_ends_after_them(self) -> None:
+        # Owner's ruling, 21 Dec 2026 (departs from C1-Invoice's totals pinned to the card foot): the panel starts the
+        # board's 20 px section gap (the card body's flex gap) after the last line, for any number of lines, and the card
+        # ends 28 px (its bottom padding as drawn) after the panel; the page foot keeps its place at the page's foot.
+        # The one-line order's line has no options and one 20 px line: 39 px high, 9 above the line and 10 below, under its
+        # rule, so the panel starts 59 px under that rule.
+        page, panel, outline, rules = self.last_page_blocks("one")
+        self.assertAlmostEqual(max(d["y0"] for d in rules) + 39 + 20, panel["y0"], delta=1.5)
+        for name in ("one", "one_ar", "three", "arabic", "twelve", "discount", "mixed_ar"):
+            with self.subTest(name=name):
+                page, panel, outline, rules = self.last_page_blocks(name)
+                last = max(w["y1"] for w in page if w["y1"] < panel["y0"])
+                # The last line's text, then its 10 px cell padding (or the options' line box) and the 20 px gap.
+                self.assertGreater(panel["y0"] - last, 26)
+                self.assertLess(panel["y0"] - last, 36)
+                self.assertAlmostEqual(panel["y1"] + 28 + 1.5, outline["y1"], delta=1)
+                self.assertGreater([w for w in page if w["text"] in ("Page", "صفحة")][0]["y0"], 1000)
+        # A short order's card is no longer stretched to the page foot.
+        self.assertLess(self.last_page_blocks("one")[2]["y1"], 900)
 
 if __name__ == "__main__":
     unittest.main()

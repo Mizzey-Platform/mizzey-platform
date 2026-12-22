@@ -18,7 +18,8 @@
  * opening frame by frame, the price handles, every bottom sheet's drag and the toasts' place, on the category the
  * products are put in and on the simple product's page.
  *
- * Everything made here is prefixed "s12-" and removed; the options it sets are restored.
+ * Everything made here is prefixed "s12-" and removed; the options it sets are restored. The other zones' orders are
+ * kept in an option while they are moved, so a killed run is put right at the start of the next.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -112,6 +113,27 @@ run(
 		update_option( FixtureStockSource::OPTION, 'yes' );
 
 		// ---- Free delivery from EGP 1,000 in the store's country ------------------------------------------------------
+		// A run that was killed may have left its zone behind, or the other zones moved: what it recorded is put back
+		// first, and the zones test runs make (s12-, t165-, "t47 Egypt") are removed, so a stopped run is recovered.
+		$held = 't113_zone_orders';
+		// A zone deleted since (the constructor throws for an id that is gone) is passed over; the record goes either way.
+		foreach ( (array) get_option( $held, array() ) as $id => $was ) {
+			try {
+				$back = new \WC_Shipping_Zone( (int) $id );
+				if ( $back->get_id() ) {
+					$back->set_zone_order( (int) $was );
+					$back->save();
+				}
+			} catch ( \Exception $gone ) {
+				continue;
+			}
+		}
+		delete_option( $held );
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( preg_match( '/^(s12-[a-z0-9]{5} |t165-\d{6} |t47 Egypt$)/', (string) $existing['zone_name'] ) ) {
+				( new \WC_Shipping_Zone( (int) $existing['id'] ) )->delete();
+			}
+		}
 		$zone = new \WC_Shipping_Zone();
 		$zone->set_zone_name( "{$tag} Egypt" );
 		$zone->set_zone_order( 0 );
@@ -125,6 +147,36 @@ run(
 			}
 		);
 		update_option( "woocommerce_free_shipping_{$instance}_settings", array( 'title' => 'Free delivery', 'requires' => 'min_amount', 'min_amount' => '1000', 'ignore_discounts' => 'no' ) );
+		// Any other zone for the same country (one a stopped run left behind, at order 0 with a lower id) would win the
+		// match and leave the line empty (21 Dec 2026): the others move after this one for the scenario.
+		// Their orders are recorded before they move, so a run killed before its end is put right by the next one.
+		$orders = array();
+		foreach ( \WC_Shipping_Zones::get_zones() as $existing ) {
+			if ( (int) $existing['id'] !== $zone->get_id() ) {
+				$orders[ (int) $existing['id'] ] = (int) $existing['zone_order'];
+			}
+		}
+		update_option( $held, $orders, false );
+		$s->on_finish(
+			static function () use ( $orders, $held ): void {
+				foreach ( $orders as $id => $order ) {
+					try {
+						$moved = new \WC_Shipping_Zone( $id );
+						$moved->set_zone_order( $order );
+						$moved->save();
+					} catch ( \Exception $gone ) {
+						continue;
+					}
+				}
+				delete_option( $held );
+				\WC_Cache_Helper::get_transient_version( 'shipping', true );
+			}
+		);
+		foreach ( $orders as $id => $order ) {
+			$moved = new \WC_Shipping_Zone( $id );
+			$moved->set_zone_order( $order + 1000 );
+			$moved->save();
+		}
 		\WC_Cache_Helper::get_transient_version( 'shipping', true );
 
 		// ---- A simple product and a variable product, each in both languages ------------------------------------------
@@ -249,6 +301,34 @@ run(
 				),
 			);
 		};
+
+		// ---- 072 D2, D3 through the Store API: WooCommerce's own stock check stops the cart route before
+		// `woocommerce_check_cart_items`, and the mini cart still reads what each line needs ---------------------------
+		if ( null === WC()->cart ) {
+			wc_load_cart();
+		}
+		WC()->cart->empty_cart( false );
+		$line = (string) WC()->cart->add_to_cart( $simple->get_id(), 2 );
+		$simple->set_manage_stock( true );
+		$simple->set_stock_quantity( 0 );
+		$simple->save();
+		$read = static function (): array {
+			$response = rest_do_request( new \WP_REST_Request( 'GET', '/wc/store/v1/cart' ) );
+			return (array) ( json_decode( (string) wp_json_encode( $response->get_data() ), true )['extensions']['mizzey']['attention'] ?? array() );
+		};
+		$out = $read();
+		$check( 'out' === ( $out['lines'][ $line ] ?? '' ) && true === ( $out['held'] ?? null ), 'D3 the Store API cart says a line out of stock and holds Checkout though WooCommerce\'s own check stopped it (' . wp_json_encode( $out ) . ')' );
+		// A changed cart is asked about again within the request (the states are kept per lines and quantities).
+		$simple->set_stock_quantity( 1 );
+		$simple->save();
+		WC()->cart->set_quantity( $line, 3 );
+		$over = $read();
+		$check( 'over' === ( $over['lines'][ $line ] ?? '' ) && true === ( $over['held'] ?? null ), 'D2 the Store API cart says too many and holds Checkout (' . wp_json_encode( $over ) . ')' );
+		$simple->set_manage_stock( false );
+		$simple->set_stock_quantity( null );
+		$simple->save();
+		WC()->cart->empty_cart( false );
+		wc_clear_notices();
 
 		$plan   = array(
 			'tag'       => $tag,

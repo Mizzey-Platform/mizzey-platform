@@ -91,6 +91,9 @@ page by a normal load. 2. Given a page that must load in full (Classification of
   click), a download: the browser's normal behaviour.
 - The language switch: a full load (every word and the direction change).
 - Signing in or out, and the payment step: a full load (FR-006).
+- Staff signed in with the WordPress toolbar: pages change in place too; the toolbar stays (its menus keep working)
+  and its page items (Edit Product, Edit Category) follow the page shown. A page whose toolbar state differs from the
+  one shown (signed in or out in another tab) loads in full.
 - A page whose scripts or styles differ from the current one: its assets load before it shows, once.
 - A session that expired while browsing: the next request answers as a page load would (sign-in required).
 - The server answers an error or a redirect to another site: a normal load of that address.

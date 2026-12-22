@@ -70,6 +70,30 @@ const { state } = store( 'mizzey/mini-cart', {
 		deliveryAmount: { pre: '', num: '', suf: '' },
 		deliveryAfter: '',
 		deliveryLabel: '',
+		attention: [],
+		held: false,
+		// D7: the grouped notice for more than one line; a lone line says it on its line only.
+		get attentionOn() {
+			return state.hasLines && state.attention.length > 1;
+		},
+		// D8: a line that holds the order holds Checkout, which names the sentence under it. It has no address
+		// then, so no press, Enter or opened address leads on; it stays in the keyboard's order, as a link.
+		get checkoutHref() {
+			return state.held ? null : state.checkoutUrl;
+		},
+		get checkoutTab() {
+			return state.held && state.hasLines ? '0' : state.footTab;
+		},
+		get checkoutRole() {
+			return state.held ? 'link' : null;
+		},
+		get checkoutOff() {
+			return state.footOff || ( state.held ? 'true' : null );
+		},
+		get heldBy() {
+			return state.held ? 'mizzey-mini-cart-held' : null;
+		},
+		addedKey: '',
 		get loading() {
 			return state.status === 'loading';
 		},
@@ -108,6 +132,10 @@ const { state } = store( 'mizzey/mini-cart', {
 		get lineBusy() {
 			return getContext().line.key === state.busyKey;
 		},
+		// Quick Look's Added view (specs/075): the line the add just changed.
+		get lineAdded() {
+			return state.addedKey !== '' && getContext().line.key === state.addedKey;
+		},
 		get lineWaiting() {
 			return state.lineBusy && state.waiting;
 		},
@@ -117,7 +145,7 @@ const { state } = store( 'mizzey/mini-cart', {
 		},
 		get moreOff() {
 			const { line } = getContext();
-			return ! line.editable || ( line.max > 0 && line.shown + line.step > line.max );
+			return ! line.editable || line.state === 'over' || line.state === 'limit' || ( line.max > 0 && line.shown + line.step > line.max );
 		},
 		get moreLimit() {
 			return state.moreOff && ! state.locked ? '1' : null;
@@ -166,6 +194,22 @@ export function openMiniCart() {
 	return true;
 }
 
+/**
+ * Quick Look's Added view (specs/075 FR-007): the same lines, count and subtotal, the added line first and marked.
+ * The add's answer is the cart (its caller has it: Quick Look lends the lines only on an answer).
+ */
+export function showAdded( cart, key ) {
+	state.addedKey = key || '';
+	loadingNow = null;
+	apply( cart, true );
+	state.status = 'ready';
+}
+
+/** The Added view is left: the mini cart is the header's again. */
+export function leaveAdded() {
+	state.addedKey = '';
+}
+
 /** A bottom sheet, or from 1024 wide the end drawer: slice 1's overlay of that kind, its motion and its drag. */
 const DESKTOP = window.matchMedia( '(min-width: 1024px)' );
 function form( dialog ) {
@@ -203,10 +247,39 @@ function apply( cart, entering = false ) {
 	const words = state.words;
 	state.error = '';
 	const items = Array.isArray( cart.items ) ? cart.items : [];
+	const mizzey = ( cart.extensions && cart.extensions.mizzey ) || {};
+	// The lines that need the shopper, as the cart page knows them (072 D1 to D8): a state by line key, never a figure.
+	// With what an answer not drawn had to say once (kept), said now.
+	const given = mizzey.attention || {};
+	const att = { ...given, cut: { ...kept.cut, ...given.cut }, was: { ...given.was } };
+	const states = { ...given.lines };
+	for ( const key in kept.was ) {
+		if ( ! states[ key ] || states[ key ] === 'limit' ) {
+			states[ key ] = 'price';
+			att.was[ key ] = kept.was[ key ];
+		}
+	}
+	kept = { cut: {}, was: {} };
+	const text = ( m ) => m.pre + m.num.trim() + ( m.suf ? ' ' + m.suf : '' );
 	state.lines = items.map( ( item ) => {
 		const limits = item.quantity_limits || {};
 		const name = decode( item.name );
+		const lineState = states[ item.key ] || '';
+		const price = money( item.prices.price, item.prices );
+		const was = att.was && att.was[ item.key ];
+		let says = ( words.says || {} )[ lineState ] || '';
+		if ( lineState === 'price' ) {
+			says = was ? says.replace( '%1$s', text( money( was, item.prices ) ) ).replace( '%2$s', text( price ) ) : '';
+		}
+		// U3: a quantity the store lowered on its own is said once, in F3's words, never with a figure.
+		const cut = ! says && att.cut && att.cut[ item.key ];
 		return {
+			state: lineState,
+			cut: Boolean( cut ),
+			saysState: cut ? 'cut' : lineState,
+			says: cut ? words.lowered.replace( '%s', name ) : says,
+			out: lineState === 'out',
+			alert: lineState === 'over' || lineState === 'out' ? 'alert' : null,
 			key: item.key,
 			name,
 			url: item.permalink || '',
@@ -215,7 +288,7 @@ function apply( cart, entering = false ) {
 			image: item.images && item.images[ 0 ] ? item.images[ 0 ].src || item.images[ 0 ].thumbnail : '',
 			srcset: item.images && item.images[ 0 ] ? item.images[ 0 ].srcset || '' : '',
 			option: ( item.variation || [] ).map( ( v ) => own( decode( v.value ) ) ).join( words.listSep ),
-			price: money( item.prices.price, item.prices ),
+			price,
 			quantity: Number( item.quantity ),
 			shown: Number( item.quantity ),
 			min: Number( limits.minimum ) || 1,
@@ -225,13 +298,25 @@ function apply( cart, entering = false ) {
 			removeLabel: words.remove.replace( '%s', name ),
 		};
 	} );
+	state.attention = state.lines.filter( ( line ) => ( words.reasons || {} )[ line.state ] ).map( ( line ) => ( { key: line.key, name: line.name, url: line.url, reason: words.reasons[ line.state ] } ) );
+	state.held = Boolean( att.held );
+	// Quick Look's Added view lists the added line first.
+	const added = state.lines.findIndex( ( line ) => line.key === state.addedKey );
+	if ( added > 0 ) {
+		state.lines.unshift( ...state.lines.splice( added, 1 ) );
+	}
 	const t = cart.totals || {};
-	const shown = Number( t.total_items || 0 ) + ( state.incTax ? Number( t.total_items_tax || 0 ) : 0 );
+	// D3: a line out of stock is left out of the subtotal, as the cart page leaves it out.
+	const uncounted = items.filter( ( item ) => states[ item.key ] === 'out' ).reduce( ( sum, item ) => {
+		const lt = item.totals || {};
+		return sum + Number( lt.line_subtotal || 0 ) + ( state.incTax ? Number( lt.line_subtotal_tax || 0 ) : 0 );
+	}, 0 );
+	const shown = Number( t.total_items || 0 ) + ( state.incTax ? Number( t.total_items_tax || 0 ) : 0 ) - uncounted;
 	state.subtotal = money( shown, t );
 	state.count = plural( words.items, Number( cart.items_count ) || 0 );
 
 	// Free delivery: what specs/018 says the cart still needs (CART-07), nothing when it says nothing.
-	const rule = ( cart.extensions && cart.extensions.mizzey && cart.extensions.mizzey.free_shipping ) || {};
+	const rule = mizzey.free_shipping || {};
 	const unit = Number( t.currency_minor_unit ) || 0;
 	let fill = -1;
 	state.deliveryReached = false;
@@ -245,9 +330,10 @@ function apply( cart, entering = false ) {
 		state.deliveryLabel = words.reachedAlt;
 	} else if ( items.length && rule.amount_needed !== null && rule.amount_needed !== undefined ) {
 		const needed = Math.round( Number( rule.amount_needed ) * Math.pow( 10, unit ) );
-		// Measured as WooCommerce's free shipping method measures it: the shown subtotal less the discount.
+		// The share of the rule's minimum the cart has, as the cart page draws it (specs/072 B1).
+		const least = Math.round( Number( rule.amount_minimum || 0 ) * Math.pow( 10, unit ) );
 		const reached = Math.max( 0, shown - Number( t.total_discount || 0 ) - ( state.incTax ? Number( t.total_discount_tax || 0 ) : 0 ) );
-		fill = reached / ( reached + needed );
+		fill = least > 0 ? ( least - needed ) / least : reached / ( reached + needed );
 		const [ before, after ] = words.amount.split( '%s' );
 		state.deliveryBefore = before || '';
 		state.deliveryAmount = money( needed, t );
@@ -271,7 +357,7 @@ function apply( cart, entering = false ) {
 		boxExpected( state.deliveryShown );
 	}
 	if ( ! state.deliveryReached ) {
-		state.deliveryLabel = words.percent.replace( '%d', String( Math.round( state.fill * 100 ) ) );
+		state.deliveryLabel = words.percent.replace( '%d', String( Math.min( 99, Math.round( state.fill * 100 ) ) ) );
 	}
 }
 
@@ -285,14 +371,72 @@ async function ask( path, options = {} ) {
 	if ( nonce ) {
 		headers.Nonce = nonce;
 	}
+	// The mini cart's own reads: a lowered quantity or a changed price is said here once (U3, C9).
+	headers[ 'X-Mizzey-Mini' ] = '1';
 	const response = await fetch( state.rest + path, { credentials: 'same-origin', cache: 'no-store', ...options, headers } );
 	nonce = response.headers.get( 'Nonce' ) || nonce;
 	const body = await response.json().catch( () => null );
 	if ( ! response.ok || ! body ) {
-		throw new Error( ( body && body.message ) || state.words.error );
+		// A refusal for a conflict carries the cart the server read (and spent its one-time words on).
+		throw Object.assign( new Error( ( body && body.message ) || state.words.error ), { cart: body && body.data && body.data.cart } );
 	}
 	return body;
 }
+
+/** The attention look (072 D1 to D8, mini-cart-attention.css), in no page's load: added once; settles when loaded or failed. */
+let attentionSheet = null;
+function attentionLook() {
+	if ( ! attentionSheet ) {
+		// C8: the lines wait at most 3 s, then show; the link stays and may still arrive. Only a failed look is taken
+		// out, and only if it is still this attempt, so the next cart asks again.
+		const link = document.createElement( 'link' );
+		let timer = 0;
+		const attempt = new Promise( ( done ) => {
+			link.rel = 'stylesheet';
+			link.href = state.attentionStyle;
+			link.id = 'mizzey-mini-cart-attention-css';
+			link.onload = () => {
+				clearTimeout( timer );
+				done( true );
+			};
+			link.onerror = () => {
+				clearTimeout( timer );
+				link.remove();
+				if ( attentionSheet === attempt ) {
+					attentionSheet = null;
+				}
+				done( false );
+			};
+			document.head.appendChild( link );
+			timer = setTimeout( () => done( false ), 3000 );
+		} );
+		attentionSheet = attempt;
+	}
+	return attentionSheet;
+}
+
+const attentionOf = ( cart ) => ( cart && cart.extensions && cart.extensions.mizzey && cart.extensions.mizzey.attention ) || {};
+
+/*
+ * What the server says once (U3, C9): a quantity it lowered and a changed price, both spent when it answers. An answer
+ * not drawn (a load replaced by a newer one, a refused change) keeps them for the next cart drawn.
+ */
+let kept = { cut: {}, was: {} };
+function keep( cart ) {
+	const att = attentionOf( cart );
+	Object.assign( kept.cut, att.cut );
+	for ( const key in att.lines ) {
+		if ( att.lines[ key ] === 'price' && att.was && att.was[ key ] ) {
+			kept.was[ key ] = att.was[ key ];
+		}
+	}
+}
+
+/** A cart with a line that needs the shopper waits for that look, so nothing shows unstyled. */
+const looked = ( cart ) => {
+	const att = attentionOf( cart );
+	return att.held || Object.keys( { ...att.lines, ...kept.was } ).length ? attentionLook().then( () => cart ) : cart;
+};
 
 let loadingNow = null;
 function load() {
@@ -300,13 +444,15 @@ function load() {
 	state.deliveryWay = '';
 	state.status = 'loading';
 	state.error = '';
-	const mine = ( loadingNow = ask( 'cart' ) );
+	const mine = ( loadingNow = ask( 'cart' ).then( looked ) );
 	return mine
 		.then( ( cart ) => {
 			if ( mine === loadingNow ) {
 				apply( cart, true );
 				// The header's count is told the server's count too: an add made elsewhere may not have reached it.
 				tell( cart );
+			} else {
+				keep( cart );
 			}
 		} )
 		.catch( () => {
@@ -352,10 +498,11 @@ async function send( path, body, key, atOnce = false ) {
 	state.waiting = atOnce;
 	waiting = setTimeout( () => ( state.waiting = true ), busyAfter() );
 	try {
-		const cart = await ask( path, { method: 'POST', body: JSON.stringify( body ) } );
+		const cart = await looked( await ask( path, { method: 'POST', body: JSON.stringify( body ) } ) );
 		apply( cart );
 		tell( cart );
 	} catch ( error ) {
+		keep( error.cart );
 		state.error = decode( error.message ) || state.words.error;
 		// Refused: the number is the server's again.
 		state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );

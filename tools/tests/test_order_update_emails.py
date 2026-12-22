@@ -180,7 +180,7 @@ class Shipped(unittest.TestCase):
         for part in ("طلبك في الطريق إليك.", "مريم، تم تسليم طلبك إلى شركة الشحن. ويمكن متابعته برقم التتبّع أدناه.", "شركة الشحن", "رقم التتبّع",
                      "تتبّع الشحنة", "يفتح صفحة شركة الشحن.", "عرض الطلب", "طلب "):
             self.assertIn(part, words)
-        self.assertIn('<span dir="ltr">48213907</span>', html)
+        self.assertIn('<span dir="ltr" style="white-space:nowrap;">48213907</span>', html)
 
 
 class Delivered(unittest.TestCase):
@@ -605,13 +605,13 @@ class SliceTwoFixes(unittest.TestCase):
 
     def test_item10_long_values_break_instead_of_widening_the_email(self) -> None:
         html, _ = render("refunded", partial=False, refunded=10540, refunds=[{"date": "2 December 2026", "amount": 10540}], net=0, reference="RF-" + "7" * 60)
-        cell = re.search(r'<td[^>]*>(?:<span dir="ltr">)?RF-7{60}', html)
+        cell = re.search(r'<td[^>]*><span dir="ltr" style="([^"]*)">RF-7{60}', html)
         self.assertIsNotNone(cell)
-        self.assertIn("word-break:break-all", cell.group(0))
+        self.assertIn("word-break:break-all", cell.group(1))
         html, _ = render("shipped", carrier="Bosta", tracking="9" * 60, carrier_url="")
-        cell = re.search(r'<td[^>]*>(?:<span dir="ltr">)?9{60}', html)
+        cell = re.search(r'<td[^>]*><span dir="ltr" style="([^"]*)">9{60}', html)
         self.assertIsNotNone(cell)
-        self.assertIn("word-break:break-all", cell.group(0))
+        self.assertIn("word-break:break-all", cell.group(1))
 
 
 class EveryUpdate(unittest.TestCase):

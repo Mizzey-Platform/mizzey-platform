@@ -557,7 +557,7 @@
 .mizzey-buy__price {
 	color: var(--mizzey-color-role-primary);
 	font: var(--mizzey-type-price-lg);
-	font-feature-settings: "tnum" 1;
+	font-variant-numeric: tabular-nums;
 }
 
 .mizzey-buy__old {
@@ -990,7 +990,6 @@
 
 .mizzey-buy__add {
 	inline-size: 100%;
-	box-shadow: var(--mizzey-elevation-glow-primary);
 }
 
 .mizzey-buy__add:disabled,
@@ -1355,7 +1354,6 @@ body.has-buy-bar .mizzey-consent {
 .mizzey-buy-bar__add {
 	flex: 1;
 	min-inline-size: 0;
-	box-shadow: var(--mizzey-elevation-glow-primary);
 }
 
 @media (min-width: 1024px) {

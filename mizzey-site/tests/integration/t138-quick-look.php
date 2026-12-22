@@ -1,14 +1,18 @@
 <?php
 /**
- * t138, spec 066 slice 11 (D-26, a recorded gift): Quick Look, in a real browser and over its address.
+ * t138, spec 066 slice 11 and spec 075 slice 1 (D-26, a recorded gift): Quick Look, in a real browser and over its
+ * address.
  *
  * Over the address: the answer for each product and language holds the product and nothing of any visitor's (no nonce,
  * no cookie, the same for a guest and a signed-in customer), may be kept and is asked for again each time (304 while
- * it stands), and a price or a stock change is in the next one; a product no visitor may see has none.
+ * it stands), and a price change is in the next one with no stock figure anywhere; a product no visitor may see has
+ * none. Since spec 075 the answer is the drawn side panel (no brand, no feature list, the three trust lines), and past
+ * the limit one address is told to wait while a second address still reads (AC-10).
  *
- * In the browser (mizzey-site/tests/browser/quick-look.cjs), in Chromium and WebKit, in English and Arabic, at 1024,
- * 1440 and 1920 wide, with touch and with a keyboard: the control on the card, the window against C1-Category-Desktop in
- * numbers, every state of it, the buying, the heart, and the ways in and out.
+ * In the browser (mizzey-site/tests/browser/quick-look.cjs), in Chromium and WebKit, in English and Arabic, with the
+ * mouse and the keyboard: the control on the card, loading and closing while it loads, another try, the add and its
+ * refusal, an old nonce, the heart, and the ways in and out (spec 075). The DB-free
+ * mizzey-site/tests/browser/quick-look-unit.cjs measures the side panel against C1-Quick-Look-Options, touch included.
  *
  * Fixtures, all prefixed "ql-" and removed: a product on sale with three photos, a product with two options, photos of
  * its own for one and a combination sold out, one sold out, one with a 200 character name and no photo, one with no
@@ -19,7 +23,11 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
+use MizzeySite\Storefront\ProductQuickLook;
+use MizzeySite\Storefront\ProductPage;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_storefront.php';
@@ -94,6 +102,15 @@ run(
 		$tag = 'ql-' . strtolower( wp_generate_password( 5, false, false ) );
 		do_action( 'wpml_switch_language', 'en' );
 
+		// A run killed during its popup pass left the store on the popup: the look it recorded is put back first (t113's
+		// pattern), so the panel's checks below run on the store's own look.
+		$look_held = 't138_look_was';
+		$recorded  = get_option( $look_held );
+		if ( is_array( $recorded ) ) {
+			false === $recorded['was'] ? delete_option( ProductQuickLook::OPTION ) : update_option( ProductQuickLook::OPTION, $recorded['was'] );
+			delete_option( $look_held );
+		}
+
 		// The cart asks the stock source (specs/062): the development stand-in answers for this run.
 		$fixture_was = get_option( FixtureStockSource::OPTION );
 		$s->on_finish(
@@ -102,6 +119,18 @@ run(
 			}
 		);
 		update_option( FixtureStockSource::OPTION, 'yes' );
+
+		// The panel's trust lines come from the staff's statements and the free delivery threshold; a site with
+		// neither shows none (round 2: no empty trust bar), so the run states its own authenticity line.
+		$authentic_was = get_option( ProductPage::AUTHENTIC . 'en' );
+		$s->on_finish(
+			static function () use ( $authentic_was ): void {
+				false === $authentic_was ? delete_option( ProductPage::AUTHENTIC . 'en' ) : update_option( ProductPage::AUTHENTIC . 'en', $authentic_was );
+			}
+		);
+		if ( '' === trim( (string) $authentic_was ) ) {
+			update_option( ProductPage::AUTHENTIC . 'en', 'Every product is authentic.' );
+		}
 
 		$term = wp_insert_term( "{$tag} category", 'product_cat' );
 		$cat  = is_array( $term ) ? (int) $term['term_id'] : 0;
@@ -221,7 +250,7 @@ run(
 		$one  = $ask( 'en', $ids['en']['sale'] );
 		$html = (string) ( $body( $one )['html'] ?? '' );
 		$tags = (string) wp_remote_retrieve_header( $one, 'etag' );
-		$check( 200 === $code( $one ) && str_contains( $html, "{$tag} L-Theanine" ) && str_contains( $html, 'Only' ) === false, 'D-26 the address answers with the product (' . $code( $one ) . ')' );
+		$check( 200 === $code( $one ) && str_contains( $html, "{$tag} L-Theanine" ) && str_contains( $html, 'class="mizzey-buy__stock" data-state="in"' ), 'D-26 the address answers with the product, in stock (' . $code( $one ) . ')' );
 		$check( str_contains( (string) wp_remote_retrieve_header( $one, 'cache-control' ), 'public' ) && '' !== $tags && array() === wp_remote_retrieve_cookies( $one ), 'D-26 the answer may be kept, names its version, and sets no cookie (' . wp_remote_retrieve_header( $one, 'cache-control' ) . ')' );
 		$check( 0 === preg_match( '/nonce/i', (string) wp_remote_retrieve_body( $one ) ) && ! str_contains( $html, '"wished"' ), 'D-26 the answer holds no nonce and no wishlist' );
 		$check( 304 === $code( $ask( 'en', $ids['en']['sale'], array( 'If-None-Match' => $tags ) ) ), 'D-26 asked again while it stands, it is not sent again' );
@@ -236,24 +265,57 @@ run(
 		$sale->save();
 		$next = $ask( 'en', $ids['en']['sale'], array( 'If-None-Match' => $tags ) );
 		$html = (string) ( $body( $next )['html'] ?? '' );
-		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && str_contains( $html, 'Only a few left' ) && 0 === preg_match( '~Only \d|\d+ left~', $html ), 'D-26 a price and a stock change are in the next answer, the stock as words with no figure' );
+		$check( 200 === $code( $next ) && str_contains( $html, '790' ) && str_contains( $html, 'class="mizzey-buy__stock" data-state="low"' ) && 0 === preg_match( '~Only \d|\d+ left|data-stock~', $html ), 'AC-2 AC-4 a price or stock change is in the next answer (few left), and no stock figure in any word or attribute' );
+		$notice = array( 'en' => 'This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'ar' => 'هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك.' );
+		foreach ( $notice as $language => $words ) {
+			$sold = (string) ( $body( $ask( $language, $ids[ $language ]['out'] ) )['html'] ?? '' );
+			$check( str_contains( $sold, 'class="mizzey-buy__stock" data-state="out"' ) && str_contains( $sold, '<div class="mizzey-look__out" role="status">' ) && str_contains( $sold, esc_html( $words ) ), "AC-4 out of stock in '{$language}': the server's notice says it, the stock line says out" );
+		}
 		$sale->set_sale_price( '800' );
 		$sale->set_stock_quantity( 5 );
 		$sale->save();
 		$arabic = $body( $ask( 'ar', $ids['ar']['sale'] ) );
-		$check( str_contains( (string) ( $arabic['html'] ?? '' ), 'عرض كل التفاصيل' ) && str_contains( (string) ( $arabic['html'] ?? '' ), $names['sale'] ) && 'نفدت الكمية' === ( $arabic['state']['words']['out'] ?? '' ), 'D-26 in Arabic: the Arabic product, in Arabic words' );
-		$check( 3 === substr_count( $html, 'mizzey-look__feature"' ), 'D-26 three key features of four' );
+		$check( str_contains( (string) ( $arabic['html'] ?? '' ), 'عرض التفاصيل الكاملة' ) && str_contains( (string) ( $arabic['html'] ?? '' ), $names['sale'] ) && 'نفدت الكمية' === ( $arabic['state']['words']['out'] ?? '' ), 'D-26 in Arabic: the Arabic product, in Arabic words' );
+		$check( ! str_contains( $html, 'mizzey-look__feature' ) && ! str_contains( $html, "{$tag} Brand" ) && 1 === substr_count( $html, 'class="mizzey-overlay__body' ) && 1 === substr_count( $html, 'class="mizzey-overlay__footer' ) && str_contains( $html, 'class="mizzey-look__trust"' ) && ! str_contains( $html, 'sold by' ), 'AC-2 the drawn panel: a body and a foot, the trust lines without a seller line, no brand and no feature list' );
 		$check( 404 === $code( $ask( 'en', 999999999 ) ), 'D-26 no product, no answer' );
 		wp_update_post( array( 'ID' => $plain->get_id(), 'post_status' => 'draft' ) );
 		$check( 404 === $code( $ask( 'en', $plain->get_id() ) ) && 404 === $code( $ask( 'en', $plain->get_id(), array(), array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( 1, $expire, 'logged_in' ) ) ) ) ) ), 'D-26 a draft has no answer, for anyone' );
 		wp_update_post( array( 'ID' => $plain->get_id(), 'post_status' => 'publish' ) );
 
+		// ---- The address limit (spec 075 AC-10, FR-011) -------------------------------------------------------------
+		$held = $_SERVER['REMOTE_ADDR'] ?? null;
+		$keys = array();
+		$read = static function ( string $address ) use ( $ids ): \WP_REST_Response {
+			$_SERVER['REMOTE_ADDR'] = $address;
+			return rest_ensure_response( rest_do_request( new \WP_REST_Request( 'GET', '/mizzey/v1/quick-look/' . $ids['en']['sale'] ) ) );
+		};
+		try {
+			foreach ( array( '198.51.100.138', '198.51.100.139', '2001:db8:138::1', '2001:db8:139::1' ) as $address ) {
+				$_SERVER['REMOTE_ADDR'] = $address;
+				$keys[]                 = ProductQuickLook::counter( RecoveryLimiter::address() );
+			}
+			WindowCounter::write( $keys[0], ProductQuickLook::LIMIT, time() + MINUTE_IN_SECONDS );
+			WindowCounter::write( $keys[2], ProductQuickLook::LIMIT, time() + MINUTE_IN_SECONDS );
+			$over  = $read( '198.51.100.138' );
+			$other = $read( '198.51.100.139' );
+			$check( 429 === $over->get_status() && (int) ( $over->get_headers()['Retry-After'] ?? 0 ) > 0 && 0 === preg_match( '/\d/', (string) ( $over->get_data()['message'] ?? '' ) ), 'AC-10 past the limit one address is told to wait, with no figure in the words (' . $over->get_status() . ')' );
+			$check( 200 === $other->get_status(), 'AC-10 a second address still reads (' . $other->get_status() . ')' );
+			$check( 429 === $read( '2001:db8:138::ffff' )->get_status() && 200 === $read( '2001:db8:139::1' )->get_status(), 'AC-10 an IPv6 visitor is counted by its /64, as the search suggestions count it' );
+		} finally {
+			array_map( array( WindowCounter::class, 'forget' ), $keys );
+			if ( null === $held ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $held;
+			}
+		}
+
 		$plan = array(
 			'tag'  => $tag,
 			'api'  => '/mizzey/v1/quick-look/',
 			'shots' => (string) getenv( 'MIZZEY_SHOTS' ),
-			'en'   => array( 'category' => (string) get_term_link( $cat, 'product_cat' ), 'product' => get_permalink( $var->get_id() ), 'ids' => $ids['en'], 'words' => array( 'open' => 'Quick look', 'loading' => 'Loading the product', 'failed' => 'This product could not be loaded.', 'again' => 'Try again', 'added' => 'Added to your cart.', 'details' => 'View full details', 'out' => 'Out of stock. Add it to your wishlist to find it again.', 'closed' => 'This product cannot be bought online right now.', 'limit' => 'You have reached the limit for this item' ) ),
-			'ar'   => array( 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'product' => get_permalink( $ids['ar']['var'] ), 'ids' => $ids['ar'], 'words' => array( 'open' => 'نظرة سريعة', 'loading' => 'جارٍ تحميل المنتج', 'failed' => 'تعذّر تحميل هذا المنتج.', 'again' => 'حاول مجددًا', 'added' => 'أُضيف إلى سلتك.', 'details' => 'عرض كل التفاصيل', 'out' => 'نفدت الكمية. أضفه إلى المفضلة لتجده بسهولة لاحقًا.', 'closed' => 'لا يمكن شراء هذا المنتج عبر الإنترنت حاليًا.', 'limit' => 'وصلت إلى الحد المتاح لهذا المنتج' ) ),
+			'en'   => array( 'category' => (string) get_term_link( $cat, 'product_cat' ), 'product' => get_permalink( $var->get_id() ), 'ids' => $ids['en'], 'words' => array( 'open' => 'Quick look', 'loading' => 'Loading the product', 'failed' => 'This product could not be loaded.', 'again' => 'Try again', 'added' => 'Added to your cart.', 'cart' => 'Your cart', 'tick' => 'Added', 'details' => 'View full details', 'few' => 'Only a few left', 'out' => 'This product is out of stock right now. Save it to your wishlist and we will keep it there for you.', 'closed' => 'This product cannot be bought online right now.', 'limit' => 'You have reached the limit for this item' ) ),
+			'ar'   => array( 'category' => $in_ar( (string) get_term_link( $cat_ar > 0 ? $cat_ar : $cat, 'product_cat' ) ), 'product' => get_permalink( $ids['ar']['var'] ), 'ids' => $ids['ar'], 'words' => array( 'open' => 'نظرة سريعة', 'loading' => 'جاري تحميل المنتج', 'failed' => 'تعذّر تحميل هذا المنتج.', 'again' => 'حاول مجددًا', 'added' => 'أُضيف إلى سلتك.', 'cart' => 'سلتك', 'tick' => 'أُضيف', 'details' => 'عرض التفاصيل الكاملة', 'few' => 'بقيت كمية قليلة', 'out' => 'هذا المنتج غير متوفر الآن. احفظه في المفضلة وسنحتفظ به لك هناك.', 'closed' => 'لا يمكن شراء هذا المنتج عبر الإنترنت حاليًا.', 'limit' => 'وصلت إلى الحد المتاح لهذا المنتج' ) ),
 		);
 		$page = wp_remote_get( $plan['en']['category'], array( 'timeout' => 60 ) );
 		$html = (string) wp_remote_retrieve_body( $page );
@@ -270,7 +332,34 @@ run(
 		foreach ( (array) ( $result['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
-		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 200, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 176, 'the browser made every check, 44 for each engine and language (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+
+		// ---- The popup (spec 075, the 21 December ruling: the store picks the look, both are kept) -------------------
+		$look_was = get_option( ProductQuickLook::OPTION );
+		update_option( $look_held, array( 'was' => $look_was ), false );
+		$s->on_finish(
+			static function () use ( $look_was, $look_held ): void {
+				false === $look_was ? delete_option( ProductQuickLook::OPTION ) : update_option( ProductQuickLook::OPTION, $look_was );
+				delete_option( $look_held );
+			}
+		);
+		update_option( ProductQuickLook::OPTION, 'popup' );
+		$page = wp_remote_get( $plan['en']['category'], array( 'timeout' => 60 ) );
+		$html = (string) wp_remote_retrieve_body( $page );
+		storefront_refuse_shell( $plan['en']['category'], (int) wp_remote_retrieve_response_code( $page ), $html );
+		$flat = str_replace( '\\/', '/', $html ); // The import map is JSON, its slashes escaped.
+		$check( str_contains( $flat, 'quick-look/popup-open.js' ) && str_contains( $flat, 'quick-look/popup.js' ) && str_contains( $flat, 'quick-look/shared.js' ) && ! str_contains( $flat, 'quick-look/open.js' ) && ! str_contains( $flat, 'quick-look/look.js' ), 'the popup: the page is served the popup\'s scripts and the shared one, not the panel\'s' );
+		$check( ! str_contains( $html, 'class="mizzey-look' ) && ! str_contains( $html, 'quick-look/popup.css"' ), 'the popup: the page a guest is sent carries neither the window nor its stylesheet' );
+		$popup  = $body( $ask( 'en', $ids['en']['sale'] ) );
+		$markup = (string) ( $popup['html'] ?? '' );
+		$check( 'popup' === ( $popup['look'] ?? '' ) && str_contains( $markup, "{$tag} L-Theanine" ) && str_contains( $markup, 'class="mizzey-look__prices"' ) && ! str_contains( $markup, 'mizzey-overlay__footer' ), 'the popup: the answer says its look and carries the popup\'s markup, not the panel\'s (' . ( $popup['look'] ?? 'none' ) . ')' );
+		$result = t138_browser( array_merge( $plan, array( 'look' => 'popup', 'parts' => array( 'ways', 'buying' ) ) ) );
+		$check( empty( $result['error'] ), 'the popup: the browser ran' . ( empty( $result['error'] ) ? '' : ': ' . substr( (string) $result['error'], 0, 1500 ) ) );
+		$rows = (array) ( $result['checks'] ?? array() );
+		foreach ( $rows as $row ) {
+			$check( true === $row['ok'], 'the popup: ' . (string) $row['what'] );
+		}
+		$check( 4 === count( array_filter( $rows, static fn ( array $row ): bool => str_contains( (string) $row['what'], 'the window 920 in the middle' ) ) ), 'the popup: it opens, adds, and is measured at 920 with a 400 photo in each engine and language (' . count( $rows ) . ' checks)' );
 		return $ok;
 	}
 );
