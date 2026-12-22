@@ -53,6 +53,7 @@ const RENDER = `namespace MizzeySite\\Accounts { class TrackOrder { const NONCE 
 namespace MizzeySite\\Account { class AddressBook { const LENGTHS = ['first_name' => 60, 'last_name' => 60, 'phone' => 32, 'state' => 10, 'city' => 80, 'district' => 80, 'place' => 10, 'address_1' => 200, 'building' => 40, 'floor' => 20, 'apartment' => 20, 'landmark' => 120]; public static function all($u) { return []; } }
 	class AddressForm { public static function locations($v) { return ['city' => ['nasr' => 'Nasr City'], 'district' => ['d7' => 'District 7']]; } public static function state() { return []; } } }
 namespace MizzeySite\\Address { class AddressDirectory { const UNLISTED = '__unlisted'; public static function names($v) { return ['state' => [], 'city' => [], 'district' => []]; } } }
+namespace MizzeySite\\Security { class Turnstile { public static function slot($form) { return ""; } } }
 namespace MizzeySite\\Checkout { class EgyptianAddress { public static function line(...$a) { return implode(', ', array_filter($a)); } }
 	class CheckoutAddress { public static function grouped($p) { return $p; } } }
 namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';

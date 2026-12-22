@@ -987,14 +987,14 @@ function review(bool $shown, string $unticked = ''): string
         . element('form', ['class' => 'mizzey-checkout__place-form', 'id' => 'mizzey-checkout-place-form', 'method' => 'post', 'action' => esc_url(wc_get_checkout_url()), 'novalidate' => true, 'data-checkout-place-form' => ''],
             element('input', ['type' => 'hidden', 'name' => '_mizzey_place', 'value' => wp_create_nonce(CheckoutPayment::PLACE)])
             . note()
-            // Guest checkout's invisible bot check (spec 070 FR-001); Place order asks it for a token. Signed in, none.
-            . (is_user_logged_in() ? '' : Turnstile::slot('checkout'))
             . element('div', ['class' => 'mizzey-checkout__terms' . ('' !== $unticked ? ' is-error' : ''), 'data-checkout-terms' => '', 'data-checkout-terms-recorded' => $recorded],
                 element('label', ['class' => 'mizzey-checkout__terms-label'],
                     element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
                     . element('span', [], esc_html__('I agree to the terms and conditions and the privacy policy.', 'mizzey-site')))
                 . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-terms-message', 'data-checkout-terms-message' => ''], esc_html($unticked))
-                . ('' !== $links ? element('p', ['class' => 'mizzey-checkout__legal'], $links) : '')))
+                . ('' !== $links ? element('p', ['class' => 'mizzey-checkout__legal'], $links) : ''))
+            // Guest checkout's invisible bot check (spec 070 FR-001); Place order asks it for a token. Signed in, none.
+            . (is_user_logged_in() ? '' : Turnstile::slot('checkout')))
         . element('template', ['data-checkout-busy' => ''], button(['label' => __('Place order', 'mizzey-site'), 'busy' => true, 'busy_label' => __('Placing your order', 'mizzey-site')])));
 }
 

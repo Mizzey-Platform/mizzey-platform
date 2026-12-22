@@ -499,8 +499,9 @@ final class ProductDetails
                 . self::el('textarea', ['id' => 'mizzey-review-text', 'name' => 'comment', 'rows' => '4', 'maxlength' => (string) InputLengths::REVIEW, 'required' => true, 'placeholder' => __('What did you like, and what could be better?', 'mizzey-site')], '')
                 . $photos
                 // The bot checks (specs/070 FR-001, FR-013): the signup token and trap, and Cloudflare's slot when keys are set.
-                . SignupCheck::fields('review') . Turnstile::slot('review')
+                . SignupCheck::fields('review')
                 . self::el('p', ['class' => 'mizzey-review-entry__error', 'role' => 'alert'], esc_html($back))
+                . Turnstile::slot('review')
                 . self::el('button', ['type' => 'submit', 'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-review-entry__send']],
                     self::el('span', ['class' => 'mizzey-button__label'], esc_html__('Send review', 'mizzey-site')) . self::el('span', ['class' => 'mizzey-review-entry__loader'], $loader))
                 . self::input(['type' => 'hidden', 'name' => 'comment_post_ID', 'value' => (string) $product->get_id()]) . self::input(['type' => 'hidden', 'name' => 'comment_parent', 'value' => '0']) . ReviewEligibility::nonceField());
