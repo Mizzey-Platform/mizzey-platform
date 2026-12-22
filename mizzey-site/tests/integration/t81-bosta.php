@@ -24,6 +24,7 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Orders\TransitionGuard;
 use MizzeySite\Shipping\BostaCarrier;
 use MizzeySite\Shipping\CarrierStatus;
 use MizzeySite\Shipping\CodReconciliation;
@@ -154,11 +155,13 @@ run(
 		// ---- AC-4, AC-6: a delivery while a review is open is never lost ------------------------------------------
 		$meta  = static fn ( \WC_Order $o, string $key ): string => (string) $o->get_meta( $key );
 		$noted = static fn ( int $id, string $text ): int => count( array_filter( wc_get_order_notes( array( 'order_id' => $id ) ), static fn ( $n ) => str_contains( $n->content, $text ) ) );
-		// Staff mark the order reviewed on its form, which also posts the status the form was opened with.
-		$review_form = static function ( int $id ) use ( $staff, $fresh ): string {
+		// Staff mark the order reviewed on its form, which also posts the status the form was opened with, or one they chose.
+		$review_form = static function ( int $id, string $choice = '' ) use ( $staff, $fresh ): string {
 			wp_set_current_user( $staff );
-			$_POST = array( CarrierStatus::CLEAR => '1', CarrierStatus::CLEAR . '_nonce' => wp_create_nonce( CarrierStatus::CLEAR ), 'order_status' => 'wc-' . $fresh( $id )->get_status() );
+			$_POST = array( CarrierStatus::CLEAR => '1', CarrierStatus::CLEAR . '_nonce' => wp_create_nonce( CarrierStatus::CLEAR ), 'order_status' => 'wc-' . ( '' === $choice ? $fresh( $id )->get_status() : $choice ) );
 			CarrierStatus::reviewed( $id );
+			TransitionGuard::screen( $id );
+			delete_transient( 'mizzey_order_notices_' . $staff );
 			$posted = (string) $_POST['order_status'];
 			$_POST  = array();
 			wp_set_current_user( 0 );
@@ -214,6 +217,47 @@ run(
 		$o = $fresh( $two );
 		$check( '' === $meta( $o, CarrierStatus::REVIEW ) && $o->has_status( StatusModel::SHIPPED ), 'AC-4 mapping both closes it' );
 		delete_option( CarrierStatus::MAP );
+		// Staff map 46 to returned while a delivery is held behind its review.
+		$table   = array( '45' => 'delivered', '46' => 'returned' );
+		$waiting = $make( 'cod', StatusModel::SHIPPED );
+		$bosta( $waiting, 46, 'Returned to business' );
+		$bosta( $waiting, 45, 'Delivered' );
+		update_option( CarrierStatus::MAP, $table, false );
+		CarrierStatus::recheck();
+		$o = $fresh( $waiting );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '46=' === $meta( $o, CarrierStatus::REVIEW_CODES ) && str_starts_with( $meta( $o, CarrierStatus::HELD ), '45|' ), 'AC-4, AC-5 mapping 46 to returned does not fail an order whose delivery is held: it stays for staff (' . $o->get_status() . ')' );
+		$review_form( $waiting );
+		$o = $fresh( $waiting );
+		$check( $o->has_status( StatusModel::COD_COLLECTED ) && (string) wc_format_decimal( $o->get_total() ) === $meta( $o, CodReconciliation::COLLECTED ), 'AC-4, AC-6 marked reviewed, that delivery applies with its cash (' . $o->get_status() . ')' );
+		// A returned code that arrives after the held delivery joins the review.
+		$late = $make( 'cod', StatusModel::SHIPPED );
+		$bosta( $late, 104, 'Archived' );
+		$bosta( $late, 45, 'Delivered' );
+		$o = $bosta( $late, 46, 'Returned to business' );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '104=,46=returned' === $meta( $o, CarrierStatus::REVIEW_CODES ) && str_starts_with( $meta( $o, CarrierStatus::HELD ), '45|' ), 'AC-4, AC-5 a returned code after a held delivery joins the review and moves nothing (' . $o->get_status() . ')' );
+		delete_option( CarrierStatus::MAP );
+		// A code staff cleared is not applied by a later table change or save.
+		$cleared = $make( 'fixture_card', StatusModel::SHIPPED );
+		$webhook( $cleared, 46, 'Returned to business' );
+		$review_form( $cleared );
+		update_option( CarrierStatus::MAP, $table, false );
+		CarrierStatus::recheck();
+		$fresh( $cleared )->save();
+		$o = $fresh( $cleared );
+		$check( $o->has_status( StatusModel::SHIPPED ) && '' === $meta( $o, CarrierStatus::REVIEW ), 'AC-4 mapping a code staff already reviewed, then saving the order, does not apply it (' . $o->get_status() . ')' );
+		$o = $webhook( $cleared, 46, 'Returned to business' );
+		$check( $o->has_status( StatusModel::DELIVERY_FAILED ), 'AC-5 the same code from Bosta again is applied by the table (' . $o->get_status() . ')' );
+		delete_option( CarrierStatus::MAP );
+		// A status the order screen refuses (Cancelled with no reason) settles nothing.
+		$refused = $make( 'cod', StatusModel::PREPARING );
+		$bosta( $refused, 46, 'Returned to business' );
+		$bosta( $refused, 45, 'Delivered' );
+		$before = $fresh( $refused );
+		$posted = $review_form( $refused, 'cancelled' );
+		$o      = $fresh( $refused );
+		$check( 'wc-' . StatusModel::PREPARING === $posted && $meta( $before, CarrierStatus::REVIEW ) === $meta( $o, CarrierStatus::REVIEW ) && str_starts_with( $meta( $o, CarrierStatus::HELD ), '45|' ) && 0 === $noted( $refused, 'marked reviewed' ), 'AC-4 a refused status on the reviewed save keeps the review and the held delivery (' . $posted . ')' );
+		// The order screen's Custom Fields box cannot write what the plugin writes.
+		$check( is_protected_meta( BostaCarrier::CODE, 'post' ) && is_protected_meta( BostaCarrier::LABEL, 'post' ) && is_protected_meta( BostaCarrier::DELIVERED, 'post' ), "AC-4 the carrier's code, status and delivery time are protected order fields" );
 		// Staff moved the order ahead by hand.
 		$by_hand = $make( 'fixture_card', StatusModel::SHIPPED );
 		$fresh( $by_hand )->update_status( StatusModel::OUT_FOR_DELIVERY );
@@ -265,7 +309,7 @@ run(
 		// A move the status model refuses.
 		$early = $make( 'fixture_card', 'processing' );
 		$o     = $bosta( $early, 45, 'Delivered' );
-		$check( $o->has_status( 'processing' ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'cannot move there' ), 'AC-4 delivered on an order still Processing is not applied: the order is marked for review' );
+		$check( $o->has_status( 'processing' ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'cannot move there' ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'set the order status by hand once the order allows it' ), 'AC-4 delivered on an order still Processing is not applied: the order is marked for review, which says to set the status by hand later' );
 
 		// ---- AC-5: returned to origin --------------------------------------------------------------------------
 		$back = $make( 'fixture_card', StatusModel::SHIPPED );

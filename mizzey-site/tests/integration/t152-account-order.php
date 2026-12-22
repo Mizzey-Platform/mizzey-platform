@@ -121,7 +121,7 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
         $foreign->save();
         $product->set_price('9999.99');
         $product->save();
-        update_option(CarrierStatus::MAP, ['1521' => 'in-transit', '1522' => 'out-for-delivery', '1523' => 'returned'], false);
+        update_option(CarrierStatus::MAP, ['1521' => 'in-transit', '1522' => 'out-for-delivery', '1523' => 'returned', '1524' => 'delivered'], false);
 
         foreach (['en_US', 'ar'] as $locale) {
             $switched = switch_to_locale($locale);
@@ -217,6 +217,22 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 $check($travelling->has_status('out-for-delivery')
                     && str_contains(page($travelling), esc_html__('Unknown at the moment', 'mizzey-site')),
                     "$locale: an older refused carrier update is unknown and never rewinds the route");
+                foreach (['shipped' => ['out-for-delivery', '1521', 'Shipped', 'a late carrier update on an order staff put Out for delivery'],
+                    'out-for-delivery' => ['delivery-failed', '1524', 'Delivered', 'a delivery on an order staff set to Delivery Failed']] as $start => [$chosen, $code, $word, $case]) {
+                    $by_hand = t152_order($s, $product, $customers['owner'], $routes[$start]);
+                    $by_hand->update_meta_data(Shipped::TRACKING, 't152-by-hand');
+                    $by_hand->update_status($chosen);
+                    $by_hand->update_meta_data(BostaCarrier::CODE, $code);
+                    $by_hand->save();
+                    // Staff have looked at it, so the review no longer hides the carrier's word.
+                    $by_hand = wc_get_order($by_hand->get_id());
+                    $by_hand->delete_meta_data(CarrierStatus::REVIEW);
+                    $by_hand->delete_meta_data(CarrierStatus::REVIEW_CODES);
+                    $by_hand->save_meta_data();
+                    $check($by_hand->has_status($chosen)
+                        && esc_html__('Unknown at the moment', 'mizzey-site') === esc_html(\MizzeySite\Theme\AccountOrder\carrier_label($by_hand)),
+                        "$locale: $case reads unknown, never $word");
+                }
 
                 $refunded = t152_order($s, $product, $customers['owner'], $routes['completed']);
                 foreach ([['amount' => '100.10', 'date' => '2026-10-22 12:00:00'], ['amount' => '50.05', 'date' => '2026-10-24 12:00:00']] as $fixture) {

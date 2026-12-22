@@ -10,6 +10,7 @@ namespace MizzeySite\Shipping;
 
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Orders\TransitionGuard;
 
 defined('ABSPATH') || exit;
 
@@ -25,10 +26,12 @@ defined('ABSPATH') || exit;
  *   staff save the table, their table wins entirely.
  * - **A review** stays until staff clear it, or until every code in it is mapped; a second code adds to it. Codes that
  *   arrive meanwhile do not clear it, and a delivery is never lost behind it: a delivery after a failed attempt (47)
- *   answers it, and behind any other review it is held, then applied when staff mark the order reviewed.
+ *   answers it, and behind any other review it is held, then applied when staff mark the order reviewed. The table
+ *   never closes a review where a delivery waits and one of the codes now means returned: staff decide that one.
  * - **Returned to origin** is its own state: the order moves to Delivery Failed / Returned to Origin (specs/010).
  * - **Repeats** change nothing: a code is applied once per order. Only a code whose review staff cleared opens a new
- *   review when the carrier reports it again (a second failed attempt), never when the order is merely saved.
+ *   review when the carrier reports it again (a second failed attempt), never when the order is merely saved or the
+ *   table changes.
  * - **Cash on delivery** (SHIP-16): the first time a cash-on-delivery order reaches delivered, the amount collected and
  *   when are kept, once; staff record what Bosta remitted, when, and its reference on the order (`CodReconciliation`).
  * - **Tracking** (SHIP-03, SHIP-09): the carrier's tracking number fills the order's shipment when staff have not
@@ -115,6 +118,13 @@ final class CarrierStatus
         add_action('woocommerce_settings_save_shipping', [self::class, 'save']);
         add_action('woocommerce_admin_order_data_after_shipping_address', [self::class, 'orderPanel'], 30, 1);
         add_action('woocommerce_process_shop_order_meta', [self::class, 'reviewed'], 0, 1);
+        add_filter('is_protected_meta', [self::class, 'protectedMeta'], 10, 2);
+    }
+
+    /** What the carrier writes on the order is not typed over in the order screen's Custom Fields box. */
+    public static function protectedMeta(bool $protected, string $key): bool
+    {
+        return $protected || in_array($key, [BostaCarrier::CODE, BostaCarrier::LABEL, BostaCarrier::DELIVERED], true);
     }
 
     /** @return array<string,string> code => state: the table staff saved, or the default while they have saved none. */
@@ -206,7 +216,7 @@ final class CarrierStatus
     private static function sync(\WC_Order $order, Carrier $carrier, array $status): void
     {
         $codes = self::codes($order);
-        if (self::allMapped($codes)) {
+        if (self::allMapped($codes) && ! self::returnedOverDelivery($order, $codes)) {
             self::replay($order, $carrier, $status, $codes);
             $codes = self::codes($order);
         }
@@ -216,7 +226,7 @@ final class CarrierStatus
         if ($applied === $key || ($inReview && isset($codes[$status['code']]))) {
             return; // Applied once, or waiting in the open review.
         }
-        if ($inReview && $applied === self::reviewMark($key, $status) && self::$reported !== $order->get_id()) {
+        if ($inReview && self::$reported !== $order->get_id()) {
             return; // Staff cleared its review: only the carrier reporting it again opens another.
         }
         $held = self::held($order);
@@ -276,6 +286,19 @@ final class CarrierStatus
         }
 
         return $changed;
+    }
+
+    /**
+     * Whether the table would fail an order the carrier has since delivered: a delivery waits behind the review, or in
+     * it, and one of the codes now maps to returned.
+     *
+     * @param array<int|string,string> $codes
+     */
+    private static function returnedOverDelivery(\WC_Order $order, array $codes): bool
+    {
+        $states = array_map(static fn ($code): ?string => self::stateFor((string) $code), array_keys($codes));
+
+        return in_array('returned', $states, true) && (self::held($order) !== null || in_array('delivered', $states, true));
     }
 
     /**
@@ -362,6 +385,11 @@ final class CarrierStatus
             self::hold($order, $carrier, $status);
             return;
         }
+        if ($state === 'returned' && self::held($order) !== null) {
+            self::mark($order, $carrier, $code, self::reviewMark($key, $status));
+            self::review($order, $codes, $status, sprintf(__('%1$s sent status code %2$s (%3$s) after a delivery that waits for this review. The order was not moved: check the parcel with %1$s.', 'mizzey-site'), $carrier->name(), $code, $label));
+            return;
+        }
         $rank = self::RANK[$state] ?? 0;
         if ($rank > 0 && $rank < max((int) $order->get_meta(self::REACHED), self::STATUS_RANK[$from] ?? 0)) {
             self::mark($order, $carrier, $code, $key);
@@ -371,7 +399,7 @@ final class CarrierStatus
         }
         if (! $able) {
             self::mark($order, $carrier, $code, self::reviewMark($key, $status));
-            self::review($order, $codes, $status, sprintf(__('%1$s sent status code %2$s (%3$s), mapped to %4$s, but an order in %5$s cannot move there. The order was not moved.', 'mizzey-site'), $carrier->name(), $code, $label, $state, wc_get_order_status_name($from)));
+            self::review($order, $codes, $status, sprintf(__('%1$s sent status code %2$s (%3$s), mapped to %4$s, but an order in %5$s cannot move there. The order was not moved: set the order status by hand once the order allows it.', 'mizzey-site'), $carrier->name(), $code, $label, $state, wc_get_order_status_name($from)));
             return;
         }
         // What this step writes besides the status, put back if the store refuses the move.
@@ -390,13 +418,11 @@ final class CarrierStatus
                 CodReconciliation::collected($order, $status['at']);
             }
             $order->update_meta_data(self::REACHED, (string) $rank);
-            $stored = wc_get_order($order->get_id());
-            $was    = $stored instanceof \WC_Order ? (string) $stored->get_status() : $from;
             // One save: the cash is never recorded on an order that was not moved with it.
             $order->update_status((string) $target, sprintf(__('%1$s status %2$s (%3$s).', 'mizzey-site'), $carrier->name(), $code, $label));
             $stored = wc_get_order($order->get_id());
             $now    = $stored instanceof \WC_Order ? (string) $stored->get_status() : $from;
-            if ($now === $was && $now !== $target) {
+            if ($now !== $target) {
                 foreach ($before as $meta => $value) {
                     $value === '' ? $order->delete_meta_data($meta) : $order->update_meta_data($meta, $value);
                 }
@@ -589,7 +615,8 @@ final class CarrierStatus
     /**
      * Staff mark the carrier status reviewed, before the order screen's status change is checked. A delivery held behind
      * the review applies now; the form's status then follows it, since WooCommerce saves the posted one after this. A
-     * status staff chose on the same form that a delivery cannot follow (Delivery Failed) stands instead.
+     * status staff chose on the same form that a delivery cannot follow (Delivery Failed) stands instead; when the
+     * order screen is about to refuse that status, nothing is settled and the review waits with its delivery.
      *
      * @param mixed $orderId
      */
@@ -603,7 +630,12 @@ final class CarrierStatus
         if (! $order instanceof \WC_Order || (string) $order->get_meta(self::REVIEW) === '') {
             return;
         }
-        $held = self::held($order);
+        $held   = self::held($order);
+        $from   = (string) $order->get_status();
+        $chosen = $held === null ? null : self::chosenOver($order, $from);
+        if ($chosen !== null && TransitionGuard::check($order, $from, $chosen, TransitionGuard::postedReason(), true) !== null) {
+            return; // TransitionGuard::screen() refuses it next and says why.
+        }
         $order->delete_meta_data(self::REVIEW);
         $order->delete_meta_data(self::REVIEW_CODES);
         $order->delete_meta_data(self::HELD);
@@ -612,23 +644,31 @@ final class CarrierStatus
         $order->add_order_note(sprintf(__('Carrier status marked reviewed by %s.', 'mizzey-site'), $user->exists() ? $user->user_login : '-'), 0, false);
         foreach ($held === null ? [] : self::carriers() as $carrier) {
             if ($carrier->ownsOrder($order)) {
-                self::release($order, $carrier, $held);
+                self::release($order, $carrier, $held, $chosen);
                 return;
             }
         }
     }
 
-    /** @param array{code:string,label:string,at:int} $held */
-    private static function release(\WC_Order $order, Carrier $carrier, array $held): void
+    /** The status staff chose on this save when a delivery cannot follow it, or null when the delivery goes ahead. */
+    private static function chosenOver(\WC_Order $order, string $from): ?string
     {
-        $from   = (string) $order->get_status();
-        $chosen = isset($_POST['order_status']) ? StatusModel::bare(sanitize_key(wp_unslash((string) $_POST['order_status']))) : $from; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in reviewed().
+        $chosen = TransitionGuard::postedStatus() ?? $from;
         $target = StatusModel::isCash($order) ? StatusModel::COD_COLLECTED : 'completed';
-        $ends   = $chosen !== $from && ! in_array($chosen, StatusModel::DELIVERED, true) && ! StatusModel::allowed($chosen, $target)
-            && StatusModel::allowed($from, $chosen) && StatusModel::routeProblem($order, $from, $chosen) === null;
+
+        return $chosen === $from || in_array($chosen, StatusModel::DELIVERED, true) || StatusModel::allowed($chosen, $target) ? null : $chosen;
+    }
+
+    /**
+     * @param array{code:string,label:string,at:int} $held
+     * @param string|null                            $chosen The status staff chose instead of the delivery.
+     */
+    private static function release(\WC_Order $order, Carrier $carrier, array $held, ?string $chosen): void
+    {
+        $from = (string) $order->get_status();
         self::$applying = true;
         try {
-            if ($ends) {
+            if ($chosen !== null) {
                 self::mark($order, $carrier, $held['code'], $carrier->id() . ':' . $held['code']);
                 $order->save_meta_data();
                 $order->add_order_note(sprintf(__('%1$s status %2$s (%3$s) was not applied: staff chose %4$s.', 'mizzey-site'), $carrier->name(), $held['code'], $held['label'] !== '' ? $held['label'] : '-', wc_get_order_status_name($chosen)), 0, false);

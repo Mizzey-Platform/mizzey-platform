@@ -92,19 +92,24 @@ always needs review.
 
 ### A review and the codes that follow it
 
-A review one code set stays until staff mark the order reviewed, or until staff map every code in it. A later code does
-not clear it, even one that moves the order. A delivery is the exception, so that none is lost:
+A review one code set stays until staff mark the order reviewed, or until staff map every code in it (but see a held
+delivery and returned, below). A later code does not clear it, even one that moves the order. A delivery is the
+exception, so that none is lost:
 
 | While a review is open | What happens |
 |---|---|
 | A failed attempt (47) alone is in review, then a delivery | The delivery answers it: the review closes by itself, a note says so, and the order moves (card: Delivered; cash: COD Collected with the amount) |
 | Anything else is in review, then a delivery | The delivery is held with the review: nothing is collected or applied. The review's text names it and one note says it, once however often Bosta sends it again |
 | Staff mark that order reviewed | The held delivery applies on the same save. If staff chose on that save a status a delivery cannot follow (Delivery Failed), their choice stands and a note says the delivery was not applied |
+| Staff mark it reviewed with a status the order screen refuses (Refunded without the refund permission, Cancelled without a reason) | Nothing is settled: the review and the held delivery stay, and the order screen says why |
+| A delivery waits, held or in the review itself, and staff map one of the review's codes to returned | The table does not close the review: the order is not failed over a delivery. Staff decide, and marking it reviewed applies a held delivery |
+| A code mapped to returned arrives while a delivery is held | It joins the review and moves nothing |
 | Another code that needs review | It joins the review: both texts show, and mapping closes the review only when every code in it is mapped |
-| The same code from Bosta again, after staff cleared its review | A new review opens (a second failed attempt). Saving the order does not open one |
+| The same code from Bosta again, after staff cleared its review | A new review opens (a second failed attempt). Saving the order does not open one, and neither saving it nor changing the table applies the cleared code |
 
 "A delivery" is a code mapped to delivered. One the order cannot take yet (still Processing, for example) moves nothing
-and needs review itself, a failed attempt before it included. For a code left to staff on purpose, the review tells
+and needs review itself, a failed attempt before it included. Marking that reviewed does not apply it, so the review
+asks staff to set the order status by hand once the order allows it. For a code left to staff on purpose, the review tells
 them to check the parcel with Bosta, mark it reviewed, then set the order status by hand; only a code nobody knows asks
 them to map it.
 
@@ -140,6 +145,8 @@ them to map it.
   review; so do 46 (returned to business) and 60 (returned to stock).
 - A delivery that arrives while a review is open is never lost: it answers a failed attempt, and is held behind any
   other review until staff mark it reviewed (FR-010).
+- An older carrier code typed in the order screen's Custom Fields box: not possible, the carrier's fields are protected
+  (FR-013).
 - Staff moved the order ahead by hand, then an older code arrives: not applied (FR-011).
 - Staff save the table: it wins entirely, so a code they leave blank needs review even where the default maps it.
 
@@ -175,14 +182,17 @@ them to map it.
 - **FR-010**: An order whose carrier status is in review MUST NOT reach Delivered or COD Collected by any route
   (carrier, staff, list, bulk, REST) until staff mark the status reviewed on the order (AC-4, AC-5). A delivery that
   follows a failed attempt (47), the only code in review, closes that review and applies. Behind any other review it
-  MUST be held, named in the review, and applied when staff mark the order reviewed.
+  MUST be held, named in the review, and applied when staff mark the order reviewed; a save whose status the order
+  screen refuses MUST keep both. No cash MUST be recorded when the order did not move with it.
 - **FR-011**: A code that ranks behind what the order already reached (in transit, out for delivery, then delivered
   or returned) MUST NOT move it back, whether the carrier or staff put the order there (AC-4).
 - **FR-012**: A remittance MUST be refused before the carrier reported the cash collected, while the status is in
   review, and with an amount that is not plain digits or a date that does not exist; staff moving a cash order to
   COD Collected MUST record what was collected and when (AC-6).
 - **FR-013**: Saving the table MUST re-check every order in review, not a first page of them; a review closes only when
-  every code in it is mapped (AC-4).
+  every code in it is mapped, and never while a delivery waits and one of its codes maps to returned (AC-4, AC-5). A
+  code whose review staff cleared MUST be looked at again only when the carrier reports it. The carrier's own order
+  fields (`bosta_state_code`, `bosta_status`, `bosta_delivery_date`) MUST be protected from typing on the order screen.
 - **FR-014**: While staff have saved no table, the default legend (I-08, D-47) MUST map Bosta's codes as listed in
   Status legend, show them on the screen as the starting values, and leave the codes with no
   default (46, 47 and 60 among them) to staff;
@@ -220,3 +230,5 @@ Contractual stage: S1. Engineering timing: November 2026 (D-22, D-27).
 - Known limit: with the default table no Bosta code sets Delivery Failed by itself; staff set it after a review. The
   failed delivery limit of specs/070 counts only that status, so it depends on staff setting it. A parcel the courier
   lost or damaged (100, 101) should not be set to Delivery Failed: it would count against the customer.
+- Known limit: when staff and the carrier write to the same order in the same instant, a code that joins the review can
+  be lost from the review itself. The order's note about it stays.
