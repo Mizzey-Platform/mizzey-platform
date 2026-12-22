@@ -327,7 +327,8 @@ const INTERACTIVITY = ( () => {
 } )();
 
 /** render() and its state, from mini-cart.php itself (the shim stands in for WordPress). */
-const RENDER = `namespace MizzeySite\\Theme\\Header { function classes(string ...$n): string { return implode(' ', $n); } }
+const RENDER = `namespace MizzeySite\\Theme\\AccountHub { function saved_items(): int { return 0; } }
+namespace MizzeySite\\Theme\\Header { function classes(string ...$n): string { return implode(' ', $n); } }
 namespace MizzeySite\\Theme\\CartPage { function saved_logo(): string { return '<span class="mizzey-saved__logo" aria-hidden="true"><img class="mizzey-saved__logo-image" alt="" width="280" height="96" src="/coming-soon.webp"></span>'; } }
 namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function _x($t, $c, $d = 'default') { return __($t, $d); }

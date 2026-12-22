@@ -117,6 +117,7 @@ const MAP = ( real, popup ) => ( { imports: {
 // Slice 3: the mini cart as the theme renders it (mizzey-theme/inc/mini-cart.php, by the PHP command line with the
 // theme's test shim and the site's compiled Arabic), so Quick Look is checked against its real markup, words and script.
 const MINI_PHP = `<?php
+namespace MizzeySite\\Theme\\AccountHub { function saved_items(): int { return 0; } }
 namespace MizzeySite\\Theme\\Header { function classes(string ...$n): string { return implode(' ', $n); } }
 namespace {
 $GLOBALS['mizzey_preview_locale'] = $argv[2];
