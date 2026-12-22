@@ -106,7 +106,8 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 1. **Given** stock checked again on view, **Then** a line over what can be supplied, out of stock, or that cannot be
    confirmed shows its drawn sentence; the shopper lowers or removes it; Checkout is held with its sentence (D1 to D8).
    No stock figure is ever shown ("Only a few left" at most).
-2. **Given** a price that changed since the item was added, **Then** the line says so with both prices (D7).
+2. **Given** a price that changed since the item was added, **Then** the line says so with both prices (D6; the
+   board names D6 for this, D7 is the one notice above the lines).
 
 ### User Story 5 - Who is shopping (Priority: Medium)
 
@@ -142,17 +143,52 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   B1 to B4, and nothing when no rule is set (AC-4).
 - **FR-005**: The delivery row and total MUST follow the 1 December ruling: "Worked out at checkout" and "Total before
   delivery" until an address is known; never a guessed price (AC-2).
+  Slice 4 (built): the summary says "Total" only when its Delivery row shows a price or "Free" (or nothing needs
+  delivery); a zero rate only an out of stock line earned reads "Worked out at checkout" with "Total before delivery".
 - **FR-006**: Stock MUST be checked again on every view through 018's `CartStock` and the adapter; Checkout is held
   while a line needs attention; no stock figure is shown anywhere (AC-6).
+  Slice 4 (built): `CartAttention` gives each line one state (at the limit, too many, out of stock, not confirmed,
+  price changed). At the limit comes from the stock source's answer (no more can be added) or from WooCommerce's
+  "sold one at a time", never from WooCommerce's stock field (D-19), and is said without a figure: "You have reached
+  the limit for this item", in Arabic on the cart and the mini cart "وصلت إلى الحد المتاح من هذا المنتج" (the cart
+  boards' sentence, its own msgid with the context "cart"; the product page, Quick Look and the card keep "وصلت إلى
+  الحد المتاح لهذا المنتج"). It only turns "+" off (D1) and does not hold Checkout; too many, out of stock and not
+  confirmed hold it (D2, D3, D5): the button stays, marked unavailable, with "Check the marked items before you
+  continue." under it in the summary and the bar (D8). An out of stock line is left out of the total and says "Not
+  counted in your total" (D3); a code's share on that line comes off the discount rows, so Subtotal, the discounts and
+  Delivery add up to the total. More than one line that needs the shopper makes one notice above the lines with a row
+  per item, linked to its line on the cart page and to the product's page in the mini cart (a lowered row by its
+  product or variation, not its name), with no Close (D7, cart page and mini cart; the mini cart lists no rows for
+  lowered lines, the cart page does, the owner's ruling of 21 December 2026); a lone line says it on its line only (as C1-Cart-Desktop D7 draws), and a single removed item
+  (D4) or lowered quantity (F3) has its own notice. WooCommerce's own "not in stock" error is not shown beside them.
+  The line states are worked out on every read, the Store API's too (its own stock check stops before
+  `woocommerce_check_cart_items`), without a notice. A held Checkout leads nowhere: the mini cart's has no address
+  while held (still in the keyboard's order, told why), and a held cart that opens the checkout's address goes back to
+  the cart page.
 - **FR-007**: A price changed since the item was added MUST be detected and shown on the line with both prices; when
   carts join, quantities are combined within stock and the lowered quantity is said (AC-8). This detection is new
   (not in 018).
+  Slice 4 (built): the price is kept on the line when added (filled on first view for older lines) and compared with
+  the price now, in the price shown to the shopper (D6); the price kept on a line is common to every language's
+  line, so a language switch keeps one item one line (018). The joined cart says "Your saved cart and the items you just
+  added are together here." once, after sign-in, when nothing was lowered (F2); a guest sees the quiet line under
+  Checkout (F1). When the checkout says the joined carts (`joined()`), the cart page's F2 note is cleared with it, so
+  it is not said twice; an emptied cart clears it too.
+  The owner's rulings of 21 December 2026: a quantity a Store API read lowers (the mini cart, a change in place) is
+  said once with the F3 sentence ("We lowered the quantity of ... to what is available."), never with a stock figure
+  (U3); a changed price, once shown on the cart page, its fragment or the mini cart, becomes the line's price, so the
+  sentence and the notice clear on the next view (C9); where the frames word D5 and D6 differently, the wording most
+  frames draw is used ("We could not confirm that this is in stock. Please try again in a few minutes." and "The price
+  changed from %1$s to %2$s since you added it.").
 - **FR-008**: "Popular now" MUST be a staff-picked list kept by staff in the admin, shown only while in stock, with no
   automatic ranking (1 December ruling). The list's admin screen is new.
 - **FR-009**: Suggestions ("Add to your order") MUST come from 018's `CartSuggestions` (the staff's related products)
   and use the built product card (AC-5).
-- **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note "Delivery and any code are worked
-  out in the cart." changes to the 1 December delivery wording (AC-7).
+- **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note takes the wording the final board
+  draws, "Delivery and any code are worked out in the cart." ("يُحسب التوصيل وأي كود في السلة."), not the 1 December
+  wording (the owner's ruling of 21 December 2026: the board wins) (AC-7).
+  Status (slice 4): met. The drawn line states, the grouped notice, the held Checkout and its sentence are built as
+  the 14 December frames draw them, and the note reads as the board draws it.
 - **FR-011**: Every word MUST be translatable and translated, in the board's words; new sentences not already in the
   shop are drafts for the owner.
 - **FR-012**: Limits and checks on every cart action (rate per session and per network address through the shared
@@ -204,8 +240,8 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: after 
 | 1 | The cart page: lines, summary, delivery wording, empty state with Popular now | A, G; C1-Cart-Widths | #306 |
 | 2 | Changing in place: quantity, remove with Undo, move to wishlist, suggestions | E1 to E6 | #306 |
 | 3 | Codes | C1 to C5 | #306 |
-| 4 | Lines that need attention, price changed, who is shopping | D1 to D8, F1 to F3 | #306 |
-| 5 | The free delivery forms and the mini cart | B1 to B4, C1-Mini-Cart | #306 |
+| 4 | Lines that need attention, price changed, who is shopping (built) | D1 to D8, F1 to F3 | #306 |
+| 5 | The free delivery forms and the mini cart (built; the failed-picture tile left) | B1 to B4, C1-Mini-Cart | #306 |
 
 Slices 2 to 5 need 1.
 
@@ -217,6 +253,29 @@ Slices 2 to 5 need 1.
 - No cap of ten per order now (the owner: "yes, later").
 
 ### Open items
+
+- **Slice 4, not answered by the board** (for the owner): the D7 rows use the full product name (the board shows
+  short names and there is no short-name field); an out of stock line is left out of the subtotal and total, but a
+  per-item code still counts it in WooCommerce's total, so the summary takes that line's share off its discount rows
+  (the free delivery threshold no longer counts it, slice 5); F2 is not shown beside another notice. The Arabic board
+  was not measured in this slice.
+- **Slice 5 (built)**: the box draws B1 to B4 from `FreeShippingProgress` (the amount or items rule, its
+  share of the minimum, reached, or nothing), above the lines on a phone (8 under the head) and in the summary from a
+  tablet up (16 under "Order summary"; the tablet placement is not drawn and is the builder's choice). It counts the
+  lines the total counts: an out of stock line counts towards no minimum, and a free rate only it reaches reads
+  "Worked out at checkout". A change moves the fill and the van from where they were; the tick pops only when a change
+  reaches free delivery. Not answered by the board (for the owner): the cart boards draw the box in Tint (#EEF1FA),
+  the mini cart keeps #F1F4FB (the owner's comment 19); the mini cart note reads as the final board draws it,
+  "Delivery and any code are worked out in the cart." (FR-010 met, the owner's ruling of 21 December 2026); the mini
+  cart draws no items form (its board shows two forms). The mini cart (C1-Mini-Cart, 14 December round) reads the
+  same line states from the Store API (`extensions.mizzey.attention`: each line's state, the price a changed line was
+  added at, and whether Checkout is held): the grouped notice under the head, a line's sentence under its stepper, an
+  out of stock line dimmed with "Not counted in your total" and left out of the subtotal, and Checkout held with the
+  sentence under the buttons (the delivery note is not shown while held). The round's frames draw the lines with a 72
+  tile, line totals and no remove control, unlike the main C1-Mini-Cart frames; the built line layout is kept (for the
+  owner). The notice's rows are drawn as the board draws them (a 4 by 4 Muted dot 8 before each name, rows 24 high,
+  the underline 3 below the name), inside the D-21 style budget of the term pages. Left: the 19 December failed-picture tile ("Picture not available"), drawn on
+  C1-Cart-Desktop for the cart, the mini cart, the order summary and Order confirmed, which no slice yet owns.
 
 1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count.
 2. **Free delivery, items or amount**: settled by the owner on 8 December 2026 for the build: both drawn forms are

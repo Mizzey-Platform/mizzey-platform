@@ -30,8 +30,11 @@ defined('ABSPATH') || exit;
  */
 final class CartLines
 {
-    /** What WooCommerce keeps on every line; anything else is the line's own data. */
-    private const COMMON = ['key', 'product_id', 'variation_id', 'variation', 'quantity', 'data', 'data_hash', 'line_tax_data', 'line_subtotal', 'line_subtotal_tax', 'line_total', 'line_tax'];
+    /**
+     * What WooCommerce keeps on every line, and the price the line was added at (072 D6, also on every line); anything
+     * else is the line's own data.
+     */
+    private const COMMON = ['key', 'product_id', 'variation_id', 'variation', 'quantity', 'data', 'data_hash', 'line_tax_data', 'line_subtotal', 'line_subtotal_tax', 'line_total', 'line_tax', CartAttention::ADDED];
 
     /** @var array<string,string> The names given in this request, by what was asked. */
     private static array $keys = [];

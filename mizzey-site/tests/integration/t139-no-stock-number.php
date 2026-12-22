@@ -129,7 +129,8 @@ run(
 		$check( str_contains( (string) ( $quick['data']['html'] ?? '' ), 'class="mizzey-buy__stock" data-state="low"' ) && 0 === preg_match( T139_FIGURE, (string) $quick['data']['html'] ), '[HTTP] PDP-06 Quick Look says the status, with no figure' );
 
 		// ---- A stepper's limit, said without its number: the product page, Quick Look, the card's sheet, the mini cart ----
-		$limit  = array( 'en' => 'You have reached the limit for this item', 'ar' => 'وصلت إلى الحد المتاح لهذا المنتج' );
+		// The cart and the mini cart carry their own Arabic sentence (072, the cart boards), the product's steppers theirs.
+		$limit  = array( 'en' => 'You have reached the limit for this item', 'ar' => 'وصلت إلى الحد المتاح لهذا المنتج', 'ar cart' => 'وصلت إلى الحد المتاح من هذا المنتج' );
 		$cat_ar = (int) apply_filters( 'wpml_object_id', $cat, 'product_cat', true, 'ar' );
 		do_action( 'wpml_switch_language', 'ar' );
 		$shelf_ar = $get( (string) apply_filters( 'wpml_permalink', get_term_link( $cat_ar, 'product_cat' ), 'ar' ) );
@@ -144,7 +145,7 @@ run(
 			array( 'ar', 'cart', 'the mini cart', $shelf_ar ),
 		) as [ $lang, $on, $where, $html ] ) {
 			[ $said, $lines, $steppers ] = t139_limits( $html );
-			$check( array( $limit[ $lang ] ) === ( $said[ $on ] ?? array() ), "[HTTP] PDP-06 PLP-03 CART-10 {$where} ({$lang}) says that the limit is reached, in words alone (" . wp_json_encode( $said[ $on ] ?? null, JSON_UNESCAPED_UNICODE ) . ')' );
+			$check( array( $limit[ 'ar' === $lang && 'cart' === $on ? 'ar cart' : $lang ] ) === ( $said[ $on ] ?? array() ), "[HTTP] PDP-06 PLP-03 CART-10 {$where} ({$lang}) says that the limit is reached, in words alone (" . wp_json_encode( $said[ $on ] ?? null, JSON_UNESCAPED_UNICODE ) . ')' );
 			$check( $steppers > 0 && $lines === $steppers, "[HTTP] {$where} ({$lang}) holds one empty line for each of its steppers ({$lines} of {$steppers})" );
 			$check( 0 === preg_match( '~Maximum (?:%s|\d)|الحد الأقصى (?:%s|\d)|data-limit="\d~u', $html, $hit ), "[HTTP] {$where} ({$lang}) carries no number for it (" . ( $hit[0] ?? '' ) . ')' );
 		}

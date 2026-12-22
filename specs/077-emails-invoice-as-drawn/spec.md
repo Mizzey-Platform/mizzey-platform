@@ -144,6 +144,22 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   already issued. A refunded order retains its invoice and shows refunds and net paid.
 - A missing first name leaves a complete greeting. Missing pictures, addresses or links leave no empty controls.
   A free delivery line reads “Free” only when the order supports it.
+- Blocked or broken pictures never move the layout (the owner's report of 21 December 2026: in Gmail the logo
+  circle and the "Fast delivery" box went wide). Every picture carries its drawn width and height as attributes
+  and as inline width, height and max-width, has a short translated alt text (empty for a decorative icon) in a
+  small size that cannot wrap, and has no lazy loading, srcset or sizes. Each box that holds a picture has a fixed
+  width and height and hides what spills out. This sharpens FR-003.
+- Every email fits a 375 and a 320 px screen without web fonts, in English and Arabic (the owner's ruling of
+  21 December 2026). The 376 to 382 px overflow came from an order item without a picture: its row had two cells, so
+  the name sat in the 64 px picture column. Every item row keeps the 64 column and its empty 62 by 62 box (board
+  Email-Order-Long), the name in the name column, the amount in its own, the top rule full width, in every order
+  email in both languages. Text breaks at spaces first; a word splits only when it alone is wider than its cell
+  (a product name on a 320 screen), and a label (Total, Subtotal, Refund reference) never splits inside a word.
+  An amount, also inside a sentence, the order number, the date in the Order confirmed pill (board Email-Delivered splits its own line inside the date at 375, so that
+  one follows the board), the six-digit code and a refund
+  reference or tracking number of up to 16 characters each stay on one line; a longer code may break anywhere.
+  "Write a review" stays on one line as drawn and may wrap at its space under 375, so the product name keeps its room. The delivery vans are decorative
+  (empty alt); the footer logo's alt text is set like the band logo's, white on dark and Royal Indigo on light.
 
 ## Native coverage
 
@@ -165,8 +181,8 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 - **FR-002**: Layout MUST use presentation tables and inline styles. Gmail, Outlook and Apple Mail MUST retain
   the message and actions without a style sheet or web fonts. Use Inter, Arial Black, Arial, sans-serif for
   English headings, Inter, Arial, Helvetica, sans-serif for body text and Tajawal, Inter, Tahoma, Arial,
-  sans-serif for Arabic. In dark mode, as Emails-Main draws it, show the white logo straight on the footer at
-  140 by 48 with no chip, the authenticity and returns icons plain, only the van on a 48 by 21 light chip, and
+  sans-serif for Arabic. In dark mode, as Emails-Main draws it, show the white logo straight on the footer
+  140 wide, height from the file (47), with no chip, the authenticity and returns icons plain, only the van on a 48 by 21 light chip, and
   lighten Indigo text for contrast.
 - **FR-003**: Images MUST be optional. Give meaningful images text alternatives and decorative ones empty alt
   text. Status, products, codes, totals and actions MUST remain readable with images off. Each send MUST
@@ -307,6 +323,15 @@ count) keeps its place at the foot of the page, and pages that continue, the A4 
 Proved by `test_us5_the_totals_follow_the_last_line_and_the_card_ends_after_them` (one and three lines, EN and AR, twelve
 lines over two pages).
 
+Pictures fix (owner's report, 21 December 2026; second round 22 December after review): every email picture keeps its
+drawn size with pictures blocked or broken, and the emails fit 375 and 320 by the rules in Edge Cases (the unpictured
+item row, breaking at spaces first, whole labels and one-line amounts, numbers, dates and codes, decorative vans, the
+styled footer alt). Proved by `tools/tests/test_email_pictures.py` (every email, EN and AR) and
+`mizzey-site/tests/browser/email-pictures-blocked-unit.cjs` (Chromium and WebKit, 600, 375 and 320, without web fonts,
+pictures served and blocked, light and, at 375 and 320, dark; the code with and without the style block at 375, 360
+and 320); Delivered also with long review names, one 66 characters whose first word is wider than its cell). A review
+name, like an item name, may split a word only when it alone is wider than its cell (re-check, 22 December).
+
 ## Assumptions
 
 - The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,
@@ -338,6 +363,15 @@ lines over two pages).
   draw (Password 4, Stay-In-Touch 4) are matched only in mail apps that honour `prefers-color-scheme`. Gmail on the web
   shows no dark email at all.
 - Payment failed and a cash order cancelled before collection have no board preview line, so they carry none.
+- Outlook for Windows ignores max-width, max-height and overflow on a picture, so there only its width and height
+  attributes hold a blocked picture's size.
+- A mail app that drops the style block gets the code at 32 px (40 as drawn, 34 on a phone, with the block), so the
+  code itself stays on one line inside 320. Without the block the code email still misses 320 by 6 to 10 px (the
+  Arabic WhatsApp help pill, for one, keeps it 326 px wide: its 40 px card padding is the block's to narrow), and
+  Delivered and Order confirmed stay wider than 320 and 375, as on main. With the block they fit.
+- A seven-figure amount (EGP 1,000,000 and up) widens an order email at 320 by up to 18 px: an amount never splits.
+- When a single word is just wider than the name cell at 320, the split can leave one letter on the next line.
+- The delivery vans carry an empty alt (decorative), though the board's markup carries a phrase for them.
 
 ### Open design gaps
 

@@ -15,6 +15,8 @@ namespace MizzeySite\Theme\Checkout;
 use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Address\AddressDirectory;
+use MizzeySite\Cart\CartAttention;
+use MizzeySite\Cart\CartStock;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
@@ -47,6 +49,7 @@ add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 add_filter('rest_request_after_callbacks', __NAMESPACE__ . '\\fragment', 20, 3);
 add_filter('mizzey_checkout_parts', __NAMESPACE__ . '\\parts', 10, 3);
+add_action('template_redirect', __NAMESPACE__ . '\\away');
 
 function register(): void
 {
@@ -65,6 +68,35 @@ function register(): void
 function ours(): bool
 {
     return function_exists('is_checkout') && is_checkout() && ! is_wc_endpoint_url('order-received') && ! is_wc_endpoint_url('order-pay');
+}
+
+/**
+ * A cart with a line that holds the order (specs/072 D8: too many, out of stock, not confirmed) goes back to the cart
+ * page from the checkout's address, typed or followed: Checkout is held there and in the mini cart, and the cart page
+ * says what to put right. Only a plain visit; a step's post keeps its own stock answer.
+ */
+function away(): void
+{
+    // The stock is asked only on a plain visit to the checkout's own steps, never on any other page with a cart.
+    $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (! ours() || 'GET' !== strtoupper($method) || ! class_exists(CartAttention::class) || ! class_exists(CartStock::class)
+        || ! function_exists('WC') || ! WC()->cart || WC()->cart->is_empty()) {
+        return;
+    }
+    if (held_away(true, $method, CartAttention::lines(WC()->cart, CartStock::states()))) {
+        wp_safe_redirect(wc_get_cart_url());
+        exit;
+    }
+}
+
+/**
+ * Whether a visit to the checkout goes back to the cart: its own steps, a GET, and a line that holds the order.
+ *
+ * @param array<string,array{holds:bool}> $lines CartAttention::lines()
+ */
+function held_away(bool $ours, string $method, array $lines): bool
+{
+    return $ours && 'GET' === strtoupper($method) && [] !== array_filter($lines, static fn (array $one): bool => ! empty($one['holds']));
 }
 
 function assets(): void
@@ -372,6 +404,8 @@ function joined(bool $open = true): string
         return '';
     }
     WC()->session->set(\MizzeySite\Cart\CartMerge::JOINED, null);
+    // Said here, the joined carts are not said again on the cart page (072 F2).
+    WC()->session->set(\MizzeySite\Cart\CartMerge::TOGETHER, null);
     // Each record in the page's language, so a line added in English is named in Arabic on the Arabic checkout.
     $here = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, get_post_type($id) ?: 'product', true);
     $lines = [];
