@@ -184,6 +184,13 @@ header; a normal browsing session never reaches it.
   support, and the store's staff names list); `mizzey security check` reports any existing account with one.
 - **FR-004**: A store-wide cap on email codes and sign-in links: 300 an hour. Past it, new requests are refused with
   "Please try again in a few minutes" and the owner role is alerted (FR-014). Protects the mail sender's reputation.
+  22 December 2026: the cap is split and counted by network so one host cannot close it for the store. Sign-up codes,
+  asked by visitors with no account, have their own store limit `email_sends_signup` (200 an hour); sign-in links and
+  email change codes keep `email_sends` (300 an hour). Both are on the Limits screen, answer a flat Retry-After of 300
+  seconds, keep each refusal in the refusal record, and alert operations staff at 80% (once a window) as well as on
+  refusal; a cap that could not be checked is reported as such, never as reached. The per-network count on email codes
+  takes an IPv6 /64 as one network. A refused request is never called sent: the link form, the sign-up code step and
+  the email change card say "Please try again in a few minutes".
 
 **Request limits (HTTP 429 with Retry-After)**
 
@@ -210,7 +217,9 @@ header; a normal browsing session never reaches it.
   every route's input is validated and sanitised on the server, with lengths capped (names 100, address lines 200,
   review text 5,000, notes 500).
 - **FR-012**: The admin area: the sign-in path stays CoreX's, two-factor for staff stays, `DISALLOW_FILE_EDIT` and
-  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`.
+  `DISALLOW_FILE_MODS` are set in production and reported by `mizzey security check`. The check judges staging and
+  production alike; only a developer's `local` or `development` site is exempt, and the row's detail names the
+  environment it judged.
 - **FR-013**: Review spam: the review form carries the same honeypot and timing token as sign-up (SignupCheck), on top
   of eligibility and Turnstile.
 
@@ -308,6 +317,20 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
   for a new store; each is a setting.
 - Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials
   detection on; Bot Fight Mode off (it challenges callbacks); AI crawlers allowed (his choice).
+
+- Decided limits of slice 3 (recorded 22 December 2026, no code):
+  - Network lock collateral: a shared public address (an office, a mobile carrier's NAT) can be locked out of password
+    sign-in for 15 minutes by 50 failures from anyone behind it, and staff have no other door. To be eased later with
+    the slice 2 challenge in place of the refusal.
+  - A weak account oracle through the cap: requests for an address with no account are not counted, on purpose (so a
+    stranger cannot spend the cap with made-up addresses), which lets someone learn about one address for roughly every
+    299 sends. Accepted: the cost is high and the cap alerts staff.
+  - The staff names list is the `mizzey_reserved_usernames` filter at launch: a developer filter, with no screen.
+  - The network lock feeds CoreX's account lock: a password sign-in the network lock refuses still fires
+    `wp_login_failed`, and CoreX counts it against the login name, so a shopper who keeps trying the right password
+    during the network lock can end with a further 15 minute account lock. CoreX offers no filter or condition to skip a
+    failure it did not cause, and CoreX is not patched from this repository; the CoreX lockout ends by itself, and the
+    sign-in link and password reset stay open. To be raised upstream as a CoreX request.
 
 ### Open items
 

@@ -8577,4 +8577,8 @@ msgstr ""
 
 #: mizzey-site/src/Security/Turnstile.php
 msgid "Turn on JavaScript in your browser to continue."
+
+#: mizzey-site/src/Security/EmailCap.php:56
+#: mizzey-site/src/Security/LimitSettings.php:46
+msgid "Please try again in a few minutes."
 msgstr ""

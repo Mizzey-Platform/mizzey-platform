@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace MizzeySite\Accounts;
 
 use MizzeySite\Emails\LetterMail;
+use MizzeySite\Security\EmailCap;
 use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\TooManyRequests;
 use MizzeySite\Security\Turnstile;
 use MizzeySite\Signups\Welcome;
 
@@ -81,6 +83,10 @@ final class SignInLink
 
     public static function requestRoute(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
+        // FR-004 (spec 070): past the store-wide cap the request is refused for everyone alike, so it reveals no account.
+        if (! EmailCap::open()) {
+            return TooManyRequests::response(EmailCap::verdict());
+        }
         // The bot check (spec 070 FR-001): the sign-in card's token, checked here so the route is no way around it.
         $token = $request->get_param(Turnstile::FIELD);
         if (! Turnstile::verify('sign-in', is_string($token) ? $token : null)) {
@@ -120,6 +126,9 @@ final class SignInLink
         $errors = new \WP_Error();
         RecoveryLimiter::limit($errors, $user instanceof \WP_User && self::eligible($user) ? $user : false);
         if ($errors->has_errors() || ! $user instanceof \WP_User || ! self::eligible($user)) {
+            return;
+        }
+        if (! EmailCap::take()) {
             return;
         }
         $token = wp_generate_password(40, false, false);

@@ -8762,6 +8762,11 @@ msgstr "لم نتمكن من التأكد من أن هذا الطلب منك. ي
 msgid "Turn on JavaScript in your browser to continue."
 msgstr "فعّل JavaScript في متصفحك للمتابعة."
 
+#: mizzey-site/src/Security/EmailCap.php:56
+#: mizzey-site/src/Security/LimitSettings.php:46
+msgid "Please try again in a few minutes."
+msgstr "يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "Stop!"
 msgstr "توقّف!"

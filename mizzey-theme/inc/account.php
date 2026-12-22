@@ -65,7 +65,8 @@ function current_mode(): string
 
 /**
  * The sign-in link view's state, as mizzey-site answered the request (LinkRequestForm): 'request', 'retry' (the form
- * expired), 'refused' (the bot check said no), 'invalid' (not an email) or 'sent' (with the address once). This only prints the matching notice.
+ * expired), 'refused' (the bot check said no), 'invalid' (not an email), 'busy' (the store's email cap refused it) or 'sent'
+ * (with the address once). This only prints the matching notice.
  *
  * @return array{state: string, email: string}
  */
@@ -81,6 +82,10 @@ function link_request(): array
     }
     if ('refused' === $answer['state']) {
         wc_add_notice(esc_html__('Please try again.', 'mizzey-site'), 'error');
+    }
+    // The store's email cap refused the link (spec 070 FR-004): nothing is on its way, so nothing is called sent.
+    if ('busy' === $answer['state']) {
+        wc_add_notice(esc_html(LinkRequestForm::busyMessage()), 'error');
     }
     return $answer;
 }
@@ -881,6 +886,10 @@ function code_card(array $state, bool $announce = true): string
         $notice = notice('error', esc_html(CodeStep::wrongMessage((int) $state['tries'])), $announce);
     } elseif ('sent' === $kind) {
         $notice = notice('success', esc_html(CodeStep::noticeMessage('sent')), $announce);
+    } elseif ('busy' === $kind) {
+        // The store's email cap refused the code (spec 070 FR-004): this wins over an expired code, whose words would
+        // tell the shopper to ask for the new code the store just refused.
+        $notice = notice('error', esc_html(CodeStep::noticeMessage('busy')), $announce);
     } elseif ('expired' === $view) {
         $notice = notice('warning', esc_html(CodeStep::noticeMessage('expired')), $announce);
     } elseif ('' !== $kind) {

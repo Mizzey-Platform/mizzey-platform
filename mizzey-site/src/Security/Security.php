@@ -30,6 +30,8 @@ final class Security
         TooManyRequests::register();
         LimitsScreen::register();
         Turnstile::register();
+        SignInNetwork::register();
+        ReservedUsernames::register();
         CommentSurface::register();
         TwoFactor::register();
         TwoFactorIssuer::register();
