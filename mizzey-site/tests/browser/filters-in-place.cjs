@@ -9,6 +9,7 @@ const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const os = require( 'node:os' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
 const check = ( ok, what ) => checks.push( { ok: !! ok, what } );
@@ -133,7 +134,7 @@ async function open( browser, phone = false ) {
 
 ( async () => {
 	const setup = engineSetup();
-	if ( ! setup ) { console.log( JSON.stringify( { skipped: plan.engine + ' unavailable' } ) ); return; }
+	if ( ! setup ) { answer( { skipped: plan.engine + ' unavailable' } ); return; }
 	const browser = await setup.pw[ plan.engine ].launch( setup.launch );
 	try {
 		const desktop = await open( browser );
@@ -346,5 +347,5 @@ async function open( browser, phone = false ) {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
-} )().catch( ( error ) => { console.log( JSON.stringify( { error: String( error.stack || error ) } ) ); process.exitCode = 1; } );
+	answer( { checks } );
+} )().catch( ( error ) => answer( { error: String( error.stack || error ) }, 1 ) );

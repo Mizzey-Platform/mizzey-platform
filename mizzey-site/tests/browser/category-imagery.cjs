@@ -28,6 +28,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
@@ -236,7 +237,7 @@ const playwright = loadPlaywright();
 
 ( async () => {
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { checks: [ { ok: false, what: 'Playwright is not available' } ], shots } ) );
+		answer( { checks: [ { ok: false, what: 'Playwright is not available' } ], shots } );
 		return;
 	}
 	for ( const engine of plan.engines || [ 'chromium', 'webkit' ] ) {
@@ -251,7 +252,7 @@ const playwright = loadPlaywright();
 		}
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks, shots } ) );
+	answer( { checks, shots } );
 } )().catch( ( error ) => {
-	console.log( JSON.stringify( { checks, shots, error: String( error && error.stack ? error.stack : error ).slice( 0, 1500 ) } ) );
+	answer( { checks, shots, error: String( error && error.stack ? error.stack : error ).slice( 0, 1500 ) } );
 } );

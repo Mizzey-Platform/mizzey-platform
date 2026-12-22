@@ -25,6 +25,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
@@ -544,7 +545,7 @@ async function shellChecks( browser, engine, lang, width ) {
 			}
 		}
 	}
-	process.stdout.write( JSON.stringify( { checks } ) + '\n' );
+	answer( { checks } );
 } )().catch( ( error ) => {
-	process.stdout.write( JSON.stringify( { error: String( error && error.stack ? error.stack : error ), checks } ) + '\n' );
+	answer( { error: String( error && error.stack ? error.stack : error ), checks } );
 } );

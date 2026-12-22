@@ -17,6 +17,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -838,10 +839,10 @@ async function engine( name, type ) {
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { error: 'Playwright was not found.' } ) );
+		answer( { error: 'Playwright was not found.' } );
 		return;
 	}
 	await engine( 'chromium', playwright.pw.chromium );
 	await engine( 'webkit', playwright.pw.webkit );
-	console.log( JSON.stringify( { checks, shots } ) );
-} )();
+	answer( { checks, shots } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ], shots } ) );
