@@ -2781,8 +2781,12 @@ the recommended option. `client_confirmed: false`.** It adds no register row and
 | The staff sign-in address (spec 070 FR-001a, build) | No page, redirect or letter tells a visitor or a customer the staff address. WordPress's usual address keeps working by specs/009 FR-001 and FR-002; blocking it is the owner's switch |
 | Quick Look while it loads (spec 075) | The side panel shows the same loading frame as the popup |
 | The product page's photo (spec 055, a recorded gift with D-26) | A mouse over the photo shows the magnifier beside the zoom window that a press opens; the cursor is Mizzey's own magnifying glass, in both places |
-| A shared product (spec 055) | A sentence goes before the link: "Found this on Mizzey: " and the product's name, in the shopper's language, on WhatsApp, X, email, the phone's share sheet and Copy link. Facebook takes no words from a site |
+| A shared product (spec 055, a recorded gift with D-26) | A sentence goes before the link: "Found this on Mizzey: " and the product's name, in the shopper's language, on WhatsApp, X, email, the phone's share sheet and Copy link. Facebook takes no words from a site |
 | Pictures in Arabic (spec 066) | Banner and brand pictures turn with their words. A picture marked "Has writing" in the media library never turns |
+| The language link on the checkout (spec 074 FR-018, build, a recorded gift beside NAV-02) | What the open step holds and the store does not have yet is kept in the browser's tab, for the same shopper and 15 minutes at most, and shown once on the same step in the other language. Never a password, a card field or a one-time code |
+| My Account (spec 071 FR-025) | The sections open in place. No page of the account is kept in the store's page memory or asked for before it is pressed, and a page whose sign-in ended is loaded in full, whatever was typed in it (build) |
+| The empty cart on a phone (SSC-07, SSC-08) | The compact header with its search button, and the tab bar, as the board draws it (C1-Cart-Phone 8) |
+| Leaving while a page changes (spec 071 FR-022, build) | The page asked for last is the one that opens, in Safari too |
 | Save for later's motion (spec 076, change request MS-CHG-2026-028) | The item travels as one object, as drawn. The page never scrolls by itself: what the shopper is looking at keeps its place (build) |
 
 **Known limits, recorded and not fixed.** In Safari a full page load shows the browser's own bar, not the store's line. The
