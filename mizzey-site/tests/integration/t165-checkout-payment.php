@@ -30,7 +30,7 @@ run(
 			$s->note( ( $pass ? 'ok   ' : 'FAIL ' ) . $line );
 			$ok = $ok && $pass;
 		};
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'account', 'checkout-page' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'compact-footer', 'cart-page', 'account', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
 		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes', 'woocommerce_enable_guest_checkout' => 'yes', 'woocommerce_calc_taxes' => 'no' ) );
