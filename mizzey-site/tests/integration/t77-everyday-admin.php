@@ -51,7 +51,8 @@ run(
 		};
 		// The bulk-edit form's nonce, as the products list hands it to the browser.
 		[ $code, $list ] = $get( admin_url( 'edit.php?post_type=product' ) );
-		preg_match( '/name="_wpnonce" value="([^"]+)"/', $list, $m );
+		// The list's own form: a notice above it (the PayTabs one) has a form and a nonce of its own.
+		preg_match( '/<form id="posts-filter".*?name="_wpnonce" value="([^"]+)"/s', $list, $m );
 		$nonce = $m[1] ?? '';
 		preg_match( '/name="woocommerce_quick_edit_nonce" value="([^"]+)"/', $list, $qm );
 		$quick = $qm[1] ?? '';
@@ -145,7 +146,7 @@ run(
 		$s->track_order( $o2->get_id() );
 		$order->update_status( 'processing' );
 		$o2->update_status( 'processing' );
-		preg_match( '/name="_wpnonce" value="([^"]+)"/', $orders, $om );
+		preg_match( '/<form id="wc-orders-filter".*?name="_wpnonce" value="([^"]+)"/s', $orders, $om );
 		$url = add_query_arg( array( 'page' => 'wc-orders', 'action' => 'mark_preparing', '_wpnonce' => $om[1] ?? '' ), admin_url( 'admin.php' ) ) . '&id%5B%5D=' . $order->get_id() . '&id%5B%5D=' . $o2->get_id();
 		$get( $url );
 		wp_cache_flush();
