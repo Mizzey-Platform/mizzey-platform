@@ -132,7 +132,8 @@ header; a normal browsing session never reaches it.
   form is sent.
 - Decided limit (fix round D, slice 2): a check that fails shows no widget, so nothing tells the shopper before the
   form answers. The button stays busy, the form is sent after ten seconds at most, and the server refuses it with
-  "Please try again.".
+  "Please try again." (seen up to 11.4 seconds after the press, the answer included). A widget left unsolved ends the
+  same way. After a refusal the widget goes, and comes back when a field takes the focus again.
 - wp-login.php is the staff door and has no challenge, so it must not tell a right password from a wrong one: every
   refused password there, a shopper's right one included, gets the same answer ("Those details do not match. Customers
   sign in from My Account.", My Account a link), the same status, events and count towards the lock, and no session.
