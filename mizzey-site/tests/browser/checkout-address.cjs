@@ -50,7 +50,8 @@ async function noRing( page ) {
 async function exercise( browser, lang, width, place ) {
 	const { context, page, phone } = await open( browser, width );
 	const errors = [];
-	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+	// Chromium may drop base.css's page-to-page fade on the language link's quick page change, and says so.
+	page.on( 'pageerror', ( error ) => /^Transition was (aborted|skipped)/.test( error.message ) || errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	// A phone and an email of their own for each language, width and run: more than three open cash orders are refused.
 	const run = Date.now();
@@ -212,6 +213,17 @@ async function exercise( browser, lang, width, place ) {
 				return [ el.matches( '[data-checkout-continue]' ), el.matches( ':focus-visible' ), css.outlineStyle !== 'none' || css.boxShadow !== 'none' ];
 			} );
 			assert.deepEqual( ring, [ true, true, true ], 'Keyboard focus is visible on Continue' );
+		}
+
+		// FR-018: the language link keeps what is typed and picked, there and back; each place shows in the page's own
+		// language, nothing is marked wrong and the kept copy is gone.
+		for ( const to of [ lang === 'ar' ? 'en' : 'ar', lang ] ) {
+			await tap( page.locator( '.mizzey-checkout__link[hreflang]' ) );
+			await page.waitForFunction( ( [ code, district ] ) => document.documentElement.lang.startsWith( code ) && document.querySelector( '#mizzey-checkout-district' )?.value === district, [ to, plan[ to ].district ] );
+			assert.deepEqual( await page.evaluate( () => [ ...[ 'full-name', 'state', 'city', 'address-1', 'building', 'floor', 'apartment', 'phone', 'email' ].map( ( id ) => document.querySelector( '#mizzey-checkout-' + id ).value.replace( id === 'phone' ? /\s/g : '', '' ) ),
+				document.querySelectorAll( '[data-checkout-form] [aria-invalid="true"]' ).length, sessionStorage.getItem( 'mizzeyCheckoutLanguage' ) ] ),
+			[ 'Mona', plan.state, plan.city, '14 Al Nakheel Street', '14', '3', '8', number.slice( 1 ), email, 0, null ], 'FR-018: the language link keeps the address step in ' + to );
+			await page.waitForLoadState( 'load' );
 		}
 
 		// Fix 3 (FR-016): with the network gone Continue stays on the step, keeps what was typed and says the drawn line

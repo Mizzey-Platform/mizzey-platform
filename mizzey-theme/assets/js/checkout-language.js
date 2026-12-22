@@ -1,0 +1,115 @@
+/* The language link at checkout (specs/074 FR-018): opening the checkout in the other language is a full page load, so
+   what the open step holds and the server does not have yet (typed fields, a picked option, the order note) is kept in
+   this tab for that one load and shown again there, once. checkout-page.js imports this file when the link is pointed
+   at, focused or pressed, and on arrival only when a kept copy waits, so it is in no page's load.
+
+   Only the fields named here are kept: never a password, a card field, a hidden field, a nonce, a one-time code, the
+   discount code or the terms tick, which is given again in the language it is read in. The copy goes with the first
+   checkout that opens, whether it is used or not: it is shown for fifteen minutes, on the same step, in the language
+   that was asked for, and to the same shopper (data-shopper, the session's keyed mark). Where the browser refuses
+   storage the link works as a plain link. */
+const KEY = 'mizzeyCheckoutLanguage';
+const LIFE = 15 * 60 * 1000;
+const TEXT = ['full_name', 'address_1', 'building', 'floor', 'apartment', 'villa', 'landmark', 'phone', 'email'];
+const PICKED = { address: ['address_id', 'place'], shipping: ['rate'], payment: ['method'] };
+
+const language = (code) => String(code).slice(0, 2).toLowerCase();
+const all = (root, name) => [...root.querySelectorAll(`[name="${name}"]`)];
+const options = (root) => [...root.querySelectorAll('#mizzey-checkout-district-list [data-value]:not([data-unlisted])')];
+
+export const keep = (root, link) => {
+    const { step, shopper } = root.dataset;
+    // The other language opens on the step shown here, also after a step that opened in place.
+    const url = new URL(link.href);
+    if (step === 'address') { url.searchParams.delete('step'); } else { url.searchParams.set('step', step); }
+    link.href = url;
+    const values = {};
+    const hold = (name) => { const [input] = all(root, name); if (input) { values[name] = input.value; } };
+    for (const name of PICKED[step] ?? []) {
+        const input = all(root, name).find((one) => one.checked);
+        if (input) { values[name] = input.value; }
+    }
+    if (step === 'address') {
+        for (const name of [...TEXT, 'state', 'city', 'district']) { hold(name); }
+        values.unlisted = Boolean(all(root, 'district_unlisted')[0]?.checked);
+        // A district of the list goes by its code, so the other language shows its own name.
+        values.code = values.unlisted ? undefined : options(root).find((item) => item.textContent === values.district)?.dataset.value;
+    }
+    hold('note');
+    try {
+        sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), step, shopper, to: language(link.hreflang), values }));
+    } catch { /* Refused or full: the link is a plain link. */ }
+};
+
+// A field the shopper has already touched here is left as it is.
+const type = (input, value) => {
+    const plain = (text) => text.replace(/\s/g, '');
+    if (!input || value === undefined || input.value === value || plain(input.value) !== plain(input.defaultValue) || input === document.activeElement) { return; }
+    input.value = value;
+    if (input.dataset.mizzeyPhoneWas !== undefined) { input.dataset.mizzeyPhoneWas = value; }
+    // The note grows to its words; the address fields hear nothing, so no message shows before the shopper is there.
+    if (input.name === 'note') { input.dispatchEvent(new Event('input', { bubbles: true })); }
+};
+const has = (select, value) => Boolean(value) && [...select.options].some((option) => option.value === value);
+const changed = (input) => input.dispatchEvent(new Event('change', { bubbles: true }));
+const listed = (list) => new Promise((resolve) => {
+    new MutationObserver((records, watch) => { watch.disconnect(); resolve(); }).observe(list, { childList: true });
+});
+
+// The governorate, the city and the district in their order, through the page's own change handlers; a list is asked
+// for only when the choice before it is not the one the server drew. A shopper who chooses meanwhile is left alone.
+const places = async (root, values) => {
+    const [state] = all(root, 'state');
+    const [city] = all(root, 'city');
+    const [district] = all(root, 'district');
+    const list = document.getElementById('mizzey-checkout-district-list');
+    if (!state || !city || !district || !list) { return; }
+    // A choice this page does not offer is not made: it would only raise its message.
+    if (state.value !== values.state) {
+        if (!has(state, values.state)) { return; }
+        const cities = listed(city);
+        state.value = values.state;
+        changed(state);
+        if (!values.city) { return; }
+        await cities;
+        if (state.value !== values.state || city.value) { return; }
+    }
+    if (city.value !== values.city) {
+        if (!has(city, values.city)) { return; }
+        const districts = listed(list);
+        city.value = values.city;
+        changed(city);
+        await districts;
+        if (city.value !== values.city || district.value) { return; }
+    }
+    if (values.unlisted) {
+        const [box] = all(root, 'district_unlisted');
+        if (box && !box.checked) { box.checked = true; changed(box); }
+        district.value = values.district;
+        return;
+    }
+    const item = options(root).find((one) => one.dataset.value === values.code);
+    if (!item) { district.value = values.district; return; }
+    if (item.textContent !== district.value) { item.click(); }
+};
+
+export const restore = async (root) => {
+    let copy;
+    try {
+        copy = JSON.parse(sessionStorage.getItem(KEY));
+        sessionStorage.removeItem(KEY);
+    } catch { return; }
+    const { step, shopper } = root.dataset;
+    const age = Date.now() - copy?.at;
+    if (!(age >= 0 && age < LIFE) || copy.step !== step || !shopper || copy.shopper !== shopper || copy.to !== language(document.documentElement.lang)) { return; }
+    const { values } = copy;
+    for (const name of PICKED[step] ?? []) {
+        const input = all(root, name).find((one) => one.value === values[name]);
+        if (input && !input.checked && !input.disabled) { input.checked = true; changed(input); }
+    }
+    for (const name of [...TEXT, 'note']) { type(all(root, name)[0], values[name]); }
+    if (step !== 'address') { return; }
+    // The pickers answer once their own script has run.
+    if (!window.mizzeyPicker && document.readyState !== 'complete') { await new Promise((resolve) => { addEventListener('load', resolve, { once: true }); }); }
+    await places(root, values);
+};

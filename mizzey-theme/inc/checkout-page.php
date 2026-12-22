@@ -138,6 +138,9 @@ function assets(): void
     if ($picker) {
         \MizzeySite\Theme\Account\policies_assets();
         $deps[] = ['id' => 'mizzey-theme/policies', 'import' => 'dynamic'];
+        // What the language link keeps for the other language's page (FR-018), imported when the link is wanted.
+        wp_register_script_module('mizzey-theme/checkout-language', get_theme_file_uri('assets/js/checkout-language.js'), [], (string) filemtime(get_theme_file_path('assets/js/checkout-language.js')));
+        $deps[] = ['id' => 'mizzey-theme/checkout-language', 'import' => 'dynamic'];
     }
     wp_enqueue_script_module('mizzey-theme/checkout-page', get_theme_file_uri($script), $deps, (string) filemtime(get_theme_file_path($script)));
 }
@@ -222,6 +225,9 @@ function render(): string
 
     // The form column at the page's start, the order summary beside it (on the phone: the disclosure above, the bar below).
     return element('div', ['class' => 'mizzey-checkout', 'data-checkout' => '', 'data-step' => $step, 'data-messages' => wp_json_encode($messages), 'data-policies-style' => esc_url(\MizzeySite\Theme\Account\policies_assets()), 'data-cart' => esc_url(rest_url('wc/store/v1/cart')), 'data-store-nonce' => wp_create_nonce('wc_store_api'),
+        // Whose checkout this is, for the language link (FR-018): a keyed mark of the session, which changes at sign-in and
+        // sign-out and cannot be read back.
+        'data-shopper' => substr(wp_hash('mizzey_checkout_language|' . WC()->session->get_customer_id()), 0, 16),
         // Place order sends the method Review shows (the Payment step's choice), and after a lost answer asks where the order went.
         'data-method' => (string) WC()->session->get(CheckoutPayment::CHOSEN, ''), 'data-placed' => esc_url(add_query_arg('mizzey_placed', '1', wc_get_checkout_url()))],
         head()

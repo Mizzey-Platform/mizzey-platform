@@ -12,12 +12,18 @@ const unreachable = (after) => {
     calm();
     if (after && line) { after.after(line.cloneNode(true)); }
 };
+// A press for a new tab or window, which the browser answers itself.
+const aside = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+// A form's own post, answered in place.
+const post = (form, body = new FormData(form)) => fetch(form.action, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
 const root = document.querySelector('[data-checkout]');
 const form = root?.querySelector('[data-checkout-form]');
 
 if (form) {
     const touched = new Set();
-    const local = (url) => new URL(url, location.href).toString();
+    // An attribute with its value, or without one gone.
+    const attr = (node, name, value) => { if (value) { node.setAttribute(name, value); } else { node.removeAttribute(name); } };
+    const waiting = (button, on) => { for (const name of ['aria-busy', 'aria-disabled']) { attr(button, name, on && 'true'); } };
     const villa = () => form.elements.place?.value === 'villa';
     const office = () => form.elements.place?.value === 'office';
     const control = (name) => (name === 'building' && villa() ? form.elements.villa : form.elements[name]);
@@ -38,7 +44,7 @@ if (form) {
         const field = input.closest('.mizzey-field') ?? input;
         const line = document.getElementById(`${input.id}-message`);
         field.classList.toggle('is-error', Boolean(message));
-        if (message) { input.setAttribute('aria-invalid', 'true'); } else { input.removeAttribute('aria-invalid'); }
+        attr(input, 'aria-invalid', message && 'true');
         const box = input.tagName === 'INPUT' && !input.getAttribute('role') ? input.closest('.mizzey-field__box') : null;
         if (box && icons) {
             box.querySelector('.mizzey-field__status')?.remove();
@@ -57,6 +63,16 @@ if (form) {
             }
             line.className = message || !line.dataset.hint ? 'mizzey-field__message' : 'mizzey-field__helper';
         }
+    };
+
+    // The words a field's line rests on; an error that shows stays until it is answered.
+    const rest = (line, words) => {
+        if (!line) { return; }
+        const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
+        line.dataset.hint = words || '';
+        if (error) { return; }
+        line.textContent = line.dataset.hint;
+        line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
     };
 
     const rules = {
@@ -111,12 +127,7 @@ if (form) {
             if (unlisted) { unlisted.checked = yes; }
             input?.toggleAttribute('data-picker-typed', yes);
             if (status) { status.textContent = ''; }
-            if (!line) { return; }
-            const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
-            line.dataset.hint = yes ? line.dataset.unlistedHint ?? '' : '';
-            if (error) { return; }
-            line.textContent = line.dataset.hint;
-            line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
+            rest(line, yes && line?.dataset.unlistedHint);
         };
         const fill = (entries, search = {}) => {
             const item = (value, label, id) => {
@@ -177,10 +188,10 @@ if (form) {
         const next = fresh.content.querySelector('[data-checkout-shipping]');
         const rates = (scope) => [...scope.querySelectorAll('input[name="rate"]')].map((input) => input.value).join('|');
         if (!next || !rates(step) || rates(step) !== rates(next)) { return false; }
-        for (const card of next.querySelectorAll('.mizzey-checkout__method')) {
-            const value = card.querySelector('input[name="rate"]').value;
-            const mine = [...step.querySelectorAll('input[name="rate"]')].find((input) => input.value === value)?.closest('.mizzey-checkout__method');
-            if (!mine) { continue; }
+        // The same rates in the same order: each card's own is at its place.
+        const cards = step.querySelectorAll('.mizzey-checkout__method');
+        for (const [at, card] of next.querySelectorAll('.mizzey-checkout__method').entries()) {
+            const mine = cards[at];
             mine.dataset.checkoutLine = card.dataset.checkoutLine ?? '';
             for (const part of ['.mizzey-checkout__method-text', '.mizzey-checkout__method-price']) {
                 const to = mine.querySelector(part);
@@ -212,48 +223,51 @@ if (form) {
         root.querySelector('[data-checkout-disclosure]')?.setAttribute('aria-expanded', String(root.classList.contains('is-summary-open')));
         if (root.dataset.step) { ready(); }
     };
+    // One Store API request: a post with data, otherwise a read. Its answer brings the nonce the next one sends.
+    const ask = async (url, data) => {
+        const answer = await fetch(url, {
+            method: data ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
+            body: data && JSON.stringify(data),
+        });
+        root.dataset.storeNonce = answer.headers.get('Nonce') ?? root.dataset.storeNonce;
+        return answer;
+    };
+    const store = () => window.wp?.data?.dispatch?.('wc/store/cart');
     let latest = 0;
     // One cart write through the Store API, its answer applied only if no later one was sent meanwhile.
     const write = async (path, data, keep = false) => {
         const mine = ++latest;
-        const answer = await fetch(local(`${root.dataset.cart}${path}`), {
-            method: path ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-            headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
-            body: path ? JSON.stringify(data) : undefined,
-        });
-        root.dataset.storeNonce = answer.headers.get('Nonce') ?? root.dataset.storeNonce;
+        const answer = await ask(root.dataset.cart + path, data);
         const body = await answer.json().catch(() => ({}));
-        if (mine !== latest) { return { ok: answer.ok, status: answer.status, body, stale: true }; }
-        if (answer.ok) {
+        const stale = mine !== latest;
+        if (answer.ok && !stale) {
             parts(body, keep);
-            window.wp?.data?.dispatch?.('wc/store/cart')?.receiveCart?.(body);
+            store()?.receiveCart?.(body);
         }
-        return { ok: answer.ok, status: answer.status, body };
+        return { ok: answer.ok, status: answer.status, body, stale };
     };
     const reload = async (customer) => {
         try {
-            const answer = await write('', null);
-            if (answer.ok) { window.wp?.data?.dispatch?.('wc/store/cart')?.receiveCart?.({ ...answer.body, ...customer }); return; }
-        } catch { /* fall through to the store's own reload */ }
-        window.wp?.data?.dispatch?.('wc/store/cart')?.invalidateResolutionForStore?.();
+            const answer = await write('');
+            if (answer.ok) { store()?.receiveCart?.({ ...answer.body, ...customer }); return; }
+        } catch {
+            // Fall through to the store's own reload.
+        }
+        store()?.invalidateResolutionForStore?.();
     };
 
     // "Choose a governorate first." and "Choose a city first." stay only while the field waits for its parent.
     const hint = (name, waiting) => {
         const line = document.getElementById(`mizzey-checkout-${name}-message`);
-        if (!line) { return; }
-        const error = line.classList.contains('mizzey-field__message') && line.textContent !== '' && line.textContent !== line.dataset.hint;
-        line.dataset.hint = waiting ? (name === 'district' ? line.dataset.parentHint : messages.cityHint) ?? '' : '';
-        if (error) { return; }
-        line.textContent = line.dataset.hint;
-        line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
+        rest(line, waiting && (name === 'district' ? line?.dataset.parentHint : messages.cityHint));
     };
 
     const refresh = async (changed) => {
         const body = new FormData(form);
         body.set('mizzey_checkout_refresh', '1');
         if (changed === 'state') { body.set('city', ''); }
-        const answer = await fetch(local(form.action), { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        const answer = await post(form, body);
         if (!answer.ok) { return; }
         const lists = await answer.json();
         if (changed === 'state') {
@@ -333,9 +347,7 @@ if (form) {
         section.classList.toggle('is-done', done);
         section.querySelector('[data-checkout-open]').hidden = done;
         section.querySelector('[data-checkout-done]').hidden = !done;
-        const shipping = root.querySelector('[data-checkout-shipping]');
-        if (shipping) { shipping.hidden = step !== 'shipping'; }
-        for (const name of ['payment', 'review']) {
+        for (const name of order.slice(1)) {
             const open = root.querySelector(`[data-checkout-${name}]`);
             if (open) { open.hidden = step !== name; }
         }
@@ -350,8 +362,7 @@ if (form) {
             if (button.matches('[aria-busy="true"]')) { continue; }
             button.disabled = !on;
             // The "Finish the steps" sentence describes the button only while it is shown, whichever way the page was drawn.
-            const wait = button.dataset.checkoutWait;
-            if (on || !wait) { button.removeAttribute('aria-describedby'); } else { button.setAttribute('aria-describedby', wait); }
+            attr(button, 'aria-describedby', on ? '' : button.dataset.checkoutWait);
         }
         for (const wait of root.querySelectorAll('.mizzey-checkout__wait, .mizzey-checkout-bar__wait')) { wait.hidden = on; }
         // The phone's Review card holds the summary under its title (ckp-2); the disclosure, opened, shows it above the steps.
@@ -394,7 +405,7 @@ if (form) {
         if (live) { live.textContent = [text, sum].filter(Boolean).join(' '); }
     };
     root.addEventListener('click', (event) => {
-        const change = event.target instanceof Element ? event.target.closest('[data-checkout-change-step], [data-checkout-problem-method]') : null;
+        const change = event.target.closest?.('[data-checkout-change-step], [data-checkout-problem-method]');
         if (!change) { return; }
         event.preventDefault();
         go(change.dataset.checkoutChangeStep ?? 'payment', change.href);
@@ -440,16 +451,34 @@ if (form) {
             loader.setAttribute('aria-label', word);
             button.replaceChildren(loader);
         }
-        button.setAttribute('aria-busy', 'true');
-        button.setAttribute('aria-disabled', 'true');
+        waiting(button, true);
     };
     const release = (button) => {
         if (!held(button)) { return; }
         button.replaceChildren(...resting.get(button));
         resting.delete(button);
-        button.removeAttribute('aria-busy');
-        button.removeAttribute('aria-disabled');
+        waiting(button);
         button.style.minInlineSize = '';
+    };
+    // The line of a step just finished, from the option picked in it.
+    const line = (step, name, words) => {
+        const card = step.querySelector('input:checked')?.closest('.mizzey-checkout__method');
+        const text = root.querySelector(`[data-checkout-done-line="${name}"]`);
+        if (card && text) { text.textContent = words(card); }
+    };
+    // A step's Continue: its button waits, the server answers in place, and a lost connection says so under the button.
+    const send = async (step, button, then) => {
+        if (held(button)) { return; }
+        hold(button);
+        calm();
+        try {
+            const answer = await post(step);
+            await then(await answer.json(), answer);
+        } catch {
+            unreachable(button);
+        } finally {
+            release(button);
+        }
     };
     // The code's sentence goes as soon as the shopper types again.
     root.addEventListener('input', (event) => {
@@ -473,43 +502,23 @@ if (form) {
         if (!(step instanceof HTMLFormElement)) { return; }
         if (step.matches('[data-checkout-shipping-form]')) {
             event.preventDefault();
-            const button = step.querySelector('[data-checkout-to-payment]');
-            if (held(button)) { return; }
-            hold(button);
-            calm();
-            try {
-                const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
-                const body = await answer.json();
+            await send(step, step.querySelector('[data-checkout-to-payment]'), async (body, answer) => {
                 if (answer.ok && body.ok) {
-                    const card = step.querySelector('input[name="rate"]:checked')?.closest('.mizzey-checkout__method');
-                    const line = root.querySelector('[data-checkout-done-line="shipping"]');
-                    if (card && line) { line.textContent = card.dataset.checkoutLine ?? ''; }
+                    line(step, 'shipping', (card) => card.dataset.checkoutLine ?? '');
                     go('payment', body.url);
                     await reload({});
                     return;
                 }
-                say(root.querySelector('[data-checkout-shipping]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
-            } catch {
-                unreachable(button);
-            } finally {
-                release(button);
-            }
+                say(root.querySelector('[data-checkout-shipping]'), why({ status: answer.status, body }));
+            });
             return;
         }
         // Continue to review: the method, checked by the server, then the Review step in place.
         if (step.matches('[data-checkout-payment-form]')) {
             event.preventDefault();
-            const button = step.querySelector('[data-checkout-to-review]');
-            if (held(button)) { return; }
-            hold(button);
-            calm();
-            try {
-                const answer = await fetch(local(step.action), { method: 'POST', body: new FormData(step), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
-                const body = await answer.json();
+            await send(step, step.querySelector('[data-checkout-to-review]'), (body, answer) => {
                 if (answer.ok && body.ok) {
-                    const line = root.querySelector('[data-checkout-done-line="payment"]');
-                    const name = step.querySelector('input[name="method"]:checked')?.closest('.mizzey-checkout__method')?.querySelector('.mizzey-checkout__method-name');
-                    if (line && name) { line.textContent = name.textContent; }
+                    line(step, 'payment', (card) => card.querySelector('.mizzey-checkout__method-name').textContent);
                     root.dataset.method = body.method;
                     go('review', body.url);
                     return;
@@ -519,15 +528,11 @@ if (form) {
                     const url = new URL(location.href);
                     url.searchParams.set('step', 'shipping');
                     go('shipping', url.toString());
-                    say(root.querySelector('[data-checkout-shipping]'), body.message || messages.failed);
+                    say(root.querySelector('[data-checkout-shipping]'), why({ body }));
                     return;
                 }
-                say(root.querySelector('[data-checkout-payment]'), answer.status === 429 ? messages.wait : body.message || messages.failed);
-            } catch {
-                unreachable(button);
-            } finally {
-                release(button);
-            }
+                say(root.querySelector('[data-checkout-payment]'), why({ status: answer.status, body }));
+            });
             return;
         }
         // The discount code, in place: 072's limits and sentences answer, the summary is drawn again.
@@ -558,15 +563,15 @@ if (form) {
     });
 
     root.addEventListener('click', async (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        const toggle = target?.closest('[data-checkout-part="summary"] .mizzey-cart__code-toggle');
+        const { target } = event;
+        const toggle = target.closest?.('[data-checkout-part="summary"] .mizzey-cart__code-toggle');
         if (toggle) {
             const box = document.getElementById(toggle.getAttribute('aria-controls'));
             toggle.hidden = true;
             if (box) { box.hidden = false; box.querySelector('input[name="coupon_code"]')?.focus(); }
             return;
         }
-        const remove = target?.closest('[data-checkout-part="summary"] .mizzey-cart__code-remove');
+        const remove = target.closest?.('[data-checkout-part="summary"] .mizzey-cart__code-remove');
         if (remove) {
             event.preventDefault();
             try {
@@ -581,7 +586,7 @@ if (form) {
             return;
         }
         // The phone's disclosure opens and closes the summary in place.
-        const disclosure = target?.closest('[data-checkout-disclosure]');
+        const disclosure = target.closest?.('[data-checkout-disclosure]');
         if (disclosure) {
             const open = root.classList.toggle('is-summary-open');
             disclosure.setAttribute('aria-expanded', String(open));
@@ -591,15 +596,9 @@ if (form) {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const button = form.querySelector('[data-checkout-continue]');
-        if (held(button)) { return; }
-        hold(button);
-        calm();
-        try {
-            const answer = await fetch(local(form.action), { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
-            const body = await answer.json();
+        await send(form, form.querySelector('[data-checkout-continue]'), async (body) => {
+            alert.hidden = true;
             if (body.ok) {
-                alert.hidden = true;
                 complete = true;
                 history.pushState({ step: 'shipping' }, '', body.url);
                 section.querySelector('[data-checkout-done-line]').textContent = body.line ?? '';
@@ -611,14 +610,9 @@ if (form) {
                 return;
             }
             const names = Object.keys(body.errors ?? {});
-            alert.hidden = true;
             for (const name of names) { touched.add(name); show(name, body.errors[name]); }
             if (!first()) { notice(body.message); }
-        } catch {
-            unreachable(button);
-        } finally {
-            release(button);
-        }
+        });
     });
 
     // The recovery frame above the steps: its title, its sentence and the way on (the cart, or another method).
@@ -637,7 +631,7 @@ if (form) {
         const line = root.querySelector('[data-checkout-terms-message]');
         const box = terms();
         if (line) { line.textContent = text; }
-        if (box) { if (text) { box.setAttribute('aria-invalid', 'true'); } else { box.removeAttribute('aria-invalid'); } }
+        if (box) { attr(box, 'aria-invalid', text && 'true'); }
         root.querySelector('[data-checkout-terms]')?.classList.toggle('is-error', Boolean(text));
     };
     root.addEventListener('change', (event) => { if (event.target === terms() && terms().checked) { unticked(''); } });
@@ -653,19 +647,13 @@ if (form) {
         if (popup) { link.setAttribute('aria-haspopup', 'dialog'); link.setAttribute('aria-controls', 'mizzey-policies'); }
     }
     const style = () => new Promise((resolve) => {
-        const url = root.dataset.policiesStyle;
-        if (!url || document.querySelector('link[data-policies-style]')) { resolve(); return; }
-        const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: url });
-        link.dataset.policiesStyle = '';
-        link.addEventListener('load', resolve);
-        link.addEventListener('error', resolve);
-        document.head.append(link);
+        document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: root.dataset.policiesStyle, onload: resolve, onerror: resolve }));
     });
     root.addEventListener('click', async (event) => {
         const link = event.target.closest?.('a[data-mizzey-policies]');
         const box = terms();
-        const pressed = link ? link : event.target === box && box.checked && !recorded() ? box : null;
-        if (!popup || opened || !pressed || (link && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey))) { return; }
+        const pressed = link ?? (event.target === box && box.checked && !recorded() ? box : null);
+        if (!popup || opened || !pressed || (link && aside(event))) { return; }
         event.preventDefault();
         if (fetching) { return; }
         fetching = true;
@@ -673,7 +661,7 @@ if (form) {
             const [{ policies }] = await Promise.all([import('mizzey-theme/policies'), style()]);
             opened = policies(root, { box, pointer: event.detail > 0, direct: recorded() });
             opened?.show(pressed);
-        } catch (error) {
+        } catch {
             if (link) { window.open(link.href, '_blank', 'noopener'); } else { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
         } finally {
             fetching = false;
@@ -693,12 +681,10 @@ if (form) {
             if (on) {
                 button.dataset.idle = button.innerHTML;
                 if (marks) { button.innerHTML = marks.innerHTML; }
-                button.setAttribute('aria-busy', 'true');
-                button.setAttribute('aria-disabled', 'true');
+                waiting(button, true);
             } else if (button.dataset.idle) {
                 button.innerHTML = button.dataset.idle;
-                button.removeAttribute('aria-busy');
-                button.removeAttribute('aria-disabled');
+                waiting(button);
                 delete button.dataset.idle;
             }
         }
@@ -709,10 +695,12 @@ if (form) {
     // first, so a cash order whose answer was lost goes to its page and is never placed twice.
     let lost = false;
     // The order this session's cart was placed as: its page, '' when none was made, null when the store did not answer.
-    const placedOrder = () => fetch(local(root.dataset.placed), { credentials: 'same-origin', cache: 'no-store' })
-        .then((a) => (a.ok ? a.json() : Promise.reject(new Error(String(a.status)))))
-        .then((b) => String(b.url ?? ''))
-        .catch(() => null);
+    const placedOrder = async () => {
+        try {
+            const answer = await fetch(root.dataset.placed, { credentials: 'same-origin', cache: 'no-store' });
+            return answer.ok ? String((await answer.json()).url ?? '') : null;
+        } catch { return null; }
+    };
     // The line under the Place order the shopper sees (the summary's, or the phone's bar).
     const offline = () => unreachable([...root.querySelectorAll('[data-checkout-place]')].find((button) => button.getClientRects().length));
     window.addEventListener('online', async () => {
@@ -724,7 +712,7 @@ if (form) {
     // Place order, in place: the Store API checkout with the address the server holds, the method and the terms.
     // The server checks every step again and works out the amount; the page only shows what it answers.
     root.addEventListener('click', async (event) => {
-        const button = event.target instanceof Element ? event.target.closest('[data-checkout-place]') : null;
+        const button = event.target.closest?.('[data-checkout-place]');
         if (!button) { return; }
         // With a script Place order never posts the Review form (the no-script path); it answers in place.
         event.preventDefault();
@@ -747,26 +735,19 @@ if (form) {
                 lost = false;
             }
             // The addresses the server holds, read without drawing the summary again: the waiting button stays as it is.
-            const held = await fetch(local(root.dataset.cart), { credentials: 'same-origin', cache: 'no-store', headers: { Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' } });
-            root.dataset.storeNonce = held.headers.get('Nonce') ?? root.dataset.storeNonce;
-            const cart = await held.json();
+            const cart = await (await ask(root.dataset.cart)).json();
             // A guest's invisible bot check (spec 070): its token, or '' when Cloudflare's script did not load; the server
             // refuses an empty token while it can reach Cloudflare, and lets the order through when it cannot.
             const bot = slot && await robot();
             const challenge = await bot?.token(slot) ?? '';
             bot?.reset(slot);
-            const answer = await fetch(local(root.dataset.cart.replace(/\/cart\/?$/, '/checkout')), {
-                method: 'POST', credentials: 'same-origin', cache: 'no-store',
-                headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
-                body: JSON.stringify({
-                    // The method Review shows, as the server keeps it (data-method).
-                    billing_address: cart.billing_address, shipping_address: cart.shipping_address,
-                    payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge }],
-                    // The Review step's order note; the server cleans it, caps it and puts it on the order once.
-                    customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
-                }),
+            const answer = await ask(root.dataset.cart.replace(/\/cart\/?$/, '/checkout'), {
+                // The method Review shows, as the server keeps it (data-method).
+                billing_address: cart.billing_address, shipping_address: cart.shipping_address,
+                payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge }],
+                // The Review step's order note; the server cleans it, caps it and puts it on the order once.
+                customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
             });
-            root.dataset.storeNonce = answer.headers.get('Nonce') ?? root.dataset.storeNonce;
             const body = await answer.json().catch(() => ({}));
             const frame = body.mizzey_checkout ?? {};
             if (answer.ok) {
@@ -796,7 +777,7 @@ if (form) {
             if (frame.state === 'terms') { unticked(frame.text); terms()?.focus(); return; }
             if (['address', 'shipping', 'payment'].includes(frame.state)) {
                 go(frame.state, `?step=${frame.state}`);
-                say(root.querySelector(frame.state === 'address' ? '[data-checkout-address]' : `[data-checkout-${frame.state}]`) ?? root, frame.text);
+                say(root.querySelector(`[data-checkout-${frame.state}]`) ?? root, frame.text);
                 return;
             }
             if (frame.state === 'limited') { problem({ state: 'limited', title: '', text: frame.text || messages.wait }); return; }
@@ -837,6 +818,27 @@ if (form) {
     });
     window.addEventListener('mizzey:checkout-step', () => { state(asked()); });
     ready();
+
+    // FR-018: the language link keeps what this step holds for the other language's page, which shows it once. Its file
+    // comes when the link is pointed at, focused or pressed, and on arrival only when a kept copy waits; a press before
+    // it is here waits for it, and goes as a plain link if it does not come.
+    let keep;
+    const helper = () => import('mizzey-theme/checkout-language');
+    const language = async (event) => {
+        const link = event.target.closest?.('a[hreflang]');
+        if (!link || aside(event)) { return; }
+        const press = event.type === 'click';
+        if (press && keep) { keep(root, link); return; }
+        if (press) { event.preventDefault(); }
+        try { ({ keep } = await helper()); } catch { keep = () => {}; }
+        if (press) { link.click(); }
+    };
+    for (const type of ['pointerover', 'focusin', 'click']) { root.addEventListener(type, language); }
+    try {
+        if (sessionStorage.mizzeyCheckoutLanguage) { helper().then((file) => file.restore(root)).catch(() => {}); }
+    } catch {
+        // No storage: nothing was kept.
+    }
 }
 
 // The card return page: Check again asks in place, showing Confirming your payment while it waits; Try again and
@@ -844,7 +846,7 @@ if (form) {
 const back = document.querySelector('[data-return]');
 if (back) {
     back.addEventListener('click', async (event) => {
-        const check = event.target instanceof Element ? event.target.closest('[data-return-check]') : null;
+        const check = event.target.closest?.('[data-return-check]');
         if (!check) { return; }
         event.preventDefault();
         const frame = back.querySelector('[data-return-frame]');
@@ -882,7 +884,7 @@ if (back) {
         let answer;
         calm();
         try {
-            answer = await fetch(retry.action, { method: 'POST', body: new FormData(retry), credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+            answer = await post(retry);
         } catch {
             // No answer at all: the drawn offline line, and the button can be pressed again.
             unreachable(button);
