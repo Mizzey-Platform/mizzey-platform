@@ -126,11 +126,19 @@ add_action(
             $feel = get_theme_file_path('assets/js/' . $name . '.js');
             wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), [], is_file($feel) ? (string) filemtime($feel) : false);
         }
+        $ui = [['id' => '@wordpress/interactivity', 'import' => 'static'], $lazy, ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'], ['id' => 'mizzey-theme/haptics', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']];
+        // The site plugin's console warning (mizzey-site/console, specs/085), imported by ui.js at the same moment.
+        // Named only when the plugin has registered it (on init, before this): WordPress drops an enqueued module
+        // with any unregistered dependency, so naming it always would lose ui.js with the plugin off or older. When
+        // it is not named, the import is refused and the refusal is caught.
+        if (null !== wp_script_modules()->get_registered('mizzey-site/console')) {
+            $ui[] = ['id' => 'mizzey-site/console', 'import' => 'dynamic'];
+        }
         $file = get_theme_file_path('assets/js/ui.js');
         wp_register_script_module(
             'mizzey-theme/ui',
             get_theme_file_uri('assets/js/ui.js'),
-            [['id' => '@wordpress/interactivity', 'import' => 'static'], $lazy, ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'], ['id' => 'mizzey-theme/haptics', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']],
+            $ui,
             is_file($file) ? (string) filemtime($file) : false
         );
         // The scroll reveal (the owner's ruling of 25 November 2026): library sections below the first screen fade in

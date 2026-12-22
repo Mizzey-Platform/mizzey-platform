@@ -8773,3 +8773,11 @@ msgstr "تسجيل الدخول هذا لفريق Mizzey. يرجى %s من ال�
 #: mizzey-site/src/Security/StaffDoor.php
 msgid "sign in to your account"
 msgstr "تسجيل الدخول إلى حسابك"
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "Stop!"
+msgstr "توقّف!"
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
+msgstr "هذه أداة في المتصفح مخصّصة للمطوّرين. إذا طلب منك أحد أن تنسخ شيئًا وتلصقه هنا، فهذه عملية احتيال وقد تمنحه الدخول إلى حسابك."

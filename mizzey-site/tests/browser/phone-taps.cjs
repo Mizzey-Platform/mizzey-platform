@@ -92,9 +92,16 @@ async function phone( browser, { slow = false, hold = false, reduced = false, la
 	const page = await context.newPage();
 	page.setDefaultTimeout( TIMEOUT );
 	await page.addInitScript( instrument );
+	// hold "tap": the runtime is also held until the test has tapped (release), so a page that paints later than five
+	// seconds on the slowed network still has its control tapped before the scripts start.
+	let release = () => {};
 	if ( hold ) {
+		const tapped = 'tap' === hold ? new Promise( ( resolve ) => {
+			release = resolve;
+			setTimeout( resolve, 30000 );
+		} ) : null;
 		await page.route( '**/script-modules/interactivity/**', async ( route ) => {
-			await sleep( 5000 );
+			await Promise.all( [ sleep( 5000 ), tapped ] );
 			await route.continue();
 		} );
 	}
@@ -104,7 +111,7 @@ async function phone( browser, { slow = false, hold = false, reduced = false, la
 		await cdp.send( 'Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: ( 1.6 * 1024 * 1024 ) / 8, uploadThroughput: ( 750 * 1024 ) / 8 } );
 		await cdp.send( 'Emulation.setCPUThrottlingRate', { rate: 4 } );
 	}
-	return { context, page };
+	return { context, page, release };
 }
 
 const ready = ( page ) => page.waitForSelector( 'html[data-mizzey-ready]', { state: 'attached', timeout: 30000 } ).then( () => true, () => false );
@@ -192,11 +199,13 @@ async function earlyTaps( browser ) {
 	check( early && hydrated && ( await count( page ) ) === '1', `a simple product's add tapped the moment it shows puts one in the cart (early ${ early }, count ${ await count( page ) })` );
 	await context.close();
 
-	// The search, on the product page.
-	( { context, page } = await phone( browser, { slow: true, hold: true } ) );
+	// The search, on the product page, which paints after the classic scripts in its head: the runtime waits for the tap.
+	let release;
+	( { context, page, release } = await phone( browser, { slow: true, hold: 'tap' } ) );
 	await page.goto( plan.product, { waitUntil: 'commit' } );
 	await page.locator( SEARCH ).waitFor( { state: 'visible' } );
 	await page.locator( SEARCH ).tap();
+	release();
 	early = await tapEarly( page );
 	hydrated = await ready( page );
 	await sleep( 1000 );
@@ -243,6 +252,13 @@ async function touches( browser ) {
 	await touchOnly( page, SEARCH );
 	await sleep( 500 );
 	check( ( await expanded( page, SEARCH ) ) === 'true', 'the search opens on a touch the browser sends no click for' );
+	// On a phone the open field is the full-screen sheet, over the toggle, and its Cancel is how it closes; the toggle,
+	// seen again, is then the open search's own control.
+	const cancel = page.locator( '.mizzey-suggest__cancel' );
+	if ( await cancel.isVisible() ) {
+		await cancel.tap();
+		await sleep( 400 );
+	}
 	await page.locator( SEARCH ).tap();
 	await sleep( 700 );
 	const flips = await searchFlips( page );
