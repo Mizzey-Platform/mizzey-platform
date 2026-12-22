@@ -15,6 +15,7 @@ const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -87,10 +88,10 @@ const state = ( page ) => page.evaluate( () => {
 		expanded: button && button.getAttribute( 'aria-expanded' ),
 		named: button ? ( button.getAttribute( 'aria-label' ) || button.textContent ).trim() : '',
 		title: list ? ( list.querySelector( '.mizzey-header__account-title' ) || {} ).textContent || '' : '',
-		items: list ? [ ...list.querySelectorAll( '.mizzey-header__account-label' ) ].map( ( a ) => a.textContent.trim() ) : [],
-		current: list ? [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'page' ) : -1,
+		items: list ? [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item > .mizzey-header__account-label' ) ].map( ( a ) => a.textContent.trim() ) : [],
+		current: list ? [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'page' ) : -1,
 		headCurrent: !! list && 'page' === list.querySelector( '.mizzey-header__account-head' )?.getAttribute( 'aria-current' ),
-		hints: list ? [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].map( ( a ) => ( a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' ) || {} ).textContent || '' ) : [],
+		hints: list ? [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item' ) ].map( ( a ) => ( a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' ) || {} ).textContent || '' ) : [],
 		focusOnButton: focused === button,
 		ring: style ? style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 : false,
 		fill: style ? style.backgroundColor : '',
@@ -150,7 +151,7 @@ const look = ( page ) => page.evaluate( () => {
 	// The name's own text box (its bdi), so a short Latin name shows the side it really sits on.
 	const nameText = box( name.querySelector( 'bdi' ) || name );
 	const startGap = ( inner, outer ) => r( rtl ? outer.right - inner.right : inner.left - outer.left );
-	const items = [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].map( ( a ) => {
+	const items = [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item' ) ].map( ( a ) => {
 		const icon = a.querySelector( '.mizzey-icon' );
 		const label = a.querySelector( '.mizzey-header__account-label' );
 		const hint = a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' );
@@ -202,7 +203,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 ( async () => {
 	const found = playwright();
 	if ( ! found ) {
-		console.log( JSON.stringify( { skipped: engine + ' is not installed' } ) );
+		answer( { skipped: engine + ' is not installed' } );
 		return;
 	}
 	const { pw, launch } = found;
@@ -247,7 +248,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 			check( where.hidden, `${ lang } FR-013 the button's tooltip is hidden while the menu is open (${ where.text })` );
 			await shot( page, `account-menu-${ lang }-overview-1440` );
 			check( true, `${ lang } measured: ${ JSON.stringify( { menu: s.box, more: await moreLook( page ), look: seen } ) }` );
-			await page.mouse.click( 700, 700 );
+			await page.mouse.click( 8, 700 ); // the page's empty side: a tile of the Overview is a link
 			await sleep( 400 );
 			s = await state( page );
 			check( ! s.open && s.expanded === 'false', `${ lang } FR-013 a click outside closes the menu` );
@@ -262,6 +263,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await page.keyboard.press( 'Tab' );
 			s = await state( page );
 			check( s.focusOnButton && s.ring, `${ lang } FR-013 the keyboard focus shows a ring on the button` );
+			await sleep( 500 ); // the page still scrolls back from the footer's focus, and a scroll closes the menu
 			await page.keyboard.press( 'Enter' );
 			await sleep( 300 );
 			check( ( await state( page ) ).open, `${ lang } FR-013 Enter opens the menu` );
@@ -384,5 +386,5 @@ const moreLook = ( page ) => page.evaluate( () => {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );

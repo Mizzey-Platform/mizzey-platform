@@ -181,7 +181,7 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - An address under `fullLoad.paths` (administration, sign-in; this site adds the account pages, the cart, the
   checkout) and not under `fullLoad.except` (this site's account Wishlist), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
   in another language of `fullLoad.languages`, ending in `.php` or a file extension of `fullLoad.extensions`.
-- A page whose answer is not HTML, not 200 (a drawn 404 or 410 shows at its address, a drawn 500 at the address
+- A page whose answer is not HTML, not 200 (a drawn 404, 410 or 429 shows at its address, a drawn 500 at the address
   shown), redirected to one of the above, needs a script module the first page did not name, has the WordPress
   toolbar when the page shown has not or the other way round (the sign-in state changed), or does not come in time.
 - With the toolbar, nothing loads in full for it: the toolbar stays, its menus keep the handlers WordPress bound at
@@ -195,6 +195,12 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - A page fetched is kept only if the server allows it (not `no-store` or `private`, not a signed-in page); one that may
   not be kept is used once, shortly after its prefetch. A page shown from memory is fetched again once on screen and
   replaced where it is if its content changed (stale while revalidate).
+- A quiet refresh never replaces a form in use: while a field of the region has the focus, or once one is typed in, the
+  page on screen stays. The header's fields do not count: they stay through a change. A page kept whole by the browser
+  and shown again by Back is refreshed even when half filled, so nothing on it is from before a sign-out.
+- An address refused by the page limit (429) shows its drawn page, for a link and for Back; a quiet refresh (a reload,
+  Back from the browser's caches) answered 429 keeps the page on screen. Neither loads again, so the page never asks in
+  a loop. A prefetch answered 429 is not kept: the tap asks for the page itself.
 - A quiet refresh skips a pending navigation or an open dialog, including one opened while its styles load. It never
   closes a dialog or reports a page view. Prefetch and quiet revalidation send `X-In-Place-Navigation: prefetch`;
   displayed requests send `navigate`. Speculative renders leave queued commerce actions in the session.
@@ -203,7 +209,8 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 
 Scroll is saved per history entry in `history.state.navigationScroll` after scrolling rests and before leaving the
 document or pushing another entry. It survives a reload and Back from outside the layer without the back-forward
-cache. Superseding a change cancels its request, timeout, delay and loading timer, including when returning to the
+cache: the page stands there as soon as its scripts run, and its quiet refresh keeps the shopper where they have
+scrolled to by then. Superseding a change cancels its request, timeout, delay and loading timer, including when returning to the
 already shown page. Waiting for an unabortable prefetch is itself abortable.
 
 ## Page views and consent

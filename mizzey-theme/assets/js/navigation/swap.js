@@ -2,8 +2,8 @@
  * The swap (README.md, "How a change runs"): checks a page the router fetched and puts it on screen, loaded by the
  * router after the page, on idle, or at the first change if it comes sooner (while the page is fetched).
  *
- * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410 or
- *   500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
+ * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410,
+ *   429 or 500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
  *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it (the sign-in state);
  *   otherwise it throws and the router loads the address in full.
  * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
@@ -53,7 +53,7 @@ export async function load( href, signal, prefetch = false ) {
 export function parse( got, href ) {
 	const url = new URL( got.url );
 	url.hash = new URL( href ).hash;
-	if ( ! ( got.ok || /^(404|410|500)$/.test( got.status ) ) || url.origin !== location.origin || ! /text\/html/.test( got.type ) || ( got.redirected && ! router.inPlace( Object.assign( document.createElement( 'a' ), { href: url.href } ) ) ) ) {
+	if ( ! ( got.ok || /^(404|410|429|500)$/.test( got.status ) ) || url.origin !== location.origin || ! /text\/html/.test( got.type ) || ( got.redirected && ! router.inPlace( Object.assign( document.createElement( 'a' ), { href: url.href } ) ) ) ) {
 		throw new Error( 'not in place' );
 	}
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
@@ -61,6 +61,8 @@ export function parse( got, href ) {
 	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) ) {
 		throw new Error( 'not in place' );
 	}
+	// A page the limit refused: a quiet refresh keeps the one on screen (show).
+	doc.refused = 429 === got.status;
 	return { doc, url };
 }
 
@@ -286,6 +288,13 @@ function marks( doc ) {
 	}
 }
 
+// A quiet refresh never replaces a region whose form is in use: typed in since the page was shown (before this loaded
+// too), or a field has the focus. One typed in is not reloaded either when the refresh fails (router.js). The header's
+// fields stay through a change, so they never hold it.
+router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
+addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
+addEventListener( 'pageshow', () => ( router.typed = false ) );
+
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
  * stylesheets change with it, inside the transition, so nothing changes before the old page is captured.
@@ -295,7 +304,9 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	if ( ! current() || ( quiet && document.querySelector( 'dialog[open]' ) ) ) { return null; }
+	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
+	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
+	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
 	commit();
 	unmountAll();
@@ -311,6 +322,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
 	old.replaceWith( fresh );
+	router.typed = false;
 	marks( doc );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
@@ -368,6 +380,7 @@ async function transition( update, signal ) {
 
 /** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
 export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
+	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
 	const update = async () => ( fresh = await swap( doc, url, scroll, current, commit, refresh ) );
 	await ( quiet ? update() : transition( update, signal ) );

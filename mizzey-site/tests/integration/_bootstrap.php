@@ -205,8 +205,35 @@ final class Scenario {
 	}
 }
 
+/**
+ * Forgets what the scenarios before this one did at the checkout from this machine: every browser step comes from one
+ * loopback address, and what runs in the process has none, so several checkout scenarios in a row pass the limits one
+ * address has on checkout posts and on new card pages.
+ */
+function forget_loopback_checkout(): void {
+	$counters = array(
+		array( \MizzeySite\Checkout\CheckoutAddress::class, 'key', true ),
+		array( \MizzeySite\Payments\PayTabs\PayTabsCheckout::class, 'visitorCounter', 'page' ),
+	);
+	$kept = $_SERVER['REMOTE_ADDR'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	foreach ( array( '127.0.0.1', '::1', '' ) as $address ) {
+		$_SERVER['REMOTE_ADDR'] = $address;
+		foreach ( $counters as list( $class, $name, $of ) ) {
+			if ( method_exists( $class, $name ) ) {
+				\MizzeySite\Security\WindowCounter::forget( $class::$name( $of ) );
+			}
+		}
+	}
+	if ( null === $kept ) {
+		unset( $_SERVER['REMOTE_ADDR'] );
+	} else {
+		$_SERVER['REMOTE_ADDR'] = $kept;
+	}
+}
+
 /** Fail-safe: a scenario that throws still cleans up and reports a failure. */
 function run( Scenario $scenario, callable $body ): void {
+	forget_loopback_checkout();
 	try {
 		$pass = $body( $scenario );
 	} catch ( \Throwable $e ) {

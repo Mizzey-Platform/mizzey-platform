@@ -86,9 +86,13 @@ function t156_menu(string $page): ?array
     preg_match_all('#<li\b([^>]*)>\s*<a\b([^>]*\bmizzey-header__account-item\b[^>]*)>(.*?)</a>#s', $list[1], $links, PREG_SET_ORDER);
     $items = [];
     foreach ($links as $link) {
+        // Saved for later waits hidden while nothing is saved (specs/076 FR-010).
+        if (1 === preg_match('#\shidden(?=[\s=]|$)#', $link[1])) {
+            continue;
+        }
         preg_match('#href="([^"]*)"#', $link[2], $href);
         preg_match('#mizzey-header__account-label\b[^>]*>(.*?)</span>#s', $link[3], $label);
-        preg_match('#mizzey-header__account-hint\b[^>]*>\s*<span\b[^>]*aria-hidden="true"[^>]*>(.*?)</span>#s', $link[3], $hint);
+        preg_match('#mizzey-header__account-hint\b[^>]*>\s*<span\b[^>]*aria-hidden="true"[^>]*>(.*?)</span>#s', $link[3], $hint) || preg_match('#mizzey-header__account-hint\b[^>]*>\s*<bdi\b[^>]*>(.*?)</bdi>#s', $link[3], $hint);
         preg_match('#mizzey-icon--([a-z-]+)#', $link[3], $icon);
         $items[] = [
             'words'   => $text((string) ($label[1] ?? '')),
@@ -294,7 +298,7 @@ run(
             $items = (array) (t156_menu($page)['items'] ?? []);
             $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column($items, 'icon') && '1' === ($items[3]['hint'] ?? '') && str_ends_with((string) ($items[3]['href'] ?? ''), '#saved'),
                 "{$lang} 076 one thing saved for later: its link follows Wishlist, says 1 and opens the list on the cart (" . wp_json_encode($items[3] ?? null) . ')');
-            $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="[^"]*\#saved"[^>]*>[^<]*\(1\)<#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
+            $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="[^"]*\#saved"[^>]*>\s*<span>[^<]*\(<bdi\b[^>]*>1</bdi>\)</span>#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
             \MizzeySite\Cart\SavedStore::delete($kept);
 
             // Sign out: through WooCommerce's address with its nonce; without the nonce nothing happens.
@@ -321,6 +325,10 @@ run(
             $check(200 === $inside['code'] && str_contains($inside['body'], 'mizzey-account') && str_contains($inside['body'], 'mizzey-wishlist'), "{$lang} FR-014 /my-account/wishlist/ renders the list inside the account layout ({$inside['code']})");
             $check(1 === preg_match('#<a\b[^>]*href="' . preg_quote(esc_url($place), '#') . '"[^>]*aria-current="page"#', $inside['body']) && str_contains($inside['body'], 'mizzey-account-nav'), "{$lang} FR-014 the pill leads there with Wishlist current, under the member card");
             $check(str_contains($inside['body'], esc_html($products['owner']->get_name())) && ! str_contains($inside['body'], esc_html($products['other']->get_name())) && ! str_contains($inside['body'], esc_html($products['guest']->get_name())), "{$lang} FR-014 the customer's items, never another customer's or a guest's");
+            // A script module the page before does not name in its import map makes the router load the Wishlist in full.
+            $modules = static fn (string $page): array => 1 === preg_match('#<script[^>]*type="importmap"[^>]*>(.*?)</script>#s', $page, $m) ? array_keys((array) (json_decode($m[1], true)['imports'] ?? [])) : [];
+            $unnamed = array_values(array_diff($modules($inside['body']), $modules($front)));
+            $check([] !== $modules($front) && [] === $unnamed, "{$lang} FR-014 the home page names every script module the Wishlist needs, so it opens in place (" . implode(' ', $unnamed) . ')');
             // C1-Wishlist (WISH-04): the banner holds the page's one title and the count, each card
             // moves to the cart in place, and an empty list shows the drawn empty card.
             $title = 'ar' === $lang ? 'المفضلة' : 'Wishlist';

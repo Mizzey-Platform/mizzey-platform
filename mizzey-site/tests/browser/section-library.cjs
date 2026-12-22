@@ -18,6 +18,7 @@
 
 const fs = require( 'node:fs' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
@@ -133,8 +134,8 @@ const firstTitles = ( view ) => view.sections.map( ( s ) => s.titles[ 0 ] );
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } ) );
-		process.exit( 2 );
+		answer( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' }, 2 );
+		return;
 	}
 	const browser = await playwright.pw.chromium.launch( playwright.launch );
 	const base = new URL( plan.base );
@@ -278,5 +279,5 @@ const firstTitles = ( view ) => view.sections.map( ( s ) => s.titles[ 0 ] );
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );

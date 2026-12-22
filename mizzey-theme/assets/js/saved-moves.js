@@ -1,155 +1,173 @@
-/** Saved for later (specs/076), loaded on the first saved action: their motion and notices (a refusal is saved-refusal.js's). */
-// What a move keeps an eye on: the cart's blocks, its lines, Continue shopping and the saved cards, each known by its key or
-// its class. Never the lines block itself: a transform there would carry the fixed notice inside it (N1).
-const SEEN = '.mizzey-cart__grid > :not(.mizzey-cart__lines), .mizzey-cart__lines > :not(.mizzey-cart__toasts-spot), [data-key], [data-saved]';
-const known = ( el ) => el.dataset.key || el.dataset.saved || el.className;
-const still = () => matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
-const places = ( root ) => new Map( [ ...root.querySelectorAll( SEEN ) ].map( ( el ) => [ known( el ), el.getBoundingClientRect() ] ) );
-let last;
+/**
+ * Saved for later (specs/076), loaded once the cart is idle: their motion only. What they say, their Undo and their focus
+ * are cart-page.js's, there with or without this module (a refusal is saved-refusal.js's).
+ */
+import { SEEN, TILE, bare, boxed, known, places, rect, roll, still } from 'mizzey-theme/saved-room';
 
-/** Reduced motion: what moved or is new fades in where it now stands, 200 ms; never a jump, never a gap. */
-function calm( root ) {
-	const done = [];
-	const now = places( root );
-	for ( const el of [ root.querySelector( '.mizzey-saved__count' ), ...root.querySelectorAll( SEEN ) ] ) {
-		const a = last.get( el && known( el ) );
-		const b = el?.getBoundingClientRect();
-		if ( ! b?.width || ( a && Math.abs( a.x - b.x ) + Math.abs( a.y - b.y ) < 1 ) || done.some( ( up ) => up.contains( el ) ) ) continue;
-		done.push( el );
-		el.animate( { opacity: [ 0, 1 ] }, 200 );
+// Where everything stood in the last frame.
+let last;
+// The glides and the ghost; without them (reduced motion, a failed download) things only change place.
+const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( () => 0 );
+
+/** The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place. */
+function hold( root, last ) {
+	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
+	if ( ! ( rect( line ).y < 0 ) ) return;
+	const by = [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite );
+	// Room to scroll in until the foot's own move has it.
+	root.style.marginBlockEnd = '100vh';
+	scrollBy( { top: by || 0, behavior: 'instant' } );
+}
+
+/** To or from an empty cart, what leaves fades where it stood; a saved section with nothing left closes there (320 ms). */
+function veil( root, last ) {
+	const swap = last.bare !== bare( root );
+	const box = ! boxed( root ) && last.box;
+	if ( ! swap && ! box ) return;
+	const old = root.cloneNode();
+	old.inert = true;
+	old.classList.toggle( 'mizzey-cart--empty', last.bare );
+	old.classList.add( 'mizzey-cart--veil' );
+	old.style.cssText = `left:${ last.root.x }px;top:${ last.root.y }px;width:${ last.root.width }px`;
+	if ( swap ) {
+		for ( const el of last.kids.filter( ( one ) => ! one.isConnected ) ) {
+			old.append( el );
+			el.animate( { opacity: 0 }, { duration: still() ? 100 : 160, fill: 'forwards' } );
+		}
 	}
-	last = now;
+	if ( box ) {
+		const at = last.get( 'mizzey-saved' );
+		box.style.cssText = `position:absolute;visibility:visible;margin:0;left:${ at.x - last.root.x }px;top:${ at.y - last.root.y }px;width:${ at.width }px`;
+		old.append( box );
+		box.animate( { clipPath: [ 'inset(0)', still() ? 'inset(0)' : 'inset(0 0 100%)' ], opacity: [ 1, 0 ] }, { duration: still() ? 200 : 320, easing: 'ease-out', fill: 'forwards' } );
+	}
+	// Out of the page's block, whose padding knows an empty cart by its class (cart-page.css).
+	document.body.append( old );
+	setTimeout( () => old.remove(), 330 );
+}
+
+/** Reduced motion: only what is new fades in (200 ms, after an empty cart's or its first line's old page has gone). */
+function calm( root ) {
+	const wait = document.querySelector( '.mizzey-cart--veil' ) ? 100 : 0;
+	const done = [];
+	for ( const el of root.querySelectorAll( SEEN ) ) {
+		if ( last.has( known( el ) ) || done.some( ( up ) => up.contains( el ) ) ) continue;
+		done.push( el );
+		el.animate( { opacity: [ 0, 1 ] }, { duration: 200 - wait, delay: wait, fill: 'backwards' } );
+	}
+	roll( root, last, 200 );
+}
+
+/** The answer is drawn: all of it goes on from where it stood. An error here never costs the change. */
+function go( root, time, pic, hooks ) {
+	try {
+		hold( root, last );
+		veil( root, last );
+		if ( still() ) return calm( root );
+		flight.glide( last, root, time, 0, pic );
+		hooks?.arrive( time, last );
+		roll( root, last, 240, time - 180 );
+	} catch {
+		hooks?.gone();
+	} finally {
+		// hold()'s room to scroll in never stays, whatever the motion did.
+		root.style.marginBlockEnd = '';
+	}
 }
 
 /**
  * A saved move in flight (C1-Account-Motion-Additions 5.1, 5.2). While the server answers, the cart notes where each
- * block, line and card stood in the last frame; when the answer repaints the cart each glides from there to its new
- * place (never a one-frame jump), a line out of the box travels up from its card, and what is new fades in as the move
- * lands while the count rolls. A repaint that still hides the subject answers another move (it waits on); one that shows
- * it again is a refusal: it reopens in place and its own ghost (holder) goes, unless the move's own answer says it
- * landed (a partial move: the card stays). A subject put back outside a repaint ends the watch. Reduced motion: in place.
- * Returns what the move's answer calls as it lands.
+ * block, line and card stood in the last frame; the answer's repaint goes on from there. A repaint that still has the
+ * subject answers another change: the waiting card takes its fresh twin's place back, loader and all (`spare` keeps the
+ * twin for a refusal), and `hooks.place` keeps a line's place in the box. Returns what the move's own answer calls as it
+ * lands (a partial move: the fresh card stays).
  */
-function fly( subject, root, holder ) {
-	if ( still() ) {
-		last = places( root );
-		document.addEventListener( 'mizzey-cart-changed', () => queueMicrotask( () => calm( root ) ), { once: true } );
-	}
-	if ( still() || ! subject ) return;
+export function fly( subject, root, hooks ) {
+	last = places( root );
+	if ( ! subject ) return;
+	if ( hooks ) flight.glide( last, root, 340, 180, hooks.place() );
 	const start = performance.now();
-	const easing = getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' );
 	const twin = `[data-${ subject.dataset.key ? 'key' : 'saved' }="${ known( subject ) }"]`;
-	let on = 1, done;
+	let on = 1, done, pic;
 	const stop = () => document.removeEventListener( 'mizzey-cart-changed', land, on = 0 );
 	const frame = () => {
 		if ( ! on ) return;
 		if ( subject.isConnected && subject.matches( '[hidden], .is-saving, .is-moving' ) ) {
 			last = places( root );
+			const tile = subject.querySelector( TILE );
+			pic = Object.assign( rect( tile ), { src: tile?.querySelector( 'img' )?.currentSrc } );
 			requestAnimationFrame( frame );
 		} else {
-			// Refused: the line is back in place, so its own ghost goes; a card stays where it was.
-			stop( holder?.remove() );
+			stop();
+			// Refused: the line is back in place, so its ghost and the place kept for it go.
+			if ( hooks ) flight.glide( last, root, 340, 0, hooks.gone() );
 		}
 	};
-	// After the repaint's own callbacks. A repaint that still has the subject is not its landing: either another move's
-	// answer (it is still on its way) or a refusal (it is back), and the next frame tells them apart.
-	const land = () => queueMicrotask( () => {
+	// After the repaint's own callbacks: they tell the subject's own answer from another change's.
+	const land = () => {
 		const now = root.querySelector( twin );
-		if ( now && ! done ) return ( subject = now );
-		stop();
-		const wait = Math.max( start + 520 - performance.now(), 0 );
-		const from = subject.dataset.saved && last.get( known( subject ) );
-		const moved = new Map();
-		// Every place first, then the moves: a block's glide must not shift what is measured inside it.
-		const seen = [ ...root.querySelectorAll( SEEN ) ].map( ( el ) => [ el, last.get( known( el ) ), el.getBoundingClientRect() ] );
-		for ( const [ el, before, box ] of seen ) {
-			// Out of sight (a hidden line) before or now: nothing to travel from or to.
-			if ( ! box.width ) continue;
-			const source = before?.width ? before : el.dataset.key && from;
-			let up = el.parentElement;
-			while ( up && ! moved.has( up ) ) up = up.parentElement;
-			const [ x, y ] = moved.get( up ) || [ 0, 0 ];
-			if ( source ) {
-				moved.set( el, [ source.x - box.x, source.y - box.y ] );
-				el.animate( { transform: [ `translate(${ source.x - box.x - x }px,${ source.y - box.y - y }px)`, 'none' ] }, { duration: wait + 180, easing } );
-			}
-			// New: the line out of the box shows its quantity and links as it lands, anything else fades in.
-			if ( ! before?.width ) ( source ? el.querySelector( '.mizzey-cart__links' ) : el )?.animate( { opacity: [ 0, 1 ] }, { delay: wait, duration: 180, fill: 'backwards' } );
-		}
-		// The count rolls in as the move lands.
-		root.querySelector( '.mizzey-saved__count' )?.animate( { transform: [ 'translateY(50%)', 'none' ], opacity: [ 0, 1 ] }, { delay: wait, duration: 240, easing, fill: 'backwards' } );
-	} );
+		// (An answer that is not a saved one keeps the box on the page: the twin is then the waiting card itself.)
+		if ( now ) hooks ? hooks.place( subject = now ) : now !== subject && ( subject.spare = now ).replaceWith( subject );
+		queueMicrotask( () => {
+			if ( now && ! done ) return;
+			stop();
+			// The picture is on its line now, not in a box that closes.
+			subject.querySelector( TILE ).style.visibility = 'hidden';
+			go( root, hooks?.wait ? 520 : Math.max( start + 700 - performance.now(), 340 ), pic, hooks );
+		} );
+	};
 	document.addEventListener( 'mizzey-cart-changed', land );
 	frame();
-	return () => ( done = 1 );
+	return () => {
+		done = 1;
+		if ( subject.isConnected ) subject.replaceWith( subject.spare );
+	};
 }
 
-/** Save for later (5.1): the line keeps its place unseen and closes while its ghost lifts and travels onto the box. */
+/** Any other change (`change` makes it): what it moves goes on from where it stood. */
+export function ease( root, change ) {
+	last = places( root );
+	change();
+	go( root, 340 );
+}
+
+/** Save for later (5.1): the line keeps its place unseen and closes, its ghost (saved-flight.js) carries the picture. */
 export function leave( line, root ) {
-	line.classList.add( 'is-saving' );
+	// Answered or refused by now: nothing leaves any more.
+	if ( ! line.isConnected ) return;
+	line.style.setProperty( '--mizzey-saved-height', rect( line ).height + 'px' );
 	line.addEventListener( 'animationend', ( event ) => {
-		if ( event.target !== line ) return;
-		line.hidden = true;
-		if ( still() ) calm( root );
+		if ( event.target === line ) line.hidden = true;
 	} );
-	if ( still() ) fly( line, root );
-	if ( still() || ! line.isConnected ) return;
-	const { x, y, width, height } = line.getBoundingClientRect();
-	// Down to the lid, as the line above it closes (with no box, down and away).
-	const lid = root.querySelector( '.mizzey-saved__summary' )?.getBoundingClientRect().y;
-	const ghost = line.cloneNode( true );
-	// Styled as a cart line that lifts 6, travels and slips under the lid (cart-only.css), in a list of its own after the
-	// cart (out of the cart's reach, so the repaint leaves it), inert (out of reach and unread).
-	ghost.className = 'mizzey-cart__line is-flying';
-	ghost.style.cssText = `left:${ x }px;top:${ y }px;width:${ width }px;height:${ height }px;--mizzey-saved-to:${ lid > y ? lid - y - height : 48 }px`;
-	line.style.setProperty( '--mizzey-saved-height', height + 'px' );
-	root.insertAdjacentHTML( 'afterend', '<ul class="mizzey-cart mizzey-cart--flight" inert></ul>' );
-	const holder = root.nextElementSibling;
-	holder.append( ghost );
-	ghost.addEventListener( 'animationend', ( event ) => event.target === ghost && holder.remove() );
-	fly( line, root, holder );
+	// No flight (its download failed) or a motion that fails: cart-page.js lets the line just go.
+	try {
+		const hooks = ! still() && flight.ghost( line, root );
+		line.classList.replace( 'is-moving', 'is-saving' );
+		fly( line, root, hooks );
+	} catch ( error ) {
+		document.querySelectorAll( '.mizzey-cart--flight, [data-saved="0"]' ).forEach( ( el ) => el.remove() );
+		throw error;
+	}
 }
 
-/** A notice; from the keyboard the focus goes to its Undo (16b), a tap moves no focus. */
-export async function notice( kind, text, undo, keyboard, focus, note ) {
-	const { show } = await import( 'mizzey-theme/toast' );
-	// The 50 newest kept: said first, so the Undo stays the nearest.
-	if ( note ) show( 'cart', 'note', note );
-	show( 'cart', kind, text, undo, keyboard );
-	if ( keyboard && undo ) focus( document.querySelector( '.mizzey-cart-toasts > :last-child a' ) );
-}
-
-/** The refused card's stepper (saved-refusal.js, there by the time a stepper is). */
-export const step = ( ...said ) => import( 'mizzey-theme/saved-refusal' ).then( ( m ) => m.step( ...said ) );
-
-/**
- * A saved row's action: back to the cart, remove (with Undo), to the wishlist, or an Undo; cart-page.js lends its tools
- * and `back`, which puts the card back with the failure sentence.
- */
-export function act( kind, id, keyboard, token, row, tools, back ) {
-	const { change, focus, receipt, root, status, words, saved, savedFor } = tools;
-	const body = kind === 'undo' ? { token, request: receipt() } : { request: receipt() };
-	// The Undo of a save: the server puts the line back in its old place.
-	if ( kind === 'cart' && token ) body.undo = true;
-	const chosen = kind === 'cart' && row?.querySelector( '.mizzey-saved__stepper .mizzey-cart__qty, .mizzey-saved__amount' );
-	// The stepper after a refusal, or the no-script field a ?mizzey_fewer page printed.
-	if ( chosen ) body.quantity = Number( chosen.value || chosen.textContent );
-	// The card after this one (the one before when it is the last) takes the focus once it has gone.
-	const near = ( row?.nextElementSibling || row?.previousElementSibling )?.dataset.saved;
-	const landed = fly( row, root );
-	change( 'saved/' + id + '/' + kind, body, ( answer ) => {
-		landed?.();
-		// Removed, with Undo: from the keyboard focus goes to Undo (16b); a tap moves none.
-		if ( kind === 'remove' ) return notice( 'unsaved', answer.message, () => saved( 'undo', id, void 0, answer.token ), keyboard, focus );
-		if ( kind === 'wishlist' ) notice( 'moved', answer.message, null );
-		else status.textContent = answer.message || words.changed;
-		// An Undo of a removal past the 50: the oldest other save went, said as a save says it.
-		if ( answer.note ) notice( 'note', answer.note );
-		// An Undo (or the line's Undo, a token) from the keyboard focuses what came back (its first stop); a move from the card,
-		// the next card's first action (a partial move: its own Move to cart, the card stays), or the lid when none is left.
-		if ( ! token ) focus( savedFor( answer.remaining ? id : near )?.querySelector( '.mizzey-saved__cart, .mizzey-saved__remove' ) || root.querySelector( '.mizzey-saved__summary' ) );
-		else if ( keyboard ) focus( ( kind === 'cart' ? root.querySelector( `[data-key="${ answer.key }"]` ) : savedFor( id ) )?.querySelector( ':is(a, button):not([tabindex])' ) );
-	// Refused: saved-refusal.js settles the card (the loader stays until it answers); if it never comes, cart-page.js puts
-	// the card back with the failure sentence.
-	}, ( ...said ) => import( 'mizzey-theme/saved-refusal' ).then( ( m ) => m.refused( kind, id, keyboard, row, tools, ...said ), back ) );
+// The account menu's way back to the list (specs/076 FR-010): its number follows the list as the cart is drawn again,
+// and pressed on this page it opens the list and closes the menu over it. Both need no motion.
+const cart = document.querySelector( '.mizzey-cart' );
+const count = () => {
+	const list = cart.querySelector( '.mizzey-saved' );
+	for ( const way of document.querySelectorAll( '[data-saved-way]' ) ) {
+		way.hidden = ! list;
+		way.querySelector( 'bdi' ).textContent = list?.dataset.savedCount ?? '';
+	}
+};
+if ( cart ) {
+	new MutationObserver( count ).observe( cart, { childList: true } );
+	count();
+	document.addEventListener( 'click', ( event ) => {
+		const way = event.target.closest?.( '[data-saved-way]' );
+		const list = way && cart.querySelector( '.mizzey-saved' );
+		if ( ! list ) return;
+		list.open = true;
+		way.closest( '[popover]' )?.hidePopover();
+	} );
 }

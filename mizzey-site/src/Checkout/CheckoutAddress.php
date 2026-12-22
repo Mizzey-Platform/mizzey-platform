@@ -9,6 +9,7 @@ use MizzeySite\Account\AddressForm;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\WindowCounter;
+use MizzeySite\Security\InputLengths;
 
 /**
  * The checkout's Address step (specs/074 slice 1): the contact, one address or a saved one, checked on the server
@@ -294,10 +295,15 @@ final class CheckoutAddress
         $errors = [];
         if ($clean instanceof \WP_Error) {
             foreach ($clean->get_error_data()['fields'] as $field => $unused) {
-                $part = 'first_name' === $field ? 'full_name' : $field;
-                $errors[$part] = self::message($part, $book['place']);
+                $part = in_array($field, ['first_name', 'last_name'], true) ? 'full_name' : $field;
+                $max = AddressBook::LENGTHS[$field] ?? InputLengths::ADDRESS;
+                $long = ! in_array($field, ['phone', 'state', 'place'], true) && InputLengths::tooLong((string) ($book[$field] ?? ''), $max);
+                $errors[$part] = $long ? InputLengths::message($max) : self::message($part, $book['place']);
             }
             $clean = null;
+        }
+        if (InputLengths::tooLong($text('full_name'), InputLengths::FULL_NAME)) {
+            $errors['full_name'] = InputLengths::message(InputLengths::FULL_NAME);
         }
         if (null === $phone) {
             $errors['phone'] = self::message(self::network($text('phone')) ? 'phone_network' : 'phone');
@@ -323,7 +329,8 @@ final class CheckoutAddress
 
     /**
      * A full name as the first and the last name. One word is a whole name; an Arabic first name of two words
-     * (عبد الرحمن, أبو بكر) stays together.
+     * (عبد الرحمن, أبو بكر) stays together. When the rest is longer than a last name may be, its first words go to
+     * the first name while they fit, so two names each within the cap always split into two that are.
      *
      * @return array{0:string,1:string}
      */
@@ -333,6 +340,13 @@ final class CheckoutAddress
         $first = (string) array_shift($words);
         if ([] !== $words && in_array(mb_strtolower($first), self::NAME_PREFIXES, true)) {
             $first .= ' ' . array_shift($words);
+        }
+        $split = [$first, $words];
+        while ([] !== $words && InputLengths::tooLong(implode(' ', $words), InputLengths::NAME)) {
+            $first .= ' ' . array_shift($words);
+        }
+        if (InputLengths::tooLong($first, InputLengths::NAME)) {
+            [$first, $words] = $split;
         }
 
         return [$first, implode(' ', $words)];

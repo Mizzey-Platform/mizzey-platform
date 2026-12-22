@@ -63,7 +63,7 @@ const PAGE = `<!doctype html><html lang="en"><body>
 		}
 	};
 	// A page whose move answers with the given status and body; the requests it saw are returned.
-	const open = async ( status, body, html = PAGE, options = {} ) => {
+	const open = async ( status, body, html = PAGE, options = {}, headers = {} ) => {
 		const page = await browser.newPage( options );
 		const posts = [];
 		const sent = [];
@@ -79,7 +79,7 @@ const PAGE = `<!doctype html><html lang="en"><body>
 				if ( request.method() === 'POST' && url.pathname.endsWith( '/cart' ) ) {
 					posts.push( { url: request.url(), nonce: request.headers()[ 'x-wp-nonce' ] } );
 				}
-				return route.fulfill( { status: typeof status === 'function' ? status( request ) : status, contentType: 'application/json', body: JSON.stringify( body ) } );
+				return route.fulfill( { status: typeof status === 'function' ? status( request ) : status, contentType: 'application/json', headers, body: JSON.stringify( body ) } );
 			}
 			pages++;
 			return route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: html } );
@@ -106,6 +106,17 @@ const PAGE = `<!doctype html><html lang="en"><body>
 				url: location.pathname,
 			} ) );
 			assert.deepEqual( state, { name: 'Green powder', count: '1 saved item', cards: 1, focused: 'mizzey-wishlist__moved', changed: 1, url: '/my-account/wishlist/' } );
+			await page.close();
+		} );
+		await check( 'FR-011 (070): the wishlist nonce goes with each write, and a refusal that carries a fresh one is answered once with it', async () => {
+			const seen = [];
+			const { page } = await open( ( request ) => {
+				seen.push( request.headers()[ 'x-mizzey-nonce' ] );
+				return seen.length < 2 ? 403 : 200;
+			}, { items: [ { id: 12 } ] }, PAGE.replace( 'data-nonce=', 'data-wishlist-nonce="old" data-nonce=' ), {}, { 'X-Mizzey-Nonce': 'fresh' } );
+			await page.locator( '[data-mizzey-wishlist-move="11"]' ).click();
+			await page.waitForSelector( '.mizzey-wishlist__moved' );
+			assert.deepEqual( seen, [ 'old', 'fresh' ] );
 			await page.close();
 		} );
 		await check( 'WISH-04: a refused move (the limit, 429) says the server\'s reason above the card\'s button and changes nothing else', async () => {

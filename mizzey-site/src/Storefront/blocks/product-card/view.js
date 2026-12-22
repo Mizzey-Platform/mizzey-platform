@@ -16,10 +16,6 @@ let X = null;
 let loading = null;
 const extras = () => ( loading = loading || import( state.extras ).then( ( m ) => ( X = m ) ) );
 
-
-/* One save at a time on the page: each reads the list the one before it wrote (a guest's list is a cookie). */
-const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
-
 const feel = ( detail ) => document.dispatchEvent( new CustomEvent( 'mizzey-feel', { detail } ) );
 
 /* The last input: a sheet opened by a touch shows no focus ring; from the keyboard it focuses its option. */
@@ -252,15 +248,9 @@ const { state } = store( 'mizzey/card', {
 				extras().then( ( M ) => M.popHeart( ref ) );
 			}
 			context.wishLabel = context.wished ? context.labels.wished : context.labels.wish;
-			const url = was ? `${ state.wishlistApi }/${ context.id }` : state.wishlistApi;
 			try {
-				const response = yield inTurn( () => fetch( url, {
-					method: was ? 'DELETE' : 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce },
-					body: was ? undefined : JSON.stringify( { id: context.id } ),
-					keepalive: true,
-				} ) );
+				const M = yield extras();
+				const response = yield M.saveWish( state, context.id, ! was );
 				if ( ! response.ok ) {
 					throw new Error( String( response.status ) );
 				}

@@ -246,12 +246,22 @@ run(
 			'the step reads "Add your name. The phone number is optional." and the phone is the +20 component with the drawn placeholder'
 		);
 
+		// specs/070 FR-011: a name past its longest length is refused under its field, in place and without script.
+		$typed   = array( CompleteProfile::FIRST => str_repeat( 'n', RegistrationForm::NAME_MAX + 1 ), CompleteProfile::LAST => 'Ali' );
+		$in      = t163_post( $account, $two['page'], $typed, array(), true );
+		$without = t163_post( $account, $two['page'], $typed );
+		$check(
+			'refused' === ( $in['json']['kind'] ?? '' ) && array( CompleteProfile::FIRST => 'Use at most 100 characters.' ) === ( $in['json']['errors'] ?? array() )
+				&& 200 === $without['status'] && false !== strpos( $without['body'], 'Use at most 100 characters.' ) && false !== strpos( $without['body'], 'value="' . $typed[ CompleteProfile::FIRST ] . '"' ) && '' === t163_meta( $two_id, 'first_name' ),
+			'a first name of 101 characters is refused under its field and nothing is saved (' . wp_json_encode( $in['json']['errors'] ?? array() ) . ')'
+		);
+
 		// Skip keeps the typed name and never the number.
-		$skip = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '<b>Zed</b> ' . str_repeat( 'x', 80 ), CompleteProfile::LAST => 'Ali', CompleteProfile::PHONE => $phone( 'two' ) ) );
+		$skip = t163_post( $account, $two['page'], array( CompleteProfile::CHOICE => 'skip', CompleteProfile::FIRST => '<b>Zed</b> ' . str_repeat( 'x', RegistrationForm::NAME_MAX - 4 ), CompleteProfile::LAST => 'Ali', CompleteProfile::PHONE => $phone( 'two' ) ) );
 		$kept = t163_meta( (int) $two['user']->ID, 'first_name' );
 		$check(
 			0 === strpos( $kept, 'Zed x' ) && false === strpos( $kept, '<' ) && RegistrationForm::NAME_MAX === mb_strlen( $kept ) && '' === t163_meta( (int) $two['user']->ID, 'billing_phone' ) && $my === $skip['location'],
-			'Skip for now keeps the typed name as plain text cut to ' . RegistrationForm::NAME_MAX . ' characters, never the phone, and opens My account ("' . $kept . '")'
+			'Skip for now keeps the typed name as plain text of up to ' . RegistrationForm::NAME_MAX . ' characters, never the phone, and opens My account ("' . $kept . '")'
 		);
 
 		// A number another account signs in with: one sentence under the field, the typed values kept, nothing saved.

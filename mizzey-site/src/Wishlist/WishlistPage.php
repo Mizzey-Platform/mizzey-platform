@@ -86,9 +86,10 @@ final class WishlistPage
             . '</div></template>' . self::removedToast();
 
         return sprintf(
-            '<div class="mizzey-wishlist alignwide" data-mizzey-wishlist="%s" data-nonce="%s" data-counts="%s" data-failed="%s">%s<ul class="mizzey-wishlist__list" role="list">%s</ul>%s%s%s</div>',
+            '<div class="mizzey-wishlist alignwide" data-mizzey-wishlist="%s" data-nonce="%s" data-wishlist-nonce="%s" data-counts="%s" data-failed="%s">%s<ul class="mizzey-wishlist__list" role="list">%s</ul>%s%s%s</div>',
             esc_url(rest_url('mizzey/v1/wishlist/items')),
             esc_attr(wp_create_nonce('wp_rest')),
+            esc_attr(WishlistRoutes::nonce()),
             esc_attr((string) wp_json_encode($counts)),
             esc_attr__('Couldn’t move it. Please try again.', 'mizzey-site'),
             $head,

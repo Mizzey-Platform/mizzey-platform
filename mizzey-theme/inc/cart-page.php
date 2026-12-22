@@ -91,19 +91,25 @@ function assets(): void
             wp_enqueue_style($handle);
         }
     }
-    // Saved for later's actions load on the first one (D-21 budget); the loader shows before they settle.
-    // A refused one loads its own module from saved-moves.js (the stepper and the card set back), so a move that goes
-    // through never carries it.
+    // Saved for later's motion is no part of the page's load (D-21 budget): cart-page.js asks for it when the page is
+    // idle, or when a pointer or the focus reaches the cart. The loader and the request never wait for it.
+    // cart-page.js itself asks for what an answer says (saved-room.js) and for a refusal's stepper and card set back
+    // (saved-refusal.js), so both come without the motion too, and a move that goes through never carries the refusal.
+    $room = 'assets/js/saved-room.js';
+    wp_register_script_module('mizzey-theme/saved-room', get_theme_file_uri($room), [], (string) filemtime(get_theme_file_path($room)));
+    $flight = 'assets/js/saved-flight.js';
+    wp_register_script_module('mizzey-theme/saved-flight', get_theme_file_uri($flight), ['mizzey-theme/saved-room'], (string) filemtime(get_theme_file_path($flight)));
     $refusal = 'assets/js/saved-refusal.js';
     wp_register_script_module('mizzey-theme/saved-refusal', get_theme_file_uri($refusal), [], (string) filemtime(get_theme_file_path($refusal)));
     $moves = 'assets/js/saved-moves.js';
     wp_register_script_module('mizzey-theme/saved-moves', get_theme_file_uri($moves), [
-        ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        'mizzey-theme/saved-room', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($moves)));
     $script = 'assets/js/cart-page.js';
     wp_enqueue_script_module('mizzey-theme/cart-page', get_theme_file_uri($script), [
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
-        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-room', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.
@@ -1074,7 +1080,10 @@ function saved_section(bool $viewed = false): string
         . element('p', ['class' => 'mizzey-saved__kept'], esc_html($kept)));
 }
 
-/** The light logo inside the box: the Royal BG file the footer carries on Indigo, or nothing (no artwork is drawn). */
+/**
+ * The light logo inside the box: the Royal BG file the footer carries on Indigo, or nothing (no artwork is drawn). A stored
+ * footer is found in its own language only (WPML), so where this language has none the other's is read: the logo has no words.
+ */
 function saved_logo(): string
 {
     static $html = null;
@@ -1092,6 +1101,11 @@ function saved_logo(): string
         }
     };
     $walk(null !== $part ? parse_blocks((string) $part->content) : []);
+    if (0 === $id && null !== $part) {
+        $stored = get_posts(['post_type' => 'wp_template_part', 'post_status' => 'publish', 'name' => 'footer', 'numberposts' => 1, 'suppress_filters' => true,
+            'tax_query' => [['taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => get_stylesheet()]]]);
+        $walk(isset($stored[0]) ? parse_blocks($stored[0]->post_content) : []);
+    }
     $img = $id > 0 ? wp_get_attachment_image($id, 'medium', false, ['class' => 'mizzey-saved__logo-image', 'alt' => '', 'loading' => 'lazy', 'decoding' => 'async']) : '';
 
     return $html = '' !== $img ? element('span', ['class' => 'mizzey-saved__logo', 'aria-hidden' => 'true'], $img) : '';

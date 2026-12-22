@@ -101,10 +101,20 @@ final class InvoiceReceipt
         return $line;
     }
 
+    /** A place's name as compared, never as printed. */
+    private static function plain(string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/[\s\p{Pd}]+/u', ' ', html_entity_decode($name, ENT_QUOTES, 'UTF-8'))));
+    }
+
     /** @return array{name:string,lines:list<list<array{0:string,1:bool}>>} The billing name, street, place and contact. */
     public static function customer(\WC_Order $order): array
     {
         $district = (string) $order->get_meta('_wc_billing/' . EgyptianAddress::DISTRICT);
+        // An address written as its district alone names it once, whatever its capitals, dashes and spaces.
+        if (self::plain($district) === self::plain($order->get_billing_address_1())) {
+            $district = '';
+        }
         $states   = (array) WC()->countries->get_states($order->get_billing_country());
         $state    = (string) ($states[$order->get_billing_state()] ?? $order->get_billing_state());
         $rtl      = InvoiceDocument::rtl($order);

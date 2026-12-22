@@ -1,7 +1,8 @@
 <?php
 /**
- * Cart writes share two database windows, including the native cart form (072 FR-012). Saved-for-later writes have
- * their own two: 30 a minute for each account or guest key and 60 for each network address (076 FR-008).
+ * Every cart write shares one window per session (072 FR-012) and one per network address (specs/070, FR-005).
+ * Saved-for-later writes have their own two: 30 a minute for each account or guest key and 60 for each network address
+ * (076 FR-008).
  */
 declare(strict_types=1);
 
@@ -10,6 +11,7 @@ namespace MizzeySite\Cart;
 use Automattic\WooCommerce\StoreApi\Utilities\CartTokenUtils;
 use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\WindowCounter;
 
 defined('ABSPATH') || exit;
@@ -17,7 +19,6 @@ defined('ABSPATH') || exit;
 final class CartLimits
 {
     private const SESSION = 60;
-    private const ADDRESS = 240;
     /** Failed code attempts, per session and per address: a tighter pair of windows of their own. */
     public const CODE_MINUTE = 10;
     public const CODE_HOUR = 30;
@@ -55,24 +56,34 @@ final class CartLimits
 
     /**
      * The checkout link's code is charged as the form's is, and settled the same way (applied or refused for a reason
-     * that is not a failed code gives it back). Over the windows the link answers 429 and WooCommerce never serves it.
-     * Charged only when WooCommerce will try the code: coupons on, a code sent and a product to add.
+     * that is not a failed code gives it back). Over the windows WooCommerce never serves it: the shopper goes to the
+     * cart, where the drawn notice says why, as for the forms.
+     * The code is charged only when WooCommerce will try it: coupons on, a code sent and a product to add. A link without
+     * one is still a cart change, counted as such.
      */
     public static function checkoutLink(): void
     {
-        if (! get_query_var('checkout-link') || ! function_exists('WC') || ! WC()->session || ! wc_coupons_enabled()) {
+        if (! get_query_var('checkout-link') || ! function_exists('WC') || ! WC()->session) {
             return;
         }
-        $code = self::tried($_GET['coupon'] ?? null); // phpcs:ignore WordPress.Security.NonceVerification
+        $code = wc_coupons_enabled() ? self::tried($_GET['coupon'] ?? null) : null; // phpcs:ignore WordPress.Security.NonceVerification
         $products = array_filter(explode(',', wc_clean(wp_unslash((string) ($_GET['products'] ?? '')))), // phpcs:ignore WordPress.Security.NonceVerification
             static fn (string $line): bool => absint(explode(':', $line)[0]) > 0 && (! str_contains($line, ':') || absint(explode(':', $line)[1]) > 0));
-        if (null === $code || [] === $products) {
+        if ([] === $products) {
             return;
         }
         $wait = self::wait((string) WC()->session->get_customer_id(), $code);
         if ($wait) {
-            header(sprintf('%s: %d', 'Retry-After', $wait));
-            wp_die(esc_html(self::message($wait)), '', ['response' => 429]);
+            wc_add_notice(self::message($wait), 'error');
+            // A guest without a session yet would lose the notice: the session cookie is set before the redirect.
+            if (! WC()->session->has_session()) {
+                WC()->session->set_customer_session_cookie(true);
+            }
+            wp_safe_redirect(wc_get_cart_url());
+            exit;
+        }
+        if (null === $code) {
+            return;
         }
         // No product could be added: WooCommerce sends the shopper back without trying the code, which gives it back.
         add_filter('wp_redirect', static function ($location) use ($code) {
@@ -163,17 +174,24 @@ final class CartLimits
     /**
      * Seconds to wait, 0 when the change may run. A code attempt also checks the code windows and is charged to them
      * at once, so no two attempts pass on one free place; $code is the code tried, null when the change tries none.
-     * Without $cart only the code windows are checked.
+     * Without $cart only the code windows are checked. The network address is the shared service's limit (specs/070),
+     * asked after the session's own windows and before they are charged: a browser past its own window uses up nothing
+     * of the address's, and an address that is refused charges no session. Without $address it is left out, for a batch
+     * whose requests are each counted on their own.
      */
-    private static function wait(string $session, ?string $code = null, bool $cart = true): int
+    private static function wait(string $session, ?string $code = null, bool $cart = true, bool $address = true): int
     {
-        $limits = $cart ? [self::key('address', RecoveryLimiter::address()) => [self::ADDRESS, MINUTE_IN_SECONDS]] : [];
-        if ($cart && '' !== $session) {
-            $limits = [self::key('session', $session) => [self::SESSION, MINUTE_IN_SECONDS]] + $limits;
-        }
+        $limits = $cart && '' !== $session ? [self::key('session', $session) => [self::SESSION, MINUTE_IN_SECONDS]] : [];
         if (null !== $code) {
             foreach (self::codeWindows($session) as $key => $length) {
                 $limits[$key] = [MINUTE_IN_SECONDS === $length ? self::CODE_MINUTE : self::CODE_HOUR, $length];
+            }
+        }
+        if ($cart && $address) {
+            $own = self::over($limits, time())[0];
+            $verdict = $own ? null : RequestLimits::attempt(RequestLimits::CART);
+            if (null === $verdict || ! $verdict->allowed) {
+                return $verdict->retryAfter ?? $own;
             }
         }
         return self::locked(static function () use ($limits, $session, $code): int {
@@ -198,25 +216,36 @@ final class CartLimits
     /**
      * Under the lock: seconds to wait when any window is full, else 0 after counting one write in every window.
      *
-     * @param array<string, array{int, int}> $limits Window key => [writes allowed, window length].
+     * @param array<string, array{0: int, 1: int}> $limits each window's number and length
      */
     private static function charge(array $limits): int
     {
-        $now = time();
-        $windows = [];
-        $retry = 0;
-        foreach ($limits as $key => [$limit, $length]) {
-            $windows[$key] = WindowCounter::read($key, $now, $length);
-            if ($windows[$key]['count'] >= $limit) {
-                $retry = max($retry, $windows[$key]['until'] - $now);
-            }
-        }
+        [$retry, $windows] = self::over($limits, time());
         if (! $retry) {
             foreach ($windows as $key => $window) {
                 WindowCounter::write($key, $window['count'] + 1, $window['until']);
             }
         }
         return $retry;
+    }
+
+    /**
+     * The longest wait of the windows that are full, 0 when none is, and each window as it stands.
+     *
+     * @param array<string, array{0: int, 1: int}> $limits each window's number and length
+     * @return array{0: int, 1: array<string, array{count: int, until: int}>}
+     */
+    private static function over(array $limits, int $now): array
+    {
+        $retry = 0;
+        $windows = [];
+        foreach ($limits as $key => [$limit, $length]) {
+            $windows[$key] = WindowCounter::read($key, $now, $length);
+            if ($windows[$key]['count'] >= $limit) {
+                $retry = max($retry, $windows[$key]['until'] - $now);
+            }
+        }
+        return [$retry, $windows];
     }
 
     /** @return array<string, int> each code window's key and its length */
@@ -370,7 +399,7 @@ final class CartLimits
             if ([] === $store && ! preg_match('~^/wc/store~i', $request->get_route())) {
                 return $response;
             }
-            $wait = self::wait(self::restSession($request));
+            $wait = self::wait(self::restSession($request), null, true, false);
             if ($wait) {
                 return self::limited($wait);
             }
@@ -398,7 +427,9 @@ final class CartLimits
         // Charged only when WooCommerce's handler will try the code (it skips an empty one).
         $wait = self::wait($session, str_ends_with((string) current_action(), 'apply_coupon') ? self::tried($_POST['coupon_code'] ?? null) : null); // phpcs:ignore WordPress.Security.NonceVerification
         if ($wait) {
-            header(sprintf('%s: %d', 'Retry-After', $wait));
+            if (! headers_sent()) {
+                header(sprintf('%s: %d', 'Retry-After', $wait));
+            }
             wp_send_json(['code' => 'mizzey_cart_limit', 'message' => self::message($wait)], 429);
         }
     }
@@ -410,7 +441,7 @@ final class CartLimits
             wc_add_notice(self::savedMessage(), 'error');
             // No return: a cart action posted with it is still counted, and stopped, by the cart's own window.
         }
-        $fields = ['update_cart', 'remove_item', 'undo_item', 'apply_coupon', 'remove_coupon', 'proceed', 'mizzey_clear', 'mizzey_move', 'mizzey_restore', 'add-to-cart'];
+        $fields = ['update_cart', 'remove_item', 'undo_item', 'apply_coupon', 'remove_coupon', 'proceed', 'mizzey_clear', 'mizzey_move', 'mizzey_restore', 'add-to-cart', 'order_again'];
         if (! array_intersect($fields, array_keys($_REQUEST)) || ! function_exists('WC') || ! WC()->session) {
             return;
         }

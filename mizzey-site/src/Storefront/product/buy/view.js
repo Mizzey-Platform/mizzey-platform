@@ -729,9 +729,6 @@ async function send( root, ctx, button ) {
 	}
 }
 
-/* One save at a time on the page: each reads the list the one before it wrote (a guest's list is a cookie). */
-const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
-
 async function wishlist( ctx, root, on ) {
 	const button = q( root, '.mizzey-buy__wish' );
 	const set = ( value ) => {
@@ -741,13 +738,8 @@ async function wishlist( ctx, root, on ) {
 	};
 	set( on );
 	try {
-		const response = await inTurn( () => fetch( on ? state.wishlistApi : `${ state.wishlistApi }/${ ctx.id }`, {
-			method: on ? 'POST' : 'DELETE',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce },
-			body: on ? JSON.stringify( { id: ctx.id } ) : undefined,
-			keepalive: true,
-		} ) );
+		const m = await motionModule();
+		const response = await m.saveWish( state, ctx.id, on );
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
