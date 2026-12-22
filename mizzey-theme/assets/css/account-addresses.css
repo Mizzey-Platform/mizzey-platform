@@ -108,3 +108,7 @@
 .mizzey-addresses__notice .mizzey-notice__close { margin-block: calc(var(--mizzey-space-3) / -2); }
 .mizzey-addresses__notice .mizzey-notice__life { background-color: var(--mizzey-color-role-primary); }
 .mizzey-addresses__notice:focus-within .mizzey-notice__life { animation-play-state: paused; }
+/* A tap leaves the focus in the notice: on a touch screen only a keyboard's focus holds it. */
+@media (hover: none) {
+	.mizzey-addresses__notice:not(:focus-visible, :has(:focus-visible)):focus-within .mizzey-notice .mizzey-notice__life { animation-play-state: running; }
+}

@@ -1178,10 +1178,16 @@ span.mizzey-catimg.is-empty {
 	animation: mizzey-life var(--mizzey-motion-life-toast) var(--mizzey-motion-easing-linear) forwards;
 }
 
-.mizzey-notice:hover .mizzey-notice__life,
 .mizzey-notice:focus-within .mizzey-notice__life,
 .mizzey-notice.is-held .mizzey-notice__life {
 	animation-play-state: paused;
+}
+
+/* Only where the device hovers: a touch screen keeps :hover on what was tapped last. */
+@media (hover: hover) {
+	.mizzey-notice:hover .mizzey-notice__life {
+		animation-play-state: paused;
+	}
 }
 
 /* Where a toast stands (toast.js; the owner's ruling of 30 November 2026): on a phone at the foot, 16 from the sides and

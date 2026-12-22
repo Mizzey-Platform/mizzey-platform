@@ -4,7 +4,7 @@
     let root = document.querySelector('.mizzey-addresses');
     if (!root) { return; }
     let pending = false;
-    let pointer = false;
+    let pointer = matchMedia('(hover: none)').matches; // A touch screen's first focus is no keyboard's.
     let locationRequest = null;
     let locationReady = Promise.resolve();
     let viewURL = location.href;
@@ -54,10 +54,23 @@
     const notices = () => {
         // Fetched markup is not mounted by the Interactivity API. The CSS life animation owns its clock and pauses.
         const life = root.querySelector('.mizzey-notice__life');
-        life?.addEventListener('animationend', () => {
-            const notice = life.closest('.mizzey-addresses__notice');
-            if (!notice.matches(':hover, :focus-within')) { notice.remove(); }
-        }, { once: true });
+        const notice = life?.closest('.mizzey-addresses__notice');
+        if (!notice) { return; }
+        let ended = false;
+        // On a touch screen a tap leaves :hover and the focus behind, so only a keyboard's focus holds it there
+        // (components.css and account-addresses.css say the same).
+        const leave = () => {
+            const held = matchMedia('(hover: hover)').matches ? ':hover, :focus-within' : ':focus-visible, :has(:focus-visible)';
+            if (!ended || notice.matches(held)) { return; }
+            const had = notice.contains(document.activeElement);
+            notice.remove();
+            const title = had && document.querySelector('.mizzey-account__title');
+            if (title) { title.tabIndex = -1; title.focus({ preventScroll: true, focusVisible: !pointer }); }
+        };
+        life.addEventListener('animationend', () => { ended = true; leave(); }, { once: true });
+        // Its life ended while it was held: it leaves when the pointer or the focus goes, once the browser has moved both.
+        notice.addEventListener('pointerleave', () => setTimeout(leave));
+        notice.addEventListener('focusout', () => setTimeout(leave));
     };
     const close = async (dialog) => {
         if (!dialog?.open) { return; }
