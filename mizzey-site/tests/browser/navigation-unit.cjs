@@ -256,6 +256,13 @@ test( 'scroll positions are saved on the history entry before leaving the docume
 	assert.equal( f.history.state.navigationScroll, 420 );
 } );
 
+test( 'a page loaded again stands where it was left at once, before its quiet refresh', async ( t ) => {
+	const f = await fixture( { state: { navigationKey: 'product', wpInteractivityId: 'session', navigationScroll: 420 } } ); t.after( f.cleanup );
+	assert.equal( f.sandbox.scrollY, 420 );
+	f.event( 'pagehide' );
+	assert.equal( f.history.state.navigationScroll, 420, 'left again at once, the place is kept' );
+} );
+
 test( 'actions show delayed progress even when their address is in memory', async ( t ) => {
 	const f = await fixture( { realProgress: true } ); t.after( f.cleanup );
 	f.router.ready = () => true;

@@ -317,6 +317,8 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const parts = surroundings( doc, next );
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
+	// A quiet refresh keeps the shopper where they have scrolled to by now.
+	if ( quiet ) { scroll = scrollY; }
 	old.replaceWith( fresh );
 	router.typed = false;
 	marks( doc );

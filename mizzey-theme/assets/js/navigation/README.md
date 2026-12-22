@@ -206,7 +206,8 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 
 Scroll is saved per history entry in `history.state.navigationScroll` after scrolling rests and before leaving the
 document or pushing another entry. It survives a reload and Back from outside the layer without the back-forward
-cache. Superseding a change cancels its request, timeout, delay and loading timer, including when returning to the
+cache: the page stands there as soon as its scripts run, and its quiet refresh keeps the shopper where they have
+scrolled to by then. Superseding a change cancels its request, timeout, delay and loading timer, including when returning to the
 already shown page. Waiting for an unabortable prefetch is itself abortable.
 
 ## Page views and consent
