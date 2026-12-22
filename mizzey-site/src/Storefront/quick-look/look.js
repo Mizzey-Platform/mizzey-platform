@@ -358,7 +358,7 @@ function waiting() {
 	const mark = ( tag, name, html ) => {
 		const el = make( tag, name );
 		el.setAttribute( 'aria-hidden', 'true' );
-		el.innerHTML = html;
+		el.innerHTML = html || ''; // a page printed before this script's release has no marks
 		return el;
 	};
 	wait.append( mark( 'span', 'mizzey-look__bone mizzey-look__bone--well', data.zz ) );

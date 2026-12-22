@@ -319,7 +319,8 @@ const equal = ( got, want, what ) => {
 		await ( 'tap' === how ? control.tap() : control.click() );
 		await page.waitForSelector( 'dialog.mizzey-look[open] .mizzey-overlay__panel' );
 	};
-	const settle = ( page ) => page.evaluate( () => Promise.all( document.getAnimations().map( ( a ) => a.finished.catch( () => {} ) ) ) );
+	// The mark's breathing lasts until the answer: what never ends is not waited for.
+	const settle = ( page ) => page.evaluate( () => Promise.all( document.getAnimations().filter( ( a ) => Infinity !== a.effect.getComputedTiming().endTime ).map( ( a ) => a.finished.catch( () => {} ) ) ) );
 	const box = ( page, selector ) => page.evaluate( ( s ) => {
 		const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
 		const el = document.querySelector( 'dialog.mizzey-look ' + s );
