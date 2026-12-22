@@ -153,6 +153,9 @@ What it draws, beyond the requirements below:
   a minute per account or guest session and 60 per visitor network address (070 FR-000 and FR-005). Refuse the
   next request with HTTP 429 and `Retry-After`.
 - **FR-009**: The store MUST count each outcome once.
+- **FR-010** (owner, 22 December 2026, "where do I find them easily"): While a signed-in customer has something saved, the
+  header's account menu and My Account's pills MUST show "Saved for later" with its number after Wishlist, leading to the
+  list on the cart page, opened. With nothing saved there is no link. A guest reaches the list from the cart and the mini cart.
 
 | English | Arabic |
 |---|---|

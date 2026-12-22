@@ -60,6 +60,23 @@ function sections(): array
         'edit-account' => __('Profile', 'mizzey-site')];
 }
 
+/**
+ * How many items the customer has saved for later, for the way back to them beside Wishlist (specs/076, the owner's
+ * question of 22 December: where do I find them). They live on the cart page; with none there is no link. One query a request.
+ */
+function saved_items(): int
+{
+    static $count;
+
+    return $count ??= class_exists(\MizzeySite\Cart\SavedForLater::class) ? \MizzeySite\Cart\SavedForLater::count() : 0;
+}
+
+/** The saved list on the cart page, opened. */
+function saved_url(): string
+{
+    return wc_get_cart_url() . '#saved';
+}
+
 function navigation(): string
 {
     if (! is_user_logged_in()) {
@@ -75,6 +92,10 @@ function section_links(string $current): string
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+        if ('wishlist' === $endpoint && saved_items() > 0) {
+            /* translators: %d: how many items are saved for later; a link from the mini cart to that list on the cart page. */
+            $links .= element('li', [], element('a', ['href' => esc_url(saved_url())], esc_html(sprintf(__('Saved for later (%d)', 'mizzey-site'), saved_items()))));
+        }
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }

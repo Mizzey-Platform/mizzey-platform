@@ -286,6 +286,17 @@ run(
             $theirs = t156_menu(t156_get($account, $customers['other'])['body']);
             $check(['', '', '1', '', ''] === array_column((array) ($theirs['items'] ?? []), 'hint'), "{$lang} FR-013 another customer's hints are their own: no order on its way (theirs is delivered), 1 saved item (" . implode(' | ', array_column((array) ($theirs['items'] ?? []), 'hint')) . ')');
 
+            // Saved for later (specs/076): after Wishlist in the menu and the pills, only while something is saved.
+            $shopper = ['type' => 'account', 'id' => (string) $customers['nameless']];
+            $check(! in_array('bookmark', array_column((array) ($nameless['items'] ?? []), 'icon'), true), "{$lang} 076 nothing saved for later: no way to it in the menu");
+            $kept = \MizzeySite\Cart\SavedStore::put($shopper, ['product_id' => $products['other']->get_id(), 'variation_id' => 0, 'attributes' => '[]', 'line_options' => '[]', 'options_hash' => hash('sha256', 't156'), 'quantity' => 2, 'unit_price' => '120', 'saved_at' => time(), 'expires_at' => time() + 600]);
+            $page  = t156_get($account, $customers['nameless'])['body'];
+            $items = (array) (t156_menu($page)['items'] ?? []);
+            $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column($items, 'icon') && '1' === ($items[3]['hint'] ?? '') && str_ends_with((string) ($items[3]['href'] ?? ''), '#saved'),
+                "{$lang} 076 one thing saved for later: its link follows Wishlist, says 1 and opens the list on the cart (" . wp_json_encode($items[3] ?? null) . ')');
+            $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="[^"]*\#saved"[^>]*>[^<]*\(1\)<#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
+            \MizzeySite\Cart\SavedStore::delete($kept);
+
             // Sign out: through WooCommerce's address with its nonce; without the nonce nothing happens.
             $menu   = t156_menu(t156_get($account, $customers['nameless'])['body']);
             $logout = (string) (end($menu['items'])['href'] ?? '');
