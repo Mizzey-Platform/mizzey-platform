@@ -95,7 +95,7 @@ released on cancel, and the limits read from settings.
 
 **Acceptance Scenarios**:
 
-1. **Given** a phone number has 3 open, unpaid cash on delivery orders, **When** a fourth is placed in cash with that
+1. **Given** a phone number has 3 open cash on delivery orders, **When** a fourth is placed in cash with that
    phone, **Then** checkout refuses it with FR-007's sentence, and the same order paid by card goes through.
 2. **Given** a phone number has 2 orders that failed delivery or were refused at the door in 60 days, **When** it
    places an order, **Then** cash on delivery is not offered; card payment still is.
@@ -173,10 +173,12 @@ header; a normal browsing session never reaches it.
 
 **Orders**
 
-- **FR-007** (changed 22 December 2026, `client_confirmed: false`): At most 3 open, unpaid cash on delivery orders
-  (placed in the last 90 days, not yet delivered, cancelled or failed) per phone number, and per email. Past it, only
-  a cash on delivery placement, or switching an order to cash, is refused. A card order is never counted and never
-  refused by it, so a regular customer whose deliveries are marked late can always pay by card.
+- **FR-007** (changed 22 December 2026, `client_confirmed: false`): At most 3 open cash on delivery orders
+  (placed in the last 90 days, not yet delivered, cancelled or failed) per phone number, and per email. An open cash
+  order counts whether or not it has a paid date, because WooCommerce can stamp a cash order paid when its gateway was
+  not loaded; the open statuses already leave out delivered and completed orders. Past it, only a cash on delivery
+  placement, or switching an order to cash, is refused. A card order is never counted and never refused by it, so a
+  regular customer whose deliveries are marked late can always pay by card.
 - **FR-008**: Cash on delivery is not offered to a phone number with 2 failed or refused deliveries in 60 days; staff
   can clear that for one customer from the order screen.
 - FR-007 and FR-008 are one question, "may this phone or email pay cash now", asked by the Payment step and again at
@@ -191,8 +193,9 @@ header; a normal browsing session never reaches it.
   link is printed nowhere in the store and takes only pending or failed orders.
 - **FR-010**: Stock held by an unpaid card order is released after the payment page has closed. The page lives 20
   minutes (PayTabs' `paypage_ttl`, sent with each payment) and WooCommerce's hold stock setting is 30, never under 25.
-  `wp mizzey security order-baseline` writes 30 once, only over an unset value or WooCommerce's own 60. A cash on
-  delivery order cancelled by the customer returns its stock at once; it waits for the same customer door as FR-009.
+  `wp mizzey security order-baseline` writes 30 once, only over an unset value or WooCommerce's own 60, and
+  warns when a kept value is empty (unpaid orders then hold their stock with no end) or under 25. A cash on delivery
+  order cancelled by the customer returns its stock at once; it waits for the same customer door as FR-009.
 
 **Inputs**
 

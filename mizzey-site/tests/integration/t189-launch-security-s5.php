@@ -2,14 +2,15 @@
 /**
  * t189, NFR-05 (spec 070 slice 5, FR-007 to FR-010, K-1, K-2): the limits on orders.
  *
- * In the WordPress process, on the runtime's own order storage, with a fresh phone and email each run. Three open unpaid
- * cash orders (the third placed through the Store API checkout itself) refuse the fourth in cash on the Payment step, at
- * the Store API, at the classic form and when an existing order is paid in cash through its own address, before stock
- * moves; a card order is never counted and never refused; a second connection holding the phone's lock refuses cash only.
- * The account that owns the orders reads its own sentence, everybody else the neutral one, in English and Arabic, on the
- * page the theme draws, with the card on and off (FR-007). Two failed deliveries take cash on delivery off the Payment step and refuse it at Place order, with the
- * sentence, until staff clear it on the order screen (FR-008). The customer's own cancellations through WooCommerce's
- * own handler stop new orders after the third, staff cancellations count nothing, and staff clear it (FR-009). A
+ * In the WordPress process, on the runtime's own order storage, with a fresh phone and email each run. Three open
+ * cash orders (one stamped paid, the third placed through the Store API checkout itself) refuse the fourth in cash on
+ * the Payment step, at the Store API, at the classic form and when an existing order is paid in cash through its own
+ * address, before stock moves; a card order is never counted and never refused; a second connection holding the
+ * phone's lock refuses cash only. The account that owns the orders reads its own sentence, everybody else the neutral
+ * one, in English and Arabic, on the page the theme draws, with the card on and off (FR-007). Two failed deliveries take
+ * cash on delivery off the Payment step and refuse it at Place order, with the sentence, until staff clear it on the
+ * order screen (FR-008). The customer's own cancellations through WooCommerce's own handler stop new orders after the
+ * third, staff cancellations count nothing, and staff clear it (FR-009). A
  * cancelled cash on delivery order gives its stock back once, and the hold stock setting is set once (FR-010). The
  * privacy export and erasure cover what is kept. PayTabs is answered here: nothing leaves this process.
  *
@@ -317,19 +318,19 @@ run(
 			return $answer;
 		};
 
-		// ---- FR-007: three open, unpaid cash orders --------------------------------------------------------------
-		$order( 'processing' );
+		// ---- FR-007: three open cash orders -----------------------------------------------------------------------
+		// A paid date changes nothing: WooCommerce can stamp a cash order paid when its gateway was not loaded.
+		$first = $order( 'processing' );
+		$first->set_date_paid( time() );
+		$first->save();
 		$last = $order( StatusModel::SHIPPED );
 		$order( 'pending' );
 		$order( 'failed' );
-		// Never counted: card orders, however many, and a cash order whose money is in.
+		// Never counted: card orders, however many.
 		for ( $i = 0; $i < 3; $i++ ) {
 			$order( 'processing', PayTabsProvider::ID );
 		}
-		$paid = $order( 'processing' );
-		$paid->set_date_paid( time() );
-		$paid->save();
-		$check( null === $ask(), 'FR-007 K-1 two open cash orders, beside one unpaid, one failed, one paid in cash and three by card: the next is served' );
+		$check( null === $ask(), 'FR-007 K-1 two open cash orders, one stamped paid, beside one unpaid, one failed and three by card: the next is served' );
 		$ready = $steps() && 200 === $pay()['status'];
 		$check( $ready, 'the Address, Shipping and Payment steps complete' );
 		$before = $source->level;

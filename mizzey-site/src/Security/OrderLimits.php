@@ -19,9 +19,10 @@ use MizzeySite\Orders\StatusModel;
  * May this phone or email pay cash now? One question, asked by the Payment step (cash()) and again at Place order
  * (refusal()). It is no in two cases, and neither ever stops a card order:
  *
- * - Open orders (FR-007): the unpaid cash on delivery orders that are placed and not delivered, cancelled or failed,
- *   counted from the orders themselves by phone and by email. For a cash placement the phone and the email are locked
- *   until the request ends, so two sent together cannot both pass at the limit.
+ * - Open orders (FR-007): the cash on delivery orders that are placed and not delivered, cancelled or failed, counted
+ *   from the orders themselves by phone and by email. A paid date changes nothing: WooCommerce can stamp a cash order
+ *   paid when its gateway was not loaded. For a cash placement the phone and the email are locked until the request
+ *   ends, so two sent together cannot both pass at the limit.
  * - Failed deliveries (FR-008): a phone with the number of failed or refused deliveries in the window, read from the
  *   time each order entered "delivery failed" (StatusModel), until staff clear it.
  *
@@ -48,9 +49,6 @@ final class OrderLimits
     /** cash(): refused for a reason only the store knows, or for open orders the signed-in account can see itself. */
     public const NO = 'no';
     public const OWN = 'own';
-
-    /** Paid cash orders are left out after the query, so it reads this many more than the number. */
-    private const PAID_ROOM = 20;
 
     /** @var array<string,true> the database locks this request holds */
     private static array $held = [];
@@ -305,7 +303,7 @@ final class OrderLimits
         self::$held = [];
     }
 
-    /** Whether one phone or email has the number of open, unpaid cash orders: '', NO, or OWN when the account has them. */
+    /** Whether one phone or email has the number of open cash orders: '', NO, or OWN when the account has them. */
     private static function open(string $name, string $kind, string $identity, int $account, int $exclude, int $now): string
     {
         [$limit, $value] = self::key($name, $identity);
@@ -321,14 +319,13 @@ final class OrderLimits
             'status' => self::OPEN,
             'date_created' => '>' . ($now - $limit->window),
             'exclude' => $exclude > 0 ? [$exclude] : [],
-            'limit' => $limit->number + self::PAID_ROOM,
+            'limit' => $limit->number,
             'return' => 'objects',
         ]);
-        $unpaid = array_filter($orders, static fn (\WC_Order $order): bool => ! $order->get_date_paid());
-        if (count($unpaid) < $limit->number) {
+        if (count($orders) < $limit->number) {
             return '';
         }
-        $own = $account > 0 ? array_filter($unpaid, static fn (\WC_Order $order): bool => $account === (int) $order->get_customer_id()) : [];
+        $own = $account > 0 ? array_filter($orders, static fn (\WC_Order $order): bool => $account === (int) $order->get_customer_id()) : [];
 
         return count($own) >= $limit->number ? self::OWN : self::NO;
     }

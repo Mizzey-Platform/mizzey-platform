@@ -3,15 +3,15 @@
 These run OrderLimits with PHP and no WordPress, over an in-memory options table, database locks and orders that answer
 WooCommerce's own order query:
 
-- FR-007: 3 open, unpaid cash on delivery orders for one phone, and for one email, refuse the next one in cash (K-1);
-  a card order is neither counted nor refused and holds no lock; a phone is one phone however it is typed; the order
+- FR-007: 3 open cash on delivery orders for one phone, and for one email, refuse the next one in cash (K-1), whether or
+  not WooCommerce stamped one paid; a card order is neither counted nor refused and holds no lock; a phone is one phone however it is typed; the order
   being placed is not counted; two cash checkouts sent together cannot both pass, as the second waits for the first
   one's lock and is refused without it; the answer is asked once a request until an order is placed or staff clear it.
 - FR-008: 2 failed deliveries in 60 days refuse cash on delivery, and staff clear them; a later failure counts again.
 - FR-009: more than 3 of the customer's own cancellations stop new orders for 24 hours by phone, email and account, and
   staff clear it; a cancellation the order refused is not counted.
 - FR-010: the hold stock setting is set once, over WooCommerce's own 60 only, and a value staff chose is kept; the
-  payment page is asked to close before the stock is released.
+  payment page is asked to close before the stock is released; a kept value that is empty or under 25 is warned about.
 - K-2: every sentence is translatable, has Arabic, and names no count, account or stock.
 - Staff, WP-CLI and cron are never refused or counted; a refusal is recorded under a hashed key.
 
@@ -155,10 +155,10 @@ class Fr007OpenOrders(unittest.TestCase):
                   " $GLOBALS['orders'] = []; orders(2, 'processing'); orders(9, 'processing', ['method' => 'paytabs']); echo json_encode([$a, $held, $asked, ask()]);")
         self.assertEqual([None, 0, 0, None], out)
 
-    def test_fr007_a_cash_order_already_paid_is_not_counted_and_hides_no_unpaid_one(self) -> None:
-        out = run("orders(2, 'processing'); orders(3, 'processing', ['paid' => 1]); $a = ask(); L::release();"
-                  " $GLOBALS['orders'] = []; orders(5, 'processing', ['paid' => 1]); orders(3, 'processing'); echo json_encode([$a, ask()]);")
-        self.assertEqual([None, NO_COD], out)
+    def test_fr007_an_open_cash_order_counts_with_a_paid_date_and_a_finished_one_does_not(self) -> None:
+        out = run("$paid = ['paid' => 1]; orders(2, 'processing'); orders(3, 'completed', $paid); orders(3, \\MizzeySite\\Orders\\StatusModel::COD_COLLECTED, $paid); $o = [ask()]; L::release(); orders(1, 'processing', $paid); $o[] = ask();"
+                  " $GLOBALS['orders'] = []; orders(3, 'shipped', $paid); $o[] = ask(); echo json_encode($o);")
+        self.assertEqual([None, NO_COD, NO_COD], out)
 
     def test_fr007_every_placed_and_undelivered_status_counts_and_no_other_does(self) -> None:
         out = run("$o = []; foreach (array_keys(wc_get_order_statuses()) as $s) { $s = substr($s, 3); $GLOBALS['orders'] = [];"
@@ -201,7 +201,7 @@ class Fr007OpenOrders(unittest.TestCase):
 
     def test_fr007_the_queries_are_bounded(self) -> None:
         out = run("ask(); echo json_encode(array_map(fn($q) => [$q['limit'], $q['return'], isset($q['billing_phone']) || isset($q['meta_query'])], $GLOBALS['queries']));")
-        self.assertEqual([[2, "ids", True], [23, "objects", True], [23, "objects", True]], out)
+        self.assertEqual([[2, "ids", True], [3, "objects", True], [3, "objects", True]], out)
 
     def test_fr007_the_answer_is_asked_once_a_request_until_an_order_is_placed_or_staff_clear_it(self) -> None:
         out = run("$n = fn() => count($GLOBALS['queries']); L::register(); L::cash(PHONE, MAIL, 0); $o = [$n()]; L::cash('+20 1012345678', 'NOUR@example.com', 0); $o[] = $n();"
@@ -299,6 +299,15 @@ class Fr010HoldStock(unittest.TestCase):
     def test_fr010_a_write_that_failed_is_not_marked(self) -> None:
         out = run(self.COMMAND + " $GLOBALS['stuck'] = $hold; echo json_encode([$c::holdStock(), get_option($mark)]);")
         self.assertEqual(["failed", False], out)
+
+    def test_fr010_the_command_warns_when_a_kept_value_is_empty_or_under_25(self) -> None:
+        out = run("class WP_CLI { public static function warning($m) { $GLOBALS['said'][] = $m; } public static function success($m) {} public static function error($m) { throw new Exception($m); } } "
+                  + self.COMMAND + " $o = []; foreach ([[$hold => ''], [$hold => '10'], [$hold => '24'], [$hold => '25'], [$hold => '45'], [$hold => '60'], [$hold => '', $mark => '1'], [$hold => '60', $mark => '1']] as $options)"
+                  " { $GLOBALS['said'] = []; $GLOBALS['options'] = $options + ['woocommerce_manage_stock' => 'yes']; (new $c())->orderBaseline([], []); $o[] = $GLOBALS['said']; } echo json_encode($o);")
+        self.assertEqual([1, 1, 1, 0, 0, 0, 1, 0], [len(said) for said in out])
+        self.assertIn("empty", out[0][0])
+        self.assertIn("25", out[1][0])
+        self.assertEqual(out[0], out[6])
 
     def test_fr010_the_payment_page_closes_before_the_stock_is_released(self) -> None:
         provider = (SITE / "src/Payments/PayTabs/PayTabsProvider.php").read_text(encoding="utf-8")

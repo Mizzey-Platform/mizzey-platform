@@ -10,6 +10,8 @@ use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderStock;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
+use MizzeySite\Security\LimitSettings;
+use MizzeySite\Security\OrderLimits;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Stock\StockGateway;
@@ -858,16 +860,33 @@ run(
 				$signed[ $kind ][] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
 			}
 		}
-		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ), 'signed' => $signed );
+		// 070 FR-007: a phone with three open cash orders, the recommended number. The browser gives an email of its own.
+		sign_in_keep_option( $s, LimitSettings::OPTION );
+		delete_option( LimitSettings::OPTION );
+		$open_phone = '0' . $phone_of( "$tag-open@example.invalid" );
+		for ( $i = 0; $i < 3; $i++ ) {
+			$open = wc_create_order();
+			$s->track_order( $open->get_id() );
+			$open->set_billing_phone( $open_phone );
+			$open->set_billing_email( "$tag-open@example.invalid" );
+			$open->set_payment_method( CheckoutPayment::COD );
+			$open->save();
+			$open->update_status( 'processing' );
+		}
+		$plan = array( 'run' => $tag, 'open' => $open_phone, 'rest' => rest_url( 'wc/store/v1/cart' ), 'state' => 'EG-02', 'city' => 'Abu Yousef', 'coupon' => 'T165-FOCUS', 'cod' => CheckoutPayment::COD, 'retry' => array( 'url' => $retry_order->get_checkout_order_received_url(), 'cookies' => $retry_cookies ), 'signed' => $signed );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			do_action( 'wpml_switch_language', $lang );
+			switch_to_locale( 'ar' === $lang ? 'ar' : 'en_US' );
 			$plan[ $lang ] = array(
+				'refused'  => array( 'another' => OrderLimits::codMessage( OrderLimits::NO, true ), 'alone' => OrderLimits::codMessage( OrderLimits::NO, false ) ),
 				'product'  => (int) apply_filters( 'wpml_object_id', $product->get_id(), 'product', true, $lang ),
 				'checkout' => (string) apply_filters( 'wpml_permalink', wc_get_checkout_url(), $lang ),
 				'district' => (string) ( CheckoutAddress::choices( 'EG-02', 'Abu Yousef' )['district']['Abu Yousef'] ?? 'Abu Yousef' ),
 			);
+			restore_previous_locale();
 		}
 		do_action( 'wpml_switch_language', 'en' );
+		$check( $plan['en']['refused'] !== $plan['ar']['refused'], 'the refused cash sentence is translated' );
 		$file = wp_tempnam( 't165-plan' );
 		file_put_contents( $file, wp_json_encode( $plan ) );
 		exec( 'node ' . escapeshellarg( dirname( __DIR__ ) . '/browser/checkout-payment.cjs' ) . ' ' . escapeshellarg( $file ) . ' 2>&1', $out, $code );
@@ -880,11 +899,12 @@ run(
 		$check( in_array( '2 no-script checks passed', $out, true ), 'the browser without script: a refused post comes back on its step, its sentence shown (Chromium and WebKit)' );
 		$check( in_array( '2 refused retries said in place', $out, true ) && CheckoutAddress::LIMIT === WindowCounter::read( $retry_key, time(), 10 * MINUTE_IN_SECONDS )['count'], 'N8 a refused Try again is said in place, without a page load, sent once (Chromium and WebKit); the shared limit is left where it was, at its ceiling' );
 		$check( in_array( '2 recorded-consent checks passed', $out, true ), 'a signed-in shopper with consent recorded for the current versions ticks the box directly, the links still open the popup; consent for an older terms page needs the popup (Chromium and WebKit)' );
+		$check( in_array( '4 refused-cash checks passed', $out, true ), '070 FR-007 a phone with three open cash orders: Continue on Address brings the Payment step in place, cash dimmed with the sentence (Chromium and WebKit, English and Arabic)' );
 		WindowCounter::forget( $retry_key );
 		// SF1: the Place order answers lost in the browser made real cash orders; they go with the run.
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			foreach ( array( 390, 1440 ) as $width ) {
-				$orders_for( "payment-{$lang}{$width}@example.com" );
+				$orders_for( "{$tag}-{$lang}{$width}@example.com" );
 			}
 		}
 

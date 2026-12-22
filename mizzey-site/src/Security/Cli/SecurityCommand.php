@@ -138,12 +138,16 @@ final class SecurityCommand
     public const HOLD_STOCK_MINUTES = 30;
     public const HOLD_STOCK_SET     = 'mizzey_hold_stock_set';
 
+    /** The least FR-010 allows: the payment page lives 20 minutes, and 5 are kept for its answer to arrive. */
+    public const HOLD_STOCK_LEAST = 25;
+
     /**
      * Sets how long an unpaid card order holds its stock, once.
      *
      * Sets WooCommerce's hold stock setting to 30 minutes when it is unset or still WooCommerce's own 60, and marks it
-     * as set. A value staff chose, before or after, is kept (WooCommerce, Settings, Products, Inventory). Says when
-     * WooCommerce's stock management is off, as nothing is held or released then.
+     * as set. A value staff chose, before or after, is kept (WooCommerce, Settings, Products, Inventory), with a
+     * warning when it is empty or under 25. Says when WooCommerce's stock management is off, as nothing is held or
+     * released then.
      *
      * ## EXAMPLES
      *
@@ -167,6 +171,17 @@ final class SecurityCommand
         }
         if (get_option('woocommerce_manage_stock') !== 'yes') {
             WP_CLI::warning(__('WooCommerce stock management is off, so no stock is held or released.', 'mizzey-site'));
+        }
+        $minutes = (int) get_option('woocommerce_hold_stock_minutes');
+        if ($minutes < 1) {
+            WP_CLI::warning(__('The hold stock setting is empty, so an unpaid order keeps its stock until staff cancel it.', 'mizzey-site'));
+        } elseif ($minutes < self::HOLD_STOCK_LEAST) {
+            WP_CLI::warning(sprintf(
+                /* translators: 1: a number of minutes, 2: the least number of minutes. */
+                __('The hold stock setting is %1$d minutes, under %2$d, so stock can be released while the payment page is still open.', 'mizzey-site'),
+                $minutes,
+                self::HOLD_STOCK_LEAST
+            ));
         }
         WP_CLI::success('set' === $done
             ? __('An unpaid order now holds its stock for 30 minutes.', 'mizzey-site')
