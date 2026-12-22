@@ -97,7 +97,7 @@
 						),
 						field( 'ctaLabel', 'span', 'mizzey-button mizzey-button--secondary mizzey-promo__button', __( 'Banner button', 'mizzey-site' ), __( 'See the offers', 'mizzey-site' ) )
 					),
-					picture ? el( 'div', { className: 'mizzey-promo__art', style: { '--mizzey-photo-focus': `${ percent( focus( attributes ).x ) } ${ percent( focus( attributes ).y ) }` } }, el( 'img', { className: 'mizzey-promo__image', src: media.source_url, alt: '' } ) ) : null
+					picture ? el( 'div', { className: 'mizzey-promo__art', style: { '--mizzey-photo-focus': `${ percent( focus( attributes ).x ) } ${ percent( focus( attributes ).y ) }` } }, el( 'img', { className: `mizzey-promo__image${ media.mizzey_as_is ? ' mizzey-as-is' : '' }`, src: media.source_url, alt: '' } ) ) : null
 				)
 			)
 		);

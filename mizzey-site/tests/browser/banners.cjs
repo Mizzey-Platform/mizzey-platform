@@ -118,7 +118,7 @@ async function strip( page, name, l, w ) {
 	const above = await gap( page, '.mizzey-listing__banner', '.mizzey-promo' );
 	const below = await gap( page, '.mizzey-promo', wide ? '.mizzey-filters' : '.mizzey-listing__layout' );
 	check( near( above, wide ? 24 : 16 ) && near( below, wide ? 24 : 16 ), `${ what } A: ${ wide ? 24 : 16 } under the title card and over the list (${ r( above ) }, ${ r( below ) })` );
-	check( near( b.art.w, b.self.w * 0.46 ) && near( b.art.end, b.self.w ) && near( b.art.h, b.self.h ) && near( b.img.w, b.art.w ) && near( b.img.h, b.art.h ) && 'cover' === b.img.fit && 'none' === b.img.transform, `${ what } A: the picture fills the last 46 in 100, at the reading end, never mirrored (${ r( b.art.w ) } by ${ r( b.art.h ) })` );
+	check( near( b.art.w, b.self.w * 0.46 ) && near( b.art.end, b.self.w ) && near( b.art.h, b.self.h ) && near( b.img.w, b.art.w ) && near( b.img.h, b.art.h ) && 'cover' === b.img.fit && ( 'ar' === l ? 'matrix(-1, 0, 0, 1, 0, 0)' : 'none' ) === b.img.transform, `${ what } A: the picture fills the last 46 in 100, at the reading end, turned in Arabic only (${ r( b.art.w ) } by ${ r( b.art.h ) })` );
 	// Where the picture starts to show: 17 in 100 of its width on a desktop.
 	const shows = b.art.start + b.art.w * 0.17;
 	if ( wide ) {
@@ -176,7 +176,7 @@ async function brand( page, name, l, w ) {
 	const t = await words( page, '.mizzey-term__title' );
 	const card = await page.$eval( '.mizzey-term--brand', ( e ) => e.getBoundingClientRect().toJSON() );
 	const end = 'ar' === l ? card.right - t.left : t.right - card.left;
-	check( b && near( b.picture.end, b.self.w ) && near( b.picture.h, b.self.h ) && near( b.img.w, b.picture.w ) && near( b.img.h, b.picture.h ) && 'none' === b.img.transform, `${ what } 2: the picture fills the card's end, as high as the card, never mirrored (${ r( b && b.picture.w ) } by ${ r( b && b.picture.h ) })` );
+	check( b && near( b.picture.end, b.self.w ) && near( b.picture.h, b.self.h ) && near( b.img.w, b.picture.w ) && near( b.img.h, b.picture.h ) && ( 'ar' === l ? 'matrix(-1, 0, 0, 1, 0, 0)' : 'none' ) === b.img.transform, `${ what } 2: the picture fills the card's end, as high as the card, turned in Arabic only (${ r( b && b.picture.w ) } by ${ r( b && b.picture.h ) })` );
 	if ( 390 === w || 1440 === w ) {
 		check( near( b.picture.w, b.self.w * 0.56, 2 ), `${ what } 2: 56 in 100 of it (${ r( b.picture.w / b.self.w * 100 ) })` );
 	}
@@ -198,6 +198,8 @@ async function brand( page, name, l, w ) {
 	const n = await boxes( page, '.mizzey-term--brand', CARD );
 	const under = wide ? n.title.end <= n.picture.start + 1 && n.text.end <= n.picture.start + 1 : n.title.top >= n.picture.bottom - 24 && n.text.top >= n.picture.bottom;
 	check( n && under && near( n.title.h / n.title.lh, Math.min( 2, Math.round( n.title.h / n.title.lh ) ), 0.1 ), `${ what } 2: a long name and its text stand on the plain part, the name in two lines at most (${ Math.round( n.title.h / n.title.lh ) })` );
+	const fades = await page.$eval( '.mizzey-term__picture img', ( e ) => ( getComputedStyle( e ).maskImage.match( /linear-gradient/g ) || [] ).length );
+	check( fades === ( wide ? 1 : 2 ), `${ what } 2: the long brand's picture fades to the side${ wide ? '' : ' and over the words under it' } (${ fades })` );
 	if ( plan.shots ) {
 		await page.screenshot( { path: path.join( plan.shots, `brand-long-${ name }-${ l }-${ w }.png` ) } ).catch( () => {} );
 	}

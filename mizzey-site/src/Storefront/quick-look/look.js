@@ -344,7 +344,10 @@ function fill( ...nodes ) {
 // How it was opened: the keyboard's rings show from the start.
 let how = 'pointer';
 
-/** The loading frame: the panel at once, its close control working, and the skeleton of what comes (sf-quick-look). */
+/**
+ * The loading frame: the panel at once, its close control working, and the skeleton of what comes (sf-quick-look), with
+ * the popup's marks (the owner's word of 22 December 2026): the ZZ in the photo's place, the dots beside their words.
+ */
 function waiting() {
 	const wait = make( 'div', 'mizzey-overlay__body mizzey-look__body mizzey-look__wait' );
 	wait.setAttribute( 'role', 'status' );
@@ -353,8 +356,17 @@ function waiting() {
 		bone.setAttribute( 'aria-hidden', 'true' );
 		where.append( bone );
 	} );
-	wait.append( make( 'span', 'mizzey-visually-hidden', data.words.loading ) );
-	bones( wait, [ 'well', 'name', 'name-end', 'price', 'qty', 'trust' ] );
+	const mark = ( tag, name, html ) => {
+		const el = make( tag, name );
+		el.setAttribute( 'aria-hidden', 'true' );
+		el.innerHTML = html || ''; // a page printed before this script's release has no marks
+		return el;
+	};
+	wait.append( mark( 'span', 'mizzey-look__bone mizzey-look__bone--well', data.zz ) );
+	bones( wait, [ 'name', 'name-end', 'price', 'qty' ] );
+	const say = make( 'p', 'mizzey-look__loading' );
+	say.append( mark( 'span', 'mizzey-look__dots', data.dots ), make( 'span', '', data.words.loading ) );
+	wait.append( say );
 	const foot = make( 'div', 'mizzey-overlay__footer mizzey-look__foot' );
 	bones( foot, [ 'add' ] );
 	return [ wait, foot ];

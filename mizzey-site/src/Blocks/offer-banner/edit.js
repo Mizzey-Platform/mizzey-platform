@@ -74,7 +74,7 @@
 				el(
 					'div',
 					{ className: 'mizzey-offer__card' },
-					media && media.source_url ? el( 'div', { className: 'mizzey-offer__media', style: { '--mizzey-photo-focus': `${ Math.round( focus( attributes ).x * 100 ) }% ${ Math.round( focus( attributes ).y * 100 ) }%` } }, el( 'img', { className: 'mizzey-offer__image', src: media.source_url, alt: '' } ) ) : null,
+					media && media.source_url ? el( 'div', { className: 'mizzey-offer__media', style: { '--mizzey-photo-focus': `${ Math.round( focus( attributes ).x * 100 ) }% ${ Math.round( focus( attributes ).y * 100 ) }%` } }, el( 'img', { className: `mizzey-offer__image${ media.mizzey_as_is ? ' mizzey-as-is' : '' }`, src: media.source_url, alt: '' } ) ) : null,
 					el(
 						'div',
 						{ className: 'mizzey-offer__body' },

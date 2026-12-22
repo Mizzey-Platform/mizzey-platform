@@ -47,6 +47,30 @@ class NavigationRequests(unittest.TestCase):
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(expected, json.loads(result.stdout))
 
+    def test_only_staff_are_told_the_private_sign_in_address(self):
+        root = Path(__file__).resolve().parents[2]
+        script = r'''
+        [$staff, $signedIn] = json_decode($argv[1], true);
+        function add_action(...$args) {}
+        function add_filter(...$args) {}
+        function apply_filters($name, $value, ...$args) { return $value; }
+        function wp_parse_url($url, $part = -1) { return parse_url($url, $part); }
+        function admin_url($path = '') { return 'https://store.test/wp-admin/'; }
+        // As CoreX's login protection answers both.
+        function wp_login_url() { return 'https://store.test/private-door/'; }
+        function site_url($path = '') { return 'https://store.test/' . ('wp-login.php' === $path ? 'private-door/' : $path); }
+        function is_admin_bar_showing() { global $staff; return $staff; }
+        function is_user_logged_in() { global $signedIn; return $signedIn; }
+        require 'mizzey-theme/inc/navigation.php';
+        echo json_encode(InPlaceNavigation\config(), JSON_UNESCAPED_SLASHES);
+        '''
+        for who, staff, signed_in in (("a guest", False, False), ("a customer", False, True), ("staff", True, True)):
+            with self.subTest(who=who):
+                result = subprocess.run(["php", "-r", script, json.dumps([staff, signed_in])], cwd=root, capture_output=True, text=True, timeout=10)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertEqual(staff, "private-door" in result.stdout)
+                self.assertIn("/wp-admin/", json.loads(result.stdout)["fullLoad"]["paths"])
+
     def test_speculative_renders_preserve_the_queued_event(self):
         root = Path(__file__).resolve().parents[2]
         script = r'''
