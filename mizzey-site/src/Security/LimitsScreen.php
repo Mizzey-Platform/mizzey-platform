@@ -155,6 +155,7 @@ final class LimitsScreen
             Limit::ADDRESS => __('Network address', 'mizzey-site'),
             Limit::ACCOUNT => __('Account', 'mizzey-site'),
             Limit::PHONE   => __('Phone number', 'mizzey-site'),
+            Limit::STORE   => __('Whole store', 'mizzey-site'),
             default        => __('Email', 'mizzey-site'),
         };
     }

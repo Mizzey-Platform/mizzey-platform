@@ -332,7 +332,8 @@ const T155_LOOPBACK = ['127.0.0.1', '::1'];
 function t155_spend(string $kind): void
 {
     foreach (T155_LOOPBACK as $address) {
-        WindowCounter::write('email_code_' . substr(wp_hash("$kind|$address"), 0, 32), EmailCode::PER_NETWORK, EmailCode::now() + EmailCode::NETWORK_WINDOW);
+        $network = \MizzeySite\Security\VisitorAddress::network($address); // An IPv6 address counts as its /64 (spec 070).
+        WindowCounter::write('email_code_' . substr(wp_hash("$kind|$network"), 0, 32), EmailCode::PER_NETWORK, EmailCode::now() + EmailCode::NETWORK_WINDOW);
     }
 }
 

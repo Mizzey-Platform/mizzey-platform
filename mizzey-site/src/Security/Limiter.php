@@ -57,6 +57,22 @@ final class Limiter
         self::run($name, $identity, $now ?? time(), false, true);
     }
 
+    /**
+     * Counts one failure; the failure that reaches the number locks the key for one full window from now, so a lock
+     * lasts its whole length however late in the window the number was reached (FR-002: 50 failed sign-ins lock a
+     * network out for 15 minutes).
+     */
+    public static function fail(string $name, ?string $identity = null, ?int $now = null): void
+    {
+        self::run($name, $identity, $now ?? time(), false, true, true);
+    }
+
+    /** When a counter's window ends after a failure: one full window from now once the count reaches the number. */
+    public static function lockUntil(int $count, int $until, int $number, int $window, int $now): int
+    {
+        return $count === $number ? max($until, $now + $window) : $until;
+    }
+
     /** Clears a limit's counter for one key: staff clearing a customer, or a scenario leaving the site as it found it. */
     public static function forget(string $name, ?string $identity = null): void
     {
@@ -97,6 +113,8 @@ final class Limiter
                 return VisitorAddress::isReal($address) ? VisitorAddress::network($address) : '';
             case Limit::ACCOUNT:
                 return absint($value) > 0 ? (string) absint($value) : '';
+            case Limit::STORE:
+                return Limit::STORE;
             case Limit::PHONE:
                 return $value === '' ? '' : (CustomerKey::phone($value) ?? (preg_replace('/\D/', '', CustomerKey::digits($value)) ?? ''));
             default:
@@ -110,7 +128,7 @@ final class Limiter
         return 'limit_' . substr(wp_hash($limit->name . '|' . $limit->key . '|' . $value), 0, 32);
     }
 
-    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count): LimitVerdict
+    private static function run(string $name, ?string $identity, int $now, bool $decide, bool $count, bool $hold = false): LimitVerdict
     {
         $limit = LimitSettings::get($name);
         if ($limit === null) {
@@ -136,7 +154,8 @@ final class Limiter
                 return self::refused($limit, $key, $verdict, $now, $log);
             }
             if ($count) {
-                WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
+                $until = $hold ? self::lockUntil($counter['count'] + 1, $counter['until'], $limit->number, $limit->window, $now) : $counter['until'];
+                WindowCounter::write($key, $counter['count'] + 1, $until);
             }
 
             return $verdict;

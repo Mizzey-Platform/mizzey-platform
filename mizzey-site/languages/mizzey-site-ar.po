@@ -8748,6 +8748,11 @@ msgstr "عرض كل التفاصيل"
 msgid "Too many requests. Please try again in a few minutes."
 msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد بضع دقائق."
 
+#: mizzey-site/src/Security/EmailCap.php:56
+#: mizzey-site/src/Security/LimitSettings.php:46
+msgid "Please try again in a few minutes."
+msgstr "يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "Stop!"
 msgstr "توقّف!"

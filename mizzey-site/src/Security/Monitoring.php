@@ -200,7 +200,7 @@ final class Monitoring
             unset($e);
         }
         try {
-            $key = 'mizzey_monitor_' . md5($kind . '|' . $where);
+            $key = self::quietKey($kind, $where);
             if (get_transient($key) !== false) {
                 return;
             }
@@ -218,6 +218,26 @@ final class Monitoring
         }
     }
 
+    /** The transient that keeps a kind and place quiet for an hour once staff have been told. */
+    public static function quietKey(string $kind, string $where): string
+    {
+        return 'mizzey_monitor_' . md5($kind . '|' . $where);
+    }
+
+    /** Whether a kind and place is in its quiet hour. */
+    public static function quiet(string $kind, string $where): bool
+    {
+        return function_exists('get_transient') && get_transient(self::quietKey($kind, $where)) !== false;
+    }
+
+    /** Starts a kind and place's quiet hour, for a caller whose log line must stay behind the same key. */
+    public static function hush(string $kind, string $where): void
+    {
+        if (function_exists('set_transient')) {
+            set_transient(self::quietKey($kind, $where), 1, self::QUIET);
+        }
+    }
+
     /** @param array{kind:string,where:string,line:string} $entry */
     private static function notify(array $entry): bool
     {
@@ -228,6 +248,7 @@ final class Monitoring
             'fatal'       => __('The site hit a fatal error', 'mizzey-site'),
             'scheduled'   => __('A scheduled task failed', 'mizzey-site'),
             'integration' => __('An integration reported an error', 'mizzey-site'),
+            'limit'       => __('A store limit needs attention', 'mizzey-site'),
         ];
         \Corex\Boot::app()->container()->make(\Corex\Notifications\NotificationService::class)->publish(\Corex\Notifications\Notification::create(
             type: self::TYPE . '.' . $entry['kind'],

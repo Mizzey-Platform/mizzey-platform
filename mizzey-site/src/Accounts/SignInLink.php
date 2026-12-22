@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace MizzeySite\Accounts;
 
 use MizzeySite\Emails\LetterMail;
+use MizzeySite\Security\EmailCap;
 use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Security\TooManyRequests;
 use MizzeySite\Signups\Welcome;
 
 defined('ABSPATH') || exit;
@@ -80,6 +82,10 @@ final class SignInLink
 
     public static function requestRoute(\WP_REST_Request $request): \WP_REST_Response
     {
+        // FR-004 (spec 070): past the store-wide cap the request is refused for everyone alike, so it reveals no account.
+        if (! EmailCap::open()) {
+            return TooManyRequests::response(EmailCap::verdict());
+        }
         if (self::$queued === []) {
             add_action('shutdown', [self::class, 'afterAnswer'], 0);
         }
@@ -114,6 +120,9 @@ final class SignInLink
         $errors = new \WP_Error();
         RecoveryLimiter::limit($errors, $user instanceof \WP_User && self::eligible($user) ? $user : false);
         if ($errors->has_errors() || ! $user instanceof \WP_User || ! self::eligible($user)) {
+            return;
+        }
+        if (! EmailCap::take()) {
             return;
         }
         $token = wp_generate_password(40, false, false);
