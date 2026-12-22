@@ -227,10 +227,11 @@ async function exercise( browser, lang, width, place ) {
 		const cut = page.locator( '[data-checkout-form] .mizzey-offline' );
 		await cut.waitFor( { state: 'visible' } );
 		const under = await page.evaluate( () => {
-			const button = document.querySelector( '[data-checkout-continue]' ).getBoundingClientRect();
+			// The layout boxes, not the drawn ones: after a tap the button is still springing back from its press.
+			const button = document.querySelector( '[data-checkout-continue]' );
 			const line = document.querySelector( '[data-checkout-form] .mizzey-offline' );
 			const css = getComputedStyle( line );
-			return [ Math.round( line.getBoundingClientRect().top - button.bottom ), css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', line.getAttribute( 'role' ), getComputedStyle( line.querySelector( 'svg' ) ).stroke ];
+			return [ line.offsetTop - button.offsetTop - button.offsetHeight, css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', line.getAttribute( 'role' ), getComputedStyle( line.querySelector( 'svg' ) ).stroke ];
 		} );
 		const kept = await page.inputValue( '#mizzey-checkout-apartment' );
 		await context.setOffline( false );
