@@ -23,7 +23,8 @@ defined('ABSPATH') || exit;
  *   or one that drops more than a tenth of the stored governorates, cities or districts unless staff confirm it,
  *   never replaces the copy. Each result is logged (`mizzey-address-list`) and kept for the settings screen; it says
  *   updated only when the copy was written.
- * - **Seeded** from the bundled list when nothing is stored and no source answers.
+ * - **Seeded** from the bundled list when nothing is stored and no source answers, or when only the courier itself
+ *   could answer: a shopper's request never waits on it, so its list comes by a queued refresh (specs/080).
  * - **Not listed**: a district the shopper types is kept as typed; an order whose district is not in the list is
  *   flagged (`_mizzey_district_unlisted`) so staff see it on the order.
  * - **Governorates**: always the stored list's, with the courier's codes as keys, so saved addresses keep their
@@ -40,6 +41,12 @@ final class AddressDirectory
     public const VERSION    = 2;
     public const CRON       = 'mizzey_address_directory_refresh';
     public const LOG_SOURCE = 'mizzey-address-list';
+    /** The Action Scheduler group of the queued refresh and its retry. */
+    public const GROUP = 'mizzey-address-list';
+    /** A queued or daily refresh that leaves the bundled list in place tries once more after this many seconds. */
+    public const RETRY_AFTER = 900;
+    /** Seconds a request to the courier may take inside the queued or daily refresh (specs/080). */
+    public const REFRESH_TIMEOUT = 30;
     /** The district choice "My area is not listed": the district is then typed. */
     public const UNLISTED = '__unlisted';
     /** On an order: its district is not in the list (typed by the shopper, or since removed). */
@@ -77,10 +84,41 @@ final class AddressDirectory
         }
     }
 
-    public static function scheduled(): void
+    /**
+     * The queued and daily refresh. While it runs, requests to the courier's host are limited to REFRESH_TIMEOUT
+     * seconds (its plugin asks with 300); the limit is removed when the refresh ends, even one that throws. When it
+     * does not update the list and the bundled list still stands, one more try is queued RETRY_AFTER seconds later;
+     * that try ($retry 1) queues no further one, and the daily refresh goes on.
+     *
+     * @param mixed $retry 1 for the retry, absent for the queued and daily refresh
+     */
+    public static function scheduled($retry = 0): void
     {
-        self::refresh(self::source());
+        add_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX, 2);
+        try {
+            $result = self::refresh(self::source());
+        } finally {
+            remove_filter('http_request_args', [self::class, 'capTimeout'], PHP_INT_MAX);
+        }
+        if ((int) $retry === 0 && $result['status'] !== 'updated' && (self::stored()['source'] ?? '') === 'seed') {
+            self::queue(static fn () => as_schedule_single_action(time() + self::RETRY_AFTER, self::CRON, [1], self::GROUP, true), 'as_schedule_single_action');
+        }
         CourierAddress::payloadCheck(true);
+    }
+
+    /**
+     * @param mixed $args
+     * @param mixed $url
+     * @return mixed
+     */
+    public static function capTimeout($args, $url)
+    {
+        $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+        if (is_array($args) && ($host === 'bosta.co' || str_ends_with($host, '.bosta.co'))) {
+            $args['timeout'] = min((float) ($args['timeout'] ?? self::REFRESH_TIMEOUT), self::REFRESH_TIMEOUT);
+        }
+
+        return $args;
     }
 
     /** @param bool $fresh ask the courier itself, not its plugin's cached copy (staff's Refresh now) */
@@ -178,8 +216,10 @@ final class AddressDirectory
     }
 
     /**
-     * The list, governorate code => governorate. When nothing is stored: the source's answer when it has one, or the
-     * bundled seed.
+     * The list, governorate code => governorate. When nothing is stored: the source's answer when it has one without
+     * asking the courier (the plugin's cached copy), or the bundled seed. A shopper's request never waits on the
+     * courier (specs/080, the owner's ruling of 14 December 2026): when only the courier could answer, the seed is
+     * stored now and the courier's list is fetched by a queued refresh after the request.
      *
      * @return array<string,array<string,mixed>>
      */
@@ -189,9 +229,16 @@ final class AddressDirectory
         if ($stored === null && ! self::$loading) {
             self::$loading = true;
             try {
-                self::refresh(self::source());
+                $source = self::source();
+                $later  = $source instanceof BostaZoningSource && ! $source->cached();
+                if (! $later) {
+                    self::refresh($source);
+                }
                 if (self::stored() === null) {
                     self::refresh(new SeedSource());
+                }
+                if ($later) {
+                    self::queueRefresh();
                 }
             } finally {
                 self::$loading = false;
@@ -200,6 +247,37 @@ final class AddressDirectory
         }
 
         return $stored['governorates'] ?? [];
+    }
+
+    /**
+     * Queues one refresh from the source, run off the shopper's request by Action Scheduler. Read before Action
+     * Scheduler is ready (before init), it waits for init.
+     */
+    public static function queueRefresh(): void
+    {
+        if (class_exists('ActionScheduler') && ! \ActionScheduler::is_initialized() && ! did_action('init')) {
+            if (has_action('init', [self::class, 'queueRefresh']) === false) {
+                add_action('init', [self::class, 'queueRefresh'], 20);
+            }
+            return;
+        }
+        self::queue(static fn () => as_enqueue_async_action(self::CRON, [], self::GROUP, true), 'as_enqueue_async_action');
+    }
+
+    /** Runs one Action Scheduler call; a missing or failing queue is logged, and the daily refresh still runs. */
+    private static function queue(callable $call, string $function): void
+    {
+        try {
+            if (! function_exists($function)) {
+                throw new \RuntimeException(sprintf('%s is not available', $function));
+            }
+            $call();
+        } catch (\Throwable $error) {
+            function_exists('wc_get_logger') && wc_get_logger()->warning(
+                sprintf('Address list refresh could not be queued: %s', $error->getMessage()),
+                ['source' => self::LOG_SOURCE]
+            );
+        }
     }
 
     /**
