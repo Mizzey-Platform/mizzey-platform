@@ -19,10 +19,11 @@
  *   page of the store that nothing on the page handled sets mizzey-nav on the html element after 300 ms (spec 071,
  *   FR-014), so a page that opens at once shows nothing; leaving the page sets mizzey-nav-done, and a page brought back from the
  *   back-forward cache clears both. A new tab, a download, a modified click and a jump within the page show none.
- * - The page transition's ready promise is answered on arrival (pagereveal), as swap.js and search-panel.js answer it on
- *   leaving: Chromium rejects it when the viewport changes under the transition (a phone's address bar settling after
- *   a sign-in), which is no script error (specs/074 fix round C3). Its finished promise resolves for a transition
- *   between pages. No line comment below: the inline form joins the lines.
+ * - Chromium's own refusal of the page transition ("Transition was aborted" or "skipped") is no script error, so it is
+ *   kept out of the console: when the viewport changes under it (a phone's address bar settling after a sign-in,
+ *   specs/074 fix round C3), and when the new page is revealed before base.css has arrived, where pagereveal carries
+ *   no transition whose promise could be answered (FR-018). Any other rejection is reported as before.
+ *   No line comment below: the inline form joins the lines.
  */
 ( function ( d, l ) {
 	var root = d.documentElement, held = null, drop = 0, own = 0, down = null, off = 0;
@@ -57,8 +58,8 @@
 	addEventListener( 'pageswap', end );
 	addEventListener( 'pagehide', end );
 	addEventListener( 'pageshow', end );
-	addEventListener( 'pagereveal', function ( e ) {
-		e.viewTransition && e.viewTransition.ready.catch( Object );
+	addEventListener( 'unhandledrejection', function ( e ) {
+		/Transition was /.test( e.reason ) && e.preventDefault();
 	} );
 	function ready() {
 		return root.hasAttribute( 'data-mizzey-ready' );

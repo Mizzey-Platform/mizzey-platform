@@ -56,6 +56,9 @@ const listed = (list) => new Promise((resolve) => {
     new MutationObserver((records, watch) => { watch.disconnect(); resolve(); }).observe(list, { childList: true });
 });
 
+// The option the server drew, still picked: no choice was made here while this file was on its way.
+const drawn = (select) => select.selectedOptions[0] === ([...select.options].find((option) => option.defaultSelected) ?? select.options[0]);
+
 // The governorate, the city and the district in their order, through the page's own change handlers; a list is asked
 // for only when the choice before it is not the one the server drew. A shopper who chooses meanwhile is left alone.
 const places = async (root, values) => {
@@ -64,6 +67,7 @@ const places = async (root, values) => {
     const [district] = all(root, 'district');
     const list = document.getElementById('mizzey-checkout-district-list');
     if (!state || !city || !district || !list) { return; }
+    if (!drawn(state) || !drawn(city) || district.value !== district.defaultValue) { return; }
     // A choice this page does not offer is not made: it would only raise its message.
     if (state.value !== values.state) {
         if (!has(state, values.state)) { return; }
@@ -104,8 +108,10 @@ export const restore = async (root) => {
     if (!(age >= 0 && age < LIFE) || copy.step !== step || !shopper || copy.shopper !== shopper || copy.to !== language(document.documentElement.lang)) { return; }
     const { values } = copy;
     for (const name of PICKED[step] ?? []) {
-        const input = all(root, name).find((one) => one.value === values[name]);
-        if (input && !input.checked && !input.disabled) { input.checked = true; changed(input); }
+        const group = all(root, name);
+        const input = group.find((one) => one.value === values[name]);
+        // A choice the shopper made while this file was on its way stays.
+        if (input && group.every((one) => one.checked === one.defaultChecked) && !input.checked && !input.disabled) { input.checked = true; changed(input); }
     }
     for (const name of [...TEXT, 'note']) { type(all(root, name)[0], values[name]); }
     if (step !== 'address') { return; }

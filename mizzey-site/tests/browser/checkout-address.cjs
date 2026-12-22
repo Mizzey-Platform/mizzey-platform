@@ -50,8 +50,7 @@ async function noRing( page ) {
 async function exercise( browser, lang, width, place ) {
 	const { context, page, phone } = await open( browser, width );
 	const errors = [];
-	// Chromium may drop base.css's page-to-page fade on the language link's quick page change, and says so.
-	page.on( 'pageerror', ( error ) => /^Transition was (aborted|skipped)/.test( error.message ) || errors.push( error.message ) );
+	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	// A phone and an email of their own for each language, width and run: more than three open cash orders are refused.
 	const run = Date.now();

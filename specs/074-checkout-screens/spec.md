@@ -51,7 +51,7 @@ Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace t
 | ORD-08 | P1 | Cancelled, said on the confirmation (FR-015) |
 | ORD-12 | P1 | Refunded, said on the confirmation (FR-015) |
 | SSC-08 | P1 | Footer content, links and columns: the compact footer of the checkout, Order confirmed and Pay for your order (FR-016) |
-| NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016) and keeping what the checkout's open step holds (FR-018) |
+| NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016); (a gift, beside the row) keeping what the checkout's open step holds (FR-018) |
 | CART-09 | P1 | Cart persists for signed-in customers across devices: the joined-cart note (FR-017) |
 | BR-008 | P1 | Guest checkout, with a route back (016) |
 | SHIP-04 | P1-L | Delivery estimate shown to the customer where available (041) |
@@ -294,10 +294,12 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 - **FR-018**: A language link pressed on the checkout MUST keep what the open step holds and the server does not have
   yet (typed fields, a picked address, delivery or payment option, the order note) and show it once on the same step
   in the other language, places by code so each language shows its own names, with no message, no moved focus and no
-  request that typing the same would not make. It is kept in this tab only, for at most 15 minutes and for the same
-  shopper, and deleted when the next checkout opens; a password, card field, nonce, hidden field, one-time code,
+  request that typing the same would not make. A choice made there before it is shown stays. The copy is kept in this
+  tab only and for the same shopper; it is shown for at most 15 minutes, and removed when the next checkout opens or
+  the tab closes; a password, card field, nonce, hidden field, one-time code,
   discount code and the terms tick are never kept. A press for a new tab keeps nothing, and where the browser refuses
-  storage the link works as a plain link (NAV-02).
+  storage, or the script that keeps the copy has not come 1.5 seconds after the press, the link works as a plain link.
+  NAV-02 asks for the language switcher; keeping typed fields through it is an extra beside it, recorded as a gift.
 
 ### Key Entities
 

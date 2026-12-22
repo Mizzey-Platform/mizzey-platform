@@ -16,6 +16,8 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const KEY = 'mizzeyCheckoutLanguage';
+// First in the head, as performance.php prints it: it also keeps Chromium's refusal of the page fade out of the console.
+const EARLY = fs.readFileSync( path.join( THEME, 'assets/js/early-taps.js' ), 'utf8' );
 const ICON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>';
 const PLACES = {
 	en: { state: { EGC: 'Cairo', EGGZ: 'Giza' }, city: { EGC: { c1: 'Nasr City', c2: 'Maadi' }, EGGZ: { c3: 'Dokki' } }, district: { c1: { d1: 'First Zone', d2: 'Seventh Zone' }, c2: { d3: 'Degla' }, c3: { d4: 'Mesaha' } }, unlisted: 'My area is not listed' },
@@ -41,7 +43,7 @@ const page = ( url, server ) => {
 	const districts = names.district[ held.city ] || {};
 	const link = ( kind ) => `<a class="${ kind }" lang="${ other }" hreflang="${ other }" href="${ ORIGIN }${ other === 'ar' ? '/ar/checkout/' : '/checkout/' }${ step === 'address' ? '' : '?step=' + step }">${ other }</a>`;
 	const hidden = ( name ) => ( step === name ? '' : ' hidden' );
-	return `<!doctype html><html lang="${ lang === 'ar' ? 'ar' : 'en-US' }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+	return `<!doctype html><html lang="${ lang === 'ar' ? 'ar' : 'en-US' }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><script>${ EARLY }</script>
 ${ [ 'tokens', 'fonts', 'base', 'components', 'address-picker', 'checkout-page' ].map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ name }.css">` ).join( '' ) }
 <script type="importmap">{"imports":{"mizzey-theme/phone":"/theme/assets/js/phone.js","mizzey-theme/checkout-language":"/theme/assets/js/checkout-language.js"}}</script>
 <script src="/theme/assets/js/address-picker.js" defer></script><script type="module" src="/theme/assets/js/checkout-page.js"></script></head>
@@ -65,9 +67,9 @@ ${ text( 'phone', held.phone, ' data-mizzey-phone inputmode="tel"' ) }${ text( '
 <input type="password" name="account_password"><input type="text" name="card_number" autocomplete="cc-number"><input type="text" name="otp" autocomplete="one-time-code"></div>
 <button type="submit" data-checkout-continue>Continue</button></div></section></form>
 <section data-checkout-shipping${ hidden( 'shipping' ) }><h2 id="mizzey-checkout-shipping-title" tabindex="-1">Shipping</h2><form data-checkout-shipping-form><input type="hidden" name="_mizzey_shipping" value="nonce-of-shipping"><div role="radiogroup">${ [ 'flat:1', 'fast:2' ].map( ( rate ) => radio( 'rate', rate, server.rate ) ).join( '' ) }</div><button data-checkout-to-payment>Continue</button></form></section>
-<section data-checkout-payment${ hidden( 'payment' ) }><h2 id="mizzey-checkout-payment-title" tabindex="-1">Payment</h2><form data-checkout-payment-form><input type="hidden" name="_mizzey_payment" value="nonce-of-payment"><div role="radiogroup">${ [ 'card', 'cod' ].map( ( method ) => radio( 'method', method, server.method ) ).join( '' ) }</div><button data-checkout-to-review>Continue</button></form></section>
+<section data-checkout-payment${ hidden( 'payment' ) }><h2 id="mizzey-checkout-payment-title" tabindex="-1">Payment</h2><form data-checkout-payment-form><input type="hidden" name="_mizzey_payment" value="nonce-of-payment"><div role="radiogroup">${ [ 'card', 'cod', 'wallet' ].map( ( method ) => radio( 'method', method, server.method ) ).join( '' ) }</div><button data-checkout-to-review>Continue</button></form></section>
 <section data-checkout-review${ hidden( 'review' ) }><h2 id="mizzey-checkout-review-title" tabindex="-1">Review</h2><div data-checkout-note><textarea id="mizzey-checkout-note" name="note" rows="3" form="mizzey-checkout-place-form"></textarea></div>
-<div data-checkout-terms><input type="checkbox" name="terms" value="1"></div><input type="text" name="coupon_code"><form id="mizzey-checkout-place-form" data-checkout-place-form><input type="hidden" name="_mizzey_place" value="nonce-of-place"></form></section>
+<div data-checkout-terms><input type="checkbox" name="terms" value="1"></div><input type="text" name="coupon_code"><form id="mizzey-checkout-place-form" data-checkout-place-form><input type="hidden" name="_mizzey_place" value="nonce-of-place"></form><button type="button" data-checkout-place>Place order</button></section>
 </div></div><footer>${ link( 'mizzey-footer__language' ) }</footer></div></body></html>`;
 };
 
@@ -109,12 +111,11 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 				/** A tab of its own with its own small server. */
 				const start = async ( step, options = {}, init = '' ) => {
 					const context = await browser.newContext( { viewport: { width, height }, ...( touch ? { hasTouch: true, isMobile: true } : {} ) } );
-					const server = { held: {}, shopper: 'one', rate: 'flat:1', method: 'card', saved: false, helper: 'on', asked: [], ...options };
+					const server = { held: {}, shopper: 'one', rate: 'flat:1', method: 'card', saved: false, helper: 'on', asked: [], pages: [], ...options };
 					const tab = await context.newPage();
 					tab.setDefaultTimeout( 5000 );
 					const errors = [];
-					// base.css's page-to-page fade, dropped by Chromium itself on a quick page change; it says so with or without FR-018.
-					tab.on( 'pageerror', ( error ) => /^Transition was (aborted|skipped)/.test( error.message ) || errors.push( error.message ) );
+					tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
 					tab.on( 'console', ( message ) => message.type() === 'error' && errors.push( message.text() ) );
 					if ( init ) { await tab.addInitScript( init ); }
 					await tab.addInitScript( WATCH );
@@ -125,7 +126,9 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 							if ( url.pathname.endsWith( 'checkout-language.js' ) ) {
 								server.asked.push( 'helper' );
 								if ( server.helper === 'gone' ) { return route.fulfill( { status: 404, body: '' } ); }
+								if ( server.helper === 'once' ) { server.helper = 'on'; return route.abort(); }
 								if ( server.helper === 'slow' ) { await new Promise( ( done ) => { setTimeout( done, 500 ); } ); }
+								if ( server.helper === 'held' ) { await new Promise( ( done ) => { server.release = done; } ); }
 							}
 							const old = url.pathname.endsWith( 'checkout-page.js' ) && process.env.MIZZEY_CHECKOUT_PAGE_JS;
 							const file = old || path.join( THEME, url.pathname.replace( '/theme/', '' ) );
@@ -142,7 +145,9 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 							server.asked.push( `lists ${ field( 'state' ) } ${ field( 'city' ) }`.trim() );
 							return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { city: names.city[ field( 'state' ) ] || {}, district: names.district[ field( 'city' ) ] || {}, search: {} } ) } );
 						}
-						return route.fulfill( { contentType: 'text/html', body: page( url, server ) } );
+						server.pages.push( url.pathname );
+						if ( server.stall && url.pathname !== new URL( home( from ) ).pathname ) { await new Promise( ( done ) => { setTimeout( done, server.stall ); } ); }
+						return route.fulfill( { contentType: 'text/html', body: page( url, server ) } ).catch( () => {} );
 					} );
 					await tab.goto( home( from, step ), { waitUntil: 'load' } );
 					return { tab, server, errors, context };
@@ -300,6 +305,72 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 					await cross( two );
 					has( await read( two.tab ), { full_name: '', left: null } );
 					await two.context.close();
+				} );
+				await check( `${ at }: a helper that stalls holds a press 1.5 seconds, then the plain link goes, once, and nothing goes later`, async () => {
+					const one = await start( 'address', { helper: 'held', stall: 1500 } );
+					const { tab, server } = one;
+					server.pages.length = 0;
+					const press = () => ( touch ? tab.locator( LINK ).tap( { noWaitAfter: true } ) : tab.locator( LINK ).click( { noWaitAfter: true } ) );
+					const began = Date.now();
+					const asked = tab.waitForRequest( ( request ) => request.isNavigationRequest(), { timeout: 4000 } );
+					await press();
+					await press();
+					await asked;
+					const took = Date.now() - began;
+					assert.ok( took >= 1300 && took < 2600, `the plain link went after ${ took } ms` );
+					// The file comes while the plain link's page is still on its way: it starts nothing.
+					server.release();
+					await tab.waitForURL( home( to ), { waitUntil: 'load' } );
+					await tab.waitForTimeout( 400 );
+					assert.equal( server.pages.length, 1, 'one page was asked for: ' + server.pages );
+					has( await read( tab ), { full_name: '', left: null } );
+					await one.context.close();
+				} );
+				await check( `${ at }: a press still waiting when Place order is pressed does not leave the order`, async () => {
+					const one = await start( 'review', { helper: 'held' } );
+					const { tab, server } = one;
+					server.pages.length = 0;
+					// The store's answer to the order is still on its way.
+					await tab.route( ORIGIN + '/cart**', () => {} );
+					await tab.locator( '[name="terms"]' ).check();
+					await ( touch ? tab.locator( LINK ).tap( { noWaitAfter: true } ) : tab.locator( LINK ).click( { noWaitAfter: true } ) );
+					await tab.locator( '[data-checkout-place]' ).click();
+					await tab.waitForTimeout( 1900 );
+					assert.deepEqual( [ tab.url(), server.pages ], [ home( from, 'review' ), [] ] );
+					await one.context.close();
+				} );
+				await check( `${ at }: a file that failed on the way to the link is asked for again by the press`, async () => {
+					const one = await start( 'address', { helper: 'once' } );
+					await one.tab.locator( '[name="full_name"]' ).fill( 'Mona Adel' );
+					const failed = one.tab.waitForEvent( 'requestfailed' );
+					await one.tab.locator( LINK ).focus();
+					await failed;
+					await one.tab.waitForTimeout( 100 );
+					await cross( one );
+					has( await read( one.tab ), { full_name: 'Mona Adel', left: null } );
+					await one.context.close();
+				} );
+				await check( `${ at }: a choice made before the late file came is left as it is`, async () => {
+					const late = async ( step, values, act ) => {
+						const one = await start( step );
+						await one.tab.evaluate( ( [ key, copy ] ) => sessionStorage.setItem( key, JSON.stringify( { at: Date.now(), ...copy } ) ), [ KEY, { step, shopper: 'one', to, values } ] );
+						one.server.helper = 'held';
+						// WebKit holds the load event for the late file, so the file's own request is what is waited for.
+						const asked = one.tab.waitForRequest( /checkout-language\.js/ );
+						await one.tab.goto( home( to, step ), { waitUntil: 'domcontentloaded' } );
+						await asked;
+						await act( one.tab );
+						one.server.release();
+						await one.tab.waitForFunction( ( key ) => ! sessionStorage.getItem( key ), KEY );
+						await one.tab.waitForTimeout( 200 );
+						const got = await read( one.tab );
+						assert.deepEqual( one.errors, [] );
+						await one.context.close();
+						return got;
+					};
+					// The server drew card, cash was kept, and the shopper pressed wallet.
+					has( await late( 'payment', { method: 'cod' }, ( tab ) => choose( tab, 'method', 'wallet' ) ), { method: 'wallet' } );
+					has( await late( 'address', { state: 'EGC', city: 'c1', code: 'd2', district: 'x', unlisted: false }, ( tab ) => pick( tab, 'state', PLACES[ to ].state.EGGZ ) ), { state: 'EGGZ', city: '', district: '' } );
 				} );
 				await check( `${ at }: an old copy, another step, another shopper and another language are dropped, not shown`, async () => {
 					const one = await start( 'address' );

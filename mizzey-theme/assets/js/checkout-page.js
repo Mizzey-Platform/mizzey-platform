@@ -15,7 +15,7 @@ const unreachable = (after) => {
 // A press for a new tab or window, which the browser answers itself.
 const aside = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 // A form's own post, answered in place.
-const post = (form, body = new FormData(form)) => fetch(form.action, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+const post = (form, body = new FormData(form)) => fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' }, cache: 'no-store' });
 const root = document.querySelector('[data-checkout]');
 const form = root?.querySelector('[data-checkout-form]');
 
@@ -85,7 +85,7 @@ if (form) {
         building: () => (control('building')?.value ?? '').trim() !== '',
         floor: (v) => villa() || v.trim() !== '',
         apartment: (v) => villa() || v.trim() !== '',
-        phone: (v) => mobile(v),
+        phone: mobile,
         email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
     };
     const messages = JSON.parse(root.dataset.messages || '{}');
@@ -151,7 +151,7 @@ if (form) {
             }
             list.replaceChildren(...items);
             typing(false);
-            input.disabled = list.children.length === 0;
+            input.disabled = !list.children.length;
         };
         if (!input || !list) { return { fill: () => {} }; }
         input.addEventListener('mizzey-picker-choose', (event) => {
@@ -220,13 +220,13 @@ if (form) {
         // The Payment step too while it is closed: cash on delivery depends on the phone and email just saved.
         const pay = root.querySelector('[data-checkout-payment]');
         if (html.payment && pay?.hidden) { pay.outerHTML = html.payment; }
-        root.querySelector('[data-checkout-disclosure]')?.setAttribute('aria-expanded', String(root.classList.contains('is-summary-open')));
+        root.querySelector('[data-checkout-disclosure]')?.setAttribute('aria-expanded', root.classList.contains('is-summary-open'));
         if (root.dataset.step) { ready(); }
     };
     // One Store API request: a post with data, otherwise a read. Its answer brings the nonce the next one sends.
     const ask = async (url, data) => {
         const answer = await fetch(url, {
-            method: data ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+            method: data ? 'POST' : 'GET', cache: 'no-store',
             headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
             body: data && JSON.stringify(data),
         });
@@ -527,7 +527,7 @@ if (form) {
                 if (body.state === 'shipping') {
                     const url = new URL(location.href);
                     url.searchParams.set('step', 'shipping');
-                    go('shipping', url.toString());
+                    go('shipping', url);
                     say(root.querySelector('[data-checkout-shipping]'), why({ body }));
                     return;
                 }
@@ -589,7 +589,7 @@ if (form) {
         const disclosure = target.closest?.('[data-checkout-disclosure]');
         if (disclosure) {
             const open = root.classList.toggle('is-summary-open');
-            disclosure.setAttribute('aria-expanded', String(open));
+            disclosure.setAttribute('aria-expanded', open);
             ready();
         }
     });
@@ -670,7 +670,8 @@ if (form) {
     // The invisible bot check's module (spec 070) comes on a guest's first focus or press here, not with the page;
     // Place order waits for it ten seconds at most (turnstile.js's WAIT), then goes and the server decides.
     const slot = root.querySelector('[data-mizzey-turnstile]');
-    const robot = () => Promise.race([import('mizzey-site/turnstile'), new Promise((go) => { setTimeout(go, 10000); })]).catch(() => {});
+    const soon = (file, wait) => Promise.race([file, new Promise((go) => { setTimeout(go, wait); })]).catch(() => {});
+    const robot = () => soon(import('mizzey-site/turnstile'), 10000);
     if (slot) { for (const type of ['focusin', 'pointerdown']) { root.addEventListener(type, robot, { once: true }); } }
     // Placing: both Place order buttons wait with the three marks, read as busy, and cannot be pressed twice.
     // The button stays the same element and is never disabled while it waits, so the focus stays on it (a disabled
@@ -697,7 +698,7 @@ if (form) {
     // The order this session's cart was placed as: its page, '' when none was made, null when the store did not answer.
     const placedOrder = async () => {
         try {
-            const answer = await fetch(root.dataset.placed, { credentials: 'same-origin', cache: 'no-store' });
+            const answer = await fetch(root.dataset.placed, { cache: 'no-store' });
             return answer.ok ? String((await answer.json()).url ?? '') : null;
         } catch { return null; }
     };
@@ -730,7 +731,7 @@ if (form) {
         try {
             if (lost) {
                 const url = await placedOrder();
-                if (url) { leaving = true; location.assign(url); return; }
+                if (url) { leaving = true; location.assign(url); }
                 if (url === null) { offline(); return; }
                 lost = false;
             }
@@ -757,17 +758,16 @@ if (form) {
                     handoff.querySelector('[data-checkout-handoff-order]').textContent = frame.order ? messages.saved.replace('%s', `#${frame.order}`) : '';
                     root.classList.add('is-handoff');
                     handoff.hidden = false;
-                    handoff.focus?.();
+                    handoff.focus();
                 }
                 // The one real navigation: to the secure payment page, or to the order received page.
-                leaving = Boolean(url);
-                if (url) { location.assign(url); }
+                if (url) { leaving = true; location.assign(url); }
                 return;
             }
             if (frame.state === 'busy' || body.code === 'woocommerce_rest_cart_empty') {
                 // Another tab is placing this cart, or an order already emptied it: that order, if made, is the way on.
                 const url = await placedOrder();
-                if (url) { leaving = true; location.assign(url); return; }
+                if (url) { leaving = true; location.assign(url); }
             }
             parts(body);
             if (frame.state === 'busy') {
@@ -786,7 +786,7 @@ if (form) {
             // A lost answer: the order, if it was made; otherwise the page stays and says the connection was lost.
             lost = true;
             const url = await placedOrder();
-            if (url) { leaving = true; location.assign(url); return; }
+            if (url) { leaving = true; location.assign(url); }
             offline();
         } finally {
             placing = leaving;
@@ -803,10 +803,9 @@ if (form) {
         if (!event.persisted) { return; }
         placing = false;
         busy(false);
-        for (const button of [...resting.keys()]) { release(button); }
+        for (const button of resting.keys()) { release(button); }
         root.classList.remove('is-handoff');
-        const handoff = root.querySelector('[data-checkout-handoff]');
-        if (handoff) { handoff.hidden = true; }
+        root.querySelector('[data-checkout-handoff]')?.toggleAttribute('hidden', true);
         state(asked());
     });
     // The order note grows with what is typed, from its three drawn rows.
@@ -820,18 +819,27 @@ if (form) {
     ready();
 
     // FR-018: the language link keeps what this step holds for the other language's page, which shows it once. Its file
-    // comes when the link is pointed at, focused or pressed, and on arrival only when a kept copy waits; a press before
-    // it is here waits for it, and goes as a plain link if it does not come.
-    let keep;
+    // comes when the link is pointed at, focused or pressed, and on arrival only when a kept copy waits. A press
+    // before it is here waits a second and a half at most, then goes as a plain link, and never over a pressed Place
+    // order. A file that failed on the way to the link is asked for again by the press.
+    let keep, plain, pressed;
     const helper = () => import('mizzey-theme/checkout-language');
     const language = async (event) => {
         const link = event.target.closest?.('a[hreflang]');
         if (!link || aside(event)) { return; }
         const press = event.type === 'click';
-        if (press && keep) { keep(root, link); return; }
-        if (press) { event.preventDefault(); }
-        try { ({ keep } = await helper()); } catch { keep = () => {}; }
-        if (press) { link.click(); }
+        if (press) {
+            if (keep || plain) { keep?.(root, link); return; }
+            event.preventDefault();
+            if (pressed) { return; }
+            pressed = true;
+        }
+        keep ??= (await soon(helper(), 1500))?.keep;
+        if (press) {
+            plain = true;
+            if (!placing) { link.click(); }
+            plain = pressed = false;
+        }
     };
     for (const type of ['pointerover', 'focusin', 'click']) { root.addEventListener(type, language); }
     try {
@@ -857,7 +865,7 @@ if (back) {
         verifying.querySelector('h1')?.focus();
         try {
             // Marked in place: a paid answer leaves the first view and the purchase to the page it then opens.
-            const answer = await fetch(check.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Mizzey-In-Place': '1' } });
+            const answer = await fetch(check.href, { cache: 'no-store', headers: { 'X-Mizzey-In-Place': '1' } });
             const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
             const fresh = page.querySelector('[data-return]');
             if (!fresh) { location.assign(check.href); return; }
