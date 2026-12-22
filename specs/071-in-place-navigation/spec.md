@@ -210,6 +210,14 @@ Every press MUST feel answered at once, whether the next page is put in place or
   them changes. The account's pages stay `no-store`: never kept in memory, fetched ahead or stored, and Back asks the
   server again. Signing in or out, a new account, a password reset, guest tracking, checkout, payment and any address
   with a key or a nonce still load in full (FR-006).
+- **FR-026 The header's form**: The header stays through a change and MUST take the form the next page is drawn with
+  (the home page's chips, the search row, a product's search control), also over the skeleton, so the content does not
+  move on landing. The home page's and a drawn 404's chips come with the page. A header printed without the search
+  control MUST keep the search row on a product, without the chips.
+- **FR-027 A refused address save**: An address form asked for in place MUST answer a save with fields to put right
+  with status 200, `ok` false and the errors in its body, as Profile does, so the browser reports no failed request.
+  Any other refusal keeps its own status.
+- **FR-028 A corrected field**: A field put right MUST drop its error at once, without a save.
 
 ## Delivery stage
 

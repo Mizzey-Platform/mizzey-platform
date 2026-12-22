@@ -223,8 +223,9 @@ namespace MizzeySite\Theme\Navigation {
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
                 'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-item,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
-                // The home page's chips row, and the search row a product page keeps behind a control (inc/header.php).
-                'form'       => ['root' => '.mizzey-header', 'prefix' => 'mizzey-header--form-', 'part' => '.mizzey-header__chips', 'needs' => '.mizzey-header__search-toggle'],
+                // The home page's chips row, and the search row a product page keeps behind a control (inc/header.php);
+                // a header printed without that control takes the form without it.
+                'form'       => ['root' => '.mizzey-header', 'prefix' => 'mizzey-header--form-', 'part' => '.mizzey-header__chips', 'needs' => '.mizzey-header__search-toggle', 'without' => 'listing'],
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',

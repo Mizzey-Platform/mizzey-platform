@@ -44,7 +44,7 @@ function is_admin_bar_showing() { return false; } function is_user_logged_in() {
 function is_checkout() { return false; } function is_cart() { return false; } function is_account_page() { return true; } function is_wc_endpoint_url($e) { return $e === $GLOBALS['on']; } function get_option($n, $d = '') { return $d; }
 function get_theme_file_path($f) { return $GLOBALS['theme'] . '/' . $f; } function get_theme_file_uri($f) { return 'http://store.test/' . $f; } function add_query_arg($k, $v, $u = null) { return is_array($k) ? $v . '?' . http_build_query($k) : $u . '?' . $k . '=' . $v; }
 function wc_get_page_permalink($p) { return 'myaccount' === $p ? ACCOUNT : 'http://store.test/' . $p . '/'; } function wc_get_account_endpoint_url($e) { return 'dashboard' === $e ? ACCOUNT : ACCOUNT . rawurlencode(SLUGS[$e] ?? $e) . '/'; }
-function get_current_user_id() { return 7; } function wp_get_current_user() { return new WP_User(); } function get_user_meta($id, $key = '', $one = false) { return $GLOBALS['meta'][$key] ?? '1001234567'; } function wp_create_nonce($a) { return 'nonce'; } function wp_nonce_field(...$a) { return ''; } function wp_date($f, $t = 0) { return date($f, $t); }
+function wc_get_permalink_structure() { return ['product_rewrite_slug' => 'product']; } function get_current_user_id() { return 7; } function wp_get_current_user() { return new WP_User(); } function get_user_meta($id, $key = '', $one = false) { return $GLOBALS['meta'][$key] ?? '1001234567'; } function wp_create_nonce($a) { return 'nonce'; } function wp_nonce_field(...$a) { return ''; } function wp_date($f, $t = 0) { return date($f, $t); }
 class WP_User { public $ID = 7; public $first_name = 'Mona'; public $last_name = 'Adel'; public $display_name = 'Mona'; public $user_email = 'mona@example.com'; public $user_registered = '2026-01-01 00:00:00'; }
 class WP_Block_Type_Registry { public static function get_instance() { return new self(); } public function get_all_registered() { return []; } }
 class MizzeyQuery { public function get_query_vars() { return SLUGS; } public function get_current_endpoint() { return 'dashboard' === $GLOBALS['on'] ? '' : $GLOBALS['on']; } }
@@ -91,6 +91,7 @@ $pages['form'] = ['path' => '/form/', 'body' => '<div class="mizzey-account">' .
 $one = fn($class) => $element('section', ['class' => 'mizzey-hub__tile ' . $class], '<p>One</p>');
 $pages['typical'] = ['path' => '/typical/', 'body' => preg_replace('~<div class="mizzey-hub__grid">.*~s', '<div class="mizzey-hub__grid">' . $one('mizzey-hub__latest') . $one('mizzey-hub__wishlist') . str_repeat($one(''), 3) . '<div class="mizzey-hub__sign-out"><p>Out</p></div></div></div></div></div>', $pages['dashboard']['body'])];
 $pages['shop'] = ['path' => ($ar ? '/ar' : '') . '/shop/', 'body' => ''];
+$pages['product'] = ['path' => ($ar ? '/ar' : '') . '/product/mug/', 'body' => ''];
 $pages['home'] = ['path' => $ar ? '/ar/' : '/', 'body' => ''];
 // The prompt for a name and the greeting read the same name (account-hub.php).
 $GLOBALS['on'] = 'edit-account'; $crumbs = ($hub . 'inner_head')();
@@ -109,18 +110,23 @@ for ( const part of [ 'lifecycle', 'events', 'progress', 'swap', 'cache', 'prefe
 }
 // What each section loads of its own, as its assets() does.
 const OWN = { dashboard: {}, 'edit-address': { css: [ 'account-addresses' ], js: [ 'account-addresses' ] }, 'edit-account': { css: [ 'account-profile', 'password-meter' ], modules: [ 'phone', 'account' ] },
-	orders: { css: [ 'account-orders' ] }, 'view-order': { css: [ 'account-order' ] }, wishlist: {}, empty: {}, home: {}, shop: {}, typical: {}, form: { css: [ 'address-picker', 'account-addresses' ], js: [ 'address-picker' ] } };
+	orders: { css: [ 'account-orders' ] }, 'view-order': { css: [ 'account-order' ] }, wishlist: {}, empty: {}, home: {}, shop: {}, product: {}, typical: {}, form: { css: [ 'address-picker', 'account-addresses' ], js: [ 'address-picker' ] } };
+// The pages that are not the account's: their region's class.
+const PLAIN = { home: 'mizzey-home-page', shop: 'mizzey-listing-page', product: 'mizzey-product-page' };
 // The room the page keeps above its region (theme.json's block gap), and the heights the site's own cards were measured at.
 const ROOM = '.wp-site-blocks{display:flex;flex-direction:column}.wp-site-blocks>main{margin-block-start:24px}.wp-site-blocks>:is(.mizzey-home-page,.mizzey-listing-page){margin-block-start:0}body{margin:0}';
 // What a customer with an order, an address and saved items sees, at the heights measured on the built site (1440 and 390,
-// English): the pass below holds the placeholders to them.
+// English, then Arabic): the pass below holds the placeholders to them.
 const TYPICAL = `.mizzey-hub__tile,.mizzey-order__panel,.mizzey-orders__card,.mizzey-wishlist .mizzey-card{box-sizing:border-box}
 .mizzey-orders__card{position:relative;display:block;min-height:196px}.x-pictures{position:absolute;inset-inline:16px;top:88px;height:56px}.x-pictures:lang(ar){top:92px}
 .mizzey-wishlist .mizzey-card{display:block;position:relative}.x-foot{position:absolute;inset-inline:0;bottom:0;height:56px}
 .mizzey-hub__tile{height:377px}.mizzey-hub__tile:nth-child(2){height:136px}.mizzey-hub__tile:nth-child(3){height:116px}.mizzey-hub__tile:nth-child(4){height:204px}.mizzey-hub__tile:nth-child(5){height:236px}.mizzey-hub__sign-out{height:52px}
 .mizzey-order__status{height:461px}.mizzey-order__tracking{height:117px}.mizzey-order__address{height:191px}.mizzey-order__invoice{height:121px}.mizzey-order__summary{height:308px}
+${ [ [ '.mizzey-hub__tile:nth-child(4)', 205 ], [ '.mizzey-hub__tile:nth-child(5)', 216 ], [ '.mizzey-order__status', 468 ], [ '.mizzey-order__tracking', 124 ], [ '.mizzey-order__address', 204 ], [ '.mizzey-order__invoice', 124 ], [ '.mizzey-order__summary', 317 ], [ '.mizzey-orders__card', 203 ] ].map( ( [ part, height ] ) => `${ part }:lang(ar){height:${ height }px}` ).join( '' ) }
 @media(min-width:1024px){.x-foot{height:60px}.mizzey-hub__greeting{box-sizing:border-box;min-height:75px}.mizzey-hub__tile:nth-child(-n+2){height:345px}.mizzey-hub__tile:nth-child(n+3){height:252px}
-.mizzey-order__status{height:241px}.mizzey-order__tracking{height:109px}.mizzey-order__address{height:183px}.mizzey-order__invoice{height:137px}.mizzey-order__summary{height:324px}}`;
+.mizzey-order__status{height:241px}.mizzey-order__tracking{height:109px}.mizzey-order__address{height:183px}.mizzey-order__invoice{height:137px}.mizzey-order__summary{height:324px}
+.mizzey-hub__tile:nth-child(n+3):lang(ar){height:232px}.mizzey-hub__tile:nth-child(-n+2):lang(ar){height:345px}
+.mizzey-order__status:lang(ar){height:248px}.mizzey-order__tracking:lang(ar){height:114px}.mizzey-order__address:lang(ar){height:194px}.mizzey-order__invoice:lang(ar){height:140px}.mizzey-order__summary:lang(ar){height:333px}}`;
 let extra = '';
 // Counts the listeners on the page and the window that are still there: one taken off, or whose signal ended, is not.
 const COUNT = `window.held = new Map(); for ( const on of [ window, document ] ) { const add = on.addEventListener.bind( on ), drop = on.removeEventListener.bind( on );
@@ -136,9 +142,9 @@ const document_ = ( { pages, config }, lang, name, signedIn = true, saved = 3, w
 	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }${ WOO }${ extra }</style>
 ${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
 <script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page">
-<div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ 'home' === name ? 'home' : 'listing' }"><div class="mizzey-header__bar"><div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
+<div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
 <nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav></header>
-${ [ 'home', 'shop' ].includes( name ) ? `<main class="${ 'home' === name ? 'mizzey-home-page' : 'mizzey-listing-page' }"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
+${ PLAIN[ name ] ? `<main class="${ PLAIN[ name ] }"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
 <script src="/assets/js/account-hub.js" defer></script>
@@ -276,11 +282,11 @@ async function measure( { pw, launch }, sites ) {
 				const real = await box( tab, there );
 				const bone = drawn[ at ];
 				if ( ! bone || ! real ) { wrong.push( `${ label }: ${ name } ${ bone ? 'is not on the page' : 'has no bone' }` ); continue; }
-				// Arabic letters stand taller than the bones (a known limit), the most down a phone's Profile, card after card. 'near' is a height only an order's own words settle.
+				// Arabic letters stand taller than the bones (a known limit), the most down a phone's Profile, card after card. 'near' is a height only an order's own words settle; so is an Arabic address card's (the made-up address takes one line more there).
 				const near = 'ar' === lang ? ( 'edit-account' === to && width < 600 && 'box' === how ? 27 : 8 ) : ( 'wishlist' === to && width < 600 ? 3 : 2 );
 				const start = 'ar' === lang ? 'right' : 'left';
-				const sides = { lines: [ 'top', 'left', 'width', ...( 'en' === lang ? [ 'height' ] : [] ) ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ], height: [ 'height' ], near: [ 'top', 'left', 'width', 'height' ] }[ how ];
-				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] ) > ( [ 'top', 'height' ].includes( side ) ? ( 'near' === how ? 20 : near ) : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
+				const sides = { lines: [ 'top', 'left', 'width', 'height' ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ], height: [ 'height' ], near: [ 'top', 'left', 'width', 'height' ] }[ how ];
+				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] ) > ( [ 'top', 'height' ].includes( side ) ? ( 'near' === how || ( 'lines' === how && 'height' === side && 'ar' === lang ) ? 20 : near ) : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
 			}
 			await tab.close();
 		}
@@ -294,10 +300,87 @@ async function measure( { pw, launch }, sites ) {
 
 /** The header becomes the next page's: the chips row and the form of the bar go and come, and what a script did stays. */
 async function header( { pw, launch }, sites ) {
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of [ 'en', 'ar' ] ) {
+			const site = sites[ lang ];
+			const label = `${ engine } ${ lang }`;
+			const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true } );
+			let held = null, answer = () => {};
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+				'document' !== route.request().resourceType() && await held;
+				return name ? html_( route, document_( site, lang, name ) ) : route.fulfill( { status: 404, body: '' } );
+			} );
+			const tab = await context.newPage();
+			// The form, what of it is on screen, and where the header ends: what a shopper sees of it.
+			const look = () => tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); const seen = ( part ) => !! el.querySelector( part )?.getClientRects().length;
+				return { form: [ ...el.classList ].find( ( one ) => one.includes( '--form-' ) ), seen: [ 'search', 'search-toggle', 'chips' ].filter( ( part ) => seen( '.mizzey-header__' + part ) ).join( ' ' ), height: Math.round( el.getBoundingClientRect().height ) }; } );
+			const open = async ( name ) => { answer(); held = null; await tab.goto( ORIGIN + site.pages[ name ].path ); await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState ); await tab.waitForTimeout( 300 ); return look(); };
+			/** To a page in place: the header while its placeholder shows, and once it has landed. */
+			const go = async ( name ) => {
+				held = new Promise( ( done ) => { answer = done; } );
+				await tab.evaluate( ( href ) => { const link = document.createElement( 'a' ); link.href = href; document.querySelector( 'header' ).append( link ); link.click(); link.remove(); }, site.pages[ name ].path );
+				await tab.waitForSelector( '.mizzey-nav-skeleton', { state: 'attached' } );
+				const waiting = await look();
+				answer();
+				await tab.waitForFunction( ( title ) => document.title === title && ! document.querySelector( '.mizzey-nav-skeleton' ), name );
+				await tab.waitForTimeout( 500 );
+				return { waiting, landed: await look() };
+			};
+			const seen = ( { seen: what, height } ) => ( { what, height } );
+			const full = {};
+			for ( const name of [ 'dashboard', 'home', 'product' ] ) full[ name ] = await open( name );
+			assert.deepEqual( Object.values( full ).map( ( one ) => one.seen ), [ 'search', 'search chips', 'search-toggle' ], `${ label }: three forms` );
+
+			// Home, then an account page, and Back.
+			await open( 'home' );
+			await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); el.classList.add( 'is-bound' ); window.kept = [ el, el.querySelector( '.mizzey-header__bar' ) ]; } );
+			let trip = await go( 'edit-account' );
+			assert.deepEqual( seen( trip.waiting ), seen( full.dashboard ), `${ label }: the header is the account's while the placeholder shows` );
+			assert.deepEqual( trip.landed, full.dashboard, `${ label }: the account has the header a full load draws` );
+			held = null;
+			await tab.goBack();
+			await tab.waitForSelector( '.mizzey-home-page' );
+			await tab.waitForTimeout( 300 );
+			assert.deepEqual( await look(), full.home, `${ label }: Back brings the home page's header, chips and all` );
+			assert.ok( await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); return el === window.kept[ 0 ] && el.firstElementChild === window.kept[ 1 ] && el.classList.contains( 'is-bound' ); } ), `${ label }: the header itself was kept` );
+
+			// Home, then a product: this header has no search control to show, so it keeps the search row, without the chips.
+			trip = await go( 'product' );
+			assert.deepEqual( trip.landed, full.dashboard, `${ label }: a product after the home page has no chips` );
+			assert.deepEqual( seen( trip.waiting ), seen( trip.landed ), `${ label }: nor while its placeholder shows` );
+			assert.deepEqual( ( await go( 'home' ) ).landed, full.home, `${ label }: the home page has its chips again` );
+
+			// A product first: its header has the control, which goes and comes with the form.
+			await open( 'product' );
+			assert.deepEqual( ( await go( 'home' ) ).landed, full.home, `${ label }: from a product, the home page's header` );
+			trip = await go( 'product' );
+			assert.deepEqual( trip.landed, full.product, `${ label }: a product has its own header again` );
+			assert.deepEqual( seen( trip.waiting ), seen( full.product ), `${ label }: also over its placeholder, from the home page` );
+			trip = await go( 'edit-account' );
+			assert.deepEqual( trip.landed, full.dashboard, `${ label }: from a product, the account's header` );
+			assert.deepEqual( seen( trip.waiting ), seen( full.dashboard ), `${ label }: also over its placeholder, from a product` );
+			assert.deepEqual( seen( ( await go( 'product' ) ).waiting ), seen( full.product ), `${ label }: and a product's, from the account` );
+			await go( 'home' );
+			held = null;
+			await tab.goBack();
+			await tab.waitForSelector( '.mizzey-product-page' );
+			await tab.waitForTimeout( 300 );
+			assert.deepEqual( await look(), full.product, `${ label }: Back to a product brings its search control` );
+			await context.close();
+			console.log( `ok - ${ label }: the header is the next page's, and is never replaced` );
+		}
+		await browser.close();
+	}
+}
+
+/** Back with the answer still on its way, then a link to a part of the page: the page Back asked for is the one shown. */
+async function parts( { pw, launch }, sites ) {
 	const site = sites.en;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
-		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true } );
+		const context = await browser.newContext( { viewport: { width: 1280, height: 900 } } );
 		let held = null, answer = () => {};
 		await serve( context, async ( pathname, route ) => {
 			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
@@ -305,27 +388,73 @@ async function header( { pw, launch }, sites ) {
 			return name ? html_( route, document_( site, 'en', name ) ) : route.fulfill( { status: 404, body: '' } );
 		} );
 		const tab = await context.newPage();
-		const look = () => tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); return [ [ ...el.classList ].filter( ( one ) => ! one.startsWith( 'is-' ) ).pop(), [ ...el.children ].map( ( one ) => one.className ).join( ' ' ), Math.round( el.getBoundingClientRect().height ) ]; } );
-		const open = async ( name ) => { await tab.goto( ORIGIN + site.pages[ name ].path ); await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState ); return look(); };
-		const account = await open( 'dashboard' );
-		const home = await open( 'home' );
-		assert.notDeepEqual( account, home );
-		await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); el.classList.add( 'is-bound' ); window.kept = [ el, el.querySelector( '.mizzey-header__bar' ) ]; } );
-		held = new Promise( ( done ) => { answer = done; } );
+		await tab.goto( ORIGIN + site.pages.orders.path );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 400 );
 		await tab.click( '#menu-profile' );
-		await tab.waitForSelector( '.mizzey-nav-skeleton', { state: 'attached' } );
-		assert.equal( ( await look() )[ 2 ], account[ 2 ], `${ engine }: the header has the account's height while the placeholder shows` );
-		answer();
 		await tab.waitForSelector( '[data-mizzey-profile]' );
-		assert.deepEqual( await look(), account, `${ engine }: the account has the header a full load draws` );
+		await tab.waitForTimeout( 500 );
+		held = new Promise( ( done ) => { answer = done; } );
 		await tab.goBack();
-		await tab.waitForSelector( '.mizzey-home-page' );
-		await tab.waitForTimeout( 300 );
-		assert.deepEqual( await look(), home, `${ engine }: Back brings the home page's header, chips and all` );
-		assert.ok( await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); return el === window.kept[ 0 ] && el.firstElementChild === window.kept[ 1 ] && el.classList.contains( 'is-bound' ); } ), `${ engine }: the header itself was kept` );
+		await tab.waitForTimeout( 100 );
+		await tab.evaluate( () => { const skip = document.createElement( 'a' ); skip.href = '#skipto'; document.querySelector( 'header' ).append( skip ); skip.click(); } );
+		await tab.waitForTimeout( 200 );
+		answer();
+		await tab.waitForTimeout( 1500 );
+		assert.deepEqual( await tab.evaluate( () => [ location.pathname, document.title, !! document.querySelector( '.mizzey-orders' ), !! document.querySelector( '[data-mizzey-profile]' ) ] ), [ site.pages.orders.path, 'orders', true, false ], `${ engine }: the page at the address is the page on screen` );
 		await browser.close();
-		console.log( `ok - ${ engine }: the header is the next page's, and is never replaced` );
+		console.log( `ok - ${ engine }: a link to a part of the page never stops a Back on its way` );
 	}
+}
+
+/** A tap while the landing is still drawn (Chromium's view transition covers the page) reaches the link under the finger. */
+async function taps( { pw, launch }, sites ) {
+	const browser = await pw.chromium.launch( launch );
+	const site = sites.en;
+	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+	await serve( context, ( pathname, route ) => {
+		const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+		return name ? html_( route, document_( site, 'en', name ) ) : route.fulfill( { status: 404, body: '' } );
+	} );
+	const tab = await context.newPage();
+	const errors = [];
+	tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
+	// A link in the place of each page's own, and the clicks it gets; the time the page landed.
+	const start = async () => {
+		await tab.goto( ORIGIN + site.pages.orders.path );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 500 );
+		await tab.evaluate( ( href ) => { const link = document.createElement( 'a' ); link.href = href; link.id = 'under'; link.style = 'position:fixed;inset:300px 0 auto 0;height:80px;z-index:99;background:#fff'; link.addEventListener( 'click', ( event ) => ( window.got = [ ...( window.got || [] ), [ event.pointerType, event.detail ] ] ) ); document.querySelector( 'header' ).append( link );
+			window.drawn = () => document.getAnimations().some( ( one ) => one.effect?.pseudoElement?.includes( 'view-transition' ) && 'running' === one.playState ); }, site.pages.wishlist.path );
+		await tab.evaluate( () => document.querySelector( '#menu-profile' ).click() );
+		await tab.waitForFunction( () => document.querySelector( '[data-mizzey-profile]' ) && drawn(), null, { polling: 'raf', timeout: 8000 } );
+	};
+	await start();
+	await tab.waitForTimeout( 100 );
+	assert.equal( await tab.evaluate( () => drawn() ), true, 'the landing is still drawn when the finger comes down' );
+	await tab.touchscreen.tap( 195, 340 );
+	await tab.waitForFunction( () => 'wishlist' === document.title, null, { timeout: 4000 } ).catch( () => {} );
+	assert.deepEqual( await tab.evaluate( () => [ document.title, window.got ] ), [ 'wishlist', [ [ 'touch', 1 ] ] ], 'the link tapped 100 ms after the landing acts, once' );
+	// After the landing a tap is the browser's own, and a tap on nothing does nothing.
+	await tab.waitForTimeout( 800 );
+	await tab.evaluate( () => { window.got = []; document.querySelector( '#under' ).href = '#here'; } );
+	await tab.touchscreen.tap( 195, 340 );
+	await tab.waitForTimeout( 200 );
+	assert.equal( await tab.evaluate( () => got.length ), 1, 'a later tap acts once' );
+	await start();
+	await tab.waitForTimeout( 100 );
+	await tab.touchscreen.tap( 195, 830 );
+	await tab.waitForTimeout( 600 );
+	assert.deepEqual( await tab.evaluate( () => [ document.title, window.got ] ), [ 'edit-account', undefined ], 'a tap on no link presses none' );
+	// The mouse stays as it was: it does not cut the drawing short.
+	await start();
+	await tab.mouse.move( 195, 830 );
+	await tab.mouse.down();
+	await tab.mouse.up();
+	assert.equal( await tab.evaluate( () => drawn() ), true, 'a mouse press leaves the landing drawn' );
+	assert.deepEqual( errors, [], 'no script error' );
+	await browser.close();
+	console.log( 'ok - chromium: a tap while the landing is drawn reaches the link under it, once' );
 }
 
 /** The built sections against their boards (C1-Account, C1-Profile-Reorganised, C1-Addresses, C1-Wishlist). */
@@ -415,8 +544,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or header, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, header, boards, measure };
+	// `--only=forms` (or header, parts, taps, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, header, parts, taps, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );

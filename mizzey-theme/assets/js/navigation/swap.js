@@ -305,12 +305,13 @@ function marks( doc ) {
 	}
 	if ( config.form ) {
 		// The header's form by page: its class and the part only one form has. A form whose control this header was not
-		// printed with (nothing would answer it) is not taken.
-		const { root, prefix, part, needs } = config.form;
+		// printed with (nothing would answer it) is not taken: the form without that control is.
+		const { root, prefix, part, needs, without } = config.form;
 		const [ [ live ], [ their ] ] = [ within( document, root ), within( doc, root ) ];
 		const named = ( el ) => [ ...el.classList ].find( ( name ) => name.startsWith( prefix ) );
-		if ( live && their && named( live ) !== named( their ) && ( ! their.querySelector( needs ) || live.querySelector( needs ) ) ) {
-			live.classList.replace( named( live ), named( their ) );
+		const form = live && their && ( their.querySelector( needs ) && ! live.querySelector( needs ) ? prefix + without : named( their ) );
+		if ( form && named( live ) !== form ) {
+			live.classList.replace( named( live ), form );
 			live.querySelector( part )?.remove();
 			const fresh = their.querySelector( part );
 			fresh && live.insertBefore( document.importNode( fresh, true ), live.children[ [ ...their.children ].indexOf( fresh ) ] || null );
@@ -394,6 +395,34 @@ function land( fresh ) {
 	setTimeout( () => ( status.textContent = document.title ), 100 );
 }
 
+/**
+ * A finger on the page while the browser still draws its landing: the drawing covers the page, so the tap would reach
+ * nothing. The finger ends the drawing, and the click that follows goes, once, to the link or button under it. A mouse
+ * and the keyboard change nothing.
+ */
+function tappable( moving ) {
+	const over = new AbortController();
+	const listen = ( type, run ) => addEventListener( type, run, { capture: true, signal: over.signal } );
+	let touched = false;
+	listen( 'pointerdown', ( { pointerType } ) => {
+		if ( pointerType === 'mouse' || touched ) { return; }
+		touched = true;
+		moving.skipTransition();
+		setTimeout( () => over.abort(), 1000 );
+	} );
+	listen( 'pointercancel', () => over.abort() );
+	listen( 'click', ( event ) => {
+		if ( ! touched ) { return; }
+		over.abort();
+		if ( event.target !== document.documentElement ) { return; }
+		event.stopImmediatePropagation();
+		// As the finger's own click (its point and count): a click without them reads as the keyboard's.
+		document.elementFromPoint( event.clientX, event.clientY )?.closest( 'a[href],button:not(:disabled)' )?.dispatchEvent( new PointerEvent( 'click', event ) );
+	} );
+	const end = () => touched || over.abort();
+	moving.finished.then( end, end );
+}
+
 /** Run the change in a view transition, or with config.transition drawn on the region, or at once. */
 async function transition( update, signal, both ) {
 	if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches || document.visibilityState !== 'visible' ) {
@@ -403,7 +432,9 @@ async function transition( update, signal, both ) {
 		// A transition the browser gives up on (a DOM update over its time limit on a slow device) still shows the page:
 		// its promises are answered, so nothing is reported as an error.
 		const moving = document.startViewTransition( update );
-		[ moving.ready, moving.finished ].forEach( ( promise ) => promise.catch( () => {} ) );
+		moving.finished.catch( () => {} );
+		// From here the new page is drawn; before, a tap would be meant for the old one.
+		moving.ready.then( () => tappable( moving ), () => {} );
 		return moving.updateCallbackDone;
 	}
 	// Between two pages of a panel only the panel moves: the head and links they share stay still.

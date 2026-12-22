@@ -301,7 +301,9 @@ async function scenario(browser, entry, width) {
     // A second tab may already have deleted the open confirmation's address. The real 404 closes and refreshes.
     const create = await context.request.post(entry.url, { headers: { Accept: 'application/json' },
         form: { ...plan.address, mizzey_address_action: 'add', use_default: '', _wpnonce: nonce } });
+    // A refused save answers 200 too: the body says whether the address was added.
     assert.equal(create.status(), 200);
+    assert.equal((await create.json()).ok, true, 'the address was added');
     await page.locator(`${root} > [data-address-nav]`).click();
     await page.locator(form).waitFor();
     await page.locator(`${form} [data-address-nav]`).click();

@@ -239,8 +239,8 @@ if ( api && mainOf( document ) ) {
 	document.addEventListener( 'click', ( event ) => {
 		const link = event.target.closest?.( 'a[href]' );
 		// A part of the page shown, also at an address the page's own script gave it (an address form): the browser goes
-		// there, and Back returns to here.
-		if ( link?.hash && page( link ) === page( location ) ) {
+		// there, and Back returns to here. Not while Back or Forward loads: the address is then another entry's already.
+		if ( link?.hash && key === shownKey && page( link ) === page( location ) ) {
 			shown = page( link );
 			lastScroll = scrollY;
 		}
