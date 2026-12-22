@@ -183,6 +183,33 @@ test( 'an overlay stepping back to the shown entry, whose address the page itsel
 	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ] );
 } );
 
+test( 'a link to a part of the page shown stays where the browser put it, and Back returns to where it was pressed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	f.sandbox.scrollY = 120;
+	f.event( 'scroll' );
+	await pause( 200 );
+	// WebKit scrolls to the part first and sends popstate after it, for an entry of its own with no state.
+	f.location.href = 'https://store.test/product/#part';
+	f.history.state = null;
+	f.sandbox.scrollY = 900;
+	f.event( 'popstate', { state: null } );
+	assert.equal( f.sandbox.scrollY, 900, 'the part stays under the header' );
+	const part = f.history.state.navigationKey;
+	assert.ok( part && part !== 'product', 'the entry has its own key' );
+	f.location.href = 'https://store.test/product/';
+	f.history.state = { navigationKey: 'product', wpInteractivityId: 'session' };
+	f.event( 'popstate', { state: f.history.state } );
+	assert.equal( f.sandbox.scrollY, 120, 'Back' );
+	f.location.href = 'https://store.test/product/#part';
+	f.history.state = { navigationKey: part };
+	f.event( 'popstate', { state: f.history.state } );
+	assert.equal( f.sandbox.scrollY, 900, 'Forward' );
+	await pause( 20 );
+	assert.deepEqual( asked, [], 'nothing is asked for' );
+} );
+
 test( 'tapping the shown page cancels a pending different page', async ( t ) => {
 	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
 	let answer;

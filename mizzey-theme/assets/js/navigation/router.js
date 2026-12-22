@@ -252,6 +252,14 @@ if ( api && mainOf( document ) ) {
 		}
 	} );
 	addEventListener( 'popstate', ( event ) => {
+		// A link to a part of this page: an entry of the browser's own, which it puts in place itself (WebKit before this
+		// event). It gets a key; the entry left keeps the scroll it had.
+		if ( ! event.state && page( location ) === shown ) {
+			cancel();
+			positions.set( shownKey, lastScroll );
+			history.replaceState( { navigationKey: key = shownKey = String( Date.now() ) }, '' );
+			return;
+		}
 		saveScroll();
 		cancel();
 		key = event.state?.navigationKey || String( Date.now() );
