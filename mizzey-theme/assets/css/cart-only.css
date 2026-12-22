@@ -128,6 +128,7 @@
 
 .mizzey-cart__line--out .mizzey-cart__price {
 	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-medium);
 }
 
 .mizzey-cart__uncounted {
