@@ -14,7 +14,7 @@ Live status. First action each session: read this, then continue from **Next**.
   page and the invoice's address (#700); the Wishlist in place when signed in and the no-results page (#690); typing kept
   on return (#696); the Wishlist and address repairs (#695); the courier's status table and reviews (#694); the console
   warning (085, #685); scenario repairs (#686, #688, #691). Save for later (076, #697) is change request
-  MS-CHG-2026-028, not Stage 3 work. D-47 to D-50 record the rulings.
+  MS-CHG-2026-028, not Stage 3 work. D-48 to D-50 record the rulings.
 - **Staging:** v0.1.52 (19 December: accounts, sign-in and the PayTabs card method). The rest of the Stage 3 work is not
   on staging yet.
 
