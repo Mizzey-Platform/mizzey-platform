@@ -168,7 +168,7 @@ navigation.push( ( nav ) => nav.register( 'listing', {
 		const show = form?.querySelector( '.mizzey-listing__show' );
 		const ask = counter( signal );
 		root.classList.add( 'is-enhanced' );
-		const expanded = restore?.base === root.dataset.base ? restore.open : {};
+		const expanded = restore && restore.base === root.dataset.base ? restore.open : {};
 		if ( restore?.base === root.dataset.base ) {
 			root.querySelectorAll( 'details[data-group]' ).forEach( ( group ) => {
 				if ( group.dataset.group in expanded ) { group.open = expanded[ group.dataset.group ]; }
