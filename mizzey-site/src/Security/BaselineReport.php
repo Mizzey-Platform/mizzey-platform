@@ -85,19 +85,35 @@ final class BaselineReport
             [
                 'key'    => 'admin_constants',
                 'status' => self::adminConstants(wp_get_environment_type(), defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT, defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS),
-                'detail' => __('DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS set in production (other sites are reported only)', 'mizzey-site'),
+                'detail' => self::adminConstantsDetail(wp_get_environment_type()),
             ],
             self::reservedUsernames(),
         ];
     }
 
+    /** The environments a developer works in, where the admin constants are only reported (FR-012). */
+    public const DEVELOPER_ENVIRONMENTS = ['local', 'development'];
+
     /**
-     * FR-012 (spec 070): production needs both the file editor and file changes switched off; on any other site the
-     * constants are only reported (the rows `file_editor_disabled` and `file_changes_disabled`).
+     * FR-012 (spec 070): staging and production need both the file editor and file changes switched off; only a
+     * developer's own site (`local`, `development`) is exempt, where the constants are only reported (the rows
+     * `file_editor_disabled` and `file_changes_disabled`).
      */
     public static function adminConstants(string $environment, bool $editDisallowed, bool $modsDisallowed): string
     {
-        return $environment !== 'production' || ($editDisallowed && $modsDisallowed) ? 'pass' : 'review';
+        return in_array($environment, self::DEVELOPER_ENVIRONMENTS, true) || ($editDisallowed && $modsDisallowed) ? 'pass' : 'review';
+    }
+
+    /** The admin constants row's detail, naming the environment judged and whether it is judged or only reported. */
+    public static function adminConstantsDetail(string $environment): string
+    {
+        if (in_array($environment, self::DEVELOPER_ENVIRONMENTS, true)) {
+            /* translators: %s: the WordPress environment type, such as local. */
+            return sprintf(__('DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS on this %s site are reported only (a developer site)', 'mizzey-site'), $environment);
+        }
+
+        /* translators: %s: the WordPress environment type, such as staging or production. */
+        return sprintf(__('DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS must both be set on this %s site', 'mizzey-site'), $environment);
     }
 
     /**

@@ -11,6 +11,7 @@ namespace MizzeySite\Accounts;
 use Corex\Boot;
 use Corex\Http\ClientAddress;
 use MizzeySite\Security\EmailCap;
+use MizzeySite\Security\VisitorAddress;
 use MizzeySite\Security\WindowCounter;
 use Throwable;
 
@@ -167,10 +168,6 @@ final class EmailCode
         if (WindowCounter::read($address, $now, self::ADDRESS_WINDOW)['count'] >= self::PER_ADDRESS) {
             return false;
         }
-        // FR-004 (spec 070): the store-wide cap on every code and sign-in link, asked before this one is counted.
-        if (! EmailCap::open()) {
-            return false;
-        }
         $network = self::network();
         if ($network !== '') {
             $key     = self::key('network', $network);
@@ -186,7 +183,14 @@ final class EmailCode
                 return false;
             }
         }
-        if (! EmailCap::take()) {
+        // FR-004 (spec 070): the store-wide cap, asked after the network is counted, so a network keeps spending its
+        // own allowance while the cap is closed and networkSpent() still stops its holds. A signed-in shopper's code
+        // (an email change) shares the accounts' cap with sign-in links; a visitor's sign-up code has a cap of its own.
+        $cap = EmailCap::forCodes(is_user_logged_in());
+        if (! EmailCap::open($cap)) {
+            return false;
+        }
+        if (! EmailCap::take($cap)) {
             return false;
         }
         WindowCounter::raise($address, $now, self::ADDRESS_WINDOW);
@@ -313,18 +317,23 @@ final class EmailCode
         }
     }
 
-    /** The request's network address, as CoreX reads it behind the proxy; '' when there is none (a command). */
+    /**
+     * The request's network, as CoreX reads the address behind the proxy: an IPv4 address, or an IPv6 /64 (one host
+     * holds a whole /64, so each address in it is not a network of its own); '' when there is none (a command).
+     */
     private static function network(): string
     {
         if (class_exists(Boot::class) && Boot::booted()) {
             try {
-                return (string) Boot::app()->container()->make(ClientAddress::class)->current();
+                $current = (string) Boot::app()->container()->make(ClientAddress::class)->current();
+
+                return $current === '' ? '' : VisitorAddress::network($current);
             } catch (Throwable) {
                 // Fall through to the connection address: a limit on the wrong address beats no limit.
             }
         }
         $address = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
 
-        return $address === false ? '' : (string) $address;
+        return $address === false ? '' : VisitorAddress::network((string) $address);
     }
 }

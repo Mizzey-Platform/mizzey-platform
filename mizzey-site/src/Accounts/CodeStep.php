@@ -113,13 +113,15 @@ final class CodeStep
             $errors->add((string) $token->get_error_code(), self::refusal((string) $token->get_error_code(), $address));
             return $errors;
         }
+        // Busy whenever the sign-up cap is closed (spec 070, FR-004), also when hold() kept another browser's live
+        // code and sent nothing, so an address with a hold reads the same as a fresh one.
         self::keep([
             'email'  => $address,
             'token'  => $token,
             'at'     => EmailCode::now(),
             'return' => $return,
             'kept'   => ['email' => $address, 'name' => $name, 'first' => $names['first'], 'last' => $names['last'], 'phone' => $phone, 'consent' => $consent],
-        ] + (EmailCap::refused() ? ['notice' => ['kind' => 'busy']] : []));
+        ] + (EmailCap::refused() || EmailCap::closed(EmailCap::SIGNUP) ? ['notice' => ['kind' => 'busy']] : []));
         wp_safe_redirect(self::url($return));
         exit;
     }
