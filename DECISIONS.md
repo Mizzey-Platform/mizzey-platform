@@ -2742,3 +2742,13 @@ defaults, `client_confirmed: false`.** They add no register row and change no fe
 The empty Wishlist words show under the "Moved" cards until the page is opened again. A screen reader on a phone may
 not stay on the address notice. A card's add to cart that is still on its way when a Wishlist move lands can show the
 older cart number until the next change.
+
+## 2026-12-22 - D-50: the order confirmed moment, and the way back to saved items
+
+**Status: decided by the owner on 22 December 2026, `client_confirmed: false`.** It adds no register row and changes no
+fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| The order confirmed page's celebration (spec 074 FR-010) | A short burst of paper pieces from behind the mark, which falls and is gone in about two seconds. It replaces the board's "brand dots", which stayed on the page; the owner's newer word wins over the drawn option. With reduced motion there is no burst |
+| Where a customer finds what they saved for later (spec 076 FR-010, change request MS-CHG-2026-028) | "Saved for later" and its number follow Wishlist in the account menu and in My Account, while there is something saved. A guest reaches the list from the cart and the mini cart |

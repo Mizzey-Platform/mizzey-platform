@@ -9,6 +9,12 @@ Live status. First action each session: read this, then continue from **Next**.
   staff with the toolbar), the emails and the invoice (077), staff sign-in (078), the ERP stock exchange on our side
   (079), checkout that never waits on the courier (080), the orders admin (084, #679), the drawn busy buttons and the
   storefront text check that reads strings (#683). D-41 to D-46 record the rulings.
+- **Merged on 22 December:** launch security (070, slices 1 to 6: sign-in locks, the bot check on public forms, request,
+  scraping and order limits, longest inputs, the daily summary: #687, #689, #693, #698, #699, #701); the order confirmed
+  page and the invoice's address (#700); the Wishlist in place when signed in and the no-results page (#690); typing kept
+  on return (#696); the Wishlist and address repairs (#695); the courier's status table and reviews (#694); the console
+  warning (085, #685); scenario repairs (#686, #688, #691). Save for later (076, #697) is change request
+  MS-CHG-2026-028, not Stage 3 work. D-47 to D-50 record the rulings.
 - **Staging:** v0.1.52 (19 December: accounts, sign-in and the PayTabs card method). The rest of the Stage 3 work is not
   on staging yet.
 
@@ -63,8 +69,10 @@ Live status. First action each session: read this, then continue from **Next**.
 
 ## Next (22 December 2026)
 
-1. Finish Stage 3: the baseline scenario fixes and the remaining scenario failures; alongside it, save for later (076, a change request).
-2. The Stage 3 staging release.
+1. Finish Stage 3: every press answers at once (071 FR-018 to FR-024), then the My Account sections in place; the full
+   scenario run on the joined main and its outdated scenarios. Alongside it, the change request's motion and its link in
+   My Account (076).
+2. The Stage 3 staging release, with the order limits' baseline and a check that the staff sign-in address is on.
 3. Stage 4: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
    and Bing codes are entered at go-live), and analytics last.
 4. The full regression across the four stages.
