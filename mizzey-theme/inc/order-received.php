@@ -207,13 +207,21 @@ function ended(\WC_Order $order): string
 }
 
 /**
- * The five brand dots around the disc (C1-Order-Confirmed "Option: brand dots"): the logo's i-dot, 10 by 9 as drawn.
- * Decoration only, shown by order-received.css on the first view alone and never under reduced motion.
+ * The celebration (owner, 22 December, in place of the five dots that stayed): the logo's i-dots as paper confetti.
+ * Each piece bursts from behind the disc to its place, across and up in the stylesheet's step, turns and flips, then falls and fades away, so
+ * the page rests clean. The first view only (the stylesheet), decoration for the eye.
  */
 function dots(): string
 {
-    $dot = idot('mizzey-received__dot', ['width' => 10, 'height' => 9]);
-    return element('span', ['class' => 'mizzey-received__dots', 'aria-hidden' => 'true'], str_repeat($dot, 5));
+    $pieces = [[-5, -20, -200], [7, -23, 160], [-14, -18, -260], [15, -16, 240], [-22, -10, -180], [22, -12, 280], [-25, -1, -320],
+        [25, 0, 200], [-19, 7, -140], [19, 8, 300], [-10, -26, 220], [2, -28, -240], [-29, -16, 180], [29, -19, -220],
+        [-19, -24, 260], [13, -27, -160], [-32, -6, 300], [32, -7, -280], [-26, 9, 200], [26, 10, -180]];
+    $dots = '';
+    foreach ($pieces as [$across, $up, $turn]) {
+        $dots .= element('span', ['class' => 'mizzey-received__dot', 'style' => "--x:{$across};--y:{$up};--turn:{$turn}deg"], idot('mizzey-received__paper', ['width' => 14, 'height' => 12]));
+    }
+
+    return element('span', ['class' => 'mizzey-received__dots', 'aria-hidden' => 'true'], $dots);
 }
 
 /** Order confirmed (default, paid) or payment pending, from the order's own lines, address and method (FR-009). */
@@ -226,7 +234,7 @@ function confirmed(\WC_Order $order, bool $pending): string
         ? element('span', ['class' => classes('mizzey-received__disc', 'is-quiet'), 'role' => 'img', 'aria-label' => __('Order received', 'mizzey-site')], icon('info', ['size' => 40]))
         : element('span', ['class' => classes('mizzey-received__disc', 'is-done')], '<svg class="mizzey-received__tick" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
     $hero = element('div', ['class' => 'mizzey-received__hero'],
-        ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . $mark . dots()))
+        ($pending ? $mark : element('span', ['class' => 'mizzey-received__art', 'role' => 'img', 'aria-label' => __('Order confirmed', 'mizzey-site')], element('span', ['class' => 'mizzey-received__zz'], zz()) . dots() . $mark))
         . element('h1', ['class' => classes('mizzey-received__title', 'mizzey-received__rise'), 'tabindex' => '-1', 'data-received-focus' => ''], esc_html($pending ? __('We’ve received your order', 'mizzey-site') : __('Thank you, your order is confirmed', 'mizzey-site')))
         . ($card ? element('p', ['class' => 'mizzey-received__status'], esc_html($pending ? __('Status: Pending payment', 'mizzey-site') : __('Status: Confirmed', 'mizzey-site')))
             : ($order->has_status('on-hold') ? element('p', ['class' => 'mizzey-received__status'], esc_html__('Status: On hold', 'mizzey-site')) : ''))

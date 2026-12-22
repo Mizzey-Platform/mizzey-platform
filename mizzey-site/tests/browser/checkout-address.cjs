@@ -52,6 +52,10 @@ async function exercise( browser, lang, width, place ) {
 	const errors = [];
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
+	// A phone and an email of their own for each language, width and run: more than three open cash orders are refused.
+	const run = Date.now();
+	const number = '010' + ( lang === 'ar' ? 1 : 2 ) + ( phone ? 1 : 2 ) + String( run ).slice( -6 );
+	const email = 'checkout-' + run + '-' + lang + width + '@example.com';
 	let loads = 0;
 	try {
 		await seed( context, lang );
@@ -196,8 +200,8 @@ async function exercise( browser, lang, width, place ) {
 		await page.fill( '#mizzey-checkout-floor', '3' );
 		await page.fill( '#mizzey-checkout-apartment', '8' );
 		// Finding 5: eleven digits with the leading 0 pass in the browser as on the server.
-		await page.fill( '#mizzey-checkout-phone', '01001234567' );
-		await page.fill( '#mizzey-checkout-email', 'checkout-' + lang + width + '@example.com' );
+		await page.fill( '#mizzey-checkout-phone', number );
+		await page.fill( '#mizzey-checkout-email', email );
 		if ( ! phone ) {
 			// The keyboard shows where it is: Tab from the last field reaches Continue with a visible ring.
 			await page.focus( '#mizzey-checkout-email' );
@@ -256,7 +260,7 @@ async function exercise( browser, lang, width, place ) {
 		}, plan.rest );
 		assert.equal( customer.shippingAddress.address_1, '14 Al Nakheel Street' );
 		assert.equal( customer.shippingAddress.city, plan.city );
-		assert.equal( customer.billingAddress.email, 'checkout-' + lang + width + '@example.com' );
+		assert.equal( customer.billingAddress.email, email );
 
 		// Back returns to the step without a new document or a resubmission; Forward returns to Shipping.
 		let posts = 0;

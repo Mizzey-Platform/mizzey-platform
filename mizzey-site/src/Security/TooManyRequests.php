@@ -61,7 +61,7 @@ final class TooManyRequests
             return $response;
         }
         $data = $response->get_data();
-        if (is_array($data) && ($data['code'] ?? '') === self::CODE && isset($data['data']['retry_after']) && ! isset($response->get_headers()['Retry-After'])) {
+        if (is_array($data) && in_array($data['code'] ?? '', [self::CODE, OrderLimits::LIMITED], true) && isset($data['data']['retry_after']) && ! isset($response->get_headers()['Retry-After'])) {
             $response->header('Retry-After', (string) max(1, (int) $data['data']['retry_after']));
         }
 
