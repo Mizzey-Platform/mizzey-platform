@@ -137,9 +137,17 @@ async function exercise( browser, lang, width ) {
 		assert.ok( ! ( await answered ).ok(), 'A wrong code is refused' );
 		await page.locator( '.mizzey-checkout__summary [data-checkout-said]' ).waitFor();
 		await page.fill( '.mizzey-checkout__summary input[name="coupon_code"]', plan.code );
-		answered = page.waitForResponse( ( r ) => r.url().includes( 'apply-coupon' ) );
-		await page.locator( '.mizzey-checkout__summary input[name="coupon_code"]' ).press( 'Enter' );
-		assert.ok( ( await answered ).ok(), 'The good code applies' );
+		// WebKit for Windows can drop a POST on a kept connection ("rewinding of the data stream failed", its curl, never
+		// Safari's); that one is sent again, as a shopper would press again. Anything else fails here.
+		for ( let sent = 0; sent < 3; sent++ ) {
+			answered = Promise.race( [ page.waitForResponse( ( r ) => r.url().includes( 'apply-coupon' ) ),
+				page.waitForEvent( 'requestfailed', ( r ) => r.url().includes( 'apply-coupon' ) && /rewinding/.test( r.failure()?.errorText ) ) ] );
+			await page.locator( '.mizzey-checkout__summary input[name="coupon_code"]' ).press( 'Enter' );
+			answered = await answered;
+			if ( answered.ok ) { break; }
+			await page.waitForTimeout( 500 );
+		}
+		assert.ok( answered.ok?.(), 'The good code applies' );
 		await page.locator( '.mizzey-checkout__summary .mizzey-cart__code-chip' ).waitFor();
 		assert.ok( await total() < before + 1000, 'The total takes the code off' );
 		answered = page.waitForResponse( ( r ) => r.url().includes( 'remove-coupon' ) );
