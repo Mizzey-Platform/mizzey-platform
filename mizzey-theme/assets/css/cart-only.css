@@ -294,9 +294,8 @@ body:has(.mizzey-cart-bar--note) {
    on the box. Below 768 it is folded at first, the lid is the button and the closed box shows under it. The phone's
    numbers are the base; 768 up takes the desktop's. */
 
-/* The mini cart's link lands on it, clear of the sticky header (strip and bar; the category row too from 1024). */
+/* The mini cart's link lands on it 16 px under the sticky header: header.js keeps that room (scroll-padding). */
 .mizzey-saved {
-	scroll-margin-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-space-4));
 	--mizzey-saved-deep: color-mix(in srgb, var(--mizzey-color-indigo-700) 22%, black);
 	--mizzey-saved-top: color-mix(in srgb, var(--mizzey-color-indigo-700) 78%, black);
 	/* The board's own measures with no token of their own, named once here. */
@@ -693,7 +692,7 @@ body:has(.mizzey-cart-bar--note) {
 
 /* A move in flight (C1-Save-For-Later 8 and 9.1.2): the card stays white, what it holds goes to 60%, the loader (22
    wide) in its button, its links greyed, plain and off. */
-.mizzey-saved__row.is-moving > * {
+:is(.mizzey-saved__row, .mizzey-cart__line).is-moving > * {
 	opacity: 0.6;
 }
 
@@ -859,7 +858,7 @@ body {
 	transform: translateY(-4px);
 }
 
-/* The place kept for the card in the box: its frame, no words; with no box yet, only the room the box will open in. */
+/* The place kept for the card in the box: its frame, no words. */
 .mizzey-saved [data-saved="0"] > * {
 	visibility: hidden;
 }
@@ -868,38 +867,7 @@ body {
 	animation: mizzey-saved-in var(--mizzey-motion-duration-6) linear var(--mizzey-motion-duration-3) backwards;
 }
 
-.mizzey-saved--place * {
-	background: none;
-	box-shadow: none;
-}
-
-.mizzey-saved--place {
-	overflow: hidden;
-	animation: mizzey-saved-open var(--mizzey-motion-duration-6) var(--mizzey-motion-easing-travel) var(--mizzey-motion-duration-3) backwards;
-}
-
-/* On a phone the first box comes closed: the room of its lid, and a picture that fits it. */
-@media (max-width: 767.98px) {
-	.mizzey-saved--place {
-		block-size: var(--mizzey-saved-lid);
-	}
-
-	.mizzey-saved.mizzey-saved--place * {
-		margin: 0;
-		padding: 0;
-	}
-
-	.mizzey-saved.mizzey-saved--place .mizzey-saved__tile {
-		inline-size: var(--mizzey-saved-lid);
-		block-size: var(--mizzey-saved-lid);
-	}
-}
-
-/* A line out of the box crosses it on its way up, and is brought into view clear of the header. */
-.mizzey-cart__line {
-	scroll-margin-block: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-phone)) + var(--mizzey-space-4)) var(--mizzey-space-8);
-}
-
+/* A line out of the box crosses it on its way up. */
 .mizzey-cart__line.is-landing {
 	position: relative;
 	z-index: 3;
@@ -925,11 +893,6 @@ body {
 @keyframes mizzey-saved-close {
 	from { block-size: var(--mizzey-saved-height); }
 	to { block-size: 0; padding-block: 0; border-block-end-width: 0; }
-}
-
-@keyframes mizzey-saved-open {
-	from { max-block-size: 0; margin-block: 0; padding-block: 0; }
-	to { max-block-size: 400px; }
 }
 
 @keyframes mizzey-saved-in {
@@ -1097,12 +1060,6 @@ body {
 	}
 }
 
-@media (min-width: 1024px) {
-	.mizzey-saved {
-		scroll-margin-block-start: calc(var(--mizzey-header-visible-bottom) + var(--mizzey-space-4));
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-saved__chevron,
 	.mizzey-saved__picture,
@@ -1137,8 +1094,11 @@ body {
 	}
 }
 
-/* While the server answers, the totals wait at 60%; Checkout stays Indigo. */
+/* While the server answers, the totals wait at 60%, and come back as softly; Checkout stays Indigo. */
+.mizzey-cart :is(.mizzey-cart__sums, .mizzey-cart-bar__sum) {
+	transition: opacity var(--mizzey-motion-duration-2) linear;
+}
+
 .mizzey-cart[aria-busy="true"] :is(.mizzey-cart__sums, .mizzey-cart-bar__sum) {
 	opacity: 0.6;
-	transition: opacity var(--mizzey-motion-duration-2) linear;
 }

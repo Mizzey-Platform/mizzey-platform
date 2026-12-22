@@ -216,9 +216,18 @@
 	box-shadow: var(--mizzey-minisaves-card-shadow);
 }
 
-/* While it is with the server the card stays white and what it holds goes to 60%. */
+/* While it is with the server the card stays white and what it holds goes to 60%, with the drawer's sweep of light on its picture. */
 .mizzey-minicart__card.is-busy > * {
 	opacity: 0.6;
+}
+
+.mizzey-minicart__card.is-busy .mizzey-minicart__card-tile::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(100deg, transparent 20%, var(--mizzey-color-brand-white) 50%, transparent 80%);
+	transform: translateX(calc(-100% * var(--mizzey-dir)));
+	animation: mizzey-minicart-sweep var(--mizzey-motion-loop-pulse) var(--mizzey-motion-easing-loop) infinite;
 }
 
 .mizzey-minicart__card-side {
@@ -229,6 +238,7 @@
 }
 
 .mizzey-minicart__card-tile {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -437,6 +447,7 @@
 }
 
 img.mizzey-minicart__old {
+	z-index: 2;
 	object-fit: contain;
 	background: none;
 	transform-origin: 0 0;
@@ -497,6 +508,10 @@ img.mizzey-minicart__old {
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-minicart__card-cart:active {
 		scale: none;
+	}
+
+	.mizzey-minicart__card.is-busy .mizzey-minicart__card-tile::after {
+		animation: none;
 	}
 
 	.mizzey-minicart__note-saved {

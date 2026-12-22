@@ -7,13 +7,13 @@ const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).conten
  * sentence, and from the keyboard the focus stays on Move to cart.
  */
 export function refused( kind, id, keyboard, row, { focus, refuse, root, savedFor }, message, code ) {
-	if ( row ) settle( row );
+	// The server's fresh card when a repaint brought one, else as it was before the press.
+	row?.replaceWith( row.spare );
 	const here = savedFor( id );
-	const cart = kind === 'cart' && here?.querySelector( '.mizzey-saved__cart' );
-	if ( cart && code === 'quantity' ) return fewer( here, message, keyboard, focus );
+	if ( here && kind === 'cart' && code === 'quantity' ) return fewer( here, message, keyboard, focus );
 	if ( here ) under( here, message );
 	else refuse( root.querySelector( '.mizzey-saved' ), message );
-	if ( cart && keyboard ) focus( cart );
+	if ( here && keyboard ) focus( here.querySelector( `[value="${ kind }"]` ) );
 }
 
 /** The sentence under the card's links, in place of an earlier one. */
@@ -52,16 +52,4 @@ export function step( stepper, by, focus ) {
 	less.disabled = to <= 1;
 	more.disabled = to >= most;
 	if ( had?.disabled ) focus( had === less ? more : less );
-}
-
-/** The card back from the server: its links on again, Move to cart's own words in place of the loader. */
-function settle( row ) {
-	row.classList.remove( 'is-moving' );
-	for ( const el of row.querySelectorAll( '.mizzey-saved__cart, .mizzey-cart__link, .mizzey-saved__stepper button' ) ) el.removeAttribute( 'aria-disabled' );
-	const button = row.querySelector( '.mizzey-saved__cart' );
-	if ( button && 'label' in button.dataset ) {
-		button.removeAttribute( 'aria-busy' );
-		button.textContent = button.dataset.label;
-		delete button.dataset.label;
-	}
 }

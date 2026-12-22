@@ -1,30 +1,17 @@
-/** Saved for later (specs/076), loaded by saved-moves.js on the first Save for later: the line's ghost and its way into the box. */
+/** Saved for later (specs/076), asked for with saved-moves.js: the glides, the line's ghost and its way into the box. */
+import { SEEN, TILE, awake, edge, grow, known, lend, play, put, rect, shelf, stop, sums, under } from 'mizzey-theme/saved-room';
+
 // The picture's corner, as its tile's.
 const ROUND = 'round 8px';
-
-// The moves now playing: a new one starts from where they stand.
-let live = [];
-
-export const play = ( el, frames, duration, delay = 0, easing = 'linear' ) => {
-	const move = el.animate( frames, { duration, delay, easing, fill: 'backwards' } );
-	live.push( move );
-	return move;
-};
-
-// Safari shows a new lazy picture some frames late: an empty tile on the way.
-const awake = ( el ) => {
-	for ( const img of el.querySelectorAll( 'img' ) ) img.loading = 'eager';
-};
 
 /**
  * Everything glides from where it stood in the last frame to where it now stands, and what is new fades in at the end.
  * `pic` is the picture of a card on its way to the cart: its line's picture starts exactly there, at that size.
  */
-export function glide( { SEEN, TILE, known, rect, shelf }, last, root, time, delay, pic ) {
+export function glide( last, root, time, delay, pic ) {
 	const easing = getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' );
-	const words = ( el ) => play( el, { opacity: [ 0, 1 ] }, 180, time - 180 );
-	for ( const move of live ) move.cancel();
-	live = [];
+	stop();
+	sums( root, last, time, delay, easing );
 	// The box's height first: what stands under it is measured, and carried, by it.
 	const list = shelf( root );
 	if ( list && last.shelf ) play( list, { height: [ last.shelf + 'px', rect( list ).height + 'px' ] }, time, delay, easing );
@@ -47,25 +34,29 @@ export function glide( { SEEN, TILE, known, rect, shelf }, last, root, time, del
 			moved.set( el, to );
 			if ( Math.abs( to[ 0 ] - x ) + Math.abs( to[ 1 ] - y ) > 0.5 ) {
 				const move = play( el, { transform: [ `translate(${ to[ 0 ] - x }px,${ to[ 1 ] - y }px)`, 'none' ] }, time, delay, easing );
-				if ( from ) {
+				// One caught on its way goes on at the size it had.
+				const wide = from ? pic.width : el.dataset.key && before.tile.width;
+				if ( wide && Math.abs( wide - tile.width ) > 1 ) {
 					el.classList.add( 'is-landing' );
 					move.onfinish = move.oncancel = () => el.classList.remove( 'is-landing' );
-					play( el.querySelector( TILE ), { transform: [ `scale(${ pic.width / tile.width })`, 'none' ] }, time, 0, easing );
+					grow( el.querySelector( TILE ), tile, wide, to[ 1 ], pic?.src, time, easing );
 				}
 			}
 		}
 		// A list new with its line stays clear: the picture on its way is in it.
-		if ( ! old && ! ( pic && el.querySelector( '.mizzey-cart__line' ) ) ) for ( const one of source ? el.querySelectorAll( `:scope > :not(${ TILE }, .mizzey-saved__lead), .mizzey-saved__prices` ) : [ el ] ) words( one );
+		if ( ! old && ! ( pic && el.querySelector( '.mizzey-cart__line' ) ) ) for ( const one of source ? el.querySelectorAll( `:scope > :not(${ TILE }, .mizzey-saved__lead), .mizzey-saved__prices` ) : [ el ] ) play( one, { opacity: [ 0, 1 ] }, 180, time - 180 );
 	}
+	under( root, last, time, delay, easing );
 }
 
 /**
- * The line lifts, travels and closes around its picture (C1-Account-Motion-Additions 5.1). Into an open box (or where the
- * first one will open) the picture lands on a place kept for its card and stays until the answer's card takes over; at a
- * closed box it slips under the lid. Returns what the move in saved-moves.js calls: to keep the place after another
+ * The line lifts, travels and closes around its picture (C1-Account-Motion-Additions 5.1). Into an open box the picture
+ * lands on a place kept for its card and stays until the answer's card takes over; at a closed box it slips under the
+ * lid. With no box yet, or as the cart's only line, its place is not known before the answer: it lifts and waits in its
+ * own gap, then goes there straight. Returns what the move in saved-moves.js calls: to keep the place after another
  * move's repaint, to take everything away after a refusal, and as the answer lands.
  */
-export function ghost( line, root, { rect, shelf, TILE } ) {
+export function ghost( line, root ) {
 	const a = rect( line );
 	const t = rect( line.querySelector( TILE ) );
 	// Styled in cart-only.css, in a list of its own after the cart (the repaint leaves it), inert (out of reach and unread).
@@ -78,20 +69,26 @@ export function ghost( line, root, { rect, shelf, TILE } ) {
 	copy.style.cssText = `left:${ -left }px;top:${ -up }px;width:${ a.width }px;height:${ a.height }px;transform-origin:${ left }px ${ up }px`;
 	awake( copy );
 	holder.append( copy );
-	let spot, lid;
+	const wait = ! root.querySelector( '.mizzey-saved' ) || root.querySelectorAll( '.mizzey-cart__line:not([hidden], .is-saving)' ).length < 2;
+	// Its gap stays open.
+	if ( wait ) line.style.animation = 'none';
+	let spot, lid, rise;
+	const shut = ( foot, round ) => `inset(${ up }px ${ right }px ${ foot }px ${ left }px ${ round })`;
+	// It closes as its words go, ahead of the travel: a picture crosses the page, never a wide empty card.
+	const close = ( duration ) => {
+		const clip = getComputedStyle( copy ).clipPath;
+		copy.animate( { clipPath: [ clip === 'none' ? `inset(0px 0px 0px 0px ${ ROUND })` : clip, shut( down, ROUND ) ] }, { duration, easing: 'ease-in-out', fill: 'forwards' } );
+	};
 	const keep = () => {
 		// Another change's repaint can leave the box, and the place in it, as they were.
 		if ( spot?.isConnected ) return;
 		const row = shelf( root )?.querySelector( '[data-saved]' );
-		spot = 0;
+		spot = null;
 		if ( row ) {
 			spot = row.cloneNode( true );
 			spot.dataset.saved = 0;
 			spot.inert = true;
 			row.before( spot );
-		} else if ( ! root.querySelector( '.mizzey-saved' ) ) {
-			root.querySelector( '.mizzey-cart__grid' )?.insertAdjacentHTML( 'beforeend', '<div class="mizzey-saved mizzey-saved--place"><div class="mizzey-saved__box"><div class="mizzey-saved__inside"><ul class="mizzey-saved__list"><li class="mizzey-saved__row" data-saved="0"><div class="mizzey-saved__lead"><span class="mizzey-saved__tile"></span></div></li></ul></div></div></div>' );
-			spot = root.querySelector( '[data-saved="0"]' );
 		}
 	};
 	// Where the picture is going now: the tile of its card (or of the place kept for it), else the lid.
@@ -103,33 +100,36 @@ export function ghost( line, root, { rect, shelf, TILE } ) {
 	};
 	const follow = () => {
 		if ( ! holder.isConnected ) return;
-		const [ x, y ] = goal();
-		const at = rect( holder );
-		const by = holder.style.translate.split( ' ' ).map( parseFloat );
-		if ( x ) holder.style.translate = `${ ( by[ 0 ] || 0 ) + x - at.x }px ${ ( by[ 1 ] || 0 ) + y - at.y }px`;
+		put( holder, ...goal() );
 		requestAnimationFrame( follow );
 	};
 	const travel = ( time, lift, by = 0 ) => {
 		const now = lift ? t : rect( copy.querySelector( TILE ) );
 		const [ x, y, size, under ] = goal();
 		const from = ( rise ) => `translate(${ now.x - x }px,${ now.y + by - y - rise }px) scale(${ now.width / t.width })`;
-		const clip = getComputedStyle( copy ).clipPath;
-		const open = clip === 'none' ? `inset(0px 0px 0px 0px ${ ROUND })` : clip;
-		const shut = ( foot, round ) => `inset(${ up }px ${ right }px ${ foot }px ${ left }px ${ round })`;
 		const all = time + ( under ? 180 : 0 );
 		const steps = [ { transform: from( 0 ), easing } ];
 		if ( lift ) steps.push( { transform: from( 6 ), offset: 180 / all, easing } );
 		steps.push( { transform: `translate(0px,${ under ? -24 : 0 }px) scale(${ size })`, offset: time / all } );
 		if ( under ) steps.push( { transform: `translate(0px,0px) scale(${ size })` } );
 		lid = under || 0;
-		// It closes as its words go, ahead of the travel: a picture crosses the page, never a wide empty card.
-		copy.animate( { clipPath: [ open, shut( down, ROUND ) ] }, { duration: lift ? 280 : 120, easing: 'ease-in-out', fill: 'forwards' } );
+		close( lift ? 280 : 120 );
 		if ( under ) copy.animate( { clipPath: [ shut( down, ROUND ), shut( a.height - up, 'round 0px' ) ] }, { duration: 180, delay: time, fill: 'forwards' } );
-		const move = copy.animate( steps, { duration: all, fill: 'forwards' } );
-		if ( under ) move.onfinish = () => holder.remove();
+		copy.animate( steps, { duration: all, fill: 'forwards' } ).onfinish = () => ( under || wait ) && holder.remove();
+		// Its place out of view: it leaves toward it, gone by the window's edge.
+		const seen = edge( now.y + by, y, t.height );
+		if ( seen < 1 ) copy.animate( { opacity: [ getComputedStyle( copy ).opacity, 0, 0 ], offset: [ 0, seen, 1 ] }, { duration: lift ? time - 180 : time, delay: lift ? 180 : 0, easing, fill: 'forwards' } );
 	};
 	return {
+		wait,
 		place() {
+			if ( wait ) {
+				if ( rise ) return;
+				put( holder, t.x, t.y );
+				rise = copy.animate( { translate: '0 -6px' }, { duration: 180, easing, fill: 'forwards' } );
+				close( 280 );
+				return;
+			}
 			keep();
 			if ( lid === undefined ) {
 				travel( 520, 1 );
@@ -138,18 +138,26 @@ export function ghost( line, root, { rect, shelf, TILE } ) {
 		},
 		gone() {
 			holder.remove();
-			if ( spot ) ( spot.closest( '.mizzey-saved--place' ) || spot ).remove();
+			line.style.animation = '';
+			spot?.remove();
 		},
 		// The answer's card takes over where the picture stands (or the lid, when its box came closed).
 		arrive( time, last ) {
 			// A closed box has no card to land on.
 			spot = [ ...shelf( root )?.children || [] ].find( ( el ) => ! last.has( el.dataset.saved ) );
 			if ( ! holder.isConnected || ( lid && goal()[ 3 ] ) ) return;
-			// The repaint's own scroll took the ghost along: it goes on from where it was seen.
-			travel( time - 120, 0, scrollY - root.at );
+			// A scroll by the repaint took the ghost along: it goes on from where it was seen.
+			const way = wait ? time : time - 120;
+			travel( way, 0, scrollY - last.scroll );
+			if ( wait ) {
+				rise.cancel();
+				follow();
+			}
 			if ( lid ) return;
-			play( spot.querySelector( TILE ), { opacity: [ 0, 0 ] }, time - 120 );
-			copy.animate( { opacity: [ 1, 0 ] }, { duration: 120, delay: time - 120, fill: 'forwards' } ).onfinish = () => holder.remove();
+			const own = spot.querySelector( TILE );
+			lend( own, copy.querySelector( 'img' )?.currentSrc );
+			play( own, { opacity: [ 0, 0 ] }, way );
+			if ( ! wait ) copy.animate( { opacity: 0 }, { duration: 120, delay: way, fill: 'forwards' } ).onfinish = () => holder.remove();
 		},
 	};
 }

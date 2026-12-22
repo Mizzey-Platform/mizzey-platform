@@ -255,19 +255,29 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
     - Save for later lifts the line and carries it to where it will be: it lands as a card where the box is open, and
       on the box's lid, which lifts 4, where the box is closed. The line's place closes and what is under it follows.
       Move to cart carries the card to its new line at the end of the cart while the box below moves down.
-    - The new line or box is brought into view, smoothly, when it is out of it; a shopper who scrolls keeps the page.
-      The page holds its place on every repaint of the cart, whatever changed it: a quantity, a code, a removal, an
-      Undo or a refusal. A removed line or saved card closes its place gently, and its Undo opens it the same way.
-    - In the drawer, Move to cart takes the card up to its line while the cart is read again. The answer is a notice
-      over the drawer, clear of what is round it, which moves nothing. A drawer closed in mid-flight leaves nothing.
-    - The request goes with the press and never depends on the motion. The cart is held from the press (busy, and
-      Checkout waits for it), its motion is loaded when the page is idle or at the first touch of the cart, and the
-      answer waits for a slow one at most 1 second. If the motion fails, the line goes and the save is made.
-    - Reduced motion: the line fades in place and nothing travels.
+    - The page never scrolls by itself, for a save, a move, a removal or an Undo. What the shopper is looking at keeps
+      its place on the screen while what is above it grows or shrinks. Where the place a picture goes to is out of view,
+      the picture leaves toward it and fades by the window's edge. A tap moves nothing else; from the keyboard, focus
+      goes to its place as before, and only a focus outside the window comes into view, by the least distance.
+    - Everything that changes place does so in the same movement: a second waiting card keeps its waiting look and its
+      own movement when the first answer lands, the box and its heading come in with the first saved item, and a box
+      left empty closes over 320 ms. Between an empty cart and its first line the two headings are never both readable.
+      The count rolls from the old number to the new one. The totals come back in a fade, a row of the summary that
+      leaves closes, and a refusal's sentence makes its room. A picture not loaded yet travels with its tile.
+    - In the drawer, the card shows at the press that it is working, and Move to cart takes it up to its line as the
+      answer arrives. Remove closes the card's place and its Undo opens it. The foot is never blank. The answer is a
+      notice over the drawer, clear of what is round it, which moves nothing. A drawer closed in mid-flight leaves
+      nothing.
+    - On the cart page the request goes with the press, for every action of a line or a saved card, and never depends on
+      the motion. The cart is held from the press (busy, and Checkout waits for it), its motion is loaded when the page
+      is idle or a pointer or the focus reaches the cart, and the answer waits for a slow one at most 1 second. If the
+      motion fails, the change is made without it.
+    - Reduced motion: only the changed row, the count and the notice fade (200 ms); every other row takes its place at
+      once and nothing travels.
     - Limits. A motion that could not be loaded in that second is not shown: the cart is repainted in one step. A save
       pressed while an earlier change is still on its way waits for it, so another link followed in that time (not
-      Checkout, which waits) can lose it, as before. In the drawer, a removal and its Undo still move what is under
-      them in one step.
+      Checkout, which waits) can lose it, as before. In the drawer, the words of the answer wait for the motion's file,
+      and the last saved card's removal changes to the empty state in one step.
   - Second fix round of the day. The options of a save are one list of label and value pairs at both ends, shown as
     "Colour: Beige". An Undo of Save for later puts the line back in its old place in the cart, on the page and in the
     mini cart. A name in a notice is shortened, and the sentence takes two lines at most. The 50 item note is a notice

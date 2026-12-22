@@ -668,7 +668,7 @@ async function write( id, kind, token ) {
 	// The click cannot tell a key from a tap: a tap is answered by a script's click (early-taps.js), without a pointer count.
 	const keyed = document.querySelector( ':focus-visible' );
 	state.savedBusy = id;
-	const move = kind === 'cart' && import( 'mizzey-theme/mini-cart-saves' ).catch( () => {} );
+	const move = import( 'mizzey-theme/mini-cart-' + ( kind === 'cart' ? 'saves' : 'gap' ) ).catch( () => {} );
 	let answer;
 	try {
 		const response = await fetch( state.site + 'saved/' + id + '/' + kind, {

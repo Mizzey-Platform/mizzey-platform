@@ -102,13 +102,19 @@ BUDGETS = {
     # specs/076: the saved items under an empty mini cart, a stylesheet mini-cart.js adds only then, in no page's load;
     # measured 14 December 2026 at 1.9 KB (as shipped, without comments).
     "mini cart saves": {"styles": 3 * KB, "scripts": 17 * KB, "images": 0},  # scripts: the runtime, counted for every entry, and the move's own module
-    # specs/076: the cart page's saved actions, a module cart-page.js imports on the first one, in no page's load;
-    # measured 22 December 2026 at 1.2 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    # specs/076: Remove of a saved card in the drawer and its Undo, the gap closing and opening; mini-cart.js imports it on
+    # the first one, in no page's load; measured 22 December 2026 at 0.6 KB, on top of the runtime counted for every entry.
+    "mini cart gap": {"styles": 0, "scripts": 17 * KB, "images": 0},
+    # specs/076: the cart page's saved actions, a module cart-page.js imports when the page is idle or a pointer
+    # or the focus reaches the cart, in no page's load; measured 22 December 2026 at 1.8 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved moves": {"styles": 0, "scripts": 18 * KB, "images": 0},
-    # specs/076: the glides and the pictures' way between the cart and the box, asked for with saved-moves.js on the
-    # first saved action, in no page's load; measured 22 December 2026 at 2.3 KB (as shipped, without comments), on top
+    # specs/076: the glides and the pictures' way between the cart and the box, asked for with saved-moves.js, in no
+    # page's load; measured 22 December 2026 at 2.3 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved flight": {"styles": 0, "scripts": 18 * KB, "images": 0},
+    # specs/076: where all on the cart stands and the room a change needs, shared by the two above and loaded with them;
+    # measured 22 December 2026 at 2.2 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    "saved room": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/076: a refused saved action's own module (the stepper and the card set back), which saved-moves.js imports
     # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
@@ -265,8 +271,10 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     mini = {"styles": [THEME / "assets" / "css" / name for name in ("mini-cart.css", "mini-cart-attention.css")], "scripts": [THEME / "assets" / "js" / "mini-cart.js", THEME / "assets" / "js" / "stepper.js"], "images": []}
     saves = {"styles": [THEME / "assets" / "css" / "mini-cart-saves.css"], "scripts": [THEME / "assets" / "js" / "mini-cart-saves.js"], "images": []}
     moves = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-moves.js"], "images": []}
+    gap = {"styles": [], "scripts": [THEME / "assets" / "js" / "mini-cart-gap.js"], "images": []}
     refusal = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-refusal.js"], "images": []}
     flight = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-flight.js"], "images": []}
+    room = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-room.js"], "images": []}
     # Slice 8: the panel on its own budget (the runtime is counted too, though the panel does not use it); the results
     # page is the listing and its own stylesheet.
     panel = {"styles": [THEME / "assets" / "css" / "search-panel.css"], "scripts": [THEME / "assets" / "js" / "search-panel.js"], "images": []}
@@ -299,7 +307,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     console = {"styles": [], "scripts": [SITE / "assets" / "console-warning.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
     bot = {"styles": [], "scripts": [SITE / "assets" / "turnstile.js"], "images": []}
-    return {"bot check": bot, "checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "saved moves": moves, "saved flight": flight, "saved refusal": refusal, "search panel": panel, "search": search,
+    return {"bot check": bot, "checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 
