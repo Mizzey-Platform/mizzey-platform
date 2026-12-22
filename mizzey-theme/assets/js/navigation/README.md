@@ -97,7 +97,10 @@ count until Show products applies them. The theme's `mizzey-leave` event accepts
 apply in place instead of the overlay performing a full load. The router sends every in-place link through the same
 event; overlay-motion cancels it only while an overlay holds a history entry, so Back and Forward skip that entry.
 Overlay-motion's popstate listener runs after the router's (a static module listens before a dynamic import), which
-this relies on. After an option changes the page's address, the page's own entry still counts as the page shown. Full server-region swaps keep the filter counts,
+this relies on. After an option changes the page's address, the page's own entry still counts as the page shown.
+Known limit: until an overlay steps back, the router's idea of the page shown keeps the address from before an
+option changed it, so a link to a part of the page at the new address loads that page in place instead of only
+scrolling (rare; the home scripts budget had no room for the fix). Full server-region swaps keep the filter counts,
 controls, results, chips, paging, head and persistent cart/account marks on the same render. The listing restores
 expanded filter groups and price fields, and the router restores scroll and control focus. It remembers each
 group's open or closed state across renders that omit the group; unseen groups keep their server default.

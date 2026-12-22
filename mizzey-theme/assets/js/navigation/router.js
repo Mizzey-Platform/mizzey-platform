@@ -107,7 +107,7 @@ function inPlace( link, event ) {
 		( url.hash && page( url ) === shown ) ||
 		languageOf( url ) !== languageOf( location ) ||
 		/\.php$/.test( url.pathname ) ||
-		( ( list.paths || [] ).some( ( path ) => url.pathname.startsWith( path ) ) && ! ( list.except || [] ).some( ( path ) => url.pathname.startsWith( path ) ) ) ||
+		( ( list.paths || [] ).some( ( p ) => url.pathname.startsWith( p ) ) && ! ( list.except || [] ).some( ( p ) => url.pathname.startsWith( p ) ) ) ||
 		( list.params || [] ).some( ( name ) => url.searchParams.has( name ) ) ||
 		( file.includes( '.' ) && ( list.extensions || [] ).includes( file.split( '.' ).pop().toLowerCase() ) )
 	);
@@ -239,7 +239,7 @@ if ( api && mainOf( document ) ) {
 			press( link );
 			// The page shown, or the one loading, is not asked for again.
 			if ( loading !== link.href ) {
-				const run = page( new URL( link.href ) ) === shown && ! link.hash ? () => { cancel(); scrollTo( 0, 0 ); } : () => go( link.href );
+				const run = page( new URL( link.href ) ) === shown ? () => { cancel(); scrollTo( 0, 0 ); } : () => go( link.href );
 				// An open overlay takes its entry back first (overlay-motion; see the navigation README).
 				document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { go: run } } ) ) && run();
 			}
