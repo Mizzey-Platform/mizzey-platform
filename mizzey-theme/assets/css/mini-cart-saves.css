@@ -1,0 +1,520 @@
+/* Saved for later under an empty mini cart (specs/076, C1-Save-For-Later "Mini cart"). Not in any page's load:
+   assets/js/mini-cart.js adds this stylesheet once, when an empty cart has saves (or a cart with lines has some, for
+   the saved link and its box), and shows them once it has loaded. Its own byte budget ("mini cart saves", tools/tests/test_byte_budgets.py). Every side is logical. */
+
+/* ---- Saved for later under an empty cart (specs/076, C1-Save-For-Later "Mini cart, empty cart with saves"): the
+   empty cart shrinks to one row, the lid and the Mizzey box hold the first two saves as cards, "See all N saved items",
+   and Start shopping at the foot. The board's measures are named once here. */
+.mizzey-minicart__body.has-saves {
+	--mizzey-minisaves-disc: 56px;
+	--mizzey-minisaves-edge: 6px;
+	--mizzey-minisaves-gap: 10px;
+	--mizzey-minisaves-lid: 60px;
+	--mizzey-minisaves-picture: 40px;
+	--mizzey-minisaves-box-radius: 24px;
+	--mizzey-minisaves-inside-radius: 18px;
+	--mizzey-minisaves-wave: 34px;
+	--mizzey-minisaves-logo: 24px;
+	--mizzey-minisaves-tile: 92px;
+	--mizzey-minisaves-link-gap: 20px;
+	--mizzey-minisaves-all: 48px;
+	--mizzey-minisaves-shop: 52px;
+	--mizzey-minisaves-edge-2: 2px;
+	--mizzey-minisaves-underline: 3px;
+	--mizzey-minisaves-text-13: 0.8125rem;
+	--mizzey-minisaves-text-15: 0.9375rem;
+	--mizzey-minisaves-text-16: 1rem;
+	--mizzey-minisaves-text-17: 1.0625rem;
+	--mizzey-minisaves-small-15: 0.9375rem;
+	--mizzey-minisaves-line-20: 1.25rem;
+	--mizzey-minisaves-line-22: 1.375rem;
+	--mizzey-minisaves-line-24: 1.5rem;
+	--mizzey-minisaves-line-28: 1.75rem;
+	--mizzey-minisaves-deep: color-mix(in srgb, var(--mizzey-color-indigo-700) 22%, black);
+	--mizzey-minisaves-top: color-mix(in srgb, var(--mizzey-color-indigo-700) 78%, black);
+	--mizzey-minisaves-ring: 0 0 0 1px color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 8%, transparent);
+	--mizzey-minisaves-lid-shadow: var(--mizzey-elevation-2), var(--mizzey-minisaves-ring);
+	--mizzey-minisaves-inside-shadow: inset 0 14px 22px -12px color-mix(in srgb, var(--mizzey-minisaves-deep) 65%, transparent);
+	--mizzey-minisaves-card-shadow: 0 1px 2px color-mix(in srgb, var(--mizzey-minisaves-deep) 20%, transparent), 0 8px 20px -8px color-mix(in srgb, var(--mizzey-minisaves-deep) 45%, transparent);
+	padding-block: var(--mizzey-space-2) var(--mizzey-space-4);
+}
+
+/* Arabic steps up as board 8.1.5: 13/20 to 14/22, 15 to 16, the title 17/28. */
+.mizzey-minicart__body.has-saves:lang(ar) {
+	--mizzey-minisaves-text-13: 0.875rem;
+	--mizzey-minisaves-text-15: 1rem;
+	--mizzey-minisaves-line-20: 1.375rem;
+}
+
+.has-saves:lang(ar) .mizzey-minicart__saves-title,
+.has-saves:lang(ar) .mizzey-minicart__empty .mizzey-empty__title {
+	font-size: var(--mizzey-minisaves-text-17);
+	line-height: var(--mizzey-minisaves-line-28);
+}
+
+/* The empty cart as one row: the 56 disc, the title (16/24 900) and "Your saved items are below." (13/20). */
+.has-saves .mizzey-minicart__empty:not([hidden]) {
+	display: block;
+	flex: none;
+}
+
+.has-saves .mizzey-minicart__empty .mizzey-empty {
+	display: grid;
+	grid-template-columns: var(--mizzey-minisaves-disc) minmax(0, 1fr);
+	gap: 0 var(--mizzey-space-4);
+	align-items: center;
+	padding: var(--mizzey-space-4) 0;
+	text-align: start;
+}
+
+.has-saves .mizzey-minicart__empty .mizzey-empty__disc {
+	grid-row: span 2;
+	inline-size: var(--mizzey-minisaves-disc);
+	block-size: var(--mizzey-minisaves-disc);
+}
+
+.has-saves .mizzey-minicart__empty .mizzey-empty__disc svg {
+	inline-size: 50%;
+	block-size: 50%;
+}
+
+.has-saves .mizzey-minicart__empty .mizzey-empty__title {
+	align-self: end;
+	margin: 0;
+	font-size: var(--mizzey-minisaves-text-16);
+	font-weight: var(--mizzey-font-weight-black);
+	line-height: var(--mizzey-minisaves-line-24);
+}
+
+.has-saves .mizzey-minicart__empty .mizzey-empty__text {
+	align-self: start;
+	max-inline-size: none;
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font-size: var(--mizzey-minisaves-text-13);
+	line-height: var(--mizzey-minisaves-line-20);
+}
+
+.has-saves .mizzey-minicart__empty .mizzey-empty > .mizzey-button {
+	display: none;
+}
+
+.mizzey-minicart__saves {
+	padding-inline: var(--mizzey-minisaves-edge);
+}
+
+.mizzey-minicart__saves-lid {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-minisaves-lid);
+	margin-inline: calc(-1 * var(--mizzey-minisaves-edge));
+	padding-inline: var(--mizzey-minisaves-gap) var(--mizzey-space-3);
+	background: var(--mizzey-color-brand-white);
+	border-radius: var(--mizzey-radius-card);
+	box-shadow: var(--mizzey-minisaves-lid-shadow);
+}
+
+.mizzey-minicart__saves-picture {
+	flex-shrink: 0;
+	inline-size: var(--mizzey-minisaves-picture);
+	block-size: var(--mizzey-minisaves-picture);
+	border-radius: var(--mizzey-radius-thumbnail);
+	box-shadow: var(--mizzey-elevation-1), var(--mizzey-minisaves-ring);
+	object-fit: cover;
+}
+
+.mizzey-minicart__saves-title {
+	display: flex;
+	align-items: baseline;
+	gap: var(--mizzey-minisaves-edge);
+	margin: 0;
+	font-size: var(--mizzey-minisaves-text-16);
+	font-weight: var(--mizzey-font-weight-black);
+	line-height: var(--mizzey-minisaves-line-24);
+}
+
+.mizzey-minicart__saves-count,
+.mizzey-minicart__saves-aside {
+	color: var(--mizzey-color-role-text-muted);
+	font-size: var(--mizzey-minisaves-text-13);
+	line-height: var(--mizzey-minisaves-line-20);
+}
+
+.mizzey-minicart__saves-count {
+	font-family: var(--mizzey-font-family-latin);
+	font-weight: var(--mizzey-font-weight-medium);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-minicart__saves-aside {
+	margin-inline-start: auto;
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+.mizzey-minicart__saves-box {
+	margin-block-start: var(--mizzey-minisaves-gap);
+	padding: var(--mizzey-space-2);
+	background: var(--mizzey-color-brand-white);
+	border-radius: var(--mizzey-minisaves-box-radius);
+	box-shadow: var(--mizzey-minisaves-lid-shadow);
+}
+
+.mizzey-minicart__saves-inside {
+	position: relative;
+	overflow: hidden;
+	padding-block: var(--mizzey-minisaves-edge) var(--mizzey-minisaves-gap);
+	padding-inline: var(--mizzey-minisaves-gap);
+	background: linear-gradient(180deg, var(--mizzey-minisaves-top) 0%, var(--mizzey-color-indigo-700) 28%, var(--mizzey-color-brand-royal-indigo) 100%);
+	border-radius: var(--mizzey-minisaves-inside-radius);
+	box-shadow: var(--mizzey-minisaves-inside-shadow);
+}
+
+.mizzey-minicart__saves-wave {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	inline-size: 100%;
+	block-size: var(--mizzey-minisaves-wave);
+	transform: scaleY(-1);
+	fill: color-mix(in srgb, var(--mizzey-color-brand-cream) 12%, transparent);
+	pointer-events: none;
+}
+
+.mizzey-minicart__saves-logo {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	padding-block-end: var(--mizzey-space-3);
+}
+
+.mizzey-minicart__saves-logo img {
+	inline-size: auto;
+	block-size: var(--mizzey-minisaves-logo);
+}
+
+.mizzey-minicart__saves-list {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--mizzey-minisaves-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mizzey-minicart__card {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--mizzey-space-3);
+	padding-block: var(--mizzey-minisaves-gap) var(--mizzey-minisaves-edge-2);
+	padding-inline: var(--mizzey-minisaves-gap) var(--mizzey-space-3);
+	background: var(--mizzey-color-brand-white);
+	border-radius: var(--mizzey-minisaves-inside-radius);
+	box-shadow: var(--mizzey-minisaves-card-shadow);
+}
+
+/* While it is with the server the card stays white and what it holds goes to 60%. */
+.mizzey-minicart__card.is-busy > * {
+	opacity: 0.6;
+}
+
+.mizzey-minicart__card-side {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-minisaves-tile);
+}
+
+.mizzey-minicart__card-tile {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--mizzey-minisaves-tile);
+	block-size: var(--mizzey-minisaves-tile);
+	overflow: hidden;
+	background: var(--mizzey-color-indigo-50);
+	border-radius: var(--mizzey-radius-thumbnail);
+	color: var(--mizzey-color-role-text-muted);
+}
+
+.mizzey-minicart__card-tile img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: contain;
+}
+
+.mizzey-minicart__card-tile img:not([hidden]) + svg {
+	display: none;
+}
+
+.mizzey-minicart__card-price {
+	margin-block-start: var(--mizzey-minisaves-edge);
+	color: var(--mizzey-color-brand-royal-indigo);
+	font-family: var(--mizzey-font-family-latin);
+	font-size: var(--mizzey-minisaves-text-15);
+	font-weight: var(--mizzey-font-weight-bold);
+	font-variant-numeric: tabular-nums;
+	line-height: var(--mizzey-minisaves-line-22);
+	white-space: nowrap;
+}
+
+.mizzey-minicart__card-main {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-inline-size: 0;
+	padding-block-start: var(--mizzey-minisaves-edge-2);
+}
+
+.mizzey-minicart__card-name {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--mizzey-color-brand-ink);
+	font-size: var(--mizzey-minisaves-text-13);
+	font-weight: var(--mizzey-font-weight-medium);
+	line-height: var(--mizzey-minisaves-line-20);
+	text-decoration: none;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.mizzey-minicart__card-options,
+.mizzey-minicart__card-note {
+	overflow: hidden;
+	color: var(--mizzey-color-role-text-muted);
+	font-size: var(--mizzey-minisaves-text-13);
+	line-height: var(--mizzey-minisaves-line-20);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.mizzey-minicart__card-note.is-alert {
+	color: var(--mizzey-color-role-error, var(--mizzey-color-role-text-muted));
+}
+
+.mizzey-minicart__card-cart:not([hidden]) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 100%;
+	min-block-size: var(--mizzey-control-target-min);
+	margin-block-start: var(--mizzey-minisaves-gap);
+	padding-inline: var(--mizzey-space-3);
+	appearance: none;
+	background: var(--mizzey-color-indigo-50);
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	color: var(--mizzey-color-brand-royal-indigo);
+	font-family: var(--mizzey-type-cart-meta-font-family);
+	font-size: var(--mizzey-minisaves-text-15);
+	font-weight: var(--mizzey-font-weight-medium);
+	line-height: var(--mizzey-minisaves-line-24);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* The board's spacer between the words and the actions, then 10 above the button. */
+.mizzey-minicart__card-main::before {
+	content: "";
+	flex: 1;
+	order: 1;
+}
+
+.mizzey-minicart__card-cart {
+	order: 2;
+}
+
+.mizzey-minicart__card-cart:active {
+	background: var(--mizzey-color-indigo-100);
+	scale: 0.96;
+}
+
+/* Remove and Move to Wishlist on a row of their own across the card, at its start edge. */
+.mizzey-minicart__card-links {
+	display: flex;
+	flex-basis: 100%;
+	flex-wrap: wrap;
+	column-gap: var(--mizzey-minisaves-link-gap);
+}
+
+.mizzey-minicart__card-link:not([hidden]),
+.mizzey-minicart__undo:not([hidden]) {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	padding: 0;
+	appearance: none;
+	background: none;
+	border: 0;
+	color: var(--mizzey-color-brand-royal-indigo);
+	font-family: var(--mizzey-type-cart-meta-font-family);
+	font-size: var(--mizzey-minisaves-text-13);
+	font-weight: var(--mizzey-font-weight-medium);
+	line-height: var(--mizzey-minisaves-line-20);
+	text-decoration: underline;
+	text-underline-offset: var(--mizzey-minisaves-underline);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.mizzey-minicart__saves-all {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--mizzey-minisaves-all);
+	margin-block-start: var(--mizzey-space-1);
+	padding-inline: var(--mizzey-space-2);
+	color: var(--mizzey-color-brand-royal-indigo);
+	font-family: var(--mizzey-type-cart-meta-font-family);
+	font-size: var(--mizzey-minisaves-text-13);
+	font-weight: var(--mizzey-font-weight-medium);
+	line-height: var(--mizzey-minisaves-line-20);
+	text-underline-offset: var(--mizzey-minisaves-underline);
+}
+
+.mizzey-minicart__note-box:not([hidden]) {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+	margin-block-start: var(--mizzey-space-2);
+	padding: var(--mizzey-minisaves-gap) var(--mizzey-space-3);
+	background: var(--mizzey-color-indigo-50);
+	border-radius: var(--mizzey-radius-thumbnail);
+	color: var(--mizzey-color-brand-ink);
+	font-size: var(--mizzey-minisaves-text-13);
+	line-height: var(--mizzey-minisaves-line-20);
+}
+
+.mizzey-minicart__undo {
+	margin-inline-start: auto;
+}
+
+.mizzey-minicart__shop-spot:not([hidden]) {
+	display: flex;
+	flex-shrink: 0;
+	margin-block-start: auto;
+}
+
+.mizzey-minicart__shop {
+	flex: 1;
+	min-block-size: var(--mizzey-minisaves-shop);
+	font-size: var(--mizzey-minisaves-text-16);
+	line-height: var(--mizzey-minisaves-line-24);
+}
+
+/* See all, then 8 to Start shopping, as the board spaces them. */
+.has-saves .mizzey-minicart__note-saved {
+	padding-block-end: var(--mizzey-space-2);
+}
+
+/* Rings for the keyboard only; nothing stays after a tap. */
+.mizzey-minicart__body :is(.mizzey-minicart__card-cart, .mizzey-minicart__card-link, .mizzey-minicart__card-name, .mizzey-minicart__saves-all, .mizzey-minicart__undo, .mizzey-minicart__shop):focus:not(:focus-visible) {
+	outline: none;
+}
+
+.mizzey-minicart__card :is(.mizzey-minicart__card-cart, .mizzey-minicart__card-link, .mizzey-minicart__card-name):focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+.mizzey-minicart__body :is(.mizzey-minicart__saves-all, .mizzey-minicart__undo):focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+}
+
+/* Below 360 the Arabic Move to cart (115 wide at 16) is wider than the 114 card column: 15 type, 4 inside its ends, one line. */
+@media (max-width: 359.98px) {
+	.has-saves:lang(ar) .mizzey-minicart__card-cart {
+		padding-inline: var(--mizzey-space-1);
+		font-size: var(--mizzey-minisaves-small-15);
+		white-space: nowrap;
+	}
+}
+
+/* Reduced motion: fades only, no press scale. */
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-minicart__card-cart:active {
+		scale: none;
+	}
+}
+
+/* Saved for later with lines in the cart: the board's row pinned on the footer, outside the scroll area, the full
+   drawer wide and 64 high, the hairline above, the box mark, the words (16/24 500 Ink, Arabic 17/28) and a chevron. */
+.mizzey-minicart__saved:not([hidden]) {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: calc(var(--mizzey-space-8) + var(--mizzey-space-2));
+	padding-inline: var(--mizzey-space-5) var(--mizzey-space-4);
+	box-shadow: 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-neutral-hairline);
+	color: var(--mizzey-color-brand-ink);
+	font: var(--mizzey-type-body-strong);
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* The row follows the footer in the reading order (16a) and stands on it: the footer is drawn last. */
+.mizzey-minicart__foot {
+	order: 1;
+}
+
+.mizzey-minicart__saved-words {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.mizzey-minicart__saved-go {
+	flex-shrink: 0;
+	color: var(--mizzey-color-brand-royal-indigo);
+}
+
+.mizzey-minicart__saved-go:dir(rtl) {
+	transform: scaleX(-1);
+}
+
+.mizzey-minicart__saved:focus:not(:focus-visible) {
+	outline: none;
+}
+
+.mizzey-minicart__saved:focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: calc(var(--mizzey-focus-width) * -1);
+}
+
+@media (max-width: 767.98px) {
+	.mizzey-minicart__saved:not([hidden]) {
+		padding-inline: var(--mizzey-space-4) var(--mizzey-space-2);
+	}
+}
+
+/* The small Mizzey box (C1-Save-For-Later): flat shapes, a white box with a Royal Indigo band and a lifted white lid,
+   at 32 beside words; never a count where words stand beside it. */
+.mizzey-savedmark {
+	--mizzey-savedmark-size: 32px;
+	--mizzey-savedmark-line: 2px;
+	--mizzey-savedmark-radius: 3.5px;
+	position: relative;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-savedmark-size);
+	block-size: var(--mizzey-savedmark-size);
+}
+
+.mizzey-savedmark__box,
+.mizzey-savedmark__lid {
+	position: absolute;
+	inset-inline: 12.5%;
+	background: linear-gradient(90deg, transparent 41%, var(--mizzey-color-brand-royal-indigo) 41% 59%, transparent 59%), var(--mizzey-color-brand-white);
+	border: var(--mizzey-savedmark-line) solid var(--mizzey-color-brand-royal-indigo);
+	border-radius: var(--mizzey-savedmark-radius);
+}
+
+.mizzey-savedmark__box {
+	inset-block: 50% 4.2%;
+}
+
+.mizzey-savedmark__lid {
+	inset-block: 12.5% 62.5%;
+	inset-inline: 4.2%;
+}

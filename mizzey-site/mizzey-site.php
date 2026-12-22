@@ -286,6 +286,10 @@ require_once __DIR__ . '/src/Cart/GuestCartRetention.php';
 require_once __DIR__ . '/src/Cart/FreeShippingProgress.php';
 require_once __DIR__ . '/src/Cart/CartSuggestions.php';
 require_once __DIR__ . '/src/Cart/PopularNow.php';
+require_once __DIR__ . '/src/Cart/SavedStore.php';
+register_deactivation_hook(__FILE__, [\MizzeySite\Cart\SavedStore::class, 'deactivate']);
+require_once __DIR__ . '/src/Cart/SavedForLater.php';
+require_once __DIR__ . '/src/Cart/SavedRoutes.php';
 require_once __DIR__ . '/src/Checkout/EgyptianAddress.php';
 require_once __DIR__ . '/src/Checkout/OrderStock.php';
 require_once __DIR__ . '/src/Checkout/CheckoutOnce.php';
@@ -539,6 +543,8 @@ MizzeySite\Cart\GuestCartRetention::register();
 MizzeySite\Cart\FreeShippingProgress::register();
 MizzeySite\Cart\CartSuggestions::register();
 MizzeySite\Cart\PopularNow::register();
+MizzeySite\Cart\SavedForLater::register();
+MizzeySite\Cart\SavedRoutes::register();
 // The checkout: the Egyptian address and stock reserved at placement (#255). See specs/019-checkout.
 MizzeySite\Checkout\EgyptianAddress::register();
 // The Address step of the checkout, answered in place or by a plain post (specs/074 slice 1).

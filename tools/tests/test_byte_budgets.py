@@ -44,6 +44,10 @@ sends; KB is 1024 bytes):
   Its stylesheet comes with the header on every page that has one (counted on home, product and listing); its script
   is imported by header.js on the first press of the cart control, so no page carries it up front and it is counted
   on its own budget only.
+- **Mini cart saves** (specs/076): the saved items' stylesheet under an empty mini cart, added by the mini cart's
+  script only when an empty cart has saves, so in no page's load; on its own budget (3 KB).
+- **Saved moves** and **saved refusal** (specs/076): the cart page's saved actions, imported on the first one, and a
+  refused one's module, imported by them only on a refusal; each on its own budget with the runtime (18 KB, 17 KB).
 - **Password meter**: WordPress's own zxcvbn.min.js (specs/068), fetched on the first focus of a password field, so
   in no page's load; counted on its own budget (406 KB with the runtime) because the meter is ours to load.
 - **Console warning** (specs/085): `console-warning.js`, a script module `ui.js` imports in a timer after the page's
@@ -94,6 +98,16 @@ BUDGETS = {
     "term pages": {"styles": 61 * KB, "scripts": 46 * KB, "images": 0},
     # Slice 12: the mini cart's own files, loaded only where the header renders the cart control.
     "mini cart": {"styles": 20 * KB, "scripts": 25 * KB, "images": 0},
+    # specs/076: the saved items under an empty mini cart, a stylesheet mini-cart.js adds only then, in no page's load;
+    # measured 14 December 2026 at 1.9 KB (as shipped, without comments).
+    "mini cart saves": {"styles": 3 * KB, "scripts": 17 * KB, "images": 0},  # scripts: the runtime only, counted for every entry
+    # specs/076: the cart page's saved actions, a module cart-page.js imports on the first one, in no page's load;
+    # measured 22 December 2026 at 1.2 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    "saved moves": {"styles": 0, "scripts": 18 * KB, "images": 0},
+    # specs/076: a refused saved action's own module (the stepper and the card set back), which saved-moves.js imports
+    # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
+    # of the runtime counted for every entry.
+    "saved refusal": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
     "search panel": {"styles": 10 * KB, "scripts": 25 * KB, "images": 0},
     "search": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
@@ -244,6 +258,9 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     # Spec 072: the lines that need the shopper have their own stylesheet, added by mini-cart.js at the first cart that
     # needs it, so in no page's load; counted here with the mini cart's own files.
     mini = {"styles": [THEME / "assets" / "css" / name for name in ("mini-cart.css", "mini-cart-attention.css")], "scripts": [THEME / "assets" / "js" / "mini-cart.js", THEME / "assets" / "js" / "stepper.js"], "images": []}
+    saves = {"styles": [THEME / "assets" / "css" / "mini-cart-saves.css"], "scripts": [], "images": []}
+    moves = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-moves.js"], "images": []}
+    refusal = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-refusal.js"], "images": []}
     # Slice 8: the panel on its own budget (the runtime is counted too, though the panel does not use it); the results
     # page is the listing and its own stylesheet.
     panel = {"styles": [THEME / "assets" / "css" / "search-panel.css"], "scripts": [THEME / "assets" / "js" / "search-panel.js"], "images": []}

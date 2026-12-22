@@ -5,8 +5,6 @@ const root = document.querySelector( '.mizzey-cart' );
 const status = document.querySelector( '[data-cart-status]' );
 const words = status ? JSON.parse( status.dataset.cartStatus ) : {};
 const RELOADED = 'mizzey-cart-reloaded';
-// Bidi isolates, so a product name in the other script does not reorder the sentence around it.
-const isolate = ( text ) => '\u2068' + text + '\u2069';
 const lineFor = ( key ) => root.querySelector( '[data-key="' + key + '"]' );
 const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).content.cloneNode( true );
 // A tap or a click moves the focus with no ring (K-5); keys show it.
@@ -22,6 +20,31 @@ let adding = null;
 // Once the cart has been empty, its old suggestions are stale: that rail stays hidden until the next load.
 let emptied = false;
 let queue = Promise.resolve();
+// Saved for later (specs/076): folded at first below 768, open from 768 and under an empty cart, then as the shopper
+// leaves it; "Show all N saved items" stays as the shopper left it too.
+const phone = matchMedia( '(max-width: 767.98px)' );
+const calm = matchMedia( '(prefers-reduced-motion: reduce)' );
+let unfolded = null;
+let all = false;
+// A saved action's id for the server's receipt (a page on plain http has no randomUUID).
+const receipt = () => crypto.randomUUID?.() || [ 8, 4, 4, 4, 12 ].map( ( n ) => [ ...crypto.getRandomValues( new Uint8Array( n / 2 ) ) ].map( ( b ) => b.toString( 16 ).padStart( 2, '0' ) ).join( '' ) ).join( '-' );
+const savedFor = ( id ) => root.querySelector( '[data-saved="' + id + '"]' );
+
+function fold() {
+	const section = root.querySelector( '.mizzey-saved' );
+	if ( ! section ) return;
+	section.open = unfolded ?? ( ! phone.matches || root.classList.contains( 'mizzey-cart--empty' ) || location.hash === '#saved' );
+	const more = section.querySelector( '.mizzey-saved__more' );
+	if ( more ) show_all( more, all );
+}
+
+/** "Show all N saved items" opens the rows in place; "Show fewer" folds them back to the first row. */
+function show_all( more, open ) {
+	all = open;
+	more.setAttribute( 'aria-expanded', String( open ) );
+	more.textContent = open ? more.dataset.fewer : more.dataset.all;
+	document.getElementById( more.getAttribute( 'aria-controls' ) )?.classList.toggle( 'mizzey-saved__list--folded', ! open );
+}
 
 /** The toast region stands straight after the lines, the next stop from the keyboard (out of a sheet it goes back). */
 function home() {
@@ -74,6 +97,7 @@ function paint( page ) {
 	fragment.innerHTML = page.html;
 	const empty = ! page.count;
 	const region = document.querySelector( '.mizzey-cart-toasts' );
+	const kept = root.querySelector( '.mizzey-saved' );
 	// The free delivery box: the fill and the van go on from where they were (C1-Motion-Moments); the tick pops only
 	// when the change reaches free delivery.
 	const was = {};
@@ -92,6 +116,11 @@ function paint( page ) {
 		if ( ! child.matches( '[data-cart-rail]' ) ) child.remove();
 	}
 	root.prepend( fragment.content );
+	// A change to the lines answers without the saved list: the one on the page stays as it is.
+	const spot = root.querySelector( '[data-saved-keep]' );
+	if ( spot && kept ) spot.replaceWith( kept );
+	spot?.remove();
+	fold();
 	for ( const [ box, to ] of boxes ) {
 		box.getBoundingClientRect();
 		box.style.setProperty( '--mizzey-minicart-fill', to );
@@ -143,6 +172,9 @@ async function read() {
 	}
 }
 
+/** The page's cart for the mini cart, with the saved count it shows as "Saved for later (N)". */
+const summary = ( page ) => ( { items_count: page.count, items: page.items, extensions: { 'mizzey-saved': { count: page.saved || 0 } } } );
+
 function remembered( set ) {
 	try {
 		return set === undefined ? sessionStorage.getItem( RELOADED ) : set ? sessionStorage.setItem( RELOADED, '1' ) : sessionStorage.removeItem( RELOADED );
@@ -174,15 +206,16 @@ function change( action, body, success, failure ) {
 			const page = await read();
 			if ( page ) {
 				paint( page );
-				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root, count: page.count, cart: { items_count: page.count, items: page.items } } } ) );
+				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root, count: page.count, cart: summary( page ) } } ) );
 			}
-			failure( /^mizzey_(cart_limit|code_refused)$/.test( failed.code ) && failed.said ? failed.said : words.failed );
+			// The limit, a refused code and a saved action's refusal are the server's own sentence (it keeps the row).
+			failure( failed.said && ( /^mizzey_(cart_limit|code_refused)$/.test( failed.code ) || action.startsWith( 'saved/' ) ) ? failed.said : words.failed, failed.code );
 			return;
 		}
 		remembered( false );
 		paint( answer.mizzey_page );
 		const page = answer.mizzey_page;
-		const detail = { source: root, count: page.count, cart: answer.items_count === undefined ? { items_count: page.count, items: page.items } : answer };
+		const detail = { source: root, count: page.count, cart: answer.items_count === undefined ? summary( page ) : answer };
 		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 		success( answer );
 	} ).catch( () => {
@@ -207,7 +240,9 @@ function undo( keys ) {
 	} );
 }
 
-function remove( line, move = false ) {
+/** Remove a line, move it to the wishlist (`move`) or save it for later (`save`). */
+function remove( line, how = '' ) {
+	const move = how === 'move';
 	const keys = line ? [ line.dataset.key ] : [ ...root.querySelectorAll( '[data-key]' ) ].map( ( el ) => el.dataset.key );
 	let after = line?.nextElementSibling;
 	while ( after && ( after.hidden || leaving.has( after.dataset.key ) ) ) after = after.nextElementSibling;
@@ -215,31 +250,46 @@ function remove( line, move = false ) {
 	const name = line?.querySelector( '.mizzey-cart__name' ).textContent;
 	const keyboard = ! pointer;
 	const notices = import( 'mizzey-theme/toast' );
-	const action = move ? 'wishlist/from-cart' : line ? 'remove-item' : 'cart/remove-all';
+	const action = move ? 'wishlist/from-cart' : how === 'save' ? 'saved/save' : line ? 'remove-item' : 'cart/remove-all';
+	const body = how === 'save' ? { key: keys[ 0 ], request: receipt() } : line ? { key: keys[ 0 ] } : {};
 	for ( const key of keys ) {
 		leaving.add( key );
-		lineFor( key ).hidden = true;
+		const gone = lineFor( key );
+		// The moment a saved line leaves the cart (C1-Account-Motion-Additions 5.1) is saved-moves.js's.
+		if ( how === 'save' ) saves().then( ( { leave } ) => leave( gone, root ), () => ( gone.hidden = true ) );
+		else gone.hidden = true;
 	}
-	focus( next );
-	change( action, line ? { key: keys[ 0 ] } : {}, async ( answer ) => {
+	// A tapped Save for later moves no focus (16b).
+	const land = keyboard || how !== 'save';
+	if ( land ) focus( next );
+	change( action, body, async ( answer ) => {
 		keys.forEach( ( key ) => leaving.delete( key ) );
-		if ( ! next ) focus();
+		if ( ! next && land ) focus();
 		const note = dropped();
 		if ( note ) status.textContent = note.trim();
 		const { show } = await notices;
 		if ( move ) {
 			show( 'cart', 'moved', '', null, keyboard );
+		} else if ( how === 'save' ) {
+			// Its Undo brings the line back as a move to the cart (a token marks it); from the keyboard focus goes to Undo.
+			// The Undo asks how it was pressed when it is pressed. Without saved-moves.js, the plain notice.
+			const back = () => saved( 'cart', answer.id, undefined, 1 );
+			saves().then( ( m ) => m.notice( 'saved', answer.message, back, keyboard, focus, answer.note ), () => show( 'cart', 'saved', answer.message, back, keyboard ) );
 		} else if ( ! line && Array.isArray( answer.keys ) && ! answer.keys.length ) {
 			// A second Remove all that found the cart already empty: nothing to undo, so no toast.
 		} else {
-			show( 'cart', 'removed', line ? words.removed.replace( '%s', () => isolate( name ) ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
+			show( 'cart', 'removed', line ? words.removed.replace( '%s', () => name ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
 		}
 	}, ( message ) => {
+		// A save refused: the line is back (saved-moves.js takes its own ghost away).
 		let still = null;
 		for ( const key of keys ) {
 			leaving.delete( key );
 			const row = lineFor( key );
-			if ( row ) row.hidden = false;
+			if ( row ) {
+				row.classList.remove( 'is-saving' );
+				row.hidden = false;
+			}
 			still = still || row;
 		}
 		// Shown only when the line is still in the cart (another tab may have removed it already).
@@ -307,6 +357,31 @@ function removeCode( link ) {
 	}, ( message ) => refuse( link.closest( '.mizzey-cart__code' ), message ) );
 }
 
+// A saved row's action, in place (saved-moves.js, loaded on the first one): the loader shows at once, before it settles.
+let moves;
+const saves = () => ( moves ||= import( 'mizzey-theme/saved-moves' ).catch( ( error ) => {
+	moves = null;
+	throw error;
+} ) );
+
+function saved( kind, id, keyboard = ! pointer, token = '' ) {
+	const row = savedFor( id );
+	// Kept as it was, for a saved-moves.js that never came.
+	const was = row?.cloneNode( true );
+	row?.classList.add( 'is-moving' );
+	row?.querySelectorAll( '.mizzey-saved__cart, .mizzey-cart__link, .mizzey-saved__stepper button' ).forEach( ( el ) => el.setAttribute( 'aria-disabled', 'true' ) );
+	const button = kind === 'cart' && row?.querySelector( '.mizzey-saved__cart' );
+	if ( button ) {
+		button.dataset.label = button.textContent;
+		button.setAttribute( 'aria-busy', 'true' );
+		button.replaceChildren( template( 'updating' ) );
+	}
+	// The card back as it was, with the failure sentence: saved-moves.js never came, or its refusal module did not.
+	// (A row a repaint already took has no parent, so only the server's fresh card is told.)
+	const back = () => refuse( savedFor( id, row?.replaceWith( was ) ), words.failed );
+	saves().then( ( { act } ) => act( kind, id, keyboard, token, row, { change, focus, refuse, receipt, root, status, words, saved, savedFor }, back ), back );
+}
+
 function quantity( line, button ) {
 	const key = line.dataset.key;
 	const number = line.querySelector( '.mizzey-cart__qty' );
@@ -364,15 +439,19 @@ if ( root && status ) {
 			return;
 		}
 		// Without SubmitEvent.submitter the browser sends the form itself, as with no script.
-		if ( ! event.target.matches( '.mizzey-cart__form' ) || ! button ) return;
+		if ( ! event.target.matches( '.mizzey-cart__form, .mizzey-saved__form' ) || ! button ) return;
 		event.preventDefault();
 		// A press while another change saves waits its turn in the queue rather than being lost.
 		root.querySelectorAll( '.mizzey-cart__error' ).forEach( ( el ) => el.remove() );
 		const line = button.closest( '[data-key]' );
+		// A saved card whose action is with the server takes no other press.
+		if ( button.closest( '.is-moving' ) ) return;
 		if ( button.matches( '.mizzey-stepper__button' ) ) {
 			quantity( line, button );
+		} else if ( event.target.matches( '.mizzey-saved__form' ) && button.value !== 'save' ) {
+			saved( button.value, button.closest( '[data-saved]' ).dataset.saved );
 		} else {
-			remove( line, button.matches( '.mizzey-cart__move' ) );
+			remove( line, button.matches( '.mizzey-cart__move' ) ? 'move' : button.value === 'save' ? 'save' : '' );
 		}
 	} );
 
@@ -384,7 +463,33 @@ if ( root && status ) {
 		focus();
 	}, true );
 
+	fold();
+	// What the saved list says once on arrival (two lists joined, the 50 newest kept).
+	if ( words.note ) saves().then( ( m ) => m.notice( 'note', words.note ) );
+	// Toggle does not bubble: the capture keeps the shopper's choice for the next repaint.
+	root.addEventListener( 'toggle', ( event ) => {
+		if ( event.target.matches?.( '.mizzey-saved' ) ) unfolded = event.target.open;
+	}, true );
+
 	root.addEventListener( 'click', ( event ) => {
+		const stepper = event.target.closest( '.mizzey-saved__stepper' );
+		const button = stepper && event.target.closest( 'button:not([aria-disabled="true"])' );
+		if ( button ) {
+			saves().then( ( { step } ) => step( stepper, button.matches( '.mizzey-cart__less' ) ? -1 : 1, focus ) );
+			return;
+		}
+		const more = event.target.closest( '.mizzey-saved__more' );
+		if ( more ) {
+			show_all( more, more.getAttribute( 'aria-expanded' ) !== 'true' );
+			return;
+		}
+		// Checkout stays Indigo while the totals wait; a press goes on once the new total is back.
+		const checkout = event.target.closest( 'a:is(.mizzey-cart__checkout, .mizzey-cart-bar__checkout)' );
+		if ( checkout && root.hasAttribute( 'aria-busy' ) && ! event.ctrlKey && ! event.metaKey && ! event.shiftKey ) {
+			event.preventDefault();
+			queue.then( () => location.assign( root.querySelector( 'a.mizzey-cart__checkout' )?.href || checkout.href ) );
+			return;
+		}
 		// A notice's Close (072 D4, F2, F3), on the page as sent and as repainted: the notice goes, the heading takes the focus.
 		const close = event.target.closest( '.mizzey-cart__notices .mizzey-notice__close' );
 		if ( close ) {
