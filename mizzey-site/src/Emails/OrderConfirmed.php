@@ -138,9 +138,10 @@ final class OrderConfirmed
             $sum    += $paid;
             $product = $item->get_product();
             $image   = $product instanceof \WC_Product && $product->get_image_id() ? (string) wp_get_attachment_image_url((int) $product->get_image_id(), 'woocommerce_thumbnail') : '';
+            [$name, $options] = OrderWords::item($item);
             $items[] = [
-                'name'     => wp_strip_all_tags((string) $item->get_name()),
-                'options'  => implode(Layout::comma(), array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data())),
+                'name'     => $name,
+                'options'  => $options,
                 'quantity' => $qty,
                 'amount'   => $paid,
                 'image'    => $image,

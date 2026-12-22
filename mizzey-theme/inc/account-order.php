@@ -170,12 +170,7 @@ function money(string|float $amount, \WC_Order $order): string
 /** Stored line subtotals before the separately listed discounts. Product objects supply only the picture. */
 function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
 {
-    $meta = [];
-    $fields = $line->get_formatted_meta_data('_', true);
-    foreach ($fields as $field) {
-        $meta[] = (count($fields) > 1 ? esc_html(wp_strip_all_tags((string) $field->display_key)) . ': ' : '')
-            . esc_html(wp_strip_all_tags((string) $field->display_value));
-    }
+    [$name, $options] = OrderWords::item($line);
     $quantity = element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-order__numeric'], esc_html((string) $line->get_quantity()));
     /* translators: %s: item quantity, isolated left to right. */
     $qty = sprintf(esc_html__('Qty %s', 'mizzey-site'), $quantity);
@@ -184,8 +179,8 @@ function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
         $qty = sprintf(esc_html__('%1$s · %2$s each', 'mizzey-site'), $qty, money($order->get_item_subtotal($line, false, false), $order));
     }
     return element('li', ['class' => 'mizzey-order__item'], thumbnail($line->get_product())
-        . element('div', ['class' => 'mizzey-order__item-text'], element('span', ['class' => 'mizzey-order__item-name'], esc_html($line->get_name()))
-            . (empty($meta) ? '' : element('span', ['class' => 'mizzey-order__note'], implode(' · ', $meta)))
+        . element('div', ['class' => 'mizzey-order__item-text'], element('span', ['class' => 'mizzey-order__item-name'], esc_html($name))
+            . ('' === $options ? '' : element('span', ['class' => 'mizzey-order__note'], esc_html($options)))
             . element('span', ['class' => 'mizzey-order__note'], $qty))
         . element('span', ['class' => 'mizzey-order__item-price'], money($line->get_subtotal(), $order)));
 }

@@ -90,6 +90,43 @@ class OrderWords(unittest.TestCase):
         self.assertEqual(["Vitamin C", ""], say(
             "return OrderWords::item(new WC_Order_Item_Product(['get_name' => 'Vitamin C', 'get_product' => new WC_Product(['get_title' => 'Vitamin C'])]));"))
 
+    # A line ordered as "Travel Mug - Blue, Large": its options are in the stored name too.
+    LINE = """
+        function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
+        function esc_html__($t, $d = null) { return esc_html(__($t)); }
+        function wp_kses_post($t) { return $t; }
+        function wc_price($a, $b = []) { return 'EGP ' . $a; }
+        function wc_get_price_decimals() { return 2; }
+        function add_action(...$a) {} function add_filter(...$a) {} function get_locale() { return 'en_US'; } function get_page_by_path($p) { return null; }
+        function wc_get_page_permalink($p) { return ''; }
+        function get_woocommerce_currency_symbol($c = '') { return 'EGP'; }
+        $line = new WC_Order_Item_Product(['get_name' => 'Travel Mug - Blue, Large', 'get_quantity' => 1, 'get_subtotal' => 100,
+            'get_product' => new WC_Product_Variation(['get_title' => 'Travel Mug']), 'all' => meta('Blue', 'Large'), 'short' => []]);
+    """
+
+    def test_my_accounts_order_page_says_the_options_once_in_the_muted_line(self):
+        html = say(self.LINE + r"""
+            eval('namespace MizzeySite\Theme\Components; function element($t, $a = [], ...$c) { return "<$t class=\"" . ($a["class"] ?? "") . "\">" . implode("", $c) . "</$t>"; }');
+            eval('namespace MizzeySite\Theme\AccountHub; function thumbnail($p) { return ""; }');
+            require dirname($GLOBALS['root']) . '/mizzey-theme/inc/account-order.php';
+            return \MizzeySite\Theme\AccountOrder\order_item($line, new WC_Order(['get_currency' => 'EGP']));""")
+        self.assertIn('<span class="mizzey-order__item-name">Travel Mug</span><span class="mizzey-order__note">Blue, Large</span>', html)
+        self.assertEqual(1, html.count("Blue"))
+
+    def test_the_order_emails_say_the_options_once(self):
+        for language, options in (("en", "Blue, Large"), ("ar", "Blue، Large")):
+            item = say(self.LINE + r"""
+                eval('namespace MizzeySite\Checkout; final class OrderReceived { const REGULAR = "_mizzey_regular_price"; }');
+                foreach (['Layout', 'OrderConfirmed'] as $file) { require $GLOBALS['root'] . "/src/Emails/$file.php"; }
+                $order = new class ($line) extends WC_Order {
+                    public function __construct(private $line) { parent::__construct(); }
+                    public function get_items($type = 'line_item') { return 'line_item' === $type ? [$this->line] : []; }
+                    public function get_fees() { return []; }
+                    public function get_tax_totals() { return []; }
+                };
+                return \MizzeySite\Emails\OrderConfirmed::facts($order)['items'][0];""", language)
+            self.assertEqual(("Travel Mug", options), (item["name"], item["options"]))
+
 
 if __name__ == "__main__":
     unittest.main()

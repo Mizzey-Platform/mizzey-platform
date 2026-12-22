@@ -305,8 +305,10 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   words (`OrderWords`). An order without the parts prints what it has. What the courier and staff read is unchanged.
 - **FR-020**: The delivery method's name MUST read in the language of the page, on an order placed in the other
   language too: Free, Standard and Express delivery are the store's own words, and any other name is the one staff
-  gave it, with its WPML translation. A product's options are said once, in the line under its name. In the summary
-  the delivery sentence sits under the Delivery row and above the Total's line on every step.
+  gave it, with its WPML translation. A product's name is printed without its options, and the options once in the
+  muted line under it, in the summary, on Order confirmed, on Pay for your order, on My Account's order page and in the
+  order emails; the invoice, the packing slip and the order screen keep the name as ordered. In the summary the
+  delivery sentence sits under the Delivery row and above the Total's line on every step.
 - **FR-021**: Governorate, City and District MUST open the board's searched list: under the field from 1024, a bottom
   sheet below it, the search inside it, the chosen row ticked. "My area is not listed" ends the districts; chosen,
   the district is typed under its own helper and "Choose from the list" goes back. My Account's address form uses
