@@ -10,6 +10,7 @@ namespace MizzeySite\Accounts;
 
 use Corex\Boot;
 use Corex\Http\ClientAddress;
+use MizzeySite\Security\EmailCap;
 use MizzeySite\Security\WindowCounter;
 use Throwable;
 
@@ -166,6 +167,10 @@ final class EmailCode
         if (WindowCounter::read($address, $now, self::ADDRESS_WINDOW)['count'] >= self::PER_ADDRESS) {
             return false;
         }
+        // FR-004 (spec 070): the store-wide cap on every code and sign-in link, asked before this one is counted.
+        if (! EmailCap::open()) {
+            return false;
+        }
         $network = self::network();
         if ($network !== '') {
             $key     = self::key('network', $network);
@@ -180,6 +185,9 @@ final class EmailCode
             if ($counted !== true) {
                 return false;
             }
+        }
+        if (! EmailCap::take()) {
+            return false;
         }
         WindowCounter::raise($address, $now, self::ADDRESS_WINDOW);
         WindowCounter::write(self::key('sent', $email), 1, $now + min(self::WAIT, self::lifetime()));

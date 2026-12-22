@@ -43,6 +43,7 @@ final class BaselineReport
         'signup_check',
         'account_writers',
         'wordpress_registration',
+        'admin_constants',
     ];
 
     /** The WP 2FA release this integration was built and tested against (stack.lock.json). */
@@ -81,7 +82,38 @@ final class BaselineReport
             self::row('signup_check', SignupRoutes::attached() && SignupRoutes::selfTest(), __('Account creation checked on the account page, the checkout, the order-received offer and WordPress registration; the check works', 'mizzey-site')),
             self::accountWriters(),
             self::row('wordpress_registration', self::wordpressRegistrationGuarded(), get_option('users_can_register') ? __('WordPress registration is open and checked', 'mizzey-site') : __('WordPress registration is closed', 'mizzey-site')),
+            [
+                'key'    => 'admin_constants',
+                'status' => self::adminConstants(wp_get_environment_type(), defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT, defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS),
+                'detail' => __('DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS set in production (other sites are reported only)', 'mizzey-site'),
+            ],
+            self::reservedUsernames(),
         ];
+    }
+
+    /**
+     * FR-012 (spec 070): production needs both the file editor and file changes switched off; on any other site the
+     * constants are only reported (the rows `file_editor_disabled` and `file_changes_disabled`).
+     */
+    public static function adminConstants(string $environment, bool $editDisallowed, bool $modsDisallowed): string
+    {
+        return $environment !== 'production' || ($editDisallowed && $modsDisallowed) ? 'pass' : 'review';
+    }
+
+    /**
+     * FR-003 (spec 070): the accounts that hold a reserved username, reported as a count with their logins.
+     *
+     * @return array{key:string,status:string,detail:string}
+     */
+    private static function reservedUsernames(): array
+    {
+        $held = ReservedUsernames::existing();
+
+        return ['key' => 'reserved_usernames', 'status' => (string) count($held), 'detail' => sprintf(
+            /* translators: %s: the logins of the accounts that hold a reserved username, or none. */
+            __('Accounts with a reserved username, to rename: %s (reported, not judged here)', 'mizzey-site'),
+            $held === [] ? __('none', 'mizzey-site') : implode(', ', $held),
+        )];
     }
 
     private static function twoFactorActive(): bool

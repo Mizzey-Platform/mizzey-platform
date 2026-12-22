@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 use InvalidArgumentException;
 
 /**
- * One limit: its name, what it counts by (the visitor's network address, an account, a phone number or an email), how
+ * One limit: its name, what it counts by (the visitor's network address, an account, a phone number, an email or the whole store), how
  * many requests a window allows, the window in seconds, the label staff read on the Limits screen, and the sentence a
  * shopper reads when it refuses (the service's own sentence when empty).
  *
@@ -25,7 +25,9 @@ final class Limit
     public const ACCOUNT = 'account';
     public const PHONE   = 'phone';
     public const EMAIL   = 'email';
-    public const KEYS    = [self::ADDRESS, self::ACCOUNT, self::PHONE, self::EMAIL];
+    /** One counter for the whole store, such as the cap on every email code and sign-in link sent (FR-004). */
+    public const STORE   = 'store';
+    public const KEYS    = [self::ADDRESS, self::ACCOUNT, self::PHONE, self::EMAIL, self::STORE];
 
     public function __construct(
         public readonly string $name,
@@ -39,7 +41,7 @@ final class Limit
             throw new InvalidArgumentException('limit_name_not_1_to_64_lower_case_letters_digits_or_underscores');
         }
         if (! in_array($key, self::KEYS, true)) {
-            throw new InvalidArgumentException('limit_key_not_address_account_phone_or_email');
+            throw new InvalidArgumentException('limit_key_not_address_account_phone_email_or_store');
         }
         if ($number < 1 || $window < 1) {
             throw new InvalidArgumentException('limit_number_or_window_below_one');
