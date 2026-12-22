@@ -287,6 +287,19 @@
             await close(dialog);
             return;
         }
+        // From a district typed by hand back to the list, opened.
+        if (control.hasAttribute('data-address-listed')) {
+            event.preventDefault();
+            const { form } = control;
+            const field = form.elements.district, typed = field.value;
+            field.value = '';
+            await (locationReady = refreshLocations(form, 'district'));
+            // The list did not come: what was typed stays.
+            if (field.isConnected) { field.value = typed; return; }
+            window.mizzeyPicker?.scan(root);
+            document.getElementById(`${form.elements.district?.id}-search`)?.dispatchEvent(new Event('mizzey-picker-open'));
+            return;
+        }
         if (control.hasAttribute('data-address-delete')) {
             event.preventDefault();
             if (pending) { return; }

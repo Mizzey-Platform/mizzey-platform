@@ -5661,10 +5661,6 @@ msgid "My area is not listed"
 msgstr ""
 
 #: mizzey-theme/inc/account-addresses.php
-msgid "Type your district or neighbourhood."
-msgstr ""
-
-#: mizzey-theme/inc/account-addresses.php
 msgid "Choose a district"
 msgstr ""
 
@@ -6523,10 +6519,6 @@ msgstr ""
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "We send your order confirmation here. Signed-in shoppers use their account email."
-msgstr ""
-
-#: mizzey-theme/inc/checkout-page.php
-msgid "The list follows the governorate you chose. Compounds are in it."
 msgstr ""
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
@@ -8775,4 +8767,48 @@ msgid "Turn on JavaScript in your browser to continue."
 #: mizzey-site/src/Security/EmailCap.php:56
 #: mizzey-site/src/Security/LimitSettings.php:46
 msgid "Please try again in a few minutes."
+msgstr ""
+
+#: mizzey-site/src/Checkout/OrderWords.php
+msgid "Free delivery"
+msgstr ""
+
+#: mizzey-site/src/Checkout/OrderWords.php
+msgid "Standard delivery"
+msgstr ""
+
+#: mizzey-site/src/Checkout/OrderWords.php
+msgid "Express delivery"
+msgstr ""
+
+#: mizzey-theme/inc/components.php
+msgid "Search governorates"
+msgstr ""
+
+#: mizzey-theme/inc/components.php
+msgid "Search cities and areas"
+msgstr ""
+
+#: mizzey-theme/inc/components.php
+msgid "Search districts"
+msgstr ""
+
+#: mizzey-theme/inc/components.php
+msgid "No area matches. Check the spelling."
+msgstr ""
+
+#: mizzey-theme/inc/components.php
+msgid "No area matches. Check the spelling, or choose My area is not listed."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Not on our list: the courier reads it as you type it."
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Type your district or area"
+msgstr ""
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Choose from the list"
 msgstr ""

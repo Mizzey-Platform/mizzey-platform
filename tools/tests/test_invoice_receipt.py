@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "mizzey-site" / "src"
 
 RUN = r"""
-namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; } }
+namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; }
+    final class CheckoutAddress { public static function street(array $p): string { return $p['building'] . ' ' . $p['address_1']; } }
+    final class OrderWords { public static ?array $parts = null; public static function parts($o, string $t = ''): ?array { return self::$parts; } } }
 namespace MizzeySite\Payments\PayTabs { final class PayTabsProvider { public const ID = 'mizzey_paytabs'; } }
 namespace MizzeySite\Security { final class WindowCounter {
     public static array $rows = [];
@@ -78,6 +80,7 @@ $GLOBALS['wpdb'] = new class {
 foreach (['Invoices/InvoiceSettings', 'Invoices/InvoiceDocument', 'Invoices/InvoiceRoutes', 'Invoices/InvoiceReceipt', 'Invoices/InvoiceLayout'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Invoices\InvoiceLayout;
 use MizzeySite\Invoices\InvoiceReceipt;
 use MizzeySite\Invoices\InvoiceRoutes;
@@ -168,6 +171,12 @@ echo json_encode([
     'options' => InvoiceReceipt::model($withStock, 'INV-1', 1792000000)['items'][0],
     'seller' => InvoiceReceipt::model($order([]), 'INV-1', 1792000000)['seller'], 'missing' => $missing['seller'], 'missing_note' => $missing['note'],
     'district' => array_map(static fn (string $street): string => implode('|', array_map('flat_line', InvoiceReceipt::model($order(['get_billing_address_1' => $street, 'meta' => ['_wc_billing/mizzey/district' => 'Dar Masr &#8211; ElAndalos']]), 'INV-1', 1792000000)['customer']['lines'])), ['Dar Masr – ElAndalos', 'dar masr -  Elandalos', 'Street 14', 'Dar Masr – ElAndalos 2']),
+    'spoken' => (static function () use ($order): array {
+        OrderWords::$parts = ['building' => '14', 'address_1' => 'Street 90', 'city' => 'الشيخ زايد', 'district' => 'الحي السابع'];
+        $lines = array_map('flat_line', InvoiceReceipt::model($order(['meta' => ['_wc_billing/mizzey/district' => '7th district']]), 'INV-1', 1792000000)['customer']['lines']);
+        OrderWords::$parts = null;
+        return $lines;
+    })(),
     'long_word' => ['lines' => $wrapped, 'calls' => $calls],
     'capped' => [mb_strlen($capped['seller']['name']), mb_strlen($capped['customer']['name']), max(array_map(static fn (array $l): int => mb_strlen(flat_line($l)), $capped['customer']['lines']))],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
@@ -219,6 +228,11 @@ class InvoiceReceipt(unittest.TestCase):
     def test_edge_a_long_wrapped_name_moves_the_break_earlier(self) -> None:
         self.assertEqual(12, sum(self.out["long"]))
         self.assertLess(self.out["long"][0], 8)
+
+    def test_074_the_street_is_the_done_lines_and_the_place_reads_in_the_receipts_language(self) -> None:
+        self.assertEqual("14 Street 90", self.out["spoken"][0])
+        self.assertIn("الحي السابع", self.out["spoken"][1])
+        self.assertIn("الشيخ زايد", self.out["spoken"][1])
 
     def test_an_address_written_as_its_district_alone_names_it_once(self) -> None:
         alone, typed, street, longer = self.out["district"]

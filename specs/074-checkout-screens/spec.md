@@ -135,7 +135,7 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 ### User Story 3 - Payment and Review (Priority: High)
 
 1. **Given** Continue to payment, **Then** the shopper chooses one radio card, even with Card alone. Card and Cash
-   on delivery can appear without a wallet (A2). An enabled wallet temporarily unavailable is dimmed with "Not
+   on delivery can appear without a wallet (A2). An enabled wallet temporarily unavailable is quiet with "Not
    available at the moment." If the only method is down, the outage notice keeps the cart and details and blocks
    Place order.
 2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
@@ -237,7 +237,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   (the owner's ruling of 20 December 2026).
 - **FR-006**: Payment MUST show only enabled choices, without gateway marks. Card uses 073's PayTabs hosted page.
   No card fields here. Cash on delivery requires the staff switch and eligibility under 070. Hide Mobile wallet
-  unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the dimmed card.
+  unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the quiet card, drawn in its
+  own colours and never faded.
   Recheck before payment. Recovery and the payment failed email MUST suggest only other enabled, usable methods,
   omitting the suggestion when there are none (the owner's standing rules, AC-2).
 - **FR-007**: Place order MUST lock on the first submission and use 019's reservation before payment. Fail closed
@@ -298,6 +299,18 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   shopper, and deleted when the next checkout opens; a password, card field, nonce, hidden field, one-time code,
   discount code and the terms tick are never kept. A press for a new tab keeps nothing, and where the browser refuses
   storage the link works as a plain link (NAV-02).
+- **FR-019**: An order's delivery address MUST read as the checkout's done line does, from the parts the order keeps
+  and in the language of the page: the building and street, floor and apartment; then the district, city and
+  governorate; then the phone. Order confirmed, My Account's order, the order emails and the invoice use the same
+  words (`OrderWords`). An order without the parts prints what it has. What the courier and staff read is unchanged.
+- **FR-020**: The delivery method's name MUST read in the language of the page, on an order placed in the other
+  language too: Free, Standard and Express delivery are the store's own words, and any other name is the one staff
+  gave it, with its WPML translation. A product's options are said once, in the line under its name. In the summary
+  the delivery sentence sits under the Delivery row and above the Total's line on every step.
+- **FR-021**: Governorate, City and District MUST open the board's searched list: under the field from 1024, a bottom
+  sheet below it, the search inside it, the chosen row ticked. "My area is not listed" ends the districts; chosen,
+  the district is typed under its own helper and "Choose from the list" goes back. My Account's address form uses
+  the same picker. Without script they stay native fields with the "My area is not listed" box.
 
 ### Key Entities
 

@@ -41,7 +41,8 @@ async function address( page, lang, width, tap ) {
 	await page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` ).click();
 	await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
 	const box = page.locator( '#mizzey-checkout-district' );
-	await box.fill( plan[ lang ].district.slice( 0, 4 ) );
+	await box.click();
+	await page.locator( '#mizzey-checkout-district-popup [role="combobox"]' ).fill( plan[ lang ].district.slice( 0, 4 ) );
 	await page.keyboard.press( 'ArrowDown' );
 	await page.keyboard.press( 'Enter' );
 	await tap( page.locator( 'label.mizzey-checkout__chip:has(input[value="apartment"])' ) );

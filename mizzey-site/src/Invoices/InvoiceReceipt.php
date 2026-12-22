@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace MizzeySite\Invoices;
 
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 
@@ -118,8 +120,11 @@ final class InvoiceReceipt
         $states   = (array) WC()->countries->get_states($order->get_billing_country());
         $state    = (string) ($states[$order->get_billing_state()] ?? $order->get_billing_state());
         $rtl      = InvoiceDocument::rtl($order);
-        $street   = self::join([$order->get_billing_company(), $order->get_billing_address_1(), $order->get_billing_address_2()], $rtl);
-        $place    = self::join([$district, $order->get_billing_city(), $state], $rtl);
+        // The street as the checkout's done line says it; an order without its parts prints its stored lines.
+        $parts    = OrderWords::parts($order, 'billing');
+        $lead     = $parts === null ? [$order->get_billing_address_1(), $order->get_billing_address_2()] : [CheckoutAddress::street($parts)];
+        $street   = self::join([$order->get_billing_company(), ...$lead], $rtl);
+        $place    = self::join([$district === '' ? '' : $parts['district'] ?? $district, $parts['city'] ?? $order->get_billing_city(), $state], $rtl);
         $lines    = [];
         foreach ([$street, $place] as $line) {
             if ($line !== '') {

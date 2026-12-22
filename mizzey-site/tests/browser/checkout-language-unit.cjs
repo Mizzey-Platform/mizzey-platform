@@ -26,9 +26,11 @@ const MESSAGES = Object.fromEntries( [ 'full_name', 'state', 'city', 'district',
 const id = ( name ) => `mizzey-checkout-${ name.replace( '_', '-' ) }`;
 const line = ( name, more = '' ) => `<span class="mizzey-field__helper" id="${ id( name ) }-message"${ more }></span>`;
 const text = ( name, value = '', more = '' ) => `<div class="mizzey-field"><label class="mizzey-field__label" for="${ id( name ) }">${ name }</label><span class="mizzey-field__box"><input type="text" class="mizzey-field__control" id="${ id( name ) }" name="${ name }" value="${ value }"${ more }></span>${ line( name ) }</div>`;
+// The list address-picker.js opens, as components.php's address_picker_popup() prints it.
+const popup = ( name, items = '' ) => `<dialog class="mizzey-picker__popup" id="${ id( name ) }-popup"><div class="mizzey-overlay__panel" tabindex="-1"><div class="mizzey-overlay__header"><button type="button">x</button></div><span class="mizzey-picker__search">${ ICON }<input type="text" role="combobox" aria-controls="${ id( name ) }-list"></span><ul class="mizzey-picker__options" id="${ id( name ) }-list" role="listbox">${ items }</ul><p class="mizzey-picker__none" role="status" data-none="None"></p></div></dialog>`;
 const select = ( name, entries, chosen ) => `<div class="mizzey-field mizzey-picker mizzey-checkout__select"><label class="mizzey-field__label" for="${ id( name ) }">${ name }</label><span class="mizzey-field__box">
 <select class="mizzey-field__control" id="${ id( name ) }" name="${ name }" data-picker=""${ Object.keys( entries ).length ? '' : ' disabled' }><option value="">Choose</option>${ Object.entries( entries ).map( ( [ code, label ] ) => `<option value="${ code }"${ code === chosen ? ' selected' : '' }>${ label }</option>` ).join( '' ) }</select>
-<span class="mizzey-picker__search">${ ICON }</span><span class="mizzey-picker__chevron">${ ICON }</span></span>${ line( name ) }</div>`;
+<span class="mizzey-picker__chevron">${ ICON }</span>${ popup( name ) }</span>${ line( name ) }</div>`;
 const radio = ( name, value, chosen, card = 'mizzey-checkout__method' ) => `<label class="${ card }" data-checkout-line="${ value }"><input type="radio" name="${ name }" value="${ value }"${ value === chosen ? ' checked' : '' }><span class="mizzey-checkout__method-name">${ value }</span></label>`;
 
 /** The checkout as the server draws it: the step of the address, what the server holds, whose session it is. */
@@ -55,8 +57,8 @@ ${ server.saved ? `<div role="radiogroup" id="mizzey-checkout-address-id">${ [ '
 <div data-checkout-fields${ server.saved ? ' hidden' : '' }>
 ${ text( 'full_name', held.full_name ) }${ select( 'state', names.state, held.state ) }${ select( 'city', names.city[ held.state ] || {}, held.city ) }
 <div class="mizzey-field mizzey-picker mizzey-checkout__district"><label class="mizzey-field__label" for="mizzey-checkout-district">District</label><span class="mizzey-field__box">
-<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district" name="district" role="combobox" aria-expanded="false" aria-controls="mizzey-checkout-district-list" data-picker=""${ Object.keys( districts ).length ? '' : ' disabled' }>
-<div class="mizzey-picker__popup" hidden><ul class="mizzey-picker__options" id="mizzey-checkout-district-list" role="listbox">${ Object.entries( districts ).map( ( [ code, label ], at ) => `<li class="mizzey-picker__option" role="option" id="d-${ at }" aria-selected="false" data-value="${ code }" data-label="${ label }">${ label }</li>` ).join( '' ) }</ul></div></span>
+<input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district" name="district" data-picker=""${ Object.keys( districts ).length ? '' : ' disabled' }>
+<button type="button" class="mizzey-picker__back">Choose from the list</button>${ popup( 'district', `${ Object.entries( districts ).map( ( [ code, label ], at ) => `<li class="mizzey-picker__option" role="option" id="d-${ at }" aria-selected="false" data-value="${ code }" data-label="${ label }">${ label }</li>` ).join( '' ) }` ) }</span>
 ${ line( 'district', ` data-parent-hint="Choose a city first." data-unlisted-hint="Type your district." data-unlisted-label="${ names.unlisted }"` ) }
 <div class="mizzey-checkout__unlisted"><label><input type="checkbox" name="district_unlisted" value="1">${ names.unlisted }</label></div><span role="status" data-checkout-district-status></span></div>
 <div role="radiogroup" id="mizzey-checkout-place">${ [ 'apartment', 'villa', 'office' ].map( ( kind ) => radio( 'place', kind, 'apartment', 'kind' ) ).join( '' ) }</div>

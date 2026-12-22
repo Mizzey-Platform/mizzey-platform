@@ -24,6 +24,7 @@ use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderReceived;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\Turnstile;
+use MizzeySite\Storefront\ProductBuy;
 
 use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
@@ -33,6 +34,7 @@ use function MizzeySite\Theme\CartPage\options;
 use function MizzeySite\Theme\CartPage\regular_each;
 use function MizzeySite\Theme\CartPage\row;
 use function MizzeySite\Theme\CartPage\totals;
+use function MizzeySite\Theme\Components\address_picker_popup;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\check;
 use function MizzeySite\Theme\Components\element;
@@ -579,14 +581,15 @@ function choose(string $part, string $label, array $options, string $selected, s
     return element('div', ['class' => 'mizzey-field mizzey-picker' . ' mizzey-checkout__select' . ('' !== $error ? ' is-error' : '')],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html($label))
         . element('span', ['class' => 'mizzey-field__box'], element('select', ['class' => 'mizzey-field__control', 'id' => $id, 'name' => $part, 'autocomplete' => 'address-level' . ('state' === $part ? '1' : '2'), 'disabled' => count($options) < 2, 'aria-invalid' => '' !== $error ? 'true' : null, 'aria-describedby' => $id . '-message', 'data-picker' => ''], $list)
-            . element('span', ['class' => 'mizzey-picker__search', 'aria-hidden' => 'true'], icon('search'))
-            . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down')))
+            . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down'))
+            . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
+            . address_picker_popup($id, $part, $label))
         . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null], '' !== $error ? said($error) : esc_html($message)));
 }
 
 /**
- * The district: a search over the city's districts and compounds, in the combobox pattern (a text box, its listbox,
- * the arrow keys). Without script the name is typed and the server takes it when it matches a choice.
+ * The district: a search over the city's districts and compounds (address-picker.js), or typed when it is not in the
+ * list, with the way back to the list in the field. Without script the name is typed and the server takes it when it matches a choice.
  *
  * @param array<string,string> $districts
  * @param array<string,mixed>  $v
@@ -605,7 +608,9 @@ function district(array $districts, array $v, string $error, array $search = [])
     }
     // "My area is not listed", last, as in the account's address form: the district is then typed, and kept as typed.
     $notListed = __('My area is not listed', 'mizzey-site');
-    $typing = __('Type your district or neighbourhood.', 'mizzey-site');
+    $typing = __('Not on our list: the courier reads it as you type it.', 'mizzey-site');
+    $choose = __('Choose a district', 'mizzey-site');
+    $type = __('Type your district or area', 'mizzey-site');
     if ([] !== $districts) {
         $options .= element('li', ['class' => implode(' ', ['mizzey-picker__option', 'mizzey-picker__option--unlisted']), 'role' => 'option', 'id' => $id . '-option-unlisted', 'aria-selected' => 'false', 'data-value' => AddressDirectory::UNLISTED, 'data-unlisted' => ''], esc_html($notListed));
     }
@@ -614,26 +619,22 @@ function district(array $districts, array $v, string $error, array $search = [])
     $hint = $waiting ? __('Choose a city first.', 'mizzey-site') : ($unlisted ? $typing : '');
     $control = sprintf('<input%s>', \MizzeySite\Theme\Components\attributes([
         'type' => 'text', 'class' => implode(' ', ['mizzey-field__control', 'mizzey-picker__control']), 'id' => $id, 'name' => 'district', 'value' => $shown,
-        'placeholder' => __('Choose a district', 'mizzey-site'), 'autocomplete' => 'address-level3', 'disabled' => $waiting,
-        'role' => 'combobox', 'aria-autocomplete' => 'list', 'aria-expanded' => 'false', 'aria-controls' => $id . '-list',
+        'placeholder' => $unlisted ? $type : $choose, 'data-choose' => $choose, 'data-type' => $type, 'autocomplete' => 'address-level3', 'disabled' => $waiting,
         'aria-invalid' => '' === $error ? null : 'true', 'aria-describedby' => $id . '-message', 'data-picker' => '',
         'data-picker-typed' => $unlisted,
     ]));
-    $popup = element('div', ['class' => 'mizzey-picker__popup', 'hidden' => true],
-        element('ul', ['class' => 'mizzey-picker__options', 'id' => $id . '-list', 'role' => 'listbox', 'aria-label' => CheckoutAddress::label('district')], $options)
-        . element('p', ['class' => 'mizzey-picker__hint'], esc_html__('The list follows the governorate you chose. Compounds are in it.', 'mizzey-site')));
 
     return element('div', ['class' => 'mizzey-field mizzey-picker' . ' mizzey-checkout__district' . ('' !== $error ? ' is-error' : ''), 'data-checkout-district' => ''],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html(CheckoutAddress::label('district')))
         . element('span', ['class' => 'mizzey-field__box'],
-            element('span', ['class' => 'mizzey-picker__search', 'aria-hidden' => 'true'], icon('search'))
-            . $control
+            $control
             . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down'))
             . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
-            . $popup)
+            . element('button', ['type' => 'button', 'class' => 'mizzey-picker__back'], esc_html__('Choose from the list', 'mizzey-site'))
+            . address_picker_popup($id, 'district', CheckoutAddress::label('district'), $options))
         . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site'), 'data-unlisted-hint' => $typing, 'data-unlisted-label' => $notListed], '' !== $error ? said($error) : esc_html($hint))
-        // "Not listed", ticked under the field once chosen from the list (unticking it goes back to the list); without
-        // script it is the way to say so. The status line tells a screen reader the field is now typed.
+        // "Not listed" without script; with it, the list's last row ticks this box and the field's button unticks it.
+        // The status line tells a screen reader the field is now typed.
         . element('div', ['class' => 'mizzey-checkout__unlisted', 'hidden' => [] === $districts], check(['name' => 'district_unlisted', 'label' => $notListed, 'checked' => $unlisted]))
         . element('span', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-district-status' => ''], ''));
 }
@@ -705,19 +706,26 @@ function note(): string
         . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'form' => 'mizzey-checkout-place-form', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::typed())));
 }
 
-/** @return array{0:string,1:string,2:string} The Delivery row's value, its class, and the sentence under it. */
+/** @return array{0:string,1:string,2:string} The Delivery row's value, its class, and the sentence under it, escaped. */
 function delivery(): array
 {
     $o = CheckoutShipping::options();
     if ('waiting' === $o['state']) {
-        return [esc_html__('After the delivery address', 'mizzey-site'), 'mizzey-cart__sum--later', __('Delivery is added once the delivery address is known.', 'mizzey-site')];
+        return [esc_html__('After the delivery address', 'mizzey-site'), 'mizzey-cart__sum--later', esc_html__('Delivery is added once the delivery address is known.', 'mizzey-site')];
     }
     if ('none' === $o['state']) {
         return [esc_html__('Not available', 'mizzey-site'), 'mizzey-cart__sum--later', ''];
     }
     foreach ($o['methods'] as $m) {
         if ($m['chosen']) {
-            return [$m['cost'] <= 0.0 ? esc_html__('Free', 'mizzey-site') : money($m['cost']), '', ''];
+            $from = class_exists(ProductBuy::class) ? ProductBuy::freeDeliveryFrom() : null;
+
+            return [
+                $m['cost'] <= 0.0 ? esc_html__('Free', 'mizzey-site') : money($m['cost']),
+                '',
+                /* translators: %s: the order amount that earns free delivery, as in "EGP 1,000" */
+                null === $from ? '' : sprintf(esc_html__('Free delivery on orders over %s', 'mizzey-site'), money($from)),
+            ];
         }
     }
 
@@ -766,7 +774,7 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
         $lines .= element('li', ['class' => 'mizzey-checkout__line' . ('' !== $kind ? ' is-short' : '') . ('unavailable' === $kind ? ' is-gone' : '')],
             element('span', ['class' => 'mizzey-checkout__line-tile'], $product->get_image('woocommerce_gallery_thumbnail', ['class' => 'mizzey-checkout__line-image', 'alt' => '', 'loading' => 'lazy']))
             . element('span', ['class' => 'mizzey-checkout__line-text'],
-                element('span', ['class' => 'mizzey-checkout__line-name'], esc_html($product->get_name()))
+                element('span', ['class' => 'mizzey-checkout__line-name'], esc_html(wp_strip_all_tags($product->get_title())))
                 . ('' !== $options ? element('span', ['class' => 'mizzey-checkout__line-options'], esc_html($options)) : '')
                 . ('' !== $why ? element('span', ['class' => 'mizzey-checkout__line-why'], icon('alert', ['size' => 16]) . element('span', [], esc_html($why))) : '')
                 . element('span', ['class' => 'mizzey-checkout__line-row'],
@@ -791,7 +799,9 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
         }
     }
     [$value, $class, $sentence] = delivery();
-    $rows .= row(__('Delivery', 'mizzey-site'), $value, $class);
+    // Its sentence belongs to the row: under it and above the Total's line, on every step.
+    $rows .= element('div', ['class' => implode(' ', array_filter(['mizzey-cart__sum', 'mizzey-checkout__sum-delivery', $class]))], element('dt', [], esc_html__('Delivery', 'mizzey-site')) . element('dd', [], $value)
+        . ('' !== $sentence ? element('dd', ['class' => 'mizzey-checkout__later'], $sentence) : ''));
     // The code box is the cart's (072); without a script its form and its remove link come back to the checkout.
     $code = str_replace(esc_url(wc_get_cart_url()), esc_url(wc_get_checkout_url()), codes($cart, $t));
     // Without a script the code form says which step it came from, so the page comes back on that step (S2).
@@ -808,7 +818,6 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
         . element('ul', ['class' => 'mizzey-checkout__lines'], $lines)
         . $code
         . element('dl', ['class' => 'mizzey-cart__sums'], $rows . row(__('Total', 'mizzey-site'), money(total($cart)), 'mizzey-cart__sum--total'))
-        . ('' !== $sentence ? element('p', ['class' => 'mizzey-checkout__later'], esc_html($sentence)) : '')
         . place($ready));
 }
 

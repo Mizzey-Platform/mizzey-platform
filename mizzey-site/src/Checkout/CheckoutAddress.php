@@ -399,8 +399,7 @@ final class CheckoutAddress
             /* translators: 1: the building number. 2: the street or compound. */
             $parts = ['' !== $building ? sprintf(_x('%1$s %2$s', 'building number and street', 'mizzey-site'), $building, $street) : $street];
             if ('' !== (string) ($address['floor'] ?? '')) {
-                /* translators: %s: the floor. */
-                $parts[] = sprintf(__('floor %s', 'mizzey-site'), (string) $address['floor']);
+                $parts[] = EgyptianAddress::spokenFloor((string) $address['floor']);
             }
             if ('' !== (string) ($address['apartment'] ?? '')) {
                 $parts[] = EgyptianAddress::OFFICE === $place

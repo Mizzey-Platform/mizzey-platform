@@ -125,7 +125,7 @@ final class CheckoutShipping
             $was = (string) ($rate->get_meta_data()[self::WAS] ?? '');
             $out['methods'][] = [
                 'id' => (string) $rate->get_id(),
-                'name' => (string) $rate->get_label(),
+                'name' => OrderWords::method((string) $rate->get_label()),
                 'cost' => self::cost($rate),
                 'was' => '' !== $was ? (float) $was : null,
                 // The cheapest paid delivery says when it would be free, while the order is under the rule.

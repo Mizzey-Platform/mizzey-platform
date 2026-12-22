@@ -10,6 +10,7 @@ namespace MizzeySite\Emails;
 
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Shipping\DeliveryEstimate;
 
@@ -166,7 +167,7 @@ final class OrderConfirmed
             }
         }
         $shipping = $order->get_items('shipping');
-        $method   = trim(wp_strip_all_tags((string) $order->get_shipping_method()));
+        $method   = OrderWords::method(wp_strip_all_tags((string) $order->get_shipping_method()));
         $estimate = '';
         foreach ($shipping as $rate) {
             $estimate = $rate instanceof \WC_Order_Item_Shipping ? trim(wp_strip_all_tags(html_entity_decode((string) $rate->get_meta(DeliveryEstimate::META)))) : '';
@@ -198,7 +199,7 @@ final class OrderConfirmed
             'total'          => (float) $order->get_total(),
             'address'        => [
                 'name'  => trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name()),
-                'lines' => array_values(array_filter([
+                'lines' => OrderWords::address($order) ?? array_values(array_filter([
                     trim(implode(Layout::comma(), array_filter([(string) $order->get_shipping_address_1(), (string) $order->get_shipping_address_2()]))),
                     /* translators: the comma between a city and its governorate, as in "Sheikh Zayed, Giza". */
                     implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$city, $state])),

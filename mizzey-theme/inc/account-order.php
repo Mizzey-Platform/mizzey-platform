@@ -13,6 +13,7 @@ namespace MizzeySite\Theme\AccountOrder;
 
 use MizzeySite\Accounts\AccountAccess;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Invoices\InvoiceNumber;
 use MizzeySite\Invoices\InvoiceRoutes;
@@ -274,9 +275,13 @@ function address(\WC_Order $order): string
     $district = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::DISTRICT);
     $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => [], 'district' => []];
     $parts = array_filter([$places['district'][$district] ?? $district, $places['city'][$saved['city']] ?? $saved['city'], $states[$saved['state']] ?? $saved['state']]);
+    // As the checkout's done line says it, in the page's language; an order without the parts prints what it has.
+    [$street, $area] = OrderWords::address($order, $type) ?? [
+        implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']])),
+        implode(_x(', ', 'address parts', 'mizzey-site'), $parts),
+    ];
     $body = element('strong', [], esc_html(trim($saved['first_name'] . ' ' . $saved['last_name'])))
-        . element('span', [], esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']]))))
-        . element('span', [], esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $parts)));
+        . element('span', [], esc_html($street)) . element('span', [], esc_html($area));
     $landmark = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::LANDMARK);
     if ('' !== $landmark) {
         /* translators: %s: delivery address landmark saved on the order. */

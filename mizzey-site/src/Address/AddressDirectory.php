@@ -456,6 +456,28 @@ final class AddressDirectory
     }
 
     /**
+     * A saved city and district as the page's language names them; one the list does not hold stays as typed.
+     *
+     * @return array{0:string,1:string}
+     */
+    public static function shown(string $state, string $city, string $district): array
+    {
+        $say = static function (array $names, string $value): array {
+            foreach ($names as $key => $both) {
+                $pair = explode('|', (string) $both);
+                if ((string) $key === $value || in_array($value, $pair, true)) {
+                    return [(string) $key, is_rtl() ? (string) end($pair) : $pair[0]];
+                }
+            }
+
+            return [$value, $value];
+        };
+        [$key, $shown] = $say(self::names(['state' => $state])['city'], $city);
+
+        return [$shown, $say(self::names(['state' => $state, 'city' => $key])['district'], $district)[1]];
+    }
+
+    /**
      * Whether the governorate, city and district are in the list, by their English or Arabic names. A governorate the
      * list has no cities for offers nothing to choose from (its city and district are always typed), so its addresses
      * are not flagged.

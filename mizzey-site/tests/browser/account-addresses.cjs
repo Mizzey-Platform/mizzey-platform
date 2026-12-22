@@ -43,9 +43,9 @@ async function savedNotice(page, body = true) {
 async function pick(field, value) {
     const box = field.locator('xpath=preceding-sibling::input[@role="combobox"]');
     if (!(await box.count())) { await field.selectOption(value); return; }
-    if (value === '') { await box.fill(''); await box.blur(); return; }
+    if (value === '') { await field.evaluate((el) => { el.value = ''; el.dispatchEvent(new Event('change', { bubbles: true })); }); return; }
     await box.click();
-    await field.locator(`xpath=following-sibling::div[contains(@class, "mizzey-picker__popup")]//li[@data-value="${value}"]`).click();
+    await field.locator(`xpath=following-sibling::dialog[contains(@class, "mizzey-picker__popup")]//li[@data-value="${value}"]`).click();
 }
 
 async function dependent(page, key, fallback) {

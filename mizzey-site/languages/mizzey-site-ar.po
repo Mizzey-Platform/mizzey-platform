@@ -6076,10 +6076,6 @@ msgid "My area is not listed"
 msgstr "منطقتي غير موجودة في القائمة"
 
 #: mizzey-theme/inc/account-addresses.php
-msgid "Type your district or neighbourhood."
-msgstr "اكتب اسم الحي أو المنطقة."
-
-#: mizzey-theme/inc/account-addresses.php
 msgid "Choose a district"
 msgstr "اختر حياً"
 
@@ -6737,10 +6733,6 @@ msgstr "مطلوب، ويتصل المندوب بهذا الرقم."
 #: mizzey-theme/inc/checkout-page.php
 msgid "We send your order confirmation here. Signed-in shoppers use their account email."
 msgstr "يُرسَل تأكيد الطلب إلى هذا البريد، ويُستخدم بريد الحساب عند تسجيل الدخول."
-
-#: mizzey-theme/inc/checkout-page.php
-msgid "The list follows the governorate you chose. Compounds are in it."
-msgstr "تتبع القائمة المحافظة التي اخترتها، وتشمل الكمبوندات."
 
 #: mizzey-site/src/Checkout/CheckoutAddress.php
 msgid "Choose a delivery address."
@@ -8953,3 +8945,47 @@ msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. 
 #: mizzey-site/src/Security/OrderLimits.php
 msgid "Cash on delivery is not available for this order. Please contact us."
 msgstr "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى التواصل معنا."
+
+#: mizzey-site/src/Checkout/OrderWords.php
+msgid "Free delivery"
+msgstr "توصيل مجاني"
+
+#: mizzey-site/src/Checkout/OrderWords.php
+msgid "Standard delivery"
+msgstr "توصيل عادي"
+
+#: mizzey-site/src/Checkout/OrderWords.php
+msgid "Express delivery"
+msgstr "توصيل سريع"
+
+#: mizzey-theme/inc/components.php
+msgid "Search governorates"
+msgstr "ابحث في المحافظات"
+
+#: mizzey-theme/inc/components.php
+msgid "Search cities and areas"
+msgstr "ابحث في المدن والمناطق"
+
+#: mizzey-theme/inc/components.php
+msgid "Search districts"
+msgstr "ابحث في الأحياء"
+
+#: mizzey-theme/inc/components.php
+msgid "No area matches. Check the spelling."
+msgstr "لا توجد منطقة مطابقة. تحقق من الكتابة."
+
+#: mizzey-theme/inc/components.php
+msgid "No area matches. Check the spelling, or choose My area is not listed."
+msgstr "لا توجد منطقة مطابقة. تحقق من الكتابة، أو اختر «منطقتي غير موجودة في القائمة»."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Not on our list: the courier reads it as you type it."
+msgstr "غير موجودة في قائمتنا: يقرؤها المندوب كما تكتبها."
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Type your district or area"
+msgstr "اكتب الحي أو المنطقة"
+
+#: mizzey-theme/inc/checkout-page.php
+msgid "Choose from the list"
+msgstr "اختر من القائمة"

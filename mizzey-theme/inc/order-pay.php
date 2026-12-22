@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\OrderPay;
 
 use MizzeySite\Checkout\CheckoutPayment;
+use MizzeySite\Checkout\OrderWords;
 
 use function MizzeySite\Theme\CartPage\money;
 use function MizzeySite\Theme\CartPage\row;
@@ -286,12 +287,12 @@ function summary(\WC_Order $order): string
         }
         $product = $item->get_product();
         $total = (float) $order->get_line_total($item, true);
-        $options = implode(', ', array_map(static fn ($meta): string => wp_strip_all_tags((string) $meta->display_value), array_values($item->get_formatted_meta_data())));
+        [$name, $options] = OrderWords::item($item);
         $image = $product instanceof \WC_Product ? $product->get_image('woocommerce_gallery_thumbnail', ['class' => 'mizzey-checkout__line-image', 'alt' => '', 'loading' => 'lazy']) : '';
         $lines .= element('li', ['class' => 'mizzey-checkout__line'],
             element('span', ['class' => 'mizzey-checkout__line-tile'], $image)
             . element('span', ['class' => 'mizzey-checkout__line-text'],
-                element('span', ['class' => 'mizzey-checkout__line-name'], esc_html($item->get_name()))
+                element('span', ['class' => 'mizzey-checkout__line-name'], esc_html($name))
                 . ('' !== $options ? element('span', ['class' => 'mizzey-checkout__line-options'], esc_html($options)) : '')
                 . element('span', ['class' => 'mizzey-checkout__line-row'],
                     element('span', ['class' => implode(' ', ['mizzey-cart__prices', 'mizzey-checkout__line-prices'])], element('span', ['class' => implode(' ', ['mizzey-cart__price', 'mizzey-checkout__line-price'])], money($total)))
