@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MizzeySite\Accounts;
 use Corex\Boot;
 use Corex\Http\ClientAddress;
+use MizzeySite\Security\EmailCap;
 use MizzeySite\Security\WindowCounter;
 use Throwable;
 defined('ABSPATH') || exit;
@@ -532,6 +533,11 @@ final class Profile
         }
         EmailChangeCodeDriver::reset();
         $requested = EmailChange::request($id, self::$email);
+        $change    = EmailChange::record($id);
+        if (! is_wp_error($requested) && EmailCap::refused() && null !== $change) {
+            // Past the store-wide cap on email codes (spec 070, FR-004) the code waits: the step says so.
+            (new EmailChangeCodeDriver())->keep(['email' => $change['email'], 'notice' => ['kind' => 'busy']]);
+        }
         if (is_wp_error($requested)) {
             self::success($kind);
         }

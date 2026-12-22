@@ -10,6 +10,8 @@ namespace MizzeySite\Accounts;
 
 use Corex\Boot;
 use Corex\Http\ClientAddress;
+use MizzeySite\Security\EmailCap;
+use MizzeySite\Security\VisitorAddress;
 use MizzeySite\Security\WindowCounter;
 use Throwable;
 
@@ -25,8 +27,9 @@ defined('ABSPATH') || exit;
  *   code for an address and purpose works: issuing one replaces the record.
  * - Five wrong codes end the code and lock the address for 15 minutes: no code is checked and none is sent until then.
  * - A new code waits 60 seconds after the last, unless the last has expired. An address gets at most 5 codes an hour
- *   and a network address may ask for at most 10 in 15 minutes. A refused request is not counted, and the callers
- *   answer it exactly as a sent one, so the answer says nothing about an address.
+ *   and a network address may ask for at most 10 in 15 minutes. A request refused for its address is
+ *   not counted, and the callers answer it exactly as a sent one, so the answer says nothing about an address. A
+ *   request the store-wide cap refuses (EmailCap) still counts against its network, and is answered as refused.
  * - The code leaves only through the `mizzey_email_code_issued` action, which the code email (slice 2) answers. It is
  *   never logged, written to an order note, or sent to analytics.
  *
@@ -181,6 +184,16 @@ final class EmailCode
                 return false;
             }
         }
+        // FR-004 (spec 070): the store-wide cap, asked after the network is counted, so a network keeps spending its
+        // own allowance while the cap is closed and networkSpent() still stops its holds. A signed-in shopper's code
+        // (an email change) shares the accounts' cap with sign-in links; a visitor's sign-up code has a cap of its own.
+        $cap = EmailCap::forCodes(is_user_logged_in());
+        if (! EmailCap::open($cap)) {
+            return false;
+        }
+        if (! EmailCap::take($cap)) {
+            return false;
+        }
         WindowCounter::raise($address, $now, self::ADDRESS_WINDOW);
         WindowCounter::write(self::key('sent', $email), 1, $now + min(self::WAIT, self::lifetime()));
 
@@ -267,6 +280,7 @@ final class EmailCode
     /** Forgets a network address's request count. For the scenarios. */
     public static function forgetNetwork(string $network): void
     {
+        $network = VisitorAddress::network($network);
         WindowCounter::forget(self::key('network', $network));
         WindowCounter::forget(self::key('lookup', $network));
     }
@@ -305,18 +319,23 @@ final class EmailCode
         }
     }
 
-    /** The request's network address, as CoreX reads it behind the proxy; '' when there is none (a command). */
+    /**
+     * The request's network, as CoreX reads the address behind the proxy: an IPv4 address, or an IPv6 /64 (one host
+     * holds a whole /64, so each address in it is not a network of its own); '' when there is none (a command).
+     */
     private static function network(): string
     {
         if (class_exists(Boot::class) && Boot::booted()) {
             try {
-                return (string) Boot::app()->container()->make(ClientAddress::class)->current();
+                $current = (string) Boot::app()->container()->make(ClientAddress::class)->current();
+
+                return $current === '' ? '' : VisitorAddress::network($current);
             } catch (Throwable) {
                 // Fall through to the connection address: a limit on the wrong address beats no limit.
             }
         }
         $address = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
 
-        return $address === false ? '' : (string) $address;
+        return $address === false ? '' : VisitorAddress::network((string) $address);
     }
 }
