@@ -566,7 +566,7 @@ async function language( browser, lang ) {
 		check( m.type.name.join() === '13,20,500' && m.type.option.join() === '13,20' && m.type.price.join() === '16,24,700', `board ${ where( 1440 ) } name 13/20 medium, option 13/20, price 16/24 bold (${ JSON.stringify( m.type ) })` );
 		check( m.stepper.join() === '140,52' && m.stepButton.join() === '44,44' && m.remove.join() === '44,44', `board ${ where( 1440 ) } stepper 140 by 52 with 44 buttons, remove 44 by 44 (${ m.stepper }, ${ m.stepButton }, ${ m.remove })` );
 		check( m.track === 6 && m.van[ 0 ] === 56 && m.type.message.join() === '13,20', `board ${ where( 1440 ) } delivery: 13/20 message, a 6 high track, the van 56 wide (${ m.type.message }, ${ m.track }, ${ m.van })` );
-		check( m.footPadding.join() === '16,24,24' && m.buttons[ 0 ] === 52 && m.buttons[ 1 ] === 52 && m.buttons[ 2 ] === 8 && m.type.subtotal.join() === '20,28,700', `board ${ where( 1440 ) } footer padded 16 24 24, two 52 buttons 8 apart, subtotal 20/28 bold (${ m.footPadding }, ${ m.buttons }, ${ m.type.subtotal })` );
+		check( m.footPadding.join() === '16,24,24' && m.buttons[ 0 ] === 52 && m.buttons[ 1 ] === 52 && m.buttons[ 2 ] === 8 && m.type.subtotal.join() === '16,24,700', `board ${ where( 1440 ) } footer padded 16 24 24, two 52 buttons 8 apart, subtotal 16/24 bold (C1-Mini-Cart draws 16/24 in every frame) (${ m.footPadding }, ${ m.buttons }, ${ m.type.subtotal })` );
 	}
 	await page.waitForTimeout( 700 );
 	await page.screenshot( { path: path.join( plan.shots, `t113-${ lang }-1440.png` ) } );

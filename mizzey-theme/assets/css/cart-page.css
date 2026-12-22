@@ -57,21 +57,9 @@
 	margin-block-start: var(--mizzey-space-4);
 }
 
-/* Two or more products whose stock could not be confirmed: one notice, the lead sentence and then their names. */
-.mizzey-cart__notices .mizzey-notice__text > p {
-	margin: 0;
-}
-
-.mizzey-cart__unconfirmed {
-	display: grid;
-	gap: var(--mizzey-space-1);
-	margin-block: var(--mizzey-space-2) 0;
-	padding-inline-start: var(--mizzey-space-5);
-	font-weight: var(--mizzey-font-weight-bold);
-}
-
+/* The phone's lines, or its free delivery box, 8 under the head (C1-Cart-Phone A1, B4). */
 .mizzey-cart__grid {
-	margin-block-start: 0;
+	margin-block-start: var(--mizzey-space-2);
 }
 
 /* ---- The lines. */

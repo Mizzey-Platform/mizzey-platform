@@ -247,6 +247,11 @@
 	box-shadow: var(--mizzey-elevation-1);
 }
 
+/* D3 (C3): a line out of stock has no stepper, before the attention look arrives too. */
+.mizzey-minicart .mizzey-stepper[hidden] {
+	display: none;
+}
+
 .mizzey-minicart .mizzey-stepper__button {
 	display: flex;
 	align-items: center;
@@ -709,7 +714,8 @@
 	box-shadow: 0 calc(var(--mizzey-border-hairline) * -1) 0 var(--mizzey-color-neutral-hairline);
 }
 
-.mizzey-minicart__foot[hidden] {
+.mizzey-minicart__foot[hidden],
+.mizzey-minicart__attention[hidden] {
 	display: none;
 }
 
@@ -724,9 +730,6 @@
 
 .mizzey-minicart__subtotal {
 	color: var(--mizzey-color-role-primary);
-	font: var(--mizzey-type-price-md);
-	letter-spacing: var(--mizzey-type-price-md-letter-spacing);
-	font-feature-settings: var(--mizzey-type-price-md-font-feature-settings);
 	white-space: nowrap;
 }
 
@@ -780,17 +783,12 @@
 }
 
 /* ---- Money and figures as the board sets them, in both languages: the digits in Inter, left to right, at the Latin
-   price and quantity sizes (16/24, the subtotal 20/28); an Arabic currency symbol in Tajawal ("5,200 ج.م"). The subtotal's
-   row is 28, the note one line of its own script (20, 24 in Arabic). ------------------------------------------------------------------ */
+   price and quantity sizes (16/24, the subtotal too, as every C1-Mini-Cart frame draws it); an Arabic currency symbol
+   in Tajawal ("5,200 ج.م"). The subtotal's row is 24, the note one line of its own script (20, 24 in Arabic). ------ */
 
 .mizzey-minicart__price,
 .mizzey-minicart__subtotal {
 	font: var(--mizzey-type-latin-price);
-	font-variant-numeric: tabular-nums;
-}
-
-.mizzey-minicart__subtotal {
-	font: var(--mizzey-type-latin-price-md);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -819,7 +817,7 @@
 }
 
 .mizzey-minicart__total {
-	block-size: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+	block-size: var(--mizzey-space-5);
 }
 
 .mizzey-minicart__note {
