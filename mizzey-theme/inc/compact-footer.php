@@ -30,13 +30,13 @@ function site_footer(): array
     return [];
 }
 
-/** A page by its slug in this language, or none. */
+/** A published page by its slug in this language, or none. */
 function page_url(string $slug): string
 {
     $page = get_page_by_path($slug);
     $id = $page ? (int) apply_filters('wpml_object_id', $page->ID, 'page', true) : 0;
 
-    return $id > 0 ? (string) get_permalink($id) : '';
+    return $id > 0 && 'publish' === get_post_status($id) ? (string) get_permalink($id) : '';
 }
 
 /** One column: its title over its links; a column with no link is not drawn. */
@@ -54,10 +54,10 @@ function column(string $title, array $links, string $class = '', string $control
 /**
  * The Indigo logo and the other language, Help and contact, Returns and delivery, Legal, and the copyright.
  *
- * @param bool $popup The page prints the terms popup and its script opens it (checkout-page.js): the two legal links
- *                    open it, as the Review step's do, so nothing typed is left behind. Without script they open a new tab.
+ * @param bool $steps The checkout's steps, whose typed answers a link must not leave behind: Privacy and Terms open the
+ *                    page's terms popup (checkout-page.js; without script, a new tab) and the other pages a new tab.
  */
-function footer(bool $popup = false): string
+function footer(bool $steps = false): string
 {
     $lang = \MizzeySite\Theme\Footer\language();
     $site = site_footer();
@@ -70,16 +70,19 @@ function footer(bool $popup = false): string
         }
     }
     $whatsapp = class_exists('MizzeySite\\Storefront\\ContactLinks') ? \MizzeySite\Storefront\ContactLinks::whatsappUrl($lang) : '';
+    $away = ['target' => '_blank', 'rel' => 'noopener noreferrer'];
+    $new = element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('(opens in a new tab)', 'mizzey-site'));
+    $page = static fn (string $label, string $slug): array => [esc_html($label) . ($steps ? $new : ''), page_url($slug), $steps ? $away : []];
     $help = column(__('Help and contact', 'mizzey-site'), [
-        [esc_html__('Help & FAQ', 'mizzey-site'), page_url('help'), []],
-        [esc_html__('Contact us', 'mizzey-site'), page_url('contact-us'), []],
-        [esc_html__('Chat on WhatsApp', 'mizzey-site') . element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('(opens in a new tab)', 'mizzey-site')), $whatsapp, ['target' => '_blank', 'rel' => 'noopener noreferrer']],
+        $page(__('Help & FAQ', 'mizzey-site'), 'help'),
+        $page(__('Contact us', 'mizzey-site'), 'contact-us'),
+        [esc_html__('Chat on WhatsApp', 'mizzey-site') . $new, $whatsapp, $away],
         [element('span', ['dir' => 'ltr', 'class' => 'mizzey-after__email'], esc_html(substr($email, 7))), $email, []],
     ], 'mizzey-after__column--help');
-    $policy = static fn (string $tab): array => $popup ? ['target' => '_blank', 'rel' => 'noopener', 'data-mizzey-policies' => $tab] : [];
+    $policy = static fn (string $tab): array => $steps ? $away + ['data-mizzey-policies' => $tab] : [];
     $more = column(__('Returns and delivery', 'mizzey-site'), [
-        [esc_html__('Returns and refunds', 'mizzey-site'), page_url('returns-and-refunds'), []],
-        [esc_html__('Shipping policy', 'mizzey-site'), page_url('shipping-policy'), []],
+        $page(__('Returns and refunds', 'mizzey-site'), 'returns-and-refunds'),
+        $page(__('Shipping policy', 'mizzey-site'), 'shipping-policy'),
     ]) . column(__('Legal', 'mizzey-site'), [
         [esc_html__('Privacy policy', 'mizzey-site'), page_url('privacy-policy'), $policy('privacy')],
         [esc_html__('Terms and conditions', 'mizzey-site'), page_url('terms-and-conditions'), $policy('terms')],
@@ -90,7 +93,8 @@ function footer(bool $popup = false): string
     /* translators: %d: the year */
     $legal = '' !== $legal ? $legal : sprintf(__('© %d Mizzey. Mizzey is a registered trademark.', 'mizzey-site'), (int) wp_date('Y'));
 
-    return element('footer', ['class' => 'mizzey-after', 'aria-label' => __('Site footer', 'mizzey-site')],
+    // Inside <main> a footer is no landmark by itself.
+    return element('footer', ['role' => 'contentinfo', 'class' => 'mizzey-after', 'aria-label' => __('Site footer', 'mizzey-site')],
         element('div', ['class' => 'mizzey-after__inner'],
             element('div', ['class' => 'mizzey-after__brand'], \MizzeySite\Theme\Footer\logo('indigo', (int) ($site['darkLogo'] ?? 0)) . \MizzeySite\Theme\Footer\language_link($lang))
             . element('div', ['class' => 'mizzey-after__columns'], $help . ('' !== $more ? element('div', ['class' => 'mizzey-after__more'], $more) : ''))

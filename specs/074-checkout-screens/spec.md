@@ -284,8 +284,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   and contact, Returns and delivery, Legal, the legal line). The checkout MUST end with the same footer on every step
   and state, at the foot of the window when the page is short and clear of the phone's fixed bar, with one Cookie
   settings link (the owner's word of 22 December 2026, replacing the ruling of 14 December that the checkout keeps no
-  footer). Its Privacy policy and Terms and conditions open the checkout's terms popup, and its language link keeps
-  the shopper on the checkout. An in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed. The
+  footer). Its Privacy policy and Terms and conditions open the page's terms popup, its other pages open a new tab
+  so nothing typed is left behind, and its language link keeps the shopper on the checkout. An in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed. The
   language link on the two order pages keeps the shopper on the same order (SSC-08, NAV-02).
 - **FR-017**: Back from Sign in with the account's saved cart joined to this one, the Address step MUST say once, in
   one quiet note, which items the saved cart added, by name and never with a stock figure (C1-Checkout, the cart

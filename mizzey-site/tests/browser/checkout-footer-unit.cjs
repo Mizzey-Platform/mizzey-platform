@@ -16,7 +16,7 @@ const { execFileSync } = require( 'node:child_process' );
 const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
-const STYLES = [ 'fonts', 'tokens', 'base', 'components', 'header', 'cart-page', 'checkout-page', 'compact-footer' ];
+const STYLES = [ 'fonts', 'tokens', 'base', 'components', 'header', 'cart-page', 'checkout-page', 'order-received', 'order-pay', 'compact-footer' ];
 const TYPES = { '.css': 'text/css', '.woff2': 'font/woff2' };
 
 const RENDER = `namespace MizzeySite\\Theme\\Footer { function language() { return $GLOBALS['mizzey_preview_locale']; } function menu_for($m, $l) { return null; } function menu_links($m) { return []; }
@@ -25,7 +25,7 @@ function language_link($l) { return 'ar' === $l ? '<a class="mizzey-footer__lang
 function preferences_button($t, $c) { return '<button type="button" class="' . $c . '" data-mizzey-consent-open="1">' . $t . '</button>'; } }
 namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
 if (! function_exists('esc_html__')) { function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } }
-function get_page_by_path($s) { return (object) ['ID' => 1, 'slug' => $s]; } function apply_filters($n, $v, ...$a) { return $v; } function get_permalink($i) { return 'http://store.test/page/'; }
+function get_page_by_path($s) { return (object) ['ID' => 1, 'slug' => $s]; } function apply_filters($n, $v, ...$a) { return $v; } function get_post_status($i) { return 'publish'; } function get_permalink($i) { return 'http://store.test/page/'; }
 function get_stylesheet() { return 'mizzey-theme'; } function get_block_template(...$a) { return null; } function parse_blocks($c) { return []; } function do_action(...$a) {}
 function wp_date($f) { return '2026'; } function wp_strip_all_tags($t) { return strip_tags($t); }
 require $theme . '/inc/icons.php'; require $theme . '/inc/components.php'; require $theme . '/inc/compact-footer.php';
@@ -35,6 +35,9 @@ const renderBody = source.slice( source.indexOf( 'function render(): string' ), 
 const FOOTERS = fs.existsSync( path.join( THEME, 'inc/compact-footer.php' ) ) && /CompactFooter\\footer\(/.test( renderBody )
 	? Object.fromEntries( [ 'en', 'ar' ].map( ( lang ) => [ lang, execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME ], { encoding: 'utf8' } ) ] ) )
 	: { en: '', ar: '' };
+/** Pay for your order: its own page and its own fixed bar, the same footer. */
+const payOf = ( lang, height ) => pageOf( lang, height ).replace( '<main class="mizzey-checkout-page"><div class="mizzey-checkout" data-checkout data-step="address">', '<main class="mizzey-checkout-page"><div class="mizzey-checkout mizzey-pay" data-pay="payable">' )
+	.replace( 'class="mizzey-checkout__page"', 'class="mizzey-pay__page"' ).replace( 'class="mizzey-checkout-bar"', 'class="mizzey-checkout-bar mizzey-pay__bar"' );
 const pageOf = ( lang, height ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ name }.css">` ).join( '' ) }<style>body{margin:0}</style></head>
 <body class="woocommerce-page"><main class="mizzey-checkout-page"><div class="mizzey-checkout" data-checkout data-step="address"><header class="mizzey-checkout__head"></header>
@@ -72,7 +75,7 @@ ${ FOOTERS[ lang ] }</div></main></body></html>`;
 				await context.route( ORIGIN + '/**', ( route ) => {
 					const { pathname } = new URL( route.request().url() );
 					if ( ! pathname.startsWith( '/theme/' ) ) {
-						return route.fulfill( { contentType: 'text/html', body: pageOf( lang, tall ) } );
+						return route.fulfill( { contentType: 'text/html', body: ( pathname.startsWith( '/pay/' ) ? payOf : pageOf )( lang, tall ) } );
 					}
 					const file = path.join( THEME, pathname.replace( /^\/theme\//, '' ) );
 					return fs.existsSync( file ) ? route.fulfill( { contentType: TYPES[ path.extname( file ) ] || 'application/octet-stream', body: fs.readFileSync( file ) } ) : route.fulfill( { status: 404, body: '' } );
@@ -111,6 +114,23 @@ ${ FOOTERS[ lang ] }</div></main></body></html>`;
 						assert.equal( Math.round( m.page.width ), m.screen, 'the page keeps its width' );
 					} );
 				}
+				await check( `${ at }: Pay for your order ends with the footer too, its last words clear of the Pay now bar`, async () => {
+					tall = 1600;
+					await tab.goto( ORIGIN + '/pay/', { waitUntil: 'load' } );
+					const m = await tab.evaluate( () => {
+						scrollTo( 0, document.documentElement.scrollHeight );
+						const box = ( s ) => document.querySelector( s ).getBoundingClientRect();
+						return { inner: innerHeight, foot: box( 'footer' ).bottom, legal: box( '.mizzey-after__legal' ).bottom, bar: box( '.mizzey-pay__bar' ).top, shown: getComputedStyle( document.querySelector( '.mizzey-pay__bar' ) ).display !== 'none' };
+					} );
+					assert.equal( m.shown, phone, 'the bar on the phone only' );
+					assert.ok( Math.abs( m.foot - m.inner ) <= 1, `the footer ends at ${ m.foot } of ${ m.inner }` );
+					assert.ok( ! phone || m.legal <= m.bar, `the legal line ends at ${ m.legal }, the bar starts at ${ m.bar }` );
+				} );
+				await check( `${ at }: a landmark named for the site; a page that would leave the steps opens a new tab`, async () => {
+					await measure( 60 );
+					assert.equal( await tab.getByRole( 'contentinfo' ).count(), 1 );
+					assert.deepEqual( await tab.locator( 'footer .mizzey-after__link[href^="http"]' ).evaluateAll( ( all ) => all.filter( ( a ) => a.target !== '_blank' ).map( ( a ) => a.textContent ) ), [] );
+				} );
 				await check( `${ at }: no ring after a tap, a ring by the keyboard`, async () => {
 					await measure( 60 );
 					const link = tab.locator( 'footer [data-mizzey-policies="terms"]' );

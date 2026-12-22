@@ -149,6 +149,7 @@ run(
 		$frame = \MizzeySite\Checkout\CheckoutPayment::outcome( $waiting );
 		[ , $page ] = $fetch( $waiting->get_checkout_order_received_url(), $jar );
 		$check( 'unknown' === $frame && str_contains( $page, 'data-return="unknown"' ) && $disc( $page, 'clock' ) && (bool) preg_match( '~mizzey-button--secondary[^"]*"[^>]*data-return-check~', $page ), 'C2 the unknown frame: the clock on the 80 disc, Check again a secondary button (ckd-40) (' . $frame . ')' );
+		$check( (bool) preg_match( '~<footer [^>]*role="contentinfo"[^>]*aria-label="Site footer"~', $page ), 'FR-016 the card return page: the compact footer' );
 		// Fix round C4: the frame Check again brings back can take the focus on its title (tabindex -1).
 		$check( (bool) preg_match( '~data-return-frame[^>]*>.*?<h1 class="mizzey-pay__frame-title" tabindex="-1">~s', $page ), 'C4 the unknown frame title takes the focus after Check again (tabindex -1)' );
 		// Fix round C4 (ckp-11, ckp-63, ckd-35): Confirming your payment is a frame with no card, the white 80 disc holding
@@ -402,6 +403,11 @@ run(
 		$check( 1 === preg_match_all( '~<footer [^>]*class="mizzey-after"[^>]*aria-label="Site footer"~', $steps ) && str_contains( $steps, 'compact-footer.css' ), 'FR-016 the checkout ends with the same compact footer, once, and its stylesheet' );
 		$check( 1 === substr_count( $steps, 'data-mizzey-consent-open="1"' ) && ! str_contains( $steps, '<p class="mizzey-cookie-settings">' ), 'FR-016 the checkout has one Cookie settings link, in that footer' );
 		$check( 1 === preg_match( '~<footer .*?data-mizzey-policies="privacy".*?data-mizzey-policies="terms".*?</footer>~s', $steps ), 'FR-016 the checkout footer\'s Privacy and Terms open the terms popup' );
+		foreach ( array( 'en' => 'ar', 'ar' => 'en' ) as $from => $to ) {
+			$address = static fn ( string $lang ): string => (string) apply_filters( 'wpml_permalink', get_permalink( (int) apply_filters( 'wpml_object_id', wc_get_page_id( 'checkout' ), 'page', true, $lang ) ), $lang );
+			[ , $there ] = $fetch( $address( $from ), $pay_jar );
+			$check( (bool) preg_match( '~<footer .*?class="mizzey-footer__language[^>]*href="([^"]+)"~s', $there, $way ) && untrailingslashit( strtok( html_entity_decode( $way[1] ), '?' ) ) === untrailingslashit( $address( $to ) ), "FR-016 the {$from} checkout footer's language link stays on the checkout (" . ( $way[1] ?? 'none' ) . ')' );
+		}
 		$draft = $make( CheckoutPayment::COD, 'checkout-draft' );
 		$binned = $make( CheckoutPayment::COD, 'processing' );
 		$binned_url = $binned->get_checkout_order_received_url();

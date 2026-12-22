@@ -239,10 +239,10 @@ function render(): string
         . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-live' => ''], '')
         // The terms popup, printed once outside the parts that change in place; its stylesheet is added when it is
         // first wanted (data-policies-style).
-        . ($popup = policies())
+        . policies()
         . handoff()
-        // The compact footer on every step (FR-016), its two legal links in the popup when the page has it.
-        . \MizzeySite\Theme\CompactFooter\footer('' !== $popup));
+        // The compact footer on every step (FR-016), its two legal links in the popup.
+        . \MizzeySite\Theme\CompactFooter\footer(true));
 }
 
 /**
@@ -1057,10 +1057,11 @@ function returned(\WC_Order $order): string
                 element('dt', [], esc_html__('Total', 'mizzey-site'))
                 . element('dd', [], money((float) $order->get_total())))));
 
-    return element('div', ['class' => 'mizzey-checkout mizzey-return', 'data-return' => $outcome],
+    return element('div', ['class' => 'mizzey-checkout mizzey-return'],
         head()
         . element('template', ['data-checkout-offline' => ''], \MizzeySite\Theme\Components\offline_line())
-        . element('div', ['class' => 'mizzey-return__page'],
+        // Check again draws this part again in place; the header and the footer keep their own bindings.
+        . element('div', ['class' => 'mizzey-return__page', 'data-return' => $outcome],
             // The pay page's frame and 80 disc (ckd-4, ckd-38, ckd-40): a cross for failed, the circled i for cancelled, a clock
             // for a result not yet confirmed; the disc shakes once.
             element('div', ['class' => 'mizzey-pay__frame is-' . $outcome, 'data-return-frame' => ''],

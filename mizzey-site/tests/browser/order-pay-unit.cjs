@@ -255,7 +255,7 @@ const never = () => new Promise( () => {} );
 				document.documentElement.lang = lang;
 				document.documentElement.dir = 'ar' === lang ? 'rtl' : 'ltr';
 				document.body.style.margin = '0'; // As the served page (the block theme's root has no margin).
-				document.body.innerHTML = `<div class="mizzey-checkout mizzey-return" data-return="unknown"><div class="mizzey-return__page">
+				document.body.innerHTML = `<div class="mizzey-checkout mizzey-return"><div class="mizzey-return__page" data-return="unknown">
 <div class="mizzey-pay__frame is-confirming" data-return-verifying role="status"><span class="mizzey-pay__disc" aria-hidden="true">${ loader }</span>
 <h1 class="mizzey-pay__frame-title" tabindex="-1">Confirming your payment…</h1><p class="mizzey-pay__frame-text">We’re waiting for the secure payment page to confirm. Please don’t pay again or close this page.</p>
 <dl class="mizzey-return__order"><div class="mizzey-return__order-part"><dt>Order</dt><dd>#10482</dd></div><div class="mizzey-return__order-part mizzey-return__order-part--total"><dt>Total</dt><dd>EGP 10,540</dd></div></dl></div></div></div>`;
@@ -297,8 +297,8 @@ const never = () => new Promise( () => {} );
 		const read = () => tab.evaluate( () => {
 			const cross = '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 			const frame = ( kind ) => `<div class="mizzey-pay__frame is-${ kind }" data-return-frame><span class="mizzey-pay__disc">${ cross }</span><h1 class="mizzey-pay__frame-title" tabindex="-1">T</h1></div>`;
-			document.body.innerHTML = [ 'failed', 'cancelled', 'unknown' ].map( ( kind ) => `<div class="mizzey-checkout mizzey-return" data-return="${ kind }">${ frame( kind ) }</div>` ).join( '' )
-				+ `<div class="mizzey-checkout mizzey-return" data-return="failed" data-again="1">${ frame( 'failed' ) }</div>`;
+			document.body.innerHTML = [ 'failed', 'cancelled', 'unknown' ].map( ( kind ) => `<div class="mizzey-checkout mizzey-return"><div class="mizzey-return__page" data-return="${ kind }">${ frame( kind ) }</div></div>` ).join( '' )
+				+ `<div class="mizzey-checkout mizzey-return"><div class="mizzey-return__page" data-return="failed" data-again="1">${ frame( 'failed' ) }</div></div>`;
 			const discs = [ ...document.querySelectorAll( '.mizzey-pay__disc' ) ].map( ( disc ) => getComputedStyle( disc ).animationName );
 			const path = getComputedStyle( document.querySelector( '.is-failed path' ) );
 			return { discs, draw: `${ path.animationName } ${ path.animationDuration } ${ path.animationDelay }`, offset: path.strokeDashoffset };
